@@ -1,0 +1,52 @@
+--- a/kc_image.py
++++ b/kc_image.py
+@@ -1,10 +1,10 @@
+ #!/usr/bin/env python3
+-"""Read arm64e kernel images: fileset entries, chained fixups, function starts and code references."""
++"""Read ARM64 kernel images: fileset entries, chained fixups, function starts and code references."""
+ import struct
+ 
+ LC_SEGMENT_64, LC_SYMTAB, LC_FUNCTION_STARTS = 0x19, 0x2, 0x26
+ LC_DYLD_CHAINED_FIXUPS, LC_FILESET_ENTRY = 0x80000034, 0x80000035
+-PTR_ARM64E_KERNEL, PTR_64_KERNEL_CACHE = 7, 8
++PTR_64_OFFSET, PTR_ARM64E_KERNEL, PTR_64_KERNEL_CACHE = 6, 7, 8
+ 
+ 
+ class Image:
+@@ -146,18 +146,33 @@
+                 continue
+             at = table + relative
+             _, page_size, fmt, segment_offset, _, pages = struct.unpack_from('<IHHQIH', self.data, at)
+-            if fmt not in (PTR_ARM64E_KERNEL, PTR_64_KERNEL_CACHE):
++            if fmt not in (PTR_64_OFFSET, PTR_ARM64E_KERNEL, PTR_64_KERNEL_CACHE):
+                 raise ValueError(f'Unsupported chained pointer format {fmt}')
+             for page, start in enumerate(struct.unpack_from(f'<{pages}H', self.data, at + 22)):
+                 if start == 0xffff:
+                     continue
+                 if start & 0x8000:
+                     raise ValueError('Multi-start pages are not supported')
+-                site = self.base + segment_offset + page * page_size + start
++                page_base = self.base + segment_offset + page * page_size
++                site = page_base + start
+                 while True:
++                    if fmt == PTR_64_OFFSET:
++                        # Kernel pointers may straddle a page (ld64 OutputFile::buildChainedFixupInfo).
++                        # The start must own this page; self.offset below bounds all eight bytes.
++                        if page_size not in (4096, 16384) or site % 4 or not 0 <= site - page_base < page_size:
++                            raise ValueError('Native chained rebase leaves its page or is unaligned')
++                        if site in result:
++                            raise ValueError('Duplicate native chained rebase site')
+                     value, = struct.unpack_from('<Q', self.data, self.offset(site, 8))
+                     auth = value >> 63
+-                    if fmt == PTR_64_KERNEL_CACHE:
++                    if fmt == PTR_64_OFFSET:
++                        if auth:
++                            raise ValueError('Native chained binds are not supported')
++                        if (value >> 44) & 0x7f:
++                            raise ValueError('Reserved native rebase bits are nonzero')
++                        offset = (value & 0xfffffffff) | (((value >> 36) & 0xff) << 56)
++                        target, step = (self.base + offset) & 0xffffffffffffffff, (value >> 51) & 0xfff
++                    elif fmt == PTR_64_KERNEL_CACHE:
+                         if (value >> 30) & 3:
+                             raise ValueError('Only cache level 0 is supported')
+                         target, step = self.base + (value & 0x3fffffff), (value >> 51) & 0xfff

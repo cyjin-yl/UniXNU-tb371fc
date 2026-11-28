@@ -39,6 +39,8 @@ KC 中两个 provider 的代码、数据和 `__LINKEDIT` 分散在共享文件�
 
 2026-11-28 UTC 查询 Apple 官方仓库：[精确 `xnu-13432.2.10` ref](https://api.github.com/repos/apple-oss-distributions/xnu/git/ref/tags/xnu-13432.2.10)返回 404，[`refs/tags/xnu-13432` 前缀查询](https://api.github.com/repos/apple-oss-distributions/xnu/git/matching-refs/tags/xnu-13432)返回空列表；同一接口的[`xnu-12377.121.6` 阳性对照](https://api.github.com/repos/apple-oss-distributions/xnu/git/ref/tags/xnu-12377.121.6)正常存在。[官方 macOS 26.5 分发清单](https://github.com/apple-oss-distributions/distribution-macOS/blob/macos-265/release.json)将 XNU 映射到 12377.121.6，[官方 `distribution-iOS` 的 `refs/tags/ios-27` 查询](https://api.github.com/repos/apple-oss-distributions/distribution-iOS/git/matching-refs/tags/ios-27)为空。因此本次没有找到可 pin 的官方 13432.2.10 匹配源 tag；结论限于这些实际查询的官方 refs 和分发清单。
 
+2026-11-29 已补齐[普通 ARM64 的 fileset 原生输入](ROUTE_A_FILESET_NATIVE.md)：真实 CoreCrypto/PACGA 对象重链接产生 split-segment v2 与 format 6；固定 XnuPrelink 的格式 6 补丁已读取 103,102 个普通指针，并以其原有重定位实现验证 426,839 条 split 记录。该文件未封印，尚未组装或执行 Image4/AMFI；不改变本节的运行时 provider 缺口。
+
 接下来保留已验证的 12377 路线，推进真实 provider 接入：
 
 1. 准备固定的 XnuPrelink 工具与符号参考。当前工作树的 `kits/XnuPrelink` 目录为空，profile 指定的 `build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf` 也不存在；应先补齐真实输入，再检查跨版本调用能否全部解析。
