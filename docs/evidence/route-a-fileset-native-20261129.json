@@ -1,0 +1,204 @@
+{
+  "schema": "route-a-fileset-native-public-v1",
+  "date": "2026-11-29",
+  "source_revision": "6fa6b1abd0df4559db4f4aa21627121090beff0b",
+  "scope": "ordinary ARM64 native fileset link input and upstream relocation interoperability; no guest run",
+  "source_build_report": {
+    "bytes": 12479537,
+    "sha256": "3b39627c2daf49cb58b9736a5b942b65eecc02797c00552a57312091c6b4c91b"
+  },
+  "source_kernel": {
+    "bytes": 22276112,
+    "sha256": "386c2954304098122200f11ff94031951d929d96b2cf2c93793caf1874d121cb"
+  },
+  "attempts": [
+    {
+      "name": "native-link001",
+      "report": {
+        "name": "report.json",
+        "bytes": 1032,
+        "sha256": "b756e901335060abdd97e161b78d3bd40549141a006d846fae498d307704fe64"
+      },
+      "status": "failed",
+      "error": "ValueError: link input was not protected by source build: /work/continuation-20261127-triline-unixnu/docbulk-20261129/repo-local/scripts/build_route_a_pacga.py",
+      "link_executed": false,
+      "link_exit": null,
+      "inputs_unchanged": true
+    },
+    {
+      "name": "native-link002",
+      "report": {
+        "name": "report.json",
+        "bytes": 10504,
+        "sha256": "5aae933810073819fe8a461599b526fb4d881759e833a6d816a9eb6cf3978d82"
+      },
+      "status": "failed",
+      "error": "ValueError: chain site leaves its page or is unaligned",
+      "link_executed": true,
+      "link_exit": 0,
+      "inputs_unchanged": true
+    },
+    {
+      "name": "native-link003",
+      "report": {
+        "name": "report.json",
+        "bytes": 11118,
+        "sha256": "2c35dacbe3fbe3ae2092e8e5bcf8643095341a5fbd28f7b94a3a57bbc46c9328"
+      },
+      "status": "relinked_with_fileset_metadata",
+      "error": null,
+      "link_executed": true,
+      "link_exit": 0,
+      "inputs_unchanged": true
+    }
+  ],
+  "successful_link": {
+    "report": {
+      "name": "report.json",
+      "bytes": 11118,
+      "sha256": "2c35dacbe3fbe3ae2092e8e5bcf8643095341a5fbd28f7b94a3a57bbc46c9328"
+    },
+    "status": "relinked_with_fileset_metadata",
+    "kernel": {
+      "bytes": 22855104,
+      "sha256": "2f1cca9538b0be4cca9542ba2a5870f9ffad1383e5eeb69bd0120faf24ac1345"
+    },
+    "linker_flags": [
+      "-Wl,-kernel",
+      "-Wl,-add_split_seg_info",
+      "-Wl,-fixup_chains"
+    ],
+    "metadata": {
+      "cpu_subtype": 0,
+      "file_type": 2,
+      "split_segment": {
+        "offset": 13468976,
+        "size": 1402480,
+        "version": 2
+      },
+      "chained_fixups": {
+        "offset": 13467648,
+        "size": 1328,
+        "command_offset": 5568
+      },
+      "pointer_format": 6,
+      "rebase_sites": 103102,
+      "authenticated_sites": 0,
+      "provider_conversion_complete": false,
+      "boot_verified": false
+    },
+    "input_recheck": {
+      "checked_file_count": 10090,
+      "unchanged": true,
+      "changes": []
+    },
+    "exit": 0,
+    "direct_child_reaped": true,
+    "process_group_absent": true,
+    "stderr": {
+      "name": "fileset-native-link.stderr",
+      "bytes": 491,
+      "sha256": "529b6342569c58158cc9ae2509b7012ad77fd03294843230b887208a64da0112"
+    }
+  },
+  "upstream": {
+    "repository": "https://github.com/UniXNU/XnuPrelink",
+    "commit": "34c80648e10bb08c13c44502e165fab37342049f",
+    "source_files": {
+      "kc_image": "0827ad4e5eabcfeca74aa8606cbc1e0cd56dfba577be0334b662c930b11355c5",
+      "fileset_layout": "85e23971aab0342896ead15069ae309272f5a08bcfa21a68e599ff3b5e672151"
+    },
+    "original_kc_image_sha256": "2a2561308b27ace4e21dd4e45924bdeca937ee13047b7c6fd5ce580018f68747",
+    "original_error": "Unsupported chained pointer format 6",
+    "license": "BSD-2-Clause-Patent"
+  },
+  "interoperability": {
+    "schema": "route-a-fileset-native-interop-v1",
+    "kernel_bytes": 22855104,
+    "kernel_sha256": "2f1cca9538b0be4cca9542ba2a5870f9ffad1383e5eeb69bd0120faf24ac1345",
+    "upstream_sources": {
+      "kc_image": "0827ad4e5eabcfeca74aa8606cbc1e0cd56dfba577be0334b662c930b11355c5",
+      "fileset_layout": "85e23971aab0342896ead15069ae309272f5a08bcfa21a68e599ff3b5e672151"
+    },
+    "metadata": {
+      "cpu_subtype": 0,
+      "file_type": 2,
+      "split_segment": {
+        "offset": 13468976,
+        "size": 1402480,
+        "version": 2
+      },
+      "chained_fixups": {
+        "offset": 13467648,
+        "size": 1328,
+        "command_offset": 5568
+      },
+      "pointer_format": 6,
+      "rebase_sites": 103102,
+      "authenticated_sites": 0,
+      "provider_conversion_complete": false,
+      "boot_verified": false
+    },
+    "split_reference_count": 426839,
+    "split_kinds": {
+      "4": 53,
+      "3": 17207,
+      "2": 103102,
+      "5": 147586,
+      "6": 156727,
+      "7": 2164
+    },
+    "straddling_4k_sites": 25,
+    "relocations": [
+      {
+        "case": "identity",
+        "counts": {
+          "kind_4": 53,
+          "kind_3": 17207,
+          "pointers": 103102,
+          "kind_5": 147586,
+          "kind_6": 156727,
+          "kind_7": 2164
+        },
+        "pointers": 103102,
+        "changed_bytes": 0
+      },
+      {
+        "case": "separate_segment_moves",
+        "counts": {
+          "kind_4": 53,
+          "kind_3": 17207,
+          "pointers": 103102,
+          "kind_5": 147586,
+          "kind_6": 156727,
+          "kind_7": 2164
+        },
+        "pointers": 103102,
+        "changed_bytes": 233910
+      }
+    ],
+    "boot_verified": false,
+    "provider_conversion_complete": false,
+    "status": "passed"
+  },
+  "validation_report": {
+    "name": "report.json",
+    "bytes": 4456,
+    "sha256": "57bbd61bad422e261b669c987f1afb222b9afde23e8cd3855f6a576f7cdbcf3d"
+  },
+  "final_probe_report": {
+    "name": "report.json",
+    "bytes": 1636,
+    "sha256": "8b073c0af619e6414ad4ae3caf24f1d68b0c7f56a623d733d33e321f0c8f2f9d"
+  },
+  "tests": {
+    "passed": 10,
+    "skipped": 0,
+    "repository_sources": 236,
+    "catalog_areas": 13,
+    "full_route_a_suite_run": false
+  },
+  "kernel_sealed": false,
+  "provider_conversion_complete": false,
+  "boot_verified": false
+}

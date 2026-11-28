@@ -2,6 +2,12 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 普通 ARM64 fileset 原生输入：2026-11-29
+
+[本轮摘要](route-a-fileset-native-20261129.json)记录真实 CoreCrypto/PACGA 对象的新链接产物：普通 ARM64 / subtype 0，split-segment v2 与 format 6，103,102 个普通指针。两个读取器逐项相同；固定上游 XnuPrelink 的原地与分段移动均消费 426,839 条真实 split 记录。10 项定向测试通过、零跳过，10,090 项链接输入前后不变。
+
+新产物是未封印的预链接输入，Image4/AMFI 转换及执行仍未完成，OS boot 为 false。首次独立 checkout 路径绑定失败、第二次 kernel 页尾指针解析失败的报告保留；Apple ld64 对 kernel 指针跨页的真实语义及复现入口见[实现说明](../ROUTE_A_FILESET_NATIVE.md)。
+
 ## 非 TPRO 入口账本与已编译 syscall 绑定：2026-11-26
 
 [公开摘要](route-a-nontpro-static-20261126.json)记录固定原始 dyld 的完整候选清单：236 条 TCHANGE、932 次跟踪寄存器访问、119 个真实函数区间。最终候选的 syscall 38 实际表项、编译对象重定位和完整目标函数已逐字节绑定，namespace 0 返回 ENOTSUP；真实 XNU SVC／过滤器／返回路径仍未执行。
