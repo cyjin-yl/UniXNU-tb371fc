@@ -1,0 +1,60 @@
+{
+  "repository": "https://github.com/llvm/llvm-project",
+  "commit": "58c46bae21181fb4240cf964461bea738d96d50e",
+  "patch": "patches/llvm-ptrauth-authenticated-null.patch",
+  "patch_sha256": "ed12e7827da84202aaf612a7e42e3b835bc7404a7eef5f0e4d8ca0ce2692947f",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "files": [
+    {
+      "path": "clang/lib/Parse/ParseDecl.cpp",
+      "original_sha256": "84eb1e36bd5fa1befa1b48ce71bc64ccb28daba86f2e482ac207d3a0a25121ef",
+      "patched_sha256": "c11c728f58c6cb16917f269ac0f75cdea49c6630c70e7ad92e29c8d652310869"
+    },
+    {
+      "path": "clang/lib/Sema/SemaType.cpp",
+      "original_sha256": "aef0131864cbdd6c31e9f0b35ce48a086e628278bd433ae7dd233a6242918e36",
+      "patched_sha256": "8a580ce99025400190f0c0abecbbcdc9365ee78309d52d6a7de7d46667c9cf32"
+    },
+    {
+      "path": "clang/lib/AST/TypePrinter.cpp",
+      "original_sha256": "655ac5ad743f1663b183b29208a918579a25a56815813d385438908a75b0ad84",
+      "patched_sha256": "8921ddbc775a437a696ba268d432f9b6e1244b534d75e9a534bdecb795adefe1"
+    },
+    {
+      "path": "clang/lib/CodeGen/CGPointerAuth.cpp",
+      "original_sha256": "179bd29d8ccb9d005288bfddd944ee195fe1a29ffb38194edd09dd664592588c",
+      "patched_sha256": "0b371a6db7118f44be3033be9a643de6637b7c24535da0fcd91193d89cbeadb5"
+    },
+    {
+      "path": "clang/lib/CodeGen/CGExprConstant.cpp",
+      "original_sha256": "d33d2713922e746d8524e108789134506696a112cbefd9fd1211e75a5ce0f257",
+      "patched_sha256": "32feec50a7a802e416d16deac3a06e505ea845f938f40f4b98f52bd3101e0cc1"
+    },
+    {
+      "path": "clang/lib/CodeGen/CodeGenTypes.cpp",
+      "original_sha256": "f50b5d0364a8ed81305ebe29346b17cb75162dcb47a6f4f603a516ce7672f596",
+      "patched_sha256": "57f3a75356da390776c6a1da87b1da6f756d96901c2ca70e8f62989a928cce74"
+    },
+    {
+      "path": "clang/include/clang/Basic/Attr.td",
+      "original_sha256": "57866ab8fec54ebc5048f3b931c277b6789802988c4f962378f0736c52375662",
+      "patched_sha256": "4f99d7f3855549a2ff9a2e85e82cdc051f5e2ee2678e082fcbd6281885d014f5"
+    },
+    {
+      "path": "clang/lib/CodeGen/CGAuthenticatedNull.h",
+      "original_sha256": null,
+      "patched_sha256": "b2dbd542083460a17d5ba7f42b0e04db4e27de24df48db50ad196b87df8a1c6d"
+    },
+    {
+      "path": "clang/lib/CodeGen/CGDecl.cpp",
+      "original_sha256": "792637f194f21c758c026fcd8badfe1b9a48e02bb3b1acaa25e0b6a838ce598e",
+      "patched_sha256": "9c7b7ed0f9edb79e2a41e5b9965d307ed4cc88bcb6605b92aaea383916b0660d"
+    },
+    {
+      "path": "clang/lib/CodeGen/CodeGenModule.cpp",
+      "original_sha256": "a8125ff73304a9fbebe7813db09988dc622bdfb0bb27e2f1b04698329ff1f09f",
+      "patched_sha256": "1e135fb43545783db17fe70d340c60b7d5fa02dfdf9884a2b0b81b353ec31998"
+    }
+  ],
+  "overlay_note": "The retained compiler also includes the existing XNU type-builtin patch. This patch changes only the listed files; regenerate the parsed-attribute metadata from Attr.td."
+}
