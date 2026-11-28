@@ -36,6 +36,15 @@ some global and static initializers as raw zero. The final patch rejects those
 definitions until signed-null static initialization and loader support are
 implemented. It does not silently change their representation.
 
+Atomic types containing authenticated-null subobjects are also rejected when
+Sema constructs the atomic type. Direct _Atomic(authptr_t) already fails Clang's
+qualified-type check, but wrapping the pointer inside a record previously escaped
+that check. Actual IR showed an atomic store signing for one temporary and the
+matching atomic load authenticating for a different temporary address. Rejecting
+the wrapper covers automatic objects as well as static definitions until atomic
+lowering handles member authentication and address resigning correctly. Ordinary
+atomic records remain accepted.
+
 The existing equalAuthPolicies comparison already includes authenticatesNullValues;
 same-key/discriminator schemas with different null semantics are not treated as
 equivalent.
@@ -46,10 +55,11 @@ The isolated compiler was linked from nine recompiled translation units and
 the retained build's other archives. The installed compiler, retained source tree
 and original archives were not modified. The final compiler SHA-256 is:
 
-    2e3abaa716beafbe026bc44e66230526cdaeb0b204c048b9ca37cfe152eccbb9
+    e7103a30a15a3193da0d589db89153b0c7d2858e9a697ebfaba14ffdc932d8a5
 
-Thirty-one compiler/IR checks passed, including twelve static-storage rejection
-cases and two allowed declaration/pointer controls. A separate bare-metal AArch64 program compiled
+Thirty-eight compiler/IR checks passed, including twelve static-storage rejection
+cases, six atomic-wrapper rejection cases, and allowed declaration/pointer and
+ordinary-atomic-record controls. A separate bare-metal AArch64 program compiled
 by that compiler and linked with LLD ran in QEMU virt / max:
 
 - The positive program exited 0 after stores, loads, copies, aggregate and array
@@ -68,8 +78,12 @@ continued compiling real XNU BSD/VFS sources. That comparison attempt then stopp
 at sysctl.c: the arm64e compilation enabled ptrauth_calls while the retained
 BCM2837 configuration did not define HAS_APPLE_PAC. Its exact compiler identity
 is retained separately in the evidence; the static-storage guard was completed
-after that attempt. A fresh comparison profile uses the final compiler and the
-pinned upstream native-PAC source configuration in a private source copy.
+after that attempt. The fresh reference005 comparison profile uses the static-guard
+compiler (SHA-256 2e3abaa716beafbe026bc44e66230526cdaeb0b204c048b9ca37cfe152eccbb9)
+and the pinned upstream native-PAC source configuration in a private source copy.
+That build continued independently while the later atomic-wrapper fix was built
+and qualified; its recorded compiler identity must not be confused with the final
+atomic-guard compiler above.
 Complete comparison-kernel linking is recorded separately when finished. A comparison kernel is not a
 runtime kernel. This change does not qualify Image4/AMFI provider conversion,
 TB371FC kernel entry, Darwin userspace, or an operating-system boot.
@@ -108,6 +122,6 @@ Clang's [pointer authentication documentation](https://clang.llvm.org/docs/Point
 explains the distinction between ordinary null pointers and schemas that sign
 and authenticate null values. The public
 [options-parameter proposal](https://github.com/llvm/llvm-project/pull/136828)
-was inspected on 2026-11-29; its stated scope covers parsing the null option but
+was inspected for this change; its stated scope covers parsing the null option but
 does not supply its code generation. This patch implements the tested null
 semantics locally rather than treating parse acceptance as implementation.

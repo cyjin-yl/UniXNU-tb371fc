@@ -98,9 +98,26 @@ for label,(src,lang) in static_cases.items():
  cmd=[str(compiler),"-target","arm64e-apple-ios27.0","-resource-dir",str(resource),"-S","-emit-llvm","-x",lang,str(f),"-o",str(target)]
  r=subprocess.run(cmd,capture_output=True,text=True)
  verify(label+"_rejected",r.returncode!=0 and "static storage containing authenticated-null pointers" in r.stderr and not target.exists(),r.stderr)
+
+atomic_error="atomic types containing authenticated-null pointer subobjects are not supported"
+auth_typedef="typedef "+signed+" AuthPtr; "
+atomic_cases={
+ "global_atomic_pointer":(auth_typedef+"_Atomic(AuthPtr) p;","_Atomic cannot be applied to qualified type"),
+ "static_atomic_pointer":(auth_typedef+"void f(void) { static _Atomic(AuthPtr) p; }","_Atomic cannot be applied to qualified type"),
+ "global_atomic_record":(record+"_Atomic(struct S) p;",atomic_error),
+ "static_atomic_record":(record+"void f(void) { static _Atomic(struct S) p; }",atomic_error),
+ "automatic_atomic_record_init":(record+"void f(void) { _Atomic(struct S) a=(struct S){0}; }",atomic_error),
+ "automatic_atomic_record_load_store":(record+"void *f(void) { _Atomic(struct S) a; struct S s={0}; __c11_atomic_init(&a,s); __c11_atomic_store(&a,s,5); struct S b=__c11_atomic_load(&a,5); return b.p; }",atomic_error),
+}
+for label,(src,diagnostic) in atomic_cases.items():
+ f=out/(label+".c");f.write_text(src);target=out/(label+".ll")
+ r=subprocess.run([str(compiler),"-target","arm64e-apple-ios27.0","-resource-dir",str(resource),"-S","-emit-llvm",str(f),"-o",str(target)],capture_output=True,text=True)
+ verify(label+"_rejected",r.returncode!=0 and diagnostic in r.stderr and not target.exists(),r.stderr)
+
 for label,src in {
  "extern_record_allowed":record+"extern struct S s; void *f(void) { return s.p; }",
  "plain_pointer_to_record_allowed":record+"struct S *s;",
+ "plain_atomic_record_allowed":"struct P { void *p; }; _Atomic(struct P) a;",
 }.items():
  f=out/(label+".c");f.write_text(src);target=out/(label+".ll")
  r=subprocess.run([str(compiler),"-target","arm64e-apple-ios27.0","-resource-dir",str(resource),"-S","-emit-llvm",str(f),"-o",str(target)],capture_output=True,text=True)

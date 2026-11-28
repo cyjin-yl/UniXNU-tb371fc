@@ -2,7 +2,7 @@
   "repository": "https://github.com/llvm/llvm-project",
   "commit": "58c46bae21181fb4240cf964461bea738d96d50e",
   "patch": "patches/llvm-ptrauth-authenticated-null.patch",
-  "patch_sha256": "8955310e4aff1930c01352db1f93a6960df96e73eabe663c5b577d6f715cca78",
+  "patch_sha256": "ed12e7827da84202aaf612a7e42e3b835bc7404a7eef5f0e4d8ca0ce2692947f",
   "license": "Apache-2.0 WITH LLVM-exception",
   "files": [
     {
@@ -13,7 +13,7 @@
     {
       "path": "clang/lib/Sema/SemaType.cpp",
       "original_sha256": "aef0131864cbdd6c31e9f0b35ce48a086e628278bd433ae7dd233a6242918e36",
-      "patched_sha256": "86930e7ef5fed835bfa3a7f96957d8fdf00b712590b923608b774ad78aab6042"
+      "patched_sha256": "8a580ce99025400190f0c0abecbbcdc9365ee78309d52d6a7de7d46667c9cf32"
     },
     {
       "path": "clang/lib/AST/TypePrinter.cpp",

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # LLVM/Clang source: 58c46bae21181fb4240cf964461bea738d96d50e
-# Adds authenticated-null semantics and rejects unsupported static storage.
+# Adds authenticated-null semantics; rejects unsupported static and atomic storage.
 
 --- a/clang/lib/Parse/ParseDecl.cpp
 +++ b/clang/lib/Parse/ParseDecl.cpp
@@ -63,6 +63,54 @@
 +      AuthenticatesNullValues);
    T = S.Context.getPointerAuthType(T, Qual);
  }
+ 
+@@ -10391,6 +10416,32 @@
+              : Result;
+ }
+ 
++// Atomic loads and stores bit-copy aggregate representations. They do not
++// resign address-discriminated pointer fields between the atomic object and
++// compiler temporaries. Reject this new qualifier until atomic lowering handles
++// those schemas; checking static definitions alone would miss automatic objects.
++static bool containsAuthenticatedNullSubobject(QualType T,
++                                              ASTContext &Context) {
++  if (auto Auth = T.getPointerAuth())
++    if (Auth.authenticatesNullValues())
++      return true;
++  if (const auto *Array = Context.getAsArrayType(T))
++    return containsAuthenticatedNullSubobject(Array->getElementType(), Context);
++  if (const auto *Atomic = T->getAs<AtomicType>())
++    return containsAuthenticatedNullSubobject(Atomic->getValueType(), Context);
++  const auto *Record = T->getAsRecordDecl();
++  if (!Record || !Record->isCompleteDefinition())
++    return false;
++  for (const auto *Field : Record->fields())
++    if (containsAuthenticatedNullSubobject(Field->getType(), Context))
++      return true;
++  if (const auto *CXXRecord = dyn_cast<CXXRecordDecl>(Record))
++    for (const auto &Base : CXXRecord->bases())
++      if (containsAuthenticatedNullSubobject(Base.getType(), Context))
++        return true;
++  return false;
++}
++
+ QualType Sema::BuildAtomicType(QualType T, SourceLocation Loc) {
+   if (!T->isDependentType() && !isa<AutoType>(T)) {
+     // FIXME: It isn't entirely clear whether incomplete atomic types
+@@ -10425,6 +10476,14 @@
+       return QualType();
+     }
+ 
++    if (containsAuthenticatedNullSubobject(T, Context)) {
++      Diag(Loc, getDiagnostics().getCustomDiagID(
++                    DiagnosticsEngine::Error,
++                    "atomic types containing authenticated-null pointer "
++                    "subobjects are not supported"));
++      return QualType();
++    }
++
+     // FIXME: Do we need any handling for ARC here?
+   }
  
 --- a/clang/lib/AST/TypePrinter.cpp
 +++ b/clang/lib/AST/TypePrinter.cpp
