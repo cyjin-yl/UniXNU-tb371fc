@@ -1,0 +1,191 @@
+{
+  "schema": "route-a-clang-authnull-validation-v2",
+  "date": "2026-11-29",
+  "compiler_sha256": "2e3abaa716beafbe026bc44e66230526cdaeb0b204c048b9ca37cfe152eccbb9",
+  "source_pin": "58c46bae21181fb4240cf964461bea738d96d50e",
+  "patch_sha256": "8955310e4aff1930c01352db1f93a6960df96e73eabe663c5b577d6f715cca78",
+  "ir": {
+    "passed": 31,
+    "total": 31,
+    "checks": [
+      {
+        "name": "signed_null_store_authenticates_zero",
+        "passed": true
+      },
+      {
+        "name": "signed_null_load_authenticates_every_value",
+        "passed": true
+      },
+      {
+        "name": "signed_null_argument_always_signed",
+        "passed": true
+      },
+      {
+        "name": "signed_null_copy_resigns",
+        "passed": true
+      },
+      {
+        "name": "signed_to_plain_auth_before_null_test",
+        "passed": true
+      },
+      {
+        "name": "plain_to_signed_signs_after_null_merge",
+        "passed": true
+      },
+      {
+        "name": "plain_null_load_preserves_zero",
+        "passed": true
+      },
+      {
+        "name": "plain_null_store_remains_zero",
+        "passed": true
+      },
+      {
+        "name": "aggregate_zero_initialization_signs",
+        "passed": true
+      },
+      {
+        "name": "array_initialization_signs",
+        "passed": true
+      },
+      {
+        "name": "unknown_option_rejected",
+        "passed": true
+      },
+      {
+        "name": "downgrade_option_rejected",
+        "passed": true
+      },
+      {
+        "name": "non_string_option_rejected",
+        "passed": true
+      },
+      {
+        "name": "too_many_arguments_rejected",
+        "passed": true
+      },
+      {
+        "name": "authenticated_null_integer_rejected",
+        "passed": true
+      },
+      {
+        "name": "same_signed_to_plain_converts_null_semantics",
+        "passed": true
+      },
+      {
+        "name": "same_plain_to_signed_converts_null_semantics",
+        "passed": true
+      },
+      {
+        "name": "global_pointer_implicit_rejected",
+        "passed": true
+      },
+      {
+        "name": "global_pointer_explicit_rejected",
+        "passed": true
+      },
+      {
+        "name": "global_pointer_nonnull_rejected",
+        "passed": true
+      },
+      {
+        "name": "global_record_implicit_rejected",
+        "passed": true
+      },
+      {
+        "name": "global_record_explicit_rejected",
+        "passed": true
+      },
+      {
+        "name": "global_nested_array_rejected",
+        "passed": true
+      },
+      {
+        "name": "local_static_record_rejected",
+        "passed": true
+      },
+      {
+        "name": "local_static_pointer_rejected",
+        "passed": true
+      },
+      {
+        "name": "tentative_incomplete_record_rejected",
+        "passed": true
+      },
+      {
+        "name": "thread_local_record_rejected",
+        "passed": true
+      },
+      {
+        "name": "cpp_derived_static_rejected",
+        "passed": true
+      },
+      {
+        "name": "cpp_local_static_rejected",
+        "passed": true
+      },
+      {
+        "name": "extern_record_allowed",
+        "passed": true
+      },
+      {
+        "name": "plain_pointer_to_record_allowed",
+        "passed": true
+      }
+    ]
+  },
+  "runtime": {
+    "status": "passed",
+    "positive_exit": 0,
+    "forged_zero_exit": 42,
+    "target": "QEMU virt/max, AArch64 bare metal, 128 MiB",
+    "negative_fault": {
+      "ec": "0x1c",
+      "esr": "0x72000002",
+      "elr": "0x40081838",
+      "instruction": "autda x8, x0",
+      "function": "get",
+      "mapping": "ELF identity matches the previously disassembled runtime probe"
+    },
+    "positive_elf_sha256": "50fcde10cedd255e80c7ab56b39d839c3e0b132346a0722afa0689c4b8e2cf3a",
+    "negative_elf_sha256": "4bb3e6105579ef14f3de4839e0d07992f6dafafc7b243653b91d78103dfdcd14",
+    "compiler_sha256": "2e3abaa716beafbe026bc44e66230526cdaeb0b204c048b9ca37cfe152eccbb9"
+  },
+  "xnu_progress": {
+    "reference_attempt": "reference004",
+    "original_blocker": "security/mac_audit.c includes ucred.cr_label four-argument __ptrauth qualifier",
+    "mac_audit_object": {
+      "bytes": 78464,
+      "sha256": "061205d975f57ee08ddf8ef6477d845759a0b6815b656b5c9efd7f2633e93e96"
+    },
+    "complete_link_verified": false,
+    "compiler_sha256": "f948cf6dc9f74f8f5ddd086177c48a5d92e31729839f69270960577abbb5ba33",
+    "build_exit": 1,
+    "next_blocker": {
+      "site": "bsd/dev/arm64/sysctl.c:431",
+      "diagnostic": "call to undeclared function ml_task_get_disable_user_jop",
+      "cause": "ptrauth_calls enabled for arm64e but BCM2837 profile lacks HAS_APPLE_PAC"
+    },
+    "followup": {
+      "attempt": "reference005",
+      "compiler_sha256": "2e3abaa716beafbe026bc44e66230526cdaeb0b204c048b9ca37cfe152eccbb9",
+      "profile_upstream": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+      "scope": "nonexecuting comparison-only native-PAC configuration; original ordinary-arm64 target unchanged"
+    }
+  },
+  "scope": {
+    "installed_toolchain_modified": false,
+    "retained_sources_modified": false,
+    "comparison_kernel_executed": false,
+    "provider_conversion_resumed": false,
+    "xnu_boot_verified": false,
+    "darwin_userspace_verified": false
+  },
+  "static_storage": {
+    "supported": false,
+    "diagnostic": "cannot compile this static storage containing authenticated-null pointers yet",
+    "rejection_cases": 12,
+    "declaration_pointer_controls_passed": 2,
+    "raw_zero_static_gap_reproduced_before_fix": true
+  }
+}

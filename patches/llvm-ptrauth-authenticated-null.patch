@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# LLVM/Clang source: 58c46bae21181fb4240cf964461bea738d96d50e
+# Adds authenticated-null semantics and rejects unsupported static storage.
+
+--- a/clang/lib/Parse/ParseDecl.cpp
++++ b/clang/lib/Parse/ParseDecl.cpp
+@@ -3200,8 +3200,10 @@
+   T.consumeClose();
+   SourceLocation EndLoc = T.getCloseLocation();
+ 
+-  if (ArgExprs.empty() || ArgExprs.size() > 3) {
+-    Diag(KwLoc, diag::err_ptrauth_qualifier_bad_arg_count);
++  if (ArgExprs.empty() || ArgExprs.size() > 4) {
++    Diag(KwLoc, Actions.getDiagnostics().getCustomDiagID(
++        DiagnosticsEngine::Error,
++        "'__ptrauth' qualifier must take between 1 and 4 arguments"));
+     return;
+   }
+ 
+--- a/clang/lib/Sema/SemaType.cpp
++++ b/clang/lib/Sema/SemaType.cpp
+@@ -8659,8 +8659,33 @@
+ static void HandlePtrAuthQualifier(ASTContext &Ctx, QualType &T,
+                                    const ParsedAttr &Attr, Sema &S) {
+ 
+-  assert((Attr.getNumArgs() > 0 && Attr.getNumArgs() <= 3) &&
+-         "__ptrauth qualifier takes between 1 and 3 arguments");
++  assert((Attr.getNumArgs() > 0 && Attr.getNumArgs() <= 4) &&
++         "__ptrauth qualifier takes between 1 and 4 arguments");
++  // Route A's RELEASE comparison build needs the signed-null qualifier used
++  // by XNU credentials. Reject every other extension: accepting an option
++  // without its code generation would silently change the signing schema.
++  bool AuthenticatesNullValues = false;
++  if (Attr.getNumArgs() == 4) {
++    Expr *Options = Attr.getArgAsExpr(3)->IgnoreParenImpCasts();
++    auto *Literal = dyn_cast<StringLiteral>(Options);
++    if (!Literal || !Literal->isOrdinary() ||
++        Literal->getString() != "authenticates-null-values") {
++      S.Diag(Options->getExprLoc(), S.getDiagnostics().getCustomDiagID(
++          DiagnosticsEngine::Error,
++          "this toolchain requires the literal "
++          "'authenticates-null-values' as the fourth '__ptrauth' argument"));
++      Attr.setInvalid();
++      return;
++    }
++    if (!T->isPointerType()) {
++      S.Diag(Options->getExprLoc(), S.getDiagnostics().getCustomDiagID(
++          DiagnosticsEngine::Error,
++          "authenticated-null qualifier currently requires a pointer type"));
++      Attr.setInvalid();
++      return;
++    }
++    AuthenticatesNullValues = true;
++  }
+   Expr *KeyArg = Attr.getArgAsExpr(0);
+   Expr *IsAddressDiscriminatedArg =
+       Attr.getNumArgs() >= 2 ? Attr.getArgAsExpr(1) : nullptr;
+@@ -8710,7 +8735,7 @@
+   PointerAuthQualifier Qual = PointerAuthQualifier::Create(
+       Key, IsAddressDiscriminated, ExtraDiscriminator,
+       PointerAuthenticationMode::SignAndAuth, /*IsIsaPointer=*/false,
+-      /*AuthenticatesNullValues=*/false);
++      AuthenticatesNullValues);
+   T = S.Context.getPointerAuthType(T, Qual);
+ }
+ 
+--- a/clang/lib/AST/TypePrinter.cpp
++++ b/clang/lib/AST/TypePrinter.cpp
+@@ -2677,7 +2677,10 @@
+   OS << "__ptrauth(";
+   OS << getKey();
+   OS << "," << unsigned(isAddressDiscriminated()) << ","
+-     << getExtraDiscriminator() << ")";
++     << getExtraDiscriminator();
++  if (authenticatesNullValues())
++    OS << ",\"authenticates-null-values\"";
++  OS << ")";
+ }
+ 
+ std::string Qualifiers::getAsString() const {
+--- a/clang/lib/CodeGen/CGPointerAuth.cpp
++++ b/clang/lib/CodeGen/CGPointerAuth.cpp
+@@ -370,7 +370,9 @@
+     assert(Value->getType()->isIntegerTy());
+     Null = llvm::ConstantInt::get(IntPtrTy, 0);
+   }
+-  if (Value == Null)
++  bool CurSignsNull = CurAuthInfo && CurAuthInfo.authenticatesNullValues();
++  bool NewSignsNull = NewAuthInfo && NewAuthInfo.authenticatesNullValues();
++  if (Value == Null && !CurSignsNull && !NewSignsNull)
+     return Value;
+ 
+   // If both schemas sign the same way, we're done.
+@@ -385,12 +387,27 @@
+       return Value;
+   }
+ 
++  // A signed null and a raw null have different representations. Cross
++  // that boundary in two stages so the null test sees an authenticated raw
++  // value, never an attacker-supplied unauthenticated representation.
++  if (CurSignsNull && !NewSignsNull) {
++    llvm::Value *Raw = EmitPointerAuthAuth(CurAuthInfo, Value);
++    return emitPointerAuthResign(Raw, Type, CGPointerAuthInfo(), NewAuthInfo,
++                                 /*IsKnownNonNull=*/false);
++  }
++  if (!CurSignsNull && NewSignsNull) {
++    llvm::Value *Raw = emitPointerAuthResign(
++        Value, Type, CurAuthInfo, CGPointerAuthInfo(), IsKnownNonNull);
++    return EmitPointerAuthSign(NewAuthInfo, Raw);
++  }
++
+   llvm::BasicBlock *InitBB = Builder.GetInsertBlock();
+   llvm::BasicBlock *ResignBB = nullptr, *ContBB = nullptr;
+ 
+-  // Null pointers have to be mapped to null, and the ptrauth_resign
+-  // intrinsic doesn't do that.
+-  if (!IsKnownNonNull && !llvm::isKnownNonZero(Value, CGM.getDataLayout())) {
++  // Unsigned-null schemas preserve zero. Signed-null schemas must execute
++  // auth/sign/resign even for an all-zero representation.
++  if (!CurSignsNull && !IsKnownNonNull &&
++      !llvm::isKnownNonZero(Value, CGM.getDataLayout())) {
+     ContBB = createBasicBlock("resign.cont");
+     ResignBB = createBasicBlock("resign.nonnull");
+ 
+--- a/clang/lib/CodeGen/CGExprConstant.cpp
++++ b/clang/lib/CodeGen/CGExprConstant.cpp
+@@ -2259,6 +2259,12 @@
+   // If we're producing a pointer, this is easy.
+   auto destPtrTy = cast<llvm::PointerType>(destTy);
+   if (Value.isNullPointer()) {
++    // A raw zero is not the representation of an authenticated null. Force
++    // expression emission through the normal signed store path; static
++    // initializers that cannot represent it must be diagnosed, not zeroed.
++    if (PointerAuthQualifier Qual = DestType.getPointerAuth();
++        Qual && Qual.authenticatesNullValues())
++      return nullptr;
+     // FIXME: integer offsets from non-zero null pointers.
+     return CGM.getNullPointer(destPtrTy, DestType);
+   }
+--- a/clang/lib/CodeGen/CodeGenTypes.cpp
++++ b/clang/lib/CodeGen/CodeGenTypes.cpp
+@@ -873,6 +873,9 @@
+ }
+ 
+ bool CodeGenTypes::isZeroInitializable(QualType T) {
++  if (PointerAuthQualifier Qual = T.getPointerAuth();
++      Qual && Qual.authenticatesNullValues())
++    return false;
+   if (T->getAs<PointerType>() || T->isNullPtrType())
+     return Context.getTargetNullPointerValue(T) == 0;
+ 
+--- a/clang/include/clang/Basic/Attr.td
++++ b/clang/include/clang/Basic/Attr.td
+@@ -3836,7 +3836,8 @@
+   let Spellings = [CustomKeyword<"__ptrauth">];
+   let Args = [IntArgument<"Key">,
+               BoolArgument<"AddressDiscriminated", 1>,
+-              IntArgument<"ExtraDiscriminator", 1>];
++              IntArgument<"ExtraDiscriminator", 1>,
++              ExprArgument<"Options", 1>];
+   let Documentation = [PtrAuthDocs];
+ }
+ 
+--- /dev/null
++++ b/clang/lib/CodeGen/CGAuthenticatedNull.h
+@@ -0,0 +1,41 @@
++//===--- CGAuthenticatedNull.h - authenticated-null storage checks ---------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_CLANG_LIB_CODEGEN_CGAUTHENTICATEDNULL_H
++#define LLVM_CLANG_LIB_CODEGEN_CGAUTHENTICATEDNULL_H
++
++#include "clang/AST/ASTContext.h"
++#include "clang/AST/DeclCXX.h"
++
++namespace clang::CodeGen {
++
++// Static storage needs loader support for signed nulls. Until that is
++// implemented, reject definitions rather than silently emit a zero bit pattern.
++// Do not follow pointee types: a plain pointer to such an object is unaffected.
++inline bool containsAuthenticatedNullStorage(QualType T, ASTContext &Context) {
++  if (auto Auth = T.getPointerAuth())
++    if (Auth.authenticatesNullValues())
++      return true;
++  if (const auto *Array = Context.getAsArrayType(T))
++    return containsAuthenticatedNullStorage(Array->getElementType(), Context);
++  const auto *Record = T->getAsRecordDecl();
++  if (!Record || !Record->isCompleteDefinition())
++    return false;
++  for (const auto *Field : Record->fields())
++    if (containsAuthenticatedNullStorage(Field->getType(), Context))
++      return true;
++  if (const auto *CXXRecord = dyn_cast<CXXRecordDecl>(Record))
++    for (const auto &Base : CXXRecord->bases())
++      if (containsAuthenticatedNullStorage(Base.getType(), Context))
++        return true;
++  return false;
++}
++
++} // namespace clang::CodeGen
++
++#endif
+--- a/clang/lib/CodeGen/CGDecl.cpp
++++ b/clang/lib/CodeGen/CGDecl.cpp
+@@ -18,6 +18,7 @@
+ #include "CGOpenMPRuntime.h"
+ #include "CodeGenFunction.h"
+ #include "CodeGenModule.h"
++#include "CGAuthenticatedNull.h"
+ #include "CodeGenPGO.h"
+ #include "ConstantEmitter.h"
+ #include "EHScopeStack.h"
+@@ -287,7 +288,10 @@
+   // OpenCL variables in local address space and CUDA shared
+   // variables cannot have an initializer.
+   llvm::Constant *Init = nullptr;
+-  if (Ty.getAddressSpace() == LangAS::opencl_local ||
++  if (containsAuthenticatedNullStorage(Ty, getContext())) {
++    ErrorUnsupported(&D, "static storage containing authenticated-null pointers");
++    Init = llvm::PoisonValue::get(LTy);
++  } else if (Ty.getAddressSpace() == LangAS::opencl_local ||
+       D.hasAttr<CUDASharedAttr>() || D.hasAttr<LoaderUninitializedAttr>())
+     Init = llvm::UndefValue::get(LTy);
+   else
+--- a/clang/lib/CodeGen/CodeGenModule.cpp
++++ b/clang/lib/CodeGen/CodeGenModule.cpp
+@@ -11,6 +11,7 @@
+ //===----------------------------------------------------------------------===//
+ 
+ #include "CodeGenModule.h"
++#include "CGAuthenticatedNull.h"
+ #include "ABIInfo.h"
+ #include "CGBlocks.h"
+ #include "CGCUDARuntime.h"
+@@ -6463,6 +6464,10 @@
+   // OpenCL global variables of sampler type are translated to function calls,
+   // therefore no need to be translated.
+   QualType ASTTy = D->getType();
++  if (containsAuthenticatedNullStorage(ASTTy, getContext())) {
++    ErrorUnsupported(D, "static storage containing authenticated-null pointers");
++    return;
++  }
+   if (getLangOpts().OpenCL && ASTTy->isSamplerT())
+     return;
+ 
