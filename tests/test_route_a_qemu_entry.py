@@ -788,9 +788,10 @@ class SeedAndReportTests(unittest.TestCase):
                 with self.subTest(path=path), self.assertRaisesRegex(M.EntryError, "regular input"):
                     M.read_seed(path)
 
-    def run_report_fixture(self, root, *, snapshot=True, seed_file=True, adt="qemu-virt",
-                           mutate_seed=False, current_el=4, counter=62500000, partial=False,
-                           clock_mode="host-virtual", qemu_driver=None):
+    def run_report_fixture(self, root, *, snapshot=True, seed_file=True, adt=None,
+                           mutate_seed=False, current_el=4, counter=None, partial=False,
+                           clock_mode="host-virtual", qemu_driver=None, machine="virt", cpu=None,
+                           physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -806,11 +807,17 @@ class SeedAndReportTests(unittest.TestCase):
             (folder / name).write_bytes(data)
         args = SimpleNamespace(output=root / "out", kernel=folder / "kernel", loaded_image=folder / "image",
                                loader_report=folder / "loader.json", seed_file=folder / "seed.bin" if seed_file else None,
-                               adt=adt, cpu="cortex-a76", physical_base=0x50004000, boot_args_pa=0x52000000,
+                               machine=machine, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line="-v", timeout=10, debugger_snapshot=snapshot,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
         observed = []
+        actual_identity = M.identity
+        def file_identity(path):
+            result = actual_identity(path)
+            if observed and changed_source == Path(path).name:
+                result["sha256"] = "00" * 32
+            return result
         def fake_tool(_):
             path = folder / "tool"
             return str(path), {"invocation_path": str(path), "resolved_binary": M.identity(path), "version": "fixture"}
@@ -820,7 +827,11 @@ class SeedAndReportTests(unittest.TestCase):
         def fake_qemu(args, output, layout, symbols, image, strict, report):
             observed.append(True)
             report.update(qemu_kernel_entry_executed=True, qemu_early_cpu_entry_observed=True,
-                          exception={"CurrentEL": current_el, "CNTFRQ": counter})
+                          exception={"CurrentEL": current_el,
+                                     "CNTFRQ": counter if counter is not None else
+                                     (19200000 if machine == "tb371fc" else 62500000)})
+            if machine == "tb371fc" and boot_el is not None:
+                report["exception"]["BootEL"] = boot_el
             report["entry_observation"] = {
                 "before_branch": {"pc": layout["entry_pa"], "x0": layout["boot_args_pa"], "cpsr": 5},
                 "after_branch": {"pc": layout["entry_pa"] + 16, "x0": layout["boot_args_pa"], "cpsr": 5}}
@@ -835,12 +846,126 @@ class SeedAndReportTests(unittest.TestCase):
             if mutate_seed:
                 (folder / "seed.bin").write_bytes(b"x" * 256)
         with patch.object(M.loader, "CONFIG", folder / "config.json"), \
+                patch.object(M, "identity", side_effect=file_identity), \
                 patch.object(M, "select_tool", side_effect=fake_tool), \
                 patch.object(M.subprocess, "run", side_effect=fake_compile), \
                 patch.object(M, "run_qemu", side_effect=qemu_driver or fake_qemu):
             report = M.run(args)
         self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
         return report, observed
+
+    def test_tb371fc_defaults_bind_firmware_helpers_and_actual_board_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report, observed = self.run_report_fixture(Path(folder), machine="tb371fc")
+            self.assertEqual(observed, [True])
+            self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
+            self.assertTrue(report["tb371fc_primary_entry_verified"])
+            self.assertEqual(report["machine"], "tb371fc")
+            self.assertEqual(report["adt"]["kind"], "tb371fc")
+            self.assertEqual(report["adt"]["bytes"], 10264)
+            self.assertEqual(report["layout"]["physical_base"], "0x90004000")
+            self.assertEqual(report["layout"]["boot_args_pa"], "0x92000000")
+            self.assertEqual(report["layout"]["ram_base"], "0x80000000")
+            self.assertEqual((report["layout"]["modeled_cpus"], report["layout"]["boot_cpus"]), (8, 1))
+            self.assertEqual((report["exception"]["BootEL"], report["exception"]["CurrentEL"],
+                              report["exception"]["CNTFRQ"]), ("0x8", "0x4", 19200000))
+            for name in ("route_a_qemu_platform.py", "route_a_tb371fc_boot.py", "route_a_tb371fc_nvram.py"):
+                self.assertIn(M.identity(ROOT / "scripts" / name), report["inputs"])
+            self.assertIn(str(ROOT / "scripts/route_a_tb371fc_entry/entry.S"), report["compile"][0]["argv"])
+            self.assertIn("-DBOOT_ARGS_PA=2449473536", report["compile"][0]["argv"])
+            for flag in ("smp_boot_verified", "native_kernel_console_verified"):
+                self.assertFalse(report["layout"][flag])
+            for flag in ("board_adt_verified", "tb371fc_kernel_qualified", "os_boot_verified"):
+                self.assertFalse(report[flag])
+
+    def test_machine_conflicts_are_rejected_before_compilation_and_qemu(self):
+        for changes in ({"machine": "other"}, {"machine": "tb371fc", "cpu": "cortex-a76"},
+                        {"machine": "tb371fc", "adt": "qemu-virt"}, {"adt": "tb371fc"},
+                        {"machine": "tb371fc", "physical_base": 0x50004000},
+                        {"machine": "tb371fc", "boot_args_pa": 0x52000000},
+                        {"machine": "tb371fc", "physical_base": 0x87004000},
+                        {"cpu": "max,pauth=on"}):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as folder:
+                report, observed = self.run_report_fixture(Path(folder), **changes)
+                self.assertEqual(observed, [])
+                self.assertEqual(report["status"], "failed")
+                self.assertNotIn("compile", report)
+                self.assertNotIn("qemu", report)
+                self.assertFalse(report["tb371fc_primary_entry_verified"])
+
+    def test_tb371fc_firmware_el_and_frequency_remain_required(self):
+        for changes in ({"boot_el": None}, {"boot_el": 4}, {"current_el": 8}, {"counter": 62500000}):
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as folder:
+                report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", **changes)
+                self.assertEqual(report["status"], "failed")
+                self.assertFalse(report["tb371fc_primary_entry_verified"])
+                self.assertFalse(report["qemu_debugger_snapshot_verified"])
+                self.assertFalse(report["debugger_snapshot"]["verified"])
+
+    def test_tb371fc_helper_changes_revoke_all_qualified_observations(self):
+        for name in ("route_a_qemu_platform.py", "route_a_tb371fc_boot.py", "route_a_tb371fc_nvram.py"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", changed_source=name)
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["input_recheck"]["changed_paths"], [str(ROOT / "scripts" / name)])
+                for flag in ("qemu_kernel_entry_executed", "qemu_early_cpu_entry_observed",
+                             "qemu_debugger_snapshot_verified", "tb371fc_primary_entry_verified"):
+                    self.assertFalse(report[flag])
+
+    def test_automatic_virt_defaults_preserve_explicit_legacy_firmware_inputs(self):
+        records = []
+        for changes in ({}, {"adt": "qemu-virt", "cpu": "cortex-a76", "physical_base": 0x50004000,
+                             "boot_args_pa": 0x52000000}):
+            with tempfile.TemporaryDirectory() as folder:
+                report, _ = self.run_report_fixture(Path(folder), **changes)
+                self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
+                self.assertFalse(report["tb371fc_primary_entry_verified"])
+                records.append({Path(item["path"]).name: (item["size"], item["sha256"])
+                                for item in report["generated_inputs"]})
+        self.assertEqual(records[0], records[1])
+
+    def test_tb371fc_launch_uses_fixed_cpus_sources_and_loader_addresses(self):
+        # The real argv/teardown path runs against authored process and GDB
+        # facades. It does not execute or qualify a real guest.
+        actual_driver = M.run_qemu
+        with tempfile.TemporaryDirectory() as folder:
+            peer, launched = SnapshotRemote(), []
+            class Process:
+                pid, returncode = 1234, None
+                def poll(self): return self.returncode
+                def terminate(self): self.returncode = 0
+                def wait(self, timeout): return self.returncode
+            def launch(argv, **_):
+                launched.append(list(argv))
+                serial = Path(argv[argv.index("-serial") + 1].removeprefix("file:"))
+                serial.write_text("ENTRY-PROBE: BootEL=0x8\nENTRY-PROBE: CurrentEL=0x4\n"
+                                  "ENTRY-PROBE: CNTFRQ=0x124f800\n")
+                return Process()
+            def remote(connection, deadline, *_):
+                peer.deadline = deadline
+                return peer
+            connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
+            with patch.object(M.subprocess, "Popen", side_effect=launch), \
+                    patch.object(M.socket, "socket", return_value=connection), \
+                    patch.object(M, "Remote", side_effect=remote), \
+                    patch.object(M, "observe_entry", return_value={"fixture": True}):
+                report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", adt="tb371fc",
+                                                    clock_mode="instruction-1ns", qemu_driver=actual_driver)
+            self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
+            self.assertEqual(len(launched), 1)
+            argv = launched[0]
+            self.assertEqual(argv, report["qemu"]["argv"])
+            self.assertEqual(argv[argv.index("-M") + 1], "tb371fc,kernel-load-base=0x80000000")
+            self.assertEqual(argv[argv.index("-smp") + 1], "8")
+            self.assertEqual(argv[argv.index("-m") + 1], "512")
+            self.assertNotIn("-cpu", argv)
+            self.assertEqual(argv[argv.index("-icount") + 1], "shift=0,align=off,sleep=on")
+            loaders = [argv[index + 1] for index, arg in enumerate(argv) if arg == "-device"]
+            self.assertEqual(len(loaders), 2)
+            self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
+            self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
+            self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
+            self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
 
     def test_seed_is_a_protected_input_and_snapshot_addresses_are_exact_strings(self):
         with tempfile.TemporaryDirectory() as folder:

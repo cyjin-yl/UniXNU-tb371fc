@@ -25,9 +25,9 @@
 | 候选的有限编码核对 | 扫描 3 个区域、2,220,163 个候选 4 字节字；分类器识别的非 HINT PAuth 为 0，精确 POE2 TCHANGE 为 0；180 个 `XPACLRI` HINT | [独立记录](docs/evidence/route-a-kernel-candidate-audit-20261124.json)；不证明可达性，也不覆盖全部 ISA 或外部 archives |
 | 平台组件与真实 kernel callback | 固定 `ArmDTPlatform`、`ArmCpu` 实际编译，真实 `cpu.c` callback 接线对象完成独立链接；21,942,456 字节新候选，强／弱未定义均为 0 | [平台结果](docs/ROUTE_A_PLATFORM_RESULT.md)；完整 provider 闭包、运行时匹配与设备 entry 继续单独验收 |
 | 真实候选的 DarwinBoot 主机装载 | 原 C parser／复制代码通过；10 段、23,035,904 字节映像逐字节一致；102,103 条 local pointer 记录全部核验，`boot_args` ABI 一致 | [实际结果与前两次失败](docs/ROUTE_A_LOADER_CONTRACT.md)；固定虚拟地址合同，未执行 UEFI 分配、MMU 交接或设备内核入口 |
-| 真实 CoreCrypto/PACGA 启动路径 | 正例完成 POST、真实 PRNG/消费者、PACGA 密钥初始化和 kmem crypto 初始化；损坏 POST HMAC 的负例进入真实失败 panic | [实际运行](docs/ROUTE_A_CORECRYPTO.md)；QEMU virt / XNU 12377，随后停在缺少 Image4 interface，尚未启动 Darwin 用户态 |
+| 真实 CoreCrypto/PACGA 启动路径 | virt 与 TB371FC 主核正例均完成 POST、真实 PRNG/五组消费者、PACGA 密钥和 kmem crypto 初始化；TB371FC 损坏 POST HMAC 的负例进入真实失败 panic | [共享 profile 实测](docs/ROUTE_A_TB371FC_QEMU.md)；XNU 12377，正例随后停在缺少 Image4 interface，尚未启动 Darwin 用户态 |
 | 普通 ARM64 fileset 原生输入 | 真实对象重链接生成 split v2 / format 6；103,102 个普通指针与上游读取器一致，426,839 条记录通过原地及分段移动 | [实际结果](docs/ROUTE_A_FILESET_NATIVE.md)；未封印的预链接输入，Image4/AMFI 与 OS 启动尚待完成 |
-| 独立 QEMU 入口、快照与计时诊断 | 实际入口单步、run004 完整有限 panic 快照；相同 guest 输入的 run005 首异常为 Data Abort，快照因原窗口与长度限制保留 `partial`／失败 | [五次实际尝试](docs/ROUTE_A_QEMU_ENTRY.md)；标准 `virt`／Cortex-A76、合成 ADT；新故障依赖、完整 MMU／slide、TB371FC 实机和 OS boot 继续独立验收 |
+| 独立 QEMU 入口、快照与计时诊断 | 通用入口与 CoreCrypto 共用 virt／TB371FC profile；原固定候选在两种机器均实际单步进入 early CPU，随后同一 Data Abort；历史 run004／run005 快照保持原结果 | [入口与实际尝试](docs/ROUTE_A_QEMU_ENTRY.md)；TB371FC 只启动 A55 CPU0，8 modeled／1 boot；完整 MMU／slide、驱动、SMP、实机和 OS boot 继续独立验收 |
 | 首轮编译失败保留 | 716 个目标文件后因 fileset panic 的无条件 PAuth builtin 退出；旧目录和日志保留 | [历史失败证据](docs/evidence/route-a-first-kernel-failure-20261124.json)；第二轮已越过该阻塞 |
 | 主机工具实际验收 | 普通 ARM64 样本链接、MIG 接口生成、LZFSE 往返 **3/3 组通过** | 自写样本；完整 XNU、SDK 和定制 Clang 资格单独验证 |
 | 真实 dyld 局部 TPRO 路径 | 4 个分支均匹配；2 个条件区域闭合，2 个仍有调用／异常／间接转移缺口 | 固定原始 dyld；全部 236 处与早期运行时路径仍未证明 |
@@ -35,7 +35,7 @@
 | fileset 修复轮次的主机回归 | **210 项通过，0 跳过**，包含 9 项提取真实 pager C 的测试 | 该轮 fileset、构建修复与 CPU 约定检查；[历史 CI](https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/45221437252)，后续新增检查以对应报告为准 |
 | 独立汇编器复核 | 54/54 原始编码，45/45 替换编码 | 编码与基础 `armv8-a` 输出核对 |
 
-普通 arm64 通用候选已经完成源码编译与链接。TB371FC 板级 profile、完整 provider/archive 依赖、全部 ISA、27 共享缓存和 Darwin 进程启动仍在集成。macOS 27 当前只有目标配置记录，没有对应用户空间实测。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
+普通 arm64 通用候选已经完成源码编译与链接。TB371FC QEMU 的主核启动 profile 已接入两个真实 XNU 探针，并完成五条实际路径及 98 项定向回归；这不等于完整硬件迁移。XNU GENI 控制台、SMP、驱动运行、Image4 与完整 provider/archive 依赖、全部 ISA、27 共享缓存和 Darwin 进程启动仍需集成与验收，见[迁移审计](docs/ROUTE_A_TB371FC_QEMU.md)。macOS 27 当前只有目标配置记录，没有对应用户空间实测。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
 
 ## 继续开发的入口
 
@@ -56,7 +56,8 @@
 | [通用内核编译／链接结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md) | 第二轮成功候选、实际 helper 代码、有限编码核对和剩余资格 |
 | [平台组件与 callback 链接](docs/ROUTE_A_PLATFORM_RESULT.md) | 固定 provider 编译、真实 callback C 对象与独立内核候选 |
 | [DarwinBoot 加载与启动参数](docs/ROUTE_A_LOADER_CONTRACT.md) | 生产 parser／复制代码、真实候选装载合同、入口 trampoline 与 boot_args ABI |
-| [独立 QEMU 入口、快照与计时诊断](docs/ROUTE_A_QEMU_ENTRY.md) | 入口单步、完整／不完整快照、固定计时模型对照与五次实际尝试 |
+| [独立 QEMU 入口、快照与计时诊断](docs/ROUTE_A_QEMU_ENTRY.md) | 共享 virt／TB371FC 入口、历史有限快照、固定计时模型与真实运行证据 |
+| [TB371FC 主核启动与迁移审计](docs/ROUTE_A_TB371FC_QEMU.md) | 通用／CoreCrypto 两入口、真实正负对照、全部执行工具分类与未完成驱动范围 |
 | [首个编译阻塞与 CPU 修复](docs/ROUTE_A_FILESET_PTRAUTH.md) | fileset panic 能力分支、实际返回地址 codegen 与生产 CPU 约定 |
 | [内核 TPRO 能力发布核对](docs/ROUTE_A_TPRO_KERNEL_PUBLICATION.md) | apple 向量、task security_config、commpage 与最终配置边界 |
 | [输入提取方法](docs/ROUTE_A_EXTRACTION.md) | 官方镜像定位、分段读取与 APFS type 4 支持 |

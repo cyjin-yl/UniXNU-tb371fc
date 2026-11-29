@@ -25,6 +25,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_corecrypto as build
 import probe_route_a_qemu_entry as entry
+import route_a_qemu_platform as platforms
 import route_a_tb371fc_boot as tb371fc
 from arm64_lowering import macho, pacga
 from route_a_pacga_probe import run as execution
@@ -39,22 +40,10 @@ CORE_REGISTERS = {**{f"x{i}": (i, 8) for i in range(31)},
 
 
 def runtime_platform(machine):
-    require(machine in ("virt", "tb371fc"), "unsupported QEMU machine")
-    if machine == "tb371fc":
-        return {"machine": machine, "sources": tb371fc.SOURCES,
-                "ram_base": tb371fc.RAM_BASE, "ram_size": tb371fc.RAM_SIZE,
-                "stub_base": tb371fc.STUB_BASE, "stub_limit": tb371fc.STUB_LIMIT,
-                "physical_base": tb371fc.KERNEL_PA, "boot_args_pa": tb371fc.BOOT_ARGS_PA,
-                "counter_frequency": tb371fc.COUNTER_FREQUENCY,
-                "modeled_cpus": tb371fc.MODELED_CPUS, "boot_cpus": tb371fc.BOOT_CPUS,
-                "qemu_args": ["-M", tb371fc.MACHINE, "-smp", "8"]}
-    return {"machine": machine, "sources": entry.SOURCES,
-            "ram_base": entry.RAM_BASE, "ram_size": entry.RAM_SIZE,
-            "stub_base": entry.STUB_BASE, "stub_limit": entry.STUB_LIMIT,
-            "physical_base": 0x50004000, "boot_args_pa": 0x52000000,
-            "counter_frequency": 62500000, "modeled_cpus": 1, "boot_cpus": 1,
-            "qemu_args": ["-M", "virt,virtualization=off,secure=off,gic-version=3",
-                          "-cpu", "cortex-a76", "-smp", "1"]}
+    try:
+        return platforms.select(machine)
+    except ValueError as error:
+        raise build.BuildError(str(error)) from error
 
 
 def value(number):
@@ -488,7 +477,7 @@ def prepare(args, out, journal, report):
         defined["pacga"] = pacga_bootstrap_targets(strict, kernel, defined["cells"].values())
         defined["cells"]["_route_a_pacga_ready"] = defined["pacga"]["ready"]
     seed, seed_record = entry.read_seed(args.seed_file); journal.protect(args.seed_file)
-    adt = tb371fc.make_adt(seed) if platform["machine"] == "tb371fc" else entry.make_adt("cortex-a76", seed)
+    adt = platforms.make_adt(platform, seed)
     boot, layout = entry.make_boot_args(
         contract, platform["physical_base"], platform["boot_args_pa"], adt, "-v serial=3 debug=0x14e",
         ram_base=platform["ram_base"], ram_size=platform["ram_size"], stub_limit=platform["stub_limit"])
@@ -681,8 +670,8 @@ def launch(args, out, journal, report, prepared):
     require(report["exception"].get("CurrentEL") == 4
             and report["exception"].get("CNTFRQ") == platform["counter_frequency"],
             "actual fixture EL/counter differs")
-    if platform["machine"] == "tb371fc":
-        require(report["exception"].get("BootEL") == 8, "TB371FC EL2 firmware entry was not observed")
+    if platform["boot_el"] is not None:
+        require(report["exception"].get("BootEL") == platform["boot_el"], "TB371FC EL2 firmware entry was not observed")
         report["tb371fc_primary_entry_verified"] = True
 
 
@@ -699,7 +688,7 @@ def run(args):
         for path in (Path(__file__), Path(build.__file__), Path(entry.__file__), Path(entry.loader.__file__),
                      Path(entry.loader.platform_link.__file__), Path(entry.loader.platform_link.toolchain.__file__),
                      Path(pacga.__file__), Path(macho.__file__), Path(execution.__file__), Path(tb371fc.__file__),
-                     Path(tb371fc.nvram.__file__),
+                     Path(tb371fc.nvram.__file__), Path(platforms.__file__),
                      build.ROOT / pacga.HEADER,
                      build.ROOT / pacga.PATCH,
                      entry.loader.CONFIG, entry.SOURCES / "sources.json", Path(sys.executable).resolve()):
@@ -735,7 +724,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("build-report", "seed-file", "output"): parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--mode", choices=MODES, default="positive")
-    parser.add_argument("--machine", choices=("virt", "tb371fc"), default="virt")
+    parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
     parser.add_argument("--timeout", type=float, default=50)
     for name, default in (("clang", "clang"), ("linker", "ld.lld"), ("objcopy", "llvm-objcopy"), ("qemu", "qemu-system-aarch64")):
         parser.add_argument("--" + name, default=default)
