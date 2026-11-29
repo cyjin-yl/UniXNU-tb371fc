@@ -692,7 +692,7 @@ def run(args):
         for path in (Path(__file__), Path(build.__file__), Path(entry.__file__), Path(entry.loader.__file__),
                      Path(entry.loader.platform_link.__file__), Path(entry.loader.platform_link.toolchain.__file__),
                      Path(pacga.__file__), Path(macho.__file__), Path(execution.__file__), Path(tb371fc.__file__),
-                     Path(tb371fc.nvram.__file__), Path(platforms.__file__),
+                     Path(tb371fc.nvram.__file__), Path(entry.nvram.__file__), Path(platforms.__file__),
                      build.ROOT / pacga.HEADER,
                      build.ROOT / pacga.PATCH,
                      entry.loader.CONFIG, entry.SOURCES / "sources.json", Path(sys.executable).resolve()):
