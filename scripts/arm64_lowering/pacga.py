@@ -7,7 +7,7 @@ numeric value of signatures made under another key/algorithm.
 """
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 import hashlib
 import json
 import os
@@ -208,3 +208,52 @@ def exclusive_analysis(insns, proven, tables):
                for pc, reason, target in sorted(
                    escaped, key=lambda item: (item[0], item[1], -1 if item[2] is None else item[2]))]
     return dict(pacga=hazards, escapes=escapes)
+
+
+def exclusive_edit_admission(insns, proven, tables, edits, *, selected="reject"):
+    """Qualify actual edits, without demanding closure for an unchanged state.
+
+    ``edits`` contains (VA, original word, replacement word). Each pair is
+    independently checked against the production lowering's exact encoding and
+    memory/branch effects. A live RET/callback is not evidence of a changed
+    monitor when every edit preserves those effects. It remains a real escape
+    in the report; no target is assumed, and no CLREX is inserted.
+
+    An introduced PACGA SVC still requires the existing conservative local
+    reservation check, including every unsupported escape. This result covers
+    this owner's edits only: it does not qualify an unexamined callee's edits or
+    prove that a separately rewritten owner cannot inherit a live monitor.
+    """
+    from .instructions import monitor_effect
+    policy(selected)
+    effects, exceptions, seen = Counter(), [], set()
+    digest = hashlib.sha256()
+    for pc, word, replacement in edits:
+        require(type(pc) is int and pc >= 0 and not pc & 3 and pc in proven,
+                "monitor edit is outside proven aligned code")
+        require(pc not in seen, "duplicate monitor edit address")
+        seen.add(pc)
+        effect = monitor_effect(word, replacement, plain_pointers=True,
+                                pacga_policy=selected)
+        effects[effect] += 1
+        digest.update(json.dumps([pc, word, replacement, effect],
+                                 separators=(",", ":")).encode() + b"\n")
+        if effect == "introduced_exception_return":
+            exceptions.append(pc)
+    reservation = (exclusive_analysis(insns, proven, tables) if selected == ABI
+                   else dict(pacga=set(), escapes=[]))
+    blocked = []
+    if exceptions:
+        blocked.extend(reservation["escapes"])
+        blocked.extend(dict(va=hex(pc), reason="PACGA spans a live load-exclusive reservation")
+                       for pc in exceptions if pc in reservation["pacga"])
+    return dict(schema="route-a-exclusive-edit-admission-v1",
+                scope="this-owner-instruction-delta-under-plain-pointer-ABI",
+                admitted=not blocked, checked_edits=len(seen),
+                checked_edit_sha256=digest.hexdigest(), effect_counts=dict(effects),
+                introduced_exception_addresses=[hex(pc) for pc in exceptions],
+                equivalent_monitor_effects=not exceptions,
+                live_state_escapes=reservation["escapes"], blocked=blocked,
+                monitor_or_event_reset_assumed=False,
+                computed_target_closure_claimed=False,
+                inter_owner_entry_state_proven=False)

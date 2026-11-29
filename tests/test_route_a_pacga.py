@@ -402,11 +402,22 @@ class PacgaTests(unittest.TestCase):
                 # PACGA is only in the callee: source at BL must still refuse.
                 ((0xC85FFC20, 0x94000004, 0xC802FC20, 0xD65F03C0,
                   0xD503201F, 0x9AC23020, 0xD65F03C0), "exclusive-state escape"),
-                ((0xC85FFC20, 0xD65F03C0), "exclusive-state escape"),
             ):
                 with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                     rewrite_userland(signed_fixture(words), plain_pointers=True,
                                      pacga_policy=pacga.ABI, pacga_kernel=kernel)
+            # A plain live RET has no proposed edit, so no new exception or
+            # memory access can alter its monitor. Preserve the live-state
+            # diagnostic instead of demanding an unrelated callgraph proof.
+            live = signed_fixture((0xC85FFC20, 0xD65F03C0))
+            output, report = rewrite_userland(live, plain_pointers=True,
+                                             pacga_policy=pacga.ABI, pacga_kernel=kernel)
+            self.assertEqual(output[0x400:0x408], live[0x400:0x408])
+            effect = report["code_proof"]["exclusive_edit_admission"]
+            self.assertTrue(effect["admitted"] and effect["equivalent_monitor_effects"])
+            self.assertEqual(effect["checked_edits"], 0)
+            self.assertIn("return with live reservation", effect["live_state_escapes"][0]["reason"])
+            self.assertFalse(effect["monitor_or_event_reset_assumed"])
 
     def test_actual_cache_driver_and_admission_bind_policy_runtime_and_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:

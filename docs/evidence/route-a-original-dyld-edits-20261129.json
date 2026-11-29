@@ -1,0 +1,256 @@
+{
+  "schema": "route-a-original-dyld-edit-evidence-v1",
+  "qualification": "strict-conversion-and-code-pages-verified",
+  "guest_executed": false,
+  "complete_userspace": false,
+  "target_isa_audited": false,
+  "owner_trust_bundle_installed": false,
+  "inputs_before": {
+    "/work/ipados27/original/24A446__iPad17,3/usr/lib/dyld": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+    "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/native003/kernel.fileset-input.macho": "228e7745ae7ac48db2f0184db5353e7d1a9ec3edf72e457fba76bceecb2a63c5",
+    "/work/ipados27/trust-inputs/043-68950-668.dmg.aea.trustcache": "dc3642e0b44bcb3912126b19770cffcf07b9fb40f7196df32d54bb54acc0550a",
+    "/work/ipados27/trust-inputs/043-69086-713.dmg.aea.trustcache": "34d6186ffd6278b66ac06c9b86961ba3dd195bd120ce2b8278c0f89d48eda7db",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/arm64_lowering/instructions.py": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/arm64_lowering/pacga.py": "4d69d91a0eb1ab6090f4e5eac94dd22bc9aeffbafc137f9e2d73c0b4f8e2cdd9",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_zeta/rewrite-zeta-userland.py": "8d560dab33ce750cf0d5a39e48302663a92ecfa0f99a2a89f37c5f538a79aabc",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_zeta/zeta_userland_code.py": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_zeta/zeta_userland_pauth.py": "f211c11a256e6b43a904ec51446a5d89cb193a202d07d4bcb74b48bf143710a2",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_zeta/zeta_llvm_oracle.py": "2badc18640ffc333cba353646d8689c50e6d0164b030746149d70b607ff93185",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/arm64_lowering/macho.py": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/arm64_lowering/pipeline.py": "130a4014552774c082fa3514cf297f8396b5084c8f0820ab7b94bf606bc950ce"
+  },
+  "inputs_unchanged": true,
+  "runtime_native_is_previous_qualified_pin": true,
+  "output": {
+    "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+    "output_bytes": 1447088,
+    "edits": 5385,
+    "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+    "rewrite_report_sha256": "02d1f525902cd202fb8834c11356c84463f958493db958d1f1c93b8b467241ca"
+  },
+  "monitor_admission": {
+    "schema": "route-a-exclusive-edit-admission-v1",
+    "scope": "this-owner-instruction-delta-under-plain-pointer-ABI",
+    "admitted": true,
+    "checked_edits": 5385,
+    "checked_edit_sha256": "c06522bd87b761e27a8d072220613089668f996ca0036de2925079f5112c702d",
+    "effect_counts": {
+      "same_branch_and_monitor_effect": 2437,
+      "same_no_memory_or_monitor_operation": 2948
+    },
+    "introduced_exception_addresses": [],
+    "equivalent_monitor_effects": true,
+    "live_state_escapes": [
+      {
+        "va": "0xcd4c",
+        "reason": "unsupported exclusive-state escape: return with live reservation"
+      }
+    ],
+    "blocked": [],
+    "monitor_or_event_reset_assumed": false,
+    "computed_target_closure_claimed": false,
+    "inter_owner_entry_state_proven": false
+  },
+  "retained_isa_requirements": [
+    {
+      "feature": "FEAT_S1POE2",
+      "instruction_count": 236,
+      "mnemonic_counts": {
+        "tchangeb": 120,
+        "tchangef": 116
+      },
+      "instructions_unchanged": true,
+      "native_on_a77": false,
+      "runtime_dispatch_verified": false
+    }
+  ],
+  "getpid_live_sequence_unchanged": true,
+  "getpid_live_sequence_hex": "2a7d5f884a000035207d1f88c0035fd6",
+  "actual_input_negative": {
+    "mutation": "in-memory CBNZ at 0xcd44 replaced by PACGA 0x9ac23020",
+    "original_input_written": false,
+    "error": "PACGA ABI rejects PACGA spans a live load-exclusive reservation at 0xcd44",
+    "rejected": true
+  },
+  "runtime_binding": {
+    "schema": "route-a-pacga-runtime-v1",
+    "abi": "qarma5-svc-v1",
+    "kernel": {
+      "bytes": 22864112,
+      "sha256": "228e7745ae7ac48db2f0184db5353e7d1a9ec3edf72e457fba76bceecb2a63c5"
+    },
+    "implementation": {
+      "contract": {
+        "abi": "qarma5-svc-v1",
+        "algorithm": "QARMA-64-5/Arm-S-box",
+        "input_bits": [
+          64,
+          64
+        ],
+        "key_bits": 128,
+        "result_mask": "0xffffffff00000000",
+        "register_31": {
+          "destination": "discard",
+          "source": "zero",
+          "modifier": "sp"
+        },
+        "svc_mask": "0xfff0001f",
+        "svc_word": "0xd4100001",
+        "key_scope": "one random kernel boot key shared by tasks and threads",
+        "key_source": "read_random after provider POST and register_and_init_prng",
+        "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+        "exception_return": {
+          "marker": "arm_saved_state64.reserved",
+          "entry_reset": "every SPILL_REGISTERS",
+          "consume": "once on final AArch64 EL0t return",
+          "x18": "restore completed saved value",
+          "arm_kernel_protect": false
+        },
+        "pointer_authentication_preserved": false,
+        "apple_signature_values_preserved": false,
+        "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+        "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+      },
+      "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+      "sources": {
+        "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+        "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+        "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+      },
+      "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+    },
+    "runtime_boot_verified": false
+  },
+  "raw_receipts": [
+    {
+      "path": "exclusive-edit-dyld001/report.json",
+      "bytes": 42536,
+      "sha256": "aa17bbb17054895d838b1bb5b00688e6648aa27b87ba3a4975127328ca72a7eb"
+    },
+    {
+      "path": "exclusive-edit-delivery001/original-dyld003/report.json",
+      "bytes": 40595,
+      "sha256": "bfe5cd0c945280663815d290e296d47c0a75d071f8f56781727852a3068ec7a9"
+    },
+    {
+      "path": "exclusive-edit-delivery001/exclusive-edit-tests001/report.json",
+      "bytes": 787,
+      "sha256": "1f70d5c6e1e871cef4bdab788bd9d71155402c984447986e9e0a77032b3afbe9"
+    },
+    {
+      "path": "exclusive-edit-delivery001/exclusive-edit-tests001/test_route_a_exclusive_edits.py.stderr",
+      "bytes": 2834,
+      "sha256": "03f95cc7b3a143991a301ad0a9d88832dc25e2fcaa62336e5b1eed4c6d9cd329"
+    },
+    {
+      "path": "exclusive-edit-delivery001/exclusive-edit-tests001/test_route_a_pacga.py.stderr",
+      "bytes": 5475,
+      "sha256": "5854e15e7f14243e1c8d7d5620169d1d743dcfa1f393b9837916e88714b5d840"
+    },
+    {
+      "path": "exclusive-edit-delivery001/exclusive-edit-tests002/report.json",
+      "bytes": 3178,
+      "sha256": "f8c813acd5f40a97e7a6f2a8442adab1143bef059627df755118fe7708c9219a"
+    }
+  ],
+  "tests": {
+    "new_exclusive_edit_tests": {
+      "count": 15,
+      "passed": true
+    },
+    "initial_pacga_run": {
+      "count": 24,
+      "passed": 23,
+      "failed": 1,
+      "failure": "old expected rejection of unchanged LDAXR; RET; raw failed receipt preserved"
+    },
+    "corrected_expectation": {
+      "count": 1,
+      "passed": true,
+      "source_sha256": "9a34857dbc1c47f7079519124cc93f62bd68f88ab4c6934812ae0b75564da020"
+    },
+    "instruction_tests": {
+      "count": 10,
+      "passed": true
+    },
+    "pipeline_tests": {
+      "count": 13,
+      "passed": true
+    },
+    "followup": {
+      "schema": "route-a-exclusive-edit-followup-tests-v1",
+      "status": "passed",
+      "initial_test_receipt": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/exclusive-edit-tests001/report.json",
+      "initial_test_receipt_sha256": "1f70d5c6e1e871cef4bdab788bd9d71155402c984447986e9e0a77032b3afbe9",
+      "commands": [
+        {
+          "label": "corrected-plain-live-ret-expectation",
+          "argv": [
+            "/work/route-a-venv/bin/python3",
+            "-B",
+            "-m",
+            "unittest",
+            "test_route_a_pacga.PacgaTests.test_standalone_pipeline_requires_runtime_and_preserves_equal_width_signature"
+          ],
+          "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/tests",
+          "returncode": 0,
+          "seconds": 18.56666040996788,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "06e514f0aaca2195def37a23faf50b2546a36dc9b10c83ee5ee5d58de9fb477b"
+        },
+        {
+          "label": "original-instruction-gates",
+          "argv": [
+            "/work/route-a-venv/bin/python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_route_a_instructions.py"
+          ],
+          "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo",
+          "returncode": 0,
+          "seconds": 0.5343133690184914,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "74c79e7e0709501019852d7103a16bf6348c7c7fd4847f2776f66b966f9dcbe9"
+        },
+        {
+          "label": "original-pipeline-gates",
+          "argv": [
+            "/work/route-a-venv/bin/python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_route_a_pipeline.py"
+          ],
+          "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo",
+          "returncode": 0,
+          "seconds": 1.2615212309756316,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "287c16668d9069168bebaa6ec3a637a8576418edb1e6c4b73002944e3949d8c1"
+        }
+      ],
+      "guest_executed": false,
+      "inputs": {
+        "scripts/arm64_lowering/instructions.py": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+        "scripts/arm64_lowering/pacga.py": "4d69d91a0eb1ab6090f4e5eac94dd22bc9aeffbafc137f9e2d73c0b4f8e2cdd9",
+        "scripts/route_a_zeta/rewrite-zeta-userland.py": "8d560dab33ce750cf0d5a39e48302663a92ecfa0f99a2a89f37c5f538a79aabc",
+        "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "525456d4675b010c09e331f20b05a44987917c40e6dbb48b0d0322b8f0a7df0d",
+        "tests/test_route_a_pacga.py": "9a34857dbc1c47f7079519124cc93f62bd68f88ab4c6934812ae0b75564da020",
+        "tests/test_route_a_exclusive_edits.py": "d1a723b45df9e8cdba4146ddef2b0084e6a83c4cd245cf27270be4035691b1e6",
+        "tests/test_route_a_instructions.py": "cb44eb120882c2fdddb4d6eb53689cf45bd4da8ab9151b759d666f396421057d",
+        "tests/test_route_a_pipeline.py": "1cde8f4d2d97cf95ce05fb458e1d9cfae4469b6e3f49dfcdf6ee3961c6bc2cfa"
+      },
+      "inputs_unchanged": true,
+      "seconds": 20.36500844900729
+    }
+  }
+}

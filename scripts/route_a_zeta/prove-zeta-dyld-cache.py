@@ -137,14 +137,7 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
         insns, data, va_to_off, strong, weak, starts, pointers, ordered, coverage, gaps=True,
         guard_entries=guard_entries, section_ends={s['addr'] + s['size'] for s in sections})
     selected = STATE.get("pacga_policy", "reject")
-    reservation = (pacga.exclusive_analysis(insns, proven, tables) if selected == pacga.ABI
-                   else dict(pacga=set(), escapes=[]))
-    hazards = reservation["pacga"]
     edits, unproven, unlowerable, kept, kept_data = [], [], [], Counter(), []
-    for escape in reservation["escapes"]:
-        offset = va_to_off(int(escape["va"], 16), 4)
-        word = int.from_bytes(data[offset:offset + 4], "little")
-        unlowerable.append(dict(escape, word=hex(word)))
     for section in sections:
         words = np.frombuffer(data, dtype='<u4', count=section['size'] // 4, offset=section['offset'])
         for index in pac_candidates(words):
@@ -152,8 +145,6 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
             word = int(words[index])
             if address in proven:
                 try:
-                    if address in hazards and pacga.is_pacga(word):
-                        raise ValueError("PACGA spans a live load-exclusive reservation")
                     lowered = pauth.lower(word, pacga_policy=selected)
                 except ValueError as error:
                     unlowerable.append(dict(va=hex(address), word=hex(word), reason=str(error)))
@@ -171,7 +162,14 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
                 kept_data.append((address, section['offset'] + 4 * int(index), word))
             else:
                 unproven.append((address, word))
+    admission = pacga.exclusive_edit_admission(
+        insns, proven, tables, ((e[0], e[2], e[3]) for e in edits), selected=selected)
+    for block in admission['blocked']:
+        offset = va_to_off(int(block['va'], 16), 4)
+        word = int.from_bytes(data[offset:offset + 4], 'little')
+        unlowerable.append(dict(block, word=hex(word)))
     return dict(edits=edits, unproven=unproven, unlowerable=unlowerable, kept=dict(kept), kept_data=kept_data,
+                exclusive_edit_admission=admission,
                 table_dispatches=sorted({table['dispatch'] for table in tables}),
                 reached=sorted(coverage.reached), file=file_index, proven_instructions=len(proven),
                 tables=len(tables), roots=roots, anomalies=dict(Counter(a['kind'] for a in anomalies)))
