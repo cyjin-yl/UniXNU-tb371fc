@@ -1577,8 +1577,14 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 58515,
-      "sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d"
+      "bytes": 59226,
+      "sha256": "427dbcb0544b47c95a1564051573e463261ce189c62807ab3c05be748a02dd23",
+      "local_revision": {
+        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+        "previous_bytes": 58515,
+        "previous_sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d",
+        "reason": "Combine native GIC command selection with board firmware memory-map payloads."
+      }
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1853,8 +1859,14 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 69356,
-      "sha256": "c8cb0f063235ca85f6264d5cdf038ac2c377d7a518c549d3be619072524cc22d"
+      "bytes": 71822,
+      "sha256": "6cf909518c4ef04159da35d50187897db52ed3060317fa3de6e4c6006aba694b",
+      "local_revision": {
+        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+        "previous_bytes": 69356,
+        "previous_sha256": "c8cb0f063235ca85f6264d5cdf038ac2c377d7a518c549d3be619072524cc22d",
+        "reason": "Cover board payload mutation, reservations and ordered loader arguments."
+      }
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",
@@ -1865,8 +1877,14 @@
     {
       "path": "docs/ROUTE_A_QEMU_USERSPACE.md",
       "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 12355,
-      "sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e"
+      "bytes": 15154,
+      "sha256": "b51a2e3159c64cef64eca1447dd38b9befcd4e8439306166929334917cafcb4a",
+      "local_revision": {
+        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+        "previous_bytes": 12355,
+        "previous_sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e",
+        "reason": "Document the public TB371FC fileset invocation and host-only verification scope."
+      }
     },
     {
       "path": "docs/evidence/route-a-qemu-userspace-20261129.json",

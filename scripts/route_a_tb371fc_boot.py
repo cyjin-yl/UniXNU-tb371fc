@@ -23,7 +23,7 @@ MODELED_CPUS, BOOT_CPUS = 8, 1
 MACHINE = "tb371fc,kernel-load-base=0x80000000"
 
 
-def make_adt(seed, *, native_gicv3=False):
+def make_adt(seed, *, native_gicv3=False, memory_map=()):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     XNU's current serial driver has no GENI implementation. Consequently no
@@ -44,7 +44,7 @@ def make_adt(seed, *, native_gicv3=False):
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
                         *nvram.empty_nvram_proxy()],
-             [node("memory-map"), node("manifest-properties")]),
+             [node("memory-map", memory_map), node("manifest-properties")]),
         node("cpus", children=[node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", b"arm,cortex-a55\0"),

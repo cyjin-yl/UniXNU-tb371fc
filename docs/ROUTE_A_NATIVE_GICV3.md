@@ -74,7 +74,7 @@ python3 scripts/probe_route_a_qemu_entry.py \
   --qemu /absolute/path/to/qemu-system-aarch64 --timeout 55
 ```
 
-该示例要求输入已由对应生产 loader 验证。fileset adapter 属于独立集成；接入时应向 `platforms.select(..., native_gicv3=...)` 和最终 `entry.run()` 的 namespace 同时透传该布尔开关，并调用共享 command-line helper。RAMDisk、trust cache 与已有 fileset 装载合同继续由其对应 pipeline 验证。
+该示例要求输入已由对应生产 loader 验证。公开 fileset adapter 也接受 `--machine tb371fc --native-gicv3`，同时透传共享平台选择、有效 command line 和 RAMDisk／TrustCache 的 ADT memory-map；完整命令见[用户态与 fileset 入口](ROUTE_A_QEMU_USERSPACE.md#public-fileset-entry-on-tb371fc)。内核本身仍须包含已验证的 GIC／PAN 构建选择，运行开关不替代编译或 provider 验证。
 
 ## 验证与实际运行边界
 

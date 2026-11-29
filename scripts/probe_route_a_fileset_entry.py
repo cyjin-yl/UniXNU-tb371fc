@@ -13,8 +13,10 @@ import struct
 import sys
 import time
 
+import route_a_qemu_platform as platforms
 
-def main():
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
@@ -22,14 +24,42 @@ def main():
     parser.add_argument("--observe-vm-finalize", action="store_true")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--trust-cache", type=Path)
-    parser.add_argument("--cpu", default="cortex-a76")
+    parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--native-gicv3", action="store_true")
+    parser.add_argument("--cpu", choices=platforms.VIRT_CPUS,
+                        help="virt only; default cortex-a76; TB371FC fixes its CPUs")
+    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
+                        default="instruction-1ns")
     parser.add_argument("--timeout", type=float, default=55)
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--linker", default="ld.lld")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def runtime_options(args, contract):
+    """Select the fileset geometry without changing the original virt layout."""
+    import probe_route_a_qemu_entry as entry
+
+    profile = platforms.select(args.machine, cpu=args.cpu,
+                               native_gicv3=args.native_gicv3)
+    if profile["fixed_layout"]:
+        physical, boot_args = platforms.boot_addresses(profile, contract["memory_span"])
+    else:
+        physical = (profile["physical_base"] & -entry.BLOCK) + (
+            contract["virtual_base"] & (entry.BLOCK - 1))
+        boot_args = (physical + contract["memory_span"] + entry.BLOCK - 1) & -entry.BLOCK
+    return dict(machine=profile["machine"], native_gicv3=profile["native_gicv3"],
+                cpu=profile["cpu"] if profile["machine"] == "virt" else None,
+                physical_base=physical, boot_args_pa=boot_args, adt=profile["adt_kind"],
+                clock_mode=args.clock_mode,
+                command_line=platforms.boot_command_line(profile, args.command_line))
+
+
+def main():
+    args = parse_args()
     scripts = Path(__file__).resolve().parent
     sys.path.insert(0, str(scripts))
     import probe_route_a_qemu_entry as entry
@@ -284,21 +314,16 @@ def main():
     entry.STRING_LIMIT = 1024  # Fixed bound including the complete synchronous-exception register format.
     entry.observe_debugger = observe_lifecycle
     strict, _ = collection(candidate.read_bytes())
-    base = strict["metadata"]["load_contract"]["virtual_base"]
-    span = strict["metadata"]["load_contract"]["memory_span"]
-    physical = 0x50000000 + (base & (entry.BLOCK - 1))
-    boot_args = (physical + span + entry.BLOCK - 1) & -entry.BLOCK
+    runtime = runtime_options(args, strict["metadata"]["load_contract"])
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
-        physical_base=physical, boot_args_pa=boot_args,
-        cpu=args.cpu, timeout=args.timeout, adt="qemu-virt",
-        seed_file=args.seed_file, command_line=args.command_line, debugger_snapshot=True,
+        timeout=args.timeout, seed_file=args.seed_file, debugger_snapshot=True,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache,
-        clock_mode="instruction-1ns", clang=args.clang, linker=args.linker,
-        objcopy=args.objcopy, qemu=args.qemu)
+        clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
+        **runtime)
     report = entry.run(invocation)
     report["schema"] = "route-a-fileset-runtime-v1"
-    report["scope"] = "ordinary MH_FILESET execution in QEMU virt with synthetic firmware inputs"
+    report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
     report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,
         unchanged=hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before)
     report["adapter_inputs"] = protected_adapters

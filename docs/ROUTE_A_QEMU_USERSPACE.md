@@ -228,3 +228,55 @@ non-PPL backend. No SEP placeholder or PPL/TXM backend was introduced. This
 result establishes the bounded owned-init boot chain with real syscalls and
 one completed heartbeat interval; it does not establish full Apple userspace,
 production security configuration or physical-device readiness.
+
+## Public fileset entry on TB371FC
+
+The fileset adapter now accepts the same platform selection as the ordinary
+entry probe. Its default remains `virt`, Cortex-A76 and `instruction-1ns`,
+with the original size-derived kernel/boot-args layout. Explicit TB371FC
+selection uses the fixed board kernel placement and computes boot_args after
+the complete collection. The board keeps eight modeled CPUs and one boot CPU;
+an explicit `--cpu` is rejected.
+
+```sh
+python3 scripts/probe_route_a_fileset_entry.py \
+  --machine tb371fc --native-gicv3 \
+  --kernel /absolute/path/to/kernelcache.plain.macho \
+  --loaded-image /absolute/path/to/kernel.load.bin \
+  --loader-report /absolute/path/to/loader-report.json \
+  --seed-file /absolute/path/to/random-seed.bin \
+  --ramdisk /absolute/path/to/owned-apfs-root.raw \
+  --trust-cache /absolute/path/to/owner-engineering-cache.bin \
+  --command-line '-v serial=3 debug=0x14e rd=md0' \
+  --clock-mode instruction-1ns \
+  --qemu /absolute/path/to/tb371fc-qemu-system-aarch64 \
+  --output /absolute/path/to/new-board-fileset-probe --timeout 55
+```
+
+The selected collection must already contain its native GIC and checked PAN
+build choices and pass the production C loader. Runtime selection does not
+recompile the kernel or replace PAN, provider, trust-cache or AMFI behavior.
+The shared helper supplies exactly one `armcpu-skip-gic=1`; a conflicting
+setting is rejected before execution.
+
+Both explicit firmware files are pinned as inputs. Their ordered, 16 KiB
+aligned reservations are encoded in the selected ADT memory-map and passed to
+QEMU's loader devices. The existing checks still reject payloads without a
+matching synthetic ADT, overlapping/out-of-range reservations, incomplete
+RAMDisk pages, and inputs changed during observation. With neither payload
+supplied, the legacy and native board ADTs retain their exact previous bytes.
+
+Focused host tests compare the default virt ADT and boot-args bytes with the
+pre-integration baseline, decode the board descriptors independently, exercise
+the real command-construction path with fake process/GDB peers, and confirm
+that changed payload bytes invalidate the report. These tests execute no
+native guest. The earlier boot040 userspace result above remains bound to its
+own virt input and observer; this public adapter change makes no additional
+runtime or userspace qualification.
+
+This integration combines the published fileset/PAN work at
+`6c10a26ebf09581c0da2bd37b5807ed7266f0b90` with native GIC support at
+`83f0e7ec408fc8f7889bbfd637805ded9460c9b0`. The source manifest updates only
+the three changed local-derived entries and retains their previous PR39
+identities. The original upstream source and license records are unchanged.
+The focused four-module host suite passes 111 tests with no skips.

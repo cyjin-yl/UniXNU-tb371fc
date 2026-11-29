@@ -851,7 +851,7 @@ class SeedAndReportTests(unittest.TestCase):
                            mutate_seed=False, current_el=4, counter=None, partial=False,
                            clock_mode="host-virtual", qemu_driver=None, machine="virt", cpu=None,
                            physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None,
-                           payloads=False, mutate_payload=False):
+                           payloads=False, mutate_payload=False, native_gicv3=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -867,7 +867,8 @@ class SeedAndReportTests(unittest.TestCase):
             (folder / name).write_bytes(data)
         args = SimpleNamespace(output=root / "out", kernel=folder / "kernel", loaded_image=folder / "image",
                                loader_report=folder / "loader.json", seed_file=folder / "seed.bin" if seed_file else None,
-                               machine=machine, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
+                               machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu,
+                               physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line="-v", timeout=10, debugger_snapshot=snapshot,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
@@ -921,15 +922,39 @@ class SeedAndReportTests(unittest.TestCase):
         return report, observed
 
     def test_firmware_payloads_are_pinned_and_changes_invalidate_execution(self):
-        for changed in (False, True):
-            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
-                report, observed = self.run_report_fixture(root, payloads=True, mutate_payload=changed)
-                self.assertEqual(observed, [True])
-                self.assertEqual([p["name"] for p in report["layout"]["firmware_payloads"]], ["TrustCache", "RAMDisk"])
-                self.assertTrue(any(x["path"] == str(root / "inputs/owned-cache.bin") for x in report["inputs"]))
-                self.assertEqual(report["qemu_kernel_entry_executed"], not changed)
-                self.assertEqual(report["input_recheck"]["unchanged"], not changed)
+        for machine, native in (("virt", False), ("tb371fc", False), ("tb371fc", True)):
+            for changed in (False, True):
+                with self.subTest(machine=machine, native=native, changed=changed), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    report, observed = self.run_report_fixture(root, machine=machine, native_gicv3=native,
+                                                               payloads=True, mutate_payload=changed)
+                    self.assertEqual(observed, [True])
+                    self.assertEqual([p["name"] for p in report["layout"]["firmware_payloads"]], ["TrustCache", "RAMDisk"])
+                    self.assertTrue(any(x["path"] == str(root / "inputs/owned-cache.bin") for x in report["inputs"]))
+                    self.assertEqual(report["qemu_kernel_entry_executed"], not changed)
+                    self.assertEqual(report["input_recheck"]["unchanged"], not changed)
+                    boot = (root / "out/boot-args.bin").read_bytes()
+                    tree_size, = struct.unpack_from("<I", boot, 0x68)
+                    tree, consumed = parse_adt(boot[0x1000:0x1000 + tree_size])
+                    self.assertEqual(consumed, tree_size)
+                    chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
+                    memory_map = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")
+                    first = 0x92004000 if machine == "tb371fc" else 0x52004000
+                    self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["TrustCache"]),
+                                     (first, len(b"opaque kernel-validated input")))
+                    self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["RAMDisk"]),
+                                     (first + 0x4000, 4096))
+                    command_line = boot[0x6c:].split(b"\0", 1)[0]
+                    self.assertEqual(command_line, b"-v armcpu-skip-gic=1" if native else b"-v")
+
+    def test_board_payloads_require_the_selected_synthetic_adt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report, observed = self.run_report_fixture(Path(folder), machine="tb371fc",
+                payloads=True, seed_file=False, adt="none")
+            self.assertEqual(observed, [])
+            self.assertEqual(report["status"], "failed")
+            self.assertIn("selected machine's synthetic ADT", report["error"])
+            self.assertNotIn("compile", report)
 
     def test_tb371fc_defaults_bind_firmware_helpers_and_actual_board_layout(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1005,44 +1030,49 @@ class SeedAndReportTests(unittest.TestCase):
         # The real argv/teardown path runs against authored process and GDB
         # facades. It does not execute or qualify a real guest.
         actual_driver = M.run_qemu
-        with tempfile.TemporaryDirectory() as folder:
-            peer, launched = SnapshotRemote(), []
-            class Process:
-                pid, returncode = 1234, None
-                def poll(self): return self.returncode
-                def terminate(self): self.returncode = 0
-                def wait(self, timeout): return self.returncode
-            def launch(argv, **_):
-                launched.append(list(argv))
-                serial = Path(argv[argv.index("-serial") + 1].removeprefix("file:"))
-                serial.write_text("ENTRY-PROBE: BootEL=0x8\nENTRY-PROBE: CurrentEL=0x4\n"
-                                  "ENTRY-PROBE: CNTFRQ=0x124f800\n")
-                return Process()
-            def remote(connection, deadline, *_):
-                peer.deadline = deadline
-                return peer
-            connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
-            with patch.object(M.subprocess, "Popen", side_effect=launch), \
-                    patch.object(M.socket, "socket", return_value=connection), \
-                    patch.object(M, "Remote", side_effect=remote), \
-                    patch.object(M, "observe_entry", return_value={"fixture": True}):
-                report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", adt="tb371fc",
-                                                    clock_mode="instruction-1ns", qemu_driver=actual_driver)
-            self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
-            self.assertEqual(len(launched), 1)
-            argv = launched[0]
-            self.assertEqual(argv, report["qemu"]["argv"])
-            self.assertEqual(argv[argv.index("-M") + 1], "tb371fc,kernel-load-base=0x80000000")
-            self.assertEqual(argv[argv.index("-smp") + 1], "8")
-            self.assertEqual(argv[argv.index("-m") + 1], "512")
-            self.assertNotIn("-cpu", argv)
-            self.assertEqual(argv[argv.index("-icount") + 1], "shift=0,align=off,sleep=on")
-            loaders = [argv[index + 1] for index, arg in enumerate(argv) if arg == "-device"]
-            self.assertEqual(len(loaders), 2)
-            self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
-            self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
-            self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
-            self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
+        for payloads in (False, True):
+            with self.subTest(payloads=payloads), tempfile.TemporaryDirectory() as folder:
+                peer, launched = SnapshotRemote(), []
+                class Process:
+                    pid, returncode = 1234, None
+                    def poll(self): return self.returncode
+                    def terminate(self): self.returncode = 0
+                    def wait(self, timeout): return self.returncode
+                def launch(argv, **_):
+                    launched.append(list(argv))
+                    serial = Path(argv[argv.index("-serial") + 1].removeprefix("file:"))
+                    serial.write_text("ENTRY-PROBE: BootEL=0x8\nENTRY-PROBE: CurrentEL=0x4\n"
+                                      "ENTRY-PROBE: CNTFRQ=0x124f800\n")
+                    return Process()
+                def remote(connection, deadline, *_):
+                    peer.deadline = deadline
+                    return peer
+                connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
+                with patch.object(M.subprocess, "Popen", side_effect=launch), \
+                        patch.object(M.socket, "socket", return_value=connection), \
+                        patch.object(M, "Remote", side_effect=remote), \
+                        patch.object(M, "observe_entry", return_value={"fixture": True}):
+                    report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", adt="tb371fc",
+                                                        clock_mode="instruction-1ns", qemu_driver=actual_driver,
+                                                        native_gicv3=payloads, payloads=payloads)
+                self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
+                self.assertEqual(len(launched), 1)
+                argv = launched[0]
+                self.assertEqual(argv, report["qemu"]["argv"])
+                self.assertEqual(argv[argv.index("-M") + 1], "tb371fc,kernel-load-base=0x80000000")
+                self.assertEqual(argv[argv.index("-smp") + 1], "8")
+                self.assertEqual(argv[argv.index("-m") + 1], "512")
+                self.assertNotIn("-cpu", argv)
+                self.assertEqual(argv[argv.index("-icount") + 1], "shift=0,align=off,sleep=on")
+                loaders = [argv[index + 1] for index, arg in enumerate(argv) if arg == "-device"]
+                self.assertEqual(len(loaders), 4 if payloads else 2)
+                self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
+                self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
+                if payloads:
+                    self.assertTrue(loaders[2].endswith(",addr=0x92004000,force-raw=on"))
+                    self.assertTrue(loaders[3].endswith(",addr=0x92008000,force-raw=on"))
+                self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
+                self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
 
     def test_seed_is_a_protected_input_and_snapshot_addresses_are_exact_strings(self):
         with tempfile.TemporaryDirectory() as folder:

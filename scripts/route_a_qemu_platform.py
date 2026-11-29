@@ -63,13 +63,13 @@ def select(machine, *, cpu=None, native_gicv3=False):
                           "-cpu", cpu, "-smp", "1"]}
 
 
-def make_adt(profile, seed):
+def make_adt(profile, seed, *, memory_map=()):
     native_gicv3 = _native_gicv3(profile["machine"], profile.get("native_gicv3", False))
     if profile["machine"] == "tb371fc":
         import route_a_tb371fc_boot as board
-        return board.make_adt(seed, native_gicv3=native_gicv3)
+        return board.make_adt(seed, native_gicv3=native_gicv3, memory_map=memory_map)
     import probe_route_a_qemu_entry as entry
-    return entry.make_adt(profile["cpu"], seed)
+    return entry.make_adt(profile["cpu"], seed, memory_map=memory_map)
 
 
 def boot_command_line(profile, command_line):

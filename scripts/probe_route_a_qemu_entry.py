@@ -696,7 +696,8 @@ def exception_summary(trace, serial, strict, image, layout):
 
 
 def run_qemu(args, output, layout, symbols, image, strict, report):
-    platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None))
+    platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
+                                native_gicv3=getattr(args, "native_gicv3", False))
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = INSTRUCTION_CLOCK if clock_mode == "instruction-1ns" else None
@@ -839,7 +840,8 @@ def run(args):
             supplied = getattr(args, option, None)
             if supplied is None:
                 continue
-            require(adt_kind == "qemu-virt", "firmware payloads require --adt qemu-virt")
+            require(adt_kind == platform["adt_kind"],
+                    "firmware payloads require the selected machine's synthetic ADT")
             supplied = regular(supplied)
             require(0 < supplied.stat().st_size <= platform["ram_size"],
                     "firmware payload is empty or larger than fixture RAM")
@@ -854,7 +856,7 @@ def run(args):
         if adt_kind == "qemu-virt":
             adt = make_adt(platform["cpu"], seed, memory_map=memory_map)
         else:
-            adt = platforms.make_adt(platform, seed) if adt_kind != "none" else b""
+            adt = platforms.make_adt(platform, seed, memory_map=memory_map) if adt_kind != "none" else b""
         if seed:
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
