@@ -1,0 +1,958 @@
+{
+  "schema": "route-a-shared-board-profile-audit-v1",
+  "scope": "Shared firmware profiles for two real-XNU diagnostic entrypoints; primary-CPU observations, not complete OS or hardware migration",
+  "source_base_commit": "aabbc4a006b191b1ac196bbda1f7e92e798dce63",
+  "kernel_baseline": "Source-built XNU 12377.121.6 ordinary ARM64 candidates; distinct from the 24A446 XNU 13432.2.10 arm64e restore target",
+  "runtime_source_files": {
+    "configs/route-a-loader-probe.json": {
+      "sha256": "fd029b04c8953d825dea1a9e5fb878b169a38fcbe163d0def7678eac939b84e1",
+      "size": 5527
+    },
+    "patches/route-a-pacga-svc-12377.patch": {
+      "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+      "size": 7054
+    },
+    "scripts/arm64_lowering/macho.py": {
+      "sha256": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+      "size": 20193
+    },
+    "scripts/arm64_lowering/pacga.py": {
+      "sha256": "27a00e7ae4435c5c3787b9a0e0b1deeb266df627864a8d861f0315965c854f09",
+      "size": 9350
+    },
+    "scripts/arm64_lowering/runtime/pacga_qarma5.h": {
+      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+      "size": 5982
+    },
+    "scripts/build_route_a_corecrypto.py": {
+      "sha256": "b51c75ae3cf8401b6bc5cdc6c562a1546456fb1e3014ab337504cc92c6c0befc",
+      "size": 95767
+    },
+    "scripts/link_route_a_platform.py": {
+      "sha256": "13a22e44c1e4e2e7a9ce6118e62fe0ddd0dd82ceeb5384fc04b2461d65fa5f9b",
+      "size": 68253
+    },
+    "scripts/prepare_route_a_toolchain.py": {
+      "sha256": "9680894acc78dbbdf2e990860a3f4506742ae5f4e945d9fc84a606618ddde275",
+      "size": 36843
+    },
+    "scripts/probe_route_a_corecrypto.py": {
+      "sha256": "597b752edc25badb77a5bb0d587318915e09c0e6318ba1bb0d0bc22221e9aec1",
+      "size": 42133
+    },
+    "scripts/probe_route_a_loader.py": {
+      "sha256": "9957a85ecb92fbe962b22a01e36a34422d65b443002d50fe9ff672d236a74fb9",
+      "size": 46424
+    },
+    "scripts/probe_route_a_qemu_entry.py": {
+      "sha256": "5deb0e43f3fe8863f853e47613ebaf339f76fe021f27b22f1d47191faded553d",
+      "size": 54431
+    },
+    "scripts/route_a_pacga_probe/run.py": {
+      "sha256": "20848591b62d63274a7bfd09014e9c7f3be001d6bd067385668b825f2fc953ad",
+      "size": 21536
+    },
+    "scripts/route_a_qemu_entry/LICENSE": {
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "size": 2673
+    },
+    "scripts/route_a_qemu_entry/entry.S": {
+      "sha256": "52df20763edfda536344e4b31869fcde666ffbd6552865d2d8b2089cbc42de78",
+      "size": 1537
+    },
+    "scripts/route_a_qemu_entry/link.ld": {
+      "sha256": "76b9b4ec804ec01c78751fbfc6c008a27cbd648769757a8635a9c4a34a866f68",
+      "size": 186
+    },
+    "scripts/route_a_qemu_entry/sources.json": {
+      "sha256": "bf525f3903ad6d7fb7d50fe02416a409c8ce083ed3f86257023f50b19a6125e9",
+      "size": 912
+    },
+    "scripts/route_a_qemu_platform.py": {
+      "sha256": "245668024cefbd035a9723e9cc818504d44b039f9412c7bb37a4b4760d96c15d",
+      "size": 2918
+    },
+    "scripts/route_a_tb371fc_boot.py": {
+      "sha256": "40eadc52486a4f317ecf5ce4c6ccf9bbc14e057c2ef813067d1ff66421789929",
+      "size": 3002
+    },
+    "scripts/route_a_tb371fc_entry/LICENSE": {
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "size": 2673
+    },
+    "scripts/route_a_tb371fc_entry/entry.S": {
+      "sha256": "9f53547891e2f820c07310796051fc8fcaaf62ee5baf14b128d0e0c1dcd40228",
+      "size": 5101
+    },
+    "scripts/route_a_tb371fc_entry/link.ld": {
+      "sha256": "d316442b0627ffe45f698dd94ade3b9b527d1899fc7e707279a418cac0c2f5d4",
+      "size": 343
+    },
+    "scripts/route_a_tb371fc_entry/sources.json": {
+      "sha256": "8cca4977cf87e67e45e1ced83cca0c47c995da14fe1eb9d830b85d1683d496a2",
+      "size": 1563
+    },
+    "scripts/route_a_tb371fc_nvram.py": {
+      "sha256": "e3ab0199575eced8609d9771a91281c5e8db6010aae81f0ad43e20f38a3eb485",
+      "size": 1898
+    }
+  },
+  "test_source": {
+    "bytes": 64188,
+    "sha256": "10b21ad8a99acffaf3413bf8db37544626fd091242735b1e77c338dcf8404eba"
+  },
+  "tools": {
+    "tb371fc": {
+      "clang": {
+        "binary": {
+          "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+          "size": 155202456
+        },
+        "version": "clang version 24.0.0git (/work/route-a-continue-20261123/toolchain-work/llvm-project/clang 58c46bae21181fb4240cf964461bea738d96d50e)"
+      },
+      "linker": {
+        "binary": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096
+        },
+        "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+      },
+      "objcopy": {
+        "binary": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000
+        },
+        "version": "llvm-objcopy, compatible with GNU objcopy"
+      },
+      "qemu": {
+        "binary": {
+          "sha256": "a50b7c93a47f860eb3b311bbdbf095df40404f10bf1bfaef52a93db5ec8f4120",
+          "size": 67456520
+        },
+        "version": "QEMU emulator version 11.1.3"
+      }
+    },
+    "virt": {
+      "clang": {
+        "binary": {
+          "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+          "size": 155202456
+        },
+        "version": "clang version 24.0.0git (/work/route-a-continue-20261123/toolchain-work/llvm-project/clang 58c46bae21181fb4240cf964461bea738d96d50e)"
+      },
+      "linker": {
+        "binary": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096
+        },
+        "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+      },
+      "objcopy": {
+        "binary": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000
+        },
+        "version": "llvm-objcopy, compatible with GNU objcopy"
+      },
+      "qemu": {
+        "binary": {
+          "sha256": "2e7fe3008a900980493a85e606036793fd162153edac0228477579988c53e1f5",
+          "size": 34073536
+        },
+        "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+      }
+    }
+  },
+  "private_qemu_libraries": {
+    "libgcrypt.so.20": {
+      "bytes": 1689752,
+      "sha256": "c3d1cec07ff0d9f4c3abb67d5d828d4cfcda57c87837f0398efdafe3e01bd92c"
+    },
+    "libgpg-error.so.0": {
+      "bytes": 170056,
+      "sha256": "0f791efb82fb4a48f2704bd2bebc509e97d91aeec6102f7148a9dadca1cb7594"
+    }
+  },
+  "tests": {
+    "total": 98,
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Targeted firmware-profile, entry observation and owned-process cleanup regression; not a complete kernel build or OS boot",
+    "groups": {
+      "tb371fc_boot": {
+        "failed": 0,
+        "log_bytes": 2204,
+        "log_sha256": "640d30617c4ca165c1d333e260036b6f1a3e742fa3da24cc0878f78c16d347ab",
+        "passed": 13,
+        "skipped": 0
+      },
+      "tb371fc_nvram": {
+        "failed": 0,
+        "log_bytes": 648,
+        "log_sha256": "bd2cf10ac40f2d3d94a57e3a03bfe19a08cb7e7133f64a5cc333fa8ecc0b765b",
+        "passed": 4,
+        "skipped": 0
+      },
+      "qemu_entry": {
+        "failed": 0,
+        "log_bytes": 11502,
+        "log_sha256": "988caf9d0256db04046d40a60390a3dffd784bc6f88214c8d99224b9c185033d",
+        "passed": 72,
+        "skipped": 0
+      },
+      "corecrypto_probe": {
+        "failed": 0,
+        "log_bytes": 1550,
+        "log_sha256": "a08be8e38c33cffe9974d06d00bdf61c0bdb95f11b17ec859a3cae0e26959474",
+        "passed": 9,
+        "skipped": 0
+      }
+    }
+  },
+  "runs": {
+    "cc-tb-neg": {
+      "raw_report": {
+        "bytes": 51728,
+        "sha256": "a4969b3777de97f7dfd62f1cb90efdce36862413285b3b7a9e8babccffa9fe81"
+      },
+      "runtime_directory": "audit-runtime001/cc-tb-neg",
+      "status": "negative_post_rejection_observed",
+      "started_at_utc": "2026-11-29T03:00:16.596868+00:00",
+      "finished_at_utc": "2026-11-29T03:00:25.910047+00:00",
+      "machine": "tb371fc",
+      "tool_profile": "tb371fc",
+      "kernel": {
+        "sha256": "0091e1cb9d7b0a0332367c893221ba0f8ceb81a26dc8102062583766c7bf716e",
+        "size": 22276112
+      },
+      "flags": {
+        "consumer_vectors_verified": false,
+        "negative_post_rejection_verified": true,
+        "os_boot_verified": false,
+        "pacga_bootstrap_selected": true,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": true,
+        "pacga_svc_roundtrip_verified": false,
+        "post_consumer_return_verified": false,
+        "real_consumer_return_verified": false,
+        "runtime_post_verified": false,
+        "runtime_provider_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "userland_execution_observed": false
+      },
+      "entry": {
+        "after_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x9052405c",
+          "x0": "0x92000000"
+        },
+        "before_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x90522488",
+          "x0": "0x92000000"
+        },
+        "instruction_bytes": "f5060014"
+      },
+      "observed_firmware": {
+        "BootEL": 8,
+        "CNTFRQ": 19200000,
+        "CurrentEL": 4
+      },
+      "layout": {
+        "boot_args_pa": 2449473536,
+        "boot_cpus": 1,
+        "bootstrap_prefix_start": 2415919104,
+        "conservative_bootstrap_mapped_end": 2682257408,
+        "counter_frequency": 19200000,
+        "device_tree_pa": 2449477632,
+        "device_tree_va": "0xfffffff009001000",
+        "entry_pa": 2421302408,
+        "machine": "tb371fc",
+        "memory_size": 268419072,
+        "modeled_cpus": 8,
+        "native_kernel_console_verified": false,
+        "physical_base": 2415935488,
+        "ram_base": 2147483648,
+        "ram_size": 536870912,
+        "smp_boot_verified": false,
+        "synthetic_fixture": true,
+        "top_of_kernel_data": 2449489920,
+        "virtual_slide": 0
+      },
+      "generated_inputs": {
+        "boot-args.bin": {
+          "sha256": "4fa1b8fbc723eba07a8cd377e597b4713a311f511dddf75de4543ecdc8039837",
+          "size": 16384
+        },
+        "entry.bin": {
+          "sha256": "9adf86570000ea5264c5ce2a25b9c2c2ae3676c51c5c54085a8a321585c0a25e",
+          "size": 6476
+        },
+        "synthetic-qemu.adt": {
+          "sha256": "5166e7fb8ae364337fd78f3e62b003699ffc6e2e618ee8d5e8886320b28af5a6",
+          "size": 10264
+        }
+      },
+      "bound_source_file_count": 20,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 36,
+        "unchanged": true
+      },
+      "qemu": {
+        "boot_cpus": 1,
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 72124,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.578938,
+        "exit_before_termination": null,
+        "machine": "tb371fc",
+        "modeled_cpus": 8,
+        "network_devices": [],
+        "pid": 72124,
+        "pid_absent_after_run": true,
+        "reaped": true,
+        "storage_devices": []
+      },
+      "exception": {
+        "exception_observed": false
+      },
+      "post_return_w0": "0xfffff7e6",
+      "post_return_signed": -2074,
+      "negative_state_at_post_return": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_state_at_panic": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_mutation": {
+        "instructions_changed": false,
+        "kernel_offset": "0x19b91a",
+        "kind": "stored-post-hmac-one-bit",
+        "loaded_offset": "0x19b91a",
+        "xor": 1
+      },
+      "panic_format": "\"FIPS Kernel POST Failed (%d)!\" @%s:%d",
+      "panic_message": "panic",
+      "panic_caller": "0xfffffff007b4e3d0",
+      "event_labels": [
+        "actual POST return",
+        "actual POST rejection panic"
+      ]
+    },
+    "cc-tb-pos": {
+      "raw_report": {
+        "bytes": 71757,
+        "sha256": "8970e847400a0369c9b95e8d9251f8df2a07a3d18d6e3adc46c00f21a86b660b"
+      },
+      "runtime_directory": "audit-runtime001/cc-tb-pos",
+      "status": "provider_and_consumer_observed",
+      "started_at_utc": "2026-11-29T03:00:05.394032+00:00",
+      "finished_at_utc": "2026-11-29T03:00:15.046994+00:00",
+      "machine": "tb371fc",
+      "tool_profile": "tb371fc",
+      "kernel": {
+        "sha256": "386c2954304098122200f11ff94031951d929d96b2cf2c93793caf1874d121cb",
+        "size": 22276112
+      },
+      "flags": {
+        "consumer_vectors_verified": true,
+        "negative_post_rejection_verified": false,
+        "os_boot_verified": false,
+        "pacga_bootstrap_selected": true,
+        "pacga_key_initialization_verified": true,
+        "pacga_negative_post_unpublished_verified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "post_consumer_return_verified": true,
+        "real_consumer_return_verified": true,
+        "runtime_post_verified": true,
+        "runtime_provider_verified": true,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "userland_execution_observed": false
+      },
+      "entry": {
+        "after_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x9052405c",
+          "x0": "0x92000000"
+        },
+        "before_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x90522488",
+          "x0": "0x92000000"
+        },
+        "instruction_bytes": "f5060014"
+      },
+      "observed_firmware": {
+        "BootEL": 8,
+        "CNTFRQ": 19200000,
+        "CurrentEL": 4
+      },
+      "layout": {
+        "boot_args_pa": 2449473536,
+        "boot_cpus": 1,
+        "bootstrap_prefix_start": 2415919104,
+        "conservative_bootstrap_mapped_end": 2682257408,
+        "counter_frequency": 19200000,
+        "device_tree_pa": 2449477632,
+        "device_tree_va": "0xfffffff009001000",
+        "entry_pa": 2421302408,
+        "machine": "tb371fc",
+        "memory_size": 268419072,
+        "modeled_cpus": 8,
+        "native_kernel_console_verified": false,
+        "physical_base": 2415935488,
+        "ram_base": 2147483648,
+        "ram_size": 536870912,
+        "smp_boot_verified": false,
+        "synthetic_fixture": true,
+        "top_of_kernel_data": 2449489920,
+        "virtual_slide": 0
+      },
+      "generated_inputs": {
+        "boot-args.bin": {
+          "sha256": "4fa1b8fbc723eba07a8cd377e597b4713a311f511dddf75de4543ecdc8039837",
+          "size": 16384
+        },
+        "entry.bin": {
+          "sha256": "9adf86570000ea5264c5ce2a25b9c2c2ae3676c51c5c54085a8a321585c0a25e",
+          "size": 6476
+        },
+        "synthetic-qemu.adt": {
+          "sha256": "5166e7fb8ae364337fd78f3e62b003699ffc6e2e618ee8d5e8886320b28af5a6",
+          "size": 10264
+        }
+      },
+      "bound_source_file_count": 20,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 36,
+        "unchanged": true
+      },
+      "qemu": {
+        "boot_cpus": 1,
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 72088,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.642458,
+        "exit_before_termination": null,
+        "machine": "tb371fc",
+        "modeled_cpus": 8,
+        "network_devices": [],
+        "pid": 72088,
+        "pid_absent_after_run": true,
+        "reaped": true,
+        "storage_devices": []
+      },
+      "exception": {
+        "exception_observed": false
+      },
+      "post_return_w0": "0x0",
+      "post_return_signed": 0,
+      "consumer_vectors": 5,
+      "actual_kmem_context_size": 240,
+      "later_initialization": "next-panic-after-complete-crypto-consumer",
+      "panic_format": "image4 interface not available @%s:%d",
+      "panic_message": "panic",
+      "panic_caller": "0xfffffff0078850c8",
+      "event_labels": [
+        "actual POST return",
+        "actual PACGA read_random call",
+        "actual PACGA read_random return",
+        "real XNU crypto consumer entry",
+        "actual kmem ctx-size return",
+        "return from complete vm_map_store_crypto_init",
+        "later XNU initialization or next panic"
+      ]
+    },
+    "cc-virt-pos": {
+      "raw_report": {
+        "bytes": 71326,
+        "sha256": "2b7ba399c33d56ebc95496cacd4c601759023868e7de42a38ef5d7ed8395185d"
+      },
+      "runtime_directory": "audit-runtime002/cc-virt-pos",
+      "status": "provider_and_consumer_observed",
+      "started_at_utc": "2026-11-29T03:02:12.203548+00:00",
+      "finished_at_utc": "2026-11-29T03:02:20.294252+00:00",
+      "machine": "virt",
+      "tool_profile": "virt",
+      "kernel": {
+        "sha256": "386c2954304098122200f11ff94031951d929d96b2cf2c93793caf1874d121cb",
+        "size": 22276112
+      },
+      "flags": {
+        "consumer_vectors_verified": true,
+        "negative_post_rejection_verified": false,
+        "os_boot_verified": false,
+        "pacga_bootstrap_selected": true,
+        "pacga_key_initialization_verified": true,
+        "pacga_negative_post_unpublished_verified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "post_consumer_return_verified": true,
+        "real_consumer_return_verified": true,
+        "runtime_post_verified": true,
+        "runtime_provider_verified": true,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": false,
+        "userland_execution_observed": false
+      },
+      "entry": {
+        "after_branch": {
+          "cpsr": "0x800003c5",
+          "pc": "0x5052405c",
+          "x0": "0x52000000"
+        },
+        "before_branch": {
+          "cpsr": "0x800003c5",
+          "pc": "0x50522488",
+          "x0": "0x52000000"
+        },
+        "instruction_bytes": "f5060014"
+      },
+      "observed_firmware": {
+        "CNTFRQ": 62500000,
+        "CurrentEL": 4
+      },
+      "layout": {
+        "boot_args_pa": 1375731712,
+        "boot_cpus": 1,
+        "bootstrap_prefix_start": 1342177280,
+        "conservative_bootstrap_mapped_end": 1608515584,
+        "counter_frequency": 62500000,
+        "device_tree_pa": 1375735808,
+        "device_tree_va": "0xfffffff009001000",
+        "entry_pa": 1347560584,
+        "machine": "virt",
+        "memory_size": 268419072,
+        "modeled_cpus": 1,
+        "native_kernel_console_verified": false,
+        "physical_base": 1342193664,
+        "ram_base": 1073741824,
+        "ram_size": 536870912,
+        "smp_boot_verified": false,
+        "synthetic_fixture": true,
+        "top_of_kernel_data": 1375748096,
+        "virtual_slide": 0
+      },
+      "generated_inputs": {
+        "boot-args.bin": {
+          "sha256": "602758e1e213c356c309e8ff8910cf20787cee50c6e6d4de78b6842180d4bfab",
+          "size": 16384
+        },
+        "entry.bin": {
+          "sha256": "c71e3ca9f397fffdf76749ee6c88f3f061d328f189b02f33134a5e690bd07d62",
+          "size": 4344
+        },
+        "synthetic-qemu.adt": {
+          "sha256": "21c6a1795d429cda7c380a5d68dd8d8f33eef493733bc42f97767a8b19edac1b",
+          "size": 1780
+        }
+      },
+      "bound_source_file_count": 19,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 35,
+        "unchanged": true
+      },
+      "qemu": {
+        "boot_cpus": 1,
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 72354,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 1.690185,
+        "exit_before_termination": null,
+        "machine": "virt",
+        "modeled_cpus": 1,
+        "network_devices": [],
+        "pid": 72354,
+        "pid_absent_after_run": true,
+        "reaped": true,
+        "storage_devices": []
+      },
+      "exception": {
+        "exception_observed": false
+      },
+      "post_return_w0": "0x0",
+      "post_return_signed": 0,
+      "consumer_vectors": 5,
+      "actual_kmem_context_size": 240,
+      "later_initialization": "next-panic-after-complete-crypto-consumer",
+      "panic_format": "image4 interface not available @%s:%d",
+      "panic_message": "panic",
+      "panic_caller": "0xfffffff0078850c8",
+      "event_labels": [
+        "actual POST return",
+        "actual PACGA read_random call",
+        "actual PACGA read_random return",
+        "real XNU crypto consumer entry",
+        "actual kmem ctx-size return",
+        "return from complete vm_map_store_crypto_init",
+        "later XNU initialization or next panic"
+      ]
+    },
+    "entry-tb": {
+      "raw_report": {
+        "bytes": 21222,
+        "sha256": "77876a41c20d2c17fd5aac1551b783cbe93355ce49950ff25055a205dcab8925"
+      },
+      "runtime_directory": "audit-runtime001/entry-tb",
+      "status": "qemu_entry_observed",
+      "started_at_utc": "2026-11-29T02:59:31.207097+00:00",
+      "finished_at_utc": "2026-11-29T02:59:53.778997+00:00",
+      "machine": "tb371fc",
+      "tool_profile": "tb371fc",
+      "kernel": {
+        "sha256": "46eff436250d905e9f3aec59dbcc8c04d594e614e790860236917c7cbfe39f1b",
+        "size": 21942456
+      },
+      "flags": {
+        "board_adt_verified": false,
+        "os_boot_verified": false,
+        "qemu_debugger_snapshot_verified": false,
+        "qemu_early_cpu_entry_observed": true,
+        "qemu_kernel_entry_executed": true,
+        "runtime_kernel_slide_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "uefi_allocation_verified": false
+      },
+      "entry": {
+        "after_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x9051305c",
+          "x0": "0x92000000"
+        },
+        "before_branch": {
+          "cpsr": "0x400003c5",
+          "pc": "0x90511488",
+          "x0": "0x92000000"
+        },
+        "instruction_bytes": "f5060014"
+      },
+      "observed_firmware": {
+        "BootEL": 8,
+        "CNTFRQ": 19200000,
+        "CurrentEL": 4
+      },
+      "layout": {
+        "boot_args_pa": 2449473536,
+        "boot_cpus": 1,
+        "bootstrap_prefix_start": 2415919104,
+        "conservative_bootstrap_mapped_end": 2682257408,
+        "counter_frequency": 19200000,
+        "device_tree_pa": 2449477632,
+        "device_tree_va": "0xfffffff009001000",
+        "entry_pa": 2421232776,
+        "machine": "tb371fc",
+        "memory_size": 268419072,
+        "modeled_cpus": 8,
+        "native_kernel_console_verified": false,
+        "physical_base": 2415935488,
+        "ram_base": 2147483648,
+        "ram_size": 536870912,
+        "smp_boot_verified": false,
+        "synthetic_fixture": true,
+        "top_of_kernel_data": 2449489920,
+        "virtual_slide": 0
+      },
+      "generated_inputs": {
+        "boot-args.bin": {
+          "sha256": "4fa1b8fbc723eba07a8cd377e597b4713a311f511dddf75de4543ecdc8039837",
+          "size": 16384
+        },
+        "entry.bin": {
+          "sha256": "6837915556c09a2fb7f796d7bd0305bf510cf21d874f440489a0972e56fce870",
+          "size": 6476
+        },
+        "synthetic-qemu.adt": {
+          "sha256": "5166e7fb8ae364337fd78f3e62b003699ffc6e2e618ee8d5e8886320b28af5a6",
+          "size": 10264
+        }
+      },
+      "bound_source_file_count": 11,
+      "input_recheck": {
+        "changed_paths": [],
+        "unchanged": true
+      },
+      "qemu": {
+        "boot_cpus": 1,
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 1.782278,
+        "exit_code": 0,
+        "icount": "shift=0,align=off,sleep=on",
+        "machine": "tb371fc",
+        "modeled_cpus": 8,
+        "network_devices": [],
+        "pid": 72010,
+        "pid_absent_after_run": true,
+        "reaped": true,
+        "stop_reason": "first-exception",
+        "storage_devices": [],
+        "termination": "SIGTERM"
+      },
+      "exception": {
+        "exception_observed": true,
+        "fault_opcode": "0xf940a900",
+        "fault_pc": "0xfffffff007a06264",
+        "fault_segment": "__TEXT_EXEC",
+        "fault_va": "0xfffffff007a06264",
+        "first_exception": {
+          "cpu": 0,
+          "description": "Data Abort",
+          "number": 4
+        },
+        "qemu_esr_text": "0x25/0x96000005"
+      }
+    },
+    "entry-virt": {
+      "raw_report": {
+        "bytes": 19691,
+        "sha256": "beea263caa9904b5edf3dda56ae2588b63868229bc7b2c83ac970f8464d97b08"
+      },
+      "runtime_directory": "audit-runtime002/entry-virt",
+      "status": "qemu_entry_observed",
+      "started_at_utc": "2026-11-29T03:02:02.301592+00:00",
+      "finished_at_utc": "2026-11-29T03:02:10.752596+00:00",
+      "machine": "virt",
+      "tool_profile": "virt",
+      "kernel": {
+        "sha256": "46eff436250d905e9f3aec59dbcc8c04d594e614e790860236917c7cbfe39f1b",
+        "size": 21942456
+      },
+      "flags": {
+        "board_adt_verified": false,
+        "os_boot_verified": false,
+        "qemu_debugger_snapshot_verified": false,
+        "qemu_early_cpu_entry_observed": true,
+        "qemu_kernel_entry_executed": true,
+        "runtime_kernel_slide_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": false,
+        "uefi_allocation_verified": false
+      },
+      "entry": {
+        "after_branch": {
+          "cpsr": "0x800003c5",
+          "pc": "0x5051305c",
+          "x0": "0x52000000"
+        },
+        "before_branch": {
+          "cpsr": "0x800003c5",
+          "pc": "0x50511488",
+          "x0": "0x52000000"
+        },
+        "instruction_bytes": "f5060014"
+      },
+      "observed_firmware": {
+        "CNTFRQ": 62500000,
+        "CurrentEL": 4
+      },
+      "layout": {
+        "boot_args_pa": 1375731712,
+        "boot_cpus": 1,
+        "bootstrap_prefix_start": 1342177280,
+        "conservative_bootstrap_mapped_end": 1608515584,
+        "counter_frequency": 62500000,
+        "device_tree_pa": 1375735808,
+        "device_tree_va": "0xfffffff009001000",
+        "entry_pa": 1347490952,
+        "machine": "virt",
+        "memory_size": 268419072,
+        "modeled_cpus": 1,
+        "native_kernel_console_verified": false,
+        "physical_base": 1342193664,
+        "ram_base": 1073741824,
+        "ram_size": 536870912,
+        "smp_boot_verified": false,
+        "synthetic_fixture": true,
+        "top_of_kernel_data": 1375748096,
+        "virtual_slide": 0
+      },
+      "generated_inputs": {
+        "boot-args.bin": {
+          "sha256": "602758e1e213c356c309e8ff8910cf20787cee50c6e6d4de78b6842180d4bfab",
+          "size": 16384
+        },
+        "entry.bin": {
+          "sha256": "c3f2bf6eb859cdc75bfcfc9de44a09cfae1bdbd17ab6beb3def60c89f85b2934",
+          "size": 4344
+        },
+        "synthetic-qemu.adt": {
+          "sha256": "21c6a1795d429cda7c380a5d68dd8d8f33eef493733bc42f97767a8b19edac1b",
+          "size": 1780
+        }
+      },
+      "bound_source_file_count": 9,
+      "input_recheck": {
+        "changed_paths": [],
+        "unchanged": true
+      },
+      "qemu": {
+        "boot_cpus": 1,
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 1.769372,
+        "exit_code": 0,
+        "icount": "shift=0,align=off,sleep=on",
+        "machine": "virt",
+        "modeled_cpus": 1,
+        "network_devices": [],
+        "pid": 72319,
+        "pid_absent_after_run": true,
+        "reaped": true,
+        "stop_reason": "first-exception",
+        "storage_devices": [],
+        "termination": "SIGTERM"
+      },
+      "exception": {
+        "exception_observed": true,
+        "fault_opcode": "0xf940a900",
+        "fault_pc": "0xfffffff007a06264",
+        "fault_segment": "__TEXT_EXEC",
+        "fault_va": "0xfffffff007a06264",
+        "first_exception": {
+          "cpu": 0,
+          "description": "Data Abort",
+          "number": 4
+        },
+        "qemu_esr_text": "0x25/0x96000005"
+      }
+    }
+  },
+  "failed_tool_selection_attempts": {
+    "failed-cc-virt-pos": {
+      "raw_report": {
+        "bytes": 32490,
+        "sha256": "87d1f7cab0fdaf8751a5fa7e7925793e557616aefb7b23a92c16678abeedaed9"
+      },
+      "runtime_directory": "audit-runtime001/cc-virt-pos",
+      "status": "failed",
+      "error": "BuildError: QEMU exited or debugger attachment timed out",
+      "qemu_stderr": "qemu-system-aarch64: unsupported machine type: \"virt\"\nUse -machine help to list supported machines",
+      "guest_entry_observed": false,
+      "flags": {
+        "consumer_vectors_verified": false,
+        "negative_post_rejection_verified": false,
+        "os_boot_verified": false,
+        "pacga_bootstrap_selected": true,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "post_consumer_return_verified": false,
+        "real_consumer_return_verified": false,
+        "runtime_post_verified": false,
+        "runtime_provider_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": false,
+        "userland_execution_observed": false
+      },
+      "reaped": true,
+      "owned_process_group_absent": true,
+      "pid_absent_after_run": true,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 35,
+        "unchanged": true
+      },
+      "resolution": "Retained unchanged; repeated in audit-runtime002 using /usr/bin/qemu-system-aarch64 10.0.13 with --machine/--cpu/--adt/address overrides omitted."
+    },
+    "failed-entry-virt": {
+      "raw_report": {
+        "bytes": 16151,
+        "sha256": "81377c26f509420e62de84062986418e0c8241bf28d5f1292d9b816935168439"
+      },
+      "runtime_directory": "audit-runtime001/entry-virt",
+      "status": "failed",
+      "error": "EntryError: QEMU exited before debugger attachment: 1",
+      "qemu_stderr": "qemu-system-aarch64: unsupported machine type: \"virt\"\nUse -machine help to list supported machines",
+      "guest_entry_observed": false,
+      "flags": {
+        "board_adt_verified": false,
+        "os_boot_verified": false,
+        "qemu_debugger_snapshot_verified": false,
+        "qemu_early_cpu_entry_observed": false,
+        "qemu_kernel_entry_executed": false,
+        "runtime_kernel_slide_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": false,
+        "uefi_allocation_verified": false
+      },
+      "qemu_exit_code": 1,
+      "reaped": true,
+      "owned_process_group_absent": null,
+      "pid_absent_after_run": true,
+      "input_recheck": {
+        "changed_paths": [],
+        "unchanged": true
+      },
+      "resolution": "Retained unchanged; repeated in audit-runtime002 using /usr/bin/qemu-system-aarch64 10.0.13 with --machine/--cpu/--adt/address overrides omitted."
+    }
+  },
+  "previous_evidence_unchanged": true,
+  "controller_batches": {
+    "audit-runtime001": {
+      "elapsed_seconds": 204.817716,
+      "evidence_unchanged": true,
+      "finished_utc": "2026-11-29T03:00:35.222922+00:00",
+      "started_utc": "2026-11-29T02:57:10.405200+00:00",
+      "status": "failed-runtime"
+    },
+    "audit-runtime002": {
+      "elapsed_seconds": 25.309006,
+      "evidence_unchanged": true,
+      "finished_utc": "2026-11-29T03:02:21.598769+00:00",
+      "started_utc": "2026-11-29T03:01:56.289760+00:00",
+      "status": "completed"
+    }
+  },
+  "not_verified": [
+    "Complete XNU hardware migration",
+    "native XNU GENI console",
+    "secondary CPU and SMP boot",
+    "ArmCpu GIC IRQ/timer/IPI runtime qualification",
+    "ArmDTPlatform/IODTNVRAM runtime qualification",
+    "Image4 provider and subsequent boot chain",
+    "PACGA SVC roundtrip",
+    "Darwin userland",
+    "iPadOS 27 boot",
+    "physical TB371FC hardware"
+  ]
+}

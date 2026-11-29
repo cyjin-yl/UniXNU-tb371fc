@@ -1,8 +1,38 @@
 # Route A：独立 QEMU 入口诊断
 
-`scripts/probe_route_a_qemu_entry.py` 把已有普通 ARM64 平台候选送入独立的标准 QEMU `virt`。它消费[真实 loader 合同](ROUTE_A_LOADER_CONTRACT.md)产出的 `kernel.load.bin`，在 `__start` 物理地址设置硬件断点，读取真实 PC／x0／PSTATE，再单步执行入口的 `B`，要求实际到达 `_start_first_cpu`。UART 中的“即将跳转”或翻译日志不会单独获得入口执行通过标志。
+`scripts/probe_route_a_qemu_entry.py` 把已有普通 ARM64 平台候选送入独立的 QEMU `virt` 或自有 `tb371fc` board。它消费[真实 loader 合同](ROUTE_A_LOADER_CONTRACT.md)产出的 `kernel.load.bin`，在 `__start` 物理地址设置硬件断点，读取真实 PC／x0／PSTATE，再单步执行入口的 `B`，要求实际到达 `_start_first_cpu`。UART 中的“即将跳转”或翻译日志不会单独获得入口执行通过标志。
 
-这是针对内核早期代码的实验入口。机器为单核 TCG、512 MiB RAM、GICv3，没有磁盘或网络设备；它不启动原厂 TB371FC QEMU、不接触平板，也不提供完整 Darwin 用户态。真实设备启动、UEFI 所有权、板级 ADT、iPadOS／macOS 启动都继续独立验收。
+这是针对内核早期代码的实验入口。默认 `--machine virt` 保留单核 TCG、512 MiB RAM、GICv3 配置；`--machine tb371fc` 使用 board 的八核模型，只启动 CPU0，其余七核保持关闭。两者不挂载存储镜像或网络设备，不接触物理平板，也不提供完整 Darwin 用户态。真实设备启动、UEFI 所有权、完整板级驱动、iPadOS／macOS 启动都继续独立验收。
+
+## 机器选择与迁移范围
+
+通用入口与 `probe_route_a_corecrypto.py` 共用 `scripts/route_a_qemu_platform.py`，从同一 profile 选择 RAM、加载地址、trampoline 源码、ADT、CPU 拓扑和计数器频率。通用入口继续只接受 loader 配置中固定的原平台候选；CoreCrypto/PACGA 新候选须使用专用 build-report 入口，不能互换输入或取消原校验。
+
+| 配置 | `virt`（默认） | `tb371fc` |
+| --- | --- | --- |
+| RAM 起点／容量 | `0x40000000`／512 MiB | `0x80000000`／512 MiB |
+| 内核／boot_args | `0x50004000`／`0x52000000` | `0x90004000`／`0x92000000` |
+| Trampoline | 原固定上游 EL1／PL011 入口 | 独立 EL2 → EL1／GENI 入口 |
+| CPU | 默认 Cortex-A76，可从原列表选择 | board 固定拓扑；CPU0 Cortex-A55，8 modeled／1 boot |
+| ADT | 自动选择 `qemu-virt` | 自动选择 `tb371fc` |
+| 计数器 | 62.5 MHz | 19.2 MHz |
+
+`--adt` 显式指定时必须与机器匹配。`--adt none` 保留为无设备树边界实验，并禁止 `--seed-file`。TB371FC 禁止 `--cpu` 覆盖，也只接受表中的固定内核／boot_args 地址；Linux FDT 由 QEMU 自动放在 `0x88000000`，未验证的新重定位布局不会默许通过。两个入口都绑定共享 profile 和实际使用的 ADT／NVRAM helper 源码，结束时重新核对。
+
+TB371FC 的 trampoline GENI 输出不是 XNU 原生控制台。完整迁移范围和未完成项见 [TB371FC QEMU 说明](ROUTE_A_TB371FC_QEMU.md)。以下 2026-11-26 的记录均属于历史 `virt` 尝试，不改写为 board 运行证据。
+
+## 2026-11-29：共享 profile 的真实对照
+
+同一只读源码快照下，通用入口分别在 TB371FC 和默认 virt 配置完成入口硬断点及单步。两个实验继续消费原 `46eff436…` 固定平台候选；没有借用 CoreCrypto 新候选或取消 loader 合同检查。[本轮完整摘要](evidence/route-a-shared-board-profile-20261129.json)保存实际输入／源码／工具与原报告摘要。
+
+| 配置 | 实际入口单步 | 实际固件状态 | 后续观察 |
+| --- | --- | --- | --- |
+| TB371FC／A55 CPU0 | `0x90511488 → 0x9051305c`；`x0=0x92000000` | BootEL=EL2 → EL1h；19.2 MHz | Data Abort，VA `0xfffffff007a06264`、原指令 `0xf940a900` |
+| virt 默认／A76 | `0x50511488 → 0x5051305c`；`x0=0x52000000` | EL1h；62.5 MHz | 相同 Data Abort 地址与原指令 |
+
+TB371FC 使用自有 QEMU 11.1.3；virt 使用已核验、包含该 machine 的 Debian QEMU 10.0.13。首次把 board-only QEMU 用于 virt 时得到 `unsupported machine type`，guest 尚未启动，失败报告和 false flags 均保留；成功的 virt 对照在新目录运行，并省略 `--machine`、`--cpu`、`--adt` 及地址覆盖，实际覆盖 CLI 默认配置。
+
+两个成功 QEMU 均已回收，输入复核不变；完整 debugger 快照未在本轮请求，快照资格保持 false。98 项定向回归通过、0 跳过。原固定候选的后续 Data Abort 仍在，入口迁移不等于解决其 provider 缺口；CoreCrypto/PACGA 新候选的独立正负对照见 board 文档。
 
 ## 2026-11-26 真实执行
 
@@ -60,7 +90,7 @@ QEMU 运行 **1.450781 秒**后由主机 SIGTERM 停止，退出码 0 且已回�
 
 输入为固定的 `46eff436…` 平台候选、对应 loader 报告和内存映像。脚本重算候选与映像摘要、检查 loader 的三个实际通过标志与输入复核结果，并重新解析真实段、local relocation 和入口符号。它逐字节重建完整内存映像，包括段间间隙和 BSS；修改映像并同步修改报告摘要也不能获得通过。
 
-默认物理布局如下，均位于本实验所拥有的 QEMU RAM：
+`virt` 默认物理布局如下，均位于本实验所拥有的 QEMU RAM；TB371FC 使用上表及其专用说明中的布局：
 
 | 对象 | 地址或约束 |
 | --- | --- |
@@ -74,7 +104,7 @@ QEMU 运行 **1.450781 秒**后由主机 SIGTERM 停止，退出码 0 且已回�
 
 检查同时覆盖内核与 boot buffer 不重叠、trampoline 不被覆盖、2 MiB block 的前缀属于 QEMU RAM，以及全部输入位于保守的初始映射范围。上游原入口实验的默认 `0x50000000` 物理基址不满足本候选的低 21 位条件；接近 RAM 尾部的 `0x5ff00000` boot buffer 也会被拒绝。
 
-默认 `--adt qemu-virt` 生成小型 Apple 格式设备树，记录实际选定的 CPU 名称、GICv3、PL011 和 RAM。它没有 iPad 身份、Qualcomm UFS 占位节点、磁盘、ramdisk 或 trustcache。实际 trampoline 读出的计数器频率必须与 ADT 的 62.5 MHz 相符。256 字节随机种子保留在输出 ADT 中，结果报告绑定完整 ADT 摘要。`--adt none` 用于明确无设备树的边界实验，两个设备树 boot_args 字段均为零。
+默认 `virt` 配置自动选择 `qemu-virt`，生成小型 Apple 格式设备树，记录实际选定的 CPU 名称、GICv3、PL011 和 RAM。它没有 iPad 身份、Qualcomm UFS 占位节点、磁盘、ramdisk 或 trustcache。实际 trampoline 读出的计数器频率必须与 ADT 的 62.5 MHz 相符；TB371FC 对应检查为 19.2 MHz，并额外要求观察到 BootEL=EL2。256 字节随机种子保留在输出 ADT 中，结果报告绑定完整 ADT 摘要。`--adt none` 用于明确无设备树的边界实验，两个设备树 boot_args 字段均为零。
 
 ## 执行
 
@@ -97,6 +127,23 @@ python3 scripts/probe_route_a_qemu_entry.py \
 
 工具可以通过 `--clang`、`--linker`、`--objcopy`、`--qemu` 指定。CPU 选择必须真实存在于所选 QEMU；不把 A76／A710 模型的结果当作 Snapdragon 870 实机资格。单次运行最多 60 秒，QEMU 的每份输出文件有 16 MiB 硬上限。观察第一条 QEMU 异常、达到时间／日志限制或 QEMU 退出后即结束；必要时先 SIGTERM、两秒后 SIGKILL，并回收子进程。异常是否致命仍由保存的日志与代码位置判断。
 
+使用自有 board 时保留上述三个固定候选输入，选择新的输出目录及包含 `tb371fc` machine 的 QEMU；不要携带 `--cpu` 或 `--adt qemu-virt`：
+
+```sh
+python3 scripts/probe_route_a_qemu_entry.py \
+  --kernel "$ROUTE_A_PLATFORM_KERNEL" \
+  --loader-report "$ROUTE_A_PLATFORM_LOADER_REPORT" \
+  --loaded-image "$ROUTE_A_PLATFORM_LOADED_IMAGE" \
+  --machine tb371fc \
+  --clock-mode instruction-1ns \
+  --qemu "$ROUTE_A_QEMU" \
+  --seed-file "$ROUTE_A_SEED" \
+  --timeout 10 \
+  --output "$ROUTE_A_OUTPUT"
+```
+
+此入口迁移不会给原固定候选补上 CoreCrypto provider 或解决后续异常。使用 CoreCrypto/PACGA 候选的真实正负对照命令见专用 board 文档。
+
 ## 可选 debugger 入口快照与 seed 复用
 
 在上述命令中显式加入 `--debugger-snapshot`，才会启用第二个观察点。脚本先完成原来的 `__start` 断点与单步，再在固定候选自身的 `_DebuggerTrapWithState` 入口设置硬断点。地址由实际 Mach-O 的唯一强 section 符号解析，并核对纯指令 section、同一可执行段、文件后备范围与 4 字节对齐；没有人工指定地址的参数。命中后还要验证 PC、AArch64 EL1 状态和与候选一致的原始首指令字节。
@@ -117,7 +164,7 @@ Darwin ARM64 的 `va_list` 是 `char*`，变参使用 8 字节栈槽，见 [Appl
 
 快照使用与原入口观察相同的总超时。命中后不再继续或单步，不执行函数体或跳过 trap；移除硬断点后保持暂停，由主机停止并回收 QEMU。寄存器和内存均不写入，原内核文件不改动。没有传入该选项时，仍采用原来的入口证明后运行至首异常／时间限制流程。
 
-可另加 `--seed-file /absolute/path/run003-random-seed.bin`，复用恰好 256 字节的合成 ADT seed。只接受普通文件，拒绝 symlink、FIFO、目录与错误长度，且只适用于 `--adt qemu-virt`。seed 的输入身份与结束复核纳入报告；默认仍生成新 seed。要声称复用了旧启动输入，必须在新尝试中独立比对旧、新 ADT、`boot-args.bin` 和 `entry.bin` 的实际摘要，并核对 CPU、布局、命令行与原工具／源码身份；指定同一 seed 本身不代表整个实验已冻结，也不改变旧尝试的报告。
+可另加 `--seed-file /absolute/path/run003-random-seed.bin`，复用恰好 256 字节的合成 ADT seed。只接受普通文件，拒绝 symlink、FIFO、目录与错误长度，适用于机器对应的合成 ADT；`--adt none` 不接受 seed。seed 的输入身份与结束复核纳入报告；默认仍生成新 seed。要声称复用了旧启动输入，必须在新尝试中独立比对旧、新 ADT、`boot-args.bin` 和 `entry.bin` 的实际摘要，并核对 CPU、布局、命令行与原工具／源码身份；指定同一 seed 本身不代表整个实验已冻结，也不改变旧尝试的报告。
 
 ## 单变量计时诊断
 
@@ -125,13 +172,13 @@ Darwin ARM64 的 `va_list` 是 `char*`，变参使用 8 字节栈槽，见 [Appl
 
 固定 [QEMU v10.0.13／`98f88efe` 的 icount 实现](https://github.com/qemu/qemu/blob/98f88efe8f07067667b8d9b1a5ce9551d34036c1/accel/tcg/icount-common.c)按 instruction count 左移 shift 得到纳秒，`shift=0` 对应每条 guest instruction 1 ns；当前使用 `sleep=on`，空闲时间按宿主经过的时间推进，不再瞬间跳到下一 timer。2026-11-28 的同内核正负对照中，旧 `sleep=off` 在 POST 返回断点恢复后卡住，QEMU vCPU 停在 ARM timer 回调附近，主线程等待 BQL；仅改为 `sleep=on` 后两条真实路径完成。历史 run005 的参数和结果保持原样。[TCG 的 virtual clock 路径](https://github.com/qemu/qemu/blob/98f88efe8f07067667b8d9b1a5ce9551d34036c1/accel/tcg/tcg-accel-ops.c)用于这一模式。它是计时模型隔离实验，不是周期精确模拟或处理器性能测量。
 
-两种模式使用同一 CPU／GIC、62.5 MHz 计数器检查、seed／ADT／boot buffer／trampoline 生成方式及 guest panic／timeout 代码。比较实验仍需独立核对生成物摘要。主机观察总时限不变；在截止前没有命中 debugger 观察点，只能记为未观察到，快照资格保持 false，不能据此宣称 panic 消失、早期初始化完成或 TB371FC／OS 启动通过。
+对于同一机器，两种模式使用相同的 CPU／GIC、profile 对应的计数器检查、seed／ADT／boot buffer／trampoline 生成方式及 guest panic／timeout 代码。比较实验仍需独立核对生成物摘要。主机观察总时限不变；在截止前没有命中 debugger 观察点，只能记为未观察到，快照资格保持 false，不能据此宣称 panic 消失、早期初始化完成或 TB371FC／OS 启动通过。
 
 ## 结果怎么读
 
 输出包括 `report.json`、原始 UART／异常／stderr、编译命令与输出、trampoline、boot buffer 和合成 ADT。报告保存输入、工具及源码身份、QEMU 命令、实际 stop reason／退出码、子进程回收状态，以及入口单步前后寄存器。对首个异常能映射回候选时，另记虚拟地址、所属段与原指令字。
 
-`status=qemu_entry_observed`、`qemu_kernel_entry_executed=true` 的含义限于实际单步证明的入口分支；`qemu_early_cpu_entry_observed=true` 表示观察到 early CPU 起点，不代表其函数体运行成功。运行时 slide、UEFI 分配、板级 ADT、TB371FC 内核资格和 OS boot 标志均保持 false。定时停止且未捕获异常，也不代表内核已经正常启动。
+`status=qemu_entry_observed`、`qemu_kernel_entry_executed=true` 的含义限于实际单步证明的入口分支；`qemu_early_cpu_entry_observed=true` 表示观察到 early CPU 起点，不代表其函数体运行成功。`tb371fc_primary_entry_verified` 还要求选择真实 board、观察到 EL2 → EL1 与 19.2 MHz，并通过本轮完整诊断和输入复核；它不提升完整内核资格。运行时 slide、UEFI 分配、完整板级 ADT、SMP、原生 XNU 串口、TB371FC 内核资格和 OS boot 标志均保持 false。定时停止且未捕获异常，也不代表内核已经正常启动。
 
 每次结束重新检查声明的输入与工具。任何变化都会令结果失败并清零入口通过标志。失败尝试与已有输出保留，新一次实验使用新目录；不要修改旧报告。GDB 断点仅用于观察，不修改原内核字节。未来新候选需先更新其 loader 合同与来源，不通过修改报告绕过固定候选门槛。
 

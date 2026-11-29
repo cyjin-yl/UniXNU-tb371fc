@@ -1,8 +1,8 @@
 # 路线图与验收
 
-更新：2026-11-26。目标是 **TB371FC 上可稳定使用、硬件功能完整的 iPadOS 27 原生执行方案**；macOS 27 作为后续独立目标。CPU 采用路线 A 的离线转换与普通 arm64 指针约定。本文记录任务和验收条件，已取得的证据见 [索引](docs/evidence/README.md)。
+更新：2026-11-29。目标是 **TB371FC 上可稳定使用、硬件功能完整的 iPadOS 27 原生执行方案**；macOS 27 作为后续独立目标。CPU 采用路线 A 的离线转换与普通 arm64 指针约定。本文记录任务和验收条件，已取得的证据见 [索引](docs/evidence/README.md)。
 
-主线 Linux 的长期设备支持与本路线并行推进；板级描述、固件协议和边界测试在 [跨仓库硬件资料](docs/CROSS_PROJECT_HARDWARE.md) 中约定复用方式。Linux 驱动、QEMU 模型和 XNU provider 各自适配接口并完成运行验收；本轮文档整理不更改下表完成状态。
+主线 Linux 的长期设备支持与本路线并行推进；板级描述、固件协议和边界测试在 [跨仓库硬件资料](docs/CROSS_PROJECT_HARDWARE.md) 中约定复用方式。Linux 驱动、QEMU 模型和 XNU provider 各自适配接口并完成运行验收；QEMU 主核入口的本轮验收只更新对应检查项，不改变整机硬件状态。
 
 ## 已有基础
 
@@ -23,6 +23,7 @@
 - [x] 固定 `ArmDTPlatform`、`ArmCpu` 实际编译和真实 `cpu.c` callback 接线对象独立链接；完整 provider 闭包另验。
 - [x] 同一真实平台候选通过固定 DarwinBoot parser／段复制、102,103 条 local pointer 全表及 boot_args ABI 的主机合同检查；设备 entry 未执行。
 - [x] 固定平台候选在独立标准 QEMU 中完成真实入口单步，并捕获高虚拟地址的首个异常；TB371FC 实机与 OS boot 另验。
+- [x] 通用与 CoreCrypto 两个真实 XNU 入口共用 virt／TB371FC profile；同一源码快照完成通用两机器入口、board CoreCrypto 正负例和 virt 默认正例五条路径。范围限于模拟板 CPU0，完整驱动／SMP／OS 资格仍未通过。
 - [x] 同一 QEMU 启动输入下取得完整有限 debugger 入口快照，实际 caller 与参数指向 preemption timeout panic；计时行为另验。
 - [ ] 真实 27 完整共享缓存转换。
 - [ ] 完整 TB371FC profile、provider/archive 依赖的 XNU 构建和设备启动。
