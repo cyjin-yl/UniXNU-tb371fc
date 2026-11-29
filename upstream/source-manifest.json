@@ -1417,6 +1417,72 @@
       "sha256": "7bae5d03de51ea26fdb009f2721bb4748cecc9737466cd0b06d2a9442c2a8a52",
       "bytes": 14648,
       "component": "route-a-pacga-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/base.c",
+      "sha256": "a9f30df1d44fd6cb49c84c685aee83ed3728100ff1e1bec061aaee665a9eb00b",
+      "bytes": 635,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/libkern/libkern.h",
+      "sha256": "6687cbe18d0cc20512750903db98cf4e14373df0b6015a53cc22dbdab01064b8",
+      "bytes": 247,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/libkern/section_keywords.h",
+      "sha256": "f01b461689356c0bb95973d1253e1a3c65e6dabded964b06c9589ac33b9c80ed",
+      "bytes": 43,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/mach/mach_types.h",
+      "sha256": "1b2fdb1c7a09b77a9cb567067ba647c5c9e372b9e2ea648040e08d721eba8304",
+      "bytes": 53,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/vm/pmap.h",
+      "sha256": "c8a53af0871a2e2a8881268bfa18d53e70e50e9cfa017f337b2bec788a6f5e10",
+      "bytes": 45,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/test_image4_v2.c",
+      "sha256": "ec604bb68ccb613e2959d127029ec4a0110e818b79a5bb36e51e4991ee066df4",
+      "bytes": 6558,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/IOKit/IOService.h",
+      "sha256": "c174068cd24668679bdee31794e7dff7884eaffbaf8889363ffaa2193eaf3c7a",
+      "bytes": 2028,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSDictionary.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSString.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/libkern.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/test_rpc.cpp",
+      "sha256": "e1c5b366e77475aafb77a49a7e209d8a28c77358b15f90abc54e282cc775d869",
+      "bytes": 5163,
+      "component": "route-a-native-api-public-fixture"
     }
   ]
 }

@@ -1,0 +1,148 @@
+--- a/libkern/image4/image4_v2.c
++++ b/libkern/image4/image4_v2.c
+@@ -1,13 +1,73 @@
+ /*
+- * Registration point of the libImage4_V2 interface (Darwin 26 KPI).
++ * Registration and bounded dispatch of the libImage4_V2 interface.
+  *
+- * The Image4 kext publishes its interface table here at start. This kernel
+- * keeps the pointer only; it has no consumers of the table yet.
++ * The 24A446 Image4 provider registers six contiguous function pointers.
++ * The prefix used here is proved by its registration call, chained-fixup
++ * metadata and the provider's ordinary root/policy call sites.  See the
++ * accompanying Image4 V2 ABI evidence before extending this interface.
+  */
+ #include <libkern/libkern.h>
+ #include <libkern/section_keywords.h>
++#include <mach/mach_types.h>
++#include <vm/pmap.h>
++
++#if __has_feature(ptrauth_calls)
++#include <ptrauth.h>
++#define IMAGE4_V2_CALLBACK_AUTH(d) \
++	__ptrauth(ptrauth_key_function_pointer, 0, d)
++#else
++#define IMAGE4_V2_CALLBACK_AUTH(d)
++#endif
++
++/* These are Image4 status values, not errno or kern_return_t values. */
++enum {
++	IMAGE4_V2_STATUS_SUCCESS = 0,
++	IMAGE4_V2_STATUS_INVALID_ARGUMENT = 3,
++	IMAGE4_V2_STATUS_NOT_SUPPORTED = 8,
++};
++
++/*
++ * The nonce callbacks are void and require an already initialized PPL
++ * context.  In particular, their result cannot be read as an Image4 status.
++ * The two load callbacks return their complete Image4 status in w0.
++ * Explicit authentication qualifiers retain the provider's actual IA key,
++ * no-address-diversity and type-diversity values on arm64e builds.
++ */
++typedef void (*image4_v2_set_nonce_digest_fn)(uint32_t, const void *, size_t);
++typedef void (*image4_v2_roll_nonce_fn)(uint32_t);
++typedef uint32_t (*image4_v2_load_root_fn)(const void *, size_t,
++    const void *, size_t);
++typedef uint32_t (*image4_v2_load_policy_fn)(const void *, size_t);
++
++struct image4_v2_interface_prefix {
++	uintptr_t reserved_ppl_initializer;
++	image4_v2_set_nonce_digest_fn IMAGE4_V2_CALLBACK_AUTH(0xeed9)
++	    set_nonce_digest;
++	image4_v2_roll_nonce_fn IMAGE4_V2_CALLBACK_AUTH(0x0a98) roll_nonce;
++	image4_v2_load_root_fn IMAGE4_V2_CALLBACK_AUTH(0x629a)
++	    load_diavlo_root_ca;
++	image4_v2_load_policy_fn IMAGE4_V2_CALLBACK_AUTH(0x50c7)
++	    load_local_policy;
++};
++
++_Static_assert(sizeof(uintptr_t) == 8, "Image4 V2 requires a 64-bit KPI");
++_Static_assert(__builtin_offsetof(struct image4_v2_interface_prefix,
++    set_nonce_digest) == 0x08, "Image4 V2 nonce ABI");
++_Static_assert(__builtin_offsetof(struct image4_v2_interface_prefix,
++    roll_nonce) == 0x10, "Image4 V2 roll ABI");
++_Static_assert(__builtin_offsetof(struct image4_v2_interface_prefix,
++    load_diavlo_root_ca) == 0x18, "Image4 V2 root ABI");
++_Static_assert(__builtin_offsetof(struct image4_v2_interface_prefix,
++    load_local_policy) == 0x20, "Image4 V2 policy ABI");
+ 
+ void image4_v2_interface_register(const void *interface);
++uint32_t image4_v2_set_nonce_digest(uint32_t nonce_type,
++    const void *digest, size_t digest_length);
++uint32_t image4_v2_roll_nonce(uint32_t nonce_type);
++uint32_t image4_v2_load_diavlo_root_ca(const void *manifest,
++    size_t manifest_length, const void *payload, size_t payload_length);
++uint32_t image4_v2_load_local_policy(const void *manifest,
++    size_t manifest_length);
+ 
+ #pragma mark Module Globals
+ SECURITY_READ_ONLY_LATE(const void *) _image4_v2_interface = NULL;
+@@ -21,3 +81,68 @@
+ 	}
+ 	_image4_v2_interface = interface;
+ }
++
++uint32_t
++image4_v2_set_nonce_digest(uint32_t nonce_type, const void *digest,
++    size_t digest_length)
++{
++	const struct image4_v2_interface_prefix *interface = _image4_v2_interface;
++
++	/*
++	 * Registration does not initialize protected nonce storage or enter PPL.
++	 * Ordinary XNU therefore lacks this capability.  Do not turn a failed
++	 * capability check into a nonce update or call the provider outside PPL.
++	 */
++	if (interface == NULL || !pmap_in_ppl() ||
++	    interface->set_nonce_digest == NULL) {
++		return IMAGE4_V2_STATUS_NOT_SUPPORTED;
++	}
++	interface->set_nonce_digest(nonce_type, digest, digest_length);
++	return IMAGE4_V2_STATUS_SUCCESS;
++}
++
++uint32_t
++image4_v2_roll_nonce(uint32_t nonce_type)
++{
++	const struct image4_v2_interface_prefix *interface = _image4_v2_interface;
++
++	if (interface == NULL || !pmap_in_ppl() ||
++	    interface->roll_nonce == NULL) {
++		return IMAGE4_V2_STATUS_NOT_SUPPORTED;
++	}
++	interface->roll_nonce(nonce_type);
++	return IMAGE4_V2_STATUS_SUCCESS;
++}
++
++uint32_t
++image4_v2_load_diavlo_root_ca(const void *manifest, size_t manifest_length,
++    const void *payload, size_t payload_length)
++{
++	const struct image4_v2_interface_prefix *interface = _image4_v2_interface;
++
++	if (manifest == NULL || manifest_length == 0 ||
++	    payload == NULL || payload_length == 0) {
++		return IMAGE4_V2_STATUS_INVALID_ARGUMENT;
++	}
++	if (interface == NULL || interface->load_diavlo_root_ca == NULL) {
++		return IMAGE4_V2_STATUS_NOT_SUPPORTED;
++	}
++	/* The provider performs manifest and payload trust evaluation. */
++	return interface->load_diavlo_root_ca(manifest, manifest_length,
++	           payload, payload_length);
++}
++
++uint32_t
++image4_v2_load_local_policy(const void *manifest, size_t manifest_length)
++{
++	const struct image4_v2_interface_prefix *interface = _image4_v2_interface;
++
++	if (manifest == NULL || manifest_length == 0) {
++		return IMAGE4_V2_STATUS_INVALID_ARGUMENT;
++	}
++	if (interface == NULL || interface->load_local_policy == NULL) {
++		return IMAGE4_V2_STATUS_NOT_SUPPORTED;
++	}
++	/* Preserve validation, rollback checks and the provider's error result. */
++	return interface->load_local_policy(manifest, manifest_length);
++}

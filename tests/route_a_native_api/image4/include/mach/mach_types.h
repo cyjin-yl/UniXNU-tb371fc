@@ -1,0 +1,1 @@
+/* The host ABI harness has no Mach object types. */

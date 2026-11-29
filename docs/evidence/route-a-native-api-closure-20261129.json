@@ -1,0 +1,227 @@
+{
+  "schema": "route-a-native-api-closure-v1",
+  "scope": "ordinary ARM64 native API implementation, host protocol tests and full incremental native link",
+  "original_kernel": {
+    "path": "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+    "sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "entry": "com.apple.kernel"
+  },
+  "original_functions": [
+    {
+      "name": "_image4_v2_set_nonce_digest",
+      "original": "0xfffffe000b2a1694",
+      "original_size": 120,
+      "original_sha256": "69c79bbdc700d2f455f9d929843b25f8c0833633985a4f2d6ec2bccea2a5125c"
+    },
+    {
+      "name": "_image4_v2_roll_nonce",
+      "original": "0xfffffe000b2a170c",
+      "original_size": 108,
+      "original_sha256": "72abaa8d166a02ed91abdb764de5358615cc43a6144af1530a34805e4b37726b"
+    },
+    {
+      "name": "_image4_v2_load_diavlo_root_ca",
+      "original": "0xfffffe000b2a1778",
+      "original_size": 32,
+      "original_sha256": "13bd742d02bb1495cfee51cb979a14cc8344c577a22a3bc2ab1a70cf7242a03a"
+    },
+    {
+      "name": "_image4_v2_load_local_policy",
+      "original": "0xfffffe000b2a1798",
+      "original_size": 24,
+      "original_sha256": "65e3aad993658c7e93ff1fd83b806f92ee085967b4d56758e274b0332cb05499"
+    },
+    {
+      "name": "__ZN9IOService20CallPlatformFunctionEP8OSStringbP12OSDictionaryPS3_PFiP15OSMetaClassBase5IORPCE",
+      "original": "0xfffffe000b433e68",
+      "original_size": 480,
+      "original_sha256": "91b4b349d67b60fd5ef3dfa03764dbfe66a8e4dd6b4f7e293b39589dca72bf9c4"
+    }
+  ],
+  "source_patches": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/patches/xnu-image4-v2-native-dispatch.patch",
+      "size": 5651,
+      "sha256": "f6f8913c0627e3eab3d10ba1e9aca2a0ccfe548239c29ef6cd6695a33d46bd75"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/patches/xnu-ioservice-rpc27.patch",
+      "size": 5906,
+      "sha256": "e5a8021e2614a663745246bba2d7c072883867fd9b2f458e9d6abe6608495ef3"
+    }
+  ],
+  "source_base": [
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/libkern/image4/image4_v2.c",
+      "size": 635,
+      "sha256": "a9f30df1d44fd6cb49c84c685aee83ed3728100ff1e1bec061aaee665a9eb00b"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit/IOService.h",
+      "size": 165095,
+      "sha256": "620eec0e4e4cb7cb077c4f4d78770a0ca409dd8efcd8cbc2fa2dafc40014f71c"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/conf/files",
+      "size": 6469,
+      "sha256": "31ad3f9ea25a278bc209d4326c744df6774aa48d9f7e8ab608d48c03012d0b8d"
+    }
+  ],
+  "source_outputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/overlay/libkern/image4/image4_v2.c",
+      "size": 5347,
+      "sha256": "25b9e3f02682929deed9a7bd9ec85fae983b8c5dd5772866b15518cdfb45d7a7"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/include/IOKit/IOService.h",
+      "size": 165390,
+      "sha256": "a784f40223a1c1c0f6f284bcbce0a6dc8e07338e46c8fad2d1c59297c942186a"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/rpc/IOServiceRPC27.cpp",
+      "size": 4813,
+      "sha256": "ee3f94f0d370348e57e1d96d31ac75d5beddb9acda8849a7f0ba7e452e19b9c4"
+    }
+  ],
+  "source_preparation": {
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "xnu_version": "12377.121.6",
+    "target": "arm64-apple-ios27.0",
+    "machine_config": "BCM2837 generic fixture",
+    "full_patch_apply_reverse_verified": true
+  },
+  "image4": {
+    "table": "0xfffffe0008477b08",
+    "used_prefix_offsets": [
+      8,
+      16,
+      24,
+      32
+    ],
+    "callback_pac_ia_diversities": [
+      "0xeed9",
+      "0x0a98",
+      "0x629a",
+      "0x50c7"
+    ],
+    "root_and_policy": "dispatch through the already initialized ordinary expert; preserve full provider trust/rollback validation and status",
+    "ordinary_nonce_backend": "not supported, Image4 status 8; callbacks not invoked outside true PPL context",
+    "ppl_initializer_called": false,
+    "txm_backend_implemented": false,
+    "evidence_manifest": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/manifest.json",
+      "size": 2903,
+      "sha256": "d7debd323c17330528adf6e975cfddae38af9d683eea3bed00802095cad1abde"
+    },
+    "abi_contract": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/abi-contract.json",
+      "size": 9811,
+      "sha256": "bed986da211dfe4d0902a86fde0e68fdd98c77a3fb4c6d769016bf4d5b90a302"
+    },
+    "unsupported_status_proof": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/unsupported-status-evidence.json",
+      "size": 15071,
+      "sha256": "9392a9d788936f91a31bf378828eb2403ee2afce58d1f2fad109b81ab89bf654"
+    },
+    "native_compile": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/compile-native-002/result.json",
+      "size": 30042,
+      "sha256": "41e8a3ff98724d269b5434940fe64c4ac32470acf872ca2ee541459971593445"
+    },
+    "arm64e_field_compile": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/compile-native-002/arm64e-result.json",
+      "size": 1399,
+      "sha256": "70ba420329faa19329cc56951f1778c20defd380b7d10b4c568c7638b1a328e5"
+    },
+    "host_scenarios_passed": 8
+  },
+  "rpc": {
+    "method_id": "0xbf66f4287c60ef85",
+    "request_bytes": 140,
+    "reply_bytes": 84,
+    "reply_capacity": 152,
+    "content_offset": 84,
+    "name_relative_offset": 32,
+    "parameters_relative_offset": 40,
+    "wait_relative_offset": 48,
+    "request_object_refs": 3,
+    "reply_object_refs": 1,
+    "native_compile": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/compile-rpc.json",
+      "size": 17038,
+      "sha256": "61fc2abbaf075a2dbdeb6771d6d68d2218481a90e3bbd99083ccf2c44529ab9c"
+    },
+    "host_cases_passed": 11,
+    "independent_review": "linux_userspace read the exact local source and test; no confirmed ABI or ownership blocker; host stand-ins do not qualify real XNU dispatch"
+  },
+  "public_host_tests": {
+    "receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/public-tests.txt",
+      "size": 329,
+      "sha256": "784da51d0ea116b4b85297a8136cb4d80accca1efd208bc18da8c246b370aa60"
+    },
+    "test_methods_passed": 2,
+    "image4_scenarios": 8,
+    "rpc_cases": 11
+  },
+  "link": {
+    "started": 1795924209.2702608,
+    "kernel_executed": false,
+    "boot_verified": false,
+    "status": "linked",
+    "replaced_object": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/image4_v2.o",
+      "bytes": 3216,
+      "sha256": "ee15eb18930ce3b5c56303b33e781b89aba5f8e8104392b2c1a0994bebd0b82d"
+    },
+    "added_objects": [
+      {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-api-linux-11e/compile-native-002/image4_v2.o",
+        "bytes": 6840,
+        "sha256": "25b92f42d767bbed3fd50927f4bb45347661aef8a3c0a2b5e3ed1875928a9bce"
+      },
+      {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/rpc/IOServiceRPC27.o",
+        "bytes": 147368,
+        "sha256": "6ad7d2efd51b10293ebd643e16e31de8dd9d5ebd144bfb30c6a557c3538a50c1"
+      }
+    ],
+    "input_files_unchanged": 1077,
+    "inputs_manifest_sha256": "aa067895bc98efaa2b309925d042a59ff944cd0c5357435bc546cc3daf143414",
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/kernel.fileset-input.macho",
+      "bytes": 22856456,
+      "sha256": "0ea834cf9b2c5ff039efe6555bd942b6aeaa56c40b384d26fd7f653643ed94f9"
+    },
+    "entry_symbols": {
+      "_image4_v2_set_nonce_digest": "0xfffffff007a17784",
+      "_image4_v2_roll_nonce": "0xfffffff007a177e8",
+      "_image4_v2_load_diavlo_root_ca": "0xfffffff007a17834",
+      "_image4_v2_load_local_policy": "0xfffffff007a17870",
+      "__ZN9IOService20CallPlatformFunctionEP8OSStringbP12OSDictionaryPS3_PFiP15OSMetaClassBase5IORPCE": "0xfffffff007b1cc2c"
+    },
+    "native_fixup_sites": 103102,
+    "existing_defined_names_retained": 64483,
+    "added_defined_names": [
+      "__ZN9IOService20CallPlatformFunctionEP8OSStringbP12OSDictionaryPS3_PFiP15OSMetaClassBase5IORPCE",
+      "_image4_v2_load_diavlo_root_ca",
+      "_image4_v2_load_local_policy",
+      "_image4_v2_roll_nonce",
+      "_image4_v2_set_nonce_digest"
+    ],
+    "ordinary_nonce_backend": "unsupported status 8; no PPL or TXM emulation",
+    "finished": 1795924216.6414201
+  },
+  "link_receipt": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/link.json",
+    "size": 7691,
+    "sha256": "43d49f4064af5218937d5b60ce233b7df6702a9233e6071e002c3627dab1e88c"
+  },
+  "link_environment": "exact recorded environment retained from native-stack002/commands.json; isolated TMPDIR",
+  "kernel_executed": false,
+  "provider_runtime_verified": false,
+  "os_boot_verified": false,
+  "userland_execution_observed": false,
+  "tb371fc_hardware_verified": false
+}
