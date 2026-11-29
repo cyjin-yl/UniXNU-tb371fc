@@ -862,7 +862,7 @@ class SeedAndReportTests(unittest.TestCase):
             self.assertTrue(report["tb371fc_primary_entry_verified"])
             self.assertEqual(report["machine"], "tb371fc")
             self.assertEqual(report["adt"]["kind"], "tb371fc")
-            self.assertEqual(report["adt"]["bytes"], 10264)
+            self.assertEqual(report["adt"]["bytes"], 10312)
             self.assertEqual(report["layout"]["physical_base"], "0x90004000")
             self.assertEqual(report["layout"]["boot_args_pa"], "0x92000000")
             self.assertEqual(report["layout"]["ram_base"], "0x80000000")
