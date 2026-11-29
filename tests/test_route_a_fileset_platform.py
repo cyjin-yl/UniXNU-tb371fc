@@ -26,7 +26,7 @@ class FilesetPlatforms(unittest.TestCase):
 
     def test_default_virt_retains_recorded_geometry_and_complete_firmware_bytes(self):
         options = self.options()
-        self.assertEqual(options, dict(machine="virt", native_gicv3=False, cpu="cortex-a76",
+        self.assertEqual(options, dict(machine="virt", native_gicv3=False, native_devices=False, cpu="cortex-a76",
             physical_base=0x50004000, boot_args_pa=0x55600000, adt="qemu-virt",
             clock_mode="instruction-1ns", command_line="-v serial=3 debug=0x14e"))
         adt = platforms.make_adt(platforms.select("virt"), self.SEED)

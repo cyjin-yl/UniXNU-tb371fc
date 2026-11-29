@@ -697,7 +697,8 @@ def exception_summary(trace, serial, strict, image, layout):
 
 def run_qemu(args, output, layout, symbols, image, strict, report):
     platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
-                                native_gicv3=getattr(args, "native_gicv3", False))
+                                native_gicv3=getattr(args, "native_gicv3", False),
+                                    native_devices=getattr(args, "native_devices", False))
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = INSTRUCTION_CLOCK if clock_mode == "instruction-1ns" else None
@@ -777,7 +778,26 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             report["exception"] = exception_summary(read_text(trace), read_text(serial), strict, image, layout)
 
 
-def run(args):
+def validate_observation_timeout(timeout, limit=60):
+    require(limit in (60, 720), "unsupported observation budget")
+    require(0.5 <= timeout <= limit,
+            f"timeout must be between 0.5 and {limit} seconds")
+
+
+def validate_native_device_candidate(strict):
+    """Check required definitions; runtime behavior remains separately observed."""
+    records = strict["metadata"]["symbols"]["records"]
+    for name in ("_geni_uart_init", "_geni_uart_transmit_data",
+                 "_geni_uart_serial_functions", "__unsafe_kernel_text_initialized",
+                 "__unsafe_kernel_text"):
+        matches = [record for record in records if record["name"] == name]
+        require(len(matches) == 1 and matches[0]["n_sect"] != 0 and
+                matches[0]["n_type"] & 0xe0 == 0 and
+                matches[0]["n_type"] & 0x0e == 0x0e,
+                "native-device candidate lacks a unique section definition: " + name)
+
+
+def run(args, *, timeout_limit=60):
     output = args.output.absolute()
     require(not output.exists(), f"output already exists: {output}")
     require(not any(c in str(output) for c in ",\r\n"), "QEMU output path contains a delimiter")
@@ -792,14 +812,18 @@ def run(args):
         report["debugger_snapshot"] = {"requested": True, "verified": False, "status": "not-started"}
     inputs = []
     try:
-        require(0.5 <= args.timeout <= 60, "timeout must be between 0.5 and 60 seconds")
+        validate_observation_timeout(args.timeout, timeout_limit)
+        report["observation_budget"] = dict(limit_seconds=timeout_limit,
+            requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720)
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
         for path in platforms.source_files(report["machine"]):
             inputs.append(identity(regular(path)))
         platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
-                                    native_gicv3=getattr(args, "native_gicv3", False))
+                                    native_gicv3=getattr(args, "native_gicv3", False),
+                                    native_devices=getattr(args, "native_devices", False))
         command_line = platforms.boot_command_line(platform, args.command_line)
-        report.update(native_gicv3=platform["native_gicv3"], command_line=command_line)
+        report.update(native_gicv3=platform["native_gicv3"],
+                      native_devices=platform["native_devices"], command_line=command_line)
         sources = platform["sources"]
         adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
         require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")
@@ -816,6 +840,8 @@ def run(args):
         config = json.loads(loader.CONFIG.read_text())
         kernel, image = args.kernel.read_bytes(), args.loaded_image.read_bytes()
         strict, symbols = validate_inputs(kernel, image, json.loads(args.loader_report.read_text()), config)
+        if platform["native_devices"]:
+            validate_native_device_candidate(strict)
         if platform["fixed_layout"]:
             # Raw -kernel also places a Linux FDT at 0x88000000. The kernel
             # remains above it; boot_args follows the validated full image.

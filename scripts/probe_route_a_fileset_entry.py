@@ -26,6 +26,10 @@ def parse_args(argv=None):
     parser.add_argument("--trust-cache", type=Path)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
     parser.add_argument("--native-gicv3", action="store_true")
+    parser.add_argument("--tb371fc-native-devices", action="store_true",
+                        help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
+    parser.add_argument("--heartbeat-window", action="store_true",
+                        help="permit an explicit observation timeout up to 720 seconds for owned-init heartbeats")
     parser.add_argument("--cpu", choices=platforms.VIRT_CPUS,
                         help="virt only; default cortex-a76; TB371FC fixes its CPUs")
     parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
@@ -44,7 +48,8 @@ def runtime_options(args, contract):
     import probe_route_a_qemu_entry as entry
 
     profile = platforms.select(args.machine, cpu=args.cpu,
-                               native_gicv3=args.native_gicv3)
+                               native_gicv3=args.native_gicv3,
+                               native_devices=getattr(args, "tb371fc_native_devices", False))
     if profile["fixed_layout"]:
         physical, boot_args = platforms.boot_addresses(profile, contract["memory_span"])
     else:
@@ -52,6 +57,7 @@ def runtime_options(args, contract):
             contract["virtual_base"] & (entry.BLOCK - 1))
         boot_args = (physical + contract["memory_span"] + entry.BLOCK - 1) & -entry.BLOCK
     return dict(machine=profile["machine"], native_gicv3=profile["native_gicv3"],
+                native_devices=profile["native_devices"],
                 cpu=profile["cpu"] if profile["machine"] == "virt" else None,
                 physical_base=physical, boot_args_pa=boot_args, adt=profile["adt_kind"],
                 clock_mode=args.clock_mode,
@@ -321,7 +327,7 @@ def main():
         ramdisk=args.ramdisk, trust_cache=args.trust_cache,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
         **runtime)
-    report = entry.run(invocation)
+    report = entry.run(invocation, timeout_limit=720 if args.heartbeat_window else 60)
     report["schema"] = "route-a-fileset-runtime-v1"
     report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
     report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,

@@ -1577,13 +1577,19 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 59226,
-      "sha256": "427dbcb0544b47c95a1564051573e463261ce189c62807ab3c05be748a02dd23",
+      "bytes": 60654,
+      "sha256": "fd90836c00e7b555424487e816b62c279d72c05f0f287e68aa64ba7097028bbb",
       "local_revision": {
-        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
-        "previous_bytes": 58515,
-        "previous_sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d",
-        "reason": "Combine native GIC command selection with board firmware memory-map payloads."
+        "derived_from_commit": "43be6c0a896363304ce08ce896cafece634404af",
+        "previous_bytes": 59226,
+        "previous_sha256": "427dbcb0544b47c95a1564051573e463261ce189c62807ab3c05be748a02dd23",
+        "reason": "Explicit bounded heartbeat profile and checked native-device firmware opt-in; generic completeness unchanged.",
+        "previous_revision": {
+          "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+          "previous_bytes": 58515,
+          "previous_sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d",
+          "reason": "Combine native GIC command selection with board firmware memory-map payloads."
+        }
       }
     },
     {
