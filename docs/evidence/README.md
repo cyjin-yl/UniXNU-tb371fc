@@ -2,6 +2,12 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## TB371FC QEMU 主核与 CoreCrypto：2026-11-29
+
+[本轮实际运行摘要](route-a-tb371fc-qemu-20261129.json)记录自有 `tb371fc` board 上的正例和 POST 负例。真实 UART 与 GDB 观察确认 EL2→EL1h、19.2 MHz，以及未修改的 XNU 入口分支 `0x90522488 → 0x9052405c`。正例通过真实 CoreCrypto POST、五组消费者向量、完整消费者返回和 PACGA 启动密钥初始化，随后停在 `image4 interface not available`；负例修改一个 POST HMAC 位后进入真实失败 panic，provider/PACGA 保持未发布。
+
+92 项定向回归通过、0 跳过。专用内存布局、GENI trampoline、非零 SoC 基址、8 KiB 空 CHRP 银行和复现命令见[启动路径说明](../ROUTE_A_TB371FC_QEMU.md)。这是普通 ARM64 XNU 12377 候选在模拟板主核上的结果；完整 SMP、XNU GENI 控制台、PACGA SVC 往返、Darwin userland、iPadOS 27 和物理平板资格保持未验证。原厂 Android、fileset 与其他实验的状态不由本记录改变。
+
 ## 普通 ARM64 fileset 原生输入：2026-11-29
 
 [本轮摘要](route-a-fileset-native-20261129.json)记录真实 CoreCrypto/PACGA 对象的新链接产物：普通 ARM64 / subtype 0，split-segment v2 与 format 6，103,102 个普通指针。两个读取器逐项相同；固定上游 XnuPrelink 的原地与分段移动均消费 426,839 条真实 split 记录。10 项定向测试通过、零跳过，10,090 项链接输入前后不变。

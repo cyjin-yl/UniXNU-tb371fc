@@ -154,14 +154,19 @@ def make_adt(cpu, seed):
     ])
 
 
-def make_boot_args(contract, physical_base, args_pa, adt, command_line):
+def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
+                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT):
     base, span = contract["virtual_base"], contract["memory_span"]
-    ram_end = RAM_BASE + RAM_SIZE
+    require(isinstance(ram_base, int) and isinstance(ram_size, int)
+            and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
+            "invalid fixture RAM interval")
+    ram_end = ram_base + ram_size
+    require(ram_base < stub_limit <= ram_end, "trampoline limit is outside fixture RAM")
     require(physical_base % BLOCK == base % BLOCK,
             "physical and virtual bases must have identical low 21 bits")
-    require(RAM_BASE <= physical_base < ram_end and physical_base % 4096 == 0,
+    require(ram_base <= physical_base < ram_end and physical_base % 4096 == 0,
             "physical base is outside fixture RAM or not page aligned")
-    require(physical_base >= STUB_LIMIT, "kernel overlaps the entry trampoline")
+    require(physical_base >= stub_limit, "kernel overlaps the entry trampoline")
     require(args_pa % 0x4000 == 0 and physical_base + span <= args_pa,
             "boot_args must be 16 KiB aligned and follow the complete kernel image")
     require(args_pa + BOOT_SIZE <= ram_end, "boot_args exceeds fixture RAM")
@@ -170,7 +175,7 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line):
     # fit. QEMU owns the 16 KiB prefix too; this does not prove UEFI ownership.
     mapped_start = physical_base & -BLOCK
     conservative_end = mapped_start + (memory_size & -BLOCK)
-    require(RAM_BASE <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
+    require(ram_base <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
             "payload does not fit the conservative initial block mapping")
     require(len(adt) <= BOOT_SIZE - 0x1000, "synthetic ADT exceeds its reserved buffer")
     encoded = command_line.encode("ascii")
@@ -184,7 +189,7 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line):
         boot[0x1000:0x1000 + len(adt)] = adt
         struct.pack_into("<QI", boot, 0x60, base + args_pa + 0x1000 - physical_base, len(adt))
     return bytes(boot), {
-        "ram_base": RAM_BASE, "ram_size": RAM_SIZE, "physical_base": physical_base,
+        "ram_base": ram_base, "ram_size": ram_size, "physical_base": physical_base,
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
@@ -338,7 +343,37 @@ def parse_gdb_xml(text, annex):
                         "GDB include must name a local feature annex")
     else:
         require(root.attrib == {"name": "org.gnu.gdb.aarch64.core"}, "unexpected GDB core feature")
-        require(all(child.tag == "reg" and not list(child) for child in root), "unsupported GDB core element")
+        # Recent QEMU adds a CPSR display type. It does not add a register or
+        # change packet layout. Validate its finite structure rather than
+        # rejecting the real target or ignoring arbitrary nested elements.
+        flag_types = 0
+        for child in root:
+            if child.tag == "reg":
+                require(not list(child), "unsupported GDB core register child")
+                continue
+            require(child.tag == "flags" and child.attrib == {"id": "cpsr_flags", "size": "4"},
+                    "unsupported GDB core element")
+            flag_types += 1
+            require(flag_types == 1 and 0 < len(child) <= 32, "invalid GDB CPSR flags definition")
+            names, used = set(), 0
+            for field in child:
+                require(field.tag == "field" and not list(field)
+                        and set(field.attrib) == {"name", "start", "end"},
+                        "unsupported GDB CPSR field")
+                name, start, end = (field.attrib[key] for key in ("name", "start", "end"))
+                require(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is not None
+                        and name not in names and re.fullmatch(r"[0-9]{1,2}", start) is not None
+                        and re.fullmatch(r"[0-9]{1,2}", end) is not None, "invalid GDB CPSR field")
+                low, high = int(start), int(end)
+                require(0 <= low <= high < 32, "GDB CPSR field outside 32-bit register")
+                mask = ((1 << (high - low + 1)) - 1) << low
+                require(not used & mask, "overlapping GDB CPSR fields")
+                used |= mask
+                names.add(name)
+        if flag_types:
+            cpsr = [reg for reg in root.findall("reg") if reg.get("name") == "cpsr"]
+            require(len(cpsr) == 1 and cpsr[0].get("type") == "cpsr_flags",
+                    "GDB CPSR flags type is not bound to the CPSR register")
     return root
 
 
@@ -609,7 +644,7 @@ def exception_summary(trace, serial, strict, image, layout):
     syndrome = re.search(r"with ESR (0x[0-9a-fA-F]+(?:/0x[0-9a-fA-F]+)?)", trace)
     if syndrome:
         result["qemu_esr_text"] = syndrome[1]
-    for register in ("CurrentEL", "MMFR0", "CNTFRQ", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
+    for register in ("BootEL", "CurrentEL", "MMFR0", "CNTFRQ", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
         match = re.search(r"ENTRY-PROBE: " + register + r"=0x([0-9a-fA-F]+)", serial)
         if match:
             result[register] = int(match[1], 16)
