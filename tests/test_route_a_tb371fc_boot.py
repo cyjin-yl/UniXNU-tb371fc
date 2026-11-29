@@ -48,6 +48,7 @@ class TB371FCDeviceTree(unittest.TestCase):
         self.assertEqual(struct.unpack("<Q", props["dram-base"]), (0x80000000,))
         self.assertEqual(struct.unpack("<Q", props["dram-size"]), (0x20000000,))
         self.assertEqual(props["random-seed"], self.seed)
+        self.assertEqual(props["crypto-hash-method"], b"sha2-384\0")
         self.assertEqual(self.root["properties"]["compatible"],
                          b"lenovo,tb371fc\0qcom,sm8250\0")
         self.assertEqual(set(self.nodes["chosen"]["children"]),

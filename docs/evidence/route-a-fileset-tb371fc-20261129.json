@@ -1,0 +1,151 @@
+{
+  "schema": "route-a-fileset-tb371fc-v1",
+  "date": "2026-11-29",
+  "profile_base_commit": "99886cca7a0078aa107e07e465502025b91e07f7",
+  "scope": "Ordinary ARM64 fileset execution on QEMU TB371FC CPU0 with synthetic firmware inputs",
+  "external_artifact_directory": "fileset-tb371fc-cf805-001",
+  "sources": {
+    "candidate_pr": 39,
+    "candidate_published_head": "663fb80a313ac38be2da7c8928f1a9705655a319",
+    "profile_files_sha256": {
+      "scripts/route_a_qemu_platform.py": "3b40cc68a9e6ed9089100bc0139bb0e252e774e8573d8e41e1f2c0b2a9dcf579",
+      "scripts/probe_route_a_qemu_entry.py": "05c7cd428553373b11b43858475e30e62e17887d495905c8253bcfefaaf37174",
+      "scripts/route_a_tb371fc_boot.py": "4e1940eb67d5275ac8e1b88b3219b4af8d4d809dd7ec9285d7b824243453a2f7"
+    },
+    "fileset_adapter": "repo/scripts/probe_route_a_fileset_board.py",
+    "adapter_scope": "Independent snapshot of the external fileset execution adapter; its production C loader validator remains separate from the main fixed flat-kernel validator.",
+    "adapter_board001_board002_sha256": "c8dc4cd7cd4102b613cdbeb1e4e5f89db2834b91a7e77935f3a32089e9b6664d",
+    "adapter_board003_sha256": "5fb327d1519df7cfa3f41116b81fa62cef5adae481fbd00fd5df6b62cae77ee8"
+  },
+  "inputs": {
+    "candidate": {
+      "path": "attempt021/kernelcache.plain.macho",
+      "bytes": 95010816,
+      "sha256": "b9f74dbdde8a78e45f66d57537197fb800d1cb70a66ccdb2df2fcb7690f88631"
+    },
+    "native_kernel_sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3",
+    "production_loader_report": {
+      "path": "attempt021/ordinary-loader/report.json",
+      "sha256": "bbfc1e6b550c67247398bd7cace1f9f70a2e4ed0fbc5242054024434a51fd150",
+      "status": "fileset_loaded"
+    },
+    "loaded_image": {
+      "path": "attempt021/ordinary-loader/kernel.load.bin",
+      "bytes": 95010816,
+      "sha256": "ba1c60bc56fc9fd2bfa6c0e4f5e27e009dc26c450b8db1c90c9850f87d0dc9b3"
+    },
+    "qemu": {
+      "version": "11.1.3",
+      "bytes": 67456520,
+      "sha256": "a50b7c93a47f860eb3b311bbdbf095df40404f10bf1bfaef52a93db5ec8f4120",
+      "same_binary_as_pr40": true,
+      "pr80_binary_used": false
+    }
+  },
+  "layout": {
+    "ram_base": "0x80000000",
+    "ram_size": "0x20000000",
+    "physical_base": "0x90004000",
+    "entry_pa": "0x93eea488",
+    "boot_args_pa": "0x95c00000",
+    "adt_pa": "0x95c01000",
+    "conservative_mapping_end": "0x9fe00000",
+    "modeled_cpus": 8,
+    "boot_cpus": 1,
+    "counter_frequency": 19200000
+  },
+  "firmware": {
+    "nvram": "Existing empty volatile 8 KiB CHRP v1 bank",
+    "crypto_hash_method": {
+      "path": "/chosen/crypto-hash-method",
+      "bytes": 9,
+      "data_hex": "736861322d33383400",
+      "nul_terminated": true
+    },
+    "adt_bytes": 10312,
+    "adt_sha256": "4940a83b8bc500dce685bca218f58174cb857519df8f73153e5c135e77cdff3e",
+    "security_variables_supplied": false
+  },
+  "runs": [
+    {
+      "path": "board001/report.json",
+      "bytes": 48840,
+      "sha256": "89bcfce20ccec772f061500b1665a53258cf22256dc9fa7080d11b9ee4ca3a31",
+      "started": "2026-11-29T05:09:12.912813+00:00",
+      "result": "Image4 panic: non-sensical crypto hash method (empty name)",
+      "adt_bytes": 10264,
+      "adt_sha256": "5166e7fb8ae364337fd78f3e62b003699ffc6e2e618ee8d5e8886320b28af5a6"
+    },
+    {
+      "path": "board002/report.json",
+      "bytes": 50558,
+      "sha256": "f72b34e39b8e03672ed0eedcc3e36c4e873891626ed3667f175466cdb0e416b4",
+      "started": "2026-11-29T05:13:40.193579+00:00",
+      "change": "Only the SHA-384 firmware property was added",
+      "result": "amfi interface not available @%s:%d"
+    },
+    {
+      "path": "board003/report.json",
+      "bytes": 69609,
+      "sha256": "a46c8e68253a373a3b421232c1307e3dce8ea2cb33b96e87dd85b05f0ce2abf1",
+      "started": "2026-11-29T05:18:01.004893+00:00",
+      "change": "Read-only AMFI module and interface lifecycle observation",
+      "result": "amfi interface not available @%s:%d",
+      "amfi_module_start_observed": true,
+      "amfi_module_return_x0": "0x0",
+      "amfi_interface_register_hits": 0,
+      "amfi_at_trust_cache_init": "0x0",
+      "image4_interface_at_trust_cache_init": "0xfffffff0080d4b50"
+    }
+  ],
+  "common_observations": {
+    "kernel_entry_executed": true,
+    "tb371fc_primary_entry_verified": true,
+    "boot_el": "EL2",
+    "kernel_entry_el": "EL1h",
+    "debugger_snapshot_complete": true,
+    "breakpoints_removed": true,
+    "inputs_unchanged": true,
+    "qemu_termination": "Owned SIGTERM after debugger snapshot; exit code 0 and child reaped",
+    "smp_boot_verified": false,
+    "os_boot_verified": false,
+    "userland_execution_observed": false,
+    "physical_hardware_verified": false
+  },
+  "validation": {
+    "targeted_tests": 93,
+    "skips": 0,
+    "groups": {
+      "tb371fc_boot": 13,
+      "tb371fc_nvram": 4,
+      "qemu_entry": 72,
+      "fileset_board_layout": 4
+    },
+    "expanded_existing_hash_property_test": {
+      "tests": 1,
+      "exit_code": 0
+    },
+    "runtime_source_matches_published_code": true
+  },
+  "next_collection": {
+    "path": "attempt-amfi-sandbox001",
+    "additional_providers": [
+      "com.apple.kext.AppleMatch",
+      "com.apple.security.sandbox"
+    ],
+    "provider_conversion_complete": true,
+    "mapping_complete": false,
+    "missing": {
+      "com.apple.security.sandbox": {
+        "0xfffffff00af07580": 1
+      }
+    },
+    "candidate_written": false,
+    "board004_started": false
+  },
+  "qualifications": [
+    "board001 and the older external virt run are different experiments, not a single-variable NVRAM comparison.",
+    "AMFI module return 0 does not establish interface initialization.",
+    "The retained kernel is ordinary ARM64 XNU 12377 with selected 27 providers; no complete iPadOS 27, BSD, userland, desktop, storage, SMP, or physical-tablet boot is claimed."
+  ]
+}

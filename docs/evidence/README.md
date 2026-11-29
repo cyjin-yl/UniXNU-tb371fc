@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 完整 fileset 接入 TB371FC：2026-11-29
+
+[本轮摘要](route-a-fileset-tb371fc-20261129.json)记录 attempt021 的三次独立板级执行：完整 95 MB 映像的 boot_args 后移，复用 CHRP bank，补上 Image4 的 SHA-384 算法属性后到达 AMFI 接口未发布的实际停点。只读观察确认 AMFI 模块进入并返回 0、Image4 接口已发布，但 AMFI 表仍为 NULL。新增 sandbox 启动依赖的严格构建停在一处未解析引用，未产出或运行新候选。93 项定向检查通过；这组结果不提升 OS boot、Darwin userland 或实机资格。
+
 ## 两个真实 XNU 入口共用 board profile：2026-11-29
 
 [本轮共享配置证据](route-a-shared-board-profile-20261129.json)记录同一只读源码快照下的五条真实路径：通用入口 TB371FC／virt、CoreCrypto TB371FC 正例／负例及 virt 默认正例。通用入口的真实单步分别为 `0x90511488 → 0x9051305c` 和 `0x50511488 → 0x5051305c`，随后原候选都停在 `0xfffffff007a06264` 的 Data Abort。CoreCrypto 的两个正例通过 POST、五组消费者、完整初始化返回与 PACGA key 初始化，随后同停 Image4 缺失；board 负例返回 `-2074`，provider／PRNG／PACGA ready 保持未发布。

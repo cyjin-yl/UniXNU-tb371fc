@@ -59,3 +59,21 @@ def make_adt(profile, seed):
         return board.make_adt(seed)
     import probe_route_a_qemu_entry as entry
     return entry.make_adt(profile["cpu"], seed)
+
+
+def boot_addresses(profile, memory_span):
+    """Keep the board kernel fixed and place boot_args after the whole image.
+
+    The original small-kernel location remains the minimum. Larger ordinary
+    collections advance boot_args to the next 2 MiB boundary in the same RAM
+    window; make_boot_args still checks the conservative initial mapping.
+    """
+    if isinstance(memory_span, bool) or not isinstance(memory_span, int) or memory_span <= 0:
+        raise ValueError("kernel memory span must be a positive integer")
+    physical = profile["physical_base"]
+    block = 0x200000
+    end = physical + memory_span
+    arguments = max(profile["boot_args_pa"], (end + block - 1) & -block)
+    if arguments + 0x4000 > profile["ram_base"] + profile["ram_size"]:
+        raise ValueError("kernel and boot_args exceed the selected RAM window")
+    return physical, arguments
