@@ -108,10 +108,11 @@ class RetainedStartup(unittest.TestCase):
                              [members[0]["path"], str(owner), str(bootstrap), members[3]["path"]])
             self.assertEqual([item["kind"] for item in result["substitutions"]], ["bootstrap", "retained-startup"])
 
-    @unittest.skipUnless(os.environ.get("ROUTE_A_XNU_PREPARED_DIR") and shutil.which("cc"),
-                         "exact prepared XNU source and host C compiler are required")
+    @unittest.skipUnless(os.environ.get("ROUTE_A_RETAINED_STARTUP_SOURCE"),
+                         "requires the separately prepared pinned bootstrap source")
     def test_unchanged_real_once_body_keeps_failure_and_wrong_provider_checks(self):
-        source = Path(os.environ["ROUTE_A_XNU_PREPARED_DIR"]) / "osfmk/prng/prng_random.c"
+        self.assertIsNotNone(shutil.which("cc"), "the selected real-source test requires a host C compiler")
+        source = Path(os.environ["ROUTE_A_RETAINED_STARTUP_SOURCE"])
         text = B.pin(source, B.PINS["bootstrap_source"]).decode()
         first = text.index("kern_return_t\nsource_corecrypto14_start_once(")
         last = text.index("\nstatic void\nsource_corecrypto14_bootstrap", first)

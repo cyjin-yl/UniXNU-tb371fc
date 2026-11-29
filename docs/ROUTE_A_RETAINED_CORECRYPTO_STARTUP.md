@@ -34,7 +34,19 @@ The compile receipt, dependency file, source and recipe identities, actual objec
 
 ## Verification
 
-Five new tests cover the recipe boundary, real object relocations, final linked branch targets, default versus retained-provider link ordering, and the unchanged real once function. The last test extracts the pinned prepared XNU function and compiles it in a host harness. Its five cases check successful reuse, cached failure propagation, a null module, a different module, and recursive initialization. These are local ownership tests, not a claim of kernel execution.
+Five new tests cover the recipe boundary, real object relocations, final linked branch targets, default versus retained-provider link ordering, and the unchanged real once function. The last test extracts the pinned reconstructed XNU function and compiles it in a host harness. Its five cases check successful reuse, cached failure propagation, a null module, a different module, and recursive initialization. These are local ownership tests, not a claim of kernel execution.
+
+The clean source CI prepares this test input independently of `ROUTE_A_XNU_PREPARED_DIR`, whose existing contract contains only four pager files:
+
+```sh
+python3 scripts/prepare_route_a_retained_startup.py --output /absolute/new/bootstrap-source
+ROUTE_A_RETAINED_STARTUP_SOURCE=/absolute/new/bootstrap-source/prng_random.c \
+  python3 -m unittest discover -s tests -p test_route_a_retained_startup.py -v
+```
+
+The preparation downloads the public original, append patch, and patch license at the exact revisions already recorded in `scripts/route_a_corecrypto/sources.json`. It validates their digests, applies the existing exact-context append parser, and requires the reconstructed whole-file digest used by the real native build. A selected source with a missing file, changed bytes, or missing host compiler fails the test. CI always supplies the independently prepared source; the pager fixture is unchanged.
+
+The initial clean CI run for commit `663fb80a313ac38be2da7c8928f1a9705655a319` failed this test because it incorrectly looked for `prng_random.c` inside the four-file pager fixture (803 other tests passed). The separate input preparation repairs that fixture mismatch; it does not replace or disable the real once-body test. The original failure remains available in [the CI run](https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/46226760916).
 
 The 39 existing CoreCrypto tests also pass. An actual compilation through the new production helper consumed 484 declared dependency entries, rechecked 7,042 protected inputs unchanged, and produced the same owner instructions and call sites as the executed candidate. The new object gate rejects the old object, and the final native gate rejects the previous kernel while accepting the corrected one.
 
