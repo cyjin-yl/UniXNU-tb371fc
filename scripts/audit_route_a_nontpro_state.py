@@ -254,6 +254,9 @@ def compare(left, right, width, add=False):
 
 
 def condition(flags, code):
+    # A64 ConditionHolds treats both 1110 (AL) and 1111 (NV) as always.
+    if code in ('al', 'nv'):
+        return True
     if flags is None:
         return None
     z, n, c, v = (flags[key] for key in ('z', 'n', 'c', 'v'))
@@ -262,6 +265,54 @@ def condition(flags, code):
               'gt': not z and n == v, 'le': z or n != v, 'mi': n,
               'pl': not n, 'vs': v, 'vc': not v, 'al': True}
     return values.get(code)
+
+
+_CONDITIONS = ('eq', 'ne', 'hs', 'lo', 'mi', 'pl', 'vs', 'vc',
+               'hi', 'ls', 'ge', 'lt', 'gt', 'le', 'al', 'nv')
+
+
+def conditional_data(state, word):
+    """Interpret allocated integer conditional-select/compare encodings.
+
+    Decode the actual word so CSET/CINC/CNEG aliases use the encoded condition,
+    including their inversion. Equal alternatives can be joined when NZCV is
+    unknown; otherwise the destination or flags become unknown. No path or
+    capability premise is added. Encoding tables: Arm DDI0602, Data Processing
+    -- Register, conditional select and conditional compare.
+    """
+    select = word & 0x3fe00800 == 0x1a800000
+    comparison = word & 0x3fe00410 == 0x3a400000
+    if not (select or comparison):
+        return False
+    width = 64 if word & (1 << 31) else 32
+    prefix = 'x' if width == 64 else 'w'
+
+    def reg(index):
+        return prefix + ('zr' if index == 31 else str(index))
+
+    take = condition(state.flags, _CONDITIONS[(word >> 12) & 15])
+    left = state.get(reg((word >> 5) & 31))
+    right_index = (word >> 16) & 31
+    right = state.get(reg(right_index))
+    if select:
+        if word & (1 << 30):
+            right = ~right if isinstance(right, int) else None
+        if word & (1 << 10):
+            right = plus(right, 1, width=width)
+        if isinstance(right, int):
+            right &= (1 << width) - 1
+        result = (left if take is True else right if take is False else
+                  left if type(left) is type(right) and left == right else None)
+        state.put(reg(word & 31), result)
+    else:
+        if word & (1 << 11):
+            right = right_index
+        compared = compare(left, right, width, add=not bool(word & (1 << 30)))
+        fallback = {key: bool(word & (1 << bit))
+                    for key, bit in (('n', 3), ('z', 2), ('c', 1), ('v', 0))}
+        state.flags = (compared if take is True else fallback if take is False else
+                       compared if compared == fallback else None)
+    return True
 
 
 class Analyzer:
@@ -339,14 +390,23 @@ class Analyzer:
                    for item in registers):
             return False
         base, displacement, pre, post = match.groups()
+        mnemonic = insn.mnemonic
+        pair = mnemonic in ('stp', 'ldp')
+        require(len(registers) == (2 if pair else 1), 'unsupported memory operand count')
+        # These encodings are constrained-unpredictable. In particular a Wn
+        # transfer also aliases an Xn writeback base. Do not invent a concrete
+        # load/store ordering (or let LDP's second destination win).
+        if ((pre or post) and base != 'sp' and
+                any(register.startswith(('x', 'w')) and register[1:] == base[1:]
+                    for register in registers)):
+            return False
+        if mnemonic == 'ldp' and registers[0] == registers[1]:
+            return False
         offset = int(displacement, 0) if displacement else 0
         original = state.get(base)
         address = plus(original, offset)
         if pre:
             state.put(base, address)
-        mnemonic = insn.mnemonic
-        pair = mnemonic in ('stp', 'ldp')
-        require(len(registers) == (2 if pair else 1), 'unsupported memory operand count')
         width = (16 if registers[0].startswith('q') else
                  8 if registers[0].startswith(('x', 'd')) else 4)
         if mnemonic.endswith('b'):
@@ -441,6 +501,8 @@ class Analyzer:
                     right = number(args[1]) if args[1].startswith('#') else current.get(args[1])
                     current.flags = compare(current.get(args[0]), right, 32 if args[0].startswith('w') else 64,
                                             add=mnemonic == 'cmn')
+                elif conditional_data(current, insn.word):
+                    pass
                 elif mnemonic == 'b':
                     next_pc = number(operands)
                 elif mnemonic.startswith('b.') or mnemonic in ('cbz', 'cbnz', 'tbz', 'tbnz'):
