@@ -73,7 +73,7 @@ class _Layout:
     def __init__(self, read_header, standalone_size=None, image_address=None):
         header = read_header(0, 32)
         _require(len(header) == 32, 'truncated Mach-O header')
-        magic, cpu, _, filetype, ncmds, sizeofcmds, _, _ = struct.unpack('<8I', header)
+        magic, cpu, _, filetype, ncmds, sizeofcmds, flags, _ = struct.unpack('<8I', header)
         _require(magic == 0xfeedfacf and cpu == 0x0100000c,
                  'requires a thin little-endian ARM64 Mach-O')
         _require(filetype in (2, 6, 7, 8, 11), 'unsupported Mach-O file type')
@@ -81,6 +81,7 @@ class _Layout:
                  ncmds <= sizeofcmds // 8, 'invalid load-command geometry')
         commands = read_header(32, sizeofcmds)
         _require(len(commands) == sizeofcmds, 'truncated load commands')
+        self.filetype, self.flags, self.header_size = filetype, flags, 32 + sizeofcmds
         self.segments, self.sections, self.commands = [], [], []
         self.dependencies = 0
         names, singletons = set(), set()
@@ -285,7 +286,7 @@ def _symbol_entries(body, layout, metadata, found):
     strings = metadata.read(stroff, strsize, 'symbol strings')
     last_nul = strings.rfind(b'\0')
     for index in range(count):
-        strx, kind, section, _, value = struct.unpack_from('<IBBHQ', symbols, index * 16)
+        strx, kind, section, desc, value = struct.unpack_from('<IBBHQ', symbols, index * 16)
         _require(strx <= last_nul, 'symbol name leaves its string table')
         if kind & 0xe0:  # N_STAB debug values are not symbol addresses.
             continue
@@ -295,7 +296,17 @@ def _symbol_entries(body, layout, metadata, found):
         if symbol_type == 0xe:  # N_SECT: preferred absolute VM address.
             _require(1 <= section <= len(layout.sections), 'invalid symbol section ordinal')
             owner = layout.sections[section - 1]
-            _require(owner.address <= value <= owner.address + owner.size,
+            # ld64's PIE executable header atom is N_EXT|N_SECT, ordinal 1,
+            # REFERENCED_DYNAMICALLY, but points at the Mach header before
+            # __text. Non-PIE headers are N_ABS and use the ordinary case below.
+            # This exact linker declaration remains deny-only metadata.
+            name = strings[strx:strings.find(b'\0', strx)]
+            header_symbol = (layout.filetype == 2 and layout.flags & 0x200000 and
+                             kind == 0xf and section == 1 and desc == 0x10 and
+                             name == b'__mh_execute_header' and value == layout.text.address and
+                             layout.text.address + layout.header_size <= owner.address and
+                             owner.address + owner.size <= layout.text.address + layout.text.size)
+            _require(owner.address <= value <= owner.address + owner.size or header_symbol,
                      'defined symbol leaves its section')
             found.add(value)
         elif symbol_type == 2:  # N_ABS has no image-relative adjustment.

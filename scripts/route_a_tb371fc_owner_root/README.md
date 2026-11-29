@@ -217,3 +217,7 @@ and [VirtioMmioBlock's license](licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt
 including the existing ArmVirtPlatform contributor attribution in the latter.
 The UFS adaptation source retains its MIT SPDX headers. See [NOTICE](NOTICE)
 for the division between unchanged upstream sources and this adaptation.
+
+## Large firmware manifest evidence
+
+The [b012 runtime qualification](../../docs/route-a-tb371fc-large-owner-manifest.md) extends the historical external-manifest experiment to a 24 GiB owned-init LUN and a 201,327,136-byte envelope. The existing firmware native input and 896 MiB profile completed real copy/authentication, APFS root and actual PID 1 EL0 returns. `seal_b012.py` requires the separately frozen preflight SHA and hashes the full logical image with bounded memory. This preserves the builder fixed-input and audit-default policy.

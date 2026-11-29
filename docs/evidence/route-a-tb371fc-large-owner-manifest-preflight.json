@@ -1,0 +1,77 @@
+{
+  "schema": "route-a-b012-preflight-v1",
+  "status": "ready",
+  "created": 1795964234.5738378,
+  "guest_started_at_creation": false,
+  "purpose": "24 GiB owned-init LUN and 192 MiB manifest runtime qualification; not full original Apple userspace",
+  "root_image": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+    "size": 25769803776,
+    "sha256": "19a78c9da67c2eb207ee2ce75b2879a1957f5b3a4fb33a8ea63746ee02b0f3eb"
+  },
+  "volume_uuid": "F41B6A4A-1970-4137-97DD-20A5EC0D9FA7",
+  "builder_report": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/report.json",
+    "size": 8846,
+    "sha256": "021c7af581b7f6496a61e1f3411591b0a2ccbcd0fd4c77d7ebe477c0cf822802"
+  },
+  "policy_report": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/owner-policy003/report.json",
+    "size": 1608,
+    "sha256": "f0e5b17f7fe78311845110b2adc7915fae3e7c0d2a0c1268d4b32c4964269db2"
+  },
+  "manifest": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/owner-policy003/signed/manifest.bin",
+    "size": 201327136,
+    "sha256": "dd239ac6422b8be7d7031d45dddf702faea82505d3a935e82833d1bd4b95020c"
+  },
+  "c_verification": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/owner-policy003/c-verification.json",
+    "size": 513,
+    "sha256": "8f1664d749a07f1ab6b55f7172df58e0b53155e6b397e41785f18e957e19c9ec"
+  },
+  "trusted_key": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/owner-policy003/signed/trusted-key.bin",
+    "size": 395,
+    "sha256": "969ab5a99d58140194bd7ff7861c38d4d0eee9cd1024038b7638f9de9e435398"
+  },
+  "baseline_proof": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/b011-ufs-owned-init-proof.json",
+    "size": 11088,
+    "sha256": "012e3ee4e56056445e8abc673ac6e4e92339fcad3c4bb5891fbdf2ed75dcf20c"
+  },
+  "invocation": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/b012-invocation.json",
+    "size": 1960,
+    "sha256": "0b1aa1f3f87b3690149973f707162bc1c539662308ce03626392b181ea4701d6"
+  },
+  "observer_pins": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/b012-pins.json",
+    "size": 801,
+    "sha256": "275c6470ee03b7f3c28597e22635091f485606fed3bc9f20dde1ad3ebef05537"
+  },
+  "fixed_inputs": {
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/collection007/kernelcache.plain.macho",
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "native": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/native-owner003/kernel.fileset-input.macho",
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "owned_init": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+      "size": 33161,
+      "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+    }
+  },
+  "runtime": {
+    "memory_profile": "896m",
+    "qemu_ram_bytes": 939524096,
+    "boot_memory_bytes": 671072256,
+    "kernel_pa": "0x90004000",
+    "timeout_seconds": 300,
+    "expected_manifest_bytes": 201327136,
+    "expected_manifest_reserved_bytes": 201342976
+  }
+}

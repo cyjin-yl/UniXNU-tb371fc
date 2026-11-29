@@ -27,6 +27,7 @@ import sys
 spec = importlib.util.spec_from_file_location('zeta_userland_rewriter', Path(__file__).with_name('rewrite-zeta-userland.py'))
 rewriter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rewriter)
+pacga = rewriter.pacga
 
 STATE = {}
 
@@ -34,17 +35,21 @@ STATE = {}
 def candidates(root):
     """{(device, inode): [paths]} of thin arm64e images of a supported file type, paths relative to root."""
     found = {}
-    for directory, _, names in os.walk(root):
+
+    def failed_walk(error):
+        # An unread directory could contain the other half of a live monitor
+        # / new SVC pair. A partial discovery is not a complete supplied domain.
+        raise error
+
+    for directory, _, names in os.walk(root, onerror=failed_walk):
         for name in names:
             path = os.path.join(directory, name)
-            try:
-                status = os.lstat(path)
-                if not os.path.stat.S_ISREG(status.st_mode) or status.st_size < 32:
-                    continue
-                with open(path, 'rb') as stream:
-                    head = stream.read(16)
-            except OSError:
+            status = os.lstat(path)
+            if not os.path.stat.S_ISREG(status.st_mode) or status.st_size < 32:
                 continue
+            with open(path, 'rb') as stream:
+                head = stream.read(16)
+            rewriter.require(len(head) == 16, 'candidate changed or was truncated during discovery')
             magic, cputype, subtype, filetype = struct.unpack('<4I', head)
             if (magic == 0xfeedfacf and cputype == rewriter.CPU_TYPE_ARM64 and
                     subtype & ~rewriter.CPU_SUBTYPE_MASK == rewriter.CPU_SUBTYPE_ARM64E and
@@ -60,7 +65,11 @@ def rewrite_one(paths):
         status = source.lstat()
         original = source.read_bytes()
         data, report = rewriter.rewrite(original, platform_identifier=STATE.get('platform_identifier'),
-                                        hardened_runtime=STATE.get('hardened_runtime'))
+                                        hardened_runtime=STATE.get('hardened_runtime'),
+                                        pacga_policy=STATE.get('pacga_policy', 'reject'),
+                                        pacga_kernel=STATE.get('pacga_kernel'))
+        rewriter.require(report['pacga_runtime'] == STATE.get('pacga_runtime'),
+                         'PACGA runtime changed after tree admission')
         attributes = STATE['entries'].get(bytes.fromhex(report['original_cdhash']))
         rewriter.require(attributes is not None, 'the original image is not in the supplied Apple trust caches')
     except (OSError, ValueError, struct.error, KeyError, IndexError) as error:
@@ -75,6 +84,8 @@ def rewrite_one(paths):
                 edits_by_evidence=report['code_proof']['edits_by_evidence'], kept=report['code_proof']['kept'],
                 original_cdhash=report['original_cdhash'], cdhash=report['cdhash'],
                 input_sha256=hashlib.sha256(original).hexdigest(), output_sha256=hashlib.sha256(data).hexdigest(),
+                pacga_policy=report['pacga_policy'], pacga_runtime=report['pacga_runtime'],
+                exclusive_edit_admission=report['code_proof']['exclusive_edit_admission'],
                 trust_cache_entry=dict(cdhash=report['cdhash'], hash_type=attributes[0], flags=attributes[1],
                                        constraint_category=attributes[2], copied_from_original=True))
 
@@ -92,10 +103,13 @@ def main(argv=None):
     parser.add_argument('--report', required=True, type=Path)
     parser.add_argument('--file-list', type=Path, help='write-zeta-apfs-files --file-list for every path')
     parser.add_argument('--jobs', type=int, default=os.cpu_count())
+    parser.add_argument('--pacga-policy', choices=pacga.POLICIES, default='reject')
+    parser.add_argument('--pacga-kernel', type=Path, help='matching linked kernel for the explicit PACGA ABI')
     parser.add_argument('--platform-identifier', type=int, help='explicit CodeDirectory platform byte override')
     parser.add_argument('--hardened-runtime', action=argparse.BooleanOptionalAction, default=None)
     args = parser.parse_args(argv)
     rewriter.require(not args.output.exists() and not args.report.exists(), 'refusing to overwrite output')
+    runtime = pacga.runtime_binding(args.pacga_policy, args.pacga_kernel)
     entries = {}
     for path in args.apple_trust_cache:
         _, raw = rewriter.im4p_payload(path.read_bytes())
@@ -103,14 +117,29 @@ def main(argv=None):
     groups = sorted(candidates(args.root).values())
     args.output.mkdir(parents=True)
     state = dict(root=args.root, output=args.output.resolve(), entries=entries,
-                 platform_identifier=args.platform_identifier, hardened_runtime=args.hardened_runtime)
+                 platform_identifier=args.platform_identifier, hardened_runtime=args.hardened_runtime,
+                 pacga_policy=args.pacga_policy, pacga_kernel=args.pacga_kernel, pacga_runtime=runtime)
     with multiprocessing.Pool(args.jobs, initialize, (state,)) as pool:
         results = list(pool.imap_unordered(rewrite_one, groups, chunksize=2))
+    rewriter.require(pacga.runtime_binding(args.pacga_policy, args.pacga_kernel) == runtime,
+                     'PACGA runtime changed during tree rewrite')
     results.sort(key=lambda result: result['paths'][0])
     images = [result for result in results if 'error' not in result]
     failures = [result for result in results if 'error' in result]
+    domain = pacga.exclusive_domain_admission(
+        ((image['paths'][0], image['exclusive_edit_admission']) for image in images),
+        selected=args.pacga_policy)
+    if not domain['admitted']:
+        failures.append(dict(paths=['<conversion-domain>'],
+                             error='unsupported exclusive-state escape across rewritten owners'))
     report = dict(schema='zeta-userland-tree-rewrite-v1', root=str(args.root.resolve()),
                   output=str(args.output.resolve()), images=images, failures=failures,
+                  pacga_policy=args.pacga_policy, pacga_runtime=runtime,
+                  exclusive_domain_admission=domain,
+                  discovery_scope='supported-thin-arm64e-filetypes-under-supplied-root',
+                  omitted_external_owners_qualified=False,
+                  whole_process_qualified=False,
+                  complete=not failures,
                   totals=dict(images=len(images), paths=sum(len(i['paths']) for i in images), failures=len(failures),
                               instruction_edits=sum(i['instruction_edits'] for i in images),
                               filetypes=dict(Counter(i['filetype'] for i in images)),
@@ -119,7 +148,7 @@ def main(argv=None):
     with args.report.open('x') as stream:
         json.dump(report, stream, indent=1)
         stream.write('\n')
-    if args.file_list:
+    if args.file_list and not failures:
         listing = [dict(source=str(args.output.resolve() / image['output'].lstrip('/')), path=path,
                         uid=image['uid'], gid=image['gid'], mode=image['mode'])
                    for image in images for path in image['paths']]

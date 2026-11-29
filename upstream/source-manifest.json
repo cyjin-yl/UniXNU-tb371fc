@@ -2700,8 +2700,8 @@
     },
     {
       "path": "scripts/route_a_zeta/zeta_llvm_oracle.py",
-      "bytes": 32927,
-      "sha256": "689fd8f219b54112d62de8902d831375c418550f3cd5fae9686b135d89ad9d60",
+      "bytes": 33488,
+      "sha256": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
       "component": "route-a-oracle-directory-watch-20261129",
       "source": "owned integration of event-based directory integrity guard",
       "previous_sha256": "bf5619117b535d5478ba898e4579912b7704cce6932dea7b92b6460e2be65fdd"
@@ -2804,8 +2804,8 @@
     {
       "path": "docs/route-a-tb371fc-memory-profiles.md",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "fc519d1a329aa46d182c349f9c716b158f0b1cdc9b066e0cdae27caa9cfa8e8c",
-      "bytes": 7474
+      "sha256": "bceb4a9435ed8193734a78ea6fc7cd93adc0cc5f9f47d6a91c3d3001b2006344",
+      "bytes": 7928
     },
     {
       "path": "docs/route-a-tb371fc-owned-ufs-root.md",
@@ -2817,8 +2817,8 @@
     {
       "path": "docs/route-a-tb371fc-owner-manifest.md",
       "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 12055,
-      "sha256": "1fd311235102f436824d60040e03cec66a9c009d28375e12891426b5cd3168ad"
+      "bytes": 12438,
+      "sha256": "ad3ee8f51fff7f40e20d777b0c7f4018eef73460f8ad3429b0ae59feab252216"
     },
     {
       "path": "scripts/build_route_a_tb371fc_owner_root.py",
@@ -2938,8 +2938,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_owner_root/README.md",
-      "bytes": 13988,
-      "sha256": "a05da8b8f900b8a3d15c2d6bf914cf18b17fed00fcd861e1c21d4a22f68428de",
+      "bytes": 14534,
+      "sha256": "b1e58ca4c4d9aa49251732512e952b484e964f1ba0e03569a4a1add68d61976a",
       "component": "route-a-tb371fc-owner-root-20261129",
       "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
       "previous_sha256": "d6b6e537c5bb13de6b2ebf31870d48e8878ef26eb25cd6eb4042cb4875c89b67"
@@ -3066,6 +3066,461 @@
       "component": "route-a-tb371fc-owner-root-20261129",
       "bytes": 4332,
       "sha256": "4c6219ce189999eff4e6b0e8e545d625bca8bba037a3471908ce24694257c3f9"
+    },
+    {
+      "path": "docs/evidence/route-a-exclusive-domain-admission-20261129.json",
+      "sha256": "ef527a500c017ba6b3887ffa5ef80c4444065edd21c0f64ffbc4c71355a60f26",
+      "bytes": 4420,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
+      "sha256": "37b4355feb17b9b4aaa083ab05a65d71ee3687907bdb91540fb9800abe64b451",
+      "bytes": 24179,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129.json",
+      "sha256": "3c61de907a3a1f9a7e2ca1192b815847c886ba8e0985b17482957aabf9ff8eda",
+      "bytes": 2996,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original001.json",
+      "sha256": "45b410fcd46eb17502b1ab9230f1f95dfcde783216df78d6b6376fdffafb3895",
+      "bytes": 2313,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original002.json",
+      "sha256": "d8817bce96aa294be6fa0f567139f4088fe0d2b8d1da7cb4ff182d693b064eec",
+      "bytes": 10335,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/system-os-original001.json",
+      "sha256": "f209ac9e9d930633c841e1eca29249bf5b408e6aa3fd9aa427a6d16e23efe903",
+      "bytes": 15854,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-dyld-consumers-20261129.json",
+      "sha256": "7eb7b9e4fdcc29877cb3cc0e20dbb84921b2baeb20c165efa8249c82588b303c",
+      "bytes": 11197,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-dyld-edits-20261129.json",
+      "sha256": "e3be42be362a8f4092e6196c1e8015dde3c5aa1f84d665da89a9bd0341bd2a77",
+      "bytes": 11855,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-root-metadata-20261129.json",
+      "sha256": "673846dfcf221ff8b6c076a2b9b57924e97e65ecab1cbab3b9b6711b1f70e672",
+      "bytes": 28601,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-startup-declarations-20261129.json",
+      "sha256": "fcff2233d2e3646590555def147214828a0969726a360223255b1b938192398f",
+      "bytes": 13067,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-section-end-fallthrough-20261129.json",
+      "sha256": "cc8eb0bead2726f7563291ed15eed1b75b08fa2e1e0e8bb8897a068be5443f21",
+      "bytes": 6062,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-userland-tree-pacga-20261129.json",
+      "sha256": "4db64590a0882bec19bdb085962af1af59ec949a0dd490c05e472e65119dcd57",
+      "bytes": 1613,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/route-a-exclusive-edit-admission.md",
+      "sha256": "6db7cab55c72c16ae6d6ffa5bd5ec16251cfee3a1f4a9bb5dcc7a55a1dfe906c",
+      "bytes": 8862,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/route-a-monitor-consumers.md",
+      "sha256": "d3bbccfe8923f9532a10c2b22d258fa9904b27f3ed3c10d2925a47f6220b90f9",
+      "bytes": 3914,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/instructions.py",
+      "sha256": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+      "bytes": 13902,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/monitor_consumers.py",
+      "sha256": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
+      "bytes": 9186,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/pacga.py",
+      "sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
+      "bytes": 16616,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/proof.py",
+      "sha256": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
+      "bytes": 23456,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/NOTICE.md",
+      "sha256": "7d4942f7e47f024ed4913b01471199fcb50fb0fbc058d33dd20da267e0ce3e96",
+      "bytes": 1217,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/README.md",
+      "sha256": "a73e9033ad81a411bd24e7d8aacf2d169eaf9b4281a64038296da32702f4b5a5",
+      "bytes": 10336,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/archive.go",
+      "sha256": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
+      "bytes": 11251,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/archive_test.go",
+      "sha256": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
+      "bytes": 7054,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/build.py",
+      "sha256": "9a85fa2677b219f15084efbee08de369bcd0d411c53f0329d096ee937e64668c",
+      "bytes": 8934,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/fetch_member.py",
+      "sha256": "7806276adb629c5886f273be0766fa586c082c4e783d079c32ae05d4124b0790",
+      "bytes": 22232,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/go.mod.in",
+      "sha256": "8f659f836363ff54652383b3ebec80b616d6d2d5bb70bae0f8a7b0e5d25769df",
+      "bytes": 5451,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/goapfs/reader_metadata.go",
+      "sha256": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
+      "bytes": 5791,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/goapfs/reader_metadata_test.go",
+      "sha256": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
+      "bytes": 4071,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/main.go",
+      "sha256": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
+      "bytes": 7275,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/apfs-tar-root-metadata.patch",
+      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950",
+      "bytes": 1346,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/go-apfs-directory-formats.patch",
+      "sha256": "a5194100ee8d9bcf5c782779fe90b674ae9e27b43b43d1a0e668ecfbb7abff5f",
+      "bytes": 2778,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/go-apfs-zlib-resource.patch",
+      "sha256": "73f6fd7d1dd476982b2864badb60c0d0fffe61b25680a0ae4c752aee38c16d5d",
+      "bytes": 10909,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/source.go",
+      "sha256": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
+      "bytes": 5417,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/sources.json",
+      "sha256": "963ccfd06e2c8b0580415f95a9f359a16cf8718eba196fd9926de2882d0b28dd",
+      "bytes": 3528,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/test_fetch_member.py",
+      "sha256": "c8a284fe5e4596095e990466acf230042047ffbb90dbb12a443060359c001568",
+      "bytes": 15224,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/README.md",
+      "sha256": "8583379e6d2016adec7adff26e9ffc493a388013c26faa2f591451ffe1c31bb6",
+      "bytes": 8614,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/prove-zeta-dyld-cache.py",
+      "sha256": "a1e02b8a9d58e468a688ae090579a4860ab8f776a423190ea29e64ef11aef699",
+      "bytes": 27057,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+      "sha256": "99673cd0f1719db695fed336587838088e50b6526de1bcf3d2a893d5e1c84451",
+      "bytes": 9618,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/rewrite-zeta-userland.py",
+      "sha256": "8d560dab33ce750cf0d5a39e48302663a92ecfa0f99a2a89f37c5f538a79aabc",
+      "bytes": 16578,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_dyld_cache.py",
+      "sha256": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+      "bytes": 24303,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_macho_entries.py",
+      "sha256": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+      "bytes": 18808,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_userland_code.py",
+      "sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
+      "bytes": 37365,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_declared_guard_entries.py",
+      "sha256": "2bed6f7e500fbb33b134ee0c38f4e610b39410c19dbef0514647221e584ed8b0",
+      "bytes": 9831,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_exclusive_edits.py",
+      "sha256": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
+      "bytes": 14634,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_llvm_softfail.py",
+      "sha256": "234c8e53762a08ff43982c5fbff6ce72319307f419b6d4b69d20ff526c824089",
+      "bytes": 4081,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_mach_header_symbol.py",
+      "sha256": "23914f3c031007017448718cc5577b08c87c73a066f647a81275434ff906bff3",
+      "bytes": 3260,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_monitor_consumers.py",
+      "sha256": "68d22224f490fc92b1d183fbda947d1c7471c3f418910b55eb5a89c578261608",
+      "bytes": 7530,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_objc_selector_pools.py",
+      "sha256": "e2942884ad36852ae59cec1b0f875148e52884b8014340cf6ecc701b29f4a7e5",
+      "bytes": 8685,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_pacga.py",
+      "sha256": "bd7bc399d14d79a6b1607dd2d7f3f05ae214928bda3732d1ee9cd7f8d7d58020",
+      "bytes": 64260,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_rootfs.py",
+      "sha256": "d7d95b9cc0c9000ccebeb329f8bf68a99042a4242f4af0b672eb2e178229f21f",
+      "bytes": 624,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_section_ends.py",
+      "sha256": "99b6319699ea8e576d45062b682f7ff028d832e547487c5828abaeec93f85dbf",
+      "bytes": 5599,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_selector_geometry.py",
+      "sha256": "88f8d2ed8b9095c0b161d4973fb1c8033877068f7b6a06c3d84e21b122903abe",
+      "bytes": 7445,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_userland_tree.py",
+      "sha256": "7fee2b8a2fb12bc4461a90bd222e550f2922356aa858fe0ffabb2c5dc588eba1",
+      "bytes": 12396,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 11940,
+      "sha256": "68836679a51f0abab9126a35d813af4914d002d8a47b9150da2d030ee66e9cf9"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-preflight.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 3631,
+      "sha256": "fc401c3bf8caaae37704a8c324777525bc34ca873a01f2aed6462a2c4e6792a1"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-policy.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 1608,
+      "sha256": "f0e5b17f7fe78311845110b2adc7915fae3e7c0d2a0c1268d4b32c4964269db2"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-host-verification.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 513,
+      "sha256": "8f1664d749a07f1ab6b55f7172df58e0b53155e6b397e41785f18e957e19c9ec"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b012.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 43419,
+      "sha256": "2435c8ab75f90b7cd3203f47044ec03f7d60bcdf33dfea5435233dca99722d11"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-builder.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 8846,
+      "sha256": "021c7af581b7f6496a61e1f3411591b0a2ccbcd0fd4c77d7ebe477c0cf822802"
+    },
+    {
+      "path": "docs/route-a-tb371fc-large-owner-manifest.md",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 5343,
+      "sha256": "c25b7ed2ca1469492cf5d5edc19fb0567c69965d03ed891e3fd2883ab5fe3b40"
+    },
+    {
+      "path": "tests/test_route_a_copy_elision.py",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "114bebd3e55d887cdbe706dc9d5aa3fc982723473c14cc38f3b202d800159f5f",
+      "bytes": 8913
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/handoff.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "458ffb3d2573a856784d33935930a7e3814b4d127a73d06a415fbd6c18e01946",
+      "bytes": 2739
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/equivalence003.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "b7c0ad5568edfc1f350a39a3c6d6be18fd05674d80d5b058c26a6b19a617354b",
+      "bytes": 6002
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/unit-tests001.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "39869ef647dfc1ddb82ce9156c6a8022ee1697f8e6009142ec048b6b64494c47",
+      "bytes": 1503
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/source-pins.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "9a0a0ba2bb4bae5d1b07f951db4e3a234d841071ea30d816baf81afc07252f8d",
+      "bytes": 5770
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/apply-check.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
+      "bytes": 1886
     }
   ]
 }

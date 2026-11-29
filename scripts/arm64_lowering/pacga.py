@@ -7,7 +7,7 @@ numeric value of signatures made under another key/algorithm.
 """
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 import hashlib
 import json
 import os
@@ -208,3 +208,127 @@ def exclusive_analysis(insns, proven, tables):
                for pc, reason, target in sorted(
                    escaped, key=lambda item: (item[0], item[1], -1 if item[2] is None else item[2]))]
     return dict(pacga=hazards, escapes=escapes)
+
+
+def exclusive_edit_admission(insns, proven, tables, edits, *, selected="reject"):
+    """Qualify actual edits, without demanding closure for an unchanged state.
+
+    ``edits`` contains (VA, original word, replacement word). Each pair is
+    independently checked against the production lowering's exact encoding and
+    memory/branch effects. A live RET/callback is not evidence of a changed
+    monitor when every edit preserves those effects. It remains a real escape
+    in the report; no target is assumed, and no CLREX is inserted.
+
+    An introduced PACGA SVC still requires the existing conservative local
+    reservation check, including every unsupported escape. This result covers
+    this owner's edits only: it does not qualify an unexamined callee's edits or
+    prove that a separately rewritten owner cannot inherit a live monitor.
+    """
+    from .instructions import monitor_effect
+    policy(selected)
+    effects, exceptions, seen = Counter(), [], set()
+    digest = hashlib.sha256()
+    for pc, word, replacement in edits:
+        require(type(pc) is int and pc >= 0 and not pc & 3 and pc in proven,
+                "monitor edit is outside proven aligned code")
+        require(pc not in seen, "duplicate monitor edit address")
+        seen.add(pc)
+        effect = monitor_effect(word, replacement, plain_pointers=True,
+                                pacga_policy=selected)
+        effects[effect] += 1
+        digest.update(json.dumps([pc, word, replacement, effect],
+                                 separators=(",", ":")).encode() + b"\n")
+        if effect == "introduced_exception_return":
+            exceptions.append(pc)
+    reservation = (exclusive_analysis(insns, proven, tables) if selected == ABI
+                   else dict(pacga=set(), escapes=[]))
+    blocked = []
+    if exceptions:
+        blocked.extend(reservation["escapes"])
+        blocked.extend(dict(va=hex(pc), reason="PACGA spans a live load-exclusive reservation")
+                       for pc in exceptions if pc in reservation["pacga"])
+    return dict(schema="route-a-exclusive-edit-admission-v1",
+                scope="this-owner-instruction-delta-under-plain-pointer-ABI",
+                admitted=not blocked, checked_edits=len(seen),
+                checked_edit_sha256=digest.hexdigest(), effect_counts=dict(effects),
+                introduced_exception_addresses=[hex(pc) for pc in exceptions],
+                equivalent_monitor_effects=not exceptions,
+                live_state_escapes=reservation["escapes"], blocked=blocked,
+                monitor_or_event_reset_assumed=False,
+                computed_target_closure_claimed=False,
+                inter_owner_entry_state_proven=False)
+
+
+def exclusive_domain_admission(owners, *, selected="reject"):
+    """Compose owner deltas without assuming calls clear exclusive state.
+
+    A neutral owner may export a live reservation to another owner whose PACGA
+    was replaced by SVC. Local admission alone cannot qualify that combination.
+    If any supplied owner introduces an exception, every unresolved live escape
+    in the supplied domain is therefore a blocker. This is conservative; code
+    closure roots are not an interprocedural exclusive-state proof.
+
+    A cache, standalone image, and tree are separate supplied domains. A caller
+    composing their reports must apply this gate to their combined owner set.
+    This helper does not certify omitted external code or computed entry paths.
+    """
+    policy(selected)
+    records, names, exceptions, local_blocks, escapes = [], set(), [], [], []
+    for name, admission in owners:
+        require(isinstance(name, str) and name and name not in names,
+                "invalid or duplicate exclusive-domain owner")
+        names.add(name)
+        if selected == "reject" and admission is None:
+            # PACGA has no permitted replacement in this policy. Final edit
+            # validation still independently rejects every unsupported word.
+            records.append([name, None])
+            continue
+        require(isinstance(admission, dict) and
+                admission.get("schema") == "route-a-exclusive-edit-admission-v1",
+                "missing owner exclusive-edit admission")
+        counts = admission.get("effect_counts")
+        introduced = admission.get("introduced_exception_addresses")
+        require(isinstance(counts, dict) and
+                all(isinstance(key, str) and type(value) is int and value >= 0
+                    for key, value in counts.items()) and
+                type(admission.get("checked_edits")) is int and
+                admission.get("checked_edits") == sum(counts.values()),
+                "owner exclusive-edit counts differ")
+        require(isinstance(introduced, list) and
+                all(isinstance(pc, str) and pc.startswith('0x') and
+                    int(pc, 16) >= 0 and not int(pc, 16) & 3 for pc in introduced) and
+                len(set(introduced)) == len(introduced) and
+                len(introduced) == counts.get("introduced_exception_return", 0),
+                "owner introduced-exception addresses differ")
+        require(selected == ABI or not introduced,
+                "introduced exception requires the explicit PACGA ABI")
+        require(admission.get("equivalent_monitor_effects") is (not introduced),
+                "owner monitor-equivalence result differs")
+        blocked, live = admission.get("blocked"), admission.get("live_state_escapes")
+        require(isinstance(blocked, list) and isinstance(live, list) and
+                admission.get("admitted") is (not blocked),
+                "owner exclusive-state result differs")
+        for row in blocked + live:
+            require(isinstance(row, dict) and isinstance(row.get("va"), str) and
+                    isinstance(row.get("reason"), str), "malformed owner exclusive-state diagnostic")
+        exceptions.extend(dict(owner=name, va=pc) for pc in introduced)
+        local_blocks.extend(dict(row, owner=name) for row in blocked)
+        escapes.extend(dict(row, owner=name) for row in live)
+        records.append([name, admission])
+    blocked = list(local_blocks)
+    if exceptions:
+        blocked.extend(dict(row, reason="conversion-domain introduces SVC; " + row["reason"])
+                       for row in escapes)
+    records.sort(key=lambda row: row[0])
+    exceptions.sort(key=lambda row: (row['owner'], int(row['va'], 16)))
+    escapes.sort(key=lambda row: (row['owner'], row['va'], row['reason'], row.get('target', '')))
+    encoded = json.dumps(records, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return dict(schema="route-a-exclusive-domain-admission-v1",
+                scope="supplied-owner-set-without-interprocedural-exclusive-assumptions",
+                owner_count=len(records), owner_admissions_sha256=hashlib.sha256(encoded).hexdigest(),
+                admitted=not blocked, introduced_exceptions=exceptions,
+                live_state_escapes=escapes, blocked=blocked,
+                equivalent_monitor_effects=not exceptions,
+                code_closure_does_not_prove_exclusive_closure=True,
+                computed_target_closure_claimed=False,
+                omitted_external_owners_qualified=False)

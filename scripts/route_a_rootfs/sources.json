@@ -1,0 +1,62 @@
+{
+  "schema": "route-a-rootfs-sources-v1",
+  "go": {
+    "filename": "go1.27.4.linux-amd64.tar.gz",
+    "os": "linux",
+    "arch": "amd64",
+    "version": "go1.27.4",
+    "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840",
+    "size": 70680823,
+    "kind": "archive"
+  },
+  "sources": [
+    {
+      "repo": "ipsw",
+      "tag": "v3.1.750",
+      "commit": "26b65938cf4c9479cb5627d2d479492a1dcdd13e",
+      "url": "https://codeload.github.com/blacktop/ipsw/tar.gz/26b65938cf4c9479cb5627d2d479492a1dcdd13e",
+      "archive_sha256": "975a669034b67e5be3864c74fd6bb6c9e10998bbb21cea98b7001adba16eac6b",
+      "root": "/work/tool-build/ipsw-26b65938cf4c9479cb5627d2d479492a1dcdd13e"
+    },
+    {
+      "repo": "go-apfs",
+      "tag": "v1.0.32",
+      "commit": "19d39e62ed62f3fefd6c00811c9358eadab30dfc",
+      "url": "https://codeload.github.com/blacktop/go-apfs/tar.gz/19d39e62ed62f3fefd6c00811c9358eadab30dfc",
+      "archive_sha256": "ebcbad51972f406596f9bc60812433bf13e35981f0090fda34730365bb025432",
+      "root": "/work/tool-build/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc"
+    }
+  ],
+  "qualified_overlay": {
+    "main.go": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
+    "source.go": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
+    "archive.go": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
+    "archive_test.go": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
+    "goapfs/reader_metadata.go": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
+    "goapfs/reader_metadata_test.go": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
+    "goapfs/reader.go": "7c3ca68f8fc593d5ce9eafc4f04d82199954ca15f2b947c7c35b4b88f3f954d8",
+    "goapfs/reader_test.go": "837ea4d4d55e51d5996f9dfb2ed3fc3aa867e508bd5ad385a83f79d2a0cb219a",
+    "goapfs/route_a_zlib.go": "217721f95477b068ed062ba4a3f43c31c0372c080ce41076bb95d878b177fe0b",
+    "goapfs/route_a_zlib_test.go": "21796821ed31039862704f9649aefa803b5536e5cebf0b4825a2b76751a7b853"
+  },
+  "upstream_input_sha256": {
+    "go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/reader.go": "172712e0755e4b35470c11c043a1e151e4b9654d8ec077f4632824f5b0ee908b",
+    "go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/types/j.go": "7e1b0d1901ffb15e352db65f264502758f3edc510580837ba2702bbaf43eb395",
+    "go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/types/xf.go": "e74a933fb8e339da1425263f2976ab8f71379046f3f78cb192b0ea43b51344ee",
+    "go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/LICENSE": "09c17231099413dde1bc8d457cf4f8860cb547e470d445427047f1f9b19f6f74",
+    "ipsw-26b65938cf4c9479cb5627d2d479492a1dcdd13e/pkg/aea/reader.go": "d8f0742c938efb90cadd0171afaad6e4d4a7033dd41ed0139a5d23184d869a88",
+    "ipsw-26b65938cf4c9479cb5627d2d479492a1dcdd13e/internal/download/range_reader.go": "9a9ce5dd82034d72d4f20f9e16485cb98bd08d878f1d357890b87da3483489af",
+    "ipsw-26b65938cf4c9479cb5627d2d479492a1dcdd13e/LICENSE": "1be9aa3150025004e57f170ce29dab4825b41dc0f05414eb7751411517a6ef6e"
+  },
+  "licenses": {
+    "ipsw": "MIT",
+    "go-apfs": "Apache-2.0",
+    "NSSpiral/libdmg-apfs": "GPL-3.0-only"
+  },
+  "writer": {
+    "repository": "https://github.com/NSSpiral/libdmg-apfs",
+    "commit": "66c4edaf50d24a5a94ed3a04bd5b421b8b4da330",
+    "tar_c_preimage_sha256": "3543298f7455e00737f5a6819fab19426f7b058f7d534ccdb4fd0121d6b8dfb3",
+    "tar_c_postimage_sha256": "0ffb9da8f55e4ec9d542ecfdc2ac7b3768ad2de850213316c18e12e1fa6e6a41"
+  }
+}

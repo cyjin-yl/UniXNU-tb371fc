@@ -29,7 +29,10 @@ VM_PROT_EXECUTE = 4
 SLIDE_V5_NO_REBASE = 0xffff
 HEADER_MAPPINGS, HEADER_SIGNATURE, HEADER_MAPPING_SLIDE = 0x10, 0x28, 0x138
 HEADER_SUBCACHES, HEADER_IMAGES = 0x188, 0x1c0
+HEADER_OBJC_OPTS = 0x1d0
 SUBCACHE_ENTRY = 56          # dyld_subcache_entry: uuid, cacheVMOffset, fileSuffix[32]
+OBJC_SELECTOR_STUB = 16     # adrp x1; add x1,x1,#imm12; b local msgSend; brk #1
+MAX_OBJC_MSGSEND_IMAGES = 4096
 
 
 def require(condition, message):
@@ -136,7 +139,46 @@ class Cache:
                 addresses.add(address)
                 self.locate(address)
                 self.images.append((address, path))
+            self.objc_msgsend_images = self._objc_msgsend_images()
             stack.pop_all()
+
+    def _objc_msgsend_images(self):
+        """Read the v4 ObjC optimization header's message-send image array.
+
+        These are existing image-table entries, not new code roots. Each image
+        independently bounds and validates its adjacent selector-stub records.
+        Legacy v1/v2 headers do not contain this array; unknown layouts fail.
+        """
+        header = self.files[0].data
+        header_end = struct.unpack_from('<I', header, HEADER_MAPPINGS)[0]
+        if header_end < HEADER_OBJC_OPTS + 16:
+            return frozenset()
+        offset, size = struct.unpack_from('<QQ', header, HEADER_OBJC_OPTS)
+        if offset == size == 0:
+            return frozenset()
+        require(offset > 0 and size >= 8, 'invalid ObjC optimization header')
+        base = self.files[0].mappings[0][0]
+        require(base + offset + size <= 1 << 64, 'ObjC optimization header overflow')
+        version, _ = struct.unpack('<II', self.read(base + offset, 8))
+        if version in (1, 2):
+            require(size == {1: 56, 2: 72}[version], 'unknown legacy ObjC optimization layout')
+            self.read(base + offset, size)
+            return frozenset()
+        require(version == 4 and size == 136, 'unsupported ObjC optimization layout')
+        table_offset = struct.unpack_from('<Q', self.read(base + offset, size), 0x80)[0]
+        require(table_offset > 0 and base + table_offset + 16 <= 1 << 64,
+                'invalid ObjC message-send image table')
+        count, array_offset = struct.unpack('<QQ', self.read(base + table_offset, 16))
+        require(0 < count <= MAX_OBJC_MSGSEND_IMAGES,
+                'invalid ObjC message-send image count')
+        require(array_offset > 0 and base + array_offset + count * 8 <= 1 << 64,
+                'invalid ObjC message-send image array')
+        offsets = struct.unpack(f'<{count}Q', self.read(base + array_offset, count * 8))
+        addresses = [base + value for value in offsets]
+        known = {address for address, _ in self.images}
+        require(len(set(addresses)) == count and all(address in known for address in addresses),
+                'ObjC message-send array has duplicate or undeclared images')
+        return frozenset(addresses)
 
     def check_opened_generations(self):
         # This detects observable changes to the open files. The producer must
@@ -197,6 +239,7 @@ class Cache:
                             break
                         at += step * 8
                 targets.append(np.array(found, dtype=np.uint64) + np.uint64(value_add))
+                del found
         return np.unique(np.concatenate(targets)) if targets else np.zeros(0, dtype=np.uint64)
 
 
@@ -209,6 +252,8 @@ class Image:
         require(sizeofcmds % 8 == 0 and ncmds <= sizeofcmds // 8, f'{path}: bad command geometry')
         commands = cache.read(address + 32, sizeofcmds)
         self.segments, self.sections, self.function_starts_command = {}, [], None
+        objc_pool = address in cache.objc_msgsend_images
+        install_name = None
         at = 0
         for _ in range(ncmds):
             require(at + 8 <= len(commands), f'{path}: truncated command')
@@ -233,13 +278,71 @@ class Image:
             elif command == LC_FUNCTION_STARTS:
                 require(size == 16 and self.function_starts_command is None, f'{path}: invalid function starts command')
                 self.function_starts_command = struct.unpack_from('<II', commands, at + 8)
+            elif command == 0xd and objc_pool:  # LC_ID_DYLIB
+                require(size >= 24 and install_name is None, f'{path}: invalid pool dylib identity')
+                start = struct.unpack_from('<I', commands, at + 8)[0]
+                require(24 <= start < size, f'{path}: pool dylib name leaves command')
+                raw = commands[at + start:at + size]
+                require(b'\0' in raw, f'{path}: unterminated pool dylib name')
+                install_name = raw.split(b'\0', 1)[0].decode()
             at += size
         require(at == sizeofcmds, f'{path}: unconsumed load command bytes')
+        self.selector_sections = []
+        if objc_pool:
+            require(filetype == 6 and install_name == path, f'{path}: ObjC pool image identity differs')
+            self.selector_sections.append(self._selector_stub_section())
+
+    def _selector_stub_section(self):
+        """Validate all 16-byte selector records after a declared pool's __TEXT.
+
+        The enclosing RX mapping bounds the read. Only the contiguous exact
+        ADRP/ADD/B/BRK records become code; trailing zero padding is excluded.
+        Any other data, opcode, gap, target, or following image rejects this
+        layout. The branch target remains owned and proved by this Mach-O.
+        """
+        text = self.segments.get('__TEXT')
+        require(text is not None and text['vmaddr'] == self.address,
+                f'{self.path}: invalid ObjC pool __TEXT')
+        start = text['vmaddr'] + text['vmsize']
+        index, header_off, room = self.cache.locate(self.address)
+        end = self.address + room
+        require(self.address < start < end and start % OBJC_SELECTOR_STUB == 0 and
+                (end - start) % OBJC_SELECTOR_STUB == 0 and end - start <= 1 << 27,
+                f'{self.path}: invalid selector-stub extent')
+        require(not any(start <= address < end for address, _ in self.cache.images),
+                f'{self.path}: selector pool overlaps another image')
+        mapping = next(m for m in self.cache.files[index].mappings
+                       if m[0] <= self.address < m[0] + m[1])
+        require(mapping[3] == mapping[4] == 5, f'{self.path}: selector pool is not read/execute only')
+        offset = header_off + start - self.address
+        raw = self.cache.read(start, end - start)
+        words = np.frombuffer(raw, dtype='<u4').reshape(-1, 4)
+        nonzero = np.flatnonzero(np.any(words != 0, axis=1))
+        require(len(nonzero) > 0 and int(nonzero[-1]) + 1 == len(nonzero),
+                f'{self.path}: empty or interrupted selector-stub records')
+        words = words[:len(nonzero)]
+        require(((words[:, 0] & 0x9f00001f) == 0x90000001).all() and
+                ((words[:, 1] & 0xffc003ff) == 0x91000021).all() and
+                ((words[:, 2] & 0xfc000000) == 0x14000000).all() and
+                (words[:, 3] == 0xd4200020).all(), f'{self.path}: unsupported selector-stub record')
+        displacement = int(words[0, 2]) & 0x03ffffff
+        displacement = (displacement ^ 0x02000000) - 0x02000000
+        target = start + 8 + displacement * 4
+        require(target in self.function_starts() and any(
+                    s['flags'] & INSTRUCTIONS and s['addr'] <= target < s['addr'] + s['size']
+                    for s in self.sections), f'{self.path}: selector target lacks a declared function')
+        distances = target - start - 8 - np.arange(len(words), dtype=np.int64) * OBJC_SELECTOR_STUB
+        require(((distances >= -(1 << 27)) & (distances < 1 << 27)).all() and
+                ((words[:, 2] & 0x03ffffff) == ((distances // 4) & 0x03ffffff)).all(),
+                f'{self.path}: selector records have different branch targets')
+        return dict(segment='__CACHE_OBJC', name='__selector_stubs', addr=start,
+                    size=len(words) * OBJC_SELECTOR_STUB, fileoff=offset,
+                    flags=INSTRUCTIONS | S_SYMBOL_STUBS, reserved2=OBJC_SELECTOR_STUB)
 
     def instruction_sections(self):
         """Instruction sections with the file and offset that hold them, all in one cache file."""
         found, files = [], set()
-        for section in self.sections:
+        for section in self.sections + self.selector_sections:
             if section['flags'] & INSTRUCTIONS and section['size']:
                 require(section['addr'] % 4 == 0 and section['size'] % 4 == 0 and
                         section['flags'] & 0xff not in (1, 0xc, 0x12), f'{self.path}: invalid instruction section')
@@ -293,7 +396,7 @@ class Image:
         """Entry points of stub sections: S_SYMBOL_STUBS by their stub size, and fast-mode
         __objc_stubs when every entry has the fixed layout."""
         entries = set()
-        for section in self.sections:
+        for section in self.sections + self.selector_sections:
             if section['flags'] & 0xff == S_SYMBOL_STUBS and section['reserved2']:
                 entries.update(range(section['addr'], section['addr'] + section['size'], section['reserved2']))
             elif section['name'] == '__objc_stubs' and section['size'] % OBJC_STUB == 0:

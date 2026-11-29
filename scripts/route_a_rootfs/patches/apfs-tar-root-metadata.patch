@@ -1,0 +1,46 @@
+--- a/apfs/tar.c
++++ b/apfs/tar.c
+@@ -888,8 +888,23 @@
+ 	int mask, later;
+ 	size_t i;
+ 
+-	if(!e->path[0])
+-		return APFS_OK; /* the archive root */
++	if(!e->path[0]) {
++		apfs_inode_t root;
++		/* The archive root describes the existing destination directory. */
++		if(e->type != '5')
++			return APFS_EINVAL;
++		ret = apfs_lookup(vol, dest, 0, &ino, NULL, NULL);
++		if(ret < 0)
++			return ret;
++		ret = apfs_inode_read(vol, ino, &root);
++		if(ret < 0)
++			return ret;
++		type = root.mode & APFS_S_IFMT;
++		apfs_inode_release(&root);
++		if(type != APFS_S_IFDIR)
++			return APFS_ENOTDIR;
++		goto apply_metadata;
++	}
+ 	snprintf(full, sizeof(full), "%s/%s", strcmp(dest, "/") == 0 ? "" : dest, e->path);
+ 	ret = make_parents(vol, full, o);
+ 	if(ret < 0)
+@@ -981,6 +996,7 @@
+ 			return ret;
+ 	}
+ 
++apply_metadata:
+ 	for(i = 0; i < e->x.n; i++) {
+ 		if(!strcmp(e->x.v[i].name, DECMPFS_EA_NAME) || !strcmp(e->x.v[i].name, SYMLINK_EA_NAME))
+ 			continue;
+@@ -1158,6 +1174,9 @@
+ 
+ static int put_entry(tar_ctx_t* c, tar_entry_t* e) {
+ 	int ret;
++	/* Reject invalid root entries during the read-only validation pass. */
++	if(!e->path[0] && e->type != '5')
++		return APFS_EINVAL;
+ 	if(!c->extract) {
+ 		if(e->type == '1' && !link_target_ok(c, e)) {
+ 			APFS_ERR("untar: cannot hard link %s to %s: not an earlier file in the archive or a file in the volume",

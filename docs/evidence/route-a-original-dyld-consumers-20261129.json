@@ -1,0 +1,352 @@
+{
+  "schema": "route-a-original-dyld-consumer-evidence-v1",
+  "original_dyld": {
+    "schema": "route-a-monitor-consumer-entry-v1",
+    "consumer_count": 1,
+    "consumers": [
+      {
+        "va": "0xcd48",
+        "mnemonic": "stxr",
+        "incoming_states": [
+          [
+            false,
+            0
+          ]
+        ],
+        "unsafe_states": [],
+        "independent_for_declared_graph": true
+      }
+    ],
+    "local_consumer_independence": true,
+    "complete_entry_closure": false,
+    "eligible_to_discharge_live_escapes": false,
+    "admission_granted": false,
+    "conservative_entry_count": 13693,
+    "abstract_states_visited": 162087,
+    "frontier_count": 8911,
+    "frontier_counts": {
+      "declared-entry-not-proven-code": 3455,
+      "return-destination-provenance-unresolved": 3081,
+      "exception-resume-entry-domain-unresolved": 1472,
+      "computed-call-destination-unresolved": 644,
+      "instruction-word-neither-proven-code-nor-known-data": 156,
+      "computed-branch-destination-unresolved": 102,
+      "destination-outside-proven-owner": 1
+    },
+    "frontier_examples_by_kind": {
+      "declared-entry-not-proven-code": [
+        {
+          "va": "0x0",
+          "reason": "declared-entry-not-proven-code"
+        },
+        {
+          "va": "0x1c00",
+          "reason": "declared-entry-not-proven-code"
+        },
+        {
+          "va": "0x1d20",
+          "reason": "declared-entry-not-proven-code"
+        },
+        {
+          "va": "0x1e40",
+          "reason": "declared-entry-not-proven-code"
+        }
+      ],
+      "return-destination-provenance-unresolved": [
+        {
+          "va": "0x1058",
+          "reason": "return-destination-provenance-unresolved"
+        },
+        {
+          "va": "0x1134",
+          "reason": "return-destination-provenance-unresolved"
+        },
+        {
+          "va": "0x1160",
+          "reason": "return-destination-provenance-unresolved"
+        },
+        {
+          "va": "0x1170",
+          "reason": "return-destination-provenance-unresolved"
+        }
+      ],
+      "exception-resume-entry-domain-unresolved": [
+        {
+          "va": "0x1474",
+          "reason": "exception-resume-entry-domain-unresolved"
+        },
+        {
+          "va": "0x1e34",
+          "reason": "exception-resume-entry-domain-unresolved"
+        },
+        {
+          "va": "0x3068",
+          "reason": "exception-resume-entry-domain-unresolved"
+        },
+        {
+          "va": "0x321c",
+          "reason": "exception-resume-entry-domain-unresolved"
+        }
+      ],
+      "computed-call-destination-unresolved": [
+        {
+          "va": "0x1758",
+          "reason": "computed-call-destination-unresolved"
+        },
+        {
+          "va": "0x1844",
+          "reason": "computed-call-destination-unresolved"
+        },
+        {
+          "va": "0x1928",
+          "reason": "computed-call-destination-unresolved"
+        },
+        {
+          "va": "0x1994",
+          "reason": "computed-call-destination-unresolved"
+        }
+      ],
+      "instruction-word-neither-proven-code-nor-known-data": [
+        {
+          "va": "0x1be4",
+          "reason": "instruction-word-neither-proven-code-nor-known-data"
+        },
+        {
+          "va": "0x1be8",
+          "reason": "instruction-word-neither-proven-code-nor-known-data"
+        },
+        {
+          "va": "0x1bec",
+          "reason": "instruction-word-neither-proven-code-nor-known-data"
+        },
+        {
+          "va": "0x1bf0",
+          "reason": "instruction-word-neither-proven-code-nor-known-data"
+        }
+      ],
+      "computed-branch-destination-unresolved": [
+        {
+          "va": "0x3220",
+          "reason": "computed-branch-destination-unresolved"
+        },
+        {
+          "va": "0x5aa8",
+          "reason": "computed-branch-destination-unresolved"
+        },
+        {
+          "va": "0x73f8",
+          "reason": "computed-branch-destination-unresolved"
+        },
+        {
+          "va": "0x8fb0",
+          "reason": "computed-branch-destination-unresolved"
+        }
+      ],
+      "destination-outside-proven-owner": [
+        {
+          "va": "0x56900",
+          "reason": "destination-outside-proven-owner",
+          "target": "0x56904"
+        }
+      ]
+    },
+    "frontier_sha256": "2cc9ad379d2edb79494eb56700421459726829d5435403a548d5a2fa2584bf1c",
+    "store_incoming_entry_slices": [
+      {
+        "consumer": {
+          "va": "0xcd48",
+          "mnemonic": "stxr",
+          "operands": "wzr, w0, [x9]",
+          "word_le": "207d1f88"
+        },
+        "inherited_entry_paths": [
+          [
+            {
+              "va": "0xcd44",
+              "mnemonic": "cbnz",
+              "operands": "w10, #0xcd4c",
+              "word_le": "4a000035"
+            },
+            {
+              "va": "0xcd48",
+              "mnemonic": "stxr",
+              "operands": "wzr, w0, [x9]",
+              "word_le": "207d1f88"
+            }
+          ],
+          [
+            {
+              "va": "0xcd48",
+              "mnemonic": "stxr",
+              "operands": "wzr, w0, [x9]",
+              "word_le": "207d1f88"
+            }
+          ]
+        ],
+        "origin_reset_predecessors": [
+          {
+            "va": "0xcd40",
+            "mnemonic": "ldxr",
+            "operands": "w10, [x9]",
+            "word_le": "2a7d5f88"
+          }
+        ],
+        "unknown_call_predecessors": [],
+        "declared_entry_intersection": [],
+        "computed_targets_excluding_these_entries_proved": false
+      }
+    ],
+    "input": {
+      "path": "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/diagnostic-inputs/original-dyld",
+      "bytes": 1447088,
+      "sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608"
+    },
+    "existing_code_proof": {
+      "proven_instructions": 162106,
+      "instruction_words": 162665,
+      "table_words": 403,
+      "tables": 13,
+      "roots": {
+        "unwind": 274,
+        "pointer_accepted": 946,
+        "start_accepted": 83,
+        "rejected": [
+          {
+            "address": "0x1e40",
+            "grade": "pointer"
+          },
+          {
+            "address": "0x20ce0",
+            "grade": "pointer"
+          },
+          {
+            "address": "0x3e540",
+            "grade": "pointer"
+          },
+          {
+            "address": "0x1c00",
+            "grade": "start"
+          },
+          {
+            "address": "0x1d20",
+            "grade": "start"
+          },
+          {
+            "address": "0x8e20",
+            "grade": "start"
+          },
+          {
+            "address": "0x55c80",
+            "grade": "start"
+          },
+          {
+            "address": "0x8cb50",
+            "grade": "start"
+          },
+          {
+            "address": "0x8e0d0",
+            "grade": "start"
+          },
+          {
+            "address": "0x1be4",
+            "grade": "gap"
+          },
+          {
+            "address": "0x1e38",
+            "grade": "gap"
+          },
+          {
+            "address": "0x7404",
+            "grade": "gap"
+          },
+          {
+            "address": "0x8e18",
+            "grade": "gap"
+          },
+          {
+            "address": "0x93a8",
+            "grade": "gap"
+          },
+          {
+            "address": "0x20ccc",
+            "grade": "gap"
+          },
+          {
+            "address": "0x34c34",
+            "grade": "gap"
+          },
+          {
+            "address": "0x3e538",
+            "grade": "gap"
+          },
+          {
+            "address": "0x439ac",
+            "grade": "gap"
+          },
+          {
+            "address": "0x55c68",
+            "grade": "gap"
+          },
+          {
+            "address": "0x8cb48",
+            "grade": "gap"
+          },
+          {
+            "address": "0x8e0cc",
+            "grade": "gap"
+          }
+        ],
+        "landing_accepted": 0,
+        "gap_accepted": 9
+      },
+      "anomaly_count": 0
+    },
+    "recorded_llvm_protocol": {
+      "path": "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/diagnostic-inputs/dyld-softfail001.json",
+      "sha256": "9e322480b94f295d8062005aeca5eec5861ffaef183b76d4bc529e780501c1bb",
+      "queries": [
+        41
+      ],
+      "fresh_llvm_execution": false,
+      "decoded_answers": 0,
+      "softfail_accepted": false
+    },
+    "source_pins": {
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/arm64_lowering/macho.py": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/arm64_lowering/__init__.py": "a036da27b4860b73c7ae4ef8d2d775a1748beb817cc58729a1fb87d8b1eab07f",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/route_a_zeta/zeta_llvm_oracle.py": "2badc18640ffc333cba353646d8689c50e6d0164b030746149d70b607ff93185",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/route_a_zeta/zeta_elf_tools.py": "1fb417cc425518c3b099104e8a43a3050ffae1f9245d56b887038b2d960abdd8",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer-proof-inputs/scripts/route_a_zeta/zeta_userland_code.py": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/edits/scripts/arm64_lowering/monitor_consumers.py": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
+      "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/consumer_proof003.py": "4dca0e92a707629be0b6986edc12c610f6e370fcb79a4bb9d4a8c9acceefe2a7"
+    },
+    "input_unchanged": true,
+    "seconds": 1.581056149007054,
+    "maxrss_kib": 96764,
+    "rewritten": false,
+    "guest_executed": false
+  },
+  "host_tests": {
+    "schema": "route-a-monitor-consumer-host-tests-v1",
+    "status": "passed",
+    "tests_run": 17,
+    "seconds": 0.0014079459942877293,
+    "failures": 0,
+    "errors": 0,
+    "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+    "source_sha256": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
+    "test_sha256": "68d22224f490fc92b1d183fbda947d1c7471c3f418910b55eb5a89c578261608"
+  },
+  "exact_raw_report_sha256": "f529e9f30a1b5f26c046b77cf0847060d686c44047dee486f91190a38c1f568f",
+  "independent_callback_review": {
+    "owner_and_callers_sha256": "efb4176120ef6ad93b8d41c0f100b956e4bda573133d800bd1445cba556608c9",
+    "producers_sha256": "ff401e78040fa41a82f91245519987ba68a6595e4eaff4f6f8a4a61b2b733736",
+    "observation": "0x3220 consumes the +0x10 invoke field of the caller-supplied block passed as API x2 through _dyld_for_each_objc_class or protocol. The internal block invoke constants are not this final target."
+  },
+  "qualification": {
+    "production_rewrite_gate_changed": false,
+    "all_indirect_entries_closed": false,
+    "full_userspace_qualified": false
+  }
+}

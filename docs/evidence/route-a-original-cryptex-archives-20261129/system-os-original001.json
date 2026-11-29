@@ -1,0 +1,507 @@
+{
+  "schema": "route-a-original-systemos-media-and-archive-v1",
+  "status": "complete-original-systemos-authenticated-and-archived",
+  "commands": [
+    {
+      "label": "fetch-and-authenticate",
+      "argv": [
+        "python3",
+        "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-public-source003/source/fetch_member.py",
+        "--url",
+        "https://updates.cdn-apple.com/2026FallFCS/6074e110-d48d-40c2-b0e8-b611520941a3/iPad17,1,iPad17,2,iPad17,3,iPad17,4_27.0.1_24A446_Restore.ipsw",
+        "--archive-bytes",
+        "11654176243",
+        "--build-manifest",
+        "/work/ipados27/BuildManifest.plist",
+        "--device",
+        "j820ap",
+        "--variant",
+        "Customer Erase Install (IPSW)",
+        "--component",
+        "Cryptex1,SystemOS",
+        "--output",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/media",
+        "--ca-file",
+        "/work/host-ca-bundle.pem",
+        "--digest-domain",
+        "aea-plaintext",
+        "--reader",
+        "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+        "--reader-sha256",
+        "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+        "--decoded-output",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/plaintext",
+        "--max-decoded-bytes",
+        "7516192768",
+        "--max-source-read-bytes",
+        "68719476736"
+      ],
+      "returncode": 0,
+      "seconds": 777.6540332669974
+    },
+    {
+      "label": "archive",
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+        "--local",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/plaintext/root.apfs",
+        "--mode",
+        "archive",
+        "--output",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/archive",
+        "--max-output-bytes",
+        "34359738368",
+        "--max-read-bytes",
+        "274877906944"
+      ],
+      "returncode": 0,
+      "seconds": 473.53295489097945
+    }
+  ],
+  "original_image_modified": false,
+  "guest_executed": false,
+  "apple_root_authentication_verified": false,
+  "global_volume_seal_verified": false,
+  "preceding_os_archive": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/os-original-archive002/report.json",
+    "sha256": "8b5328bba9a409502eebcd37026439d163e1c647dbbf713531df4e31960495c0"
+  },
+  "inputs": {
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs": {
+      "sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+      "generation": [
+        53,
+        4574445,
+        26546168,
+        1795959571310950473,
+        1795959571311950528
+      ]
+    },
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-public-source003/source/fetch_member.py": {
+      "sha256": "fe23958558971dac11fbce9a52fc2ba93840b5767995e2edf396834f11ff0beb",
+      "generation": [
+        53,
+        4575511,
+        19118,
+        1795960779024491166,
+        1795960779024491166
+      ]
+    },
+    "/work/ipados27/BuildManifest.plist": {
+      "sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac",
+      "generation": [
+        60,
+        17019380,
+        3017377,
+        1795423784305085309,
+        1795423784305085309
+      ]
+    }
+  },
+  "media_receipt": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/media/receipt.json",
+    "sha256": "5c541e8d8c08212da4a23b9789f504d556274578bc93e2bdbd01e3ae6c836d9e",
+    "receipt": {
+      "schema": "route-a-original-ipsw-member-v1",
+      "complete": true,
+      "source_url": "https://updates.cdn-apple.com/2026FallFCS/6074e110-d48d-40c2-b0e8-b611520941a3/iPad17,1,iPad17,2,iPad17,3,iPad17,4_27.0.1_24A446_Restore.ipsw",
+      "archive_bytes": 11654176243,
+      "geometry": {
+        "member": "043-69086-713.dmg.aea",
+        "offset": 8422162645,
+        "bytes": 2348810240,
+        "crc32": 958998844
+      },
+      "device": "j820ap",
+      "component": "Cryptex1,SystemOS",
+      "build": "24A446",
+      "identity_info": {
+        "Ap,Timestamp": 0,
+        "BuildNumber": "24A446",
+        "BuildTrain": "Rave",
+        "ContentEncoding": "aea",
+        "Cryptex1,AppOSSize": 16,
+        "Cryptex1,SystemOSSize": 5738,
+        "DeviceClass": "j820ap",
+        "FDRSupport": true,
+        "ImageName": "J817J818J820J821RestoreIPSW",
+        "MinimumSystemPartition": 8621,
+        "MobileDeviceMinVersion": "1853",
+        "OSDiskImageSize": 9168,
+        "OSVarContentSize": 619524096,
+        "RecoveryVariant": "Recovery Customer Install",
+        "RequestManifestProperties": [
+          "Ap,Timestamp",
+          "Ap,VM"
+        ],
+        "RequiresNonceSlot": true,
+        "RequiresUIDMode": true,
+        "RestoreAttestationMode": 8,
+        "RestoreBehavior": "Erase",
+        "SystemPartitionPadding": {
+          "1000": 1280,
+          "128": 1280,
+          "2001": 1280,
+          "256": 1280,
+          "512": 1280,
+          "64": 640
+        },
+        "Variant": "Customer Erase Install (IPSW)",
+        "VariantContents": {
+          "Ap,ExclaveOS": "Production",
+          "BasebandFirmware": "Release",
+          "Cryptex1,AppOS": "CryptexOne",
+          "Cryptex1,SystemOS": "CryptexOne",
+          "DCP": "Production",
+          "DFU": "Production",
+          "Firmware": "Production",
+          "InitiumBaseband": "Production",
+          "InstalledKernelCache": "Production",
+          "InstalledSPTM": "Production",
+          "OS": "Production",
+          "RestoreKernelCache": "Production",
+          "RestoreRamDisk": "Production",
+          "RestoreSEP": "Production",
+          "RestoreSPTM": "Production",
+          "SEP": "Production",
+          "VinylFirmware": "Release"
+        }
+      },
+      "manifest_sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac",
+      "expected_sha384": "822e416b30098d7f4db9bac7bf855f1ceb396d20a40e683e6ab2fb786c7cc1d0e05cd509d4969f9c73ad775fc08e3571",
+      "manifest_digest_domain": "aea-plaintext",
+      "whole_ipsw_downloaded": false,
+      "tls_verified": true,
+      "requests": [
+        {
+          "start": 11654176221,
+          "bytes": 22,
+          "status": 206
+        },
+        {
+          "start": 11654176201,
+          "bytes": 20,
+          "status": 206
+        },
+        {
+          "start": 11654176145,
+          "bytes": 56,
+          "status": 206
+        },
+        {
+          "start": 11654161203,
+          "bytes": 14942,
+          "status": 206
+        },
+        {
+          "start": 8422162574,
+          "bytes": 30,
+          "status": 206
+        },
+        {
+          "start": 8422162604,
+          "bytes": 21,
+          "status": 206
+        },
+        {
+          "start": 8422162645,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8489271509,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8556380373,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8623489237,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8690598101,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8757706965,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8824815829,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8891924693,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 8959033557,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9026142421,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9093251285,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9160360149,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9227469013,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9294577877,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9361686741,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9428795605,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9495904469,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9563013333,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9630122197,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9697231061,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9764339925,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9831448789,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9898557653,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 9965666517,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10032775381,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10099884245,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10166993109,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10234101973,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10301210837,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10368319701,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10435428565,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10502537429,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10569646293,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10636755157,
+          "bytes": 67108864,
+          "status": 206
+        },
+        {
+          "start": 10703864021,
+          "bytes": 67108864,
+          "status": 206
+        }
+      ],
+      "bytes_written": 2348810240,
+      "elapsed_seconds": 767.2934718370088,
+      "file": {
+        "bytes": 2348810240,
+        "sha256": "ece368c2ad4c625abaa3b0e7afdcd6543d3863e06d9ad0fb717be8a09661bf36",
+        "sha384": "1144b9282ad758370106e14ab37b532b58b4fd5f8a4bfd59bc8a7c49d8820f69a26b4dce72f2eb4189652bf938f66939",
+        "crc32": 958998844,
+        "plaintext": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/plaintext/root.apfs",
+          "bytes": 6016729088,
+          "sha256": "d5b4873d35c85f96eaafaa31c59602b485afe33b5067eff1af67ba31204cdb4a",
+          "sha384": "822e416b30098d7f4db9bac7bf855f1ceb396d20a40e683e6ab2fb786c7cc1d0e05cd509d4969f9c73ad775fc08e3571",
+          "generation": [
+            44,
+            175085026,
+            6016729088,
+            1795961801814596062,
+            1795961897360741858
+          ],
+          "aea_authenticated_decode_complete": true,
+          "udif_decoded": false,
+          "global_volume_seal_verified": false,
+          "apple_root_authentication_verified": false,
+          "reader_sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+          "argv": [
+            "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+            "--local",
+            "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/media/043-69086-713.dmg.aea.partial",
+            "--mode",
+            "raw-apfs",
+            "--output",
+            "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/plaintext",
+            "--max-output-bytes",
+            "7516192768",
+            "--max-read-bytes",
+            "68719476736"
+          ],
+          "reader_receipt_sha256": "a11dee159fb8515bb43099bae29ff90e3dbc8d6fff221103211f643fe915a63c"
+        },
+        "manifest_digest": {
+          "domain": "aea-plaintext",
+          "sha384": "822e416b30098d7f4db9bac7bf855f1ceb396d20a40e683e6ab2fb786c7cc1d0e05cd509d4969f9c73ad775fc08e3571",
+          "verified": true
+        }
+      },
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    }
+  },
+  "raw_generation": [
+    44,
+    175085026,
+    6016729088,
+    1795961801814596062,
+    1795961897360741858
+  ],
+  "archive_receipt": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/archive/result.json",
+    "sha256": "e3bd31e15a9b58338828283b6ac23d8e69ff5d0c9dbe5193ee289f23af9f9622",
+    "receipt": {
+      "archive": {
+        "Entries": 3088,
+        "UniqueInodes": 2733,
+        "Directories": 895,
+        "RegularFiles": 1836,
+        "Symlinks": 2,
+        "Hardlinks": 355,
+        "SpecialFiles": 0,
+        "LogicalBytes": 7318936664,
+        "OriginalXattrBytes": 491026994,
+        "CompleteTree": true
+      },
+      "artifacts": [
+        {
+          "Name": "root.tar",
+          "Bytes": 7324135424,
+          "SHA256": "4769a86e51f41d77246d26aace19cc36b24b76dede519416e257616ec3707e88"
+        },
+        {
+          "Name": "metadata.tar",
+          "Bytes": 498946560,
+          "SHA256": "fcabba32c82fa029d387610c7ad1a557d08847f9d662c2bb0443e84d3eea0c4e"
+        },
+        {
+          "Name": "entries.jsonl",
+          "Bytes": 852822,
+          "SHA256": "e068f3f9ce166a6e71f2e006b5bd3b81d117b06c0c59c2a1d70d120b7ea904b8"
+        }
+      ],
+      "capacity": {
+        "apfs_container_bytes": 6016729088,
+        "available_bytes": 8945153343488,
+        "output_budget_bytes": 34359738368
+      },
+      "complete": true,
+      "compression_contract": "root.tar contains logical decompressed regular files; metadata.tar retains every original xattr, raw inode, BSD flag and protection class. A restorer must normalize compression metadata when installing logical bytes, or restore the exact raw APFS stream.",
+      "elapsed_seconds": 473.337055983,
+      "global_volume_seal_verified": false,
+      "guest_executed": false,
+      "input": {
+        "URL": "",
+        "Member": "",
+        "Local": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/plaintext/root.apfs",
+        "ArchiveBytes": 0,
+        "MemberOffset": 0,
+        "MemberBytes": 6016729088,
+        "DecodedImageBytes": 6016729088,
+        "APFSBytes": 6016729088,
+        "MemberCRC32": 0,
+        "AEA": false,
+        "UDIF": false,
+        "SealedVolume": true,
+        "WholeMemberDigestVerified": false,
+        "VolumeSealVerified": false
+      },
+      "mode": "archive",
+      "output": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/system-os-original001/archive",
+      "schema": "route-a-rootfs-export-v1",
+      "selected_paths": null,
+      "source_requested_bytes": 6289085820
+    }
+  },
+  "inputs_unchanged": true,
+  "seconds": 1252.170693330001,
+  "maximum_rss_kib": 95532
+}

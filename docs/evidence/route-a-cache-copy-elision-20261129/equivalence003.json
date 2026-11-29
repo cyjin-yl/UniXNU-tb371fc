@@ -1,0 +1,270 @@
+{
+  "schema": "route-a-cache-copy-elision-equivalence-v1",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "numpy": "2.3.5",
+  "capstone": "5.0.6",
+  "source_files": [
+    {
+      "path": "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/base/scripts/route_a_zeta/zeta_userland_code.py",
+      "sha256": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3"
+    },
+    {
+      "path": "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/base/scripts/route_a_zeta/zeta_dyld_cache.py",
+      "sha256": "2607c13069d85a9ca8a87aa8f6aa22aa2a3ea9e0802912c10e145cd99321bcc8"
+    },
+    {
+      "path": "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/candidate/scripts/route_a_zeta/zeta_userland_code.py",
+      "sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965"
+    },
+    {
+      "path": "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/candidate/scripts/route_a_zeta/zeta_dyld_cache.py",
+      "sha256": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e"
+    }
+  ],
+  "cases": 14,
+  "all_observations_equal": true,
+  "observations": {
+    "cfg:grades": {
+      "proven": [
+        [
+          6442450944,
+          "unwind"
+        ],
+        [
+          6442450948,
+          "unwind"
+        ],
+        [
+          6442450960,
+          "pointer"
+        ],
+        [
+          6442450992,
+          "pointer"
+        ],
+        [
+          6442450964,
+          "pointer"
+        ],
+        [
+          6442450996,
+          "pointer"
+        ],
+        [
+          6442451024,
+          "landing"
+        ],
+        [
+          6442451040,
+          "start"
+        ]
+      ],
+      "data_words": [],
+      "tables": [],
+      "anomalies": [],
+      "roots": {
+        "unwind": 1,
+        "pointer_accepted": 1,
+        "start_accepted": 1,
+        "rejected": [
+          {
+            "address": "0x180000070",
+            "grade": "start"
+          },
+          {
+            "address": "0x180000008",
+            "grade": "gap"
+          },
+          {
+            "address": "0x180000018",
+            "grade": "gap"
+          },
+          {
+            "address": "0x180000038",
+            "grade": "gap"
+          },
+          {
+            "address": "0x180000054",
+            "grade": "gap"
+          },
+          {
+            "address": "0x180000064",
+            "grade": "gap"
+          }
+        ],
+        "landing_accepted": 1,
+        "gap_accepted": 0
+      },
+      "reached": []
+    },
+    "cfg:rollback": {
+      "proven": [],
+      "data_words": [],
+      "tables": [],
+      "anomalies": [],
+      "roots": {
+        "unwind": 0,
+        "pointer_accepted": 0,
+        "start_accepted": 0,
+        "rejected": [
+          {
+            "address": "0x180000080",
+            "grade": "start"
+          }
+        ],
+        "gap_accepted": 0
+      },
+      "reached": []
+    },
+    "cfg:external": {
+      "proven": [
+        [
+          6442451104,
+          "start"
+        ]
+      ],
+      "data_words": [],
+      "tables": [],
+      "anomalies": [],
+      "roots": {
+        "unwind": 0,
+        "pointer_accepted": 0,
+        "start_accepted": 1,
+        "rejected": [
+          {
+            "address": "0x1800000a4",
+            "grade": "gap"
+          }
+        ],
+        "gap_accepted": 0
+      },
+      "reached": [
+        6443499520
+      ]
+    },
+    "cfg:no-external-coverage": {
+      "proven": [],
+      "data_words": [],
+      "tables": [],
+      "anomalies": [],
+      "roots": {
+        "unwind": 0,
+        "pointer_accepted": 0,
+        "start_accepted": 0,
+        "rejected": [
+          {
+            "address": "0x1800000a0",
+            "grade": "start"
+          }
+        ],
+        "gap_accepted": 0
+      },
+      "reached": []
+    },
+    "slide:4096": {
+      "dtype": "uint64",
+      "shape": [
+        3
+      ],
+      "targets": [
+        6442450976,
+        6442451012,
+        6442455072
+      ]
+    },
+    "slide:16384": {
+      "dtype": "uint64",
+      "shape": [
+        3
+      ],
+      "targets": [
+        6442450976,
+        6442451012,
+        6442455072
+      ]
+    },
+    "slide:empty": {
+      "dtype": "uint64",
+      "shape": [
+        0
+      ],
+      "targets": []
+    },
+    "error:version": {
+      "type": "ValueError",
+      "message": "cache: slide info version 4, expected 5"
+    },
+    "error:page-size": {
+      "type": "ValueError",
+      "message": "unsupported slide page geometry"
+    },
+    "error:page-count": {
+      "type": "ValueError",
+      "message": "unsupported slide page geometry"
+    },
+    "error:addition-overflow": {
+      "type": "ValueError",
+      "message": "slide target overflows address"
+    },
+    "error:unaligned": {
+      "type": "ValueError",
+      "message": "slide chain leaves its page"
+    },
+    "error:page-end": {
+      "type": "ValueError",
+      "message": "slide chain leaves its page"
+    },
+    "error:chain-step": {
+      "type": "ValueError",
+      "message": "slide chain leaves its page"
+    }
+  },
+  "allocation_observation": {
+    "base": {
+      "fromkeys_calls": [
+        {
+          "entries": 2,
+          "grade": "unwind"
+        },
+        {
+          "entries": 4,
+          "grade": "pointer"
+        },
+        {
+          "entries": 1,
+          "grade": "landing"
+        },
+        {
+          "entries": 1,
+          "grade": "start"
+        }
+      ],
+      "refs_at_concatenate": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    "candidate": {
+      "fromkeys_calls": [
+        {
+          "entries": 2,
+          "grade": "unwind"
+        }
+      ],
+      "refs_at_concatenate": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  "allocation_observer_scope": "Tiny fixture references and fromkeys calls; not a target RSS benchmark.",
+  "original_cache_read": false,
+  "guest": false,
+  "full_cache_proof": false,
+  "proof_partition_changed": false,
+  "roots_added": false
+}

@@ -41,6 +41,14 @@ adapted files. No source from the unlicensed Bergamota converter was copied.
   are preserved unless explicitly overridden with `--platform-identifier` and
   `--hardened-runtime` / `--no-hardened-runtime`. The platform byte is not an OS
   version selector. Upstream's forced 26-era signing policy is not the default.
+- Whole-root rewriting accepts the same explicit `--pacga-policy qarma5-svc-v1`
+  and `--pacga-kernel /path/to/kernel.macho` pair as single-image and cache
+  rewriting. The default remains `reject`. Admission binds the complete kernel
+  digest before creating output, each worker verifies that same identity, and
+  the batch checks it again before publishing its report and file list. Every
+  rewritten image records the policy and runtime binding. Original trust-cache
+  membership, independent signature-page checks and live-reservation rejection
+  still apply; selecting the ABI does not grant platform trust or prove execution.
 - Standalone signing reads the same validated CodeDirectory layout as the
   independent page verifier. Versioned headers through `0x20600` and a consistent
   effective `codeLimit64` are supported. Nonzero scatter, pre-encryption and

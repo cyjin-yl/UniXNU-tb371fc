@@ -1,0 +1,73 @@
+{
+  "schema": "route-a-original-appos-media-and-archive-v1",
+  "status": "failed",
+  "commands": [
+    {
+      "label": "fetch",
+      "argv": [
+        "python3",
+        "-B",
+        "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_rootfs/fetch_member.py",
+        "--url",
+        "https://updates.cdn-apple.com/2026FallFCS/6074e110-d48d-40c2-b0e8-b611520941a3/iPad17,1,iPad17,2,iPad17,3,iPad17,4_27.0.1_24A446_Restore.ipsw",
+        "--archive-bytes",
+        "11654176243",
+        "--build-manifest",
+        "/work/ipados27/BuildManifest.plist",
+        "--device",
+        "j820ap",
+        "--variant",
+        "Customer Erase Install (IPSW)",
+        "--component",
+        "Cryptex1,AppOS",
+        "--output",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/app-os-original001/media",
+        "--ca-file",
+        "/work/host-ca-bundle.pem",
+        "--digest-domain",
+        "member"
+      ],
+      "returncode": 1,
+      "seconds": 20.379710528999567
+    }
+  ],
+  "original_media_modified": false,
+  "guest_executed": false,
+  "apple_root_authentication_verified": false,
+  "global_volume_seal_verified": false,
+  "inputs": {
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs": {
+      "sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+      "generation": [
+        53,
+        4574445,
+        26546168,
+        1795959571310950473,
+        1795959571311950528
+      ]
+    },
+    "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/scripts/route_a_rootfs/fetch_member.py": {
+      "sha256": "fe23958558971dac11fbce9a52fc2ba93840b5767995e2edf396834f11ff0beb",
+      "generation": [
+        53,
+        4574545,
+        19118,
+        1795961819912570758,
+        1795961819912570758
+      ]
+    },
+    "/work/ipados27/BuildManifest.plist": {
+      "sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac",
+      "generation": [
+        60,
+        17019380,
+        3017377,
+        1795423784305085309,
+        1795423784305085309
+      ]
+    }
+  },
+  "error": "AssertionError('fetch failed; original diagnostics preserved')",
+  "seconds": 21.15913682000246,
+  "maximum_rss_kib": 27340
+}

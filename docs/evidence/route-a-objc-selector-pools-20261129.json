@@ -1,0 +1,518 @@
+{
+  "schema": "route-a-objc-selector-pools-evidence-v1",
+  "qualification": "source-and-targeted-original-owner-regression",
+  "format_contract": {
+    "cache_header_objc_fields": "0x1d0: two little-endian u64 cache-relative offset and byte size",
+    "supported_objc_layout": "v4, 136 bytes; +0x80 points to a count/array-offset pair, whose cache-relative entries identify existing image-table dylibs",
+    "v4_basis": "Observed original 24A446 metadata, independently matched to all 34 existing Mach-O image headers, LC_ID_DYLIB strings, __TEXT extents and LC_FUNCTION_STARTS. The pinned public dyld source documents v1/v2 and cache-relative lookup, not this newer v4 extension.",
+    "legacy_primary_reference": "https://github.com/apple-oss-distributions/dyld/blob/fd8d0c4d52320ebf64db34f3cb280310d905c5ae/common/DyldSharedCache.h",
+    "range_rule": "Exact 16-byte records after declared __TEXT, bounded by the enclosing RX-only mapping and excluding trailing all-zero padding. Records require ADRP x1 / ADD x1,x1,#imm12 / B to the same locally declared function / BRK #1. No intervening zero records, arbitrary opcodes, following image, or alternate target is admitted.",
+    "ownership": "Derived records belong to their original declared dylib. The unchanged prover and fixed-point closure must prove the branch target; this change does not grant an executable mapping blanket code status."
+  },
+  "before": {
+    "argv": [
+      "/work/route-a-venv/bin/python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests",
+      "-p",
+      "test_route_a_objc_selector_pools.py",
+      "-k",
+      "test_exact_records_extend_existing_owner_and_exclude_zero_padding",
+      "-v"
+    ],
+    "returncode": 1,
+    "test_sha256": "e2942884ad36852ae59cec1b0f875148e52884b8014340cf6ecc701b29f4a7e5",
+    "test_output": "test_exact_records_extend_existing_owner_and_exclude_zero_padding (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_exact_records_extend_existing_owner_and_exclude_zero_padding) ... FAIL\n\n======================================================================\nFAIL: test_exact_records_extend_existing_owner_and_exclude_zero_padding (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_exact_records_extend_existing_owner_and_exclude_zero_padding)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/tests/test_route_a_objc_selector_pools.py\", line 81, in test_exact_records_extend_existing_owner_and_exclude_zero_padding\n    self.assertEqual([(s['addr'], s['size']) for s in sections], [(TEXT, 4), (STUB, 32)])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Lists differ: [(6442451968, 4)] != [(6442451968, 4), (6442455040, 32)]\n\nSecond list contains 1 additional elements.\nFirst extra element 1:\n(6442455040, 32)\n\n- [(6442451968, 4)]\n+ [(6442451968, 4), (6442455040, 32)]\n\n----------------------------------------------------------------------\nRan 1 test in 0.015s\n\nFAILED (failures=1)\n"
+  },
+  "tests": {
+    "new": {
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_objc_selector_pools.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "source_sha256": "2607c13069d85a9ca8a87aa8f6aa22aa2a3ea9e0802912c10e145cd99321bcc8",
+      "test_output": "test_array_must_stay_in_its_mapping (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_array_must_stay_in_its_mapping) ... ok\ntest_bad_record_operands_opcodes_or_padding_fail_closed (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_bad_record_operands_opcodes_or_padding_fail_closed) ... ok\ntest_branch_targets_must_agree_and_be_actual_function_starts (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_branch_targets_must_agree_and_be_actual_function_starts) ... ok\ntest_cache_proof_follows_stub_to_original_declared_function (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_cache_proof_follows_stub_to_original_declared_function) ... ok\ntest_count_is_bounded_and_nonzero (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_count_is_bounded_and_nonzero) ... ok\ntest_duplicate_or_undeclared_images_are_not_allowed (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_duplicate_or_undeclared_images_are_not_allowed) ... ok\ntest_exact_records_extend_existing_owner_and_exclude_zero_padding (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_exact_records_extend_existing_owner_and_exclude_zero_padding) ... ok\ntest_extent_must_be_record_aligned (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_extent_must_be_record_aligned) ... ok\ntest_following_image_cannot_be_absorbed (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_following_image_cannot_be_absorbed) ... ok\ntest_no_metadata_never_turns_same_rx_bytes_into_code (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_no_metadata_never_turns_same_rx_bytes_into_code) ... ok\ntest_only_known_legacy_or_v4_layouts_are_admitted (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_only_known_legacy_or_v4_layouts_are_admitted) ... ok\ntest_pool_requires_matching_dylib_identity (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_pool_requires_matching_dylib_identity) ... ok\ntest_writable_pool_is_not_admitted (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_writable_pool_is_not_admitted) ... ok\ntest_zero_gap_or_nonzero_tail_is_not_swept_as_code (test_route_a_objc_selector_pools.ObjCSelectorPoolTests.test_zero_gap_or_nonzero_tail_is_not_swept_as_code) ... ok\n\n----------------------------------------------------------------------\nRan 14 tests in 0.418s\n\nOK\n"
+    },
+    "proof_admission": {
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_proof.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "cb8d4ef70f3d6cfa379cbddc256690f1075e8d5a64aab16dee9c10b20f173cc1",
+      "last_lines": [
+        "test_default_preserves_platform_and_runtime (test_route_a_proof.StandaloneSigningTests.test_default_preserves_platform_and_runtime) ... ok",
+        "test_invalid_platform_value_rejected (test_route_a_proof.StandaloneSigningTests.test_invalid_platform_value_rejected) ... ok",
+        "test_policy_override_must_be_explicit (test_route_a_proof.StandaloneSigningTests.test_policy_override_must_be_explicit) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 26 tests in 70.787s",
+        "",
+        "OK"
+      ]
+    },
+    "declaration_guards": {
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_declared_guard_entries.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "328191ca8b32610608466f7d5ff214b3ac9e23ed631f01a11974cc876e60937b",
+      "last_lines": [
+        "test_declaration_address_budget_fails_closed (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_declaration_address_budget_fails_closed) ... ok",
+        "test_standalone_declaration_only_address_does_not_become_code (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_standalone_declaration_only_address_does_not_become_code) ... ok",
+        "test_standalone_exports_resolver_and_absolute_symbol_cannot_bypass (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_standalone_exports_resolver_and_absolute_symbol_cannot_bypass) ... ok",
+        "test_standalone_malformed_symbols_fail_in_bounded_declaration_parser (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_standalone_malformed_symbols_fail_in_bounded_declaration_parser) ... ok",
+        "test_worker_declaration_address_never_grants_a_root (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_worker_declaration_address_never_grants_a_root) ... ok",
+        "test_worker_vetoes_cross_owner_declarations_before_publishing_a_table (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_worker_vetoes_cross_owner_declarations_before_publishing_a_table) ... ok",
+        "test_worker_vetoes_own_main_and_export_entries (test_route_a_declared_guard_entries.DeclaredGuardIntegrationTests.test_worker_vetoes_own_main_and_export_entries) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 10 tests in 0.401s",
+        "",
+        "OK"
+      ]
+    }
+  },
+  "actual_geometry": {
+    "schema": "actual-objc-selector-pool-geometry-v1",
+    "passed": true,
+    "cache_uuid": "ce33b2ba2ebb3b58a04e1953e12112ae",
+    "source_sha256": "2607c13069d85a9ca8a87aa8f6aa22aa2a3ea9e0802912c10e145cd99321bcc8",
+    "pools": [
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend.dylib",
+        "address": "0x188000000",
+        "selector_start": "0x1880010d0",
+        "selector_size": 1241344,
+        "count": 77584,
+        "selector_sha256": "365a7d1271037f0a058e301c8973e440fe03adad2e9f2719d1ee2d4664e03418"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend1.dylib",
+        "address": "0x190000000",
+        "selector_start": "0x1900010d0",
+        "selector_size": 776704,
+        "count": 48544,
+        "selector_sha256": "e6accab05ab9372285881153cb8d066c31a19b6276347df7dd7b73afacab0f1b"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend2.dylib",
+        "address": "0x198000000",
+        "selector_start": "0x1980010d0",
+        "selector_size": 1014032,
+        "count": 63377,
+        "selector_sha256": "9b47c80d729397c9745108df11eb22f2443d5c14123e429d711042e8fab34079"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend3.dylib",
+        "address": "0x1a0000000",
+        "selector_start": "0x1a00010d0",
+        "selector_size": 962736,
+        "count": 60171,
+        "selector_sha256": "ba579df590ec5ef1d7e34097bb3a93c132b8d02f32d776350595dc26f3ba8fbb"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend4.dylib",
+        "address": "0x1a8000000",
+        "selector_start": "0x1a80010d0",
+        "selector_size": 842688,
+        "count": 52668,
+        "selector_sha256": "5f34702eac333502cff414f0081fbce6b89cd1dfea1fdd77aa44939a82d0a744"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend5.dylib",
+        "address": "0x1b0000000",
+        "selector_start": "0x1b00010d0",
+        "selector_size": 1188752,
+        "count": 74297,
+        "selector_sha256": "221ca20466b0d3e8cfc264e99faff3f9459e545dda3b3c79aa488a706501e21f"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend6.dylib",
+        "address": "0x1b8000000",
+        "selector_start": "0x1b80010d0",
+        "selector_size": 1140976,
+        "count": 71311,
+        "selector_sha256": "1eeaf215fae5b90e5b6e7597b75b1c222a0636c922372401b1112fa9f5ab88bf"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend7.dylib",
+        "address": "0x1c0000000",
+        "selector_start": "0x1c00010d0",
+        "selector_size": 1095232,
+        "count": 68452,
+        "selector_sha256": "127af5c8123f626e544e2ae3acb80cdf0597a03ddf804263701a6cd4fc7b2bc3"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend8.dylib",
+        "address": "0x1c8000000",
+        "selector_start": "0x1c80010d0",
+        "selector_size": 1032000,
+        "count": 64500,
+        "selector_sha256": "25a02d9f38d3c462c1e96f4588dd797cd247fe36fdc7eb3cf250387439de6c28"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend9.dylib",
+        "address": "0x1d0000000",
+        "selector_start": "0x1d00010d0",
+        "selector_size": 1262688,
+        "count": 78918,
+        "selector_sha256": "312ed90a6d0fb75a6522f33aff02c01c3c67b47f27e00e28249e15a8351efaae"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend10.dylib",
+        "address": "0x1d8000000",
+        "selector_start": "0x1d80010d0",
+        "selector_size": 561984,
+        "count": 35124,
+        "selector_sha256": "d9de6e57109992f1910b255b88dd4be9a951e5d7ac1ae063af39f107efe4edf8"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend11.dylib",
+        "address": "0x1e0000000",
+        "selector_start": "0x1e00010d0",
+        "selector_size": 599984,
+        "count": 37499,
+        "selector_sha256": "11a164bc96f3a9a5477c2131b9b643ba5a92f6c187ed421a306bc061e7956088"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend12.dylib",
+        "address": "0x208000000",
+        "selector_start": "0x2080010d0",
+        "selector_size": 954464,
+        "count": 59654,
+        "selector_sha256": "125ed2cc7de01ec022d3b0b2b482970e441759fd5d1da89643f455b682cb8300"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend13.dylib",
+        "address": "0x210000000",
+        "selector_start": "0x2100010d0",
+        "selector_size": 491872,
+        "count": 30742,
+        "selector_sha256": "da48ae44c9eb643e6ecf08cd329970d8ffb5523a15fc97dea16f1e566a43772b"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend14.dylib",
+        "address": "0x218000000",
+        "selector_start": "0x2180010d0",
+        "selector_size": 710320,
+        "count": 44395,
+        "selector_sha256": "1e76f97e78766d9274b56e3175a9206683d7f8d30db424765b3d93257c3604ef"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend15.dylib",
+        "address": "0x220000000",
+        "selector_start": "0x2200010d0",
+        "selector_size": 62720,
+        "count": 3920,
+        "selector_sha256": "505afa30fb337e1e1bd883ead925ec5885e268958cc04e593d2f2b86e8e60a09"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend16.dylib",
+        "address": "0x228000000",
+        "selector_start": "0x2280010d0",
+        "selector_size": 1257152,
+        "count": 78572,
+        "selector_sha256": "7ea51c8e817629881e570dfc368d1edecadcdee977e7b0d4399096967518d1b3"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend17.dylib",
+        "address": "0x230000000",
+        "selector_start": "0x2300010d0",
+        "selector_size": 773424,
+        "count": 48339,
+        "selector_sha256": "b51df33b79d77bfed54d794b5002b6c8eb12fba396cfc1f969946bd1ff526acf"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend18.dylib",
+        "address": "0x238000000",
+        "selector_start": "0x2380010d0",
+        "selector_size": 863936,
+        "count": 53996,
+        "selector_sha256": "f9f6dc5efaa18e7eb9b079e276a1b6ffaa59deded4dd3afd546b9b1c789b9829"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend19.dylib",
+        "address": "0x240000000",
+        "selector_start": "0x2400010d0",
+        "selector_size": 970528,
+        "count": 60658,
+        "selector_sha256": "f29523c6b23b4c36eaf507bc11068768333f53db42bea151a9b86a2d348b4d1c"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend20.dylib",
+        "address": "0x248000000",
+        "selector_start": "0x2480010d0",
+        "selector_size": 562080,
+        "count": 35130,
+        "selector_sha256": "433555c221c5216b537f79efa4ba3a7db099c03861a19a945e4ab9f5bb1e1b07"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend21.dylib",
+        "address": "0x250000000",
+        "selector_start": "0x2500010d0",
+        "selector_size": 578960,
+        "count": 36185,
+        "selector_sha256": "9122c60f13708e9a96442e6e9b36c42d2b69db5690f0bb4519e56b6a86095318"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend22.dylib",
+        "address": "0x258000000",
+        "selector_start": "0x2580010d0",
+        "selector_size": 965216,
+        "count": 60326,
+        "selector_sha256": "56045d3de74af341fb577f4c4de9d293a3b7e6a77cf19aaba9d19f28cec66d11"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend23.dylib",
+        "address": "0x260000000",
+        "selector_start": "0x2600010d0",
+        "selector_size": 734656,
+        "count": 45916,
+        "selector_sha256": "57fce132fbf1a9e5d604cd4df6de5fb4dfe1b47dcb5564c983a0aa7b0ccaa201"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend24.dylib",
+        "address": "0x268000000",
+        "selector_start": "0x2680010d0",
+        "selector_size": 463888,
+        "count": 28993,
+        "selector_sha256": "65f43253f57edfa60314e9cbe8fe3660b5e18474939f4042f1d6a152f57b06c7"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend25.dylib",
+        "address": "0x288000000",
+        "selector_start": "0x2880010d0",
+        "selector_size": 833152,
+        "count": 52072,
+        "selector_sha256": "2347156767cdfa2aa3286e93a8a95495e1fd6314cea5ac8a1847a266142bf96f"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend26.dylib",
+        "address": "0x290000000",
+        "selector_start": "0x2900010d0",
+        "selector_size": 416112,
+        "count": 26007,
+        "selector_sha256": "9ce810f27e9d9b8e802ec412c7d3810087cbeff89085ee61735b888ae1a1bb87"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend27.dylib",
+        "address": "0x298000000",
+        "selector_start": "0x2980010d0",
+        "selector_size": 805344,
+        "count": 50334,
+        "selector_sha256": "a8fb4c6601eced774c3d50d8bd5bcaedf156af32f2bf8f13d602a03ad50ac1e4"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend28.dylib",
+        "address": "0x2a0000000",
+        "selector_start": "0x2a00010d0",
+        "selector_size": 426400,
+        "count": 26650,
+        "selector_sha256": "ff4bf0c05b75c88d3302194f2394042b484f4d5860e8ea0425117644992bcae5"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend29.dylib",
+        "address": "0x2a8000000",
+        "selector_start": "0x2a80010d0",
+        "selector_size": 599280,
+        "count": 37455,
+        "selector_sha256": "554f12e86e46a005b8b605223352b0fc1a5f34ecc4a10915444b1bdfead97a0d"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend30.dylib",
+        "address": "0x2b0000000",
+        "selector_start": "0x2b00010d0",
+        "selector_size": 788192,
+        "count": 49262,
+        "selector_sha256": "0afd84058ba22ab3f7e8fcb137103e52d09fa0e433fddb7ed7563c7f17b8a0cd"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend31.dylib",
+        "address": "0x2b8000000",
+        "selector_start": "0x2b80010d0",
+        "selector_size": 613056,
+        "count": 38316,
+        "selector_sha256": "5f496ff070f8cea0f49b15ca6f4fe8127e6b64e121498784f82d3c7727492d2d"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend32.dylib",
+        "address": "0x2c0000000",
+        "selector_start": "0x2c00010d0",
+        "selector_size": 854736,
+        "count": 53421,
+        "selector_sha256": "3b840df1fba472e179c9def89c9de8a6f98ae13a2bc64f86f2644e9c3aaabca4"
+      },
+      {
+        "image": "/usr/lib/objc/libobjcMsgSend33.dylib",
+        "address": "0x2c8000000",
+        "selector_start": "0x2c80010d0",
+        "selector_size": 121360,
+        "count": 7585,
+        "selector_sha256": "861a31d8a5a40594d356b413a8a025182c333e70cadc8fa99c89835422ee9ef8"
+      }
+    ],
+    "seconds": 9.958,
+    "rss_kib": 56968,
+    "whole_cache_proof": false
+  },
+  "original_owners": [
+    {
+      "path": "/System/Library/Frameworks/Foundation.framework/Foundation",
+      "sites": [
+        {
+          "va": "0x180b1736c",
+          "grade": "landing",
+          "original": "0xdac11e30",
+          "ordinary": "0xd503201f"
+        },
+        {
+          "va": "0x180b17374",
+          "grade": "landing",
+          "original": "0xdac147f1",
+          "ordinary": "0xd503201f"
+        },
+        {
+          "va": "0x180b174fc",
+          "grade": "landing",
+          "original": "0xdac11e30",
+          "ordinary": "0xd503201f"
+        },
+        {
+          "va": "0x180b17504",
+          "grade": "landing",
+          "original": "0xdac147f1",
+          "ordinary": "0xd503201f"
+        }
+      ],
+      "edit_count": 84711,
+      "unproven_count": 0,
+      "unlowerable_count": 0,
+      "proven_instructions": 3196310,
+      "seconds": 30.892,
+      "selector_sections": []
+    },
+    {
+      "path": "/usr/lib/objc/libobjcMsgSend.dylib",
+      "sites": [],
+      "edit_count": 29,
+      "unproven_count": 0,
+      "unlowerable_count": 0,
+      "proven_instructions": 310848,
+      "seconds": 4.911,
+      "selector_sections": [
+        {
+          "segment": "__CACHE_OBJC",
+          "name": "__selector_stubs",
+          "addr": 6576672976,
+          "size": 1241344,
+          "fileoff": 130027728,
+          "flags": 2147484680,
+          "reserved2": 16
+        }
+      ]
+    }
+  ],
+  "original_owner_run": {
+    "seconds": 41.297,
+    "rss_kib": 1153676,
+    "sources": {
+      "route_a_zeta/zeta_userland_code.py": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+      "route_a_zeta/zeta_dyld_cache.py": "2607c13069d85a9ca8a87aa8f6aa22aa2a3ea9e0802912c10e145cd99321bcc8",
+      "route_a_zeta/prove-zeta-dyld-cache.py": "e2092437f803115048ace3a4d0a91b362f1762b2175f96690c0cc4e63c57546a",
+      "arm64_lowering/pacga.py": "27a00e7ae4435c5c3787b9a0e0b1deeb266df627864a8d861f0315965c854f09"
+    },
+    "pacga_binding": {
+      "schema": "route-a-pacga-runtime-v1",
+      "abi": "qarma5-svc-v1",
+      "kernel": {
+        "bytes": 22861040,
+        "sha256": "36f715e0a3984bf4bea547787208adcafedbf3c7d12435bd3925490714759a77"
+      },
+      "implementation": {
+        "contract": {
+          "abi": "qarma5-svc-v1",
+          "algorithm": "QARMA-64-5/Arm-S-box",
+          "input_bits": [
+            64,
+            64
+          ],
+          "key_bits": 128,
+          "result_mask": "0xffffffff00000000",
+          "register_31": {
+            "destination": "discard",
+            "source": "zero",
+            "modifier": "sp"
+          },
+          "svc_mask": "0xfff0001f",
+          "svc_word": "0xd4100001",
+          "key_scope": "one random kernel boot key shared by tasks and threads",
+          "key_source": "read_random after provider POST and register_and_init_prng",
+          "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+          "exception_return": {
+            "marker": "arm_saved_state64.reserved",
+            "entry_reset": "every SPILL_REGISTERS",
+            "consume": "once on final AArch64 EL0t return",
+            "x18": "restore completed saved value",
+            "arm_kernel_protect": false
+          },
+          "pointer_authentication_preserved": false,
+          "apple_signature_values_preserved": false,
+          "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+          "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+        },
+        "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+        "sources": {
+          "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+          "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+          "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+      },
+      "runtime_boot_verified": false
+    },
+    "inputs_unchanged": true,
+    "omitted": [
+      "slide pointer roots",
+      "cache-wide deny-only declarations",
+      "whole-cache fixed point"
+    ],
+    "five_site_subset_passed": true
+  },
+  "raw_receipts": {
+    "foundation-selector001/report.json": "f74c3c60dc464f06f276f5697c79f0f4e62c3b2c5d8b61fa1330fac856ffb39a",
+    "objc-selector-geometry001.json": "ea538c3db49dc8e89068ee3d03b2168bae1c0b1dea6b3c3a777bbb28a43e4863"
+  },
+  "limits": {
+    "whole_cache_proof": false,
+    "rewritten_cache": false,
+    "guest_executed": false,
+    "complete_apple_userspace": false
+  }
+}

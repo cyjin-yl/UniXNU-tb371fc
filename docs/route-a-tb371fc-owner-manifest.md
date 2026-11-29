@@ -197,3 +197,7 @@ envelope or key bytes.
 ## Combined host regression
 
 The [integration gate receipt](evidence/route-a-tb371fc-owner-integration-gate.json) preserves the original 923-test run: 12 skips and two subprocess timeout errors. Both affected tests subsequently passed individually with their original timeouts and unchanged sources. The RPC diagnostic used an owned SSD temporary directory and observed substantial compiler I/O waits; it does not establish temporary-directory placement as the only cause. The original full-suite result remains failed, and no later full-suite rerun is claimed. Runtime UFS/APFS/EL0 evidence remains in the independent b008–b011 receipts above.
+
+## Large-manifest consumer
+
+The subsequent [24 GiB b012 experiment](route-a-tb371fc-large-owner-manifest.md) uses the same native/collection and independent key with a newly signed 192 MiB plus 544-byte envelope. Actual private copy, table authentication, original APFS root mount and minimal owned PID 1 are verified. It does not yet qualify the complete original Apple userspace.

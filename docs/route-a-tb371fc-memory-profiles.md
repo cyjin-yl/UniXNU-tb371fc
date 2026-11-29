@@ -139,3 +139,7 @@ The 192 MiB manifest for a 24 GiB root, complete Apple userspace, physical
 hardware, SMP and real firmware handoff remain separate execution gates.
 See the [external manifest and writer runtime records](route-a-tb371fc-owner-manifest.md)
 for the preceding 512 MiB controls and their complete root-identity checks.
+
+## Subsequent large-manifest runtime check
+
+The separate [b012 24 GiB root run](route-a-tb371fc-large-owner-manifest.md) now verifies a 201,327,136-byte private manifest copy and real authentication with this fixed 896 MiB profile, followed by 12 actual EL0 returns and 24 PID 1 heartbeats. The earlier b011 receipt remains unchanged and describes its small manifest. Full original Apple userspace and physical memory-map qualification remain separate.

@@ -93,7 +93,7 @@ def cache_for(primary, extra=None):
             raise ValueError('synthetic cache read leaves mapping')
         return data[offset:offset + length]
 
-    return SimpleNamespace(images=images, files=[SimpleNamespace(data=data)],
+    return SimpleNamespace(images=images, objc_msgsend_images=frozenset(), files=[SimpleNamespace(data=data)],
                            regions=[(BASE, len(data), 0, 0, 5)], locate=locate, read=read,
                            slide_targets=lambda: np.zeros(0, dtype=np.uint64))
 
