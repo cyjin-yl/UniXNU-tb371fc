@@ -23,7 +23,7 @@ MODELED_CPUS, BOOT_CPUS = 8, 1
 MACHINE = "tb371fc,kernel-load-base=0x80000000"
 
 
-def make_adt(seed):
+def make_adt(seed, *, native_gicv3=False):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     XNU's current serial driver has no GENI implementation. Consequently no
@@ -32,6 +32,7 @@ def make_adt(seed):
     ArmCpu adds the arm-io physical base to child register offsets. A nonzero
     base is also required by pe_identify_machine before it reads CPU frequency.
     """
+    entry.require(type(native_gicv3) is bool, "native_gicv3 must be an explicit boolean")
     entry.require(len(seed) == 256, "unsupported entropy length")
     u32 = lambda value: struct.pack("<I", value)
     u64 = lambda value: struct.pack("<Q", value)
@@ -54,7 +55,11 @@ def make_adt(seed):
                          ("model", b"lenovo,tb371fc\0")]),
         node("arm-io", [("device_type", b"qcom,sm8250\0"),
                         ("ranges", struct.pack("<QQQ", 0, SOC_BASE, SOC_SIZE))], [
-            node("intc", [("compatible", b"arm,gic-v3\0"),
+            # The legacy ArmCpu provider owns /intc. Native XNU owns /gic and
+            # requires armcpu-skip-gic=1 so the provider does not switch PPI27
+            # from the native Group 0/FIQ route to its Group 1/IRQ route.
+            node("gic" if native_gicv3 else "intc", [("compatible", b"arm,gic-v3\0"),
+                          *([("interrupt-controller", b"master\0")] if native_gicv3 else []),
                           ("reg", struct.pack("<4Q", GIC_DISTRIBUTOR - SOC_BASE, 0x10000,
                                               GIC_REDISTRIBUTOR - SOC_BASE, 0x100000)),
                           ("redistributor-stride", u64(0x20000))]),
