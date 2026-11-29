@@ -270,6 +270,89 @@ class RemoteTests(unittest.TestCase):
                 ''.join(f'<reg name="{name}" bitsize="{size}"/>' for name, size in regs) + '</feature>')
         return {"target.xml": target, "aarch64-core.xml": core}
 
+    @classmethod
+    def qemu_xml_with_cpsr_flags(cls):
+        # Newer QEMU advertises display-only CPSR bitfields without adding or
+        # moving any registers in the remote protocol's core register packet.
+        xml = cls.qemu_xml()
+        fields = [("SP", 0, 0), ("EL", 2, 3), ("nRW", 4, 4),
+                  ("F", 6, 6), ("I", 7, 7), ("A", 8, 8), ("D", 9, 9),
+                  ("V", 28, 28), ("C", 29, 29), ("Z", 30, 30), ("N", 31, 31)]
+        flags = ('<flags id="cpsr_flags" size="4">' +
+                 ''.join(f'<field name="{name}" start="{start}" end="{end}"/>'
+                         for name, start, end in fields) + '</flags>')
+        core = xml["aarch64-core.xml"].replace(
+            '<feature name="org.gnu.gdb.aarch64.core">',
+            '<feature name="org.gnu.gdb.aarch64.core">' + flags)
+        xml["aarch64-core.xml"] = core.replace(
+            '<reg name="cpsr" bitsize="32"/>',
+            '<reg name="cpsr" bitsize="32" type="cpsr_flags"/>')
+        return xml
+
+    def test_qemu_cpsr_flags_metadata_preserves_core_register_validation(self):
+        xml = self.qemu_xml_with_cpsr_flags()
+        remote = M.Remote(None, time.monotonic() + 2)
+        remote.request = lambda command: "l" + xml[command.split(":")[3]]
+        with patch("builtins.open", side_effect=AssertionError("unexpected external resource read")):
+            remote.validate_architecture()
+        tree = M.parse_gdb_xml(xml["aarch64-core.xml"], "aarch64-core.xml")
+        self.assertEqual(len(tree.findall("reg")), 34)
+        self.assertEqual(tree.find("flags").attrib, {"id": "cpsr_flags", "size": "4"})
+        self.assertEqual(tree.findall("reg")[-1].get("type"), "cpsr_flags")
+        self.assertEqual(remote.xml_records[1]["raw_xml_text"], xml["aarch64-core.xml"])
+        for before, after in [('name="x1" bitsize="64"', 'name="x1" bitsize="32"'),
+                              ('name="pc" bitsize="64"', 'name="pc" bitsize="64" regnum="33"'),
+                              ('name="cpsr" bitsize="32"', 'name="cpsr" bitsize="64"')]:
+            changed = dict(xml)
+            changed["aarch64-core.xml"] = changed["aarch64-core.xml"].replace(before, after)
+            remote.request = lambda command: "l" + changed[command.split(":")[3]]
+            with self.subTest(change=after), self.assertRaisesRegex(M.EntryError, "core register layout"):
+                remote.validate_architecture()
+
+    def test_cpsr_flags_type_identity_and_byte_size_are_required(self):
+        valid = self.qemu_xml_with_cpsr_flags()["aarch64-core.xml"]
+        variants = [valid.replace('id="cpsr_flags"', 'id="other_flags"'),
+                    valid.replace('id="cpsr_flags"', 'id="https://invalid.example/flags"'),
+                    valid.replace('id="cpsr_flags" ', ''),
+                    valid.replace('size="4"', 'size="8"'),
+                    valid.replace('size="4"', 'size="0"'),
+                    valid.replace('size="4"', 'size="four"'),
+                    valid.replace(' size="4"', '')]
+        for text in variants:
+            with self.subTest(xml=text), self.assertRaises(M.EntryError):
+                M.parse_gdb_xml(text, "aarch64-core.xml")
+
+    def test_cpsr_flags_cannot_hide_nested_registers_or_types(self):
+        valid = self.qemu_xml_with_cpsr_flags()["aarch64-core.xml"]
+        field = '<field name="SP" start="0" end="0"/>'
+        variants = [valid.replace(field, '<reg name="x0" bitsize="64"/>'),
+                    valid.replace(field, '<field name="SP" start="0" end="0">'
+                                        '<reg name="x0" bitsize="64"/></field>'),
+                    valid.replace(field, '<flags id="nested" size="4"/>'),
+                    valid.replace('</flags>', '</flags><flags id="cpsr_flags" size="4">'
+                                              '<field name="SP" start="0" end="0"/></flags>', 1)]
+        for text in variants:
+            with self.subTest(xml=text), self.assertRaises(M.EntryError):
+                M.parse_gdb_xml(text, "aarch64-core.xml")
+
+    def test_cpsr_bitfields_must_be_disjoint_within_32_bits(self):
+        valid = self.qemu_xml_with_cpsr_flags()["aarch64-core.xml"]
+        field = '<field name="EL" start="2" end="3"/>'
+        for start, end in ((-1, 3), (2, 32), (32, 32), (3, 2), (0, 3), (3, 4), ("x", 3)):
+            changed = valid.replace(field, f'<field name="EL" start="{start}" end="{end}"/>')
+            with self.subTest(start=start, end=end), self.assertRaises(M.EntryError):
+                M.parse_gdb_xml(changed, "aarch64-core.xml")
+
+    def test_cpsr_flags_do_not_enable_entities_or_external_dtds(self):
+        valid = self.qemu_xml_with_cpsr_flags()["aarch64-core.xml"]
+        variants = [valid.replace('name="SP"', 'name="S&#80;"'),
+                    valid.replace('id="cpsr_flags"', 'id="cpsr&undefined;_flags"'),
+                    valid.replace('SYSTEM "gdb-target.dtd"', 'SYSTEM "https://invalid.example/core.dtd"'),
+                    valid.replace('SYSTEM "gdb-target.dtd">', '[<!ENTITY a "SP">]>')]
+        for text in variants:
+            with self.subTest(xml=text), self.assertRaises(M.EntryError):
+                M.parse_gdb_xml(text, "aarch64-core.xml")
+
     def test_qemu_unbound_xi_include_preserves_architecture_checks(self):
         xml = self.qemu_xml()
         remote = M.Remote(None, time.monotonic() + 2)

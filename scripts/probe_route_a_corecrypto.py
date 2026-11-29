@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observe the real source provider and later XNU initialization in QEMU virt.
+"""Observe the real source provider and later XNU initialization in QEMU.
 
 All breakpoints come from the independently parsed, build-identified kernel.
 The negative case flips only one stored POST HMAC byte, then requires actual
@@ -25,6 +25,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_corecrypto as build
 import probe_route_a_qemu_entry as entry
+import route_a_tb371fc_boot as tb371fc
 from arm64_lowering import macho, pacga
 from route_a_pacga_probe import run as execution
 
@@ -35,6 +36,25 @@ FLAGS = ("runtime_post_verified", "negative_post_rejection_verified", "runtime_p
          "pacga_key_initialization_verified", "pacga_negative_post_unpublished_verified")
 CORE_REGISTERS = {**{f"x{i}": (i, 8) for i in range(31)},
                   "sp": (31, 8), "pc": (32, 8), "cpsr": (33, 4)}
+
+
+def runtime_platform(machine):
+    require(machine in ("virt", "tb371fc"), "unsupported QEMU machine")
+    if machine == "tb371fc":
+        return {"machine": machine, "sources": tb371fc.SOURCES,
+                "ram_base": tb371fc.RAM_BASE, "ram_size": tb371fc.RAM_SIZE,
+                "stub_base": tb371fc.STUB_BASE, "stub_limit": tb371fc.STUB_LIMIT,
+                "physical_base": tb371fc.KERNEL_PA, "boot_args_pa": tb371fc.BOOT_ARGS_PA,
+                "counter_frequency": tb371fc.COUNTER_FREQUENCY,
+                "modeled_cpus": tb371fc.MODELED_CPUS, "boot_cpus": tb371fc.BOOT_CPUS,
+                "qemu_args": ["-M", tb371fc.MACHINE, "-smp", "8"]}
+    return {"machine": machine, "sources": entry.SOURCES,
+            "ram_base": entry.RAM_BASE, "ram_size": entry.RAM_SIZE,
+            "stub_base": entry.STUB_BASE, "stub_limit": entry.STUB_LIMIT,
+            "physical_base": 0x50004000, "boot_args_pa": 0x52000000,
+            "counter_frequency": 62500000, "modeled_cpus": 1, "boot_cpus": 1,
+            "qemu_args": ["-M", "virt,virtualization=off,secure=off,gic-version=3",
+                          "-cpu", "cortex-a76", "-smp", "1"]}
 
 
 def value(number):
@@ -421,6 +441,7 @@ def observe(remote, strict, kernel, defined, report, mode, callback_offset):
 
 
 def prepare(args, out, journal, report):
+    platform = runtime_platform(getattr(args, "machine", "virt"))
     receipt = build.regular(args.build_report); journal.protect(receipt)
     built = json.loads(receipt.read_text())
     require(built.get("schema") == "route-a-corecrypto-build-v1" and built.get("build_verified") is True
@@ -467,27 +488,35 @@ def prepare(args, out, journal, report):
         defined["pacga"] = pacga_bootstrap_targets(strict, kernel, defined["cells"].values())
         defined["cells"]["_route_a_pacga_ready"] = defined["pacga"]["ready"]
     seed, seed_record = entry.read_seed(args.seed_file); journal.protect(args.seed_file)
-    adt = entry.make_adt("cortex-a76", seed)
-    boot, layout = entry.make_boot_args(contract, 0x50004000, 0x52000000, adt, "-v serial=3 debug=0x14e")
+    adt = tb371fc.make_adt(seed) if platform["machine"] == "tb371fc" else entry.make_adt("cortex-a76", seed)
+    boot, layout = entry.make_boot_args(
+        contract, platform["physical_base"], platform["boot_args_pa"], adt, "-v serial=3 debug=0x14e",
+        ram_base=platform["ram_base"], ram_size=platform["ram_size"], stub_limit=platform["stub_limit"])
+    layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
+                  boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
+                  smp_boot_verified=False, native_kernel_console_verified=False)
     (out / "boot-args.bin").write_bytes(boot); (out / "synthetic-qemu.adt").write_bytes(adt)
     report.update(build_report=entry.identity(receipt), targets=defined, layout=layout, seed=seed_record,
                   kernel=entry.identity(kernel_path), loaded_image=entry.identity(image_path))
-    manifest = json.loads((entry.SOURCES / "sources.json").read_text())
+    sources = platform["sources"]
+    journal.protect(sources / "sources.json")
+    manifest = json.loads((sources / "sources.json").read_text())
     for record in manifest["files"]:
-        path = build.regular(entry.SOURCES / record["path"])
+        path = build.regular(sources / record["path"])
         entry.loader.verify_bytes(path.read_bytes(), record, str(path)); journal.protect(path)
     for name in ("clang", "linker", "objcopy", "qemu"):
         invocation, identity = entry.select_tool(str(getattr(args, name)))
         setattr(args, name, invocation); journal.protect(invocation, tool=True)
         report.setdefault("tools", {})[name] = identity
     commands = [
-        [args.clang, "--target=aarch64-none-elf", "-c", "-DBOOT_ARGS_PA=1375731712",
-         f"-DKERNEL_ENTRY_PA={layout['entry_pa']}", str(entry.SOURCES / "entry.S"), "-o", str(out / "entry.o")],
-        [args.linker, "-T", str(entry.SOURCES / "link.ld"), str(out / "entry.o"), "-o", str(out / "entry.elf")],
+        [args.clang, "--target=aarch64-none-elf", "-c", f"-DBOOT_ARGS_PA={layout['boot_args_pa']}",
+         f"-DKERNEL_ENTRY_PA={layout['entry_pa']}", str(sources / "entry.S"), "-o", str(out / "entry.o")],
+        [args.linker, "-T", str(sources / "link.ld"), str(out / "entry.o"), "-o", str(out / "entry.elf")],
         [args.objcopy, "-O", "binary", str(out / "entry.elf"), str(out / "entry.bin")],
     ]
     for index, argv in enumerate(commands): journal.execute(argv, f"entry-compile-{index}", timeout=30)
-    require((out / "entry.bin").stat().st_size <= entry.STUB_LIMIT - entry.STUB_BASE, "entry stub exceeds reserved range")
+    require((out / "entry.bin").stat().st_size <= platform["stub_limit"] - platform["stub_base"],
+            "entry stub exceeds reserved range")
     for name in ("boot-args.bin", "synthetic-qemu.adt", "entry.bin"): journal.protect(out / name)
     return strict, kernel, image, symbols, defined, layout, callback_offset
 
@@ -607,17 +636,20 @@ def defer_spawn_signals():
 
 def launch(args, out, journal, report, prepared):
     strict, kernel, image, symbols, defined, layout, callback_offset = prepared
+    platform = runtime_platform(getattr(args, "machine", "virt"))
     endpoint = out / "gdb.sock"
     require(len(os.fsencode(endpoint)) <= 100, "private debugger socket path too long")
     serial, trace = out / "serial.log", out / "exceptions.log"
-    argv = [args.qemu, "-M", "virt,virtualization=off,secure=off,gic-version=3", "-accel", "tcg",
-            "-icount", entry.INSTRUCTION_CLOCK, "-cpu", "cortex-a76", "-m", "512", "-smp", "1",
+    argv = [args.qemu, *platform["qemu_args"], "-accel", "tcg",
+            "-icount", entry.INSTRUCTION_CLOCK, "-m", str(platform["ram_size"] // (1024 * 1024)),
             "-display", "none", "-monitor", "none", "-nic", "none", "-no-reboot", "-serial", f"file:{serial}",
             "-kernel", str(out / "entry.bin"), "-d", "int", "-D", str(trace), "-S",
             "-gdb", f"unix:{endpoint},server=on,wait=off", "-device",
             f"loader,file={out / 'kernel.load.bin'},addr={layout['physical_base']:#x},force-raw=on", "-device",
             f"loader,file={out / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
     report["qemu"] = {"argv": argv, "timeout_seconds": args.timeout, "clock_mode": "instruction-1ns",
+                      "machine": platform["machine"], "modeled_cpus": platform["modeled_cpus"],
+                      "boot_cpus": platform["boot_cpus"],
                       "max_file_bytes": entry.MAX_LOG, "storage_devices": [], "network_devices": []}
     def limits(): resource.setrlimit(resource.RLIMIT_FSIZE, (entry.MAX_LOG, entry.MAX_LOG))
     journal.protect(Path(execution.__file__))
@@ -646,8 +678,12 @@ def launch(args, out, journal, report, prepared):
     require(report["qemu"]["cleanup"].get("group_absent") is True
             and report["qemu"]["cleanup"].get("direct_child_reaped") is True,
             "QEMU owned process group did not finish cleanup")
-    require(report["exception"].get("CurrentEL") == 4 and report["exception"].get("CNTFRQ") == 62500000,
+    require(report["exception"].get("CurrentEL") == 4
+            and report["exception"].get("CNTFRQ") == platform["counter_frequency"],
             "actual fixture EL/counter differs")
+    if platform["machine"] == "tb371fc":
+        require(report["exception"].get("BootEL") == 8, "TB371FC EL2 firmware entry was not observed")
+        report["tb371fc_primary_entry_verified"] = True
 
 
 def run(args):
@@ -656,12 +692,15 @@ def run(args):
               **dict.fromkeys(FLAGS, False), "os_boot_verified": False, "tb371fc_kernel_qualified": False,
               "pacga_bootstrap_selected": False, "pacga_svc_roundtrip_verified": False,
               "userland_execution_observed": False,
+              "machine": getattr(args, "machine", "virt"), "tb371fc_primary_entry_verified": False,
               "started_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     try:
         require(args.mode in MODES and 1 <= args.timeout <= 60, "unsupported mode or timeout")
         for path in (Path(__file__), Path(build.__file__), Path(entry.__file__), Path(entry.loader.__file__),
                      Path(entry.loader.platform_link.__file__), Path(entry.loader.platform_link.toolchain.__file__),
-                     Path(pacga.__file__), Path(macho.__file__), Path(execution.__file__), build.ROOT / pacga.HEADER,
+                     Path(pacga.__file__), Path(macho.__file__), Path(execution.__file__), Path(tb371fc.__file__),
+                     Path(tb371fc.nvram.__file__),
+                     build.ROOT / pacga.HEADER,
                      build.ROOT / pacga.PATCH,
                      entry.loader.CONFIG, entry.SOURCES / "sources.json", Path(sys.executable).resolve()):
             journal.protect(path)
@@ -678,11 +717,13 @@ def run(args):
                     else report["pacga_key_initialization_verified"], "requested PACGA bootstrap gate did not finish")
         report["status"] = "negative_post_rejection_observed" if args.mode == "negative-post" else "provider_and_consumer_observed"
     except Exception as exc:
-        report.update(status="failed", error=f"{type(exc).__name__}: {exc}", **dict.fromkeys(FLAGS, False))
+        report.update(status="failed", error=f"{type(exc).__name__}: {exc}",
+                      tb371fc_primary_entry_verified=False, **dict.fromkeys(FLAGS, False))
     finally:
         report["inputs"] = list(journal.records.values()); report["input_recheck"] = journal.recheck()
         if not report["input_recheck"]["unchanged"]:
-            report.update(status="failed", error="declared runtime inputs changed", **dict.fromkeys(FLAGS, False))
+            report.update(status="failed", error="declared runtime inputs changed",
+                          tb371fc_primary_entry_verified=False, **dict.fromkeys(FLAGS, False))
         report["commands"] = journal.commands
         report["finished_at_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         report["outputs"] = [entry.identity(p) for p in sorted(out.iterdir()) if p.is_file() and not p.is_symlink()]
@@ -694,6 +735,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("build-report", "seed-file", "output"): parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--mode", choices=MODES, default="positive")
+    parser.add_argument("--machine", choices=("virt", "tb371fc"), default="virt")
     parser.add_argument("--timeout", type=float, default=50)
     for name, default in (("clang", "clang"), ("linker", "ld.lld"), ("objcopy", "llvm-objcopy"), ("qemu", "qemu-system-aarch64")):
         parser.add_argument("--" + name, default=default)

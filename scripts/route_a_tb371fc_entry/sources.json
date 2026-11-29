@@ -1,0 +1,44 @@
+{
+  "repository": "https://github.com/UniXNU/UniXNU",
+  "commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+  "license": "BSD-2-Clause-Patent",
+  "adaptation": "TB371FC primary-CPU QEMU entry; EL2 to EL1, GENI UART and 0x80080000 load address. Original pinned virt files are unchanged.",
+  "files": [
+    {
+      "path": "entry.S",
+      "size": 5101,
+      "sha256": "9f53547891e2f820c07310796051fc8fcaaf62ee5baf14b128d0e0c1dcd40228",
+      "modified_from_upstream": true,
+      "upstream": {
+        "path": "scripts/qemu-entry/entry.S",
+        "size": 1537,
+        "sha256": "52df20763edfda536344e4b31869fcde666ffbd6552865d2d8b2089cbc42de78",
+        "git_blob": "fa1de6c13d5ee8b37f5d96d91e91317573d710b0"
+      }
+    },
+    {
+      "path": "link.ld",
+      "size": 343,
+      "sha256": "d316442b0627ffe45f698dd94ade3b9b527d1899fc7e707279a418cac0c2f5d4",
+      "modified_from_upstream": true,
+      "upstream": {
+        "path": "scripts/qemu-entry/link.ld",
+        "size": 186,
+        "sha256": "76b9b4ec804ec01c78751fbfc6c008a27cbd648769757a8635a9c4a34a866f68",
+        "git_blob": "ea65984ddd25adcdf19a6eeaeeca4bc0d8fe05e9"
+      }
+    },
+    {
+      "path": "LICENSE",
+      "size": 2673,
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "modified_from_upstream": false,
+      "upstream": {
+        "path": "LICENSE",
+        "size": 2673,
+        "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+        "git_blob": "f63d2a6e4c80c3bf8d44b047458468289927593d"
+      }
+    }
+  ]
+}
