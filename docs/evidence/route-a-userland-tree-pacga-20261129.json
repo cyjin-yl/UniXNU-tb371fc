@@ -1,0 +1,52 @@
+{
+  "schema": "route-a-userland-tree-pacga-v1",
+  "base_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+  "problem": "Tree rewriting omitted the explicit PACGA policy/runtime arguments already present in the single-image rewriter.",
+  "result": "explicit-runtime-propagation-verified",
+  "tests": {
+    "argv": [
+      "/work/route-a-venv/bin/python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests",
+      "-p",
+      "test_route_a_userland_tree.py",
+      "-v"
+    ],
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "receipt_sha256": "edbdcd9b0418625eb21c2084a3db03620e51f782654e91cc32b038b73e090f86",
+    "stderr_sha256": "b970041773f7940349532d7d9f6f99c578d40952cb1be4acc56ee3be24c0c7bc"
+  },
+  "source_files": [
+    {
+      "name": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+      "sha256": "b2f7d8504798ee6e502dbb62bc02c809600502aa650e5593e03dd447a3543b51"
+    },
+    {
+      "name": "tests/test_route_a_userland_tree.py",
+      "sha256": "39833bbcdd4c955e9edf4559714aa8a7f84f802fcad739fd0852712117a53830"
+    }
+  ],
+  "boundaries": {
+    "default_policy": "reject",
+    "runtime_checked": [
+      "before_output",
+      "each_worker_before_image_write",
+      "before_batch_report"
+    ],
+    "original_trust_membership_required": true,
+    "signature_pages_verified": true,
+    "live_exclusive_reservation_rejected": true,
+    "platform_policy_unchanged": true,
+    "fixture_images_only": true,
+    "cache_rewrite_qualified": false,
+    "kernel_build_executed": false,
+    "guest_executed": false,
+    "apple_userspace_verified": false
+  }
+}
