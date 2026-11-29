@@ -1,0 +1,742 @@
+{
+  "schema": "route-a-arm64e-export-audit-v1",
+  "purpose": "non-executable symbol/layout comparison only",
+  "xnu_source_revision": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "configuration": "RELEASE_ARM64_BCM2837; native PAC arm64e ARMv8.5",
+  "undefined_policy": "Default hard error. No dynamic lookup, undefined suppression, or symbol stubs.",
+  "symbols": [
+    {
+      "symbol": "_pmap_has_iofilter_protected_write",
+      "export_list": "config/Private.exports",
+      "original_sha256": "800ffe5bfe4fd1dd72bfb196c87e96be6479e28803aad9f02cb1ee3e53e337f7",
+      "line": 924,
+      "search_token": "pmap_has_iofilter_protected_write",
+      "source_occurrence_count": 4,
+      "source_hits": [
+        {
+          "path": "osfmk/arm64/sptm/pmap/pmap.c",
+          "sha256": "ce1f162757655a3b3c01a313d3f2cd36a54999c91b52735408debba95b92ccc8",
+          "line": 12760,
+          "text": "pmap_has_iofilter_protected_write(void)"
+        },
+        {
+          "path": "osfmk/vm/pmap.h",
+          "sha256": "a9841f9ce3edf182c43f3205095a19221d5d17089a044166184951b6ba014c08",
+          "line": 955,
+          "text": "extern bool pmap_has_iofilter_protected_write(void);"
+        },
+        {
+          "path": "osfmk/vm/pmap.h",
+          "sha256": "a9841f9ce3edf182c43f3205095a19221d5d17089a044166184951b6ba014c08",
+          "line": 960,
+          "text": "* @note On supported devices (determined by pmap_has_iofilter_protected_write()), this"
+        },
+        {
+          "path": "osfmk/x86_64/pmap.c",
+          "sha256": "17d2d399da6ae5b67df6a7e93ec09addb9dae040bc8f548a1a1cab6afc6763ca",
+          "line": 3442,
+          "text": "pmap_has_iofilter_protected_write()"
+        }
+      ],
+      "reason": "Definition exists only in excluded architecture/configuration source: x86_64 or arm64 SPTM pmap. This ARM64 BCM2837 configuration builds the non-SPTM pmap; exact file-selection evidence is retained."
+    },
+    {
+      "symbol": "_pmap_cs_configuration",
+      "export_list": "config/Private.exports",
+      "original_sha256": "800ffe5bfe4fd1dd72bfb196c87e96be6479e28803aad9f02cb1ee3e53e337f7",
+      "line": 928,
+      "search_token": "pmap_cs_configuration",
+      "source_occurrence_count": 3,
+      "source_hits": [
+        {
+          "path": "osfmk/arm64/sptm/pmap/pmap.c",
+          "sha256": "ce1f162757655a3b3c01a313d3f2cd36a54999c91b52735408debba95b92ccc8",
+          "line": 12725,
+          "text": "pmap_cs_configuration(void)"
+        },
+        {
+          "path": "osfmk/vm/pmap.h",
+          "sha256": "a9841f9ce3edf182c43f3205095a19221d5d17089a044166184951b6ba014c08",
+          "line": 1002,
+          "text": "extern int pmap_cs_configuration(void);"
+        },
+        {
+          "path": "osfmk/x86_64/pmap.c",
+          "sha256": "17d2d399da6ae5b67df6a7e93ec09addb9dae040bc8f548a1a1cab6afc6763ca",
+          "line": 3411,
+          "text": "pmap_cs_configuration(void)"
+        }
+      ],
+      "reason": "Definition exists only in excluded architecture/configuration source: x86_64 or arm64 SPTM pmap. This ARM64 BCM2837 configuration builds the non-SPTM pmap; exact file-selection evidence is retained."
+    },
+    {
+      "symbol": "_pmap_iommu_init",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 94,
+      "search_token": "pmap_iommu_init",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_iovmalloc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 95,
+      "search_token": "pmap_iommu_iovmalloc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_map",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 96,
+      "search_token": "pmap_iommu_map",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_unmap",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 97,
+      "search_token": "pmap_iommu_unmap",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_iovmfree",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 98,
+      "search_token": "pmap_iommu_iovmfree",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_ioctl",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 99,
+      "search_token": "pmap_iommu_ioctl",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_iommu_alloc_contiguous_pages",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 100,
+      "search_token": "pmap_iommu_alloc_contiguous_pages",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_acquire_iommu_scratch_area",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 101,
+      "search_token": "pmap_acquire_iommu_scratch_area",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_alloc_iommu_page",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 102,
+      "search_token": "pmap_alloc_iommu_page",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_free_iommu_page",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 103,
+      "search_token": "pmap_free_iommu_page",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_create_aligned_buffer",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 104,
+      "search_token": "pmap_create_aligned_buffer",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_destroy_aligned_buffer",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 105,
+      "search_token": "pmap_destroy_aligned_buffer",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_ref_iommu_table",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 106,
+      "search_token": "pmap_ref_iommu_table",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_register_iommu_mapping",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 107,
+      "search_token": "pmap_register_iommu_mapping",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_release_iommu_scratch_area",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 108,
+      "search_token": "pmap_release_iommu_scratch_area",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_pmap_unregister_iommu_mapping",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 109,
+      "search_token": "pmap_unregister_iommu_mapping",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_nvme_ppl_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 111,
+      "search_token": "nvme_ppl_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sart_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 112,
+      "search_token": "sart_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8020dart_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 113,
+      "search_token": "t8020dart_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8020dart_vo_tte",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 114,
+      "search_token": "t8020dart_vo_tte",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t6000dart_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 115,
+      "search_token": "t6000dart_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t6000dart_vo_tte",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 116,
+      "search_token": "t6000dart_vo_tte",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8110dart_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 117,
+      "search_token": "t8110dart_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8110dart_max_translation_levels",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 118,
+      "search_token": "t8110dart_max_translation_levels",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8110dart_vo_tte",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 119,
+      "search_token": "t8110dart_vo_tte",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_t8110dart_vo_tt_index",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 120,
+      "search_token": "t8110dart_vo_tt_index",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_init",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 121,
+      "search_token": "sptm_gen3dart_init",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_map_table",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 122,
+      "search_token": "sptm_gen3dart_map_table",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_unmap_table",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 123,
+      "search_token": "sptm_gen3dart_unmap_table",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_map",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 124,
+      "search_token": "sptm_gen3dart_map",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_unmap",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 125,
+      "search_token": "sptm_gen3dart_unmap",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_powerdown",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 126,
+      "search_token": "sptm_gen3dart_powerdown",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_powerup",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 127,
+      "search_token": "sptm_gen3dart_powerup",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_disable_translation",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 128,
+      "search_token": "sptm_gen3dart_disable_translation",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_enable_translation",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 129,
+      "search_token": "sptm_gen3dart_enable_translation",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_clear_err",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 130,
+      "search_token": "sptm_gen3dart_clear_err",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_clear_perf_interrupts",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 131,
+      "search_token": "sptm_gen3dart_clear_perf_interrupts",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_clear_all_interrupts",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 132,
+      "search_token": "sptm_gen3dart_clear_all_interrupts",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_disable_all_interrupts",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 133,
+      "search_token": "sptm_gen3dart_disable_all_interrupts",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_clear_exception",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 134,
+      "search_token": "sptm_gen3dart_clear_exception",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_query_tlb",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 135,
+      "search_token": "sptm_gen3dart_query_tlb",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_set_smmu_window",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 136,
+      "search_token": "sptm_gen3dart_set_smmu_window",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_read_smmu_stt_index",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 137,
+      "search_token": "sptm_gen3dart_read_smmu_stt_index",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_clamp_tlimits",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 138,
+      "search_token": "sptm_gen3dart_clamp_tlimits",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_sptm_gen3dart_test_translation",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 139,
+      "search_token": "sptm_gen3dart_test_translation",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "_uat_get_desc",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 144,
+      "search_token": "uat_get_desc",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator10gMetaClassE",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 151,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator10superClassE",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 152,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator17getPageTableEntryEy",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 153,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator18setClientContextIDEjb",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 154,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator21removeClientContextIDEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 155,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator19isPageFaultExpectedEyj",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 156,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator7getModeEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 157,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator29getFirmwareAddressSpaceHandleEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 158,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator22registerTaskForServiceEP4taskP9IOService",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 159,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator23createMappingInApertureEjP18IOMemoryDescriptorjym",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 160,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator23getTotalPageTableMemoryEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 161,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator3mapEP11IOMemoryMapj",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 162,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator5doMapEP18IOMemoryDescriptoryyj",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 163,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator5unmapEP11IOMemoryMap",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 164,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator7doUnmapEP18IOMemoryDescriptoryy",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 165,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator8taskDiedEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 166,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator12commitUnmapsEv",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 167,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZN26IOUnifiedAddressTranslator14prepareFWUnmapEyy",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 168,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    },
+    {
+      "symbol": "__ZTV26IOUnifiedAddressTranslator",
+      "export_list": "config/Private.arm64.exports",
+      "original_sha256": "0f370e3f9bd5fdea1d84d58d40c78c9f03f74026c928e5c1313fae63f1e6d104",
+      "line": 169,
+      "search_token": "IOUnifiedAddressTranslator",
+      "source_occurrence_count": 0,
+      "source_hits": [],
+      "reason": "No declaration or implementation candidate in the retained source search; the public export list requests a symbol absent from all linked objects/archives."
+    }
+  ],
+  "evidence": {
+    "source_search_files": 4653,
+    "source_search_files_sha256": "1ae811c1ecf6e0ba5f4f16262e5350d56376d7253dc27060f3821cf19bff3b0e",
+    "defined_symbols_sha256": "9b021509afcc89dc143303c68893af93b5db07c15aca09fbfd9da45c2376cf46",
+    "initial_link_log_sha256": "1a1e8f0c36902b024842b2b7e113184b2a188354269df8985d4635b4e1b08b88",
+    "files_arm64_sha256": "594d3407f2e5769123965c1c88d4e3380c08de306ea01616b2cabacc28e38de4",
+    "files_arm64_sptm_lines": [
+      {
+        "line": 10,
+        "text": "osfmk/arm/pmap/pmap.c\t\t\toptional nos_arm_pmap"
+      },
+      {
+        "line": 17,
+        "text": "osfmk/arm64/sptm/pmap/pmap.c\t\toptional nos_arm_asm config_sptm"
+      }
+    ],
+    "actual_pmap_compile_source": "osfmk/arm/pmap/pmap.c",
+    "actual_pmap_compile_record_sha256": "36168acb2da34a724b2bb01065276b26e7062b56739c08ad2ceb4c48a1ae6d21"
+  }
+}

@@ -1,0 +1,411 @@
+{
+  "schema": "route-a-arm64e-reference-evidence-v1",
+  "purpose": "Nonexecuting XNU RELEASE arm64e ARMv8.5 symbol/layout reference",
+  "source_version": "12377.121.6",
+  "source_revision": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "darwin_label": "27.0.0; a build label on the retained source, not a new upstream source release",
+  "compiler": {
+    "sha256": "e7103a30a15a3193da0d589db89153b0c7d2858e9a697ebfaba14ffdc932d8a5",
+    "merged_pr": 36,
+    "merge_commit": "6af09cbebfb9c0cc3d003d93e9ed780d68c69039",
+    "ir_checks": 38,
+    "runtime_positive_exit": 0,
+    "runtime_forged_zero_exit": 42,
+    "runtime_forged_zero_esr": "0x72000002",
+    "ir_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/published-ir-003/report.json",
+      "sha256": "6c6156665cbc342c376cbc555aa0b9d96d651ad26e3548fb1f87e8ef11c819e2"
+    },
+    "runtime_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/published-runtime-004/result.json",
+      "sha256": "b0c098c25903f55bbd68b8764d444698e041e92d34bfc42b9cba302fd1ba43b3"
+    },
+    "installed_ordinary_compiler_sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+    "installed_ordinary_compiler_unchanged": true
+  },
+  "host_tools": {
+    "liblto": {
+      "status": "passed",
+      "sha256": "421934d1c3544089981eafd03d417d1e38f1edb080c9c36ca26eecf539349c94",
+      "size": 75142448,
+      "lto_version": "LLVM version 24.0.0git",
+      "lto_api_version": 31,
+      "inputs_unchanged": true
+    },
+    "ld64": {
+      "status": "passed",
+      "sha256": "95d4d5f48909043499471e38d1c14908e46fdf31dc98635dea2db190a34bfe17",
+      "size": 4793840,
+      "source_patch": "none: only configure enables LTO in private copy"
+    },
+    "liblto_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/liblto001/result.json",
+      "sha256": "89bb95a6d25d46d5b1d436dd505e0f0c8cb7f3bfbecf37c8f1ef3c3dc00b8743"
+    },
+    "ld64_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/ld64-lto001/result.json",
+      "sha256": "9df0828fe1ece6238e614a118ed1fc7ff6b12b701b1b3e720b8631642d4ec838"
+    },
+    "pch_argument_evidence": "Both retained compile_commands entries contain -Xclang -include-pch -Xclang followed by the actual LLVMCodeGen cmake_pch.hxx.pch path. The public helper now explicitly parses wrapped and direct forms.",
+    "host_helper_replay_scope": "Underlying two-TU libLTO and private enable-LTO ld64 builds passed. Public helpers were parameterized from those runs and CLI/preflight checked; full LLVM was never rebuilt."
+  },
+  "stepwise_final_link": {
+    "attempt": "reference011",
+    "result": {
+      "exit": 0,
+      "finished": 1795913008.5583317,
+      "compiler_unchanged": true,
+      "liblto_unchanged": true,
+      "linker_unchanged": true,
+      "archive_inputs_unchanged": true,
+      "preexisting_objects_changed": [
+        "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference006/build/xnu/fileset-reference/lto-c66b68af9b9455c8/lto-obj/RELEASE_ARM64_BCM2837/osfmk/RELEASE/cpu.o"
+      ],
+      "only_expected_object_changed": true,
+      "kernels": [
+        {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference006/build/xnu/fileset-reference/lto-c66b68af9b9455c8/lto-obj/RELEASE_ARM64_BCM2837/mach.release.bcm2837.unstripped.noctf",
+          "sha256": "c6a0893776cacc0aeb014e8c5aa3b85af8129a78834f55bc5c4f877393a5499b",
+          "size": 16254816
+        },
+        {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference006/build/xnu/fileset-reference/lto-c66b68af9b9455c8/lto-obj/RELEASE_ARM64_BCM2837/mach.release.bcm2837.unstripped",
+          "sha256": "c6a0893776cacc0aeb014e8c5aa3b85af8129a78834f55bc5c4f877393a5499b",
+          "size": 16254816
+        }
+      ],
+      "justlto": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference006/build/xnu/fileset-reference/lto-c66b68af9b9455c8/lto-obj/RELEASE_ARM64_BCM2837/justlto.o",
+        "sha256": "cb162e4c7b34978df7acc69c04aaee752a42c3aaabd7983a5bfe3b43c128573e",
+        "size": 75381936
+      },
+      "non_executable": true,
+      "runtime_kernel_executed": false,
+      "runtime_validation_inherited": false,
+      "provider_conversion": false
+    },
+    "inspection_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference011/kernel-inspection.json",
+      "sha256": "f8d0dcd030b196a4e84561cc258d0abbe913c34be9041acc912c768985903e80"
+    },
+    "undefined_symbol_count": 0,
+    "required_definitions": {
+      "_corecrypto_kext_start": {
+        "name": "_corecrypto_kext_start",
+        "type": 30,
+        "section": 16,
+        "description": 0,
+        "value": "0xfffffff0079cc99c"
+      },
+      "_arm64_platform_sleep_hook": {
+        "name": "_arm64_platform_sleep_hook",
+        "type": 30,
+        "section": 28,
+        "description": 0,
+        "value": "0xfffffff007a57740"
+      },
+      "__ZN6ArmCpu5startEP9IOService": {
+        "name": "__ZN6ArmCpu5startEP9IOService",
+        "type": 30,
+        "section": 16,
+        "description": 0,
+        "value": "0xfffffff0079d19b8"
+      },
+      "___firehose_buffer_create": {
+        "name": "___firehose_buffer_create",
+        "type": 30,
+        "section": 16,
+        "description": 0,
+        "value": "0xfffffff0079a8d4c"
+      },
+      "___llvm_profile_get_size_for_buffer_internal": {
+        "name": "___llvm_profile_get_size_for_buffer_internal",
+        "type": 30,
+        "section": 16,
+        "description": 0,
+        "value": "0xfffffff0079a7264"
+      },
+      "_ml_arm_sleep": {
+        "name": "_ml_arm_sleep",
+        "type": 15,
+        "section": 16,
+        "description": 0,
+        "value": "0xfffffff007353e28"
+      }
+    }
+  },
+  "fresh_three_stage_wrapper": {
+    "attempt": "reference012",
+    "result": {
+      "exit": 0,
+      "finished": 1795914481.5073543,
+      "compiler_unchanged": true,
+      "liblto_unchanged": true,
+      "linker_unchanged": true,
+      "kernel": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference012/build/xnu/fileset-reference/mach.release.bcm2837.unstripped.noctf",
+        "sha256": "9542ba8f203d6ccec054c4be2b5dd3c153ea3e2133e0d1dabd12aade72102270",
+        "size": 16254816
+      },
+      "non_executable": true,
+      "runtime_kernel_executed": false,
+      "runtime_validation_inherited": false,
+      "provider_conversion": false,
+      "phases": [
+        {
+          "name": "source-and-lto",
+          "exit": 0
+        },
+        {
+          "name": "real-arm64e-archives",
+          "exit": 0
+        },
+        {
+          "name": "final-link",
+          "exit": 0
+        }
+      ]
+    },
+    "result_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference012/result.json",
+      "sha256": "78b8809cb2317010698730b039bf817fbb8b8cbf1ed000dacb937b30dcdc0f34"
+    },
+    "command_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference012/command.json",
+      "sha256": "b01b3f8cd267e48663098b20ec53ead3164e7e35781bbdad86ba1b6ce051c07d"
+    },
+    "source_stage_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference012/build/xnu/fileset-reference/compile-stage.json",
+      "sha256": "22efcdeb300e56149220878899533cab4a04ec5fc1e1e075a59355a787b3210a"
+    },
+    "compiled_object_and_filelist_identities": 1005,
+    "builder_sha256": "57763cda89d46b1f2c16b3576846aa1d5f8d68ffc9ff63b9b08913459672ffca",
+    "source_content_sha256": "2665fc147f505d12b466c6ec921b806889ba6fc920900e7952375b2c20cca35c",
+    "sdk_content_sha256": "760432a82e96255f7a6dfec8808fe594148d7cb194ae90f981e721fe5a7e9a1f",
+    "scope_correction": "This complete wrapper replay preceded the dependency-proof correction. Its retained CoreCrypto dependencies were checked before and after; newly discovered support dependencies were inventoried only after compilation. The earlier broad input_dependencies_unchanged field must not be read as proof for those new dependencies. The corrected archive/final replay below supersedes that proof."
+  },
+  "corrected_archive_and_final_replay": {
+    "attempt": "reference013",
+    "result": {
+      "status": "passed",
+      "exit": 0,
+      "kernel": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/mach.release.bcm2837.comparison.noctf",
+        "sha256": "2b9b522fbf47b7921096f93369036c8f6b468a16ff4b5918be99891412d00035",
+        "size": 16254816
+      },
+      "current_archive_helper_sha256": "4fa1cb23307b8b22d675a05c32d9488c416226650646096406369d155b9d7e68",
+      "current_dependency_and_export_gate_sha256": "97af12b2f12f020ca32bc00c2aac6d796551ea44157b47d6b5371fd558eff7e3",
+      "compiled_translation_units": 538,
+      "precompile_dependency_count": 1502,
+      "preexisting_objects_changed": [],
+      "compiler_liblto_linker_unchanged": true,
+      "legacy_post_only_report_rejected": true,
+      "export_omission_count": 67,
+      "undefined_symbol_count": 0,
+      "kernel_symbol_count": 40817,
+      "source_stage_reused_unchanged": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference012/build/xnu/fileset-reference/compile-stage.json",
+      "archive_report_sha256": "171ef2fb710965732f28a9c4f87bf1177f4234072fc6c3662571da03e7bb3799",
+      "kernel_inspection_sha256": "5d44c6bfd0d2ce341165023eacaa03cc79500d52548606709ef92e0e7777ed3c",
+      "non_executable": true,
+      "runtime_kernel_executed": false,
+      "runtime_validation_inherited": false,
+      "provider_conversion": false,
+      "finished": 1795915006.9800317
+    },
+    "result_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/result.json",
+      "sha256": "e02900adb5c79b870e08f1838ddb3110ea01d8b9598e1d20bfe9055ba732396f"
+    },
+    "input_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/inputs.json",
+      "sha256": "2cb4f16350b9d1dc16e5dc4327754980f8f24861f93d2f44dbda527f03545638"
+    },
+    "archive_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/result.json",
+      "sha256": "171ef2fb710965732f28a9c4f87bf1177f4234072fc6c3662571da03e7bb3799"
+    },
+    "archive_command": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archive-command.json",
+      "sha256": "7b9c2ccb361e22dfa8cfb4cdc7f27cb437b4327f0338d49912e7328bd0aab693"
+    },
+    "archive_commands": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/commands.jsonl",
+      "sha256": "7eca35b4474a07037634fcf67fc49ad7f50c725c2a74fedbdb805b27332cba45"
+    },
+    "precompile_manifest": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/dependencies-before-compile.json",
+      "sha256": "3df74bb794b5cfe9ed7647034fcad678f473d09d05e24fba719a1a493a6f0564"
+    },
+    "completed_dependency_manifest": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/output-dependencies.json",
+      "sha256": "2f22edcb11603a219c9fdb0b877263d5d993770b4a288d131bcda839280504d9"
+    },
+    "final_link_command": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/final-link-command.json",
+      "sha256": "7e65efc586b58f927d8c3dc0c568e90d96c8cc28837b2a3c51ac4a7cc67dfd81"
+    },
+    "final_link_log": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/lto-build.log",
+      "sha256": "03f06419ebfd02599622df59af499424700d167d78e35d6afaede423a41bf15e"
+    },
+    "kernel_inspection_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/kernel-inspection.json",
+      "sha256": "5d44c6bfd0d2ce341165023eacaa03cc79500d52548606709ef92e0e7777ed3c"
+    },
+    "replay_scope": "Reuse unchanged complete public source/LTO stage; execute the corrected public archive helper, current dependency/export gates, and actual strict final link.",
+    "precompile_dependency_count": 1502,
+    "dependency_validation": "Each exact target command is dependency-scanned and hashed before compilation; actual dependency sets and content are checked after compilation and at the end.",
+    "archives": {
+      "corecrypto": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/libcorecrypto_kernel_noasm.a",
+        "sha256": "c07f8833ce8490072720f96fcfc8a486a1e079c566aa40a40ecface225b2dd83",
+        "size": 952168,
+        "objects": 529
+      },
+      "libcc_kext": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/libcc_kext.a",
+        "sha256": "97077fc7d6cb959de72d5ecf550acecb5f4c1318d24560fd60125b998ab1f126",
+        "size": 19840,
+        "objects": 6
+      },
+      "firehose": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/libfirehose_kernel.a",
+        "sha256": "ff045c1275c6b54d09e03bc7fa7f31a431d481bc68884b7946ffb1e961b5ac60",
+        "size": 37600,
+        "objects": 1
+      },
+      "ArmCpu": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/libArmCpu.a",
+        "sha256": "722b7bc3e457adaf60678f3b12f8031c26db5767635bc276977339a49dc05fa6",
+        "size": 298464,
+        "objects": 1
+      },
+      "ArmDTPlatform": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/archives/libArmDTPlatform.a",
+        "sha256": "6e2e57591d5729343f4fe138564de9cdcfe839ec1c84398dac863126371ba548",
+        "size": 201112,
+        "objects": 1
+      }
+    },
+    "original_archives_unchanged": true,
+    "source_inputs_unchanged": true,
+    "actual_macho": {
+      "cpu": "0x100000c",
+      "subtype": "0x80000002",
+      "filetype": 2,
+      "load_commands": 25,
+      "symbol_count": 40817,
+      "undefined_symbols": [],
+      "required_definitions": {
+        "_corecrypto_kext_start": {
+          "name": "_corecrypto_kext_start",
+          "type": 30,
+          "section": 16,
+          "description": 0,
+          "value": "0xfffffff0079cc99c"
+        },
+        "_arm64_platform_sleep_hook": {
+          "name": "_arm64_platform_sleep_hook",
+          "type": 30,
+          "section": 28,
+          "description": 0,
+          "value": "0xfffffff007a57740"
+        },
+        "__ZN6ArmCpu5startEP9IOService": {
+          "name": "__ZN6ArmCpu5startEP9IOService",
+          "type": 30,
+          "section": 16,
+          "description": 0,
+          "value": "0xfffffff0079d19b8"
+        },
+        "___firehose_buffer_create": {
+          "name": "___firehose_buffer_create",
+          "type": 30,
+          "section": 16,
+          "description": 0,
+          "value": "0xfffffff0079a8d4c"
+        },
+        "___llvm_profile_get_size_for_buffer_internal": {
+          "name": "___llvm_profile_get_size_for_buffer_internal",
+          "type": 30,
+          "section": 16,
+          "description": 0,
+          "value": "0xfffffff0079a7264"
+        },
+        "_ml_arm_sleep": {
+          "name": "_ml_arm_sleep",
+          "type": 15,
+          "section": 16,
+          "description": 0,
+          "value": "0xfffffff007353e28"
+        }
+      }
+    }
+  },
+  "export_validation": {
+    "audit_manifest": "upstream/route-a-arm64e-reference-exports.json",
+    "audit_manifest_sha256": "62bff1991645f11085af4171585f3a42a663c2de9cb93c64eabff7a758f1895b",
+    "audited_export_only_requests": 67,
+    "source_absent_candidates": 65,
+    "excluded_x86_64_or_sptm_definitions": 2,
+    "positive_and_negative_guard": {
+      "status": "passed",
+      "builder_sha256": "57763cda89d46b1f2c16b3576846aa1d5f8d68ffc9ff63b9b08913459672ffca",
+      "audit_manifest_sha256": "62bff1991645f11085af4171585f3a42a663c2de9cb93c64eabff7a758f1895b",
+      "actual_linked_objects_and_archives_used": true,
+      "export_only_omitted": 67,
+      "real_archive_reference_kept": true,
+      "real_archive_reference_case_omitted": 66,
+      "negative_case_source": "Added a libreal.a(member.o) caller to an otherwise export-only diagnostic; no actual archive or kernel was modified.",
+      "existing_real_strict_link_failure": "reference010 failed on the genuinely undefined ArmCpu sleep-hook reference; no suppression was used.",
+      "runtime_kernel_executed": false
+    },
+    "guard_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference-export-qualification003/result.json",
+      "sha256": "6d72aa5ac5dccecc1e1a65ef4fa9b9a61c98ecddf7b03d219107fd9b59814161"
+    },
+    "current_gate_with_new_archives": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference013/export-gate/omitted-unavailable-forced-exports.json",
+      "sha256": "03ff5560acd524e37db43e940dda573009c537083c84fecce5f08f61ccec81a7"
+    },
+    "real_undefined_failure_before_callback_patch": {
+      "attempt": "reference010",
+      "symbol": "_arm64_platform_sleep_hook",
+      "caller": "ArmCpu::start in libArmCpu.a",
+      "result": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference010/result.json",
+        "sha256": "1e51e9f1167fec34b1b6c978fd8b1ee7b8c031bb5110133e65e01f524ca8e615"
+      },
+      "log": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-chain-20261129/reference010/lto-build.log",
+        "sha256": "63cb42dcc180ef92045645d194ab6da40a80f032f2302d5a306231caef4721cd"
+      }
+    },
+    "remedy": "The existing pinned cpu.c patch supplies the actual typed sleep callback and both ml_arm_sleep call sites. No symbol stub or undefined suppression was used."
+  },
+  "repository_validation": {
+    "source_manifest_sha256": "118149cebb3935f95f9960c249eba13e90261c6139a292d4a5201d04c55247ee",
+    "source_manifest_unchanged": true,
+    "source_license_files": 236,
+    "check_repository_stdout": "PASS: 236 source/license files match; upstream commits pinned; no generated/private payload files\nThis checks repository content only, not complete builds or hardware behavior."
+  },
+  "current_scripts": {
+    "scripts/build_route_a_fileset_reference.py": "97af12b2f12f020ca32bc00c2aac6d796551ea44157b47d6b5371fd558eff7e3",
+    "scripts/run_route_a_arm64e_reference.py": "b722c862929b67860c06fdb0a46e34cd5aadbaa7f518a8d032ff8358ac168647",
+    "scripts/build_route_a_arm64e_archives.py": "4fa1cb23307b8b22d675a05c32d9488c416226650646096406369d155b9d7e68",
+    "scripts/build_route_a_liblto.py": "0475a634dc37a1996afed04b493cc64dcc16643d73d3d3ecd7442aa2ce5516b7",
+    "scripts/build_route_a_ld64_lto.py": "85c9da0cf7b959f2e5bb63c7f2f179226cdac0545babef4d0768647e1b73e02e"
+  },
+  "non_executable": true,
+  "runtime_kernel_executed": false,
+  "runtime_validation_inherited": false,
+  "provider_conversion": false,
+  "scope_limits": [
+    "The native-PAC comparison shares architectural key state and is not an execution profile for a BCM2837 CPU.",
+    "No XNU boot or Darwin userspace was exercised.",
+    "The new arm64e archives do not inherit the ordinary-arm64 CoreCrypto runtime proof.",
+    "The separate Image4/AMFI provider-conversion path was not resumed."
+  ],
+  "recorded_utc": "2026-11-29T01:18:33.486500+00:00"
+}
