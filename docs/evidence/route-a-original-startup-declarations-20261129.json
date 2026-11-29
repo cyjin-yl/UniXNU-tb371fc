@@ -1,0 +1,258 @@
+{
+  "schema": "route-a-original-startup-declarations-v1",
+  "qualification": "source-tests-and-original-launchd-conversion",
+  "source_sha256": {
+    "scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+    "scripts/route_a_zeta/zeta_llvm_oracle.py": "2badc18640ffc333cba353646d8689c50e6d0164b030746149d70b607ff93185",
+    "tests/test_route_a_mach_header_symbol.py": "23914f3c031007017448718cc5577b08c87c73a066f647a81275434ff906bff3",
+    "tests/test_route_a_llvm_softfail.py": "234c8e53762a08ff43982c5fbff6ce72319307f419b6d4b69d20ff526c824089"
+  },
+  "primary_sources": [
+    {
+      "url": "https://github.com/apple-oss-distributions/ld64/blob/f60a74eaa2c99585de1dc0f2820e7a9f8aaf522c/src/ld/InputFiles.cpp",
+      "git_blob": "4d49ba37273c770d60ac5815668a79aa77494ce1",
+      "contract": "The executable Mach header linker symbol is a hidden __TEXT,__mach_header atom, globally visible and never stripped."
+    },
+    {
+      "url": "https://github.com/apple-oss-distributions/ld64/blob/f60a74eaa2c99585de1dc0f2820e7a9f8aaf522c/src/ld/LinkEditClassic.hpp",
+      "git_blob": "c997a7a2e04fccd1c81ef0c7025e32d322bab29b",
+      "contract": "PIE Mach header remains N_SECT; the non-PIE header is N_ABS. The never-strip atom receives REFERENCED_DYNAMICALLY."
+    },
+    {
+      "url": "https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/tools/llvm-mc/Disassembler.cpp",
+      "git_blob": "a588058437ec9ab1e7403e01cd871c33ea2c215c",
+      "sha256": "81c383a1115852cb230974de83e9d347d18c44adbb36cd65f1506eb2e5e20d26",
+      "contract": "SoftFail emits its warning and then an instruction; Fail emits the warning without an instruction."
+    }
+  ],
+  "changes": {
+    "mach_header": "Recognize only the exact canonical PIE __mh_execute_header tuple at the Mach header, before its first section. Retain it as deny-only declared metadata, never a code root. Other out-of-section definitions still reject.",
+    "llvm": "Track hard and soft invalid diagnostics separately. SoftFail consumes exactly one output instruction but never enters the decoded map; diagnostic index, bytes, caret, duplicates and output-count checks remain strict."
+  },
+  "tests": [
+    {
+      "pattern": "test_route_a_mach_header_symbol.py",
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_mach_header_symbol.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "e9f6bc5631d81795453ad11f579d2e7bdff601d13d2b37897c3e203c91cf59e6",
+      "last_lines": [
+        "test_linker_pie_header_is_an_exact_declared_address (test_route_a_mach_header_symbol.MachHeaderSymbolTests.test_linker_pie_header_is_an_exact_declared_address) ... ok",
+        "test_name_alone_cannot_authorize_an_out_of_section_symbol (test_route_a_mach_header_symbol.MachHeaderSymbolTests.test_name_alone_cannot_authorize_an_out_of_section_symbol) ... ok",
+        "test_nonpie_absolute_header_needs_no_section_exception (test_route_a_mach_header_symbol.MachHeaderSymbolTests.test_nonpie_absolute_header_needs_no_section_exception) ... ok",
+        "test_other_outside_symbol_is_still_rejected (test_route_a_mach_header_symbol.MachHeaderSymbolTests.test_other_outside_symbol_is_still_rejected) ... ok",
+        "test_regular_defined_symbol_inside_section_still_works (test_route_a_mach_header_symbol.MachHeaderSymbolTests.test_regular_defined_symbol_inside_section_still_works) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 6 tests in 0.012s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "pattern": "test_route_a_llvm_softfail.py",
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_llvm_softfail.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "8ee6e14aa72cc8fd7d59d503fb20c5cd9dddd238310031d9913f634be94e3148",
+      "last_lines": [
+        "test_requested_feature_warning_does_not_change_softfail_alignment (test_route_a_llvm_softfail.LLVMSoftFailTests.test_requested_feature_warning_does_not_change_softfail_alignment) ... ok",
+        "test_soft_and_hard_failures_cannot_shift_successful_words (test_route_a_llvm_softfail.LLVMSoftFailTests.test_soft_and_hard_failures_cannot_shift_successful_words) ... ok",
+        "test_softfail_alone_remains_undecodable (test_route_a_llvm_softfail.LLVMSoftFailTests.test_softfail_alone_remains_undecodable) ... ok",
+        "test_softfail_source_caret_and_index_must_match (test_route_a_llvm_softfail.LLVMSoftFailTests.test_softfail_source_caret_and_index_must_match) ... ok",
+        "test_unrecognized_warning_still_rejects_the_protocol (test_route_a_llvm_softfail.LLVMSoftFailTests.test_unrecognized_warning_still_rejects_the_protocol) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 8 tests in 0.008s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "pattern": "test_route_a_macho_entries.py",
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_macho_entries.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "8cb55e00d2a33ad938a2a826a361cbc39f57ac8355e1636e2e40436d5c89b072",
+      "last_lines": [
+        "test_trie_child_cycle_bad_offset_and_overlapping_nodes_fail_closed (test_route_a_macho_entries.DeclaredEntryTests.test_trie_child_cycle_bad_offset_and_overlapping_nodes_fail_closed) ... ok",
+        "test_trie_shared_leaf_is_parsed_without_exponential_paths (test_route_a_macho_entries.DeclaredEntryTests.test_trie_shared_leaf_is_parsed_without_exponential_paths) ... ok",
+        "test_truncated_overflowing_and_overlong_ulebs_fail_closed (test_route_a_macho_entries.DeclaredEntryTests.test_truncated_overflowing_and_overlong_ulebs_fail_closed) ... ok",
+        "test_two_distinct_export_commands_collect_both_payloads (test_route_a_macho_entries.DeclaredEntryTests.test_two_distinct_export_commands_collect_both_payloads) ... ok",
+        "test_unsupported_or_inconsistent_export_semantics_fail_closed (test_route_a_macho_entries.DeclaredEntryTests.test_unsupported_or_inconsistent_export_semantics_fail_closed) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 30 tests in 0.025s",
+        "",
+        "OK"
+      ]
+    },
+    {
+      "pattern": "test_route_a_llvm_oracle.py",
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_llvm_oracle.py",
+        "-v",
+        "-k",
+        "Protocol"
+      ],
+      "returncode": 0,
+      "stderr_sha256": "fa3e977814812c25f747d1592bb6c422fb8fecbb91d08a95f07a82175ae3d6ec",
+      "last_lines": [
+        "test_missing_and_extra_instructions_reject_without_partial_mapping (test_route_a_llvm_oracle.OracleProtocolTests.test_missing_and_extra_instructions_reject_without_partial_mapping) ... ok",
+        "test_rejected_encoding_cannot_also_emit_a_silent_extra_instruction (test_route_a_llvm_oracle.OracleProtocolTests.test_rejected_encoding_cannot_also_emit_a_silent_extra_instruction) ... ok",
+        "test_requested_unsupported_feature_warning_is_explicitly_allowed (test_route_a_llvm_oracle.OracleProtocolTests.test_requested_unsupported_feature_warning_is_explicitly_allowed) ... ok",
+        "test_unrequested_or_changed_feature_warning_is_rejected (test_route_a_llvm_oracle.OracleProtocolTests.test_unrequested_or_changed_feature_warning_is_rejected) ... ok",
+        "test_valid_records_preserve_word_order_and_zero_operands (test_route_a_llvm_oracle.OracleProtocolTests.test_valid_records_preserve_word_order_and_zero_operands) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 23 tests in 8.320s",
+        "",
+        "OK"
+      ]
+    }
+  ],
+  "test_receipt": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/startup-declarations-after001/report.json",
+    "sha256": "50f8e19629dc09524d7b42c06fb278019b4eac740ce5def493d278eea2a7fa98",
+    "bytes": 6375
+  },
+  "before": {
+    "header_test": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/mach-header-before001/report.json",
+      "sha256": "f653bd8561bed094089413b70746c91d6912308153319bcda1a527694a1bfc7a",
+      "bytes": 2454
+    },
+    "real_conversion": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/original-startup001/report.json",
+      "sha256": "7020c23c3b00f46ef680ff4256ce412eba6114019ce3c7802c61a764c9d4d57b",
+      "bytes": 3546
+    },
+    "errors": [
+      "rewrite-zeta-userland: Mach-O declared entries: defined symbol leaves its section\n",
+      "rewrite-zeta-userland: llvm-mc disassembly protocol failed: unexpected llvm-mc diagnostic: <stdin>:36:1: warning: potentially undefined instruction encoding\n"
+    ]
+  },
+  "actual_inputs": {
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/native003/kernel.fileset-input.macho",
+      "sha256": "228e7745ae7ac48db2f0184db5353e7d1a9ec3edf72e457fba76bceecb2a63c5"
+    },
+    "trust_caches": [
+      {
+        "path": "/work/ipados27/trust-inputs/043-68950-668.dmg.aea.trustcache",
+        "sha256": "dc3642e0b44bcb3912126b19770cffcf07b9fb40f7196df32d54bb54acc0550a"
+      },
+      {
+        "path": "/work/ipados27/trust-inputs/043-69086-713.dmg.aea.trustcache",
+        "sha256": "34d6186ffd6278b66ac06c9b86961ba3dd195bd120ce2b8278c0f89d48eda7db"
+      }
+    ],
+    "launchd_symbol": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/launchd-symbol-boundary001.json",
+      "sha256": "5b64f7d66e167edeecf40e504c431cdcace3e178596a4144de61b966da036cc5",
+      "bytes": 1109
+    },
+    "dyld_llvm_protocol": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/dyld-softfail001.json",
+      "sha256": "65c0779d9b273bae5557440aa7d33c2512297bb57b4994942c4f815cdd561b7f",
+      "bytes": 5182
+    }
+  },
+  "fresh_conversion": {
+    "receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/original-startup002/report.json",
+      "sha256": "7ae83e13d075d48befb65ad2d52d6c9deb6df8010f991f73f416be4812243c18",
+      "bytes": 6846
+    },
+    "launchd": {
+      "input": "/work/ipados27/original/24A446__iPad17,3/sbin/launchd",
+      "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+      "returncode": 0,
+      "seconds": 13.997,
+      "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+      "report_sha256": "bf4527c04f288827faeab6f4b5c2930861a854f19b68666de6acaf2e1b207a74",
+      "instruction_edits": 2409,
+      "cdhash": "66046a8149547198b0e269952c20bad26cb3484b"
+    },
+    "signature": {
+      "platform_identifier": 0,
+      "code_directory_flags": "0x2",
+      "original_cdhash": "3d2ccf3da81ca5ac44d8f073b9bcb81147ecf8e2",
+      "original_signature": {
+        "code_pages_verified": 150,
+        "code_page_shift": 12,
+        "code_directory_version": "0x20400",
+        "effective_code_limit": 612096,
+        "cdhash": "3d2ccf3da81ca5ac44d8f073b9bcb81147ecf8e2",
+        "cms_or_apple_trust_verified": false
+      },
+      "independent_signature": {
+        "code_pages_verified": 150,
+        "code_page_shift": 12,
+        "code_directory_version": "0x20400",
+        "effective_code_limit": 612096,
+        "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+        "cms_or_apple_trust_verified": false
+      },
+      "trust_cache_entry": {
+        "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+        "hash_type": 2,
+        "flags": 0,
+        "constraint_category": 2,
+        "copied_from_original": true
+      },
+      "target_isa_audited": false
+    },
+    "dyld": {
+      "input": "/work/ipados27/original/24A446__iPad17,3/usr/lib/dyld",
+      "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+      "returncode": 2,
+      "seconds": 2.992,
+      "stderr": "rewrite-zeta-userland: PACGA ABI rejects unsupported exclusive-state escape: return with live reservation at 0xcd4c\n"
+    },
+    "inputs_unchanged": true
+  },
+  "boundaries": {
+    "dyld_converted": false,
+    "whole_cache_proven": false,
+    "owner_trust_bundle_installed": false,
+    "runtime_kernel_boot_verified_by_this_test": false,
+    "guest_executed": false,
+    "complete_userspace": false,
+    "remaining": "Original dyld now reaches the unchanged PACGA exclusive-state gate, which rejects a live-reservation return at 0xcd4c. No rejection is suppressed and no dyld output was published."
+  }
+}

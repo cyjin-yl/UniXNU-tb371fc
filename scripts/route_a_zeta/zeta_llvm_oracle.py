@@ -528,15 +528,18 @@ def parse_output(words, features, stdout, stderr):
     """Consume every output line; a skipped word needs one exact LLVM warning.
 
     The permitted formats are from LLVM llvmorg-19.1.7:
-    llvm/tools/llvm-mc/Disassembler.cpp (Fail, not SoftFail),
+    llvm/tools/llvm-mc/Disassembler.cpp (Fail and SoftFail),
     llvm/lib/Support/SourceMgr.cpp (source line/caret), and
     llvm/lib/MC/MCSubtargetInfo.cpp (requested unrecognized feature).
     AArch64Disassembler::getInstruction consumes four bytes even on Fail.
+    SoftFail emits one instruction as well as its warning. Consume that output
+    to retain alignment, but never return the potentially undefined word as a
+    valid instruction. Unknown diagnostics still reject the entire protocol.
     """
     require(all(character in "\n\t" or 0x20 <= ord(character) <= 0x7e
                 for character in stdout + stderr), "non-ASCII/control bytes in llvm-mc protocol")
     source = input_lines(words)
-    invalid = set()
+    invalid, soft_invalid = set(), set()
     requested = set(features.split(","))
     diagnostics = stderr.splitlines()
     index = 0
@@ -550,14 +553,15 @@ def parse_output(words, features, stdout, stderr):
             require(feature[1] in requested, "llvm-mc warned about an unrequested feature")
             index += 1
             continue
-        warning = re.fullmatch(r"<stdin>:([1-9][0-9]*):1: warning: invalid instruction encoding", line)
+        warning = re.fullmatch(r"<stdin>:([1-9][0-9]*):1: warning: "
+                               r"(invalid instruction encoding|potentially undefined instruction encoding)", line)
         require(warning is not None, "unexpected llvm-mc diagnostic: " + line[:240])
         number = int(warning[1])
-        require(1 <= number <= len(source) and number not in invalid,
+        require(1 <= number <= len(source) and number not in invalid | soft_invalid,
                 "llvm-mc invalid-instruction index is duplicate or outside the batch")
         require(index + 2 < len(diagnostics) and diagnostics[index + 1] == source[number - 1]
                 and diagnostics[index + 2] == "^", "llvm-mc invalid-instruction context differs")
-        invalid.add(number)
+        (invalid if warning[2] == 'invalid instruction encoding' else soft_invalid).add(number)
         index += 3
     emitted, section = [], False
     for line in stdout.splitlines():
@@ -573,8 +577,14 @@ def parse_output(words, features, stdout, stderr):
         emitted.append((instruction[1], (instruction[2] or "").strip()))
     require(section and len(emitted) == len(words) - len(invalid),
             "llvm-mc output instruction count differs from input minus invalid words")
-    iterator = iter(emitted)
-    return {word: next(iterator) for index, word in enumerate(words, 1) if index not in invalid}
+    iterator, decoded = iter(emitted), {}
+    for index, word in enumerate(words, 1):
+        if index in invalid:
+            continue
+        instruction = next(iterator)
+        if index not in soft_invalid:
+            decoded[word] = instruction
+    return decoded
 
 
 def disassemble(words, features):
