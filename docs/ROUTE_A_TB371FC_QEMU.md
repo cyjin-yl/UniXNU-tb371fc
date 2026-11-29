@@ -109,3 +109,20 @@ PR38 之后复查发现，专用 CoreCrypto 入口已经接入 board，而通用
 | 存储／用户态／设备 | 保留独立验收边界 | XNU 的目标存储驱动、rootfs、Darwin 进程、图形与物理平板验收 |
 
 驱动约束来自固定的 [ArmDTPlatform](https://github.com/UniXNU/ArmDTPlatform/blob/417ff95d6a6e8607ddea9309ec45c3bfd4a67c60/ArmDTPlatform.cpp)（`configure`）、[ArmCpu](https://github.com/UniXNU/ArmCpu/blob/5f3702697ed80fd2e98594de1af7e32b4b77b08b/ArmCpu.cpp)（`mapGic`、`psciConduit`、`startCPU`）及 [XNU serial 实现](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/pexpert/arm/pe_serial.c)。当前 ADT 只声明 CPU0，也没有 `/psci`；不能把 board 模拟八核解释成 XNU 已经使用八核。后续需要对实际 driver 和启动链逐项取得运行证据，不能由本轮入口迁移推导为整机完成。
+
+## 后续：正常 sandbox 路径完成 AMFI 注册
+
+共享板 ADT 增加 `/chosen/amfi-only-platform-code`，值为 4 字节小端整数 1（`01 00 00 00`）。实际 AMFI 消费者要求 OSData 长度恰为 4，并将“值等于零”写入反向开关；1 保持该开关关闭。[官方 QEMU fixture](https://github.com/UniXNU/UniXNU/blob/fdf81eaa832ce5c850d3c53c698407aa722a4653/scripts/qemu-entry/make-dt.py) 的显式 `--amfi-platform-only` 选项使用相同编码。这是参考板的严格策略输入，来源不是实机固件测量。完整 ADT 为 10,352 字节；两个受影响的既有精确断言通过。
+
+两次运行使用相同的 95,010,816 字节候选 `f7fb6f1b439ebc7d2e8898f82abe65ebe23c9ef1efc5abcc181e7b1ad5f57fa0`。新增 sandbox 根后保留 14 个 provider；fresh map 禁用 pure-leaf fallback，只增加已核实的原生 `vnode_getparent` 身份。sandbox 自身已有 chained callback，正常 kmod start 经 AMFI import 进入原始初始化代码；`early_security_init` 为空。
+
+| 实际运行 | 观察结果 | 原报告 SHA256 |
+| --- | --- | --- |
+| board004 | AMFI 初始化报缺少该属性，接口尚未注册 | `2b8b12a1ed569d8acf752972176a2ce5b0562d104e01b32a2d85021d05f47ade` |
+| board005 | 实际命中 `amfi_interface_register`；随后 trust-cache 初始化读到非空 AMFI/Image4 接口 | `d1cf244f05223d5bd85ea10873e39216fc04cbe5440552dba22884ae46f8a320` |
+
+原收据为既有工作目录 `fileset-tb371fc-cf805-001/board004/report.json` 和 `board005/report.json`。执行 adapter 快照 SHA 为 `5fb327d1519df7cfa3f41116b81fa62cef5adae481fbd00fd5df6b62cae77ee8`。005 的注册参数为 `0xfffffff008130f48`；trust-cache 入口的 `_amfi = 0xfffffff007e4dab0`、`_img4if = 0xfffffff0080d4b50`。两次输入复核均未变、临时断点均移除，采集后回收自有 QEMU（SIGTERM，exit 0）。
+
+005 最终停在 `arm_vm_page_granular_helper` 的活动映射 contiguous-hint 差异断言（冻结 `osfmk/arm64/arm_vm_init.c:1107`）。保存的 PC 为 `0xfffffff00aee28dc`、LR 为 `0xfffffff00aee2810`，实际指令 `brk #0xbffc`、ESR `0xf200bffc`；此前 trace 中第一个可处理 Data Abort 是另一事件。旧 PTE 的完整值未捕获，BRK 的 FAR 不作致命访存地址；这份记录尚未独立证明完整布局根因。Darwin 用户空间和 OS 启动仍未观察到。
+
+[PR39 的 `5abdf43`](https://github.com/cyjin-yl/UniXNU-tb371fc/commit/5abdf43dd1b4b97db6a249d6c753d8159ab6ae38) 已独立公开相同原函数身份及 collection pipeline，直接复用其公开实现。本页保留 board004/005 实际使用的较早独立快照，不把其 fixture、正常 sandbox 路径或板级运行替换成该后续公开版本的输入与运行配置。
