@@ -227,10 +227,12 @@ def pointer_targets(data, info):
     return targets
 
 
-def materialized(insns, code):
-    """Addresses formed by adr, or adrp then add on the same register, in proven code."""
+def materialized(insns, code, *, excluded_sources=()):
+    """Addresses formed by ADR, or ADRP/ADD; exclusions name producers, not targets."""
     found = set()
     for pc in code:
+        if pc in excluded_sources:
+            continue
         mnemonic, operands = insns[pc]
         if mnemonic == 'adr':
             found.add(int(operands.split('#')[1], 0))
@@ -509,7 +511,6 @@ def table_entry_context(insns, data, va_to_off, roots=()):
     cross-owner roots, without filtering them through previously proven code.
     """
     entries = set(roots)
-    entries.update(materialized(insns, insns))
     candidates = {}
     for pc, (mnemonic, operands) in insns.items():
         if mnemonic in ('b', 'bl') or mnemonic.startswith(('b.', 'bc.')) or mnemonic in CONDITIONAL:
@@ -522,6 +523,14 @@ def table_entry_context(insns, data, va_to_off, roots=()):
             if table is not None:
                 candidates[pc] = table
                 entries.update(table['targets'])
+    # The recognized six-instruction dispatch consumes its own ADR x17, .
+    # only as the relative jump-table base. This self-reference is not an
+    # independent entry into the middle of the clamp. Exclude that producer,
+    # never its target: roots, direct edges, pointer targets, other tables and
+    # every other materialization of the same address still disqualify it.
+    self_anchors = {pc - 8 for pc, table in candidates.items()
+                    if table['anchor'] == pc - 8}
+    entries.update(materialized(insns, insns, excluded_sources=self_anchors))
     ordered = sorted(entries)
     rejected = {}
     for pc, table in candidates.items():
