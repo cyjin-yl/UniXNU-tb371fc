@@ -1,0 +1,259 @@
+{
+  "schema": "route-a-multiple-kernel-reference-identities-v1",
+  "upstream_revision": "34c80648e10bb08c13c44502e165fab37342049f",
+  "matcher_sha256": "6de3415a841e461b7ee2afb3519f4158982013b6be30fbe8710d98fa31437c31",
+  "scope": "Use a symbol-bearing MH_FILESET kernel member as a naming reference alongside the complete compiled reference. Actual ordinary native and 24A446 provider input unchanged.",
+  "inputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+      "size": 80035840,
+      "sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/native-stack002/kernel.fileset-input.macho",
+      "size": 22855264,
+      "sha256": "bb30b9cfdc0980a418fc859ec63150335967a71f6e649647ffaa7f471fd62dec"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt005/comparison.chained.macho",
+      "size": 17171088,
+      "sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/kernelcache.release.mac16j.raw",
+      "size": 125829120,
+      "sha256": "753f8c8cf712ed2250feeb813096a5b8645844c2c5bb0a895d34c84c09d88916"
+    }
+  ],
+  "reference_inputs": [
+    {
+      "sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38",
+      "entry": null
+    },
+    {
+      "sha256": "753f8c8cf712ed2250feeb813096a5b8645844c2c5bb0a895d34c84c09d88916",
+      "entry": "com.apple.kernel"
+    }
+  ],
+  "reference_source": {
+    "url": "https://updates.cdn-apple.com/2026FallFCS/59241290-5d51-4ca8-9df4-31624b9a4eac/UniversalMac_27.0.1_26A434_Restore.ipsw",
+    "version": "27.0.1",
+    "build": "26A434",
+    "archive_bytes": 26637307067,
+    "member": {
+      "name": "kernelcache.release.mac16j",
+      "flags": 0,
+      "method": 8,
+      "crc32": "63b5167e",
+      "compressed_size": 33494609,
+      "uncompressed_size": 33547698,
+      "local_header_offset": 26449779345,
+      "compressed_data_offset": 26449779421,
+      "output": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/kernelcache.release.mac16j.im4p",
+      "sha256": "110d5752a6ead871f46616cbac6b12a3b0406d141863ab5a902feb2b33d52583",
+      "bytes": 33547698,
+      "zip_crc_verified": true,
+      "first_bytes": "308401ffe5ac1604494d345016046b72"
+    },
+    "requests": [
+      {
+        "role": "zip-end-record",
+        "request_range": "bytes=-65557",
+        "status": 206,
+        "content_range": "bytes 26637241510-26637307066/26637307067",
+        "bytes": 65557,
+        "sha256": "1c06f7b245ea4855b431996063f799349329effd7bd8d772fdb324ff8a734798",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      },
+      {
+        "role": "zip64-end-record",
+        "request_range": "bytes=26637306969-26637307024",
+        "status": 206,
+        "content_range": "bytes 26637306969-26637307024/26637307067",
+        "bytes": 56,
+        "sha256": "e4a1ca640ff3149036e63d3424f9426a810ef9b78a3a3824c11f2a0b654150e6",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      },
+      {
+        "role": "zip-central-directory",
+        "request_range": "bytes=26637137870-26637306968",
+        "status": 206,
+        "content_range": "bytes 26637137870-26637306968/26637307067",
+        "bytes": 169099,
+        "sha256": "2f4f274ada60622cfce3e95360cfe9b9262842c35060a5145cd27041334cd2cb",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      },
+      {
+        "role": "selected-member-local-header",
+        "request_range": "bytes=26449779345-26449779374",
+        "status": 206,
+        "content_range": "bytes 26449779345-26449779374/26637307067",
+        "bytes": 30,
+        "sha256": "f3bc176bbd4031150190e1519e7f46078c0a7118056408b0b90913ead62faeb8",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      },
+      {
+        "role": "selected-member-header-name-and-extra",
+        "request_range": "bytes=26449779375-26449779420",
+        "status": 206,
+        "content_range": "bytes 26449779375-26449779420/26637307067",
+        "bytes": 46,
+        "sha256": "967054ef2877520d6ec646d5b58c29110d89265e5c70d5291fb7b5988b8bba41",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      },
+      {
+        "role": "selected-member-deflate-data",
+        "request_range": "bytes=26449779421-26483274029",
+        "status": 206,
+        "content_range": "bytes 26449779421-26483274029/26637307067",
+        "bytes": 33494609,
+        "sha256": "738056a6d98149b83d470905ca388a0a72fa91d2bdf12b02074cafb0df0d77c8",
+        "etag": "\"8faf3ef623fa1c181712440496ccc188-3175\"",
+        "last_modified": "Thu, 24 Sep 2026 21:23:41 GMT"
+      }
+    ],
+    "zip_crc_verified": true,
+    "decode": {
+      "role": "naming-reference-only",
+      "target_unchanged": "24A446",
+      "kernel_executed": false,
+      "started": 1795921202.4817421,
+      "status": "decoded",
+      "decoder_source": "https://github.com/lzfse/lzfse",
+      "decoder_commit": "e634ca58b4821d9f3d560cdc6df5dec02ffc93fd",
+      "decoder_sha256": "df5d7921f8a6d9c7c33cccdf9ce9f4587c4759767131cd47b4c28c7da20bec35",
+      "compressed_payload_sha256": "6534c7fdbeadbf89457d5044234a6db0b764e55a1aff369643bab3c1a6619e9f",
+      "raw": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/kernelcache.release.mac16j.raw",
+        "bytes": 125829120,
+        "sha256": "753f8c8cf712ed2250feeb813096a5b8645844c2c5bb0a895d34c84c09d88916"
+      },
+      "mach_o": {
+        "root_kind": 12,
+        "entries": 362,
+        "kernel_kind": 2,
+        "kernel_symbols": 6830,
+        "kernel_function_starts": 23005,
+        "root_fixups": 1035757
+      }
+    },
+    "kernel_version": "Darwin Kernel Version 27.0.0; xnu-13432.1.9~1/RELEASE_ARM64_T6041",
+    "historical_extractor_auxiliary_error": "TimeoutExpired(['/work/tools/ipsw', 'kernel', 'decompress', '--help'], 20)",
+    "auxiliary_error_scope": "After the selected member was completely extracted and its ZIP CRC verified, an unrelated ipsw --help subprocess timed out. Decoding used the separately pinned official lzfse tool and succeeded."
+  },
+  "implementation": [
+    "Collection root fixups are paired with only the selected com.apple.kernel member symbols, starts and code ranges. Selection is explicit, absent/wrong-kind members fail.",
+    "Every reference pairing is recomputed from the same original bytes. Unique code/vtable symbol claims from all references precede any existing reference-order inference.",
+    "Contradictory strong claims are withheld from later weak binds. Previously reviewed identities remain authoritative. No cached old pairing maps are unioned.",
+    "The reference files are never emitted or executed; all destination addresses come from the unchanged ordinary native input."
+  ],
+  "validation": {
+    "tests": {
+      "fileset_match_sha256": "6de3415a841e461b7ee2afb3519f4158982013b6be30fbe8710d98fa31437c31",
+      "tests_exit": 0,
+      "tests_output": "................................\n----------------------------------------------------------------------\nRan 32 tests in 3.719s\n\nOK\n"
+    },
+    "baseline": {
+      "unique_unmapped": 106,
+      "unmapped_sites": 199,
+      "status": "mapping_blocked",
+      "candidate_written": false,
+      "emission_sha256": "3e1c6a9127e323e1295da176e2adc22ab9a0324bfbf30caccd181608d6a26998"
+    },
+    "single_fileset_reference": {
+      "unique_unmapped": 85,
+      "unmapped_sites": 1492,
+      "status": "mapping_blocked",
+      "candidate_written": false,
+      "emission_sha256": "4e210a77f598287db449f0d84d6510e2054ad57e70c4605d609a2f7a65d069e3"
+    },
+    "combined_references": {
+      "unique_unmapped": 14,
+      "unmapped_sites": 32,
+      "status": "mapping_blocked",
+      "candidate_written": false,
+      "emission_sha256": "010e9dc510ade86d59ccf0491fa4d8dd0b67a8c9a13f5c83d854950cb9d59be5"
+    },
+    "map_sha256": "421b7f59971a4f1245c49543779eeb95ab66cd9c56332449f59b656a62a03ab8",
+    "mapping_stats": {
+      "functions_original": 21792,
+      "functions_native": 28754,
+      "functions_matched": 15486,
+      "functions_by_method": {
+        "reviewed": 164,
+        "reference-symbol": 3041,
+        "reference-vtable": 1122,
+        "reference-order": 10238,
+        "string": 668,
+        "pac-checked-shape": 11,
+        "calls": 224,
+        "call-sites": 13,
+        "data-users": 5
+      },
+      "data_matched": 423,
+      "data_by_method": {
+        "reviewed": 30,
+        "reference-data": 235,
+        "refs": 158
+      },
+      "conflicts": {
+        "reference-identity-conflict": 1,
+        "double-bind": 54
+      },
+      "kext_targets": 3046,
+      "kext_targets_named": 2871,
+      "data_votes_split": 0
+    },
+    "strong_identity_conflicts": [
+      {
+        "kind": "reference-identity-conflict",
+        "orig": "0xfffffe000affc770",
+        "targets": [
+          "0xfffffff00763e124",
+          "0xfffffff00763e28c"
+        ]
+      }
+    ],
+    "remaining_original_targets": {
+      "0xfffffe000b3d385c": 10,
+      "0xfffffe0007f06ef0": 9,
+      "0xfffffe000b49d318": 2,
+      "0xfffffe000b433e68": 1,
+      "0xfffffe000b4ca2e8": 1,
+      "0xfffffe000b530650": 1,
+      "0xfffffe000ad6df18": 1,
+      "0xfffffe000ad6e204": 1,
+      "0xfffffe000b92b6d8": 1,
+      "0xfffffe000b473638": 1,
+      "0xfffffe000b2a1694": 1,
+      "0xfffffe000b2a170c": 1,
+      "0xfffffe000b2a1778": 1,
+      "0xfffffe000b2a1798": 1
+    },
+    "provider_proof": {
+      "proven_instructions": 465461,
+      "rewritten_instructions": 24885,
+      "unsupported_instructions": [],
+      "rejected_candidates": []
+    }
+  },
+  "kernel_executed": false,
+  "boot_verified": false,
+  "runtime_qualified": false,
+  "limitations": "Existing reference-order/data inference is still an analysis heuristic; naming does not establish cross-version private ABI or runtime compatibility. Four Image4 V2 APIs and an IOKit RPC wrapper are now identified in the same-generation reference but absent from the actual native. Strict emission remains blocked; zero bytes written.",
+  "repository_checks": {
+    "scripts/check_repository.py": {
+      "exit": 0,
+      "output": "PASS: 236 source/license files match; upstream commits pinned; no generated/private payload files\nThis checks repository content only, not complete builds or hardware behavior.\n"
+    },
+    "scripts/check_catalog.py": {
+      "exit": 0,
+      "output": "tb371fc: 13 structured areas checked\nPASS: pinned official catalog schema and evidence paths; no system build or hardware test\n"
+    }
+  }
+}
