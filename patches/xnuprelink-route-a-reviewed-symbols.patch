@@ -1,0 +1,75 @@
+--- /dev/null
++++ b/fixtures/fileset-24A446-route-a-reviewed-symbols.json
+@@ -0,0 +1,72 @@
++{
++  "inputs": {
++    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
++    "entry": "com.apple.kernel"
++  },
++  "functions": [
++    {
++      "original": "0xfffffe000b5ac7d0",
++      "original_size": 168,
++      "original_sha256": "39b88939af73a485c4cbee95f92c93bcf1d2e97e27d3cca6704c52a25b76f9a1",
++      "native_symbol": "_memset",
++      "evidence": "Exact implementation of osfmk/arm64/bzero.s:116-171: masks c to 8 bits, multiplies by 0x0101010101010101, retains original destination x0, emits 64-byte aligned stores plus 8-byte and byte tails, and returns x0. Source defines _secure_memset and _memset at the same entry; the actual plain native also defines both names at 0xfffffff007b65840. CoreTrust auth GOT 0xfffffe0008280b30 and CoreCrypto auth GOT 0xfffffe00084ac9a0 both point here. Complete original function ends at its __hib_text section boundary."
++    },
++    {
++      "original": "0xfffffe000b5ab7a0",
++      "original_size": 84,
++      "original_sha256": "8345a617274c609fda0d0f914d1c4056d106b5251f3152cb992449bc5004adca",
++      "native_symbol": "_memset_s",
++      "evidence": "Parameter and error contract exactly matches osfmk/kern/memset_s.c:43-65: NULL s returns EINVAL=22, smax with bit63 set returns E2BIG=7, n>smax selects EOVERFLOW=84, and the write length is min(n,smax). LLVM19 decodes original word 0x9ac16c68 at +0x18 as umin x8,x3,x1. It passes x0=s, x1=c, x2=min(n,smax) to the independently identified memset/secure_memset alias at 0xfffffe000b5ac7d0, then returns the error. Actual plain native defines _memset_s at 0xfffffff007b64ca0."
++    },
++    {
++      "original": "0xfffffe000aeb3d8c",
++      "original_size": 12,
++      "original_sha256": "08df8e2fe088d7a74ac9e012b00241d6c8ef878f542655db02cea557c6b3e7de",
++      "native_symbol": "_pmap_in_ppl",
++      "evidence": "Identity is established by clients and source, not by choosing an arbitrary zero-return stub. CoreCrypto calls its auth stub 0xfffffe000ac81a50 at 0xfffffe000ac20818 and 0xfffffe000ac208d0; that stub uses auth GOT 0xfffffe00084ac9d0 pointing here. The true paths check size <= (1 << page_shift), then invoke pmap_free_reserved_ppl_page or pmap_claim_reserved_ppl_page. Those imported original targets 0xfffffe000b5a1a98 and 0xfffffe000b5a1a60 independently name themselves in panic strings and pmap.c diagnostics. osfmk/arm64/sptm/pmap/pmap.c:12396-12400 and osfmk/arm/pmap/pmap.c:13034-13039 define pmap_in_ppl() returning false. Actual plain native has the same named definition at 0xfffffff00750b5a0. Complete original body is BTI c; mov w0,#0; ret."
++    },
++    {
++      "original": "0xfffffe000b455c48",
++      "original_size": 1428,
++      "original_sha256": "c0cc3ed46db1ac85439e334a08031d030f7728c0885ceb4036066fc215cbb359",
++      "native_symbol": "__ZN9IOService6detachEPS_",
++      "evidence": "Reviewed against iokit/Kernel/IOService.cpp:946-1037 and IOServicePrivate.h:50-70, not the prior weak graph label. Original x20=this/x19=provider; this+0x4c masks busy count with 0x3ff, tests TermPhase3 0x00800000 and Inactive 0x1, detaches from parent, transfers busy counts (-busy,+1,-1), schedules provider termination/finalization, clears WaitDetach 0x00040000 and wakes the address provider+0x30, then tests RematchOnDetach 0x8000. Independent original class-name chain: initializer 0xfffffe000b46be90 passes gMetaClass 0xfffffe000b92b4d8, cstring IOService at 0xfffffe00070c0e70 and sizeof=0x88 to the metaclass constructor; accessor 0xfffffe000b4666cc returns that same gMetaClass. The original table at 0xfffffe0007f06ef0 has this accessor at +0x48, IOService::free at +0x80, and this target at +0x378. The named reference __ZTV9IOService has detach at the same offset and identical auth/key/diversity/address-diversity (1,0,29464,1). Full original function bounds and SHA verified; actual plain native has the exact mangled symbol."
++    },
++    {
++      "original": "0xfffffe000b465a84",
++      "original_size": 480,
++      "original_sha256": "e813bf4c191efdac39e5eddc53aa65fd2930cc797f65d96c7c647bd261514b8b",
++      "native_symbol": "__ZN9IOService4freeEv",
++      "evidence": "Reviewed against iokit/Kernel/IOService.cpp:832-878 and IOService.h:417-434, not the prior weak graph label. Original this+0x28 is reserved; reserved+0x18/+0x20 are the accounting array/count, +0x28 is uvars, +0x38 is interruptSourcesPrivate and +8 the inline lock. Original typed-free descriptors independently contain site.IOInterruptAccountingReporter (0xfffffe0007f26848), site.ExpansionData (0xfffffe0007f1a488), site.IOInterruptSource (0xfffffe0007f26898), site.IOInterruptSourcePrivate (0xfffffe0007f268e8); the array release loops, userServer cleanup, lock destruction, per-vector Block_release, two source-array deletions and superclass tail call match the public body. Original IOService class-name/sizeof(0x88)/gMetaClass constructor chain identifies vtable 0xfffffe0007f06ef0; target is +0x80, with identical named-reference free-slot PAC (1,0,60869,1). Independent IOUserClient::free tail-branches here. Full original function bounds and SHA verified; actual plain native has the exact mangled symbol."
++    },
++    {
++      "original": "0xfffffe000b4e4538",
++      "original_size": 228,
++      "original_sha256": "c186538388fbbb8cbbba3e940fcfaae39a669e7b30bf0269414d6e1795cdfb54",
++      "native_symbol": "__ZN12IOUserClient4freeEv",
++      "evidence": "Reviewed against iokit/Kernel/IOUserClient.cpp:1906-1910,1943-1970 and IOUserClient.h:221-262. Original this+0x90 releases mappings, this+0x88 is reserved, reserved+8 is filterPolicies; each list entry loads next at +0x10, policy at +8, optionally calls the release callback at callbacks+0x10, then frees through the descriptor 0xfffffe0007f1bc48 naming site.IOUCFilterPolicy. It frees the 16-byte ExpansionData through 0xfffffe0007f1bc88, destroys inline rw/mutex locks at this+0xb0/+0xc0, and tail-branches to independently identified IOService::free 0xfffffe000b465a84. Original initializer 0xfffffe000b4e503c at callsite 0xfffffe000b4e51c8 passes gMetaClass 0xfffffe000b92aea0, cstring IOUserClient at 0xfffffe00070c5e14, IOService gMetaClass 0xfffffe000b92b4d8 and sizeof=0xd8. Accessor 0xfffffe000b4e4738 returns this gMetaClass from vtable 0xfffffe0007ed8178+0x48; free is +0x80 and inherited detach is +0x378. Named-reference free-slot PAC (1,0,60869,1) matches. Full original function bounds and SHA verified; actual plain native has the exact mangled symbol."
++    },
++    {
++      "original": "0xfffffe000b4659d4",
++      "original_size": 176,
++      "original_sha256": "5c4202de25b37716ed9ab9de4c115f578bb598b5d57ba018ae7ea2f745d1c0ee",
++      "native_symbol": "__ZN9IOService4initEP12OSDictionary",
++      "evidence": "The original IOService class identity is independently established by constructor 0xfffffe000b46be90 using cstring IOService at 0xfffffe00070c0e70, gMetaClass 0xfffffe000b92b4d8 and sizeof=0x88, then vtable 0xfffffe0007f06ef0+0x48 accessor 0xfffffe000b4666cc returning this same gMetaClass (see ioservice-reviewed-evidence.json). Actual original code preserves the superclass init result; on success and this+0x28 reserved==NULL it allocates the ExpansionData descriptor and initializes the inline interruptStatisticsLock at reserved+8. Both overloads share those body semantics, so overload identity is fixed by the independently identified class vtable slot and its exact named-reference PAC metadata, not by guessing from similar bodies. This overload is at table offset 0xb8 with auth/key/diversity/address-diversity (1,0,17322,1), matching the explicit named reference symbol __ZN9IOService4initEP12OSDictionary. Original allocation descriptor 0xfffffe0007f1a408 independently points to site.ExpansionData and type signature 222121112. Public source: iokit/Kernel/IOService.cpp:794-809. Original superclass call is 0xfffffe000b44f068. Complete original LC_FUNCTION_STARTS/section bounds and SHA verified; the actual plain native has the exact mangled symbol."
++    },
++    {
++      "original": "0xfffffe000b46591c",
++      "original_size": 176,
++      "original_sha256": "3d86af2074eb0febe1fd5df50d0fc5ddb1b9046c7ffa24019c800597cebe9199",
++      "native_symbol": "__ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane",
++      "evidence": "The original IOService class identity is independently established by constructor 0xfffffe000b46be90 using cstring IOService at 0xfffffe00070c0e70, gMetaClass 0xfffffe000b92b4d8 and sizeof=0x88, then vtable 0xfffffe0007f06ef0+0x48 accessor 0xfffffe000b4666cc returning this same gMetaClass (see ioservice-reviewed-evidence.json). Actual original code preserves the superclass init result; on success and this+0x28 reserved==NULL it allocates the ExpansionData descriptor and initializes the inline interruptStatisticsLock at reserved+8. Both overloads share those body semantics, so overload identity is fixed by the independently identified class vtable slot and its exact named-reference PAC metadata, not by guessing from similar bodies. This overload is at table offset 0x260 with auth/key/diversity/address-diversity (1,0,21772,1), matching the explicit named reference symbol __ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane. Original allocation descriptor 0xfffffe0007f1a448 independently points to site.ExpansionData and type signature 222121112. Public source: iokit/Kernel/IOService.cpp:812-829. Original superclass call is 0xfffffe000b448de4. Complete original LC_FUNCTION_STARTS/section bounds and SHA verified; the actual plain native has the exact mangled symbol."
++    }
++  ],
++  "data": [
++    {
++      "original": "0xfffffe0007e00ad8",
++      "native_symbol": "_page_shift",
++      "addend": 0,
++      "evidence": "CoreCrypto GOT 0xfffffe00084aca18 points here. The pmap_in_ppl true paths at 0xfffffe000ac20820-0xfffffe000ac20838 and 0xfffffe000ac208d8-0xfffffe000ac208f0 load this object as 32-bit, compute 1 shifted by its value, and compare the requested allocation size with that single-page bound before the independently named pmap_claim/free_reserved_ppl_page calls. osfmk/mach/vm_param.h:719-721 declares page_size/page_mask/page_shift and osfmk/vm/vm_resident.c:355-374 defines the arm64 runtime page_shift int initialized during VM bootstrap. The actual plain native defines _page_shift at 0xfffffff007c28568 (__DATA,__common); it has no other vm_page_shift or vm_kernel_page_shift definition. Identity is based on this read-use/source contract, not equality of zero bytes. Original four-byte object is 00000000, SHA256 df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119."
++    }
++  ]
++}

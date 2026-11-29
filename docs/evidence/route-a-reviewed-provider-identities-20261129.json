@@ -1,0 +1,139 @@
+{
+  "schema": "route-a-reviewed-provider-identities-v1",
+  "scope": "Nine exact 24A446 kernel identities used by the unchanged selected provider closure",
+  "original_inputs": {
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "entry": "com.apple.kernel"
+  },
+  "native_sha256": "bb30b9cfdc0980a418fc859ec63150335967a71f6e649647ffaa7f471fd62dec",
+  "reference_sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38",
+  "upstream_revision": "34c80648e10bb08c13c44502e165fab37342049f",
+  "fixture": {
+    "path": "fixtures/fileset-24A446-route-a-reviewed-symbols.json",
+    "sha256": "60c160b80ba9d050bd70e01e11af570b9411a43134dccf2dd123ef6442b3a94e",
+    "functions": 8,
+    "data": 1
+  },
+  "review_sources": {
+    "corecrypto-coretrust-evidence.json": {
+      "sha256": "293f05caa4b104bcec00bf305ebbbb7b05d1d473662131da2021c88bc58b6a84",
+      "bytes": 2943
+    },
+    "ioservice-reviewed-evidence.json": {
+      "sha256": "222f6b0f05f4e6bb18c5127a6bec0ba8834a73fcee404acadf7844386881ab72",
+      "bytes": 33094
+    },
+    "ioservice-init-reviewed-evidence.json": {
+      "sha256": "56548302dcbbad34472c9c99a1b8ff90f5d72e6ec637e855dc3f129437f31345",
+      "bytes": 7140
+    }
+  },
+  "review_method": [
+    "memset and memset_s use complete original implementation, parameter/error contract and independently identified clients.",
+    "pmap_in_ppl and page_shift use CoreCrypto PPL branch contract plus self-identifying allocation/free panic strings; no arbitrary zero-return or zero-data substitution.",
+    "IOService and IOUserClient identities are rooted in original class-name registration, gMetaClass accessors, vtable slots/PAC, type descriptors and public-source branch/cleanup order.",
+    "The two init overloads have distinct vtable offsets and PAC discriminators. Full function bounds include the independent 8-byte function between the two entries."
+  ],
+  "bindings": [
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b5ac7d0",
+      "native_symbol": "_memset",
+      "native": "0xfffffff007b65840",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b5ab7a0",
+      "native_symbol": "_memset_s",
+      "native": "0xfffffff007b64ca0",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000aeb3d8c",
+      "native_symbol": "_pmap_in_ppl",
+      "native": "0xfffffff00750b5a0",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b455c48",
+      "native_symbol": "__ZN9IOService6detachEPS_",
+      "native": "0xfffffff007a39a7c",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b465a84",
+      "native_symbol": "__ZN9IOService4freeEv",
+      "native": "0xfffffff007a3919c",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b4e4538",
+      "native_symbol": "__ZN12IOUserClient4freeEv",
+      "native": "0xfffffff007a9b10c",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b4659d4",
+      "native_symbol": "__ZN9IOService4initEP12OSDictionary",
+      "native": "0xfffffff007a390e4",
+      "how": "reviewed"
+    },
+    {
+      "kind": "functions",
+      "original": "0xfffffe000b46591c",
+      "native_symbol": "__ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane",
+      "native": "0xfffffff007a39140",
+      "how": "reviewed"
+    },
+    {
+      "kind": "data",
+      "original": "0xfffffe0007e00ad8",
+      "native_symbol": "_page_shift",
+      "native": "0xfffffff007c28568",
+      "how": "reviewed"
+    }
+  ],
+  "before": {
+    "unique_unmapped": 115,
+    "unmapped_sites": 480,
+    "candidate_written": false,
+    "status": "mapping_blocked",
+    "emission_sha256": "890b1c62ec54fff494057ec06b73f80a4a6ce0425d7e702fb900d8299f420c81",
+    "map_sha256": "341fa9ec35acc4cb5d772f16aa4b9eb6c93e174ec68967f0dd993037be591e9e"
+  },
+  "after": {
+    "unique_unmapped": 106,
+    "unmapped_sites": 199,
+    "candidate_written": false,
+    "status": "mapping_blocked",
+    "emission_sha256": "3e1c6a9127e323e1295da176e2adc22ab9a0324bfbf30caccd181608d6a26998",
+    "map_sha256": "8a53b3022c2d14211d644b078c33265562f782ccceca63b12b3791412f9e0b52"
+  },
+  "provider_proof": {
+    "proven_instructions": 465461,
+    "rewritten_instructions": 24885,
+    "unsupported_instructions": [],
+    "rejected_candidates": []
+  },
+  "emitter_changed": false,
+  "kernel_executed": false,
+  "boot_verified": false,
+  "runtime_qualified": false,
+  "limitations": "Identity verification does not qualify cross-version private ABI or runtime behavior. Emission remains fail-closed with unresolved targets; no candidate is written.",
+  "repository_checks": {
+    "scripts/check_repository.py": {
+      "exit": 0,
+      "output": "PASS: 236 source/license files match; upstream commits pinned; no generated/private payload files\nThis checks repository content only, not complete builds or hardware behavior.\n"
+    },
+    "scripts/check_catalog.py": {
+      "exit": 0,
+      "output": "tb371fc: 13 structured areas checked\nPASS: pinned official catalog schema and evidence paths; no system build or hardware test\n"
+    }
+  }
+}
