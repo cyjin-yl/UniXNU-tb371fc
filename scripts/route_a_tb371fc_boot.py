@@ -41,6 +41,7 @@ def make_adt(seed):
         node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
                         ("dram-size", u64(RAM_SIZE)),
                         ("crypto-hash-method", b"sha2-384\0"),
+                        ("amfi-only-platform-code", u32(1)),
                         *nvram.empty_nvram_proxy()],
              [node("memory-map"), node("manifest-properties")]),
         node("cpus", children=[node("cpu0", [
