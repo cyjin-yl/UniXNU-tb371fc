@@ -1,0 +1,74 @@
+{
+  "schema": "route-a-entry-bti-identity-v1",
+  "inputs": {
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "native_sha256": "bb30b9cfdc0980a418fc859ec63150335967a71f6e649647ffaa7f471fd62dec",
+    "entry": "com.apple.kernel"
+  },
+  "reference_sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38",
+  "source_revision": "34c80648e10bb08c13c44502e165fab37342049f",
+  "patch": "patches/xnuprelink-entry-bti-identity.patch",
+  "patch_sha256": "6d8c38fca597abb7205d5ebaca6a6b128c3af0263da7fac3d549411d1763cb5d",
+  "patched_shape_sha256": "485aff638dd7f0a97db0b3d58fac4c71256fbe5eb959368b16353d7c69c3f8b7",
+  "tests": {
+    "shape_passed": 8,
+    "matcher_passed": 18,
+    "failed": 0,
+    "skipped": 0
+  },
+  "observed_examples": [
+    {
+      "original": "0xfffffe000b5bc51c",
+      "identity": "_strcmp",
+      "original_bytes": 48,
+      "reference_bytes": 44
+    },
+    {
+      "original": "0xfffffe000ad69744",
+      "identity": "_thread_block",
+      "original_bytes": 16,
+      "reference_bytes": 12
+    }
+  ],
+  "mapping_stats": {
+    "functions_original": 21792,
+    "functions_native": 28754,
+    "functions_matched": 14695,
+    "functions_by_method": {
+      "reviewed": 156,
+      "reference-symbol": 2177,
+      "reference-vtable": 1217,
+      "reference-order": 10120,
+      "string": 747,
+      "pac-checked-shape": 12,
+      "calls": 245,
+      "call-sites": 15,
+      "data-users": 6
+    },
+    "data_matched": 401,
+    "data_by_method": {
+      "reviewed": 29,
+      "reference-data": 230,
+      "refs": 142
+    },
+    "conflicts": {
+      "double-bind": 45
+    },
+    "kext_targets": 3046,
+    "kext_targets_named": 2542,
+    "data_votes_split": 0
+  },
+  "closure": {
+    "status": "mapping_blocked",
+    "unique_unmapped_targets": 115,
+    "unmapped_pointer_sites": 480,
+    "candidate_written": false,
+    "provider_conversion_complete": true
+  },
+  "normalization_scope": "Compare a single leading call-capable BTI marker only. Keep internal or jump-only BTI. Any internal edge into a removed entry disables normalization. Preserve every input/output instruction.",
+  "old_mapping_not_merged": true,
+  "kernel_executed": false,
+  "provider_runtime_verified": false,
+  "os_boot_verified": false,
+  "limitations": "Current closure is blocked at 115 unique targets and 480 sites. This is a fresh exact-input map; removed old order-based bindings were not copied forward."
+}
