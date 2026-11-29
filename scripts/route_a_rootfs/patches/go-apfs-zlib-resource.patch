@@ -1,0 +1,309 @@
+--- a/reader.go
++++ b/reader.go
+@@ -955,6 +955,9 @@
+ }
+ 
+ func newCompressedFile(source *File, size uint64, method uint32) (*File, error) {
++	if isZlibResourceMethod(method) {
++		return newZlibResourceFile(source, size)
++	}
+ 	if method != cmpRsrcLZVN && method != cmpRsrcLZFSE && method != cmpRsrcLZBitmap {
+ 		return nil, fmt.Errorf("unsupported resource compression %d", method)
+ 	}
+--- /dev/null
++++ b/route_a_zlib.go
+@@ -0,0 +1,122 @@
++// Route A extraction support for public restore images.
++// Layout follows types/decmpfs.go CMP_RSRC_ZLIB in go-apfs v1.0.32.
++// Keep the resource table bounded and decode only requested 64 KiB chunks.
++package apfs
++
++import (
++	"encoding/binary"
++	"fmt"
++	"io"
++
++	"github.com/blacktop/go-apfs/types"
++	lru "github.com/hashicorp/golang-lru/v2"
++)
++
++type zlibResourceBlock struct {
++	offset int64
++	length uint32
++}
++
++type zlibResourceReader struct {
++	source *File
++	blocks []zlibResourceBlock
++	size   int64
++	cache  *lru.Cache[int, []byte]
++}
++
++func newZlibResourceFile(source *File, size uint64) (*File, error) {
++	if source.Size < 16 || size == 0 || size > readerMaxCompressed {
++		return nil, fmt.Errorf("zlib resource size outside bounded extractor: source=%d decoded=%d", source.Size, size)
++	}
++	header := make([]byte, 16)
++	if err := readFull(source, header, 0); err != nil {
++		return nil, err
++	}
++	dataOffset := uint64(binary.BigEndian.Uint32(header))
++	dataSize := uint64(binary.BigEndian.Uint32(header[8:]))
++	if dataOffset < 16 || dataOffset > uint64(source.Size) || dataSize < 8 || dataSize > uint64(source.Size)-dataOffset {
++		return nil, fmt.Errorf("zlib resource data geometry: offset=%d size=%d source=%d", dataOffset, dataSize, source.Size)
++	}
++	blockHeader := make([]byte, 8)
++	if err := readFull(source, blockHeader, int64(dataOffset)); err != nil {
++		return nil, err
++	}
++	payloadSize := uint64(binary.BigEndian.Uint32(blockHeader))
++	count := uint64(le.Uint32(blockHeader[4:]))
++	expected := (size + readerChunkSize - 1) / readerChunkSize
++	// readerMaxCompressed also bounds this table at 2^20 entries. It does
++	// not authorize a whole-file allocation of the decoded logical size.
++	if count != expected || payloadSize < 4 || payloadSize > dataSize-4 || count*8 > payloadSize-4 {
++		return nil, fmt.Errorf("zlib resource block table geometry: blocks=%d expected=%d payload=%d data=%d", count, expected, payloadSize, dataSize)
++	}
++	// Offsets are relative to the little-endian block count, four bytes after
++	// the classic resource data offset. The leading payload length is BE.
++	base := dataOffset + 4
++	limit := base + payloadSize
++	table := make([]byte, count*8)
++	if err := readFull(source, table, int64(base+4)); err != nil {
++		return nil, err
++	}
++	previousEnd := base + 4 + uint64(len(table))
++	blocks := make([]zlibResourceBlock, count)
++	for i := uint64(0); i < count; i++ {
++		start := base + uint64(le.Uint32(table[i*8:]))
++		length := uint64(le.Uint32(table[i*8+4:]))
++		if start < previousEnd || start > limit || length == 0 || length > readerChunkSize+1 || length > limit-start {
++			return nil, fmt.Errorf("zlib resource block %d outside data or overlapping: start=%d length=%d previous=%d limit=%d", i, start, length, previousEnd, limit)
++		}
++		blocks[i] = zlibResourceBlock{int64(start), uint32(length)}
++		previousEnd = start + length
++	}
++	cache, err := lru.New[int, []byte](readerChunkCache)
++	if err != nil {
++		return nil, err
++	}
++	r := &zlibResourceReader{source, blocks, int64(size), cache}
++	return &File{ReaderAt: r, Size: int64(size)}, nil
++}
++
++func (r *zlibResourceReader) ReadAt(p []byte, off int64) (int, error) {
++	if off < 0 {
++		return 0, fmt.Errorf("negative zlib resource offset")
++	}
++	if len(p) == 0 {
++		return 0, nil
++	}
++	n := 0
++	for n < len(p) && off < r.size {
++		data, err := r.chunk(int(off / readerChunkSize))
++		if err != nil {
++			return n, err
++		}
++		count := copy(p[n:], data[off%readerChunkSize:])
++		n += count
++		off += int64(count)
++	}
++	if n < len(p) {
++		return n, io.EOF
++	}
++	return n, nil
++}
++
++func (r *zlibResourceReader) chunk(index int) ([]byte, error) {
++	if data, ok := r.cache.Get(index); ok {
++		return data, nil
++	}
++	block := r.blocks[index]
++	encoded := make([]byte, block.length)
++	if err := readFull(r.source, encoded, block.offset); err != nil {
++		return nil, err
++	}
++	size := min(int64(readerChunkSize), r.size-int64(index)*readerChunkSize)
++	data, err := decodeInline(encoded, uint64(size), cmpAttrZlib)
++	if err != nil {
++		return nil, fmt.Errorf("zlib resource block %d: %w", index, err)
++	}
++	r.cache.Add(index, data)
++	return data, nil
++}
++
++func isZlibResourceMethod(method uint32) bool {
++	return method == uint32(types.CMP_RSRC_ZLIB)
++}
+--- /dev/null
++++ b/route_a_zlib_test.go
+@@ -0,0 +1,169 @@
++package apfs
++
++import (
++	"bytes"
++	"compress/zlib"
++	"encoding/binary"
++	"io"
++	"testing"
++)
++
++// Independently assemble the documented classic resource fork with an
++// optional gap between its blocks and an unrelated resource-map trailer.
++func routeAZlibFork(blocks [][]byte, gap int) []byte {
++	payloadLength := 4 + 8*len(blocks)
++	for _, b := range blocks {
++		payloadLength += gap + len(b)
++	}
++	dataOffset := 256
++	image := make([]byte, dataOffset+4+payloadLength+50)
++	binary.BigEndian.PutUint32(image, uint32(dataOffset))
++	binary.BigEndian.PutUint32(image[4:], uint32(dataOffset+4+payloadLength))
++	binary.BigEndian.PutUint32(image[8:], uint32(4+payloadLength))
++	binary.BigEndian.PutUint32(image[12:], 50)
++	binary.BigEndian.PutUint32(image[dataOffset:], uint32(payloadLength))
++	base := dataOffset + 4
++	le.PutUint32(image[base:], uint32(len(blocks)))
++	pos := 4 + 8*len(blocks)
++	for i, b := range blocks {
++		pos += gap
++		le.PutUint32(image[base+4+i*8:], uint32(pos))
++		le.PutUint32(image[base+8+i*8:], uint32(len(b)))
++		copy(image[base+pos:], b)
++		pos += len(b)
++	}
++	return image
++}
++
++func routeAZlibEncoded(p []byte) []byte {
++	var compressed bytes.Buffer
++	w := zlib.NewWriter(&compressed)
++	w.Write(p)
++	w.Close()
++	return compressed.Bytes()
++}
++
++func routeAZlibFixture() ([]byte, []byte) {
++	first := bytes.Repeat([]byte("Route A chunk data.\n"), 4000)[:65536]
++	last := []byte("end of launchd-like resource")
++	blocks := [][]byte{routeAZlibEncoded(first), append([]byte{0xff}, last...)}
++	return routeAZlibFork(blocks, 0), append(first, last...)
++}
++
++func TestRouteAZlibResourceRead(t *testing.T) {
++	image, want := routeAZlibFixture()
++	src := &File{ReaderAt: bytes.NewReader(image), Size: int64(len(image))}
++	f, err := newCompressedFile(src, uint64(len(want)), 4)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got, err := io.ReadAll(io.NewSectionReader(f, 0, f.Size))
++	if err != nil || !bytes.Equal(got, want) {
++		t.Fatalf("decoded mismatch: %v", err)
++	}
++	cross := make([]byte, 23)
++	n, err := f.ReadAt(cross, 65530)
++	if n != len(cross) || err != nil || !bytes.Equal(cross, want[65530:65553]) {
++		t.Fatal("cross-chunk read mismatch")
++	}
++}
++
++func TestRouteAZlibResourceRejectsMalformed(t *testing.T) {
++	cases := map[string]func([]byte){
++		"declared-data-outside-file": func(p []byte) { binary.BigEndian.PutUint32(p[8:], 0xffffffff) },
++		"wrong-count":                func(p []byte) { le.PutUint32(p[260:], 3) },
++		"block-inside-table":         func(p []byte) { le.PutUint32(p[264:], 4) },
++		"overlapping-blocks":         func(p []byte) { le.PutUint32(p[272:], le.Uint32(p[264:])) },
++		"block-outside-fork":         func(p []byte) { le.PutUint32(p[264:], 0xfffffff0) },
++		"oversized-compressed-block": func(p []byte) { le.PutUint32(p[268:], 65538) },
++		"bad-zlib-checksum":          func(p []byte) { off := 260 + le.Uint32(p[264:]); n := le.Uint32(p[268:]); p[off+n-1] ^= 0x40 },
++		"short-stored-chunk":         func(p []byte) { le.PutUint32(p[276:], le.Uint32(p[276:])-1) },
++	}
++	for name, modify := range cases {
++		t.Run(name, func(t *testing.T) {
++			image, want := routeAZlibFixture()
++			modify(image)
++			f, err := newCompressedFile(&File{ReaderAt: bytes.NewReader(image), Size: int64(len(image))}, uint64(len(want)), 4)
++			if err == nil {
++				// Compressed payload and checksum validation are lazy; force
++				// the full read before deciding that corrupt data was accepted.
++				_, err = io.Copy(io.Discard, io.NewSectionReader(f, 0, f.Size))
++			}
++			if err == nil {
++				t.Fatal("malformed resource accepted")
++			}
++		})
++	}
++}
++
++type routeACountReader struct {
++	io.ReaderAt
++	bytes int
++	calls int
++}
++
++func (r *routeACountReader) ReadAt(p []byte, off int64) (int, error) {
++	r.bytes += len(p)
++	r.calls++
++	return r.ReaderAt.ReadAt(p, off)
++}
++
++func TestRouteAZlibResourceLargeLazyRead(t *testing.T) {
++	// More than the former 64 MiB whole-file cap, but less than 128 KiB of
++	// compressed fixture. No decoded file-size allocation is needed.
++	encoded := routeAZlibEncoded(make([]byte, 65536))
++	blocks := make([][]byte, 1025)
++	for i := range blocks {
++		blocks[i] = encoded
++	}
++	blocks[1024] = append([]byte{0xff}, make([]byte, 19)...)
++	image := routeAZlibFork(blocks, 3)
++	size := uint64(1024*65536 + 19)
++	counted := &routeACountReader{ReaderAt: bytes.NewReader(image)}
++	src := &File{ReaderAt: counted, Size: int64(len(image))}
++	f, err := newCompressedFile(src, size, 4)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if counted.bytes != 16+8+8*len(blocks) || counted.calls != 3 {
++		t.Fatalf("constructor read compressed payload: bytes=%d calls=%d", counted.bytes, counted.calls)
++	}
++	reader, ok := f.ReaderAt.(*zlibResourceReader)
++	if !ok || reader.cache.Len() != 0 {
++		t.Fatal("constructor decoded chunks")
++	}
++	for _, off := range []int64{65530, 900*65536 + 20, int64(size) - 23} {
++		p := bytes.Repeat([]byte{0xa5}, 23)
++		if n, err := f.ReadAt(p, off); n != len(p) || err != nil || !bytes.Equal(p, make([]byte, len(p))) {
++			t.Fatalf("large resource random read failed at %d: n=%d err=%v", off, n, err)
++		}
++	}
++	calls := counted.calls
++	if _, err := f.ReadAt(make([]byte, 8), 900*65536+20); err != nil || counted.calls != calls {
++		t.Fatal("cached chunk was reread")
++	}
++	for i := 0; i <= readerChunkCache; i++ {
++		if _, err := f.ReadAt(make([]byte, 1), int64(i*65536)); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if reader.cache.Len() != readerChunkCache || counted.bytes >= 128<<10 {
++		t.Fatalf("unbounded cache or source read: chunks=%d bytes=%d", reader.cache.Len(), counted.bytes)
++	}
++	p := make([]byte, 8)
++	if n, err := f.ReadAt(p, int64(size)-4); n != 4 || err != io.EOF {
++		t.Fatalf("partial EOF: n=%d err=%v", n, err)
++	}
++	if n, err := f.ReadAt(p, int64(size)); n != 0 || err != io.EOF {
++		t.Fatalf("EOF: n=%d err=%v", n, err)
++	}
++	if n, err := f.ReadAt(nil, int64(size)); n != 0 || err != nil {
++		t.Fatal("empty read rejected")
++	}
++	if _, err := f.ReadAt(p, -1); err == nil {
++		t.Fatal("negative offset accepted")
++	}
++	if _, err := newCompressedFile(src, readerMaxCompressed+1, 4); err == nil {
++		t.Fatal("resource limit removed")
++	}
++}
