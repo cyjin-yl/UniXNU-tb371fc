@@ -1,0 +1,298 @@
+{
+  "schema": "route-a-retained-corecrypto-startup-v1",
+  "kernel_executed": true,
+  "os_boot_verified": false,
+  "userland_execution_observed": false,
+  "tb371fc_hardware_executed": false,
+  "target_isa_audited": false,
+  "authentication_preserved": false,
+  "diagnostic_scope": "QEMU virt, Cortex-A76, one CPU, synthetic firmware tree; unchanged native entry branch single-stepped",
+  "source": {
+    "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/libkern/c++/OSKext.cpp",
+    "bytes": 520666,
+    "sha256": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371"
+  },
+  "recipe": {
+    "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json",
+    "bytes": 10074,
+    "sha256": "c87bf82c6323eb7173af32ea11b11e627cf6d55ab98d99defa7d38dc2845c5a3"
+  },
+  "baseline_object": {
+    "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo",
+    "bytes": 1123224,
+    "sha256": "1e1a9e8c2fbe19e3664f3b152c170cfb99cd94399c2f35293df416b61aa8cde6"
+  },
+  "guarded_object": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/OSKext.once.cpo",
+    "bytes": 1123648,
+    "sha256": "17952689c152e0b467616866428261933e2e136552ee1570a429e30aa5a6f05a"
+  },
+  "object_comparison": [
+    {
+      "object": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo",
+      "sections": [
+        {
+          "name": "__text",
+          "size": 107328,
+          "sha": "1a0f0c59186cf75bfad7539e212d4f2d32b3cf32b7e37965822097e93e15f1f8"
+        },
+        {
+          "name": "__cstring",
+          "size": 22043,
+          "sha": "85804db5e70ace9fa7c5a46c27ecfbc489f5a86166eb0a2c2a52a0fb9109b997"
+        }
+      ],
+      "start": {
+        "address": "0xc6c4",
+        "size": 1364,
+        "sha": "0553d6c9236bf40ab070846b57c3d82d002498e991f0860d2c27aa9881e73b67"
+      }
+    },
+    {
+      "object": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/OSKext.baseline.cpo",
+      "sections": [
+        {
+          "name": "__text",
+          "size": 107328,
+          "sha": "1a0f0c59186cf75bfad7539e212d4f2d32b3cf32b7e37965822097e93e15f1f8"
+        },
+        {
+          "name": "__cstring",
+          "size": 22043,
+          "sha": "85804db5e70ace9fa7c5a46c27ecfbc489f5a86166eb0a2c2a52a0fb9109b997"
+        }
+      ],
+      "start": {
+        "address": "0xc6c4",
+        "size": 1364,
+        "sha": "0553d6c9236bf40ab070846b57c3d82d002498e991f0860d2c27aa9881e73b67"
+      }
+    },
+    {
+      "object": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/OSKext.once.cpo",
+      "sections": [
+        {
+          "name": "__text",
+          "size": 107360,
+          "sha": "3e9d821cd81ffc0075e583812bb5b566f5a8cfbe88bc3e5ddb8d9644dd769ac9"
+        },
+        {
+          "name": "__cstring",
+          "size": 22043,
+          "sha": "85804db5e70ace9fa7c5a46c27ecfbc489f5a86166eb0a2c2a52a0fb9109b997"
+        }
+      ],
+      "start": {
+        "address": "0xc6c4",
+        "size": 1396,
+        "sha": "13004a054b5ce29ee93b1dc7f452b5d61797adb04de62c27766ccb2e6cbd61bf"
+      }
+    }
+  ],
+  "public_build_helper": {
+    "status": "compiled-and-gated",
+    "owner": {
+      "calls": {
+        "calls": [
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          },
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          }
+        ],
+        "function_bytes": 1396,
+        "function_sha256": "13004a054b5ce29ee93b1dc7f452b5d61797adb04de62c27766ccb2e6cbd61bf",
+        "owner": "__ZN6OSKext5startEb"
+      },
+      "dependencies": {
+        "dependency_file": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle002/retained-startup.d",
+          "sha256": "1f592ebe356f694167d79150820dc6f8541fe8849e6314ad55cfd87ee856b354",
+          "size": 49748
+        },
+        "input_count": 484
+      },
+      "kernel_build": "/work/route-a-continue-20261123/kernel-build",
+      "object": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle002/retained-startup/OSKext.cpo",
+        "sha256": "6044a13ed4052b0f780014e77e95f76f0697d7c0334d3551d5f13a4983cedb8a",
+        "size": 1131392
+      },
+      "recipe": {
+        "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json",
+        "sha256": "c87bf82c6323eb7173af32ea11b11e627cf6d55ab98d99defa7d38dc2845c5a3",
+        "size": 10074
+      },
+      "source": {
+        "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/libkern/c++/OSKext.cpp",
+        "sha256": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371",
+        "size": 520666
+      }
+    },
+    "input_recheck": {
+      "changes": [],
+      "checked_file_count": 7042,
+      "unchanged": true
+    },
+    "old_candidate_rejected": true,
+    "old_candidate_error": "linked OSKext::start does not own retained-provider initialization",
+    "new_candidate": {
+      "calls": [
+        {
+          "function_offset": 600,
+          "symbol": "_source_corecrypto14_original"
+        },
+        {
+          "function_offset": 760,
+          "symbol": "_source_corecrypto14_start_once"
+        }
+      ],
+      "owner": {
+        "file_offset": 10349136,
+        "section": "__text",
+        "segment": "__TEXT_EXEC",
+        "sha256": "f941222afe4e1c4ce3970d1e30183a0226d17b4c1708f67e546c599aed4196cc",
+        "size": 1396,
+        "symbol": "__ZN6OSKext5startEb",
+        "va": "0xfffffff0079e2a50"
+      },
+      "required": true
+    },
+    "same_owner_instructions_and_calls_as_executed_candidate": true,
+    "all_code_and_cstrings_equal_isolated_guarded_tu": {
+      "__text": {
+        "size": 107360,
+        "sha256": "3e9d821cd81ffc0075e583812bb5b566f5a8cfbe88bc3e5ddb8d9644dd769ac9"
+      },
+      "__cstring": {
+        "size": 22043,
+        "sha256": "85804db5e70ace9fa7c5a46c27ecfbc489f5a86166eb0a2c2a52a0fb9109b997"
+      }
+    }
+  },
+  "native_kernel": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/kernel.fileset-input.macho",
+    "bytes": 22856544,
+    "sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3"
+  },
+  "native_names_retained": 64488,
+  "link_inputs_unchanged": 1077,
+  "linked_owner": {
+    "address": "0xfffffff0079e2a50",
+    "bytes": 1396,
+    "required_call_targets": {
+      "_source_corecrypto14_original": "0xfffffff0074f46a8",
+      "_source_corecrypto14_start_once": "0xfffffff0074f4894"
+    }
+  },
+  "collection": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt021/kernelcache.plain.macho",
+    "bytes": 95010816,
+    "sha256": "b9f74dbdde8a78e45f66d57537197fb800d1cb70a66ccdb2df2fcb7690f88631"
+  },
+  "closure_missing": {},
+  "mapping_complete": true,
+  "final_hmac_verified": true,
+  "chains": {
+    "sites": 131206,
+    "authenticated_sites_removed": 23487,
+    "output_authenticated_sites": 0,
+    "pointer_format": 8
+  },
+  "runtime": {
+    "debugger_snapshot_complete": true,
+    "status": "qemu_debugger_snapshot_observed",
+    "prng_registration_calls": 1,
+    "later_start_once_calls": 1,
+    "module": "0xfffffff00bb87110",
+    "cached_original_module": "0xfffffff00bb87110",
+    "once_state": 2,
+    "actual_cached_status": 0,
+    "prng_ready": 1,
+    "next_fault": {
+      "provider": "com.apple.security.AppleImage4",
+      "pc": "0xfffffff00901ccac",
+      "lr": "0xfffffff009037a64",
+      "receiver": "0x0",
+      "property": "40A0DDD2-77F8-4392-B4A3-1E7304206516:krn.zine",
+      "expert": "0xfffffff0080de6b8",
+      "expert_context": "0xfffffff0080de590",
+      "context_receiver_offset": 16,
+      "context_receiver": "0x0"
+    },
+    "additional_stack_window": {
+      "start": "0xfffffff85d053f00",
+      "end_exclusive": "0xfffffff85d054f00",
+      "source": "actual stopped CPU SP; GDB virtual reads must succeed"
+    },
+    "saved_state": {
+      "address": "0xfffffff85d054400",
+      "limit_bytes": 384,
+      "status": "complete",
+      "bytes_read": 384
+    },
+    "lifecycle_breakpoints_removed": true
+  },
+  "tests": {
+    "existing_corecrypto_tests": 39,
+    "new_retained_owner_tests": 5,
+    "real_once_host_cases": 5,
+    "source_assertions_modified": false
+  },
+  "receipts": {
+    "native-lifecycle001/compile.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/compile.json",
+      "bytes": 30797,
+      "sha256": "608ca22c5b649e49219d98a6463e1f0433a6bdbd43ba90d7b26bc6e152b09292"
+    },
+    "native-lifecycle001/link.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/link.json",
+      "bytes": 6924,
+      "sha256": "0157c938a123e283270891759b973be28f4cb56f72cb63a4f207bcec0c0426c8"
+    },
+    "native-lifecycle002/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle002/report.json",
+      "bytes": 1765752,
+      "sha256": "1b933f771cae0cd3414fd6c4b06cdfa57e37b84ea3a0b0e1bb90a6c9e1c95a68"
+    },
+    "native-lifecycle001/public-owner-tests.txt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/public-owner-tests.txt",
+      "bytes": 959,
+      "sha256": "61e75007a4d2c206f41b8e087727349cc288f3b27b7ba5bea1731579ef038c82"
+    },
+    "native-lifecycle001/existing-corecrypto-tests.txt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/existing-corecrypto-tests.txt",
+      "bytes": 139,
+      "sha256": "6b15f1876417ae9c9b263e30c3ae2b946576eb38a5cdfefd4d07c56ad1fdfa08"
+    },
+    "attempt021/emission.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt021/emission.json",
+      "bytes": 17238,
+      "sha256": "3eb077cde2bd490c945f3723b614e20b13961248dc809a631259b7f29e32a840"
+    },
+    "attempt021/ordinary-loader/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt021/ordinary-loader/report.json",
+      "bytes": 20530,
+      "sha256": "bbfc1e6b550c67247398bd7cace1f9f70a2e4ed0fbc5242054024434a51fd150"
+    },
+    "boot023/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot023/report.json",
+      "bytes": 36313,
+      "sha256": "2e69dfa38d0cfc3cf3736b38acfbb6b39a93bdc1a5428a4081b5a2f49cab7039"
+    },
+    "boot024/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot024/report.json",
+      "bytes": 51558,
+      "sha256": "854c286701cbb4fa86ea096801d591466c4ca1c1022a7018d41a7c7a55285036"
+    },
+    "boot025/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot025/report.json",
+      "bytes": 104812,
+      "sha256": "8cffae48cc574caf55094dd22ebf2ba39a0aad17fcb9da38230d81f1bdbd6f1f"
+    }
+  },
+  "ordinary_image4_nonce_backend": "unsupported status 8; no PPL/TXM backend implemented"
+}

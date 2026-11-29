@@ -75,6 +75,13 @@ ABI_RECORDS = (
     "ccrsa_pub_ctx", "ccrsa_full_ctx", "ccchacha20poly1305_info", "route_a_crypto_sizes",
 )
 RECIPE_REL = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/prng_random.o.json"
+STARTUP_RECIPE_REL = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json"
+STARTUP_PINS = {
+    "source": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371",
+    "recipe": "c87bf82c6323eb7173af32ea11b11e627cf6d55ab98d99defa7d38dc2845c5a3",
+}
+STARTUP_OWNER = "__ZN6OSKext5startEb"
+STARTUP_HELPERS = ("_source_corecrypto14_original", "_source_corecrypto14_start_once")
 ASSYM_REL = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/assym.s"
 SOURCE_DATE_EPOCH = "1700000000"
 DIGEST_ABI_TAIL = (
@@ -536,6 +543,144 @@ def replay_bootstrap(record, kernel_build, source, output):
                   "-Werror=incompatible-function-pointer-types", "-Werror=incompatible-pointer-types", "-Werror=date-time"]
     require("-c" in argv and "-mcpu=generic" in argv, "bootstrap target recipe changed")
     return argv
+
+
+def replay_retained_startup(record, kernel_build, output):
+    """Enable the existing strict once owner in the OSKext TU as well as PRNG."""
+    source = kernel_build / ".cache/xnu-work/libkern/c++/OSKext.cpp"
+    require(record["file"] == str(source) and record["output"] == "OSKext.cpo",
+            "wrong retained-provider startup recipe")
+    argv = list(record["arguments"])
+    require(argv.count(str(source)) == 1 and argv.count("-o") == 1
+            and argv[argv.index("-o") + 1] == "OSKext.cpo"
+            and "-c" in argv and "-mcpu=generic" in argv,
+            "retained-provider startup source/output/target changed")
+    require(all(isinstance(arg, str) and not arg.startswith("@") and
+                "XNU_SOURCE_CORECRYPTO14" not in arg for arg in argv)
+            and not any(arg in argv for arg in ("-MJ", "-MF", "-MT", "-MQ")),
+            "retained-provider startup recipe has an override or side output")
+    argv[argv.index("-o") + 1] = str(output / "OSKext.cpo")
+    for index, arg in enumerate(argv[:-1]):
+        if arg == "-I":
+            path = Path(argv[index + 1])
+            argv[index + 1] = str((path if path.is_absolute() else Path(record["directory"]) / path).resolve())
+    argv[1:1] = ["--no-default-config", "-DXNU_SOURCE_CORECRYPTO14=1"]
+    return argv
+
+
+def startup_object_calls(data):
+    """Require both real BRANCH26 relocations inside the actual OSKext::start."""
+    require(len(data) >= 32 and struct.unpack_from("<4I", data) == (0xfeedfacf, 0x100000c, 0, 1),
+            "retained-provider owner must be an ordinary ARM64 object")
+    ncmds, sizeofcmds = struct.unpack_from("<2I", data, 16)
+    require(0 < ncmds <= 4096 and 32 + sizeofcmds <= len(data), "invalid owner load commands")
+    at, sections, symtab = 32, [], None
+    for _ in range(ncmds):
+        require(at + 8 <= 32 + sizeofcmds, "truncated owner command")
+        command, size = struct.unpack_from("<2I", data, at)
+        require(size >= 8 and size % 8 == 0 and at + size <= 32 + sizeofcmds, "invalid owner command span")
+        if command == 0x19:
+            require(size >= 72, "truncated owner segment command")
+            count, = struct.unpack_from("<I", data, at + 64)
+            require(size == 72 + count * 80, "invalid owner section table")
+            for index in range(count):
+                offset = at + 72 + index * 80
+                address, length, fileoff, _, reloff, nreloc, flags = struct.unpack_from("<QQ5I", data, offset + 32)
+                sections.append({"name": data[offset:offset + 16].split(b"\0")[0], "address": address,
+                                 "size": length, "fileoff": fileoff, "reloff": reloff,
+                                 "nreloc": nreloc, "flags": flags})
+        elif command == 2:
+            require(symtab is None and size == 24, "ambiguous owner symbol table")
+            symtab = struct.unpack_from("<4I", data, at + 8)
+        at += size
+    require(at == 32 + sizeofcmds and symtab is not None, "incomplete owner commands")
+    symoff, count, stroff, strsize = symtab
+    require(symoff + count * 16 <= len(data) and stroff + strsize <= len(data), "owner symbols leave file")
+    strings, symbols = data[stroff:stroff + strsize], []
+    for index in range(count):
+        name, kind, section, description, value = struct.unpack_from("<IBBHQ", data, symoff + index * 16)
+        require(name < strsize and strings.find(b"\0", name) >= 0, "invalid owner symbol name")
+        symbols.append({"name": strings[name:strings.index(0, name)].decode(), "kind": kind,
+                        "section": section, "description": description, "value": value})
+    owners = [s for s in symbols if s["name"] == STARTUP_OWNER and not s["kind"] & 0xe0]
+    require(len(owners) == 1 and owners[0]["kind"] in (0xe, 0xf)
+            and 1 <= owners[0]["section"] <= len(sections), "missing concrete OSKext::start owner")
+    owner = owners[0]; section = sections[owner["section"] - 1]
+    require(section["name"] == b"__text" and section["flags"] & 0x80000000
+            and section["fileoff"] + section["size"] <= len(data)
+            and section["reloff"] + 8 * section["nreloc"] <= len(data), "invalid owner code/relocations")
+    start = owner["value"] - section["address"]
+    ends = [s["value"] - section["address"] for s in symbols if not s["kind"] & 0xe0
+            and s["kind"] in (0xe, 0xf) and s["section"] == owner["section"] and s["value"] > owner["value"]]
+    end = min([section["size"], *ends])
+    require(0 <= start < end <= section["size"] and end - start <= 65536, "invalid owner function extent")
+    calls = []
+    for index in range(section["nreloc"]):
+        address, info = struct.unpack_from("<iI", data, section["reloff"] + index * 8)
+        if not (start <= address < end and info >> 28 == 2 and info & (1 << 27)):
+            continue
+        symbol = info & 0xffffff
+        require(symbol < len(symbols), "owner relocation names an absent symbol")
+        name = symbols[symbol]["name"]
+        if name not in STARTUP_HELPERS:
+            continue
+        require(info >> 24 & 7 == 5 and symbols[symbol]["kind"] == 1
+                and not symbols[symbol]["description"] & 0x40 and address % 4 == 0 and address + 4 <= end,
+                "startup helper relocation is not a strong PC-relative ARM64 branch")
+        word, = struct.unpack_from("<I", data, section["fileoff"] + address)
+        require(word == 0x94000000, "startup helper relocation does not encode an unresolved BL")
+        calls.append({"symbol": name, "function_offset": address - start})
+    require(sorted(call["symbol"] for call in calls) == sorted(STARTUP_HELPERS),
+            "OSKext::start lacks the two actual retained-provider helper calls")
+    return {"owner": STARTUP_OWNER, "function_bytes": end - start, "calls": calls,
+            "function_sha256": sha(data[section["fileoff"] + start:section["fileoff"] + end])}
+
+
+def compile_retained_startup(journal, kernel_build):
+    source = kernel_build / ".cache/xnu-work/libkern/c++/OSKext.cpp"
+    recipe_path = kernel_build / STARTUP_RECIPE_REL
+    pin(source, STARTUP_PINS["source"]); journal.protect(source)
+    recipe = json.loads(pin(recipe_path, STARTUP_PINS["recipe"]).decode().strip().rstrip(","))
+    journal.protect(recipe_path)
+    output = journal.out / "retained-startup"; output.mkdir()
+    command = replay_retained_startup(recipe, kernel_build, output)
+    dependencies = journal.compile(command, "retained-startup", cwd=journal.out, timeout=90)
+    obj = output / "OSKext.cpo"
+    return {"source": journal.protect(source), "recipe": journal.protect(recipe_path),
+            "object": journal.protect(obj), "dependencies": dependencies,
+            "calls": startup_object_calls(obj.read_bytes()), "kernel_build": str(kernel_build)}
+
+
+def retained_startup_kernel_calls(strict, data):
+    """Gate final linked code, independently of build flags or receipt claims."""
+    owner = function_span(strict, data, STARTUP_OWNER)
+    targets = {symbol_span(strict, data, name, 4, executable=True)["va"]: name for name in STARTUP_HELPERS}
+    calls = []
+    for offset in range(0, owner["size"], 4):
+        word, = struct.unpack_from("<I", data, owner["file_offset"] + offset)
+        if word & 0xfc000000 == 0x94000000:
+            immediate = word & 0x3ffffff
+            if immediate & 0x2000000: immediate -= 0x4000000
+            target = owner["va"] + offset + immediate * 4
+            if target in targets:
+                calls.append({"symbol": targets[target], "function_offset": offset})
+    require(sorted(call["symbol"] for call in calls) == sorted(STARTUP_HELPERS),
+            "linked OSKext::start does not own retained-provider initialization")
+    return {"owner": owner, "calls": calls}
+
+
+def retained_startup_native_contract(data):
+    """Inspect a chained native input without admitting it to the flat loader."""
+    from route_a_fileset_native import ordinary_native
+    image = ordinary_native(data)
+    metadata = loader.platform_link.macho(data, 2)
+    names = {symbol["name"] for symbol in metadata["symbols"]["records"] if is_section_symbol(symbol)}
+    if "_source_corecrypto14_bootstrap" not in names:
+        return {"required": False, "reason": "native has no early source/original CoreCrypto bootstrap"}
+    segments = [{"name": segment.name, "vmaddr": segment.vmaddr, "vmsize": segment.vmsize,
+                 "fileoff": segment.fileoff, "filesize": segment.filesize, "initprot": segment.initprot}
+                for segment in image.segments]
+    return {"required": True, **retained_startup_kernel_calls({"metadata": metadata, "segments": segments}, data)}
 
 
 def record_layouts(text):
@@ -1002,10 +1147,16 @@ def admit_pacga_stage(journal, stage_path, kernel_build, original_members):
             "dependency_count": len(dependencies), "runtime_boot_verified": False}
 
 
-def write_link_filelist(journal, plan, bootstrap, archive, pacga_overlay=None):
+def write_link_filelist(journal, plan, bootstrap, archive, pacga_overlay=None, retained_startup=None):
     members = list(plan["original_members"])
     substitutions = []
     replacements = [("prng_random.o", journal.protect(bootstrap), None)]
+    if retained_startup is not None:
+        obj = retained_startup["object"]
+        require(journal.protect(obj["path"]) == obj and
+                startup_object_calls(Path(obj["path"]).read_bytes()) == retained_startup["calls"],
+                "retained-provider startup object changed or lacks its actual calls")
+        replacements.append(("OSKext.cpo", obj, None))
     if pacga_overlay is not None:
         units = pacga_overlay["translation_units"]
         require(set(units) == {"sleh", "locore"}, "PACGA link substitution requires exactly both translation units")
@@ -1016,7 +1167,8 @@ def write_link_filelist(journal, plan, bootstrap, archive, pacga_overlay=None):
         require(len(indices) == 1, name + " replacement is not unique")
         index = indices[0]
         require(previous is None or members[index] == previous, "PACGA replacement targets a different original object")
-        substitutions.append({"index": index, "kind": "bootstrap" if name == "prng_random.o" else "pacga",
+        kind = "bootstrap" if name == "prng_random.o" else "retained-startup" if name == "OSKext.cpo" else "pacga"
+        substitutions.append({"index": index, "kind": kind,
                               "old": members[index], "new": replacement})
         members[index] = replacement
     path = journal.out / "platform.filelist"
@@ -1055,6 +1207,19 @@ def verify_link_contract(report, directory, protected, checked_input):
         require(checked_input(Path(path)) == record, "link provenance input is not protected by this build")
     members = list(plan["original_members"])
     expected = [("bootstrap", "prng_random.o", report["bootstrap"])]
+    retained = report.get("retained_startup")
+    if retained is not None:
+        for key in ("source", "recipe", "object"):
+            require(checked_input(Path(retained[key]["path"])) == retained[key],
+                    "retained-provider startup input changed")
+        require(retained["source"]["sha256"] == STARTUP_PINS["source"]
+                and retained["recipe"]["sha256"] == STARTUP_PINS["recipe"]
+                and startup_object_calls(Path(retained["object"]["path"]).read_bytes()) == retained["calls"],
+                "retained-provider source, recipe or owner calls differ")
+        linked = Path(report["kernel"]["path"]).read_bytes()
+        require(retained_startup_kernel_calls(loader.strict_kernel(linked), linked) == report["retained_startup_kernel"],
+                "retained-provider startup final linked calls differ")
+        expected.append(("retained-startup", "OSKext.cpo", retained["object"]))
     if overlay is not None:
         expected.extend(("pacga", name + ".o", overlay["translation_units"][name]["object"])
                         for name in ("sleh", "locore"))
@@ -1212,6 +1377,10 @@ def build(args):
                                  for side in ("provider", "consumer")}
         report["bootstrap_dependencies"] = journal.compile(bootstrap_command, "bootstrap", cwd=out, timeout=90)
         loader.platform_link.macho((bootstrap_out / "prng_random.o").read_bytes(), 1)
+        retained_startup = None
+        if getattr(args, "retain_original_corecrypto", False):
+            retained_startup = compile_retained_startup(journal, kb)
+            report["retained_startup"] = retained_startup
         objects = out / "objects"; objects.mkdir()
         entries = []
         with (out / "objects.jsonl").open("x", buffering=1) as receipt:
@@ -1237,7 +1406,7 @@ def build(args):
         argv = list(spec["argv"])
         at = argv.index("-filelist") + 1
         report["link_contract"] = write_link_filelist(
-            journal, link_plan, bootstrap_out / "prng_random.o", built_archive, pacga_overlay)
+            journal, link_plan, bootstrap_out / "prng_random.o", built_archive, pacga_overlay, retained_startup)
         argv[at] = report["link_contract"]["filelist"]["path"]
         linked = out / "kernel.unsealed.macho"; argv[argv.index("-o") + 1] = str(linked)
         map_args = [i for i, value in enumerate(argv) if value.startswith("-Wl,-map,")]
@@ -1259,6 +1428,8 @@ def build(args):
             from arm64_lowering import pacga
             report["pacga_runtime"] = pacga.runtime_kernel(kernel)
         strict = loader.strict_kernel(data)
+        if retained_startup is not None:
+            report["retained_startup_kernel"] = retained_startup_kernel_calls(strict, data)
         config = json.loads(loader.CONFIG.read_text())
         symbols = loader.check_entry_symbols(strict, config, data)
         assym = kb / ASSYM_REL; loader.verify_bytes(assym.read_bytes(), config["prepared_xnu"]["assym"], "assym")
@@ -1346,6 +1517,13 @@ def verify_compile_receipts(report, directory, objects):
     require(bootstrap not in expected and len(expected) == 529, "bootstrap/provider output sets overlap")
     source = directory / "glue/prng_random.c"
     expected[bootstrap] = (source, protected.get(str(source), {}).get("sha256"), report["bootstrap_dependencies"])
+    consumer_objects = {bootstrap}
+    retained = report.get("retained_startup")
+    if retained is not None:
+        output = str(regular(retained["object"]["path"]))
+        require(output not in expected, "retained startup overlaps another compile output")
+        expected[output] = (Path(retained["source"]["path"]), retained["source"]["sha256"], retained["dependencies"])
+        consumer_objects.add(output)
     commands, stages, checked_inputs = {}, [], {}
     def checked_input(path):
         key = str(path)
@@ -1394,6 +1572,11 @@ def verify_compile_receipts(report, directory, objects):
         source, source_sha256, dependencies = expected[str(output)]
         source = regular(source)
         source_record = checked_input(source)
+        if retained is not None and str(output) == retained["object"]["path"]:
+            recipe = json.loads(pin(retained["recipe"]["path"], STARTUP_PINS["recipe"]).decode().strip().rstrip(","))
+            exact = replay_retained_startup(recipe, Path(retained["kernel_build"]), output.parent)
+            exact += ["-MD", "-MF", retained["dependencies"]["dependency_file"]["path"]]
+            require(argv == exact, "retained startup compile did not replay the exact pinned recipe and define")
         require(argv.count(str(source)) == 1 and source_record == protected.get(str(source))
                 and source_record["sha256"] == source_sha256,
                 "compile source does not match this build's protected input")
@@ -1412,12 +1595,13 @@ def verify_compile_receipts(report, directory, objects):
         require(str(source) in dependency_paths, "dependency file omits the compiled source")
         digest_headers = [path for path in dependency_paths if Path(path).name == "ccdigest.h"]
         if digest_headers:
-            require(digest_headers == [consumer_digest if str(output) == bootstrap else provider_digest],
+            require(digest_headers == [consumer_digest if str(output) in consumer_objects else provider_digest],
                     "compile used another digest ABI header")
             digest_users.add(str(output))
         dependency_inputs = [checked_input(Path(path)) for path in dependency_paths]
         commands[key] = normalize_build_paths(dict(contract, dependencies=dependency_inputs), directory)
-    require(len(commands) == 530 and set(commands) == {str(Path(path).relative_to(directory)) for path in expected},
+    require(len(commands) == 530 + int(retained is not None)
+            and set(commands) == {str(Path(path).relative_to(directory)) for path in expected},
             "compile receipts do not cover every provider and bootstrap object exactly once")
     require(bootstrap in digest_users and any(
         str(output) in digest_users and source == directory / "glue/corecrypto_kext.c"
@@ -1457,6 +1641,8 @@ def compare_builds(first_path, second_path):
         require(len(objects) == 529 and len({o["source"] for o in objects}) == 529, "incomplete object manifest")
         records = {"provider:" + item["source"]: item["object"] for item in objects}
         records.update({key: report[key] for key in ("archive", "bootstrap", "kernel", "loaded_image")})
+        if report.get("retained_startup") is not None:
+            records["retained_startup"] = report["retained_startup"]["object"]
         for record in records.values():
             artifact = regular(record["path"])
             require(path.parent in artifact.parents and loader.identity(artifact) == record,
@@ -1489,12 +1675,14 @@ def main():
     for option in ("source-archive", "kernel-build", "compiler", "platform-report", "loader-sources", "output"):
         parser.add_argument("--" + option, type=Path)
     parser.add_argument("--pacga-stage-report", type=Path, help="explicit successful PACGA sleh.o stage; substituted before link and sealing")
+    parser.add_argument("--retain-original-corecrypto", action="store_true",
+                        help="compile and verify OSKext's strict once owner for a collection retaining original CoreCrypto")
     parser.add_argument("--ar", type=Path, default=Path("/usr/bin/llvm-ar"))
     parser.add_argument("--nm", type=Path, default=Path("/usr/bin/llvm-nm"))
     parser.add_argument("--cc", type=Path, default=Path("/usr/bin/cc"))
     args = parser.parse_args()
     if args.compare_builds:
-        require(args.output is not None and args.pacga_stage_report is None,
+        require(args.output is not None and args.pacga_stage_report is None and not args.retain_original_corecrypto,
                 "comparison needs a fresh --output and derives PACGA identity only from its build receipts")
         out = fresh(args.output)
         report = compare_builds(*args.compare_builds); save(out / "report.json", report)
