@@ -1,0 +1,85 @@
+{
+  "source_root": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work",
+  "files": [
+    {
+      "path": "bsd/kern/syscalls.master",
+      "bytes": 59222,
+      "sha256": "0e22c8fa035bcdbd826e64afd9bf0bb85c4d2a6e8e43e503f278fdc5aab668d2"
+    },
+    {
+      "path": "bsd/dev/arm/systemcalls.c",
+      "bytes": 17115,
+      "sha256": "7eb44232e6da37c8e6f5d2317ed5cf1d55d02032410b0ddf7007e4ca7b495df4"
+    },
+    {
+      "path": "osfmk/arm64/proc_reg.h",
+      "bytes": 151666,
+      "sha256": "5bdb14d2cc33dfa5d771f81794dea0a961801331be519904c02fdc6141f57ab5"
+    },
+    {
+      "path": "bsd/sys/fcntl.h",
+      "bytes": 32748,
+      "sha256": "5d227b5ec649d710a9cc938ff2f9b9b929e1932cdcd24c868a3d74e877c3fbe0"
+    },
+    {
+      "path": "bsd/kern/kern_exec.c",
+      "bytes": 321363,
+      "sha256": "bd6670be93ce1f3c39a4a5dd9ba9d666afe33332d3b51d9dba4c0bd6afce6d33"
+    },
+    {
+      "path": "bsd/kern/bsd_init.c",
+      "bytes": 50180,
+      "sha256": "9a2db4d786fff1efd3d40ebb0005f7438e0024300f43849977d0560c705d541d"
+    },
+    {
+      "path": "bsd/kern/mach_loader.c",
+      "bytes": 120943,
+      "sha256": "7fa143a0e3ed3b414b56a87279af51ee8a8420365591ec63569530beb62fe679"
+    },
+    {
+      "path": "osfmk/mach/arm/thread_status.h",
+      "bytes": 37302,
+      "sha256": "60434026c659eebe0137ad2dd6536637e7330cf355958f580afe95bc34a82e95"
+    },
+    {
+      "path": "osfmk/kern/cs_blobs.h",
+      "bytes": 14256,
+      "sha256": "71179676100bab2b321abd888237d4a6eda0088489f9930a77559c517d8c7c80"
+    },
+    {
+      "path": "bsd/kern/kern_trustcache.c",
+      "bytes": 41112,
+      "sha256": "999e056b1091a7193c4c4bc1174e055d9c7df978bc6381d35a1b39582f0924ce"
+    },
+    {
+      "path": "osfmk/kern/trustcache.h",
+      "bytes": 3310,
+      "sha256": "60a71bb9b8fc7f1ee2d922c35acd04b606b7a6664cb4c0312f2293b5b80793e2"
+    },
+    {
+      "path": "EXTERNAL_HEADERS/TrustCache/Types.h",
+      "bytes": 11720,
+      "sha256": "68f179189fb0f5e37f6898c8a0daa80e44b4a05c5a7834e4ae68e05f1ef99c4a"
+    },
+    {
+      "path": "EXTERNAL_HEADERS/TrustCache/TypesConfig.h",
+      "bytes": 10421,
+      "sha256": "bb46daeff6efe7a7bc701741cbc73690b3ee5036aeac7096cbf269b751f0d1d3"
+    },
+    {
+      "path": "EXTERNAL_HEADERS/TrustCache/RawTypes.h",
+      "bytes": 2490,
+      "sha256": "03e945ba48a3b3400012d42fc1b97fb70bc59835985c2921e8173369e40301bf"
+    },
+    {
+      "path": "EXTERNAL_HEADERS/TrustCache/API.h",
+      "bytes": 6632,
+      "sha256": "a8e2994a5b6ec61e3aaab6516d82041f629322a76bb4ee1339a172aaea14417a"
+    },
+    {
+      "path": "bsd/sys/trust_caches.h",
+      "bytes": 6706,
+      "sha256": "e190477c555627defefe79ba9f5e60e4d8549ec9f108eaf3d5560238d7ef1bec"
+    }
+  ]
+}

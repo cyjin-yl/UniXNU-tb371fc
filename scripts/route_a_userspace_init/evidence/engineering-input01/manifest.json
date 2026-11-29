@@ -1,0 +1,57 @@
+{
+  "schema": "owner-development-engineering-trustcache-input-v1",
+  "original_build": "24A446",
+  "original_static_unmodified": true,
+  "original_static_sha256": "04bdc9923ba0fa73e3aeb18fc62d3a3eba10a0583b10d767a9ac3482072f0cfe",
+  "original_source_manifest_sha384": "5b833188b0b3df1095af18c795d616542489369f53ba4f731986140b893dd9a54d03b0b95aad5762b0020aeb9376f8a5",
+  "module_types_by_existing_native_loader": [
+    "Static",
+    "Engineering"
+  ],
+  "engineering_cache": {
+    "uuid": "d3b49d48-2995-5267-a605-4d02b022007a",
+    "version": 1,
+    "num_entries": 1,
+    "hash_type": 2,
+    "entry_flags": 0,
+    "sha256": "2da6b351ca2301c053ff2324ffdeab7fc2583f03d7dcb9eaa6ee52236952ad9b",
+    "cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+    "bytes": 46
+  },
+  "init_sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+  "combined": {
+    "sha256": "3e251e301a4ce36899572bd5f13de0c37eb239b2a8f57d9d2dd6594f51305606",
+    "bytes": 85214,
+    "offsets": [
+      16,
+      85168
+    ]
+  },
+  "native_contract_sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3",
+  "adt": {
+    "node": "/chosen/memory-map",
+    "property": "TrustCache",
+    "layout": "little-endian uint64 physical_address, uint64 length",
+    "length": 85214,
+    "physical_address": null
+  },
+  "existing_development_policy_used": true,
+  "kernel_security_checks_changed": false,
+  "kernel_or_bootdriver_edited": false,
+  "apple_platform_identity_claimed": false,
+  "cms_or_im4m_created": false,
+  "guest_loaded": false,
+  "amfi_acceptance_verified": false,
+  "negative_guard_checks": [
+    {
+      "case": "changed-original",
+      "rejected": true,
+      "reason": "Original module changed"
+    },
+    {
+      "case": "wrong-native-policy",
+      "rejected": true,
+      "reason": "Unqualified DEVELOPMENT cache-type interpretation"
+    }
+  ]
+}

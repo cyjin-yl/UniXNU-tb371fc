@@ -1,0 +1,1545 @@
+{
+  "schema": "native-development-trustcache-contract-v2",
+  "native_path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/kernel.fileset-input.macho",
+  "native_sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3",
+  "method": "Actual LC_FUNCTION_STARTS bounds and symbols; full function bytes",
+  "functions": [
+    {
+      "name": "_trust_cache_runtime_init",
+      "start": "0xfffffff00788501c",
+      "bytes": 240,
+      "sha256": "f64603712761a5e4b6a3f83aac6b0a5cd13fb72ee8c9bf30ab5f461c1c003a76",
+      "disassembly": [
+        [
+          "0xfffffff00788501c",
+          "sub",
+          "sp, sp, #0x30"
+        ],
+        [
+          "0xfffffff007885020",
+          "stp",
+          "x29, x30, [sp, #0x20]"
+        ],
+        [
+          "0xfffffff007885024",
+          "add",
+          "x29, sp, #0x20"
+        ],
+        [
+          "0xfffffff007885028",
+          "adrp",
+          "x8, #0xfffffff007209000"
+        ],
+        [
+          "0xfffffff00788502c",
+          "add",
+          "x8, x8, #0xa88"
+        ],
+        [
+          "0xfffffff007885030",
+          "ldr",
+          "x8, [x8]"
+        ],
+        [
+          "0xfffffff007885034",
+          "cbz",
+          "x8, #0xfffffff0078850ac"
+        ],
+        [
+          "0xfffffff007885038",
+          "adrp",
+          "x9, #0xfffffff007209000"
+        ],
+        [
+          "0xfffffff00788503c",
+          "add",
+          "x9, x9, #0xaa0"
+        ],
+        [
+          "0xfffffff007885040",
+          "ldr",
+          "x10, [x9]"
+        ],
+        [
+          "0xfffffff007885044",
+          "cbz",
+          "x10, #0xfffffff0078850c8"
+        ],
+        [
+          "0xfffffff007885048",
+          "ldr",
+          "w10, [x10, #0x118]"
+        ],
+        [
+          "0xfffffff00788504c",
+          "cmp",
+          "w10, #1"
+        ],
+        [
+          "0xfffffff007885050",
+          "b.ls",
+          "#0xfffffff0078850e4"
+        ],
+        [
+          "0xfffffff007885054",
+          "movi",
+          "v0.2d, #0000000000000000"
+        ],
+        [
+          "0xfffffff007885058",
+          "adrp",
+          "x9, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff00788505c",
+          "adrp",
+          "x10, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885060",
+          "ldr",
+          "x9, [x9, #0x690]"
+        ],
+        [
+          "0xfffffff007885064",
+          "ldr",
+          "x8, [x8, #0x190]"
+        ],
+        [
+          "0xfffffff007885068",
+          "ldr",
+          "x10, [x10, #0x698]"
+        ],
+        [
+          "0xfffffff00788506c",
+          "ldp",
+          "x29, x30, [sp, #0x20]"
+        ],
+        [
+          "0xfffffff007885070",
+          "mov",
+          "w11, #0x100"
+        ],
+        [
+          "0xfffffff007885074",
+          "mov",
+          "x2, xzr"
+        ],
+        [
+          "0xfffffff007885078",
+          "str",
+          "xzr, [x9, #0x20]"
+        ],
+        [
+          "0xfffffff00788507c",
+          "adrp",
+          "x0, #0xfffffff007c57000"
+        ],
+        [
+          "0xfffffff007885080",
+          "add",
+          "x0, x0, #0x608"
+        ],
+        [
+          "0xfffffff007885084",
+          "stp",
+          "q0, q0, [x9]"
+        ],
+        [
+          "0xfffffff007885088",
+          "adrp",
+          "x1, #0xfffffff007baf000"
+        ],
+        [
+          "0xfffffff00788508c",
+          "add",
+          "x1, x1, #0xbc8"
+        ],
+        [
+          "0xfffffff007885090",
+          "str",
+          "xzr, [x10]"
+        ],
+        [
+          "0xfffffff007885094",
+          "str",
+          "x10, [x9, #0x20]"
+        ],
+        [
+          "0xfffffff007885098",
+          "strh",
+          "w11, [x9, #8]"
+        ],
+        [
+          "0xfffffff00788509c",
+          "str",
+          "x8, [x9]"
+        ],
+        [
+          "0xfffffff0078850a0",
+          "strb",
+          "wzr, [x9, #0xa]"
+        ],
+        [
+          "0xfffffff0078850a4",
+          "add",
+          "sp, sp, #0x30"
+        ],
+        [
+          "0xfffffff0078850a8",
+          "b",
+          "#0xfffffff007320790"
+        ],
+        [
+          "0xfffffff0078850ac",
+          "adrp",
+          "x8, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850b0",
+          "add",
+          "x8, x8, #0xf6c"
+        ],
+        [
+          "0xfffffff0078850b4",
+          "mov",
+          "w9, #0x250"
+        ],
+        [
+          "0xfffffff0078850b8",
+          "adrp",
+          "x0, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850bc",
+          "add",
+          "x0, x0, #0xf46"
+        ],
+        [
+          "0xfffffff0078850c0",
+          "stp",
+          "x8, x9, [sp]"
+        ],
+        [
+          "0xfffffff0078850c4",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff0078850c8",
+          "adrp",
+          "x8, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850cc",
+          "add",
+          "x8, x8, #0xf6c"
+        ],
+        [
+          "0xfffffff0078850d0",
+          "mov",
+          "w9, #0x255"
+        ],
+        [
+          "0xfffffff0078850d4",
+          "adrp",
+          "x0, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850d8",
+          "add",
+          "x0, x0, #0xf7e"
+        ],
+        [
+          "0xfffffff0078850dc",
+          "stp",
+          "x8, x9, [sp]"
+        ],
+        [
+          "0xfffffff0078850e0",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff0078850e4",
+          "adrp",
+          "x10, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850e8",
+          "add",
+          "x10, x10, #0xf6c"
+        ],
+        [
+          "0xfffffff0078850ec",
+          "ldr",
+          "x8, [x9]"
+        ],
+        [
+          "0xfffffff0078850f0",
+          "mov",
+          "w9, #0x257"
+        ],
+        [
+          "0xfffffff0078850f4",
+          "adrp",
+          "x0, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff0078850f8",
+          "add",
+          "x0, x0, #0xfa2"
+        ],
+        [
+          "0xfffffff0078850fc",
+          "ldr",
+          "w8, [x8, #0x118]"
+        ],
+        [
+          "0xfffffff007885100",
+          "stp",
+          "x10, x9, [sp, #8]"
+        ],
+        [
+          "0xfffffff007885104",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885108",
+          "bl",
+          "#0xfffffff007b513b4"
+        ]
+      ]
+    },
+    {
+      "name": "_load_static_trust_cache",
+      "start": "0xfffffff00788597c",
+      "bytes": 968,
+      "sha256": "915412a4b4e709bade1c2319f373940ff2940fddcc847d490fdffe22db5233fd",
+      "disassembly": [
+        [
+          "0xfffffff00788597c",
+          "sub",
+          "sp, sp, #0xb0"
+        ],
+        [
+          "0xfffffff007885980",
+          "stp",
+          "x28, x27, [sp, #0x50]"
+        ],
+        [
+          "0xfffffff007885984",
+          "stp",
+          "x26, x25, [sp, #0x60]"
+        ],
+        [
+          "0xfffffff007885988",
+          "stp",
+          "x24, x23, [sp, #0x70]"
+        ],
+        [
+          "0xfffffff00788598c",
+          "stp",
+          "x22, x21, [sp, #0x80]"
+        ],
+        [
+          "0xfffffff007885990",
+          "stp",
+          "x20, x19, [sp, #0x90]"
+        ],
+        [
+          "0xfffffff007885994",
+          "stp",
+          "x29, x30, [sp, #0xa0]"
+        ],
+        [
+          "0xfffffff007885998",
+          "add",
+          "x29, sp, #0xa0"
+        ],
+        [
+          "0xfffffff00788599c",
+          "adrp",
+          "x26, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff0078859a0",
+          "adrp",
+          "x9, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff0078859a4",
+          "mov",
+          "w10, #1"
+        ],
+        [
+          "0xfffffff0078859a8",
+          "ldr",
+          "x8, [x26, #0x690]"
+        ],
+        [
+          "0xfffffff0078859ac",
+          "stp",
+          "xzr, xzr, [sp, #0x40]"
+        ],
+        [
+          "0xfffffff0078859b0",
+          "str",
+          "wzr, [sp, #0x3c]"
+        ],
+        [
+          "0xfffffff0078859b4",
+          "strb",
+          "w10, [x9, #0x6a0]"
+        ],
+        [
+          "0xfffffff0078859b8",
+          "cbz",
+          "x8, #0xfffffff007885bf4"
+        ],
+        [
+          "0xfffffff0078859bc",
+          "adrp",
+          "x1, #0xfffffff0070a0000"
+        ],
+        [
+          "0xfffffff0078859c0",
+          "add",
+          "x1, x1, #0x12d"
+        ],
+        [
+          "0xfffffff0078859c4",
+          "add",
+          "x2, sp, #0x48"
+        ],
+        [
+          "0xfffffff0078859c8",
+          "mov",
+          "x0, xzr"
+        ],
+        [
+          "0xfffffff0078859cc",
+          "bl",
+          "#0xfffffff007af87e8"
+        ],
+        [
+          "0xfffffff0078859d0",
+          "cmp",
+          "w0, #1"
+        ],
+        [
+          "0xfffffff0078859d4",
+          "b.ne",
+          "#0xfffffff007885bbc"
+        ],
+        [
+          "0xfffffff0078859d8",
+          "ldr",
+          "x0, [sp, #0x48]"
+        ],
+        [
+          "0xfffffff0078859dc",
+          "adrp",
+          "x1, #0xfffffff0070a0000"
+        ],
+        [
+          "0xfffffff0078859e0",
+          "add",
+          "x1, x1, #0x13f"
+        ],
+        [
+          "0xfffffff0078859e4",
+          "add",
+          "x2, sp, #0x40"
+        ],
+        [
+          "0xfffffff0078859e8",
+          "add",
+          "x3, sp, #0x3c"
+        ],
+        [
+          "0xfffffff0078859ec",
+          "bl",
+          "#0xfffffff007af8c04"
+        ],
+        [
+          "0xfffffff0078859f0",
+          "cmp",
+          "w0, #1"
+        ],
+        [
+          "0xfffffff0078859f4",
+          "b.ne",
+          "#0xfffffff007885be8"
+        ],
+        [
+          "0xfffffff0078859f8",
+          "ldr",
+          "w8, [sp, #0x3c]"
+        ],
+        [
+          "0xfffffff0078859fc",
+          "cmp",
+          "w8, #0x10"
+        ],
+        [
+          "0xfffffff007885a00",
+          "b.ne",
+          "#0xfffffff007885c6c"
+        ],
+        [
+          "0xfffffff007885a04",
+          "ldr",
+          "x8, [sp, #0x40]"
+        ],
+        [
+          "0xfffffff007885a08",
+          "ldr",
+          "x0, [x8]"
+        ],
+        [
+          "0xfffffff007885a0c",
+          "bl",
+          "#0xfffffff007517c1c"
+        ],
+        [
+          "0xfffffff007885a10",
+          "ldr",
+          "x8, [sp, #0x40]"
+        ],
+        [
+          "0xfffffff007885a14",
+          "mov",
+          "x19, x0"
+        ],
+        [
+          "0xfffffff007885a18",
+          "ldr",
+          "x20, [x8, #8]"
+        ],
+        [
+          "0xfffffff007885a1c",
+          "cbz",
+          "x20, #0xfffffff007885bdc"
+        ],
+        [
+          "0xfffffff007885a20",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885a24",
+          "cbz",
+          "w8, #0xfffffff007885c94"
+        ],
+        [
+          "0xfffffff007885a28",
+          "lsl",
+          "x9, x8, #2"
+        ],
+        [
+          "0xfffffff007885a2c",
+          "add",
+          "x9, x9, #4"
+        ],
+        [
+          "0xfffffff007885a30",
+          "cmp",
+          "x20, x9"
+        ],
+        [
+          "0xfffffff007885a34",
+          "b.lo",
+          "#0xfffffff007885cb4"
+        ],
+        [
+          "0xfffffff007885a38",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885a3c",
+          "add",
+          "x0, x0, #0x612"
+        ],
+        [
+          "0xfffffff007885a40",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885a44",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885a48",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885a4c",
+          "cbz",
+          "w8, #0xfffffff007885bd0"
+        ],
+        [
+          "0xfffffff007885a50",
+          "mov",
+          "x9, x19"
+        ],
+        [
+          "0xfffffff007885a54",
+          "ldr",
+          "w8, [x9, #4]!"
+        ],
+        [
+          "0xfffffff007885a58",
+          "str",
+          "x9, [sp, #0x30]"
+        ],
+        [
+          "0xfffffff007885a5c",
+          "adds",
+          "x24, x19, x8"
+        ],
+        [
+          "0xfffffff007885a60",
+          "b.hs",
+          "#0xfffffff007885cd4"
+        ],
+        [
+          "0xfffffff007885a64",
+          "add",
+          "x27, x20, x19"
+        ],
+        [
+          "0xfffffff007885a68",
+          "subs",
+          "x4, x27, x24"
+        ],
+        [
+          "0xfffffff007885a6c",
+          "b.ls",
+          "#0xfffffff007885cdc"
+        ],
+        [
+          "0xfffffff007885a70",
+          "adrp",
+          "x22, #0xfffffff007209000"
+        ],
+        [
+          "0xfffffff007885a74",
+          "adrp",
+          "x2, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885a78",
+          "add",
+          "x2, x2, #0x6a8"
+        ],
+        [
+          "0xfffffff007885a7c",
+          "add",
+          "x22, x22, #0xaa0"
+        ],
+        [
+          "0xfffffff007885a80",
+          "ldr",
+          "x0, [x26, #0x690]"
+        ],
+        [
+          "0xfffffff007885a84",
+          "mov",
+          "w1, wzr"
+        ],
+        [
+          "0xfffffff007885a88",
+          "mov",
+          "x3, x24"
+        ],
+        [
+          "0xfffffff007885a8c",
+          "ldr",
+          "x8, [x22]"
+        ],
+        [
+          "0xfffffff007885a90",
+          "ldr",
+          "x8, [x8, #0x120]"
+        ],
+        [
+          "0xfffffff007885a94",
+          "blr",
+          "x8"
+        ],
+        [
+          "0xfffffff007885a98",
+          "ubfx",
+          "w8, w0, #8, #8"
+        ],
+        [
+          "0xfffffff007885a9c",
+          "cbnz",
+          "w8, #0xfffffff007885ce4"
+        ],
+        [
+          "0xfffffff007885aa0",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885aa4",
+          "add",
+          "x0, x0, #0x792"
+        ],
+        [
+          "0xfffffff007885aa8",
+          "str",
+          "xzr, [sp]"
+        ],
+        [
+          "0xfffffff007885aac",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885ab0",
+          "adrp",
+          "x8, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885ab4",
+          "mov",
+          "w10, #1"
+        ],
+        [
+          "0xfffffff007885ab8",
+          "ldr",
+          "w9, [x8, #0x518]"
+        ],
+        [
+          "0xfffffff007885abc",
+          "add",
+          "w9, w9, #1"
+        ],
+        [
+          "0xfffffff007885ac0",
+          "str",
+          "w9, [x8, #0x518]"
+        ],
+        [
+          "0xfffffff007885ac4",
+          "adrp",
+          "x9, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885ac8",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885acc",
+          "strb",
+          "w10, [x9, #0x6a1]"
+        ],
+        [
+          "0xfffffff007885ad0",
+          "cmp",
+          "w8, #2"
+        ],
+        [
+          "0xfffffff007885ad4",
+          "b.lo",
+          "#0xfffffff007885bd0"
+        ],
+        [
+          "0xfffffff007885ad8",
+          "adrp",
+          "x20, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885adc",
+          "add",
+          "x20, x20, #0x6c3"
+        ],
+        [
+          "0xfffffff007885ae0",
+          "adrp",
+          "x21, #0xfffffff007295000"
+        ],
+        [
+          "0xfffffff007885ae4",
+          "add",
+          "x21, x21, #0x570"
+        ],
+        [
+          "0xfffffff007885ae8",
+          "mov",
+          "w28, #2"
+        ],
+        [
+          "0xfffffff007885aec",
+          "adrp",
+          "x23, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885af0",
+          "b",
+          "#0xfffffff007885b14"
+        ],
+        [
+          "0xfffffff007885af4",
+          "sub",
+          "x8, x28, #1"
+        ],
+        [
+          "0xfffffff007885af8",
+          "mov",
+          "x0, x20"
+        ],
+        [
+          "0xfffffff007885afc",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885b00",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885b04",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885b08",
+          "cmp",
+          "x28, x8"
+        ],
+        [
+          "0xfffffff007885b0c",
+          "add",
+          "x28, x28, #1"
+        ],
+        [
+          "0xfffffff007885b10",
+          "b.hs",
+          "#0xfffffff007885bd0"
+        ],
+        [
+          "0xfffffff007885b14",
+          "ldr",
+          "w8, [x19, x28, lsl #2]"
+        ],
+        [
+          "0xfffffff007885b18",
+          "adds",
+          "x24, x19, x8"
+        ],
+        [
+          "0xfffffff007885b1c",
+          "b.hs",
+          "#0xfffffff007885c14"
+        ],
+        [
+          "0xfffffff007885b20",
+          "subs",
+          "x25, x27, x24"
+        ],
+        [
+          "0xfffffff007885b24",
+          "b.ls",
+          "#0xfffffff007885c44"
+        ],
+        [
+          "0xfffffff007885b28",
+          "ldr",
+          "x8, [x26, #0x690]"
+        ],
+        [
+          "0xfffffff007885b2c",
+          "ldrb",
+          "w8, [x8, #9]"
+        ],
+        [
+          "0xfffffff007885b30",
+          "tbz",
+          "w8, #0, #0xfffffff007885af4"
+        ],
+        [
+          "0xfffffff007885b34",
+          "mov",
+          "x0, x21"
+        ],
+        [
+          "0xfffffff007885b38",
+          "mov",
+          "w1, #0x8004"
+        ],
+        [
+          "0xfffffff007885b3c",
+          "bl",
+          "#0xfffffff007317c80"
+        ],
+        [
+          "0xfffffff007885b40",
+          "b",
+          "#0xfffffff007885b44"
+        ],
+        [
+          "0xfffffff007885b44",
+          "ldr",
+          "x8, [x22]"
+        ],
+        [
+          "0xfffffff007885b48",
+          "mov",
+          "x2, x0"
+        ],
+        [
+          "0xfffffff007885b4c",
+          "ldr",
+          "x0, [x26, #0x690]"
+        ],
+        [
+          "0xfffffff007885b50",
+          "mov",
+          "w1, #1"
+        ],
+        [
+          "0xfffffff007885b54",
+          "mov",
+          "x3, x24"
+        ],
+        [
+          "0xfffffff007885b58",
+          "mov",
+          "x4, x25"
+        ],
+        [
+          "0xfffffff007885b5c",
+          "ldr",
+          "x8, [x8, #0x120]"
+        ],
+        [
+          "0xfffffff007885b60",
+          "blr",
+          "x8"
+        ],
+        [
+          "0xfffffff007885b64",
+          "ubfx",
+          "w8, w0, #8, #8"
+        ],
+        [
+          "0xfffffff007885b68",
+          "cbz",
+          "w8, #0xfffffff007885b8c"
+        ],
+        [
+          "0xfffffff007885b6c",
+          "lsr",
+          "w9, w0, #0x10"
+        ],
+        [
+          "0xfffffff007885b70",
+          "and",
+          "w10, w0, #0xff"
+        ],
+        [
+          "0xfffffff007885b74",
+          "sub",
+          "x11, x28, #1"
+        ],
+        [
+          "0xfffffff007885b78",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885b7c",
+          "add",
+          "x0, x0, #0x716"
+        ],
+        [
+          "0xfffffff007885b80",
+          "stp",
+          "x11, x10, [sp]"
+        ],
+        [
+          "0xfffffff007885b84",
+          "stp",
+          "x8, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885b88",
+          "b",
+          "#0xfffffff007885b00"
+        ],
+        [
+          "0xfffffff007885b8c",
+          "sub",
+          "x8, x28, #1"
+        ],
+        [
+          "0xfffffff007885b90",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885b94",
+          "add",
+          "x0, x0, #0x792"
+        ],
+        [
+          "0xfffffff007885b98",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885b9c",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885ba0",
+          "ldr",
+          "w8, [x23, #0x51c]"
+        ],
+        [
+          "0xfffffff007885ba4",
+          "adrp",
+          "x9, #0xfffffff0071f5000"
+        ],
+        [
+          "0xfffffff007885ba8",
+          "mov",
+          "w10, #1"
+        ],
+        [
+          "0xfffffff007885bac",
+          "strb",
+          "w10, [x9, #0x6a1]"
+        ],
+        [
+          "0xfffffff007885bb0",
+          "add",
+          "w8, w8, #1"
+        ],
+        [
+          "0xfffffff007885bb4",
+          "str",
+          "w8, [x23, #0x51c]"
+        ],
+        [
+          "0xfffffff007885bb8",
+          "b",
+          "#0xfffffff007885b04"
+        ],
+        [
+          "0xfffffff007885bbc",
+          "mov",
+          "w8, w0"
+        ],
+        [
+          "0xfffffff007885bc0",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885bc4",
+          "add",
+          "x0, x0, #0x48d"
+        ],
+        [
+          "0xfffffff007885bc8",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885bcc",
+          "b",
+          "#0xfffffff007885bf0"
+        ],
+        [
+          "0xfffffff007885bd0",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885bd4",
+          "add",
+          "x0, x0, #0x7ba"
+        ],
+        [
+          "0xfffffff007885bd8",
+          "b",
+          "#0xfffffff007885bf0"
+        ],
+        [
+          "0xfffffff007885bdc",
+          "cbz",
+          "x19, #0xfffffff007885be8"
+        ],
+        [
+          "0xfffffff007885be0",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885be4",
+          "cbnz",
+          "w8, #0xfffffff007885d20"
+        ],
+        [
+          "0xfffffff007885be8",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885bec",
+          "add",
+          "x0, x0, #0x54d"
+        ],
+        [
+          "0xfffffff007885bf0",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885bf4",
+          "ldp",
+          "x29, x30, [sp, #0xa0]"
+        ],
+        [
+          "0xfffffff007885bf8",
+          "ldp",
+          "x20, x19, [sp, #0x90]"
+        ],
+        [
+          "0xfffffff007885bfc",
+          "ldp",
+          "x22, x21, [sp, #0x80]"
+        ],
+        [
+          "0xfffffff007885c00",
+          "ldp",
+          "x24, x23, [sp, #0x70]"
+        ],
+        [
+          "0xfffffff007885c04",
+          "ldp",
+          "x26, x25, [sp, #0x60]"
+        ],
+        [
+          "0xfffffff007885c08",
+          "ldp",
+          "x28, x27, [sp, #0x50]"
+        ],
+        [
+          "0xfffffff007885c0c",
+          "add",
+          "sp, sp, #0xb0"
+        ],
+        [
+          "0xfffffff007885c10",
+          "ret",
+          ""
+        ],
+        [
+          "0xfffffff007885c14",
+          "sub",
+          "x8, x28, #1"
+        ],
+        [
+          "0xfffffff007885c18",
+          "mov",
+          "w10, #0x4f9"
+        ],
+        [
+          "0xfffffff007885c1c",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885c20",
+          "add",
+          "x0, x0, #0x646"
+        ],
+        [
+          "0xfffffff007885c24",
+          "ldr",
+          "x9, [sp, #0x30]"
+        ],
+        [
+          "0xfffffff007885c28",
+          "ldr",
+          "w9, [x9, x8, lsl #2]"
+        ],
+        [
+          "0xfffffff007885c2c",
+          "str",
+          "x10, [sp, #0x20]"
+        ],
+        [
+          "0xfffffff007885c30",
+          "adrp",
+          "x10, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885c34",
+          "add",
+          "x10, x10, #0xf6c"
+        ],
+        [
+          "0xfffffff007885c38",
+          "stp",
+          "x8, x19, [sp]"
+        ],
+        [
+          "0xfffffff007885c3c",
+          "stp",
+          "x9, x10, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885c40",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885c44",
+          "sub",
+          "w8, w28, #1"
+        ],
+        [
+          "0xfffffff007885c48",
+          "mov",
+          "w9, #0x4fc"
+        ],
+        [
+          "0xfffffff007885c4c",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885c50",
+          "add",
+          "x0, x0, #0x67f"
+        ],
+        [
+          "0xfffffff007885c54",
+          "str",
+          "x9, [sp, #0x20]"
+        ],
+        [
+          "0xfffffff007885c58",
+          "adrp",
+          "x9, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885c5c",
+          "add",
+          "x9, x9, #0xf6c"
+        ],
+        [
+          "0xfffffff007885c60",
+          "stp",
+          "x8, x24, [sp]"
+        ],
+        [
+          "0xfffffff007885c64",
+          "stp",
+          "x27, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885c68",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885c6c",
+          "mov",
+          "w9, #0x4cd"
+        ],
+        [
+          "0xfffffff007885c70",
+          "adrp",
+          "x10, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885c74",
+          "add",
+          "x10, x10, #0xf6c"
+        ],
+        [
+          "0xfffffff007885c78",
+          "ldr",
+          "w8, [sp, #0x3c]"
+        ],
+        [
+          "0xfffffff007885c7c",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885c80",
+          "add",
+          "x0, x0, #0x4c6"
+        ],
+        [
+          "0xfffffff007885c84",
+          "stp",
+          "x10, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885c88",
+          "mov",
+          "w9, #0x10"
+        ],
+        [
+          "0xfffffff007885c8c",
+          "stp",
+          "x8, x9, [sp]"
+        ],
+        [
+          "0xfffffff007885c90",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885c94",
+          "mov",
+          "w8, #0x4df"
+        ],
+        [
+          "0xfffffff007885c98",
+          "adrp",
+          "x9, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885c9c",
+          "add",
+          "x9, x9, #0xf6c"
+        ],
+        [
+          "0xfffffff007885ca0",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885ca4",
+          "add",
+          "x0, x0, #0x586"
+        ],
+        [
+          "0xfffffff007885ca8",
+          "stp",
+          "x9, x8, [sp, #8]"
+        ],
+        [
+          "0xfffffff007885cac",
+          "str",
+          "x20, [sp]"
+        ],
+        [
+          "0xfffffff007885cb0",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885cb4",
+          "mov",
+          "w8, #0x4eb"
+        ],
+        [
+          "0xfffffff007885cb8",
+          "adrp",
+          "x10, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885cbc",
+          "add",
+          "x10, x10, #0xf6c"
+        ],
+        [
+          "0xfffffff007885cc0",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885cc4",
+          "add",
+          "x0, x0, #0x5cf"
+        ],
+        [
+          "0xfffffff007885cc8",
+          "stp",
+          "x10, x8, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885ccc",
+          "stp",
+          "x20, x9, [sp]"
+        ],
+        [
+          "0xfffffff007885cd0",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885cd4",
+          "mov",
+          "x8, xzr"
+        ],
+        [
+          "0xfffffff007885cd8",
+          "b",
+          "#0xfffffff007885c18"
+        ],
+        [
+          "0xfffffff007885cdc",
+          "mov",
+          "w8, wzr"
+        ],
+        [
+          "0xfffffff007885ce0",
+          "b",
+          "#0xfffffff007885c48"
+        ],
+        [
+          "0xfffffff007885ce4",
+          "lsr",
+          "w9, w0, #0x10"
+        ],
+        [
+          "0xfffffff007885ce8",
+          "and",
+          "w10, w0, #0xff"
+        ],
+        [
+          "0xfffffff007885cec",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885cf0",
+          "add",
+          "x0, x0, #0x716"
+        ],
+        [
+          "0xfffffff007885cf4",
+          "stp",
+          "xzr, x10, [sp]"
+        ],
+        [
+          "0xfffffff007885cf8",
+          "stp",
+          "x8, x9, [sp, #0x10]"
+        ],
+        [
+          "0xfffffff007885cfc",
+          "bl",
+          "#0xfffffff007336448"
+        ],
+        [
+          "0xfffffff007885d00",
+          "mov",
+          "w8, #0x525"
+        ],
+        [
+          "0xfffffff007885d04",
+          "adrp",
+          "x9, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885d08",
+          "add",
+          "x9, x9, #0xf6c"
+        ],
+        [
+          "0xfffffff007885d0c",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885d10",
+          "add",
+          "x0, x0, #0x75e"
+        ],
+        [
+          "0xfffffff007885d14",
+          "stp",
+          "x9, x8, [sp, #8]"
+        ],
+        [
+          "0xfffffff007885d18",
+          "str",
+          "xzr, [sp]"
+        ],
+        [
+          "0xfffffff007885d1c",
+          "bl",
+          "#0xfffffff007b513b4"
+        ],
+        [
+          "0xfffffff007885d20",
+          "mov",
+          "w9, #0x4d8"
+        ],
+        [
+          "0xfffffff007885d24",
+          "adrp",
+          "x10, #0xfffffff0070fa000"
+        ],
+        [
+          "0xfffffff007885d28",
+          "add",
+          "x10, x10, #0xf6c"
+        ],
+        [
+          "0xfffffff007885d2c",
+          "ldr",
+          "w8, [x19]"
+        ],
+        [
+          "0xfffffff007885d30",
+          "adrp",
+          "x0, #0xfffffff0070fb000"
+        ],
+        [
+          "0xfffffff007885d34",
+          "add",
+          "x0, x0, #0x500"
+        ],
+        [
+          "0xfffffff007885d38",
+          "stp",
+          "x10, x9, [sp, #8]"
+        ],
+        [
+          "0xfffffff007885d3c",
+          "str",
+          "x8, [sp]"
+        ],
+        [
+          "0xfffffff007885d40",
+          "bl",
+          "#0xfffffff007b513b4"
+        ]
+      ]
+    }
+  ],
+  "configuration": {
+    "second_static": false,
+    "engineering": true,
+    "legacy": false
+  },
+  "configuration_evidence": [
+    "mov w11, #0x100 at 0xfffffff007885070",
+    "strh w11, [x9,#8] at 0xfffffff007885098",
+    "strb wzr, [x9,#0xa] at 0xfffffff0078850a0"
+  ],
+  "loaded_in_guest": false
+}

@@ -1,0 +1,18 @@
+{
+  "format": "ordinary ARM64 static MH_EXECUTE / LC_UNIXTHREAD",
+  "entry": "0x100004000",
+  "code_bytes": 472,
+  "payload_bytes": 653,
+  "text_segment_bytes": 32768,
+  "signature": "ad-hoc SHA-256 CodeDirectory v0x20400; no CMS identity",
+  "code_directory_sha256": "57862b7cc10d1678da38a5c3ae438999b036488c76e706669e1a124a0c9fe4cf",
+  "cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+  "platform": 0,
+  "entitlements": [],
+  "trust_cache_created": false,
+  "amfi_acceptance_verified": false,
+  "guest_executed": false,
+  "object_sha256": "b1ae958736c88eccd9321b2dcb80f42327018936c465abdfff443b78afe03f99",
+  "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+  "bytes": 33161
+}

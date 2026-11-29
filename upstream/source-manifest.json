@@ -1489,6 +1489,12 @@
       "sha256": "a34a0919e0503333aba26362af7301e8313362a1c012312092c055e1f74e29c5",
       "bytes": 7359,
       "component": "route-a-fileset-vm-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/route_a_init.S",
+      "sha256": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938",
+      "bytes": 4123,
+      "component": "route-a-owned-static-init"
     }
   ]
 }
