@@ -1,0 +1,433 @@
+{
+  "schema": "route-a-vm-finalization-20261129-v1",
+  "qualification": {
+    "native_compiled": true,
+    "native_linked": true,
+    "fresh_fileset_emitted": true,
+    "production_c_loader_passed": true,
+    "kernel_entry_executed": true,
+    "vm_finalization_returned": true,
+    "all_coalesced_pages_rnx": true,
+    "trust_cache_initialization_returned": true,
+    "bsd_init_entered": true,
+    "rtc_ready": false,
+    "apfs_mount_observed": false,
+    "init_exec_observed": false,
+    "userland_execution_observed": false,
+    "apple_userspace_qualified": false,
+    "target_isa_audited": false,
+    "board_boot_qualified": false
+  },
+  "native": {
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-vm001/kernel.fileset-input.macho",
+      "size": 22857200,
+      "sha256": "717cf996e498a90c7bcbc948648898cfb79aea0ec3730fdd04acf1f415924c5a"
+    },
+    "source": {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/arm_vm_init.c",
+      "bytes": 91657,
+      "sha256": "c8b7760743aea9a8f72897a2053fb96658fd3a2effc328eaaa0a086714f3702e"
+    },
+    "overlay": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-vm001/overlay/osfmk/arm64/arm_vm_init.c",
+      "bytes": 93173,
+      "sha256": "a0fb84ffc1cc81bea4c248c699de1d4b9cc6979728a9d183f52308eb4114a6f5"
+    },
+    "patch": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-layout-review-root-11e/revision02/fileset-prelink-text-finalize.patch",
+      "bytes": 2133,
+      "sha256": "b196893e99516cab060be99eb8342daccfc282fc38bf1d17c948fd00e371ecb7"
+    },
+    "recipe": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/arm_vm_init.o.json",
+      "bytes": 9729,
+      "sha256": "d332eb68d87481c1166049627c988f0da505d3d1f45e14201b1315514639739c"
+    },
+    "old_object": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/arm_vm_init.o",
+      "bytes": 248944,
+      "sha256": "df3e35d43b443ab393f53e1027e2afbf62afc333d64d27d21fdb4db9692137a5"
+    },
+    "replacement_object": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-vm001/final.o",
+      "size": 251048,
+      "sha256": "e91f1b1fd3a82c2168072ce5a42fb57358f4d2f332b9e9dbdfd8bbe04a306329"
+    },
+    "baseline_allocated_sections_equal": true,
+    "link_inputs_unchanged": 1077,
+    "postlink": {
+      "schema": "native-vm-postlink-validation-v2",
+      "status": "linked-and-checked",
+      "initial_receipt_sha256": "a09ac6eaa1ca6b977dd40d85984a99340c0738921b06a0f80d29e716ddade74d",
+      "initial_gate_failure_preserved": true,
+      "baseline_code_and_cstrings_equal": true,
+      "baseline_allocated_sections_equal": true,
+      "all_original_external_definitions_retained": true,
+      "all_original_named_code_retained": true,
+      "renumbered_local_diagnostic_descriptors": {
+        "_arm_vm_auxkc_init.__desc.112": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c2b4"
+        },
+        "_arm_vm_auxkc_init.__desc.114": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c2c8"
+        },
+        "_arm_vm_auxkc_init.__desc.116": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c2dc"
+        },
+        "_arm_vm_auxkc_init.__desc.118": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c2f0"
+        },
+        "_arm_vm_auxkc_init.__desc.120": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c304"
+        },
+        "_arm_vm_auxkc_init.__desc.122": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c318"
+        },
+        "_arm_vm_physmap_slide.__desc.108": {
+          "type": 14,
+          "section": {
+            "name": "__assert",
+            "segment": "__DATA_CONST",
+            "flags": 0
+          },
+          "address": "0xfffffff00727c28c"
+        }
+      },
+      "diagnostic_families": {
+        "_arm_vm_auxkc_init.__desc.": {
+          "original": [
+            "_arm_vm_auxkc_init.__desc.112",
+            "_arm_vm_auxkc_init.__desc.114",
+            "_arm_vm_auxkc_init.__desc.116",
+            "_arm_vm_auxkc_init.__desc.118",
+            "_arm_vm_auxkc_init.__desc.120",
+            "_arm_vm_auxkc_init.__desc.122"
+          ],
+          "new": [
+            "_arm_vm_auxkc_init.__desc.119",
+            "_arm_vm_auxkc_init.__desc.121",
+            "_arm_vm_auxkc_init.__desc.123",
+            "_arm_vm_auxkc_init.__desc.125",
+            "_arm_vm_auxkc_init.__desc.127",
+            "_arm_vm_auxkc_init.__desc.129"
+          ]
+        },
+        "_arm_vm_physmap_slide.__desc.": {
+          "original": [
+            "_arm_vm_physmap_slide.__desc.108"
+          ],
+          "new": [
+            "_arm_vm_physmap_slide.__desc.115"
+          ]
+        }
+      },
+      "kernel": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-vm001/kernel.fileset-input.macho",
+        "bytes": 22857200,
+        "sha256": "717cf996e498a90c7bcbc948648898cfb79aea0ec3730fdd04acf1f415924c5a"
+      },
+      "link_inputs_unchanged": 1077,
+      "kernel_executed": false
+    },
+    "initial_failure_receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-vm001/report.json",
+      "size": 35378,
+      "sha256": "a09ac6eaa1ca6b977dd40d85984a99340c0738921b06a0f80d29e716ddade74d"
+    },
+    "public_runner": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/build_route_a_vm_finalize.py",
+      "size": 13189,
+      "sha256": "4a28e99b7ad945e56e507c639a5537b4bea09719b486ec70d51ff14a41a93662"
+    },
+    "public_runner_actual_artifact_validation": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/vm-native-public001/existing-artifacts-validation02.json",
+      "size": 1081,
+      "sha256": "8cbdf7f1585a6ffcd573485965ffef9413980ad3c3e4441ac8858dbf5a399807"
+    },
+    "public_runner_commands_match_actual_experiment": true,
+    "public_runner_native_compile_repeated": false,
+    "guarded_public_runner_stage": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/vm-native-public-stage002/report.json",
+      "size": 37354,
+      "sha256": "ee967863c841f8a2a611604ee547ed4b09742645b6c7c80e60bb782a293be63e"
+    }
+  },
+  "collection": {
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt024/kernelcache.plain.macho",
+      "size": 95010816,
+      "sha256": "7aa227ff8bc635dae19bb78938bd302bb06629cfa1f28151b3ac6b66b2d27884"
+    },
+    "loader_status": "fileset_loaded",
+    "loader_input_unchanged": true,
+    "closure": [
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleARMWatchdogTimer",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ],
+    "native_identity": "717cf996e498a90c7bcbc948648898cfb79aea0ec3730fdd04acf1f415924c5a",
+    "authenticated_chain_sites": 0,
+    "emitted_bytes": 95010816,
+    "mapping_limits": "Existing reference-order and data-use matches remain heuristic and are not complete ABI proof."
+  },
+  "runtime": {
+    "boot031_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot031/report.json",
+      "size": 3050957,
+      "sha256": "a9e1538ad2cbb8e89226b83a576b46f7907bfd7c00b873aacdc24766496a6417"
+    },
+    "boot031_report_status": "failed",
+    "boot031_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "diagnostic_status_explanation": "The panic observer timed out after VM success; no panic-entry snapshot or userspace success is claimed.",
+    "vm_verification": {
+      "all_coalesced_pages_rnx": true,
+      "native_descriptors_unchanged": true,
+      "checked_pages": 3544,
+      "native_pages": 412,
+      "preserved_hinted_pages": 400
+    },
+    "vm_geometry": {
+      "start": "0xfffffff00700c000",
+      "end": "0xfffffff007de4000",
+      "native_start": "0xfffffff007184000",
+      "native_end": "0xfffffff007320000"
+    },
+    "globals_before": {
+      "_cpu_tte": "0xfffffff043e1d000",
+      "_cpu_ttep": "0x59c1d000",
+      "_gPhysBase": "0x50004000",
+      "_gVirtBase": "0xfffffff007004000",
+      "_real_phys_size": "0xfffc000"
+    },
+    "globals_after": {
+      "_cpu_tte": "0xfffffff043e1d000",
+      "_cpu_ttep": "0x59c1d000",
+      "_gPhysBase": "0x50004000",
+      "_gVirtBase": "0xfffffff007004000",
+      "_real_phys_size": "0xfffc000"
+    },
+    "table_count_before": 5,
+    "table_count_after": 5,
+    "bounded_reads_before": 26,
+    "bounded_reads_after": 26,
+    "all_bounded_reads_complete": true,
+    "input_recheck": {
+      "unchanged": true,
+      "changed_paths": []
+    },
+    "qemu": {
+      "cpu": "cortex-a76",
+      "icount": "shift=0,align=off,sleep=on",
+      "pid": 77477,
+      "reaped": true,
+      "exit_code": 0,
+      "termination": "SIGTERM",
+      "elapsed_seconds": 55.272467
+    },
+    "boot032_progress": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot032/progress.json",
+      "size": 55172,
+      "sha256": "fc775f68ee6535368fcfa249c51d3c6bf9a235465e6f0a1161610e13b06480c8"
+    },
+    "boot033_progress": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot033/progress.json",
+      "size": 180847,
+      "sha256": "3d696046c57ec3f6a4db6c2b169d5ff173169a9eddad7b3be42369e58fe8fba8"
+    },
+    "boot032_events": [
+      "_trust_cache_runtime_init",
+      "_load_static_trust_cache",
+      "_bsd_init",
+      "timed-interrupt"
+    ],
+    "boot033_events": [
+      "_trust_cache_runtime_init",
+      "_load_static_trust_cache",
+      "_bsd_init",
+      "_throttle_init",
+      "_kauth_init",
+      "_mac_policy_initbsd",
+      "_mac_policy_initbsd.return",
+      "_bsd_bufferinit",
+      "_bsd_bufferinit.return",
+      "_IOKitInitializeTime",
+      "__ZN9IOService14waitForServiceEP12OSDictionaryP13mach_timespec",
+      "__ZN9IOService31waitForMatchingServiceWithTokenEP12OSDictionaryyP24IOUserServerCheckInToken",
+      "__ZN9IOService22waitForMatchingServiceEP12OSDictionaryy",
+      "timed-interrupt"
+    ],
+    "bsd_wait": "IOKitInitializeTime -> waitForService(resourceMatching(\"IORTC\"), {30,0})",
+    "observed_wait_nanoseconds": 30000000000,
+    "idle_sample": "ml_get_speculative_timebase + 0x10, called from kern_timeout_start on processor_idle/idle_thread",
+    "asynchronous_amfi_wait": "IONameMatch sep-endpoint,scrd on a distinct thread-call worker; no fake endpoint published",
+    "cross_boot_dynamic_addresses": "Do not reuse dynamic KVA/physical aperture addresses across boots. Old FAR values do not establish cross-boot page ownership."
+  },
+  "payloads": {
+    "firmware": [
+      {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/engineering-input01/TrustCache.bin",
+        "size": 85214,
+        "sha256": "3e251e301a4ce36899572bd5f13de0c37eb239b2a8f57d9d2dd6594f51305606",
+        "name": "TrustCache",
+        "physical_address": 1438662656
+      },
+      {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/minimal-root001/root.raw",
+        "size": 67108864,
+        "sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388",
+        "name": "RAMDisk",
+        "physical_address": 1438760960
+      }
+    ],
+    "top_of_kernel_data": "0x59c1c000",
+    "root_image": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/minimal-root001/root.raw",
+      "size": 67108864,
+      "sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388"
+    },
+    "root_host_report": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/minimal-root001/report.json",
+      "size": 3431,
+      "sha256": "834ad369813fd646d31ebbae28dddf7358b23c7e311cc8e4d5295fc9599ec9c9"
+    },
+    "owned_init": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+      "size": 33161,
+      "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+    },
+    "owned_init_cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+    "owned_init_platform": 0,
+    "owned_init_load_command": "LC_UNIXTHREAD",
+    "owned_init_runtime_accepted": false,
+    "trust_cache": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/engineering-input01/TrustCache.bin",
+      "size": 85214,
+      "sha256": "3e251e301a4ce36899572bd5f13de0c37eb239b2a8f57d9d2dd6594f51305606"
+    },
+    "first_module": "Unchanged original 24A446 Static v2, 3547 entries",
+    "second_module": "Explicit owned Engineering v1, one SHA256 cdhash, flags 0",
+    "code_signing_and_original_platform_policy_preserved": true
+  },
+  "tests": {
+    "firmware_and_page_table_receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/ram-vm-gates001/result.json",
+      "size": 3231,
+      "sha256": "3dce4abccb9132f052cd2232f9ed60852308e65cb1497424ffd2eb444e96735a"
+    },
+    "firmware_tests_passed": 64,
+    "page_table_decoder_tests_passed": 3,
+    "host_actual_helper": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-layout-review-root-11e/public-validation01/report.json",
+      "size": 7801,
+      "sha256": "7a5bb083c2a75b1b6ed185fb823316b348171933879991e29382b28303f44f65"
+    },
+    "native_compilation_and_link_repeated_for_public_runner": false,
+    "public_integration_initial_receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/vm-public-gates001/result.json",
+      "size": 1222,
+      "sha256": "e14f333fa3221856e6373964414c839a2d482b5af61af22afd03a74349078e31"
+    },
+    "public_integration_final_receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/vm-public-gates002/result.json",
+      "size": 12277,
+      "sha256": "96d59afc725919df380c93749c5e3767773ceb5a894699af00fd8e95071b55dd"
+    },
+    "public_source_entries_verified": 248,
+    "native_output_path_tests_passed": 3,
+    "actual_cli_forbidden_output_rejections": 4,
+    "initial_missing_c_fixture_manifest_entry_corrected": true
+  },
+  "independent_reviews": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/fileset-prelink-finalize-independent-review.md",
+      "size": 9254,
+      "sha256": "45a54ff5eef36e7eb78581f32e244b38c9f5e5f7208abcdcd423e2517e810882"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/fileset-prelink-finalize-independent-review.json",
+      "size": 6167,
+      "sha256": "b9b7a1bb5b812b959fbdc1067f1cf14b581c8566b75f41611a3d90fd697f06c5"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/fileset-prelink-rounding-addendum.md",
+      "size": 2786,
+      "sha256": "cb53ec0d9ddf8db06d35d431ac31a2bdf9e2177970690520a7e057ce2901c6d1"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/boot031-032-dynamic-fault-review.md",
+      "size": 3074,
+      "sha256": "9a0b8ae2e99fa3fdfd7c4aba313e2f69b3e6e7f5e7d6d6e9ce4b4f38de3ee202"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/boot031-032-dynamic-fault-review.json",
+      "size": 15262,
+      "sha256": "38203f190ec7bd90867d12cafa6d73ccb1cc7b9b136d90c20085164ae54f4ecc"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/boot033-amfi-matching-review.md",
+      "size": 4734,
+      "sha256": "a8e5fbf2320b364354b671aa0bedf9dc1f5039ea2f348b4f721d93283ba61c02"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-vm-review-ufs-11e/boot033-amfi-matching-review.json",
+      "size": 8760,
+      "sha256": "0ecb62ac03c5563148c50b82a63ec051df8c03781599f1a24108260434e15358"
+    }
+  ]
+}

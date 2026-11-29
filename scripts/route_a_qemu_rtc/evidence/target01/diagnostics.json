@@ -1,0 +1,27 @@
+{
+  "raw_log_sha256": "4a5fa217a535ae4b462ee221679ef992935c9c721bc68438e2d2b53a5d137c3c",
+  "raw_log_bytes": 80654,
+  "raw_log_remote_path": "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/compile001/compile.stderr",
+  "warning_count": 102,
+  "diagnostics": [
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:14:10: warning: multiple candidates for header 'IOKit/IOService.h' found; directory '/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit' chosen, ignoring others including '/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/EXPORT_HDRS/iokit' [-Wshadow-header]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:95:13: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:95:40: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:107:28: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:126:35: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:128:37: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:129:35: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:197:26: error: use of undeclared identifier 'ml_io_map_unmappable'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:204:13: error: use of undeclared identifier 'ml_io_unmap'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:209:9: error: use of undeclared identifier 'ml_io_unmap'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:221:9: error: use of undeclared identifier 'ml_io_unmap'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:227:9: error: use of undeclared identifier 'ml_io_unmap'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:233:9: error: use of undeclared identifier 'ml_io_unmap'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:254:30: error: use of undeclared identifier 'kIOSynchronous'",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:159:1: warning: no previous prototype for function 'RouteAQemuRTCInitialize' [-Wmissing-prototypes]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:263:1: warning: no previous prototype for function 'RouteAQemuRTCGetUTC' [-Wmissing-prototypes]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:280:1: warning: no previous prototype for function 'RouteAQemuRTCSetUTC' [-Wmissing-prototypes]"
+  ],
+  "diagnostic_levels_reduced": false,
+  "raw_log_preserved": true
+}

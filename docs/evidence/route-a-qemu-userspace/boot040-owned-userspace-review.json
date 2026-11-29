@@ -1,0 +1,161 @@
+{
+  "schema": "route-a-boot040-owned-userspace-root-review-v1",
+  "result": "qualified-owned-userspace",
+  "inputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot040/progress.json",
+      "size": 633663,
+      "sha256": "3e9cb1e63a0c6a3705d7e30fed13e6ac5e440c7360d3b14f4a1583e35deba68a"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot040/report.json",
+      "size": 3751252,
+      "sha256": "38af2bc2539f08dcf060cff2f4fd77fd104a7da00a5915b2ac5a5061bff3c2cb"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot040/serial.log",
+      "size": 9206,
+      "sha256": "3a54dd16dc080dfbe0c25934d0b39bce295fbe899e0f94dd0ca2dff4d5b787ab"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+      "size": 33161,
+      "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+    }
+  ],
+  "calls": [
+    {
+      "entry_event": 48,
+      "el0_return_event": 51,
+      "syscall": 5,
+      "error": 0,
+      "return_x0": 0,
+      "carry": false,
+      "user_pc": "0x100e7802c",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "path": "/dev/console",
+      "flags": 2,
+      "mode": 0
+    },
+    {
+      "entry_event": 52,
+      "el0_return_event": 55,
+      "syscall": 20,
+      "error": 0,
+      "return_x0": 1,
+      "carry": false,
+      "user_pc": "0x100e7804c",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true
+    },
+    {
+      "entry_event": 56,
+      "el0_return_event": 59,
+      "syscall": 4,
+      "error": 0,
+      "return_x0": 30,
+      "carry": false,
+      "user_pc": "0x100e78160",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "fd": 0,
+      "written_bytes": 30,
+      "buffer_snapshot": "ROUTE_A_OWN_INIT_EL0 getpid=0x",
+      "buffer_observed_at": "actual EL0 return, not syscall entry"
+    },
+    {
+      "entry_event": 60,
+      "el0_return_event": 63,
+      "syscall": 4,
+      "error": 0,
+      "return_x0": 17,
+      "carry": false,
+      "user_pc": "0x100e78160",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "fd": 0,
+      "written_bytes": 17,
+      "buffer_snapshot": "0000000000000001\n",
+      "buffer_observed_at": "actual EL0 return, not syscall entry"
+    },
+    {
+      "entry_event": 64,
+      "el0_return_event": 67,
+      "syscall": 93,
+      "error": 0,
+      "return_x0": 0,
+      "carry": false,
+      "user_pc": "0x100e780ac",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "post_return_timeval": "05000000000000000000000000000000",
+      "original_timeout_directly_read": false
+    },
+    {
+      "entry_event": 68,
+      "el0_return_event": 71,
+      "syscall": 20,
+      "error": 0,
+      "return_x0": 1,
+      "carry": false,
+      "user_pc": "0x100e780b8",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true
+    },
+    {
+      "entry_event": 72,
+      "el0_return_event": 75,
+      "syscall": 4,
+      "error": 0,
+      "return_x0": 36,
+      "carry": false,
+      "user_pc": "0x100e78160",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "fd": 0,
+      "written_bytes": 36,
+      "buffer_snapshot": "ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x",
+      "buffer_observed_at": "actual EL0 return, not syscall entry"
+    },
+    {
+      "entry_event": 76,
+      "el0_return_event": 79,
+      "syscall": 4,
+      "error": 0,
+      "return_x0": 17,
+      "carry": false,
+      "user_pc": "0x100e78160",
+      "full_owned_code_verified": true,
+      "helper_and_user_contexts_verified": true,
+      "fd": 0,
+      "written_bytes": 17,
+      "buffer_snapshot": "0000000000000001\n",
+      "buffer_observed_at": "actual EL0 return, not syscall entry"
+    }
+  ],
+  "code_bytes": 472,
+  "user_code_base": "0x100e78000",
+  "actual_uart_lines": [
+    "ROUTE_A_OWN_INIT_EL0 getpid=0x0000000000000001",
+    "ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x0000000000000001"
+  ],
+  "heartbeat_count": 1,
+  "uart_line_ending_normalization": "exact observed LF to CR CR LF",
+  "prior_review_failure": "First review rejected actual CR CR LF because it expected CRLF; preserved driver and failure receipt, with no guest or evidence changes",
+  "timer_interrupts": 378,
+  "full_apple_userspace_claimed": false,
+  "tb371fc_hardware_qualified": false,
+  "long_duration_stability_qualified": false,
+  "another_guest_executed": false,
+  "original_runner": {
+    "status": "failed",
+    "error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "userland_execution_observed": false,
+    "qemu_stop_reason": "debugger-snapshot-incomplete",
+    "termination": "SIGTERM",
+    "reaped": true,
+    "exit_code": 0
+  },
+  "qualification": "Eight independently decoded real EL0 returns, complete owned code, console FD 0, PID 1 before and after one successful select, and actual UART startup plus one heartbeat. The generic diagnostic runner remains failed/incomplete and is not relabeled. The second select is pending at the bounded stop. Its original timeout is not directly read."
+}

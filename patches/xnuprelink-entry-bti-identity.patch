@@ -1,0 +1,57 @@
+--- a/fileset_shape.py
++++ b/fileset_shape.py
+@@ -9,7 +9,11 @@
+ 
+ def checked_shape(code, pc):
+     words = list(struct.unpack('<' + 'I' * (len(code) // 4), code))
+-    removed = set()
++    # A compiler may emit a call-capable BTI at a function entry even when
++    # another build uses only the same body. Normalize this marker for identity
++    # comparison; never change either image. Internal branches into that entry
++    # still trigger the non-disposable-target fallback below.
++    removed = {0} if words and words[0] in (0xd503245f, 0xd50324df) else set()
+     for i in range(len(words)):
+         # mov x17,x16; xpac[di] x17; cmp x16,x17; b.eq +8;
+         # brk #0xc47[02]. Only accept the complete compiler sequence.
+--- a/test_fileset_shape.py
++++ b/test_fileset_shape.py
+@@ -41,3 +41,39 @@
+ 
+ if __name__ == '__main__':
+     unittest.main()
++
++
++class EntryBtiIdentityTests(unittest.TestCase):
++    def packed(self, words):
++        return struct.pack('<' + 'I' * len(words), *words)
++
++    def test_call_capable_entry_bti_is_normalized_only_for_analysis(self):
++        body = [0xd2800001, 0x52800002, 0xd65f03c0]
++        for marker in (0xd503245f, 0xd50324df):
++            raw = self.packed([marker, *body])
++            before = bytes(raw)
++            normalized, positions, _, _ = checked_shape(raw, 0x1000)
++            self.assertEqual(normalized, checked_shape(self.packed(body), 0x2000)[0])
++            self.assertEqual(positions, {4: 0, 8: 4, 12: 8})
++            self.assertEqual(raw, before)
++
++    def test_internal_target_entering_bti_keeps_complete_original_shape(self):
++        raw = self.packed([0xd503245f, 0x17ffffff])
++        shape, positions, _, _ = checked_shape(raw, 0x1000)
++        self.assertEqual(shape[0], 0xd503245f)
++        self.assertEqual(positions, {0: 0, 4: 4})
++
++    def test_internal_and_jump_only_bti_are_not_erased(self):
++        for words in ([0xd503201f, 0xd503245f, 0xd65f03c0],
++                      [0xd503249f, 0xd65f03c0]):
++            shape, positions, _, _ = checked_shape(self.packed(words), 0x1000)
++            self.assertEqual(len(shape), len(words))
++            self.assertEqual(positions, {i * 4: i * 4 for i in range(len(words))})
++
++    def test_body_branch_geometry_is_preserved(self):
++        # The conditional branch skips the MOV and reaches RET on both sides.
++        body = [0xb4000040, 0xd2800020, 0xd65f03c0]
++        with_entry = checked_shape(self.packed([0xd503245f, *body]), 0x1000)[0]
++        self.assertEqual(with_entry, checked_shape(self.packed(body), 0x2000)[0])
++        altered = [0xb4000020, *body[1:]]
++        self.assertNotEqual(with_entry, checked_shape(self.packed(altered), 0x2000)[0])

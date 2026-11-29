@@ -1,0 +1,34 @@
+{
+  "release": "v10.0.13",
+  "tag_object": "1316ebc0a7df407e8f5b91251b9ee2d9498187f9",
+  "commit": "98f88efe8f07067667b8d9b1a5ce9551d34036c1",
+  "sources": [
+    {
+      "repository": "qemu/qemu",
+      "ref": "v10.0.13",
+      "path": "hw/rtc/pl031.c",
+      "git_blob_sha": "ed439bd3ada319c732e283a793ebcde427d01efd",
+      "url": "https://github.com/qemu/qemu/blob/v10.0.13/hw/rtc/pl031.c",
+      "bytes": 9921,
+      "sha256": "a0fc22732c84c54c8ca9692c1afb3b289333ebc68a13895d3206b02d3735d2e2",
+      "commit": "98f88efe8f07067667b8d9b1a5ce9551d34036c1",
+      "commit_url": "https://github.com/qemu/qemu/blob/98f88efe8f07067667b8d9b1a5ce9551d34036c1/hw/rtc/pl031.c"
+    },
+    {
+      "repository": "qemu/qemu",
+      "ref": "v10.0.13",
+      "path": "hw/arm/virt.c",
+      "git_blob_sha": "0e78616aac321bb395034e6fc61168c3d892a097",
+      "url": "https://github.com/qemu/qemu/blob/v10.0.13/hw/arm/virt.c",
+      "bytes": 136308,
+      "sha256": "25ba8b095c0999cc1e2e9b89e9e75e990c8aa74da2a54c48914f30befdc0e67c",
+      "commit": "98f88efe8f07067667b8d9b1a5ce9551d34036c1",
+      "commit_url": "https://github.com/qemu/qemu/blob/98f88efe8f07067667b8d9b1a5ce9551d34036c1/hw/arm/virt.c"
+    }
+  ],
+  "actual_boot033_binary": {
+    "version": "10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "sha256": "2e7fe3008a900980493a85e606036793fd162153edac0228477579988c53e1f5"
+  },
+  "limitation": "upstream release source contract; no claim of Debian binary reproducibility or new guest MMIO observation"
+}

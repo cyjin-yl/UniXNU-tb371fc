@@ -1,0 +1,215 @@
+{
+  "kernel": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/kernelcache.plain.macho",
+    "size": 95010816,
+    "sha256": "901a438b5fa781a3ceb47d4532592a672f95816a15d00a0d4b072a6b9a695235"
+  },
+  "native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-pan001/kernel.fileset-input.macho",
+    "size": 22861040,
+    "sha256": "36f715e0a3984bf4bea547787208adcafedbf3c7d12435bd3925490714759a77"
+  },
+  "loader": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/ordinary-loader/kernel.load.bin",
+    "size": 95010816,
+    "sha256": "bd16c7740de0fc6a6836ef307b214a278d902e8970b3a31cf9e70a2880f3b2ba"
+  },
+  "input_pins": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot040-input-pins.json",
+    "size": 802,
+    "sha256": "deebd877192f28f662840b0c40f15b8bfa05d9cc3e4c25157116b366b57a6e47"
+  },
+  "mapping_stats": {
+    "functions_original": 21792,
+    "functions_native": 28769,
+    "functions_matched": 15498,
+    "functions_by_method": {
+      "reviewed": 176,
+      "reference-symbol": 3046,
+      "reference-vtable": 1122,
+      "reference-order": 10234,
+      "string": 667,
+      "pac-checked-shape": 11,
+      "calls": 224,
+      "call-sites": 13,
+      "data-users": 5
+    },
+    "data_matched": 427,
+    "data_by_method": {
+      "reviewed": 33,
+      "reference-data": 235,
+      "refs": 159
+    },
+    "conflicts": {
+      "reference-identity-conflict": 1,
+      "double-bind": 52
+    },
+    "kext_targets": 3046,
+    "kext_targets_named": 2886,
+    "data_votes_split": 0
+  },
+  "strict_missing": {},
+  "mapping_complete": true,
+  "mountroot": {
+    "va": "0xfffffff00ab3cd08",
+    "size": 176,
+    "sha256": "5411bd11c162ff076a2ac1c7ebda0e21ac051faa96444cb90948f8c30be2e726",
+    "old_026_bytes_equal": true
+  },
+  "functions": {
+    "_copyin": {
+      "va": "0xfffffff00aedb428",
+      "size": 336,
+      "sha256": "3adb20bbf2b773dcb75bc4481d5f1415cf38dfe94b6e43b408cef6ac035b6ee7",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00aedb4e0",
+          "bytes": "7f4238d5",
+          "mnemonic": "mrs",
+          "operands": "xzr, pan"
+        },
+        {
+          "address": "0xfffffff00aedb4f0",
+          "bytes": "9f4000d5",
+          "mnemonic": "msr",
+          "operands": "pan, #0"
+        },
+        {
+          "address": "0xfffffff00aedb4f8",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        },
+        {
+          "address": "0xfffffff00aedb564",
+          "bytes": "684238d5",
+          "mnemonic": "mrs",
+          "operands": "x8, pan"
+        }
+      ]
+    },
+    "_copyout": {
+      "va": "0xfffffff00aedbc24",
+      "size": 336,
+      "sha256": "98a5c64ce2a9c19c768caa98b9cc734548fed9c3c14cf21760232373eaec0c92",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00aedbcdc",
+          "bytes": "7f4238d5",
+          "mnemonic": "mrs",
+          "operands": "xzr, pan"
+        },
+        {
+          "address": "0xfffffff00aedbce8",
+          "bytes": "9f4000d5",
+          "mnemonic": "msr",
+          "operands": "pan, #0"
+        },
+        {
+          "address": "0xfffffff00aedbcf0",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        },
+        {
+          "address": "0xfffffff00aedbd60",
+          "bytes": "684238d5",
+          "mnemonic": "mrs",
+          "operands": "x8, pan"
+        }
+      ]
+    },
+    "_copyinstr": {
+      "va": "0xfffffff00aedbad0",
+      "size": 340,
+      "sha256": "1918a4bdf411c47009b5838bb001605c71e02ce7342700b88e20734890314af4",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00aedbb94",
+          "bytes": "7f4238d5",
+          "mnemonic": "mrs",
+          "operands": "xzr, pan"
+        },
+        {
+          "address": "0xfffffff00aedbba4",
+          "bytes": "9f4000d5",
+          "mnemonic": "msr",
+          "operands": "pan, #0"
+        },
+        {
+          "address": "0xfffffff00aedbbac",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        },
+        {
+          "address": "0xfffffff00aedbc10",
+          "bytes": "684238d5",
+          "mnemonic": "mrs",
+          "operands": "x8, pan"
+        }
+      ]
+    },
+    "_arm_init": {
+      "va": "0xfffffff00b527364",
+      "size": 2992,
+      "sha256": "242dd2377b44ef031ccedf5d6081200ac81e42bc92713bdd205cea18ef427807",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00b527b70",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        }
+      ]
+    },
+    "_arm_init_cpu": {
+      "va": "0xfffffff00aedfb30",
+      "size": 360,
+      "sha256": "e84e9223d4f7b75f6ecbc1a83e9063b8465d18ba6ecbf600ecf59573f7f1a2fe",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00aedfb48",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        }
+      ]
+    },
+    "_arm_init_idle_cpu": {
+      "va": "0xfffffff00aedfc98",
+      "size": 80,
+      "sha256": "aa975fbc41abff69d5a96635caa0b6425da7220156785dc794c5b64f8c5b65c1",
+      "pan_instructions": [
+        {
+          "address": "0xfffffff00aedfca8",
+          "bytes": "9f4100d5",
+          "mnemonic": "msr",
+          "operands": "pan, #1"
+        }
+      ]
+    }
+  },
+  "receipts": {
+    "native-pan001/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-pan001/report.json",
+      "size": 97424,
+      "sha256": "85b402c627bbe8c5b266c1474dce0e28f826091ecb23f9f9cf6794c45f5cf8d1"
+    },
+    "attempt028/result.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/result.json",
+      "size": 25873,
+      "sha256": "7142655bb4131cf33195f6c17c9db097985f420aef769c298064ee8892d9d9b9"
+    },
+    "attempt028/emission.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/emission.json",
+      "size": 19290,
+      "sha256": "818d6f3b8357ac3cbd9e0f79d7705fb838ed056cd6ca85c0dadf2369752f99e0"
+    },
+    "attempt028/ordinary-loader/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/ordinary-loader/report.json",
+      "size": 22477,
+      "sha256": "30e7567dc8c8e249de1e3a263b95147f851f6a02e8a28ecdaac45d30ba7bc728"
+    }
+  }
+}

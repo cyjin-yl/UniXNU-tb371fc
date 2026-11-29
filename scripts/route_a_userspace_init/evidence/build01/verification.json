@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "entry": "0x100004000",
+  "sealed_code_pages": 8,
+  "cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+  "code_directory_sha256": "57862b7cc10d1678da38a5c3ae438999b036488c76e706669e1a124a0c9fe4cf",
+  "file_sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+  "cms_present": false,
+  "platform_claim": false,
+  "amfi_trust_verified": false,
+  "guest_executed": false,
+  "negative_integrity_checks": [
+    {
+      "case": "header",
+      "rejected": true,
+      "reason": "command inventory"
+    },
+    {
+      "case": "code",
+      "rejected": true,
+      "reason": "code-page hash mismatch at page 4"
+    },
+    {
+      "case": "padding",
+      "rejected": true,
+      "reason": "code-page hash mismatch at page 1"
+    },
+    {
+      "case": "signature-hash",
+      "rejected": true,
+      "reason": "code-page hash mismatch at page 7"
+    }
+  ]
+}

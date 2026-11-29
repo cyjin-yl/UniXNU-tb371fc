@@ -1,0 +1,122 @@
+{
+  "schema": "route-a-retained-startup-clean-source-ci-v1",
+  "scope": "public source preparation and exact unchanged once-body host tests; no new kernel execution",
+  "original_failure": {
+    "commit": "663fb80a313ac38be2da7c8928f1a9705655a319",
+    "run_url": "https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/46226760916",
+    "tests": 804,
+    "errors": 1,
+    "cause": "new once-body test incorrectly requested prng_random.c inside the established four-file pager fixture"
+  },
+  "source_preparation": {
+    "schema": "route-a-retained-startup-test-source-v1",
+    "status": "prepared",
+    "source_record_sha256": "b549ccb09b929abe4af9f17a2d5833429543a7659f55c96c05285abc1dd39cfc",
+    "downloads": [
+      {
+        "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/osfmk/prng/prng_random.c",
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-source001/prng_random.original.c",
+        "size": 15271,
+        "sha256": "584dc0e00b65096c426697b66c029fb0aefe1769e78905d0eafefeb8203a7153"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/UniXNU/UniXNU/8542980d02b4d2cc5c32ee3542de1760b2562aac/patches/xnu-12377/source-corecrypto14-bootstrap.patch",
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-source001/source-corecrypto14-bootstrap.patch",
+        "size": 5107,
+        "sha256": "7f678a620312094e5a31fb98659a01ba0e6e6318658e329feb16e4e006f614dd"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/UniXNU/UniXNU/8542980d02b4d2cc5c32ee3542de1760b2562aac/LICENSE",
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-source001/UPSTREAM-LICENSE",
+        "size": 2673,
+        "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
+      }
+    ],
+    "kernel_compiled": false,
+    "kernel_executed": false,
+    "source": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-source001/prng_random.c",
+      "size": 19976,
+      "sha256": "cc677a1bd2effd70dd55af8d907bfbd37594f0a9a1679e4a55875fec705d9a5f"
+    },
+    "original_source_prefix_preserved": true,
+    "patch_applied_with_exact_end_of_file_context": true
+  },
+  "verification": {
+    "retained_startup_tests": {
+      "run": 5,
+      "passed": 5,
+      "skipped": 0,
+      "real_once_cases": [
+        "success reused once",
+        "cached original failure 37",
+        "null module panic",
+        "wrong module panic",
+        "recursive initialization panic"
+      ]
+    },
+    "existing_corecrypto_tests": {
+      "run": 39,
+      "passed": 39,
+      "skipped": 0
+    },
+    "pager_fixture": "intentionally absent in this isolated retained-source validation",
+    "source_license_files": 247,
+    "catalog_areas": 13,
+    "logs": [
+      {
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_route_a_retained_startup.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "log": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-fix-1.txt",
+        "sha256": "ed4e6ce9c6d81fd05a471bb5506155dec40b9e64c6651e94b8bd7594ee51f194"
+      },
+      {
+        "argv": [
+          "python3",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_route_a_corecrypto.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "log": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-fix-2.txt",
+        "sha256": "1946af437d1f9294d949a34f92d2a67e86f929b60a1d67e2f633b7c2f8b2d895"
+      },
+      {
+        "argv": [
+          "python3",
+          "scripts/check_repository.py"
+        ],
+        "exit_code": 0,
+        "log": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-fix-3.txt",
+        "sha256": "dcad8e4fd751884fe9b6bc067d150ecb16c5903c7092338d1234abd3fbd74c16"
+      },
+      {
+        "argv": [
+          "python3",
+          "scripts/check_catalog.py"
+        ],
+        "exit_code": 0,
+        "log": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/retained-ci-fix-4.txt",
+        "sha256": "445b1bde592a330bd9bcc11319378d882f822d0fbfad74a879eb999b5a0822c3"
+      }
+    ]
+  },
+  "kernel_compiled": false,
+  "kernel_executed": false,
+  "userspace_verified": false
+}

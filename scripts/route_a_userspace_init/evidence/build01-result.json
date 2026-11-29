@@ -1,0 +1,228 @@
+{
+  "schema": "owner-static-arm64-init-build-v1",
+  "started": 1795931875.4982848,
+  "owner": "/root/linux_userspace",
+  "pid": 76001,
+  "passed": true,
+  "guest_executed": false,
+  "amfi_trust_verified": false,
+  "commands": [
+    {
+      "name": "clang-version",
+      "argv": [
+        "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+        "--version"
+      ],
+      "started": 1795931876.453189,
+      "finished": 1795931876.8827207,
+      "returncode": 0,
+      "stdout_sha256": "1f8c7c66a905f067797698496e36c1074acc2ddd0c1da963131e1a3a70eda8ae",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "assemble",
+      "argv": [
+        "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+        "--target=arm64-apple-ios27.0",
+        "-mcpu=generic",
+        "-c",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/route_a_init.S",
+        "-o",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/init.o"
+      ],
+      "started": 1795931876.9073114,
+      "finished": 1795931877.0868726,
+      "returncode": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "object",
+      "argv": [
+        "/usr/bin/llvm-objdump",
+        "--macho",
+        "--private-headers",
+        "--reloc",
+        "--syms",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/init.o"
+      ],
+      "started": 1795931877.0871756,
+      "finished": 1795931882.4337122,
+      "returncode": 0,
+      "stdout_sha256": "a7a727c2abc17a621cdb081597ba5fe1d022f29f97600193b06c0ea19125fb90",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "build-macho",
+      "argv": [
+        "/usr/bin/python3",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build_static_macho.py",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/init.o",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd"
+      ],
+      "started": 1795931882.4544697,
+      "finished": 1795931883.6014142,
+      "returncode": 0,
+      "stdout_sha256": "e0e891f629326a5740f2bb26de09d60e03ab57eaf008138d81ae4c5e194644c9",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "verify",
+      "argv": [
+        "/usr/bin/python3",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/verify_static_macho.py",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+        "--output",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/verification.json"
+      ],
+      "started": 1795931883.6017487,
+      "finished": 1795931883.656931,
+      "returncode": 0,
+      "stdout_sha256": "58568c87209eeb5c9a710e031e60fd342ab77627abfae67268ca699f6760698d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "macho-headers",
+      "argv": [
+        "/usr/bin/llvm-objdump",
+        "--macho",
+        "--private-headers",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd"
+      ],
+      "started": 1795931883.6571913,
+      "finished": 1795931884.5961933,
+      "returncode": 0,
+      "stdout_sha256": "46886c5e7bae58e415afc09c4a6889804b2eb9e95dcf8d2582db80de2aac28df",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "macho-disassembly",
+      "argv": [
+        "/usr/bin/llvm-objdump",
+        "--macho",
+        "--disassemble",
+        "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd"
+      ],
+      "started": 1795931884.596437,
+      "finished": 1795931884.7123148,
+      "returncode": 0,
+      "stdout_sha256": "e3f0e00bf73dcbd137aa67f466e8661039d81793c0e3e5843816030f8f5cf1ae",
+      "stderr_sha256": "f27eb33811826d7bd7b0ff4bb0dab257e43b0069c98e6b012fee069e8baad6bd"
+    }
+  ],
+  "source_sha256": {
+    "verify_static_macho.py": "7eb8de3c2fae553bf64852ba8b4753667770bff8b7d9e5d3e6576c68a69efcba",
+    "route_a_init.S": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938",
+    "run_build.py": "0b8a17f1be28f88b5572b0324ea23baf102e4be67a9e0f4c94b3432acc5002c6",
+    "build_static_macho.py": "2d57bcf5be0870b3d3e73fa06c57cab49172d08abc639e51102e51abd152639e"
+  },
+  "tools": {
+    "clang_sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+    "llvm_objdump_sha256": "c904a20cf0caeb812b542b69488e5c79738951a92ca99098fbb8941505eb789d",
+    "host_codesign_shim_sha256": "c5af99f85a28e60d50d53ea030d5bf8b85b3f02dedbe8fdb67ec6c68d9a25c5f",
+    "host_codesign_shim_used": false
+  },
+  "ordinary_isa_audit": {
+    "decoded_instructions": 118,
+    "forbidden_instructions": [],
+    "darwin_svc_sites": [
+      {
+        "address": "0x100004028",
+        "operand": "#0x80"
+      },
+      {
+        "address": "0x100004048",
+        "operand": "#0x80"
+      },
+      {
+        "address": "0x1000040a8",
+        "operand": "#0x80"
+      },
+      {
+        "address": "0x1000040b4",
+        "operand": "#0x80"
+      },
+      {
+        "address": "0x100004138",
+        "operand": "#0x80"
+      },
+      {
+        "address": "0x10000415c",
+        "operand": "#0x80"
+      }
+    ]
+  },
+  "artifact": {
+    "format": "ordinary ARM64 static MH_EXECUTE / LC_UNIXTHREAD",
+    "entry": "0x100004000",
+    "code_bytes": 472,
+    "payload_bytes": 653,
+    "text_segment_bytes": 32768,
+    "signature": "ad-hoc SHA-256 CodeDirectory v0x20400; no CMS identity",
+    "code_directory_sha256": "57862b7cc10d1678da38a5c3ae438999b036488c76e706669e1a124a0c9fe4cf",
+    "cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+    "platform": 0,
+    "entitlements": [],
+    "trust_cache_created": false,
+    "amfi_acceptance_verified": false,
+    "guest_executed": false,
+    "object_sha256": "b1ae958736c88eccd9321b2dcb80f42327018936c465abdfff443b78afe03f99",
+    "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+    "bytes": 33161
+  },
+  "verification": {
+    "passed": true,
+    "entry": "0x100004000",
+    "sealed_code_pages": 8,
+    "cdhash": "57862b7cc10d1678da38a5c3ae438999b036488c",
+    "code_directory_sha256": "57862b7cc10d1678da38a5c3ae438999b036488c76e706669e1a124a0c9fe4cf",
+    "file_sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+    "cms_present": false,
+    "platform_claim": false,
+    "amfi_trust_verified": false,
+    "guest_executed": false,
+    "negative_integrity_checks": [
+      {
+        "case": "header",
+        "rejected": true,
+        "reason": "command inventory"
+      },
+      {
+        "case": "code",
+        "rejected": true,
+        "reason": "code-page hash mismatch at page 4"
+      },
+      {
+        "case": "padding",
+        "rejected": true,
+        "reason": "code-page hash mismatch at page 1"
+      },
+      {
+        "case": "signature-hash",
+        "rejected": true,
+        "reason": "code-page hash mismatch at page 7"
+      }
+    ]
+  },
+  "output_sha256": {
+    "verify.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "launchd": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+    "macho-disassembly.stdout": "e3f0e00bf73dcbd137aa67f466e8661039d81793c0e3e5843816030f8f5cf1ae",
+    "macho-headers.stdout": "46886c5e7bae58e415afc09c4a6889804b2eb9e95dcf8d2582db80de2aac28df",
+    "assemble.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build-macho.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "launchd.json": "e0e891f629326a5740f2bb26de09d60e03ab57eaf008138d81ae4c5e194644c9",
+    "object.stdout": "a7a727c2abc17a621cdb081597ba5fe1d022f29f97600193b06c0ea19125fb90",
+    "clang-version.stdout": "1f8c7c66a905f067797698496e36c1074acc2ddd0c1da963131e1a3a70eda8ae",
+    "macho-disassembly.stderr": "f27eb33811826d7bd7b0ff4bb0dab257e43b0069c98e6b012fee069e8baad6bd",
+    "verification.json": "58568c87209eeb5c9a710e031e60fd342ab77627abfae67268ca699f6760698d",
+    "verify.stdout": "58568c87209eeb5c9a710e031e60fd342ab77627abfae67268ca699f6760698d",
+    "build-macho.stdout": "e0e891f629326a5740f2bb26de09d60e03ab57eaf008138d81ae4c5e194644c9",
+    "clang-version.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "object.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "macho-headers.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "assemble.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "init.o": "b1ae958736c88eccd9321b2dcb80f42327018936c465abdfff443b78afe03f99"
+  },
+  "finished": 1795931887.2524147
+}

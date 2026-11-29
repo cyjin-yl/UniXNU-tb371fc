@@ -1,0 +1,219 @@
+{
+  "schema": "route-a-rtc-target-header-evidence-v1",
+  "compile001_report_sha256": "3d333164e99791bbc139c6309c4a148b2f5521e3871178cc44162821c5d7666e",
+  "headers": [
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/EXPORT_HDRS/osfmk/arm/machine_routines.h",
+      "bytes": 54587,
+      "sha256": "6809e5bea8edbee9ca42f44732242fd1973cf77d4dc672a8ecb0b37c55c07600",
+      "excerpt": [
+        {
+          "line": 589,
+          "text": "boolean_t ml_validate_nofault("
+        },
+        {
+          "line": 590,
+          "text": "\tvm_offset_t virtsrc, vm_size_t size);"
+        },
+        {
+          "line": 591,
+          "text": "#endif /* XNU_KERNEL_PRIVATE */"
+        },
+        {
+          "line": 592,
+          "text": "#if     defined(PEXPERT_KERNEL_PRIVATE) || defined(MACH_KERNEL_PRIVATE)"
+        },
+        {
+          "line": 593,
+          "text": "/* IO memory map services */"
+        },
+        {
+          "line": 594,
+          "text": ""
+        },
+        {
+          "line": 595,
+          "text": "extern vm_offset_t io_map("
+        },
+        {
+          "line": 596,
+          "text": "\tvm_map_offset_t         phys_addr,"
+        },
+        {
+          "line": 597,
+          "text": "\tvm_size_t               size,"
+        },
+        {
+          "line": 598,
+          "text": "\tunsigned int            flags,"
+        },
+        {
+          "line": 599,
+          "text": "\tvm_prot_t               prot,"
+        },
+        {
+          "line": 600,
+          "text": "\tbool                    unmappable);"
+        },
+        {
+          "line": 601,
+          "text": ""
+        },
+        {
+          "line": 602,
+          "text": "/* Map memory map IO space */"
+        },
+        {
+          "line": 603,
+          "text": "vm_offset_t ml_io_map("
+        },
+        {
+          "line": 604,
+          "text": "\tvm_offset_t phys_addr,"
+        },
+        {
+          "line": 605,
+          "text": "\tvm_size_t size);"
+        },
+        {
+          "line": 606,
+          "text": ""
+        },
+        {
+          "line": 607,
+          "text": "vm_offset_t ml_io_map_wcomb("
+        },
+        {
+          "line": 608,
+          "text": "\tvm_offset_t phys_addr,"
+        },
+        {
+          "line": 609,
+          "text": "\tvm_size_t size);"
+        },
+        {
+          "line": 610,
+          "text": ""
+        },
+        {
+          "line": 611,
+          "text": "vm_offset_t ml_io_map_unmappable("
+        },
+        {
+          "line": 612,
+          "text": "\tvm_offset_t phys_addr,"
+        },
+        {
+          "line": 613,
+          "text": "\tvm_size_t size,"
+        },
+        {
+          "line": 614,
+          "text": "\tuint32_t flags);"
+        },
+        {
+          "line": 615,
+          "text": ""
+        },
+        {
+          "line": 616,
+          "text": "vm_offset_t ml_io_map_with_prot("
+        },
+        {
+          "line": 617,
+          "text": "\tvm_offset_t phys_addr,"
+        },
+        {
+          "line": 618,
+          "text": "\tvm_size_t size,"
+        },
+        {
+          "line": 619,
+          "text": "\tvm_prot_t prot);"
+        },
+        {
+          "line": 620,
+          "text": ""
+        },
+        {
+          "line": 621,
+          "text": "void ml_io_unmap("
+        },
+        {
+          "line": 622,
+          "text": "\tvm_offset_t addr,"
+        },
+        {
+          "line": 623,
+          "text": "\tvm_size_t sz);"
+        }
+      ]
+    },
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit/IOService.h",
+      "bytes": 165095,
+      "sha256": "620eec0e4e4cb7cb077c4f4d78770a0ca409dd8efcd8cbc2fa2dafc40014f71c",
+      "excerpt": [
+        {
+          "line": 96,
+          "text": "\t// options for terminate()"
+        },
+        {
+          "line": 97,
+          "text": "\tkIOServiceRequired      = 0x00000001,"
+        },
+        {
+          "line": 98,
+          "text": "\tkIOServiceTerminate     = 0x00000004,"
+        },
+        {
+          "line": 99,
+          "text": "\tkIOServiceTerminateWithRematch = 0x00000010,"
+        },
+        {
+          "line": 100,
+          "text": "\tkIOServiceTerminateWithRematchCurrentDext = 0x00000020,"
+        },
+        {
+          "line": 101,
+          "text": ""
+        },
+        {
+          "line": 102,
+          "text": "\t// options for registerService() & terminate()"
+        },
+        {
+          "line": 103,
+          "text": "\tkIOServiceSynchronous   = 0x00000002,"
+        },
+        {
+          "line": 104,
+          "text": "\t// options for registerService()"
+        },
+        {
+          "line": 105,
+          "text": "\tkIOServiceAsynchronous  = 0x00000008,"
+        },
+        {
+          "line": 106,
+          "text": "\tkIOServiceDextRequirePowerForMatching = 0x00000010,"
+        },
+        {
+          "line": 107,
+          "text": "};"
+        },
+        {
+          "line": 108,
+          "text": ""
+        },
+        {
+          "line": 109,
+          "text": "// options for open()"
+        }
+      ]
+    }
+  ],
+  "correction": "Only the new platform backend TU gets PEXPERT_KERNEL_PRIVATE=1 so the actual exported declarations are visible; registerService uses the real kIOServiceSynchronous=0x2 enum. No handwritten prototypes.",
+  "scope": "Historical compile001 to compile002 API declaration correction; compile002 still failed due to the broader private header domain.",
+  "superseded_by": "compile004 uses the IOKit descriptor/map API with no additional PEXPERT or MACH private flag. See iokit-map-contract.json."
+}

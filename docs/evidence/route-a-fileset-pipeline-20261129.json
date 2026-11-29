@@ -1,0 +1,536 @@
+{
+  "schema": "route-a-fileset-pipeline-evidence-v1",
+  "scope": "public collection emission/loading plus separately identified real kernel diagnostics",
+  "sources": [
+    {
+      "path": "scripts/build_route_a_fileset.py",
+      "size": 15014,
+      "sha256": "2848ba988ace983a30d71ff5acca6a65e34d2ee1c282e26d1ccb03be851b643b"
+    },
+    {
+      "path": "scripts/load_route_a_fileset.py",
+      "size": 7960,
+      "sha256": "490e02c9a53826a0be62eae9d1fcd7a2a2e1cdf0c914f84a3cd70b67bc782d7f"
+    },
+    {
+      "path": "scripts/probe_route_a_fileset_entry.py",
+      "size": 14370,
+      "sha256": "d56df3e84b6d0993b2999f68008b75ce9de75247a2537c509e7ee7717cc8446f"
+    },
+    {
+      "path": "scripts/route_a_fileset_image.py",
+      "size": 13700,
+      "sha256": "b79016d2029964a3b05246fabfa8305504580029eeda3c0b57c3a309edac17b8"
+    },
+    {
+      "path": "scripts/route_a_fileset_providers.py",
+      "size": 6925,
+      "sha256": "541a95f5d95fd3f4355ecbb651ee322195e5baff073ecfb9684e5fe16b6ba394"
+    },
+    {
+      "path": "scripts/probe_route_a_qemu_entry.py",
+      "size": 50024,
+      "sha256": "6744ae6d1dec243e8b9e31b44e925faffd08ca384d0dd04e2e94c112403e16c5"
+    },
+    {
+      "path": "patches/xnuprelink-route-a-reviewed-symbols.patch",
+      "size": 25102,
+      "sha256": "028488124ab5a8346b1bebc48be5ccde3f39cc915a632e6ce1810ba6f4c6d364"
+    },
+    {
+      "path": "tests/test_route_a_fileset_collection.py",
+      "size": 10590,
+      "sha256": "a65d1d0ff1bd71199475d5bc69edfd0d4f8eb342edfe8b0494e51a6fd432e40c"
+    },
+    {
+      "path": "tests/test_route_a_qemu_entry.py",
+      "size": 51550,
+      "sha256": "b1a75f0fb2692d37e9f072deb9414749b5245a8b383d5ba31e4efbad4deb7af9"
+    }
+  ],
+  "fresh_map": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt023/map.json",
+    "size": 2700802,
+    "sha256": "86ac971325c7d4d47a1a6c315b8493d87d4b6c8526003fe9732500295aa8451a",
+    "stats": {
+      "functions_original": 21792,
+      "functions_native": 28759,
+      "functions_matched": 15499,
+      "functions_by_method": {
+        "reviewed": 176,
+        "reference-symbol": 3046,
+        "reference-vtable": 1122,
+        "reference-order": 10234,
+        "string": 668,
+        "pac-checked-shape": 11,
+        "calls": 224,
+        "call-sites": 13,
+        "data-users": 5
+      },
+      "data_matched": 427,
+      "data_by_method": {
+        "reviewed": 33,
+        "reference-data": 235,
+        "refs": 159
+      },
+      "conflicts": {
+        "reference-identity-conflict": 1,
+        "double-bind": 52
+      },
+      "kext_targets": 3046,
+      "kext_targets_named": 2886,
+      "data_votes_split": 0
+    },
+    "inputs": {
+      "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+      "native_sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3",
+      "entry": "com.apple.kernel"
+    }
+  },
+  "reviewed_fixture": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/upstream-apfs023/fixtures/fileset-24A446-route-a-reviewed-symbols.json",
+    "size": 24836,
+    "sha256": "bbc190f3a3b072ed28d508eba8a8fc14b51ef6c80c85bfe5e4ce4021c5c7cafd"
+  },
+  "independent_review": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-apfs-review-root-11e/review-evidence.json",
+    "size": 3913,
+    "sha256": "4ee2a9533df08f7e0cb269c3b3509371349947579f55704c2729e9975c0de648"
+  },
+  "public_apfs_cli": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-apfs001/report.json",
+    "size": 2605,
+    "sha256": "dd4cfdcf62e1dffb346bc90f1c02b7d118a3a04996b0c712593c38124ef0d54b",
+    "result": {
+      "started": 1795931728.0486476,
+      "status": "public-cli-emitted-and-loaded",
+      "kernel_executed": false,
+      "commands": [
+        {
+          "argv": [
+            "/usr/bin/python3",
+            "-B",
+            "-u",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/build_route_a_fileset.py",
+            "--kernelcache",
+            "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+            "--native",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/kernel.fileset-input.macho",
+            "--map",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt023/map.json",
+            "--xnuprelink",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/upstream-apfs023",
+            "--root",
+            "com.apple.security.AppleImage4",
+            "--root",
+            "com.apple.driver.AppleMobileFileIntegrity",
+            "--root",
+            "com.apple.security.Image4",
+            "--root",
+            "com.apple.filesystems.apfs",
+            "--output",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-apfs001/emission"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "/usr/bin/python3",
+            "-B",
+            "-u",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/load_route_a_fileset.py",
+            "--kernelcache",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-apfs001/emission/kernelcache.plain.macho",
+            "--sources",
+            "/work/route-a-loader-20261124/attempt-003/sources",
+            "--output",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-apfs001/loader",
+            "--cc",
+            "cc"
+          ],
+          "exit": 0
+        }
+      ],
+      "bytes": 95010816,
+      "sha256": "5dd9a6f7baf4588e9c58753dd78ccb4d3b37ac10f0aad89f02a4b67ea85acc17",
+      "same_candidate_as_fresh_map023": true,
+      "retained_provider_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": 18446744005117880912,
+          "file_offset": 10349136,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "f941222afe4e1c4ce3970d1e30183a0226d17b4c1708f67e546c599aed4196cc"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "finished": 1795931782.2476192
+    }
+  },
+  "public_apfs_with_early_amfi_cli": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/report.json",
+    "size": 2674,
+    "sha256": "021b361e4f6a0c6b2886ca3ab26d4ed7580cc22e4270aec12c3fb76ec95f6702",
+    "result": {
+      "started": 1795932129.2006936,
+      "status": "public-cli-emitted-and-loaded",
+      "kernel_executed": false,
+      "commands": [
+        {
+          "argv": [
+            "/usr/bin/python3",
+            "-B",
+            "-u",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/build_route_a_fileset.py",
+            "--kernelcache",
+            "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+            "--native",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-lifecycle001/kernel.fileset-input.macho",
+            "--map",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt023/map.json",
+            "--xnuprelink",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/upstream-apfs023",
+            "--root",
+            "com.apple.security.AppleImage4",
+            "--root",
+            "com.apple.driver.AppleMobileFileIntegrity",
+            "--root",
+            "com.apple.security.Image4",
+            "--root",
+            "com.apple.filesystems.apfs",
+            "--early-amfi",
+            "--output",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/emission"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "/usr/bin/python3",
+            "-B",
+            "-u",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/load_route_a_fileset.py",
+            "--kernelcache",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/emission/kernelcache.plain.macho",
+            "--sources",
+            "/work/route-a-loader-20261124/attempt-003/sources",
+            "--output",
+            "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/loader",
+            "--cc",
+            "cc"
+          ],
+          "exit": 0
+        }
+      ],
+      "bytes": 95010816,
+      "sha256": "cc5f32095f80dca2029eb03c8b47fcdc17844efe66014c084ceaebe6b17afc08",
+      "base_fresh_map023": true,
+      "reviewed_early_amfi": true,
+      "retained_provider_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": 18446744005117880912,
+          "file_offset": 10349136,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "f941222afe4e1c4ce3970d1e30183a0226d17b4c1708f67e546c599aed4196cc"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "finished": 1795932169.2602746
+    }
+  },
+  "emission": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/emission/report.json",
+    "size": 19216,
+    "sha256": "255e8e32828f20f3c399abb7c0e442a9dbb960df436801ab3fc3f85efd69fd78",
+    "summary": {
+      "candidate_written": true,
+      "candidate_bytes": 95010816,
+      "candidate_sha256": "cc5f32095f80dca2029eb03c8b47fcdc17844efe66014c084ceaebe6b17afc08",
+      "mapping_complete": true,
+      "missing": {},
+      "closure": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleARMWatchdogTimer",
+        "com.apple.driver.AppleEffaceableStorage",
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "com.apple.driver.ApplePMGR",
+        "com.apple.filesystems.apfs",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.iokit.IOReportFamily",
+        "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+        "com.apple.iokit.IOStorageFamily",
+        "com.apple.kec.corecrypto",
+        "com.apple.kext.CoreTrust",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.dsep",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.private",
+        "com.apple.kpi.unsupported",
+        "com.apple.security.AppleImage4",
+        "com.apple.security.Image4"
+      ],
+      "chains": {
+        "sites": 137100,
+        "authenticated_sites_removed": 27561,
+        "output_authenticated_sites": 0,
+        "pointer_format": 8
+      },
+      "final_hmacs": {
+        "com.apple.kernel": {
+          "sha256": "fc87aa7919d35c5b5b63bfc7a8bf4a8e2e70e381b80c5817fb5a0ef4a124b206",
+          "code_bytes": 9080652,
+          "code_fileoff": 63438848,
+          "field_fileoff": 3250458
+        },
+        "com.apple.kec.corecrypto": {
+          "sha256": "12efd9fd973908c2ba36e644fad1d8f63d4d2f5dc78c225cb8dcf71d4cb11953",
+          "code_bytes": 453808,
+          "code_fileoff": 62974976,
+          "field_fileoff": 14516496
+        }
+      },
+      "final_hmac_verified": true,
+      "early_security_init": {
+        "com.apple.driver.AppleMobileFileIntegrity": "0xfffffe00092551ac"
+      },
+      "reviewed_early_security": {
+        "provider": "com.apple.driver.AppleMobileFileIntegrity",
+        "functions": [
+          {
+            "address": "0xfffffe00092551ac",
+            "size": 32,
+            "sha256": "e95dda726d6b3d179964cbae7aff68df0554709ebdd7a0dd0e670d70ac8df167"
+          },
+          {
+            "address": "0xfffffe00092549f4",
+            "size": 1452,
+            "sha256": "a94f195c9326d2e784598a52c3d3c35a15da486882e71c8fde886b715783afa6"
+          }
+        ],
+        "conversion_roots_added": false,
+        "contract": "original int wrapper calls complete original void initializer; native OSKext security owner must invoke after successful kmod start before mac_late"
+      },
+      "retained_provider_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": 18446744005117880912,
+          "file_offset": 10349136,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "f941222afe4e1c4ce3970d1e30183a0226d17b4c1708f67e546c599aed4196cc"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "authentication_preserved": false,
+      "target_isa_audited": false,
+      "runtime_qualified": false
+    }
+  },
+  "loader": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/loader/report.json",
+    "size": 21996,
+    "sha256": "934127ce0065f5a0ced42a12d2ad6bda2eef66179500302d5062c807c41f0028",
+    "status": "fileset_loaded",
+    "input": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/emission/kernelcache.plain.macho",
+      "size": 95010816,
+      "sha256": "cc5f32095f80dca2029eb03c8b47fcdc17844efe66014c084ceaebe6b17afc08"
+    },
+    "ram_image": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-security-apfs001/loader/kernel.load.bin",
+      "size": 95010816,
+      "sha256": "e6244bfc0c05dbcf64951344bc9fd5a5c5ce79eeb51698e184cdc7978f04ecbb"
+    },
+    "input_unchanged": true
+  },
+  "gates": [
+    {
+      "name": "matcher",
+      "count": 24,
+      "exit": 0,
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/pipeline-public-gates001/matcher.log",
+      "size": 4171,
+      "sha256": "c842ab27017cc6a84d57ee41aa16703d19a952c37e898ddf78c9118343176fef"
+    },
+    {
+      "name": "collection",
+      "count": 12,
+      "exit": 0,
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/pipeline-public-gates002/collection.log",
+      "size": 2178,
+      "sha256": "f48072b3bea3776870bc55863c5368548729130402e1c2687be753ae9b1d92a5"
+    },
+    {
+      "name": "firmware",
+      "count": 61,
+      "exit": 0,
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/pipeline-public-gates002/firmware.log",
+      "size": 9629,
+      "sha256": "37af8d7f0c614693e001ac5038cb4d03f5ac9d0e76d374d3b4fa3ddf53017ef1"
+    },
+    {
+      "name": "repository",
+      "count": 247,
+      "exit": 0,
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/pipeline-public-gates002/repository.log",
+      "sha256": "dcad8e4fd751884fe9b6bc067d150ecb16c5903c7092338d1234abd3fbd74c16"
+    },
+    {
+      "name": "catalog",
+      "count": 13,
+      "exit": 0,
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/pipeline-public-gates002/catalog.log",
+      "sha256": "445b1bde592a330bd9bcc11319378d882f822d0fbfad74a879eb999b5a0822c3"
+    }
+  ],
+  "runtime": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot028/report.json",
+      "size": 50360,
+      "sha256": "0bc0eb99c2fe1dcb7ccb657d803d9b740cbcc5ea3413748afeb09ea5c5bc9d29",
+      "kernel_executed": true,
+      "entry_executed": true,
+      "debugger_verified": true,
+      "os_boot_verified": false,
+      "panic_format": "amfi interface not available @%s:%d",
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "reaped": true,
+        "termination": "SIGTERM"
+      },
+      "kernel_input": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-pipeline001/emission/kernelcache.plain.macho",
+        "size": 95010816,
+        "sha256": "b9f74dbdde8a78e45f66d57537197fb800d1cb70a66ccdb2df2fcb7690f88631"
+      },
+      "entry_source": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/probe_route_a_qemu_entry.py",
+        "size": 49859,
+        "sha256": "4b6bc87ab5bc80b15ff3071ef33d0b2b9e163352401ffed7445d79284d115ce3"
+      }
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot029/report.json",
+      "size": 50432,
+      "sha256": "5e3ea7fb8a4a24c70d987632046d0b2d6b10c87d0f1f123ed8e67c31712c323d",
+      "kernel_executed": true,
+      "entry_executed": true,
+      "debugger_verified": true,
+      "os_boot_verified": false,
+      "panic_format": "\"AMFI: no amfi-only-platform-code device tree node!\" @%s:%d",
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "reaped": true,
+        "termination": "SIGTERM"
+      },
+      "kernel_input": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/security-pipeline001/emission/kernelcache.plain.macho",
+        "size": 95010816,
+        "sha256": "e2ab05472eb9e3c25b0ec1ea967a0436e6eceb76770349ac39a967134d7d29b3"
+      },
+      "entry_source": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/probe_route_a_qemu_entry.py",
+        "size": 49859,
+        "sha256": "4b6bc87ab5bc80b15ff3071ef33d0b2b9e163352401ffed7445d79284d115ce3"
+      }
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot030/report.json",
+      "size": 60323,
+      "sha256": "09d720a62a038a221e14f12dd573b1624f2ea6137959655011ffd8bbd972c97d",
+      "kernel_executed": true,
+      "entry_executed": true,
+      "debugger_verified": true,
+      "os_boot_verified": false,
+      "panic_format": "%s at pc 0x%016llx, lr 0x%016llx (saved state: %p%s)\n\t  x0:  0x%016llx x1:  0x%016llx  x2:  0x%016llx  x3:  0x%016llx\n\t  x4:  0x%016llx x5:  0x%016llx  x6:  0x%016llx  x7:  0x%016llx\n\t  x8:  0x%016llx x9:  0x%016llx  x10: 0x%016llx  x11: 0x%016llx\n\t  x12: 0x%016llx x13: 0x%016llx  x14: 0x%016llx  x15: 0x%016llx\n\t  x16: 0x%016llx x17: 0x%016llx  x18: 0x%016llx  x19: 0x%016llx\n\t  x20: 0x%016llx x21: 0x%016llx  x22: 0x%016llx  x23: 0x%016llx\n\t  x24: 0x%016llx x25: 0x%016llx  x26: 0x%016llx  x27: 0x%016llx\n\t  x28: 0x%016llx fp:  0x%016llx  lr:  0x%016llx  sp:  0x%016llx\n\t  pc:  0x%016llx cpsr: 0x%08x         esr: 0x%016llx  far: 0x%016llx\n",
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "reaped": true,
+        "termination": "SIGTERM"
+      },
+      "kernel_input": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/security-pipeline001/emission/kernelcache.plain.macho",
+        "size": 95010816,
+        "sha256": "e2ab05472eb9e3c25b0ec1ea967a0436e6eceb76770349ac39a967134d7d29b3"
+      },
+      "entry_source": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/probe_route_a_qemu_entry.py",
+        "size": 50024,
+        "sha256": "6744ae6d1dec243e8b9e31b44e925faffd08ca384d0dd04e2e94c112403e16c5"
+      },
+      "fault": {
+        "pc": "0xfffffff00aee28dc",
+        "esr": "0xf200bffc",
+        "instruction": "brk #0xbffc",
+        "source": "osfmk/arm64/arm_vm_init.c:1107",
+        "contract": "active mapping must not change ARM_PTE_HINT",
+        "start": "0xfffffff00700c000",
+        "current_va": "0xfffffff007190000",
+        "chunk_end": "0xfffffff007200000"
+      }
+    }
+  ],
+  "limits": {
+    "apfs_root_mounted": false,
+    "userspace_executed": false,
+    "apple_userspace_qualified": false,
+    "tb371fc_hardware_qualified": false,
+    "remaining_boundary": "unchanged arm_vm_page_granular_helper active mapping hint invariant, native source line1107, after original AMFI startup",
+    "reference_order_and_data_use_are_heuristics": true,
+    "ordinary_image4_nonce_status": 8
+  },
+  "amfi_review": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-context-review-linux-11e/amfi-independent-review.md",
+      "size": 5523,
+      "sha256": "f9448801f47266ecb6617f996591f7e41164c7c3eaa720ae44fca80df7e78d94"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-image4-context-review-linux-11e/amfi-platform-property-consumers.json",
+      "size": 8695,
+      "sha256": "b32ccacdef7229db366fcd1cbbbf0934334e0af0010577399067b90a0b4bb310"
+    }
+  ]
+}

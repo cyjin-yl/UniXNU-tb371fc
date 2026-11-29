@@ -1,0 +1,107 @@
+{
+  "schema": "original-static-trustcache-range-extraction-v1",
+  "url": "https://updates.cdn-apple.com/2026FallFCS/6074e110-d48d-40c2-b0e8-b611520941a3/iPad17,1,iPad17,2,iPad17,3,iPad17,4_27.0.1_24A446_Restore.ipsw",
+  "build": "24A446",
+  "member": "Firmware/043-68950-668.dmg.aea.trustcache",
+  "source_provenance_sha256": "c5160a5b73541490f00859ff9f8b3adbf8a944b320cf48f88dd1dac3154af1bd",
+  "build_manifest_sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac",
+  "expected_manifest_sha384": "5b833188b0b3df1095af18c795d616542489369f53ba4f731986140b893dd9a54d03b0b95aad5762b0020aeb9376f8a5",
+  "tls_verified": true,
+  "whole_ipsw_downloaded": false,
+  "os_image_downloaded": false,
+  "started": 1795932401.4812856,
+  "status": "qualified-original-member",
+  "requests": [
+    {
+      "role": "zip-tail",
+      "range": "bytes=-65557",
+      "status": 206,
+      "content_range": "bytes 11654110686-11654176242/11654176243",
+      "bytes": 65557,
+      "sha256": "cf0c7fe67820d35fb603498907c6379dac892cca0705c2c4fd7aeadd33c76e5b",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    },
+    {
+      "role": "zip64-end",
+      "range": "bytes=11654176145-11654176200",
+      "status": 206,
+      "content_range": "bytes 11654176145-11654176200/11654176243",
+      "bytes": 56,
+      "sha256": "799841c72f0357a1b639d5260402d6edf6aa5ccae086ad375d84c698aae281f6",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    },
+    {
+      "role": "central-directory",
+      "range": "bytes=11654161203-11654176144",
+      "status": 206,
+      "content_range": "bytes 11654161203-11654176144/11654176243",
+      "bytes": 14942,
+      "sha256": "4179fd313be51e3f1e259ef8e490c33469b65719d2a1e081e01bb3098a9311c7",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    },
+    {
+      "role": "member-local-header",
+      "range": "bytes=11436304248-11436304277",
+      "status": 206,
+      "content_range": "bytes 11436304248-11436304277/11654176243",
+      "bytes": 30,
+      "sha256": "7239f46fddc3acf0894230d0962c0feecd3babde02e7ed3f6af34f7034231aa4",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    },
+    {
+      "role": "member-name-extra",
+      "range": "bytes=11436304278-11436304338",
+      "status": 206,
+      "content_range": "bytes 11436304278-11436304338/11654176243",
+      "bytes": 61,
+      "sha256": "2688cc2c852172a59b71a90b4d9ae99a6bcc8bd4ba843913414d71d0e0236d5c",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    },
+    {
+      "role": "member-data",
+      "range": "bytes=11436304339-11436381507",
+      "status": 206,
+      "content_range": "bytes 11436304339-11436381507/11654176243",
+      "bytes": 77169,
+      "sha256": "fc072f1c183a1f56d000d85240ed8cb9d557b9b2c1e503380a1a3efc593f21c6",
+      "etag": "\"f6f60b4bc51d06be4b98846529b4cce3-1389\"",
+      "last_modified": "Sat, 26 Sep 2026 23:41:34 GMT"
+    }
+  ],
+  "selected_member": {
+    "name": "Firmware/043-68950-668.dmg.aea.trustcache",
+    "flags": 0,
+    "method": 8,
+    "crc32": 543246812,
+    "us": 85177,
+    "cs": 77169,
+    "off": 11436304248
+  },
+  "zip_crc_verified": true,
+  "manifest_digest_verified": true,
+  "manifest_digest_domain": [
+    "member"
+  ],
+  "im4p": {
+    "type": "trst",
+    "description": "1"
+  },
+  "member_sha384": "5b833188b0b3df1095af18c795d616542489369f53ba4f731986140b893dd9a54d03b0b95aad5762b0020aeb9376f8a5",
+  "payload_sha384": "283790a06f07973a28f51d21b9a3bc61cc0cba0fbc6eeef9a9577fa02dfd3a3b972fc989d722fb27e35cc93984c446c9",
+  "member_sha256": "dc3642e0b44bcb3912126b19770cffcf07b9fb40f7196df32d54bb54acc0550a",
+  "module_sha256": "04bdc9923ba0fa73e3aeb18fc62d3a3eba10a0583b10d767a9ac3482072f0cfe",
+  "member_bytes": 85177,
+  "module_bytes": 85152,
+  "module_version": 2,
+  "module_entries": 3547,
+  "module_uuid": "c401efec1aa24318b4b0cbd4296ff5d8",
+  "original_module_modified": false,
+  "loaded_in_guest": false,
+  "apple_signature_validation_claimed": false,
+  "finished": 1795932409.9175835
+}

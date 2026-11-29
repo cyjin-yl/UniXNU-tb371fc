@@ -1,0 +1,63 @@
+{
+  "schema": "route-a-provider-self-anchor-evidence-v1",
+  "inputs": {
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "native_sha256": "bb30b9cfdc0980a418fc859ec63150335967a71f6e649647ffaa7f471fd62dec",
+    "entry": "com.apple.kernel"
+  },
+  "reference_kernel_sha256": "2b9b522fbf47b7921096f93369036c8f6b468a16ff4b5918be99891412d00035",
+  "reproducer": {
+    "member": "com.apple.driver.AppleARMPlatform",
+    "dispatch_br": "0xfffffe00086cc86c",
+    "self_adr": "0xfffffe00086cc864",
+    "declared_function_start_at_anchor": false,
+    "chained_pointer_targets_anchor": false
+  },
+  "fix_scope": "Exclude only the recognized relative jump-table dispatch ADR producer from materialized entry evidence. Preserve all independent branches, other materializations, function starts, pointers, declared roots and table targets at the same address.",
+  "regression": {
+    "test_route_a_jump_tables": 15,
+    "test_route_a_jump_table_entries": 14,
+    "test_route_a_table_self_anchor": 5,
+    "passed": 34,
+    "failed": 0,
+    "skipped": 0
+  },
+  "real_provider_conversion": {
+    "members": [
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.CoreTrust",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ],
+    "instruction_bytes": 1864444,
+    "proven_instructions": 465461,
+    "linker_starts": 10886,
+    "rewritten_instructions": 24885,
+    "tables": 15,
+    "table_data_words": 330,
+    "known_pool_words": 128,
+    "rejected_candidates": [],
+    "unsupported_instructions": [],
+    "conversion_complete": true
+  },
+  "emission": {
+    "status": "mapping_blocked",
+    "mapping_complete": false,
+    "missing_pointer_sites": 12446,
+    "unique_missing_targets": 401,
+    "candidate_written": false
+  },
+  "kernel_executed": false,
+  "os_boot_verified": false,
+  "target_isa_audited": false,
+  "provider_runtime_verified": false,
+  "scope": "Host CFG conversion consumed the exact 24A446 provider dependency closure. The draft collection emitter remained closed at unresolved native bindings; no new kernel boot or provider-runtime result is claimed."
+}

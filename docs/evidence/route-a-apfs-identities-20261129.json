@@ -1,0 +1,125 @@
+{
+  "schema": "independent-four-identity-review-v1",
+  "owner": "root/11e00c69a808",
+  "original_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+  "native_sha256": "15db725e2992a56354e7ad9912230b1d8236c2563913fe74d4b6d8d114ee70c3",
+  "native_symbols": {
+    "__get_commpage_priv_address": "0xfffffff007531150",
+    "_vnode_getparent": "0xfffffff00757203c",
+    "_kauth_cred_ismember_gid": "0xfffffff007815530",
+    "_PE_arm_debug_panic_hook": "0xfffffff007b9cd38"
+  },
+  "sources": [
+    {
+      "path": "osfmk/arm/commpage/commpage.c",
+      "sha256": "f08701126879021d4f409356910a4b2833f32b2b2a9b1894f8bf28b72596ae81"
+    },
+    {
+      "path": "osfmk/arm/cpu_capabilities.h",
+      "sha256": "8936b19289b96b6249719fa641c29d31a2050cd7db39e4dc0e8b741b14f2975d"
+    },
+    {
+      "path": "bsd/vfs/vfs_cache.c",
+      "sha256": "7cbebc35ca10c1552140bbe89be675e8fb3a66b2596e93be5410ff5f870fcbf3"
+    },
+    {
+      "path": "bsd/sys/vnode_internal.h",
+      "sha256": "068d72e791caad22a9ff5a657219fe526e7554e64dff35cfce9d4f4451c55e9c"
+    },
+    {
+      "path": "bsd/kern/kern_credential.c",
+      "sha256": "e93b19664fe8a07f93063e7a0780efd8bea8d1f4b3907afc86fceb6d98ac8bb2"
+    },
+    {
+      "path": "bsd/sys/ucred.h",
+      "sha256": "25b62ef73d2cc2c58c5081e4fea84906d4bffeff428d60f9111ed67c280a6f0b"
+    },
+    {
+      "path": "pexpert/arm/hwtrace/hwtrace.c",
+      "sha256": "376233f23edae9bfef02987fd4d7eaa7917f51ab56f5ec42a7b1940d87407d64"
+    },
+    {
+      "path": "pexpert/pexpert/pexpert.h",
+      "sha256": "ac8e38e00647ad7165a539cd4719cec4ab341668abe85d49e15ac9be6c672fbc"
+    }
+  ],
+  "named_reference_imports": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/kernelcache.release.mac16j.raw",
+      "sha256": "753f8c8cf712ed2250feeb813096a5b8645844c2c5bb0a895d34c84c09d88916",
+      "imports": [
+        {
+          "member": "com.apple.filesystems.apfs",
+          "site": "0xfffffe0008a93190",
+          "target": "0xfffffe000be5c2e0",
+          "names": [
+            "__get_commpage_priv_address"
+          ],
+          "auth": [
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "member": "com.apple.driver.AppleARMWatchdogTimer",
+          "site": "0xfffffe00080058d0",
+          "target": "0xfffffe0007045318",
+          "names": [
+            "_PE_arm_debug_panic_hook"
+          ],
+          "auth": [
+            0,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference002/kernelcache.release.mac13g.raw",
+      "sha256": "d196456a0809aca37bbf5918eb633cf8ada9000c48f4c0082ca8f61c86b2866b",
+      "imports": [
+        {
+          "member": "com.apple.filesystems.apfs",
+          "site": "0xfffffe00089cce08",
+          "target": "0xfffffe000bcf333c",
+          "names": [
+            "__get_commpage_priv_address"
+          ],
+          "auth": [
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "member": "com.apple.driver.AppleARMWatchdogTimer",
+          "site": "0xfffffe0007fa8c48",
+          "target": "0xfffffe00070452d8",
+          "names": [
+            "_PE_arm_debug_panic_hook"
+          ],
+          "auth": [
+            0,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "complete_original_function_boundaries": true,
+    "all_native_symbols_unique": true,
+    "source_contract_read": true,
+    "two_named_references_read": true,
+    "candidate_or_matcher_modified": false,
+    "runtime_executed": false
+  },
+  "boundary": "Proposed reviewed identities only; the owning XNU agent must integrate them into the guarded matcher, rerun fresh closure and qualify emission/runtime."
+}

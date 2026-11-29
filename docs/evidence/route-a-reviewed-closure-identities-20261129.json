@@ -1,0 +1,309 @@
+{
+  "schema": "route-a-reviewed-closure-identities-v1",
+  "target": "iPadOS27.0.1 / 24A446",
+  "scope": "11 additional source/class/ABI-reviewed identities, plus the separately linked five real native APIs, close the selected 12-provider import set",
+  "inputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+      "size": 80035840,
+      "sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-api001/kernel.fileset-input.macho",
+      "size": 22856456,
+      "sha256": "0ea834cf9b2c5ff039efe6555bd942b6aeaa56c40b384d26fd7f653643ed94f9"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt005/comparison.chained.macho",
+      "size": 17171088,
+      "sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/kernelcache.release.mac16j.raw",
+      "size": 125829120,
+      "sha256": "753f8c8cf712ed2250feeb813096a5b8645844c2c5bb0a895d34c84c09d88916"
+    }
+  ],
+  "fixture": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/upstream-reviewed019/fixtures/fileset-24A446-route-a-reviewed-symbols.json",
+    "size": 19622,
+    "sha256": "2082846dbf57e0144e04b65a2b748f3db27f7a3a2f9649bebbe2f2c0bd7b3df3"
+  },
+  "previous_reviewed_entries_unchanged": 9,
+  "reviewed_function_entries": 17,
+  "reviewed_data_entries": 3,
+  "actual_map_reviewed_checks": [
+    {
+      "category": "functions",
+      "original": "0xfffffe000b5ac7d0",
+      "native_symbol": "_memset",
+      "native": "0xfffffff007b65ae0",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b5ab7a0",
+      "native_symbol": "_memset_s",
+      "native": "0xfffffff007b64f40",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000aeb3d8c",
+      "native_symbol": "_pmap_in_ppl",
+      "native": "0xfffffff00750b5a0",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b455c48",
+      "native_symbol": "__ZN9IOService6detachEPS_",
+      "native": "0xfffffff007a39b9c",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b465a84",
+      "native_symbol": "__ZN9IOService4freeEv",
+      "native": "0xfffffff007a392bc",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b4e4538",
+      "native_symbol": "__ZN12IOUserClient4freeEv",
+      "native": "0xfffffff007a9b22c",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b4659d4",
+      "native_symbol": "__ZN9IOService4initEP12OSDictionary",
+      "native": "0xfffffff007a39204",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b46591c",
+      "native_symbol": "__ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane",
+      "native": "0xfffffff007a39260",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b3d385c",
+      "native_symbol": "__ZN11OSMetaClassD2Ev",
+      "native": "0xfffffff0079cf2c0",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b49d318",
+      "native_symbol": "__ZN13IOEventSourceC2EPK11OSMetaClass",
+      "native": "0xfffffff007a66b34",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b4ca2e8",
+      "native_symbol": "_IOCPURunPlatformActiveActions",
+      "native": "0xfffffff007a87d58",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b530650",
+      "native_symbol": "__ZN17IONVRAMControllerD2Ev",
+      "native": "0xfffffff007adedcc",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000ad6df18",
+      "native_symbol": "_sched_enable_acc_rail",
+      "native": "0xfffffff00734ca90",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000ad6e204",
+      "native_symbol": "_sched_disable_acc_rail",
+      "native": "0xfffffff00734ccd0",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b473638",
+      "native_symbol": "__ZN9IOService23registryEntryIDMatchingEyP12OSDictionary",
+      "native": "0xfffffff007a473a0",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b49d370",
+      "native_symbol": "__ZN13IOEventSourceD2Ev",
+      "native": "0xfffffff007a66b74",
+      "how": "reviewed"
+    },
+    {
+      "category": "functions",
+      "original": "0xfffffe000b49d56c",
+      "native_symbol": "__ZN13IOEventSource9sleepGateEPvj",
+      "native": "0xfffffff007a66d2c",
+      "how": "reviewed"
+    },
+    {
+      "category": "data",
+      "original": "0xfffffe0007e00ad8",
+      "native_symbol": "_page_shift",
+      "native": "0xfffffff007c28568",
+      "how": "reviewed"
+    },
+    {
+      "category": "data",
+      "original": "0xfffffe0007f06ef0",
+      "native_symbol": "__ZTV9IOService",
+      "native": "0xfffffff00720afa0",
+      "how": "reviewed"
+    },
+    {
+      "category": "data",
+      "original": "0xfffffe000b92b6d8",
+      "native_symbol": "_gIOPropertyMatchKey",
+      "native": "0xfffffff007c796d8",
+      "how": "reviewed"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/remaining018-reviewed-proof.json",
+      "size": 10693,
+      "sha256": "a7067d797a57ad84bc64ae7b316f3aea8a65cb9c06d6e3c92b8f69c51cd1836b"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/remaining019-reviewed-proof.json",
+      "size": 2602,
+      "sha256": "9635f0ed6be78bde88aa89e208c002391b6ba603e21080af420e0772e7828f12"
+    }
+  ],
+  "source_files": {
+    "libkern/c++/OSMetaClass.cpp": "3710727a83d531039049ce3859551b8fb3819ee7c545eccff0431bee8c96363a",
+    "libkern/c++/OSObject.cpp": "2f66fcdfe761959cb0fc04669ea65c807220b5b72b6afb5dd5702d42e483817e",
+    "iokit/Kernel/IOService.cpp": "eb88d26393116579f86932497fe99961db55ed095a5e33457d9c166392bc9154",
+    "iokit/Kernel/IOPlatformActions.cpp": "8de0018c5cc97ba926a33089db86f117df6cf902b529c592c130cc82ec251d62",
+    "iokit/Kernel/IOEventSource.cpp": "933c053484e6c37a0c30c8655b0798def8d0f93dfda06934c1ee9d649747622f",
+    "iokit/Families/IONVRAM/IONVRAMController.cpp": "8c8f3436c133e63b81bdedf3e1c902bb53909eff4df67037a5bda74965ae0dde",
+    "osfmk/kern/sched_prim.c": "f994d2df5064bdd62a4df48c3c4a6890ea60da0ff9672c1cefe87ee293a11fc9"
+  },
+  "constructor_variant": "IOEventSource C1/C2 actual native code, ordered calls and references are equal for this non-virtual-base class. The selected C2 entry is used by original MCCommandQueue base construction; no identity is inferred solely from equal tiny bodies.",
+  "destructor_policy": "Original derived-class registration, vtable D1/D0 PAC identities and base-destructor call ownership identify IOEventSource D2. Deleting D0 is not substituted.",
+  "vtable_policy": "IOService all 168 slots have the same reference PAC tuple and actual native slot symbol names.",
+  "fresh_maps": [
+    {
+      "attempt": "018",
+      "missing_unique": 14,
+      "missing_sites": 32
+    },
+    {
+      "attempt": "019",
+      "missing_unique": 2,
+      "missing_sites": 3,
+      "note": "all previous 14 targets resolved; stronger constructor binding withdrew two prior order-only bindings"
+    },
+    {
+      "attempt": "020",
+      "missing_unique": 0,
+      "missing_sites": 0,
+      "note": "fresh recomputation; no old-map union"
+    }
+  ],
+  "mapping_stats": {
+    "functions_original": 21792,
+    "functions_native": 28759,
+    "functions_matched": 15496,
+    "functions_by_method": {
+      "reviewed": 173,
+      "reference-symbol": 3046,
+      "reference-vtable": 1122,
+      "reference-order": 10234,
+      "string": 668,
+      "pac-checked-shape": 11,
+      "calls": 224,
+      "call-sites": 13,
+      "data-users": 5
+    },
+    "data_matched": 425,
+    "data_by_method": {
+      "reviewed": 32,
+      "reference-data": 235,
+      "refs": 158
+    },
+    "conflicts": {
+      "reference-identity-conflict": 1,
+      "double-bind": 52
+    },
+    "kext_targets": 3046,
+    "kext_targets_named": 2882,
+    "data_votes_split": 0
+  },
+  "conflicting_strong_reference_policy": "one unrelated strong-reference conflict remains withheld; ordinary order/data inference is retained elsewhere and is not an ABI proof",
+  "selected_provider_members": [
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.Image4"
+  ],
+  "code_conversion": {
+    "proven_instructions": 465461,
+    "instruction_bytes": 1864444,
+    "rewritten_instructions": 24885,
+    "unsupported_instructions": [],
+    "rejected_candidates": []
+  },
+  "chained_fixups": {
+    "sites": 131206,
+    "authenticated_sites_removed": 23487,
+    "output_authenticated_sites": 0,
+    "pointer_format": 8
+  },
+  "fips_hmac_verified": true,
+  "map": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt020/map.json",
+    "size": 2699895,
+    "sha256": "1c8a4579229bdbdc5b6e3382b088b21bd37cc549be9cc54a6759a5b3cb9c965d"
+  },
+  "emission": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt020/emission.json",
+    "size": 17238,
+    "sha256": "8e04bd3df41966115bfd6ea689e9cddb871bf574d54340a10279cb4079c9dd3e"
+  },
+  "candidate": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt020/kernelcache.plain.macho",
+    "size": 95010816,
+    "sha256": "5a1e67840259dab81c08935d330e41474facfcccacd39cab9c816c0c28e1c1c4"
+  },
+  "candidate_written_by_execution_driver": true,
+  "matcher_tests": {
+    "shape_tests_passed": 8,
+    "receipt": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/reviewed020-tests.txt",
+      "size": 5417,
+      "sha256": "7837814ad5e5a531f1e96df18add77c7dc9328a11ab292a992064582e9f8cc13"
+    },
+    "matcher_tests_passed": 24,
+    "total_tests_passed": 32
+  },
+  "kernel_executed": false,
+  "provider_runtime_verified": false,
+  "os_boot_verified": false,
+  "userland_execution_observed": false,
+  "target_isa_audited": false
+}

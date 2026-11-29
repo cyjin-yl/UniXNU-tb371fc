@@ -1,0 +1,19 @@
+{
+  "schema": "route-a-progress-probe008-pins-v1",
+  "kernel": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt028/kernelcache.plain.macho",
+    "size": 95010816,
+    "sha256": "901a438b5fa781a3ceb47d4532592a672f95816a15d00a0d4b072a6b9a695235"
+  },
+  "native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-pan001/kernel.fileset-input.macho",
+    "size": 22861040,
+    "sha256": "36f715e0a3984bf4bea547787208adcafedbf3c7d12435bd3925490714759a77"
+  },
+  "owned_init": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+    "size": 33161,
+    "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+  },
+  "apfs_mountroot_va": "0xfffffff00ab3cd08"
+}

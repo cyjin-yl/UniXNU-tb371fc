@@ -1,0 +1,147 @@
+{
+  "schema": "boot035-panic-classification-v2",
+  "supersedes": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/panic-classification.json",
+    "sha256": "a8d5fa9b48e8c2452c031b850e0324ebcc4223fd95d16d92679a639a45deed88",
+    "reason": "prior report looked up return PCs at next function boundaries; classify the actual call instruction at LR-4"
+  },
+  "candidate_sha256": "3f208fcaff396b9f7f358fe55fb5e060d40cdbce173b8997c24b0424b94b9cfb",
+  "frames": [
+    {
+      "return_pc": "0xfffffff00ad44b70",
+      "lookup_pc": "0xfffffff00ad44b6c",
+      "start": "0xfffffff00ad44864",
+      "end": "0xfffffff00ad44b70",
+      "names": [
+        "_kern_timeout_try_panic"
+      ],
+      "call_offset": 776,
+      "call_word": "0x941f55c5",
+      "function_sha256": "a430b37f90bb32fe1f503b021aa247f9c53c6f447e04a06267728c4382fb38cd"
+    },
+    {
+      "return_pc": "0xfffffff00b51a2b8",
+      "lookup_pc": "0xfffffff00b51a2b4",
+      "start": "0xfffffff00b51a280",
+      "end": "0xfffffff00b51a2b8",
+      "names": [
+        "_panic"
+      ],
+      "call_offset": 52,
+      "call_word": "0x97ded38c",
+      "function_sha256": "27ba021d7bd6a2fb16c226c92dc66a765bdb444ef160879cc2a99ec5230113c2"
+    },
+    {
+      "return_pc": "0xfffffff00ad44b70",
+      "lookup_pc": "0xfffffff00ad44b6c",
+      "start": "0xfffffff00ad44864",
+      "end": "0xfffffff00ad44b70",
+      "names": [
+        "_kern_timeout_try_panic"
+      ],
+      "call_offset": 776,
+      "call_word": "0x941f55c5",
+      "function_sha256": "a430b37f90bb32fe1f503b021aa247f9c53c6f447e04a06267728c4382fb38cd"
+    },
+    {
+      "return_pc": "0xfffffff00aef2374",
+      "lookup_pc": "0xfffffff00aef2370",
+      "start": "0xfffffff00aef2218",
+      "end": "0xfffffff00aef23c8",
+      "names": [
+        "__collect_preemption_disable_measurement"
+      ],
+      "call_offset": 344,
+      "call_word": "0x97f9493d",
+      "function_sha256": "fb2feba1879e0c53d249863877d72e0a189305655f54cbcae7b880d550f6e5f2"
+    },
+    {
+      "return_pc": "0xfffffff00ad0c74c",
+      "lookup_pc": "0xfffffff00ad0c748",
+      "start": "0xfffffff00ad0c6a4",
+      "end": "0xfffffff00ad0c790",
+      "names": [
+        "_clear_wait"
+      ],
+      "call_offset": 164,
+      "call_word": "0x940760c2",
+      "function_sha256": "10b3c8a109dcf55bb792f8a9420c01f2a4a4cf24f4de8fa122874c989c932fde"
+    },
+    {
+      "return_pc": "0xfffffff00ad3932c",
+      "lookup_pc": "0xfffffff00ad39328",
+      "start": "0xfffffff00ad39314",
+      "end": "0xfffffff00ad39344",
+      "names": [
+        "_thread_start"
+      ],
+      "call_offset": 20,
+      "call_word": "0x97ff4cdf",
+      "function_sha256": "5907586ea3267e43c8d0e0b1831d849620367e623bb4c19f7da01777947ddee6"
+    },
+    {
+      "return_pc": "0xfffffff00ad36d8c",
+      "lookup_pc": "0xfffffff00ad36d88",
+      "start": "0xfffffff00ad36d4c",
+      "end": "0xfffffff00ad36da8",
+      "names": [
+        "_kernel_thread_start_priority"
+      ],
+      "call_offset": 60,
+      "call_word": "0x94000963",
+      "function_sha256": "be6e322735015e281d2abc5230c054c6bc33b8737cfe2250ebee10e92ce2b8c5"
+    },
+    {
+      "return_pc": "0xfffffff00ad11e30",
+      "lookup_pc": "0xfffffff00ad11e2c",
+      "start": "0xfffffff00ad11df8",
+      "end": "0xfffffff00ad11ec4",
+      "names": [
+        "_sched_startup"
+      ],
+      "call_offset": 52,
+      "call_word": "0x940093c8",
+      "function_sha256": "d05ce79fed3b1fe589304d43465b22a73b58a6987aff039b5d2f2d97bd2694f2"
+    },
+    {
+      "return_pc": "0xfffffff00ad1ec18",
+      "lookup_pc": "0xfffffff00ad1ec14",
+      "start": "0xfffffff00ad1eb68",
+      "end": "0xfffffff00ad1f0a8",
+      "names": [
+        "_kernel_bootstrap_thread"
+      ],
+      "call_offset": 172,
+      "call_word": "0x97ffcc79",
+      "function_sha256": "2c0ac294fcf960fc9420e89b56f18a4e3aa49a579b77de546763a9173c19b15b"
+    },
+    {
+      "return_pc": "0xfffffff00aeec4cc",
+      "lookup_pc": "0xfffffff00aeec4c8",
+      "start": "0xfffffff00aeec480",
+      "end": "0xfffffff00aeec4e0",
+      "names": [
+        "_Call_continuation"
+      ],
+      "call_offset": 72,
+      "call_word": "0xd63f0280",
+      "function_sha256": "459e8a9001636c08f0eb3378392193fca78bb524cb3a46ffa2024f0cf7cea8b0"
+    }
+  ],
+  "actual_prefix": "preemption disable timeout exceeded:",
+  "actual_duration": "3.312 ms >= 1.920 ms",
+  "source_matches": [
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/kern/timeout.c",
+      "sha256": "76a83c767682c9ff753e47b7d3418496c23ed53ddf27ee697e25a9e99a03a918",
+      "excerpts": [
+        {
+          "line": 308,
+          "text": "\n\t\tsnprintf(cpi, sizeof(cpi), \", freq %llu MHz, type = %c, CPI = %llu.%llu [%llu, %llu]\",\n\t\t    average_freq, core_type, cpi_whole, cpi_fractional, cycles, instrs);\n\t}\n#endif /* CONFIG_CPU_COUNTERS */\n\n\tif (gross_ns > net_ns) {\n\t\tif (threshold_ms > 0) {\n\t\t\tsnprintf(duration, sizeof(duration), \"gross %llu.%llu ms, net %llu.%llu ms >= %llu.%llu ms\",\n\t\t\t    gross_ms, gross_us % 1000, net_ms, net_us % 1000, threshold_ms, threshold_us % 1000);\n\t\t} else {\n\t\t\tsnprintf(duration, sizeof(duration), \"gross %llu us, net %llu us >= %llu us\",\n\t\t\t    gross_us, net_us, threshold_us);\n\t\t}\n\t} else {\n\t\tif (threshold_ms > 0) {\n\t\t\tsnprintf(duration, sizeof(duration), \"%llu.%llu ms >= %llu.%llu ms\",\n\t\t\t    gross_ms, gross_us % 1000, threshold_ms, threshold_us % 1000);\n\t\t} else {\n\t\t\tsnprintf(duration, sizeof(duration), \"%llu us >= %llu us\",\n\t\t\t    gross_us, threshold_us);\n\t\t}\n\t}\n\n\tpanic_plain(\"%s %s (start: %llu, end: %llu)%s\", prefix, duration, start_mt, end_mt, cpi);\n}\n"
+        }
+      ]
+    }
+  ],
+  "protection_changed": false,
+  "next_single_variable": "restore original instruction-1ns clock in boot036"
+}

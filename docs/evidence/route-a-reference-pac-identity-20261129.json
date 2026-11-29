@@ -1,0 +1,113 @@
+{
+  "schema": "route-a-reference-pac-identity-v1",
+  "inputs": {
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+    "native_sha256": "bb30b9cfdc0980a418fc859ec63150335967a71f6e649647ffaa7f471fd62dec",
+    "entry": "com.apple.kernel"
+  },
+  "previous_reference": "2b9b522fbf47b7921096f93369036c8f6b468a16ff4b5918be99891412d00035",
+  "reference": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt005/comparison.chained.macho",
+    "sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38",
+    "bytes": 17171088,
+    "fixups": 42957,
+    "authenticated": 24320,
+    "diversities": 908
+  },
+  "reused_link_inputs": {
+    "count": 52,
+    "unchanged": true,
+    "baseline_equivalence": {
+      "mapped_bytes": 11419648,
+      "ignored_fields": [
+        "LC_UUID",
+        "__LINKEDIT byte ordering"
+      ],
+      "defined_symbols_equal": true,
+      "absolute_symbols_equal": true,
+      "function_starts_equal": true,
+      "all_mapped_bytes_except_uuid_equal": true
+    }
+  },
+  "build_change": "Final-link-only reuse of retained LTO object and archives; no full compile repeated.",
+  "source": {
+    "repository": "https://github.com/UniXNU/XnuPrelink",
+    "revision": "34c80648e10bb08c13c44502e165fab37342049f",
+    "prior_native_offset_patch": "patches/xnuprelink-native-arm64-offset.patch",
+    "identity_patch": "patches/xnuprelink-reference-vtable-identity.patch",
+    "identity_patch_sha256": "25fb1a19ef0cb4e044d4f12b5266952b43cb34e2c177801d410b423d17a84998",
+    "patched_matcher_sha256": "e41e1054890bd6fbb73eb1b70ad512612d0b626daa34b6dab634b423f3542275"
+  },
+  "matcher_tests": {
+    "command": "python3 -m unittest discover -p test_fileset_match.py -v",
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0
+  },
+  "mapping_stats": {
+    "functions_original": 21792,
+    "functions_native": 28754,
+    "functions_matched": 14308,
+    "functions_by_method": {
+      "reviewed": 156,
+      "reference-symbol": 1019,
+      "reference-vtable": 1261,
+      "reference-order": 10865,
+      "string": 745,
+      "pac-checked-shape": 3,
+      "calls": 256,
+      "data-users": 3
+    },
+    "data_matched": 253,
+    "data_by_method": {
+      "reviewed": 29,
+      "reference-data": 221,
+      "slot": 2,
+      "users": 1
+    },
+    "conflicts": {
+      "double-bind": 27
+    },
+    "kext_targets": 3046,
+    "kext_targets_named": 2470,
+    "data_votes_split": 0
+  },
+  "provider_conversion": {
+    "members": [
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kext.CoreTrust",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ],
+    "proven_instructions": 465461,
+    "rewritten_instructions": 24885,
+    "conversion_complete": true,
+    "rejected_candidates": [],
+    "unsupported_instructions": []
+  },
+  "remaining": {
+    "unique_targets": 134,
+    "pointer_sites": 443,
+    "status": "mapping_blocked",
+    "candidate_written": false
+  },
+  "progress": {
+    "prior_missing_unique_targets": 401,
+    "prior_missing_pointer_sites": 12446,
+    "after_chain_metadata_unique_targets": 367,
+    "after_chain_metadata_pointer_sites": 11875
+  },
+  "kernel_executed": false,
+  "os_boot_verified": false,
+  "provider_runtime_verified": false,
+  "authentication_preserved": false,
+  "limitations": "The public builder flags now request the demonstrated chain format. The comparison remains non-executable. Ordinary emission remains blocked by 134 unresolved targets / 443 sites."
+}

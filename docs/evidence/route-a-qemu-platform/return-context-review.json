@@ -1,0 +1,109 @@
+{
+  "schema": "route-a-observed-return-context-review-v1",
+  "actual_helper_source": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/progress-probe007.py",
+    "sha256": "2c472781e3f621210d211e2f7f4b87fdff4b43266c66b3657052d3af2afb70f5"
+  },
+  "rows": [
+    {
+      "boot": "boot036",
+      "label": "_RouteAQemuRTCInitialize.return",
+      "entry_sp": "0xfffffff6dc234dd0",
+      "observed_sp": "0xfffffff6dc234dd0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot036",
+      "label": "_RouteAQemuRTCGetUTC.return",
+      "entry_sp": "0xfffffff6dc234c70",
+      "observed_sp": "0xfffffff6dc234c70",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot036",
+      "label": "_clock_initialize_calendar.return",
+      "entry_sp": "0xfffffff6dc234dd0",
+      "observed_sp": "0xfffffff6dc234dd0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot036",
+      "label": "_IOKitInitializeTime.return",
+      "entry_sp": "0xfffffff6dc234df0",
+      "observed_sp": "0xfffffff6dc234df0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "_pthread_kext_register.return",
+      "entry_sp": "0xfffffff6d696cbf0",
+      "observed_sp": "0xfffffff6d696cbf0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "__ZN13ArmDTPlatform9configureEP9IOService.return",
+      "entry_sp": "0xfffffff8759e4c00",
+      "observed_sp": "0xfffffff8759e4c00",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "__ZN6ArmCpu5startEP9IOService.return",
+      "entry_sp": "0xfffffff8759d4c40",
+      "observed_sp": "0xfffffff8759e4c40",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": false
+    },
+    {
+      "boot": "boot037",
+      "label": "_RouteAQemuRTCInitialize.return",
+      "entry_sp": "0xfffffff6d696cdd0",
+      "observed_sp": "0xfffffff6d696cdd0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "_RouteAQemuRTCGetUTC.return",
+      "entry_sp": "0xfffffff6d696cc70",
+      "observed_sp": "0xfffffff6d696cc70",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "_clock_initialize_calendar.return",
+      "entry_sp": "0xfffffff6d696cdd0",
+      "observed_sp": "0xfffffff6d696cdd0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "_IOKitInitializeTime.return",
+      "entry_sp": "0xfffffff6d696cdf0",
+      "observed_sp": "0xfffffff6d696cdf0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    },
+    {
+      "boot": "boot037",
+      "label": "_pthread_init.return",
+      "entry_sp": "0xfffffff6d696cdf0",
+      "observed_sp": "0xfffffff6d696cdf0",
+      "actual_return_pc_matches_lr": true,
+      "context_verified": true
+    }
+  ],
+  "shared_callsite_false_return_rejected": true,
+  "old_receipts_unchanged": true,
+  "guest_started": false,
+  "unittest_exit_code": 0
+}

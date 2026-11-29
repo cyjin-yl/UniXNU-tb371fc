@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/source/verify_copyio_pan.py", line 145, in <module>
+    main()
+    ~~~~^^
+  File "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/source/verify_copyio_pan.py", line 136, in main
+    result = verify(args.baseline, args.candidate)
+  File "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/source/verify_copyio_pan.py", line 122, in verify
+    raise ValueError('candidate changes undefined import requirements')
+ValueError: candidate changes undefined import requirements

@@ -23,15 +23,20 @@ MODELED_CPUS, BOOT_CPUS = 8, 1
 MACHINE = "tb371fc,kernel-load-base=0x80000000"
 
 
-def make_adt(seed):
+def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=()):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
-    XNU's current serial driver has no GENI implementation. Consequently no
-    serial-device phandle is advertised: trampoline GENI messages and GDB
-    establish early execution, not a working XNU console or SMP support.
+    The default and GIC-only profiles do not advertise an XNU serial device.
+    native_devices additionally selects a GENI-capable candidate and declares
+    that this model has no Apple CTRR engine. These firmware declarations do
+    not establish successful driver initialization, a console or SMP support.
     ArmCpu adds the arm-io physical base to child register offsets. A nonzero
     base is also required by pe_identify_machine before it reads CPU frequency.
     """
+    entry.require(type(native_gicv3) is bool, "native_gicv3 must be an explicit boolean")
+    entry.require(type(native_devices) is bool, "native_devices must be an explicit boolean")
+    entry.require(not native_devices or native_gicv3,
+                  "native devices require the native GICv3 profile")
     entry.require(len(seed) == 256, "unsupported entropy length")
     u32 = lambda value: struct.pack("<I", value)
     u64 = lambda value: struct.pack("<Q", value)
@@ -42,23 +47,30 @@ def make_adt(seed):
                         ("dram-size", u64(RAM_SIZE)),
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
+                        *([("kernel-ctrr-to-be-enabled", u32(0))] if native_devices else []),
                         *nvram.empty_nvram_proxy()],
-             [node("memory-map"), node("manifest-properties")]),
+             [node("memory-map", memory_map), node("manifest-properties")]),
         node("cpus", children=[node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", b"arm,cortex-a55\0"),
             ("timebase-frequency", u32(COUNTER_FREQUENCY))])]),
-        node("defaults", [("vmm-present", u32(1))]),
+        node("defaults", [("vmm-present", u32(1)),
+                          *([("serial-device", u32(1))] if native_devices else [])]),
         node("options"),
         node("product", [("product-name", b"QEMU TB371FC primary CPU probe\0"),
                          ("model", b"lenovo,tb371fc\0")]),
         node("arm-io", [("device_type", b"qcom,sm8250\0"),
                         ("ranges", struct.pack("<QQQ", 0, SOC_BASE, SOC_SIZE))], [
-            node("intc", [("compatible", b"arm,gic-v3\0"),
+            # The legacy ArmCpu provider owns /intc. Native XNU owns /gic and
+            # requires armcpu-skip-gic=1 so the provider does not switch PPI27
+            # from the native Group 0/FIQ route to its Group 1/IRQ route.
+            node("gic" if native_gicv3 else "intc", [("compatible", b"arm,gic-v3\0"),
+                          *([("interrupt-controller", b"master\0")] if native_gicv3 else []),
                           ("reg", struct.pack("<4Q", GIC_DISTRIBUTOR - SOC_BASE, 0x10000,
                                               GIC_REDISTRIBUTOR - SOC_BASE, 0x100000)),
                           ("redistributor-stride", u64(0x20000))]),
             node("uart", [("compatible", b"qcom,geni-debug-uart\0"),
-                          ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000))]),
+                          ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000)),
+                          *([("AAPL,phandle", u32(1))] if native_devices else [])]),
         ]),
     ])

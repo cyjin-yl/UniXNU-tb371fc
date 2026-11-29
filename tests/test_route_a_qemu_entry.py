@@ -219,6 +219,34 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<QI", boot, 0x60), (0, 0))
         self.assertIsNone(layout["device_tree_pa"])
 
+    def test_firmware_payload_reservations_cover_exact_adt_descriptors(self):
+        payloads = [dict(name="TrustCache", physical_address=0x52004000, size=85214),
+                    dict(name="RAMDisk", physical_address=0x5201c000, size=0x4000000)]
+        memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
+        adt = M.make_adt("cortex-a76", bytes(range(256)), memory_map=memory_map)
+        tree, consumed = parse_adt(adt)
+        chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
+        actual = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")
+        for name, data in memory_map:
+            self.assertEqual(actual["properties"][name], data)
+        boot, layout = M.make_boot_args(self.contract, 0x50004000, 0x52000000, adt,
+                                       "rd=md0", payloads=payloads)
+        self.assertEqual(consumed, len(adt))
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x5601c000)
+        self.assertEqual(layout["top_of_kernel_data"], 0x5601c000)
+        self.assertEqual(layout["firmware_payloads"], payloads)
+
+    def test_invalid_firmware_reservations_are_rejected(self):
+        valid = dict(name="RAMDisk", physical_address=0x52004000, size=4096)
+        cases = [[dict(valid, physical_address=0x52000000)],
+                 [dict(valid, physical_address=0x52004001)],
+                 [dict(valid, size=4095)], [dict(valid, size=0)],
+                 [dict(valid, physical_address=0x5fe00000)],
+                 [valid, dict(valid, physical_address=0x52008000)]]
+        for payloads in cases:
+            with self.subTest(payloads=payloads), self.assertRaises(M.EntryError):
+                M.make_boot_args(self.contract, 0x50004000, 0x52000000, b"", "", payloads=payloads)
+
     def test_adt_describes_cpu_and_gic_that_the_fixture_uses(self):
         data = M.make_adt("cortex-a76", bytes(range(256)))
         tree, consumed = parse_adt(data)
@@ -233,9 +261,40 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(nodes["cpu0"]["compatible"], b"arm,cortex-a76\0")
         self.assertEqual(nodes["intc"]["compatible"], b"arm,gic-v3\0")
         self.assertEqual(struct.unpack("<4Q", nodes["intc"]["reg"]), (0, 0x10000, 0xA0000, 0xF60000))
+        self.assertEqual(nodes["defaults"]["serial-device"], nodes["uart"]["AAPL,phandle"])
+        selected = nodes["defaults"]["serial-device"]
+        self.assertEqual(len(selected), 4)
+        self.assertNotEqual(struct.unpack("<I", selected)[0], 0)
+        self.assertEqual(sum(p.get("AAPL,phandle") == selected for p in nodes.values()), 1)
+        self.assertEqual(nodes["uart"]["compatible"], b"arm,pl011\0")
+        self.assertEqual(nodes["rtc@1010000"]["compatible"], b"arm,pl031\0arm,primecell\0")
+        child, parent, window = struct.unpack("<QQQ", nodes["arm-io"]["ranges"])
+        self.assertEqual((child, parent, window), (0, 0x08000000, 0x04000000))
+        for name, physical in (("uart", 0x09000000), ("rtc@1010000", 0x09010000)):
+            offset, size = struct.unpack("<QQ", nodes[name]["reg"])
+            self.assertEqual(size, 0x1000)
+            self.assertGreaterEqual(offset, child)
+            self.assertLessEqual(offset + size, child + window)
+            self.assertEqual(parent + offset - child, physical)
         self.assertNotIn("ufshc", nodes)
         self.assertNotIn(b"qcom,", data)
         self.assertEqual(nodes["chosen"]["random-seed"], bytes(range(256)))
+        options = [node for node in tree["children"] if node["properties"]["name"] == b"options\0"]
+        self.assertEqual(len(options), 1)
+        self.assertEqual(options[0]["properties"], {"name": b"options\0"})
+        self.assertEqual(options[0]["children"], [])
+        chosen = nodes["chosen"]
+        self.assertEqual(chosen["crypto-hash-method"], b"sha2-384\0")
+        self.assertEqual(chosen["amfi-only-platform-code"], struct.pack("<I", 1))
+        self.assertEqual(chosen["kernel-ctrr-to-be-enabled"], struct.pack("<I", 0))
+        self.assertEqual(struct.unpack("<I", chosen["nvram-bank-size"]), (8192,))
+        self.assertEqual(struct.unpack("<I", chosen["nvram-bank-count"]), (1,))
+        self.assertEqual(struct.unpack("<I", chosen["nvram-current-bank"]), (0,))
+        bank = chosen["nvram-proxy-data"]
+        self.assertEqual(len(bank), 8192)
+        self.assertEqual(M.digest(bank), "84e4c4ebdda4365ec97142d0301dc9c140b0ee3925ce4e77a9da1f8c2d4c6810")
+        self.assertEqual(bank[48:], bytes(8192 - 48))
+        self.assertLessEqual(len(data), 0x3000)
 
 
 class FakeSocket:
@@ -791,7 +850,8 @@ class SeedAndReportTests(unittest.TestCase):
     def run_report_fixture(self, root, *, snapshot=True, seed_file=True, adt=None,
                            mutate_seed=False, current_el=4, counter=None, partial=False,
                            clock_mode="host-virtual", qemu_driver=None, machine="virt", cpu=None,
-                           physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None):
+                           physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None,
+                           payloads=False, mutate_payload=False, native_gicv3=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -807,10 +867,15 @@ class SeedAndReportTests(unittest.TestCase):
             (folder / name).write_bytes(data)
         args = SimpleNamespace(output=root / "out", kernel=folder / "kernel", loaded_image=folder / "image",
                                loader_report=folder / "loader.json", seed_file=folder / "seed.bin" if seed_file else None,
-                               machine=machine, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
+                               machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu,
+                               physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line="-v", timeout=10, debugger_snapshot=snapshot,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
+        if payloads:
+            args.ramdisk, args.trust_cache = folder / "owned-root.raw", folder / "owned-cache.bin"
+            args.ramdisk.write_bytes(bytes(4096))
+            args.trust_cache.write_bytes(b"opaque kernel-validated input")
         observed = []
         actual_identity = M.identity
         def file_identity(path):
@@ -845,6 +910,8 @@ class SeedAndReportTests(unittest.TestCase):
                 report["qemu"]["stop_reason"] = "debugger-snapshot" if report["qemu_debugger_snapshot_verified"] else "debugger-snapshot-incomplete"
             if mutate_seed:
                 (folder / "seed.bin").write_bytes(b"x" * 256)
+            if mutate_payload:
+                args.ramdisk.write_bytes(b"x" * 4096)
         with patch.object(M.loader, "CONFIG", folder / "config.json"), \
                 patch.object(M, "identity", side_effect=file_identity), \
                 patch.object(M, "select_tool", side_effect=fake_tool), \
@@ -853,6 +920,41 @@ class SeedAndReportTests(unittest.TestCase):
             report = M.run(args)
         self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
         return report, observed
+
+    def test_firmware_payloads_are_pinned_and_changes_invalidate_execution(self):
+        for machine, native in (("virt", False), ("tb371fc", False), ("tb371fc", True)):
+            for changed in (False, True):
+                with self.subTest(machine=machine, native=native, changed=changed), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    report, observed = self.run_report_fixture(root, machine=machine, native_gicv3=native,
+                                                               payloads=True, mutate_payload=changed)
+                    self.assertEqual(observed, [True])
+                    self.assertEqual([p["name"] for p in report["layout"]["firmware_payloads"]], ["TrustCache", "RAMDisk"])
+                    self.assertTrue(any(x["path"] == str(root / "inputs/owned-cache.bin") for x in report["inputs"]))
+                    self.assertEqual(report["qemu_kernel_entry_executed"], not changed)
+                    self.assertEqual(report["input_recheck"]["unchanged"], not changed)
+                    boot = (root / "out/boot-args.bin").read_bytes()
+                    tree_size, = struct.unpack_from("<I", boot, 0x68)
+                    tree, consumed = parse_adt(boot[0x1000:0x1000 + tree_size])
+                    self.assertEqual(consumed, tree_size)
+                    chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
+                    memory_map = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")
+                    first = 0x92004000 if machine == "tb371fc" else 0x52004000
+                    self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["TrustCache"]),
+                                     (first, len(b"opaque kernel-validated input")))
+                    self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["RAMDisk"]),
+                                     (first + 0x4000, 4096))
+                    command_line = boot[0x6c:].split(b"\0", 1)[0]
+                    self.assertEqual(command_line, b"-v armcpu-skip-gic=1" if native else b"-v")
+
+    def test_board_payloads_require_the_selected_synthetic_adt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report, observed = self.run_report_fixture(Path(folder), machine="tb371fc",
+                payloads=True, seed_file=False, adt="none")
+            self.assertEqual(observed, [])
+            self.assertEqual(report["status"], "failed")
+            self.assertIn("selected machine's synthetic ADT", report["error"])
+            self.assertNotIn("compile", report)
 
     def test_tb371fc_defaults_bind_firmware_helpers_and_actual_board_layout(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -928,44 +1030,49 @@ class SeedAndReportTests(unittest.TestCase):
         # The real argv/teardown path runs against authored process and GDB
         # facades. It does not execute or qualify a real guest.
         actual_driver = M.run_qemu
-        with tempfile.TemporaryDirectory() as folder:
-            peer, launched = SnapshotRemote(), []
-            class Process:
-                pid, returncode = 1234, None
-                def poll(self): return self.returncode
-                def terminate(self): self.returncode = 0
-                def wait(self, timeout): return self.returncode
-            def launch(argv, **_):
-                launched.append(list(argv))
-                serial = Path(argv[argv.index("-serial") + 1].removeprefix("file:"))
-                serial.write_text("ENTRY-PROBE: BootEL=0x8\nENTRY-PROBE: CurrentEL=0x4\n"
-                                  "ENTRY-PROBE: CNTFRQ=0x124f800\n")
-                return Process()
-            def remote(connection, deadline, *_):
-                peer.deadline = deadline
-                return peer
-            connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
-            with patch.object(M.subprocess, "Popen", side_effect=launch), \
-                    patch.object(M.socket, "socket", return_value=connection), \
-                    patch.object(M, "Remote", side_effect=remote), \
-                    patch.object(M, "observe_entry", return_value={"fixture": True}):
-                report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", adt="tb371fc",
-                                                    clock_mode="instruction-1ns", qemu_driver=actual_driver)
-            self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
-            self.assertEqual(len(launched), 1)
-            argv = launched[0]
-            self.assertEqual(argv, report["qemu"]["argv"])
-            self.assertEqual(argv[argv.index("-M") + 1], "tb371fc,kernel-load-base=0x80000000")
-            self.assertEqual(argv[argv.index("-smp") + 1], "8")
-            self.assertEqual(argv[argv.index("-m") + 1], "512")
-            self.assertNotIn("-cpu", argv)
-            self.assertEqual(argv[argv.index("-icount") + 1], "shift=0,align=off,sleep=on")
-            loaders = [argv[index + 1] for index, arg in enumerate(argv) if arg == "-device"]
-            self.assertEqual(len(loaders), 2)
-            self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
-            self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
-            self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
-            self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
+        for payloads in (False, True):
+            with self.subTest(payloads=payloads), tempfile.TemporaryDirectory() as folder:
+                peer, launched = SnapshotRemote(), []
+                class Process:
+                    pid, returncode = 1234, None
+                    def poll(self): return self.returncode
+                    def terminate(self): self.returncode = 0
+                    def wait(self, timeout): return self.returncode
+                def launch(argv, **_):
+                    launched.append(list(argv))
+                    serial = Path(argv[argv.index("-serial") + 1].removeprefix("file:"))
+                    serial.write_text("ENTRY-PROBE: BootEL=0x8\nENTRY-PROBE: CurrentEL=0x4\n"
+                                      "ENTRY-PROBE: CNTFRQ=0x124f800\n")
+                    return Process()
+                def remote(connection, deadline, *_):
+                    peer.deadline = deadline
+                    return peer
+                connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
+                with patch.object(M.subprocess, "Popen", side_effect=launch), \
+                        patch.object(M.socket, "socket", return_value=connection), \
+                        patch.object(M, "Remote", side_effect=remote), \
+                        patch.object(M, "observe_entry", return_value={"fixture": True}):
+                    report, _ = self.run_report_fixture(Path(folder), machine="tb371fc", adt="tb371fc",
+                                                        clock_mode="instruction-1ns", qemu_driver=actual_driver,
+                                                        native_gicv3=payloads, payloads=payloads)
+                self.assertEqual(report["status"], "qemu_debugger_snapshot_observed")
+                self.assertEqual(len(launched), 1)
+                argv = launched[0]
+                self.assertEqual(argv, report["qemu"]["argv"])
+                self.assertEqual(argv[argv.index("-M") + 1], "tb371fc,kernel-load-base=0x80000000")
+                self.assertEqual(argv[argv.index("-smp") + 1], "8")
+                self.assertEqual(argv[argv.index("-m") + 1], "512")
+                self.assertNotIn("-cpu", argv)
+                self.assertEqual(argv[argv.index("-icount") + 1], "shift=0,align=off,sleep=on")
+                loaders = [argv[index + 1] for index, arg in enumerate(argv) if arg == "-device"]
+                self.assertEqual(len(loaders), 4 if payloads else 2)
+                self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
+                self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
+                if payloads:
+                    self.assertTrue(loaders[2].endswith(",addr=0x92004000,force-raw=on"))
+                    self.assertTrue(loaders[3].endswith(",addr=0x92008000,force-raw=on"))
+                self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
+                self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
 
     def test_seed_is_a_protected_input_and_snapshot_addresses_are_exact_strings(self):
         with tempfile.TemporaryDirectory() as folder:

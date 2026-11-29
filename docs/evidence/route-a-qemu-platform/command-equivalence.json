@@ -1,0 +1,58 @@
+{
+  "schema": "route-a-platform-command-equivalence-v1",
+  "builder_sha256": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2",
+  "compiled_again": false,
+  "linked_again": false,
+  "rows": [
+    {
+      "label": "IOStartIOKit-baseline",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 538
+    },
+    {
+      "label": "IOStartIOKit-overlay",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 539
+    },
+    {
+      "label": "IOPlatformExpert-baseline",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 540
+    },
+    {
+      "label": "IOPlatformExpert-overlay",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 541
+    },
+    {
+      "label": "pe_serial-baseline",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 519
+    },
+    {
+      "label": "pe_serial-overlay",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 520
+    },
+    {
+      "label": "IORTC-rtc",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 538
+    },
+    {
+      "label": "link",
+      "argv_equal_except_owned_paths": true,
+      "cwd_equal": true,
+      "argument_count": 89
+    }
+  ],
+  "filelist_equal_after_four_owned_object_paths": true,
+  "filelist_entries": 1069
+}

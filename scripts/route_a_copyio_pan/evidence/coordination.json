@@ -1,0 +1,10 @@
+{
+  "owner": "/root/linux_userspace",
+  "scope": "copyio PAN capability only; baseline exact recipe followed by single existing define replacement",
+  "inputs_read_only": true,
+  "no_guest": true,
+  "source_sha256": "2965096174529cfd0656bc30da7f0c09eee48cfcd6cda9dddb8bdb1d8b6daef2",
+  "prepared_tree_unmodified": true,
+  "coordination": "xnu_boot owns full relink and sole next guest; heavy slot granted",
+  "created": 1795940836.0901728
+}

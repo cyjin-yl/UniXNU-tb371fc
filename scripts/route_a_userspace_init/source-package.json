@@ -1,0 +1,97 @@
+{
+  "schema": "route-a-owner-init-source-package-v1",
+  "root": "scripts/route_a_userspace_init",
+  "files": [
+    {
+      "path": "scripts/route_a_userspace_init/README.md",
+      "bytes": 12416,
+      "sha256": "af233b5c9863769d11968a096b88496e065836f28af0b77d02c2f8d8ee6f5675"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/build_static_macho.py",
+      "bytes": 6899,
+      "sha256": "2d57bcf5be0870b3d3e73fa06c57cab49172d08abc639e51102e51abd152639e"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01/launchd.json",
+      "bytes": 713,
+      "sha256": "e0e891f629326a5740f2bb26de09d60e03ab57eaf008138d81ae4c5e194644c9"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01/macho-disassembly.stderr",
+      "bytes": 2132,
+      "sha256": "f27eb33811826d7bd7b0ff4bb0dab257e43b0069c98e6b012fee069e8baad6bd"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01/macho-disassembly.stdout",
+      "bytes": 4719,
+      "sha256": "e3f0e00bf73dcbd137aa67f466e8661039d81793c0e3e5843816030f8f5cf1ae"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01/macho-headers.stdout",
+      "bytes": 2321,
+      "sha256": "46886c5e7bae58e415afc09c4a6889804b2eb9e95dcf8d2582db80de2aac28df"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01/verification.json",
+      "bytes": 899,
+      "sha256": "58568c87209eeb5c9a710e031e60fd342ab77627abfae67268ca699f6760698d"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/build01-result.json",
+      "bytes": 9120,
+      "sha256": "1bf398d5f7b725aac4c5d4dd87a495d1d06cbac39c9fcd15bf71948c47965e4d"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/engineering-input01/manifest.json",
+      "bytes": 1874,
+      "sha256": "821b54397ae995ddc1dbd1a8560da2ec94e72cbc274cc27804d99e8a1698abfd"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/native-trustcache-contract02.json",
+      "bytes": 30988,
+      "sha256": "1e628810f98dcafe014cd8c3b92ecdde73bee1a29688cce493dfbe376adb1b44"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/original-static01/ranges.json",
+      "bytes": 4269,
+      "sha256": "8a3903eb39252cdc711dd57844d13a6748ad06a9dbee6c249d785e825eaae2de"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/evidence/source-pins.json",
+      "bytes": 2692,
+      "sha256": "3a6aea0d80bdc5fa0311ca4658157856181ff7014d0c6650112923653acdfc62"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/extract_original_static.py",
+      "bytes": 10605,
+      "sha256": "be9e4a79cb27e87658ce4867033cd6e3ede6ab638f4596efca18560d47abfaf6"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/make_engineering_input.py",
+      "bytes": 5359,
+      "sha256": "0d0e7121f524a790ef613e164667425b3d03d5dac8114fc40003b29b9dcd15b7"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/route_a_init.S",
+      "bytes": 4123,
+      "sha256": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/run_build.py",
+      "bytes": 4243,
+      "sha256": "0b8a17f1be28f88b5572b0324ea23baf102e4be67a9e0f4c94b3432acc5002c6"
+    },
+    {
+      "path": "scripts/route_a_userspace_init/verify_static_macho.py",
+      "bytes": 5379,
+      "sha256": "7eb8de3c2fae553bf64852ba8b4753667770bff8b7d9e5d3e6576c68a69efcba"
+    }
+  ],
+  "apple_raw_modules_included": false,
+  "apple_executables_included": false,
+  "combined_cache_binary_included": false,
+  "guest_run_included": false,
+  "guest_userspace_claimed": false,
+  "integration_owner": "/root/xnu_boot"
+}

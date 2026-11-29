@@ -1,0 +1,31 @@
+{
+  "schema": "route-a-rtc-iokit-api-evidence-v1",
+  "headers": [
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit/IOMemoryDescriptor.h",
+      "sha256": "f55ae31c85a90790731b943898a8ad8bf7123c96604b3b12a8f055d519f3189e"
+    },
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/libkern/libkern/c++/OSPtr.h",
+      "sha256": "bf9909387748721dd796a0466bf5b58c72fea51b77a32c7bcbec50be31764d3b"
+    },
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/libkern/libkern/c++/OSSharedPtr.h",
+      "sha256": "760920935fcb2964dd9a6b78071658a4728d333e7c2f162b92240203d1fc31ad"
+    },
+    {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit/IOTypes.h",
+      "sha256": "f9cdd0f877589fe98b1dba6d3566c7ed6a2122ff1fac199ad6a4737c3a19f2d5"
+    }
+  ],
+  "contract": {
+    "factory": "IOMemoryDescriptor::withPhysicalAddress(IOPhysicalAddress, IOByteCount, IODirection) returns an owned OSPtr<IOMemoryDescriptor>; a null result is failure.",
+    "mapping": "IOMemoryDescriptor::map(IOOptionBits) maps into the kernel at an available address. kIOMapInhibitCache is 0x100 and kIODirectionInOut is 3.",
+    "ownership": "The returned IOMemoryMap retains the descriptor. Releasing its final reference destroys the mapping. The successful RTC map is detached from its local OSPtr into a kernel-lifetime owned reference before publishing readiness.",
+    "opt_in": "OSPtr.h explicitly permits a translation unit to define IOKIT_ENABLE_SHARED_PTR before headers; OSPtr then aliases OSSharedPtr. PRIVATE and C++17-or-newer requirements are satisfied by the existing target recipe.",
+    "shared_pointer": "OSSharedPtr inherits the real libkern intrusive_shared_ptr, including detach(), and has trivial_abi.",
+    "failure_boundary": "All failures before readiness release local map/descriptor owners. Publication failure retains the working map for already active UTC readers; it does not fabricate the missing IORTC resource."
+  },
+  "target_compile": "evidence/target04/report.json",
+  "guest_executed": false
+}

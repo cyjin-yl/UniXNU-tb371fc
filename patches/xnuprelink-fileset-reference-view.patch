@@ -1,0 +1,274 @@
+--- a/fileset_match.py
++++ b/fileset_match.py
+@@ -133,8 +133,11 @@
+         self.original, self.native = original, native
+         self.pairs, self.reverse, self.how = {}, {}, {}
+         self.conflicts = []
++        self.reference_conflicts = set()
+ 
+     def bind(self, orig, native, how):
++        if orig in self.reference_conflicts and how != 'reviewed':
++            return False
+         if self.pairs.get(orig) == native:
+             return False
+         if any('.cold.' in name for name in self.native.symbol_names.get(native, ())):
+@@ -193,17 +196,10 @@
+         # Two such names are not one call-graph node.
+         return native_start
+ 
+-    def anchor_reference(self, reference, pairing):
+-        """Transfer identities from unique code matches through unique symbols.
+-
+-        The additional image is only a naming reference. Final addresses always
+-        come from the actual native kernel; graph/string guesses do not transfer.
+-        A vtable identity has already passed table ownership and complete PAC
+-        layout checks. Transfer only its class-scoped C++ symbol, with the same
+-        unique-name and unique-native-target requirements as code identities.
+-        """
++    def _reference_candidates(self, reference, pairing):
++        """Only complete code/vtable identities may transfer unique symbols."""
+         accepted = {'shape', 'pac-checked-shape', 'reference-shape', 'reviewed', 'vtable'}
+-        bound = 0
++        candidates = {}
+         for key, value in pairing['functions'].items():
+             if value['how'] not in accepted:
+                 continue
+@@ -215,9 +211,39 @@
+             targets = {self.native.named_functions[name] for name in names
+                        if name in self.native.named_functions}
+             if len(targets) == 1:
+-                bound += self.bind(orig, next(iter(targets)),
+-                                   'reference-vtable' if value['how'] == 'vtable' else 'reference-symbol')
+-        return bound
++                candidates[orig] = (next(iter(targets)),
++                                    'reference-vtable' if value['how'] == 'vtable' else 'reference-symbol')
++        return candidates
++
++    def anchor_reference(self, reference, pairing):
++        """Transfer a naming reference through unique actual-native symbols."""
++        return sum(self.bind(orig, target, how) for orig, (target, how) in
++                   self._reference_candidates(reference, pairing).items())
++
++    def anchor_references(self, references):
++        """Seed every reference's code identities before applying order inference.
++
++        References are freshly paired with the same original input. Contradictory
++        strong identities are withheld from later weak binds; a prior reviewed
++        identity, if present, is retained. No cached pairing maps are merged.
++        """
++        claims = defaultdict(list)
++        for reference, pairing in references:
++            for orig, identity in self._reference_candidates(reference, pairing).items():
++                claims[orig].append(identity)
++        bound = 0
++        for orig, identities in claims.items():
++            targets = {target for target, _ in identities}
++            if len(targets) != 1:
++                self.reference_conflicts.add(orig)
++                self.conflicts.append({'kind': 'reference-identity-conflict', 'orig': f'{orig:#x}',
++                                       'targets': [f'{target:#x}' for target in sorted(targets)]})
++                continue
++            target = next(iter(targets))
++            how = 'reference-symbol' if any(how == 'reference-symbol' for _, how in identities) else 'reference-vtable'
++            bound += self.bind(orig, target, how)
++        ordered = [self.anchor_reference_order(reference, pairing) for reference, pairing in references]
++        return bound, ordered
+ 
+     def anchor_reference_order(self, reference, pairing, rounds=4):
+         """Fill gaps between ordered reference pairs, then transfer names like anchor_reference.
+@@ -1004,7 +1030,27 @@
+         return payload
+ 
+ 
+-def match_images(raw, native_data, entry_name='com.apple.kernel', max_rounds=40, reference_data=None, pure_leaves=True):
++def _symbol_side(data, entry_name=None):
++    """Use collection fixups with only the selected kernel's code and symbols.
++
++    Selecting a member is explicit and is used for the naming-reference pass.
++    The actual native input remains a flat MH_EXECUTE image. A collection root
++    owns its chains; a member owns its symbols, function starts and ranges.
++    """
++    root = image = Image(data)
++    if root.kind == 12:
++        if entry_name is None:
++            raise ValueError('A native fileset requires an explicit naming-reference member')
++        if entry_name not in root.entries:
++            raise ValueError(f'No naming-reference fileset entry {entry_name!r}')
++        image = Image(data, root.entries[entry_name][1])
++    if image.kind != 2:
++        raise ValueError('Symbol-bearing kernel must be MH_EXECUTE')
++    return Side(image, root.fixups(), image.mapped())
++
++
++def match_images(raw, native_data, entry_name='com.apple.kernel', max_rounds=40, reference_data=None, pure_leaves=True,
++                 native_entry=None, additional_reference_data=()):
+     """Build a map bound to the exact two input images."""
+     cache = Image(raw)
+     if entry_name not in cache.entries:
+@@ -1014,21 +1060,26 @@
+     fixups = cache.fixups()
+     original = Side(entry, fixups, entry.mapped())
+     print(f'original: {len(original.functions)} functions, {len(original.diversity)} diversities')
+-    native_image = Image(native_data)
+-    native = Side(native_image, native_image.fixups(), native_image.mapped())
++    native = _symbol_side(native_data, native_entry)
+     print(f'native:   {len(native.functions)} functions, {len(native.diversity)} diversities')
+ 
+     matcher = Matcher(original, native)
+     inputs = {'kernelcache_sha256': hashlib.sha256(raw).hexdigest(),
+               'native_sha256': hashlib.sha256(native_data).hexdigest(), 'entry': entry_name}
++    if native_entry is not None:
++        inputs['native_entry'] = native_entry
+     print(f'reviewed anchors: {matcher.anchor_reviewed(inputs)}')
+-    if reference_data is not None:
+-        # Pure-leaf binds carry behaviour, not identity, so the naming reference must not use them.
+-        reference_pairing = match_images(raw, reference_data, entry_name, max_rounds, pure_leaves=False)
+-        reference_image = Image(reference_data)
+-        reference = Side(reference_image, reference_image.fixups(), reference_image.mapped())
+-        print(f'reference symbol anchors: {matcher.anchor_reference(reference, reference_pairing)}')
+-        print(f'reference order anchors: {matcher.anchor_reference_order(reference, reference_pairing)}')
++    reference_blobs = ([reference_data] if reference_data is not None else []) + list(additional_reference_data)
++    references = []
++    for reference_blob in reference_blobs:
++        # Pure-leaf binds carry behaviour, not identity; references never use them.
++        pairing = match_images(raw, reference_blob, entry_name, max_rounds, pure_leaves=False,
++                               native_entry=entry_name)
++        references.append((_symbol_side(reference_blob, entry_name), pairing))
++    if references:
++        symbols, ordered = matcher.anchor_references(references)
++        print(f'reference symbol anchors: {symbols}')
++        print(f'reference order anchors: {ordered}')
+     print(f'string anchors: {matcher.anchor_strings()}')
+     print(f'PAC checked shape anchors: {matcher.anchor_checked_shapes()}')
+     data = {}
+@@ -1037,8 +1088,8 @@
+     inside = lambda address: any(b <= address < e for b, e in kernel)
+     targets = {fix[0] for site, fix in fixups.items() if inside(fix[0]) and not inside(site)}
+     print(f'reviewed data: {matcher.reviewed_data(inputs, data)}')
+-    if reference_data is not None:
+-        print(f'reference data names: {matcher.reference_data(reference, reference_pairing, targets, data)}')
++    for reference, pairing in references:
++        print(f'reference data names: {matcher.reference_data(reference, pairing, targets, data)}')
+     for _ in range(max_rounds):
+         bound = matcher.anchor_shapes() + matcher.propagate()
+         split = matcher.pair_data(data)
+@@ -1054,8 +1105,12 @@
+           f'sysctl: {matcher.pair_sysctl_variables(targets, data)}, fields: {matcher.pair_data_fields(targets, data)}')
+     payload = matcher.report(data)
+     payload['inputs'] = inputs
+-    if reference_data is not None:
+-        payload['reference_sha256'] = hashlib.sha256(reference_data).hexdigest()
++    if reference_blobs:
++        payload['reference_sha256'] = hashlib.sha256(reference_blobs[0]).hexdigest()
++        payload['reference_inputs'] = [
++            {'sha256': hashlib.sha256(blob).hexdigest(),
++             'entry': entry_name if Image(blob).kind == 12 else None}
++            for blob in reference_blobs]
+ 
+     named = sum(1 for t in targets if t in matcher.pairs or (t in data and data[t] and
+                                                              matcher.native.name_at(data[t][0])[0]))
+@@ -1077,11 +1132,13 @@
+     parser.add_argument('--entry', default='com.apple.kernel', help='fileset entry to pair')
+     parser.add_argument('--out', help='write the pairing as JSON to this path')
+     parser.add_argument('--max-rounds', type=int, default=40, help='call graph propagation rounds')
+-    parser.add_argument('--reference-kernel', type=Path, help='additional symbol-bearing kernel for unique code matches')
++    parser.add_argument('--reference-kernel', type=Path, action='append', default=[],
++                        help='symbol-bearing kernel or fileset; repeat for additional naming references')
+     args = parser.parse_args()
+     payload = match_images(Path(args.kernelcache).read_bytes(), Path(args.native).read_bytes(),
+                            args.entry, args.max_rounds,
+-                           args.reference_kernel.read_bytes() if args.reference_kernel else None)
++                           args.reference_kernel[0].read_bytes() if args.reference_kernel else None,
++                           additional_reference_data=[path.read_bytes() for path in args.reference_kernel[1:]])
+     if args.out:
+         Path(args.out).write_text(json.dumps(payload, indent=1))
+         print(f'wrote {args.out}')
+--- a/test_fileset_match.py
++++ b/test_fileset_match.py
+@@ -214,3 +214,86 @@
+                 value['how'] = how
+             matcher = Matcher(original, native)
+             self.assertEqual(matcher.anchor_reference(reference, pairing), 0)
++
++
++class ReferenceFilesetViewTests(unittest.TestCase):
++    def test_flat_image_preserves_its_own_fixups_and_ranges(self):
++        from unittest.mock import Mock, patch
++        from fileset_match import _symbol_side
++        root = Mock(kind=2)
++        root.fixups.return_value = {0x1000: (0x2000, 0, 0, 0, 0)}
++        root.mapped.return_value = [(0x1000, 0x3000)]
++        with patch('fileset_match.Image', return_value=root) as image, patch('fileset_match.Side') as side:
++            self.assertIs(_symbol_side(b'flat', 'com.apple.kernel'), side.return_value)
++        image.assert_called_once_with(b'flat')
++        side.assert_called_once_with(root, root.fixups.return_value, root.mapped.return_value)
++
++    def test_reference_member_uses_root_chains_but_member_symbols_and_code(self):
++        from unittest.mock import Mock, patch, call
++        from fileset_match import _symbol_side
++        root = Mock(kind=12, entries={'com.apple.kernel': (0x4000, 0x400)})
++        member = Mock(kind=2)
++        root.fixups.return_value = {0x9010: (0x4000, 1, 0, 1234, 1)}
++        member.mapped.return_value = [(0x4000, 0x6000)]
++        with patch('fileset_match.Image', side_effect=[root, member]) as image, patch('fileset_match.Side') as side:
++            _symbol_side(b'collection', 'com.apple.kernel')
++        self.assertEqual(image.call_args_list, [call(b'collection'), call(b'collection', 0x400)])
++        side.assert_called_once_with(member, root.fixups.return_value, member.mapped.return_value)
++        member.fixups.assert_not_called()
++        root.mapped.assert_not_called()
++
++    def test_fileset_member_selection_is_explicit_and_missing_member_fails(self):
++        from unittest.mock import Mock, patch
++        from fileset_match import _symbol_side
++        root = Mock(kind=12, entries={'other.kext': (0x4000, 0x400)})
++        for requested, message in ((None, 'explicit naming-reference'), ('com.apple.kernel', 'No naming-reference')):
++            with patch('fileset_match.Image', return_value=root), patch('fileset_match.Side') as side:
++                with self.assertRaisesRegex(ValueError, message):
++                    _symbol_side(b'collection', requested)
++                side.assert_not_called()
++
++    def test_member_header_must_be_executable(self):
++        from unittest.mock import Mock, patch
++        from fileset_match import _symbol_side
++        root = Mock(kind=12, entries={'com.apple.kernel': (0x4000, 0x400)})
++        with patch('fileset_match.Image', side_effect=[root, Mock(kind=12)]), patch('fileset_match.Side') as side:
++            with self.assertRaisesRegex(ValueError, 'MH_EXECUTE'):
++                _symbol_side(b'collection', 'com.apple.kernel')
++            side.assert_not_called()
++
++
++class MultipleReferenceIdentityTests(unittest.TestCase):
++    def make_side(self, addresses, named):
++        from collections import defaultdict
++        fn = lambda: {'digest': 'body', 'length': 4, 'strings': {}}
++        return SimpleNamespace(functions={a: fn() for a in addresses}, starts=sorted(addresses),
++                               symbol_names={a: [n] for n, a in named.items()}, named_functions=named,
++                               callees=defaultdict(set))
++
++    def test_later_code_identity_precedes_earlier_order_guess(self):
++        original = self.make_side([1, 2, 3], {})
++        native = self.make_side([100, 200, 300, 400],
++                                {'_first':100, '_weak':200, '_last':300, '_wanted':400})
++        first = self.make_side([10, 20, 30], {'_first':10, '_weak':20, '_last':30})
++        second = self.make_side([40], {'_wanted':40})
++        pairing1 = {'functions': {'0x1':{'native':'0xa','how':'pac-checked-shape'},
++                                  '0x3':{'native':'0x1e','how':'pac-checked-shape'}}}
++        pairing2 = {'functions': {'0x2':{'native':'0x28','how':'pac-checked-shape'}}}
++        matcher = Matcher(original, native)
++        matcher.anchor_references([(first, pairing1), (second, pairing2)])
++        self.assertEqual(matcher.pairs[2], 400)
++        self.assertEqual(matcher.how[2], 'reference-symbol')
++
++    def test_conflicting_strong_references_cannot_fall_back_to_weak_bind(self):
++        original = self.make_side([1], {})
++        native = self.make_side([100, 200], {'_one':100, '_two':200})
++        first = self.make_side([10], {'_one':10})
++        second = self.make_side([20], {'_two':20})
++        refs = [(first, {'functions':{'0x1':{'native':'0xa','how':'pac-checked-shape'}}}),
++                (second, {'functions':{'0x1':{'native':'0x14','how':'pac-checked-shape'}}})]
++        matcher = Matcher(original, native)
++        matcher.anchor_references(refs)
++        self.assertNotIn(1, matcher.pairs)
++        self.assertFalse(matcher.bind(1, 100, 'calls'))
++        self.assertEqual(matcher.conflicts[-1]['kind'], 'reference-identity-conflict')
++        self.assertTrue(matcher.bind(1, 100, 'reviewed'))

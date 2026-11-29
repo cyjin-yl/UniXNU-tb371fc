@@ -1,0 +1,1541 @@
+{
+  "schema": "route-a-qemu-platform-evidence-v1",
+  "scope": "ordinary ARM64 fixture: real PL011/PL031, retained pthread, APFS root, first user syscall; no completed PID1/console/heartbeat claim",
+  "native_link": {
+    "status": "linked",
+    "kernel": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-platform001/kernel.fileset-input.macho",
+      "size": 22860872,
+      "sha256": "8f13f53c5840d92bbdca7099a35ee434ccdb15e5694af553649e6c0677f8b81d"
+    },
+    "link_exit_code": 0,
+    "symbol_contract": {
+      "all_external_definitions_retained": true,
+      "all_named_code_retained": true,
+      "compiler_local_diagnostic_labels_renumbered": []
+    },
+    "link_inputs_unchanged": 1081,
+    "protected_inputs_unchanged": true,
+    "required_symbols": {
+      "_RouteAQemuRTCInitialize": [
+        "0xfffffff007b1d3f8"
+      ],
+      "_RouteAQemuRTCGetUTC": [
+        "0xfffffff007b1db5c"
+      ],
+      "_RouteAQemuRTCSetUTC": [
+        "0xfffffff007b1dbbc"
+      ],
+      "_route_a_qemu_rtc_state": [
+        "0xfffffff007c7bb10"
+      ],
+      "_route_a_qemu_rtc_mmio": [
+        "0xfffffff007c7bb20"
+      ],
+      "_pl011_uart_transmit_data": [
+        "0xfffffff007afc594"
+      ],
+      "_pl011_uart_receive_data": [
+        "0xfffffff007afc5bc"
+      ]
+    }
+  },
+  "hook_build": {
+    "status": "compiled-and-checked",
+    "objects": [
+      {
+        "original": {
+          "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOStartIOKit.cpo",
+          "size": 272400,
+          "sha256": "39bd0144c1196b5aee69fedcdad30dd76e959a93b3f9a3f561b09c42a408a9f6"
+        },
+        "replacement": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-rtc-hooks001/IOStartIOKit-overlay.o",
+          "size": 272672,
+          "sha256": "30b52d569445497dab4824c8465a260c48f62cca0753ae7850545c70f34d1577"
+        },
+        "baseline_allocated_sections_equal": true
+      },
+      {
+        "original": {
+          "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo",
+          "size": 477712,
+          "sha256": "5616d97b13a0f8197935a550b4e494f2490b55d4b46a868ac3df719ce1599955"
+        },
+        "replacement": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-rtc-hooks001/IOPlatformExpert-overlay.o",
+          "size": 478712,
+          "sha256": "a69bd082e65686fd49bdcc06061afef6673b180e100d57780b11863a9973c6ec"
+        },
+        "baseline_allocated_sections_equal": true
+      }
+    ],
+    "inputs_unchanged": true
+  },
+  "pl011_build": {
+    "status": "compiled-and-checked",
+    "source": {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/pexpert/arm/pe_serial.c",
+      "size": 40694,
+      "sha256": "e603267e9b6948f8eedd59afb199d38a33621e44e91ba7a39f7aa42986cbd6b2"
+    },
+    "recipe": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/pexpert/DEVELOPMENT/pe_serial.o.json",
+      "size": 9784,
+      "sha256": "70e7c946787f91ab40e5bae7a70df150b5c1e6e9fcce046660a83f5d76b49460"
+    },
+    "old_object": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/pexpert/DEVELOPMENT/pe_serial.o",
+      "size": 14944,
+      "sha256": "09784ccfe033ea0ea9e2d8ca9e9a21fb3a52d3815e3b4215a78071b75f269052"
+    },
+    "baseline_allocated_sections_equal": true,
+    "only_feature_define_added": "PL011_UART=1",
+    "replacement_object": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-console001/pl011.o",
+      "size": 31152,
+      "sha256": "2f4d7593580ab846f15d709ec00fe6429b1f7ede54b6f6211e1c08230dcf1813"
+    },
+    "inputs_unchanged": true
+  },
+  "public_plan": {
+    "schema": "route-a-platform-command-equivalence-v1",
+    "builder_sha256": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2",
+    "compiled_again": false,
+    "linked_again": false,
+    "rows": [
+      {
+        "label": "IOStartIOKit-baseline",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 538
+      },
+      {
+        "label": "IOStartIOKit-overlay",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 539
+      },
+      {
+        "label": "IOPlatformExpert-baseline",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 540
+      },
+      {
+        "label": "IOPlatformExpert-overlay",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 541
+      },
+      {
+        "label": "pe_serial-baseline",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 519
+      },
+      {
+        "label": "pe_serial-overlay",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 520
+      },
+      {
+        "label": "IORTC-rtc",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 538
+      },
+      {
+        "label": "link",
+        "argv_equal_except_owned_paths": true,
+        "cwd_equal": true,
+        "argument_count": 89
+      }
+    ],
+    "filelist_equal_after_four_owned_object_paths": true,
+    "filelist_entries": 1069
+  },
+  "validation": {
+    "rtc_host_boundary_groups": 51,
+    "rtc_disabled_guard_passed": true,
+    "actual_rtc_target_attempt": "compile004",
+    "original_failed_attempts_preserved": [
+      "compile001",
+      "compile002",
+      "compile003"
+    ],
+    "entry_and_output_unittests": 65,
+    "entry_and_output_exit_code": 0,
+    "unittest_stderr": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/platform-adt-gates002/stderr.log",
+      "bytes": 164,
+      "sha256": "42411c19ffd0abcfecdc6fe148ce5f0d1984434b3d9a16913084d79196bed359"
+    }
+  },
+  "collection": {
+    "candidate_sha256": "fa7518fd78cf8d71f9fff822c861b9f00bfdf43e78ce6d5003f2f49e487e1d16",
+    "candidate_bytes": 95010816,
+    "mapping_complete": true,
+    "missing": {},
+    "closure": [
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleARMWatchdogTimer",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kec.pthread",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ],
+    "actual_members": [
+      "com.apple.kernel",
+      "com.apple.kec.pthread",
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleARMWatchdogTimer",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.security.AppleImage4",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.kext.CoreTrust",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOReportFamily",
+      "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.security.Image4",
+      "com.apple.filesystems.apfs",
+      "com.apple.kec.corecrypto"
+    ],
+    "ordinary_arm64": true,
+    "loader_status": "fileset_loaded",
+    "loaded_image": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt026/ordinary-loader/kernel.load.bin",
+      "size": 95010816,
+      "sha256": "1ec0c9f685fca223aecf636c88db299cb4fa0e6a022e05dcb343deac674d3e17"
+    },
+    "mapping_statistics": {
+      "functions_original": 21792,
+      "functions_native": 28769,
+      "functions_matched": 15498,
+      "functions_by_method": {
+        "reviewed": 176,
+        "reference-symbol": 3046,
+        "reference-vtable": 1122,
+        "reference-order": 10234,
+        "string": 667,
+        "pac-checked-shape": 11,
+        "calls": 224,
+        "call-sites": 13,
+        "data-users": 5
+      },
+      "data_matched": 427,
+      "data_by_method": {
+        "reviewed": 33,
+        "reference-data": 235,
+        "refs": 159
+      },
+      "conflicts": {
+        "reference-identity-conflict": 1,
+        "double-bind": 52
+      },
+      "kext_targets": 3046,
+      "kext_targets_named": 2886,
+      "data_votes_split": 0
+    },
+    "complete_abi_proof_claimed": false
+  },
+  "boot_inputs": {
+    "ramdisk": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/minimal-root001/root.raw",
+      "bytes": 67108864,
+      "sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388"
+    },
+    "owned_init": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/build01/launchd",
+      "bytes": 33161,
+      "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+    },
+    "trust_cache": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-static-init-linux-11e/engineering-input01/TrustCache.bin",
+      "bytes": 85214,
+      "sha256": "3e251e301a4ce36899572bd5f13de0c37eb239b2a8f57d9d2dd6594f51305606"
+    }
+  },
+  "copied_evidence": {
+    "progress-probe007.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/progress-probe007.py",
+      "bytes": 25852,
+      "sha256": "2c472781e3f621210d211e2f7f4b87fdff4b43266c66b3657052d3af2afb70f5"
+    },
+    "run-boot038.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/run-boot038.py",
+      "bytes": 2437,
+      "sha256": "ef68d48757d6dde74bec659c87487f4fb3cc1e958a36da6884ce72f563e31178"
+    },
+    "command-equivalence.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/platform-stage002/equivalence.json",
+      "bytes": 1475,
+      "sha256": "cad16b506fe6f7928d62b95c45a1f5669698855c7b9ac1264be1f75beefd4916"
+    },
+    "return-context-review.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/platform-adt-gates002/return-context-review02.json",
+      "bytes": 3366,
+      "sha256": "295effcea7e35ecb55d472651365c0564550b7b78558d56b8575d7e50fddb549"
+    },
+    "boot035-panic-classification02.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/panic-classification02.json",
+      "bytes": 5822,
+      "sha256": "93dee890cb2ce20526de6f88cca187d413220c44468ed248b140cb2d21aa9032"
+    },
+    "pthread-abi-review.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-pthread-abi-linux-11e/pthread-abi-review.json",
+      "bytes": 11614,
+      "sha256": "b19a14cf74532c69b77d8bcde508d77a2ef6c3f642589b046b9fbeb8b49dee54"
+    },
+    "pthread-optional-callback.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-pthread-abi-linux-11e/pthread-candidate-optional-callback.json",
+      "bytes": 1814,
+      "sha256": "a68e421bed14ba93136a2b4446cb79b6a2093b042026cf01bf5c8b98512e227a"
+    },
+    "dtrace-firmware-contract.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-dtrace-firmware-review-root-11e/boot037-dtrace-firmware-contract01.json",
+      "bytes": 39086,
+      "sha256": "2684488c421cc6dcb41435871ae42a0ffcc118cc9dc1e6fdcbf734bbaccb1231"
+    },
+    "apfs-registration-contract.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-apfs-runtime-review-root-11e/apfs-registration-contract01.json",
+      "bytes": 31341,
+      "sha256": "a36eb728b12f0679ec27e07cc90b4378933ea07b7fa38367ff0308870892085f"
+    },
+    "root-chain-review.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-root-chain-linux-11e/root-chain-review.json",
+      "bytes": 10189,
+      "sha256": "58d79536f08096dfe977eac697cc1bfdc4618f5b5cd424ece25991adcd124f4b"
+    }
+  },
+  "boots": [
+    {
+      "run": "boot035",
+      "receipts": {
+        "report.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/report.json",
+          "bytes": 70242,
+          "sha256": "3942c823b85d580838152a60ee007bcc7c8a126304ead5e65fa122dacce28467"
+        },
+        "progress.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/progress.json",
+          "bytes": 41893,
+          "sha256": "8e91f51935bff67fd9fb34e998127e5d7b0d0e4f5b9a3616c83a42bb40a4165c"
+        },
+        "serial.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/serial.log",
+          "bytes": 2820,
+          "sha256": "6d3ea212b0759d5dba1114e6858d97192a7e0f47ec5e13c4afd4096e3748c065"
+        },
+        "exceptions.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot035/exceptions.log",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "original_diagnostic_status": "failed",
+      "original_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+      "original_observer_status": "actual-checkpoints-and-stopped-registers-captured",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "host-virtual",
+        "icount": null,
+        "exit_code": 0,
+        "elapsed_seconds": 1.658437,
+        "stop_reason": "debugger-snapshot-incomplete"
+      },
+      "vm_finalization": {
+        "return_observed": null,
+        "verification": null
+      },
+      "events": [
+        {
+          "label": "_DebuggerTrapWithState",
+          "pc": "0xfffffff00accdef4",
+          "x0": "0x3",
+          "sp": "0xfffffff67996ca30"
+        }
+      ],
+      "final_platform_globals": {
+        "_route_a_qemu_rtc_state": [
+          0
+        ],
+        "_route_a_qemu_rtc_last_error": [
+          0
+        ],
+        "_route_a_qemu_rtc_initial_seconds": [
+          0
+        ],
+        "_route_a_qemu_rtc_publication_count": [
+          0
+        ],
+        "_route_a_qemu_rtc_mmio": 0,
+        "_armcpu_registered": [
+          0
+        ],
+        "_armcpu_gic_ready": [
+          0
+        ],
+        "_armcpu_gic_boot": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_timer_interrupts": 0,
+        "_armcpu_core_timer": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_ipi_interrupts": 0,
+        "_armcpu_core_sgi": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_irq_phase": [
+          0
+        ],
+        "_armcpu_irq_id": [
+          1023
+        ]
+      },
+      "original_runtime_flags": {
+        "owned_init_el0_observed": false,
+        "owned_pid1_syscall_verified": false,
+        "console_open_verified": false
+      },
+      "os_boot_verified": false
+    },
+    {
+      "run": "boot036",
+      "receipts": {
+        "report.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot036/report.json",
+          "bytes": 3212535,
+          "sha256": "b9d2716318d8c0ec70bbbb3416a28c1f330009b42cfd07d5805455b76f9d5745"
+        },
+        "progress.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot036/progress.json",
+          "bytes": 146523,
+          "sha256": "d6b802cca7877392685aa6aa887a4e477212bc73888ba097b8dfbd473fc89e4d"
+        },
+        "serial.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot036/serial.log",
+          "bytes": 6104,
+          "sha256": "59879bd1bf5442d41e7ead562b08448fd1f205f66f740b0d7765885e9e4d1323"
+        },
+        "exceptions.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot036/exceptions.log",
+          "bytes": 22561,
+          "sha256": "47ca03175fac94128a9bbfb8faef975bf1e94ce8a47108555abbf170446ad195"
+        }
+      },
+      "original_diagnostic_status": "failed",
+      "original_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+      "original_observer_status": "actual-checkpoints-and-stopped-registers-captured",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "icount": "shift=0,align=off,sleep=on",
+        "exit_code": 0,
+        "elapsed_seconds": 4.084177,
+        "stop_reason": "debugger-snapshot-incomplete"
+      },
+      "vm_finalization": {
+        "return_observed": true,
+        "verification": {
+          "all_coalesced_pages_rnx": true,
+          "native_descriptors_unchanged": true,
+          "checked_pages": 3544,
+          "native_pages": 412,
+          "preserved_hinted_pages": 400
+        }
+      },
+      "events": [
+        {
+          "label": "_trust_cache_runtime_init",
+          "pc": "0xfffffff00b24d01c",
+          "x0": "0xfffffff6dc234e70",
+          "sp": "0xfffffff6dc234ee0"
+        },
+        {
+          "label": "_load_static_trust_cache",
+          "pc": "0xfffffff00b24d97c",
+          "x0": "0xfffffff00b86bbd0",
+          "sp": "0xfffffff6dc234ee0"
+        },
+        {
+          "label": "_bsd_init",
+          "pc": "0xfffffff00b1cf0ec",
+          "x0": "0x0",
+          "sp": "0xfffffff6dc234ee0"
+        },
+        {
+          "label": "_IOKitInitializeTime",
+          "pc": "0xfffffff00b3f5d78",
+          "x0": "0x0",
+          "sp": "0xfffffff6dc234df0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize",
+          "pc": "0xfffffff00b4e53f8",
+          "x0": "0x0",
+          "sp": "0xfffffff6dc234dd0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize.return",
+          "pc": "0xfffffff00b3f5d90",
+          "x0": "0x2",
+          "sp": "0xfffffff6dc234dd0"
+        },
+        {
+          "label": "_clock_initialize_calendar",
+          "pc": "0xfffffff00acc6fa4",
+          "x0": "0xfffffff259ba5c00",
+          "sp": "0xfffffff6dc234dd0"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC",
+          "pc": "0xfffffff00b4e5b5c",
+          "x0": "0xfffffff6dc234d60",
+          "sp": "0xfffffff6dc234c70"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC.return",
+          "pc": "0xfffffff00b44cbb8",
+          "x0": "0x1",
+          "sp": "0xfffffff6dc234c70"
+        },
+        {
+          "label": "_clock_initialize_calendar.return",
+          "pc": "0xfffffff00b3f5dac",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6dc234dd0"
+        },
+        {
+          "label": "_IOKitInitializeTime.return",
+          "pc": "0xfffffff00b1cf548",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6dc234df0"
+        },
+        {
+          "label": "_vfsinit",
+          "pc": "0xfffffff00af4a3e8",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6dc234df0"
+        },
+        {
+          "label": "_native_apfs_probe_checkpoint",
+          "pc": "0xfffffff00b1cf0e0",
+          "x0": "0xfffffff00b8f55e0",
+          "sp": "0xfffffff6dc234df0"
+        },
+        {
+          "label": "_DebuggerTrapWithState",
+          "pc": "0xfffffff00accdef4",
+          "x0": "0x3",
+          "sp": "0xfffffff6dc234c00"
+        }
+      ],
+      "final_platform_globals": {
+        "_route_a_qemu_rtc_state": [
+          2
+        ],
+        "_route_a_qemu_rtc_last_error": [
+          0
+        ],
+        "_route_a_qemu_rtc_initial_seconds": [
+          1795938059
+        ],
+        "_route_a_qemu_rtc_publication_count": [
+          1
+        ],
+        "_route_a_qemu_rtc_mmio": 18446744042534920192,
+        "_armcpu_registered": [
+          0
+        ],
+        "_armcpu_gic_ready": [
+          0
+        ],
+        "_armcpu_gic_boot": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_timer_interrupts": 0,
+        "_armcpu_core_timer": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_ipi_interrupts": 0,
+        "_armcpu_core_sgi": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_irq_phase": [
+          0
+        ],
+        "_armcpu_irq_id": [
+          1023
+        ]
+      },
+      "original_runtime_flags": {
+        "owned_init_el0_observed": false,
+        "owned_pid1_syscall_verified": false,
+        "console_open_verified": false
+      },
+      "os_boot_verified": false
+    },
+    {
+      "run": "boot037",
+      "receipts": {
+        "report.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot037/report.json",
+          "bytes": 3359831,
+          "sha256": "78bffeb69c9e3abeb8107c4320211d07056aa78b2993549b09103a3bdaac991c"
+        },
+        "progress.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot037/progress.json",
+          "bytes": 281353,
+          "sha256": "32aa9e9baeea04c70c70066a91328ee6eafea61e366d35714289c36c79df3252"
+        },
+        "serial.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot037/serial.log",
+          "bytes": 6340,
+          "sha256": "20a58b4fe490932875a2260fa108035be6cf819154b4cb2a9bde83f3a12ba389"
+        },
+        "exceptions.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot037/exceptions.log",
+          "bytes": 24803,
+          "sha256": "3842fd88aaaaf41a24918e793f96fe1a7db0086db48329aa71c1d2f583925e23"
+        }
+      },
+      "original_diagnostic_status": "failed",
+      "original_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+      "original_observer_status": "actual-checkpoints-and-stopped-registers-captured",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "icount": "shift=0,align=off,sleep=on",
+        "exit_code": 0,
+        "elapsed_seconds": 5.274874,
+        "stop_reason": "debugger-snapshot-incomplete"
+      },
+      "vm_finalization": {
+        "return_observed": true,
+        "verification": {
+          "all_coalesced_pages_rnx": true,
+          "native_descriptors_unchanged": true,
+          "checked_pages": 3544,
+          "native_pages": 412,
+          "preserved_hinted_pages": 400
+        }
+      },
+      "events": [
+        {
+          "label": "_pthread_kext_register",
+          "pc": "0xfffffff00b1c715c",
+          "x0": "0xfffffff007f2c000",
+          "sp": "0xfffffff6d696cbf0"
+        },
+        {
+          "label": "_pthread_kext_register.return",
+          "pc": "0xfffffff00850564c",
+          "x0": "0xfffffff007f2c000",
+          "sp": "0xfffffff6d696cbf0",
+          "registration_returns_void": true
+        },
+        {
+          "label": "_trust_cache_runtime_init",
+          "pc": "0xfffffff00b24d01c",
+          "x0": "0xfffffff6d696ce70",
+          "sp": "0xfffffff6d696cee0"
+        },
+        {
+          "label": "_load_static_trust_cache",
+          "pc": "0xfffffff00b24d97c",
+          "x0": "0xfffffff00b86bbd0",
+          "sp": "0xfffffff6d696cee0"
+        },
+        {
+          "label": "__ZN13ArmDTPlatform9configureEP9IOService",
+          "pc": "0xfffffff00b4e8430",
+          "x0": "0xfffffff376107200",
+          "sp": "0xfffffff8759e4c00"
+        },
+        {
+          "label": "__ZN6ArmCpu5startEP9IOService",
+          "pc": "0xfffffff00b4e97f8",
+          "x0": "0xfffffff542d6a4c0",
+          "sp": "0xfffffff8759d4c40"
+        },
+        {
+          "label": "__ZN13ArmDTPlatform9configureEP9IOService.return",
+          "pc": "0xfffffff00b44aecc",
+          "x0": "0x1",
+          "sp": "0xfffffff8759e4c00"
+        },
+        {
+          "label": "__ZN6ArmCpu5startEP9IOService.return",
+          "pc": "0xfffffff00b40a21c",
+          "x0": "0x1",
+          "sp": "0xfffffff8759e4c40",
+          "qualified": false,
+          "correction": "shared callsite hit belongs to another entry SP/callee-saved context; retained raw label is not a verified return"
+        },
+        {
+          "label": "_bsd_init",
+          "pc": "0xfffffff00b1cf0ec",
+          "x0": "0x0",
+          "sp": "0xfffffff6d696cee0"
+        },
+        {
+          "label": "_IOKitInitializeTime",
+          "pc": "0xfffffff00b3f5d78",
+          "x0": "0x0",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize",
+          "pc": "0xfffffff00b4e53f8",
+          "x0": "0x0",
+          "sp": "0xfffffff6d696cdd0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize.return",
+          "pc": "0xfffffff00b3f5d90",
+          "x0": "0x2",
+          "sp": "0xfffffff6d696cdd0"
+        },
+        {
+          "label": "_clock_initialize_calendar",
+          "pc": "0xfffffff00acc6fa4",
+          "x0": "0xfffffff376098600",
+          "sp": "0xfffffff6d696cdd0"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC",
+          "pc": "0xfffffff00b4e5b5c",
+          "x0": "0xfffffff6d696cd60",
+          "sp": "0xfffffff6d696cc70"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC.return",
+          "pc": "0xfffffff00b44cbb8",
+          "x0": "0x1",
+          "sp": "0xfffffff6d696cc70"
+        },
+        {
+          "label": "_clock_initialize_calendar.return",
+          "pc": "0xfffffff00b3f5dac",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6d696cdd0"
+        },
+        {
+          "label": "_IOKitInitializeTime.return",
+          "pc": "0xfffffff00b1cf548",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_vfsinit",
+          "pc": "0xfffffff00af4a3e8",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_native_apfs_probe_checkpoint",
+          "pc": "0xfffffff00b1cf0e0",
+          "x0": "0xfffffff00b8f55e0",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_pthread_init",
+          "pc": "0xfffffff00b1c6c70",
+          "x0": "0x4c4b40",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_pthread_init.return",
+          "pc": "0xfffffff00b1cf6a8",
+          "x0": "0x2",
+          "sp": "0xfffffff6d696cdf0"
+        },
+        {
+          "label": "_DebuggerTrapWithState",
+          "pc": "0xfffffff00accdef4",
+          "x0": "0x3",
+          "sp": "0xfffffff6d696c550"
+        }
+      ],
+      "final_platform_globals": {
+        "_route_a_qemu_rtc_state": [
+          2
+        ],
+        "_route_a_qemu_rtc_last_error": [
+          0
+        ],
+        "_route_a_qemu_rtc_initial_seconds": [
+          1795939523
+        ],
+        "_route_a_qemu_rtc_publication_count": [
+          1
+        ],
+        "_route_a_qemu_rtc_mmio": 18446744049579216896,
+        "_armcpu_registered": [
+          0
+        ],
+        "_armcpu_gic_ready": [
+          0
+        ],
+        "_armcpu_gic_boot": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_timer_interrupts": 0,
+        "_armcpu_core_timer": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_ipi_interrupts": 0,
+        "_armcpu_core_sgi": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_irq_phase": [
+          0
+        ],
+        "_armcpu_irq_id": [
+          1023
+        ],
+        "_armdt_platform_configured": [
+          1
+        ],
+        "_armdt_platform_child_count": [
+          9
+        ],
+        "_armdt_platform_cpu_count": [
+          1
+        ],
+        "_armdt_platform_bus_count": [
+          1
+        ],
+        "_armdt_platform_defaults_count": [
+          1
+        ],
+        "_armdt_platform_nvram_proxy": [
+          1
+        ],
+        "_armdt_platform_device_count": [
+          3
+        ]
+      },
+      "original_runtime_flags": {
+        "owned_init_el0_observed": false,
+        "owned_pid1_syscall_verified": false,
+        "console_open_verified": false
+      },
+      "os_boot_verified": false
+    },
+    {
+      "run": "boot038",
+      "receipts": {
+        "report.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot038/report.json",
+          "bytes": 3453115,
+          "sha256": "8c643ebb83e4a93f821da510707fcd4dac58f56381b472ee8804368a033e27f5"
+        },
+        "progress.json": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot038/progress.json",
+          "bytes": 365584,
+          "sha256": "51104fa58a5986da4feb914d30dbf24fe359c42fba4240328cbf0694d70a1f59"
+        },
+        "serial.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot038/serial.log",
+          "bytes": 9102,
+          "sha256": "a6c273d8d24be7a3835bf43c51bff5b43b517a9b811b5ec8e7b869bc42580fa7"
+        },
+        "exceptions.log": {
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot038/exceptions.log",
+          "bytes": 16777216,
+          "sha256": "dfc24567bf458f6a6dce953457884b7b5683b574801228e2d45ed3e918ac9687"
+        }
+      },
+      "original_diagnostic_status": "failed",
+      "original_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+      "original_observer_status": "actual-checkpoints-and-stopped-registers-captured",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "qemu": {
+        "cpu": "cortex-a76",
+        "clock_mode": "instruction-1ns",
+        "icount": "shift=0,align=off,sleep=on",
+        "exit_code": 0,
+        "elapsed_seconds": 48.348514,
+        "stop_reason": "debugger-snapshot-incomplete"
+      },
+      "vm_finalization": {
+        "return_observed": true,
+        "verification": {
+          "all_coalesced_pages_rnx": true,
+          "native_descriptors_unchanged": true,
+          "checked_pages": 3544,
+          "native_pages": 412,
+          "preserved_hinted_pages": 400
+        }
+      },
+      "events": [
+        {
+          "label": "_pthread_kext_register",
+          "pc": "0xfffffff00b1c715c",
+          "x0": "0xfffffff007f2c000",
+          "sp": "0xfffffff46b93cbf0"
+        },
+        {
+          "label": "_pthread_kext_register.return",
+          "pc": "0xfffffff00850564c",
+          "x0": "0xfffffff007f2c000",
+          "sp": "0xfffffff46b93cbf0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cbf0",
+          "registration_returns_void": true
+        },
+        {
+          "label": "_trust_cache_runtime_init",
+          "pc": "0xfffffff00b24d01c",
+          "x0": "0xfffffff46b93ce70",
+          "sp": "0xfffffff46b93cee0"
+        },
+        {
+          "label": "_load_static_trust_cache",
+          "pc": "0xfffffff00b24d97c",
+          "x0": "0xfffffff00b86bbd0",
+          "sp": "0xfffffff46b93cee0"
+        },
+        {
+          "label": "__ZN13ArmDTPlatform9configureEP9IOService",
+          "pc": "0xfffffff00b4e8430",
+          "x0": "0xfffffff8196dff00",
+          "sp": "0xfffffff5ff414c00"
+        },
+        {
+          "label": "__ZN13ArmDTPlatform9configureEP9IOService.return",
+          "pc": "0xfffffff00b44aecc",
+          "x0": "0x1",
+          "sp": "0xfffffff5ff414c00",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff5ff414c00"
+        },
+        {
+          "label": "__ZN6ArmCpu5startEP9IOService",
+          "pc": "0xfffffff00b4e97f8",
+          "x0": "0xfffffffacc9336e0",
+          "sp": "0xfffffff5ff404c40"
+        },
+        {
+          "label": "_bsd_init",
+          "pc": "0xfffffff00b1cf0ec",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cee0"
+        },
+        {
+          "label": "_IOKitInitializeTime",
+          "pc": "0xfffffff00b3f5d78",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize",
+          "pc": "0xfffffff00b4e53f8",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdd0"
+        },
+        {
+          "label": "_RouteAQemuRTCInitialize.return",
+          "pc": "0xfffffff00b3f5d90",
+          "x0": "0x2",
+          "sp": "0xfffffff46b93cdd0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdd0"
+        },
+        {
+          "label": "_clock_initialize_calendar",
+          "pc": "0xfffffff00acc6fa4",
+          "x0": "0xfffffff819624e20",
+          "sp": "0xfffffff46b93cdd0"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC",
+          "pc": "0xfffffff00b4e5b5c",
+          "x0": "0xfffffff46b93cd60",
+          "sp": "0xfffffff46b93cc70"
+        },
+        {
+          "label": "_RouteAQemuRTCGetUTC.return",
+          "pc": "0xfffffff00b44cbb8",
+          "x0": "0x1",
+          "sp": "0xfffffff46b93cc70",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cc70"
+        },
+        {
+          "label": "_clock_initialize_calendar.return",
+          "pc": "0xfffffff00b3f5dac",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff46b93cdd0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdd0"
+        },
+        {
+          "label": "_IOKitInitializeTime.return",
+          "pc": "0xfffffff00b1cf548",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff46b93cdf0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_vfsinit",
+          "pc": "0xfffffff00af4a3e8",
+          "x0": "0xfffffff00b87d6c0",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_native_apfs_probe_checkpoint",
+          "pc": "0xfffffff00b1cf0e0",
+          "x0": "0xfffffff00b8f55e0",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_pthread_init",
+          "pc": "0xfffffff00b1c6c70",
+          "x0": "0x4c4b40",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_pthread_init.return",
+          "pc": "0xfffffff00b1cf6a8",
+          "x0": "0x2",
+          "sp": "0xfffffff46b93cdf0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_dtrace_sdt_probes_restricted",
+          "pc": "0xfffffff00af1b1e8",
+          "x0": "0x1a",
+          "sp": "0xfffffff46b93cdb0",
+          "text_protection_state": {
+            "__unsafe_kernel_text_initialized": "01",
+            "__unsafe_kernel_text": "01"
+          }
+        },
+        {
+          "label": "_ml_unsafe_kernel_text",
+          "pc": "0xfffffff00aef14b4",
+          "x0": "0x1a",
+          "sp": "0xfffffff46b93cda0",
+          "text_protection_state": {
+            "__unsafe_kernel_text_initialized": "01",
+            "__unsafe_kernel_text": "01"
+          }
+        },
+        {
+          "label": "_ml_unsafe_kernel_text.return",
+          "pc": "0xfffffff00af1b1f4",
+          "x0": "0x1",
+          "sp": "0xfffffff46b93cda0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cda0",
+          "text_protection_state": {
+            "__unsafe_kernel_text_initialized": "01",
+            "__unsafe_kernel_text": "01"
+          }
+        },
+        {
+          "label": "_dtrace_sdt_probes_restricted.return",
+          "pc": "0xfffffff00af1ef40",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdb0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdb0",
+          "text_protection_state": {
+            "__unsafe_kernel_text_initialized": "01",
+            "__unsafe_kernel_text": "01"
+          }
+        },
+        {
+          "label": "_IOFindBSDRoot",
+          "pc": "0xfffffff00b49a800",
+          "x0": "0xfffffff00b90dac8",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_foreign_return_site",
+          "pc": "0xfffffff00b40a21c",
+          "x0": "0x1",
+          "sp": "0xfffffff46b9d4c40",
+          "return_context_verified": false,
+          "pending_calls_preserved": [
+            {
+              "name": "__ZN6ArmCpu5startEP9IOService",
+              "sp": "0xfffffff5ff404c40"
+            }
+          ]
+        },
+        {
+          "label": "_vfs_fsadd",
+          "pc": "0xfffffff00af7c1cc",
+          "x0": "0xfffffff46b9d4b98",
+          "sp": "0xfffffff46b9d4b80"
+        },
+        {
+          "label": "_vfs_fsadd.return",
+          "pc": "0xfffffff00aad5bf0",
+          "x0": "0x0",
+          "sp": "0xfffffff46b9d4b80",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b9d4b80",
+          "vfs_error": 0
+        },
+        {
+          "label": "_foreign_return_site",
+          "pc": "0xfffffff00b40a21c",
+          "x0": "0x1",
+          "sp": "0xfffffff46b9d4c40",
+          "return_context_verified": false,
+          "pending_calls_preserved": [
+            {
+              "name": "__ZN6ArmCpu5startEP9IOService",
+              "sp": "0xfffffff5ff404c40"
+            }
+          ]
+        },
+        {
+          "label": "__ZN6ArmCpu5startEP9IOService.return",
+          "pc": "0xfffffff00b40a21c",
+          "x0": "0x1",
+          "sp": "0xfffffff5ff404c40",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff5ff404c40"
+        },
+        {
+          "label": "_mdevadd",
+          "pc": "0xfffffff00af26ecc",
+          "x0": "0xffffffff",
+          "sp": "0xfffffff46b93cd40"
+        },
+        {
+          "label": "_mdevadd.return",
+          "pc": "0xfffffff00b49aba4",
+          "x0": "0x3000000",
+          "sp": "0xfffffff46b93cd40",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cd40"
+        },
+        {
+          "label": "_mdevlookup",
+          "pc": "0xfffffff00af27178",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cd40"
+        },
+        {
+          "label": "_mdevlookup.return",
+          "pc": "0xfffffff00b49af88",
+          "x0": "0x3000000",
+          "sp": "0xfffffff46b93cd40",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cd40"
+        },
+        {
+          "label": "_IOFindBSDRoot.return",
+          "pc": "0xfffffff00b1cf7d4",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdf0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdf0",
+          "root_name": {
+            "status": "complete",
+            "text_utf8": "md0",
+            "data_hex": "6d64300000000000000000000000000000000000000000000000000000000000"
+          },
+          "root_device": {
+            "status": "complete",
+            "data_hex": "00000003"
+          },
+          "root_flags": {
+            "status": "complete",
+            "data_hex": "00000000"
+          }
+        },
+        {
+          "label": "_vfs_mountroot",
+          "pc": "0xfffffff00af4fe04",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdf0"
+        },
+        {
+          "label": "_retained_apfs_mountroot",
+          "pc": "0xfffffff00ab3cd08",
+          "x0": "0xfffffff8ffc87000",
+          "sp": "0xfffffff46b93cbe0"
+        },
+        {
+          "label": "_retained_apfs_mountroot.return",
+          "pc": "0xfffffff00af4ffa0",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cbe0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cbe0",
+          "filesystem_errno_int32": 0
+        },
+        {
+          "label": "_vfs_mountroot.return",
+          "pc": "0xfffffff00b1cf824",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93cdf0",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93cdf0",
+          "filesystem_errno_int32": 0
+        },
+        {
+          "label": "_VFS_MOUNT",
+          "pc": "0xfffffff00af7b460",
+          "x0": "0xfffffff8ffc86000",
+          "sp": "0xfffffff46b93c930"
+        },
+        {
+          "label": "_VFS_MOUNT.return",
+          "pc": "0xfffffff00af5fc58",
+          "x0": "0x0",
+          "sp": "0xfffffff46b93c930",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b93c930",
+          "filesystem_errno_int32": 0
+        },
+        {
+          "label": "_bsdinit_task",
+          "pc": "0xfffffff00b1cfc34",
+          "x0": "0xfffffff8ffd0f078",
+          "sp": "0xfffffff46b974e70"
+        },
+        {
+          "label": "_load_init_program",
+          "pc": "0xfffffff00b200160",
+          "x0": "0xfffffff8ffd0f028",
+          "sp": "0xfffffff46b974e30"
+        },
+        {
+          "label": "_exec_mach_imgact",
+          "pc": "0xfffffff00b1fa604",
+          "x0": "0xfffffff8196ab000",
+          "sp": "0xfffffff46b974b40"
+        },
+        {
+          "label": "_load_machfile",
+          "pc": "0xfffffff00b29a974",
+          "x0": "0xfffffff8196ab000",
+          "sp": "0xfffffff46b974990"
+        },
+        {
+          "label": "_load_machfile.return",
+          "pc": "0xfffffff00b1fa8c4",
+          "x0": "0x0",
+          "sp": "0xfffffff46b974990",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b974990"
+        },
+        {
+          "label": "_exec_mach_imgact.return",
+          "pc": "0xfffffff00b1fe824",
+          "x0": "0x0",
+          "sp": "0xfffffff46b974b40",
+          "return_context_verified": true,
+          "entry_sp": "0xfffffff46b974b40"
+        },
+        {
+          "label": "_unix_syscall",
+          "pc": "0xfffffff00b390984",
+          "x0": "0xfffffff9e63de8d0",
+          "sp": "0xfffffff46b974e10",
+          "syscall": {
+            "flavor": 21,
+            "count": 72,
+            "syscall_number": 5,
+            "saved_el0": true,
+            "carry": false,
+            "cpsr": "0x0",
+            "saved": {
+              "x0": "0x1010df1d8",
+              "x1": "0x2",
+              "x2": "0x0",
+              "x3": "0x0",
+              "x4": "0x0",
+              "x5": "0x0",
+              "x6": "0x0",
+              "x7": "0x0",
+              "x8": "0x0",
+              "x9": "0x16ed24de0",
+              "x10": "0x0",
+              "x11": "0x0",
+              "x12": "0x0",
+              "x13": "0x0",
+              "x14": "0x0",
+              "x15": "0x0",
+              "x16": "0x5",
+              "x17": "0x0",
+              "x18": "0x0",
+              "x19": "0x0",
+              "x20": "0x0",
+              "x21": "0x0",
+              "x22": "0x0",
+              "x23": "0x0",
+              "x24": "0x0",
+              "x25": "0x0",
+              "x26": "0x0",
+              "x27": "0x0",
+              "x28": "0x0",
+              "fp": "0x0",
+              "lr": "0x0",
+              "sp": "0x16ed24ce0",
+              "pc": "0x1010df02c",
+              "far": "0x0"
+            }
+          },
+          "owned_init_text": {
+            "verified": false,
+            "reads": [
+              {
+                "address": "0x1010df000",
+                "limit_bytes": 472,
+                "status": "read-error",
+                "bytes_read": 0,
+                "data_hex": "",
+                "chunks": [
+                  {
+                    "address": "0x1010df000",
+                    "requested_bytes": 64,
+                    "command": "m1010df000,40",
+                    "response": "E14",
+                    "response_chars": 3,
+                    "response_sha256": "b7f456e6e397d34ebb3f2c6f6e8ca7d82c6aa18406e03474cfc0a082110e7439"
+                  }
+                ],
+                "error": "EntryError: GDB memory read returned an error or wrong byte count",
+                "scope": "bounded owned init text at the actual PIE address"
+              }
+            ]
+          }
+        },
+        {
+          "label": "timed-interrupt",
+          "pc": "0xfffffff00aef0f24",
+          "x0": "0xfffffff00b877458",
+          "sp": "0xfffffff46b9743e0"
+        }
+      ],
+      "final_platform_globals": {
+        "_route_a_qemu_rtc_state": [
+          2
+        ],
+        "_route_a_qemu_rtc_last_error": [
+          0
+        ],
+        "_route_a_qemu_rtc_initial_seconds": [
+          1795940155
+        ],
+        "_route_a_qemu_rtc_publication_count": [
+          1
+        ],
+        "_route_a_qemu_rtc_mmio": 18446744016076689408,
+        "_armcpu_registered": [
+          1
+        ],
+        "_armcpu_gic_ready": [
+          1
+        ],
+        "_armcpu_gic_boot": [
+          4294967295,
+          134217729,
+          82,
+          58327048,
+          0,
+          248,
+          1,
+          7
+        ],
+        "_armcpu_timer_interrupts": 560,
+        "_armcpu_core_timer": [
+          560,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_ipi_interrupts": 0,
+        "_armcpu_core_sgi": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "_armcpu_irq_phase": [
+          0
+        ],
+        "_armcpu_irq_id": [
+          1023
+        ],
+        "_armdt_platform_configured": [
+          1
+        ],
+        "_armdt_platform_child_count": [
+          9
+        ],
+        "_armdt_platform_cpu_count": [
+          1
+        ],
+        "_armdt_platform_bus_count": [
+          1
+        ],
+        "_armdt_platform_defaults_count": [
+          1
+        ],
+        "_armdt_platform_nvram_proxy": [
+          1
+        ],
+        "_armdt_platform_device_count": [
+          3
+        ]
+      },
+      "original_runtime_flags": {
+        "owned_init_el0_observed": false,
+        "owned_pid1_syscall_verified": false,
+        "console_open_verified": false
+      },
+      "os_boot_verified": false
+    }
+  ],
+  "remaining_boundary": {
+    "syscall": 5,
+    "saved_el0_pc": "0x1010df02c",
+    "user_path_pointer": "0x1010df1d8",
+    "user_text_read_at_el1": "GDB E14; full runtime bytes not compared",
+    "native_chain": [
+      "__bcopyinstr",
+      "copyinstr",
+      "namei",
+      "vn_open_auth",
+      "open1",
+      "open",
+      "unix_syscall"
+    ],
+    "console_open_completed": false,
+    "pid1_getpid_verified": false,
+    "heartbeat_observed": false
+  },
+  "unchanged_protection_contract": {
+    "prng_once_assertion": true,
+    "vm_rnx_and_hints": true,
+    "amfi_platform_policy": true,
+    "original_static_then_engineering_cache": true,
+    "original_dtrace_initialized_assertion": true,
+    "fake_platform_trust_added": false
+  }
+}

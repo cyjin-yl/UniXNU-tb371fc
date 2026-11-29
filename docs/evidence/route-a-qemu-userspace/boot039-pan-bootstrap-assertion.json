@@ -1,0 +1,218 @@
+{
+  "schema": "route-a-pan-bootstrap-assertion-v1",
+  "kind": "original_checked_copyout_PAN_entry_assertion",
+  "inputs": {
+    "attempt027/kernelcache.plain.macho": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt027/kernelcache.plain.macho",
+      "size": 95010816,
+      "sha256": "2cc814b1b3214a012ff9b6d2a2d9829a18a47b61cffaf94ecfb0cff8fd7f5b7a"
+    },
+    "native-uaccess001/kernel.fileset-input.macho": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-uaccess001/kernel.fileset-input.macho",
+      "size": 22861064,
+      "sha256": "229d645c81252c03f49756e23c86f8aeb604bcff87d609920b57075c67beb09f"
+    },
+    "boot039/progress.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039/progress.json",
+      "size": 365016,
+      "sha256": "494a0c0fc17050d12cbf9af20c8db4797cd339395fd39f1afea8b174dcd2d9ac"
+    },
+    "boot039/report.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039/report.json",
+      "size": 3452058,
+      "sha256": "63b3a562b6a166bfc5e5e8bc244f7f42ecc671bd2de3a75543e69b32b341f664"
+    },
+    "boot039-command.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039-command.json",
+      "size": 2275,
+      "sha256": "004f8fbab8a461c33c95d3ebe61cff31eb9e5c1b5a6b44d75e5ce340200f12cb"
+    },
+    "boot039-input-pins.json": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039-input-pins.json",
+      "size": 806,
+      "sha256": "61213db9290626cff70963f8b996440e17375b9aa6dac5c05bffba0dba42fe05"
+    },
+    "progress-probe008.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/progress-probe008.py",
+      "size": 34588,
+      "sha256": "210133052442533cec0b7e805cd6306127df2902c2dbc241125b83aef8a16506"
+    },
+    "run-boot039.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/run-boot039.py",
+      "size": 2727,
+      "sha256": "eb268104039b465f261d7e80085c362b8237031c216aecc2f6e1350536c508eb"
+    }
+  },
+  "fault": {
+    "address": "0xfffffff00aedbd70",
+    "function_start": "0xfffffff00aedbc24",
+    "offset": 332,
+    "names": [
+      "_copyout"
+    ]
+  },
+  "saved_cpsr": "0x60000204",
+  "saved_pan_enabled": false,
+  "saved_esr": "0xf200bffc",
+  "saved_far_is_not_causal_for_brk": true,
+  "saved_x8_is_assert_descriptor": "0xfffffff007ebfd64",
+  "instructions": [
+    {
+      "va": "0xfffffff00aedbd60",
+      "hex": "684238d5",
+      "mnemonic": "mrs",
+      "operands": "x8, pan"
+    },
+    {
+      "va": "0xfffffff00aedbd64",
+      "hex": "e8fbff35",
+      "mnemonic": "cbnz",
+      "operands": "w8, #0xfffffff00aedbce0"
+    },
+    {
+      "va": "0xfffffff00aedbd68",
+      "hex": "287ffe90",
+      "mnemonic": "adrp",
+      "operands": "x8, #0xfffffff007ebf000"
+    },
+    {
+      "va": "0xfffffff00aedbd6c",
+      "hex": "08913591",
+      "mnemonic": "add",
+      "operands": "x8, x8, #0xd64"
+    },
+    {
+      "va": "0xfffffff00aedbd70",
+      "hex": "80ff37d4",
+      "mnemonic": "brk",
+      "operands": "#0xbffc"
+    }
+  ],
+  "actual_callers": [
+    {
+      "address": "0xfffffff00b51a2b4",
+      "function_start": "0xfffffff00b51a280",
+      "offset": 52,
+      "names": [
+        "_panic"
+      ]
+    },
+    {
+      "address": "0xfffffff00b5282f0",
+      "function_start": "0xfffffff00b52809c",
+      "offset": 596,
+      "names": [
+        "_panic_with_thread_kernel_state"
+      ]
+    },
+    {
+      "address": "0xfffffff00aee878c",
+      "function_start": "0xfffffff00aee6d10",
+      "offset": 6780,
+      "names": [
+        "_sleh_synchronous"
+      ]
+    },
+    {
+      "address": "0xfffffff00aee6660",
+      "function_start": "0xfffffff00aee664c",
+      "offset": 20,
+      "names": [
+        "_fleh_synchronous"
+      ]
+    },
+    {
+      "address": "0xfffffff00aedbd6c",
+      "function_start": "0xfffffff00aedbc24",
+      "offset": 328,
+      "names": [
+        "_copyout"
+      ]
+    },
+    {
+      "address": "0xfffffff00b20041c",
+      "function_start": "0xfffffff00b2003c4",
+      "offset": 88,
+      "names": [
+        "_load_init_program_at_path"
+      ]
+    },
+    {
+      "address": "0xfffffff00b200360",
+      "function_start": "0xfffffff00b200160",
+      "offset": 512,
+      "names": [
+        "_load_init_program"
+      ]
+    },
+    {
+      "address": "0xfffffff00b1cfc98",
+      "function_start": "0xfffffff00b1cfc34",
+      "offset": 100,
+      "names": [
+        "_bsdinit_task"
+      ]
+    },
+    {
+      "address": "0xfffffff00b224c78",
+      "function_start": "0xfffffff00b224954",
+      "offset": 804,
+      "names": [
+        "_bsd_ast"
+      ]
+    },
+    {
+      "address": "0xfffffff00acc220c",
+      "function_start": "0xfffffff00acc2120",
+      "offset": 236,
+      "names": [
+        "_ast_taken_user"
+      ]
+    },
+    {
+      "address": "0xfffffff00aee6ac0",
+      "function_start": "0xfffffff00aee6ab8",
+      "offset": 8,
+      "names": [
+        "user_take_ast"
+      ]
+    },
+    {
+      "address": "0xfffffff00aee68d0",
+      "function_start": "0xfffffff00aee68d0",
+      "offset": 0,
+      "names": [
+        "_thread_bootstrap_return"
+      ]
+    },
+    {
+      "address": "0xfffffff00aeec4c8",
+      "function_start": "0xfffffff00aeec480",
+      "offset": 72,
+      "names": [
+        "_Call_continuation"
+      ]
+    }
+  ],
+  "real_fs_returns": [
+    {
+      "name": "_retained_apfs_mountroot.return",
+      "errno": 0
+    },
+    {
+      "name": "_vfs_mountroot.return",
+      "errno": 0
+    },
+    {
+      "name": "_VFS_MOUNT.return",
+      "errno": 0
+    }
+  ],
+  "root_mount_verified": true,
+  "owned_init_el0_observed": false,
+  "pid1_syscall_verified": false,
+  "console_open_verified": false,
+  "assertion_removed": false,
+  "guest_bytes_modified": false,
+  "correction": "copyio compile is required but insufficient on the original PAN=0 boot initialization; preserve the assertion and enable the existing arm_init.c PAN initialization"
+}

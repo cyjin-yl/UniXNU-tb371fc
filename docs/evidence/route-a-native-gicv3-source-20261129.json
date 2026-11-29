@@ -1,0 +1,333 @@
+{
+  "schema": "route-a-native-gicv3-source-validation-v1",
+  "status": "source-and-host-tests-verified",
+  "public_base": "6a8f57942445ec9efd410d327aaca259af47532e",
+  "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "unixnu_commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+  "prepared_source_inventory_sha256": "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8",
+  "prepared_inventory_record_count": 6119,
+  "selected_files_match_pinned_inventory": true,
+  "selected_patches_verified": 71,
+  "native_patch_sha256": "488604fa5a7983f54cc8c2e6da6495115459a957f3176da38214ecda9529bb43",
+  "files": [
+    {
+      "path": "pexpert/pexpert/arm64/BCM2837.h",
+      "before_sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51",
+      "after_sha256": "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+      "before_sha256": "e95763a8288b6b9879a7fe3ab541ee31f4d1f08e0b9b345ca2ee3c167153d5ee",
+      "after_sha256": "80b945fda2968b2083e2b50ece1a53f5d5c52f9160af0e512bb56508290f9307"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/Makefile",
+      "before_sha256": "7c51f2c34fd0711b58184ad0fdbc5064d38d169b32ce1261c39e98965b3f9919",
+      "after_sha256": "09eb98f63c7272a64050878be0131f4f2e05981f874f3f58fc45e7994b7877f9"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/gic_v3.h",
+      "before_sha256": null,
+      "after_sha256": "ff9d8eb95546c713aefe65cf0676984d887ff8524294461c82cfaad13fdaad0d",
+      "mode": 420
+    },
+    {
+      "path": "pexpert/arm/pe_identify_machine.c",
+      "before_sha256": "f7a7bbd1d9102b538abf548715f7bd5f86c1ac90ef6473fb4f09c2659cd8a74d",
+      "after_sha256": "f1847dba3f64ee24e624a3c90c241937668360b61483fdcf8e4c0bcc266b778a"
+    },
+    {
+      "path": "osfmk/arm64/sleh.c",
+      "before_sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1",
+      "after_sha256": "0b51a694114807b421d916cb737c50627df13fd092bc7d368928f7b0054eda91"
+    }
+  ],
+  "pacga_patch_sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+  "both_patch_orders_identical": true,
+  "combined_sleh_matches_executed_candidate": true,
+  "combined_sources": [
+    {
+      "path": "osfmk/arm64/exception_asm.h",
+      "sha256": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6"
+    },
+    {
+      "path": "osfmk/arm64/locore.s",
+      "sha256": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228"
+    },
+    {
+      "path": "osfmk/arm64/sleh.c",
+      "sha256": "c05fffc6d9ce3a64837d09170120a94cadc0fa6bac73d06e179ad33b05ee894e"
+    },
+    {
+      "path": "osfmk/kern/debug.c",
+      "sha256": "fd749f59d773dac9cb95f8183ff9dece13f2ae2888f5da6f2efd9197acc9e5b0"
+    },
+    {
+      "path": "pexpert/arm/pe_fiq.c",
+      "sha256": "c67135846514ce529291ae9566adc091cc3a8dd64ad6f643d4deb862f13bc194"
+    },
+    {
+      "path": "pexpert/arm/pe_identify_machine.c",
+      "sha256": "f1847dba3f64ee24e624a3c90c241937668360b61483fdcf8e4c0bcc266b778a"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/BCM2837.h",
+      "sha256": "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/Makefile",
+      "sha256": "09eb98f63c7272a64050878be0131f4f2e05981f874f3f58fc45e7994b7877f9"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+      "sha256": "80b945fda2968b2083e2b50ece1a53f5d5c52f9160af0e512bb56508290f9307"
+    },
+    {
+      "path": "pexpert/pexpert/arm64/gic_v3.h",
+      "sha256": "ff9d8eb95546c713aefe65cf0676984d887ff8524294461c82cfaad13fdaad0d"
+    }
+  ],
+  "actual_build_fix_helper_verified_on_selected_prepared_files": true,
+  "default_and_native_build_fix_selections": [
+    {
+      "native_gicv3": false,
+      "receipt": {
+        "manifest_sha256": "ea4b2615636e89ef268390c678bef655d2f9639316d563a9a8296129357fa645",
+        "applied": [
+          {
+            "id": "fileset-unmapped-ptrauth",
+            "source_patch": "patches/route-a-fileset-unmapped-ptrauth.patch",
+            "stored_patch": "build-fixes/001-fileset-unmapped-ptrauth.patch",
+            "patch_sha256": "d3bebb609f6f1b6d11018c9be3aec36e941625019845c442aea6cf9506e62abe",
+            "files": [
+              {
+                "path": "osfmk/kern/debug.c",
+                "before_sha256": "fd749f59d773dac9cb95f8183ff9dece13f2ae2888f5da6f2efd9197acc9e5b0",
+                "after_sha256": "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be"
+              }
+            ]
+          }
+        ]
+      },
+      "selected_sources_after": [
+        {
+          "path": "osfmk/arm64/exception_asm.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 11010,
+          "sha256": "6175d244c81c112d05df65f0d4a1ee5f8f4a622ceb2f9e6fbcc5239e9e9a918e"
+        },
+        {
+          "path": "osfmk/arm64/locore.s",
+          "kind": "file",
+          "mode": 420,
+          "size": 84690,
+          "sha256": "e18b09d48981bdaec5dbdf43e47f223d953e5b65727e7ba199570b7a10cd6124"
+        },
+        {
+          "path": "osfmk/arm64/sleh.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 105843,
+          "sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1"
+        },
+        {
+          "path": "osfmk/kern/debug.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 82847,
+          "sha256": "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be"
+        },
+        {
+          "path": "pexpert/arm/pe_fiq.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 5188,
+          "sha256": "c67135846514ce529291ae9566adc091cc3a8dd64ad6f643d4deb862f13bc194"
+        },
+        {
+          "path": "pexpert/arm/pe_identify_machine.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 8639,
+          "sha256": "f7a7bbd1d9102b538abf548715f7bd5f86c1ac90ef6473fb4f09c2659cd8a74d"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/BCM2837.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 868,
+          "sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/Makefile",
+          "kind": "file",
+          "mode": 420,
+          "size": 1615,
+          "sha256": "7c51f2c34fd0711b58184ad0fdbc5064d38d169b32ce1261c39e98965b3f9919"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 3177,
+          "sha256": "e95763a8288b6b9879a7fe3ab541ee31f4d1f08e0b9b345ca2ee3c167153d5ee"
+        }
+      ]
+    },
+    {
+      "native_gicv3": true,
+      "receipt": {
+        "manifest_sha256": "ea4b2615636e89ef268390c678bef655d2f9639316d563a9a8296129357fa645",
+        "applied": [
+          {
+            "id": "fileset-unmapped-ptrauth",
+            "source_patch": "patches/route-a-fileset-unmapped-ptrauth.patch",
+            "stored_patch": "build-fixes/001-fileset-unmapped-ptrauth.patch",
+            "patch_sha256": "d3bebb609f6f1b6d11018c9be3aec36e941625019845c442aea6cf9506e62abe",
+            "files": [
+              {
+                "path": "osfmk/kern/debug.c",
+                "before_sha256": "fd749f59d773dac9cb95f8183ff9dece13f2ae2888f5da6f2efd9197acc9e5b0",
+                "after_sha256": "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be"
+              }
+            ]
+          },
+          {
+            "id": "native-gicv3-timer",
+            "source_patch": "patches/route-a-native-gicv3-timer.patch",
+            "stored_patch": "build-fixes/002-native-gicv3-timer.patch",
+            "patch_sha256": "488604fa5a7983f54cc8c2e6da6495115459a957f3176da38214ecda9529bb43",
+            "files": [
+              {
+                "path": "pexpert/pexpert/arm64/BCM2837.h",
+                "before_sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51",
+                "after_sha256": "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d"
+              },
+              {
+                "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+                "before_sha256": "e95763a8288b6b9879a7fe3ab541ee31f4d1f08e0b9b345ca2ee3c167153d5ee",
+                "after_sha256": "80b945fda2968b2083e2b50ece1a53f5d5c52f9160af0e512bb56508290f9307"
+              },
+              {
+                "path": "pexpert/pexpert/arm64/Makefile",
+                "before_sha256": "7c51f2c34fd0711b58184ad0fdbc5064d38d169b32ce1261c39e98965b3f9919",
+                "after_sha256": "09eb98f63c7272a64050878be0131f4f2e05981f874f3f58fc45e7994b7877f9"
+              },
+              {
+                "path": "pexpert/pexpert/arm64/gic_v3.h",
+                "before_sha256": null,
+                "after_sha256": "ff9d8eb95546c713aefe65cf0676984d887ff8524294461c82cfaad13fdaad0d",
+                "mode": 420
+              },
+              {
+                "path": "pexpert/arm/pe_identify_machine.c",
+                "before_sha256": "f7a7bbd1d9102b538abf548715f7bd5f86c1ac90ef6473fb4f09c2659cd8a74d",
+                "after_sha256": "f1847dba3f64ee24e624a3c90c241937668360b61483fdcf8e4c0bcc266b778a"
+              },
+              {
+                "path": "osfmk/arm64/sleh.c",
+                "before_sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1",
+                "after_sha256": "0b51a694114807b421d916cb737c50627df13fd092bc7d368928f7b0054eda91"
+              }
+            ]
+          }
+        ]
+      },
+      "selected_sources_after": [
+        {
+          "path": "osfmk/arm64/exception_asm.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 11010,
+          "sha256": "6175d244c81c112d05df65f0d4a1ee5f8f4a622ceb2f9e6fbcc5239e9e9a918e"
+        },
+        {
+          "path": "osfmk/arm64/locore.s",
+          "kind": "file",
+          "mode": 420,
+          "size": 84690,
+          "sha256": "e18b09d48981bdaec5dbdf43e47f223d953e5b65727e7ba199570b7a10cd6124"
+        },
+        {
+          "path": "osfmk/arm64/sleh.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 105823,
+          "sha256": "0b51a694114807b421d916cb737c50627df13fd092bc7d368928f7b0054eda91"
+        },
+        {
+          "path": "osfmk/kern/debug.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 82847,
+          "sha256": "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be"
+        },
+        {
+          "path": "pexpert/arm/pe_fiq.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 5188,
+          "sha256": "c67135846514ce529291ae9566adc091cc3a8dd64ad6f643d4deb862f13bc194"
+        },
+        {
+          "path": "pexpert/arm/pe_identify_machine.c",
+          "kind": "file",
+          "mode": 420,
+          "size": 8771,
+          "sha256": "f1847dba3f64ee24e624a3c90c241937668360b61483fdcf8e4c0bcc266b778a"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/BCM2837.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 1054,
+          "sha256": "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/Makefile",
+          "kind": "file",
+          "mode": 420,
+          "size": 1627,
+          "sha256": "09eb98f63c7272a64050878be0131f4f2e05981f874f3f58fc45e7994b7877f9"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 2301,
+          "sha256": "80b945fda2968b2083e2b50ece1a53f5d5c52f9160af0e512bb56508290f9307"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/gic_v3.h",
+          "kind": "file",
+          "mode": 420,
+          "size": 2404,
+          "sha256": "ff9d8eb95546c713aefe65cf0676984d887ff8524294461c82cfaad13fdaad0d"
+        }
+      ]
+    }
+  ],
+  "warning_defaults_match_pinned_upstream": true,
+  "default_adt_unchanged": true,
+  "default_adt_sha256": "c0dd67531edcd8aff63180f93bc608ebb65ea61753ab6766b8fe9c680a580767",
+  "native_adt_sha256": "736ea06b5b508537f4a6fd9583a14973d7394a49779387210da2cc083af953e7",
+  "tests": {
+    "modules": [
+      "test_route_a_kernel_build",
+      "test_route_a_native_gicv3",
+      "test_route_a_tb371fc_boot",
+      "test_route_a_qemu_entry",
+      "test_route_a_corecrypto_probe"
+    ],
+    "count": 118,
+    "exit_code": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "5e508b2aec48318ae2687e02bee9c4f9265b643f468e2d8e6fef1083267a0d6e"
+  },
+  "xnu_compiler_invoked": false,
+  "xnu_linker_invoked": false,
+  "qemu_invoked": false,
+  "full_clean_build_verified": false,
+  "os_boot_verified": false
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "route-a-copyio-pan-input-pins-v1",
+  "inputs": [
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/copyio.c",
+      "size": 20530,
+      "sha256": "3be70427aebd03f130de44ca06db5adcbf16a9576fa43b9ccc47a50f29930456"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/pexpert/pexpert/arm64/BCM2837.h",
+      "size": 868,
+      "sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/copyio.o",
+      "size": 105816,
+      "sha256": "c8dcc0ecab436cdb322d2d8ee6ac55bbe6692c8d9e8ca65e9214d6c871ff7315"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/copyio.o.json",
+      "size": 9684,
+      "sha256": "3fadc7c312a2f5aa6d384484f1673cd2dd9cc06698277eaacfc5da45cc31892d"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/meta_features.h",
+      "size": 858,
+      "sha256": "f6aba62a1d13c86b0f5fce569fa722f42545158822208929e438eb17c22db134"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/EXPORT_HDRS/pexpert/pexpert/arm64/BCM2837.h",
+      "size": 868,
+      "sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+      "size": 155202456,
+      "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04"
+    }
+  ],
+  "all_inputs_receipt": "evidence/compile002/report.json",
+  "source_modified": false,
+  "headers_modified": false,
+  "guest_executed_by_compile_helpers": false
+}

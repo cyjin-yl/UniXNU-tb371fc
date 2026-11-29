@@ -1,0 +1,20 @@
+{
+  "schema": "route-a-copyio-portable-argv-gate-v1",
+  "passed": true,
+  "commands": [
+    {
+      "label": "baseline",
+      "argv_equal_except_output": true,
+      "cwd_equal": true
+    },
+    {
+      "label": "candidate",
+      "argv_equal_except_output": true,
+      "cwd_equal": true
+    }
+  ],
+  "compiler_executed": false,
+  "guest_executed": false,
+  "source_helper_sha256": "c2504afce37508492a1b3aaa7fbc88b6b99ff6dc9c01f75f716e602516483427",
+  "stage_report_sha256": "d1c91dce6a81e89b9c5af21bc2296c9ef4b2339f54bfe302ce66a1c49eb20d1e"
+}

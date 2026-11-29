@@ -1,0 +1,227 @@
+{
+  "schema": "route-a-native-gicv3-runtime-evidence-v1",
+  "scope": "Incremental three-TU native build, newly emitted full fileset, production loader and actual QEMU tb371fc observations; not a clean build of the public opt-in pipeline.",
+  "machine": "tb371fc",
+  "modeled_cpus": 8,
+  "boot_cpus": 1,
+  "counter_frequency_hz": 19200000,
+  "native_sha256": "af32def76a95800a81d37deb1c9d9d155bceb6d671162f0a0f5d659ea27e4414",
+  "fileset_sha256": "75a524a8f3ecfc2db84101cb40593b602b4dff416aceaf6f5e4317361fab8f8a",
+  "loaded_image_sha256": "42a1195bb15c410791f576dfccc2d8d1680c3ea93fc7d3f74c8d912fa3c5467b",
+  "command_line": "-v serial=3 debug=0x14e rd=md0 launchdsuffix=release offline-apfs-load=1 armcpu-skip-gic=1",
+  "runs": [
+    {
+      "run": "gic-boot004",
+      "raw_report_sha256": "1a34a6139ac2549a36ce50d4dfcf584e81771669e7eb7ea1dd7afe2c8d130f24",
+      "clock_mode": "instruction-1ns",
+      "icount": "shift=0,align=off,sleep=on",
+      "qemu_elapsed_seconds": 22.929616,
+      "qemu_reaped": true,
+      "input_hashes_unchanged": true,
+      "adapter_inputs_unchanged": true,
+      "generic_panic_snapshot_verified": false,
+      "timer_cycle_completed": true,
+      "gic_breakpoints_removed": true,
+      "timer_events": [
+        {
+          "event": "pe_init_fiq_entry",
+          "pc": "0xfffffff00b4c2ad0"
+        },
+        {
+          "event": "pe_init_fiq_return",
+          "pc": "0xfffffff00b527118"
+        },
+        {
+          "event": "fiq_iar0_completed",
+          "pc": "0xfffffff00aee9964",
+          "intid": 27,
+          "x22": "0x1b"
+        },
+        {
+          "event": "rtclock_intr_entry",
+          "pc": "0xfffffff00aef6008"
+        },
+        {
+          "event": "rtclock_intr_return",
+          "pc": "0xfffffff00aee998c"
+        },
+        {
+          "event": "fiq_eoi0_completed",
+          "pc": "0xfffffff00aee99a4"
+        }
+      ],
+      "vm_finalization": {
+        "all_coalesced_pages_rnx": true,
+        "native_descriptors_unchanged": true,
+        "checked_pages": 3544,
+        "native_pages": 412,
+        "preserved_hinted_pages": 400
+      },
+      "cpu_publication_and_bsd_events": [
+        {
+          "event": "_ml_wait_max_cpus",
+          "pc": "0xfffffff00aeedf48",
+          "x0": "0x0",
+          "max_cpus_initialized": 0
+        },
+        {
+          "event": "_ml_set_max_cpus",
+          "pc": "0xfffffff00aeedee8",
+          "x0": "0x1",
+          "max_cpus_initialized": 2
+        },
+        {
+          "event": "_ml_wait_max_cpus.return",
+          "pc": "0xfffffff00aea64c0",
+          "x0": "0x1",
+          "max_cpus_initialized": 1
+        },
+        {
+          "event": "_bsd_init",
+          "pc": "0xfffffff00b1cf0ec",
+          "x0": "0x0",
+          "max_cpus_initialized": 1
+        },
+        {
+          "event": "_IOKitInitializeTime",
+          "pc": "0xfffffff00b3f5d78",
+          "x0": "0x0",
+          "max_cpus_initialized": 1
+        }
+      ],
+      "excluded_observation": {
+        "field": "machine_info_max_cpus",
+        "reason": "The older observer read _machine_info+16, which is a different field. This evidence excludes that mislabeled scalar. Later passive runs validate and read +8 using the final LDR w0 instruction."
+      }
+    },
+    {
+      "run": "gic-boot005",
+      "raw_report_sha256": "7a470368e402763ef95ceeec938974e8bfa6fb9b3a7d5c20215f82f611b1e989",
+      "clock_mode": "host-virtual",
+      "icount": null,
+      "qemu_elapsed_seconds": 2.477193,
+      "qemu_reaped": true,
+      "input_hashes_unchanged": true,
+      "adapter_inputs_unchanged": true,
+      "generic_panic_snapshot_verified": true,
+      "passive_outcome": "panic",
+      "natural_run_budget_seconds": 45,
+      "actual_run_wait_seconds": 0.9330489189596847,
+      "raw_interrupt_sent": false,
+      "extra_breakpoints": [],
+      "panic_breakpoint_removed": true,
+      "snapshot_complete": true,
+      "timer_path_reverified_this_run": false,
+      "vm_finalization_reverified_this_run": false,
+      "cpu_publication": {
+        "max_cpus_initialized": 0,
+        "machine_info_max_cpus": 1,
+        "max_cpus_address": "0xfffffff00b87e130",
+        "max_cpus_offset_bytes": 8
+      },
+      "panic_format": "%s %s (start: %llu, end: %llu)%s",
+      "frame_return_pcs": [
+        "0xfffffff00b519630",
+        "0xfffffff00ad44b70",
+        "0xfffffff00aeee4b0",
+        "0xfffffff00aeed780",
+        "0xfffffff00aee9994",
+        "0xfffffff00aee6728",
+        "0xfffffff00aeedbd0"
+      ],
+      "msgbuf_tail": " FIPSPOST_KEXT [11568276] fipspost_run_post:107: PASSED: (56 ms) - fipspost_post_pbkdf\n[    0.610932]: FIPSPOST_KEXT [11607661] fipspost_run_post:107: PASSED: (1 ms) - fipspost_post_drbg_hmac\n[    0.611546]: FIPSPOST_KEXT [11619349] fipspost_run_post:107: PASSED: (0 ms) - fipspost_post_kdf_ctr\n[    0.612732]: FIPSPOST_KEXT [11641844] fipspost_run_post:107: PASSED: (1 ms) - fipspost_post_kdf_ctr_cmac\n[    0.613989]: FIPSPOST_KEXT [11665741] fipspost_run_post:107: PASSED: (1 ms) - fipspost_post_aes_xts\n[    0.617066]: FIPSPOST_KEXT [11724186] fipspost_run_post:107: PASSED: (2 ms) - fipspost_post_drbg_ctr\n[    0.617191]: FIPSPOST_KEXT [11725697] fipspost_post:229: all tests PASSED (259 ms)\n[    0.622570]: corecrypto_kext_start completed successfully\n[    0.654537]: iBoot version: \n[    0.654744]: iBoot Stage 2 version: \n[    0.826505]: IONVRAM.cpp:start:1447 - ...\n[    0.830994]: IONVRAM.cpp:initImageFormat:1586 - NVRAM size is 8192 bytes\n[    0.831791]: IONVRAM.cpp:getNVRAMProperties:1340 - _bankSize=0x2000, _bankCount=0x1, _currentBank=0\n[    0.832934]: IONVRAMCHRPHandler.cpp:unserializeImage:487 - NVRAM : commonPartitionOffset - 0x30, commonPartitionSize - 0x800, systemPartitionOffset - 0xffffffff, systemPartitionSize - 0\n[    0.833907]: IONVRAMCHRPHandler.cpp:unserializeVariables:584 - _commonSize 0x800, _systemSize 0\n[    0.834547]: IONVRAM.cpp:handleEphDM:1373 - ephemeral-data-mode not supported\n[    0.842259]: ulock_initialize>thread_max=1536, ull_hash_buckets=512\n[    0.844769]: vm: creating swapout thread\n[    0.845364]: vm: creating swapfile creation thread\n[    0.846055]: vm: creating swapfile GC thread\n[    0.850812]: lockdown_mode: lockdown mode in nvram is off\n",
+      "panic_duration_text": "3539 us >= 625 us",
+      "interpretation": "The timer handler latency guard also fired without hot interrupt, lifecycle or VM breakpoints. This run does not identify which running-time host/TCG component caused the delay."
+    },
+    {
+      "run": "gic-boot006",
+      "raw_report_sha256": "d6f4bcea29480d3bbc2aec13479ea2d0f4ba009835d271f70d06402830494d9c",
+      "clock_mode": "instruction-1ns",
+      "icount": "shift=0,align=off,sleep=on",
+      "qemu_elapsed_seconds": 145.758745,
+      "qemu_reaped": true,
+      "input_hashes_unchanged": true,
+      "adapter_inputs_unchanged": true,
+      "generic_panic_snapshot_verified": true,
+      "passive_outcome": "panic",
+      "natural_run_budget_seconds": 240,
+      "actual_run_wait_seconds": 144.16687091998756,
+      "raw_interrupt_sent": false,
+      "extra_breakpoints": [],
+      "panic_breakpoint_removed": true,
+      "snapshot_complete": true,
+      "timer_path_reverified_this_run": false,
+      "vm_finalization_reverified_this_run": false,
+      "cpu_publication": {
+        "max_cpus_initialized": 1,
+        "machine_info_max_cpus": 1,
+        "max_cpus_address": "0xfffffff00b87e130",
+        "max_cpus_offset_bytes": 8
+      },
+      "panic_format": "pthread kernel extension not loaded (function table is NULL). @%s:%d",
+      "frame_return_pcs": [
+        "0xfffffff00b519630",
+        "0xfffffff00b1c6cac",
+        "0xfffffff00b1cf6a8",
+        "0xfffffff00ad1f038",
+        "0xfffffff00aeec4cc"
+      ],
+      "msgbuf_tail": "erride (ON_STATE->ON_STATE, f, 0x2) tag 0x40008\n[    0.251949]: PMRD: PowerChangeDone: ON_STATE->ON_STATE\n[    0.252055]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x10001\n[    0.252068]: PMRD: PowerChangeDone: ON_STATE->ON_STATE\n[    0.252081]: PMRD: power event 7 args 0xf9285d122e200bc3 0x0\n[    0.252104]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x50064\n[    0.252134]: PMRD: sysPowerDownHandler message kIOMessageSystemCapabilityChange\n[    0.252145]: PMRD: sysPowerDownHandler cap 0 -> f (flags 0)\n[    0.252164]: PMRD: PowerChangeDone: ON_STATE->ON_STATE\n[    0.253504]: Copyright (c) 1982, 1986, 1989, 1991, 1993\n\tThe Regents of the University of California. All rights reserved.\n\n[    0.253646]: MAC Framework successfully initialized\n[    0.254262]: using 510 buffer headers and 510 cluster IO buffer headers\n[    0.254700]: AMFI: skipping PMGRAON latch due to AVP\n[    0.254758]: AMFI: Enabling developer mode since protected data is not available\n[    0.256253]: IOCPUInterruptController: not registry member at registerService()\n[    0.256336]: cpu_start() cpu: 0\n[   30.255414]: clock_initialize_calendar system does not have monotonic clock\n[   30.255426]: clock_initialize_calendar WARNING: UTC time is less then sys time, (0 s 0 u) UTC (30 s 255402 u) sys\n[   30.255757]: ktriage_register_subsystem_strings: set subsystem 8 strings\n[   30.257510]: apfs_module_start:3381: load: com.apple.filesystems.apfs, v3288.2.1, apfs-3288.2.1, 2026/08/13\n[   30.257733]: ktriage_register_subsystem_strings: set subsystem 7 strings\n[   30.257849]: mbinit: done [64 MB total pool size, (42/21) split]\n[   30.257914]: New aio workqueue implementation selected\n",
+      "panic_source_line": 319,
+      "private_observer_timeout_limit_seconds": 300,
+      "actual_probe_timeout_seconds": 260.0,
+      "observed_calendar_and_bsd_progress": true,
+      "apfs_module_start_observed": true,
+      "apfs_root_mount_observed": false,
+      "interpretation": "Natural guest execution passed the 30-second IORTC wait and reached calendar/APFS-module/mbuf/AIO initialization before the missing pthread function-table panic. No guest-memory/register writes or timeout-guard suppression were used."
+    }
+  ],
+  "os_boot_verified": false,
+  "userland_execution_observed": false,
+  "smp_boot_verified": false,
+  "native_geni_kernel_console_verified": false,
+  "full_clean_build_verified": false,
+  "additional_host_validation": {
+    "tests_added_to_previous_118": 7,
+    "combined_relevant_unit_test_count": 125,
+    "source_license_file_count": 236,
+    "catalog_structured_areas": 13,
+    "steps": [
+      {
+        "name": "build-fix-contract",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_route_a_build_fixes.py",
+          "-v"
+        ],
+        "returncode": 0,
+        "log_sha256": "9df9871c44942d0e6980b10f482d154cf99b06729e897d67c78c7e26d9025b29"
+      },
+      {
+        "name": "catalog",
+        "argv": [
+          "python3",
+          "scripts/check_catalog.py"
+        ],
+        "returncode": 0,
+        "log_sha256": "445b1bde592a330bd9bcc11319378d882f822d0fbfad74a879eb999b5a0822c3"
+      },
+      {
+        "name": "repository",
+        "argv": [
+          "python3",
+          "scripts/check_repository.py"
+        ],
+        "returncode": 0,
+        "log_sha256": "124b2eb05cf150a0a310e2e9118fae4ab56f1e23a18afafffaa94737c7a5dd16"
+      }
+    ]
+  }
+}

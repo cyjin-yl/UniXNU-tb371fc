@@ -1,0 +1,242 @@
+{
+  "schema": "route-a-qemu-rtc-public-source-package-v1",
+  "purpose": "real PL031 UTC backend and exact two-hook integration for the declared QEMU virt fixture",
+  "files": {
+    "README.md": {
+      "bytes": 12974,
+      "sha256": "86ff3816645430b65ab4b7c6948ebaa9117ed96906c3ba29f9f110e08fa9a971"
+    },
+    "compile_target.py": {
+      "bytes": 6000,
+      "sha256": "573ea95ea99a9486823a4fbe28c4432b96593f9d5110bbb13706c5f645a68f94"
+    },
+    "evidence/hooks-target/summary.json": {
+      "bytes": 3621,
+      "sha256": "50a3f45f9d238ec47f42f455983039c9895b2264a8319cd6829148074fc75927"
+    },
+    "evidence/host01/report.json": {
+      "bytes": 2378,
+      "sha256": "7ffc3437f9815be56e911b240246d78613dd99bdfaa6e9f4ead01074061c202b"
+    },
+    "evidence/host01/stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence/host01/stdout.json": {
+      "bytes": 1473,
+      "sha256": "6339ae3c36ecf7c6f90cf81fd556749dbf90fe8ea198930cff338281dfbd13aa"
+    },
+    "evidence/host02/disabled-guard.json": {
+      "bytes": 457,
+      "sha256": "2b5a227f86e755f1f435f450ee8667e2148071b1e71d366ced8afb0ec0eafcf3"
+    },
+    "evidence/host02/report.json": {
+      "bytes": 2710,
+      "sha256": "c238475919885b4e64f19376779ef0d16a2e4d47ec7c025fb560aa6ed5f92997"
+    },
+    "evidence/host02/stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence/host02/stdout.json": {
+      "bytes": 1772,
+      "sha256": "f11dbc2cec5d97ef4921597a6ec74146d0bafa03bcee051becf467cade2781ff"
+    },
+    "evidence/host03/disabled-guard.json": {
+      "bytes": 529,
+      "sha256": "74cd1e663f516751eb71d961596a16c9fd29ad9b727b1ae5b31237c19d7e0e17"
+    },
+    "evidence/host03/report.json": {
+      "bytes": 3091,
+      "sha256": "7798527b2e510b4b0e502c956d9422cc295f8ffc5bf60a9a2b30d7edf2cbeee1"
+    },
+    "evidence/host03/stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence/host03/stdout.json": {
+      "bytes": 1772,
+      "sha256": "f11dbc2cec5d97ef4921597a6ec74146d0bafa03bcee051becf467cade2781ff"
+    },
+    "evidence/host04/disabled-guard.json": {
+      "bytes": 529,
+      "sha256": "bf42ee75fa104b41b40f4d4b424a7cd53779012f41dbc9b5810349c065363adf"
+    },
+    "evidence/host04/report.json": {
+      "bytes": 3249,
+      "sha256": "fab7120d9304e48cb3c3f401bde6dd88d8a6d4ef1c25f0f3e7e58e32949557af"
+    },
+    "evidence/host04/stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence/host04/stdout.json": {
+      "bytes": 1922,
+      "sha256": "fb88450ed456333b56bcffee0ae41069f533897ed0fb18e797051d56624a34a5"
+    },
+    "evidence/output-guard/handoff.json": {
+      "bytes": 1629,
+      "sha256": "26f24b9696c6863ed329c90d6267ea34e1ce86ad8e25b1c25270d9545d5f0bb9"
+    },
+    "evidence/output-guard/narrow-tests-normal.json": {
+      "bytes": 1317,
+      "sha256": "4926c446aa93f271ca686a94cd1dfd0ea1aec450e6cdbf34a6640f8659df6d67"
+    },
+    "evidence/output-guard/narrow-tests-optimized.json": {
+      "bytes": 1317,
+      "sha256": "3745aaf2cf5db67761cb262c108ce288f471b6c8719d047b8ccbd4b0eb3e5e28"
+    },
+    "evidence/portable-hooks/report.json": {
+      "bytes": 1811,
+      "sha256": "a7f7c906abe2b383dd6400b784713bf6118d1908969fc19acdf5b7a508a28ce2"
+    },
+    "evidence/review/independent-review.md": {
+      "bytes": 4397,
+      "sha256": "ba4e0bd9a5b70691cc9cc5d740756d8f2ad2b2928e71cbb98415e7d543ed272c"
+    },
+    "evidence/review/iokit-mapping-addendum.md": {
+      "bytes": 4434,
+      "sha256": "ca7b0174b24fd8c3543b2e96400a6fbf48e62faceed936c75b712fd16a9571b6"
+    },
+    "evidence/review/target-api-addendum.md": {
+      "bytes": 2117,
+      "sha256": "956592b0a629558a98c8cadfb7a3958d003db353b5fd02ebc2b248f5c3586c31"
+    },
+    "evidence/target01/diagnostics.json": {
+      "bytes": 3363,
+      "sha256": "42c97df3c613d3f2a2b34c9904eb6886a7ca7472f631da2ff888b3fb8d6ce460"
+    },
+    "evidence/target01/report.json": {
+      "bytes": 14279,
+      "sha256": "3d333164e99791bbc139c6309c4a148b2f5521e3871178cc44162821c5d7666e"
+    },
+    "evidence/target02/diagnostics.json": {
+      "bytes": 1467,
+      "sha256": "f41bb71a72a8e7f5ec099e6bb740965d27ef2f9f2f9e5f8d4df8380ad4cf7c14"
+    },
+    "evidence/target02/report.json": {
+      "bytes": 14314,
+      "sha256": "22687f8b98a626bcab1afade24fa8007fc58ce8820037bd1075403735cd49b89"
+    },
+    "evidence/target03/diagnostics.json": {
+      "bytes": 875,
+      "sha256": "8ab689a438f5c4559778de1e75e594d1e70c55ee9c76df02487131ec2e2e7aa8"
+    },
+    "evidence/target03/report.json": {
+      "bytes": 14309,
+      "sha256": "78304703efdf8df3942cddb608ef6bc1282e474e91ac4202c36d385d75caf7c8"
+    },
+    "evidence/target04/compile_target.py": {
+      "bytes": 3059,
+      "sha256": "19201a86ed0523d94160df834ad9d8180a6f0b6cff09a4fefee0bed982ab080b"
+    },
+    "evidence/target04/diagnostics.json": {
+      "bytes": 2773,
+      "sha256": "24a6dac36b533cb5f3f3314b5231ac4dd49c63bb36e941246474684144521351"
+    },
+    "evidence/target04/report.json": {
+      "bytes": 14509,
+      "sha256": "322a2018da7e47a599ee00b298b6f7258102b982804c950546778738701a5f6c"
+    },
+    "hooks-manifest.json": {
+      "bytes": 1294,
+      "sha256": "82abc8883084e42e2baf6eb8a0a82b49eb9adb45b141dcad01814244297a93ab"
+    },
+    "prepare_hooks.py": {
+      "bytes": 3961,
+      "sha256": "162739a030126b70c7229594500ad7948cebe4909d426e95bb977306462972da"
+    },
+    "provenance/iokit-map-contract.json": {
+      "bytes": 2392,
+      "sha256": "3f38a528cb342b5b0e504cf4f89dd1ae89dca9ffcadce8623a320edb1c8699c3"
+    },
+    "provenance/qemu-sourcepins.json": {
+      "bytes": 1500,
+      "sha256": "aec94780711d3603202c6bf1a8310d6c3548982fca5db241f57bca3b7061aaaa"
+    },
+    "provenance/target-headers.json": {
+      "bytes": 5741,
+      "sha256": "adb729b4588011ba37fb6a0a30a0bb364865aaff08effd6ea2e329c520519321"
+    },
+    "qemu-rtc-hooks.patch": {
+      "bytes": 1401,
+      "sha256": "d6d3b0a575e07b36d83218105f61a91d38c17c0574e7b8ceec4ed05809f30d6f"
+    },
+    "source/route_a_qemu_rtc.cpp": {
+      "bytes": 11507,
+      "sha256": "47993b6dfc03847d46f4b23cf8b919cc885cb21153ea14040e88473928ab12e5"
+    },
+    "tests/rtc_xnu_shim.h": {
+      "bytes": 4365,
+      "sha256": "ca72a1b714af0b7f02dcc545c27b387eb94a2e309c9b48dac50146162894d3eb"
+    },
+    "tests/test_compile_output_guard.py": {
+      "bytes": 9351,
+      "sha256": "66457a7967690b8e6e55a3d41af94b3c5569911b785c334e28b6ab375f855c31"
+    },
+    "tests/test_rtc.cpp": {
+      "bytes": 20766,
+      "sha256": "62e8c32b31e0de0bcae43f05b2a9a87a680e2ada0081d887ca71b9fac2a39758"
+    }
+  },
+  "validation": {
+    "host_protocol_groups": 51,
+    "host_feature_disabled_defines_no_symbols": true,
+    "target_compile": "compile004",
+    "target_report_sha256": "322a2018da7e47a599ee00b298b6f7258102b982804c950546778738701a5f6c",
+    "target_object_sha256": "bcfa4b13ae2e9b2e079d37f36edc6ce4e21122347c0d2431ec0f7ef7e41e0645",
+    "target_returncode": 0,
+    "original_target_object_unchanged": true,
+    "two_hook_target_compile": "compiled-and-checked; baseline allocated sections equal originals",
+    "hook_inputs_unchanged": true,
+    "historical_failed_target_attempts": [
+      1,
+      2,
+      3
+    ],
+    "historical_host_groups": [
+      41,
+      48,
+      48
+    ],
+    "guest_rtc_observed_by_this_package": false,
+    "userspace_claim": false,
+    "output_isolation_followup": {
+      "normal_python_cases": 12,
+      "optimized_python_cases": 12,
+      "argv_matches_target04_except_source_and_output": true,
+      "target_compiler_invoked": false,
+      "guest_started": false,
+      "driver_sha256": "573ea95ea99a9486823a4fbe28c4432b96593f9d5110bbb13706c5f645a68f94",
+      "original_target04_driver_sha256": "19201a86ed0523d94160df834ad9d8180a6f0b6cff09a4fefee0bed982ab080b",
+      "normal_report": "evidence/output-guard/narrow-tests-normal.json",
+      "optimized_report": "evidence/output-guard/narrow-tests-optimized.json"
+    }
+  },
+  "omissions": [
+    "Apple kernelcache or other original binary assets",
+    "target objects and host executables",
+    "full target warning logs (recorded hashes and retained workspace paths are included)"
+  ],
+  "integration": "New directory only. The contained patch applies to the two exact prepared-XNU preimages; do not overwrite another prepared tree. No shared source, old object or guest disk was changed.",
+  "independent_review": {
+    "final_source_sha256": "47993b6dfc03847d46f4b23cf8b919cc885cb21153ea14040e88473928ab12e5",
+    "path": "evidence/review/iokit-mapping-addendum.md",
+    "sha256": "ca7b0174b24fd8c3543b2e96400a6fbf48e62faceed936c75b712fd16a9571b6",
+    "scope": "read-only ABI and ownership; no independent compile/test/guest"
+  },
+  "integration_normalizations": [
+    {
+      "path": "evidence/review/iokit-mapping-addendum.md",
+      "original_artifact": {
+        "bytes": 4436,
+        "sha256": "f37f69b50473fb81bbf638dd89919bd4dfb71f4909b781671c80fde2bd41e35c"
+      },
+      "public_file": {
+        "bytes": 4434,
+        "sha256": "ca7b0174b24fd8c3543b2e96400a6fbf48e62faceed936c75b712fd16a9571b6"
+      },
+      "change": "Two Markdown hard breaks use backslash syntax instead of trailing double spaces; review text, source and target receipts are unchanged."
+    }
+  ]
+}

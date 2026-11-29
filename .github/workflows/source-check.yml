@@ -28,6 +28,8 @@ jobs:
           "$RUNNER_TEMP/route-a-venv/bin/python" -m pip install --requirement requirements-route-a.txt
       - name: Verify pinned pager patch application and reversal
         run: python3 scripts/prepare_route_a_xnu.py --output "$RUNNER_TEMP/route-a-xnu"
+      - name: Prepare pinned retained-provider bootstrap source
+        run: python3 scripts/prepare_route_a_retained_startup.py --output "$RUNNER_TEMP/route-a-retained-startup"
       - name: Prepare fixed public DarwinBoot parser and XNU boot argument declarations
         run: python3 scripts/probe_route_a_loader.py prepare-sources --output "$RUNNER_TEMP/route-a-loader-sources"
       - name: Prepare fixed public DarwinBoot allocation sources
@@ -39,6 +41,7 @@ jobs:
           ROUTE_A_FILESET_CLANG: /usr/bin/clang-21
         run: |
           ROUTE_A_XNU_PREPARED_DIR="$RUNNER_TEMP/route-a-xnu/tree" \
+          ROUTE_A_RETAINED_STARTUP_SOURCE="$RUNNER_TEMP/route-a-retained-startup/prng_random.c" \
           ROUTE_A_LOADER_SOURCES="$RUNNER_TEMP/route-a-loader-sources" \
           ROUTE_A_ALLOCATION_SOURCES="$RUNNER_TEMP/route-a-allocation-sources" \
             "$RUNNER_TEMP/route-a-venv/bin/python" scripts/check_route_a.py

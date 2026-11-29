@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Execute a verified ordinary collection using the existing entry observer.
+
+This adapter keeps the collection and its embedded kernel distinct. The
+production C loader's RAM image is unchanged, and XNU owns chain application.
+"""
+from pathlib import Path
+from types import SimpleNamespace
+import argparse
+import hashlib
+import json
+import struct
+import sys
+import time
+
+import route_a_qemu_platform as platforms
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
+        parser.add_argument("--" + option, type=Path, required=True)
+    parser.add_argument("--observe-lifecycle", action="store_true")
+    parser.add_argument("--observe-vm-finalize", action="store_true")
+    parser.add_argument("--ramdisk", type=Path)
+    parser.add_argument("--trust-cache", type=Path)
+    parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--native-gicv3", action="store_true")
+    parser.add_argument("--tb371fc-native-devices", action="store_true",
+                        help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
+    parser.add_argument("--heartbeat-window", action="store_true",
+                        help="permit an explicit observation timeout up to 720 seconds for owned-init heartbeats")
+    parser.add_argument("--cpu", choices=platforms.VIRT_CPUS,
+                        help="virt only; default cortex-a76; TB371FC fixes its CPUs")
+    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
+                        default="instruction-1ns")
+    parser.add_argument("--timeout", type=float, default=55)
+    parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
+    parser.add_argument("--clang", default="clang")
+    parser.add_argument("--linker", default="ld.lld")
+    parser.add_argument("--objcopy", default="llvm-objcopy")
+    parser.add_argument("--qemu", default="qemu-system-aarch64")
+    return parser.parse_args(argv)
+
+
+def runtime_options(args, contract):
+    """Select the fileset geometry without changing the original virt layout."""
+    import probe_route_a_qemu_entry as entry
+
+    profile = platforms.select(args.machine, cpu=args.cpu,
+                               native_gicv3=args.native_gicv3,
+                               native_devices=getattr(args, "tb371fc_native_devices", False))
+    if profile["fixed_layout"]:
+        physical, boot_args = platforms.boot_addresses(profile, contract["memory_span"])
+    else:
+        physical = (profile["physical_base"] & -entry.BLOCK) + (
+            contract["virtual_base"] & (entry.BLOCK - 1))
+        boot_args = (physical + contract["memory_span"] + entry.BLOCK - 1) & -entry.BLOCK
+    return dict(machine=profile["machine"], native_gicv3=profile["native_gicv3"],
+                native_devices=profile["native_devices"],
+                cpu=profile["cpu"] if profile["machine"] == "virt" else None,
+                physical_base=physical, boot_args_pa=boot_args, adt=profile["adt_kind"],
+                clock_mode=args.clock_mode,
+                command_line=platforms.boot_command_line(profile, args.command_line))
+
+
+def main():
+    args = parse_args()
+    scripts = Path(__file__).resolve().parent
+    sys.path.insert(0, str(scripts))
+    import probe_route_a_qemu_entry as entry
+    import load_route_a_fileset as fileset_loader
+    import route_a_fileset_image as fileset_image
+    import route_a_fileset_native as fileset_native
+    import build_route_a_corecrypto as crypto
+    import route_a_vm_snapshot as vm_snapshot
+    collection = fileset_loader.collection
+    header, member = fileset_image.header, fileset_image.member
+    candidate = args.kernel
+    protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
+                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot)]
+    before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    actual_debugger_target = entry.debugger_target
+    runtime_symbols = {}
+    vm_geometry = {}
+    vm_code_ranges = []
+
+    def validate_collection(kernel, image, report, config):
+        strict, facts = collection(kernel)
+        require = entry.require
+        require(facts["ordinary_arm64"] and
+                facts["authenticated_pointer_count"] == 0,
+                "execution requires the ordinary pointer collection")
+        require(report.get("status") == "fileset_loaded" and
+                report.get("input_unchanged") is True,
+                "production C loader did not finish with unchanged input")
+        require(report["input"]["sha256"] == entry.digest(kernel) and
+                report["input"]["size"] == len(kernel),
+                "collection identity differs from the loader receipt")
+        require(report["collection"] == facts and
+                report["load_contract"] == strict["metadata"]["load_contract"],
+                "collection geometry differs from the loader receipt")
+        recorded = report["byte_load"]["image"]
+        require(recorded["size"] == len(image) and
+                recorded["sha256"] == entry.digest(image),
+                "RAM image differs from the C loader output")
+        contract = strict["metadata"]["load_contract"]
+        require(len(image) == contract["memory_span"], "RAM span differs")
+        expected = bytearray(len(image))
+        for segment in strict["segments"]:
+            offset = segment["vmaddr"] - contract["virtual_base"]
+            size = segment["filesize"]
+            expected[offset:offset + size] = kernel[
+                segment["fileoff"]:segment["fileoff"] + size]
+        require(image == expected, "RAM segment bytes or zero fill differ")
+
+        root = header(kernel)
+        native = member(kernel, root, "com.apple.kernel")
+        command, _ = native.commands[2][0]
+        symoff, count, stroff, strsize = struct.unpack_from("<4I", kernel, command + 8)
+        records = []
+        strings = kernel[stroff:stroff + strsize]
+        for index in range(count):
+            string, kind, section, description, value = struct.unpack_from(
+                "<IBBHQ", kernel, symoff + index * 16)
+            if kind & 0xe0:  # N_STAB records are debug metadata, not definitions.
+                continue
+            require(string < strsize, "symbol string leaves the member table")
+            end = strings.find(b"\0", string)
+            require(end >= 0, "symbol name is unterminated")
+            records.append(dict(name=strings[string:end].decode("utf-8"),
+                                n_type=kind, n_sect=section,
+                                n_desc=description, value=value))
+        strict["metadata"].update(symbols=dict(records=records),
+                                  sections=native.sections)
+        observer_names = ("_register_and_init_prng", "_prng_ready",
+                          "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
+                          "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
+        if args.observe_vm_finalize:
+            observer_names += ("_arm_vm_prot_finalize", "_arm_kva_to_tte", *vm_snapshot.GLOBALS)
+        for name in observer_names:
+            found = [r for r in records if r["name"] == name]
+            require(len(found) == 1, "PRNG observer symbol absent or ambiguous")
+            runtime_symbols[name] = hex(found[0]["value"])
+        if args.observe_vm_finalize:
+            require(int(runtime_symbols["_gPhysBase"], 16) - int(runtime_symbols["_ptov_table"], 16) == 192,
+                    "VM observer requires the reviewed eight-entry physical aperture")
+            start = int(runtime_symbols["_arm_kva_to_tte"], 16)
+            end = min(x for x in fileset_image.function_starts(kernel, native) if x > start)
+            offset = native.offset(start, end - start)
+            words = struct.unpack("<" + "I" * ((end - start) // 4), kernel[offset:offset + end - start])
+            fields = {((w >> 16) & 63, (w >> 10) & 63) for w in words if w & 0xffc00000 == 0xd3400000}
+            require({(30, 37), (21, 29)} <= fields, "VM observer root/table index contract differs")
+            prelink = next(s for s in root.segments if s["name"] == "__PRELINK_TEXT")
+            text = next(s for s in native.segments if s["name"] == "__TEXT")
+            vm_geometry.update(start=prelink["va"], end=prelink["va"] + prelink["size"],
+                               native_start=text["va"], native_end=text["va"] + text["size"])
+            vm_code_ranges.extend((s["va"], s["va"] + s["filesize"]) for s in native.segments if s["initprot"] & 4)
+        # The existing observer resolves names and decodes the actual B word;
+        # neither its physical entry nor its successor is supplied manually.
+        symbols = entry.loader.check_entry_symbols(strict, config, kernel)
+        strict["native_segments"] = [dict(name=s["name"], vmaddr=s["va"],
+            vmsize=s["size"], fileoff=s["fileoff"], filesize=s["filesize"],
+            initprot=s["initprot"], maxprot=s["maxprot"], flags=s["flags"])
+            for s in native.segments if s["size"]]
+        if "com.apple.kec.corecrypto" in root.entries and any(
+                r["name"] == "_source_corecrypto14_bootstrap" for r in records):
+            runtime_symbols["retained_owner_gate"] = crypto.retained_startup_kernel_calls(
+                dict(strict, segments=strict["native_segments"]), kernel)
+        return strict, symbols
+
+    def debugger_target(strict, kernel):
+        member_view = dict(strict, segments=strict["native_segments"])
+        return actual_debugger_target(member_view, kernel)
+
+    actual_observe_debugger = entry.observe_debugger
+    actual_bounded_read = entry.bounded_memory_read
+    dynamic_stack = None
+
+    def diagnostic_read(remote, address, limit, window, **options):
+        # The stopped CPU's actual SP supplies a second, fixed 4 KiB diagnostic
+        # window. GDB translates each virtual read and every byte must succeed.
+        # This does not widen the image's declared linear RAM mapping.
+        selected = window
+        if dynamic_stack and not (window[0] <= address < window[1]):
+            if dynamic_stack[0] <= address and address + limit <= dynamic_stack[1]:
+                selected = dynamic_stack
+        result = actual_bounded_read(remote, address, limit, selected, **options)
+        if selected is dynamic_stack:
+            result["read_scope"] = "fixed 4 KiB window above actual stopped CPU SP"
+        return result
+
+    def observe_lifecycle(remote, target, window, record):
+        nonlocal dynamic_stack
+        symbols = record["lifecycle_symbols"] = dict(runtime_symbols)
+        watches = {int(symbols[name], 16): name for name in
+                   ("_source_corecrypto14_start_once", "_register_and_init_prng")} if args.observe_lifecycle else {}
+        if args.observe_vm_finalize:
+            watches[int(symbols["_arm_vm_prot_finalize"], 16)] = "_arm_vm_prot_finalize"
+        panic = int(target["va"], 16)
+        events = record["lifecycle_events"] = []
+        installed = set()
+
+        def vm_readback(stage):
+            evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
+            def read(address, size, reason):
+                result = actual_bounded_read(remote, address, size, (address, address + size), alignment=8)
+                result["read_scope"] = reason + "; fixed-size observed pointer read, not an expanded linear mapping"
+                evidence["reads"].append(result)
+                entry.require(result["status"] == "complete", "VM page-table readback was incomplete")
+                return bytes.fromhex(result["data_hex"])
+            evidence["snapshot"] = vm_snapshot.snapshot(read,
+                {name: int(symbols[name], 16) for name in vm_snapshot.GLOBALS}, vm_geometry)
+
+        class WatchingRemote:
+            paused = True
+
+            def __getattr__(self, name):
+                return getattr(remote, name)
+
+            def core_registers(self, evidence):
+                nonlocal dynamic_stack
+                registers = remote.core_registers(evidence)
+                if registers["pc"] == panic:
+                    sp = registers["sp"]
+                    entry.require(sp % 16 == 0 and sp + 4096 < 1 << 64,
+                                  "invalid actual diagnostic stack pointer")
+                    dynamic_stack = (sp, sp + 4096)
+                    record["additional_read_window"] = {
+                        "start": hex(sp), "end_exclusive": hex(sp + 4096),
+                        "source": "actual stopped CPU SP; GDB virtual reads must succeed"}
+                return registers
+
+            def request(self, command):
+                if command != "c":
+                    return remote.request(command)
+                while True:
+                    self.paused = False
+                    stopped = remote.request("c")
+                    self.paused = stopped.startswith(("T05", "S05"))
+                    if not self.paused:
+                        return stopped
+                    registers = remote.core_registers({})
+                    pc = registers["pc"]
+                    if pc not in watches:
+                        return stopped
+                    entry.require(len(events) < 16, "too many lifecycle observations")
+                    event = {"entry": watches[pc], "registers":
+                             {name: hex(value) for name, value in registers.items()}}
+                    is_vm = watches[pc] in ("_arm_vm_prot_finalize", "_arm_vm_prot_finalize.return")
+                    if watches[pc] == "_arm_vm_prot_finalize":
+                        vm_readback("before")
+                        returning = registers["x30"]
+                        entry.require(any(start <= returning < end for start, end in vm_code_ranges)
+                                      and returning % 4 == 0, "VM finalizer return address leaves native code")
+                        entry.require(returning not in watches and returning != panic,
+                                      "VM finalizer return watch conflicts")
+                        entry.require(remote.request(f"Z1,{returning:x},4") == "OK", "VM return breakpoint rejected")
+                        watches[returning] = "_arm_vm_prot_finalize.return"
+                        installed.add(returning)
+                    elif watches[pc] == "_arm_vm_prot_finalize.return":
+                        vm_readback("after")
+                        evidence = record["vm_finalization"]
+                        evidence["verification"] = vm_snapshot.verify_final(
+                            evidence["before"]["snapshot"], evidence["after"]["snapshot"])
+                        evidence["return_observed"] = True
+                    for name, size in (() if is_vm else (("_prng_ready", 4),
+                                       ("_source_corecrypto14_original_kmod", 8),
+                                       ("_source_corecrypto14_original_state", 4),
+                                       ("_source_corecrypto14_status", 4))):
+                        event[name] = actual_bounded_read(remote, int(symbols[name], 16),
+                                                         size, window, alignment=size)
+                    if watches[pc] == "_source_corecrypto14_start_once":
+                        event["module_record"] = actual_bounded_read(
+                            remote, registers["x0"], 196, window, alignment=4)
+                    events.append(event)
+                    entry.require(remote.request(f"z1,{pc:x},4") == "OK",
+                                  "lifecycle breakpoint removal failed")
+                    installed.remove(pc)
+                    self.paused = False
+                    step = remote.request("s")
+                    self.paused = step.startswith(("T05", "S05"))
+                    entry.require(self.paused, "lifecycle instruction step failed")
+                    if is_vm:
+                        del watches[pc]
+                    else:
+                        entry.require(remote.request(f"Z1,{pc:x},4") == "OK",
+                                      "lifecycle breakpoint reinstall failed")
+                        installed.add(pc)
+
+        proxy = WatchingRemote()
+        try:
+            for address in watches:
+                entry.require(remote.request(f"Z1,{address:x},4") == "OK",
+                              "lifecycle breakpoint rejected")
+                installed.add(address)
+            entry.bounded_memory_read = diagnostic_read
+            actual_observe_debugger(proxy, target, window, record)
+            slots = record.get("memory", {}).get("va_list_slots", {})
+            if proxy.paused and slots.get("status") == "complete":
+                raw = bytes.fromhex(slots["data_hex"])
+                # The long synchronous-exception format's fourth slot is the
+                # saved state pointer. Retain raw bytes; do not assume a layout.
+                fmt = record["memory"]["panic_format"].get("text_utf8", "")
+                if fmt.startswith("%s at pc 0x%016llx, lr 0x%016llx (saved state: %p") and len(raw) >= 32:
+                    saved = int.from_bytes(raw[24:32], "little")
+                    record["exception_saved_state"] = diagnostic_read(
+                        remote, saved, 384, window, alignment=16)
+        finally:
+            entry.bounded_memory_read = actual_bounded_read
+            if proxy.paused and time.monotonic() < remote.deadline:
+                for address in sorted(installed):
+                    entry.require(remote.request(f"z1,{address:x},4") == "OK",
+                                  "lifecycle final breakpoint removal failed")
+                    installed.remove(address)
+            record["lifecycle_breakpoints_removed"] = not installed
+
+    entry.validate_inputs = validate_collection
+    entry.debugger_target = debugger_target
+    entry.STRING_LIMIT = 1024  # Fixed bound including the complete synchronous-exception register format.
+    entry.observe_debugger = observe_lifecycle
+    strict, _ = collection(candidate.read_bytes())
+    runtime = runtime_options(args, strict["metadata"]["load_contract"])
+    invocation = SimpleNamespace(output=args.output, kernel=candidate,
+        loaded_image=args.loaded_image, loader_report=args.loader_report,
+        timeout=args.timeout, seed_file=args.seed_file, debugger_snapshot=True,
+        ramdisk=args.ramdisk, trust_cache=args.trust_cache,
+        clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
+        **runtime)
+    report = entry.run(invocation, timeout_limit=720 if args.heartbeat_window else 60)
+    report["schema"] = "route-a-fileset-runtime-v1"
+    report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
+    report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,
+        unchanged=hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before)
+    report["adapter_inputs"] = protected_adapters
+    report["adapter_inputs_unchanged"] = all(entry.identity(Path(record["path"])) == record
+                                              for record in protected_adapters)
+    if not report["adapter"]["unchanged"] or not report["adapter_inputs_unchanged"]:
+        report.update(status="failed", error="collection adapter inputs changed during observation")
+    report["kernel_executed"] = report.get("qemu_kernel_entry_executed", False)
+    report["os_boot_verified"] = False
+    report["userland_execution_observed"] = False
+    (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps({key: report.get(key) for key in
+        ("status", "error", "kernel_executed", "debugger_snapshot", "exception")}, indent=2))
+    return int(report["status"] == "failed")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

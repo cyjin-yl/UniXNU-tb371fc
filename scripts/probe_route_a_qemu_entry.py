@@ -28,6 +28,7 @@ from xml.parsers import expat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_route_a_loader as loader
+import minimal_empty_nvram as nvram
 import route_a_qemu_platform as platforms
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,7 +104,7 @@ def select_tool(name):
     require(selected is not None, f"tool missing: {name}")
     invocation = os.path.abspath(selected)
     binary = str(Path(invocation).resolve(strict=True))
-    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=10)
+    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=30)
     require(version.returncode == 0, f"tool version check failed: {invocation}")
     return invocation, {
         "invocation_path": invocation,
@@ -124,11 +125,12 @@ def adt_node(name, properties=(), children=()):
     return bytes(encoded) + b"".join(children)
 
 
-def make_adt(cpu, seed):
-    """Describe only the single-CPU, GICv3, PL011 QEMU fixture used below.
+def make_adt(cpu, seed, *, memory_map=()):
+    """Describe only the single-CPU, GICv3, PL011/PL031 QEMU fixture used below.
 
-    The format and platform properties follow the pinned upstream make-dt.py;
-    no QCOM UFS placeholder, iPad identity, storage or trust sidecar is emitted.
+    The format and platform properties follow the pinned upstream make-dt.py.
+    RAMDisk and TrustCache descriptors are emitted only for explicit payloads;
+    the tree describes this QEMU fixture and its actual memory reservations.
     The random seed is captured in the generated ADT, so every run is replayable.
     """
     require(cpu in CPUS and len(seed) == 256, "unsupported CPU or entropy length")
@@ -137,13 +139,22 @@ def make_adt(cpu, seed):
     return adt_node("device-tree", [("model", b"route-a-qemu-entry-fixture\0"),
                     ("compatible", b"linux,dummy-virt\0")], [
         adt_node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
-                            ("dram-size", u64(RAM_SIZE))],
-                 [adt_node("memory-map"), adt_node("manifest-properties")]),
+                            ("dram-size", u64(RAM_SIZE)),
+                            # Exact algorithm name accepted by the retained Image4 expert.
+                            ("crypto-hash-method", b"sha2-384\0"),
+                            # Restrictive synthetic policy: original AMFI sets allow3rdParty=false.
+                            ("amfi-only-platform-code", u32(1)),
+                            # This QEMU Cortex-A76 fixture does not enable hardware CTRR lockdown.
+                            ("kernel-ctrr-to-be-enabled", u32(0)),
+                            *nvram.chosen_properties().items()],
+                 [adt_node("memory-map", memory_map), adt_node("manifest-properties")]),
         adt_node("cpus", children=[adt_node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", ("arm," + cpu).encode("ascii") + b"\0"),
             ("timebase-frequency", u32(62500000))])]),
-        adt_node("defaults", [("vmm-present", u32(1))]),
+        # The firmware variable namespace exists even when it has no values.
+        adt_node("options"),
+        adt_node("defaults", [("vmm-present", u32(1)), ("serial-device", u32(1))]),
         adt_node("product", [("product-name", b"QEMU virt\0"),
                              ("model", b"linux,dummy-virt\0")]),
         adt_node("arm-io", [("device_type", b"qemu-virt\0"),
@@ -151,13 +162,16 @@ def make_adt(cpu, seed):
             adt_node("intc", [("compatible", b"arm,gic-v3\0"),
                               ("reg", struct.pack("<4Q", 0, 0x10000, 0xA0000, 0xF60000))]),
             adt_node("uart", [("compatible", b"arm,pl011\0"),
+                              ("AAPL,phandle", u32(1)),
                               ("reg", struct.pack("<QQ", 0x01000000, 0x1000))]),
+            adt_node("rtc@1010000", [("compatible", b"arm,pl031\0arm,primecell\0"),
+                                     ("reg", struct.pack("<QQ", 0x01010000, 0x1000))]),
         ]),
     ])
 
 
 def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
-                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT):
+                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=()):
     base, span = contract["virtual_base"], contract["memory_span"]
     require(isinstance(ram_base, int) and isinstance(ram_size, int)
             and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
@@ -179,12 +193,27 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     conservative_end = mapped_start + (memory_size & -BLOCK)
     require(ram_base <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
             "payload does not fit the conservative initial block mapping")
+    top = args_pa + BOOT_SIZE
+    names = set()
+    for payload in payloads:
+        name, address, size = payload["name"], payload["physical_address"], payload["size"]
+        require(name in ("RAMDisk", "TrustCache") and name not in names,
+                "unknown or duplicate firmware payload")
+        names.add(name)
+        require(type(address) is int and type(size) is int and size > 0,
+                "invalid firmware payload address or size")
+        require(address % 0x4000 == 0 and address >= top,
+                "firmware payload overlaps a preceding reservation or is unaligned")
+        require(name != "RAMDisk" or size % 4096 == 0,
+                "RAMDisk size must contain complete native device pages")
+        top = (address + size + 0x3fff) & -0x4000
+        require(top <= conservative_end, "firmware payload exceeds mapped fixture RAM")
     require(len(adt) <= BOOT_SIZE - 0x1000, "synthetic ADT exceeds its reserved buffer")
     encoded = command_line.encode("ascii")
     require(len(encoded) < 1024 and b"\0" not in encoded, "invalid boot command line")
     boot = bytearray(BOOT_SIZE)
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
-                     memory_size, args_pa + BOOT_SIZE)
+                     memory_size, top)
     boot[0x6C:0x6C + len(encoded)] = encoded
     struct.pack_into("<Q", boot, 0x478, memory_size)
     if adt:
@@ -195,7 +224,8 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
-        "top_of_kernel_data": args_pa + BOOT_SIZE, "memory_size": memory_size,
+        "top_of_kernel_data": top, "memory_size": memory_size,
+        "firmware_payloads": list(payloads),
         "bootstrap_prefix_start": mapped_start,
         "conservative_bootstrap_mapped_end": conservative_end,
         "virtual_slide": 0, "synthetic_fixture": True,
@@ -666,7 +696,9 @@ def exception_summary(trace, serial, strict, image, layout):
 
 
 def run_qemu(args, output, layout, symbols, image, strict, report):
-    platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None))
+    platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
+                                native_gicv3=getattr(args, "native_gicv3", False),
+                                    native_devices=getattr(args, "native_devices", False))
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = INSTRUCTION_CLOCK if clock_mode == "instruction-1ns" else None
@@ -680,11 +712,14 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
             "-device", f"loader,file={args.loaded_image},addr={layout['physical_base']:#x},force-raw=on",
             "-device", f"loader,file={output / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
+    for payload in layout.get("firmware_payloads", ()):
+        argv.extend(["-device", f"loader,file={payload['path']},addr={payload['physical_address']:#x},force-raw=on"])
     report["qemu"] = {"argv": argv, "cpu": platform["cpu"], "gic_version": 3, "timeout_seconds": args.timeout,
                       "machine": platform["machine"], "modeled_cpus": platform["modeled_cpus"],
                       "boot_cpus": platform["boot_cpus"],
                       "clock_mode": clock_mode, "icount": icount,
-                      "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": []}
+                      "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": [],
+                      "firmware_payloads": list(layout.get("firmware_payloads", ()))}
     started = time.monotonic()
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     def limits():
@@ -743,7 +778,26 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             report["exception"] = exception_summary(read_text(trace), read_text(serial), strict, image, layout)
 
 
-def run(args):
+def validate_observation_timeout(timeout, limit=60):
+    require(limit in (60, 720), "unsupported observation budget")
+    require(0.5 <= timeout <= limit,
+            f"timeout must be between 0.5 and {limit} seconds")
+
+
+def validate_native_device_candidate(strict):
+    """Check required definitions; runtime behavior remains separately observed."""
+    records = strict["metadata"]["symbols"]["records"]
+    for name in ("_geni_uart_init", "_geni_uart_transmit_data",
+                 "_geni_uart_serial_functions", "__unsafe_kernel_text_initialized",
+                 "__unsafe_kernel_text"):
+        matches = [record for record in records if record["name"] == name]
+        require(len(matches) == 1 and matches[0]["n_sect"] != 0 and
+                matches[0]["n_type"] & 0xe0 == 0 and
+                matches[0]["n_type"] & 0x0e == 0x0e,
+                "native-device candidate lacks a unique section definition: " + name)
+
+
+def run(args, *, timeout_limit=60):
     output = args.output.absolute()
     require(not output.exists(), f"output already exists: {output}")
     require(not any(c in str(output) for c in ",\r\n"), "QEMU output path contains a delimiter")
@@ -758,14 +812,23 @@ def run(args):
         report["debugger_snapshot"] = {"requested": True, "verified": False, "status": "not-started"}
     inputs = []
     try:
-        require(0.5 <= args.timeout <= 60, "timeout must be between 0.5 and 60 seconds")
+        validate_observation_timeout(args.timeout, timeout_limit)
+        report["observation_budget"] = dict(limit_seconds=timeout_limit,
+            requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720)
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
         for path in platforms.source_files(report["machine"]):
             inputs.append(identity(regular(path)))
-        platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None))
+        platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
+                                    native_gicv3=getattr(args, "native_gicv3", False),
+                                    native_devices=getattr(args, "native_devices", False))
+        command_line = platforms.boot_command_line(platform, args.command_line)
+        report.update(native_gicv3=platform["native_gicv3"],
+                      native_devices=platform["native_devices"], command_line=command_line)
         sources = platform["sources"]
         adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
         require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")
+        require(not platform["native_gicv3"] or adt_kind == "tb371fc",
+                "native GICv3 requires the TB371FC synthetic ADT")
         physical_base = getattr(args, "physical_base", None)
         boot_args_pa = getattr(args, "boot_args_pa", None)
         physical_base = platform["physical_base"] if physical_base is None else physical_base
@@ -777,6 +840,8 @@ def run(args):
         config = json.loads(loader.CONFIG.read_text())
         kernel, image = args.kernel.read_bytes(), args.loaded_image.read_bytes()
         strict, symbols = validate_inputs(kernel, image, json.loads(args.loader_report.read_text()), config)
+        if platform["native_devices"]:
+            validate_native_device_candidate(strict)
         if platform["fixed_layout"]:
             # Raw -kernel also places a Linux FDT at 0x88000000. The kernel
             # remains above it; boot_args follows the validated full image.
@@ -795,12 +860,34 @@ def run(args):
             inputs.append(seed_identity)
         else:
             seed = os.urandom(256) if adt_kind != "none" else b""
-        adt = platforms.make_adt(platform, seed) if adt_kind != "none" else b""
+        payloads = []
+        next_payload = boot_args_pa + BOOT_SIZE
+        for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk")):
+            supplied = getattr(args, option, None)
+            if supplied is None:
+                continue
+            require(adt_kind == platform["adt_kind"],
+                    "firmware payloads require the selected machine's synthetic ADT")
+            supplied = regular(supplied)
+            require(0 < supplied.stat().st_size <= platform["ram_size"],
+                    "firmware payload is empty or larger than fixture RAM")
+            record = identity(supplied)
+            inputs.append(record)
+            require(0 <= next_payload < UINT64_END and
+                    next_payload + record["size"] < UINT64_END,
+                    "firmware payload address overflows its ADT descriptor")
+            payloads.append(dict(record, name=name, physical_address=next_payload))
+            next_payload = (next_payload + record["size"] + 0x3fff) & -0x4000
+        memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
+        if adt_kind == "qemu-virt":
+            adt = make_adt(platform["cpu"], seed, memory_map=memory_map)
+        else:
+            adt = platforms.make_adt(platform, seed, memory_map=memory_map) if adt_kind != "none" else b""
         if seed:
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
-                                      boot_args_pa, adt, args.command_line,
+                                      boot_args_pa, adt, command_line, payloads=payloads,
                                       ram_base=platform["ram_base"], ram_size=platform["ram_size"],
                                       stub_limit=platform["stub_limit"])
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
@@ -821,7 +908,7 @@ def run(args):
             inputs.append(identity(path))
         report["entry_source"] = manifest
         for path in (Path(__file__).resolve(), sources / "sources.json", loader.CONFIG,
-                     Path(loader.__file__), Path(loader.platform_link.__file__)):
+                     Path(loader.__file__), Path(loader.platform_link.__file__), Path(nvram.__file__)):
             inputs.append(identity(path))
         report["tools"] = {}
         for name in ("clang", "linker", "objcopy", "qemu"):
@@ -925,6 +1012,8 @@ def main():
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--native-gicv3", action="store_true",
+                        help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
     parser.add_argument("--physical-base", type=lambda value: int(value, 0),
                         help="default from the selected machine; TB371FC uses a fixed reviewed layout")
     parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0),
@@ -932,6 +1021,8 @@ def main():
     parser.add_argument("--adt", choices=("none", "qemu-virt", "tb371fc"),
                         help="default from the selected machine; none is an explicit boundary experiment")
     parser.add_argument("--seed-file", type=Path, help="replay an exact regular 256-byte synthetic ADT seed")
+    parser.add_argument("--ramdisk", type=Path, help="owned page-aligned filesystem image for the real RAMDisk boot interface")
+    parser.add_argument("--trust-cache", type=Path, help="exact static/engineering cache container for the real TrustCache boot interface")
     parser.add_argument("--debugger-snapshot", action="store_true",
                         help="stop at the real DebuggerTrapWithState entry and capture bounded read-only state")
     parser.add_argument("--cpu", choices=CPUS, help="virt only; default cortex-a76; TB371FC uses its fixed CPUs")

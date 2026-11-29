@@ -1,0 +1,156 @@
+--- a/iokit/IOKit/IOService.h
++++ b/iokit/IOKit/IOService.h
+@@ -404,6 +404,14 @@
+ class IOService : public IORegistryEntry
+ {
+ 	OSDeclareDefaultStructorsWithDispatch(IOService);
++
++#if XNU_KERNEL_PRIVATE
++public:
++	/* Non-virtual 27 RPC client; existing class layout and vtable are unchanged. */
++	kern_return_t CallPlatformFunction(OSString *name, bool waitForFunction,
++	    OSDictionary *parameters, OSDictionary **result,
++	    OSDispatchMethod supermethod = nullptr);
++#endif
+ 
+ #if XNU_KERNEL_PRIVATE
+ public:
+--- /dev/null
++++ b/iokit/Kernel/IOServiceRPC27.cpp
+@@ -0,0 +1,126 @@
++/* SPDX-License-Identifier: APSL-2.0
++ * Route A compatibility for the macOS/iPadOS 27 IOService RPC client.
++ * Wire geometry and the method ID are bound to the reviewed 24A446 client.
++ * Dispatch and object validation use the existing XNU runtime.
++ */
++#include <IOKit/IOService.h>
++#include <libkern/c++/OSDictionary.h>
++#include <libkern/c++/OSString.h>
++#include <libkern/libkern.h>
++
++namespace {
++constexpr uint64_t platform_function_id = UINT64_C(0xbf66f4287c60ef85);
++constexpr uint64_t platform_function_flags = UINT64_C(0x100);
++
++struct PlatformFunctionRequestContent {
++    IORPCMessage header;
++    OSObjectRef target;
++    OSString *name;
++    OSDictionary *parameters;
++    bool wait_for_function;
++};
++
++struct PlatformFunctionReplyContent {
++    IORPCMessage header;
++    OSDictionary *result;
++};
++
++#pragma pack(push, 4)
++struct PlatformFunctionRequest {
++    IORPCMessageMach mach;
++    mach_msg_port_descriptor_t target_descriptor;
++    mach_msg_ool_descriptor_t name_descriptor;
++    mach_msg_ool_descriptor_t parameters_descriptor;
++    PlatformFunctionRequestContent content;
++};
++
++struct PlatformFunctionReply {
++    IORPCMessageMach mach;
++    mach_msg_ool_descriptor_t result_descriptor;
++    PlatformFunctionReplyContent content;
++};
++#pragma pack(pop)
++
++static_assert(sizeof(PlatformFunctionRequest) == 140, "27 request ABI");
++static_assert(sizeof(PlatformFunctionReply) == 84, "27 reply ABI");
++static_assert(__builtin_offsetof(PlatformFunctionRequest, content) == 84,
++              "27 request content offset");
++static_assert(__builtin_offsetof(PlatformFunctionRequestContent, name) == 32,
++              "27 name object reference");
++static_assert(__builtin_offsetof(PlatformFunctionRequestContent, parameters) == 40,
++              "27 dictionary object reference");
++static_assert(__builtin_offsetof(PlatformFunctionRequestContent, wait_for_function) == 48,
++              "27 wait argument offset");
++static_assert(sizeof(IORPC) == 32, "kernel IORPC ABI");
++} // namespace
++
++kern_return_t
++IOService::CallPlatformFunction(OSString *name, bool wait_for_function,
++                               OSDictionary *parameters, OSDictionary **result,
++                               OSDispatchMethod supermethod)
++{
++    if (result == nullptr) {
++        return kIOReturnBadArgument;
++    }
++
++    union {
++        PlatformFunctionRequest request;
++        struct {
++            PlatformFunctionReply reply;
++            mach_msg_max_trailer_t trailer;
++        } response;
++    } buffer;
++    static_assert(sizeof(buffer.response) == 152, "27 reply capacity");
++    memset(&buffer, 0, sizeof(buffer));
++
++    PlatformFunctionRequest &request = buffer.request;
++    request.mach.msgh.msgh_id = kIORPCVersion190615;
++    request.mach.msgh.msgh_size = sizeof(request);
++    request.mach.msgh_body.msgh_descriptor_count = 3;
++    request.target_descriptor.type = MACH_MSG_PORT_DESCRIPTOR;
++    request.name_descriptor.type = MACH_MSG_OOL_DESCRIPTOR;
++    request.name_descriptor.copy = MACH_MSG_VIRTUAL_COPY;
++    request.name_descriptor.address = reinterpret_cast<void *>(
++        __builtin_offsetof(PlatformFunctionRequestContent, name));
++    request.parameters_descriptor.type = MACH_MSG_OOL_DESCRIPTOR;
++    request.parameters_descriptor.copy = MACH_MSG_VIRTUAL_COPY;
++    request.parameters_descriptor.address = reinterpret_cast<void *>(
++        __builtin_offsetof(PlatformFunctionRequestContent, parameters));
++    request.content.header.msgid = platform_function_id;
++    request.content.header.flags = platform_function_flags;
++    request.content.header.objectRefs = 3;
++    request.content.target = reinterpret_cast<OSObjectRef>(this);
++    request.content.name = name;
++    request.content.parameters = parameters;
++    request.content.wait_for_function = wait_for_function;
++
++    IORPC rpc = {
++        .message = &buffer.request.mach,
++        .reply = &buffer.response.reply.mach,
++        .sendSize = sizeof(buffer.request),
++        .replySize = sizeof(buffer.response),
++        .kernelContent = &buffer.request.content.header,
++    };
++    kern_return_t status = supermethod
++        ? supermethod(static_cast<OSObject *>(this), rpc)
++        : static_cast<OSObject *>(this)->Invoke(rpc);
++    if (status != kIOReturnSuccess) {
++        return status;
++    }
++
++    const PlatformFunctionReply &reply = buffer.response.reply;
++    if (reply.mach.msgh.msgh_size != sizeof(reply) ||
++        reply.content.header.msgid != platform_function_id ||
++        reply.mach.msgh_body.msgh_descriptor_count != 1 ||
++        reply.content.header.objectRefs != 1) {
++        return kIOReturnIPCError;
++    }
++
++    OSObject *object = reinterpret_cast<OSObject *>(reply.content.result);
++    *result = OSDynamicCast(OSDictionary, object);
++    if (object != nullptr && *result == nullptr) {
++        object->release();
++        return kIOReturnBadArgument;
++    }
++    return kIOReturnSuccess;
++}
+--- a/iokit/conf/files
++++ b/iokit/conf/files
+@@ -45,6 +45,7 @@
+ 
+ iokit/Kernel/IORegistryEntry.cpp			optional iokitcpp
+ iokit/Kernel/IOService.cpp				optional iokitcpp
++iokit/Kernel/IOServiceRPC27.cpp				optional iokitcpp
+ iokit/Kernel/IOServicePM.cpp				optional iokitcpp
+ iokit/Kernel/IOPMinformee.cpp				optional iokitcpp
+ iokit/Kernel/IOPMinformeeList.cpp			optional iokitcpp
