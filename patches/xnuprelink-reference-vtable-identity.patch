@@ -1,0 +1,86 @@
+--- a/fileset_match.py
++++ b/fileset_match.py
+@@ -198,8 +198,11 @@
+ 
+         The additional image is only a naming reference. Final addresses always
+         come from the actual native kernel; graph/string guesses do not transfer.
++        A vtable identity has already passed table ownership and complete PAC
++        layout checks. Transfer only its class-scoped C++ symbol, with the same
++        unique-name and unique-native-target requirements as code identities.
+         """
+-        accepted = {'shape', 'pac-checked-shape', 'reference-shape', 'reviewed'}
++        accepted = {'shape', 'pac-checked-shape', 'reference-shape', 'reviewed', 'vtable'}
+         bound = 0
+         for key, value in pairing['functions'].items():
+             if value['how'] not in accepted:
+@@ -207,11 +210,13 @@
+             orig, ref = int(key,16), int(value['native'],16)
+             names = [name for name in reference.symbol_names.get(ref, ())
+                      if reference.named_functions.get(name) == ref and
++                      (value['how'] != 'vtable' or name.startswith('__ZN')) and
+                      not any(part in name for part in ('.cold.', 'OUTLINED_FUNCTION', '.llvm.'))]
+             targets = {self.native.named_functions[name] for name in names
+                        if name in self.native.named_functions}
+             if len(targets) == 1:
+-                bound += self.bind(orig, next(iter(targets)), 'reference-symbol')
++                bound += self.bind(orig, next(iter(targets)),
++                                   'reference-vtable' if value['how'] == 'vtable' else 'reference-symbol')
+         return bound
+ 
+     def anchor_reference_order(self, reference, pairing, rounds=4):
+--- a/test_fileset_match.py
++++ b/test_fileset_match.py
+@@ -164,3 +164,53 @@
+         self.assertEqual(matcher.pairs[0x9000],0xa000)
+         self.assertNotIn(0xb000,matcher.reverse)
+         self.assertEqual(matcher.conflicts[-1]['kind'],'vtable-correction')
++
++
++class ReferenceVtableIdentityTests(unittest.TestCase):
++    def setup_reference(self):
++        from collections import defaultdict
++        original = side(0x1000, [0x9000, 0x9010], [5, 6])
++        reference = side(0x2000, [0xa000, 0xa010], [5, 6])
++        reference.symbol_names.update({0xa000: ['__ZN7Example3oneEv'], 0xa010: ['__ZN7Example3twoEv']})
++        reference.named_functions = {'__ZN7Example3oneEv': 0xa000, '__ZN7Example3twoEv': 0xa010}
++        reference.functions = {0xa000: {}, 0xa010: {}}
++        original.functions = {0x9000: {}, 0x9010: {}}
++        native = SimpleNamespace(symbol_names={}, named_functions={'__ZN7Example3oneEv': 0xb000, '__ZN7Example3twoEv': 0xb010},
++                                 functions={0xb000: {}, 0xb010: {}}, callees=defaultdict(set))
++        matched = Matcher(original, reference)
++        matched.anchor_vtables({0x1000: (0x2000, 'refs')})
++        pairing = {'functions': {hex(a): {'native': hex(b), 'how': matched.how[a]} for a, b in matched.pairs.items()}}
++        return original, reference, native, pairing
++
++    def test_complete_identified_vtable_names_resolve_in_actual_native(self):
++        original, reference, native, pairing = self.setup_reference()
++        matcher = Matcher(original, native)
++        self.assertEqual(matcher.anchor_reference(reference, pairing), 2)
++        self.assertEqual(matcher.pairs, {0x9000: 0xb000, 0x9010: 0xb010})
++        self.assertEqual(set(matcher.how.values()), {'reference-vtable'})
++
++    def test_rejects_generic_c_symbol_and_compiler_alias(self):
++        for name in ('_generic_helper', '__ZN7Example3oneEv.llvm.123', '__ZN7Example3oneEv.cold.1'):
++            original, reference, native, pairing = self.setup_reference()
++            reference.symbol_names[0xa000] = [name]
++            reference.named_functions[name] = 0xa000
++            native.named_functions[name] = 0xb000
++            matcher = Matcher(original, native)
++            matcher.anchor_reference(reference, pairing)
++            self.assertNotIn(0x9000, matcher.pairs)
++
++    def test_rejects_split_aliases_and_weak_pairing_methods(self):
++        original, reference, native, pairing = self.setup_reference()
++        name = '__ZN7Example5aliasEv'
++        reference.symbol_names[0xa000].append(name)
++        reference.named_functions[name] = 0xa000
++        native.named_functions[name] = 0xb010
++        matcher = Matcher(original, native)
++        matcher.anchor_reference(reference, pairing)
++        self.assertNotIn(0x9000, matcher.pairs)
++        for how in ('calls', 'string', 'reference-order', 'pure-leaf'):
++            original, reference, native, pairing = self.setup_reference()
++            for value in pairing['functions'].values():
++                value['how'] = how
++            matcher = Matcher(original, native)
++            self.assertEqual(matcher.anchor_reference(reference, pairing), 0)

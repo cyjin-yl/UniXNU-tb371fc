@@ -358,6 +358,10 @@ def main():
     args = ['make','-C',str(source),'build','SDKROOT=iphoneos',
         'ARCH_CONFIGS=ARM64','MACHINE_CONFIGS=BCM2837','KERNEL_CONFIGS=RELEASE',
         'ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e','LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY',
+        # Preserve PAC pointer metadata for the comparison mapper, which reads
+        # LC_DYLD_CHAINED_FIXUPS rather than standalone __thread_starts.
+        'XNU_KERNEL_CHAINED_FIXUPS=1',
+        'LDFLAGS_KERNEL_ONLY_SUBARCH_arm64e=-Wl,-kernel -Wl,-add_split_seg_info -Wl,-fixup_chains',
         'ARM64_LINK_ADDR=0xfffffff007004000','ARM64_PLKSEG_ADDR=0xfffffff004004000',
         f'DEPLOYMENT_TARGET_FLAGS=-miphoneos-version-min={os.environ.get("UNIXNU_IOS_VERSION", "27.0")} {deployment}',
         f'DEPLOYMENT_LINKER_FLAGS=-Wl,-ios_version_min,{os.environ.get("UNIXNU_IOS_VERSION", "27.0")}',
