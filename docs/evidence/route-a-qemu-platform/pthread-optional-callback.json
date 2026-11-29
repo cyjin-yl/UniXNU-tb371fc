@@ -1,0 +1,78 @@
+{
+  "candidate_sha256": "fa7518fd78cf8d71f9fff822c861b9f00bfdf43e78ce6d5003f2f49e487e1d16",
+  "site": "0xfffffff008504c0c",
+  "bytes_sha256": "2394466c2980d776e963d2d30825882bbebc67314d17799998b7b4b369a49b08",
+  "instructions": [
+    {
+      "pc": "0xfffffff008504c0c",
+      "mnemonic": "ldr",
+      "operands": "x8, [x27, #0x250]"
+    },
+    {
+      "pc": "0xfffffff008504c10",
+      "mnemonic": "ldr",
+      "operands": "x9, [x8, #0x2e0]"
+    },
+    {
+      "pc": "0xfffffff008504c14",
+      "mnemonic": "cbz",
+      "operands": "x9, #0xfffffff008504c40"
+    },
+    {
+      "pc": "0xfffffff008504c18",
+      "mnemonic": "ldr",
+      "operands": "w8, [sp, #0x68]"
+    },
+    {
+      "pc": "0xfffffff008504c1c",
+      "mnemonic": "cmp",
+      "operands": "w8, w22"
+    },
+    {
+      "pc": "0xfffffff008504c20",
+      "mnemonic": "b.ls",
+      "operands": "#0xfffffff008504c2c"
+    },
+    {
+      "pc": "0xfffffff008504c24",
+      "mnemonic": "mov",
+      "operands": "w8, #0"
+    },
+    {
+      "pc": "0xfffffff008504c28",
+      "mnemonic": "str",
+      "operands": "wzr, [sp, #0x68]"
+    },
+    {
+      "pc": "0xfffffff008504c2c",
+      "mnemonic": "mov",
+      "operands": "w1, w8"
+    },
+    {
+      "pc": "0xfffffff008504c30",
+      "mnemonic": "mov",
+      "operands": "x0, x20"
+    },
+    {
+      "pc": "0xfffffff008504c34",
+      "mnemonic": "mov",
+      "operands": "x17, #0xd507"
+    },
+    {
+      "pc": "0xfffffff008504c38",
+      "mnemonic": "blr",
+      "operands": "x9"
+    },
+    {
+      "pc": "0xfffffff008504c3c",
+      "mnemonic": "ldr",
+      "operands": "x8, [x27, #0x250]"
+    },
+    {
+      "pc": "0xfffffff008504c40",
+      "mnemonic": "ldr",
+      "operands": "x9, [x8, #0x2b8]"
+    }
+  ],
+  "scope": "Exact candidate optional callback +0x2e0 read and null branch; readonly, no guest."
+}

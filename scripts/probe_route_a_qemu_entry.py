@@ -102,7 +102,7 @@ def select_tool(name):
     require(selected is not None, f"tool missing: {name}")
     invocation = os.path.abspath(selected)
     binary = str(Path(invocation).resolve(strict=True))
-    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=10)
+    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=30)
     require(version.returncode == 0, f"tool version check failed: {invocation}")
     return invocation, {
         "invocation_path": invocation,
@@ -124,7 +124,7 @@ def adt_node(name, properties=(), children=()):
 
 
 def make_adt(cpu, seed, *, memory_map=()):
-    """Describe only the single-CPU, GICv3, PL011 QEMU fixture used below.
+    """Describe only the single-CPU, GICv3, PL011/PL031 QEMU fixture used below.
 
     The format and platform properties follow the pinned upstream make-dt.py.
     RAMDisk and TrustCache descriptors are emitted only for explicit payloads;
@@ -142,6 +142,8 @@ def make_adt(cpu, seed, *, memory_map=()):
                             ("crypto-hash-method", b"sha2-384\0"),
                             # Restrictive synthetic policy: original AMFI sets allow3rdParty=false.
                             ("amfi-only-platform-code", u32(1)),
+                            # This QEMU Cortex-A76 fixture does not enable hardware CTRR lockdown.
+                            ("kernel-ctrr-to-be-enabled", u32(0)),
                             *nvram.chosen_properties().items()],
                  [adt_node("memory-map", memory_map), adt_node("manifest-properties")]),
         adt_node("cpus", children=[adt_node("cpu0", [
@@ -150,7 +152,7 @@ def make_adt(cpu, seed, *, memory_map=()):
             ("timebase-frequency", u32(62500000))])]),
         # The firmware variable namespace exists even when it has no values.
         adt_node("options"),
-        adt_node("defaults", [("vmm-present", u32(1))]),
+        adt_node("defaults", [("vmm-present", u32(1)), ("serial-device", u32(1))]),
         adt_node("product", [("product-name", b"QEMU virt\0"),
                              ("model", b"linux,dummy-virt\0")]),
         adt_node("arm-io", [("device_type", b"qemu-virt\0"),
@@ -158,7 +160,10 @@ def make_adt(cpu, seed, *, memory_map=()):
             adt_node("intc", [("compatible", b"arm,gic-v3\0"),
                               ("reg", struct.pack("<4Q", 0, 0x10000, 0xA0000, 0xF60000))]),
             adt_node("uart", [("compatible", b"arm,pl011\0"),
+                              ("AAPL,phandle", u32(1)),
                               ("reg", struct.pack("<QQ", 0x01000000, 0x1000))]),
+            adt_node("rtc@1010000", [("compatible", b"arm,pl031\0arm,primecell\0"),
+                                     ("reg", struct.pack("<QQ", 0x01010000, 0x1000))]),
         ]),
     ])
 

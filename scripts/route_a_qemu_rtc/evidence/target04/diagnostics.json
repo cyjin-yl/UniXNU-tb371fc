@@ -1,0 +1,23 @@
+{
+  "raw_log_sha256": "a005c863acf5450f98a3612d9ffee9b5cb36e26cc577bdbd597a356d812be33c",
+  "raw_log_bytes": 84922,
+  "raw_log_remote_path": "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/compile004/compile.stderr",
+  "warning_count": 107,
+  "diagnostics": [
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:17:10: warning: multiple candidates for header 'IOKit/IOService.h' found; directory '/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/IOKit' chosen, ignoring others including '/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/EXPORT_HDRS/iokit' [-Wshadow-header]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:99:13: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:99:40: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:111:28: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:130:35: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:132:37: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:133:35: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:198:20: warning: 'getProperty' is deprecated [-Wdeprecated-declarations]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:257:20: warning: 'getProperty' is deprecated [-Wdeprecated-declarations]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:163:1: warning: no previous prototype for function 'RouteAQemuRTCInitialize' [-Wmissing-prototypes]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:214:58: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:273:1: warning: no previous prototype for function 'RouteAQemuRTCGetUTC' [-Wmissing-prototypes]",
+    "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/source/route_a_qemu_rtc.cpp:290:1: warning: no previous prototype for function 'RouteAQemuRTCSetUTC' [-Wmissing-prototypes]"
+  ],
+  "diagnostic_levels_reduced": false,
+  "raw_log_preserved": true
+}

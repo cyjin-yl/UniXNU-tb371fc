@@ -1,0 +1,37 @@
+{
+  "schema": "rtc-output-guard-narrow-tests-v1",
+  "passed": true,
+  "tests_run": 12,
+  "failures": 0,
+  "errors": 0,
+  "python_optimize": 1,
+  "target_compiler_invoked": false,
+  "guest_started": false,
+  "recipe_pin_relaxed": false,
+  "source_pin_relaxed": false,
+  "script": {
+    "path": "rtc-output-guard-ufs-11e/candidate/scripts/route_a_qemu_rtc/compile_target.py",
+    "bytes": 6000,
+    "sha256": "573ea95ea99a9486823a4fbe28c4432b96593f9d5110bbb13706c5f645a68f94"
+  },
+  "source": {
+    "path": "rtc-output-guard-ufs-11e/candidate/scripts/route_a_qemu_rtc/source/route_a_qemu_rtc.cpp",
+    "bytes": 11507,
+    "sha256": "47993b6dfc03847d46f4b23cf8b919cc885cb21153ea14040e88473928ab12e5"
+  },
+  "recipe": {
+    "path": "xnu-rtc-linux-11e/base/IORTC.cpo.json",
+    "bytes": 10228,
+    "sha256": "00d2c3037d2737d086a19f34199f50d1fc8425beb70e2ad5b69833180f03ed3f"
+  },
+  "reference": {
+    "path": "xnu-rtc-linux-11e/publication/scripts/route_a_qemu_rtc/evidence/target04/report.json",
+    "bytes": 14509,
+    "sha256": "322a2018da7e47a599ee00b298b6f7258102b982804c950546778738701a5f6c"
+  },
+  "test": {
+    "path": "/workspace/scratch/11e00c69a808/rtc-output-guard-ufs-11e/test_compile_output_guard.py",
+    "bytes": 9351,
+    "sha256": "66457a7967690b8e6e55a3d41af94b3c5569911b785c334e28b6ab375f855c31"
+  }
+}

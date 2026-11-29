@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "c++",
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-c",
+    "source/route_a_qemu_rtc.cpp",
+    "-o",
+    "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/evidence/host02/disabled.o"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": "",
+  "nm": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "source_sha256": "6a05580e161173dad258265884d9a08eea95fd1f51e8633c99f4cea93729872f",
+  "passed": true
+}

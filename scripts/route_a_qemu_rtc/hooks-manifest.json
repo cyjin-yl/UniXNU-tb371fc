@@ -1,0 +1,42 @@
+{
+  "schema": "route-a-qemu-rtc-hooks-v1",
+  "files": [
+    {
+      "path": "iokit/Kernel/IOStartIOKit.cpp",
+      "preimage_sha256": "4d3be81524800bf3eb8e3058c98c2dd0524496907d11396d18f0b8094967dcfb",
+      "postimage_sha256": "decd32d2ad5c89b45b246248d719b72d24e04c663175a6b9d4b4ed191c5a7a31"
+    },
+    {
+      "path": "iokit/Kernel/IOPlatformExpert.cpp",
+      "preimage_sha256": "2dff047ecfb18cdedcdc6f9f97c8fa6f730e088176598865c586b91545f74a56",
+      "postimage_sha256": "fdec5f359d7bcdc78124b333f84b96e47c8c68ac6b56c86ffed12adf83be3d19"
+    }
+  ],
+  "shared_source_changed": false,
+  "patch_sha256": "d6d3b0a575e07b36d83218105f61a91d38c17c0574e7b8ceec4ed05809f30d6f",
+  "apply_check": {
+    "argv": [
+      "git",
+      "apply",
+      "--check",
+      "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/qemu-rtc-hooks.patch"
+    ],
+    "cwd": "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/base-tree",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "reverse_check": {
+    "argv": [
+      "git",
+      "apply",
+      "--check",
+      "--reverse",
+      "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/qemu-rtc-hooks.patch"
+    ],
+    "cwd": "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/overlay",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

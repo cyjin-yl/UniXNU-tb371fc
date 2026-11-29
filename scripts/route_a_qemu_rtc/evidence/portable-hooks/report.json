@@ -1,0 +1,59 @@
+{
+  "schema": "route-a-qemu-rtc-hooks-v2",
+  "xnu_source": "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/base-tree",
+  "output": "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/public-hooks01",
+  "patch_sha256": "d6d3b0a575e07b36d83218105f61a91d38c17c0574e7b8ceec4ed05809f30d6f",
+  "checks": [
+    {
+      "label": "forward_check",
+      "argv": [
+        "git",
+        "apply",
+        "--check",
+        "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/publication/scripts/route_a_qemu_rtc/qemu-rtc-hooks.patch"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "apply_to_owned_copy",
+      "argv": [
+        "git",
+        "apply",
+        "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/publication/scripts/route_a_qemu_rtc/qemu-rtc-hooks.patch"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "reverse_check",
+      "argv": [
+        "git",
+        "apply",
+        "--check",
+        "--reverse",
+        "/workspace/scratch/11e00c69a808/xnu-rtc-linux-11e/publication/scripts/route_a_qemu_rtc/qemu-rtc-hooks.patch"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "files": [
+    {
+      "path": "iokit/Kernel/IOStartIOKit.cpp",
+      "preimage_sha256": "4d3be81524800bf3eb8e3058c98c2dd0524496907d11396d18f0b8094967dcfb",
+      "postimage_sha256": "decd32d2ad5c89b45b246248d719b72d24e04c663175a6b9d4b4ed191c5a7a31",
+      "input_unchanged": true
+    },
+    {
+      "path": "iokit/Kernel/IOPlatformExpert.cpp",
+      "preimage_sha256": "2dff047ecfb18cdedcdc6f9f97c8fa6f730e088176598865c586b91545f74a56",
+      "postimage_sha256": "fdec5f359d7bcdc78124b333f84b96e47c8c68ac6b56c86ffed12adf83be3d19",
+      "input_unchanged": true
+    }
+  ],
+  "passed": true
+}

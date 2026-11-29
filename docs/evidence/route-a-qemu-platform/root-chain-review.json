@@ -1,0 +1,154 @@
+{
+  "schema": "route-a-md-apfs-root-chain-readonly-v1",
+  "scope": "Consume exact boot037/attempt026 inputs and existing prepared source/native bytes. No test, build, guest, input mutation, or foreign source change.",
+  "inputs": {
+    "boot_report": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/boot037/report.json",
+      "bytes": 3359831,
+      "sha256": "78bffeb69c9e3abeb8107c4320211d07056aa78b2993549b09103a3bdaac991c"
+    },
+    "progress": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/boot037/progress.json",
+      "bytes": 281353,
+      "sha256": "32aa9e9baeea04c70c70066a91328ee6eafea61e366d35714289c36c79df3252"
+    },
+    "command": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/boot037-command.json",
+      "bytes": 1909,
+      "sha256": "9e29d5d8ad873dd682687b4b4db1b41fb6fce2d4c460d483106ec40039c1885d"
+    },
+    "root_host_receipt": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/minimal-root001/report.json",
+      "bytes": 3431,
+      "sha256": "834ad369813fd646d31ebbae28dddf7358b23c7e311cc8e4d5295fc9599ec9c9"
+    },
+    "candidate": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/attempt026/kernelcache.plain.macho",
+      "size": 95010816,
+      "sha256": "fa7518fd78cf8d71f9fff822c861b9f00bfdf43e78ce6d5003f2f49e487e1d16"
+    },
+    "root_image": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/minimal-root001/root.raw",
+      "size": 67108864,
+      "sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388"
+    },
+    "adt": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/boot037/synthetic-qemu.adt",
+      "bytes": 10620,
+      "sha256": "443ae2ff50da9052d4b42a33f6e37701620a135dc5b88ddfa67308f581aa592d"
+    },
+    "boot_args": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/boot037/boot-args.bin",
+      "bytes": 16384,
+      "sha256": "6ea63ecf92073eeaa67a12f1880b50ca5f63bd0d32b90f710f8f7bce29eaacce"
+    }
+  },
+  "boot_command_line": "-v serial=3 debug=0x14e rd=md0 launchdsuffix=release offline-apfs-load=1",
+  "actual_declared_memory": {
+    "RAMDisk_PA": "0x55c1c000",
+    "RAMDisk_size": "0x04000000",
+    "RAMDisk_end_exclusive": "0x59c1c000",
+    "topOfKernelData": "0x59c1c000",
+    "trust_cache_PA": "0x55c04000",
+    "trust_cache_size": 85214,
+    "boot_args_PA": "0x55c00000",
+    "RAMDisk_descriptor_hex": "00c0c155000000000000000400000000",
+    "firmware_backing": "QEMU generic loader copies root.raw into guest RAM; there is no block-device backing for host writes."
+  },
+  "source_pins": {
+    "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/bsddev/IOKitBSDInit.cpp": "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd",
+    "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/dev/memdev.c": "4d50d2fb61096aca3ab354f402069c4ffea1f82d6b6be719518954588e97747a",
+    "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/vfs/vfs_subr.c": "75ffa35def63c2f3a4d815dce2c147717f90e5ca6518a1970058c380aa192738",
+    "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/kern/bsd_init.c": "9a2db4d786fff1efd3d40ebb0005f7438e0024300f43849977d0560c705d541d",
+    "/tank/hot/unixnu-triline/unixnu-triline-20261127-004/work/input-cache/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/arm_vm_init.c": "c8b7760743aea9a8f72897a2053fb96658fd3a2effc328eaaa0a086714f3702e"
+  },
+  "chain": [
+    {
+      "stage": "RAM reservation",
+      "contract": "arm_vm_init sets first_avail_phys=avail_start=args->topOfKernelData; the end_kern..topOfKernelData region explicitly includes ramdisk/boot args and receives AP_RWNA mapping. The RAMDisk end equals the declared top.",
+      "source": "osfmk/arm64/arm_vm_init.c:1613-1621,1954",
+      "limit": "This source reservation contract and QEMU load command do not by themselves prove a later filesystem read succeeded."
+    },
+    {
+      "stage": "BSD selection",
+      "contract": "After existing dtrace/network/time initialization, setconf is inlined into actual bsd_init: IOFindBSDRoot, then vfs_mountroot. IOFindBSDRoot waits for IOBSD resource first, reads RAMDisk from /chosen/memory-map once, calls genuine mdevadd, then rd=md0 selects mdevlookup(0). This firmware RAMDisk path is not gated by CONFIG_MEMDEV_INSECURE.",
+      "source": "iokit/bsddev/IOKitBSDInit.cpp:769-900; bsd/kern/bsd_init.c:1004-1035,1320-1345",
+      "actual_calls": {
+        "dtrace_postinit": "0xfffffff00b1cf744",
+        "IOFindBSDRoot": "0xfffffff00b1cf7d0",
+        "vfs_mountroot": "0xfffffff00b1cf820"
+      }
+    },
+    {
+      "stage": "BSD memory device",
+      "contract": "mdevadd allocates the first free slot, real block/character major numbers and devfs nodes md0/rmd0, saves VA-based page range with phys=0, and sets mdInited. No IOMedia service is created by this routine. Registration failures retain -1/panics; rd=md0 missing lookup panics.",
+      "source": "bsd/dev/memdev.c:635-720"
+    },
+    {
+      "stage": "APFS mount attempt",
+      "contract": "vfs_mountroot obtains bdevvp(rootdev), walks real vfsconf entries with vfc_mountroot or VFC_VFSCANMOUNTROOT, then calls the real vfc_mountroot callback or VFS_MOUNT. APFS registration/vfstable qualification is being reviewed by its owners separately. The md shortcut bypasses root-device IOMedia name matching; APFS internal use of IOKit imports is not certified by that fact.",
+      "source": "bsd/vfs/vfs_subr.c:1203-1391"
+    },
+    {
+      "stage": "After mount",
+      "contract": "Return0 then IOSecureBSDRoot, MNT_ROOTFS, VFS_ROOT; only subsequent real /sbin/launchd exec and syscall observations can establish userspace.",
+      "source": "bsd/kern/bsd_init.c:1035-1042"
+    }
+  ],
+  "recommended_existing_observation_points": [
+    {
+      "symbol": "_IOFindBSDRoot",
+      "address": "0xfffffff00b49a800",
+      "current_call_return": "0xfffffff00b1cf7d4",
+      "entry": "Save x0=rootName buffer, w1=buffer size, x2=dev_t output, x3=flags output. The initial IOBSD-resource matching wait has its real 30-second guest timeout.",
+      "return": "kern_return_t w0 must be 0; independently read saved rootName==md0, signed dev_t>=0 and flags==0. A return code alone does not prove selected root device."
+    },
+    {
+      "symbol": "_mdevadd",
+      "address": "0xfffffff00af26ecc",
+      "current_call_return": "0xfffffff00b49aba4",
+      "entry": "Actual native expected w0=0xffffffff (auto slot), x1=ml_static_ptovirt(0x55c1c000)>>12, w2=0x4000 4-KiB units, w3=0. Do not substitute the raw PA or assume the randomized physmap VA.",
+      "return": "dev_t w0: -1 is an error; nonnegative device number must match mdevlookup(0) and rootdev. Capture the actual base and size used."
+    },
+    {
+      "symbol": "_VFS_MOUNT",
+      "address": "0xfffffff00af7b460",
+      "current_call_return": "0xfffffff00af50028",
+      "entry": "Conditional fourth point: generic VFC_VFSCANMOUNTROOT branch receives x0=mount, x1=root device vnode, x2=0, x3=kernel vfs context. Correlate actual mount/vfstable to APFS. If vfc_mountroot is non-NULL, vfs_mountroot directly calls that real callback instead; use its captured actual target/LR and do not treat a missing VFS_MOUNT hit as failure.",
+      "return": "Capture the actual signed 32-bit filesystem errno, before vfs_mountroot can collapse all failed choices to ENODEV."
+    },
+    {
+      "symbol": "_vfs_mountroot",
+      "address": "0xfffffff00af4fe04",
+      "current_call_return": "0xfffffff00b1cf824",
+      "entry": "rootdev and rootdevice must still identify the same md0. The real function creates bdevvp and walks registered mount-capable vfstable entries.",
+      "return": "int w0=0 proves this mountroot call completed; nonzero is a real failure. Exhausting all filesystems returns ENODEV (the provider error may differ). Successful root mount is followed by IOSecureBSDRoot and a separate VFS_ROOT operation; it does not prove init exec or EL0."
+    }
+  ],
+  "verified_current_boundary": {
+    "pthread_registered_and_init_returned": true,
+    "progress_sha256": "32aa9e9baeea04c70c70066a91328ee6eafea61e366d35714289c36c79df3252",
+    "root_selection_observed": false,
+    "root_mount_observed": false,
+    "owned_init_EL0_observed": false,
+    "current_earlier_blocker": "Owner boot037 diagnosis: dtrace_sdt_probes_restricted -> ml_unsafe_kernel_text assertion, before actual BSD IOFindBSDRoot call. Root owns this analysis."
+  },
+  "concrete_remaining_gap": "No md/root runtime path has executed in existing boot037 progress. The input layout and compiled RAMDisk path are present; the next runtime must distinguish the initial IOBSD wait, mdev creation, filesystem-specific mount result, and aggregate mountroot return. No speculative device-model or security change is proposed.",
+  "evidence": {
+    "candidate-root-symbols.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-root-chain-linux-11e/candidate-root-symbols.json",
+      "bytes": 67132,
+      "sha256": "31846a90cd849dc624f18355ad9c75ac4bc03310dc90156162217a1ae6b1ae73"
+    },
+    "source-contract-windows.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-root-chain-linux-11e/source-contract-windows.json",
+      "bytes": 24763,
+      "sha256": "b7bca482e917024963091f7e2ec3c81c462543c55405386e37eb577b254d5843"
+    },
+    "source-reservation-and-exit.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-root-chain-linux-11e/source-reservation-and-exit.json",
+      "bytes": 10433,
+      "sha256": "3e1285c38d0d4ed557d1cb1b3d08a8eacd4a4b4b173b4468ff363e4cf803a44b"
+    }
+  }
+}

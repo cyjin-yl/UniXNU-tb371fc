@@ -1,0 +1,82 @@
+{
+  "status": "compiled-and-checked",
+  "started": 1795936454.2565286,
+  "finished": 1795936461.0952103,
+  "kernel_linked": false,
+  "guest_executed": false,
+  "protected_inputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/qemu-rtc-hooks.patch",
+      "size": 1401,
+      "sha256": "d6d3b0a575e07b36d83218105f61a91d38c17c0574e7b8ceec4ed05809f30d6f"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-rtc-linux-11e/hooks-manifest.json",
+      "size": 1294,
+      "sha256": "82abc8883084e42e2baf6eb8a0a82b49eb9adb45b141dcad01814244297a93ab"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/Kernel/IOStartIOKit.cpp",
+      "size": 6457,
+      "sha256": "4d3be81524800bf3eb8e3058c98c2dd0524496907d11396d18f0b8094967dcfb"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOStartIOKit.cpo.json",
+      "size": 10231,
+      "sha256": "c0fcd0d773007c3ba5fcf2730dfb8cf7d4585ba681f761b642cf1282cf8bf2ea"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOStartIOKit.cpo",
+      "size": 272400,
+      "sha256": "39bd0144c1196b5aee69fedcdad30dd76e959a93b3f9a3f561b09c42a408a9f6"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/Kernel/IOPlatformExpert.cpp",
+      "size": 58674,
+      "sha256": "2dff047ecfb18cdedcdc6f9f97c8fa6f730e088176598865c586b91545f74a56"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json",
+      "size": 10290,
+      "sha256": "d6cc5213a5aba343dde41bdb3a1ea8c72e91605284af5e10b886bf3af71b3132"
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo",
+      "size": 477712,
+      "sha256": "5616d97b13a0f8197935a550b4e494f2490b55d4b46a868ac3df719ce1599955"
+    }
+  ],
+  "objects": [
+    {
+      "original": {
+        "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOStartIOKit.cpo",
+        "size": 272400,
+        "sha256": "39bd0144c1196b5aee69fedcdad30dd76e959a93b3f9a3f561b09c42a408a9f6"
+      },
+      "replacement": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-rtc-hooks001/IOStartIOKit-overlay.o",
+        "size": 272672,
+        "sha256": "30b52d569445497dab4824c8465a260c48f62cca0753ae7850545c70f34d1577"
+      },
+      "baseline_allocated_sections_equal": true
+    },
+    {
+      "original": {
+        "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo",
+        "size": 477712,
+        "sha256": "5616d97b13a0f8197935a550b4e494f2490b55d4b46a868ac3df719ce1599955"
+      },
+      "replacement": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-rtc-hooks001/IOPlatformExpert-overlay.o",
+        "size": 478712,
+        "sha256": "a69bd082e65686fd49bdcc06061afef6673b180e100d57780b11863a9973c6ec"
+      },
+      "baseline_allocated_sections_equal": true
+    }
+  ],
+  "inputs_unchanged": true,
+  "original_receipt": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-rtc-hooks001/report.json",
+    "sha256": "1ac613ee4b5ccaec7c906face91854d399cc65d4009e727f2b96e1918e712dde"
+  }
+}

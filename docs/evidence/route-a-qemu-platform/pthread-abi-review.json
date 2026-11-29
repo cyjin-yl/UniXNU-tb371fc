@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "scope": "Static original 24A446 pthread provider ABI against exact ordinary native-platform001 / attempt026. No compilation or guest execution.",
+  "static_abi_review_pass": true,
+  "runtime_registration_verified": false,
+  "early_KEC_start_order": "Separate bounded peer review pending; registration must occur through normal KEC startup before SECURITY_READ_ONLY_LATE protection. Do not add a bsd_init-time registration.",
+  "inputs": {
+    "original": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+      "image_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+    },
+    "reference": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/attempt005/comparison.chained.macho",
+      "image_sha256": "bf06b15f09feeefb841ef04b31164e4d12ec87edeaa5f1a439b55f3f149c0e38"
+    },
+    "native": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/native-platform001/kernel.fileset-input.macho",
+      "image_sha256": "8f13f53c5840d92bbdca7099a35ee434ccdb15e5694af553649e6c0677f8b81d"
+    },
+    "candidate": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/attempt026/kernelcache.plain.macho",
+      "image_sha256": "fa7518fd78cf8d71f9fff822c861b9f00bfdf43e78ce6d5003f2f49e487e1d16"
+    }
+  },
+  "source_pins": {
+    "bsd/sys/pthread_shims.h": "4b6854381c5543cfa290fa53ac4a8b855fff5d60b32859ecedcdd743ba481206",
+    "bsd/pthread/pthread_shims.c": "b4e9c4e1abb7410ceb59f5cd9b1208126cd81af83c8bd7a0f7a2a2c16c85fecc",
+    "bsd/kern/bsd_init.c": "9a2db4d786fff1efd3d40ebb0005f7438e0024300f43849977d0560c705d541d",
+    "osfmk/mach/kmod.h": "a8fcc1de6620c9484ff96f699d20d37e2b1504615f2acfc547e8f0d14198a2f7"
+  },
+  "registration": {
+    "abi": "void pthread_kext_register(pthread_functions_t fns, pthread_callbacks_t *callbacks); kmod start returns kern_return_t.",
+    "kmod_structure": "mach/kmod.h pragma pack(4), size196, start+180, stop+188.",
+    "original_kmod_start": "0xfffffe00085041cc",
+    "candidate_kmod_start": "0xfffffff0085041cc",
+    "realmain_pointer_original": "0xfffffe000ba1c1b8",
+    "realmain_pointer_candidate": "0xfffffff00ba1c1b8",
+    "realmain_original": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4",
+      "sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+      "realmain_target": "0xfffffe000850562c",
+      "size": 44,
+      "sha256_function": "a81a46b8584158cd7befbe9d036d85892a100275770c7c7f4e66f79363f50081"
+    },
+    "realmain_candidate": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-fileset-next-11e00/attempt026/kernelcache.plain.macho",
+      "sha256": "fa7518fd78cf8d71f9fff822c861b9f00bfdf43e78ce6d5003f2f49e487e1d16",
+      "realmain_target": "0xfffffff00850562c",
+      "size": 44,
+      "sha256_function": "abed69953cb8447aa4333d56df9b9db89ef422a236a609f3322bdca710bb668e"
+    },
+    "candidate_argument_x0": "0xfffffff007f2c000",
+    "candidate_argument_x1": "0xfffffff00ba1c250",
+    "register_stub": "0xfffffff00850a020",
+    "register_stub_pointer": "0xfffffff007f2c5a8",
+    "register_stub_resolved": "0xfffffff00b1c715c",
+    "register_function_sha256": "f765750300592bf0640c4b2c6a74ce9a471cbd602ac45b0d87d9e89eee5681ee",
+    "candidate_pthread_functions_global": "0xfffffff007e22940",
+    "candidate_callbacks_table": "0xfffffff007e22948",
+    "error_contract": "Duplicate registration and missing callback-output pointer retain real panic. No version mutation or table rewriting."
+  },
+  "functions_table": {
+    "size": 1016,
+    "version": 0,
+    "nonzero_pointers": 25,
+    "candidate_va": "0xfffffff007f2c000",
+    "offsets": {
+      "pthread_init": "0x8",
+      "pth_proc_hashinit": "0x40",
+      "pth_proc_hashdelete": "0x48",
+      "bsdthread_create": "0x50",
+      "bsdthread_register": "0x58",
+      "bsdthread_terminate": "0x60",
+      "thread_selfid": "0x68",
+      "psynch_mutexwait": "0x80",
+      "psynch_mutexdrop": "0x88",
+      "psynch_cvbroad": "0x90",
+      "psynch_cvsignal": "0x98",
+      "psynch_cvwait": "0xa0",
+      "psynch_cvclrprepost": "0xa8",
+      "psynch_rw_longrdlock": "0xb0",
+      "psynch_rw_rdlock": "0xb8",
+      "psynch_rw_unlock": "0xc0",
+      "psynch_rw_wrlock": "0xc8",
+      "psynch_rw_yieldwrlock": "0xd0",
+      "bsdthread_register2": "0xe0"
+    },
+    "register2_is_null": true,
+    "actual_native_register_dispatch": {
+      "va": "0xfffffff00b1c6cf0",
+      "sha256": "4595706e2004a15ed96c7ec42b046117998de6dd8d756af43171f222e6ccb26b",
+      "version_compare": "b1c6d40 cmp w9,1; b1c6d44 b.lt b1c6d70",
+      "v0": "b1c6d78 ldr x8,[x8,#0x58]; b1c6d8c br x8",
+      "v1": "b1c6d48 ldr x8,[x8,#0xe0]; b1c6d58 blr x8"
+    }
+  },
+  "pthread_init": {
+    "init_function": {
+      "va": "0xfffffff008505550",
+      "size": 220,
+      "sha256": "a09c5bd49fa9c9c72ecb5dd68a0560d84ad5e8d0e10b10bdf616b8436b0957c7"
+    },
+    "init_direct_calls": [
+      {
+        "callsite": "0xfffffff008505564",
+        "stub": "0xfffffff008509ec0",
+        "pointer_site": "0xfffffff007f2c4f8",
+        "target": "0xfffffff00ace5cac",
+        "symbols": [
+          "_lck_grp_attr_alloc_init"
+        ]
+      },
+      {
+        "callsite": "0xfffffff00850557c",
+        "stub": "0xfffffff008509eb0",
+        "pointer_site": "0xfffffff007f2c4f0",
+        "target": "0xfffffff00ace5e78",
+        "symbols": [
+          "_lck_grp_alloc_init"
+        ]
+      },
+      {
+        "callsite": "0xfffffff008505588",
+        "stub": "0xfffffff008509ea0",
+        "pointer_site": "0xfffffff007f2c4e8",
+        "target": "0xfffffff00ace6488",
+        "symbols": [
+          "_lck_attr_alloc_init"
+        ]
+      },
+      {
+        "callsite": "0xfffffff00850559c",
+        "stub": "0xfffffff008509ed0",
+        "pointer_site": "0xfffffff007f2c500",
+        "target": "0xfffffff00ace691c",
+        "symbols": [
+          "_lck_mtx_alloc_init"
+        ]
+      },
+      {
+        "callsite": "0xfffffff0085055b8",
+        "stub": "0xfffffff008509e60",
+        "pointer_site": "0xfffffff007f2c4c8",
+        "target": "0xfffffff00b225dd4",
+        "symbols": [
+          "_hashinit"
+        ]
+      },
+      {
+        "callsite": "0xfffffff0085055dc",
+        "stub": "0xfffffff00850a060",
+        "pointer_site": "0xfffffff007f2c5c8",
+        "target": "0xfffffff00ad3bcd0",
+        "symbols": [
+          "_thread_call_allocate"
+        ]
+      },
+      {
+        "callsite": "0xfffffff0085055fc",
+        "stub": "0xfffffff008509dd0",
+        "pointer_site": "0xfffffff007f2c480",
+        "target": "0xfffffff00b4c1194",
+        "symbols": [
+          "_PE_parse_boot_argn"
+        ]
+      },
+      {
+        "callsite": "0xfffffff008505618",
+        "stub": "0xfffffff00850a040",
+        "pointer_site": "0xfffffff007f2c5b8",
+        "target": "0xfffffff00b22c3cc",
+        "symbols": [
+          "_sysctl_register_oid"
+        ]
+      }
+    ],
+    "callback_count": {
+      "original": 65,
+      "reference": 64,
+      "native": 64,
+      "candidate": 64
+    },
+    "reference_native_same_offsets": true,
+    "reference_native_name_mismatch": [],
+    "native_candidate_same_offsets": true,
+    "native_candidate_name_mismatch": []
+  },
+  "callbacks": {
+    "size": 1296,
+    "version": 1,
+    "config_thread_max": 1536,
+    "all_64_common_original_reference_pointer_auth_tuples_equal": true,
+    "reference_native_candidate_64_named_slots_equal": true,
+    "original_extra_slot": "0x2e0",
+    "prepared_extra_slot": "__unused_was_proc_set_user_stack = NULL",
+    "extra_slot_actual_use": "The one original provider read at 0xfffffe0008504c10 is immediately followed by cbz x9,0xfffffe0008504c40. Candidate preserves this optional-null branch.",
+    "extra_slot_original_target": {
+      "slot_va": "0xfffffe0007ea29b8",
+      "target": "0xfffffe000b20c3a4",
+      "auth": [
+        1,
+        0,
+        54535,
+        0
+      ],
+      "function_sha256": "dd503926164be372e9c7ca5359e4ddd4b4bdfcdedbd6b8c5f0e42ebdffaf8b04",
+      "size": 12,
+      "instructions": [
+        {
+          "pc": "0xfffffe000b20c3a4",
+          "mnemonic": "bti",
+          "operands": "c"
+        },
+        {
+          "pc": "0xfffffe000b20c3a8",
+          "mnemonic": "str",
+          "operands": "x1, [x0, #0x6b0]"
+        },
+        {
+          "pc": "0xfffffe000b20c3ac",
+          "mnemonic": "ret",
+          "operands": ""
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Static ABI review does not claim successful runtime registration, BSD initialization, root mount, or EL0 execution.",
+    "Existing strict provider rewrite validation belongs to attempt026 owner; this review does not replace it.",
+    "The old source_pthread_bootstrap.c is not linked and is not enabled."
+  ],
+  "evidence_files": {
+    "original-and-candidate-provider.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/original-and-candidate-provider.json",
+      "sha256": "d933198deb8f79d41880e5f12e5a359383258cf55afcbcae31e14b7227e8bdd4",
+      "size": 41273
+    },
+    "pthread-callback-table-comparison.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-callback-table-comparison.json",
+      "sha256": "8ed4a1007ab304bac671b4b5a8c662d5f5048c064cae20a0ea50f8c622920133",
+      "size": 59715
+    },
+    "pthread-core-init-stub.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-core-init-stub.json",
+      "sha256": "b00029253f0d5f961f68c535acc2a3127da13e3cc6bfb0f5c5289cd1b936e295",
+      "size": 63120
+    },
+    "pthread-extra-callback-audit.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-extra-callback-audit.json",
+      "sha256": "1d14065cd8d4143f6eb908895ea09b4ccd1dfb550fe52316b6000f0b3ed193b2",
+      "size": 2840
+    },
+    "pthread-native-callers.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-native-callers.json",
+      "sha256": "b17e22a2394069b01d68bc767c4f8166aff0b8ae860458d0dc8731255980e69d",
+      "size": 14360
+    },
+    "pthread-native-init-summary.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-native-init-summary.json",
+      "sha256": "6b3380c08397bbab3f3e25080aff75b3f3830c64d668b6f1acf3a262903a8fd5",
+      "size": 2278
+    },
+    "pthread-realmain-and-table.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-realmain-and-table.json",
+      "sha256": "247789a5aa523019353ce8d1e2a7c6757599daa6c866316a1b18faafcfecbd0e",
+      "size": 14574
+    },
+    "pthread-register-original-native.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-register-original-native.json",
+      "sha256": "288d291f004c9340ec52cb6aca15f15377e0ecb144a89656541f823cfdbcb802",
+      "size": 7692
+    },
+    "pthread-startup-prefix.json": {
+      "path": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/xnu-pthread-abi-linux-11e/pthread-startup-prefix.json",
+      "sha256": "8df4b5af57e213991dac57fa5e0c50872632b45e24ede1aebe10010c80fabe32",
+      "size": 138574
+    }
+  }
+}

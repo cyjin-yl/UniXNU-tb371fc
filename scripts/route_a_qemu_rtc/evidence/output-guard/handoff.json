@@ -1,0 +1,47 @@
+{
+  "schema": "rtc-compile-output-isolation-followup-v1",
+  "status": "narrow-tests-passed-no-target-compilation",
+  "protected_inputs_unchanged": true,
+  "files": [
+    {
+      "path": "baseline/compile_target.py",
+      "bytes": 3059,
+      "sha256": "19201a86ed0523d94160df834ad9d8180a6f0b6cff09a4fefee0bed982ab080b"
+    },
+    {
+      "path": "candidate/scripts/route_a_qemu_rtc/compile_target.py",
+      "bytes": 6000,
+      "sha256": "573ea95ea99a9486823a4fbe28c4432b96593f9d5110bbb13706c5f645a68f94"
+    },
+    {
+      "path": "compile-target-output-isolation.patch",
+      "bytes": 6832,
+      "sha256": "174c4208ab8f33e4e1545dc569a405edf66cc72bf2522a9fa95283d48ff5e9a2"
+    },
+    {
+      "path": "test_compile_output_guard.py",
+      "bytes": 9351,
+      "sha256": "66457a7967690b8e6e55a3d41af94b3c5569911b785c334e28b6ab375f855c31"
+    },
+    {
+      "path": "narrow-tests-normal.json",
+      "bytes": 1317,
+      "sha256": "4926c446aa93f271ca686a94cd1dfd0ea1aec450e6cdbf34a6640f8659df6d67"
+    },
+    {
+      "path": "narrow-tests-optimized.json",
+      "bytes": 1317,
+      "sha256": "3745aaf2cf5db67761cb262c108ce288f471b6c8719d047b8ccbd4b0eb3e5e28"
+    }
+  ],
+  "validation": {
+    "normal_python_tests": 12,
+    "optimized_python_tests": 12,
+    "exact_recipe_pin_unchanged": true,
+    "exact_source_pin_unchanged": true,
+    "argv_matches_target04_except_source_and_output_paths": true,
+    "target_compiler_invoked": false,
+    "guest_started": false
+  },
+  "integration": "Only replace public compile_target.py with this candidate after owner review. Do not replace preserved target04 script/source/receipt."
+}
