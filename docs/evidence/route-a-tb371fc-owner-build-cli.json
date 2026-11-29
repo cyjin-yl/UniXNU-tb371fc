@@ -1,0 +1,57 @@
+{
+  "schema": "route-a-tb371fc-owner-root-public-cli-build-v1",
+  "status": "actual-default-audit-native-link-passed",
+  "cli_sha256": "47a5cfa98f03cdfd7f00c7d1b36cd950d9a8ac327ec928bfed0255ebda242654",
+  "private_build_report_sha256": "96e1b03332acf609805e523be3305b59e099c4cafcf815bf7c1a79c729d8f3be",
+  "mode_argument_supplied": false,
+  "effective_mode": "audit",
+  "native": {
+    "size": 23446952,
+    "sha256": "0cf2227b12154b327226064952f975f4f86a71fd790cdaeccd9453d41d1b38ad"
+  },
+  "commands": [
+    {
+      "label": "compile-provider",
+      "returncode": 0
+    },
+    {
+      "label": "compile-verified",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_parser",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_crypto",
+      "returncode": 0
+    },
+    {
+      "label": "compile-bsd_init",
+      "returncode": 0
+    },
+    {
+      "label": "compile-policy",
+      "returncode": 0
+    },
+    {
+      "label": "link",
+      "returncode": 0
+    }
+  ],
+  "compiled_owner_audit": 1,
+  "compiled_owner_trust": 0,
+  "linked_owner_trust_global": 0,
+  "trust_global_encoding": "S_ZEROFILL",
+  "baseline_link_inputs_unchanged": 1085,
+  "link_inputs_unchanged": 1089,
+  "all_prior_symbols_bindings_sections_preserved": true,
+  "mounted_device_equals_selected_root_required": true,
+  "original_apple_root_ioctl_preserved": true,
+  "requires_fileset_import_binding": true,
+  "guest_executed": false,
+  "crypto_tests_executed": false,
+  "signing_executed": false,
+  "dynamic_rejection_tests_executed": false,
+  "warnings_retained_in_original_compile_logs": true
+}

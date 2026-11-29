@@ -1,0 +1,189 @@
+--- a/apfs/spaceman.c
++++ b/apfs/spaceman.c
+@@ -239,10 +239,6 @@
+ 		return;
+ 	vsb = owner->sb;
+ 	vsb->apfs_fs_alloc_count = LE64(LE64(vsb->apfs_fs_alloc_count) + (uint64_t)delta);
+-	if(delta > 0)
+-		vsb->apfs_total_blocks_alloced = LE64(LE64(vsb->apfs_total_blocks_alloced) + (uint64_t)delta);
+-	else
+-		vsb->apfs_total_blocks_freed = LE64(LE64(vsb->apfs_total_blocks_freed) + (uint64_t)(-delta));
+ 	owner->dirty = 1;
+ }
+ 
+@@ -300,6 +296,11 @@
+ 	*start = b;
+ 	*got = n;
+ 	account(owner, (int64_t)n);
++	/* The lifetime counters describe file data.  APFS adds tree and omap
++	 * blocks separately when checking apfs_fs_alloc_count.  In particular,
++	 * an empty volume has equal total_blocks_alloced/total_blocks_freed. */
++	if(owner && !metadata)
++		owner->sb->apfs_total_blocks_alloced = LE64(LE64(owner->sb->apfs_total_blocks_alloced) + n);
+ 	nx->dirty = 1;
+ 	return APFS_OK;
+ }
+@@ -338,6 +339,15 @@
+ 	account(owner, -(int64_t)count);
+ 	nx->dirty = 1;
+ 	return APFS_OK;
++}
++
++/* File extents use the same free queue as metadata, but only their last
++ * physical reference contributes to the lifetime data-block counter. */
++int apfs_sm_free_data(apfs_nx_t* nx, apfs_vol_t* owner, paddr_t start, uint64_t count) {
++	int ret = apfs_sm_free(nx, owner, start, count);
++	if(ret == APFS_OK && owner && count)
++		owner->sb->apfs_total_blocks_freed = LE64(LE64(owner->sb->apfs_total_blocks_freed) + count);
++	return ret;
+ }
+ 
+ int apfs_sm_is_free(apfs_nx_t* nx, paddr_t start, uint64_t count) {
+--- a/apfs/extents.c
++++ b/apfs/extents.c
+@@ -254,7 +254,7 @@
+ 			if(LE64(vol->sb->apfs_num_snapshots) == 0) {
+ 				APFS_WARN("blocks 0x%llx+%llu have no extent reference; freeing them", (unsigned long long)lo,
+ 					(unsigned long long)(end - lo));
+-				ret = apfs_sm_free(vol->nx, vol, lo, end - lo);
++				ret = apfs_sm_free_data(vol->nx, vol, lo, end - lo);
+ 				if(ret < 0)
+ 					return ret;
+ 			} else {
+@@ -306,7 +306,7 @@
+ 				if(ret < 0)
+ 					return ret;
+ 			} else if(p.kind == APFS_KIND_NEW) {
+-				ret = apfs_sm_free(vol->nx, vol, p.start, p.len);
++				ret = apfs_sm_free_data(vol->nx, vol, p.start, p.len);
+ 				if(ret < 0)
+ 					return ret;
+ 			}
+--- a/apfs/snapshot.c
++++ b/apfs/snapshot.c
+@@ -206,6 +206,9 @@
+ 
+ 	/* the superblock as of this transaction; snapshot superblocks are
+ 	 * physical and don't count towards the volume's allocations */
++	ret = apfs_vol_update_empty_doc_index(vol);
++	if(ret < 0)
++		return ret;
+ 	ret = apfs_sm_alloc_block(nx, NULL, &sblock);
+ 	if(ret < 0)
+ 		return ret;
+@@ -528,7 +531,7 @@
+ 			if(m.refcnt != 0)
+ 				ret = pext_put(to, &m);
+ 			else if(m.kind == APFS_KIND_NEW)
+-				ret = apfs_sm_free(vol->nx, vol, m.start, m.len);
++				ret = apfs_sm_free_data(vol->nx, vol, m.start, m.len);
+ 			pos = sub_end;
+ 		}
+ 	}
+--- a/apfs/verify.c
++++ b/apfs/verify.c
+@@ -983,6 +983,20 @@
+ 	if(c->charged != LE64(vsb->apfs_fs_alloc_count))
+ 		problem(c, "the volume counts %llu allocated blocks but uses %llu", (unsigned long long)LE64(vsb->apfs_fs_alloc_count),
+ 			(unsigned long long)c->charged);
++	{
++		uint64_t data = 0, allocated = LE64(vsb->apfs_total_blocks_alloced);
++		uint64_t freed = LE64(vsb->apfs_total_blocks_freed);
++		for(i = 0; i < pexts.count; i++) {
++			if(pexts.list[i].len > UINT64_MAX - data) {
++				problem(c, "file data block count overflows");
++				break;
++			}
++			data += pexts.list[i].len;
++		}
++		if(allocated < freed || allocated - freed != data)
++			problem(c, "the lifetime data counters differ by %llu blocks but file extents use %llu",
++				(unsigned long long)(allocated - freed), (unsigned long long)data);
++	}
+ 
+ 	apfs_snapshots_free(snaps, nsnaps);
+ 	free(om);
+--- a/apfs/volume.c
++++ b/apfs/volume.c
+@@ -273,6 +273,52 @@
+ 	m[0].last_xid = LE64(vol->nx->txn);
+ }
+ 
++/* An absent document-ID tree is a valid empty index, but its transaction must
++ * describe the inode tree being committed.  Do not certify imported mappings
++ * or an index whose state this writer does not maintain. */
++int apfs_vol_update_empty_doc_index(apfs_vol_t* vol) {
++	apfs_superblock_t* vsb = vol->sb;
++	apfs_btiter_t it;
++	apfs_kv_t kv;
++	int ret;
++
++	if(vol->readonly || !vol->nx->txn)
++		return APFS_EROFS;
++	if(vsb->apfs_doc_id_tree_oid || vsb->apfs_prev_doc_id_tree_oid ||
++		vsb->apfs_doc_id_tree_type || vsb->apfs_doc_id_index_flags ||
++		vsb->apfs_doc_id_fixup_cursor)
++		return APFS_OK;
++
++	ret = apfs_bt_iter_seek(&it, &vol->fs, NULL, 0);
++	while(ret == APFS_OK && it.valid) {
++		ret = apfs_bt_iter_get(&it, &kv);
++		if(ret < 0)
++			return ret;
++		if(kv.klen < 8)
++			return APFS_ECORRUPT;
++		if(apfs_key_type(kv.k) == APFS_TYPE_INODE) {
++			apfs_inode_t inode;
++			int has_doc_id;
++			ret = apfs_inode_parse(apfs_key_id(kv.k), kv.v, kv.vlen, &inode);
++			if(ret < 0)
++				return ret;
++			has_doc_id = apfs_inode_xf(&inode, INO_EXT_TYPE_DOCUMENT_ID, NULL) != NULL;
++			apfs_inode_release(&inode);
++			if(has_doc_id) {
++				/* Also invalidate an empty index flushed earlier in this same
++				 * transaction, before a document-ID field was imported. */
++				vsb->apfs_doc_id_index_xid = 0;
++				return APFS_OK;
++			}
++		}
++		ret = apfs_bt_iter_next(&it);
++	}
++	if(ret < 0)
++		return ret;
++	vsb->apfs_doc_id_index_xid = LE64(vol->nx->txn);
++	return APFS_OK;
++}
++
+ int apfs_vol_flush(apfs_vol_t* vol) {
+ 	apfs_nx_t* nx = vol->nx;
+ 	apfs_superblock_t* vsb = vol->sb;
+@@ -280,6 +326,10 @@
+ 
+ 	if(!vol->dirty || vol->readonly)
+ 		return APFS_OK;
++
++	ret = apfs_vol_update_empty_doc_index(vol);
++	if(ret < 0)
++		return ret;
+ 
+ 	ret = apfs_bt_flush(&vol->fs);
+ 	if(ret == APFS_OK && vol->extref.loaded)
+--- a/includes/apfs/apfs.h
++++ b/includes/apfs/apfs.h
+@@ -335,6 +335,7 @@
+ int apfs_sm_alloc(struct apfs_nx* nx, struct apfs_vol* owner, uint64_t want, int metadata, paddr_t* start, uint64_t* got);
+ int apfs_sm_alloc_block(struct apfs_nx* nx, struct apfs_vol* owner, paddr_t* paddr);
+ int apfs_sm_free(struct apfs_nx* nx, struct apfs_vol* owner, paddr_t start, uint64_t count);
++int apfs_sm_free_data(struct apfs_nx* nx, struct apfs_vol* owner, paddr_t start, uint64_t count);
+ int apfs_sm_is_free(struct apfs_nx* nx, paddr_t start, uint64_t count);
+ int apfs_sm_mark_used(struct apfs_nx* nx, paddr_t start, uint64_t count);
+ int apfs_sm_flush(struct apfs_nx* nx);
+@@ -413,6 +414,7 @@
+ int apfs_vol_open(apfs_nx_t* nx, int index, apfs_vol_t** out);
+ int apfs_vol_open_snapshot(apfs_nx_t* nx, int index, const char* snapname, apfs_vol_t** out);
+ int apfs_vol_mark_dirty(apfs_vol_t* vol);
++int apfs_vol_update_empty_doc_index(apfs_vol_t* vol);
+ int apfs_vol_flush(apfs_vol_t* vol);
+ void apfs_vol_close(apfs_vol_t* vol);
+ uint64_t apfs_vol_next_id(apfs_vol_t* vol);

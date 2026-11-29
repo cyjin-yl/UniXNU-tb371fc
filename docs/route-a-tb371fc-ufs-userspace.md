@@ -1,5 +1,7 @@
 # TB371FC: RAMDisk PID 1 and UFS APFS root progress
 
+**Later result:** [Run b008](route-a-tb371fc-owned-ufs-root.md) subsequently reached the owned Darwin init as PID 1 through an authenticated UFS root and produced 30 heartbeat lines. The b004–b007 observations and initial compilation records below retain their original historical scope.
+
 Two different milestones have been observed on the QEMU `tb371fc` machine.
 Run `b004` mounted the owned APFS RAMDisk and executed the project's static
 `/sbin/launchd` as PID 1. Run `b007` mounted that owned filesystem through the

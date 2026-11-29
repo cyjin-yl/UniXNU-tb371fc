@@ -852,7 +852,8 @@ class SeedAndReportTests(unittest.TestCase):
                            clock_mode="host-virtual", qemu_driver=None, machine="virt", cpu=None,
                            physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None,
                            payloads=False, mutate_payload=False, storage=None, mutate_storage=False,
-                           native_devices=False, command_line="-v"):
+                           native_devices=False, command_line="-v", owner_manifest=False,
+                           mutate_owner_manifest=False, memory_profile=None):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -871,6 +872,7 @@ class SeedAndReportTests(unittest.TestCase):
                                machine=machine, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line=command_line, timeout=10, debugger_snapshot=snapshot,
                                tb371fc_native_devices=native_devices,
+                               tb371fc_memory_profile=memory_profile,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
         if payloads:
@@ -883,6 +885,15 @@ class SeedAndReportTests(unittest.TestCase):
             data[32:36] = b"NXSB" if storage == "valid" else b"BAD!"
             struct.pack_into("<IQ", data, 36, 4096, 4)
             args.ufs_lun0.write_bytes(data)
+        if owner_manifest:
+            # Structural fixture only: no key, signing or authentication.
+            args.owner_root_manifest = folder / "owned-root.manifest"
+            envelope = bytearray(544 + 4 * 32)
+            envelope[:8] = b"VROOT01\0"
+            struct.pack_into("<4I2Q", envelope, 8, 1, 160, 4096, 0, 16384, 4)
+            envelope[56:88] = bytes.fromhex(M.digest(args.ufs_lun0.read_bytes()))
+            struct.pack_into("<Q", envelope, 152, 1)
+            args.owner_root_manifest.write_bytes(envelope)
         observed = []
         actual_identity = M.identity
         def file_identity(path):
@@ -923,6 +934,10 @@ class SeedAndReportTests(unittest.TestCase):
                 with args.ufs_lun0.open("r+b") as disk:
                     disk.seek(4096)
                     disk.write(b"changed")
+            if mutate_owner_manifest:
+                with args.owner_root_manifest.open("r+b") as envelope:
+                    envelope.seek(160)
+                    envelope.write(b"x")
         with patch.object(M.loader, "CONFIG", folder / "config.json"), \
                 patch.object(M, "identity", side_effect=file_identity), \
                 patch.object(M, "select_tool", side_effect=fake_tool), \

@@ -1,0 +1,29 @@
+Route A TB371FC owner-root build integration
+
+The UFS adaptation source/include files retain their existing MIT SPDX notices.
+The build CLI is a source-only parameterization of the project's executed
+owner-root integration build; it is distributed under the surrounding
+project's MIT license.
+
+External unchanged authenticated-block implementation:
+  UniXNU/VerifiedRoot
+  commit 974f043d0c71ba2e60331483a41c6c6d35274ee3
+  include/verified_root.h
+  src/verified_root.c
+  adapters/xnu_crypto.c
+  Copyright (c) 2026, VerifiedRoot contributors.
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+  Full notice: licenses/VerifiedRoot.BSD-2-Clause-Patent.txt
+
+Existing component contract reviewed for the real owner-volume/media query:
+  UniXNU/VirtioMmioBlock
+  commit 4e1013eb8c45077b57f8d38d61b389fe899ea1c3
+  NativeVirtioBlock.cpp / VerifiedBlockPolicy.h
+  Its upstream license retains:
+    Copyright (c) 2026, ArmVirtPlatform contributors.
+    SPDX-License-Identifier: BSD-2-Clause-Patent
+  Full notice: licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt
+
+No policy, public/private key bytes, disk image, compiled binary or original
+Apple provider payload is redistributed in this source package. Digests name
+external fixed inputs; they are not key material or authentication results.

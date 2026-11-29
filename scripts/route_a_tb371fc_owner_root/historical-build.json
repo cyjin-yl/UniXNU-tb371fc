@@ -1,0 +1,60 @@
+{
+  "schema": "route-a-tb371fc-owner-root-historical-build-v1",
+  "scope": "existing executed build, distinct from this unexecuted public CLI candidate",
+  "historical_script_sha256": "b5b1807a48c8e1d9ab75243bc688d0390428fc885e54587dec47d6bf09628fe7",
+  "historical_receipt": {
+    "label": "native-owner002/report.json",
+    "sha256": "6e2379c3e3d90b3d64665f72ccb4a94819663a1f5938682b02669787482eddcd",
+    "size_bytes": 97504
+  },
+  "status": "linked-pending-fileset-import-binding",
+  "mode": "trust",
+  "commands": [
+    {
+      "label": "compile-provider",
+      "returncode": 0
+    },
+    {
+      "label": "compile-verified",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_parser",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_crypto",
+      "returncode": 0
+    },
+    {
+      "label": "compile-bsd_init",
+      "returncode": 0
+    },
+    {
+      "label": "compile-policy",
+      "returncode": 0
+    },
+    {
+      "label": "link",
+      "returncode": 0
+    }
+  ],
+  "native": {
+    "size": 23446888,
+    "sha256": "b91fab2242524a541dfbadd2e2ee738887403e1b9db4ac8dc007cedf79658347"
+  },
+  "baseline_link_inputs_unchanged": 1085,
+  "link_inputs_unchanged": 1089,
+  "all_prior_symbols_bindings_sections_preserved": true,
+  "original_apple_root_ioctl_preserved": true,
+  "mounted_device_equals_selected_root_required": true,
+  "kernel_executed": false,
+  "native_bootable": false,
+  "requires_fileset_import_binding": true,
+  "new_cli_executed": false,
+  "new_compilation_or_link": false,
+  "new_crypto_tests": false,
+  "new_key_operations": false,
+  "new_guest": false,
+  "later_boot_receipts_included": false
+}

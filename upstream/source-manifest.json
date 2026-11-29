@@ -1577,8 +1577,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 62012,
-      "sha256": "47416ca2469062c6fe4459983f47e322ccd0d7fd9a6129142ee7204cf958ab99"
+      "bytes": 67540,
+      "sha256": "d394ea14ade8abecf46c4198a0a4c77054a84d016dd9d538b004bc5f6c3aaebf"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1853,8 +1853,8 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 73918,
-      "sha256": "e7bdcbd089f0a2b155110ce5a6522eea1f77e9435ddd9f3013f40581d6c3bfce"
+      "bytes": 74806,
+      "sha256": "48220ecc8c997f514e5fa53f43fdbc01985e9240be3cd0f6d6d934a0c9ccb958"
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",
@@ -2345,10 +2345,10 @@
     {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 9026,
-      "sha256": "da25dcb2e305f4a1919741e6617334c9e90cf5595d7937089b03dce12766237a",
-      "previous_sha256": "6a5c8bcf0cc2ecf00a0bf7eca6d10b86e8e7cfc9bd3f7b2dd22a81b533a63d81",
-      "source": "Owned documentation update preserves target003 history and binds b004-b007 receipts"
+      "bytes": 9328,
+      "sha256": "a409f7b9bbdc503e041d4fc496fb7e4b71110c2fe58b1f52e8d2fc306cf2c5ac",
+      "previous_sha256": "da25dcb2e305f4a1919741e6617334c9e90cf5595d7937089b03dce12766237a",
+      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged"
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/README.md",
@@ -2738,10 +2738,11 @@
     },
     {
       "path": "docs/route-a-tb371fc-ufs-userspace.md",
-      "bytes": 8419,
-      "sha256": "12cb2db91547637d7e6785fcec869b33bfeb806c9c2f69a824434ca1637a0770",
+      "bytes": 8710,
+      "sha256": "de9077e9838653e1e7d586ba117667d7391ae3b7fc6b71257cb18b655df06ec5",
       "component": "route-a-tb371fc-userspace-evidence-20261129",
-      "source": "Owned public runtime evidence summary; no original media or raw registers"
+      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
+      "previous_sha256": "12cb2db91547637d7e6785fcec869b33bfeb806c9c2f69a824434ca1637a0770"
     },
     {
       "path": "docs/evidence/route-a-tb371fc-ufs-userspace.json",
@@ -2749,6 +2750,322 @@
       "sha256": "a085794b5aad4cf0be8e2b500e63a152fb551383a43fbaf7726894110d442e22",
       "component": "route-a-tb371fc-userspace-evidence-20261129",
       "source": "Owned public runtime evidence summary; no original media or raw registers"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-memory-profile-runtime.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 11088,
+      "sha256": "012e3ee4e56056445e8abc673ac6e4e92339fcad3c4bb5891fbdf2ed75dcf20c"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-memory-profiles.json",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "a4e05ddff21cf3954d9800c117261dd0819c1720bf1fea8e5abc4adb07847833",
+      "bytes": 7328
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owned-ufs-root.json",
+      "bytes": 8248,
+      "sha256": "15660f05fc123f97417e76a3def38c58cc0540568e6336e0d8df78cbc4551391",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-build-cli.json",
+      "bytes": 1589,
+      "sha256": "d53c6cfdf7eb85df677bc66f904ac5e021e3ab14647e1cac9cb7b1a6bff44c0f",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-firmware-build-cli.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 1674,
+      "sha256": "7deac99546a939690b323ddee2966eb212abb037973e8b1cd413058929960984"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b009.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 8963,
+      "sha256": "bd7e80aed5eda40276c685aa2e855e8f21e4eb6e8b044b4e45c2abc7361f021a"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b010.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 10104,
+      "sha256": "ecf21def75483bfbc7df745f6cc4245cd8d731494462edb12ba20da3e3345f65"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-package.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 5808,
+      "sha256": "a133254a74a7e0e514e29253d717182be4928304f003ed9a4da3d70c3e302dd0"
+    },
+    {
+      "path": "docs/route-a-tb371fc-memory-profiles.md",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "fc519d1a329aa46d182c349f9c716b158f0b1cdc9b066e0cdae27caa9cfa8e8c",
+      "bytes": 7474
+    },
+    {
+      "path": "docs/route-a-tb371fc-owned-ufs-root.md",
+      "bytes": 7383,
+      "sha256": "4d6928e109eb0e39dba98f9ccf3d8bf4274b3318824d9ef835875c0f52f08f5a",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/route-a-tb371fc-owner-manifest.md",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 12055,
+      "sha256": "1fd311235102f436824d60040e03cec66a9c009d28375e12891426b5cd3168ad"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_owner_root.py",
+      "bytes": 33809,
+      "sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/probe_route_a_fileset_entry.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "233091fad2383bfedc4bc1fcb513d4029f3d5165ca1dbdec38432d08b3a4ce59",
+      "bytes": 19920
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/LICENSE.upstream",
+      "component": "route-a-apfs-writer",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/README.md",
+      "component": "route-a-apfs-writer",
+      "bytes": 9623,
+      "sha256": "1b1c9668c312acd8a0d8cfa2348870d8321837acfe078725191e591d64bdc11d"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/original-consumer-summary.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1811,
+      "sha256": "cb1b4217b235ed951575bfa9ad2c54c6330de692910268a84e2c291e1774c06b"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/owned-minimal-root.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 3488,
+      "sha256": "f695dcbd0b389663ee088e52d69a0692d3a3a1440336c268498e94528b5bb143"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/publication01-README.md",
+      "component": "route-a-apfs-writer",
+      "bytes": 7408,
+      "sha256": "e6801af35039e367318bb64268856fc56feb7aa7e6ca8ccf05f83890173c1ec7"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/readback01.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 22255,
+      "sha256": "183cac95910f883aea69affd99e3eba4e62f33371ab3c49f6ff0ec483ad302fb"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/writer03-build.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 11438,
+      "sha256": "4b0786346865e1095e05c225e0848ff0fe5e47c81c0127912d716d16edc0c4f4"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/integration.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 3220,
+      "sha256": "842777f92899fe074ee530d63f0a223b83f6a8a5d89c4d08be3147c0cb8ed79d"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/manifest.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1941,
+      "sha256": "b3638b0adac003e438a59af149bef70a59e79a065511eba1cd89ef00a4e9bcb9"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/package-files.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1086,
+      "sha256": "8ae935355b5b422ce68474f24529f143d12dc034ee3c8c04ecb4787c0f82786f"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/patches/apfs-data-accounting-docid.patch",
+      "component": "route-a-apfs-writer",
+      "bytes": 6608,
+      "sha256": "eac612b0ad4f08c6e3149fc3658efc38c97ad39cd73e427ad605153aa56991d8"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/patches/apfs-tar-root-metadata.patch",
+      "component": "route-a-apfs-writer",
+      "bytes": 1346,
+      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/tests/test_writer_accounting.py",
+      "component": "route-a-apfs-writer",
+      "bytes": 9936,
+      "sha256": "113e3161f6c66c1d312ac9035ccc33963dc1cd83219164d40c006265c0748d09"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/tests/writer_probe.c",
+      "component": "route-a-apfs-writer",
+      "bytes": 4452,
+      "sha256": "f75090a2ad17b9939d28c0ac5a52f3b0f4e20be8a230a510e52dc8f54bdb1a95"
+    },
+    {
+      "path": "scripts/route_a_qemu_platform.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "a0f37e5905aa2871923e9ed2e051ff31c1aba191b68a17975a65538bea8cd079",
+      "bytes": 4216
+    },
+    {
+      "path": "scripts/route_a_tb371fc_boot.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "5a5537d3ebb48695ffeeda0caa84d73698b2473dd52b34bd0dad1dab29e8fb50",
+      "bytes": 4418
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
+      "bytes": 1280,
+      "sha256": "ac8d5771a6e9073096180545ebefb0a7e8b92cee5a25503387ba6f7cb4322028",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/README.md",
+      "bytes": 13988,
+      "sha256": "a05da8b8f900b8a3d15c2d6bf914cf18b17fed00fcd861e1c21d4a22f68428de",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
+      "previous_sha256": "d6b6e537c5bb13de6b2ebf31870d48e8878ef26eb25cd6eb4042cb4875c89b67"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/firmware-source-review.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 2201,
+      "sha256": "9bac6f5db92b2846fd614f5e5f34bf3365297f9fbbc1958cca290ffd8afcef97"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/historical-build.json",
+      "bytes": 1648,
+      "sha256": "462bf6e45ee8e82653945f37027ac83a5c90a1b4855d1a94f482e75ce120625e",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/historical-firmware-build.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 2345,
+      "sha256": "3d23996275a9db5bc3ee895bc86cdeeae576ee93f755eb1c4f9cbefa6eb1d74c"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/include/route_a_tb371fc_ufs_verified.h",
+      "bytes": 830,
+      "sha256": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/licenses/VerifiedRoot.BSD-2-Clause-Patent.txt",
+      "bytes": 2679,
+      "sha256": "0c4c3decc1706b584cd7c6cc54d8249fb817d5051c949c9eed25d3c1a5661e67",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt",
+      "bytes": 2682,
+      "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b008.py",
+      "bytes": 17807,
+      "sha256": "af0f4944c1ecc36e9ff2ed03917ce7c921327699b0cc66ac5d503632be1a0412",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b009.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 28452,
+      "sha256": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b010.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 32442,
+      "sha256": "67d8c5e74cf4a15cff8c7feb65b3ad56aabe3c2cb6a071c7d679ffbc87a4a9e5"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b011.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 36119,
+      "sha256": "e5f9341e7c19c2bd7fb1a539d53fd71d98f16b18a9a097ae68ec474c1d0ac99a"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/source-pins.json",
+      "bytes": 6146,
+      "sha256": "dbdc5c09dff0eae8e7bef77cde922744c2bf67f3d5f2e1b4d42cdabd75f3be62",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/source-review.json",
+      "bytes": 2835,
+      "sha256": "955e666810d0fb812b9cb01ef5f11486de606653c35db81d0f508b260652bb4c",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/source/firmware/route_a_tb371fc_ufs_verified.cpp",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 10247,
+      "sha256": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_iokit.cpp",
+      "bytes": 21527,
+      "sha256": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_verified.cpp",
+      "bytes": 5743,
+      "sha256": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "tests/test_route_a_owner_root_manifest.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "f5a6bb49d2cb50bf111cf51fa69757daea44a1b85bc3c0ea8367192c05a39cf2",
+      "bytes": 14267
+    },
+    {
+      "path": "tests/test_route_a_owner_root_manifest_build.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 7569,
+      "sha256": "a255aa87c8dd7100b4d6c890af6fdd9cf8ae6597a9c56520aec76ef414a02487"
+    },
+    {
+      "path": "tests/test_route_a_tb371fc_memory_profile.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "8bb27ad0a897ecdd61642a3cbf5b6a404f6634343e372555127b4080e14d37e3",
+      "bytes": 10987
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-integration-gate.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 4332,
+      "sha256": "4c6219ce189999eff4e6b0e8e545d625bca8bba037a3471908ce24694257c3f9"
     }
   ]
 }

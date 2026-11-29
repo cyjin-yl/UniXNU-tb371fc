@@ -1,5 +1,7 @@
 # Real UFS IOStorage provider — integration and runtime evidence
 
+**Later result:** [Run b008](../../docs/route-a-tb371fc-owned-ufs-root.md) subsequently reached the owned Darwin init as PID 1 through an authenticated UFS root and produced 30 heartbeat lines. The b004–b007 observations and initial compilation records below retain their original historical scope.
+
 The new translation unit defines a real `IOBlockStorageDevice` subclass. It
 reuses the existing `RouteATb371fcUfsOpen` and `RouteATb371fcUfsRead` transport.
 It does not implement IOStorageFamily, create a substitute IOMedia, rewrite BSD

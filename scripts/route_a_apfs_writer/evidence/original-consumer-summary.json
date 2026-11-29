@@ -1,0 +1,46 @@
+{
+  "schema": "apfs-writer-consumer-summary-v1",
+  "independent_contract_sha256": "1a7c99460ee5c17a080d10397dbf1cda21ff004c0d2b1daaa6ccffb02ec186af",
+  "original_image_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+  "function_pins": [
+    {
+      "start": "0xfffffe000ab8b2b4",
+      "size": 1020,
+      "sha256": "b3f63b0c078d4b98f248d285420e2109749ff8a86f81e290787b258a55e2f77d"
+    },
+    {
+      "start": "0xfffffe000ab8a378",
+      "size": 1172,
+      "sha256": "883a79c6ee4418b76b4afa33225441d99a4aa229478a6f442f220114d7bf80ee"
+    },
+    {
+      "start": "0xfffffe000ab8a12c",
+      "size": 588,
+      "sha256": "9857e33b3d32559576e0a366076232f60e313500f2e05dc82b9a991c0b969a1f"
+    }
+  ],
+  "allocation": {
+    "data": "u64(APSB+0xe0) - u64(APSB+0xe8)",
+    "total": "data + separately counted metadata compared with u64(APSB+0x58)",
+    "native_instruction_sites": [
+      "0xfffffe000ab8b5ec",
+      "0xfffffe000ab8b5f0",
+      "0xfffffe000ab8b620",
+      "0xfffffe000ab8b62c"
+    ]
+  },
+  "document_index": {
+    "expected": "u64(volume+0x90) when nonzero, otherwise u64(APSB+0x10)",
+    "actual": "u64(APSB+0x420)",
+    "role0_empty_index": "Matching XID is accepted without constructing a document-ID tree. Existing mappings must not be falsely certified current.",
+    "volume_plus_0x90_semantic_name_claimed": false
+  },
+  "independent_source_review": {
+    "volume_sha256": "fa6bde4abe5baedbc155b8e3cd1f7c27e123d97bc820b575e8129f8fa51070a2",
+    "snapshot_sha256": "bae491dafe33d4a6691d0709fcddc6806a7a8cc5d0611b1cb28fac1844df5fca",
+    "reviewer": "xnu_boot",
+    "result": "no blocking finding in parser/iterator, unknown-state preservation, or snapshot/flush sequencing",
+    "executed_tests_by_reviewer": false
+  },
+  "guest_validation_of_new_writer": false
+}

@@ -1,0 +1,130 @@
+{
+  "schema": "route-a-tb371fc-owner-manifest-publication-v1",
+  "purpose": "Finalized b009/b010 evidence, actual public default-audit firmware build, executed post-run verifiers, and complete APFS writer patch prerequisites",
+  "observed_repo_head": "985d8e1f7764198af47b1962254a391e198a81ff",
+  "base_scope": "The current owner-root README after parent-owned integration, not the unmodified HEAD file",
+  "modified_preimages": {
+    "scripts/route_a_tb371fc_owner_root/README.md": "184b77e76810da00c1208bb1d77ffed42fc92dd8f308d549da05a3437bb11b22"
+  },
+  "receipt_copies": [
+    {
+      "original_receipt": "b009-ufs-owned-init-proof.json",
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b009.json",
+      "sha256": "bd7e80aed5eda40276c685aa2e855e8f21e4eb6e8b044b4e45c2abc7361f021a"
+    },
+    {
+      "original_receipt": "b010-ufs-owned-init-proof.json",
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b010.json",
+      "sha256": "ecf21def75483bfbc7df745f6cc4245cd8d731494462edb12ba20da3e3345f65"
+    },
+    {
+      "original_receipt": "native-owner-public-firmware-audit001/public-summary.json",
+      "path": "docs/evidence/route-a-tb371fc-owner-firmware-build-cli.json",
+      "sha256": "7deac99546a939690b323ddee2966eb212abb037973e8b1cd413058929960984"
+    }
+  ],
+  "executed_verifier_copies": {
+    "scripts/route_a_tb371fc_owner_root/seal_b009.py": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d",
+    "scripts/route_a_tb371fc_owner_root/seal_b010.py": "67d8c5e74cf4a15cff8c7feb65b3ad56aabe3c2cb6a071c7d679ffbc87a4a9e5"
+  },
+  "writer_integration": "scripts/route_a_apfs_writer/integration.json",
+  "writer_original_files_preserved": 11,
+  "writer_prerequisite_patch_sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950",
+  "historical_receipts_modified": false,
+  "later_896_mib_run_included": false,
+  "packaging_only": {
+    "compiler_executed": false,
+    "guest_executed": false,
+    "crypto_tests_executed": false,
+    "signing_or_key_operations_executed": false,
+    "post_run_verifiers_reexecuted": false,
+    "runtime_or_writer_tests_reexecuted": false
+  },
+  "files": {
+    "docs/evidence/route-a-tb371fc-owner-firmware-build-cli.json": {
+      "size": 1674,
+      "sha256": "7deac99546a939690b323ddee2966eb212abb037973e8b1cd413058929960984"
+    },
+    "docs/evidence/route-a-tb371fc-owner-manifest-b009.json": {
+      "size": 8963,
+      "sha256": "bd7e80aed5eda40276c685aa2e855e8f21e4eb6e8b044b4e45c2abc7361f021a"
+    },
+    "docs/evidence/route-a-tb371fc-owner-manifest-b010.json": {
+      "size": 10104,
+      "sha256": "ecf21def75483bfbc7df745f6cc4245cd8d731494462edb12ba20da3e3345f65"
+    },
+    "docs/route-a-tb371fc-owner-manifest.md": {
+      "size": 11407,
+      "sha256": "c2a2c1ae39345d4aa99162282b71f9b765d43765d0f2795990c3c083280d0ebd"
+    },
+    "scripts/route_a_apfs_writer/LICENSE.upstream": {
+      "size": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    "scripts/route_a_apfs_writer/README.md": {
+      "size": 9623,
+      "sha256": "1b1c9668c312acd8a0d8cfa2348870d8321837acfe078725191e591d64bdc11d"
+    },
+    "scripts/route_a_apfs_writer/evidence/original-consumer-summary.json": {
+      "size": 1811,
+      "sha256": "cb1b4217b235ed951575bfa9ad2c54c6330de692910268a84e2c291e1774c06b"
+    },
+    "scripts/route_a_apfs_writer/evidence/owned-minimal-root.json": {
+      "size": 3488,
+      "sha256": "f695dcbd0b389663ee088e52d69a0692d3a3a1440336c268498e94528b5bb143"
+    },
+    "scripts/route_a_apfs_writer/evidence/publication01-README.md": {
+      "size": 7408,
+      "sha256": "e6801af35039e367318bb64268856fc56feb7aa7e6ca8ccf05f83890173c1ec7"
+    },
+    "scripts/route_a_apfs_writer/evidence/readback01.json": {
+      "size": 22255,
+      "sha256": "183cac95910f883aea69affd99e3eba4e62f33371ab3c49f6ff0ec483ad302fb"
+    },
+    "scripts/route_a_apfs_writer/evidence/writer03-build.json": {
+      "size": 11438,
+      "sha256": "4b0786346865e1095e05c225e0848ff0fe5e47c81c0127912d716d16edc0c4f4"
+    },
+    "scripts/route_a_apfs_writer/integration.json": {
+      "size": 3220,
+      "sha256": "842777f92899fe074ee530d63f0a223b83f6a8a5d89c4d08be3147c0cb8ed79d"
+    },
+    "scripts/route_a_apfs_writer/manifest.json": {
+      "size": 1941,
+      "sha256": "b3638b0adac003e438a59af149bef70a59e79a065511eba1cd89ef00a4e9bcb9"
+    },
+    "scripts/route_a_apfs_writer/package-files.json": {
+      "size": 1086,
+      "sha256": "8ae935355b5b422ce68474f24529f143d12dc034ee3c8c04ecb4787c0f82786f"
+    },
+    "scripts/route_a_apfs_writer/patches/apfs-data-accounting-docid.patch": {
+      "size": 6608,
+      "sha256": "eac612b0ad4f08c6e3149fc3658efc38c97ad39cd73e427ad605153aa56991d8"
+    },
+    "scripts/route_a_apfs_writer/patches/apfs-tar-root-metadata.patch": {
+      "size": 1346,
+      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950"
+    },
+    "scripts/route_a_apfs_writer/tests/test_writer_accounting.py": {
+      "size": 9936,
+      "sha256": "113e3161f6c66c1d312ac9035ccc33963dc1cd83219164d40c006265c0748d09"
+    },
+    "scripts/route_a_apfs_writer/tests/writer_probe.c": {
+      "size": 4452,
+      "sha256": "f75090a2ad17b9939d28c0ac5a52f3b0f4e20be8a230a510e52dc8f54bdb1a95"
+    },
+    "scripts/route_a_tb371fc_owner_root/README.md": {
+      "size": 13988,
+      "sha256": "a05da8b8f900b8a3d15c2d6bf914cf18b17fed00fcd861e1c21d4a22f68428de"
+    },
+    "scripts/route_a_tb371fc_owner_root/seal_b009.py": {
+      "size": 28452,
+      "sha256": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d"
+    },
+    "scripts/route_a_tb371fc_owner_root/seal_b010.py": {
+      "size": 32442,
+      "sha256": "67d8c5e74cf4a15cff8c7feb65b3ad56aabe3c2cb6a071c7d679ffbc87a4a9e5"
+    }
+  },
+  "self_hash_excluded": true
+}

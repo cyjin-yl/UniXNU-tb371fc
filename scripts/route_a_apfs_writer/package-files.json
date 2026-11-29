@@ -1,0 +1,16 @@
+{
+  "files": {
+    "LICENSE.upstream": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    "README.md": "e6801af35039e367318bb64268856fc56feb7aa7e6ca8ccf05f83890173c1ec7",
+    "evidence/original-consumer-summary.json": "cb1b4217b235ed951575bfa9ad2c54c6330de692910268a84e2c291e1774c06b",
+    "evidence/owned-minimal-root.json": "f695dcbd0b389663ee088e52d69a0692d3a3a1440336c268498e94528b5bb143",
+    "evidence/readback01.json": "183cac95910f883aea69affd99e3eba4e62f33371ab3c49f6ff0ec483ad302fb",
+    "evidence/writer03-build.json": "4b0786346865e1095e05c225e0848ff0fe5e47c81c0127912d716d16edc0c4f4",
+    "manifest.json": "b3638b0adac003e438a59af149bef70a59e79a065511eba1cd89ef00a4e9bcb9",
+    "patches/apfs-data-accounting-docid.patch": "eac612b0ad4f08c6e3149fc3658efc38c97ad39cd73e427ad605153aa56991d8",
+    "tests/test_writer_accounting.py": "113e3161f6c66c1d312ac9035ccc33963dc1cd83219164d40c006265c0748d09",
+    "tests/writer_probe.c": "f75090a2ad17b9939d28c0ac5a52f3b0f4e20be8a230a510e52dc8f54bdb1a95"
+  },
+  "source_frozen": true,
+  "patch_apply_check": true
+}

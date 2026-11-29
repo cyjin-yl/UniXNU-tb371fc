@@ -1,0 +1,139 @@
+{
+  "schema": "route-a-owned-root-writer03-v1",
+  "original_recipe_sha256": "834ad369813fd646d31ebbae28dddf7358b23c7e311cc8e4d5295fc9599ec9c9",
+  "source_init_sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+  "payload_sha256": "4db34449899130d2123cba08db56018e651b5566ab33ab758e226b69d7fa3fc4",
+  "writer_sha256": "ca87212597f6f3f69b103ec7786f6b9c8e7831645308cce63730bc750e1de9b3",
+  "members": [
+    {
+      "name": "dev",
+      "type": "5",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "sbin",
+      "type": "5",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "tmp",
+      "type": "5",
+      "mode": "0o1777",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "sbin/launchd",
+      "type": "0",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 33161,
+      "mtime": 0,
+      "linkname": ""
+    }
+  ],
+  "passed": true,
+  "guest_executed": false,
+  "signed": false,
+  "original_image_prior_sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388",
+  "original_image_rehashed": false,
+  "superblocks": {
+    "old": {
+      "block_size": 4096,
+      "paddr": 212,
+      "xid": 3,
+      "fs_alloc_count": 14,
+      "allocated": 18,
+      "freed": 4,
+      "doc_xid": 0,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "volume_uuid": "af2058a38163424fb52ea31142ac313c"
+    },
+    "new": {
+      "block_size": 4096,
+      "paddr": 212,
+      "xid": 3,
+      "fs_alloc_count": 14,
+      "allocated": 9,
+      "freed": 0,
+      "doc_xid": 3,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "volume_uuid": "cff7b4d4b3364ee9aeca302e05919bbd"
+    }
+  },
+  "metadata_changes": {
+    "allocated": {
+      "old": 18,
+      "new": 9
+    },
+    "freed": {
+      "old": 4,
+      "new": 0
+    },
+    "doc_xid": {
+      "old": 0,
+      "new": 3
+    },
+    "volume_uuid": {
+      "old": "af2058a38163424fb52ea31142ac313c",
+      "new": "cff7b4d4b3364ee9aeca302e05919bbd"
+    }
+  },
+  "root_semantics": {
+    "/": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/sbin": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/dev": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/tmp": [
+      "Type: d  Mode: 041777  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/sbin/launchd": [
+      "Type: -  Mode: 100755  Uid: 0  Gid: 0",
+      "Links: 1  Size: 33161",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ]
+  },
+  "roundtrip_exact": true,
+  "original_inputs_identity_unchanged": true,
+  "payload_unchanged": true,
+  "full_receipt_sha256": "8cf2164bd9d705189b3e142f7bb57e659622dcb3b28003869efd8c4fe4485cfc",
+  "image": {
+    "size": 67108864,
+    "sha256": "28b0b5ee2b5e841645bedfad9ffe440aa10b1d0b60b641dd1d46a5f3de9e3a74"
+  }
+}

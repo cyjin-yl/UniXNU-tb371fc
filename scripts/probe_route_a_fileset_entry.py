@@ -14,7 +14,7 @@ import sys
 import time
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
@@ -23,7 +23,11 @@ def main():
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
+    parser.add_argument("--owner-root-manifest", type=Path,
+                        help="explicit VROOT01 envelope; native TB371FC UFS only, never a firmware public key")
     parser.add_argument("--machine", choices=("virt", "tb371fc"), default="virt")
+    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
+                        help="explicit 512 or 896 MiB TB371FC profile; omitted preserves the original RAM window")
     parser.add_argument("--cpu")
     parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns", "instruction-4ns"),
                         default="instruction-1ns")
@@ -36,7 +40,11 @@ def main():
     parser.add_argument("--linker", default="ld.lld")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
     scripts = Path(__file__).resolve().parent
     sys.path.insert(0, str(scripts))
     import probe_route_a_qemu_entry as entry
@@ -294,7 +302,7 @@ def main():
     strict, _ = collection(candidate.read_bytes())
     base = strict["metadata"]["load_contract"]["virtual_base"]
     span = strict["metadata"]["load_contract"]["memory_span"]
-    platform = platforms.select(args.machine, cpu=args.cpu)
+    platform = platforms.select(args.machine, cpu=args.cpu, memory_profile=args.tb371fc_memory_profile)
     if platform["fixed_layout"]:
         physical, boot_args = platforms.boot_addresses(platform, span)
     else:
@@ -305,8 +313,10 @@ def main():
         physical_base=physical, boot_args_pa=boot_args,
         machine=args.machine, cpu=args.cpu, timeout=args.timeout, adt=platform["adt_kind"],
         tb371fc_native_devices=args.tb371fc_native_devices,
+        tb371fc_memory_profile=args.tb371fc_memory_profile,
         seed_file=args.seed_file, command_line=args.command_line, debugger_snapshot=True,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
+        owner_root_manifest=args.owner_root_manifest,
         clock_mode=args.clock_mode, clang=args.clang, linker=args.linker,
         objcopy=args.objcopy, qemu=args.qemu)
     report = (entry.run(invocation, timeout_limit=300) if args.userspace_window

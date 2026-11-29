@@ -1,0 +1,109 @@
+{
+  "schema": "route-a-tb371fc-owner-root-source-profile-v1",
+  "scope": "fixed reviewed fixture; parameterized paths are not arbitrary revision or policy admission",
+  "cli_sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
+  "source_pins": {
+    "source/route_a_tb371fc_ufs_verified.cpp": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
+    "source/route_a_tb371fc_ufs_iokit.cpp": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
+    "include/route_a_tb371fc_ufs_verified.h": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b",
+    "source/firmware/route_a_tb371fc_ufs_verified.cpp": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2"
+  },
+  "upstream": {
+    "VerifiedRoot": {
+      "repository": "https://github.com/UniXNU/VerifiedRoot",
+      "commit": "974f043d0c71ba2e60331483a41c6c6d35274ee3",
+      "source_pins": {
+        "include/verified_root.h": "f2adaf66667c291123b850564a778db1618f96cd8d5b3c0122ac7d9c3882da9b",
+        "src/verified_root.c": "9f61a30277c28eec8d11b4ac088275389917894349bb18e2cf09f697eec1e1e3",
+        "adapters/xnu_crypto.c": "af24f73b42dbbd3d99d346fda62596bd2f6e525d7185d435a712b2b8a66d21b7"
+      },
+      "license": "BSD-2-Clause-Patent",
+      "license_sha256": "0c4c3decc1706b584cd7c6cc54d8249fb817d5051c949c9eed25d3c1a5661e67"
+    },
+    "VirtioMmioBlock": {
+      "repository": "https://github.com/UniXNU/VirtioMmioBlock",
+      "commit": "4e1013eb8c45077b57f8d38d61b389fe899ea1c3",
+      "role": "owner-volume/media query contract attribution; no VirtIO transport included",
+      "license": "BSD-2-Clause-Patent",
+      "license_sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f"
+    }
+  },
+  "baseline_link_pins": {
+    "kernel.fileset-input.macho": "723bee5e3156c6736246e651b7c053ee1f57cdbfae28dd323271953ac89c7250",
+    "report.json": "2caeac96498d21a0723f4d5915b095b46cefa5d2f6e6227bf07a57e189b91344",
+    "link.json": "20a332192af9921fc187aadd593c8ae748f1938ef384b7f922e3ec9639d8ce6e",
+    "native.filelist": "52a25c9caad44a10b2de42e2f5d5d56f6330c31c544bd0223a0e45a31e78b486",
+    "link-inputs-before.json": "3c1582310c50cbedf667d814b2e552532fc463258ec4f3c6712247bb8782472d"
+  },
+  "baseline_prepare_sha256": "07d5e1144305d7d585728a100f9690de26b15748e1a5955aa87f76e40e66f559",
+  "external_support_pins": {
+    "build_route_a_vm_finalize.py": "4a28e99b7ad945e56e507c639a5537b4bea09719b486ec70d51ff14a41a93662",
+    "build_route_a_qemu_platform.py": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2",
+    "build_route_a_tb371fc_console.py": "aafe0329d3957d3d488d6dbfbacad1a4787a418cd6ecb4b61d4b7c858c516ae4",
+    "route_a_fileset_native.py": "3201c34991bdab354e26579170637f2cc52b95d0697c266725dc9e20e17b9b87",
+    "arm64_lowering/__init__.py": "a036da27b4860b73c7ae4ef8d2d775a1748beb817cc58729a1fb87d8b1eab07f",
+    "arm64_lowering/macho.py": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+    "build_route_a_tb371fc_iostorage.py": "b4547aabaac45731d22e73a5d491cfe46213c4eb4a9d4925bd4190c3defe0cdc",
+    "route_a_tb371fc_ufs/scripts/compile_provider.py": "8cbb1c61d28432cfdaa1cb11667f3ac42c2d71e777e90173049cef1d4308e088"
+  },
+  "prepared_inputs": {
+    "c_recipe": {
+      "relative_path": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o.json",
+      "sha256": "1579ff5d384bd7bc51188e490918ba27c1d45938f0f3a326752c7895b1cfbf64"
+    },
+    "cpp_recipe": {
+      "relative_path": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOKitBSDInit.cpo.json",
+      "sha256": "e32237d62467f47155bdaf9d168c040c6ba8becfc327c51f8a22e3c3d356cf6e"
+    },
+    "bsd_init_source_sha256": "9a2db4d786fff1efd3d40ebb0005f7438e0024300f43849977d0560c705d541d",
+    "iokit_bsd_init_source_sha256": "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd"
+  },
+  "external_owner_fixture_fingerprints": {
+    "policy_sha256": "8f640e6fef5ebea2d82ec35c208eb28f63e7a8588c7286cfdb4dc9388e173077",
+    "independent_public_key_sha256": "969ab5a99d58140194bd7ff7861c38d4d0eee9cd1024038b7638f9de9e435398",
+    "prior_verification_receipt_sha256": "fc850ec6a8acd8743840b717ee82dfbb8c547d092355221c7d83e0eb59f08309",
+    "image_sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388",
+    "image_bytes": 67108864,
+    "policy_bytes": 524832,
+    "public_key_bytes": 395,
+    "key_material_included": false,
+    "policy_or_image_included": false
+  },
+  "manifest_source_profiles": {
+    "embedded": {
+      "name": "embedded",
+      "source_pins": {
+        "source/route_a_tb371fc_ufs_verified.cpp": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
+        "source/route_a_tb371fc_ufs_iokit.cpp": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
+        "include/route_a_tb371fc_ufs_verified.h": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b"
+      },
+      "verified_filename": "route_a_tb371fc_ufs_verified.cpp",
+      "additional_compile_flags": []
+    },
+    "firmware": {
+      "name": "firmware",
+      "source_pins": {
+        "source/route_a_tb371fc_ufs_iokit.cpp": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
+        "include/route_a_tb371fc_ufs_verified.h": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b",
+        "source/firmware/route_a_tb371fc_ufs_verified.cpp": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2"
+      },
+      "verified_filename": "firmware/route_a_tb371fc_ufs_verified.cpp",
+      "additional_compile_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    }
+  },
+  "default_manifest_source": "embedded",
+  "default_mode": "audit",
+  "firmware_input_contract": {
+    "dt_property": "OwnerRootManifest",
+    "manifest_bytes": 524832,
+    "image_bytes": 67108864,
+    "block_bytes": 4096,
+    "alignment_bytes": 16384,
+    "policy_input_role": "fixed prior receipt and firmware transport identity; not embedded",
+    "independent_public_key_embedded": true,
+    "manifest_embedded": false,
+    "embedded_manifest_fallback": false
+  }
+}

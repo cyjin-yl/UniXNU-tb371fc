@@ -24,7 +24,7 @@ def source_files(machine):
     return paths
 
 
-def select(machine, *, cpu=None):
+def select(machine, *, cpu=None, memory_profile=None):
     if machine not in MACHINES:
         raise ValueError("unsupported QEMU machine")
     if machine == "tb371fc":
@@ -33,13 +33,15 @@ def select(machine, *, cpu=None):
         # Import only when selected: the board's ADT encoder uses entry helpers.
         import route_a_tb371fc_boot as board
         return {"machine": machine, "sources": board.SOURCES, "cpu": "cortex-a55",
-                "ram_base": board.RAM_BASE, "ram_size": board.RAM_SIZE,
+                "ram_base": board.RAM_BASE, "ram_size": board.memory_size(memory_profile),
                 "stub_base": board.STUB_BASE, "stub_limit": board.STUB_LIMIT,
                 "physical_base": board.KERNEL_PA, "boot_args_pa": board.BOOT_ARGS_PA,
                 "counter_frequency": board.COUNTER_FREQUENCY, "boot_el": 8,
                 "modeled_cpus": board.MODELED_CPUS, "boot_cpus": board.BOOT_CPUS,
                 "adt_kind": "tb371fc", "fixed_layout": True,
                 "qemu_args": ["-M", board.MACHINE, "-smp", str(board.MODELED_CPUS)]}
+    if memory_profile is not None:
+        raise ValueError("TB371FC memory profile requires --machine tb371fc")
     cpu = "cortex-a76" if cpu is None else cpu
     if cpu not in VIRT_CPUS:
         raise ValueError("unsupported virt CPU")
@@ -56,7 +58,8 @@ def select(machine, *, cpu=None):
 def make_adt(profile, seed, *, memory_map=(), native_devices=False):
     if profile["machine"] == "tb371fc":
         import route_a_tb371fc_boot as board
-        return board.make_adt(seed, memory_map=memory_map, native_devices=native_devices)
+        return board.make_adt(seed, memory_map=memory_map, native_devices=native_devices,
+                              ram_size=profile["ram_size"])
     if native_devices:
         raise ValueError("native GENI/GIC firmware requires TB371FC")
     import probe_route_a_qemu_entry as entry

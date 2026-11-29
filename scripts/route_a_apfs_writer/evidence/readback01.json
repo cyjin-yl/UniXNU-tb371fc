@@ -1,0 +1,951 @@
+{
+  "schema": "apfs-writer-accounting-public-readback-v1",
+  "full_result_sha256": "e3ead3231c6f9cde45ccb1b251601d9d957b22623914460365ebb0abee1e314f",
+  "writer_sha256": "ca87212597f6f3f69b103ec7786f6b9c8e7831645308cce63730bc750e1de9b3",
+  "baseline_writer_sha256": "b3b061f8c9a70813d69386abb10f4177872e82f9ec0010bb5ccc5b9ace51fcad",
+  "probe_sha256": "50be3cf67bc1a821db47d96af231229baa11c63d0d31192ff537667b95dbd99b",
+  "passed": true,
+  "check_count": 104,
+  "command_count": 69,
+  "inputs_unchanged": true,
+  "guest_executed": false,
+  "existing_media_used": false,
+  "checks": [
+    {
+      "name": "baseline-empty:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "baseline-reproduction",
+      "passed": true
+    },
+    {
+      "name": "baseline-readback-readonly",
+      "passed": true
+    },
+    {
+      "name": "empty:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "empty:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "empty:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "empty:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "empty:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "metadata-only:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "metadata-only:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "metadata-only:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "metadata-only:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "metadata-only:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "allocate-two:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "allocate-two:data-count",
+      "passed": true,
+      "expected": 2,
+      "allocated": 2,
+      "freed": 0
+    },
+    {
+      "name": "allocate-two:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "name": "allocate-two:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "allocate-two:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "hardlink-no-allocation:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "hardlink-no-allocation:data-count",
+      "passed": true,
+      "expected": 2,
+      "allocated": 2,
+      "freed": 0
+    },
+    {
+      "name": "hardlink-no-allocation:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "name": "hardlink-no-allocation:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "hardlink-no-allocation:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "allocate-three:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "allocate-three:data-count",
+      "passed": true,
+      "expected": 5,
+      "allocated": 5,
+      "freed": 0
+    },
+    {
+      "name": "allocate-three:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        5,
+        0
+      ]
+    },
+    {
+      "name": "allocate-three:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "allocate-three:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "snapshot-live:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "snapshot-live:data-count",
+      "passed": true,
+      "expected": 5,
+      "allocated": 5,
+      "freed": 0
+    },
+    {
+      "name": "snapshot-live:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        5,
+        0
+      ]
+    },
+    {
+      "name": "snapshot-live:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "snapshot-live:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "snapshot-index:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "snapshot-index:data-count",
+      "passed": true,
+      "expected": 5,
+      "allocated": 5,
+      "freed": 0
+    },
+    {
+      "name": "snapshot-index:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        5,
+        0
+      ]
+    },
+    {
+      "name": "snapshot-index:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-replaced-data:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-replaced-data:data-count",
+      "passed": true,
+      "expected": 6,
+      "allocated": 6,
+      "freed": 0
+    },
+    {
+      "name": "snapshot-retains-replaced-data:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        0
+      ]
+    },
+    {
+      "name": "snapshot-retains-replaced-data:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-replaced-data:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "snapshot-old-content",
+      "passed": true
+    },
+    {
+      "name": "hardlink-new-content",
+      "passed": true
+    },
+    {
+      "name": "unlink-nonfinal-reference:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "unlink-nonfinal-reference:data-count",
+      "passed": true,
+      "expected": 6,
+      "allocated": 6,
+      "freed": 0
+    },
+    {
+      "name": "unlink-nonfinal-reference:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        0
+      ]
+    },
+    {
+      "name": "unlink-nonfinal-reference:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "unlink-nonfinal-reference:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "free-live-last-reference:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "free-live-last-reference:data-count",
+      "passed": true,
+      "expected": 5,
+      "allocated": 6,
+      "freed": 1
+    },
+    {
+      "name": "free-live-last-reference:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        1
+      ]
+    },
+    {
+      "name": "free-live-last-reference:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "free-live-last-reference:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-deleted-data:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-deleted-data:data-count",
+      "passed": true,
+      "expected": 5,
+      "allocated": 6,
+      "freed": 1
+    },
+    {
+      "name": "snapshot-retains-deleted-data:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        1
+      ]
+    },
+    {
+      "name": "snapshot-retains-deleted-data:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "snapshot-retains-deleted-data:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "snapshot-last-reference-free:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "snapshot-last-reference-free:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 6,
+      "freed": 6
+    },
+    {
+      "name": "snapshot-last-reference-free:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        6
+      ]
+    },
+    {
+      "name": "snapshot-last-reference-free:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "snapshot-last-reference-free:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "empty-again:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "empty-again:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 6,
+      "freed": 6
+    },
+    {
+      "name": "empty-again:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        6,
+        6
+      ]
+    },
+    {
+      "name": "empty-again:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "empty-again:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "many-tree-nodes:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "many-tree-nodes:data-count",
+      "passed": true,
+      "expected": 182,
+      "allocated": 182,
+      "freed": 0
+    },
+    {
+      "name": "many-tree-nodes:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        182,
+        0
+      ]
+    },
+    {
+      "name": "many-tree-nodes:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "many-tree-nodes:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "not-a-fixed-metadata-adjustment",
+      "passed": true,
+      "metadata_blocks": 23
+    },
+    {
+      "name": "tar-root-metadata-preserved",
+      "passed": true
+    },
+    {
+      "name": "tar-roundtrip:many/file-000",
+      "passed": true
+    },
+    {
+      "name": "tar-roundtrip:many/file-090",
+      "passed": true
+    },
+    {
+      "name": "tar-roundtrip:many/file-179",
+      "passed": true
+    },
+    {
+      "name": "tar-roundtrip:many/two-blocks",
+      "passed": true
+    },
+    {
+      "name": "bulk-released:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "bulk-released:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 182,
+      "freed": 182
+    },
+    {
+      "name": "bulk-released:monotonic-ledger",
+      "passed": true,
+      "expected": [
+        182,
+        182
+      ]
+    },
+    {
+      "name": "bulk-released:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "bulk-released:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "existing-document-id:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "existing-document-id:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "existing-document-id:unmaintained-index-stale",
+      "passed": true
+    },
+    {
+      "name": "existing-document-id:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "do-not-recertify-existing-document-id:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "do-not-recertify-existing-document-id:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "do-not-recertify-existing-document-id:unmaintained-index-stale",
+      "passed": true
+    },
+    {
+      "name": "do-not-recertify-existing-document-id:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "index-empty-after-removal:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "index-empty-after-removal:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "index-empty-after-removal:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "index-empty-after-removal:independent-tree-and-extent-walk",
+      "passed": true
+    },
+    {
+      "name": "preserve-unknown-index-state",
+      "passed": true
+    },
+    {
+      "name": "unknown-state-check-not-committed",
+      "passed": true
+    },
+    {
+      "name": "reject-unparseable-inode",
+      "passed": true
+    },
+    {
+      "name": "old-checkpoint-after-rejected-commit:raw-superblock",
+      "passed": true
+    },
+    {
+      "name": "old-checkpoint-after-rejected-commit:data-count",
+      "passed": true,
+      "expected": 0,
+      "allocated": 0,
+      "freed": 0
+    },
+    {
+      "name": "old-checkpoint-after-rejected-commit:empty-index-current",
+      "passed": true
+    },
+    {
+      "name": "old-checkpoint-after-rejected-commit:independent-tree-and-extent-walk",
+      "passed": true
+    }
+  ],
+  "states": [
+    {
+      "block_size": 4096,
+      "paddr": 193,
+      "xid": 2,
+      "fs_alloc_count": 5,
+      "allocated": 5,
+      "freed": 0,
+      "doc_xid": 0,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "baseline-empty",
+      "image": "old-empty.raw",
+      "snapshot": null,
+      "superblock_sha256": "f656cc52471b08366bb64bc2198981e0c3dc388c62717db5d163a4d8fb041043"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 193,
+      "xid": 2,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 2,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "empty",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "54e6dd7d3ad888966abc55e9391b438c5f15b81a9c3a312fa95c33aa97ca4256"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 202,
+      "xid": 3,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 3,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "metadata-only",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "7bf2efda40c9ebe6d123ebfd5f8ea6c97404f213cae85e09e72d58da82cf0429"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 205,
+      "xid": 4,
+      "fs_alloc_count": 7,
+      "allocated": 2,
+      "freed": 0,
+      "doc_xid": 4,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "allocate-two",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "5e6cb0abafc80d923f1b6727dc9b5e6246a677938ff6e8e21994ee8f80892c81"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 201,
+      "xid": 5,
+      "fs_alloc_count": 7,
+      "allocated": 2,
+      "freed": 0,
+      "doc_xid": 5,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "hardlink-no-allocation",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "4437bfbdb44f66a345285e73f41d9633f62d621958680788c775f71b9932aa1f"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 208,
+      "xid": 6,
+      "fs_alloc_count": 10,
+      "allocated": 5,
+      "freed": 0,
+      "doc_xid": 6,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "allocate-three",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "2e47cf2c1948b14372bf817fb498194be1b1d7e09068a9a4395a71bcaf5fa4c5"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 202,
+      "xid": 7,
+      "fs_alloc_count": 12,
+      "allocated": 5,
+      "freed": 0,
+      "doc_xid": 7,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "snapshot-live",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "d1225f615b26ed94f5ccd02373f7498a4bbddfbb8b52c16f0fcb3187df3d29fd"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 191,
+      "xid": 7,
+      "fs_alloc_count": 10,
+      "allocated": 5,
+      "freed": 0,
+      "doc_xid": 7,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 0,
+      "snapmeta_nodes": 0,
+      "label": "snapshot-index",
+      "image": "transactions.raw",
+      "snapshot": "first",
+      "superblock_sha256": "1b02405d8f082d6d7c56d23a46de63ac681650e8a1edefd35a219975b01e5d1a"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 212,
+      "xid": 8,
+      "fs_alloc_count": 14,
+      "allocated": 6,
+      "freed": 0,
+      "doc_xid": 8,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "snapshot-retains-replaced-data",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "d9670cd910c17a2f150fa991477020bbc23ba0e97b41b4f487db4b284af0fe85"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 202,
+      "xid": 9,
+      "fs_alloc_count": 14,
+      "allocated": 6,
+      "freed": 0,
+      "doc_xid": 9,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "unlink-nonfinal-reference",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "bee01379bd6c24f2cac427670bd128aee8bb10e56e1639b114a29c243179cbad"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 213,
+      "xid": 10,
+      "fs_alloc_count": 13,
+      "allocated": 6,
+      "freed": 1,
+      "doc_xid": 10,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "free-live-last-reference",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "dd71a6e534705b8d05e527dff0af6bb0f565673644403ad5c0080ce48e2055b3"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 203,
+      "xid": 11,
+      "fs_alloc_count": 13,
+      "allocated": 6,
+      "freed": 1,
+      "doc_xid": 11,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "snapshot-retains-deleted-data",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "0663aa970795fc63f5cf042a802980de83c150654036781a7a716251fde72076"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 213,
+      "xid": 12,
+      "fs_alloc_count": 5,
+      "allocated": 6,
+      "freed": 6,
+      "doc_xid": 12,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "snapshot-last-reference-free",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "488400a90f53d417d849dd33f23a5aae4794510aaa41545a5df7dfce35f157e9"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 195,
+      "xid": 13,
+      "fs_alloc_count": 5,
+      "allocated": 6,
+      "freed": 6,
+      "doc_xid": 13,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "empty-again",
+      "image": "transactions.raw",
+      "snapshot": null,
+      "superblock_sha256": "df8e9a2ec9a3e87614038c70071eca358ff1480cc4b5ff16ad1816fb1ee08758"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 403,
+      "xid": 3,
+      "fs_alloc_count": 205,
+      "allocated": 182,
+      "freed": 0,
+      "doc_xid": 3,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 17,
+      "extref_nodes": 3,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "many-tree-nodes",
+      "image": "bulk.raw",
+      "snapshot": null,
+      "superblock_sha256": "1e0693529d7fd35d087f9866c9de4919ffa17e42b7929c98d53b74fa93a3c98e"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 420,
+      "xid": 4,
+      "fs_alloc_count": 5,
+      "allocated": 182,
+      "freed": 182,
+      "doc_xid": 4,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "bulk-released",
+      "image": "bulk.raw",
+      "snapshot": null,
+      "superblock_sha256": "23e10dc6dd00924ca0f05fda7225b475a612527183278f4e53ec91e0fe647a5c"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 191,
+      "xid": 3,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 0,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "existing-document-id",
+      "image": "document-ids.raw",
+      "snapshot": null,
+      "superblock_sha256": "cdba31db5cff476bd0c6199b0215cd4bcf800680a857274d160131b698c0d902"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 196,
+      "xid": 4,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 0,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "do-not-recertify-existing-document-id",
+      "image": "document-ids.raw",
+      "snapshot": null,
+      "superblock_sha256": "e975fb9033e1bf91a3edb3fc7e2998d06e0f779e0432de7ab8e0d585e91a8dcb"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 202,
+      "xid": 5,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 5,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "index-empty-after-removal",
+      "image": "document-ids.raw",
+      "snapshot": null,
+      "superblock_sha256": "81e412e1f190671f0ba9df7fa904bd2836a76e1bb1ead844292e6cca4208648f"
+    },
+    {
+      "block_size": 4096,
+      "paddr": 202,
+      "xid": 5,
+      "fs_alloc_count": 5,
+      "allocated": 0,
+      "freed": 0,
+      "doc_xid": 5,
+      "doc_flags": 0,
+      "doc_tree": 0,
+      "prev_doc_tree": 0,
+      "fs_nodes": 1,
+      "extref_nodes": 1,
+      "omap_nodes": 1,
+      "snapmeta_nodes": 1,
+      "label": "old-checkpoint-after-rejected-commit",
+      "image": "document-ids.raw",
+      "snapshot": null,
+      "superblock_sha256": "81e412e1f190671f0ba9df7fa904bd2836a76e1bb1ead844292e6cca4208648f"
+    }
+  ]
+}
