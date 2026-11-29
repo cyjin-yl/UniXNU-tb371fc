@@ -1,0 +1,10 @@
+{
+  "schema": "route-a-independent-review-failure-v1",
+  "status": "failed",
+  "driver_sha256": "0e22a9a19a37bf05c1076111be06a2e4859cfe66ca9c5b5c06e21e5df55671cb",
+  "error": "ValueError: actual UART output differs",
+  "stage": "Final UART line-ending comparison after eight original core/saved-state/code/syscall comparisons",
+  "cause": "Reviewer expected CRLF; the actual UART bytes contain CR CR LF on both owned lines. All userspace write buffers use LF.",
+  "guest_rerun": false,
+  "guest_or_evidence_changed": false
+}

@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "functions": 3,
+  "report": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/pan-public-gates.json",
+    "size": 8241,
+    "sha256": "007771d460b4ba1f9a67e405e59bff87b1755050231bfd93bbd5572bcd94f200"
+  }
+}

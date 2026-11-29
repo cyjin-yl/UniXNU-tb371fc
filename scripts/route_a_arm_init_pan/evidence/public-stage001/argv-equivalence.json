@@ -1,0 +1,20 @@
+{
+  "schema": "route-a-arm-init-portable-argv-gate-v1",
+  "passed": true,
+  "commands": [
+    {
+      "label": "baseline",
+      "argv_equal_except_output": true,
+      "cwd_equal": true
+    },
+    {
+      "label": "candidate",
+      "argv_equal_except_output": true,
+      "cwd_equal": true
+    }
+  ],
+  "compiler_executed": false,
+  "guest_executed": false,
+  "source_helper_sha256": "9909eea0f1484e38dd4001775958f6e951d34b2d266604df2cdcf7efc932f87e",
+  "stage_report_sha256": "8838caee310e95afba390ab6dffcf9bbf85ce76a4e0cbc9de2b6ab6b2a28376b"
+}

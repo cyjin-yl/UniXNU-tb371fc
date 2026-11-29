@@ -1,0 +1,272 @@
+{
+  "schema": "route-a-pan-initialization-root-review-v1",
+  "scope": "Independent source and actual preserved guest-state review; does not execute another guest or qualify a future candidate",
+  "sources": [
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm/arm_init.c",
+      "size": 26716,
+      "sha256": "2c6790f4b784fa58f7cd626912000fc823b1ec5885b15eea6bb58357485320d7",
+      "excerpts": [
+        {
+          "first": 342,
+          "last": 351,
+          "lines": [
+            "/*",
+            " *\t\tRoutine:\t\tarm_init",
+            " *\t\tFunction:\t\tRuns on the boot CPU, once, on entry from iBoot.",
+            " */",
+            "",
+            "__startup_func",
+            "void",
+            "arm_init(",
+            "\tboot_args       *args)",
+            "{"
+          ]
+        },
+        {
+          "first": 548,
+          "last": 552,
+          "lines": [
+            "\tPE_parse_boot_argn(\"immediate_NMI\", &force_immediate_debug_halt, sizeof(force_immediate_debug_halt));",
+            "",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\t__builtin_arm_wsr(\"pan\", 1);",
+            "#endif  /* __ARM_PAN_AVAILABLE__ */"
+          ]
+        },
+        {
+          "first": 695,
+          "last": 700,
+          "lines": [
+            "\t__stack_chk_guard = (unsigned long)early_random();",
+            "\t/* Zero a byte of the protector to guard",
+            "\t * against string vulnerabilities",
+            "\t */",
+            "\t__stack_chk_guard &= ~(0xFFULL << 8);",
+            "\tmachine_startup(args);"
+          ]
+        },
+        {
+          "first": 703,
+          "last": 716,
+          "lines": [
+            "/*",
+            " * Routine:        arm_init_cpu",
+            " * Function:",
+            " *    Runs on S2R resume (all CPUs) and SMP boot (non-boot CPUs only).",
+            " */",
+            "",
+            "void",
+            "arm_init_cpu(",
+            "\tcpu_data_t      *cpu_data_ptr,",
+            "\tuint64_t __unused hib_header_phys)",
+            "{",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\t__builtin_arm_wsr(\"pan\", 1);",
+            "#endif"
+          ]
+        },
+        {
+          "first": 847,
+          "last": 860,
+          "lines": [
+            "\tsecondary_cpu_main(NULL);",
+            "}",
+            "",
+            "/*",
+            " * Routine:\t\tarm_init_idle_cpu",
+            " * Function:\tResume from non-retention WFI.  Called from the reset vector.",
+            " */",
+            "void __attribute__((noreturn))",
+            "arm_init_idle_cpu(",
+            "\tcpu_data_t      *cpu_data_ptr)",
+            "{",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\t__builtin_arm_wsr(\"pan\", 1);",
+            "#endif"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/pcb.c",
+      "size": 49739,
+      "sha256": "c613043ca556468a25f51c6711efac6d98250efec64c49cc0839c4dc11d313be",
+      "excerpts": [
+        {
+          "first": 497,
+          "last": 509,
+          "lines": [
+            " */",
+            "thread_t",
+            "machine_switch_context(thread_t old,",
+            "    thread_continue_t continuation,",
+            "    thread_t new)",
+            "{",
+            "\tthread_t retval;",
+            "",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\tif (__improbable(__builtin_arm_rsr(\"pan\") == 0)) {",
+            "\t\tpanic(\"context switch with PAN disabled\");",
+            "\t}",
+            "#endif"
+          ]
+        },
+        {
+          "first": 1044,
+          "last": 1054,
+          "lines": [
+            "void",
+            "machine_stack_handoff(thread_t old,",
+            "    thread_t new)",
+            "{",
+            "\tvm_offset_t  stack;",
+            "",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\tif (__improbable(__builtin_arm_rsr(\"pan\") == 0)) {",
+            "\t\tpanic(\"stack handoff with PAN disabled\");",
+            "\t}",
+            "#endif"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/proc_reg.h",
+      "size": 151666,
+      "sha256": "5bdb14d2cc33dfa5d771f81794dea0a961801331be519904c02fdc6141f57ab5",
+      "excerpts": [
+        {
+          "first": 467,
+          "last": 468,
+          "lines": [
+            "#define PSR64_PAN_SHIFT  22",
+            "#define PSR64_PAN        (1 << PSR64_PAN_SHIFT)"
+          ]
+        },
+        {
+          "first": 555,
+          "last": 562,
+          "lines": [
+            "#define PSR64_USER32_DEFAULT    (PSR64_MODE_RW_32 | PSR64_MODE_EL0 | PSR64_MODE_SP0 | PSR64_SSBS_U32_DEFAULT)",
+            "#define PSR64_USER64_DEFAULT    (PSR64_MODE_RW_64 | PSR64_MODE_EL0 | PSR64_MODE_SP0 | PSR64_SSBS_U64_DEFAULT)",
+            "#define PSR64_KERNEL_STANDARD   (DAIF_STANDARD_DISABLE | PSR64_MODE_RW_64 | PSR64_MODE_EL1 | PSR64_MODE_SP0 | PSR64_SSBS_KRN_DEFAULT)",
+            "#if __ARM_PAN_AVAILABLE__",
+            "#define PSR64_KERNEL_DEFAULT    (PSR64_KERNEL_STANDARD | PSR64_PAN)",
+            "#else",
+            "#define PSR64_KERNEL_DEFAULT    PSR64_KERNEL_STANDARD",
+            "#endif"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/osfmk/arm64/copyio.c",
+      "size": 20530,
+      "sha256": "3be70427aebd03f130de44ca06db5adcbf16a9576fa43b9ccc47a50f29930456",
+      "excerpts": [
+        {
+          "first": 119,
+          "last": 137,
+          "lines": [
+            "",
+            "static inline void",
+            "user_access_enable(__unused user_access_direction_t user_access_direction, pmap_t __unused pmap)",
+            "{",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\tassert(__builtin_arm_rsr(\"pan\") != 0);",
+            "\t__builtin_arm_wsr(\"pan\", 0);",
+            "#endif  /* __ARM_PAN_AVAILABLE__ */",
+            "",
+            "}",
+            "",
+            "static inline void",
+            "user_access_disable(__unused user_access_direction_t user_access_direction, pmap_t __unused pmap)",
+            "{",
+            "#if __ARM_PAN_AVAILABLE__",
+            "\t__builtin_arm_wsr(\"pan\", 1);",
+            "#endif  /* __ARM_PAN_AVAILABLE__ */",
+            "",
+            "}"
+          ]
+        }
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039/progress.json",
+      "size": 365016,
+      "sha256": "494a0c0fc17050d12cbf9af20c8db4797cd339395fd39f1afea8b174dcd2d9ac"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot039/pan-bootstrap-assertion.json",
+      "size": 6068,
+      "sha256": "9c89b83dbe1e82de6dc7062fac3d62bd84cd42ae60ffc9e2a528e2d3d9f71814"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-uaccess-review-root-11e/native-uaccess001-functions.json",
+      "size": 21676,
+      "sha256": "93dc302561a0b3f7d5710b4482b0db822af5a986353a784f49dbc3b9e8f4e62d"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/report.json",
+      "size": 142078,
+      "sha256": "1aedf7c694ab5e460dfa149411deb843ea03e421fe31d39f2d900b9ee52863fb"
+    }
+  ],
+  "actual_boot039": {
+    "flavor": 21,
+    "count": 72,
+    "pc": "0xfffffff00aedbd70",
+    "cpsr": "0x60000204",
+    "pan": false,
+    "esr": "0xf200bffc",
+    "x8": "0xfffffff007ebfd64"
+  },
+  "conclusions": [
+    "Actual saved PAN is clear at the retained copyout entry assertion. x8 at the trap is the assertion descriptor, not the earlier MRS value. BRK does not make stale FAR a causal address.",
+    "arm_init sets PAN before machine_startup; arm_init_cpu sets PAN before restoring the current thread on secondary boot/S2R; arm_init_idle_cpu sets PAN before restoring the current thread on non-retention WFI resume.",
+    "The exact source already contains all three initializers. Enabling its recorded native PAN macro and isolated LLVM PAN feature reinstates these existing stores without editing the source.",
+    "copyio retains its entry assertion and opens PAN only around the normal low-level user copy, then restores PAN. The copyio-only native was insufficient for the observed bootstrap path.",
+    "pcb.c contains two additional diagnostic assertions for scheduler context switching and stack handoff; this increment does not rebuild that translation unit and does not claim whole-kernel PAN recompilation.",
+    "The ordinary production PAN-changing source paths found in arm/arm64/kern are copyio and arm_init; additional direct PAN writers are platform tests and pmap access tests or the separate SPTM initialization path.",
+    "No page-table access permission is relaxed, no global PAN disable is introduced, and actual future EL0 return/PID1/console evidence remains required."
+  ],
+  "compile_review": {
+    "status": "compiled-and-baseline-checked",
+    "baseline_object": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/baseline.o",
+      "size": 137736,
+      "sha256": "005710ec4cf797459a3b7e57dadfb4ab78d72843268c4b1c68cf28bebca911ba"
+    },
+    "original_object": {
+      "path": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/arm_init.o",
+      "size": 137736,
+      "sha256": "005710ec4cf797459a3b7e57dadfb4ab78d72843268c4b1c68cf28bebca911ba"
+    },
+    "replacement_object": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/arm-init-pan.o",
+      "size": 137768,
+      "sha256": "1c18ae98e1d8331eb954147a1b0e45eeb7396ebec40abff8d7e34468eede6bbd"
+    },
+    "input_count": 411,
+    "inputs_unchanged": true,
+    "commands": [
+      {
+        "label": "baseline",
+        "returncode": 0
+      },
+      {
+        "label": "candidate",
+        "returncode": 0
+      }
+    ],
+    "additional_target_feature_arguments": [
+      "-Xclang",
+      "-target-feature",
+      "-Xclang",
+      "+pan"
+    ]
+  }
+}

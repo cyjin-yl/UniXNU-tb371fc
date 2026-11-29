@@ -1,0 +1,327 @@
+{
+  "schema": "route-a-arm-init-native-pan-object-gates-v1",
+  "passed": true,
+  "baseline": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/baseline.o",
+    "size": 137736,
+    "sha256": "005710ec4cf797459a3b7e57dadfb4ab78d72843268c4b1c68cf28bebca911ba"
+  },
+  "candidate": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-arm-init-pan-linux-11e/compile001/arm-init-pan.o",
+    "size": 137768,
+    "sha256": "1c18ae98e1d8331eb954147a1b0e45eeb7396ebec40abff8d7e34468eede6bbd"
+  },
+  "baseline_native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-uaccess001/kernel.fileset-input.macho",
+    "size": 22861064,
+    "sha256": "229d645c81252c03f49756e23c86f8aeb604bcff87d609920b57075c67beb09f"
+  },
+  "ordinary_arm64_abi": true,
+  "undefined_imports_equal": true,
+  "functions": [
+    {
+      "function": "_arm_init",
+      "passed": true,
+      "baseline_pan_writes": 0,
+      "candidate_pan_writes": 1,
+      "pan_one": "0x1238",
+      "candidate_size": 2992,
+      "candidate_function_sha256": "bd89da28a5e7d09e5effceff5531f92e857187c6632d673221564cd98bf092d8",
+      "calls_after_pan": [
+        {
+          "symbol": "_SecureDTLookupEntry",
+          "address": "0x1240"
+        },
+        {
+          "symbol": "_SecureDTGetProperty",
+          "address": "0x1260"
+        },
+        {
+          "symbol": "_SecureDTGetProperty",
+          "address": "0x1280"
+        },
+        {
+          "symbol": "_arm_vm_init",
+          "address": "0x12c4"
+        },
+        {
+          "symbol": "_patch_low_glo",
+          "address": "0x12d8"
+        },
+        {
+          "symbol": "_PE_consistent_debug_inherit",
+          "address": "0x12dc"
+        },
+        {
+          "symbol": "_serial_init",
+          "address": "0x12e0"
+        },
+        {
+          "symbol": "_kernel_startup_initialize_upto",
+          "address": "0x12ec"
+        },
+        {
+          "symbol": "_kprintf",
+          "address": "0x12f8"
+        },
+        {
+          "symbol": "_PE_parse_boot_argn",
+          "address": "0x1318"
+        },
+        {
+          "symbol": "_kprintf",
+          "address": "0x1330"
+        },
+        {
+          "symbol": "_PE_parse_boot_argn",
+          "address": "0x1380"
+        },
+        {
+          "symbol": "_kprintf",
+          "address": "0x13a4"
+        },
+        {
+          "symbol": "_kprintf",
+          "address": "0x13c8"
+        },
+        {
+          "symbol": "_serial_set_on_demand",
+          "address": "0x13d8"
+        },
+        {
+          "symbol": "_kern_feature_override",
+          "address": "0x13e0"
+        },
+        {
+          "symbol": "_switch_to_serial_console",
+          "address": "0x1408"
+        },
+        {
+          "symbol": "_PE_create_console",
+          "address": "0x1418"
+        },
+        {
+          "symbol": "_PE_init_printf",
+          "address": "0x1420"
+        },
+        {
+          "symbol": "_cpu_machine_idle_init",
+          "address": "0x1428"
+        },
+        {
+          "symbol": "_PE_init_platform",
+          "address": "0x143c"
+        },
+        {
+          "symbol": "_pe_arm_debug_init_early",
+          "address": "0x1444"
+        },
+        {
+          "symbol": "_ml_map_cpu_pio",
+          "address": "0x1458"
+        },
+        {
+          "symbol": "_cpu_timebase_init",
+          "address": "0x1460"
+        },
+        {
+          "symbol": "_kptimer_curcpu_up",
+          "address": "0x1464"
+        },
+        {
+          "symbol": "_PE_init_cpu",
+          "address": "0x1468"
+        },
+        {
+          "symbol": "_apt_msg_init",
+          "address": "0x146c"
+        },
+        {
+          "symbol": "_apt_msg_init_cpu",
+          "address": "0x1470"
+        },
+        {
+          "symbol": "_fiq_context_init",
+          "address": "0x1478"
+        },
+        {
+          "symbol": "_early_random",
+          "address": "0x147c"
+        },
+        {
+          "symbol": "_machine_startup",
+          "address": "0x1498"
+        },
+        {
+          "symbol": "_panic",
+          "address": "0x1530"
+        },
+        {
+          "symbol": "_panic",
+          "address": "0x154c"
+        },
+        {
+          "symbol": "___stack_chk_fail",
+          "address": "0x1550"
+        },
+        {
+          "symbol": "_ml_get_max_cpu_number",
+          "address": "0x155c"
+        }
+      ]
+    },
+    {
+      "function": "_arm_init_cpu",
+      "passed": true,
+      "baseline_pan_writes": 0,
+      "candidate_pan_writes": 1,
+      "pan_one": "0x15f4",
+      "candidate_size": 360,
+      "candidate_function_sha256": "6030ccbac95931de743ad68529af7122ac4290e752c0190acfce08e9cccf03ef",
+      "calls_after_pan": [
+        {
+          "symbol": "_configure_timer_apple_regs",
+          "address": "0x15f8"
+        },
+        {
+          "symbol": "_configure_misc_apple_regs",
+          "address": "0x1600"
+        },
+        {
+          "symbol": "_machine_set_current_thread",
+          "address": "0x161c"
+        },
+        {
+          "symbol": "_wfe_timeout_init",
+          "address": "0x1620"
+        },
+        {
+          "symbol": "_pmap_clear_user_ttb",
+          "address": "0x1624"
+        },
+        {
+          "symbol": "_cpu_machine_idle_init",
+          "address": "0x1638"
+        },
+        {
+          "symbol": "_cpu_init",
+          "address": "0x163c"
+        },
+        {
+          "symbol": "_cpu_timebase_init",
+          "address": "0x1644"
+        },
+        {
+          "symbol": "_kptimer_curcpu_up",
+          "address": "0x1648"
+        },
+        {
+          "symbol": "_ml_is_quiescing",
+          "address": "0x165c"
+        },
+        {
+          "symbol": "_serial_init",
+          "address": "0x1664"
+        },
+        {
+          "symbol": "_PE_init_platform",
+          "address": "0x1670"
+        },
+        {
+          "symbol": "_commpage_update_timebase",
+          "address": "0x1674"
+        },
+        {
+          "symbol": "_PE_init_cpu",
+          "address": "0x1678"
+        },
+        {
+          "symbol": "_apt_msg_init_cpu",
+          "address": "0x167c"
+        },
+        {
+          "symbol": "_fiq_context_init",
+          "address": "0x1684"
+        },
+        {
+          "symbol": "_timer_resync_deadlines",
+          "address": "0x1690"
+        },
+        {
+          "symbol": "_processor_should_kprintf",
+          "address": "0x16a8"
+        },
+        {
+          "symbol": "_PE_arm_debug_enable_trace",
+          "address": "0x16b0"
+        },
+        {
+          "symbol": "_kprintf",
+          "address": "0x16c8"
+        },
+        {
+          "symbol": "_ml_is_quiescing",
+          "address": "0x16d4"
+        },
+        {
+          "symbol": "_kdebug_wake",
+          "address": "0x16ec"
+        },
+        {
+          "symbol": "_bootprofile_wake_from_sleep",
+          "address": "0x16fc"
+        },
+        {
+          "symbol": "_secondary_cpu_main",
+          "address": "0x1714"
+        },
+        {
+          "symbol": "_mach_absolute_time",
+          "address": "0x171c"
+        },
+        {
+          "symbol": "_kernel_debug",
+          "address": "0x173c"
+        }
+      ]
+    },
+    {
+      "function": "_arm_init_idle_cpu",
+      "passed": true,
+      "baseline_pan_writes": 0,
+      "candidate_pan_writes": 1,
+      "pan_one": "0x1754",
+      "candidate_size": 80,
+      "candidate_function_sha256": "fba3dfafe63742b91bb0271036f9ca7981b2fd174c3966a61eacdfca80432853",
+      "calls_after_pan": [
+        {
+          "symbol": "_machine_set_current_thread",
+          "address": "0x175c"
+        },
+        {
+          "symbol": "_wfe_timeout_init",
+          "address": "0x1760"
+        },
+        {
+          "symbol": "_pmap_clear_user_ttb",
+          "address": "0x1764"
+        },
+        {
+          "symbol": "_arm_debug_set",
+          "address": "0x1780"
+        },
+        {
+          "symbol": "_fiq_context_init",
+          "address": "0x1788"
+        },
+        {
+          "symbol": "_cpu_idle_exit",
+          "address": "0x1790"
+        }
+      ]
+    }
+  ],
+  "guest_executed": false,
+  "kernel_linked": false,
+  "scope": "three actual PAN=1 writes in the unchanged initialization implementation; runtime remains separate"
+}

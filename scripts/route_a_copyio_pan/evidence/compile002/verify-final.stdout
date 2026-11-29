@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "functions": 8,
+  "report": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/compile002/pan-object-gates.json",
+    "size": 6133,
+    "sha256": "fc2c7347afcbfa7c68363103540203329e9c5edcec6e427236d217a0a5cd989d"
+  }
+}

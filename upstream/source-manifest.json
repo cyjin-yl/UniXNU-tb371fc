@@ -1861,6 +1861,432 @@
       "component": "route-a-qemu-platform-20261129",
       "bytes": 2598,
       "sha256": "46b93102e0af298b1160147ef7697532f43ba23cbb587b1f3a39d882855beb33"
+    },
+    {
+      "path": "docs/ROUTE_A_QEMU_USERSPACE.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 12355,
+      "sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace-20261129.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 281383,
+      "sha256": "12245cf8cac827aa5f9202c3796b8cc30671d3944d056dbafd1be661144bf632"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 806,
+      "sha256": "61213db9290626cff70963f8b996440e17375b9aa6dac5c05bffba0dba42fe05"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-bootstrap-assertion.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6068,
+      "sha256": "9c89b83dbe1e82de6dc7062fac3d62bd84cd42ae60ffc9e2a528e2d3d9f71814"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-initialization-contract01.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10164,
+      "sha256": "275fa945840d15f40db4ecb044a5315d5b3f3c14e634adc46ecc812897871452"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-preflight.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 16611,
+      "sha256": "a13541063474a13c615667752be1a0fd4f800c5929c38fa7513c95f74e479982"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-first-review-failure.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 525,
+      "sha256": "0d1b89180939d8dc45a142a16ebb3bdb6772fb75ce64eb7fe0e1d96979f4bc5e"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 802,
+      "sha256": "deebd877192f28f662840b0c40f15b8bfa05d9cc3e4c25157116b366b57a6e47"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-owned-userspace-review.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5342,
+      "sha256": "a585f903f99a3d541a671d16e172955a7e7509e0dcee8b5013baa6b78bb58aa8"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-preflight.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6509,
+      "sha256": "459d0ce817ab94cac07cca6a6394b43a788effae3ae1e18de0f5b2feec5215f6"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/complete-phase-command-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1854,
+      "sha256": "927d30da137b0a9e9b01a3844c894005c47fb1993ce93e2bd2eb418614896623"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/copyio-phase-command-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1652,
+      "sha256": "a6b0e2de9e8d550064d69d624e5b2774221321aabff9ab5aa3b90124f63e9623"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/link-native-pan001.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 7058,
+      "sha256": "24c879523f0b2f9663cb9a786aed5abea4e212323f137880ec306892573d7c6e"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/link-native-uaccess001.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6431,
+      "sha256": "9a7625d6c3aa1336d5a0672453b1c3044575566c42e06a047980fd9ea2aa31a5"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/native-pan001-functions.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 162971,
+      "sha256": "ac24c1410fd38e341c9b198f5f4417705393ba989c35e6eda907bce241e323e8"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/native-uaccess001-functions.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 21676,
+      "sha256": "93dc302561a0b3f7d5710b4482b0db822af5a986353a784f49dbc3b9e8f4e62d"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/progress-probe008.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 34588,
+      "sha256": "210133052442533cec0b7e805cd6306127df2902c2dbc241125b83aef8a16506"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/public-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3909,
+      "sha256": "78acae443465cde0d5f2d42f62cd9d6885c877814855a16b2be4c1aa39d84591"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/review_boot040.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9883,
+      "sha256": "0e22a9a19a37bf05c1076111be06a2e4859cfe66ca9c5b5c06e21e5df55671cb"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/review_boot040_v2.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10077,
+      "sha256": "71dadc6364b535bc5c3c239a0770d20064c48b70b96d790fb86fa65a571f08a1"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run-boot039.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2727,
+      "sha256": "eb268104039b465f261d7e80085c362b8237031c216aecc2f6e1350536c508eb"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run-boot040.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2727,
+      "sha256": "367df692999419bb7843f38e1d511210ec3a5ef89d608b3db57d3bb6bed4e184"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run027.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3966,
+      "sha256": "ba6ae5db52f63ac4dffdfa1a6526c1849f4266add1494d8542b9e3413c430f47"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run028.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3962,
+      "sha256": "112f082426fa9c1069e072a7d8af9049a0142fb8615453975d1f6849c4d2b1f9"
+    },
+    {
+      "path": "scripts/build_route_a_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 11966,
+      "sha256": "9909eea0f1484e38dd4001775958f6e951d34b2d266604df2cdcf7efc932f87e"
+    },
+    {
+      "path": "scripts/build_route_a_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 12010,
+      "sha256": "c2504afce37508492a1b3aaa7fbc88b6b99ff6dc9c01f75f716e602516483427"
+    },
+    {
+      "path": "scripts/build_route_a_uaccess.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 13158,
+      "sha256": "48a3b2c4546604a8e900c04843c0908728841455dabf3149295287264f80782d"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/README.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 4631,
+      "sha256": "e501c8c4ec2c54a526afcb2a321388290a51fc413f802c675331b952e57d0360"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 177182,
+      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 177182,
+      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-disassembly.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 313186,
+      "sha256": "8d21dba02e25718ff7b08e7c71be045f172a19b0d1dde4ba68c4d28f4a467974"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-machine-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1390,
+      "sha256": "1f074d580560910ddd24cbf602120aea4fe0e6a7f9907aee2a49ad796c54edc0"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-public-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 8241,
+      "sha256": "007771d460b4ba1f9a67e405e59bff87b1755050231bfd93bbd5572bcd94f200"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 142078,
+      "sha256": "1aedf7c694ab5e460dfa149411deb843ea03e421fe31d39f2d900b9ee52863fb"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 275,
+      "sha256": "d4a805bc70b159415de6421abf47adf7a541e777a4fe40dfb2d11a8a59103b82"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/coordination.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 311,
+      "sha256": "af83581aecb5d391e49882bcf69ce4adcc914d08ce730d9668ded02af1800560"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/manifest.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2121,
+      "sha256": "77925225d4a58d0d027a225f1732ca20a3628c4ee931463cab3546f2d7c9c83f"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/argv-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 548,
+      "sha256": "ef7ecea8894c7cb061e7c3be95bf1547654132ad113167b7530876838999b8ad"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 122471,
+      "sha256": "8838caee310e95afba390ab6dffcf9bbf85ce76a4e0cbc9de2b6ab6b2a28376b"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/source/compile_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 11282,
+      "sha256": "c51d5bedb884e31a1830f6715b73d16e47a425b53d272a0e44426550d49e1a44"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1875,
+      "sha256": "09d623db8e2111a5c0902c2ae98ae85c20b8dbf0641c259dd98c25fd2fd24b8d"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/verify_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5843,
+      "sha256": "5adf967a4c3dd00fda18610f9694c0e5fd5dbc7d7c52a5beb892801e268a54af"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/README.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6723,
+      "sha256": "81effe04c2482b177105ffc3e4882204f5bddc8466bf2759c8f83e769758a212"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 190814,
+      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 192380,
+      "sha256": "71893a66146f3d651a2879dcf64b0066be5f9308015a2e2d194fe5a899b5d344"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 141715,
+      "sha256": "fb5ba5063fba6805cc9b13ca41ff434a3312a101ada5a8e4a914f0112400e1cb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 190814,
+      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-machine-disassembly.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 193047,
+      "sha256": "43efb41f897247d5229c12edb17e354c54508e18b9ac982a4f74216f3676ac5d"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-object-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6133,
+      "sha256": "fc2c7347afcbfa7c68363103540203329e9c5edcec6e427236d217a0a5cd989d"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 107333,
+      "sha256": "4d0b7a8e46e8ef60b35ffcf753efdd06073516221ab6345725ff18f0675af79a"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 273,
+      "sha256": "f57c2e5d52a64c2a0a6b758d41fa413e913de628bd90703059ba4fae2b22731f"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 618,
+      "sha256": "a4305c5d6df5ab1be7782a13b5bc1dbf2ca325c743ad1cdf23f1f4fb5a4fbaa4"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify_copyio_pan_initial.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 7352,
+      "sha256": "785c5f825c462b2a03c33df29a347b82bfb22e5a79eeb1519cf58edba8944550"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/coordination.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 441,
+      "sha256": "824fac86df4b76a73ec3da3ff5605f2dcd2da21089a0d69d9f3d994a99466992"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/manifest.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3193,
+      "sha256": "80386b4f6edda895f4f0a7be7eb06fd3beae914644cc810d336348bc9ab1760b"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/argv-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 546,
+      "sha256": "f1cbe8aa1c2db18642fccb8bca9f301781fcb8bc9813e72e732567577a16553c"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 119986,
+      "sha256": "d1c91dce6a81e89b9c5af21bc2296c9ef4b2339f54bfe302ce66a1c49eb20d1e"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10954,
+      "sha256": "2965096174529cfd0656bc30da7f0c09eee48cfcd6cda9dddb8bdb1d8b6daef2"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan_feature.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5283,
+      "sha256": "3e50a0ff764a10f0ba4d9e0f28d39841785f7904b63d10a69632065b11fa4fda"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/verify_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9028,
+      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1869,
+      "sha256": "80281f3626cfb2a6359d6aa1351c31627103be175b55527d3b3ade1169eef6f4"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/verify_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9028,
+      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
+    },
+    {
+      "path": "tests/test_route_a_uaccess_recipe.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2318,
+      "sha256": "8ae4c7d6427a451747d73358675de64b69ff4953cd0896fa1da23d595aefdbc8"
     }
   ]
 }

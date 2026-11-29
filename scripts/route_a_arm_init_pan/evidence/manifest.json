@@ -1,0 +1,72 @@
+[
+  {
+    "path": "source/compile_arm_init_pan.py",
+    "size": 11282,
+    "sha256": "c51d5bedb884e31a1830f6715b73d16e47a425b53d272a0e44426550d49e1a44"
+  },
+  {
+    "path": "coordination.json",
+    "size": 311,
+    "sha256": "af83581aecb5d391e49882bcf69ce4adcc914d08ce730d9668ded02af1800560"
+  },
+  {
+    "path": "compile001/report.json",
+    "size": 142078,
+    "sha256": "1aedf7c694ab5e460dfa149411deb843ea03e421fe31d39f2d900b9ee52863fb"
+  },
+  {
+    "path": "compile001/baseline.stdout",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "compile001/baseline.stderr",
+    "size": 177182,
+    "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+  },
+  {
+    "path": "compile001/candidate.stdout",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "compile001/candidate.stderr",
+    "size": 177182,
+    "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+  },
+  {
+    "path": "compile001/pan-disassembly.json",
+    "size": 313186,
+    "sha256": "8d21dba02e25718ff7b08e7c71be045f172a19b0d1dde4ba68c4d28f4a467974"
+  },
+  {
+    "path": "compile001/pan-machine-gates.json",
+    "size": 1390,
+    "sha256": "1f074d580560910ddd24cbf602120aea4fe0e6a7f9907aee2a49ad796c54edc0"
+  },
+  {
+    "path": "compile001/pan-public-gates.json",
+    "size": 8241,
+    "sha256": "007771d460b4ba1f9a67e405e59bff87b1755050231bfd93bbd5572bcd94f200"
+  },
+  {
+    "path": "compile001/verify.stdout",
+    "size": 275,
+    "sha256": "d4a805bc70b159415de6421abf47adf7a541e777a4fe40dfb2d11a8a59103b82"
+  },
+  {
+    "path": "compile001/verify.stderr",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "public-stage001/report.json",
+    "size": 122471,
+    "sha256": "8838caee310e95afba390ab6dffcf9bbf85ce76a4e0cbc9de2b6ab6b2a28376b"
+  },
+  {
+    "path": "public-stage001/argv-equivalence.json",
+    "size": 548,
+    "sha256": "ef7ecea8894c7cb061e7c3be95bf1547654132ad113167b7530876838999b8ad"
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "status": "stage-equivalent-to-actual-link",
+  "phase": "copyio-only-prerequisite",
+  "argv": [
+    "/usr/bin/python3",
+    "-B",
+    "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/build_route_a_uaccess.py",
+    "--copyio-report",
+    "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/compile002/report.json",
+    "--copyio-report-sha256",
+    "4d0b7a8e46e8ef60b35ffcf753efdd06073516221ab6345725ff18f0675af79a",
+    "--baseline-native",
+    "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-platform001/kernel.fileset-input.macho",
+    "--filelist",
+    "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-platform001/native.filelist",
+    "--link-recipe",
+    "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-platform001/link.json",
+    "--link-environment",
+    "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/native-stack002/commands.json",
+    "--output",
+    "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/uaccess-stage003",
+    "--stage-only",
+    "--copyio-only"
+  ],
+  "compiler_executed": false,
+  "linker_executed": false,
+  "command_equivalent_after_owned_output_paths": true,
+  "filelist_identical": true,
+  "replacement_count": 1,
+  "source_sha256": "48a3b2c4546604a8e900c04843c0908728841455dabf3149295287264f80782d",
+  "actual_native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-uaccess001/kernel.fileset-input.macho",
+    "size": 22861064,
+    "sha256": "229d645c81252c03f49756e23c86f8aeb604bcff87d609920b57075c67beb09f"
+  }
+}

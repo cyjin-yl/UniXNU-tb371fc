@@ -1,0 +1,186 @@
+{
+  "schema": "route-a-copyio-native-pan-object-gates-v1",
+  "passed": true,
+  "baseline": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/compile001/baseline.o",
+    "size": 105816,
+    "sha256": "c8dcc0ecab436cdb322d2d8ee6ac55bbe6692c8d9e8ca65e9214d6c871ff7315"
+  },
+  "candidate": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-copyio-pan-linux-11e/compile002/copyio-pan.o",
+    "size": 110336,
+    "sha256": "1d00d8d20dd406ca4a39d048f09642b502944e03c96a34e9b47d28a0edafb177"
+  },
+  "ordinary_arm64_abi": true,
+  "original_undefined_imports_retained": true,
+  "added_imports": [
+    "_mach_assert_jump_key"
+  ],
+  "added_assertion_key_definition": {
+    "symbol": "_mach_assert_jump_key",
+    "section": 9,
+    "address": "0xfffffff0071a2228"
+  },
+  "original_native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-platform001/kernel.fileset-input.macho",
+    "size": 22860872,
+    "sha256": "8f13f53c5840d92bbdca7099a35ee434ccdb15e5694af553649e6c0677f8b81d"
+  },
+  "functions": [
+    {
+      "function": "_copyin",
+      "callee": "__bcopyin",
+      "passed": true,
+      "baseline_size": 316,
+      "candidate_size": 336,
+      "candidate_function_sha256": "fbad6f8e35787549d80b9fa528f78edf9c3198ae21491df76cddf96ef3c2a83c",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x184",
+        "nonzero_branch": "0x188",
+        "nonzero_target": "0x104",
+        "failure_brk": "0x194"
+      },
+      "pan_zero": "0x110",
+      "call": "0x114",
+      "pan_one": "0x118",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyout",
+      "callee": "__bcopyout",
+      "passed": true,
+      "baseline_size": 316,
+      "candidate_size": 336,
+      "candidate_function_sha256": "e2c0144b3a9517ce71bf3e73769d7d35d6ea45272ff41932cbcd47d2e6678550",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x980",
+        "nonzero_branch": "0x984",
+        "nonzero_target": "0x900",
+        "failure_brk": "0x990"
+      },
+      "pan_zero": "0x908",
+      "call": "0x90c",
+      "pan_one": "0x910",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyinstr",
+      "callee": "__bcopyinstr",
+      "passed": true,
+      "baseline_size": 304,
+      "candidate_size": 340,
+      "candidate_function_sha256": "68fd3dae9cf326b35280f2b38acc7c9983090fad5cc7f75d17ef4577579b9e75",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x830",
+        "nonzero_branch": "0x834",
+        "nonzero_target": "0x7b8",
+        "failure_brk": "0x840"
+      },
+      "pan_zero": "0x7c4",
+      "call": "0x7c8",
+      "pan_one": "0x7cc",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyin_atomic32",
+      "callee": "__copyin_atomic32",
+      "passed": true,
+      "baseline_size": 252,
+      "candidate_size": 276,
+      "candidate_function_sha256": "20b0ec86dd008b17663432564460510287e8c545f4ac9e703eade0343bb695ab",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x298",
+        "nonzero_branch": "0x29c",
+        "nonzero_target": "0x24c",
+        "failure_brk": "0x2a8"
+      },
+      "pan_zero": "0x250",
+      "call": "0x254",
+      "pan_one": "0x258",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyin_atomic64",
+      "callee": "__copyin_atomic64",
+      "passed": true,
+      "baseline_size": 252,
+      "candidate_size": 276,
+      "candidate_function_sha256": "ad1d32e5d3081fd603505b905855046ec19f0d1adb2edc00a745707bcc8c7dbe",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x4bc",
+        "nonzero_branch": "0x4c0",
+        "nonzero_target": "0x470",
+        "failure_brk": "0x4cc"
+      },
+      "pan_zero": "0x474",
+      "call": "0x478",
+      "pan_one": "0x47c",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyout_atomic32",
+      "callee": "__copyout_atomic32",
+      "passed": true,
+      "baseline_size": 248,
+      "candidate_size": 272,
+      "candidate_function_sha256": "8994bc4d34e2f1a4ed57fbc8d617fcd78d19e22015bd548e9f09201f5bd5c194",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x5cc",
+        "nonzero_branch": "0x5d0",
+        "nonzero_target": "0x584",
+        "failure_brk": "0x5dc"
+      },
+      "pan_zero": "0x588",
+      "call": "0x58c",
+      "pan_one": "0x590",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyout_atomic64",
+      "callee": "__copyout_atomic64",
+      "passed": true,
+      "baseline_size": 248,
+      "candidate_size": 272,
+      "candidate_function_sha256": "76eb1f6bcdcbd3499211d4f73a63696eed152ba1c87a2f820e834f2c88f29e80",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x6dc",
+        "nonzero_branch": "0x6e0",
+        "nonzero_target": "0x694",
+        "failure_brk": "0x6ec"
+      },
+      "pan_zero": "0x698",
+      "call": "0x69c",
+      "pan_one": "0x6a0",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    },
+    {
+      "function": "_copyin_atomic32_wait_if_equals",
+      "callee": "__copyin_atomic32_wait_if_equals",
+      "passed": true,
+      "baseline_size": 248,
+      "candidate_size": 272,
+      "candidate_function_sha256": "2490dfe72a9fd7b915dfc985f7b25d4c77efda3cef8edbe02e26badfe23257f6",
+      "baseline_pan_operations": 0,
+      "entry_assert": {
+        "read": "0x3a8",
+        "nonzero_branch": "0x3ac",
+        "nonzero_target": "0x360",
+        "failure_brk": "0x3b8"
+      },
+      "pan_zero": "0x364",
+      "call": "0x368",
+      "pan_one": "0x36c",
+      "normal_and_errno_returns_restore_pan_before_result_handling": true
+    }
+  ],
+  "guest_executed": false,
+  "kernel_linked": false,
+  "scope": "real object instructions and branch relocations; no runtime success claim"
+}

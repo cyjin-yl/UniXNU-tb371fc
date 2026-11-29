@@ -1,0 +1,573 @@
+{
+  "scope": "Independent read-only inspection of the actual completed native link, not an object-only or guest-result claim",
+  "native": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/native-uaccess001/kernel.fileset-input.macho",
+    "size": 22861064,
+    "sha256": "229d645c81252c03f49756e23c86f8aeb604bcff87d609920b57075c67beb09f"
+  },
+  "functions": [
+    {
+      "symbol": "_copyin",
+      "start": "0xfffffff007513428",
+      "end": "0xfffffff007513578",
+      "bytes": 336,
+      "sha256": "92507cb04f36594fa978821c18c3539c19d4162fb073dc058e16b103d984a3dc",
+      "selected": [
+        {
+          "pc": "0xfffffff00751344c",
+          "word": "0x94004cf6",
+          "instruction": "bl #0xfffffff007526824",
+          "target_names": [
+            "_current_act",
+            "_current_thread"
+          ]
+        },
+        {
+          "pc": "0xfffffff0075134ac",
+          "word": "0x94000252",
+          "instruction": "bl #0xfffffff007513df4",
+          "target_names": [
+            "_copy_validate_kernel_addr"
+          ]
+        },
+        {
+          "pc": "0xfffffff0075134dc",
+          "word": "0x14000022",
+          "instruction": "b #0xfffffff007513564",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff0075134e0",
+          "word": "0xd538427f",
+          "instruction": "mrs xzr, pan"
+        },
+        {
+          "pc": "0xfffffff0075134f0",
+          "word": "0xd500409f",
+          "instruction": "msr pan, #0"
+        },
+        {
+          "pc": "0xfffffff0075134f4",
+          "word": "0x94005885",
+          "instruction": "bl #0xfffffff007529708",
+          "target_names": [
+            "__bcopyin"
+          ]
+        },
+        {
+          "pc": "0xfffffff0075134f8",
+          "word": "0xd500419f",
+          "instruction": "msr pan, #1"
+        },
+        {
+          "pc": "0xfffffff0075134fc",
+          "word": "0x14000007",
+          "instruction": "b #0xfffffff007513518",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513510",
+          "word": "0x94194c98",
+          "instruction": "bl #0xfffffff007b66770",
+          "target_names": [
+            "_memcpy",
+            "_memmove"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513534",
+          "word": "0x17fffff9",
+          "instruction": "b #0xfffffff007513518",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff00751353c",
+          "word": "0x17fffff7",
+          "instruction": "b #0xfffffff007513518",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513540",
+          "word": "0x14000001",
+          "instruction": "b #0xfffffff007513544",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513560",
+          "word": "0x9418fb48",
+          "instruction": "bl #0xfffffff007b52280",
+          "target_names": [
+            "_panic"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513564",
+          "word": "0xd5384268",
+          "instruction": "mrs x8, pan"
+        },
+        {
+          "pc": "0xfffffff007513574",
+          "word": "0xd437ff80",
+          "instruction": "brk #0xbffc"
+        }
+      ],
+      "instructions": [
+        "0xfffffff007513428: sub sp, sp, #0x60",
+        "0xfffffff00751342c: stp x24, x23, [sp, #0x20]",
+        "0xfffffff007513430: stp x22, x21, [sp, #0x30]",
+        "0xfffffff007513434: stp x20, x19, [sp, #0x40]",
+        "0xfffffff007513438: stp x29, x30, [sp, #0x50]",
+        "0xfffffff00751343c: add x29, sp, #0x50",
+        "0xfffffff007513440: mov x20, x2",
+        "0xfffffff007513444: mov x21, x1",
+        "0xfffffff007513448: mov x19, x0",
+        "0xfffffff00751344c: bl #0xfffffff007526824",
+        "0xfffffff007513450: cbz x20, #0xfffffff007513514",
+        "0xfffffff007513454: mov w8, #0x4000000",
+        "0xfffffff007513458: cmp x20, x8",
+        "0xfffffff00751345c: b.hi #0xfffffff007513538",
+        "0xfffffff007513460: ldr x22, [x0, #0x4f0]",
+        "0xfffffff007513464: ldr x8, [x22, #0x28]",
+        "0xfffffff007513468: cmp x19, x8",
+        "0xfffffff00751346c: b.lo #0xfffffff007513530",
+        "0xfffffff007513470: adds x8, x19, x20",
+        "0xfffffff007513474: b.hs #0xfffffff007513530",
+        "0xfffffff007513478: ldr x9, [x22, #0x30]",
+        "0xfffffff00751347c: cmp x8, x9",
+        "0xfffffff007513480: b.hi #0xfffffff007513530",
+        "0xfffffff007513484: adrp x8, #0xfffffff0071b5000",
+        "0xfffffff007513488: lsr x9, x19, #0x38",
+        "0xfffffff00751348c: add x8, x8, #0x298",
+        "0xfffffff007513490: ldr x23, [x8]",
+        "0xfffffff007513494: cbz x9, #0xfffffff0075134a4",
+        "0xfffffff007513498: ldr x8, [x22, #0x58]",
+        "0xfffffff00751349c: cmp x8, x23",
+        "0xfffffff0075134a0: b.ne #0xfffffff007513538",
+        "0xfffffff0075134a4: mov x0, x21",
+        "0xfffffff0075134a8: mov x1, x20",
+        "0xfffffff0075134ac: bl #0xfffffff007513df4",
+        "0xfffffff0075134b0: ldr x9, [x22, #0x58]",
+        "0xfffffff0075134b4: orr x8, x19, #0x80000000000000",
+        "0xfffffff0075134b8: and x10, x19, #0xff7fffffffffffff",
+        "0xfffffff0075134bc: cmp x9, x23",
+        "0xfffffff0075134c0: csel x1, x8, x10, eq",
+        "0xfffffff0075134c4: csdb ",
+        "0xfffffff0075134c8: mov x8, x1",
+        "0xfffffff0075134cc: cmp x9, x23",
+        "0xfffffff0075134d0: b.eq #0xfffffff007513500",
+        "0xfffffff0075134d4: cmp x8, x19",
+        "0xfffffff0075134d8: b.ne #0xfffffff007513540",
+        "0xfffffff0075134dc: b #0xfffffff007513564",
+        "0xfffffff0075134e0: mrs xzr, pan",
+        "0xfffffff0075134e4: mov x0, x1",
+        "0xfffffff0075134e8: mov x1, x21",
+        "0xfffffff0075134ec: mov x2, x20",
+        "0xfffffff0075134f0: msr pan, #0",
+        "0xfffffff0075134f4: bl #0xfffffff007529708",
+        "0xfffffff0075134f8: msr pan, #1",
+        "0xfffffff0075134fc: b #0xfffffff007513518",
+        "0xfffffff007513500: cmp x8, x19",
+        "0xfffffff007513504: b.ne #0xfffffff007513544",
+        "0xfffffff007513508: mov x0, x21",
+        "0xfffffff00751350c: mov x2, x20",
+        "0xfffffff007513510: bl #0xfffffff007b66770",
+        "0xfffffff007513514: mov w0, wzr",
+        "0xfffffff007513518: ldp x29, x30, [sp, #0x50]",
+        "0xfffffff00751351c: ldp x20, x19, [sp, #0x40]",
+        "0xfffffff007513520: ldp x22, x21, [sp, #0x30]",
+        "0xfffffff007513524: ldp x24, x23, [sp, #0x20]",
+        "0xfffffff007513528: add sp, sp, #0x60",
+        "0xfffffff00751352c: ret ",
+        "0xfffffff007513530: mov w0, #0xe",
+        "0xfffffff007513534: b #0xfffffff007513518",
+        "0xfffffff007513538: mov w0, #0x16",
+        "0xfffffff00751353c: b #0xfffffff007513518",
+        "0xfffffff007513540: b #0xfffffff007513544",
+        "0xfffffff007513544: mov w8, #0x10a",
+        "0xfffffff007513548: adrp x9, #0xfffffff00709f000",
+        "0xfffffff00751354c: add x9, x9, #0x2a3",
+        "0xfffffff007513550: adrp x0, #0xfffffff00709f000",
+        "0xfffffff007513554: add x0, x0, #0x2ac",
+        "0xfffffff007513558: stp x9, x8, [sp, #0x10]",
+        "0xfffffff00751355c: stp x19, x1, [sp]",
+        "0xfffffff007513560: bl #0xfffffff007b52280",
+        "0xfffffff007513564: mrs x8, pan",
+        "0xfffffff007513568: cbnz w8, #0xfffffff0075134e4",
+        "0xfffffff00751356c: adrp x8, #0xfffffff00727b000",
+        "0xfffffff007513570: add x8, x8, #0xd64",
+        "0xfffffff007513574: brk #0xbffc"
+      ]
+    },
+    {
+      "symbol": "_copyout",
+      "start": "0xfffffff007513c24",
+      "end": "0xfffffff007513d74",
+      "bytes": 336,
+      "sha256": "f2c58c6a15ad94cd00f20c73a9d32ab3656054e1c0fe5c2deb9719c94bc344c5",
+      "selected": [
+        {
+          "pc": "0xfffffff007513c48",
+          "word": "0x94004af7",
+          "instruction": "bl #0xfffffff007526824",
+          "target_names": [
+            "_current_act",
+            "_current_thread"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513ca8",
+          "word": "0x94000053",
+          "instruction": "bl #0xfffffff007513df4",
+          "target_names": [
+            "_copy_validate_kernel_addr"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513cd8",
+          "word": "0x14000022",
+          "instruction": "b #0xfffffff007513d60",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513cdc",
+          "word": "0xd538427f",
+          "instruction": "mrs xzr, pan"
+        },
+        {
+          "pc": "0xfffffff007513ce8",
+          "word": "0xd500409f",
+          "instruction": "msr pan, #0"
+        },
+        {
+          "pc": "0xfffffff007513cec",
+          "word": "0x94005712",
+          "instruction": "bl #0xfffffff007529934",
+          "target_names": [
+            "__bcopyout"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513cf0",
+          "word": "0xd500419f",
+          "instruction": "msr pan, #1"
+        },
+        {
+          "pc": "0xfffffff007513cf4",
+          "word": "0x14000008",
+          "instruction": "b #0xfffffff007513d14",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513d0c",
+          "word": "0x94194a99",
+          "instruction": "bl #0xfffffff007b66770",
+          "target_names": [
+            "_memcpy",
+            "_memmove"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513d30",
+          "word": "0x17fffff9",
+          "instruction": "b #0xfffffff007513d14",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513d38",
+          "word": "0x17fffff7",
+          "instruction": "b #0xfffffff007513d14",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513d3c",
+          "word": "0x14000001",
+          "instruction": "b #0xfffffff007513d40",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513d5c",
+          "word": "0x9418f949",
+          "instruction": "bl #0xfffffff007b52280",
+          "target_names": [
+            "_panic"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513d60",
+          "word": "0xd5384268",
+          "instruction": "mrs x8, pan"
+        },
+        {
+          "pc": "0xfffffff007513d70",
+          "word": "0xd437ff80",
+          "instruction": "brk #0xbffc"
+        }
+      ],
+      "instructions": [
+        "0xfffffff007513c24: sub sp, sp, #0x60",
+        "0xfffffff007513c28: stp x24, x23, [sp, #0x20]",
+        "0xfffffff007513c2c: stp x22, x21, [sp, #0x30]",
+        "0xfffffff007513c30: stp x20, x19, [sp, #0x40]",
+        "0xfffffff007513c34: stp x29, x30, [sp, #0x50]",
+        "0xfffffff007513c38: add x29, sp, #0x50",
+        "0xfffffff007513c3c: mov x20, x2",
+        "0xfffffff007513c40: mov x19, x1",
+        "0xfffffff007513c44: mov x21, x0",
+        "0xfffffff007513c48: bl #0xfffffff007526824",
+        "0xfffffff007513c4c: cbz x20, #0xfffffff007513d10",
+        "0xfffffff007513c50: mov w8, #0x4000000",
+        "0xfffffff007513c54: cmp x20, x8",
+        "0xfffffff007513c58: b.hi #0xfffffff007513d34",
+        "0xfffffff007513c5c: ldr x22, [x0, #0x4f0]",
+        "0xfffffff007513c60: ldr x8, [x22, #0x28]",
+        "0xfffffff007513c64: cmp x19, x8",
+        "0xfffffff007513c68: b.lo #0xfffffff007513d2c",
+        "0xfffffff007513c6c: adds x8, x19, x20",
+        "0xfffffff007513c70: b.hs #0xfffffff007513d2c",
+        "0xfffffff007513c74: ldr x9, [x22, #0x30]",
+        "0xfffffff007513c78: cmp x8, x9",
+        "0xfffffff007513c7c: b.hi #0xfffffff007513d2c",
+        "0xfffffff007513c80: adrp x8, #0xfffffff0071b5000",
+        "0xfffffff007513c84: lsr x9, x19, #0x38",
+        "0xfffffff007513c88: add x8, x8, #0x298",
+        "0xfffffff007513c8c: ldr x23, [x8]",
+        "0xfffffff007513c90: cbz x9, #0xfffffff007513ca0",
+        "0xfffffff007513c94: ldr x8, [x22, #0x58]",
+        "0xfffffff007513c98: cmp x8, x23",
+        "0xfffffff007513c9c: b.ne #0xfffffff007513d34",
+        "0xfffffff007513ca0: mov x0, x21",
+        "0xfffffff007513ca4: mov x1, x20",
+        "0xfffffff007513ca8: bl #0xfffffff007513df4",
+        "0xfffffff007513cac: ldr x9, [x22, #0x58]",
+        "0xfffffff007513cb0: orr x8, x19, #0x80000000000000",
+        "0xfffffff007513cb4: and x10, x19, #0xff7fffffffffffff",
+        "0xfffffff007513cb8: cmp x9, x23",
+        "0xfffffff007513cbc: csel x1, x8, x10, eq",
+        "0xfffffff007513cc0: csdb ",
+        "0xfffffff007513cc4: mov x8, x1",
+        "0xfffffff007513cc8: cmp x9, x23",
+        "0xfffffff007513ccc: b.eq #0xfffffff007513cf8",
+        "0xfffffff007513cd0: cmp x8, x19",
+        "0xfffffff007513cd4: b.ne #0xfffffff007513d3c",
+        "0xfffffff007513cd8: b #0xfffffff007513d60",
+        "0xfffffff007513cdc: mrs xzr, pan",
+        "0xfffffff007513ce0: mov x0, x21",
+        "0xfffffff007513ce4: mov x2, x20",
+        "0xfffffff007513ce8: msr pan, #0",
+        "0xfffffff007513cec: bl #0xfffffff007529934",
+        "0xfffffff007513cf0: msr pan, #1",
+        "0xfffffff007513cf4: b #0xfffffff007513d14",
+        "0xfffffff007513cf8: cmp x8, x19",
+        "0xfffffff007513cfc: b.ne #0xfffffff007513d40",
+        "0xfffffff007513d00: mov x0, x1",
+        "0xfffffff007513d04: mov x1, x21",
+        "0xfffffff007513d08: mov x2, x20",
+        "0xfffffff007513d0c: bl #0xfffffff007b66770",
+        "0xfffffff007513d10: mov w0, wzr",
+        "0xfffffff007513d14: ldp x29, x30, [sp, #0x50]",
+        "0xfffffff007513d18: ldp x20, x19, [sp, #0x40]",
+        "0xfffffff007513d1c: ldp x22, x21, [sp, #0x30]",
+        "0xfffffff007513d20: ldp x24, x23, [sp, #0x20]",
+        "0xfffffff007513d24: add sp, sp, #0x60",
+        "0xfffffff007513d28: ret ",
+        "0xfffffff007513d2c: mov w0, #0xe",
+        "0xfffffff007513d30: b #0xfffffff007513d14",
+        "0xfffffff007513d34: mov w0, #0x16",
+        "0xfffffff007513d38: b #0xfffffff007513d14",
+        "0xfffffff007513d3c: b #0xfffffff007513d40",
+        "0xfffffff007513d40: mov w8, #0x10a",
+        "0xfffffff007513d44: adrp x9, #0xfffffff00709f000",
+        "0xfffffff007513d48: add x9, x9, #0x2a3",
+        "0xfffffff007513d4c: adrp x0, #0xfffffff00709f000",
+        "0xfffffff007513d50: add x0, x0, #0x2ac",
+        "0xfffffff007513d54: stp x9, x8, [sp, #0x10]",
+        "0xfffffff007513d58: stp x19, x1, [sp]",
+        "0xfffffff007513d5c: bl #0xfffffff007b52280",
+        "0xfffffff007513d60: mrs x8, pan",
+        "0xfffffff007513d64: cbnz w8, #0xfffffff007513ce0",
+        "0xfffffff007513d68: adrp x8, #0xfffffff00727b000",
+        "0xfffffff007513d6c: add x8, x8, #0xd64",
+        "0xfffffff007513d70: brk #0xbffc"
+      ]
+    },
+    {
+      "symbol": "_copyinstr",
+      "start": "0xfffffff007513ad0",
+      "end": "0xfffffff007513c24",
+      "bytes": 340,
+      "sha256": "521001953bd6bba9ad7c50c1ead33711f6568eeaa3b329ef13968ce8e9ab11ff",
+      "selected": [
+        {
+          "pc": "0xfffffff007513af8",
+          "word": "0x94004b4b",
+          "instruction": "bl #0xfffffff007526824",
+          "target_names": [
+            "_current_act",
+            "_current_thread"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513b60",
+          "word": "0x940000a5",
+          "instruction": "bl #0xfffffff007513df4",
+          "target_names": [
+            "_copy_validate_kernel_addr"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513b90",
+          "word": "0x14000020",
+          "instruction": "b #0xfffffff007513c10",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513b94",
+          "word": "0xd538427f",
+          "instruction": "mrs xzr, pan"
+        },
+        {
+          "pc": "0xfffffff007513ba4",
+          "word": "0xd500409f",
+          "instruction": "msr pan, #0"
+        },
+        {
+          "pc": "0xfffffff007513ba8",
+          "word": "0x940057a0",
+          "instruction": "bl #0xfffffff007529a28",
+          "target_names": [
+            "__bcopyinstr"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513bac",
+          "word": "0xd500419f",
+          "instruction": "msr pan, #1"
+        },
+        {
+          "pc": "0xfffffff007513bc0",
+          "word": "0x14000002",
+          "instruction": "b #0xfffffff007513bc8",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513be4",
+          "word": "0x17fffff9",
+          "instruction": "b #0xfffffff007513bc8",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513bec",
+          "word": "0x17fffff7",
+          "instruction": "b #0xfffffff007513bc8",
+          "target_names": []
+        },
+        {
+          "pc": "0xfffffff007513c0c",
+          "word": "0x9418f99d",
+          "instruction": "bl #0xfffffff007b52280",
+          "target_names": [
+            "_panic"
+          ]
+        },
+        {
+          "pc": "0xfffffff007513c10",
+          "word": "0xd5384268",
+          "instruction": "mrs x8, pan"
+        },
+        {
+          "pc": "0xfffffff007513c20",
+          "word": "0xd437ff80",
+          "instruction": "brk #0xbffc"
+        }
+      ],
+      "instructions": [
+        "0xfffffff007513ad0: sub sp, sp, #0x70",
+        "0xfffffff007513ad4: stp x24, x23, [sp, #0x30]",
+        "0xfffffff007513ad8: stp x22, x21, [sp, #0x40]",
+        "0xfffffff007513adc: stp x20, x19, [sp, #0x50]",
+        "0xfffffff007513ae0: stp x29, x30, [sp, #0x60]",
+        "0xfffffff007513ae4: add x29, sp, #0x60",
+        "0xfffffff007513ae8: mov x19, x3",
+        "0xfffffff007513aec: mov x20, x2",
+        "0xfffffff007513af0: mov x21, x1",
+        "0xfffffff007513af4: mov x22, x0",
+        "0xfffffff007513af8: bl #0xfffffff007526824",
+        "0xfffffff007513afc: ldr x23, [x0, #0x4f0]",
+        "0xfffffff007513b00: str xzr, [sp, #0x28]",
+        "0xfffffff007513b04: str xzr, [x19]",
+        "0xfffffff007513b08: cbz x20, #0xfffffff007513be8",
+        "0xfffffff007513b0c: mov w8, #0x4000000",
+        "0xfffffff007513b10: cmp x20, x8",
+        "0xfffffff007513b14: b.hi #0xfffffff007513be0",
+        "0xfffffff007513b18: ldr x8, [x23, #0x28]",
+        "0xfffffff007513b1c: cmp x22, x8",
+        "0xfffffff007513b20: b.lo #0xfffffff007513bc4",
+        "0xfffffff007513b24: adds x8, x22, x20",
+        "0xfffffff007513b28: b.hs #0xfffffff007513bc4",
+        "0xfffffff007513b2c: ldr x9, [x23, #0x30]",
+        "0xfffffff007513b30: cmp x8, x9",
+        "0xfffffff007513b34: b.hi #0xfffffff007513bc4",
+        "0xfffffff007513b38: adrp x8, #0xfffffff0071b5000",
+        "0xfffffff007513b3c: lsr x9, x22, #0x38",
+        "0xfffffff007513b40: add x8, x8, #0x298",
+        "0xfffffff007513b44: ldr x24, [x8]",
+        "0xfffffff007513b48: cbz x9, #0xfffffff007513b58",
+        "0xfffffff007513b4c: ldr x8, [x23, #0x58]",
+        "0xfffffff007513b50: cmp x8, x24",
+        "0xfffffff007513b54: b.ne #0xfffffff007513be0",
+        "0xfffffff007513b58: mov x0, x21",
+        "0xfffffff007513b5c: mov x1, x20",
+        "0xfffffff007513b60: bl #0xfffffff007513df4",
+        "0xfffffff007513b64: ldr x8, [x23, #0x58]",
+        "0xfffffff007513b68: cmp x8, x24",
+        "0xfffffff007513b6c: b.eq #0xfffffff007513bc4",
+        "0xfffffff007513b70: orr x9, x22, #0x80000000000000",
+        "0xfffffff007513b74: and x10, x22, #0xff7fffffffffffff",
+        "0xfffffff007513b78: cmp x8, x24",
+        "0xfffffff007513b7c: csel x0, x9, x10, eq",
+        "0xfffffff007513b80: csdb ",
+        "0xfffffff007513b84: mov x8, x0",
+        "0xfffffff007513b88: cmp x8, x22",
+        "0xfffffff007513b8c: b.ne #0xfffffff007513bf0",
+        "0xfffffff007513b90: b #0xfffffff007513c10",
+        "0xfffffff007513b94: mrs xzr, pan",
+        "0xfffffff007513b98: add x3, sp, #0x28",
+        "0xfffffff007513b9c: mov x1, x21",
+        "0xfffffff007513ba0: mov x2, x20",
+        "0xfffffff007513ba4: msr pan, #0",
+        "0xfffffff007513ba8: bl #0xfffffff007529a28",
+        "0xfffffff007513bac: msr pan, #1",
+        "0xfffffff007513bb0: cmp w0, #0xe",
+        "0xfffffff007513bb4: b.eq #0xfffffff007513bc8",
+        "0xfffffff007513bb8: ldr x8, [sp, #0x28]",
+        "0xfffffff007513bbc: str x8, [x19]",
+        "0xfffffff007513bc0: b #0xfffffff007513bc8",
+        "0xfffffff007513bc4: mov w0, #0xe",
+        "0xfffffff007513bc8: ldp x29, x30, [sp, #0x60]",
+        "0xfffffff007513bcc: ldp x20, x19, [sp, #0x50]",
+        "0xfffffff007513bd0: ldp x22, x21, [sp, #0x40]",
+        "0xfffffff007513bd4: ldp x24, x23, [sp, #0x30]",
+        "0xfffffff007513bd8: add sp, sp, #0x70",
+        "0xfffffff007513bdc: ret ",
+        "0xfffffff007513be0: mov w0, #0x16",
+        "0xfffffff007513be4: b #0xfffffff007513bc8",
+        "0xfffffff007513be8: mov w0, #0x3f",
+        "0xfffffff007513bec: b #0xfffffff007513bc8",
+        "0xfffffff007513bf0: mov w8, #0x10a",
+        "0xfffffff007513bf4: adrp x9, #0xfffffff00709f000",
+        "0xfffffff007513bf8: add x9, x9, #0x2a3",
+        "0xfffffff007513bfc: stp x22, x0, [sp]",
+        "0xfffffff007513c00: adrp x0, #0xfffffff00709f000",
+        "0xfffffff007513c04: add x0, x0, #0x2ac",
+        "0xfffffff007513c08: stp x9, x8, [sp, #0x10]",
+        "0xfffffff007513c0c: bl #0xfffffff007b52280",
+        "0xfffffff007513c10: mrs x8, pan",
+        "0xfffffff007513c14: cbnz w8, #0xfffffff007513b98",
+        "0xfffffff007513c18: adrp x8, #0xfffffff00727b000",
+        "0xfffffff007513c1c: add x8, x8, #0xd64",
+        "0xfffffff007513c20: brk #0xbffc"
+      ]
+    }
+  ],
+  "qualification": "Each production copy wrapper now reads/checks actual PAN, opens only its normal user-copy window, calls its original low-level copy implementation, then restores PAN. Existing validation/error paths and assertion traps remain present. Guest return still requires the next unique owner run."
+}
