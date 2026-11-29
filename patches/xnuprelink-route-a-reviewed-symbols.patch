@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/fixtures/fileset-24A446-route-a-reviewed-symbols.json
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,174 @@
 +{
 +  "inputs": {
 +    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
@@ -125,6 +125,27 @@
 +      "original_sha256": "63a687427b58980f7eb4d726f7bee81852c72c9d08a06a8dfc72dfec1975ae77",
 +      "native_symbol": "__ZN13IOEventSource9sleepGateEPvj",
 +      "evidence": "IOEventSource::sleepGate(void*, UInt32) forwards the unmodified event/type arguments to workLoop at object offset 0x30, through virtual offset 0xf0 with discriminator 0xa662. The IOEventSource getWorkLoop accessor and public source establish the field. Named compiled-reference IOWorkLoop table +0x100 (including the two-word vtable header) has exactly auth/key/diversity/address-diversity (1,0,42594,1) and symbol IOWorkLoop::sleepGate(void*, UInt32); the actual native table uses the same named slot. The named reference complete function preserves the same field, virtual offset and PAC discriminator. The UInt64 deadline overload has a different virtual slot. No function-order inference is needed."
++    },
++    {
++      "original": "0xfffffe000aed453c",
++      "original_size": 16,
++      "original_sha256": "71172895f661134907a943abb30fd96a57f51e4cea1972dbf9cf6e33e5a3f839",
++      "native_symbol": "__get_commpage_priv_address",
++      "evidence": "The complete 16-byte getter loads original global 0xfffffe0007e8d9c0. Its initializer is not inferred from neighboring symbols: original commpage_populate at 0xfffffe000aed3e30-0xfffffe000aed3e60 passes four output addresses to pmap_create_commpages, then stores the first output (kernel data address, stack+0x38) into exactly 0xfffffe0007e8d9c0 and the third output (kernel read-only data, stack+0x28) into distinct 0xfffffe0007e8d9c8. This matches osfmk/arm/commpage/commpage.c:106-110,379-387, which returns commpage_rw_addr for this API and the separate read-only address for _get_commpage_ro_address. Original APFS auth GOT 0xfffffe000849f210 points here through stub 0xfffffe000abe7e84; call 0xfffffe000abb1bf4 then reads byte +0x13 bit2, the kHasARMv8Crc32=0x04000000 bit in _COMM_PAGE_CPU_CAPABILITIES64 at +0x10, to select its CRC32C path. Both named Apple references import the exact __get_commpage_priv_address into APFS: mac16j GOT 0xfffffe0008a93190 to 0xfffffe000be5c2e0; mac13g GOT 0xfffffe00089cce08 to 0xfffffe000bcf333c. All three auth tuples are (1,0,0,1). Actual ordinary native uniquely defines __get_commpage_priv_address at 0xfffffff007531150, loading its genuine commpage_rw_addr. This excludes the same-shaped ro-address and capability-value getters."
++    },
++    {
++      "original": "0xfffffe000af07580",
++      "original_size": 240,
++      "original_sha256": "f668063ac0be5b7921daed7f5a0c9c893bba13e0cb75e9f17ff4e3492c7bc54a",
++      "native_symbol": "_vnode_getparent",
++      "evidence": "Reviewed against bsd/vfs/vfs_cache.c:948-1011 and the actual ordinary _vnode_getparent at 0xfffffff00757203c. Original takes the name-cache read lock, reads authenticated v_parent at vnode+0xc0 (discriminator 0xf506), snapshots v_id at parent+0x74, increments the hold count at +0xb4 with its unchanged overflow panic, unlocks, obtains an iocount with vnode_getwithvid(parent,id), drops the temporary hold and returns the parent only when that lookup succeeds. The NULL-parent path unlocks and returns NULL. Both named Apple references have the identical vnode parent field/PAC contract and hold/getwithvid/drop sequence at _vnode_getparent (mac16j 0xfffffe000bee8124; mac13g 0xfffffe000bd7a78c). Native optimization keeps hold/drop as calls rather than the original inlined atomic sequence; this is an identity review, not a byte-equality claim. Original APFS auth GOT 0xfffffe000849ff38 targets the complete 240-byte function."
++    },
++    {
++      "original": "0xfffffe000b224480",
++      "original_size": 64,
++      "original_sha256": "3a9212cb88df17d5de99e9fceaa19a7ac9425ee62c5920d5edb996f48e7cc736",
++      "native_symbol": "_kauth_cred_ismember_gid",
++      "evidence": "The complete 64-byte function implements the CONFIG_EXT_RESOLVER-disabled contract in bsd/kern/kern_credential.c:2993-3009,3089-3092: load 16-bit cr_ngroups at credential+0x24; scan 32-bit cr_groups beginning +0x28; compare each to the gid argument; write exactly 1 for a match or 0 when exhausted to the third argument; return status 0. Actual ordinary native uniquely defines _kauth_cred_ismember_gid at 0xfffffff007815530 with the same field offsets and complete local-group algorithm. The two named macOS references begin with this same scan but continue into their compiled external-resolver path; that build difference is explicitly not required or falsely copied into the iOS ordinary target. Original APFS auth GOT 0xfffffe000849f728 points here. This binds the credential/group/result argument contract and source configuration, not a generic zero-return stub."
 +    }
 +  ],
 +  "data": [
@@ -145,6 +166,12 @@
 +      "native_symbol": "_gIOPropertyMatchKey",
 +      "addend": 0,
 +      "evidence": "Original IOService::initialize loads literal IOPropertyMatch at 0xfffffe00070c10b3, calls OSSymbol::withCStringNoCopy at callsite 0xfffffe000b46d384, and stores the returned object to this exact slot at 0xfffffe000b46d38c. Independent users include propertyMatching, matchInternal, IONetworkNamePrefixMatching and AppleARMSMP. The public source names this global gIOPropertyMatchKey; the actual native defines the unique exact symbol. Identity is based on initialization/use, not its initially zero bytes."
++    },
++    {
++      "original": "0xfffffe00070446a8",
++      "native_symbol": "_PE_arm_debug_panic_hook",
++      "addend": 0,
++      "evidence": "Original AppleARMWatchdogTimer GOT 0xfffffe0007f873f0 points here as an unauthenticated data pointer. Its start path at 0xfffffe00087166fc-0xfffffe0008716728 loads the hook slot, saves its previous function pointer and installs its wrapper; it therefore imports the address of a function-pointer variable, not a function or an arbitrary zero constant. The two named Apple references independently contain the same Watchdog import: mac16j GOT 0xfffffe00080058d0 to named _PE_arm_debug_panic_hook at 0xfffffe0007045318; mac13g GOT 0xfffffe0007fa8c48 to the same named variable at 0xfffffe00070452d8. All three imported pointer tuples are unauthenticated. pexpert/pexpert/pexpert.h:464-469 declares the hook with the exact void(const char *) signature; pexpert/arm/hwtrace/hwtrace.c:475-479 initializes a RELEASE const hook to NULL and a DEVELOPMENT/DEBUG writable hook to PE_arm_panic_hook. Original eight-byte RELEASE value is zero (SHA256 af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc); the ordinary DEVELOPMENT native uniquely defines the actual hook at 0xfffffff007b9cd38. Binding uses that native symbol and preserves its real initial pointer and permissions; it does not write a null substitute or claim equality of RELEASE/DEVELOPMENT storage."
 +    }
 +  ]
 +}

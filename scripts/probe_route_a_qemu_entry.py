@@ -139,6 +139,8 @@ def make_adt(cpu, seed):
                             ("dram-size", u64(RAM_SIZE)),
                             # Exact algorithm name accepted by the retained Image4 expert.
                             ("crypto-hash-method", b"sha2-384\0"),
+                            # Restrictive synthetic policy: original AMFI sets allow3rdParty=false.
+                            ("amfi-only-platform-code", u32(1)),
                             *nvram.chosen_properties().items()],
                  [adt_node("memory-map"), adt_node("manifest-properties")]),
         adt_node("cpus", children=[adt_node("cpu0", [

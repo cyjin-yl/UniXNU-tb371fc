@@ -242,6 +242,7 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(options[0]["children"], [])
         chosen = nodes["chosen"]
         self.assertEqual(chosen["crypto-hash-method"], b"sha2-384\0")
+        self.assertEqual(chosen["amfi-only-platform-code"], struct.pack("<I", 1))
         self.assertEqual(struct.unpack("<I", chosen["nvram-bank-size"]), (8192,))
         self.assertEqual(struct.unpack("<I", chosen["nvram-bank-count"]), (1,))
         self.assertEqual(struct.unpack("<I", chosen["nvram-current-bank"]), (0,))
