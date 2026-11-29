@@ -123,11 +123,12 @@ def adt_node(name, properties=(), children=()):
     return bytes(encoded) + b"".join(children)
 
 
-def make_adt(cpu, seed):
+def make_adt(cpu, seed, *, memory_map=()):
     """Describe only the single-CPU, GICv3, PL011 QEMU fixture used below.
 
-    The format and platform properties follow the pinned upstream make-dt.py;
-    no QCOM UFS placeholder, iPad identity, storage or trust sidecar is emitted.
+    The format and platform properties follow the pinned upstream make-dt.py.
+    RAMDisk and TrustCache descriptors are emitted only for explicit payloads;
+    the tree describes this QEMU fixture and its actual memory reservations.
     The random seed is captured in the generated ADT, so every run is replayable.
     """
     require(cpu in CPUS and len(seed) == 256, "unsupported CPU or entropy length")
@@ -142,7 +143,7 @@ def make_adt(cpu, seed):
                             # Restrictive synthetic policy: original AMFI sets allow3rdParty=false.
                             ("amfi-only-platform-code", u32(1)),
                             *nvram.chosen_properties().items()],
-                 [adt_node("memory-map"), adt_node("manifest-properties")]),
+                 [adt_node("memory-map", memory_map), adt_node("manifest-properties")]),
         adt_node("cpus", children=[adt_node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", ("arm," + cpu).encode("ascii") + b"\0"),
@@ -162,7 +163,7 @@ def make_adt(cpu, seed):
     ])
 
 
-def make_boot_args(contract, physical_base, args_pa, adt, command_line):
+def make_boot_args(contract, physical_base, args_pa, adt, command_line, *, payloads=()):
     base, span = contract["virtual_base"], contract["memory_span"]
     ram_end = RAM_BASE + RAM_SIZE
     require(physical_base % BLOCK == base % BLOCK,
@@ -180,12 +181,27 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line):
     conservative_end = mapped_start + (memory_size & -BLOCK)
     require(RAM_BASE <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
             "payload does not fit the conservative initial block mapping")
+    top = args_pa + BOOT_SIZE
+    names = set()
+    for payload in payloads:
+        name, address, size = payload["name"], payload["physical_address"], payload["size"]
+        require(name in ("RAMDisk", "TrustCache") and name not in names,
+                "unknown or duplicate firmware payload")
+        names.add(name)
+        require(type(address) is int and type(size) is int and size > 0,
+                "invalid firmware payload address or size")
+        require(address % 0x4000 == 0 and address >= top,
+                "firmware payload overlaps a preceding reservation or is unaligned")
+        require(name != "RAMDisk" or size % 4096 == 0,
+                "RAMDisk size must contain complete native device pages")
+        top = (address + size + 0x3fff) & -0x4000
+        require(top <= conservative_end, "firmware payload exceeds mapped fixture RAM")
     require(len(adt) <= BOOT_SIZE - 0x1000, "synthetic ADT exceeds its reserved buffer")
     encoded = command_line.encode("ascii")
     require(len(encoded) < 1024 and b"\0" not in encoded, "invalid boot command line")
     boot = bytearray(BOOT_SIZE)
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
-                     memory_size, args_pa + BOOT_SIZE)
+                     memory_size, top)
     boot[0x6C:0x6C + len(encoded)] = encoded
     struct.pack_into("<Q", boot, 0x478, memory_size)
     if adt:
@@ -196,7 +212,8 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line):
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
-        "top_of_kernel_data": args_pa + BOOT_SIZE, "memory_size": memory_size,
+        "top_of_kernel_data": top, "memory_size": memory_size,
+        "firmware_payloads": list(payloads),
         "bootstrap_prefix_start": mapped_start,
         "conservative_bootstrap_mapped_end": conservative_end,
         "virtual_slide": 0, "synthetic_fixture": True,
@@ -650,9 +667,12 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
             "-device", f"loader,file={args.loaded_image},addr={layout['physical_base']:#x},force-raw=on",
             "-device", f"loader,file={output / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
+    for payload in layout.get("firmware_payloads", ()):
+        argv.extend(["-device", f"loader,file={payload['path']},addr={payload['physical_address']:#x},force-raw=on"])
     report["qemu"] = {"argv": argv, "cpu": args.cpu, "gic_version": 3, "timeout_seconds": args.timeout,
                       "clock_mode": clock_mode, "icount": icount,
-                      "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": []}
+                      "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": [],
+                      "firmware_payloads": list(layout.get("firmware_payloads", ()))}
     started = time.monotonic()
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     def limits():
@@ -741,12 +761,30 @@ def run(args):
             inputs.append(seed_identity)
         else:
             seed = os.urandom(256) if args.adt == "qemu-virt" else b""
-        adt = make_adt(args.cpu, seed) if args.adt == "qemu-virt" else b""
+        payloads = []
+        next_payload = args.boot_args_pa + BOOT_SIZE
+        for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk")):
+            supplied = getattr(args, option, None)
+            if supplied is None:
+                continue
+            require(args.adt == "qemu-virt", "firmware payloads require --adt qemu-virt")
+            supplied = regular(supplied)
+            require(0 < supplied.stat().st_size <= RAM_SIZE,
+                    "firmware payload is empty or larger than fixture RAM")
+            record = identity(supplied)
+            inputs.append(record)
+            require(0 <= next_payload < UINT64_END and
+                    next_payload + record["size"] < UINT64_END,
+                    "firmware payload address overflows its ADT descriptor")
+            payloads.append(dict(record, name=name, physical_address=next_payload))
+            next_payload = (next_payload + record["size"] + 0x3fff) & -0x4000
+        memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
+        adt = make_adt(args.cpu, seed, memory_map=memory_map) if args.adt == "qemu-virt" else b""
         if seed:
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], args.physical_base,
-                                      args.boot_args_pa, adt, args.command_line)
+                                      args.boot_args_pa, adt, args.command_line, payloads=payloads)
         report.update(layout=layout, adt={"kind": args.adt, "bytes": len(adt), "sha256": digest(adt),
                                         "synthetic": True, "board_identity": False})
         if getattr(args, "debugger_snapshot", False):
@@ -864,6 +902,8 @@ def main():
     parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0), default=0x52000000)
     parser.add_argument("--adt", choices=("none", "qemu-virt"), default="qemu-virt")
     parser.add_argument("--seed-file", type=Path, help="replay an exact regular 256-byte synthetic ADT seed")
+    parser.add_argument("--ramdisk", type=Path, help="owned page-aligned filesystem image for the real RAMDisk boot interface")
+    parser.add_argument("--trust-cache", type=Path, help="exact static/engineering cache container for the real TrustCache boot interface")
     parser.add_argument("--debugger-snapshot", action="store_true",
                         help="stop at the real DebuggerTrapWithState entry and capture bounded read-only state")
     parser.add_argument("--cpu", choices=CPUS, default="cortex-a76")

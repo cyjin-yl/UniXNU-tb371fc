@@ -1,0 +1,132 @@
+{
+  "schema": "fileset-prelink-host-v1",
+  "status": "passed",
+  "original_source_sha256": "c8b7760743aea9a8f72897a2053fb96658fd3a2effc328eaaa0a086714f3702e",
+  "assert_header_sha256": "a3f21d07d49c9e0671377c0ddb13dc590b16b5303b95a820d3baaa6b53b84705",
+  "patch_sha256": "b196893e99516cab060be99eb8342daccfc282fc38bf1d17c948fd00e371ecb7",
+  "patched_source_sha256": "a0fb84ffc1cc81bea4c248c699de1d4b9cc6979728a9d183f52308eb4114a6f5",
+  "production_function_sha256": "c62856895995d35e55708a0daf7168a67c78d7ba93a2de200d4136905e62ab0e",
+  "production_assertion_macro_sha256": {
+    "release_assert": "e43eadc6ca650751e5e9be7cc10487cc8f4c6712973ee5ebd0f69ed5ea332d22",
+    "assert_enabled": "5a521189a57cf21064df704374da5f43e35fddad50f5cbc32141e67b773afdc8",
+    "assert_disabled": "d858ade04cde9814bb93d0c723a6d5e28403ad72581ebef5b1f96e0862c0ef7b",
+    "mach_assert_enabled_expr": "a31856db839628840e951edcd103134c2c31cd99266a7d991f058cbe8ef81197"
+  },
+  "fixture_sha256": "a34a0919e0503333aba26362af7301e8313362a1c012312092c055e1f74e29c5",
+  "generated_host_source_sha256": "e2b414e5b8ed82b018e5c27a415c3dd584700b08c53cd00c8a760b5940705304",
+  "actual_production_helper_extracted": true,
+  "actual_assertion_macros_extracted": true,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_sanitizer": "disabled for the host fixture",
+  "native_compiled": false,
+  "native_executed": false,
+  "passed": true,
+  "named_cases_per_mode": 19,
+  "bounded_page_set_scenarios_per_mode": 73656,
+  "protected_inputs_unchanged": true,
+  "raw_cli_receipt_sha256": "7a5bb083c2a75b1b6ed185fb823316b348171933879991e29382b28303f44f65",
+  "ordinary_assertion_modes": [
+    {
+      "mode": "compile_time_disabled",
+      "compile_returncode": 0,
+      "execute_returncode": 0,
+      "checks": {
+        "named_cases": [
+          "observed_boot030_range_and_first_hinted_page",
+          "non_fileset_behavior_unchanged",
+          "disjoint_native_before",
+          "disjoint_native_after",
+          "touching_lower_endpoint",
+          "touching_upper_endpoint",
+          "native_at_lower_boundary",
+          "native_at_upper_boundary",
+          "native_equals_entire_coalesced_range",
+          "zero_coalesced_size_original_noop",
+          "zero_native_size_original_range",
+          "partial_overlap_below_rejected",
+          "partial_overlap_above_rejected",
+          "coalesced_address_overflow_rejected",
+          "native_address_overflow_rejected",
+          "unaligned_coalesced_start_rejected",
+          "unaligned_coalesced_size_rejected",
+          "unaligned_native_start_rejected",
+          "unaligned_native_size_rejected"
+        ],
+        "named_case_count": 19,
+        "page_set_scenarios": 73656,
+        "passed": true
+      }
+    },
+    {
+      "mode": "runtime_disabled",
+      "compile_returncode": 0,
+      "execute_returncode": 0,
+      "checks": {
+        "named_cases": [
+          "observed_boot030_range_and_first_hinted_page",
+          "non_fileset_behavior_unchanged",
+          "disjoint_native_before",
+          "disjoint_native_after",
+          "touching_lower_endpoint",
+          "touching_upper_endpoint",
+          "native_at_lower_boundary",
+          "native_at_upper_boundary",
+          "native_equals_entire_coalesced_range",
+          "zero_coalesced_size_original_noop",
+          "zero_native_size_original_range",
+          "partial_overlap_below_rejected",
+          "partial_overlap_above_rejected",
+          "coalesced_address_overflow_rejected",
+          "native_address_overflow_rejected",
+          "unaligned_coalesced_start_rejected",
+          "unaligned_coalesced_size_rejected",
+          "unaligned_native_start_rejected",
+          "unaligned_native_size_rejected"
+        ],
+        "named_case_count": 19,
+        "page_set_scenarios": 73656,
+        "passed": true
+      }
+    },
+    {
+      "mode": "enabled",
+      "compile_returncode": 0,
+      "execute_returncode": 0,
+      "checks": {
+        "named_cases": [
+          "observed_boot030_range_and_first_hinted_page",
+          "non_fileset_behavior_unchanged",
+          "disjoint_native_before",
+          "disjoint_native_after",
+          "touching_lower_endpoint",
+          "touching_upper_endpoint",
+          "native_at_lower_boundary",
+          "native_at_upper_boundary",
+          "native_equals_entire_coalesced_range",
+          "zero_coalesced_size_original_noop",
+          "zero_native_size_original_range",
+          "partial_overlap_below_rejected",
+          "partial_overlap_above_rejected",
+          "coalesced_address_overflow_rejected",
+          "native_address_overflow_rejected",
+          "unaligned_coalesced_start_rejected",
+          "unaligned_coalesced_size_rejected",
+          "unaligned_native_start_rejected",
+          "unaligned_native_size_rejected"
+        ],
+        "named_case_count": 19,
+        "page_set_scenarios": 73656,
+        "passed": true
+      }
+    }
+  ],
+  "unittest_entry": {
+    "returncode": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "5c6cb4c6a70b644efe9a759893d53e83dd91cee1785c40ede357ef81faedba80",
+    "log": "test_actual_protection_helper_with_all_three_assertion_policies (test_route_a_fileset_vm.PreparedFilesetProtection.test_actual_protection_helper_with_all_three_assertion_policies) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 7.260s\n\nOK\n"
+  }
+}

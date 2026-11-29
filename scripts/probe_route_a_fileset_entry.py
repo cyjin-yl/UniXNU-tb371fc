@@ -19,6 +19,9 @@ def main():
     for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--observe-lifecycle", action="store_true")
+    parser.add_argument("--observe-vm-finalize", action="store_true")
+    parser.add_argument("--ramdisk", type=Path)
+    parser.add_argument("--trust-cache", type=Path)
     parser.add_argument("--cpu", default="cortex-a76")
     parser.add_argument("--timeout", type=float, default=55)
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
@@ -34,14 +37,17 @@ def main():
     import route_a_fileset_image as fileset_image
     import route_a_fileset_native as fileset_native
     import build_route_a_corecrypto as crypto
+    import route_a_vm_snapshot as vm_snapshot
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
-                          (fileset_loader, fileset_image, fileset_native, crypto)]
+                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot)]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}
+    vm_geometry = {}
+    vm_code_ranges = []
 
     def validate_collection(kernel, image, report, config):
         strict, facts = collection(kernel)
@@ -94,10 +100,26 @@ def main():
         observer_names = ("_register_and_init_prng", "_prng_ready",
                           "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
+        if args.observe_vm_finalize:
+            observer_names += ("_arm_vm_prot_finalize", "_arm_kva_to_tte", *vm_snapshot.GLOBALS)
         for name in observer_names:
             found = [r for r in records if r["name"] == name]
             require(len(found) == 1, "PRNG observer symbol absent or ambiguous")
             runtime_symbols[name] = hex(found[0]["value"])
+        if args.observe_vm_finalize:
+            require(int(runtime_symbols["_gPhysBase"], 16) - int(runtime_symbols["_ptov_table"], 16) == 192,
+                    "VM observer requires the reviewed eight-entry physical aperture")
+            start = int(runtime_symbols["_arm_kva_to_tte"], 16)
+            end = min(x for x in fileset_image.function_starts(kernel, native) if x > start)
+            offset = native.offset(start, end - start)
+            words = struct.unpack("<" + "I" * ((end - start) // 4), kernel[offset:offset + end - start])
+            fields = {((w >> 16) & 63, (w >> 10) & 63) for w in words if w & 0xffc00000 == 0xd3400000}
+            require({(30, 37), (21, 29)} <= fields, "VM observer root/table index contract differs")
+            prelink = next(s for s in root.segments if s["name"] == "__PRELINK_TEXT")
+            text = next(s for s in native.segments if s["name"] == "__TEXT")
+            vm_geometry.update(start=prelink["va"], end=prelink["va"] + prelink["size"],
+                               native_start=text["va"], native_end=text["va"] + text["size"])
+            vm_code_ranges.extend((s["va"], s["va"] + s["filesize"]) for s in native.segments if s["initprot"] & 4)
         # The existing observer resolves names and decodes the actual B word;
         # neither its physical entry nor its successor is supplied manually.
         symbols = entry.loader.check_entry_symbols(strict, config, kernel)
@@ -137,9 +159,22 @@ def main():
         symbols = record["lifecycle_symbols"] = dict(runtime_symbols)
         watches = {int(symbols[name], 16): name for name in
                    ("_source_corecrypto14_start_once", "_register_and_init_prng")} if args.observe_lifecycle else {}
+        if args.observe_vm_finalize:
+            watches[int(symbols["_arm_vm_prot_finalize"], 16)] = "_arm_vm_prot_finalize"
         panic = int(target["va"], 16)
         events = record["lifecycle_events"] = []
         installed = set()
+
+        def vm_readback(stage):
+            evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
+            def read(address, size, reason):
+                result = actual_bounded_read(remote, address, size, (address, address + size), alignment=8)
+                result["read_scope"] = reason + "; fixed-size observed pointer read, not an expanded linear mapping"
+                evidence["reads"].append(result)
+                entry.require(result["status"] == "complete", "VM page-table readback was incomplete")
+                return bytes.fromhex(result["data_hex"])
+            evidence["snapshot"] = vm_snapshot.snapshot(read,
+                {name: int(symbols[name], 16) for name in vm_snapshot.GLOBALS}, vm_geometry)
 
         class WatchingRemote:
             paused = True
@@ -176,10 +211,27 @@ def main():
                     entry.require(len(events) < 16, "too many lifecycle observations")
                     event = {"entry": watches[pc], "registers":
                              {name: hex(value) for name, value in registers.items()}}
-                    for name, size in (("_prng_ready", 4),
+                    is_vm = watches[pc] in ("_arm_vm_prot_finalize", "_arm_vm_prot_finalize.return")
+                    if watches[pc] == "_arm_vm_prot_finalize":
+                        vm_readback("before")
+                        returning = registers["x30"]
+                        entry.require(any(start <= returning < end for start, end in vm_code_ranges)
+                                      and returning % 4 == 0, "VM finalizer return address leaves native code")
+                        entry.require(returning not in watches and returning != panic,
+                                      "VM finalizer return watch conflicts")
+                        entry.require(remote.request(f"Z1,{returning:x},4") == "OK", "VM return breakpoint rejected")
+                        watches[returning] = "_arm_vm_prot_finalize.return"
+                        installed.add(returning)
+                    elif watches[pc] == "_arm_vm_prot_finalize.return":
+                        vm_readback("after")
+                        evidence = record["vm_finalization"]
+                        evidence["verification"] = vm_snapshot.verify_final(
+                            evidence["before"]["snapshot"], evidence["after"]["snapshot"])
+                        evidence["return_observed"] = True
+                    for name, size in (() if is_vm else (("_prng_ready", 4),
                                        ("_source_corecrypto14_original_kmod", 8),
                                        ("_source_corecrypto14_original_state", 4),
-                                       ("_source_corecrypto14_status", 4)):
+                                       ("_source_corecrypto14_status", 4))):
                         event[name] = actual_bounded_read(remote, int(symbols[name], 16),
                                                          size, window, alignment=size)
                     if watches[pc] == "_source_corecrypto14_start_once":
@@ -193,9 +245,12 @@ def main():
                     step = remote.request("s")
                     self.paused = step.startswith(("T05", "S05"))
                     entry.require(self.paused, "lifecycle instruction step failed")
-                    entry.require(remote.request(f"Z1,{pc:x},4") == "OK",
-                                  "lifecycle breakpoint reinstall failed")
-                    installed.add(pc)
+                    if is_vm:
+                        del watches[pc]
+                    else:
+                        entry.require(remote.request(f"Z1,{pc:x},4") == "OK",
+                                      "lifecycle breakpoint reinstall failed")
+                        installed.add(pc)
 
         proxy = WatchingRemote()
         try:
@@ -238,6 +293,7 @@ def main():
         physical_base=physical, boot_args_pa=boot_args,
         cpu=args.cpu, timeout=args.timeout, adt="qemu-virt",
         seed_file=args.seed_file, command_line=args.command_line, debugger_snapshot=True,
+        ramdisk=args.ramdisk, trust_cache=args.trust_cache,
         clock_mode="instruction-1ns", clang=args.clang, linker=args.linker,
         objcopy=args.objcopy, qemu=args.qemu)
     report = entry.run(invocation)

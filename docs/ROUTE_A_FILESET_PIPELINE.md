@@ -6,13 +6,15 @@ ARM64 `MH_FILESET`, materialize its RAM image through the existing DarwinBoot C
 loader, and observe the real kernel in QEMU. Emission, loading, kernel execution,
 filesystem mounting and userspace execution remain separate qualifications.
 
-The recorded ordinary kernel executes retained CoreCrypto and Image4 startup,
-enters the original AMFI initializer, and reaches VM protection finalization.
-The current runtime boundary is an unchanged contiguous-hint assertion when a
-coalesced read-only region overlaps the native kernel's already protected
-`__TEXT`. That assertion is not removed. The APFS extension described below is
-qualified through emission and loading; these records do not establish a root
-mount, an `exec`, Apple userspace, or TB371FC hardware operation.
+The recorded ordinary kernel executes retained CoreCrypto, Image4 and the
+original AMFI initialization, returns from VM protection and trust-cache
+initialization with the supplied cache input present, and enters `bsd_init`. The finalizer preserves
+the existing contiguous-hint assertion and avoids remapping the native
+kernel's already protected `__TEXT` without its hints. Actual page-table reads
+verify the resulting permissions. The current observed BSD boundary is the
+real IOKit wait for `IORTC`, before filesystem initialization. These records do
+not establish an APFS root mount, an `exec`, Apple userspace, or TB371FC hardware
+operation.
 
 ## Inputs and fixed source preparation
 
@@ -79,6 +81,98 @@ There is no physical board, network device or attached disk in this command.
 The ADT describes QEMU and includes a captured entropy seed, an empty variable
 namespace with valid synthetic CHRP backing, and the reviewed Image4 hash
 algorithm. It does not impersonate an iPad's device identity.
+
+## Native VM finalization and actual page-table readback
+
+The minimal source change is `patches/xnu-fileset-prelink-finalize.patch`.
+For a contained native `__TEXT` inside a fileset's aggregate `__PRELINK_TEXT`,
+the finalizer tightens the prefix and suffix to RNX and leaves the already RNX
+native pages unchanged. Ordinary and disjoint layouts retain their original
+call. Overflow, containment and alignment use `release_assert`, so the boundary
+computations still run when ordinary assertions are compiled or switched off.
+The existing page-table assertion, other segment protections and TLB work are
+unchanged.
+
+`scripts/route_a_fileset_vm.py` applies the exact patch to a source overlay and
+extracts the actual helper and actual assertion macros for its independent C
+range oracle. All three assertion policies passed 19 named cases and 73,656
+page-set scenarios with ASan and UBSan. See
+`tests/route_a_fileset_vm/README.md` for the prepared-source input contract;
+an ordinary unit-test run without that input explicitly skips this external
+source test and does not count as its execution.
+
+The isolated native rebuild consumes real compile and link recipes:
+
+```sh
+python3 scripts/build_route_a_vm_finalize.py \
+  --compile-recipe ACTUAL_ARM_VM_INIT_OBJECT_JSON \
+  --baseline-native PINNED_PRE_VM_ORDINARY_NATIVE \
+  --filelist PRE_VM_NATIVE_FILELIST \
+  --link-recipe PRE_VM_LINK_JSON \
+  --link-environment RECORDED_NATIVE_COMMANDS_JSON \
+  --output NEW_NATIVE_VM_DIRECTORY
+```
+
+Use `--stage-only` to inspect its exact source overlay and commands. The public
+runner's staged compile arguments, link arguments, working directories and
+filelist were compared with the successful native experiment, normalizing
+only output paths. That comparison did not repeat the native build. The
+experiment first reproduced every non-DWARF allocated section of the original
+object, then compiled the one modified translation unit and linked the full
+kernel. All 1,077 link inputs were unchanged. Seven compiler-local `__assert`
+descriptor labels were renumbered, with their two family counts preserved;
+all original external definitions and named code remained present. The
+initial over-strict local-label failure receipt is retained.
+
+Pass `--observe-vm-finalize` to the fileset probe for the real entry/return
+observation. The return breakpoint comes from the actual entry LR and must
+lie in native executable code. The observer resolves each root/global address
+from the new candidate and verifies the actual eight-entry `ptov_table` and
+eight-bit L1 index contract. Bounded GDB reads follow observed page-table
+descriptors through observed physical apertures; they do not assume that
+dynamic virtual memory is a linear image mapping.
+
+Boot031 read every aggregate page before and after the real return: all 3,544
+pages were RNX, all 412 native page descriptors and levels were unchanged, and
+400 initially hinted native pages retained their exact descriptors. This is
+runtime evidence in addition to the host range oracle. The kernel continued
+beyond the former assertion; its later wait is a separate boundary.
+
+## Explicit RAMDisk and trust-cache inputs
+
+The fileset probe accepts `--ramdisk OWNED_ROOT_RAW` and
+`--trust-cache OWNER_TRUST_CACHE_CONTAINER`. Each regular file is hashed before
+and after execution. The synthetic `/chosen/memory-map` contains the exact
+`<QQ physical_address, logical_byte_length>` descriptors. Their sequential
+reservations are aligned to 16 KiB, remain inside the conservative initial
+mapping, and extend `topOfKernelData` past every payload. RAMDisk size must be a
+multiple of the native 4 KiB device page. The kernel performs its own filesystem
+and trust-cache validation; the observer does not rewrite either payload or
+interpret an opaque file as a successful validation result.
+
+The measured test inputs were a 64 MiB owned APFS volume and a trust-cache
+container with the unchanged original 24A446 Static module first and the
+single owned Engineering module second. The actual DEVELOPMENT native permits
+the Engineering module category. The owned init is ordinary static ARM64 with
+`LC_UNIXTHREAD`, a real ad-hoc SHA-256 CodeDirectory, platform flag zero, and
+no dyld or shared-cache dependency. Its filesystem round trip and page hashes
+were checked before use. None of those host checks substitutes for AMFI's
+actual acceptance of that executable or its execution as PID 1.
+
+Boot032 and Boot033 observed the trust-cache initialization functions return
+and subsequently reached `bsd_init`. Boot033 observed the real MAC-policy and
+buffer initialization return, then the `IOKitInitializeTime` call into
+`waitForService` with a 30,000,000,000 ns timeout. The pinned source and actual
+call site identify `resourceMatching("IORTC")`. The sampled idle-thread stack
+does not mean that BSD failed, and 43 host seconds do not establish 30 elapsed
+guest seconds. No IORTC service, successful clock read, APFS mount or user
+process is fabricated to move past that wait.
+
+A separate thread-call worker was observed waiting indefinitely for
+`IONameMatch: "sep-endpoint,scrd"` in retained AMFI. Its name-matching and wait
+imports were independently resolved through the actual candidate's chained
+fixups. That asynchronous wait is distinct from the BSD thread's IORTC wait;
+these observations do not require or justify publishing an empty SEP service.
 
 ## Checked collection boundaries
 
@@ -178,4 +272,7 @@ preserve PAC authentication. Original Apple launchd, dyld and shared-cache
 assets have separate conversion and trust requirements; their existence does
 not qualify them for ordinary execution. A future owned static test init must
 still pass the real filesystem, signature, trust, `exec` and EL0 syscall paths.
-The present receipts establish none of those later stages.
+The present receipts establish none of those later stages. Exact native,
+collection, runtime and payload identities for the VM/BSD progress are in
+`docs/evidence/route-a-vm-finalization-20261129.json`; the separate host helper
+receipt is `docs/evidence/route-a-fileset-vm-host-20261129.json`.

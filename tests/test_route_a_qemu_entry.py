@@ -219,6 +219,34 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<QI", boot, 0x60), (0, 0))
         self.assertIsNone(layout["device_tree_pa"])
 
+    def test_firmware_payload_reservations_cover_exact_adt_descriptors(self):
+        payloads = [dict(name="TrustCache", physical_address=0x52004000, size=85214),
+                    dict(name="RAMDisk", physical_address=0x5201c000, size=0x4000000)]
+        memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
+        adt = M.make_adt("cortex-a76", bytes(range(256)), memory_map=memory_map)
+        tree, consumed = parse_adt(adt)
+        chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
+        actual = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")
+        for name, data in memory_map:
+            self.assertEqual(actual["properties"][name], data)
+        boot, layout = M.make_boot_args(self.contract, 0x50004000, 0x52000000, adt,
+                                       "rd=md0", payloads=payloads)
+        self.assertEqual(consumed, len(adt))
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x5601c000)
+        self.assertEqual(layout["top_of_kernel_data"], 0x5601c000)
+        self.assertEqual(layout["firmware_payloads"], payloads)
+
+    def test_invalid_firmware_reservations_are_rejected(self):
+        valid = dict(name="RAMDisk", physical_address=0x52004000, size=4096)
+        cases = [[dict(valid, physical_address=0x52000000)],
+                 [dict(valid, physical_address=0x52004001)],
+                 [dict(valid, size=4095)], [dict(valid, size=0)],
+                 [dict(valid, physical_address=0x5fe00000)],
+                 [valid, dict(valid, physical_address=0x52008000)]]
+        for payloads in cases:
+            with self.subTest(payloads=payloads), self.assertRaises(M.EntryError):
+                M.make_boot_args(self.contract, 0x50004000, 0x52000000, b"", "", payloads=payloads)
+
     def test_adt_describes_cpu_and_gic_that_the_fixture_uses(self):
         data = M.make_adt("cortex-a76", bytes(range(256)))
         tree, consumed = parse_adt(data)
@@ -722,7 +750,7 @@ class SeedAndReportTests(unittest.TestCase):
 
     def run_report_fixture(self, root, *, snapshot=True, seed_file=True, adt="qemu-virt",
                            mutate_seed=False, current_el=4, counter=62500000, partial=False,
-                           clock_mode="host-virtual", qemu_driver=None):
+                           clock_mode="host-virtual", qemu_driver=None, payloads=False, mutate_payload=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -742,6 +770,10 @@ class SeedAndReportTests(unittest.TestCase):
                                command_line="-v", timeout=10, debugger_snapshot=snapshot,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
+        if payloads:
+            args.ramdisk, args.trust_cache = folder / "owned-root.raw", folder / "owned-cache.bin"
+            args.ramdisk.write_bytes(bytes(4096))
+            args.trust_cache.write_bytes(b"opaque kernel-validated input")
         observed = []
         def fake_tool(_):
             path = folder / "tool"
@@ -766,6 +798,8 @@ class SeedAndReportTests(unittest.TestCase):
                 report["qemu"]["stop_reason"] = "debugger-snapshot" if report["qemu_debugger_snapshot_verified"] else "debugger-snapshot-incomplete"
             if mutate_seed:
                 (folder / "seed.bin").write_bytes(b"x" * 256)
+            if mutate_payload:
+                args.ramdisk.write_bytes(b"x" * 4096)
         with patch.object(M.loader, "CONFIG", folder / "config.json"), \
                 patch.object(M, "select_tool", side_effect=fake_tool), \
                 patch.object(M.subprocess, "run", side_effect=fake_compile), \
@@ -773,6 +807,17 @@ class SeedAndReportTests(unittest.TestCase):
             report = M.run(args)
         self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
         return report, observed
+
+    def test_firmware_payloads_are_pinned_and_changes_invalidate_execution(self):
+        for changed in (False, True):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                report, observed = self.run_report_fixture(root, payloads=True, mutate_payload=changed)
+                self.assertEqual(observed, [True])
+                self.assertEqual([p["name"] for p in report["layout"]["firmware_payloads"]], ["TrustCache", "RAMDisk"])
+                self.assertTrue(any(x["path"] == str(root / "inputs/owned-cache.bin") for x in report["inputs"]))
+                self.assertEqual(report["qemu_kernel_entry_executed"], not changed)
+                self.assertEqual(report["input_recheck"]["unchanged"], not changed)
 
     def test_seed_is_a_protected_input_and_snapshot_addresses_are_exact_strings(self):
         with tempfile.TemporaryDirectory() as folder:

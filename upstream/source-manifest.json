@@ -1483,6 +1483,12 @@
       "sha256": "e1c5b366e77475aafb77a49a7e209d8a28c77358b15f90abc54e282cc775d869",
       "bytes": 5163,
       "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_fileset_vm/test_finalize_ranges.c",
+      "sha256": "a34a0919e0503333aba26362af7301e8313362a1c012312092c055e1f74e29c5",
+      "bytes": 7359,
+      "component": "route-a-fileset-vm-public-fixture"
     }
   ]
 }

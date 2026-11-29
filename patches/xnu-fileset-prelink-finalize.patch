@@ -1,0 +1,62 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1663,6 +1663,50 @@
+ 
+ #endif // XNU_MONITOR
+ 
++/*
++ * A segmented fileset can place the native kernel's __TEXT inside the
++ * collection's coalesced __PRELINK_TEXT. arm_vm_prot_init() already maps
++ * native __TEXT RNX, and may use the contiguous hint for its complete hint
++ * groups. Do not remap that immutable subrange without the hint while its
++ * translation is active. Tighten every remaining coalesced page as before.
++ */
++static void
++arm_vm_prot_finalize_prelink_text(void)
++{
++	vm_offset_t prelink_end, text_end;
++
++	if (!kernel_mach_header_is_in_fileset(&_mh_execute_header) ||
++	    !segSizePRELINKTEXT || !segSizeTEXT) {
++		arm_vm_page_granular_RNX(segPRELINKTEXTB, segSizePRELINKTEXT,
++		    ARM64_GRANULE_ALLOW_BLOCK);
++		return;
++	}
++
++	release_assert(!__builtin_add_overflow(segPRELINKTEXTB, segSizePRELINKTEXT,
++	    &prelink_end));
++	release_assert(!__builtin_add_overflow(segTEXTB, segSizeTEXT, &text_end));
++
++	if (text_end <= segPRELINKTEXTB || prelink_end <= segTEXTB) {
++		arm_vm_page_granular_RNX(segPRELINKTEXTB, segSizePRELINKTEXT,
++		    ARM64_GRANULE_ALLOW_BLOCK);
++		return;
++	}
++
++	/* A member segment belongs wholly to one collection mapping. */
++	release_assert(segPRELINKTEXTB <= segTEXTB && text_end <= prelink_end);
++	release_assert(((segPRELINKTEXTB | segSizePRELINKTEXT | segTEXTB | segSizeTEXT) &
++	    (ARM_PGBYTES - 1)) == 0);
++
++	if (segPRELINKTEXTB < segTEXTB) {
++		arm_vm_page_granular_RNX(segPRELINKTEXTB,
++		    segTEXTB - segPRELINKTEXTB, ARM64_GRANULE_ALLOW_BLOCK);
++	}
++	if (text_end < prelink_end) {
++		arm_vm_page_granular_RNX(text_end,
++		    prelink_end - text_end, ARM64_GRANULE_ALLOW_BLOCK);
++	}
++}
++
+ void
+ arm_vm_prot_finalize(boot_args * args __unused)
+ {
+@@ -1694,7 +1738,7 @@
+ 	}
+ 
+ 	/* tighten permissions on kext read only data and code */
+-	arm_vm_page_granular_RNX(segPRELINKTEXTB, segSizePRELINKTEXT, ARM64_GRANULE_ALLOW_BLOCK);
++	arm_vm_prot_finalize_prelink_text();
+ 	arm_vm_page_granular_RNX(segPLKDATACONSTB, segSizePLKDATACONST, ARM64_GRANULE_ALLOW_BLOCK);
+ 
+ 	cpu_stack_alloc(&BootCpuData);
