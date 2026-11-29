@@ -1,0 +1,238 @@
+{
+  "schema": "route-a-tb371fc-qemu-primary-v1",
+  "scope": "Actual ordinary ARM64 XNU primary-CPU execution on the custom tb371fc QEMU board; not OS boot or physical tablet qualification",
+  "source_base_commit": "51b0ed1e2f76683507eab695be2e18d88f1228ec",
+  "runtime_source_files": {
+    "scripts/probe_route_a_corecrypto.py": {
+      "bytes": 43101,
+      "sha256": "fb1a9818de40d594bd79074b5c7bcae194a2d6b6b6e88fae099d82f20365ee00"
+    },
+    "scripts/probe_route_a_qemu_entry.py": {
+      "bytes": 51658,
+      "sha256": "ca50bf7481918b24485272b15c13533f6502553b52c4099803d55614ce2c8d18"
+    },
+    "scripts/route_a_tb371fc_boot.py": {
+      "bytes": 3002,
+      "sha256": "40eadc52486a4f317ecf5ce4c6ccf9bbc14e057c2ef813067d1ff66421789929"
+    },
+    "scripts/route_a_tb371fc_nvram.py": {
+      "bytes": 1898,
+      "sha256": "e3ab0199575eced8609d9771a91281c5e8db6010aae81f0ad43e20f38a3eb485"
+    },
+    "tests/test_route_a_qemu_entry.py": {
+      "bytes": 55753,
+      "sha256": "135542dad9b5f552985b6e10c5851b317fc317294a19eb0479a17bfbf31d6b55"
+    },
+    "tests/test_route_a_tb371fc_boot.py": {
+      "bytes": 9856,
+      "sha256": "81bc98db35e140fcabb51a28c30719b1b1475870e72f601aef93966105c2d51c"
+    },
+    "tests/test_route_a_tb371fc_nvram.py": {
+      "bytes": 3035,
+      "sha256": "b305aa8fa99538d35f1aba88bcb678b044cc675a23af4a5cd57509794e785d32"
+    },
+    "scripts/route_a_tb371fc_entry/entry.S": {
+      "bytes": 5101,
+      "sha256": "9f53547891e2f820c07310796051fc8fcaaf62ee5baf14b128d0e0c1dcd40228"
+    },
+    "scripts/route_a_tb371fc_entry/sources.json": {
+      "bytes": 1563,
+      "sha256": "8cca4977cf87e67e45e1ced83cca0c47c995da14fe1eb9d830b85d1683d496a2"
+    },
+    "scripts/route_a_tb371fc_entry/LICENSE": {
+      "bytes": 2673,
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b"
+    },
+    "scripts/route_a_tb371fc_entry/link.ld": {
+      "bytes": 343,
+      "sha256": "d316442b0627ffe45f698dd94ade3b9b527d1899fc7e707279a418cac0c2f5d4"
+    }
+  },
+  "kernel_baseline": "Source-built Route A XNU 12377.121.6, ordinary ARM64 MH_EXECUTE subtype 0; distinct from the 24A446 XNU 13432.2.10 restore target",
+  "positive_kernel": {
+    "bytes": 22276112,
+    "sha256": "386c2954304098122200f11ff94031951d929d96b2cf2c93793caf1874d121cb"
+  },
+  "qemu": {
+    "version": "11.1.3",
+    "binary_bytes": 67456520,
+    "binary_sha256": "a50b7c93a47f860eb3b311bbdbf095df40404f10bf1bfaef52a93db5ec8f4120",
+    "machine": "tb371fc,kernel-load-base=0x80000000",
+    "modeled_cpus": 8,
+    "boot_cpus": 1,
+    "primary_cpu": "cortex-a55",
+    "ram_bytes": 536870912,
+    "icount": "shift=0,align=off,sleep=on",
+    "attached_storage_images": [],
+    "network_devices": [],
+    "private_libraries": {
+      "libgcrypt.so.20": {
+        "bytes": 1689752,
+        "sha256": "c3d1cec07ff0d9f4c3abb67d5d828d4cfcda57c87837f0398efdafe3e01bd92c"
+      },
+      "libgpg-error.so.0": {
+        "bytes": 170056,
+        "sha256": "0f791efb82fb4a48f2704bd2bebc509e97d91aeec6102f7148a9dadca1cb7594"
+      }
+    }
+  },
+  "layout": {
+    "ram_base": "0x80000000",
+    "trampoline_base": "0x80080000",
+    "kernel_base": "0x90004000",
+    "boot_args_pa": "0x92000000",
+    "adt_pa": "0x92001000",
+    "soc_base": "0x00100000",
+    "geni_uart": "0x00a90000",
+    "gic_distributor": "0x17a00000",
+    "gic_redistributor": "0x17a60000",
+    "adt_bytes": 10264,
+    "nvram_bytes": 8192,
+    "nvram_persistence": false
+  },
+  "tests": {
+    "total": 92,
+    "passed": 92,
+    "skipped": 0,
+    "failed": 0,
+    "groups": {
+      "test_route_a_tb371fc_boot": 13,
+      "test_route_a_tb371fc_nvram": 4,
+      "test_route_a_qemu_entry": 66,
+      "test_route_a_corecrypto_probe": 9
+    }
+  },
+  "earlier_attempt": {
+    "name": "positive001",
+    "status": "failed",
+    "error": "EntryError: unsupported GDB core element",
+    "guest_resumed": false,
+    "fix": "Validate the current QEMU cpsr_flags display metadata while retaining exact core-register layout and entity/DTD checks"
+  },
+  "runs": {
+    "positive002": {
+      "mode": "positive",
+      "raw_report": {
+        "bytes": 70526,
+        "sha256": "3733f19f282a7c0e18cd201cc224d0e4eda5b21c1fda85ff042e9ff9a972b479"
+      },
+      "started_at_utc": "2026-11-29T02:24:00.110603+00:00",
+      "finished_at_utc": "2026-11-29T02:24:21.132697+00:00",
+      "status": "provider_and_consumer_observed",
+      "flags": {
+        "runtime_post_verified": true,
+        "negative_post_rejection_verified": false,
+        "runtime_provider_verified": true,
+        "consumer_vectors_verified": true,
+        "real_consumer_return_verified": true,
+        "post_consumer_return_verified": true,
+        "pacga_key_initialization_verified": true,
+        "pacga_negative_post_unpublished_verified": false,
+        "tb371fc_primary_entry_verified": true,
+        "os_boot_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "userland_execution_observed": false
+      },
+      "actual_qemu_seconds": 2.533085,
+      "entry": {
+        "before_pc": "0x90522488",
+        "after_pc": "0x9052405c",
+        "x0": "0x92000000",
+        "instruction_bytes": "f5060014",
+        "before_cpsr": "0x400003c5"
+      },
+      "boot_el": 8,
+      "entry_el": 4,
+      "counter_hz": 19200000,
+      "post_return_w0": "0x0",
+      "panic_format": "image4 interface not available @%s:%d",
+      "panic_caller": "0xfffffff0078850c8",
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 35,
+        "unchanged": true
+      },
+      "owned_process_group_absent": true,
+      "direct_child_reaped": true,
+      "termination": "Host stopped the owned QEMU after the required observation; exit 0 is cleanup, not OS boot",
+      "actual_kmem_context_size": 240,
+      "consumer_vectors": 5
+    },
+    "negative001": {
+      "mode": "negative-post",
+      "raw_report": {
+        "bytes": 50497,
+        "sha256": "2b590c05691e0dcff08c44965f7d076eaceb22399e34657aaf1e2fd6cd4bcfce"
+      },
+      "started_at_utc": "2026-11-29T02:24:22.866917+00:00",
+      "finished_at_utc": "2026-11-29T02:24:33.717387+00:00",
+      "status": "negative_post_rejection_observed",
+      "flags": {
+        "runtime_post_verified": false,
+        "negative_post_rejection_verified": true,
+        "runtime_provider_verified": false,
+        "consumer_vectors_verified": false,
+        "real_consumer_return_verified": false,
+        "post_consumer_return_verified": false,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": true,
+        "tb371fc_primary_entry_verified": true,
+        "os_boot_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "userland_execution_observed": false
+      },
+      "actual_qemu_seconds": 2.303866,
+      "entry": {
+        "before_pc": "0x90522488",
+        "after_pc": "0x9052405c",
+        "x0": "0x92000000",
+        "instruction_bytes": "f5060014",
+        "before_cpsr": "0x400003c5"
+      },
+      "boot_el": 8,
+      "entry_el": 4,
+      "counter_hz": 19200000,
+      "post_return_w0": "0xfffff7e6",
+      "panic_format": "\"FIPS Kernel POST Failed (%d)!\" @%s:%d",
+      "panic_caller": "0xfffffff007b4e3d0",
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 35,
+        "unchanged": true
+      },
+      "owned_process_group_absent": true,
+      "direct_child_reaped": true,
+      "termination": "Host stopped the owned QEMU after the required observation; exit 0 is cleanup, not OS boot",
+      "mutation": "One stored POST HMAC bit flipped; no guest instructions changed"
+    }
+  },
+  "not_verified": [
+    "bsd_init",
+    "Darwin userland",
+    "iPadOS 27 boot",
+    "PACGA SVC roundtrip",
+    "SMP boot",
+    "native XNU GENI console",
+    "physical TB371FC hardware",
+    "guest NVRAM initialization"
+  ],
+  "publication_normalization": {
+    "change": "Remove one redundant trailing blank line introduced by source transport; runtime snapshots remain intact. No executable statements changed.",
+    "files": {
+      "scripts/probe_route_a_corecrypto.py": {
+        "before_sha256": "fb1a9818de40d594bd79074b5c7bcae194a2d6b6b6e88fae099d82f20365ee00",
+        "after_sha256": "51c79e9ff8e44305abf9784e680a40476b7b10cd8d8b1217bd0769679070a02e"
+      },
+      "scripts/probe_route_a_qemu_entry.py": {
+        "before_sha256": "ca50bf7481918b24485272b15c13533f6502553b52c4099803d55614ce2c8d18",
+        "after_sha256": "f4d73cff6df79ef6e7c0c4bad07140d3b4ba722b704f2e810364772b6bbeb3f9"
+      },
+      "tests/test_route_a_qemu_entry.py": {
+        "before_sha256": "135542dad9b5f552985b6e10c5851b317fc317294a19eb0479a17bfbf31d6b55",
+        "after_sha256": "4bf3c94f410d88a79dd13bafac1651b49c15978addf549b0d17ebdcab6c784d7"
+      }
+    }
+  }
+}

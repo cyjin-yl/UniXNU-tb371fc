@@ -1577,8 +1577,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 53097,
-      "sha256": "f5ba00eab46cb1748ed1119af3ebafafb05c00d8c9286c8ebaea9382b0edebdd"
+      "bytes": 58515,
+      "sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1853,8 +1853,8 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 55697,
-      "sha256": "437c0e67a307d0f04b38efb536d7ebad7cba549b10cc628ba09990c1a2b95363"
+      "bytes": 69356,
+      "sha256": "c8cb0f063235ca85f6264d5cdf038ac2c377d7a518c549d3be619072524cc22d"
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",

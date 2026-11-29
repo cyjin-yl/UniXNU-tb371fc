@@ -48,6 +48,23 @@ Unknown alias writes and pointer escape discard all affected knowledge. Only
 explicitly supported operand forms are interpreted; shifted comparisons and
 unmodeled SIMD aliases are rejected rather than silently preserving facts.
 
+The integer conditional-select families (including CSET/CINC/CINV/CNEG aliases)
+and CCMP/CCMN are decoded from their allocated A64 instruction words. The
+encoded condition controls which value or NZCV result survives; an unknown
+condition retains a fact only when both alternatives agree. W-register results
+zero-extend, zero-register operands stay zero, and condition aliases cannot
+reverse the selected path. AL and NV follow A64's unconditional condition
+semantics. Pre/post-index memory transfers with a base/destination overlap and
+LDP with duplicate destinations remain unresolved because their architectural
+behavior is constrained-unpredictable. SIMD registers do not alias GPRs with
+the same index.
+
+These semantics follow Arm's [conditional instruction encoding tables](https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register)
+and [CCMP immediate definition](https://support.arm.com/documentation/100069/0608/A64-General-Instructions/CCMP--immediate-).
+`tests/test_route_a_nontpro_conditionals.py` exercises independently assembled
+ordinary A64 programs and synthetic memory only; it does not read or execute
+Apple firmware, original dyld bytes, or an XNU candidate.
+
 `conditional_local_exclusion` means the 16 hazards in these function frames
 are excluded under the listed premises. It leaves all-entry coverage, nested
 callee closure, post-call object invariants, cache handoff and runtime execution

@@ -102,6 +102,7 @@ ROUTE_A_LOADER_SOURCES="$ROUTE_A_WORK/loader-sources" \
 - kernel callback 接线实验使用 `build_route_a_kernel_callback.py`：只选择固定上游的三个 `cpu.c` hunk，用原 C 配方编译外部副本；`link_route_a_platform.py --kernel-callback-report` 在通过原 baseline SHA 后替换唯一对象。完整睡眠策略、唤醒和设备运行分别验收。
 - [DarwinBoot 加载合同](docs/ROUTE_A_LOADER_CONTRACT.md)：固定实际平台候选及其成功 link report，执行原样 parser／复制代码、独立段边界与补零核对、单条入口 B trampoline 和 boot_args／真实 assym 偏移核验。所有输出位于新目录，物理分配与设备 entry 另验。
 - [独立 QEMU 入口诊断](docs/ROUTE_A_QEMU_ENTRY.md)：消费已验证的候选及内存映像，用标准 `virt` 的合成启动输入与硬件断点／单步，观察真正的入口分支和首异常；不获得 TB371FC 或 OS 启动资格。
+- [TB371FC QEMU 主核启动](docs/ROUTE_A_TB371FC_QEMU.md)：`probe_route_a_corecrypto.py --machine tb371fc` 使用板级 RAM、GENI UART、GICv3 和 19.2 MHz，处理 EL2→EL1h，并观察同一普通 ARM64 候选的真实 CoreCrypto/PACGA 初始化；完整 SMP、Darwin userland 与物理平板另验。
 
 CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch 准备及 source/header staging；它不在每次提交时编译整个 LLVM 或 XNU。准备报告、源码摘要和编译器诊断保存在该次 Actions 产物中。[191 项回归对应的实际 staging 报告](docs/evidence/route-a-kernel-staging-20261123.json) 记录了 7 份公开源码、21 个保留 header 和 5 个新增 header。
 

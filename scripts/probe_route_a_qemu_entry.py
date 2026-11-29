@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the fixed Route A kernel's entry branch in an isolated QEMU virt.
+"""Execute the fixed Route A kernel's entry branch on a reviewed QEMU machine.
 
 The input remains the host-verified ordinary ARM64 candidate. A synthetic ADT,
 boot_args and an EL1 trampoline replace firmware; no TB371FC device is accessed.
@@ -29,17 +29,18 @@ from xml.parsers import expat
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_route_a_loader as loader
 import minimal_empty_nvram as nvram
+import route_a_qemu_platform as platforms
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = Path(__file__).resolve().parent / "route_a_qemu_entry"
-RAM_BASE, RAM_SIZE, BLOCK = 0x40000000, 0x20000000, 0x200000
-STUB_BASE, STUB_LIMIT, BOOT_SIZE = 0x40080000, 0x40090000, 0x4000
+SOURCES = platforms.VIRT_SOURCES
+RAM_BASE, RAM_SIZE, BLOCK = platforms.VIRT_RAM_BASE, platforms.VIRT_RAM_SIZE, 0x200000
+STUB_BASE, STUB_LIMIT, BOOT_SIZE = platforms.VIRT_STUB_BASE, platforms.VIRT_STUB_LIMIT, 0x4000
 MAX_LOG = 16 * 1024 * 1024
 UINT64_END = 1 << 64
 DEBUGGER_SYMBOL = "_DebuggerTrapWithState"
 STRING_LIMIT, STACK_LIMIT, VA_LIST_LIMIT, READ_CHUNK = 512, 256, 256, 64
 CORE_NAMES = tuple(f"x{i}" for i in range(31)) + ("sp", "pc", "cpsr")
-CPUS = ("cortex-a53", "cortex-a57", "cortex-a72", "cortex-a76", "cortex-a710")
+CPUS = platforms.VIRT_CPUS
 CLOCK_MODES = ("host-virtual", "instruction-1ns")
 # Keep idle time host-paced: sleep=off can warp an idle CPU to a far-future
 # ARM timer expiry and wedge QEMU 10.0.13 when resuming a GDB breakpoint.
@@ -48,6 +49,7 @@ QUALIFICATION = {
     "qemu_kernel_entry_executed": False,
     "qemu_early_cpu_entry_observed": False,
     "qemu_debugger_snapshot_verified": False,
+    "tb371fc_primary_entry_verified": False,
     "runtime_kernel_slide_verified": False,
     "uefi_allocation_verified": False,
     "board_adt_verified": False,
@@ -168,14 +170,19 @@ def make_adt(cpu, seed, *, memory_map=()):
     ])
 
 
-def make_boot_args(contract, physical_base, args_pa, adt, command_line, *, payloads=()):
+def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
+                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=()):
     base, span = contract["virtual_base"], contract["memory_span"]
-    ram_end = RAM_BASE + RAM_SIZE
+    require(isinstance(ram_base, int) and isinstance(ram_size, int)
+            and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
+            "invalid fixture RAM interval")
+    ram_end = ram_base + ram_size
+    require(ram_base < stub_limit <= ram_end, "trampoline limit is outside fixture RAM")
     require(physical_base % BLOCK == base % BLOCK,
             "physical and virtual bases must have identical low 21 bits")
-    require(RAM_BASE <= physical_base < ram_end and physical_base % 4096 == 0,
+    require(ram_base <= physical_base < ram_end and physical_base % 4096 == 0,
             "physical base is outside fixture RAM or not page aligned")
-    require(physical_base >= STUB_LIMIT, "kernel overlaps the entry trampoline")
+    require(physical_base >= stub_limit, "kernel overlaps the entry trampoline")
     require(args_pa % 0x4000 == 0 and physical_base + span <= args_pa,
             "boot_args must be 16 KiB aligned and follow the complete kernel image")
     require(args_pa + BOOT_SIZE <= ram_end, "boot_args exceeds fixture RAM")
@@ -184,7 +191,7 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *, paylo
     # fit. QEMU owns the 16 KiB prefix too; this does not prove UEFI ownership.
     mapped_start = physical_base & -BLOCK
     conservative_end = mapped_start + (memory_size & -BLOCK)
-    require(RAM_BASE <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
+    require(ram_base <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
             "payload does not fit the conservative initial block mapping")
     top = args_pa + BOOT_SIZE
     names = set()
@@ -213,7 +220,7 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *, paylo
         boot[0x1000:0x1000 + len(adt)] = adt
         struct.pack_into("<QI", boot, 0x60, base + args_pa + 0x1000 - physical_base, len(adt))
     return bytes(boot), {
-        "ram_base": RAM_BASE, "ram_size": RAM_SIZE, "physical_base": physical_base,
+        "ram_base": ram_base, "ram_size": ram_size, "physical_base": physical_base,
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
@@ -368,7 +375,37 @@ def parse_gdb_xml(text, annex):
                         "GDB include must name a local feature annex")
     else:
         require(root.attrib == {"name": "org.gnu.gdb.aarch64.core"}, "unexpected GDB core feature")
-        require(all(child.tag == "reg" and not list(child) for child in root), "unsupported GDB core element")
+        # Recent QEMU adds a CPSR display type. It does not add a register or
+        # change packet layout. Validate its finite structure rather than
+        # rejecting the real target or ignoring arbitrary nested elements.
+        flag_types = 0
+        for child in root:
+            if child.tag == "reg":
+                require(not list(child), "unsupported GDB core register child")
+                continue
+            require(child.tag == "flags" and child.attrib == {"id": "cpsr_flags", "size": "4"},
+                    "unsupported GDB core element")
+            flag_types += 1
+            require(flag_types == 1 and 0 < len(child) <= 32, "invalid GDB CPSR flags definition")
+            names, used = set(), 0
+            for field in child:
+                require(field.tag == "field" and not list(field)
+                        and set(field.attrib) == {"name", "start", "end"},
+                        "unsupported GDB CPSR field")
+                name, start, end = (field.attrib[key] for key in ("name", "start", "end"))
+                require(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is not None
+                        and name not in names and re.fullmatch(r"[0-9]{1,2}", start) is not None
+                        and re.fullmatch(r"[0-9]{1,2}", end) is not None, "invalid GDB CPSR field")
+                low, high = int(start), int(end)
+                require(0 <= low <= high < 32, "GDB CPSR field outside 32-bit register")
+                mask = ((1 << (high - low + 1)) - 1) << low
+                require(not used & mask, "overlapping GDB CPSR fields")
+                used |= mask
+                names.add(name)
+        if flag_types:
+            cpsr = [reg for reg in root.findall("reg") if reg.get("name") == "cpsr"]
+            require(len(cpsr) == 1 and cpsr[0].get("type") == "cpsr_flags",
+                    "GDB CPSR flags type is not bound to the CPSR register")
     return root
 
 
@@ -639,7 +676,7 @@ def exception_summary(trace, serial, strict, image, layout):
     syndrome = re.search(r"with ESR (0x[0-9a-fA-F]+(?:/0x[0-9a-fA-F]+)?)", trace)
     if syndrome:
         result["qemu_esr_text"] = syndrome[1]
-    for register in ("CurrentEL", "MMFR0", "CNTFRQ", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
+    for register in ("BootEL", "CurrentEL", "MMFR0", "CNTFRQ", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
         match = re.search(r"ENTRY-PROBE: " + register + r"=0x([0-9a-fA-F]+)", serial)
         if match:
             result[register] = int(match[1], 16)
@@ -659,6 +696,7 @@ def exception_summary(trace, serial, strict, image, layout):
 
 
 def run_qemu(args, output, layout, symbols, image, strict, report):
+    platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None))
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = INSTRUCTION_CLOCK if clock_mode == "instruction-1ns" else None
@@ -666,15 +704,17 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
     endpoint = output / "gdb.sock"
     require(len(os.fsencode(endpoint)) <= 100, "output path is too long for the local GDB socket")
     serial, trace = output / "serial.log", output / "exceptions.log"
-    argv = [args.qemu, "-M", "virt,virtualization=off,secure=off,gic-version=3", "-accel", "tcg", *clock_args,
-            "-cpu", args.cpu, "-m", "512", "-smp", "1", "-display", "none", "-monitor", "none",
+    argv = [args.qemu, *platform["qemu_args"], "-accel", "tcg", *clock_args,
+            "-m", str(platform["ram_size"] // (1024 * 1024)), "-display", "none", "-monitor", "none",
             "-nic", "none", "-no-reboot", "-serial", f"file:{serial}", "-kernel", str(output / "entry.bin"),
             "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
             "-device", f"loader,file={args.loaded_image},addr={layout['physical_base']:#x},force-raw=on",
             "-device", f"loader,file={output / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
     for payload in layout.get("firmware_payloads", ()):
         argv.extend(["-device", f"loader,file={payload['path']},addr={payload['physical_address']:#x},force-raw=on"])
-    report["qemu"] = {"argv": argv, "cpu": args.cpu, "gic_version": 3, "timeout_seconds": args.timeout,
+    report["qemu"] = {"argv": argv, "cpu": platform["cpu"], "gic_version": 3, "timeout_seconds": args.timeout,
+                      "machine": platform["machine"], "modeled_cpus": platform["modeled_cpus"],
+                      "boot_cpus": platform["boot_cpus"],
                       "clock_mode": clock_mode, "icount": icount,
                       "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": [],
                       "firmware_payloads": list(layout.get("firmware_payloads", ()))}
@@ -745,13 +785,24 @@ def run(args):
     output.mkdir(parents=True, exist_ok=False)
     report = {"schema": "route-a-qemu-entry-v1", "status": "failed", **QUALIFICATION,
               "started_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              "scope": "isolated single-CPU QEMU virt entry diagnostic with synthetic firmware inputs"}
+              "machine": getattr(args, "machine", "virt"),
+              "scope": "isolated QEMU primary-CPU entry diagnostic with synthetic firmware inputs"}
     if getattr(args, "debugger_snapshot", False):
         report["debugger_snapshot"] = {"requested": True, "verified": False, "status": "not-started"}
     inputs = []
     try:
         require(0.5 <= args.timeout <= 60, "timeout must be between 0.5 and 60 seconds")
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
+        for path in platforms.source_files(report["machine"]):
+            inputs.append(identity(regular(path)))
+        platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None))
+        sources = platform["sources"]
+        adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
+        require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")
+        physical_base = getattr(args, "physical_base", None)
+        boot_args_pa = getattr(args, "boot_args_pa", None)
+        physical_base = platform["physical_base"] if physical_base is None else physical_base
+        boot_args_pa = platform["boot_args_pa"] if boot_args_pa is None else boot_args_pa
         for name in ("kernel", "loaded_image", "loader_report"):
             setattr(args, name, regular(getattr(args, name)))
             require(getattr(args, name).parent not in output.parents, "output must not be inside an input directory")
@@ -759,22 +810,33 @@ def run(args):
         config = json.loads(loader.CONFIG.read_text())
         kernel, image = args.kernel.read_bytes(), args.loaded_image.read_bytes()
         strict, symbols = validate_inputs(kernel, image, json.loads(args.loader_report.read_text()), config)
+        if platform["fixed_layout"]:
+            # Raw -kernel also places a Linux FDT at 0x88000000. The kernel
+            # remains above it; boot_args follows the validated full image.
+            expected_physical, expected_args = platforms.boot_addresses(
+                platform, strict["metadata"]["load_contract"]["memory_span"])
+            if getattr(args, "physical_base", None) is None:
+                physical_base = expected_physical
+            if getattr(args, "boot_args_pa", None) is None:
+                boot_args_pa = expected_args
+            require((physical_base, boot_args_pa) == (expected_physical, expected_args),
+                    "TB371FC requires its fixed kernel and size-derived boot_args physical addresses")
         seed_file = getattr(args, "seed_file", None)
-        require(seed_file is None or args.adt == "qemu-virt", "seed file requires --adt qemu-virt")
+        require(seed_file is None or adt_kind != "none", "seed file requires a synthetic ADT")
         if seed_file is not None:
             seed, seed_identity = read_seed(seed_file)
             inputs.append(seed_identity)
         else:
-            seed = os.urandom(256) if args.adt == "qemu-virt" else b""
+            seed = os.urandom(256) if adt_kind != "none" else b""
         payloads = []
-        next_payload = args.boot_args_pa + BOOT_SIZE
+        next_payload = boot_args_pa + BOOT_SIZE
         for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk")):
             supplied = getattr(args, option, None)
             if supplied is None:
                 continue
-            require(args.adt == "qemu-virt", "firmware payloads require --adt qemu-virt")
+            require(adt_kind == "qemu-virt", "firmware payloads require --adt qemu-virt")
             supplied = regular(supplied)
-            require(0 < supplied.stat().st_size <= RAM_SIZE,
+            require(0 < supplied.stat().st_size <= platform["ram_size"],
                     "firmware payload is empty or larger than fixture RAM")
             record = identity(supplied)
             inputs.append(record)
@@ -784,13 +846,21 @@ def run(args):
             payloads.append(dict(record, name=name, physical_address=next_payload))
             next_payload = (next_payload + record["size"] + 0x3fff) & -0x4000
         memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
-        adt = make_adt(args.cpu, seed, memory_map=memory_map) if args.adt == "qemu-virt" else b""
+        if adt_kind == "qemu-virt":
+            adt = make_adt(platform["cpu"], seed, memory_map=memory_map)
+        else:
+            adt = platforms.make_adt(platform, seed) if adt_kind != "none" else b""
         if seed:
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
-        boot, layout = make_boot_args(strict["metadata"]["load_contract"], args.physical_base,
-                                      args.boot_args_pa, adt, args.command_line, payloads=payloads)
-        report.update(layout=layout, adt={"kind": args.adt, "bytes": len(adt), "sha256": digest(adt),
+        boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
+                                      boot_args_pa, adt, args.command_line, payloads=payloads,
+                                      ram_base=platform["ram_base"], ram_size=platform["ram_size"],
+                                      stub_limit=platform["stub_limit"])
+        layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
+                      boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
+                      smp_boot_verified=False, native_kernel_console_verified=False)
+        report.update(layout=layout, adt={"kind": adt_kind, "bytes": len(adt), "sha256": digest(adt),
                                         "synthetic": True, "board_identity": False})
         if getattr(args, "debugger_snapshot", False):
             report["debugger_snapshot"]["target"] = debugger_target(strict, kernel)
@@ -798,13 +868,13 @@ def run(args):
         (output / "boot-args.bin").write_bytes(boot)
         if adt:
             (output / "synthetic-qemu.adt").write_bytes(adt)
-        manifest = json.loads((SOURCES / "sources.json").read_text())
+        manifest = json.loads((sources / "sources.json").read_text())
         for record in manifest["files"]:
-            path = regular(SOURCES / record["path"])
+            path = regular(sources / record["path"])
             loader.verify_bytes(path.read_bytes(), record, str(path))
             inputs.append(identity(path))
         report["entry_source"] = manifest
-        for path in (Path(__file__).resolve(), SOURCES / "sources.json", loader.CONFIG,
+        for path in (Path(__file__).resolve(), sources / "sources.json", loader.CONFIG,
                      Path(loader.__file__), Path(loader.platform_link.__file__), Path(nvram.__file__)):
             inputs.append(identity(path))
         report["tools"] = {}
@@ -819,9 +889,9 @@ def run(args):
             report["tools"][name] = record
         report["compile"] = []
         commands = [
-            [args.clang, "--target=aarch64-none-elf", "-c", f"-DBOOT_ARGS_PA={args.boot_args_pa}",
-             f"-DKERNEL_ENTRY_PA={layout['entry_pa']}", str(SOURCES / "entry.S"), "-o", str(output / "entry.o")],
-            [args.linker, "-T", str(SOURCES / "link.ld"), str(output / "entry.o"), "-o", str(output / "entry.elf")],
+            [args.clang, "--target=aarch64-none-elf", "-c", f"-DBOOT_ARGS_PA={layout['boot_args_pa']}",
+             f"-DKERNEL_ENTRY_PA={layout['entry_pa']}", str(sources / "entry.S"), "-o", str(output / "entry.o")],
+            [args.linker, "-T", str(sources / "link.ld"), str(output / "entry.o"), "-o", str(output / "entry.elf")],
             [args.objcopy, "-O", "binary", str(output / "entry.elf"), str(output / "entry.bin")],
         ]
         for index, argv in enumerate(commands):
@@ -830,7 +900,8 @@ def run(args):
             (output / f"compile-{index}.stderr").write_bytes(completed.stderr)
             report["compile"].append({"argv": argv, "exit_code": completed.returncode})
             require(completed.returncode == 0, f"trampoline build failed at step {index}")
-        require((output / "entry.bin").stat().st_size <= STUB_LIMIT - STUB_BASE, "trampoline exceeds its reserved range")
+        require((output / "entry.bin").stat().st_size <= platform["stub_limit"] - platform["stub_base"],
+                "trampoline exceeds its reserved range")
         report["generated_inputs"] = [identity(output / "entry.bin"), identity(output / "boot-args.bin")]
         if adt:
             report["generated_inputs"].append(identity(output / "synthetic-qemu.adt"))
@@ -838,15 +909,19 @@ def run(args):
         run_qemu(args, output, layout, symbols, image, strict, report)
         require(report["qemu_kernel_entry_executed"], "entry instruction execution was not established")
         require(report["exception"].get("CurrentEL") == 4, "trampoline did not report EL1")
-        if adt:
-            require(report["exception"].get("CNTFRQ") == 62500000,
+        if adt or platform["machine"] == "tb371fc":
+            require(report["exception"].get("CNTFRQ") == platform["counter_frequency"],
                     "actual QEMU counter frequency differs from the synthetic ADT")
+        if platform["boot_el"] is not None:
+            require(report["exception"].get("BootEL") == platform["boot_el"],
+                    "TB371FC EL2 firmware entry was not observed")
         require(report["qemu"]["stop_reason"] != "qemu-exit", "QEMU exited unexpectedly; inspect logs")
         if getattr(args, "debugger_snapshot", False):
             require(report["qemu_debugger_snapshot_verified"], "debugger snapshot was not complete; inspect partial evidence")
             report["status"] = "qemu_debugger_snapshot_observed"
         else:
             report["status"] = "qemu_entry_observed"
+        report["tb371fc_primary_entry_verified"] = platform["machine"] == "tb371fc"
     except (EntryError, loader.ProbeError, loader.platform_link.LinkError, OSError,
             ValueError, KeyError, ET.ParseError, subprocess.SubprocessError) as exc:
         report["error"] = f"{type(exc).__name__}: {exc}"
@@ -869,7 +944,7 @@ def run(args):
         if changes:
             report.update(status="failed", error="declared inputs changed during the diagnostic",
                           qemu_kernel_entry_executed=False, qemu_early_cpu_entry_observed=False,
-                          qemu_debugger_snapshot_verified=False)
+                          qemu_debugger_snapshot_verified=False, tb371fc_primary_entry_verified=False)
             if "debugger_snapshot" in report:
                 report["debugger_snapshot"].update(verified=False, status="invalidated-input-change")
         if "debugger_snapshot" in report:
@@ -887,7 +962,7 @@ def run(args):
                 values = report.get("entry_observation", {}).get(branch, {})
                 for name, value in values.items():
                     values[name] = hex(value)
-            for name in ("fault_pc", "fault_va", "CurrentEL", "MMFR0", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
+            for name in ("fault_pc", "fault_va", "BootEL", "CurrentEL", "MMFR0", "ESR_EL1", "ELR_EL1", "FAR_EL1"):
                 value = report.get("exception", {}).get(name)
                 if value is not None:
                     report["exception"][name] = hex(value)
@@ -903,15 +978,19 @@ def main():
     parser.add_argument("--loaded-image", type=Path, required=True)
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--physical-base", type=lambda value: int(value, 0), default=0x50004000)
-    parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0), default=0x52000000)
-    parser.add_argument("--adt", choices=("none", "qemu-virt"), default="qemu-virt")
+    parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--physical-base", type=lambda value: int(value, 0),
+                        help="default from the selected machine; TB371FC uses a fixed reviewed layout")
+    parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0),
+                        help="default from the selected machine; TB371FC uses a fixed reviewed layout")
+    parser.add_argument("--adt", choices=("none", "qemu-virt", "tb371fc"),
+                        help="default from the selected machine; none is an explicit boundary experiment")
     parser.add_argument("--seed-file", type=Path, help="replay an exact regular 256-byte synthetic ADT seed")
     parser.add_argument("--ramdisk", type=Path, help="owned page-aligned filesystem image for the real RAMDisk boot interface")
     parser.add_argument("--trust-cache", type=Path, help="exact static/engineering cache container for the real TrustCache boot interface")
     parser.add_argument("--debugger-snapshot", action="store_true",
                         help="stop at the real DebuggerTrapWithState entry and capture bounded read-only state")
-    parser.add_argument("--cpu", choices=CPUS, default="cortex-a76")
+    parser.add_argument("--cpu", choices=CPUS, help="virt only; default cortex-a76; TB371FC uses its fixed CPUs")
     parser.add_argument("--clock-mode", choices=CLOCK_MODES, default="host-virtual",
                         help="QEMU default virtual clock or fixed one-nanosecond instruction counting")
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
@@ -927,6 +1006,7 @@ def main():
         parser.error(str(exc))
     print(json.dumps({k: report.get(k) for k in ("status", "error", "qemu_kernel_entry_executed",
                      "qemu_early_cpu_entry_observed", "qemu_debugger_snapshot_verified",
+                     "tb371fc_primary_entry_verified",
                      "tb371fc_kernel_qualified", "os_boot_verified")}, sort_keys=True))
     return 0 if report["status"] in ("qemu_entry_observed", "qemu_debugger_snapshot_observed") else 2
 
