@@ -1,0 +1,285 @@
+{
+  "schema": "route-a-empty-firmware-v1",
+  "scope": "synthetic QEMU firmware inputs and actual retained-provider execution; no native/provider instruction changes",
+  "sources": {
+    "scripts/minimal_empty_nvram.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/minimal_empty_nvram.py",
+      "size": 4589,
+      "sha256": "7ec297e28b1e3ef368993130a944e536e59687500f23f18c437dee0db2a8a4df"
+    },
+    "scripts/probe_route_a_qemu_entry.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/scripts/probe_route_a_qemu_entry.py",
+      "size": 49859,
+      "sha256": "4b6bc87ab5bc80b15ff3071ef33d0b2b9e163352401ffed7445d79284d115ce3"
+    },
+    "tests/test_route_a_qemu_entry.py": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/repo/tests/test_route_a_qemu_entry.py",
+      "size": 51468,
+      "sha256": "2a3e259e984e3b9215a23899193f0f4302b3f62237c4ad85d0a52ce0eb436ed4"
+    }
+  },
+  "nvram": {
+    "schema": "empty-synthetic-chrp-v2-v1",
+    "node": "/chosen",
+    "properties": {
+      "nvram-bank-size": {
+        "file": "nvram-bank-size.bin",
+        "bytes": 4,
+        "sha256": "5e4af92d1b61923dfb73d2bb1f11c68b0be4b47ac2e0ed8390962c74df7aa6c1",
+        "value_u32le": 8192
+      },
+      "nvram-bank-count": {
+        "file": "nvram-bank-count.bin",
+        "bytes": 4,
+        "sha256": "67abdd721024f0ff4e0b3f4c2fc13bc5bad42d0b7851d456d88d203d15aaa450",
+        "value_u32le": 1
+      },
+      "nvram-current-bank": {
+        "file": "nvram-current-bank.bin",
+        "bytes": 4,
+        "sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+        "value_u32le": 0
+      },
+      "nvram-proxy-data": {
+        "file": "nvram-proxy-data.bin",
+        "bytes": 8192,
+        "sha256": "84e4c4ebdda4365ec97142d0301dc9c140b0ee3925ce4e77a9da1f8c2d4c6810"
+      }
+    },
+    "format": 2,
+    "generation": 0,
+    "partitions": [
+      {
+        "name": "2nvram",
+        "offset": 0,
+        "bytes": 32
+      },
+      {
+        "name": "2common",
+        "offset": 32,
+        "bytes": 8160,
+        "variable_count": 0
+      }
+    ],
+    "system_partition": false,
+    "persistent_controller": false,
+    "synthetic_single_bank": true
+  },
+  "actual_parser_host_validation": {
+    "schema": "xnu-empty-chrp-parser-contract-v1",
+    "passed": true,
+    "actual_parser_checks": 22,
+    "cases": [
+      {
+        "bank_size": 8192,
+        "returncode": 0,
+        "checks": [
+          "actual_v2_init_adler_partition_and_v3_dispatch",
+          "actual_empty_variable_scan_no_variable_conversion",
+          "nvram-bank-size",
+          "nvram-bank-count",
+          "nvram-current-bank",
+          "actual_wrong_property_type_rejected",
+          "actual_length_vs_bank_size_rejected",
+          "actual_bank_header_checksum_rejected",
+          "actual_whole_bank_adler_mismatch_panics",
+          "actual_overlong_partition_stops_without_selecting_common",
+          "actual_zero_length_partition_stops_without_selecting_common"
+        ],
+        "blob_sha256": "84e4c4ebdda4365ec97142d0301dc9c140b0ee3925ce4e77a9da1f8c2d4c6810",
+        "log_sha256": "a82e5807626d1308722beb14789406c025801e0b45536609f1148295e4b4410a"
+      },
+      {
+        "bank_size": 64,
+        "returncode": 0,
+        "checks": [
+          "actual_v2_init_adler_partition_and_v3_dispatch",
+          "actual_empty_variable_scan_no_variable_conversion",
+          "nvram-bank-size",
+          "nvram-bank-count",
+          "nvram-current-bank",
+          "actual_wrong_property_type_rejected",
+          "actual_length_vs_bank_size_rejected",
+          "actual_bank_header_checksum_rejected",
+          "actual_whole_bank_adler_mismatch_panics",
+          "actual_overlong_partition_stops_without_selecting_common",
+          "actual_zero_length_partition_stops_without_selecting_common"
+        ],
+        "blob_sha256": "03170d6c7d4a4ed3f98a6774d5eaada7cb4009731c11d5a9de885cad87b312ec",
+        "log_sha256": "8faae94eceaa512f93ff95cb7af293d6aeee1a762aa6a8628df96e98d097d873"
+      }
+    ],
+    "builder_invalid_inputs_rejected": [
+      "0",
+      "16",
+      "48",
+      "65",
+      "1048592",
+      "True"
+    ],
+    "exact_property_set_u32_lengths_empty_payload": true,
+    "compiler_argv": [
+      "/usr/bin/g++",
+      "-std=c++17",
+      "-O1",
+      "-g",
+      "-fsanitize=address,undefined",
+      "-fno-omit-frame-pointer",
+      "-I",
+      "/workspace/scratch/11e00c69a808/xnu-nvram-linux-11e",
+      "/workspace/scratch/11e00c69a808/xnu-nvram-linux-11e/contract-test/actual_parser.cpp",
+      "-o",
+      "/workspace/scratch/11e00c69a808/xnu-nvram-linux-11e/contract-test/actual_parser"
+    ],
+    "compile_returncode": 0,
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "leak_sanitizer": "disabled: ptrace execution environment unsupported; initial failure retained",
+    "extracted_function_sha256": {
+      "getNVRAMProperties": "2fb51b3e70b11a55eb7a62594f79f9bcf11bd0d6bda49815b8fbf9eabfe89fb2",
+      "get_bank_version_string": "0e0f7e8cbe521b8448c58bdb590cc1fec4ccc91288732485ecc97916cf3ffb10",
+      "adler32": "3c1e3f432698b09c4ddc362757901b8eb8552eb7016a06fbd91448c394db7974",
+      "nvram_get_adler": "4f6b9ec6a575ccab159344536fb78ef66b5500dc1d797680c16c91171d57578a",
+      "adler32_with_version": "a4af4993b4fb117b5b4c5a5bc7d04806d21cb69658e31d6881c8a9d22d1e3b0b",
+      "chrp_checksum": "1c058b05e75ae70035b09303af705b73e07b259671c7cc514fc1f85b6adc1755",
+      "nvram_validate_header_v1v2": "e84e862037bf0ca95001bfa3ac5be04848e6f4740fdbfde8dfe480fadca3a4a0",
+      "validateNVRAMVersion": "ab172d7935b01ed5d39aff90e3ecb76a4860abbbdb649a3d443eff5e8c645d5c",
+      "init": "d61777c80e7a80632542a4844621e194391cf7bf867e73bed39b8a1260e32c82",
+      "unserializeImage": "1d57137ded0698af3e598cabc7d5a6aa5100ac5529d47a3c59931a259aeb39cd",
+      "unserializeVariables": "e7e024424fbe4c31b0458fb0867dc2d3660f8d7147b35121b708a37f277e651d",
+      "valid_store_header": "f2e39148bb4e7d80352ca049b8ef10f9cd82b61becc75fa4a7a86117548fa9be",
+      "v3_isValidImage": "927446bcd01923585405cef250892140e6583cf00efef4ad0a66bf225947a7b3"
+    },
+    "source_sha256": {
+      "IONVRAMCHRPHandler.cpp": "1cf2f60fbd4c37bfbdcb6d0a7a4843292d180d423d30425f12202907deb27643",
+      "IONVRAM-contract-excerpt.cpp": "b614e7c2f16e23882be1b36f2723cd192e0894ec393494097cbb8c6b4109809d",
+      "IONVRAMV3-contract-excerpt.cpp": "388140ab22f692cfafafb87af2c4e25959f023b9b279ab87de8df9d50efcb5ce"
+    },
+    "generated_cpp_sha256": "89e652248eee8853cbac365511ee4da5fb4563eb89dc685fd74ce109bcef02d3",
+    "host_binary_sha256": "8d872bbf8770c6961a5b113c090a90483cbff9a2dfd76638cfcff560a74c27b2",
+    "kernel_source_changed": false,
+    "native_guest_run": false,
+    "limits": "Actual parser bodies; host allocation/IOKit substitutes only. No persistent NVRAM, crypto or policy validation. An overlong/zero partition stops the real walk without selecting common; the parser itself still returns success."
+  },
+  "entry_tests": {
+    "run": 61,
+    "passed": 61,
+    "skipped": 0,
+    "log": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/adt-chrp-sha384-tests.txt",
+      "size": 9629,
+      "sha256": "edafb7843383f31244eed7567f032a25c6f0b5ce0838ee688a41b0e3211970f9"
+    }
+  },
+  "executions": [
+    {
+      "name": "boot025",
+      "report": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot025/report.json",
+        "size": 104812,
+        "sha256": "8cffae48cc574caf55094dd22ebf2ba39a0aad17fcb9da38230d81f1bdbd6f1f"
+      },
+      "kernel_executed": true,
+      "status": "qemu_debugger_snapshot_observed",
+      "snapshot_verified": true,
+      "panic_format": "%s at pc 0x%016llx, lr 0x%016llx (saved state: %p%s)\n\t  x0:  0x%016llx x1:  0x%016llx  x2:  0x%016llx  x3:  0x%016llx\n\t  x4:  0x%016llx x5:  0x%016llx  x6:  0x%016llx  x7:  0x%016llx\n\t  x8:  0x%016llx x9:  0x%016llx  x10: 0x%016llx  x11: 0x%016llx\n\t  x12: 0x%016llx x13: 0x%016llx  x14: 0x%016llx  x15: 0x%016llx\n\t  x16: 0x%016llx x17: 0x%016llx  x18: 0x%016llx  x19: 0x%016llx\n\t  x20: 0x%016llx x21: 0x%016llx  x22: 0x%016llx  x23: 0x%016llx\n\t  x24: 0x%016llx x25: 0x%016llx  x26: 0x%016llx  x27: 0x%016llx\n\t  x28: 0x%016llx fp:  0x%016llx  lr:  0x%016llx  sp:  0x%016llx\n\t  pc:  0x%016llx cpsr: 0x%08x         esr: 0x%016llx  far: 0x%016llx\n",
+      "panic_caller": "0xfffffff00b527428",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": null,
+      "observation_breakpoints_removed": true,
+      "observed_boundary": "Image4 IORegistryEntry receiver for /options is NULL"
+    },
+    {
+      "name": "boot026",
+      "report": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot026/report.json",
+        "size": 42128,
+        "sha256": "a443fa7fb7e558509578b86f414c8ff23ec95f8938d5ad3378ea5b258333439c"
+      },
+      "kernel_executed": true,
+      "status": "qemu_debugger_snapshot_observed",
+      "snapshot_verified": true,
+      "panic_format": "IONVRAMCHRPHandler creation failed\n @%s:%d",
+      "panic_caller": "0xfffffff00b45bc1c",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": null,
+      "observation_breakpoints_removed": true,
+      "observed_boundary": "IONVRAMCHRPHandler creation failed at IONVRAM.cpp:1602"
+    },
+    {
+      "name": "boot027",
+      "report": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot027/report.json",
+        "size": 48578,
+        "sha256": "13644c4c612ba1b927d34ada110d2e94c29f3c1d7fad0a436f7e6f3f93b15ac5"
+      },
+      "kernel_executed": true,
+      "status": "qemu_debugger_snapshot_observed",
+      "snapshot_verified": true,
+      "panic_format": "%s",
+      "panic_caller": "0xfffffff009036ab4",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "observation_breakpoints_removed": true,
+      "observed_boundary": "panic: non-sensical crypto hash method: (empty)"
+    },
+    {
+      "name": "boot028",
+      "report": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot028/report.json",
+        "size": 50360,
+        "sha256": "0bc0eb99c2fe1dcb7ccb657d803d9b740cbcc5ea3413748afeb09ea5c5bc9d29"
+      },
+      "kernel_executed": true,
+      "status": "qemu_debugger_snapshot_observed",
+      "snapshot_verified": true,
+      "panic_format": "amfi interface not available @%s:%d",
+      "panic_caller": "0xfffffff00b24d0e4",
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "observation_breakpoints_removed": true,
+      "observed_boundary": "amfi interface not available at kern_trustcache.c:597"
+    }
+  ],
+  "input_collection": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-pipeline001/emission/kernelcache.plain.macho",
+    "size": 95010816,
+    "sha256": "b9f74dbdde8a78e45f66d57537197fb800d1cb70a66ccdb2df2fcb7690f88631"
+  },
+  "production_c_loader_report": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/public-pipeline001/loader/report.json",
+    "size": 20538,
+    "sha256": "96387f19f9b3d91f01f91e9b792221db8eb4f9cb1a1b238baee1716650306ecf"
+  },
+  "firmware_boundary_analysis": [
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot027-crypto-hash-static.json",
+      "size": 17355,
+      "sha256": "d97c174e5f3553a16a0256ec6f610761cd2e6d0c8398458c4cb71d4b5cf1a1ba"
+    },
+    {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/boot027-hash-method-manifest.json",
+      "size": 10160,
+      "sha256": "67cd9e9bde99f5cbcb2d69013cce61d29be71dfe1ad9f764bde3d314a367b3b3"
+    }
+  ],
+  "operating_system_boot_verified": false,
+  "darwin_userspace_verified": false,
+  "persistent_nvram_implemented": false,
+  "tb371fc_hardware_verified": false,
+  "ordinary_nonce_backend": "unsupported status 8; no PPL/TXM backend"
+}

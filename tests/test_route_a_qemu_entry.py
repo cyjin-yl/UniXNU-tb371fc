@@ -236,6 +236,20 @@ class LayoutTests(unittest.TestCase):
         self.assertNotIn("ufshc", nodes)
         self.assertNotIn(b"qcom,", data)
         self.assertEqual(nodes["chosen"]["random-seed"], bytes(range(256)))
+        options = [node for node in tree["children"] if node["properties"]["name"] == b"options\0"]
+        self.assertEqual(len(options), 1)
+        self.assertEqual(options[0]["properties"], {"name": b"options\0"})
+        self.assertEqual(options[0]["children"], [])
+        chosen = nodes["chosen"]
+        self.assertEqual(chosen["crypto-hash-method"], b"sha2-384\0")
+        self.assertEqual(struct.unpack("<I", chosen["nvram-bank-size"]), (8192,))
+        self.assertEqual(struct.unpack("<I", chosen["nvram-bank-count"]), (1,))
+        self.assertEqual(struct.unpack("<I", chosen["nvram-current-bank"]), (0,))
+        bank = chosen["nvram-proxy-data"]
+        self.assertEqual(len(bank), 8192)
+        self.assertEqual(M.digest(bank), "84e4c4ebdda4365ec97142d0301dc9c140b0ee3925ce4e77a9da1f8c2d4c6810")
+        self.assertEqual(bank[48:], bytes(8192 - 48))
+        self.assertLessEqual(len(data), 0x3000)
 
 
 class FakeSocket:

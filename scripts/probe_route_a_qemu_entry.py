@@ -28,6 +28,7 @@ from xml.parsers import expat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_route_a_loader as loader
+import minimal_empty_nvram as nvram
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = Path(__file__).resolve().parent / "route_a_qemu_entry"
@@ -135,12 +136,17 @@ def make_adt(cpu, seed):
     return adt_node("device-tree", [("model", b"route-a-qemu-entry-fixture\0"),
                     ("compatible", b"linux,dummy-virt\0")], [
         adt_node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
-                            ("dram-size", u64(RAM_SIZE))],
+                            ("dram-size", u64(RAM_SIZE)),
+                            # Exact algorithm name accepted by the retained Image4 expert.
+                            ("crypto-hash-method", b"sha2-384\0"),
+                            *nvram.chosen_properties().items()],
                  [adt_node("memory-map"), adt_node("manifest-properties")]),
         adt_node("cpus", children=[adt_node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", ("arm," + cpu).encode("ascii") + b"\0"),
             ("timebase-frequency", u32(62500000))])]),
+        # The firmware variable namespace exists even when it has no values.
+        adt_node("options"),
         adt_node("defaults", [("vmm-present", u32(1))]),
         adt_node("product", [("product-name", b"QEMU virt\0"),
                              ("model", b"linux,dummy-virt\0")]),
@@ -754,7 +760,7 @@ def run(args):
             inputs.append(identity(path))
         report["entry_source"] = manifest
         for path in (Path(__file__).resolve(), SOURCES / "sources.json", loader.CONFIG,
-                     Path(loader.__file__), Path(loader.platform_link.__file__)):
+                     Path(loader.__file__), Path(loader.platform_link.__file__), Path(nvram.__file__)):
             inputs.append(identity(path))
         report["tools"] = {}
         for name in ("clang", "linker", "objcopy", "qemu"):
