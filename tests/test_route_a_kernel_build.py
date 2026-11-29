@@ -123,6 +123,7 @@ class KernelBuildStagingTests(unittest.TestCase):
                    ("pre-build-fix-source-inventory.json", "pre_build_fix_source_inventory_sha256"),
                    ("staged-source-inventory.json", "staged_source_inventory_sha256"))
         report = {key: MODULE.digest(original) for _, key in entries}
+        report["source_environment"] = MODULE.source_environment(work)
         for name, _ in entries:
             (metadata / name).write_bytes(original)
         # An unmodified candidate reaches build-fix verification. The tests
@@ -131,6 +132,11 @@ class KernelBuildStagingTests(unittest.TestCase):
                 patch.object(MODULE, "verify_build_fixes") as verify_fixes:
             MODULE.verify_staged_sources(work, report)
             verify_fixes.assert_called_once()
+            verify_fixes.reset_mock()
+            report["source_environment"]["XNU_EXTRA_CFLAGS"] = "-DXNU_NATIVE_GICV3=1"
+            with self.assertRaisesRegex(MODULE.BuildError, "source environment"):
+                MODULE.verify_staged_sources(work, report)
+            report["source_environment"] = MODULE.source_environment(work)
             verify_fixes.reset_mock()
             source.write_text("int unrecorded_change;\n")
             (metadata / "staged-source-inventory.json").write_text(json.dumps(MODULE.inventory(tree)))

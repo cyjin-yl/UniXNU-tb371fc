@@ -24,15 +24,25 @@ def source_files(machine):
     return paths
 
 
-def select(machine, *, cpu=None):
+def _native_gicv3(machine, value):
+    if type(value) is not bool:
+        raise ValueError("native_gicv3 must be an explicit boolean")
+    if value and machine != "tb371fc":
+        raise ValueError("native GICv3 requires --machine tb371fc")
+    return value
+
+
+def select(machine, *, cpu=None, native_gicv3=False):
     if machine not in MACHINES:
         raise ValueError("unsupported QEMU machine")
+    _native_gicv3(machine, native_gicv3)
     if machine == "tb371fc":
         if cpu is not None:
             raise ValueError("TB371FC fixes its CPU topology; --cpu is only supported with --machine virt")
         # Import only when selected: the board's ADT encoder uses entry helpers.
         import route_a_tb371fc_boot as board
         return {"machine": machine, "sources": board.SOURCES, "cpu": "cortex-a55",
+                "native_gicv3": native_gicv3,
                 "ram_base": board.RAM_BASE, "ram_size": board.RAM_SIZE,
                 "stub_base": board.STUB_BASE, "stub_limit": board.STUB_LIMIT,
                 "physical_base": board.KERNEL_PA, "boot_args_pa": board.BOOT_ARGS_PA,
@@ -43,7 +53,7 @@ def select(machine, *, cpu=None):
     cpu = "cortex-a76" if cpu is None else cpu
     if cpu not in VIRT_CPUS:
         raise ValueError("unsupported virt CPU")
-    return {"machine": machine, "sources": VIRT_SOURCES, "cpu": cpu,
+    return {"machine": machine, "sources": VIRT_SOURCES, "cpu": cpu, "native_gicv3": False,
             "ram_base": VIRT_RAM_BASE, "ram_size": VIRT_RAM_SIZE,
             "stub_base": VIRT_STUB_BASE, "stub_limit": VIRT_STUB_LIMIT,
             "physical_base": 0x50004000, "boot_args_pa": 0x52000000,
@@ -54,11 +64,27 @@ def select(machine, *, cpu=None):
 
 
 def make_adt(profile, seed):
+    native_gicv3 = _native_gicv3(profile["machine"], profile.get("native_gicv3", False))
     if profile["machine"] == "tb371fc":
         import route_a_tb371fc_boot as board
-        return board.make_adt(seed)
+        return board.make_adt(seed, native_gicv3=native_gicv3)
     import probe_route_a_qemu_entry as entry
     return entry.make_adt(profile["cpu"], seed)
+
+
+def boot_command_line(profile, command_line):
+    """Keep the native Group 0 timer and the retained ArmCpu provider compatible."""
+    if not _native_gicv3(profile["machine"], profile.get("native_gicv3", False)):
+        return command_line
+    if not isinstance(command_line, str):
+        raise ValueError("boot command line must be a string")
+    options = [value for value in command_line.split()
+               if value.lstrip("-").split("=", 1)[0] == "armcpu-skip-gic"]
+    if options and options != ["armcpu-skip-gic=1"]:
+        raise ValueError("native GICv3 requires exactly one armcpu-skip-gic=1 boot argument")
+    if not options:
+        return (command_line.rstrip() + " armcpu-skip-gic=1").lstrip()
+    return command_line
 
 
 def boot_addresses(profile, memory_span):

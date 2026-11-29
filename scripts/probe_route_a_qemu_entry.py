@@ -795,10 +795,15 @@ def run(args):
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
         for path in platforms.source_files(report["machine"]):
             inputs.append(identity(regular(path)))
-        platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None))
+        platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
+                                    native_gicv3=getattr(args, "native_gicv3", False))
+        command_line = platforms.boot_command_line(platform, args.command_line)
+        report.update(native_gicv3=platform["native_gicv3"], command_line=command_line)
         sources = platform["sources"]
         adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
         require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")
+        require(not platform["native_gicv3"] or adt_kind == "tb371fc",
+                "native GICv3 requires the TB371FC synthetic ADT")
         physical_base = getattr(args, "physical_base", None)
         boot_args_pa = getattr(args, "boot_args_pa", None)
         physical_base = platform["physical_base"] if physical_base is None else physical_base
@@ -854,7 +859,7 @@ def run(args):
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
-                                      boot_args_pa, adt, args.command_line, payloads=payloads,
+                                      boot_args_pa, adt, command_line, payloads=payloads,
                                       ram_base=platform["ram_base"], ram_size=platform["ram_size"],
                                       stub_limit=platform["stub_limit"])
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
@@ -979,6 +984,8 @@ def main():
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--native-gicv3", action="store_true",
+                        help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
     parser.add_argument("--physical-base", type=lambda value: int(value, 0),
                         help="default from the selected machine; TB371FC uses a fixed reviewed layout")
     parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0),

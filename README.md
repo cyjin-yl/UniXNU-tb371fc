@@ -39,6 +39,8 @@
 
 ## 继续开发的入口
 
+TB371FC 的 native GICv3 / architectural timer 使用显式 `--native-gicv3` 源码与运行开关，默认仍保留 legacy `/arm-io/intc`。native 运行 profile 选择 `/arm-io/gic` 并自动加入 `armcpu-skip-gic=1`，让原有 ArmCpu 继续注册 CPU、由 native XNU 独占 GIC；详见[源码集成与运行边界](docs/ROUTE_A_NATIVE_GICV3.md)。已验证范围是 **3 TU 增量编译、完整 fileset 重新生成和 TB371FC 真运行**；新的公开源码开关尚未从干净源码完成全量构建。
+
 | 入口 | 内容 |
 | --- | --- |
 | [开发指南](DEVELOPMENT.md) | 克隆、依赖、包含真实 pager C 的完整检查、输入输出约定 |
@@ -58,6 +60,7 @@
 | [DarwinBoot 加载与启动参数](docs/ROUTE_A_LOADER_CONTRACT.md) | 生产 parser／复制代码、真实候选装载合同、入口 trampoline 与 boot_args ABI |
 | [独立 QEMU 入口、快照与计时诊断](docs/ROUTE_A_QEMU_ENTRY.md) | 共享 virt／TB371FC 入口、历史有限快照、固定计时模型与真实运行证据 |
 | [TB371FC 主核启动与迁移审计](docs/ROUTE_A_TB371FC_QEMU.md) | 通用／CoreCrypto 两入口、真实正负对照、全部执行工具分类与未完成驱动范围 |
+| [Native GICv3 源码与运行模式](docs/ROUTE_A_NATIVE_GICV3.md) | 固定 prepared baseline、opt-in build fix、ArmCpu 协同和默认 ADT 回归 |
 | [首个编译阻塞与 CPU 修复](docs/ROUTE_A_FILESET_PTRAUTH.md) | fileset panic 能力分支、实际返回地址 codegen 与生产 CPU 约定 |
 | [内核 TPRO 能力发布核对](docs/ROUTE_A_TPRO_KERNEL_PUBLICATION.md) | apple 向量、task security_config、commpage 与最终配置边界 |
 | [输入提取方法](docs/ROUTE_A_EXTRACTION.md) | 官方镜像定位、分段读取与 APFS type 4 支持 |

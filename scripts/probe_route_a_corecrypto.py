@@ -39,9 +39,9 @@ CORE_REGISTERS = {**{f"x{i}": (i, 8) for i in range(31)},
                   "sp": (31, 8), "pc": (32, 8), "cpsr": (33, 4)}
 
 
-def runtime_platform(machine):
+def runtime_platform(machine, *, native_gicv3=False):
     try:
-        return platforms.select(machine)
+        return platforms.select(machine, native_gicv3=native_gicv3)
     except ValueError as error:
         raise build.BuildError(str(error)) from error
 
@@ -430,7 +430,9 @@ def observe(remote, strict, kernel, defined, report, mode, callback_offset):
 
 
 def prepare(args, out, journal, report):
-    platform = runtime_platform(getattr(args, "machine", "virt"))
+    platform = runtime_platform(getattr(args, "machine", "virt"),
+                                native_gicv3=getattr(args, "native_gicv3", False))
+    command_line = platforms.boot_command_line(platform, getattr(args, "command_line", "-v serial=3 debug=0x14e"))
     receipt = build.regular(args.build_report); journal.protect(receipt)
     built = json.loads(receipt.read_text())
     require(built.get("schema") == "route-a-corecrypto-build-v1" and built.get("build_verified") is True
@@ -479,14 +481,15 @@ def prepare(args, out, journal, report):
     seed, seed_record = entry.read_seed(args.seed_file); journal.protect(args.seed_file)
     adt = platforms.make_adt(platform, seed)
     boot, layout = entry.make_boot_args(
-        contract, platform["physical_base"], platform["boot_args_pa"], adt, "-v serial=3 debug=0x14e",
+        contract, platform["physical_base"], platform["boot_args_pa"], adt, command_line,
         ram_base=platform["ram_base"], ram_size=platform["ram_size"], stub_limit=platform["stub_limit"])
     layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
                   boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
                   smp_boot_verified=False, native_kernel_console_verified=False)
     (out / "boot-args.bin").write_bytes(boot); (out / "synthetic-qemu.adt").write_bytes(adt)
     report.update(build_report=entry.identity(receipt), targets=defined, layout=layout, seed=seed_record,
-                  kernel=entry.identity(kernel_path), loaded_image=entry.identity(image_path))
+                  kernel=entry.identity(kernel_path), loaded_image=entry.identity(image_path),
+                  native_gicv3=platform["native_gicv3"], command_line=command_line)
     sources = platform["sources"]
     journal.protect(sources / "sources.json")
     manifest = json.loads((sources / "sources.json").read_text())
@@ -625,7 +628,8 @@ def defer_spawn_signals():
 
 def launch(args, out, journal, report, prepared):
     strict, kernel, image, symbols, defined, layout, callback_offset = prepared
-    platform = runtime_platform(getattr(args, "machine", "virt"))
+    platform = runtime_platform(getattr(args, "machine", "virt"),
+                                native_gicv3=getattr(args, "native_gicv3", False))
     endpoint = out / "gdb.sock"
     require(len(os.fsencode(endpoint)) <= 100, "private debugger socket path too long")
     serial, trace = out / "serial.log", out / "exceptions.log"
@@ -725,6 +729,9 @@ def main():
     for name in ("build-report", "seed-file", "output"): parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--mode", choices=MODES, default="positive")
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--native-gicv3", action="store_true",
+                        help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
+    parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--timeout", type=float, default=50)
     for name, default in (("clang", "clang"), ("linker", "ld.lld"), ("objcopy", "llvm-objcopy"), ("qemu", "qemu-system-aarch64")):
         parser.add_argument("--" + name, default=default)
