@@ -541,7 +541,7 @@ def table_entry_context(insns, data, va_to_off, roots=()):
 
 
 def walk(insns, data, va_to_off, roots, code, data_words, strict, boundaries, external=None,
-         external_pending=None, table_context=None):
+         external_pending=None, table_context=None, section_ends=()):
     """Follow control flow; a strict walk returns None instead of stopping at a doubtful word.
 
     external, when given, covers code outside these sections that another proof owns (an image
@@ -593,6 +593,12 @@ def walk(insns, data, va_to_off, roots, code, data_words, strict, boundaries, ex
                     work += table['targets']
                 break
             pc += 4
+            if after_call and pc in section_ends:
+                # A final noreturn call (including its stack cleanup) may end
+                # exactly at a declared instruction-section boundary. Its
+                # queued callee must still prove. A hole, a branch to this
+                # address, or ordinary fallthrough receives no exception.
+                break
             if pc in boundaries:
                 # Only a call to a noreturn function may run into the next atom, unless that atom
                 # is already proven code (offlineasm places a global label every few instructions).
@@ -637,11 +643,12 @@ def prove(data, info, sections, va_to_off, oracle=None, gaps=False):
     strong, weak, starts = seeds(data, info)
     ordered = [('landing', image_landing_pads(data, info, va_to_off))]
     return prove_roots(insns, data, va_to_off, strong, weak, starts, pointer_targets(data, info), ordered,
-                       gaps=gaps, guard_entries=guard_entries)
+                       gaps=gaps, guard_entries=guard_entries,
+                       section_ends={s['addr'] + s['size'] for s in sections})
 
 
 def prove_roots(insns, data, va_to_off, strong, weak, starts, pointers, ordered=(), external=None, gaps=False,
-                guard_entries=()):
+                guard_entries=(), section_ends=()):
     """The proof from supplied roots. Strong roots are walked first. Then come code pointers and
     adr/adrp addresses, then each (grade, roots) of ordered in turn (exception landing pads, stub
     entries, calls from other images), then bare starts. Each root after the strong ones is accepted
@@ -650,6 +657,7 @@ def prove_roots(insns, data, va_to_off, strong, weak, starts, pointers, ordered=
     gaps, when set, adds a last grade: code left inside a proven atom after a proven terminator
     (a dead epilogue or error exit nothing branches to), accepted only by the same strict walk,
     which may not run into another atom."""
+    section_ends = frozenset(section_ends)
     ordered = tuple((grade, tuple(extra)) for grade, extra in ordered)
     # Declaration-only entries can deny a table bound, but do not become
     # walk roots or grant code/closure evidence.
@@ -659,7 +667,7 @@ def prove_roots(insns, data, va_to_off, strong, weak, starts, pointers, ordered=
     table_context = table_entry_context(insns, data, va_to_off, potential_entries)
     del table_context['entries'], potential_entries
     found, tables, anomalies = walk(insns, data, va_to_off, sorted(a for a in strong if a in insns), set(), set(),
-                                    False, starts, external, table_context=table_context)
+                                    False, starts, external, table_context=table_context, section_ends=section_ends)
     code = dict.fromkeys(found, 'unwind')
     del found
     data_words = table_words(tables)
@@ -670,7 +678,7 @@ def prove_roots(insns, data, va_to_off, strong, weak, starts, pointers, ordered=
         # Do not publish cross-image edges until this tentative proof commits.
         pending = set()
         result = walk(insns, data, va_to_off, [root], code, data_words, True, starts, external, pending,
-                      table_context)
+                      table_context, section_ends)
         if result is None or any(word in code or word in result[0] for word in table_words(result[1])):
             rejected.append(dict(address=hex(root), grade=grade))
             return False

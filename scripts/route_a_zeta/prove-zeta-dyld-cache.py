@@ -135,7 +135,7 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
     coverage.reached = set()
     _, proven, data_words, tables, anomalies, roots = code.prove_roots(
         insns, data, va_to_off, strong, weak, starts, pointers, ordered, coverage, gaps=True,
-        guard_entries=guard_entries)
+        guard_entries=guard_entries, section_ends={s['addr'] + s['size'] for s in sections})
     selected = STATE.get("pacga_policy", "reject")
     reservation = (pacga.exclusive_analysis(insns, proven, tables) if selected == pacga.ABI
                    else dict(pacga=set(), escapes=[]))
