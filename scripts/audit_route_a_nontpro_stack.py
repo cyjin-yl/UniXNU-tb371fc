@@ -80,33 +80,25 @@ class ReturnStates(Analyzer):
             require(len(self.return_states) < 64, 'leaf return-state budget exceeded')
             self.return_states.append(state.clone())
 
-    def memory(self, state, insn):
-        split = insn.operands.find('[')
-        match = core._MEM.fullmatch(insn.operands[split:]) if split >= 0 else None
-        if match is None:
-            return super().memory(state, insn)
-        registers = [item.strip() for item in insn.operands[:split].rstrip(', ').split(',')]
-        base, displacement, _, _ = match.groups()
-        address = core.plus(state.get(base), int(displacement, 0) if displacement else 0)
+    def memory_allowed(self, state, insn, access):
+        address = access.address
         if isinstance(address, int):
             address = Pointer('image', address)
-        width = 16 if registers[0].startswith('q') else 8 if registers[0].startswith('x') else 4
-        if insn.mnemonic.endswith('b'):
-            width = 1
-        elif insn.mnemonic.endswith('h'):
-            width = 2
-        total = width * len(registers)
+        total = access.width * len(access.registers)
         interval = OBJECT_BOUNDS.get(address.region) if isinstance(address, Pointer) else None
         if interval is None or not interval[0] <= address.offset <= interval[1] - total:
             # Preserve the core's explicit unknown-alias/escape diagnostics for
             # an unknown store, then stop even for an otherwise unused load.
-            if not isinstance(address, Pointer) and insn.mnemonic.startswith('st'):
-                super().memory(state, insn)
+            if not isinstance(address, Pointer) and not access.load:
+                reason = state.store(address, access.width,
+                                     state.get(access.registers[0]), insn.pc)
+                if reason:
+                    self.event(reason, insn.pc)
             self.event('unresolved_object_access', insn.pc, address=display(address), width=total,
                        reason='access is not contained in a named live object')
             state.invalidate(all_registers=True)
             return False
-        return super().memory(state, insn)
+        return True
 
     def inline_target(self, state, insn, target):
         # The sole call in the complete RuntimeState constructor. No other

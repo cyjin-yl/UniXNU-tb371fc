@@ -147,9 +147,9 @@ class ConditionalFlowTests(unittest.TestCase):
     def test_shifted_comparison_cannot_be_silently_treated_as_unshifted(self):
         state = State(registers={'sp': Pointer('stack', 0), 'x0': 2, 'x1': 1})
         result = run([0xeb01041f, RET], state)  # CMP X0,X1,LSL #1
-        self.assertEqual(result.returned, 0)
-        self.assertTrue(result.unmodeled)
-        self.assertIsNone(state.flags)
+        self.assertEqual(result.returned, 1)
+        self.assertFalse(result.unmodeled)
+        self.assertEqual(state.flags, {'n': False, 'z': True, 'c': True, 'v': False})
 
     def test_loop_and_path_budgets_fail_closed(self):
         with self.assertRaisesRegex(ValueError, 'step budget'):
