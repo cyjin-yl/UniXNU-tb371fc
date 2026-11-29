@@ -1,0 +1,19 @@
+{
+  "schema": "route-a-ufs-bsd-host-check-v1",
+  "passed": true,
+  "assertions": 101,
+  "source_sha256": "7ce20d54ed12aea438c8c2e84fe96121d0d8dd80967f041243054a088d34ba19",
+  "test_sha256": "f17e8fdfcb76523434dfa337f5adc9459f2f948006cc825eafede6ebb4ed0d1a",
+  "shim_sha256": "5add334f704511cc7b7c29bf2047c036d23b6e97d51a004a9b759e323b87bff9",
+  "host_binary_sha256": "8deeeb7e004243cadf11a8e832f3c77d3a92bdb9cd44522739c396d795246dfb",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_detection": false,
+  "leak_detection_reason": "LeakSanitizer cannot operate under this execution environment ptrace",
+  "disabled_defined_global_symbols": [],
+  "transport_mocked": true,
+  "target_abi_tested_separately": true,
+  "guest_started": false
+}

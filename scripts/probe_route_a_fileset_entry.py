@@ -21,8 +21,15 @@ def main():
     parser.add_argument("--observe-lifecycle", action="store_true")
     parser.add_argument("--observe-vm-finalize", action="store_true")
     parser.add_argument("--ramdisk", type=Path)
+    parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
-    parser.add_argument("--cpu", default="cortex-a76")
+    parser.add_argument("--machine", choices=("virt", "tb371fc"), default="virt")
+    parser.add_argument("--cpu")
+    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns", "instruction-4ns"),
+                        default="instruction-1ns")
+    parser.add_argument("--tb371fc-native-devices", action="store_true")
+    parser.add_argument("--userspace-window", action="store_true",
+                        help="permit an explicit observation timeout up to 300 seconds for filesystem/userspace startup")
     parser.add_argument("--timeout", type=float, default=55)
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--clang", default="clang")
@@ -38,11 +45,12 @@ def main():
     import route_a_fileset_native as fileset_native
     import build_route_a_corecrypto as crypto
     import route_a_vm_snapshot as vm_snapshot
+    import route_a_qemu_platform as platforms
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
-                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot)]
+                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms)]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}
@@ -286,19 +294,25 @@ def main():
     strict, _ = collection(candidate.read_bytes())
     base = strict["metadata"]["load_contract"]["virtual_base"]
     span = strict["metadata"]["load_contract"]["memory_span"]
-    physical = 0x50000000 + (base & (entry.BLOCK - 1))
-    boot_args = (physical + span + entry.BLOCK - 1) & -entry.BLOCK
+    platform = platforms.select(args.machine, cpu=args.cpu)
+    if platform["fixed_layout"]:
+        physical, boot_args = platforms.boot_addresses(platform, span)
+    else:
+        physical = 0x50000000 + (base & (entry.BLOCK - 1))
+        boot_args = (physical + span + entry.BLOCK - 1) & -entry.BLOCK
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
         physical_base=physical, boot_args_pa=boot_args,
-        cpu=args.cpu, timeout=args.timeout, adt="qemu-virt",
+        machine=args.machine, cpu=args.cpu, timeout=args.timeout, adt=platform["adt_kind"],
+        tb371fc_native_devices=args.tb371fc_native_devices,
         seed_file=args.seed_file, command_line=args.command_line, debugger_snapshot=True,
-        ramdisk=args.ramdisk, trust_cache=args.trust_cache,
-        clock_mode="instruction-1ns", clang=args.clang, linker=args.linker,
+        ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
+        clock_mode=args.clock_mode, clang=args.clang, linker=args.linker,
         objcopy=args.objcopy, qemu=args.qemu)
-    report = entry.run(invocation)
+    report = (entry.run(invocation, timeout_limit=300) if args.userspace_window
+              else entry.run(invocation))
     report["schema"] = "route-a-fileset-runtime-v1"
-    report["scope"] = "ordinary MH_FILESET execution in QEMU virt with synthetic firmware inputs"
+    report["scope"] = "ordinary MH_FILESET execution in QEMU " + args.machine + " with synthetic firmware inputs"
     report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,
         unchanged=hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before)
     report["adapter_inputs"] = protected_adapters

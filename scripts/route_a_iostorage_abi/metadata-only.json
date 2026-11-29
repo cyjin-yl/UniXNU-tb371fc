@@ -1,0 +1,3319 @@
+{
+  "approved_contract_bytes": 129967,
+  "approved_contract_sha256": "14775fed27ee3b34c5fa72ea90b62fada1632b52e7de52ad87d6ae0d2352aa19",
+  "binding_approval": false,
+  "contract_projection": {
+    "bindings": {
+      "__ZN20IOBlockStorageDevice11requestIdleEv": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Original returns kIOReturnUnsupported 0xe00002c7. Identity is fixed by the class-anchored slot and source ABI, not shared body bytes.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 185,
+            "auth": 1,
+            "compiler_abi": "IOReturn IOBlockStorageDevice::requestIdle()",
+            "diversity": 25084,
+            "key": 0,
+            "offset": 1496,
+            "site": "0xfffffe00083a9ec8",
+            "table_index": 187,
+            "target": "0xfffffe000a409c1c"
+          },
+          "source_method_lines": [
+            149
+          ]
+        },
+        "function_bytes": 16,
+        "function_sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "kind": "function",
+        "target": "0xfffffe000a409c1c"
+      },
+      "__ZN20IOBlockStorageDevice13doSetPriorityEP26IOBlockStorageDeviceExtentjh": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Original returns kIOReturnUnsupported 0xe00002c7. Identity is fixed by the class-anchored slot and source ABI, not shared body bytes.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 187,
+            "auth": 1,
+            "compiler_abi": "IOReturn IOBlockStorageDevice::doSetPriority(IOBlockStorageDeviceExtent *, UInt32, IOStoragePriority)",
+            "diversity": 456,
+            "key": 0,
+            "offset": 1512,
+            "site": "0xfffffe00083a9ed8",
+            "table_index": 189,
+            "target": "0xfffffe000a409c3c"
+          },
+          "source_method_lines": [
+            190
+          ]
+        },
+        "function_bytes": 16,
+        "function_sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "kind": "function",
+        "target": "0xfffffe000a409c3c"
+      },
+      "__ZN20IOBlockStorageDevice13setPropertiesEP8OSObject": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Calls superclass setProperties, checks exact Unsupported, checks administrator privilege, casts dictionary/boolean and calls setWriteCacheState; propagates errors.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 44,
+            "auth": 1,
+            "compiler_abi": "IOReturn IOBlockStorageDevice::setProperties(OSObject *)",
+            "diversity": 31877,
+            "key": 0,
+            "offset": 368,
+            "site": "0xfffffe00083a9a60",
+            "table_index": 46,
+            "target": "0xfffffe000a409aac"
+          },
+          "source_method_lines": [
+            74
+          ]
+        },
+        "function_bytes": 336,
+        "function_sha256": "c360ac7d844ecc740ee985fc54a6d1f067f61a839350148b144c5922668b38e6",
+        "kind": "function",
+        "target": "0xfffffe000a409aac"
+      },
+      "__ZN20IOBlockStorageDevice20doGetProvisionStatusEyyPjP35IOBlockStorageProvisionDeviceExtenty": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Original returns kIOReturnUnsupported 0xe00002c7. Identity is fixed by the class-anchored slot and source ABI, not shared body bytes.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 189,
+            "auth": 1,
+            "compiler_abi": "IOReturn IOBlockStorageDevice::doGetProvisionStatus(UInt64, UInt64, UInt32 *, IOBlockStorageProvisionDeviceExtent *, IOStorageGetProvisionStatusOptions)",
+            "diversity": 43360,
+            "key": 0,
+            "offset": 1528,
+            "site": "0xfffffe00083a9ee8",
+            "table_index": 191,
+            "target": "0xfffffe000a409c90"
+          },
+          "source_method_lines": [
+            213
+          ]
+        },
+        "function_bytes": 16,
+        "function_sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "kind": "function",
+        "target": "0xfffffe000a409c90"
+      },
+      "__ZN20IOBlockStorageDevice4initEP12OSDictionary": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Invokes superclass init(OSDictionary*), checks its bool result, then sets device-type to Generic through setProperty.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 21,
+            "auth": 1,
+            "compiler_abi": "bool IOBlockStorageDevice::init(OSDictionary *)",
+            "diversity": 17322,
+            "key": 0,
+            "offset": 184,
+            "site": "0xfffffe00083a99a8",
+            "table_index": 23,
+            "target": "0xfffffe000a40991c"
+          },
+          "source_method_lines": [
+            31
+          ]
+        },
+        "function_bytes": 148,
+        "function_sha256": "e9ca75ab45ccf7832f5955c32a1bec851b8e495eea8927ce133d22cf23ca75ec",
+        "kind": "function",
+        "target": "0xfffffe000a40991c"
+      },
+      "__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass": {
+        "evidence": {
+          "derived_class_anchor": "IOUserBlockStorageDevice actual mod_init_func, getMetaClass and destructor vtable entries",
+          "exact_parent_stub": {
+            "refs": [
+              {
+                "fixup": {
+                  "address_diversity": 1,
+                  "auth": 1,
+                  "diversity": 0,
+                  "key": 0,
+                  "target": "0xfffffe000b46c278"
+                },
+                "kernel_mapping": {
+                  "addend": 0,
+                  "how": "reference-order",
+                  "name": "__ZN9IOServiceC2EPK11OSMetaClass",
+                  "native": "0xfffffff007a36bdc"
+                },
+                "pc": "0xfffffe000a421fb8",
+                "site": "0xfffffe00083ae430"
+              }
+            ],
+            "sha256": "324f542585b51562d263f1fb63492702f2a4ba064d89c1180a5bb240d51de108",
+            "size": 16,
+            "start": "0xfffffe000a421fb4"
+          },
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "parent_original_body": {
+            "calls": [],
+            "refs": [
+              {
+                "kind": "add",
+                "pc": "0xfffffe000b46c288",
+                "string": null,
+                "target": "0xfffffe0007f06ef0"
+              }
+            ],
+            "sha256": "4798d472050cf8cce41a8bc7e2fcb1b0e0c2fd64dbe7be4690b9078dc8d95ffc",
+            "size": 44,
+            "start": "0xfffffe000b46c278"
+          },
+          "semantic_correspondence": "Base-subobject constructor forwards meta argument to actual original IOService C2, then writes the class-anchored instance vptr. Real IOUserBlockStorageDevice constructors invoke this target before their own vptr store; complete constructor performs own instanceConstructed afterwards.",
+          "source_macro": "OSDefineMetaClassWithInit",
+          "source_macro_contract": "className(const OSMetaClass *meta):superclassName(meta){}; ~className(){}; getMetaClass returns &gMetaClass",
+          "source_macro_header_sha256": "24930e8b98f4b49c7e1b9271f47c8fc9e8c6c0f56f6acb41a0ba6be3116da771"
+        },
+        "function_bytes": 56,
+        "function_sha256": "b6bb78665647aadec52aaa1ffc0b04ff6a5d661c006047dde1c9737113029515",
+        "kind": "function",
+        "target": "0xfffffe000a409848"
+      },
+      "__ZN20IOBlockStorageDeviceD2Ev": {
+        "evidence": {
+          "derived_class_anchor": "IOUserBlockStorageDevice actual mod_init_func, getMetaClass and destructor vtable entries",
+          "exact_parent_stub": {
+            "refs": [
+              {
+                "fixup": {
+                  "address_diversity": 1,
+                  "auth": 1,
+                  "diversity": 0,
+                  "key": 0,
+                  "target": "0xfffffe000b46c2d0"
+                },
+                "kernel_mapping": {
+                  "addend": 0,
+                  "how": "reference-order",
+                  "name": "__ZN9IOServiceD2Ev",
+                  "native": "0xfffffff007a36c1c"
+                },
+                "pc": "0xfffffe000a421fc8",
+                "site": "0xfffffe00083ae438"
+              }
+            ],
+            "sha256": "2835e2f51c4220f9fb616d38356d35e31caf7516178d7a2344cdef2d56ca03e3",
+            "size": 16,
+            "start": "0xfffffe000a421fc4"
+          },
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "parent_original_body": {
+            "calls": [],
+            "refs": [],
+            "sha256": "36c614153927e889ba546ff5d63d9e12d41556108c9ba5f965a537c849f64fef",
+            "size": 16,
+            "start": "0xfffffe000b46c2d0"
+          },
+          "semantic_correspondence": "Non-deleting base-subobject destructor is the actual tail to original IOService D2. Real IOUserBlockStorageDevice complete/deleting vtable entries invoke it; deleting path separately deallocates sizeof0x118. Source class destructor is empty. This family D2 has no retained own vptr store; the transitive original IOService D2 writes -1 to [x0]. No interchangeable D1/D0 selection.",
+          "source_macro": "OSDefineMetaClassWithInit",
+          "source_macro_contract": "className(const OSMetaClass *meta):superclassName(meta){}; ~className(){}; getMetaClass returns &gMetaClass",
+          "source_macro_header_sha256": "24930e8b98f4b49c7e1b9271f47c8fc9e8c6c0f56f6acb41a0ba6be3116da771"
+        },
+        "function_bytes": 8,
+        "function_sha256": "65fd93da3f5c106fab0c1161fccd1fa979581ce655de98ce280eff1beb7acba3",
+        "kind": "function",
+        "target": "0xfffffe000a409880"
+      },
+      "__ZNK20IOBlockStorageDevice11getPropertyEPK8OSSymbol": {
+        "evidence": {
+          "class_anchor": "IOBlockStorageDevice real __mod_init_func and getMetaClass chain",
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "semantic_correspondence": "Tests WriteCacheState key, invokes virtual getWriteCacheState(bool*), converts successful bool to OSBoolean; other keys tail-call superclass property lookup.",
+          "slot": {
+            "address_diversity": 1,
+            "address_point_index": 33,
+            "auth": 1,
+            "compiler_abi": "OSObject *IOBlockStorageDevice::getProperty(const OSSymbol *) const",
+            "diversity": 33515,
+            "key": 0,
+            "offset": 280,
+            "site": "0xfffffe00083a9a08",
+            "table_index": 35,
+            "target": "0xfffffe000a4099b0"
+          },
+          "source_method_lines": [
+            48
+          ]
+        },
+        "function_bytes": 252,
+        "function_sha256": "4637e707ebd85839c1892d49801921eb5ebee67a656df1817881e821cece3591",
+        "kind": "function",
+        "target": "0xfffffe000a4099b0"
+      },
+      "__ZTV20IOBlockStorageDevice": {
+        "data_bytes": 1544,
+        "data_sha256": "2dfb65683cc72c9b63e5af7363c55e446278053d8087e5163d19e412648e7c28",
+        "evidence": {
+          "address_point": "0xfffffe00083a9900",
+          "address_point_addend": 16,
+          "clang_layout_sha256": "3ff6a491849be9d08edca6e8ee186c65ac26e6bb7d4cf96d36857de8114b890d",
+          "class_anchor": {
+            "class_size": 144,
+            "classname": {
+              "address": "0xfffffe0007a15383",
+              "value": "IOBlockStorageDevice"
+            },
+            "constructor_vptr_write": {
+              "destination": "[x0]",
+              "original_pointer_auth": "PACDA with object-address discriminator cda1",
+              "pc": "0xfffffe000a409874",
+              "value": "0xfffffe00083a9900"
+            },
+            "getMetaClass": {
+              "calls": [],
+              "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+              "function_bytes": 16,
+              "function_sha256": "9d5cb33c239267adf7bf778a6777dcf9f04533c43118b10ceac5efd57691b12a",
+              "refs": [
+                {
+                  "cstring": null,
+                  "kind": "add",
+                  "pc": "0xfffffe000a409890",
+                  "target": "0xfffffe000bb65290"
+                }
+              ],
+              "target": "0xfffffe000a409888"
+            },
+            "getMetaClass_slot": {
+              "address_diversity": 1,
+              "address_point_index": 7,
+              "auth": 1,
+              "compiler_abi": "const OSMetaClass *IOBlockStorageDevice::getMetaClass() const",
+              "diversity": 65532,
+              "key": 0,
+              "offset": 72,
+              "site": "0xfffffe00083a9938",
+              "table_index": 9,
+              "target": "0xfffffe000a409888"
+            },
+            "gmetaclass": "0xfffffe000bb65290",
+            "initializer": {
+              "calls": [
+                {
+                  "link": true,
+                  "pc": "0xfffffe000a409cd4",
+                  "target": "0xfffffe000a421d34"
+                }
+              ],
+              "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+              "function_bytes": 84,
+              "function_sha256": "874877494d5550f5b4b4cc6e1d3f91658814582b19768b6152c9dc06f8cbd620",
+              "refs": [
+                {
+                  "cstring": null,
+                  "kind": "add",
+                  "pc": "0xfffffe000a409cbc",
+                  "target": "0xfffffe000bb65290"
+                },
+                {
+                  "cstring": "IOBlockStorageDevice",
+                  "kind": "add",
+                  "pc": "0xfffffe000a409cc4",
+                  "target": "0xfffffe0007a15383"
+                },
+                {
+                  "cstring": null,
+                  "kind": "ldst",
+                  "pc": "0xfffffe000a409ccc",
+                  "target": "0xfffffe00083ae6b8"
+                },
+                {
+                  "cstring": null,
+                  "kind": "add",
+                  "pc": "0xfffffe000a409cdc",
+                  "target": "0xfffffe00083a9ef8"
+                }
+              ],
+              "target": "0xfffffe000a409ca8"
+            },
+            "initializer_slot": {
+              "address_diversity": null,
+              "auth": 0,
+              "diversity": null,
+              "key": null,
+              "site": "0xfffffe00083a8b10",
+              "target": "0xfffffe000a409ca8"
+            },
+            "instance_vtable_address_point": "0xfffffe00083a9900",
+            "instance_vtable_header": "0xfffffe00083a98f0",
+            "metaclass_vtable_header": "0xfffffe00083a9ef8",
+            "object_layout": {
+              "exact_layout_sha256": "3ff6a491849be9d08edca6e8ee186c65ac26e6bb7d4cf96d36857de8114b890d",
+              "original_init_size_argument": 144,
+              "target_clang_sizeof_base": 144
+            },
+            "parent_gmetaclass_got": {
+              "address_diversity": null,
+              "auth": 0,
+              "diversity": null,
+              "key": null,
+              "site": "0xfffffe00083ae6b8",
+              "target": "0xfffffe000b92b4d8"
+            }
+          },
+          "entries": 193,
+          "function_slots": [
+            {
+              "address_diversity": 1,
+              "address_point_index": 0,
+              "auth": 1,
+              "compiler_abi": "IOBlockStorageDevice::~IOBlockStorageDevice() [complete]",
+              "diversity": 14193,
+              "key": 0,
+              "offset": 16,
+              "site": "0xfffffe00083a9900",
+              "table_index": 2,
+              "target": "0xfffffe000a421a20"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 1,
+              "auth": 1,
+              "compiler_abi": "IOBlockStorageDevice::~IOBlockStorageDevice() [deleting]",
+              "diversity": 22199,
+              "key": 0,
+              "offset": 24,
+              "site": "0xfffffe00083a9908",
+              "table_index": 3,
+              "target": "0xfffffe000a421a28"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 2,
+              "auth": 1,
+              "compiler_abi": "void OSObject::release(int) const",
+              "diversity": 47778,
+              "key": 0,
+              "offset": 32,
+              "site": "0xfffffe00083a9910",
+              "table_index": 4,
+              "target": "0xfffffe000b3d5d40"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 3,
+              "auth": 1,
+              "compiler_abi": "int OSObject::getRetainCount() const",
+              "diversity": 13831,
+              "key": 0,
+              "offset": 40,
+              "site": "0xfffffe00083a9918",
+              "table_index": 5,
+              "target": "0xfffffe000b3d5d34"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 4,
+              "auth": 1,
+              "compiler_abi": "void OSObject::retain() const",
+              "diversity": 11850,
+              "key": 0,
+              "offset": 48,
+              "site": "0xfffffe00083a9920",
+              "table_index": 6,
+              "target": "0xfffffe000b3d5d04"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 5,
+              "auth": 1,
+              "compiler_abi": "void OSObject::release() const",
+              "diversity": 14983,
+              "key": 0,
+              "offset": 56,
+              "site": "0xfffffe00083a9928",
+              "table_index": 7,
+              "target": "0xfffffe000b3d5cd4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 6,
+              "auth": 1,
+              "compiler_abi": "bool OSObject::serialize(OSSerialize *) const",
+              "diversity": 35241,
+              "key": 0,
+              "offset": 64,
+              "site": "0xfffffe00083a9930",
+              "table_index": 8,
+              "target": "0xfffffe000b3d5b4c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 7,
+              "auth": 1,
+              "compiler_abi": "const OSMetaClass *IOBlockStorageDevice::getMetaClass() const",
+              "diversity": 65532,
+              "key": 0,
+              "offset": 72,
+              "site": "0xfffffe00083a9938",
+              "table_index": 9,
+              "target": "0xfffffe000a409888"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 8,
+              "auth": 1,
+              "compiler_abi": "bool OSMetaClassBase::isEqualTo(const OSMetaClassBase *) const",
+              "diversity": 64628,
+              "key": 0,
+              "offset": 80,
+              "site": "0xfffffe00083a9940",
+              "table_index": 10,
+              "target": "0xfffffe000b3d29e8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 9,
+              "auth": 1,
+              "compiler_abi": "void OSObject::taggedRetain(const void *) const",
+              "diversity": 22069,
+              "key": 0,
+              "offset": 88,
+              "site": "0xfffffe00083a9948",
+              "table_index": 11,
+              "target": "0xfffffe000b3d5abc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 10,
+              "auth": 1,
+              "compiler_abi": "void OSObject::taggedRelease(const void *) const",
+              "diversity": 48736,
+              "key": 0,
+              "offset": 96,
+              "site": "0xfffffe00083a9950",
+              "table_index": 12,
+              "target": "0xfffffe000b3d5a8c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 11,
+              "auth": 1,
+              "compiler_abi": "void OSObject::taggedRelease(const void *, const int) const",
+              "diversity": 13029,
+              "key": 0,
+              "offset": 104,
+              "site": "0xfffffe00083a9958",
+              "table_index": 13,
+              "target": "0xfffffe000b3d5934"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 12,
+              "auth": 1,
+              "compiler_abi": "kern_return_t IOService::Dispatch(const IORPC)",
+              "diversity": 37385,
+              "key": 0,
+              "offset": 112,
+              "site": "0xfffffe00083a9960",
+              "table_index": 14,
+              "target": "0xfffffe000b42e93c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 13,
+              "auth": 1,
+              "compiler_abi": "bool OSObject::init()",
+              "diversity": 19050,
+              "key": 0,
+              "offset": 120,
+              "site": "0xfffffe00083a9968",
+              "table_index": 15,
+              "target": "0xfffffe000b3d5928"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 14,
+              "auth": 1,
+              "compiler_abi": "void IOService::free()",
+              "diversity": 60869,
+              "key": 0,
+              "offset": 128,
+              "site": "0xfffffe00083a9970",
+              "table_index": 16,
+              "target": "0xfffffe000b465a84"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 15,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const char *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 23656,
+              "key": 0,
+              "offset": 136,
+              "site": "0xfffffe00083a9978",
+              "table_index": 17,
+              "target": "0xfffffe000b44fa04"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 16,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const OSString *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 27152,
+              "key": 0,
+              "offset": 144,
+              "site": "0xfffffe00083a9980",
+              "table_index": 18,
+              "target": "0xfffffe000b44f824"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 17,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const OSSymbol *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 31274,
+              "key": 0,
+              "offset": 152,
+              "site": "0xfffffe00083a9988",
+              "table_index": 19,
+              "target": "0xfffffe000b44f644"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 18,
+              "auth": 1,
+              "compiler_abi": "OSPtr<IORegistryEntry> IORegistryEntry::copyParentEntry(const IORegistryPlane *) const",
+              "diversity": 44917,
+              "key": 0,
+              "offset": 160,
+              "site": "0xfffffe00083a9990",
+              "table_index": 20,
+              "target": "0xfffffe000b44f580"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 19,
+              "auth": 1,
+              "compiler_abi": "OSPtr<IORegistryEntry> IORegistryEntry::copyChildEntry(const IORegistryPlane *) const",
+              "diversity": 4990,
+              "key": 0,
+              "offset": 168,
+              "site": "0xfffffe00083a9998",
+              "table_index": 21,
+              "target": "0xfffffe000b44f4bc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 20,
+              "auth": 1,
+              "compiler_abi": "IOReturn IORegistryEntry::runPropertyAction(Action, OSObject *, void *, void *, void *, void *)",
+              "diversity": 1621,
+              "key": 0,
+              "offset": 176,
+              "site": "0xfffffe00083a99a0",
+              "table_index": 22,
+              "target": "0xfffffe000b44f3a0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 21,
+              "auth": 1,
+              "compiler_abi": "bool IOBlockStorageDevice::init(OSDictionary *)",
+              "diversity": 17322,
+              "key": 0,
+              "offset": 184,
+              "site": "0xfffffe00083a99a8",
+              "table_index": 23,
+              "target": "0xfffffe000a40991c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 22,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::setPropertyTable(OSDictionary *)",
+              "diversity": 4841,
+              "key": 0,
+              "offset": 192,
+              "site": "0xfffffe00083a99b0",
+              "table_index": 24,
+              "target": "0xfffffe000b44ef40"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 23,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const OSSymbol *, OSObject *)",
+              "diversity": 17784,
+              "key": 0,
+              "offset": 200,
+              "site": "0xfffffe00083a99b8",
+              "table_index": 25,
+              "target": "0xfffffe000b44ed14"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 24,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const OSString *, OSObject *)",
+              "diversity": 17013,
+              "key": 0,
+              "offset": 208,
+              "site": "0xfffffe00083a99c0",
+              "table_index": 26,
+              "target": "0xfffffe000b44ec8c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 25,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const char *, OSObject *)",
+              "diversity": 65363,
+              "key": 0,
+              "offset": 216,
+              "site": "0xfffffe00083a99c8",
+              "table_index": 27,
+              "target": "0xfffffe000b44ec04"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 26,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const char *, const char *)",
+              "diversity": 6164,
+              "key": 0,
+              "offset": 224,
+              "site": "0xfffffe00083a99d0",
+              "table_index": 28,
+              "target": "0xfffffe000b44eb4c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 27,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const char *, bool)",
+              "diversity": 4654,
+              "key": 0,
+              "offset": 232,
+              "site": "0xfffffe00083a99d8",
+              "table_index": 29,
+              "target": "0xfffffe000b44ea8c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 28,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const char *, unsigned long long, unsigned int)",
+              "diversity": 5110,
+              "key": 0,
+              "offset": 240,
+              "site": "0xfffffe00083a99e0",
+              "table_index": 30,
+              "target": "0xfffffe000b44e970"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 29,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::setProperty(const char *, void *, unsigned int)",
+              "diversity": 7477,
+              "key": 0,
+              "offset": 248,
+              "site": "0xfffffe00083a99e8",
+              "table_index": 31,
+              "target": "0xfffffe000b44e854"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 30,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::removeProperty(const OSSymbol *)",
+              "diversity": 44209,
+              "key": 0,
+              "offset": 256,
+              "site": "0xfffffe00083a99f0",
+              "table_index": 32,
+              "target": "0xfffffe000b44e754"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 31,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::removeProperty(const OSString *)",
+              "diversity": 32432,
+              "key": 0,
+              "offset": 264,
+              "site": "0xfffffe00083a99f8",
+              "table_index": 33,
+              "target": "0xfffffe000b44e6d8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 32,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::removeProperty(const char *)",
+              "diversity": 4706,
+              "key": 0,
+              "offset": 272,
+              "site": "0xfffffe00083a9a00",
+              "table_index": 34,
+              "target": "0xfffffe000b44e65c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 33,
+              "auth": 1,
+              "compiler_abi": "OSObject *IOBlockStorageDevice::getProperty(const OSSymbol *) const",
+              "diversity": 33515,
+              "key": 0,
+              "offset": 280,
+              "site": "0xfffffe00083a9a08",
+              "table_index": 35,
+              "target": "0xfffffe000a4099b0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 34,
+              "auth": 1,
+              "compiler_abi": "OSObject *IORegistryEntry::getProperty(const OSString *) const",
+              "diversity": 5710,
+              "key": 0,
+              "offset": 288,
+              "site": "0xfffffe00083a9a10",
+              "table_index": 36,
+              "target": "0xfffffe000b44e4dc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 35,
+              "auth": 1,
+              "compiler_abi": "OSObject *IORegistryEntry::getProperty(const char *) const",
+              "diversity": 14245,
+              "key": 0,
+              "offset": 296,
+              "site": "0xfffffe00083a9a18",
+              "table_index": 37,
+              "target": "0xfffffe000b44e45c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 36,
+              "auth": 1,
+              "compiler_abi": "OSObject *IORegistryEntry::getProperty(const OSSymbol *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 46681,
+              "key": 0,
+              "offset": 304,
+              "site": "0xfffffe00083a9a20",
+              "table_index": 38,
+              "target": "0xfffffe000b44e27c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 37,
+              "auth": 1,
+              "compiler_abi": "OSObject *IORegistryEntry::getProperty(const OSString *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 27729,
+              "key": 0,
+              "offset": 312,
+              "site": "0xfffffe00083a9a28",
+              "table_index": 39,
+              "target": "0xfffffe000b44e09c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 38,
+              "auth": 1,
+              "compiler_abi": "OSObject *IORegistryEntry::getProperty(const char *, const IORegistryPlane *, IOOptionBits) const",
+              "diversity": 41487,
+              "key": 0,
+              "offset": 320,
+              "site": "0xfffffe00083a9a30",
+              "table_index": 40,
+              "target": "0xfffffe000b44debc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 39,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const OSSymbol *) const",
+              "diversity": 46006,
+              "key": 0,
+              "offset": 328,
+              "site": "0xfffffe00083a9a38",
+              "table_index": 41,
+              "target": "0xfffffe000b44dd94"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 40,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const OSString *) const",
+              "diversity": 27595,
+              "key": 0,
+              "offset": 336,
+              "site": "0xfffffe00083a9a40",
+              "table_index": 42,
+              "target": "0xfffffe000b44dc6c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 41,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSObject> IORegistryEntry::copyProperty(const char *) const",
+              "diversity": 23072,
+              "key": 0,
+              "offset": 344,
+              "site": "0xfffffe00083a9a48",
+              "table_index": 43,
+              "target": "0xfffffe000b44db44"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 42,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSDictionary> IORegistryEntry::dictionaryWithProperties() const",
+              "diversity": 20578,
+              "key": 0,
+              "offset": 352,
+              "site": "0xfffffe00083a9a50",
+              "table_index": 44,
+              "target": "0xfffffe000b44d9c4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 43,
+              "auth": 1,
+              "compiler_abi": "bool IOService::serializeProperties(OSSerialize *) const",
+              "diversity": 215,
+              "key": 0,
+              "offset": 360,
+              "site": "0xfffffe00083a9a58",
+              "table_index": 45,
+              "target": "0xfffffe000b4659cc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 44,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::setProperties(OSObject *)",
+              "diversity": 31877,
+              "key": 0,
+              "offset": 368,
+              "site": "0xfffffe00083a9a60",
+              "table_index": 46,
+              "target": "0xfffffe000a409aac"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 45,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IORegistryEntry::getParentIterator(const IORegistryPlane *) const",
+              "diversity": 35366,
+              "key": 0,
+              "offset": 376,
+              "site": "0xfffffe00083a9a68",
+              "table_index": 47,
+              "target": "0xfffffe000b44d650"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 46,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::applyToParents(IORegistryEntryApplierFunction, void *, const IORegistryPlane *) const",
+              "diversity": 13625,
+              "key": 0,
+              "offset": 384,
+              "site": "0xfffffe00083a9a70",
+              "table_index": 48,
+              "target": "0xfffffe000b44d498"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 47,
+              "auth": 1,
+              "compiler_abi": "IORegistryEntry *IORegistryEntry::getParentEntry(const IORegistryPlane *) const",
+              "diversity": 26763,
+              "key": 0,
+              "offset": 392,
+              "site": "0xfffffe00083a9a78",
+              "table_index": 49,
+              "target": "0xfffffe000b44d438"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 48,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IORegistryEntry::getChildIterator(const IORegistryPlane *) const",
+              "diversity": 7776,
+              "key": 0,
+              "offset": 400,
+              "site": "0xfffffe00083a9a80",
+              "table_index": 50,
+              "target": "0xfffffe000b44d220"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 49,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::applyToChildren(IORegistryEntryApplierFunction, void *, const IORegistryPlane *) const",
+              "diversity": 6485,
+              "key": 0,
+              "offset": 408,
+              "site": "0xfffffe00083a9a88",
+              "table_index": 51,
+              "target": "0xfffffe000b44d068"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 50,
+              "auth": 1,
+              "compiler_abi": "IORegistryEntry *IORegistryEntry::getChildEntry(const IORegistryPlane *) const",
+              "diversity": 1673,
+              "key": 0,
+              "offset": 416,
+              "site": "0xfffffe00083a9a90",
+              "table_index": 52,
+              "target": "0xfffffe000b44d008"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 51,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::isChild(IORegistryEntry *, const IORegistryPlane *, bool) const",
+              "diversity": 49750,
+              "key": 0,
+              "offset": 424,
+              "site": "0xfffffe00083a9a98",
+              "table_index": 53,
+              "target": "0xfffffe000b44ce30"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 52,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::isParent(IORegistryEntry *, const IORegistryPlane *, bool) const",
+              "diversity": 41859,
+              "key": 0,
+              "offset": 432,
+              "site": "0xfffffe00083a9aa0",
+              "table_index": 54,
+              "target": "0xfffffe000b44cc58"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 53,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::inPlane(const IORegistryPlane *) const",
+              "diversity": 61473,
+              "key": 0,
+              "offset": 440,
+              "site": "0xfffffe00083a9aa8",
+              "table_index": 55,
+              "target": "0xfffffe000b44ca60"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 54,
+              "auth": 1,
+              "compiler_abi": "unsigned int IORegistryEntry::getDepth(const IORegistryPlane *) const",
+              "diversity": 7946,
+              "key": 0,
+              "offset": 448,
+              "site": "0xfffffe00083a9ab0",
+              "table_index": 56,
+              "target": "0xfffffe000b44c8a8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 55,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::attachToParent(IORegistryEntry *, const IORegistryPlane *)",
+              "diversity": 46267,
+              "key": 0,
+              "offset": 456,
+              "site": "0xfffffe00083a9ab8",
+              "table_index": 57,
+              "target": "0xfffffe000b44c47c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 56,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::detachFromParent(IORegistryEntry *, const IORegistryPlane *)",
+              "diversity": 36860,
+              "key": 0,
+              "offset": 464,
+              "site": "0xfffffe00083a9ac0",
+              "table_index": 58,
+              "target": "0xfffffe000b44c2c0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 57,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::attachToChild(IORegistryEntry *, const IORegistryPlane *)",
+              "diversity": 46521,
+              "key": 0,
+              "offset": 472,
+              "site": "0xfffffe00083a9ac8",
+              "table_index": 59,
+              "target": "0xfffffe000b44c128"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 58,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::detachFromChild(IORegistryEntry *, const IORegistryPlane *)",
+              "diversity": 34660,
+              "key": 0,
+              "offset": 480,
+              "site": "0xfffffe00083a9ad0",
+              "table_index": 60,
+              "target": "0xfffffe000b44bf6c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 59,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::detachAbove(const IORegistryPlane *)",
+              "diversity": 23958,
+              "key": 0,
+              "offset": 488,
+              "site": "0xfffffe00083a9ad8",
+              "table_index": 61,
+              "target": "0xfffffe000b44be60"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 60,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::detachAll(const IORegistryPlane *)",
+              "diversity": 32985,
+              "key": 0,
+              "offset": 496,
+              "site": "0xfffffe00083a9ae0",
+              "table_index": 62,
+              "target": "0xfffffe000b44b330"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 61,
+              "auth": 1,
+              "compiler_abi": "const char *IORegistryEntry::getName(const IORegistryPlane *) const",
+              "diversity": 3228,
+              "key": 0,
+              "offset": 504,
+              "site": "0xfffffe00083a9ae8",
+              "table_index": 63,
+              "target": "0xfffffe000b44b20c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 62,
+              "auth": 1,
+              "compiler_abi": "OSPtr<const OSSymbol> IORegistryEntry::copyName(const IORegistryPlane *) const",
+              "diversity": 23818,
+              "key": 0,
+              "offset": 512,
+              "site": "0xfffffe00083a9af0",
+              "table_index": 64,
+              "target": "0xfffffe000b44b0ec"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 63,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::compareNames(OSObject *, OSString **) const",
+              "diversity": 52172,
+              "key": 0,
+              "offset": 520,
+              "site": "0xfffffe00083a9af8",
+              "table_index": 65,
+              "target": "0xfffffe000b44aef0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 64,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::compareName(OSString *, OSString **) const",
+              "diversity": 24957,
+              "key": 0,
+              "offset": 528,
+              "site": "0xfffffe00083a9b00",
+              "table_index": 66,
+              "target": "0xfffffe000b44ae10"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 65,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::setName(const OSSymbol *, const IORegistryPlane *)",
+              "diversity": 33930,
+              "key": 0,
+              "offset": 536,
+              "site": "0xfffffe00083a9b08",
+              "table_index": 67,
+              "target": "0xfffffe000b44ad14"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 66,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::setName(const char *, const IORegistryPlane *)",
+              "diversity": 8978,
+              "key": 0,
+              "offset": 544,
+              "site": "0xfffffe00083a9b10",
+              "table_index": 68,
+              "target": "0xfffffe000b44ac6c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 67,
+              "auth": 1,
+              "compiler_abi": "const char *IORegistryEntry::getLocation(const IORegistryPlane *) const",
+              "diversity": 13632,
+              "key": 0,
+              "offset": 552,
+              "site": "0xfffffe00083a9b18",
+              "table_index": 69,
+              "target": "0xfffffe000b44abe0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 68,
+              "auth": 1,
+              "compiler_abi": "OSPtr<const OSSymbol> IORegistryEntry::copyLocation(const IORegistryPlane *) const",
+              "diversity": 49751,
+              "key": 0,
+              "offset": 560,
+              "site": "0xfffffe00083a9b20",
+              "table_index": 70,
+              "target": "0xfffffe000b44ab0c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 69,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::setLocation(const OSSymbol *, const IORegistryPlane *)",
+              "diversity": 12325,
+              "key": 0,
+              "offset": 568,
+              "site": "0xfffffe00083a9b28",
+              "table_index": 71,
+              "target": "0xfffffe000b44aa6c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 70,
+              "auth": 1,
+              "compiler_abi": "void IORegistryEntry::setLocation(const char *, const IORegistryPlane *)",
+              "diversity": 40898,
+              "key": 0,
+              "offset": 576,
+              "site": "0xfffffe00083a9b30",
+              "table_index": 72,
+              "target": "0xfffffe000b44a9c4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 71,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::getPath(char *, int *, const IORegistryPlane *) const",
+              "diversity": 20536,
+              "key": 0,
+              "offset": 584,
+              "site": "0xfffffe00083a9b38",
+              "table_index": 73,
+              "target": "0xfffffe000b44a0b8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 72,
+              "auth": 1,
+              "compiler_abi": "bool IORegistryEntry::getPathComponent(char *, int *, const IORegistryPlane *) const",
+              "diversity": 50790,
+              "key": 0,
+              "offset": 592,
+              "site": "0xfffffe00083a9b40",
+              "table_index": 74,
+              "target": "0xfffffe000b449f78"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 73,
+              "auth": 1,
+              "compiler_abi": "OSPtr<IORegistryEntry> IORegistryEntry::childFromPath(const char *, const IORegistryPlane *, char *, int *)",
+              "diversity": 27843,
+              "key": 0,
+              "offset": 600,
+              "site": "0xfffffe00083a9b48",
+              "table_index": 75,
+              "target": "0xfffffe000b4497bc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 74,
+              "auth": 1,
+              "compiler_abi": "bool IOService::init(IORegistryEntry *, const IORegistryPlane *)",
+              "diversity": 21772,
+              "key": 0,
+              "offset": 608,
+              "site": "0xfffffe00083a9b50",
+              "table_index": 76,
+              "target": "0xfffffe000b46591c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 75,
+              "auth": 1,
+              "compiler_abi": "bool IOService::requestTerminate(IOService *, IOOptionBits)",
+              "diversity": 41370,
+              "key": 0,
+              "offset": 616,
+              "site": "0xfffffe00083a9b58",
+              "table_index": 77,
+              "target": "0xfffffe000b465878"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 76,
+              "auth": 1,
+              "compiler_abi": "bool IOService::willTerminate(IOService *, IOOptionBits)",
+              "diversity": 42267,
+              "key": 0,
+              "offset": 624,
+              "site": "0xfffffe00083a9b60",
+              "table_index": 78,
+              "target": "0xfffffe000b4657e8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 77,
+              "auth": 1,
+              "compiler_abi": "bool IOService::didTerminate(IOService *, IOOptionBits, bool *)",
+              "diversity": 17783,
+              "key": 0,
+              "offset": 632,
+              "site": "0xfffffe00083a9b68",
+              "table_index": 79,
+              "target": "0xfffffe000b46568c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 78,
+              "auth": 1,
+              "compiler_abi": "SInt32 IOService::nextIdleTimeout(AbsoluteTime, AbsoluteTime, unsigned int)",
+              "diversity": 22332,
+              "key": 0,
+              "offset": 640,
+              "site": "0xfffffe00083a9b70",
+              "table_index": 80,
+              "target": "0xfffffe000b48dbe4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 79,
+              "auth": 1,
+              "compiler_abi": "void IOService::systemWillShutdown(IOOptionBits)",
+              "diversity": 6734,
+              "key": 0,
+              "offset": 648,
+              "site": "0xfffffe00083a9b78",
+              "table_index": 81,
+              "target": "0xfffffe000b48f2c8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 80,
+              "auth": 1,
+              "compiler_abi": "IOService *IOService::copyClientWithCategory(const OSSymbol *)",
+              "diversity": 27709,
+              "key": 0,
+              "offset": 656,
+              "site": "0xfffffe00083a9b80",
+              "table_index": 82,
+              "target": "0xfffffe000b465504"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 81,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::configureReport(IOReportChannelList *, IOReportConfigureAction, void *, void *)",
+              "diversity": 45129,
+              "key": 0,
+              "offset": 664,
+              "site": "0xfffffe00083a9b88",
+              "table_index": 83,
+              "target": "0xfffffe000b465244"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 82,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::updateReport(IOReportChannelList *, IOReportUpdateAction, void *, void *)",
+              "diversity": 50354,
+              "key": 0,
+              "offset": 672,
+              "site": "0xfffffe00083a9b90",
+              "table_index": 84,
+              "target": "0xfffffe000b464f80"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 83,
+              "auth": 1,
+              "compiler_abi": "IOOptionBits IOService::getState() const",
+              "diversity": 51469,
+              "key": 0,
+              "offset": 680,
+              "site": "0xfffffe00083a9b98",
+              "table_index": 85,
+              "target": "0xfffffe000b464f74"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 84,
+              "auth": 1,
+              "compiler_abi": "void IOService::registerService(IOOptionBits)",
+              "diversity": 32089,
+              "key": 0,
+              "offset": 688,
+              "site": "0xfffffe00083a9ba0",
+              "table_index": 86,
+              "target": "0xfffffe000b45e170"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 85,
+              "auth": 1,
+              "compiler_abi": "IOService *IOService::probe(IOService *, SInt32 *)",
+              "diversity": 18583,
+              "key": 0,
+              "offset": 696,
+              "site": "0xfffffe00083a9ba8",
+              "table_index": 87,
+              "target": "0xfffffe000b45e168"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 86,
+              "auth": 1,
+              "compiler_abi": "bool IOService::start(IOService *)",
+              "diversity": 15464,
+              "key": 0,
+              "offset": 704,
+              "site": "0xfffffe00083a9bb0",
+              "table_index": 88,
+              "target": "0xfffffe000b45e094"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 87,
+              "auth": 1,
+              "compiler_abi": "void IOService::stop(IOService *)",
+              "diversity": 45189,
+              "key": 0,
+              "offset": 712,
+              "site": "0xfffffe00083a9bb8",
+              "table_index": 89,
+              "target": "0xfffffe000b45e06c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 88,
+              "auth": 1,
+              "compiler_abi": "bool IOService::open(IOService *, IOOptionBits, void *)",
+              "diversity": 17705,
+              "key": 0,
+              "offset": 720,
+              "site": "0xfffffe00083a9bc0",
+              "table_index": 90,
+              "target": "0xfffffe000b45ded0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 89,
+              "auth": 1,
+              "compiler_abi": "void IOService::close(IOService *, IOOptionBits)",
+              "diversity": 25503,
+              "key": 0,
+              "offset": 728,
+              "site": "0xfffffe00083a9bc8",
+              "table_index": 91,
+              "target": "0xfffffe000b45dca4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 90,
+              "auth": 1,
+              "compiler_abi": "bool IOService::isOpen(const IOService *) const",
+              "diversity": 52475,
+              "key": 0,
+              "offset": 736,
+              "site": "0xfffffe00083a9bd0",
+              "table_index": 92,
+              "target": "0xfffffe000b45dbfc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 91,
+              "auth": 1,
+              "compiler_abi": "bool IOService::handleOpen(IOService *, IOOptionBits, void *)",
+              "diversity": 21995,
+              "key": 0,
+              "offset": 744,
+              "site": "0xfffffe00083a9bd8",
+              "table_index": 93,
+              "target": "0xfffffe000b45db70"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 92,
+              "auth": 1,
+              "compiler_abi": "void IOService::handleClose(IOService *, IOOptionBits)",
+              "diversity": 59699,
+              "key": 0,
+              "offset": 752,
+              "site": "0xfffffe00083a9be0",
+              "table_index": 94,
+              "target": "0xfffffe000b45db54"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 93,
+              "auth": 1,
+              "compiler_abi": "bool IOService::handleIsOpen(const IOService *) const",
+              "diversity": 44739,
+              "key": 0,
+              "offset": 760,
+              "site": "0xfffffe00083a9be8",
+              "table_index": 95,
+              "target": "0xfffffe000b45db30"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 94,
+              "auth": 1,
+              "compiler_abi": "bool IOService::terminate(IOOptionBits)",
+              "diversity": 24261,
+              "key": 0,
+              "offset": 768,
+              "site": "0xfffffe00083a9bf0",
+              "table_index": 96,
+              "target": "0xfffffe000b45cad8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 95,
+              "auth": 1,
+              "compiler_abi": "bool IOService::finalize(IOOptionBits)",
+              "diversity": 21017,
+              "key": 0,
+              "offset": 776,
+              "site": "0xfffffe00083a9bf8",
+              "table_index": 97,
+              "target": "0xfffffe000b45c5a0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 96,
+              "auth": 1,
+              "compiler_abi": "bool IOService::lockForArbitration(bool)",
+              "diversity": 50866,
+              "key": 0,
+              "offset": 784,
+              "site": "0xfffffe00083a9c00",
+              "table_index": 98,
+              "target": "0xfffffe000b45c0bc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 97,
+              "auth": 1,
+              "compiler_abi": "void IOService::unlockForArbitration()",
+              "diversity": 35395,
+              "key": 0,
+              "offset": 792,
+              "site": "0xfffffe00083a9c08",
+              "table_index": 99,
+              "target": "0xfffffe000b45be80"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 98,
+              "auth": 1,
+              "compiler_abi": "bool IOService::terminateClient(IOService *, IOOptionBits)",
+              "diversity": 18976,
+              "key": 0,
+              "offset": 800,
+              "site": "0xfffffe00083a9c10",
+              "table_index": 100,
+              "target": "0xfffffe000b45bdd8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 99,
+              "auth": 1,
+              "compiler_abi": "UInt32 IOService::getBusyState()",
+              "diversity": 55794,
+              "key": 0,
+              "offset": 808,
+              "site": "0xfffffe00083a9c18",
+              "table_index": 101,
+              "target": "0xfffffe000b45bdc8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 100,
+              "auth": 1,
+              "compiler_abi": "void IOService::adjustBusy(SInt32)",
+              "diversity": 38938,
+              "key": 0,
+              "offset": 816,
+              "site": "0xfffffe00083a9c20",
+              "table_index": 102,
+              "target": "0xfffffe000b45bd44"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 101,
+              "auth": 1,
+              "compiler_abi": "bool IOService::matchPropertyTable(OSDictionary *, SInt32 *)",
+              "diversity": 41599,
+              "key": 0,
+              "offset": 824,
+              "site": "0xfffffe00083a9c28",
+              "table_index": 103,
+              "target": "0xfffffe000b45bd10"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 102,
+              "auth": 1,
+              "compiler_abi": "bool IOService::matchPropertyTable(OSDictionary *)",
+              "diversity": 50425,
+              "key": 0,
+              "offset": 832,
+              "site": "0xfffffe00083a9c30",
+              "table_index": 104,
+              "target": "0xfffffe000b45bd04"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 103,
+              "auth": 1,
+              "compiler_abi": "IOService *IOService::matchLocation(IOService *)",
+              "diversity": 27527,
+              "key": 0,
+              "offset": 840,
+              "site": "0xfffffe00083a9c38",
+              "table_index": 105,
+              "target": "0xfffffe000b45bc7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 104,
+              "auth": 1,
+              "compiler_abi": "bool IOService::addNeededResource(const char *)",
+              "diversity": 24737,
+              "key": 0,
+              "offset": 848,
+              "site": "0xfffffe00083a9c40",
+              "table_index": 106,
+              "target": "0xfffffe000b45ba10"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 105,
+              "auth": 1,
+              "compiler_abi": "bool IOService::compareProperty(OSDictionary *, const char *)",
+              "diversity": 32376,
+              "key": 0,
+              "offset": 856,
+              "site": "0xfffffe00083a9c48",
+              "table_index": 107,
+              "target": "0xfffffe000b45b924"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 106,
+              "auth": 1,
+              "compiler_abi": "bool IOService::compareProperty(OSDictionary *, const OSString *)",
+              "diversity": 13994,
+              "key": 0,
+              "offset": 864,
+              "site": "0xfffffe00083a9c50",
+              "table_index": 108,
+              "target": "0xfffffe000b45b838"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 107,
+              "auth": 1,
+              "compiler_abi": "bool IOService::compareProperties(OSDictionary *, OSCollection *)",
+              "diversity": 34543,
+              "key": 0,
+              "offset": 872,
+              "site": "0xfffffe00083a9c58",
+              "table_index": 109,
+              "target": "0xfffffe000b45b6b8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 108,
+              "auth": 1,
+              "compiler_abi": "bool IOService::attach(IOService *)",
+              "diversity": 39913,
+              "key": 0,
+              "offset": 880,
+              "site": "0xfffffe00083a9c60",
+              "table_index": 110,
+              "target": "0xfffffe000b45b21c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 109,
+              "auth": 1,
+              "compiler_abi": "void IOService::detach(IOService *)",
+              "diversity": 29464,
+              "key": 0,
+              "offset": 888,
+              "site": "0xfffffe00083a9c68",
+              "table_index": 111,
+              "target": "0xfffffe000b455c48"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 110,
+              "auth": 1,
+              "compiler_abi": "IOService *IOService::getProvider() const",
+              "diversity": 37815,
+              "key": 0,
+              "offset": 896,
+              "site": "0xfffffe00083a9c70",
+              "table_index": 112,
+              "target": "0xfffffe000b455bc4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 111,
+              "auth": 1,
+              "compiler_abi": "IOWorkLoop *IOService::getWorkLoop() const",
+              "diversity": 25486,
+              "key": 0,
+              "offset": 904,
+              "site": "0xfffffe00083a9c78",
+              "table_index": 113,
+              "target": "0xfffffe000b455b50"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 112,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IOService::getProviderIterator() const",
+              "diversity": 24998,
+              "key": 0,
+              "offset": 912,
+              "site": "0xfffffe00083a9c80",
+              "table_index": 114,
+              "target": "0xfffffe000b455b14"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 113,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IOService::getOpenProviderIterator() const",
+              "diversity": 37237,
+              "key": 0,
+              "offset": 920,
+              "site": "0xfffffe00083a9c88",
+              "table_index": 115,
+              "target": "0xfffffe000b4559bc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 114,
+              "auth": 1,
+              "compiler_abi": "IOService *IOService::getClient() const",
+              "diversity": 4971,
+              "key": 0,
+              "offset": 928,
+              "site": "0xfffffe00083a9c90",
+              "table_index": 116,
+              "target": "0xfffffe000b455980"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 115,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IOService::getClientIterator() const",
+              "diversity": 56152,
+              "key": 0,
+              "offset": 936,
+              "site": "0xfffffe00083a9c98",
+              "table_index": 117,
+              "target": "0xfffffe000b455944"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 116,
+              "auth": 1,
+              "compiler_abi": "OSPtr<OSIterator> IOService::getOpenClientIterator() const",
+              "diversity": 18993,
+              "key": 0,
+              "offset": 944,
+              "site": "0xfffffe00083a9ca0",
+              "table_index": 118,
+              "target": "0xfffffe000b4554c8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 117,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::callPlatformFunction(const OSSymbol *, bool, void *, void *, void *, void *)",
+              "diversity": 2440,
+              "key": 0,
+              "offset": 952,
+              "site": "0xfffffe00083a9ca8",
+              "table_index": 119,
+              "target": "0xfffffe000b454e70"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 118,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::callPlatformFunction(const char *, bool, void *, void *, void *, void *)",
+              "diversity": 21395,
+              "key": 0,
+              "offset": 960,
+              "site": "0xfffffe00083a9cb0",
+              "table_index": 120,
+              "target": "0xfffffe000b454da0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 119,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::getResources()",
+              "diversity": 44000,
+              "key": 0,
+              "offset": 968,
+              "site": "0xfffffe00083a9cb8",
+              "table_index": 121,
+              "target": "0xfffffe000b454d94"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 120,
+              "auth": 1,
+              "compiler_abi": "IOItemCount IOService::getDeviceMemoryCount()",
+              "diversity": 2777,
+              "key": 0,
+              "offset": 976,
+              "site": "0xfffffe00083a9cc0",
+              "table_index": 122,
+              "target": "0xfffffe000b454cd4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 121,
+              "auth": 1,
+              "compiler_abi": "IODeviceMemory *IOService::getDeviceMemoryWithIndex(unsigned int)",
+              "diversity": 27801,
+              "key": 0,
+              "offset": 984,
+              "site": "0xfffffe00083a9cc8",
+              "table_index": 123,
+              "target": "0xfffffe000b454bf8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 122,
+              "auth": 1,
+              "compiler_abi": "IOMemoryMap *IOService::mapDeviceMemoryWithIndex(unsigned int, IOOptionBits)",
+              "diversity": 54573,
+              "key": 0,
+              "offset": 992,
+              "site": "0xfffffe00083a9cd0",
+              "table_index": 124,
+              "target": "0xfffffe000b454b78"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 123,
+              "auth": 1,
+              "compiler_abi": "OSArray *IOService::getDeviceMemory()",
+              "diversity": 57875,
+              "key": 0,
+              "offset": 1000,
+              "site": "0xfffffe00083a9cd8",
+              "table_index": 125,
+              "target": "0xfffffe000b454aec"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 124,
+              "auth": 1,
+              "compiler_abi": "void IOService::setDeviceMemory(OSArray *)",
+              "diversity": 12431,
+              "key": 0,
+              "offset": 1008,
+              "site": "0xfffffe00083a9ce0",
+              "table_index": 126,
+              "target": "0xfffffe000b454ab4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 125,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::registerInterrupt(int, OSObject *, IOInterruptAction, void *)",
+              "diversity": 55181,
+              "key": 0,
+              "offset": 1016,
+              "site": "0xfffffe00083a9ce8",
+              "table_index": 127,
+              "target": "0xfffffe000b454990"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 126,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::unregisterInterrupt(int)",
+              "diversity": 14877,
+              "key": 0,
+              "offset": 1024,
+              "site": "0xfffffe00083a9cf0",
+              "table_index": 128,
+              "target": "0xfffffe000b4548a0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 127,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::getInterruptType(int, int *)",
+              "diversity": 41872,
+              "key": 0,
+              "offset": 1032,
+              "site": "0xfffffe00083a9cf8",
+              "table_index": 129,
+              "target": "0xfffffe000b454798"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 128,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::enableInterrupt(int)",
+              "diversity": 9227,
+              "key": 0,
+              "offset": 1040,
+              "site": "0xfffffe00083a9d00",
+              "table_index": 130,
+              "target": "0xfffffe000b4546d8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 129,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::disableInterrupt(int)",
+              "diversity": 7049,
+              "key": 0,
+              "offset": 1048,
+              "site": "0xfffffe00083a9d08",
+              "table_index": 131,
+              "target": "0xfffffe000b454618"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 130,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::causeInterrupt(int)",
+              "diversity": 36156,
+              "key": 0,
+              "offset": 1056,
+              "site": "0xfffffe00083a9d10",
+              "table_index": 132,
+              "target": "0xfffffe000b45423c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 131,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::requestProbe(IOOptionBits)",
+              "diversity": 9810,
+              "key": 0,
+              "offset": 1064,
+              "site": "0xfffffe00083a9d18",
+              "table_index": 133,
+              "target": "0xfffffe000b45422c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 132,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::message(UInt32, IOService *, void *)",
+              "diversity": 32532,
+              "key": 0,
+              "offset": 1072,
+              "site": "0xfffffe00083a9d20",
+              "table_index": 134,
+              "target": "0xfffffe000b45421c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 133,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::messageClient(UInt32, OSObject *, void *, vm_size_t)",
+              "diversity": 1881,
+              "key": 0,
+              "offset": 1080,
+              "site": "0xfffffe00083a9d28",
+              "table_index": 135,
+              "target": "0xfffffe000b453df0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 134,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::messageClients(UInt32, void *, vm_size_t)",
+              "diversity": 25540,
+              "key": 0,
+              "offset": 1088,
+              "site": "0xfffffe00083a9d30",
+              "table_index": 136,
+              "target": "0xfffffe000b453d14"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 135,
+              "auth": 1,
+              "compiler_abi": "OSPtr<IONotifier> IOService::registerInterest(const OSSymbol *, IOServiceInterestHandler, void *, void *)",
+              "diversity": 32783,
+              "key": 0,
+              "offset": 1096,
+              "site": "0xfffffe00083a9d38",
+              "table_index": 137,
+              "target": "0xfffffe000b4532e0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 136,
+              "auth": 1,
+              "compiler_abi": "void IOService::applyToProviders(IOServiceApplierFunction, void *)",
+              "diversity": 40130,
+              "key": 0,
+              "offset": 1104,
+              "site": "0xfffffe00083a9d40",
+              "table_index": 138,
+              "target": "0xfffffe000b4532a4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 137,
+              "auth": 1,
+              "compiler_abi": "void IOService::applyToClients(IOServiceApplierFunction, void *)",
+              "diversity": 684,
+              "key": 0,
+              "offset": 1112,
+              "site": "0xfffffe00083a9d48",
+              "table_index": 139,
+              "target": "0xfffffe000b453268"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 138,
+              "auth": 1,
+              "compiler_abi": "void IOService::applyToInterested(const OSSymbol *, OSObjectApplierFunction, void *)",
+              "diversity": 30815,
+              "key": 0,
+              "offset": 1120,
+              "site": "0xfffffe00083a9d50",
+              "table_index": 140,
+              "target": "0xfffffe000b452e80"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 139,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::acknowledgeNotification(IONotificationRef, IOOptionBits)",
+              "diversity": 52331,
+              "key": 0,
+              "offset": 1128,
+              "site": "0xfffffe00083a9d58",
+              "table_index": 141,
+              "target": "0xfffffe000b452e70"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 140,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::newUserClient(task_t, void *, UInt32, OSDictionary *, IOUserClient **)",
+              "diversity": 33485,
+              "key": 0,
+              "offset": 1136,
+              "site": "0xfffffe00083a9d60",
+              "table_index": 142,
+              "target": "0xfffffe000b452aec"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 141,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::newUserClient(task_t, void *, UInt32, IOUserClient **)",
+              "diversity": 32910,
+              "key": 0,
+              "offset": 1144,
+              "site": "0xfffffe00083a9d68",
+              "table_index": 143,
+              "target": "0xfffffe000b452adc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 142,
+              "auth": 1,
+              "compiler_abi": "const char *IOService::stringFromReturn(IOReturn)",
+              "diversity": 14286,
+              "key": 0,
+              "offset": 1152,
+              "site": "0xfffffe00083a9d70",
+              "table_index": 144,
+              "target": "0xfffffe000b452a5c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 143,
+              "auth": 1,
+              "compiler_abi": "int IOService::errnoFromReturn(IOReturn)",
+              "diversity": 42183,
+              "key": 0,
+              "offset": 1160,
+              "site": "0xfffffe00083a9d78",
+              "table_index": 145,
+              "target": "0xfffffe000b452868"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 144,
+              "auth": 1,
+              "compiler_abi": "void IOService::PMinit()",
+              "diversity": 59614,
+              "key": 0,
+              "offset": 1168,
+              "site": "0xfffffe00083a9d80",
+              "table_index": 146,
+              "target": "0xfffffe000b477c00"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 145,
+              "auth": 1,
+              "compiler_abi": "void IOService::PMstop()",
+              "diversity": 41795,
+              "key": 0,
+              "offset": 1176,
+              "site": "0xfffffe00083a9d88",
+              "table_index": 147,
+              "target": "0xfffffe000b48ac84"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 146,
+              "auth": 1,
+              "compiler_abi": "void IOService::joinPMtree(IOService *)",
+              "diversity": 19392,
+              "key": 0,
+              "offset": 1184,
+              "site": "0xfffffe00083a9d90",
+              "table_index": 148,
+              "target": "0xfffffe000b48ac40"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 147,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::registerPowerDriver(IOService *, IOPMPowerState *, unsigned long)",
+              "diversity": 63654,
+              "key": 0,
+              "offset": 1192,
+              "site": "0xfffffe00083a9d98",
+              "table_index": 149,
+              "target": "0xfffffe000b48bd84"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 148,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::requestPowerDomainState(IOPMPowerFlags, IOPowerConnection *, unsigned long)",
+              "diversity": 44159,
+              "key": 0,
+              "offset": 1200,
+              "site": "0xfffffe00083a9da0",
+              "table_index": 150,
+              "target": "0xfffffe000b48caa0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 149,
+              "auth": 1,
+              "compiler_abi": "bool IOService::activityTickle(unsigned long, unsigned long)",
+              "diversity": 31092,
+              "key": 0,
+              "offset": 1208,
+              "site": "0xfffffe00083a9da8",
+              "table_index": 151,
+              "target": "0xfffffe000b48d9a4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 150,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::setAggressiveness(unsigned long, unsigned long)",
+              "diversity": 59931,
+              "key": 0,
+              "offset": 1216,
+              "site": "0xfffffe00083a9db0",
+              "table_index": 152,
+              "target": "0xfffffe000b48dc48"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 151,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::getAggressiveness(unsigned long, unsigned long *)",
+              "diversity": 19253,
+              "key": 0,
+              "offset": 1224,
+              "site": "0xfffffe00083a9db8",
+              "table_index": 153,
+              "target": "0xfffffe000b48dc54"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 152,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::addPowerChild(IOService *)",
+              "diversity": 40628,
+              "key": 0,
+              "offset": 1232,
+              "site": "0xfffffe00083a9dc0",
+              "table_index": 154,
+              "target": "0xfffffe000b48b010"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 153,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::removePowerChild(IOPowerConnection *)",
+              "diversity": 22874,
+              "key": 0,
+              "offset": 1240,
+              "site": "0xfffffe00083a9dc8",
+              "table_index": 155,
+              "target": "0xfffffe000b48bb44"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 154,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::setIdleTimerPeriod(unsigned long)",
+              "diversity": 23339,
+              "key": 0,
+              "offset": 1248,
+              "site": "0xfffffe00083a9dd0",
+              "table_index": 156,
+              "target": "0xfffffe000b48da10"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 155,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::setPowerState(unsigned long, IOService *)",
+              "diversity": 27038,
+              "key": 0,
+              "offset": 1256,
+              "site": "0xfffffe00083a9dd8",
+              "table_index": 157,
+              "target": "0xfffffe000b48f110"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 156,
+              "auth": 1,
+              "compiler_abi": "unsigned long IOService::maxCapabilityForDomainState(IOPMPowerFlags)",
+              "diversity": 11090,
+              "key": 0,
+              "offset": 1264,
+              "site": "0xfffffe00083a9de0",
+              "table_index": 158,
+              "target": "0xfffffe000b48f11c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 157,
+              "auth": 1,
+              "compiler_abi": "unsigned long IOService::initialPowerStateForDomainState(IOPMPowerFlags)",
+              "diversity": 62478,
+              "key": 0,
+              "offset": 1272,
+              "site": "0xfffffe00083a9de8",
+              "table_index": 159,
+              "target": "0xfffffe000b48f19c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 158,
+              "auth": 1,
+              "compiler_abi": "unsigned long IOService::powerStateForDomainState(IOPMPowerFlags)",
+              "diversity": 3547,
+              "key": 0,
+              "offset": 1280,
+              "site": "0xfffffe00083a9df0",
+              "table_index": 160,
+              "target": "0xfffffe000b48f228"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 159,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::powerStateWillChangeTo(IOPMPowerFlags, unsigned long, IOService *)",
+              "diversity": 3976,
+              "key": 0,
+              "offset": 1288,
+              "site": "0xfffffe00083a9df8",
+              "table_index": 161,
+              "target": "0xfffffe000b48f2a8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 160,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::powerStateDidChangeTo(IOPMPowerFlags, unsigned long, IOService *)",
+              "diversity": 34560,
+              "key": 0,
+              "offset": 1296,
+              "site": "0xfffffe00083a9e00",
+              "table_index": 162,
+              "target": "0xfffffe000b48f2b4"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 161,
+              "auth": 1,
+              "compiler_abi": "bool IOService::askChangeDown(unsigned long)",
+              "diversity": 14019,
+              "key": 0,
+              "offset": 1304,
+              "site": "0xfffffe00083a9e08",
+              "table_index": 163,
+              "target": "0xfffffe000b48dce0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 162,
+              "auth": 1,
+              "compiler_abi": "bool IOService::tellChangeDown(unsigned long)",
+              "diversity": 1422,
+              "key": 0,
+              "offset": 1312,
+              "site": "0xfffffe00083a9e10",
+              "table_index": 164,
+              "target": "0xfffffe000b48dcf0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 163,
+              "auth": 1,
+              "compiler_abi": "void IOService::tellNoChangeDown(unsigned long)",
+              "diversity": 61806,
+              "key": 0,
+              "offset": 1320,
+              "site": "0xfffffe00083a9e18",
+              "table_index": 165,
+              "target": "0xfffffe000b48dd00"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 164,
+              "auth": 1,
+              "compiler_abi": "void IOService::tellChangeUp(unsigned long)",
+              "diversity": 14961,
+              "key": 0,
+              "offset": 1328,
+              "site": "0xfffffe00083a9e20",
+              "table_index": 166,
+              "target": "0xfffffe000b48e3f8"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 165,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::allowPowerChange(unsigned long)",
+              "diversity": 55838,
+              "key": 0,
+              "offset": 1336,
+              "site": "0xfffffe00083a9e28",
+              "table_index": 167,
+              "target": "0xfffffe000b48e408"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 166,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOService::cancelPowerChange(unsigned long)",
+              "diversity": 4278,
+              "key": 0,
+              "offset": 1344,
+              "site": "0xfffffe00083a9e30",
+              "table_index": 168,
+              "target": "0xfffffe000b48e49c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 167,
+              "auth": 1,
+              "compiler_abi": "void IOService::powerChangeDone(unsigned long)",
+              "diversity": 34388,
+              "key": 0,
+              "offset": 1352,
+              "site": "0xfffffe00083a9e38",
+              "table_index": 169,
+              "target": "0xfffffe000b48f2c0"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 168,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doEjectMedia() [pure]",
+              "diversity": 17942,
+              "key": 0,
+              "offset": 1360,
+              "site": "0xfffffe00083a9e40",
+              "table_index": 170,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 169,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doFormatMedia(UInt64) [pure]",
+              "diversity": 41808,
+              "key": 0,
+              "offset": 1368,
+              "site": "0xfffffe00083a9e48",
+              "table_index": 171,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 170,
+              "auth": 1,
+              "compiler_abi": "UInt32 IOBlockStorageDevice::doGetFormatCapacities(UInt64 *, UInt32) const [pure]",
+              "diversity": 4725,
+              "key": 0,
+              "offset": 1376,
+              "site": "0xfffffe00083a9e50",
+              "table_index": 172,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 171,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doSynchronizeCache()",
+              "diversity": 43656,
+              "key": 0,
+              "offset": 1384,
+              "site": "0xfffffe00083a9e58",
+              "table_index": 173,
+              "target": "0xfffffe000a409c4c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 172,
+              "auth": 1,
+              "compiler_abi": "char *IOBlockStorageDevice::getVendorString() [pure]",
+              "diversity": 8960,
+              "key": 0,
+              "offset": 1392,
+              "site": "0xfffffe00083a9e60",
+              "table_index": 174,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 173,
+              "auth": 1,
+              "compiler_abi": "char *IOBlockStorageDevice::getProductString() [pure]",
+              "diversity": 17208,
+              "key": 0,
+              "offset": 1400,
+              "site": "0xfffffe00083a9e68",
+              "table_index": 175,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 174,
+              "auth": 1,
+              "compiler_abi": "char *IOBlockStorageDevice::getRevisionString() [pure]",
+              "diversity": 34227,
+              "key": 0,
+              "offset": 1408,
+              "site": "0xfffffe00083a9e70",
+              "table_index": 176,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 175,
+              "auth": 1,
+              "compiler_abi": "char *IOBlockStorageDevice::getAdditionalDeviceInfoString() [pure]",
+              "diversity": 36311,
+              "key": 0,
+              "offset": 1416,
+              "site": "0xfffffe00083a9e78",
+              "table_index": 177,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 176,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportBlockSize(UInt64 *) [pure]",
+              "diversity": 40251,
+              "key": 0,
+              "offset": 1424,
+              "site": "0xfffffe00083a9e80",
+              "table_index": 178,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 177,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportEjectability(bool *) [pure]",
+              "diversity": 48683,
+              "key": 0,
+              "offset": 1432,
+              "site": "0xfffffe00083a9e88",
+              "table_index": 179,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 178,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportMaxValidBlock(UInt64 *) [pure]",
+              "diversity": 32176,
+              "key": 0,
+              "offset": 1440,
+              "site": "0xfffffe00083a9e90",
+              "table_index": 180,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 179,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportMediaState(bool *, bool *) [pure]",
+              "diversity": 54606,
+              "key": 0,
+              "offset": 1448,
+              "site": "0xfffffe00083a9e98",
+              "table_index": 181,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 180,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportRemovability(bool *) [pure]",
+              "diversity": 41416,
+              "key": 0,
+              "offset": 1456,
+              "site": "0xfffffe00083a9ea0",
+              "table_index": 182,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 181,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::reportWriteProtection(bool *) [pure]",
+              "diversity": 57027,
+              "key": 0,
+              "offset": 1464,
+              "site": "0xfffffe00083a9ea8",
+              "table_index": 183,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 182,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::getWriteCacheState(bool *)",
+              "diversity": 27399,
+              "key": 0,
+              "offset": 1472,
+              "site": "0xfffffe00083a9eb0",
+              "table_index": 184,
+              "target": "0xfffffe000a409bfc"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 183,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::setWriteCacheState(bool)",
+              "diversity": 46532,
+              "key": 0,
+              "offset": 1480,
+              "site": "0xfffffe00083a9eb8",
+              "table_index": 185,
+              "target": "0xfffffe000a409c0c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 184,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doAsyncReadWrite(IOMemoryDescriptor *, UInt64, UInt64, IOStorageAttributes *, IOStorageCompletion *) [pure]",
+              "diversity": 58235,
+              "key": 0,
+              "offset": 1488,
+              "site": "0xfffffe00083a9ec0",
+              "table_index": 186,
+              "target": "0xfffffe000b5a7f7c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 185,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::requestIdle()",
+              "diversity": 25084,
+              "key": 0,
+              "offset": 1496,
+              "site": "0xfffffe00083a9ec8",
+              "table_index": 187,
+              "target": "0xfffffe000a409c1c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 186,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doUnmap(IOBlockStorageDeviceExtent *, UInt32, IOStorageUnmapOptions)",
+              "diversity": 31527,
+              "key": 0,
+              "offset": 1504,
+              "site": "0xfffffe00083a9ed0",
+              "table_index": 188,
+              "target": "0xfffffe000a409c2c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 187,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doSetPriority(IOBlockStorageDeviceExtent *, UInt32, IOStoragePriority)",
+              "diversity": 456,
+              "key": 0,
+              "offset": 1512,
+              "site": "0xfffffe00083a9ed8",
+              "table_index": 189,
+              "target": "0xfffffe000a409c3c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 188,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doSynchronize(UInt64, UInt64, IOStorageSynchronizeOptions)",
+              "diversity": 61575,
+              "key": 0,
+              "offset": 1520,
+              "site": "0xfffffe00083a9ee0",
+              "table_index": 190,
+              "target": "0xfffffe000a409c5c"
+            },
+            {
+              "address_diversity": 1,
+              "address_point_index": 189,
+              "auth": 1,
+              "compiler_abi": "IOReturn IOBlockStorageDevice::doGetProvisionStatus(UInt64, UInt64, UInt32 *, IOBlockStorageProvisionDeviceExtent *, IOStorageGetProvisionStatusOptions)",
+              "diversity": 43360,
+              "key": 0,
+              "offset": 1528,
+              "site": "0xfffffe00083a9ee8",
+              "table_index": 191,
+              "target": "0xfffffe000a409c90"
+            }
+          ],
+          "hash_representation": "entire original 1544 bytes including original chained/auth fixup encodings; converter must relocate each actual target and verify ordinary output slot-by-slot",
+          "header_entries": [
+            {
+              "compiler_abi": "offset_to_top (0)",
+              "index": 0,
+              "raw_value": 0
+            },
+            {
+              "compiler_abi": "IOBlockStorageDevice RTTI",
+              "index": 1,
+              "raw_value": 0
+            }
+          ],
+          "trailing_entry": {
+            "compiler_abi": "vcall_offset (0)",
+            "index": 192,
+            "offset": 1536,
+            "raw_value": 0
+          }
+        },
+        "kind": "vtable",
+        "target": "0xfffffe00083a98f0"
+      }
+    },
+    "evidence": {
+      "class_anchor": {
+        "class_size": 144,
+        "classname": {
+          "address": "0xfffffe0007a15383",
+          "value": "IOBlockStorageDevice"
+        },
+        "constructor_vptr_write": {
+          "destination": "[x0]",
+          "original_pointer_auth": "PACDA with object-address discriminator cda1",
+          "pc": "0xfffffe000a409874",
+          "value": "0xfffffe00083a9900"
+        },
+        "getMetaClass": {
+          "calls": [],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 16,
+          "function_sha256": "9d5cb33c239267adf7bf778a6777dcf9f04533c43118b10ceac5efd57691b12a",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a409890",
+              "target": "0xfffffe000bb65290"
+            }
+          ],
+          "target": "0xfffffe000a409888"
+        },
+        "getMetaClass_slot": {
+          "address_diversity": 1,
+          "address_point_index": 7,
+          "auth": 1,
+          "compiler_abi": "const OSMetaClass *IOBlockStorageDevice::getMetaClass() const",
+          "diversity": 65532,
+          "key": 0,
+          "offset": 72,
+          "site": "0xfffffe00083a9938",
+          "table_index": 9,
+          "target": "0xfffffe000a409888"
+        },
+        "gmetaclass": "0xfffffe000bb65290",
+        "initializer": {
+          "calls": [
+            {
+              "link": true,
+              "pc": "0xfffffe000a409cd4",
+              "target": "0xfffffe000a421d34"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 84,
+          "function_sha256": "874877494d5550f5b4b4cc6e1d3f91658814582b19768b6152c9dc06f8cbd620",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a409cbc",
+              "target": "0xfffffe000bb65290"
+            },
+            {
+              "cstring": "IOBlockStorageDevice",
+              "kind": "add",
+              "pc": "0xfffffe000a409cc4",
+              "target": "0xfffffe0007a15383"
+            },
+            {
+              "cstring": null,
+              "kind": "ldst",
+              "pc": "0xfffffe000a409ccc",
+              "target": "0xfffffe00083ae6b8"
+            },
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a409cdc",
+              "target": "0xfffffe00083a9ef8"
+            }
+          ],
+          "target": "0xfffffe000a409ca8"
+        },
+        "initializer_slot": {
+          "address_diversity": null,
+          "auth": 0,
+          "diversity": null,
+          "key": null,
+          "site": "0xfffffe00083a8b10",
+          "target": "0xfffffe000a409ca8"
+        },
+        "instance_vtable_address_point": "0xfffffe00083a9900",
+        "instance_vtable_header": "0xfffffe00083a98f0",
+        "metaclass_vtable_header": "0xfffffe00083a9ef8",
+        "object_layout": {
+          "exact_layout_sha256": "3ff6a491849be9d08edca6e8ee186c65ac26e6bb7d4cf96d36857de8114b890d",
+          "original_init_size_argument": 144,
+          "target_clang_sizeof_base": 144
+        },
+        "parent_gmetaclass_got": {
+          "address_diversity": null,
+          "auth": 0,
+          "diversity": null,
+          "key": null,
+          "site": "0xfffffe00083ae6b8",
+          "target": "0xfffffe000b92b4d8"
+        }
+      },
+      "derived_base_structor_evidence": {
+        "base_constructor_caller": {
+          "calls": [
+            {
+              "link": true,
+              "pc": "0xfffffe000a406424",
+              "target": "0xfffffe000a409848"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 56,
+          "function_sha256": "446ba8ac49597096cbfe7f0afb200d24469b72e0b9965406740f30b9e73f6bf3",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a40642c",
+              "target": "0xfffffe00083a8bc0"
+            }
+          ],
+          "target": "0xfffffe000a406414"
+        },
+        "class_size": 280,
+        "classname": "IOUserBlockStorageDevice",
+        "complete_constructor_caller": {
+          "calls": [
+            {
+              "link": true,
+              "pc": "0xfffffe000a406570",
+              "target": "0xfffffe000a409848"
+            },
+            {
+              "link": true,
+              "pc": "0xfffffe000a406594",
+              "target": "0xfffffe000a421fd4"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 92,
+          "function_sha256": "15a63c2cc3e95b8fb2a06c76c31200edd2c4afffd393a4db6effd9dede169491",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a406568",
+              "target": "0xfffffe000bb65240"
+            },
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a406578",
+              "target": "0xfffffe00083a8bc0"
+            }
+          ],
+          "target": "0xfffffe000a40654c"
+        },
+        "complete_destructor": {
+          "calls": [
+            {
+              "link": false,
+              "pc": "0xfffffe000a406458",
+              "target": "0xfffffe000a409880"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 8,
+          "function_sha256": "5ec298a777e467c46de22165beb9980c2338258a84f05af815cf282ebb983800",
+          "refs": [],
+          "target": "0xfffffe000a406454"
+        },
+        "deleting_destructor": {
+          "calls": [
+            {
+              "link": true,
+              "pc": "0xfffffe000a406474",
+              "target": "0xfffffe000a409880"
+            },
+            {
+              "link": false,
+              "pc": "0xfffffe000a4064a0",
+              "target": "0xfffffe000a421d04"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 72,
+          "function_sha256": "96a823e9fae51e031b8111a24bd613ffdc9ec8827d6e7e4c2c00e2292309f49a",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a40647c",
+              "target": "0xfffffe00083ad8e0"
+            }
+          ],
+          "target": "0xfffffe000a40645c"
+        },
+        "first_two_slots": [
+          {
+            "address_diversity": 1,
+            "auth": 1,
+            "diversity": 14193,
+            "key": 0,
+            "site": "0xfffffe00083a8bd0",
+            "target": "0xfffffe000a406454"
+          },
+          {
+            "address_diversity": 1,
+            "auth": 1,
+            "diversity": 22199,
+            "key": 0,
+            "site": "0xfffffe00083a8bd8",
+            "target": "0xfffffe000a40645c"
+          }
+        ],
+        "getMetaClass": {
+          "calls": [],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 16,
+          "function_sha256": "b709a3f7a61f018ed4f043ada77ffcd022dcab664bc1c92eb566ecfc3c136428",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a4064c4",
+              "target": "0xfffffe000bb65240"
+            }
+          ],
+          "target": "0xfffffe000a4064bc"
+        },
+        "getMetaClass_slot": {
+          "address_diversity": 1,
+          "auth": 1,
+          "diversity": 65532,
+          "key": 0,
+          "site": "0xfffffe00083a8c08",
+          "target": "0xfffffe000a4064bc"
+        },
+        "gmetaclass": "0xfffffe000bb65240",
+        "initializer": {
+          "calls": [
+            {
+              "link": true,
+              "pc": "0xfffffe000a4081a8",
+              "target": "0xfffffe000a421d34"
+            }
+          ],
+          "extent_source": "LC_FUNCTION_STARTS bounded by containing executable section",
+          "function_bytes": 84,
+          "function_sha256": "5704759c4a721711e21f876ebe0db4c8b99a6b57e47df2f172c003ff75790fb3",
+          "refs": [
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a408190",
+              "target": "0xfffffe000bb65240"
+            },
+            {
+              "cstring": "IOUserBlockStorageDevice",
+              "kind": "add",
+              "pc": "0xfffffe000a408198",
+              "target": "0xfffffe0007a148f2"
+            },
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a4081a0",
+              "target": "0xfffffe000bb65290"
+            },
+            {
+              "cstring": null,
+              "kind": "add",
+              "pc": "0xfffffe000a4081b0",
+              "target": "0xfffffe00083a91c8"
+            }
+          ],
+          "target": "0xfffffe000a40817c"
+        },
+        "initializer_slot": {
+          "address_diversity": null,
+          "auth": 0,
+          "diversity": null,
+          "key": null,
+          "site": "0xfffffe00083a8b00",
+          "target": "0xfffffe000a40817c"
+        },
+        "instance_vtable_header": "0xfffffe00083a8bc0",
+        "parent_gmetaclass": "0xfffffe000bb65290"
+      },
+      "inputs": {
+        "instance_anchors_evidence_sha256": "21ee370407c428a9bb5876a659d0c5f8206f05e78a55c5b4b5911835064f67dc",
+        "needed_imports_evidence_sha256": "b7f34c81bbfbf5e66a452cccd7f03c3a554b768082d50dd64955cec03e690841",
+        "original": "/work/continuation-20261127-triline-unixnu/provider-assets-cf805-001/kernel/24A446__iPad17,3/kernelcache.release.iPad17,1_2_3_4"
+      },
+      "limits": [
+        "Read-only identity and ABI extraction; no runtime IOMedia/APFS or guest success claim.",
+        "No converter edits, no added code roots, no source or provider binary modifications.",
+        "Parent constructor/destructor map names retain existing reference-order provenance; actual auth-GOT targets, object/vptr semantics, derived-class use and original full bodies are recorded independently.",
+        "Identical Unsupported return bodies are bound only by exact class-anchored compiler slots.",
+        "Original class gMetaClass is an identity anchor only; provider uses runtime parent class lookup."
+      ],
+      "source_pins": {
+        "header": {
+          "commit": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
+          "path": "IOBlockStorageDevice.h",
+          "repository": "apple-oss-distributions/IOStorageFamily",
+          "sha256": "afe6609327355c84a70f764c55291d41931e47dedbfb49dc9a2b3601902cdd9c",
+          "tag": "IOStorageFamily-337.100.1"
+        },
+        "implementation": {
+          "method_lines": {
+            "doGetProvisionStatus": [
+              213
+            ],
+            "doSetPriority": [
+              190
+            ],
+            "getProperty": [
+              48
+            ],
+            "init": [
+              31
+            ],
+            "requestIdle": [
+              149
+            ],
+            "setProperties": [
+              74
+            ]
+          },
+          "path": "/work/continuation-20261127-triline-unixnu/xnu-ufs-iostorage-review-11e/vendor/IOStorageFamily/IOBlockStorageDevice.cpp",
+          "sha256": "91391448f3abced8238f71cce6b9f1062bd22e43994243e25c86df3e73ffd848"
+        },
+        "native_baseline_sha256": "0340f7c30da220dd9558500add106b22ce6c156440026da5843c32452cf2cc78",
+        "target_family_relocations_sha256": "376bc68a487181115bf8bff6b2dbefc957ad2913c7ad0376f236cbec480860a5",
+        "target_layout_sha256": "3ff6a491849be9d08edca6e8ee186c65ac26e6bb7d4cf96d36857de8114b890d",
+        "target_object_sha256": "49927ea06cbc54f4412dfdd0ce908f09f9befc7b320411c8c94850bbeae1eea4",
+        "target_recipe_report_sha256": "9d0965abedc9dd00725fd6c7d67fffac1196163e9980216629cda024399234d6"
+      }
+    },
+    "provider": "com.apple.iokit.IOStorageFamily",
+    "schema": "route-a-native-provider-imports-v1",
+    "source_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+  },
+  "inputs": {
+    "capstone_version": "5.0.7",
+    "kc_image_sha256": "0827ad4e5eabcfeca74aa8606cbc1e0cd56dfba577be0334b662c930b11355c5",
+    "kernelcache_bytes": 80035840,
+    "kernelcache_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+  },
+  "instruction_restorations": [
+    {
+      "bytes": 16,
+      "extent_kind": "auth-stub-slot",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc",
+        "word"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "bindings",
+        "__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass",
+        "evidence",
+        "exact_parent_stub",
+        "instructions"
+      ],
+      "sha256": "324f542585b51562d263f1fb63492702f2a4ba064d89c1180a5bb240d51de108",
+      "target": "0xfffffe000a421fb4"
+    },
+    {
+      "bytes": 44,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc",
+        "word"
+      ],
+      "instruction_count": 11,
+      "member": "com.apple.kernel",
+      "path": [
+        "bindings",
+        "__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass",
+        "evidence",
+        "parent_original_body",
+        "instructions"
+      ],
+      "sha256": "4798d472050cf8cce41a8bc7e2fcb1b0e0c2fd64dbe7be4690b9078dc8d95ffc",
+      "target": "0xfffffe000b46c278"
+    },
+    {
+      "bytes": 16,
+      "extent_kind": "auth-stub-slot",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc",
+        "word"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "bindings",
+        "__ZN20IOBlockStorageDeviceD2Ev",
+        "evidence",
+        "exact_parent_stub",
+        "instructions"
+      ],
+      "sha256": "2835e2f51c4220f9fb616d38356d35e31caf7516178d7a2344cdef2d56ca03e3",
+      "target": "0xfffffe000a421fc4"
+    },
+    {
+      "bytes": 16,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc",
+        "word"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.kernel",
+      "path": [
+        "bindings",
+        "__ZN20IOBlockStorageDeviceD2Ev",
+        "evidence",
+        "parent_original_body",
+        "instructions"
+      ],
+      "sha256": "36c614153927e889ba546ff5d63d9e12d41556108c9ba5f965a537c849f64fef",
+      "target": "0xfffffe000b46c2d0"
+    },
+    {
+      "bytes": 16,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "bindings",
+        "__ZTV20IOBlockStorageDevice",
+        "evidence",
+        "class_anchor",
+        "getMetaClass",
+        "instructions"
+      ],
+      "sha256": "9d5cb33c239267adf7bf778a6777dcf9f04533c43118b10ceac5efd57691b12a",
+      "target": "0xfffffe000a409888"
+    },
+    {
+      "bytes": 84,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 21,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "bindings",
+        "__ZTV20IOBlockStorageDevice",
+        "evidence",
+        "class_anchor",
+        "initializer",
+        "instructions"
+      ],
+      "sha256": "874877494d5550f5b4b4cc6e1d3f91658814582b19768b6152c9dc06f8cbd620",
+      "target": "0xfffffe000a409ca8"
+    },
+    {
+      "bytes": 16,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "class_anchor",
+        "getMetaClass",
+        "instructions"
+      ],
+      "sha256": "9d5cb33c239267adf7bf778a6777dcf9f04533c43118b10ceac5efd57691b12a",
+      "target": "0xfffffe000a409888"
+    },
+    {
+      "bytes": 84,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 21,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "class_anchor",
+        "initializer",
+        "instructions"
+      ],
+      "sha256": "874877494d5550f5b4b4cc6e1d3f91658814582b19768b6152c9dc06f8cbd620",
+      "target": "0xfffffe000a409ca8"
+    },
+    {
+      "bytes": 56,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 14,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "base_constructor_caller",
+        "instructions"
+      ],
+      "sha256": "446ba8ac49597096cbfe7f0afb200d24469b72e0b9965406740f30b9e73f6bf3",
+      "target": "0xfffffe000a406414"
+    },
+    {
+      "bytes": 92,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 23,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "complete_constructor_caller",
+        "instructions"
+      ],
+      "sha256": "15a63c2cc3e95b8fb2a06c76c31200edd2c4afffd393a4db6effd9dede169491",
+      "target": "0xfffffe000a40654c"
+    },
+    {
+      "bytes": 8,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 2,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "complete_destructor",
+        "instructions"
+      ],
+      "sha256": "5ec298a777e467c46de22165beb9980c2338258a84f05af815cf282ebb983800",
+      "target": "0xfffffe000a406454"
+    },
+    {
+      "bytes": 72,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 18,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "deleting_destructor",
+        "instructions"
+      ],
+      "sha256": "96a823e9fae51e031b8111a24bd613ffdc9ec8827d6e7e4c2c00e2292309f49a",
+      "target": "0xfffffe000a40645c"
+    },
+    {
+      "bytes": 16,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 4,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "getMetaClass",
+        "instructions"
+      ],
+      "sha256": "b709a3f7a61f018ed4f043ada77ffcd022dcab664bc1c92eb566ecfc3c136428",
+      "target": "0xfffffe000a4064bc"
+    },
+    {
+      "bytes": 84,
+      "extent_kind": "lc-function-starts",
+      "fields": [
+        "mnemonic",
+        "operands",
+        "pc"
+      ],
+      "instruction_count": 21,
+      "member": "com.apple.iokit.IOStorageFamily",
+      "path": [
+        "evidence",
+        "derived_base_structor_evidence",
+        "initializer",
+        "instructions"
+      ],
+      "sha256": "5704759c4a721711e21f876ebe0db4c8b99a6b57e47df2f172c003ff75790fb3",
+      "target": "0xfffffe000a40817c"
+    }
+  ],
+  "notes": [
+    "This public metadata projection contains no original instruction arrays or bytes and is not a binder input.",
+    "Reconstruct omitted instruction evidence from the pinned original kernelcache, then require the exact approved contract digest.",
+    "Historical logical path strings are preserved solely for exact JSON identity; the extractor opens only explicit CLI inputs.",
+    "Names and source ABI identities were reviewed before projection; this tool verifies that fixed review, not arbitrary symbol inference."
+  ],
+  "schema": "route-a-iostorage-abi-metadata-projection-v1"
+}

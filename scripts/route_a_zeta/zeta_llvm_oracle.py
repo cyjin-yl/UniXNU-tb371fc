@@ -2,14 +2,17 @@
 
 The opened executable, rather than a later PATH lookup, is executed via procfs.
 Fork workers inherit that same descriptor and expected content identity. Kernel
-file generations are checked around every invocation and remain sticky on drift;
-they are not serialized into the reproducible rules manifest.
+file generations and nonconsuming directory watches are checked around every
+invocation and remain sticky on drift; neither is serialized into the
+reproducible rules manifest.
 """
 from contextlib import contextmanager
 from copy import deepcopy
+import ctypes
 import os
 from pathlib import Path
 import re
+import select
 import selectors
 import shutil
 import signal
@@ -34,6 +37,66 @@ _UNREAPED = []
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+class _DirectoryWatch:
+    """Retain every directory mutation, including changes restored in one tick.
+
+    A separate inotify instance watches each held directory inode. Only mutation
+    events are requested, so reads/lookups by the decoder do not invalidate it.
+    Never read the queue: fork workers share this open file description and one
+    worker must not consume evidence needed by another. Any readiness rejects,
+    including IN_Q_OVERFLOW, IN_UNMOUNT and IN_IGNORED. Closing one inherited FD
+    does not remove the watch while another worker still owns a reference.
+    """
+    # linux/uapi/linux/inotify.h: MODIFY, ATTRIB, CLOSE_WRITE, MOVED_FROM/TO,
+    # CREATE, DELETE, DELETE_SELF, MOVE_SELF, plus the race-free ONLYDIR flag.
+    _MASK = 0x00000fce | 0x01000000
+
+    def __init__(self, directory_fd, label):
+        self.fd = None
+        self.label = label
+        try:
+            libc = ctypes.CDLL(None, use_errno=True)
+            try:
+                initialize, add_watch = libc.inotify_init1, libc.inotify_add_watch
+            except AttributeError as error:
+                raise ValueError("Linux inotify is required for decoder directories") from error
+            initialize.argtypes, initialize.restype = [ctypes.c_int], ctypes.c_int
+            add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+            add_watch.restype = ctypes.c_int
+            descriptor = initialize(os.O_NONBLOCK | os.O_CLOEXEC)
+            if descriptor < 0:
+                number = ctypes.get_errno()
+                raise OSError(number, "cannot create decoder directory watch: " + os.strerror(number))
+            self.fd = descriptor
+            # Follow this owned procfs FD, not a mutable directory pathname.
+            watched = add_watch(descriptor, os.fsencode(f"/proc/self/fd/{directory_fd}"), self._MASK)
+            if watched < 0:
+                number = ctypes.get_errno()
+                raise OSError(number, "cannot watch decoder directory: " + os.strerror(number))
+            self.watch_descriptor = watched
+            self.poller = select.poll()
+            self.poller.register(descriptor, select.POLLIN)
+            self.verify()
+        except BaseException as error:
+            try:
+                self.close()
+            except BaseException as cleanup:
+                error.add_note("decoder directory watch cleanup: " + str(cleanup))
+            raise
+
+    def verify(self):
+        require(self.fd is not None, self.label + " watch is closed")
+        # poll also returns ERR/HUP/NVAL regardless of the requested event mask.
+        # A nonempty queue is never drained or rearmed, even on a failure path.
+        require(not self.poller.poll(0), self.label + " generation changed (directory watch event or failure)")
+
+    def close(self):
+        if self.fd is not None:
+            descriptor = self.fd
+            self.fd = None
+            os.close(descriptor)
 
 
 def _group_absent(pid):
@@ -206,9 +269,11 @@ class DecoderSession:
         self.libraries = {}
         self.directory = None
         self.directory_fd = None
+        self.directory_watch = None
         self.directory_generation = None
         self.directory_entries = {}
         self.preload_directory_fd = None
+        self.preload_directory_watch = None
         self.preload_directory_generation = None
         self.remaining_identity_bytes = IDENTITY_BYTES
         selected = shutil.which("llvm-mc")
@@ -283,6 +348,7 @@ class DecoderSession:
             os.symlink(f"/proc/self/fd/{item.fd}", Path(self.directory.name) / name)
         os.chmod(self.directory.name, 0o555)
         self.directory_fd = os.open(self.directory.name, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        self.directory_watch = _DirectoryWatch(self.directory_fd, "decoder FD library directory")
         self.directory_generation = generation(os.fstat(self.directory_fd))
         self.directory_entries = {name: generation(os.stat(name, dir_fd=self.directory_fd, follow_symlinks=False))
                                   for name in self.libraries}
@@ -299,6 +365,7 @@ class DecoderSession:
         require(self.preload_directory_fd is None, "system preload absence is already bound")
         self.preload_directory_fd = os.open(SYSTEM_PRELOAD_DIRECTORY,
             os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        self.preload_directory_watch = _DirectoryWatch(self.preload_directory_fd, "system preload directory")
         self.preload_directory_generation = generation(os.fstat(self.preload_directory_fd))
         self.verify()
 
@@ -356,6 +423,8 @@ class DecoderSession:
             else:
                 self.program.verify()
                 if self.preload_directory_fd is not None:
+                    require(self.preload_directory_watch is not None, "system preload directory watch is missing")
+                    self.preload_directory_watch.verify()
                     require(generation(os.fstat(self.preload_directory_fd)) == self.preload_directory_generation
                             and generation(os.stat(SYSTEM_PRELOAD_DIRECTORY, follow_symlinks=False))
                             == self.preload_directory_generation, "system preload directory generation changed")
@@ -368,6 +437,8 @@ class DecoderSession:
                 for item in set(self.libraries.values()) | ({self.loader} if self.loader else set()):
                     item.verify()
                 if self.directory_fd is not None:
+                    require(self.directory_watch is not None, "decoder FD library directory watch is missing")
+                    self.directory_watch.verify()
                     require(generation(os.fstat(self.directory_fd)) == self.directory_generation
                             and set(os.listdir(self.directory_fd)) == set(self.libraries),
                             "decoder FD library directory generation changed")
@@ -376,6 +447,10 @@ class DecoderSession:
                                 == self.directory_entries[name]
                                 and os.readlink(name, dir_fd=self.directory_fd) == f"/proc/self/fd/{item.fd}",
                                 "decoder FD library alias changed: " + name)
+                # Also catch a mutation that happened during the stat/list checks.
+                for watch in (self.preload_directory_watch, self.directory_watch):
+                    if watch is not None:
+                        watch.verify()
         except (OSError, ValueError) as error:
             self.reject("cannot retain llvm-mc decoder identity: " + str(error))
 
@@ -456,6 +531,11 @@ class DecoderSession:
                 operation()
             except BaseException as error:
                 errors.append((label, error))
+        for attribute in ("preload_directory_watch", "directory_watch"):
+            watch = getattr(self, attribute)
+            if watch is not None:
+                setattr(self, attribute, None)
+                release(attribute, watch.close)
         if self.preload_directory_fd is not None:
             descriptor = self.preload_directory_fd
             self.preload_directory_fd = None

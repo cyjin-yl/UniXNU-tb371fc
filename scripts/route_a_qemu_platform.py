@@ -53,12 +53,14 @@ def select(machine, *, cpu=None):
                           "-cpu", cpu, "-smp", "1"]}
 
 
-def make_adt(profile, seed):
+def make_adt(profile, seed, *, memory_map=(), native_devices=False):
     if profile["machine"] == "tb371fc":
         import route_a_tb371fc_boot as board
-        return board.make_adt(seed)
+        return board.make_adt(seed, memory_map=memory_map, native_devices=native_devices)
+    if native_devices:
+        raise ValueError("native GENI/GIC firmware requires TB371FC")
     import probe_route_a_qemu_entry as entry
-    return entry.make_adt(profile["cpu"], seed)
+    return entry.make_adt(profile["cpu"], seed, memory_map=memory_map)
 
 
 def boot_addresses(profile, memory_span):

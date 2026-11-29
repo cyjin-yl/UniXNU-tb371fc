@@ -1,0 +1,11 @@
+{
+  "root": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work",
+  "sha256": {
+    "bsd/dev/memdev.c": "4d50d2fb61096aca3ab354f402069c4ffea1f82d6b6be719518954588e97747a",
+    "iokit/bsddev/IOKitBSDInit.cpp": "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd",
+    "bsd/sys/conf.h": "939f0ee36cf5fc70c74647f19a4fc15ab22df455646298621986e7c1f2b33cbf",
+    "bsd/sys/disk.h": "b6d73074aad02e3a5d909922d4bad8546b360e81f4955ccc3421b662fb0f9252",
+    "bsd/miscfs/specfs/spec_vnops.c": "ab793e5aa1a332e8f10731b6d628eb76d2c4606fc86c7cb936571da043aac2f2",
+    "bsd/vfs/vfs_subr.c": "75ffa35def63c2f3a4d815dce2c147717f90e5ca6518a1970058c380aa192738"
+  }
+}

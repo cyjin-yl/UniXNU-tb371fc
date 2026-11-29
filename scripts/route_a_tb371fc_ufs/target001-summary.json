@@ -1,0 +1,61 @@
+{
+  "report": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target001/report.json",
+  "sha256": "db18dd056f01f4a4853fccd38c3516187a5749dc4f0d63355f739deb7754d659",
+  "passed": true,
+  "original_inputs_unchanged": true,
+  "results": [
+    {
+      "source": "source/route_a_tb371fc_ufs_bsd.c",
+      "source_sha256": "7ce20d54ed12aea438c8c2e84fe96121d0d8dd80967f041243054a088d34ba19",
+      "returncode": 0,
+      "object": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target001/route_a_tb371fc_ufs_bsd.o",
+      "object_sha256": "d59f94af2b6ae716a90256d1efc6ca85418c05c4eb0c875b94473a2f2cc27d95",
+      "object_bytes": 30008,
+      "elapsed": 2.1648497581481934,
+      "cwd": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT",
+      "warning_count": 151,
+      "own_nonshadow_warnings": [],
+      "stderr_sha256": "87bcdfa9bd2fa0a6b323c2dd728911d2c7a651d791ab53ab1d6e2c6e46550be5"
+    },
+    {
+      "source": "overlay/iokit/bsddev/IOKitBSDInit.cpp",
+      "source_sha256": "1c0c4935247b27a594b055f62e7b7672f03087329a10014352e09320e9a9e26f",
+      "returncode": 0,
+      "object": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target001/IOKitBSDInit.cpo",
+      "object_sha256": "ee531f763bb13e01a3f90ffefbd3ac722bbca880fac0fdd6e20cf753889d610d",
+      "object_bytes": 333608,
+      "elapsed": 1.718282699584961,
+      "cwd": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT",
+      "warning_count": 208,
+      "own_nonshadow_warnings": [
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:397:10: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:399:16: warning: function 'strnlen' is unsafe [-Wunsafe-buffer-usage-in-libc-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:448:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:477:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:507:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:537:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:795:18: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:808:3: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:836:6: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:868:9: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:872:78: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:882:32: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:882:57: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:883:19: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:900:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:901:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:902:5: warning: unsafe buffer access [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:903:5: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:917:4: warning: formatting function 'panic' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:925:4: warning: unsafe pointer arithmetic [-Wunsafe-buffer-usage]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:944:6: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:976:4: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:1045:3: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:1069:2: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:1305:3: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]",
+        "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp:1309:2: warning: formatting function 'IOLog' is unsafe [-Wunsafe-buffer-usage-in-format-attr-call]"
+      ],
+      "stderr_sha256": "c2947370ca072af4259d6de83a03d1ca83e393ecc8f73af979b3ed4ab6788df0"
+    }
+  ]
+}

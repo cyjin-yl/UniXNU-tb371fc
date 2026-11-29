@@ -1,0 +1,263 @@
+--- a/pexpert/arm/pe_serial.c
++++ b/pexpert/arm/pe_serial.c
+@@ -731,6 +731,8 @@
+ 
+ #endif /* PL011_UART */
+ 
++#include "pe_serial_geni.inc"
++
+ /*****************************************************************************/
+ 
+ /**
+@@ -809,6 +811,9 @@
+ #ifdef PL011_UART
+ 	{ .compatible = "arm,pl011", .setup = pl011_uart_setup },
+ #endif // PL011_UART
++#if defined(GENI_UART) && GENI_UART
++	{ .compatible = "qcom,geni-debug-uart", .setup = geni_uart_setup },
++#endif
+ };
+ 
+ /**
+--- a/pexpert/pexpert/arm/protos.h
++++ b/pexpert/pexpert/arm/protos.h
+@@ -47,7 +47,8 @@
+ 	SERIAL_APPLE_UART=0x1,
+ 	SERIAL_DOCKCHANNEL=0x2,
+ 	SERIAL_PL011_UART=0x4,
+-	SERIAL_DCC_UART=0x8
++	SERIAL_DCC_UART=0x8,
++	SERIAL_GENI_UART=0x10
+ } serial_device_t;
+ 
+ kern_return_t serial_irq_enable(serial_device_t device);
+--- /dev/null
++++ b/pexpert/arm/pe_serial_geni.inc
+@@ -0,0 +1,227 @@
++/*
++ * Copyright (c) 2026 Route A contributors.
++ * SPDX-License-Identifier: MIT
++ *
++ * Polled Qualcomm GENI debug-UART backend for pe_serial.c. The register
++ * protocol follows Linux v6.12 geni-se.h and qcom_geni_serial.c. Firmware
++ * must already have selected the UART protocol and enabled the bus/SE clocks.
++ * This backend uses real FIFO commands; it does not synthesize completion.
++ * FIFO words contain four little-endian 8-bit characters. No DMA or IRQ shim
++ * is registered. The target's UART clock, pinmux and firmware remain separate
++ * platform responsibilities.
++ */
++#if defined(GENI_UART) && GENI_UART
++
++enum {
++	GENI_STATUS = 0x040,
++	GENI_FW_REVISION = 0x068,
++	GENI_DMA_MODE = 0x258,
++	GENI_TX_PACKING0 = 0x260,
++	GENI_TX_PACKING1 = 0x264,
++	GENI_TX_WORD_LENGTH = 0x268,
++	GENI_TX_LENGTH = 0x270,
++	GENI_RX_PACKING0 = 0x284,
++	GENI_RX_PACKING1 = 0x288,
++	GENI_RX_WORD_LENGTH = 0x28c,
++	GENI_M_COMMAND = 0x600,
++	GENI_M_IRQ_STATUS = 0x610,
++	GENI_M_IRQ_ENABLE = 0x614,
++	GENI_M_IRQ_CLEAR = 0x618,
++	GENI_S_COMMAND = 0x630,
++	GENI_S_IRQ_STATUS = 0x640,
++	GENI_S_IRQ_ENABLE = 0x644,
++	GENI_S_IRQ_CLEAR = 0x648,
++	GENI_TX_FIFO = 0x700,
++	GENI_RX_FIFO = 0x780,
++	GENI_RX_STATUS = 0x804,
++	GENI_M_ACTIVE = 1u,
++	GENI_S_ACTIVE = 1u << 12,
++	GENI_COMMAND_START = 1u << 27,
++	GENI_DONE = 1u,
++	GENI_TX_ERRORS = 0x3eu | (3u << 28),
++	GENI_RX_ERRORS = 0x0eu | (3u << 24),
++	GENI_RX_WORD_COUNT = 0x01ffffffu,
++	GENI_RX_LAST = 1u << 31,
++	GENI_POLL_LIMIT = 0x100000u,
++};
++
++static vm_offset_t geni_uart_base;
++static uint32_t geni_rx_word;
++static unsigned int geni_rx_remaining;
++/* Observable failures remain failures; these counters never enable progress. */
++volatile uint32_t route_a_geni_tx_error;
++volatile uint32_t route_a_geni_rx_error;
++volatile uint32_t route_a_geni_tx_completed;
++volatile uint32_t route_a_geni_rx_bytes;
++
++static uint32_t
++geni_read32(unsigned int offset)
++{
++	__asm__ volatile("dmb sy" ::: "memory");
++	uint32_t value = *(volatile uint32_t *)(geni_uart_base + offset);
++	__asm__ volatile("dmb sy" ::: "memory");
++	return value;
++}
++
++static void
++geni_write32(unsigned int offset, uint32_t value)
++{
++	__asm__ volatile("dmb sy" ::: "memory");
++	*(volatile uint32_t *)(geni_uart_base + offset) = value;
++	__asm__ volatile("dmb sy" ::: "memory");
++}
++
++static unsigned int
++geni_uart_transmit_ready(void)
++{
++	if (route_a_geni_tx_error != 0) {
++		return 0;
++	}
++	uint32_t errors = geni_read32(GENI_M_IRQ_STATUS) & GENI_TX_ERRORS;
++	if (errors != 0) {
++		route_a_geni_tx_error = errors;
++		return 0;
++	}
++	return (geni_read32(GENI_STATUS) & GENI_M_ACTIVE) == 0;
++}
++
++static void
++geni_uart_transmit_data(uint8_t character)
++{
++	if (!geni_uart_transmit_ready()) {
++		route_a_geni_tx_error |= 1u << 31;
++		return;
++	}
++	geni_write32(GENI_M_IRQ_CLEAR, GENI_DONE);
++	geni_write32(GENI_TX_LENGTH, 1);
++	geni_write32(GENI_M_COMMAND, GENI_COMMAND_START);
++	geni_write32(GENI_TX_FIFO, character);
++	for (unsigned int count = 0; count < GENI_POLL_LIMIT; ++count) {
++		uint32_t status = geni_read32(GENI_M_IRQ_STATUS);
++		if ((status & GENI_TX_ERRORS) != 0) {
++			route_a_geni_tx_error = status & GENI_TX_ERRORS;
++			return;
++		}
++		if ((status & GENI_DONE) != 0 &&
++		    (geni_read32(GENI_STATUS) & GENI_M_ACTIVE) == 0) {
++			++route_a_geni_tx_completed;
++			return;
++		}
++	}
++	/* pe_serial's void transmit ABI cannot return an I/O error. Retain it and
++	 * stop admitting further bytes, instead of reporting a completed write. */
++	route_a_geni_tx_error = 1u << 30;
++}
++
++static unsigned int
++geni_uart_receive_ready(void)
++{
++	if (geni_rx_remaining != 0) {
++		return 1;
++	}
++	if (route_a_geni_rx_error != 0) {
++		return 0;
++	}
++	uint32_t errors = geni_read32(GENI_S_IRQ_STATUS) & GENI_RX_ERRORS;
++	if (errors != 0) {
++		route_a_geni_rx_error = errors;
++		return 0;
++	}
++	uint32_t status = geni_read32(GENI_RX_STATUS);
++	if ((status & GENI_RX_WORD_COUNT) == 0) {
++		return 0;
++	}
++	if ((status & GENI_RX_WORD_COUNT) == 1 && (status & GENI_RX_LAST) != 0 &&
++	    ((status >> 28) & 7u) > 4u) {
++		route_a_geni_rx_error = 1u << 31;
++		return 0;
++	}
++	return 1;
++}
++
++static uint8_t
++geni_uart_receive_data(void)
++{
++	if (geni_rx_remaining == 0) {
++		uint32_t status = geni_read32(GENI_RX_STATUS);
++		unsigned int words = status & GENI_RX_WORD_COUNT;
++		assert(words != 0);
++		unsigned int valid = 4;
++		if (words == 1 && (status & GENI_RX_LAST) != 0) {
++			unsigned int last = (status >> 28) & 7u;
++			assert(last <= 4);
++			/* A zero final-byte count denotes a complete four-byte word. */
++			if (last != 0) {
++				valid = last;
++			}
++		}
++		geni_rx_word = geni_read32(GENI_RX_FIFO);
++		geni_rx_remaining = valid;
++		/* FIFO data has been consumed before acknowledging its stale event. */
++		if (words == 1 && (status & GENI_RX_LAST) != 0) {
++			geni_write32(GENI_S_IRQ_CLEAR, 1u << 27);
++		}
++	}
++	uint8_t character = (uint8_t)geni_rx_word;
++	geni_rx_word >>= 8;
++	--geni_rx_remaining;
++	++route_a_geni_rx_bytes;
++	return character;
++}
++
++static void
++geni_uart_init(void)
++{
++	/* Take over an idle firmware console, preserving any live RX FIFO. */
++	assert(((geni_read32(GENI_FW_REVISION) >> 8) & 0xffu) == 2);
++	assert((geni_read32(GENI_STATUS) & GENI_M_ACTIVE) == 0);
++	geni_write32(GENI_M_IRQ_ENABLE, 0);
++	geni_write32(GENI_S_IRQ_ENABLE, 0);
++	geni_write32(GENI_DMA_MODE, 0);
++	geni_write32(GENI_TX_WORD_LENGTH, 8);
++	geni_write32(GENI_RX_WORD_LENGTH, 8);
++	geni_write32(GENI_TX_PACKING0, 0x4380e);
++	geni_write32(GENI_TX_PACKING1, 0xc3e0e);
++	geni_write32(GENI_RX_PACKING0, 0x4380e);
++	geni_write32(GENI_RX_PACKING1, 0xc3e0e);
++	geni_write32(GENI_M_IRQ_CLEAR, GENI_DONE | GENI_TX_ERRORS);
++	geni_write32(GENI_S_IRQ_CLEAR, GENI_DONE | 0x3eu | GENI_RX_ERRORS);
++	route_a_geni_tx_error = route_a_geni_rx_error = 0;
++	if ((geni_read32(GENI_STATUS) & GENI_S_ACTIVE) == 0) {
++		geni_write32(GENI_S_COMMAND, GENI_COMMAND_START);
++	}
++}
++
++SECURITY_READ_ONLY_LATE(static struct pe_serial_functions) geni_uart_serial_functions = {
++	.init = geni_uart_init,
++	.transmit_ready = geni_uart_transmit_ready,
++	.transmit_data = geni_uart_transmit_data,
++	.receive_ready = geni_uart_receive_ready,
++	.receive_data = geni_uart_receive_data,
++	.has_irq = false,
++	.device = SERIAL_GENI_UART,
++};
++
++static void
++geni_uart_setup(const DeviceTreeNode *const node)
++{
++	const struct { uint64_t offset; uint64_t size; } *reg;
++	unsigned int size;
++	if (SecureDTGetProperty(node, "reg", (const void **)&reg, &size) != kSuccess ||
++	    size != sizeof(*reg) || reg->size < 0xe30 || reg->size > 0x10000 ||
++	    (reg->offset & 3) != 0 || (reg->size & 3) != 0) {
++		panic("Invalid GENI UART register range");
++	}
++	uint64_t soc = pe_arm_get_soc_base_phys();
++	if (reg->offset > ~(uint64_t)0 - soc ||
++	    reg->size > ~(uint64_t)0 - (soc + reg->offset)) {
++		panic("GENI UART register range overflows");
++	}
++	geni_uart_base = ml_io_map(soc + reg->offset, reg->size);
++	if (geni_uart_base == 0) {
++		panic("Unable to map GENI UART registers");
++	}
++	register_serial_functions(&geni_uart_serial_functions);
++}
++
++#endif /* GENI_UART */

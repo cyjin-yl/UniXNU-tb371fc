@@ -1577,8 +1577,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 58515,
-      "sha256": "858bd4775cd84b6473ec6110c0a441ec704e1d902eed0a9c40dc17a3377ea85d"
+      "bytes": 62012,
+      "sha256": "47416ca2469062c6fe4459983f47e322ccd0d7fd9a6129142ee7204cf958ab99"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1853,8 +1853,8 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 69356,
-      "sha256": "c8cb0f063235ca85f6264d5cdf038ac2c377d7a518c549d3be619072524cc22d"
+      "bytes": 73918,
+      "sha256": "e7bdcbd089f0a2b155110ce5a6522eea1f77e9435ddd9f3013f40581d6c3bfce"
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",
@@ -2287,6 +2287,468 @@
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 2318,
       "sha256": "8ae4c7d6427a451747d73358675de64b69ff4953cd0896fa1da23d595aefdbc8"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_console.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 13793,
+      "sha256": "aafe0329d3957d3d488d6dbfbacad1a4787a418cd6ecb4b61d4b7c858c516ae4"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_iostorage.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 24585,
+      "sha256": "b4547aabaac45731d22e73a5d491cfe46213c4eb4a9d4925bd4190c3defe0cdc"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_ufs.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 15510,
+      "sha256": "3306a3e70364ef727665ecb5b8f80781cc5c65f209b754c42f2fba1d47ad0eb0"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/README.md",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 6806,
+      "sha256": "14d1ed5732546487e06c1f3c73bc845cb21a45aa6d2740cf8d114e33fc23b4ee"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/evidence/boundary-tests001.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 4515,
+      "sha256": "c04bf9123a36a11687792172f83112dd0930c2f9e014857794775b5ecf45fee0"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/evidence/reconstruction001.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 7211,
+      "sha256": "57988831d8c307035500a554942de6a12a6c9219fa2c2e147868164c0615e823"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/extract.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 18695,
+      "sha256": "d3290adf9f936038ca2d87ae0e183c26bc87382e65f152eb09d85725b2fdcb6e"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/metadata-only.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 121048,
+      "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
+    },
+    {
+      "path": "scripts/route_a_native_provider_imports.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 27574,
+      "sha256": "c5b4c9291d9e57b1c531b6bdf5cdd290a4cfa8dc881e907566d810dc304dda1c"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 9026,
+      "sha256": "da25dcb2e305f4a1919741e6617334c9e90cf5595d7937089b03dce12766237a",
+      "previous_sha256": "6a5c8bcf0cc2ecf00a0bf7eca6d10b86e8e7cfc9bd3f7b2dd22a81b533a63d81",
+      "source": "Owned documentation update preserves target003 history and binds b004-b007 receipts"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/README.md",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 8218,
+      "sha256": "e8f3f0696575a0c7d313d1771b349ad72b75743cc47b5b8530bb1b570f4852f4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/frontend-ready.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 2765,
+      "sha256": "0f6303e98e74aeece0911054e4ef9beb17d503a732a1e035c9bc1670165e2de4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/host001/report.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 751,
+      "sha256": "1df741b92f09ef352bf00869b36e49f590fba7337c3103456e7801aeeb429555"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/host002/report.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 891,
+      "sha256": "6ad3b4afb10650508be69998f158ba0572d657342f1acf734d2ac0721a45e5a7"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/host003/report.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 891,
+      "sha256": "8d5753f76184e48fb1352c7f9ea650205a24a6182a76a43fa916515ec0ac4032"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/include/route_a_tb371fc_ufs.h",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 1145,
+      "sha256": "5b83f02adc4314fc7a7be90bb8e4a16b9bced9005664f0b8f7a6b59d205f12bf"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/include/route_a_tb371fc_ufs_iokit.h",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 1451,
+      "sha256": "375c4ae7de835dbf333bcd28e575cc78368a48f4e03a9925853a0e36e4cac279"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/reviews/target002-readonly-review.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 1200,
+      "sha256": "e680528b3dd58d3b49481d5026af5d2f747feff5ec63096c2f4e7ee7a5511e07"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/reviews/target003-readonly-review.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 767,
+      "sha256": "7a557ef6ab7c69cab2090f11b9bf1dc49e83b7a9dae0aff9def6625084294d0a"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/scripts/check_matching_contract.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 9535,
+      "sha256": "31440812de84f0742a47fd30a6f97b16d3908922f334b62476828c1377875127"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/scripts/check_read_contract.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 11242,
+      "sha256": "e4310b74ee2298d1ead7fb71289ce3c89d49c6fa55772974ab7cb9f84eb22b73"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/scripts/compile_provider.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 9538,
+      "sha256": "8cbb1c61d28432cfdaa1cb11667f3ac42c2d71e777e90173049cef1d4308e088"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/sm8250-smmu-adaptation.patch",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 6194,
+      "sha256": "9978f2b7bf13ce5a24727bb786aaaf875b30805194d948155ef092d376c9418f"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_bsd.c",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 12739,
+      "sha256": "28a9997f23ed73219753a407adc6fa17f69ff0a74b05759f7bc8ed731277e600"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_iokit.cpp",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 17382,
+      "sha256": "124e78230e4ff1ceaf7c5789428eec28fc167e1e3ac12557d0e5ffa8f1fbc293"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_transport.cpp",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 19061,
+      "sha256": "d39e483d06f403cec552206cd4169cae2b0455599eaa9aa1af9ff48d641ada6d"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source/sm8250_phy_values.inc",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 9770,
+      "sha256": "4648ea16ca84b7fc0c2458dcf75f7bdb5b31fad70b0389705d581eaa4bf8915b"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source/sm8250_smmu.h",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 15366,
+      "sha256": "46fa13c0ae95431b1e52818247d585d16968a7eec6835b79060de7a9e20709d1"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source-lock.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 2140,
+      "sha256": "ca0fb115c57c7d21c4ad3a7109c8909a578e2dcfbc9584cc93dd1fe00e049738"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source-pins.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 672,
+      "sha256": "8d02f7d36e89eaf0e7d51c657f032246d6165160f4c565f644b22b4c2843321b"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/target001-summary.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 6518,
+      "sha256": "b6482b0d537d54b800421c304b81cf583483319dd03d3bc462254255b65a4a42"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/target002-summary.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 3396,
+      "sha256": "48633b5aa628e6023f6c52402061130fbf557d16fdcc09547a2f698f15ff1163"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/target003-summary.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 3560,
+      "sha256": "13a7a0532076477dca5f687bd1f6da51d8ea6df3685d8df5c01af27eadece9c1"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/tb371fc-ufs-bsd-hooks.patch",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 1017,
+      "sha256": "e240d5b637792d6e72070edf5f9236cbe2b06ae290b5468facb6da53d526d9f0"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/tb371fc-ufs-iokit-hooks.patch",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 918,
+      "sha256": "b378f414157e3c6960f11525ba5fb263abac2a4ab01a087c3bb5e9b155a98c05"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/tests/test_ufs_bsd.c",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 10463,
+      "sha256": "814c7ec172eef65150526e2380328e9caf31701341c3674bb702a94aeb5005a2"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/tests/ufs_bsd_test_shim.h",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 7348,
+      "sha256": "9fc6a918ad3901ce431ac3741c2a2f3cc1c8b337af323e100f0f17a34ff8bbb0"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/LICENSE",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 1320,
+      "sha256": "d3cdce3b19df47f2e4dcafdfd54909eb9bc64ac722645ceb1feae58695c97b09"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/RootCommands.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 18406,
+      "sha256": "6850ac785d472d94236f8fdf684444231c4a4386bc97fcd8eefef1f0a7220806"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/RootDiagnostics.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 3186,
+      "sha256": "0ad96da909e87d161b17694e32768a9d84500da96f975dcc6913535c413fde29"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/RootQueue.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 2044,
+      "sha256": "001d06dcc4c3c7073704cffa3105a28d11e3e97985e7fcb49b8cc107216248bf"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/RootTransportLayout.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 213,
+      "sha256": "77699362f09e103ceda0d5f216d0be7749cdc1e88c6143ddd15ceb11dfd42e91"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/SmmuTakeover.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 11530,
+      "sha256": "bce6681a9ffa605ea9ed2f6e9e4df722f626ff7aab550203376da6e2156873ad"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/upstream/TransferPoll.h",
+      "component": "native-ufs-alioth-d6bd207",
+      "bytes": 1110,
+      "sha256": "742df51cdce6d06df6bf93294176f01305c9d1359c8ffdfb99daff7b76a1ece3"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/APPLE_LICENSE",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 19829,
+      "sha256": "e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOAppleLabelScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 5572,
+      "sha256": "e54d33d4de6043cfddb87d10b4728566b6b6862b02f6c8ded9cfb79afef11c7a"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOApplePartitionScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 9766,
+      "sha256": "e98a25eb498070f8a75229fa061e5b9ef2383b3039e9c7974a74234688432e95"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOBlockStorageDevice.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 19811,
+      "sha256": "afe6609327355c84a70f764c55291d41931e47dedbfb49dc9a2b3601902cdd9c"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOBlockStorageDriver.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 59282,
+      "sha256": "61b9dee6666f0569d82089454e1cabb02e8beeabc3c1a1d8095d6757bd701bcd"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOBlockStoragePerfControlExports.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 1630,
+      "sha256": "ee74993d98e760bdcc57e4b5b71f5d8c987e1d2978d8021038d14e26b0bee9e7"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOFDiskPartitionScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 8577,
+      "sha256": "95181c1f48baa92ae8968c915e26a83efec3380d63aef65fc7d251e99b6183f8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOFilterScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 15785,
+      "sha256": "c8fffe18b802827bf45487cdf913a0728bcb1d7a916c7a4ddb51470d0c3146a0"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOGUIDPartitionScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 7864,
+      "sha256": "c6587895c32a949feb4c71c1b2b98ef61396ee90dd53e0413a5727afe0fd6342"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOMedia.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 27974,
+      "sha256": "f8d96b002ec37bdc32e8b715394b8324e399f73ede88ac5d2d9770780e7a3bab"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOMediaBSDClient.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 4224,
+      "sha256": "a8937d720ff6de6f513c520aa74be0c656cece9087ff2d3cb9b0ed74b07cd798"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOPartitionScheme.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 18631,
+      "sha256": "f7f82b8f181a23df558c17af91b382a10a1985c5fa9c19f2339cdbba674564f8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IORequest.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 2258,
+      "sha256": "89b821f46f07ba51cf706a73776ceca18f9dcbc0cc3b4d389ccceb58e6f50de8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IORequestsPool.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 1536,
+      "sha256": "9b92f88c419615c2b8ca6e900f753be58355dfc3c07731ec8699c27a1133fb19"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOStorage.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 28158,
+      "sha256": "28a83281984b4ba81e1bbb2455b6e55c3881095de06c5b92c32d1b64536da123"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOStorageCardCharacteristics.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 9659,
+      "sha256": "ba3a7c857cc016ef81a44646af4cbd994b272db0657deed8f9792c2dd4fc90ec"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOStorageControllerCharacteristics.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 32409,
+      "sha256": "2b84c641f32c81e781846ae033e533fafb22a202ea8c6bd9f1f50d3e4f98fe35"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOStorageDeviceCharacteristics.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 15429,
+      "sha256": "eb054c1ac78d6d893b1c60221aeedad4edddec735836a76924aef722469b2be4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOStorageProtocolCharacteristics.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 16817,
+      "sha256": "704a61da21588227bda6e0fdacadf24e763fe36ff2e215da47b7d922cd619649"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/IOStorageFamily/IOUserBlockStorageDevice_kext.h",
+      "component": "iostoragefamily-337.100.1-7edb88f",
+      "bytes": 5495,
+      "sha256": "7fc745b48f9e83e453ab73a800926be918e212a187d248214a055ae8971d0d4f"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/vendor/source-pin.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 5373,
+      "sha256": "62d091c30b357ed19fedf2e7599072776e9715f7df23019107d66f50a5ba6d5e"
+    },
+    {
+      "path": "tests/route_a_tb371fc_sm8250_smmu_boundaries.cpp",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 8607,
+      "sha256": "4c634579cd1a35dde55fd839e00d2a9a3052d096578100af7eb95b6a895bfd58"
+    },
+    {
+      "path": "tests/test_route_a_iostorage_abi.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 5877,
+      "sha256": "c802e685ef262c74a91d2c05d9a4c4a20365a91d9dbc1e9b1656efc10735ff85"
+    },
+    {
+      "path": "tests/test_route_a_native_provider_imports.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 10009,
+      "sha256": "720e6e70c3a3661adb7e24b2bdd3fb28044be78e3ab5ec57d0eb7508d57bd406"
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_llvm_oracle.py",
+      "bytes": 32927,
+      "sha256": "689fd8f219b54112d62de8902d831375c418550f3cd5fae9686b135d89ad9d60",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": "bf5619117b535d5478ba898e4579912b7704cce6932dea7b92b6460e2be65fdd"
+    },
+    {
+      "path": "tests/test_route_a_llvm_oracle.py",
+      "bytes": 39341,
+      "sha256": "f33cd78abecb0d0269b88a566225838a6b64341ae54d0cf3291d6c534204f945",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": "312954e88524b1c162ed1b9dab28c1404401bd72e1e95b9bd4ce1c22d46523bf"
+    },
+    {
+      "path": "tests/test_route_a_directory_watch.py",
+      "bytes": 11457,
+      "sha256": "3ae9b093e8cc9ad75f43a1c9a8f51f49fb872ab5b1aa1418615b194ff88820ee",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": null
+    },
+    {
+      "path": "docs/evidence/route-a-oracle-directory-watch.json",
+      "bytes": 3083,
+      "sha256": "f0805cc2bb7504b116f210d88d2fb29cd920753456da67fdcd01ee9b20de73a0",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard"
+    },
+    {
+      "path": "docs/route-a-oracle-directory-watch.md",
+      "bytes": 5031,
+      "sha256": "2f547b3e405090125d6f6821e5f254942b0eaa2a6a988eff36c63e254c4802f9",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard"
+    },
+    {
+      "path": "docs/route-a-tb371fc-ufs-userspace.md",
+      "bytes": 8419,
+      "sha256": "12cb2db91547637d7e6785fcec869b33bfeb806c9c2f69a824434ca1637a0770",
+      "component": "route-a-tb371fc-userspace-evidence-20261129",
+      "source": "Owned public runtime evidence summary; no original media or raw registers"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-ufs-userspace.json",
+      "bytes": 16950,
+      "sha256": "a085794b5aad4cf0be8e2b500e63a152fb551383a43fbaf7726894110d442e22",
+      "component": "route-a-tb371fc-userspace-evidence-20261129",
+      "source": "Owned public runtime evidence summary; no original media or raw registers"
     }
   ]
 }

@@ -1,0 +1,167 @@
+diff --git a/pexpert/pexpert/arm64/BCM2837.h b/pexpert/pexpert/arm64/BCM2837.h
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -10,6 +10,12 @@
+ 
+ #define BCM2837
+ #define ARM_ARCH_TIMER
++
++/* Opt in only for native targets with a GICv3 Group 0 virtual timer. */
++#if defined(XNU_NATIVE_GICV3) && XNU_NATIVE_GICV3
++#define HAS_GIC_V3 1
++#include <pexpert/arm64/gic_v3.h>
++#endif
+ 
+ #define __ARM_ARCH__              8
+ #define __ARM_VMSA__              8
+diff --git a/pexpert/pexpert/arm64/VMAPPLE.h b/pexpert/pexpert/arm64/VMAPPLE.h
+--- a/pexpert/pexpert/arm64/VMAPPLE.h
++++ b/pexpert/pexpert/arm64/VMAPPLE.h
+@@ -62,30 +62,6 @@
+ #endif /* ! ASSEMBLER */
+ 
+ 
+-#define GIC_SPURIOUS_IRQ          1023    // IRQ no. for GIC spurious interrupt
+-
+-#define GICR_PE_SIZE              0x20000 // Size of each redistributor region
+-
+-
+-/* GICv3 reigster definitions; see GICv3 spec (Arm IHI 0069G) for more about these registers */
+-#define GICD_CTLR                 0x0
+-
+-#define GICD_CTLR_ENABLEGRP0      0x1
+-
+-#define GICR_TYPER                              0x08
+-#define GICR_WAKER                              0x14
+-#define GICR_IGROUPR0                           0x10080
+-#define GICR_ISENABLER0                         0x10100
+-
+-#define GICR_TYPER_AFFINITY_VALUE_SHIFT         32
+-#define GICR_TYPER_LAST                         0x10
+-
+-#define GICR_WAKER_PROCESSORSLEEP               0x2
+-#define GICR_WAKER_CHILDRENASLEEP               0x4
+-
+-#define ICC_CTLR_EOIMODE                        0x1
+-
+-#define ICC_SRE_SRE                             0x1
+-/* End of GICv3 register definitions */
++#include <pexpert/arm64/gic_v3.h>
+ 
+ #endif /* ! _PEXPERT_ARM64_VMAPPLE_H */
+diff --git a/pexpert/pexpert/arm64/Makefile b/pexpert/pexpert/arm64/Makefile
+--- a/pexpert/pexpert/arm64/Makefile
++++ b/pexpert/pexpert/arm64/Makefile
+@@ -34,6 +34,7 @@
+ 	H16.h \
+ 	H17.h \
+ 	VMAPPLE.h \
++	gic_v3.h \
+ 	BCM2837.h
+ 
+ 
+diff --git a/pexpert/pexpert/arm64/gic_v3.h b/pexpert/pexpert/arm64/gic_v3.h
+new file mode 100644
+--- /dev/null
++++ b/pexpert/pexpert/arm64/gic_v3.h
+@@ -0,0 +1,59 @@
++/*
++ * Copyright (c) 2019 Apple Inc. All rights reserved.
++ *
++ * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
++ *
++ * This file contains Original Code and/or Modifications of Original Code
++ * as defined in and that are subject to the Apple Public Source License
++ * Version 2.0 (the 'License'). You may not use this file except in
++ * compliance with the License. The rights granted to you under the License
++ * may not be used to create, or enable the creation or redistribution of,
++ * unlawful or unlicensed copies of an Apple operating system, or to
++ * circumvent, violate, or enable the circumvention or violation of, any
++ * terms of an Apple operating system software license agreement.
++ *
++ * Please obtain a copy of the License at
++ * http://www.opensource.apple.com/apsl/ and read it before using this file.
++ *
++ * The Original Code and all software distributed under the License are
++ * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
++ * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
++ * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT OR NON-INFRINGEMENT.
++ * Please see the License for the specific language governing rights and
++ * limitations under the License.
++ *
++ * @APPLE_OSREFERENCE_LICENSE_HEADER_END@
++ */
++
++#ifndef _PEXPERT_ARM64_GIC_V3_H
++#define _PEXPERT_ARM64_GIC_V3_H
++
++/* Shared by VMAPPLE and explicitly selected native GICv3 targets. */
++#define GIC_SPURIOUS_IRQ          1023    // IRQ no. for GIC spurious interrupt
++
++#define GICR_PE_SIZE              0x20000 // Size of each redistributor region
++
++
++/* GICv3 reigster definitions; see GICv3 spec (Arm IHI 0069G) for more about these registers */
++#define GICD_CTLR                 0x0
++
++#define GICD_CTLR_ENABLEGRP0      0x1
++
++#define GICR_TYPER                              0x08
++#define GICR_WAKER                              0x14
++#define GICR_IGROUPR0                           0x10080
++#define GICR_ISENABLER0                         0x10100
++
++#define GICR_TYPER_AFFINITY_VALUE_SHIFT         32
++#define GICR_TYPER_LAST                         0x10
++
++#define GICR_WAKER_PROCESSORSLEEP               0x2
++#define GICR_WAKER_CHILDRENASLEEP               0x4
++
++#define ICC_CTLR_EOIMODE                        0x2
++
++#define ICC_SRE_SRE                             0x1
++/* End of GICv3 register definitions */
++
++#endif /* _PEXPERT_ARM64_GIC_V3_H */
+diff --git a/pexpert/arm/pe_identify_machine.c b/pexpert/arm/pe_identify_machine.c
+--- a/pexpert/arm/pe_identify_machine.c
++++ b/pexpert/arm/pe_identify_machine.c
+@@ -214,6 +214,8 @@
+ 		return 0;
+ 	}
+ 
++#if !defined(ARM_ARCH_TIMER)
++	/* Architectural timers use system registers, not a timer MMIO range. */
+ 	if (SecureDTFindEntry("device_type", "timer", &entryP) == kSuccess) {
+ 		kprintf("pe_arm_map_interrupt_controller: found timer\n");
+ 		SecureDTGetProperty(entryP, "reg", (void const **)&reg_prop, &prop_size);
+@@ -224,6 +226,7 @@
+ 		kprintf("pe_arm_map_interrupt_controller: failed to find the timer.\n");
+ 		return 0;
+ 	}
++#endif /* !ARM_ARCH_TIMER */
+ 
+ 	return 1;
+ }
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -3187,7 +3187,7 @@
+ 
+ 	sleh_interrupt_handler_prologue(state, type);
+ 
+-#if APPLEVIRTUALPLATFORM
++#if HAS_GIC_V3
+ 	uint64_t iar = __builtin_arm_rsr64("ICC_IAR0_EL1");
+ #endif
+ 
+@@ -3233,7 +3233,7 @@
+ 		ml_interrupt_masked_debug_end();
+ 	}
+ 
+-#if APPLEVIRTUALPLATFORM
++#if HAS_GIC_V3
+ 	if (iar != GIC_SPURIOUS_IRQ) {
+ 		__builtin_arm_wsr64("ICC_EOIR0_EL1", iar);
+ 		__builtin_arm_isb(ISB_SY);

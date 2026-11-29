@@ -1,0 +1,441 @@
+{
+  "schema": "route-a-sm8250-cold-ufs-qualification-v1",
+  "qualification": "host sanitizer policy gates and actual full19 QTest reads; not an XNU guest mount",
+  "pins": {
+    "qemu_sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+    "qemu_source_tree": "adbedc63701c77ec40b3493f586290efbd800d6a",
+    "smmuv2_source_sha256": "b66523e54ff7575ed33b76e5ac5709718c3437ff82cf467e4b795e8f8466fac0",
+    "transport_sha256": "d39e483d06f403cec552206cd4169cae2b0455599eaa9aa1af9ff48d641ada6d",
+    "sm8250_smmu_sha256": "46fa13c0ae95431b1e52818247d585d16968a7eec6835b79060de7a9e20709d1",
+    "phy_sequence_sha256": "4648ea16ca84b7fc0c2458dcf75f7bdb5b31fad70b0389705d581eaa4bf8915b",
+    "qtest_driver_sha256": "2a4a102d8d7bdfa7b2aa4d148fea1ab28f9d08e02dec829008e0e4052dbfd7b9",
+    "qtest_bridge_source_sha256": "8d0a0f462fd36fedd8fa4812e2ab859a10d69eec878880a3c2d5254fdff4de9a",
+    "qtest_bridge_object_sha256": "770f7cdd806e0e18ecc3ea093f46b8584c76f22f2897b4ea6b221944aa065178"
+  },
+  "host_boundaries": {
+    "passed": true,
+    "groups": 11,
+    "predicates": 231,
+    "test_sha256": "4c634579cd1a35dde55fd839e00d2a9a3052d096578100af7eb95b6a895bfd58",
+    "report_sha256": "26e011abe4cfad06a69b9bd15a4f6ffdf76b47ec77d1b0495e6e12f52931821f",
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "ASAN_OPTIONS": "detect_leaks=0",
+    "leak_check_qualified": false,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "header_unchanged": true,
+    "test_unchanged": true
+  },
+  "run003": {
+    "passed": true,
+    "report_sha256": "2a8473bdfccf2d6f138187c0f1beb4434d9ac5ed4da6c4a381667f75c1863d82",
+    "duration_seconds": 12.493477582931519,
+    "guest_ram_mib": 128,
+    "accel": "qtest",
+    "machine": "tb371fc,ufs-embedded-ref-clock=on",
+    "smmu_handoff": false,
+    "owned_media_bytes": 67108864,
+    "block_nodes_read_only": true,
+    "original_media_used": false,
+    "xnu_guest_executed": false,
+    "android_guest_executed": false,
+    "checks": [
+      {
+        "name": "pinned-policy-bridge-compiled",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "GCC-power-and-real-clock-registers",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "HCI-version-and-idle-ownership",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "PHY-is-cold-reset",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "PHY-and-symbol-clocks-ready",
+        "passed": true,
+        "detail": {
+          "ordered_writes": 158
+        }
+      },
+      {
+        "name": "DME_LINK_STARTUP-result",
+        "passed": true,
+        "detail": "0x0"
+      },
+      {
+        "name": "no-previous-DMA-before-takeover",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "cold-global-policy-and-empty-stream-table",
+        "passed": true,
+        "detail": {
+          "returncode": 0,
+          "scr0": "0x101",
+          "cold": true,
+          "reason": ""
+        }
+      },
+      {
+        "name": "configure-real-SID-0xe0",
+        "passed": true,
+        "detail": {
+          "bank": 95,
+          "slot": 127,
+          "pages": 128,
+          "reused": 0,
+          "offset": 0,
+          "expected": 0,
+          "actual": 0,
+          "sid": "0xe0",
+          "returncode": 0,
+          "reason": ""
+        }
+      },
+      {
+        "name": "configure-real-SID-0x4e0",
+        "passed": true,
+        "detail": {
+          "bank": 94,
+          "slot": 126,
+          "pages": 128,
+          "reused": 0,
+          "offset": 0,
+          "expected": 0,
+          "actual": 0,
+          "sid": "0x4e0",
+          "returncode": 0,
+          "reason": ""
+        }
+      },
+      {
+        "name": "two-exclusive-contexts",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "production-global-activation-preserves-policy",
+        "passed": true,
+        "detail": {
+          "returncode": 0,
+          "reason": "",
+          "scr0_after": "0x100"
+        }
+      },
+      {
+        "name": "own-DMA-list-address-readback",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "real-NOP-response",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "device-init-and-TUR",
+        "passed": true,
+        "detail": {
+          "power": "0x0"
+        }
+      },
+      {
+        "name": "real-64MiB-4KiB-capacity",
+        "passed": true,
+        "detail": "00003fff00001000"
+      },
+      {
+        "name": "actual-media-read-0",
+        "passed": true,
+        "detail": {
+          "blocks": 32,
+          "bytes": 131072,
+          "sha256": "50e55bcff8c9161c207c6409a1318d04802b5bed8b4bd5ade3229574ed32e3b3"
+        }
+      },
+      {
+        "name": "actual-media-read-16383",
+        "passed": true,
+        "detail": {
+          "blocks": 1,
+          "bytes": 4096,
+          "sha256": "e7d1c88a275960079e08715c161e54d3422e9695b028c8dbec52212a27ebcbbd"
+        }
+      },
+      {
+        "name": "no-terminal-HCI-fatal",
+        "passed": true,
+        "detail": null
+      },
+      {
+        "name": "owned-disk-unchanged",
+        "passed": true,
+        "detail": null
+      }
+    ],
+    "streams": [
+      {
+        "bank": 95,
+        "slot": 127,
+        "pages": 128,
+        "reused": 0,
+        "offset": 0,
+        "expected": 0,
+        "actual": 0,
+        "sid": "0xe0",
+        "returncode": 0,
+        "reason": ""
+      },
+      {
+        "bank": 94,
+        "slot": 126,
+        "pages": 128,
+        "reused": 0,
+        "offset": 0,
+        "expected": 0,
+        "actual": 0,
+        "sid": "0x4e0",
+        "returncode": 0,
+        "reason": ""
+      }
+    ],
+    "activation_plan": {
+      "returncode": 0,
+      "scr0": "0x101",
+      "cold": true,
+      "reason": ""
+    },
+    "activation": {
+      "returncode": 0,
+      "reason": "",
+      "scr0_after": "0x100"
+    },
+    "business_dma_sid": "0xe0",
+    "sid_0x4e0_scope": "configuration/readback only; actual full19 UFS DMA is wired to e0",
+    "commands": [
+      {
+        "name": "NOP",
+        "request_hex": "0000000100000000000000000000000000000000000000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "200000010000000000000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "SET-fDeviceInit",
+        "request_hex": "1600000100810000000000000601000000000000000000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "360000010081000000000000060100000000000000000001000000000000000000000000"
+      },
+      {
+        "name": "READ-fDeviceInit",
+        "request_hex": "1600000100010000000000000501000000000000000000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "360000010001000000000000050100000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "READ-power-mode",
+        "request_hex": "1600000100010000000000000302000000000000000000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "360000010001000000000000030200000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "START-STOP-active",
+        "request_hex": "0100d0000000000000000000000000001b000000100000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "2100d0000000000000000014000000000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "TEST-UNIT-READY",
+        "request_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+        "data_bytes": 0,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "210000000000000000000002000000000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "READ-CAPACITY10",
+        "request_hex": "0140000000000000000000000000000825000000000000000000000000000000",
+        "data_bytes": 8,
+        "poll": {
+          "end": 0,
+          "polls": 1,
+          "doorbell_seen": 0,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "210000000000000000000002000000000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "READ10-0",
+        "request_hex": "0140000000000000000000000002000028000000000000002000000000000000",
+        "data_bytes": 131072,
+        "poll": {
+          "end": 0,
+          "polls": 3,
+          "doorbell_seen": 1,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "210000000000000000000002000000000000000000000000000000000000000000000000"
+      },
+      {
+        "name": "READ10-16383",
+        "request_hex": "01400000000000000000000000001000280000003fff00000100000000000000",
+        "data_bytes": 4096,
+        "poll": {
+          "end": 0,
+          "polls": 3,
+          "doorbell_seen": 1,
+          "interrupt_seen": 0,
+          "ocs": 0
+        },
+        "response_header_hex": "210000000000000000000002000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "final": {
+      "hci": {
+        "0x0": "0x187021f",
+        "0x8": "0x300",
+        "0x20": "0x0",
+        "0x24": "0x0",
+        "0x30": "0xf",
+        "0x34": "0x1",
+        "0x50": "0x80010000",
+        "0x54": "0x0",
+        "0x58": "0x0",
+        "0x60": "0x1",
+        "0x78": "0x0"
+      },
+      "smmu": {
+        "0x0": "0x100",
+        "0x20": "0x4a015e80",
+        "0x24": "0x60000060",
+        "0x28": "0x1f55",
+        "0x48": "0x0"
+      }
+    },
+    "raw_context_status": {
+      "0xe0": {
+        "0x0": "0x0",
+        "0x58": "0x400",
+        "0x60": "0x0",
+        "0x64": "0x0",
+        "0x68": "0x0"
+      },
+      "0x4e0": {
+        "0x0": "0x0",
+        "0x58": "0x400",
+        "0x60": "0x0",
+        "0x64": "0x0",
+        "0x68": "0x0"
+      }
+    },
+    "context_status_interpretation": "FSR raw 0x400 is the modeled AArch64 format bit, ORed from CBA2R.VA64 at arm-smmuv2.c:658-660; FSR fault mask 0x800001fe at line 69 yields zero",
+    "activation_writes": [
+      {
+        "stage": "smmu-activate-after-two-streams",
+        "address": "0x15000068",
+        "value": "0x0"
+      },
+      {
+        "stage": "smmu-activate-after-two-streams",
+        "address": "0x1500006c",
+        "value": "0x0"
+      },
+      {
+        "stage": "smmu-activate-after-two-streams",
+        "address": "0x15000070",
+        "value": "0x0"
+      },
+      {
+        "stage": "smmu-activate-after-two-streams",
+        "address": "0x15000000",
+        "value": "0x100"
+      }
+    ],
+    "disk_sha256_before": "98c22a0eb13b62e270e5a08abe0c24d875d5f7213f280c7a729785e1803208a2",
+    "disk_sha256_after": "98c22a0eb13b62e270e5a08abe0c24d875d5f7213f280c7a729785e1803208a2",
+    "inputs_unchanged": true,
+    "qemu_reaped": true,
+    "qemu_returncode": 0,
+    "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "qemu_stderr_bytes": 0
+  },
+  "retained_failures": [
+    {
+      "attempt": "run001",
+      "report_sha256": "9cdee173724ed727b390a2d6eee42b2fc4b65a135ee3011c90827140e1bf022e",
+      "reason": "single 136 KiB QTest memory request timeout after PHY/UIC and before SMMU setup or NOP",
+      "correction": "bounded 2048-byte QTest memory requests; no claim of a universal QTest size limit"
+    },
+    {
+      "attempt": "run002",
+      "report_sha256": "77cd2fdf1bd6688bf4f111cd1cdc36160faec31345382de9631914d03d185b5c",
+      "reason": "unadapted shared IAS/OAS/UBS decoder rejected actual IDR2 0x1f55",
+      "correction": "architectural UBS decoder, SM8250 geometry and cold activation; no permissive fallback"
+    }
+  ],
+  "limits": [
+    "No physical hardware qualification",
+    "No original LUNs or Android guest",
+    "No XNU driver execution, APFS mount or PID1 qualification in this fixture",
+    "Only SID e0 carried actual UFS business DMA",
+    "Context bypass is the explicit native transport contract; translated page-table UFS DMA is not qualified here",
+    "No artificial UFS response, IRQ or descriptor completion injected"
+  ]
+}
