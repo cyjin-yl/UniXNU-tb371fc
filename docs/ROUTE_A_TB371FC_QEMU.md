@@ -13,7 +13,7 @@
 | CPU | board 的 8 核异构模型；CPU0 Cortex-A55 启动，其余七核保持关闭 |
 | Trampoline | `0x80080000`，64 KiB 上限 |
 | 内核物理基址 | `0x90004000`；入口由实际 Mach-O 符号与段布局计算 |
-| boot_args | `0x92000000`，16 KiB 缓冲区 |
+| boot_args | 最低 `0x92000000`；通用入口根据完整映像末端向上对齐到 2 MiB，缓冲区仍为 16 KiB |
 | ADT | 缓冲区内偏移 `0x1000`，最多 12 KiB |
 | GENI debug UART | `0x00a90000` |
 | GIC distributor / redistributor | `0x17a00000` / `0x17a60000` |
@@ -21,7 +21,7 @@
 
 512 MiB 配置位于 board 保留内存洞之下。原内核物理/虚拟基址的低 21 位一致约束、完整段装载与补零核对、保守初始映射范围检查继续执行。QEMU 自动生成的 Linux FDT 位于 `0x88000000`；XNU 使用单独的 Apple 格式 ADT。
 
-通用入口禁止 TB371FC 的 `--cpu` 覆盖，以及与 board 不符的 `--adt qemu-virt`。TB371FC 的物理布局固定为上表，不接受未验证的重定位地址；默认 `virt` 的 CPU 和地址参数继续保留。共享 profile、实际使用的 ADT/NVRAM helper、trampoline manifest 和生成输入均纳入复核。
+通用入口禁止 TB371FC 的 `--cpu` 覆盖，以及与 board 不符的 `--adt qemu-virt`。TB371FC 的内核基址固定为上表；通用入口先验证实际 loader 输入，再核对由完整 `memory_span` 推导的 boot_args 地址；默认 `virt` 的 CPU 和地址参数继续保留。共享 profile、实际使用的 ADT/NVRAM helper、trampoline manifest 和生成输入均纳入复核。
 
 ## Trampoline 与 ADT
 
@@ -29,7 +29,7 @@
 
 ADT 使用非零 `arm-io` 物理基址 `0x00100000`，设备寄存器保存相对偏移。这样既得到实际 GIC/UART 地址，也满足 XNU `pe_identify_machine` 继续读取 timebase 的前提。只向 XNU 描述启动的 CPU0，报告分别记录 modeled CPUs=8 和 boot CPUs=1。
 
-`/options` 和 `/chosen` 的 NVRAM 属性提供固定上游的空 8 KiB CHRP v1 银行，供现有 IODTNVRAM 格式读取路径使用。该银行在内存中，每轮启动重新生成，没有安全变量，也没有跨轮持久化承诺。完整 ADT 为 10,264 字节，仍位于原有 12 KiB 缓冲区内。
+`/options` 和 `/chosen` 的 NVRAM 属性提供固定上游的空 8 KiB CHRP v1 银行，供现有 IODTNVRAM 格式读取路径使用。该银行在内存中，每轮启动重新生成，没有安全变量，也没有跨轮持久化承诺。`/chosen/crypto-hash-method` 以 9 字节 `sha2-384\0` 声明 Image4 使用的 SHA-384 算法。该字段对应实际 provider 的字符串选择分支，未改变摘要或签名验证。当前完整 ADT 为 10,312 字节，仍位于原有 12 KiB 缓冲区内；PR40 的旧 ADT 为 10,264 字节。
 
 当前 XNU 串口实现尚无 GENI 驱动，因此 ADT 没有设置 `defaults/serial-device`。Trampoline 的 GENI 输出与 GDB 观察可以证明主核执行；它们不代表 XNU 已有可交互串口控制台。
 
@@ -69,6 +69,18 @@ ADT 使用非零 `arm-io` 物理基址 `0x00100000`，设备寄存器保存相�
 
 98 项定向回归通过、0 跳过。所有成功报告的源码绑定与输入复核通过，QEMU 直接子进程均回收；三个 CoreCrypto 进程组确认不存在。TB371FC 自有 QEMU 11.1.3 只编入该 board；首次误用于 virt 的两次启动前失败保留，随后使用 Debian QEMU 10.0.13 在新目录补跑。virt 对照省略机器／CPU／ADT／地址覆盖，验证默认配置。旧 PR38 正负例、第一批失败报告及运行源码快照都保持原摘要。
 
+## 完整 fileset 的板级运行
+
+[2026-11-29 的独立 fileset 实验](evidence/route-a-fileset-tb371fc-20261129.json)使用 PR39 的 attempt021 候选：95,010,816 字节，保留 native kernel 和 12 个 provider。外部 fileset adapter 继续核对生产 C loader 的原始内存映像、段复制与补零、完整几何和候选摘要，再复用本仓库共享 profile。通用入口对其固定原平台候选的身份检查保持有效；fileset adapter 的独立来源、路径与摘要见证据。
+
+原 boot_args 地址会落入这个大映像中。现在内核仍在 `0x90004000`，由完整 span 推导 boot_args 为 `0x95c00000`；实际入口为 `0x93eea488`。低 21 位一致、完整映像不重叠及保守初始映射末端 `0x9fe00000` 的限制继续执行。
+
+三次新 `tb371fc` 运行均观察到 EL2→EL1、19.2 MHz 和真实主核执行，使用与 PR40 相同的 QEMU 11.1.3 二进制。board001 复用空 CHRP bank 后到达 Image4 的哈希方法名称检查；board002 只增加上述算法属性，到达 `amfi interface not available`。board003 增加只读生命周期观察，确认 Image4 接口已经发布，AMFI 的真实 kmod start 进入并返回 0，但 native AMFI 接口仍为 NULL。该返回值不等于 AMFI 初始化完成。
+
+后续检查在原始 sandbox provider 的 GOT 中找到指向 AMFI 初始化 wrapper 的引用。把 sandbox 加为根后，依赖闭包另加入 sandbox 与 AppleMatch；严格转换通过，但一处 sandbox→native 引用尚未解析，因此新尝试未输出候选、未运行 board004。原 attempt021 与三份运行报告保留不变。
+
+这些结果未完成 trust cache、BSD/userland 启动、存储、桌面、SMP 或物理平板验收。board001 与外部旧 virt 运行并非单变量对照；它仅证明这次新板运行未复现旧 CHRP panic。所有已启动的 QEMU 子进程均由观察器终止并回收。
+
 ## 迁移审计：执行入口与未完成项
 
 PR38 之后复查发现，专用 CoreCrypto 入口已经接入 board，而通用 XNU entry probe 仍固定 `virt`。现在两者共享同一 profile，通用入口也具备相同板级参数；各自的候选身份、输入合同和运行证据继续分别记录。通用入口使用方法见 [QEMU entry 文档](ROUTE_A_QEMU_ENTRY.md)。
@@ -93,7 +105,7 @@ PR38 之后复查发现，专用 CoreCrypto 入口已经接入 board，而通用
 | 串口 | Trampoline 使用 GENI 命令/FIFO 完成诊断输出 | XNU `pe_serial.c` 的 GENI driver 和原生控制台；当前没有 `serial-device` phandle |
 | GIC／计时器 | 正确的 GIC MMIO、redistributor stride、19.2 MHz ADT 与实际计数器检查 | ArmCpu 驱动真实执行、IRQ／timer／IPI 收发的 board 证据 |
 | NVRAM／平台树 | 空 CHRP v1 bank 和 ArmDTPlatform 所需基本属性 | IODTNVRAM／ArmDTPlatform 的真实运行观察及持久化语义 |
-| 内核后续初始化 | CoreCrypto 正例、负例与 PACGA key 初始化已有真实 board 证据 | 当前 `image4 interface not available` panic 后的启动链；真实 PACGA SVC 往返 |
+| 内核后续初始化 | CoreCrypto/PACGA 正负例；新 fileset 已观察 Image4 接口发布 | AMFI 接口注册与 trust cache 初始化；真实 PACGA SVC 往返 |
 | 存储／用户态／设备 | 保留独立验收边界 | XNU 的目标存储驱动、rootfs、Darwin 进程、图形与物理平板验收 |
 
 驱动约束来自固定的 [ArmDTPlatform](https://github.com/UniXNU/ArmDTPlatform/blob/417ff95d6a6e8607ddea9309ec45c3bfd4a67c60/ArmDTPlatform.cpp)（`configure`）、[ArmCpu](https://github.com/UniXNU/ArmCpu/blob/5f3702697ed80fd2e98594de1af7e32b4b77b08b/ArmCpu.cpp)（`mapGic`、`psciConduit`、`startCPU`）及 [XNU serial 实现](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/pexpert/arm/pe_serial.c)。当前 ADT 只声明 CPU0，也没有 `/psci`；不能把 board 模拟八核解释成 XNU 已经使用八核。后续需要对实际 driver 和启动链逐项取得运行证据，不能由本轮入口迁移推导为整机完成。

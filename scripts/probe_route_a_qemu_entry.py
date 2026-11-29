@@ -770,11 +770,6 @@ def run(args):
         boot_args_pa = getattr(args, "boot_args_pa", None)
         physical_base = platform["physical_base"] if physical_base is None else physical_base
         boot_args_pa = platform["boot_args_pa"] if boot_args_pa is None else boot_args_pa
-        if platform["fixed_layout"]:
-            # Raw -kernel also places a Linux FDT at 0x88000000. Only the
-            # reviewed layout above it is supported by this board diagnostic.
-            require((physical_base, boot_args_pa) == (platform["physical_base"], platform["boot_args_pa"]),
-                    "TB371FC requires the fixed reviewed kernel and boot_args physical addresses")
         for name in ("kernel", "loaded_image", "loader_report"):
             setattr(args, name, regular(getattr(args, name)))
             require(getattr(args, name).parent not in output.parents, "output must not be inside an input directory")
@@ -782,6 +777,17 @@ def run(args):
         config = json.loads(loader.CONFIG.read_text())
         kernel, image = args.kernel.read_bytes(), args.loaded_image.read_bytes()
         strict, symbols = validate_inputs(kernel, image, json.loads(args.loader_report.read_text()), config)
+        if platform["fixed_layout"]:
+            # Raw -kernel also places a Linux FDT at 0x88000000. The kernel
+            # remains above it; boot_args follows the validated full image.
+            expected_physical, expected_args = platforms.boot_addresses(
+                platform, strict["metadata"]["load_contract"]["memory_span"])
+            if getattr(args, "physical_base", None) is None:
+                physical_base = expected_physical
+            if getattr(args, "boot_args_pa", None) is None:
+                boot_args_pa = expected_args
+            require((physical_base, boot_args_pa) == (expected_physical, expected_args),
+                    "TB371FC requires its fixed kernel and size-derived boot_args physical addresses")
         seed_file = getattr(args, "seed_file", None)
         require(seed_file is None or adt_kind != "none", "seed file requires a synthetic ADT")
         if seed_file is not None:

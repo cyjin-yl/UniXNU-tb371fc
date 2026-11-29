@@ -39,7 +39,9 @@ def make_adt(seed):
     return node("device-tree", [("model", b"route-a-tb371fc-primary-probe\0"),
                 ("compatible", b"lenovo,tb371fc\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
-                        ("dram-size", u64(RAM_SIZE)), *nvram.empty_nvram_proxy()],
+                        ("dram-size", u64(RAM_SIZE)),
+                        ("crypto-hash-method", b"sha2-384\0"),
+                        *nvram.empty_nvram_proxy()],
              [node("memory-map"), node("manifest-properties")]),
         node("cpus", children=[node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
