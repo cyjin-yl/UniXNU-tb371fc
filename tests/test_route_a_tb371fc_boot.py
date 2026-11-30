@@ -89,7 +89,7 @@ class TB371FCDeviceTree(unittest.TestCase):
                 board.make_adt(bytes(size))
 
     def test_native_profile_binds_console_and_gic_without_changing_ram(self):
-        encoded = board.make_adt(self.seed, native_devices=True)
+        encoded = board.make_adt(self.seed, native_gicv3=True, native_devices=True)
         root, consumed = decode_adt(encoded)
         self.assertEqual(consumed, len(encoded))
         nodes = root["children"]
@@ -110,15 +110,15 @@ class TB371FCDeviceTree(unittest.TestCase):
     def test_payload_descriptors_survive_shared_profile_and_binary_encoding(self):
         descriptors = [("TrustCache", struct.pack("<QQ", 0x95c04000, 0x1000)),
                        ("RAMDisk", struct.pack("<QQ", 0x95c08000, 0x4000000))]
-        encoded = platforms.make_adt(platforms.select("tb371fc"), self.seed,
-                                     native_devices=True, memory_map=descriptors)
+        encoded = platforms.make_adt(platforms.select("tb371fc", native_devices=True), self.seed,
+                                     memory_map=descriptors)
         root, consumed = decode_adt(encoded)
         self.assertEqual(consumed, len(encoded))
         actual = root["children"]["chosen"]["children"]["memory-map"]["properties"]
         for name, value in descriptors:
             self.assertEqual(actual[name], value)
-        with self.assertRaisesRegex(ValueError, "requires TB371FC"):
-            platforms.make_adt(platforms.select("virt"), self.seed, native_devices=True)
+        with self.assertRaisesRegex(ValueError, "require --machine tb371fc"):
+            platforms.make_adt(platforms.select("virt", native_devices=True), self.seed)
 
 
 class TB371FCBootArgs(unittest.TestCase):

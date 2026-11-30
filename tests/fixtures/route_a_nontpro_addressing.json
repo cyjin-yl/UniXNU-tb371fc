@@ -1,0 +1,431 @@
+{
+  "schema": "route-a-synthetic-addressing-v1",
+  "source": "independently authored ordinary A64 assembly; LLVM MC 19 and GNU as byte-identical",
+  "text_sha256": "3e0cf792068bdf0460a9b2f4107e4a813f40d04be5fea155f1ca1deccd3b08e1",
+  "vectors": {
+    "add_x_uxtb": {
+      "asm": "add x0, x1, w2, uxtb #2",
+      "word": "0x8b220820"
+    },
+    "add_w_uxtb": {
+      "asm": "add w0, w1, w2, uxtb #2",
+      "word": "0xb220820"
+    },
+    "add_x_uxth": {
+      "asm": "add x0, x1, w2, uxth #2",
+      "word": "0x8b222820"
+    },
+    "add_w_uxth": {
+      "asm": "add w0, w1, w2, uxth #2",
+      "word": "0xb222820"
+    },
+    "add_x_uxtw": {
+      "asm": "add x0, x1, w2, uxtw #2",
+      "word": "0x8b224820"
+    },
+    "add_w_uxtw": {
+      "asm": "add w0, w1, w2, uxtw #2",
+      "word": "0xb224820"
+    },
+    "add_x_uxtx": {
+      "asm": "add x0, x1, x2, uxtx #2",
+      "word": "0x8b226820"
+    },
+    "add_x_sxtb": {
+      "asm": "add x0, x1, w2, sxtb #2",
+      "word": "0x8b228820"
+    },
+    "add_w_sxtb": {
+      "asm": "add w0, w1, w2, sxtb #2",
+      "word": "0xb228820"
+    },
+    "add_x_sxth": {
+      "asm": "add x0, x1, w2, sxth #2",
+      "word": "0x8b22a820"
+    },
+    "add_w_sxth": {
+      "asm": "add w0, w1, w2, sxth #2",
+      "word": "0xb22a820"
+    },
+    "add_x_sxtw": {
+      "asm": "add x0, x1, w2, sxtw #2",
+      "word": "0x8b22c820"
+    },
+    "add_w_sxtw": {
+      "asm": "add w0, w1, w2, sxtw #2",
+      "word": "0xb22c820"
+    },
+    "add_x_sxtx": {
+      "asm": "add x0, x1, x2, sxtx #2",
+      "word": "0x8b22e820"
+    },
+    "add_x_lsl": {
+      "asm": "add x0, x1, x2, lsl #3",
+      "word": "0x8b020c20"
+    },
+    "sub_x_lsr": {
+      "asm": "sub x0, x1, x2, lsr #2",
+      "word": "0xcb420820"
+    },
+    "subs_x_asr": {
+      "asm": "subs x0, x1, x2, asr #63",
+      "word": "0xeb82fc20"
+    },
+    "add_w_lsr": {
+      "asm": "add w0, w1, w2, lsr #31",
+      "word": "0xb427c20"
+    },
+    "adds_w_lsl": {
+      "asm": "adds w0, w1, w2, lsl #1",
+      "word": "0x2b020420"
+    },
+    "cmp_x_lsl": {
+      "asm": "cmp x0, x1, lsl #1",
+      "word": "0xeb01041f"
+    },
+    "cmn_w_uxtb": {
+      "asm": "cmn w1, w2, uxtb #4",
+      "word": "0x2b22103f"
+    },
+    "neg_x_asr": {
+      "asm": "neg x0, x1, asr #63",
+      "word": "0xcb81ffe0"
+    },
+    "sub_x_plain": {
+      "asm": "sub x0, x1, x2",
+      "word": "0xcb020020"
+    },
+    "add_sp_imm": {
+      "asm": "add sp, sp, #1, lsl #12",
+      "word": "0x914007ff"
+    },
+    "sub_sp_imm": {
+      "asm": "sub sp, sp, #1, lsl #12",
+      "word": "0xd14007ff"
+    },
+    "add_wsp": {
+      "asm": "add wsp, w1, w2, uxtb #4",
+      "word": "0xb22103f"
+    },
+    "cmp_wsp": {
+      "asm": "cmp wsp, w2, uxtw",
+      "word": "0x6b2243ff"
+    },
+    "add_x_sp": {
+      "asm": "add x0, sp, x2, lsl #2",
+      "word": "0x8b226be0"
+    },
+    "mov_wsp": {
+      "asm": "mov wsp, w1",
+      "word": "0x1100003f"
+    },
+    "mov_from_wsp": {
+      "asm": "mov w0, wsp",
+      "word": "0x110003e0"
+    },
+    "ldrsb_w_imm": {
+      "asm": "ldrsb w0, [x1, #3]",
+      "word": "0x39c00c20"
+    },
+    "ldrsb_x_imm": {
+      "asm": "ldrsb x0, [x1, #3]",
+      "word": "0x39800c20"
+    },
+    "ldrsh_w_imm": {
+      "asm": "ldrsh w0, [x1, #6]",
+      "word": "0x79c00c20"
+    },
+    "ldrsh_x_imm": {
+      "asm": "ldrsh x0, [x1, #6]",
+      "word": "0x79800c20"
+    },
+    "ldrsw_x_imm": {
+      "asm": "ldrsw x0, [x1, #12]",
+      "word": "0xb9800c20"
+    },
+    "ldursb_x": {
+      "asm": "ldursb x0, [x1, #-1]",
+      "word": "0x389ff020"
+    },
+    "ldursh_w": {
+      "asm": "ldursh w0, [x1, #-2]",
+      "word": "0x78dfe020"
+    },
+    "ldursw_x": {
+      "asm": "ldursw x0, [x1, #-4]",
+      "word": "0xb89fc020"
+    },
+    "ldrsb_x_pre": {
+      "asm": "ldrsb x0, [x1, #-1]!",
+      "word": "0x389ffc20"
+    },
+    "ldrsw_x_post": {
+      "asm": "ldrsw x0, [x1], #-4",
+      "word": "0xb89fc420"
+    },
+    "sturh_w": {
+      "asm": "sturh w0, [x1, #-2]",
+      "word": "0x781fe020"
+    },
+    "str_w_post": {
+      "asm": "str w0, [x1], #4",
+      "word": "0xb8004420"
+    },
+    "ldr_x_pre": {
+      "asm": "ldr x0, [x1, #8]!",
+      "word": "0xf8408c20"
+    },
+    "ldr_x_zr": {
+      "asm": "ldr x0, [x1, xzr]",
+      "word": "0xf87f6820"
+    },
+    "ldr_x_sp": {
+      "asm": "ldr x0, [sp, x2, lsl #3]",
+      "word": "0xf8627be0"
+    },
+    "ldr_x_alias_index": {
+      "asm": "ldr x2, [x1, x2, lsl #3]",
+      "word": "0xf8627822"
+    },
+    "ldr_x_literal": {
+      "asm": "ldr x0, .+256",
+      "word": "0x58000800"
+    },
+    "ldr_w_literal": {
+      "asm": "ldr w0, .-256",
+      "word": "0x18fff800"
+    },
+    "ldrsw_literal": {
+      "asm": "ldrsw x0, .+256",
+      "word": "0x98000800"
+    },
+    "ldpsw_offset": {
+      "asm": "ldpsw x0, x2, [x1, #8]",
+      "word": "0x69410820"
+    },
+    "ldpsw_pre": {
+      "asm": "ldpsw x0, x2, [x1, #-8]!",
+      "word": "0x69ff0820"
+    },
+    "ldpsw_post": {
+      "asm": "ldpsw x0, x2, [x1], #8",
+      "word": "0x68c10820"
+    },
+    "ldnp_x": {
+      "asm": "ldnp x0, x2, [x1]",
+      "word": "0xa8400820"
+    },
+    "stnp_w": {
+      "asm": "stnp w0, w2, [x1]",
+      "word": "0x28000820"
+    },
+    "stp_q_pre": {
+      "asm": "stp q0, q1, [x0, #-32]!",
+      "word": "0xadbf0400"
+    },
+    "ldp_q_post": {
+      "asm": "ldp q0, q1, [x1], #32",
+      "word": "0xacc10420"
+    },
+    "str_q_imm": {
+      "asm": "str q0, [x1, #16]",
+      "word": "0x3d800420"
+    },
+    "ldur_q": {
+      "asm": "ldur q0, [x1, #-16]",
+      "word": "0x3cdf0020"
+    },
+    "ldr_xzr_index": {
+      "asm": "ldr xzr, [x1, x2]",
+      "word": "0xf862683f"
+    },
+    "ldtr_x": {
+      "asm": "ldtr x0, [x1]",
+      "word": "0xf8400820"
+    },
+    "ldar_x": {
+      "asm": "ldar x0, [x1]",
+      "word": "0xc8dffc20"
+    },
+    "ldxr_x": {
+      "asm": "ldxr x0, [x1]",
+      "word": "0xc85f7c20"
+    },
+    "prfm": {
+      "asm": "prfm pldl1keep, [x1]",
+      "word": "0xf9800020"
+    },
+    "ldr_d": {
+      "asm": "ldr d0, [x1]",
+      "word": "0xfd400020"
+    },
+    "str_s": {
+      "asm": "str s0, [x1]",
+      "word": "0xbd000020"
+    },
+    "ldr_q_index": {
+      "asm": "ldr q0, [x1, x2]",
+      "word": "0x3ce26820"
+    },
+    "load_b_uxtw": {
+      "asm": "ldrb w0, [x1, w2, uxtw #0]",
+      "word": "0x38625820"
+    },
+    "load_b_sxtw": {
+      "asm": "ldrb w0, [x1, w2, sxtw #0]",
+      "word": "0x3862d820"
+    },
+    "load_b_lsl": {
+      "asm": "ldrb w0, [x1, x2, lsl #0]",
+      "word": "0x38627820"
+    },
+    "load_b_sxtx": {
+      "asm": "ldrb w0, [x1, x2, sxtx #0]",
+      "word": "0x3862f820"
+    },
+    "load_h_uxtw": {
+      "asm": "ldrh w0, [x1, w2, uxtw #1]",
+      "word": "0x78625820"
+    },
+    "load_h_sxtw": {
+      "asm": "ldrh w0, [x1, w2, sxtw #1]",
+      "word": "0x7862d820"
+    },
+    "load_h_lsl": {
+      "asm": "ldrh w0, [x1, x2, lsl #1]",
+      "word": "0x78627820"
+    },
+    "load_h_sxtx": {
+      "asm": "ldrh w0, [x1, x2, sxtx #1]",
+      "word": "0x7862f820"
+    },
+    "load_w_uxtw": {
+      "asm": "ldr w0, [x1, w2, uxtw #2]",
+      "word": "0xb8625820"
+    },
+    "load_w_sxtw": {
+      "asm": "ldr w0, [x1, w2, sxtw #2]",
+      "word": "0xb862d820"
+    },
+    "load_w_lsl": {
+      "asm": "ldr w0, [x1, x2, lsl #2]",
+      "word": "0xb8627820"
+    },
+    "load_w_sxtx": {
+      "asm": "ldr w0, [x1, x2, sxtx #2]",
+      "word": "0xb862f820"
+    },
+    "load_x_uxtw": {
+      "asm": "ldr x0, [x1, w2, uxtw #3]",
+      "word": "0xf8625820"
+    },
+    "load_x_sxtw": {
+      "asm": "ldr x0, [x1, w2, sxtw #3]",
+      "word": "0xf862d820"
+    },
+    "load_x_lsl": {
+      "asm": "ldr x0, [x1, x2, lsl #3]",
+      "word": "0xf8627820"
+    },
+    "load_x_sxtx": {
+      "asm": "ldr x0, [x1, x2, sxtx #3]",
+      "word": "0xf862f820"
+    },
+    "load_sbw_uxtw": {
+      "asm": "ldrsb w0, [x1, w2, uxtw #0]",
+      "word": "0x38e25820"
+    },
+    "load_sbw_sxtw": {
+      "asm": "ldrsb w0, [x1, w2, sxtw #0]",
+      "word": "0x38e2d820"
+    },
+    "load_sbw_lsl": {
+      "asm": "ldrsb w0, [x1, x2, lsl #0]",
+      "word": "0x38e27820"
+    },
+    "load_sbw_sxtx": {
+      "asm": "ldrsb w0, [x1, x2, sxtx #0]",
+      "word": "0x38e2f820"
+    },
+    "load_sbx_uxtw": {
+      "asm": "ldrsb x0, [x1, w2, uxtw #0]",
+      "word": "0x38a25820"
+    },
+    "load_sbx_sxtw": {
+      "asm": "ldrsb x0, [x1, w2, sxtw #0]",
+      "word": "0x38a2d820"
+    },
+    "load_sbx_lsl": {
+      "asm": "ldrsb x0, [x1, x2, lsl #0]",
+      "word": "0x38a27820"
+    },
+    "load_sbx_sxtx": {
+      "asm": "ldrsb x0, [x1, x2, sxtx #0]",
+      "word": "0x38a2f820"
+    },
+    "load_shw_uxtw": {
+      "asm": "ldrsh w0, [x1, w2, uxtw #1]",
+      "word": "0x78e25820"
+    },
+    "load_shw_sxtw": {
+      "asm": "ldrsh w0, [x1, w2, sxtw #1]",
+      "word": "0x78e2d820"
+    },
+    "load_shw_lsl": {
+      "asm": "ldrsh w0, [x1, x2, lsl #1]",
+      "word": "0x78e27820"
+    },
+    "load_shw_sxtx": {
+      "asm": "ldrsh w0, [x1, x2, sxtx #1]",
+      "word": "0x78e2f820"
+    },
+    "load_shx_uxtw": {
+      "asm": "ldrsh x0, [x1, w2, uxtw #1]",
+      "word": "0x78a25820"
+    },
+    "load_shx_sxtw": {
+      "asm": "ldrsh x0, [x1, w2, sxtw #1]",
+      "word": "0x78a2d820"
+    },
+    "load_shx_lsl": {
+      "asm": "ldrsh x0, [x1, x2, lsl #1]",
+      "word": "0x78a27820"
+    },
+    "load_shx_sxtx": {
+      "asm": "ldrsh x0, [x1, x2, sxtx #1]",
+      "word": "0x78a2f820"
+    },
+    "load_sw_uxtw": {
+      "asm": "ldrsw x0, [x1, w2, uxtw #2]",
+      "word": "0xb8a25820"
+    },
+    "load_sw_sxtw": {
+      "asm": "ldrsw x0, [x1, w2, sxtw #2]",
+      "word": "0xb8a2d820"
+    },
+    "load_sw_lsl": {
+      "asm": "ldrsw x0, [x1, x2, lsl #2]",
+      "word": "0xb8a27820"
+    },
+    "load_sw_sxtx": {
+      "asm": "ldrsw x0, [x1, x2, sxtx #2]",
+      "word": "0xb8a2f820"
+    },
+    "store_b_sxtw": {
+      "asm": "strb w0, [x1, w2, sxtw #0]",
+      "word": "0x3822d820"
+    },
+    "store_h_sxtw": {
+      "asm": "strh w0, [x1, w2, sxtw #1]",
+      "word": "0x7822d820"
+    },
+    "store_w_sxtw": {
+      "asm": "str w0, [x1, w2, sxtw #2]",
+      "word": "0xb822d820"
+    },
+    "store_x_sxtw": {
+      "asm": "str x0, [x1, w2, sxtw #3]",
+      "word": "0xf822d820"
+    }
+  }
+}

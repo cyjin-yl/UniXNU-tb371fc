@@ -27,9 +27,9 @@ class FixedMemoryProfileTests(unittest.TestCase):
     CONTRACT = {"virtual_base": 0xFFFFFFF007004000, "memory_span": 0x06000000, "entry_offset": 0x2000}
 
     def boot(self, selected=None, payloads=()):
-        profile = M.platforms.select("tb371fc", memory_profile=selected)
+        profile = M.platforms.select("tb371fc", memory_profile=selected, native_devices=True)
         physical, arguments = M.platforms.boot_addresses(profile, self.CONTRACT["memory_span"])
-        adt = M.platforms.make_adt(profile, bytes(range(256)), native_devices=True,
+        adt = M.platforms.make_adt(profile, bytes(range(256)),
             memory_map=[(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads])
         boot, layout = M.make_boot_args(self.CONTRACT, physical, arguments, adt,
             "rd=ufs0 native-ufs-apfs-root=1", payloads=payloads, ram_base=profile["ram_base"],

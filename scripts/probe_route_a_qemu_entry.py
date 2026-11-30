@@ -762,10 +762,23 @@ def exception_summary(trace, serial, strict, image, layout):
     return result
 
 
+def native_device_option(args):
+    """Accept the existing adapter spelling and the canonical platform field."""
+    values = [getattr(args, name) for name in ("native_devices", "tb371fc_native_devices")
+              if hasattr(args, name)]
+    require(all(type(value) is bool for value in values),
+            "native device flags must be explicit booleans")
+    require(len(values) < 2 or values[0] == values[1],
+            "native device flag spellings disagree")
+    return values[0] if values else False
+
+
 def run_qemu(args, output, layout, symbols, image, strict, report):
     memory_profile = getattr(args, "tb371fc_memory_profile", None)
     platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
-                                memory_profile=memory_profile)
+                                memory_profile=memory_profile,
+                                native_gicv3=getattr(args, "native_gicv3", False),
+                                native_devices=native_device_option(args))
     if memory_profile is not None:
         require(layout.get("ram_base") == platform["ram_base"] and
                 layout.get("ram_size") == platform["ram_size"] and
@@ -865,6 +878,25 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             report["exception"] = exception_summary(read_text(trace), read_text(serial), strict, image, layout)
 
 
+def validate_observation_timeout(timeout, limit=60):
+    require(limit in (60, 300, 720), "unsupported observation budget")
+    require(0.5 <= timeout <= limit,
+            f"timeout must be between 0.5 and {limit} seconds")
+
+
+def validate_native_device_candidate(strict):
+    """Check required definitions; runtime behavior remains separately observed."""
+    records = strict["metadata"]["symbols"]["records"]
+    for name in ("_geni_uart_init", "_geni_uart_transmit_data",
+                 "_geni_uart_serial_functions", "__unsafe_kernel_text_initialized",
+                 "__unsafe_kernel_text"):
+        matches = [record for record in records if record["name"] == name]
+        require(len(matches) == 1 and matches[0]["n_sect"] != 0 and
+                matches[0]["n_type"] & 0xe0 == 0 and
+                matches[0]["n_type"] & 0x0e == 0x0e,
+                "native-device candidate lacks a unique section definition: " + name)
+
+
 def run(args, *, timeout_limit=60):
     output = args.output.absolute()
     require(not output.exists(), f"output already exists: {output}")
@@ -880,20 +912,26 @@ def run(args, *, timeout_limit=60):
         report["debugger_snapshot"] = {"requested": True, "verified": False, "status": "not-started"}
     inputs = []
     try:
-        require(timeout_limit in (60, 300), "unsupported observer timeout limit")
-        require(0.5 <= args.timeout <= timeout_limit,
-                f"timeout must be between 0.5 and {timeout_limit} seconds")
+        validate_observation_timeout(args.timeout, timeout_limit)
+        report["observation_budget"] = dict(limit_seconds=timeout_limit,
+            requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720,
+            userspace_profile=timeout_limit == 300)
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
         for path in platforms.source_files(report["machine"]):
             inputs.append(identity(regular(path)))
         platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
-                                    memory_profile=getattr(args, "tb371fc_memory_profile", None))
+                                    memory_profile=getattr(args, "tb371fc_memory_profile", None),
+                                    native_gicv3=getattr(args, "native_gicv3", False),
+                                    native_devices=native_device_option(args))
+        native_devices = platform["native_devices"]
+        command_line = platforms.boot_command_line(platform, args.command_line)
+        report.update(native_gicv3=platform["native_gicv3"],
+                      native_devices=platform["native_devices"], command_line=command_line)
         sources = platform["sources"]
         adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
         require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")
-        native_devices = getattr(args, "tb371fc_native_devices", False)
-        require(not native_devices or (platform["machine"] == "tb371fc" and adt_kind == "tb371fc"),
-                "native GENI/GIC firmware requires TB371FC with its ADT")
+        require(not platform["native_gicv3"] or adt_kind == "tb371fc",
+                "native GICv3 requires the TB371FC synthetic ADT")
         physical_base = getattr(args, "physical_base", None)
         boot_args_pa = getattr(args, "boot_args_pa", None)
         physical_base = platform["physical_base"] if physical_base is None else physical_base
@@ -905,6 +943,8 @@ def run(args, *, timeout_limit=60):
         config = json.loads(loader.CONFIG.read_text())
         kernel, image = args.kernel.read_bytes(), args.loaded_image.read_bytes()
         strict, symbols = validate_inputs(kernel, image, json.loads(args.loader_report.read_text()), config)
+        if platform["native_devices"]:
+            validate_native_device_candidate(strict)
         if platform["fixed_layout"]:
             # Raw -kernel also places a Linux FDT at 0x88000000. The kernel
             # remains above it; boot_args follows the validated full image.
@@ -956,7 +996,8 @@ def run(args, *, timeout_limit=60):
             supplied = getattr(args, option, None)
             if supplied is None:
                 continue
-            require(adt_kind in ("qemu-virt", "tb371fc"), "firmware payloads require a selected machine ADT")
+            require(adt_kind == platform["adt_kind"],
+                    "firmware payloads require the selected machine's synthetic ADT")
             supplied = regular(supplied)
             require(0 < supplied.stat().st_size <= platform["ram_size"],
                     "firmware payload is empty or larger than fixture RAM")
@@ -973,13 +1014,12 @@ def run(args, *, timeout_limit=60):
         if adt_kind == "qemu-virt":
             adt = make_adt(platform["cpu"], seed, memory_map=memory_map)
         else:
-            adt = platforms.make_adt(platform, seed, memory_map=memory_map,
-                                     native_devices=native_devices) if adt_kind != "none" else b""
+            adt = platforms.make_adt(platform, seed, memory_map=memory_map) if adt_kind != "none" else b""
         if seed:
             report["random_seed"] = {"source": "file" if seed_file is not None else "generated",
                                      "size": len(seed), "sha256": digest(seed)}
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
-                                      boot_args_pa, adt, args.command_line, payloads=payloads,
+                                      boot_args_pa, adt, command_line, payloads=payloads,
                                       ram_base=platform["ram_base"], ram_size=platform["ram_size"],
                                       stub_limit=platform["stub_limit"])
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
@@ -1110,6 +1150,8 @@ def main():
                         help="explicit fixed TB371FC RAM window below the firmware hole; omitted keeps the original 512 MiB")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="advertise native GENI console/GICv3 to a kernel built with those drivers")
+    parser.add_argument("--native-gicv3", action="store_true",
+                        help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
     parser.add_argument("--physical-base", type=lambda value: int(value, 0),
                         help="default from the selected machine; TB371FC uses a fixed reviewed layout")
     parser.add_argument("--boot-args-pa", type=lambda value: int(value, 0),

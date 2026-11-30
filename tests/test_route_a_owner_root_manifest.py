@@ -141,7 +141,7 @@ class ManifestPlanTests(unittest.TestCase):
 class ManifestLayoutTests(unittest.TestCase):
     def setUp(self):
         self.contract = T.inputs()[2]["load_contract"]
-        self.profile = M.platforms.select("tb371fc")
+        self.profile = M.platforms.select("tb371fc", native_devices=True)
         self.physical, self.arguments = M.platforms.boot_addresses(self.profile, self.contract["memory_span"])
 
     def boot(self, payloads, adt=b""):
@@ -155,7 +155,7 @@ class ManifestLayoutTests(unittest.TestCase):
         payloads = [dict(name="TrustCache", physical_address=start, size=0x4001),
                     dict(name="OwnerRootManifest", physical_address=start + 0x8000, size=524832)]
         memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
-        adt = M.platforms.make_adt(self.profile, bytes(range(256)), memory_map=memory_map, native_devices=True)
+        adt = M.platforms.make_adt(self.profile, bytes(range(256)), memory_map=memory_map)
         tree, consumed = T.parse_adt(adt)
         chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
         entries = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")

@@ -1,0 +1,799 @@
+{
+  "schema": "route-a-synthetic-scalar-bitops-v1",
+  "source": "independently authored ordinary A64 assembly; LLVM MC 19 and GNU as byte-identical",
+  "text_sha256": "822f2bf6164edc67f094ca6f5312d556af2a37d3de2801d6aa32a54d701180f5",
+  "vectors": {
+    "and_w_imm": {
+      "asm": "and w0, w1, #0xff00ff",
+      "word": "0x12009c20"
+    },
+    "orr_w_imm": {
+      "asm": "orr w0, w1, #0x80000001",
+      "word": "0x32010420"
+    },
+    "eor_w_imm": {
+      "asm": "eor w0, w1, #0xffff0000",
+      "word": "0x52103c20"
+    },
+    "ands_w_imm": {
+      "asm": "ands w0, w1, #0xf0f0f0f0",
+      "word": "0x7204cc20"
+    },
+    "tst_w_imm": {
+      "asm": "tst w1, #0x80000000",
+      "word": "0x7201003f"
+    },
+    "and_w_lsl": {
+      "asm": "and w0, w1, w2, lsl #7",
+      "word": "0xa021c20"
+    },
+    "and_w_lsr": {
+      "asm": "and w0, w1, w2, lsr #9",
+      "word": "0xa422420"
+    },
+    "and_w_asr": {
+      "asm": "and w0, w1, w2, asr #31",
+      "word": "0xa827c20"
+    },
+    "and_w_ror": {
+      "asm": "and w0, w1, w2, ror #13",
+      "word": "0xac23420"
+    },
+    "orr_w_lsl": {
+      "asm": "orr w0, w1, w2, lsl #7",
+      "word": "0x2a021c20"
+    },
+    "orr_w_lsr": {
+      "asm": "orr w0, w1, w2, lsr #9",
+      "word": "0x2a422420"
+    },
+    "orr_w_asr": {
+      "asm": "orr w0, w1, w2, asr #31",
+      "word": "0x2a827c20"
+    },
+    "orr_w_ror": {
+      "asm": "orr w0, w1, w2, ror #13",
+      "word": "0x2ac23420"
+    },
+    "eor_w_lsl": {
+      "asm": "eor w0, w1, w2, lsl #7",
+      "word": "0x4a021c20"
+    },
+    "eor_w_lsr": {
+      "asm": "eor w0, w1, w2, lsr #9",
+      "word": "0x4a422420"
+    },
+    "eor_w_asr": {
+      "asm": "eor w0, w1, w2, asr #31",
+      "word": "0x4a827c20"
+    },
+    "eor_w_ror": {
+      "asm": "eor w0, w1, w2, ror #13",
+      "word": "0x4ac23420"
+    },
+    "ands_w_lsl": {
+      "asm": "ands w0, w1, w2, lsl #7",
+      "word": "0x6a021c20"
+    },
+    "ands_w_lsr": {
+      "asm": "ands w0, w1, w2, lsr #9",
+      "word": "0x6a422420"
+    },
+    "ands_w_asr": {
+      "asm": "ands w0, w1, w2, asr #31",
+      "word": "0x6a827c20"
+    },
+    "ands_w_ror": {
+      "asm": "ands w0, w1, w2, ror #13",
+      "word": "0x6ac23420"
+    },
+    "bic_w_lsl": {
+      "asm": "bic w0, w1, w2, lsl #7",
+      "word": "0xa221c20"
+    },
+    "bic_w_lsr": {
+      "asm": "bic w0, w1, w2, lsr #9",
+      "word": "0xa622420"
+    },
+    "bic_w_asr": {
+      "asm": "bic w0, w1, w2, asr #31",
+      "word": "0xaa27c20"
+    },
+    "bic_w_ror": {
+      "asm": "bic w0, w1, w2, ror #13",
+      "word": "0xae23420"
+    },
+    "orn_w_lsl": {
+      "asm": "orn w0, w1, w2, lsl #7",
+      "word": "0x2a221c20"
+    },
+    "orn_w_lsr": {
+      "asm": "orn w0, w1, w2, lsr #9",
+      "word": "0x2a622420"
+    },
+    "orn_w_asr": {
+      "asm": "orn w0, w1, w2, asr #31",
+      "word": "0x2aa27c20"
+    },
+    "orn_w_ror": {
+      "asm": "orn w0, w1, w2, ror #13",
+      "word": "0x2ae23420"
+    },
+    "eon_w_lsl": {
+      "asm": "eon w0, w1, w2, lsl #7",
+      "word": "0x4a221c20"
+    },
+    "eon_w_lsr": {
+      "asm": "eon w0, w1, w2, lsr #9",
+      "word": "0x4a622420"
+    },
+    "eon_w_asr": {
+      "asm": "eon w0, w1, w2, asr #31",
+      "word": "0x4aa27c20"
+    },
+    "eon_w_ror": {
+      "asm": "eon w0, w1, w2, ror #13",
+      "word": "0x4ae23420"
+    },
+    "bics_w_lsl": {
+      "asm": "bics w0, w1, w2, lsl #7",
+      "word": "0x6a221c20"
+    },
+    "bics_w_lsr": {
+      "asm": "bics w0, w1, w2, lsr #9",
+      "word": "0x6a622420"
+    },
+    "bics_w_asr": {
+      "asm": "bics w0, w1, w2, asr #31",
+      "word": "0x6aa27c20"
+    },
+    "bics_w_ror": {
+      "asm": "bics w0, w1, w2, ror #13",
+      "word": "0x6ae23420"
+    },
+    "tst_w_reg": {
+      "asm": "tst w1, w2, ror #13",
+      "word": "0x6ac2343f"
+    },
+    "and_w_zero": {
+      "asm": "and w0, wzr, w2",
+      "word": "0xa0203e0"
+    },
+    "and_w_discard": {
+      "asm": "and wzr, w1, w2",
+      "word": "0xa02003f"
+    },
+    "mov_w_reg": {
+      "asm": "mov w0, w1",
+      "word": "0x2a0103e0"
+    },
+    "mvn_w_reg": {
+      "asm": "mvn w0, w1, lsr #3",
+      "word": "0x2a610fe0"
+    },
+    "ubfm_w_extract": {
+      "asm": "ubfm w0, w1, #12, #23",
+      "word": "0x530c5c20"
+    },
+    "ubfm_w_insert": {
+      "asm": "ubfm w0, w1, #28, #7",
+      "word": "0x531c1c20"
+    },
+    "ubfm_w_identity": {
+      "asm": "ubfm w0, w1, #0, #31",
+      "word": "0x53007c20"
+    },
+    "ubfm_w_top": {
+      "asm": "ubfm w0, w1, #31, #31",
+      "word": "0x531f7c20"
+    },
+    "ubfm_w_bottom": {
+      "asm": "ubfm w0, w1, #1, #0",
+      "word": "0x53010020"
+    },
+    "sbfm_w_extract": {
+      "asm": "sbfm w0, w1, #12, #23",
+      "word": "0x130c5c20"
+    },
+    "sbfm_w_insert": {
+      "asm": "sbfm w0, w1, #28, #7",
+      "word": "0x131c1c20"
+    },
+    "sbfm_w_identity": {
+      "asm": "sbfm w0, w1, #0, #31",
+      "word": "0x13007c20"
+    },
+    "sbfm_w_top": {
+      "asm": "sbfm w0, w1, #31, #31",
+      "word": "0x131f7c20"
+    },
+    "sbfm_w_bottom": {
+      "asm": "sbfm w0, w1, #1, #0",
+      "word": "0x13010020"
+    },
+    "bfm_w_extract": {
+      "asm": "bfm w0, w1, #12, #23",
+      "word": "0x330c5c20"
+    },
+    "bfm_w_insert": {
+      "asm": "bfm w0, w1, #28, #7",
+      "word": "0x331c1c20"
+    },
+    "bfm_w_identity": {
+      "asm": "bfm w0, w1, #0, #31",
+      "word": "0x33007c20"
+    },
+    "bfm_w_top": {
+      "asm": "bfm w0, w1, #31, #31",
+      "word": "0x331f7c20"
+    },
+    "bfm_w_bottom": {
+      "asm": "bfm w0, w1, #1, #0",
+      "word": "0x33010020"
+    },
+    "ubfx_w": {
+      "asm": "ubfx w0, w1, #8, #8",
+      "word": "0x53083c20"
+    },
+    "sbfx_w": {
+      "asm": "sbfx w0, w1, #8, #8",
+      "word": "0x13083c20"
+    },
+    "ubfiz_w": {
+      "asm": "ubfiz w0, w1, #8, #8",
+      "word": "0x53181c20"
+    },
+    "sbfiz_w": {
+      "asm": "sbfiz w0, w1, #8, #8",
+      "word": "0x13181c20"
+    },
+    "bfi_w": {
+      "asm": "bfi w0, w1, #8, #8",
+      "word": "0x33181c20"
+    },
+    "bfxil_w": {
+      "asm": "bfxil w0, w1, #8, #8",
+      "word": "0x33083c20"
+    },
+    "bfc_w": {
+      "asm": "bfc w0, #8, #8",
+      "word": "0x33181fe0"
+    },
+    "ubfm_w_zr": {
+      "asm": "ubfm w0, wzr, #7, #15",
+      "word": "0x53073fe0"
+    },
+    "extr_w_0": {
+      "asm": "extr w0, w1, w2, #0",
+      "word": "0x13820020"
+    },
+    "extr_w_8": {
+      "asm": "extr w0, w1, w2, #8",
+      "word": "0x13822020"
+    },
+    "extr_w_31": {
+      "asm": "extr w0, w1, w2, #31",
+      "word": "0x13827c20"
+    },
+    "ror_w_imm": {
+      "asm": "ror w0, w1, #13",
+      "word": "0x13813420"
+    },
+    "lsl_w_imm": {
+      "asm": "lsl w0, w1, #7",
+      "word": "0x53196020"
+    },
+    "lsr_w_imm": {
+      "asm": "lsr w0, w1, #7",
+      "word": "0x53077c20"
+    },
+    "asr_w_imm": {
+      "asm": "asr w0, w1, #7",
+      "word": "0x13077c20"
+    },
+    "lslv_w": {
+      "asm": "lslv w0, w1, w2",
+      "word": "0x1ac22020"
+    },
+    "lsrv_w": {
+      "asm": "lsrv w0, w1, w2",
+      "word": "0x1ac22420"
+    },
+    "asrv_w": {
+      "asm": "asrv w0, w1, w2",
+      "word": "0x1ac22820"
+    },
+    "rorv_w": {
+      "asm": "rorv w0, w1, w2",
+      "word": "0x1ac22c20"
+    },
+    "lsl_w_reg": {
+      "asm": "lsl w0, w1, w2",
+      "word": "0x1ac22020"
+    },
+    "lsr_w_reg": {
+      "asm": "lsr w0, w1, w2",
+      "word": "0x1ac22420"
+    },
+    "asr_w_reg": {
+      "asm": "asr w0, w1, w2",
+      "word": "0x1ac22820"
+    },
+    "ror_w_reg": {
+      "asm": "ror w0, w1, w2",
+      "word": "0x1ac22c20"
+    },
+    "movz_w_0": {
+      "asm": "movz w0, #0xbeef, lsl #0",
+      "word": "0x5297dde0"
+    },
+    "movz_w_16": {
+      "asm": "movz w0, #0xbeef, lsl #16",
+      "word": "0x52b7dde0"
+    },
+    "movn_w_0": {
+      "asm": "movn w0, #0xbeef, lsl #0",
+      "word": "0x1297dde0"
+    },
+    "movn_w_16": {
+      "asm": "movn w0, #0xbeef, lsl #16",
+      "word": "0x12b7dde0"
+    },
+    "movk_w_0": {
+      "asm": "movk w0, #0xbeef, lsl #0",
+      "word": "0x7297dde0"
+    },
+    "movk_w_16": {
+      "asm": "movk w0, #0xbeef, lsl #16",
+      "word": "0x72b7dde0"
+    },
+    "and_x_imm": {
+      "asm": "and x0, x1, #0xff00ff00ff00ff00",
+      "word": "0x92089c20"
+    },
+    "orr_x_imm": {
+      "asm": "orr x0, x1, #0xff00ff00ff00ff",
+      "word": "0xb2009c20"
+    },
+    "eor_x_imm": {
+      "asm": "eor x0, x1, #0x8000000000000001",
+      "word": "0xd2410420"
+    },
+    "ands_x_imm": {
+      "asm": "ands x0, x1, #0xffff0000ffff0000",
+      "word": "0xf2103c20"
+    },
+    "tst_x_imm": {
+      "asm": "tst x1, #0x8000000000000000",
+      "word": "0xf241003f"
+    },
+    "and_x_lsl": {
+      "asm": "and x0, x1, x2, lsl #7",
+      "word": "0x8a021c20"
+    },
+    "and_x_lsr": {
+      "asm": "and x0, x1, x2, lsr #9",
+      "word": "0x8a422420"
+    },
+    "and_x_asr": {
+      "asm": "and x0, x1, x2, asr #63",
+      "word": "0x8a82fc20"
+    },
+    "and_x_ror": {
+      "asm": "and x0, x1, x2, ror #13",
+      "word": "0x8ac23420"
+    },
+    "orr_x_lsl": {
+      "asm": "orr x0, x1, x2, lsl #7",
+      "word": "0xaa021c20"
+    },
+    "orr_x_lsr": {
+      "asm": "orr x0, x1, x2, lsr #9",
+      "word": "0xaa422420"
+    },
+    "orr_x_asr": {
+      "asm": "orr x0, x1, x2, asr #63",
+      "word": "0xaa82fc20"
+    },
+    "orr_x_ror": {
+      "asm": "orr x0, x1, x2, ror #13",
+      "word": "0xaac23420"
+    },
+    "eor_x_lsl": {
+      "asm": "eor x0, x1, x2, lsl #7",
+      "word": "0xca021c20"
+    },
+    "eor_x_lsr": {
+      "asm": "eor x0, x1, x2, lsr #9",
+      "word": "0xca422420"
+    },
+    "eor_x_asr": {
+      "asm": "eor x0, x1, x2, asr #63",
+      "word": "0xca82fc20"
+    },
+    "eor_x_ror": {
+      "asm": "eor x0, x1, x2, ror #13",
+      "word": "0xcac23420"
+    },
+    "ands_x_lsl": {
+      "asm": "ands x0, x1, x2, lsl #7",
+      "word": "0xea021c20"
+    },
+    "ands_x_lsr": {
+      "asm": "ands x0, x1, x2, lsr #9",
+      "word": "0xea422420"
+    },
+    "ands_x_asr": {
+      "asm": "ands x0, x1, x2, asr #63",
+      "word": "0xea82fc20"
+    },
+    "ands_x_ror": {
+      "asm": "ands x0, x1, x2, ror #13",
+      "word": "0xeac23420"
+    },
+    "bic_x_lsl": {
+      "asm": "bic x0, x1, x2, lsl #7",
+      "word": "0x8a221c20"
+    },
+    "bic_x_lsr": {
+      "asm": "bic x0, x1, x2, lsr #9",
+      "word": "0x8a622420"
+    },
+    "bic_x_asr": {
+      "asm": "bic x0, x1, x2, asr #63",
+      "word": "0x8aa2fc20"
+    },
+    "bic_x_ror": {
+      "asm": "bic x0, x1, x2, ror #13",
+      "word": "0x8ae23420"
+    },
+    "orn_x_lsl": {
+      "asm": "orn x0, x1, x2, lsl #7",
+      "word": "0xaa221c20"
+    },
+    "orn_x_lsr": {
+      "asm": "orn x0, x1, x2, lsr #9",
+      "word": "0xaa622420"
+    },
+    "orn_x_asr": {
+      "asm": "orn x0, x1, x2, asr #63",
+      "word": "0xaaa2fc20"
+    },
+    "orn_x_ror": {
+      "asm": "orn x0, x1, x2, ror #13",
+      "word": "0xaae23420"
+    },
+    "eon_x_lsl": {
+      "asm": "eon x0, x1, x2, lsl #7",
+      "word": "0xca221c20"
+    },
+    "eon_x_lsr": {
+      "asm": "eon x0, x1, x2, lsr #9",
+      "word": "0xca622420"
+    },
+    "eon_x_asr": {
+      "asm": "eon x0, x1, x2, asr #63",
+      "word": "0xcaa2fc20"
+    },
+    "eon_x_ror": {
+      "asm": "eon x0, x1, x2, ror #13",
+      "word": "0xcae23420"
+    },
+    "bics_x_lsl": {
+      "asm": "bics x0, x1, x2, lsl #7",
+      "word": "0xea221c20"
+    },
+    "bics_x_lsr": {
+      "asm": "bics x0, x1, x2, lsr #9",
+      "word": "0xea622420"
+    },
+    "bics_x_asr": {
+      "asm": "bics x0, x1, x2, asr #63",
+      "word": "0xeaa2fc20"
+    },
+    "bics_x_ror": {
+      "asm": "bics x0, x1, x2, ror #13",
+      "word": "0xeae23420"
+    },
+    "tst_x_reg": {
+      "asm": "tst x1, x2, ror #13",
+      "word": "0xeac2343f"
+    },
+    "and_x_zero": {
+      "asm": "and x0, xzr, x2",
+      "word": "0x8a0203e0"
+    },
+    "and_x_discard": {
+      "asm": "and xzr, x1, x2",
+      "word": "0x8a02003f"
+    },
+    "mov_x_reg": {
+      "asm": "mov x0, x1",
+      "word": "0xaa0103e0"
+    },
+    "mvn_x_reg": {
+      "asm": "mvn x0, x1, lsr #3",
+      "word": "0xaa610fe0"
+    },
+    "ubfm_x_extract": {
+      "asm": "ubfm x0, x1, #12, #23",
+      "word": "0xd34c5c20"
+    },
+    "ubfm_x_insert": {
+      "asm": "ubfm x0, x1, #60, #7",
+      "word": "0xd37c1c20"
+    },
+    "ubfm_x_identity": {
+      "asm": "ubfm x0, x1, #0, #63",
+      "word": "0xd340fc20"
+    },
+    "ubfm_x_top": {
+      "asm": "ubfm x0, x1, #63, #63",
+      "word": "0xd37ffc20"
+    },
+    "ubfm_x_bottom": {
+      "asm": "ubfm x0, x1, #1, #0",
+      "word": "0xd3410020"
+    },
+    "sbfm_x_extract": {
+      "asm": "sbfm x0, x1, #12, #23",
+      "word": "0x934c5c20"
+    },
+    "sbfm_x_insert": {
+      "asm": "sbfm x0, x1, #60, #7",
+      "word": "0x937c1c20"
+    },
+    "sbfm_x_identity": {
+      "asm": "sbfm x0, x1, #0, #63",
+      "word": "0x9340fc20"
+    },
+    "sbfm_x_top": {
+      "asm": "sbfm x0, x1, #63, #63",
+      "word": "0x937ffc20"
+    },
+    "sbfm_x_bottom": {
+      "asm": "sbfm x0, x1, #1, #0",
+      "word": "0x93410020"
+    },
+    "bfm_x_extract": {
+      "asm": "bfm x0, x1, #12, #23",
+      "word": "0xb34c5c20"
+    },
+    "bfm_x_insert": {
+      "asm": "bfm x0, x1, #60, #7",
+      "word": "0xb37c1c20"
+    },
+    "bfm_x_identity": {
+      "asm": "bfm x0, x1, #0, #63",
+      "word": "0xb340fc20"
+    },
+    "bfm_x_top": {
+      "asm": "bfm x0, x1, #63, #63",
+      "word": "0xb37ffc20"
+    },
+    "bfm_x_bottom": {
+      "asm": "bfm x0, x1, #1, #0",
+      "word": "0xb3410020"
+    },
+    "ubfx_x": {
+      "asm": "ubfx x0, x1, #8, #8",
+      "word": "0xd3483c20"
+    },
+    "sbfx_x": {
+      "asm": "sbfx x0, x1, #8, #8",
+      "word": "0x93483c20"
+    },
+    "ubfiz_x": {
+      "asm": "ubfiz x0, x1, #8, #8",
+      "word": "0xd3781c20"
+    },
+    "sbfiz_x": {
+      "asm": "sbfiz x0, x1, #8, #8",
+      "word": "0x93781c20"
+    },
+    "bfi_x": {
+      "asm": "bfi x0, x1, #8, #8",
+      "word": "0xb3781c20"
+    },
+    "bfxil_x": {
+      "asm": "bfxil x0, x1, #8, #8",
+      "word": "0xb3483c20"
+    },
+    "bfc_x": {
+      "asm": "bfc x0, #8, #8",
+      "word": "0xb3781fe0"
+    },
+    "ubfm_x_zr": {
+      "asm": "ubfm x0, xzr, #7, #15",
+      "word": "0xd3473fe0"
+    },
+    "extr_x_0": {
+      "asm": "extr x0, x1, x2, #0",
+      "word": "0x93c20020"
+    },
+    "extr_x_8": {
+      "asm": "extr x0, x1, x2, #8",
+      "word": "0x93c22020"
+    },
+    "extr_x_63": {
+      "asm": "extr x0, x1, x2, #63",
+      "word": "0x93c2fc20"
+    },
+    "ror_x_imm": {
+      "asm": "ror x0, x1, #13",
+      "word": "0x93c13420"
+    },
+    "lsl_x_imm": {
+      "asm": "lsl x0, x1, #7",
+      "word": "0xd379e020"
+    },
+    "lsr_x_imm": {
+      "asm": "lsr x0, x1, #7",
+      "word": "0xd347fc20"
+    },
+    "asr_x_imm": {
+      "asm": "asr x0, x1, #7",
+      "word": "0x9347fc20"
+    },
+    "lslv_x": {
+      "asm": "lslv x0, x1, x2",
+      "word": "0x9ac22020"
+    },
+    "lsrv_x": {
+      "asm": "lsrv x0, x1, x2",
+      "word": "0x9ac22420"
+    },
+    "asrv_x": {
+      "asm": "asrv x0, x1, x2",
+      "word": "0x9ac22820"
+    },
+    "rorv_x": {
+      "asm": "rorv x0, x1, x2",
+      "word": "0x9ac22c20"
+    },
+    "lsl_x_reg": {
+      "asm": "lsl x0, x1, x2",
+      "word": "0x9ac22020"
+    },
+    "lsr_x_reg": {
+      "asm": "lsr x0, x1, x2",
+      "word": "0x9ac22420"
+    },
+    "asr_x_reg": {
+      "asm": "asr x0, x1, x2",
+      "word": "0x9ac22820"
+    },
+    "ror_x_reg": {
+      "asm": "ror x0, x1, x2",
+      "word": "0x9ac22c20"
+    },
+    "movz_x_0": {
+      "asm": "movz x0, #0xbeef, lsl #0",
+      "word": "0xd297dde0"
+    },
+    "movz_x_16": {
+      "asm": "movz x0, #0xbeef, lsl #16",
+      "word": "0xd2b7dde0"
+    },
+    "movz_x_32": {
+      "asm": "movz x0, #0xbeef, lsl #32",
+      "word": "0xd2d7dde0"
+    },
+    "movz_x_48": {
+      "asm": "movz x0, #0xbeef, lsl #48",
+      "word": "0xd2f7dde0"
+    },
+    "movn_x_0": {
+      "asm": "movn x0, #0xbeef, lsl #0",
+      "word": "0x9297dde0"
+    },
+    "movn_x_16": {
+      "asm": "movn x0, #0xbeef, lsl #16",
+      "word": "0x92b7dde0"
+    },
+    "movn_x_32": {
+      "asm": "movn x0, #0xbeef, lsl #32",
+      "word": "0x92d7dde0"
+    },
+    "movn_x_48": {
+      "asm": "movn x0, #0xbeef, lsl #48",
+      "word": "0x92f7dde0"
+    },
+    "movk_x_0": {
+      "asm": "movk x0, #0xbeef, lsl #0",
+      "word": "0xf297dde0"
+    },
+    "movk_x_16": {
+      "asm": "movk x0, #0xbeef, lsl #16",
+      "word": "0xf2b7dde0"
+    },
+    "movk_x_32": {
+      "asm": "movk x0, #0xbeef, lsl #32",
+      "word": "0xf2d7dde0"
+    },
+    "movk_x_48": {
+      "asm": "movk x0, #0xbeef, lsl #48",
+      "word": "0xf2f7dde0"
+    },
+    "and_sp": {
+      "asm": "and sp, x1, #0xfffffffffffffff0",
+      "word": "0x927cec3f"
+    },
+    "and_wsp": {
+      "asm": "and wsp, w1, #0xfffffff0",
+      "word": "0x121c6c3f"
+    },
+    "orr_sp_zero": {
+      "asm": "orr sp, xzr, #0xff",
+      "word": "0xb2401fff"
+    },
+    "orr_wsp_zero": {
+      "asm": "orr wsp, wzr, #0xff00",
+      "word": "0x32181fff"
+    },
+    "mov_x_mask": {
+      "asm": "mov x0, #0xff00ff00ff00ff00",
+      "word": "0xb2089fe0"
+    },
+    "mov_w_mask": {
+      "asm": "mov w0, #0x00ff00ff",
+      "word": "0x32009fe0"
+    },
+    "sxtb_x": {
+      "asm": "sxtb x0, w1",
+      "word": "0x93401c20"
+    },
+    "sxtb_w": {
+      "asm": "sxtb w0, w1",
+      "word": "0x13001c20"
+    },
+    "sxth_x": {
+      "asm": "sxth x0, w1",
+      "word": "0x93403c20"
+    },
+    "sxth_w": {
+      "asm": "sxth w0, w1",
+      "word": "0x13003c20"
+    },
+    "sxtw_x": {
+      "asm": "sxtw x0, w1",
+      "word": "0x93407c20"
+    },
+    "uxtb_w": {
+      "asm": "uxtb w0, w1",
+      "word": "0x53001c20"
+    },
+    "uxth_w": {
+      "asm": "uxth w0, w1",
+      "word": "0x53003c20"
+    },
+    "movk_x_zr": {
+      "asm": "movk xzr, #0xbeef, lsl #48",
+      "word": "0xf2f7ddff"
+    },
+    "bfm_x_discard": {
+      "asm": "bfm xzr, x1, #8, #15",
+      "word": "0xb3483c3f"
+    },
+    "lslv_x_discard": {
+      "asm": "lslv xzr, x1, x2",
+      "word": "0x9ac2203f"
+    },
+    "extr_x_high_zr": {
+      "asm": "extr x0, xzr, x2, #8",
+      "word": "0x93c223e0"
+    },
+    "bic_x_identity": {
+      "asm": "bic x0, x1, xzr",
+      "word": "0x8a3f0020"
+    },
+    "orr_x_identity": {
+      "asm": "orr x0, x1, xzr",
+      "word": "0xaa1f0020"
+    },
+    "orr_x_ror0": {
+      "asm": "orr x0, xzr, x1, ror #0",
+      "word": "0xaac103e0"
+    }
+  }
+}
