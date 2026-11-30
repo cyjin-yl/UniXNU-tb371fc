@@ -3545,6 +3545,27 @@
       "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
       "bytes": 3608,
       "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_ordinary_return.py",
+      "sha256": "c59f3039809f77b38f82427c449f65c45351216dd13bb09a6aca767333411de1",
+      "bytes": 3249,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "scripts/seal_route_a_pacga_el0.py",
+      "sha256": "cfd3914351f9e3563f72495e42dd52ac03c1d01524ea1dc52d7efd44147b3de4",
+      "bytes": 23625,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "tests/test_route_a_ordinary_return.py",
+      "sha256": "245333215a098ab1f529411887697e83b0e10de3e14ce4d3f7694006e58e3aa0",
+      "bytes": 11181,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
     }
   ]
 }
