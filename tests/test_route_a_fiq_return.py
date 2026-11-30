@@ -19,6 +19,7 @@ def window(flags=(), rd18=False):
     receipt, original = fixture("pacga")
     gate = original["gate"]
     gate.update(fiq_entry=dict(base=hex(FIQ), pc=hex(FIQ + 4)),
+                fiq_far_sanitizer=dict(store_pc="0xfffffff00aee97d8"),
                 reject_async=dict(sync=hex(ENTRY), irq=hex(ENTRY + 0x100),
                                   serror=hex(ENTRY + 0x200)))
     anchor = dict(pre_event=0, case_index=0, el0_event=1)
@@ -42,6 +43,7 @@ def window(flags=(), rd18=False):
         entry = packet(live, stamp)
         entry.update(label="_x18_fiq_entry", state=saved_item(user, 0, 0x56008000),
                      handler_code=memory_item(FIQ, policy.FIQ_ENTRY_BYTES))
+        change_memory(entry["state"], 280, 0x12345000 + index * 0x1000, 8, "far")
         row = dict(kind="fiq", entry=entry, anchor=dict(parent=anchor, fiq_index=index),
                    armed_watches=fiq_chain.gate_arms(gate), unconsumed_watches=[],
                    snapshots=[])
@@ -88,6 +90,10 @@ class FiqWindowTests(unittest.TestCase):
                 self.assertEqual(result["x18"], 0x1234567800000000 if rd18 else 0x1818)
                 self.assertEqual(proof["final_post_x18"], "0x0")
                 self.assertEqual(proof["fiq_return_count"], 1)
+                self.assertEqual(proof["fiq_returns"][0]["far_sanitization"]["entry_far"],
+                                 "0x12345000")
+                self.assertEqual(proof["fiq_returns"][0]["far_sanitization"]["return_far"],
+                                 "0x0")
                 self.assertEqual(registers(receipt["fiq_chain"][0]["entry"])["x18"], 0)
 
     def test_each_fiq_applies_its_observed_policy(self):
@@ -130,6 +136,15 @@ class FiqWindowTests(unittest.TestCase):
                 receipt, options = window((False,))
                 mutate(receipt, options)
                 with self.assertRaises(ValueError):
+                    fiq_chain.verify_window(receipt, **options)
+
+    def test_only_the_exact_far_zero_transform_is_accepted(self):
+        for offset, name, value in ((280, "far", 0x12345000), (160, "x19", 0x999)):
+            with self.subTest(name=name):
+                receipt, options = window((False,))
+                for event in receipt["fiq_chain"][0]["snapshots"]:
+                    change_memory(event["state"], offset, value, 8, name)
+                with self.assertRaisesRegex(ValueError, "exact FAR-zeroed"):
                     fiq_chain.verify_window(receipt, **options)
 
     def test_unknown_exceptions_and_missing_guards_reject(self):

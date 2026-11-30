@@ -15,7 +15,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from route_a_pacga_el0 import verify as verifier
 from route_a_pacga_el0.x18_return import (
-    bind_gate, state, RETURN_GATE_MODE, RETURN_TAG, PRESERVE_BIT)
+    bind_gate, state, fiq_endpoint, fiq_sanitized_state,
+    RETURN_GATE_MODE, RETURN_TAG, PRESERVE_BIT)
 from route_a_pacga_el0.watch import Watch
 
 
@@ -59,6 +60,8 @@ def main():
     mode.add_argument("--legacy-missing-gate", action="store_true")
     mode.add_argument("--matcher-regression", action="store_true",
                       help="test original unmatched mode-4 snapshots without qualifying the run")
+    mode.add_argument("--far-regression", action="store_true",
+                      help="check original FIQ entry and rejected pre gate without completing the run")
     args = parser.parse_args()
     preflight = json.loads(args.preflight.read_text())
     def load(role):
@@ -80,7 +83,45 @@ def main():
                guest_replayed=False, original_receipts_modified=False,
                synthetic_mutations_are_not_runtime_branch_coverage=True,
                cases=[])
-    if args.matcher_regression:
+    if args.far_regression:
+        verifier.require(progress["status"] == "partial" and progress["error"] ==
+                         "ValueError('FIQ return gate belongs to a different saved context')",
+                         "FAR regression input is not the preserved FIQ context failure")
+        pending = progress["x18_gate_pending"]
+        receipt = pending["receipt"]
+        verifier.require(pending["active_kind"] == "fiq" and
+                         len(receipt["fiq_chain"]) == 1 and
+                         receipt["fiq_chain"][0]["snapshots"] == [] and
+                         len(receipt["rejected_async_stops"]) == 1,
+                         "FAR regression does not contain the original incomplete first FIQ")
+        entry = receipt["fiq_chain"][0]["entry"]
+        rejected = receipt["rejected_async_stops"][0]
+        regs = verifier.registers(rejected)
+        verifier.require(rejected["phase"] == "pre" and
+                         regs["pc"] == int(gate["phases"]["pre"], 16),
+                         "FAR regression is not the original first return gate")
+        fiq_endpoint(entry, gate, verifier.registers, verifier.memory,
+                     int(rejected["state"]["address"], 16), regs["x3"])
+        _, _, _, _, before = state(entry["state"], verifier.memory)
+        _, _, _, _, after = state(rejected["state"], verifier.memory)
+        verifier.require(int(entry["state"]["saved"]["far"], 16) != 0 and
+                         fiq_sanitized_state(before) == after,
+                         "original raw frames do not have the exact FAR-zero transformation")
+        watch = Watch.__new__(Watch)
+        watch.pending = copy.deepcopy(pending)
+        verifier.require(watch.matches(rejected["state"], regs),
+                         "strict sanitized-FAR matcher still rejects the original raw frame")
+        out.update(schema="route-a-fiq-far-regression-v1",
+                   far_regression_passed=True, runtime_proof_passed=False,
+                   preserved_run_status=progress["status"],
+                   preserved_run_error=progress["error"],
+                   entry_far=entry["state"]["saved"]["far"],
+                   return_far=rejected["state"]["saved"]["far"],
+                   changed_byte_offsets=[i for i in range(296) if before[i] != after[i]],
+                   bound_store_pc=gate["fiq_far_sanitizer"]["store_pc"],
+                   missing_phases=["policy", "common", "post"],
+                   matcher_source_sha256=sha(Path(Watch.matches.__code__.co_filename).read_bytes()))
+    elif args.matcher_regression:
         verifier.require(progress["status"] == "partial" and progress["error"] ==
                          "ValueError('EL0 arrived before the final-return gate completed')",
                          "matcher regression input is not the preserved mode failure")
@@ -201,11 +242,15 @@ def main():
                     change_memory(item, 276, RETURN_TAG, 4)
             def missing_async_guard(p):
                 fiq_receipt(p)["async_armed_watches"].pop()
+            def nonzero_sanitized_far(p):
+                for event in fiq_receipt(p)["fiq_chain"][0]["snapshots"]:
+                    change_memory(event["state"], 280, 1, 8, "far")
             extra = [
                 ("FIQ-missing-actual-entry", True, missing_fiq_entry),
                 ("FIQ-wrong-first-saved-x18", True, wrong_first_saved_x18),
                 ("FIQ-inherited-marker", True, fiq_marker_leak),
                 ("FIQ-missing-unknown-exception-guard", True, missing_async_guard),
+                ("FIQ-nonzero-sanitized-FAR", True, nonzero_sanitized_far),
             ]
             original_fiq = fiq_receipt(progress)["fiq_chain"][0]
             original_policy = original_fiq["snapshots"][1]
@@ -230,7 +275,7 @@ def main():
             else:
                 raise ValueError("semantic fault was accepted: " + name)
     verifier.require(path.read_bytes() == original, "original trace changed")
-    if not args.matcher_regression:
+    if not args.matcher_regression and not args.far_regression:
         out["negative_test_suite_passed"] = True
     with args.output.open("x") as stream:
         stream.write(json.dumps(out, indent=2) + "\n")

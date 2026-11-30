@@ -151,7 +151,7 @@ This reads and validates the old raw packets and tests the corrected matcher.
 It never fabricates the missing completed receipt, changes the original run
 or qualifies that run as a passing runtime proof. A fresh run is required.
 
-## Bounded asynchronous FIQ window (proof schema v3)
+## Bounded asynchronous FIQ window (proof schema v4)
 
 The next preserved run reached 38 completed PACGA cases. In case 38, the
 PACGA gate restored x18 correctly, then QEMU's actual exception log recorded
@@ -180,8 +180,14 @@ Every non-destination GPR, SP and CPSR remains checked, and rd=18's result is
 taken from this same first endpoint.
 
 Each of at most four FIQ entries must have a complete, ordered
-pre/policy/common return. Entry and all three gate frames must match byte
-for byte, including the zero marker. The actual TPIDR bit 48 alone selects
+pre/policy/common return. The bound C interrupt prologue clears saved FAR
+for an EL0 entry. Its exact caller, conditional and store bytes are checked,
+including both direct call targets. The first gate frame must equal the
+original entry's 296 raw bytes with only offsets 280 through 287 set to zero.
+All other 288 bytes must remain identical; the three gate frames then match
+all 296 bytes, including the zero marker. The proof preserves the original
+entry FAR and records the bound zeroing instruction and final zero value.
+The actual TPIDR bit 48 alone selects
 that return's expected x18. Every other GPR, SP and CPSR must remain equal
 through the next real endpoint, and the final post packet must equal the
 last chain output. An endpoint PC can only be the SVC return address or the
@@ -193,10 +199,33 @@ cross-frame/thread mixing, duplicate timing or an excessive chain rejects.
 All installed observation points, including the EL0 post and rejecting
 guards, preserve an already obtained single-step stop before continuing.
 
-The two focused suites above contain 27 unittest methods. Their subtests are
+The two focused suites above contain 28 unittest methods. Their subtests are
 targeted packet variants, not additional guest runs or runtime coverage.
 
 The derived negative runner retains its ten ordinary/PACGA faults. If the
 new actual run has a FIQ chain, it also derives faults from that real chain
 and reports their number. If no interposed EL0 FIQ occurs, the proof reports
 zero runtime FIQ returns; fixture coverage is not promoted to guest coverage.
+
+## Preserved FIQ FAR mismatch
+
+boot005 used source 2580bbd and reached 26 completed PACGA cases. Its first
+interposed EL0 FIQ was recorded at the bound handler entry. The following
+gate had the same PCB, kernel thread, all GPRs, SP, PC, CPSR, ESR and marker,
+but FAR changed from 0x16fdb1e60 to zero. The old full-frame predicate rejected
+that transition; policy, common and post observations were not completed.
+
+The actual linked sleh source explicitly sanitizes FAR in its user-mode
+interrupt prologue. Version 4 binds that exact production path and admits
+only this fixed zeroing transformation. It does not ignore FAR, rewrite the
+original entry bytes, or qualify boot005 retroactively.
+
+The raw-only regression for that preserved entry and rejected first gate is:
+
+```sh
+python -B scripts/route_a_pacga_el0/negative.py --far-regression \
+  --preflight FAILED_PREFLIGHT --run FAILED_RUN --output NEW_REGRESSION_JSON
+```
+
+A passing regression identifies the source-defined transformation only. It
+does not invent the missing policy/common/post evidence or pass the old run.

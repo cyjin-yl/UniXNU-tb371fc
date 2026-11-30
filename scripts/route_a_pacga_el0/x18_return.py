@@ -43,7 +43,8 @@ def bind_gate(image):
              "exception_return_unint_tpidr_x3_restore_x18",
              "el0_synchronous_vector_64_long", "_fleh_fiq",
              "el0_irq_vector_64_long", "el0_serror_vector_64_long",
-             "el0_fiq_vector_64_long", "fleh_dispatch64")
+             "el0_fiq_vector_64_long", "fleh_dispatch64",
+             "_sleh_fiq", "_sleh_interrupt_handler_prologue")
     for index in range(count):
         string, kind, section, _, value = struct.unpack_from(
             "<IBBHQ", image, so + index * 16)
@@ -94,7 +95,36 @@ def bind_gate(image):
         require(hashlib.sha256(image[location:location + length]).hexdigest() == digest,
                 "unsupported FIQ completed-spill " + label)
         dispatch_binding[label] = dict(symbol=name, base=hex(address), bytes=length, sha256=digest)
+    far_binding = {}
+    far_ranges = (
+        ("handler_call", names[3], 60, "3c741fc086c116b6a39a05dfa46a9b9454cef03bd244ef12834f1ca345439d0e", names[8]),
+        ("fiq_call", names[8], 72, "c00124dc5fcdb49151e4975ffa84c388300780ff0012b4df93bbfea51edf78bf", names[9]),
+        ("prologue", names[9], 108, "deb044dab2503e2536964dc7b8120834e8a275e3cad946b47abcff32783cb07a", None))
+    for label, name, length, digest, target in far_ranges:
+        address = found[name][0]
+        require(any(section["addr"] <= address and address + length <=
+                    section["addr"] + section["size"] for section in native.code),
+                "FIQ FAR " + label + " lacks executable ownership")
+        location = native.offset(address, length)
+        code = image[location:location + length]
+        require(hashlib.sha256(code).hexdigest() == digest,
+                "unsupported FIQ FAR sanitization " + label)
+        word, = struct.unpack_from("<I", code, length - 4)
+        if target is not None:
+            displacement = word & 0x3ffffff
+            if displacement & (1 << 25):
+                displacement -= 1 << 26
+            require(word >> 26 == 0b100101 and
+                    address + length - 4 + 4 * displacement == found[target][0],
+                    "FIQ FAR sanitization call target differs")
+        else:
+            require(word == 0xf9008e9f, "FIQ prologue does not clear saved FAR at offset 280")
+        far_binding[label] = dict(symbol=name, base=hex(address), bytes=length, sha256=digest)
+    far_binding["store_pc"] = hex(found[names[9]][0] + 104)
+    far_binding["saved_far_offset"] = 280
+    far_binding["required_after"] = "0x0"
     return dict(base=hex(base), code_hex=GATE_BYTES.hex(),
+                fiq_far_sanitizer=far_binding,
                 fiq_dispatch=dispatch_binding,
                 fiq_entry=dict(symbol="_fleh_fiq", base=hex(fiq), pc=hex(fiq + 4),
                                code_hex=FIQ_ENTRY_BYTES.hex(),
@@ -133,6 +163,14 @@ def state(item, memory):
             "final-return status projection differs from raw memory")
     require(cpsr & 31 == 0, "final-return frame is not EL0")
     return values, cpsr, marker, esr, raw
+
+
+def fiq_sanitized_state(raw):
+    """The bound interrupt prologue clears only the eight-byte EL0 FAR slot."""
+    require(len(raw) == 296 and struct.unpack_from("<II", raw) == (21, 72) and
+            struct.unpack_from("<I", raw, 272)[0] & 31 == 0,
+            "FIQ FAR sanitization requires the actual native EL0 saved-state ABI")
+    return raw[:280] + bytes(8) + raw[288:]
 
 
 def fiq_endpoint(event, gate, registers, memory, frame_address=None,
@@ -252,6 +290,7 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
     saved, _, marker, _, _ = frames[0]
     if prepared is not None:
         require(saved == prepared, "final-return frame differs from the C helper completion")
+    far_sanitization = None
     if kind in ("ordinary", "fiq"):
         require(marker == 0, "ordinary return inherited a PACGA handled marker")
         if kind == "ordinary":
@@ -267,8 +306,13 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
                                       address, kernel_thread)
             require(stop_thread(fiq_entry) == thread and
                     fiq_entry["host_time"] == before_time and
-                    memory(fiq_entry["state"]) == frames[0][4],
-                    "FIQ entry and final-return raw frames differ")
+                    fiq_sanitized_state(memory(fiq_entry["state"])) == frames[0][4],
+                    "FIQ entry differs from the exact FAR-zeroed final-return frame")
+            far_sanitization = dict(
+                entry_far=fiq_entry["state"]["saved"]["far"],
+                return_far=hex(saved["far"]),
+                store_pc=gate["fiq_far_sanitizer"]["store_pc"],
+                transformation="entry raw bytes with only offsets 280..287 set to zero")
             for index in range(31):
                 if index != 18:
                     require(actual[f"x{index}"] == entered[f"x{index}"],
@@ -295,9 +339,12 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
             "final assembly x18 does not match the observed return policy")
     require(actual["x18"] == expected,
             "actual EL0 x18 does not match the observed return policy")
-    return dict(kind=kind, frame_address=hex(address), stopped_thread=thread,
+    result = dict(kind=kind, frame_address=hex(address), stopped_thread=thread,
                 marker_before=hex(marker), marker_after=0,
                 tpidr_el0=None if tpidr is None else hex(tpidr),
                 preservation_flag=preserve, expected_x18=hex(expected),
                 actual_x18=hex(actual["x18"]),
                 phases=required, endpoint=endpoint_identity)
+    if far_sanitization is not None:
+        result["far_sanitization"] = far_sanitization
+    return result

@@ -394,7 +394,7 @@ def main():
     after = serial.split(b'ROUTE_A_PACGA_EL0_COMPLETED', 1)[1]
     heartbeat = b'ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x0000000000000001\r\r\n'
     require(heartbeat in after, 'PID 1 did not continue after PACGA checks')
-    result.update(schema='route-a-owned-pacga-el0-proof-v3', passed=True,
+    result.update(schema='route-a-owned-pacga-el0-proof-v4', passed=True,
                   preflight_sha256=options.preflight_sha256, observer_sha256=progress['observer_sha256'],
                   progress=file_pin(run / 'progress.json'), generic_report=file_pin(run / 'report.json'),
                   post_battery_heartbeats=after.count(heartbeat),

@@ -2422,9 +2422,9 @@
     },
     {
       "path": "scripts/route_a_pacga_el0/negative.py",
-      "sha256": "a06e49fc8809d8fa0da64d60110b14008e9aeb13a3a87a4320e6a4e3253f1208",
-      "bytes": 12490,
-      "component": "route-a-pacga-el0-return-observation-v3"
+      "sha256": "12d9cfc51f07f3caa513e07d24a0f4a8d51ab8774fd1c786604d7f0a8c555d03",
+      "bytes": 15536,
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "scripts/route_a_pacga_el0/observe.py",
@@ -2434,21 +2434,21 @@
     },
     {
       "path": "scripts/route_a_pacga_el0/verify.py",
-      "sha256": "2cee72d6e621ad703c23ceb0a3a1c09530c0d7c70febad39b86b496160324a75",
+      "sha256": "80d16f0f780d1a6525aaecc79c4734e601db517003782212e3bb67668e98a6ef",
       "bytes": 25665,
-      "component": "route-a-pacga-el0-return-observation-v3"
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "scripts/route_a_pacga_el0/watch.py",
-      "sha256": "c5852dc0f8804e8d464e4807a0ab2d9be4db2ed326e66b51695ddc17d42a5fa3",
-      "bytes": 11710,
-      "component": "route-a-pacga-el0-return-observation-v3"
+      "sha256": "d012b95f1c1e2415bd6b08bc6f5db49af9b4dccb855305cc6cff88a079bfefb3",
+      "bytes": 11933,
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "scripts/route_a_pacga_el0/x18_return.py",
-      "sha256": "d09334b4d2451f9e35e50b833a6dc831ecaf7163a0eec5a98c058268a87d4662",
-      "bytes": 16454,
-      "component": "route-a-pacga-el0-return-observation-v3"
+      "sha256": "2bbab2ca053adbbc9ccfb4d054c09334c8a88f76807e5ef5897b754cfb8bbfb3",
+      "bytes": 19090,
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "scripts/route_a_pacga_probe/probe.c",
@@ -3500,9 +3500,9 @@
     },
     {
       "path": "tests/test_route_a_fiq_return.py",
-      "sha256": "2ee6108c657e258d47f3fa6481313d5185cf52f88e105ab4e7bee2aa0235b68b",
-      "bytes": 9430,
-      "component": "route-a-pacga-el0-return-observation-v3"
+      "sha256": "cf888b8433439b52dddbeb671fb45e9a804275e798a482483497dfb5e26c4a27",
+      "bytes": 10380,
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",

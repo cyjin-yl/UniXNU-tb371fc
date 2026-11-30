@@ -64,8 +64,13 @@ class Watch:
             return False
         if p["frame_address"] is not None and regs["sp"] != p["frame_address"]:
             return False
-        if p.get("active_kind", p["kind"]) != "pacga":
-            return {key: int(value, 16) for key, value in saved.items()} == p["saved"]
+        active_kind = p.get("active_kind", p["kind"])
+        if active_kind != "pacga":
+            # The linked EL0 interrupt prologue sanitizes FAR, not user GPRs.
+            expected = dict(p["saved"])
+            if active_kind == "fiq":
+                expected["far"] = 0
+            return {key: int(value, 16) for key, value in saved.items()} == expected
         for index in range(31):
             key = "fp" if index == 29 else "lr" if index == 30 else f"x{index}"
             if index != p["destination"] and int(saved[key], 16) != p["before"][f"x{index}"]:
