@@ -1,0 +1,139 @@
+{
+  "schema": "route-a-android-el0-physical-v1",
+  "base_commit": "adc19a8742ca69e17d516fb1f95f41816c70117d",
+  "device_model": "Lenovo TB371FC",
+  "stock_kernel": "4.19.157-perf+",
+  "physical_device": true,
+  "binary": {
+    "sha256": "9aa7640d48117b4bded598822c5dc50fc8a70b4f540b607a9af93673881e4c79",
+    "bytes": 10176
+  },
+  "compiler_version": "aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0",
+  "source_files": {
+    "scripts/route_a_android_probe/probe.c": {
+      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
+      "bytes": 8041
+    },
+    "scripts/route_a_android_probe/entry.S": {
+      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
+      "bytes": 1174
+    },
+    "scripts/route_a_android_probe/build.py": {
+      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
+      "bytes": 3608
+    }
+  },
+  "production_inputs": {
+    "scripts/arm64_lowering/runtime/pacga_qarma5.h": {
+      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+      "bytes": 5982
+    },
+    "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": {
+      "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
+      "bytes": 642
+    },
+    "patches/route-a-pacga-svc-12377.patch": {
+      "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+      "bytes": 7054
+    }
+  },
+  "raw_record_hashes": {
+    "unixnu-android-el0-result.json": {
+      "sha256": "48ae37ea960753c81cb31e9a508cd2cccb3383c58ce3e1bdee284e31f51fff07",
+      "bytes": 804
+    },
+    "unixnu-android-el0-cpu-affinity-mask.json": {
+      "sha256": "3b54fcb044081fea3d80b8138a9e11665d91ec0754eb11bdb777113fc9392fd3",
+      "bytes": 1554
+    },
+    "unixnu-android-el0-cpu-affinity.json": {
+      "sha256": "b70767f650dc3014d73eb8f41c4f73d9a742af04881731a9714e8c126714a03e",
+      "bytes": 708
+    },
+    "cpu_features.stdout": {
+      "sha256": "54a93e6ef127ed33615ba8d7bd2869e70f978d1a1c75f6c9a05a44ff65eca1f9",
+      "bytes": 1804
+    }
+  },
+  "runs": [
+    {
+      "utc": "2026-11-30T02:39:32.142910+00:00",
+      "cpu": null,
+      "affinity_hex_mask": null,
+      "exit_code": 0,
+      "result": {
+        "schema": "route-a-android-el0-probe-v1",
+        "status": "pass",
+        "paper_qarma5": "0xc003b93999b33765",
+        "production_saved_state_cases": 32768,
+        "rejected_contexts": 10,
+        "linux_x18_syscalls": 512,
+        "x18_mismatches": 0,
+        "hwcap": "0x0000000000119fff",
+        "hwcap2": "0x0000000000000000",
+        "page_size": 4096,
+        "hwcap_pacg": false,
+        "root_required": false,
+        "xnu_exception_path": false,
+        "native_pacga_executed": false,
+        "production_random_bootstrap": false
+      }
+    },
+    {
+      "utc": "2026-11-30T02:41:17.176071+00:00",
+      "cpu": 0,
+      "affinity_hex_mask": "1",
+      "exit_code": 0,
+      "result": {
+        "schema": "route-a-android-el0-probe-v1",
+        "status": "pass",
+        "paper_qarma5": "0xc003b93999b33765",
+        "production_saved_state_cases": 32768,
+        "rejected_contexts": 10,
+        "linux_x18_syscalls": 512,
+        "x18_mismatches": 0,
+        "hwcap": "0x0000000000119fff",
+        "hwcap2": "0x0000000000000000",
+        "page_size": 4096,
+        "hwcap_pacg": false,
+        "root_required": false,
+        "xnu_exception_path": false,
+        "native_pacga_executed": false,
+        "production_random_bootstrap": false
+      }
+    },
+    {
+      "utc": "2026-11-30T02:41:17.292030+00:00",
+      "cpu": 4,
+      "affinity_hex_mask": "10",
+      "exit_code": 0,
+      "result": {
+        "schema": "route-a-android-el0-probe-v1",
+        "status": "pass",
+        "paper_qarma5": "0xc003b93999b33765",
+        "production_saved_state_cases": 32768,
+        "rejected_contexts": 10,
+        "linux_x18_syscalls": 512,
+        "x18_mismatches": 0,
+        "hwcap": "0x0000000000119fff",
+        "hwcap2": "0x0000000000000000",
+        "page_size": 4096,
+        "hwcap_pacg": false,
+        "root_required": false,
+        "xnu_exception_path": false,
+        "native_pacga_executed": false,
+        "production_random_bootstrap": false
+      }
+    }
+  ],
+  "nonpassing_setup_attempt": {
+    "argument": "taskset -c",
+    "reason": "unsupported by the tested Android taskset; replaced by explicit hexadecimal masks",
+    "counted_as_pass": false
+  },
+  "xnu_on_physical_device": false,
+  "xnu_exception_return_tested": false,
+  "apple_userspace_tested": false,
+  "production_boot_key_tested": false,
+  "native_pacga_executed": false
+}

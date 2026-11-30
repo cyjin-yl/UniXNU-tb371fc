@@ -2311,6 +2311,24 @@
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 2318,
       "sha256": "8ae4c7d6427a451747d73358675de64b69ff4953cd0896fa1da23d595aefdbc8"
+    },
+    {
+      "path": "scripts/route_a_android_probe/probe.c",
+      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
+      "bytes": 8041,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/entry.S",
+      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
+      "bytes": 1174,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/build.py",
+      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
+      "bytes": 3608,
+      "component": "route-a-android-el0-public-fixture"
     }
   ]
 }
