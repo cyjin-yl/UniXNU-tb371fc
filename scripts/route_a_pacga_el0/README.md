@@ -18,7 +18,11 @@ therefore binds three instruction locations in the exact linked 60-byte gate:
 
 All observations must have the same frame, kernel thread, stopped CPU thread,
 user PC/SP/ESR and invocation indices. The 296 frame bytes must match apart
-from the consumed marker. IRQ and FIQ must be masked at these assembly points.
+from the consumed marker. The frozen EL0 entry puts the PCB in SP_EL0 and
+executes MSR SPSel,#0. Its exact linked 44-byte prefix is checked both in the
+input image and in a live read at each pre-consumption stop. The return gate
+must therefore be in EL1t/SP0 (mode 4); EL1h, EL0 and EL2 are rejected. IRQ and
+FIQ must be masked at these assembly points.
 Ordinary returns require their entry and helper frames to have no PACGA marker.
 PACGA returns require the exact successful marker, the byte-bound EL0 branch,
 a completed pre/common observation and matching final user GPRs. Unknown
@@ -102,3 +106,25 @@ expects rejection and does not qualify that older run.
 The proof records the observed ordinary preservation-flag distribution.
 A source-level or fixture test for flag=1 is not a runtime observation of that
 branch when the actual owned process only exercises flag=0.
+
+## Preserved observer mode failure
+
+The first policy-observer run used an incorrect EL1h (mode 5) predicate.
+It failed closed on the first ordinary return even though all three gate
+addresses were observed. The raw saved frames matched the pending syscall;
+all three actual kernel CPSRs selected EL1t (mode 4). No completed receipt
+was emitted and that run remains rejected.
+
+The corrected observer and verifier require exactly the source-bound mode 4.
+For an offline matcher regression against the original three unmatched raw
+snapshots, use:
+
+```sh
+python -B scripts/route_a_pacga_el0/negative.py \
+  --preflight FAILED_PREFLIGHT --run FAILED_RUN --output NEW_REGRESSION_JSON \
+  --matcher-regression
+```
+
+This reads and validates the old raw packets and tests the corrected matcher.
+It never fabricates the missing completed receipt, changes the original run
+or qualifies that run as a passing runtime proof. A fresh run is required.

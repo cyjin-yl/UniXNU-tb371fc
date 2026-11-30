@@ -1,7 +1,7 @@
 """Temporary read-only return-gate watches for one owned invocation."""
 from __future__ import annotations
 
-from .x18_return import require
+from .x18_return import ENTRY_SP0_BYTES, RETURN_GATE_MODE, require
 
 
 class Watch:
@@ -41,7 +41,7 @@ class Watch:
         if (item.get("flavor"), item.get("count")) != (21, 72):
             return False
         saved = item["saved"]
-        if not (item.get("saved_el0") and regs["cpsr"] & 31 == 5 and
+        if not (item.get("saved_el0") and regs["cpsr"] & 31 == RETURN_GATE_MODE and
                 regs["sp"] == regs["x21"] == int(item["address"], 16) and
                 int(saved["pc"], 16) == p["expected_pc"] and
                 int(saved["sp"], 16) == p["expected_sp"] and
@@ -86,6 +86,9 @@ class Watch:
                 event["gate_code"] = self.bounded(
                     self.remote, int(self.gate["base"], 16), 60,
                     "exact linked final x18 policy instructions")
+                event["entry_sp0_code"] = self.bounded(
+                    self.remote, int(self.gate["entry_sp0"]["base"], 16),
+                    len(ENTRY_SP0_BYTES), "exact linked EL0 SP0 entry instructions")
             receipt["snapshots"].append(event)
         else:
             require(len(self.foreign) < 32, "too many foreign final-return stops")

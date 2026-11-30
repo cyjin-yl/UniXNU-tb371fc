@@ -11,6 +11,7 @@ from route_a_pacga_el0 import x18_return as policy
 from route_a_pacga_el0.verify import registers, memory
 
 BASE = 0xfffffff00aee6994
+ENTRY = 0xfffffff00aee6390
 FRAME = 0xfffffff010000000
 THREAD = 0xfffffff020000000
 USER_SP = 0x16f001000
@@ -57,7 +58,9 @@ def fixture(kind="ordinary", preserve=False):
     saved = {f"x{i}": 0x100 + i for i in range(31)}
     saved.update(x18=0x1818, sp=USER_SP, pc=USER_PC, cpsr=0x60000000)
     esr = 0x56000080 if kind == "ordinary" else 0x56008000
-    gate = dict(base=hex(BASE), phases={k: hex(BASE + v) for k, v in policy.PHASE_OFFSETS.items()})
+    gate = dict(base=hex(BASE), kernel_mode=policy.RETURN_GATE_MODE,
+                entry_sp0=dict(base=hex(ENTRY)),
+                phases={k: hex(BASE + v) for k, v in policy.PHASE_OFFSETS.items()})
     phases = ["pre", "policy", "common"] if kind == "ordinary" else ["pre", "common"]
     expected = saved["x18"] if kind == "pacga" or preserve else 0
     anchor = dict(entry_event=0, helper_return_event=2, el0_event=3)
@@ -67,7 +70,7 @@ def fixture(kind="ordinary", preserve=False):
                    unconsumed_watches=[], snapshots=[])
     for index, phase in enumerate(phases):
         values = dict(saved)
-        values.update(sp=FRAME, x21=FRAME, x3=THREAD, cpsr=0x3c5,
+        values.update(sp=FRAME, x21=FRAME, x3=THREAD, cpsr=0x3c4,
                       pc=int(gate["phases"][phase], 16),
                       x1=(1 << policy.PRESERVE_BIT) if preserve else 0,
                       x18=expected if phase == "common" else 0)
@@ -77,6 +80,7 @@ def fixture(kind="ordinary", preserve=False):
                                       phase == "pre" else 0, esr))
         if phase == "pre":
             event["gate_code"] = memory_item(BASE, policy.GATE_BYTES)
+            event["entry_sp0_code"] = memory_item(ENTRY, policy.ENTRY_SP0_BYTES)
         receipt["snapshots"].append(event)
     values = dict(saved)
     values["x18"] = expected
@@ -192,9 +196,25 @@ class ReturnPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reserved marker"):
             policy.verify(receipt, **options)
 
+    def test_kernel_mode_is_exactly_el1t_sp0(self):
+        for mode in (0, 5, 8, 9):
+            with self.subTest(mode=mode):
+                receipt, options = fixture()
+                change_register(receipt["snapshots"][0], "cpsr", 0x3c0 | mode)
+                with self.assertRaisesRegex(ValueError, "bound EL1t/SP0"):
+                    policy.verify(receipt, **options)
+
+    def test_actual_sp0_entry_must_match(self):
+        receipt, options = fixture()
+        changed = bytearray(policy.ENTRY_SP0_BYTES)
+        changed[32] ^= 1
+        receipt["snapshots"][0]["entry_sp0_code"] = memory_item(ENTRY, changed)
+        with self.assertRaisesRegex(ValueError, "bound SP0 selection"):
+            policy.verify(receipt, **options)
+
     def test_unmasked_interrupts_rejects(self):
         receipt, options = fixture()
-        change_register(receipt["snapshots"][0], "cpsr", 5)
+        change_register(receipt["snapshots"][0], "cpsr", policy.RETURN_GATE_MODE)
         with self.assertRaisesRegex(ValueError, "bound EL1"):
             policy.verify(receipt, **options)
 

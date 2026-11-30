@@ -14,7 +14,9 @@ import struct
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from route_a_pacga_el0 import verify as verifier
-from route_a_pacga_el0.x18_return import bind_gate, RETURN_TAG, PRESERVE_BIT
+from route_a_pacga_el0.x18_return import (
+    bind_gate, state, RETURN_GATE_MODE, RETURN_TAG, PRESERVE_BIT)
+from route_a_pacga_el0.watch import Watch
 
 
 def sha(data):
@@ -53,7 +55,10 @@ def main():
     parser.add_argument("--preflight", type=Path, required=True)
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--legacy-missing-gate", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--legacy-missing-gate", action="store_true")
+    mode.add_argument("--matcher-regression", action="store_true",
+                      help="test original unmatched mode-4 snapshots without qualifying the run")
     args = parser.parse_args()
     preflight = json.loads(args.preflight.read_text())
     def load(role):
@@ -75,7 +80,37 @@ def main():
                guest_replayed=False, original_receipts_modified=False,
                synthetic_mutations_are_not_runtime_branch_coverage=True,
                cases=[])
-    if args.legacy_missing_gate:
+    if args.matcher_regression:
+        verifier.require(progress["status"] == "partial" and progress["error"] ==
+                         "ValueError('EL0 arrived before the final-return gate completed')",
+                         "matcher regression input is not the preserved mode failure")
+        pending = progress["x18_gate_pending"]
+        foreign = progress["foreign_x18_gate_stops"]
+        verifier.require(pending["kind"] == "ordinary" and
+                         pending["receipt"]["snapshots"] == [] and
+                         [row["phase"] for row in foreign] == ["pre", "policy", "common"],
+                         "matcher regression lacks the three original unmatched phases")
+        watch = Watch.__new__(Watch)
+        watch.pending = copy.deepcopy(pending)
+        for row in foreign:
+            regs = verifier.registers(row)
+            state(row["state"], verifier.memory)
+            verifier.require(regs["pc"] == int(gate["phases"][row["phase"]], 16) and
+                             regs["cpsr"] & 31 == RETURN_GATE_MODE,
+                             "matcher regression raw PC or mode differs")
+            verifier.require(watch.matches(row["state"], regs),
+                             "strict SP0 matcher still rejects the original raw state")
+            out["cases"].append(dict(phase=row["phase"], pc=hex(regs["pc"]),
+                                     cpsr=hex(regs["cpsr"]), mode=regs["cpsr"] & 31,
+                                     strict_sp0_match=True))
+        out.update(schema="route-a-x18-matcher-regression-v1",
+                   matcher_regression_passed=True, runtime_proof_passed=False,
+                   preserved_run_status=progress["status"],
+                   preserved_run_error=progress["error"],
+                   previous_matcher_required_mode=5,
+                   matched_mode=RETURN_GATE_MODE,
+                   matcher_source_sha256=sha(Path(Watch.matches.__code__.co_filename).read_bytes()))
+    elif args.legacy_missing_gate:
         try:
             verifier.check_pacga(progress, build, code, gate)
         except ValueError as error:
@@ -159,7 +194,8 @@ def main():
             else:
                 raise ValueError("semantic fault was accepted: " + name)
     verifier.require(path.read_bytes() == original, "original trace changed")
-    out["negative_test_suite_passed"] = True
+    if not args.matcher_regression:
+        out["negative_test_suite_passed"] = True
     with args.output.open("x") as stream:
         stream.write(json.dumps(out, indent=2) + "\n")
     print(json.dumps(out, indent=2))

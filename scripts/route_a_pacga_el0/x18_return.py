@@ -13,6 +13,12 @@ import struct
 GATE_BYTES = bytes.fromhex(
     "bf020091e11741b9ff1701b9e26888522208aa723f00026b81000054"
     "e11341b93f10007280000054120080d241d03bd5410080b6f24f40f9e0030091")
+# EL0_64_VECTOR writes its PCB to SP_EL0, then explicitly selects SP0.
+# This frozen entry and return path therefore run in EL1t, not EL1h.
+ENTRY_SP0_BYTES = bytes.fromhex(
+    "e007bfa980d038d501400491200040f9014138d5018000f9004118d5"
+    "e007c1a8bf4000d5e08700a9e28f01a9")
+RETURN_GATE_MODE = 4
 RETURN_TAG = 0x50414347
 PRESERVE_BIT = 48
 PHASE_OFFSETS = {"pre": 4, "policy": 48, "common": 56}
@@ -31,7 +37,8 @@ def bind_gate(image):
     so, count, strings, size = struct.unpack_from("<4I", image, command[0] + 8)
     found = {}
     names = ("exception_return_unint_tpidr_x3",
-             "exception_return_unint_tpidr_x3_restore_x18")
+             "exception_return_unint_tpidr_x3_restore_x18",
+             "el0_synchronous_vector_64_long")
     for index in range(count):
         string, kind, section, _, value = struct.unpack_from(
             "<IBBHQ", image, so + index * 16)
@@ -51,7 +58,17 @@ def bind_gate(image):
     offset = native.offset(base, len(GATE_BYTES))
     require(image[offset:offset + len(GATE_BYTES)] == GATE_BYTES,
             "unsupported final x18 gate machine code")
+    entry = found[names[2]][0]
+    require(any(section["addr"] <= entry and
+                entry + len(ENTRY_SP0_BYTES) <= section["addr"] + section["size"]
+                for section in native.code), "EL0 SP0 entry lacks executable ownership")
+    entry_offset = native.offset(entry, len(ENTRY_SP0_BYTES))
+    require(image[entry_offset:entry_offset + len(ENTRY_SP0_BYTES)] == ENTRY_SP0_BYTES,
+            "unsupported EL0 SP0 entry machine code")
     return dict(base=hex(base), code_hex=GATE_BYTES.hex(),
+                kernel_mode=RETURN_GATE_MODE,
+                entry_sp0=dict(base=hex(entry), code_hex=ENTRY_SP0_BYTES.hex(),
+                               sha256=hashlib.sha256(ENTRY_SP0_BYTES).hexdigest()),
                 sha256=hashlib.sha256(GATE_BYTES).hexdigest(),
                 preserve_bit=PRESERVE_BIT, return_tag=hex(RETURN_TAG),
                 phases={name: hex(base + offset)
@@ -94,6 +111,8 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
     consumption; it must not use an ordinary-policy observation.
     """
     require(kind in ("ordinary", "pacga"), "unknown final-return classification")
+    require(gate.get("kernel_mode") == RETURN_GATE_MODE,
+            "final-return contract is not bound to EL1t/SP0")
     require(isinstance(receipt, dict) and receipt.get("kind") == kind,
             "missing or mismatched final-return receipt")
     require(receipt.get("anchor") == anchor, "final-return invocation indices differ")
@@ -125,8 +144,8 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
         require(stop_thread(event) == thread, "final-return stopped thread changed")
         regs = registers(event)
         require(regs["pc"] == int(gate["phases"][phase], 16) and
-                regs["cpsr"] & 31 == 5 and regs["cpsr"] & 0xc0 == 0xc0,
-                "final-return observation is not at the bound EL1 instruction")
+                regs["cpsr"] & 31 == RETURN_GATE_MODE and regs["cpsr"] & 0xc0 == 0xc0,
+                "final-return observation is not at the bound EL1t/SP0 instruction")
         frame, cpsr, marker, esr, raw = state(event["state"], memory)
         frame_address = int(event["state"]["address"], 16)
         if address is None:
@@ -148,6 +167,10 @@ def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
     require(int(first["gate_code"]["address"], 16) == int(gate["base"], 16) and
             memory(first["gate_code"]) == GATE_BYTES,
             "actual final-return gate differs from the bound native code")
+    require(int(first["entry_sp0_code"]["address"], 16) ==
+            int(gate["entry_sp0"]["base"], 16) and
+            memory(first["entry_sp0_code"]) == ENTRY_SP0_BYTES,
+            "actual EL0 entry differs from the bound SP0 selection")
     saved, _, marker, _, _ = frames[0]
     if prepared is not None:
         require(saved == prepared, "final-return frame differs from the C helper completion")
