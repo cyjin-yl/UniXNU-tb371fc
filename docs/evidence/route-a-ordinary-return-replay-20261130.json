@@ -1,0 +1,112 @@
+{
+  "schema": "route-a-ordinary-return-replay-v1",
+  "tested_source_commit": "4506c82621945321c4e44561a3f45c868de1bff0",
+  "base_commit": "88cd551ff96e773827ff70a9a3e41c7aa769456a",
+  "proof_sha256": "df83f84a974ead983eb6712a6449f31bf4f5cb5e8a8ff9843ddbc7ed54a51218",
+  "proof_bytes": 25355,
+  "preflight_sha256": "e62b6c6585a892dde3cd4fa33e7ad8011f01cad2b1186ddfcd821470691578ee",
+  "helper_import": {
+    "schema": "route-a-frozen-helper-import-v1",
+    "module": "route_a_ordinary_return",
+    "role": "source:scripts/route_a_ordinary_return.py",
+    "sha256": "c59f3039809f77b38f82427c449f65c45351216dd13bb09a6aca767333411de1",
+    "bytes": 3249,
+    "role_matches": true,
+    "sealer_sha256": "cfd3914351f9e3563f72495e42dd52ac03c1d01524ea1dc52d7efd44147b3de4",
+    "preflight_sha256": "e62b6c6585a892dde3cd4fa33e7ad8011f01cad2b1186ddfcd821470691578ee"
+  },
+  "source_files": {
+    "kernel": {
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a",
+      "bytes": 95043584
+    },
+    "native": {
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec",
+      "bytes": 22923064
+    },
+    "owned_init": {
+      "sha256": "3c502b9af364479025ccbe8fbc9ef8cc0000d6016c61e67dd3aef2a6c1633909",
+      "bytes": 33161
+    },
+    "observer": {
+      "sha256": "d8e57bb31b869ea93879f4e879ce87def0fc67bc454808a413666ba9ca86b3b3",
+      "bytes": 49471
+    },
+    "root_image": {
+      "sha256": "ccbee315477c674f6fe29820b1087490f3197712d5e76c6f26dc4a2bb9e41eb5",
+      "bytes": 67108864
+    },
+    "qemu": {
+      "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+      "bytes": 69383936
+    },
+    "adapter": {
+      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+      "bytes": 21149
+    },
+    "sealer": {
+      "sha256": "cfd3914351f9e3563f72495e42dd52ac03c1d01524ea1dc52d7efd44147b3de4",
+      "bytes": 23625
+    },
+    "source:scripts/route_a_ordinary_return.py": {
+      "sha256": "c59f3039809f77b38f82427c449f65c45351216dd13bb09a6aca767333411de1",
+      "bytes": 3249
+    }
+  },
+  "qemu": {
+    "machine": "tb371fc",
+    "clock_mode": "instruction-4ns",
+    "timeout_seconds": 300.0,
+    "elapsed_seconds": 289.872676,
+    "exit_code": 0,
+    "reaped": true,
+    "stop_reason": "debugger-snapshot-incomplete"
+  },
+  "job": {
+    "status": "sealed",
+    "adapter_returncode": 1,
+    "seal_returncode": 0,
+    "guard_stop_reason": null,
+    "remaining_group_members_after_reap": [],
+    "peak_group_pss_bytes": 1295327232
+  },
+  "ordinary_returns": 12,
+  "nonzero_saved_x18": [
+    {
+      "entry_event": 183,
+      "helper_event": 184,
+      "helper_return_event": 185,
+      "el0_event": 186,
+      "syscall": 20,
+      "result": 1,
+      "final_ordinary_state": {
+        "compared_registers": 33,
+        "x18_policy": "clear",
+        "saved_x18": "0x1818",
+        "actual_x18": "0x0",
+        "saved_state_modified": false
+      }
+    },
+    {
+      "entry_event": 194,
+      "helper_event": 195,
+      "helper_return_event": 196,
+      "el0_event": 197,
+      "syscall": 4,
+      "result": 36,
+      "final_ordinary_state": {
+        "compared_registers": 33,
+        "x18_policy": "clear",
+        "saved_x18": "0x1100000000000112",
+        "actual_x18": "0x0",
+        "saved_state_modified": false
+      }
+    }
+  ],
+  "pacga_cases": 54,
+  "post_battery_heartbeats": 25,
+  "original_failure_preserved": true,
+  "generic_report_status": "failed",
+  "full_original_apple_userspace": false,
+  "physical_xnu_boot": false
+}
