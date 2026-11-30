@@ -1,0 +1,294 @@
+{
+  "archive_sha256": "c8effbd9b841203d3d7795ee153f01478f89258d717e0d77c8b393db276fa8a1",
+  "archive_bytes": 22144,
+  "files": {
+    "qualification01/result.json": {
+      "sha256": "2b57fe22767a277356aaf1620e09736774f3f519a01293b750f42448e1eb0800",
+      "bytes": 4763
+    },
+    "qualification01/llvm-mc-19-version.stdout": {
+      "sha256": "642f5d879dbcc476e7f599982e38f2fd74df0a4d65d466e71b06b3d1569c3599",
+      "bytes": 1612
+    },
+    "qualification01/llvm-mc-19-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification01/aarch64-linux-gnu-as-version.stdout": {
+      "sha256": "85854703a3c7ebbc5fec903af3993d721f0bd87ed4e7d8cc50f2721631fd90f8",
+      "bytes": 328
+    },
+    "qualification01/aarch64-linux-gnu-as-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification01/aarch64-linux-gnu-objcopy-version.stdout": {
+      "sha256": "3df2cf516e08305a4006632067f9b836cd285f7636af259661a73e6618e0ea44",
+      "bytes": 288
+    },
+    "qualification01/aarch64-linux-gnu-objcopy-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/result.json": {
+      "sha256": "1e323faeb98cd62bf377edaac1e2e53b03538157b956c88ba7c6f7459fd64b4a",
+      "bytes": 9810
+    },
+    "qualification02/llvm-mc-19-version.stdout": {
+      "sha256": "642f5d879dbcc476e7f599982e38f2fd74df0a4d65d466e71b06b3d1569c3599",
+      "bytes": 1612
+    },
+    "qualification02/llvm-mc-19-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/aarch64-linux-gnu-as-version.stdout": {
+      "sha256": "85854703a3c7ebbc5fec903af3993d721f0bd87ed4e7d8cc50f2721631fd90f8",
+      "bytes": 328
+    },
+    "qualification02/aarch64-linux-gnu-as-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/aarch64-linux-gnu-objcopy-version.stdout": {
+      "sha256": "3df2cf516e08305a4006632067f9b836cd285f7636af259661a73e6618e0ea44",
+      "bytes": 288
+    },
+    "qualification02/aarch64-linux-gnu-objcopy-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/llvm-assemble.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/llvm-assemble.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/gnu-assemble.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/gnu-assemble.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/llvm-text.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/llvm-text.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/gnu-text.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/gnu-text.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/suite-1.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/suite-1.stderr": {
+      "sha256": "9df67dcd3f0b462f8651b933361f36b06875584ecfeac7a849713c34df8bf4d0",
+      "bytes": 5363
+    },
+    "qualification02/suite-2.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification02/suite-2.stderr": {
+      "sha256": "facb9ca4f594b70bbc29a656397c373f9e986b5dc655fa2144726610e8d6968f",
+      "bytes": 5488
+    },
+    "qualification02/vectors.S": {
+      "sha256": "e0b54189e55503280232bca628f71ffc850020171ed56ab60f9ee92c683a8bb6",
+      "bytes": 340
+    },
+    "qualification02/llvm.bin": {
+      "sha256": "f237527982baed9ba58fb67dcf82b40a24fef539aa998f179d2e1ecce72c37b5",
+      "bytes": 72
+    },
+    "qualification02/gnu.bin": {
+      "sha256": "f237527982baed9ba58fb67dcf82b40a24fef539aa998f179d2e1ecce72c37b5",
+      "bytes": 72
+    },
+    "qualification03/result.json": {
+      "sha256": "7eb4ad8bc06849812027106a59d145e84c72bc84a0f4e4cd590dfa6d4551ae3b",
+      "bytes": 15026
+    },
+    "qualification03/llvm-mc-19-version.stdout": {
+      "sha256": "642f5d879dbcc476e7f599982e38f2fd74df0a4d65d466e71b06b3d1569c3599",
+      "bytes": 1612
+    },
+    "qualification03/llvm-mc-19-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/aarch64-linux-gnu-as-version.stdout": {
+      "sha256": "85854703a3c7ebbc5fec903af3993d721f0bd87ed4e7d8cc50f2721631fd90f8",
+      "bytes": 328
+    },
+    "qualification03/aarch64-linux-gnu-as-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/aarch64-linux-gnu-objcopy-version.stdout": {
+      "sha256": "3df2cf516e08305a4006632067f9b836cd285f7636af259661a73e6618e0ea44",
+      "bytes": 288
+    },
+    "qualification03/aarch64-linux-gnu-objcopy-version.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/llvm-assemble.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/llvm-assemble.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/gnu-assemble.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/gnu-assemble.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/llvm-text.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/llvm-text.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/gnu-text.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/gnu-text.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-1.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-1.stderr": {
+      "sha256": "a657032233f4857a27826e0d103872ea887b7a7198baacbf34d51b53b018c8b6",
+      "bytes": 5363
+    },
+    "qualification03/suite-2.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-2.stderr": {
+      "sha256": "13a9c71e44741ee6cba955b78517d190ee497a916d3eb49add77c18f033f1df1",
+      "bytes": 4816
+    },
+    "qualification03/suite-3.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-3.stderr": {
+      "sha256": "474981d9cc9934bd720d1fffed8e53648c84252751e5b9e4ff763dca0227f94b",
+      "bytes": 2599
+    },
+    "qualification03/suite-4.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-4.stderr": {
+      "sha256": "3b1fc5d888f3d257468354a301111664ce1c4fd6108fc70287e15dedb623fb55",
+      "bytes": 4471
+    },
+    "qualification03/suite-5.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-5.stderr": {
+      "sha256": "24171fc3986355bd0173697a00e9fc75519a443d8013dea23aeb987f5526506f",
+      "bytes": 4162
+    },
+    "qualification03/suite-6.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-6.stderr": {
+      "sha256": "7a81123f28c840a89abae3e58e10fa0f5725320b4371f6c37387a58ab974cb55",
+      "bytes": 4533
+    },
+    "qualification03/suite-7.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "qualification03/suite-7.stderr": {
+      "sha256": "15c60c815f78e82b83d8dfe0dc647385a08b701611ae77334ba2feb17a6d8665",
+      "bytes": 1064
+    },
+    "qualification03/vectors.S": {
+      "sha256": "e0b54189e55503280232bca628f71ffc850020171ed56ab60f9ee92c683a8bb6",
+      "bytes": 340
+    },
+    "qualification03/llvm.bin": {
+      "sha256": "f237527982baed9ba58fb67dcf82b40a24fef539aa998f179d2e1ecce72c37b5",
+      "bytes": 72
+    },
+    "qualification03/gnu.bin": {
+      "sha256": "f237527982baed9ba58fb67dcf82b40a24fef539aa998f179d2e1ecce72c37b5",
+      "bytes": 72
+    },
+    "environment-setup01/result.json": {
+      "sha256": "11ab0b8f09d29c5c9653f60f0e65d7eeef749aaa140297d20d6edbfa62269bd8",
+      "bytes": 3163
+    },
+    "environment-setup01/preflight.json": {
+      "sha256": "039bca4c27fdd9f06469bccb858904188d85ff78e50ead8739b86119e3ec6ce1",
+      "bytes": 868
+    },
+    "environment-setup01/pypi-capstone-5.0.6.json": {
+      "sha256": "42a297d11957fe6867ae7db4af953c9c7aff06f37ed694ca5c0b5bf1f6af9639",
+      "bytes": 14225
+    },
+    "environment-setup01/create-venv.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "environment-setup01/create-venv.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "environment-setup01/install-capstone.stdout": {
+      "sha256": "1fc8abc6b7f47d4ff19690e47475fdf8199ecef1b31fd8733c2f937d6e358d4f",
+      "bytes": 217
+    },
+    "environment-setup01/install-capstone.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "environment-setup01/verify-capstone.stdout": {
+      "sha256": "a60743326295ef591cbc0811e25c00a33fc2668c302058074159684a43bc9945",
+      "bytes": 344
+    },
+    "environment-setup01/verify-capstone.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "stage-v1.json": {
+      "sha256": "e61acfe4ba068526d87a3175ee2c7f5c3a591338468e49f23ac6a089769584ff",
+      "bytes": 2782
+    },
+    "stage-v2.json": {
+      "sha256": "ec01150871289c12529be8b652db1d0a322abab2ca3b156f14dc1b20f1037faf",
+      "bytes": 2590
+    }
+  }
+}

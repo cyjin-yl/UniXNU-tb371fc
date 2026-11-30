@@ -137,6 +137,44 @@ GNU as. Its checks include aliases, width truncation, flags, unknown inputs,
 reserved forms and branches to synthetic hazards. They do not read original
 Apple instruction fragments or establish runtime non-TPRO coverage.
 
+The ordinary scalar multiply family is also decoded from instruction words:
+MADD/MSUB and MUL/MNEG cover W and X operands; SMADDL/SMSUBL and UMADDL/UMSUBL
+use signed or unsigned low W inputs and a full X accumulator, including their
+multiply/negate aliases. Results wrap to the destination width, and W writes
+zero the upper half of X. SMULH/UMULH select the upper half of the signed or
+unsigned 128-bit product. Every register-31 operand is ZR, never SP; sources
+are read before an aliased destination is written, and NZCV is unchanged.
+
+Only the canonical high-multiply form with Ra=31 is modeled. Other Ra values
+are conservatively unsupported: an implementation comment that hardware may
+ignore this field is not treated as proof of portable architectural behavior.
+Reserved opcode/width combinations and the separate FEAT_CPA pointer-multiply
+family also remain unsupported. Unknown inputs, including symbolic pointers,
+produce an unknown destination without inventing pointer bits or retaining a
+stale value. Unknown multiplication by zero is deliberately conservative.
+
+The encoding and arithmetic references are Arm's
+[data-processing (three-source) table](https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register),
+the fixed LLVM
+[multiply formats](https://github.com/llvm/llvm-project/blob/cd708029e0b2869e80abe31ddb175f7c35361f90/llvm/lib/Target/AArch64/AArch64InstrFormats.td),
+and QEMU's fixed
+[canonical encodings](https://github.com/qemu/qemu/blob/7c949c53e936aa3a658d84ab53bae5cadaa5d59c/target/arm/tcg/a64.decode)
+and [integer operations](https://github.com/qemu/qemu/blob/7c949c53e936aa3a658d84ab53bae5cadaa5d59c/target/arm/tcg/translate-a64.c).
+No upstream code is copied into the implementation.
+
+`tests/test_route_a_nontpro_multiply.py` runs with Python's standard library. It
+checks authored words, synthetic state, an independent 16-bit-limb arithmetic
+oracle, and the real Analyzer with explicit instruction records. It does not
+exercise byte disassembly. `tests/test_route_a_nontpro_multiply_decode.py`
+separately requires real Capstone and uses Program's byte-bound decoder; a
+missing dependency fails rather than skipping or substituting a decoder.
+Capstone is imported when decoding or producing an input report, while the
+word/state helpers remain usable without it. Existing byte-extent, input-pin,
+unsupported-instruction and report-version checks remain in force. Both suites
+use only authored ordinary instructions and do not execute a guest. Assembler
+cross-checks and actual test counts, if run, belong to a source-bound receipt;
+these definitions alone do not qualify any original binary or runtime path.
+
 `conditional_local_exclusion` means the 16 hazards in these function frames
 are excluded under the listed premises. It leaves all-entry coverage, nested
 callee closure, post-call object invariants, cache handoff and runtime execution

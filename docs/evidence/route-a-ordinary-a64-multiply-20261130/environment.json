@@ -1,0 +1,82 @@
+{
+  "schema": "private-capstone-506-environment-v1",
+  "passed": true,
+  "started_epoch": 1796013939.0908368,
+  "commands": [
+    {
+      "name": "create-venv",
+      "argv": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "venv",
+        "/work/nontpro-multiply-9811-20261130/venv506"
+      ],
+      "started_epoch": 1796013941.4405391,
+      "pid": 18599,
+      "nice": 10,
+      "returncode": 0,
+      "reaped": true,
+      "finished_epoch": 1796013966.4490223,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "install-capstone",
+      "argv": [
+        "/work/nontpro-multiply-9811-20261130/venv506/bin/python",
+        "-B",
+        "-m",
+        "pip",
+        "install",
+        "--no-index",
+        "--no-deps",
+        "--only-binary=:all:",
+        "--disable-pip-version-check",
+        "/work/nontpro-multiply-9811-20261130/environment-setup01/capstone-5.0.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+      ],
+      "started_epoch": 1796013966.449177,
+      "pid": 18604,
+      "nice": 10,
+      "returncode": 0,
+      "reaped": true,
+      "finished_epoch": 1796013967.791421,
+      "stdout_sha256": "1fc8abc6b7f47d4ff19690e47475fdf8199ecef1b31fd8733c2f937d6e358d4f",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "verify-capstone",
+      "argv": [
+        "/work/nontpro-multiply-9811-20261130/venv506/bin/python",
+        "-B",
+        "-c",
+        "import capstone,json,sys;print(json.dumps(dict(version=capstone.__version__,file=capstone.__file__,executable=sys.executable,prefix=sys.prefix,base_prefix=sys.base_prefix,python=sys.version)))"
+      ],
+      "started_epoch": 1796013967.791474,
+      "pid": 18607,
+      "nice": 10,
+      "returncode": 0,
+      "reaped": true,
+      "finished_epoch": 1796013969.261827,
+      "stdout_sha256": "a60743326295ef591cbc0811e25c00a33fc2668c302058074159684a43bc9945",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "system_environment_modified": false,
+  "wheel": {
+    "filename": "capstone-5.0.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "bytes": 1481605,
+    "sha256": "0358855773100bb91ae6681fabce7299df83156945ba943f6211061a592c54a6",
+    "url": "https://files.pythonhosted.org/packages/78/7f/ec0687bbe8f6b128f1d41d90ec7cedfd1aaaa4ecb1ae8d334acc7dad8013/capstone-5.0.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "release_json_sha256": "42a297d11957fe6867ae7db4af953c9c7aff06f37ed694ca5c0b5bf1f6af9639"
+  },
+  "environment": {
+    "version": "5.0.6",
+    "file": "/work/nontpro-multiply-9811-20261130/venv506/lib/python3.13/site-packages/capstone/__init__.py",
+    "executable": "/work/nontpro-multiply-9811-20261130/venv506/bin/python",
+    "prefix": "/work/nontpro-multiply-9811-20261130/venv506",
+    "base_prefix": "/usr",
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]"
+  },
+  "finished_epoch": 1796013969.2620308
+}
