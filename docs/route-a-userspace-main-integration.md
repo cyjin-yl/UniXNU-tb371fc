@@ -20,4 +20,23 @@ The new combined test checks the native 896 MiB profile and a large owner-manife
 
 The tested source remains unchanged when the already merged physical Android EL0 probe is added. The source manifest reconciles the two parent inventories and updates only the explicitly merged or adapted source identities. Original upstream hashes and unrelated evidence are retained.
 
-This integration does not replay the XNU guest or create a new original-Apple-userspace milestone. Earlier UFS/APFS/owned-init runtime results retain their original input and source bindings; a run using the combined adapter needs its own report.
+The source-integration record above predates the guest replay below. Earlier UFS/APFS/owned-init runtime results retain their original input and source bindings.
+
+## Independent bounded replay on 2026-11-30
+
+A new run of adapter commit `3a18cf9` used the frozen kernel and 64 MiB owned PACGA root, with native devices, the 896 MiB profile and the 4 ns instruction clock. The merged branch commit `2983875` has the same source tree. This replay did not rebuild the kernel. [The separate runtime record](evidence/route-a-integrated-userspace-runtime-20261130.json) binds the new inputs, invocation, raw trace and lifecycle.
+
+The guest reached the original APFS mount path and the owned PID 1. Its 54 PACGA transition predicate passed, including the ordinary getpid control, five-second select control and the one-shot x18 behavior. The serial stream contained the completed-case marker and 28 subsequent PID 1 heartbeats. QEMU ran for 290.778 seconds within the 300-second guest budget, exited with code 0 and was reaped; no owned process remained.
+
+**The complete frozen sealer rejected this run.** Its generic syscall-chain check requires every final EL0 register to equal the C return helper's saved frame. Ten of the twelve observed ordinary returns satisfy that predicate. Two differ only in x18:
+
+| Actual EL0 event | Syscall | Helper-frame x18 | Final EL0 x18 |
+| --- | --- | --- | --- |
+| 186 | getpid (20) | `0x1818` | `0` |
+| 197 | write (4) | `0x1100000000000112` | `0` |
+
+The linked locore object's source and patch identity establish the final exception-return policy: ordinary returns clear x18 unless the platform preservation flag allows it, while a successfully handled PACGA consumes a one-shot marker and restores x18 for that return. The C helper frame precedes this final assembly policy. The same frozen sealer rejected the earlier PACGA run at this identical comparison; this is not new evidence of a regression from the adapter merge.
+
+The PACGA-specific check already expects x18 to clear on its ordinary getpid control. Its successful result does not make the contradictory full-frame check pass. The next validation change needs explicit observation of the final-return preservation flag and marker context. No production return policy or sealer was changed in this replay, and neither rejected receipt was relabeled.
+
+The general adapter result also remains `failed / debugger-snapshot-incomplete`, with `os_boot_verified=false`. These bounded owned-user-program observations do not qualify the original Apple launchd/dyld/shared-cache domain or physical XNU boot.
