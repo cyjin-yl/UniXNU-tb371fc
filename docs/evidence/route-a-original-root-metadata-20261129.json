@@ -1,0 +1,644 @@
+{
+  "schema": "route-a-original-root-metadata-qualification-v1",
+  "status": "compiled-reader-and-complete-original-os-archive-qualified",
+  "date": "2026-11-29",
+  "source_manifest": "scripts/route_a_rootfs/sources.json",
+  "source_hashes": {
+    "NOTICE.md": "7d4942f7e47f024ed4913b01471199fcb50fb0fbc058d33dd20da267e0ce3e96",
+    "README.md": "e42c5f1eabe08714487da207e7abb7c35a4e001c70aaddc3dc22b0dcc96d1caf",
+    "archive.go": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
+    "archive_test.go": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
+    "build.py": "9a85fa2677b219f15084efbee08de369bcd0d411c53f0329d096ee937e64668c",
+    "fetch_member.py": "fe23958558971dac11fbce9a52fc2ba93840b5767995e2edf396834f11ff0beb",
+    "go.mod.in": "8f659f836363ff54652383b3ebec80b616d6d2d5bb70bae0f8a7b0e5d25769df",
+    "goapfs/reader_metadata.go": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
+    "goapfs/reader_metadata_test.go": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
+    "main.go": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
+    "patches/apfs-tar-root-metadata.patch": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950",
+    "patches/go-apfs-directory-formats.patch": "a5194100ee8d9bcf5c782779fe90b674ae9e27b43b43d1a0e668ecfbb7abff5f",
+    "patches/go-apfs-zlib-resource.patch": "73f6fd7d1dd476982b2864badb60c0d0fffe61b25680a0ae4c752aee38c16d5d",
+    "source.go": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
+    "sources.json": "963ccfd06e2c8b0580415f95a9f359a16cf8718eba196fd9926de2882d0b28dd",
+    "test_fetch_member.py": "ef030204708d333c229081aefc7b6f08cf6ddb82bb4e21195e731a64fdaff4d0"
+  },
+  "read_only_source_contract": {
+    "original_media_modified": false,
+    "host_mount_performed": false,
+    "original_raw_apfs_retained": true,
+    "logical_bytes_and_original_metadata_separated": true,
+    "compression_metadata_reapplied_to_logical_bytes": false,
+    "symlinks_followed_into_host": false
+  },
+  "base_reader_build": {
+    "receipt": "rootfs-qualified-source008/rootfs-tool001/build008/report.json",
+    "bytes": 4522,
+    "sha256": "b1fd7ba181c6cc07322506ff6a2fded2a68903f67d998d684dc2a7c608d9ee4f",
+    "status": "passed",
+    "binary": {
+      "bytes": 26545736,
+      "sha256": "65916e74758493f81041f02e11b75e9a6d3f3bf373a601233dd416738e37cd63"
+    },
+    "commands": [
+      {
+        "label": "reader-tests",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "test",
+          "-mod=mod",
+          "-p=1",
+          "-run",
+          "TestReader|TestRouteAMetadata",
+          "-v",
+          "."
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/go-apfs",
+        "returncode": 0,
+        "seconds": 6.49274483602494
+      },
+      {
+        "label": "archive-tests",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "test",
+          "-mod=mod",
+          "-p=1",
+          "-v",
+          "."
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/tool",
+        "returncode": 0,
+        "seconds": 28.74956766399555
+      },
+      {
+        "label": "build",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "build",
+          "-mod=mod",
+          "-p=1",
+          "-o",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/build008/route-a-rootfs",
+          "."
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/tool",
+        "returncode": 0,
+        "seconds": 6.686328471987508
+      }
+    ],
+    "inputs_unchanged": true,
+    "module_network_policy": "existing local ZIPs first; missing module metadata fetched over HTTPS and checked against original pinned go.sum; no new checksum accepted"
+  },
+  "zlib_resource_increment": {
+    "receipt": "rootfs-public-validation003/receipts/rootfs-zlib-build002.json",
+    "bytes": 22108,
+    "sha256": "acd883e5a18b78821020b1ecce92a8f1211c4232c0abebcceda63f7d7b6c1d1d",
+    "status": "compiled-and-tested",
+    "binary": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+      "sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+      "bytes": 26546168
+    },
+    "commands": [
+      {
+        "label": "disable-telemetry",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "telemetry",
+          "off"
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool",
+        "returncode": 0,
+        "seconds": 0.31842734199017286,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "zlib-resource-tests",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "test",
+          "-mod=readonly",
+          "-p=1",
+          "-run",
+          "^TestRouteAZlibResource",
+          "-v",
+          "."
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs",
+        "returncode": 0,
+        "seconds": 15.92474804498488,
+        "stdout_sha256": "ac7bc7b15bc1922c7ea3f4c664c3b3ee2404fc6bf9f9fcb3bb813de0f896feef",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "build",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go/bin/go",
+          "build",
+          "-mod=readonly",
+          "-p=1",
+          "-o",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+          "."
+        ],
+        "cwd": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool",
+        "returncode": 0,
+        "seconds": 64.29093212401494,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ],
+    "production_changes": {
+      "route_a_zlib.go": {
+        "before": "7d54400e51a949864197e783345d882fd30f59cac30cb67fc1363ca3c84780c8",
+        "after": "217721f95477b068ed062ba4a3f43c31c0372c080ce41076bb95d878b177fe0b"
+      },
+      "route_a_zlib_test.go": {
+        "before": "9f3fe40fc04e15012fed71b7b490ea7caaef07c163c71028f233cd2c4147275a",
+        "after": "21796821ed31039862704f9649aefa803b5536e5cebf0b4825a2b76751a7b853"
+      }
+    },
+    "inputs_unchanged": true,
+    "go_environment": {
+      "GOROOT": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/toolchain005/go",
+      "GOMAXPROCS": "1",
+      "GOMEMLIMIT": "1536MiB",
+      "GOCACHE": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/go-cache",
+      "GOMODCACHE": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/gomodcache005",
+      "GOTMPDIR": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/go-temp",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOTOOLCHAIN": "local",
+      "GOENV": "off",
+      "XDG_CONFIG_HOME": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/go-config",
+      "GODEBUG": "goindex=0"
+    },
+    "prior_attempt": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-zlib-build001/report.json",
+    "logical_size_bound_bytes": 68719476736,
+    "chunk_bytes": 65536,
+    "maximum_cached_chunks": 128,
+    "maximum_table_entries": 1048576,
+    "large_original_resource": {
+      "path": "System/Library/Frameworks/MetalPerformancePrimitives.framework/Resources/libTensorOps.rtlib",
+      "bytes": 87465752,
+      "sha256": "4f576c09ce04637c5457c50e63bbe335156474b344f88293e7d62b10f2cc9a32",
+      "mode": "0o644",
+      "uid": 0,
+      "gid": 0
+    },
+    "large_resource_receipt": {
+      "receipt": "rootfs-public-validation003/receipts/large-resource-regression.json",
+      "bytes": 2123,
+      "sha256": "0001a386266ee8403b5b98b4c1b9347e81f15b56656e740854ea94bafffcf926"
+    }
+  },
+  "portable_builder_validation": {
+    "receipt": "rootfs-public-validation003/receipts/rootfs-public-stage003.json",
+    "bytes": 8332,
+    "sha256": "8d703a769fb138738f178143e4974c302cb40d117965abce936c85c3fc615b57",
+    "status": "staged-production-source-equal",
+    "new_compilation_performed_by_stage": false,
+    "source_equivalence": {
+      "schema": "route-a-rootfs-public-production-source-equivalence-v1",
+      "status": "passed",
+      "compiled_binary": {
+        "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/route-a-rootfs",
+        "sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+        "bytes": 26546168
+      },
+      "files": [
+        {
+          "name": "main.go",
+          "sha256": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool/main.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/tool/main.go"
+        },
+        {
+          "name": "source.go",
+          "sha256": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool/source.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/tool/source.go"
+        },
+        {
+          "name": "archive.go",
+          "sha256": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool/archive.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/tool/archive.go"
+        },
+        {
+          "name": "archive_test.go",
+          "sha256": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/tool/archive_test.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/tool/archive_test.go"
+        },
+        {
+          "name": "goapfs/reader_metadata.go",
+          "sha256": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/reader_metadata.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/reader_metadata.go"
+        },
+        {
+          "name": "goapfs/reader_metadata_test.go",
+          "sha256": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/reader_metadata_test.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/reader_metadata_test.go"
+        },
+        {
+          "name": "goapfs/reader.go",
+          "sha256": "7c3ca68f8fc593d5ce9eafc4f04d82199954ca15f2b947c7c35b4b88f3f954d8",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/reader.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/reader.go"
+        },
+        {
+          "name": "goapfs/reader_test.go",
+          "sha256": "837ea4d4d55e51d5996f9dfb2ed3fc3aa867e508bd5ad385a83f79d2a0cb219a",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/reader_test.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/reader_test.go"
+        },
+        {
+          "name": "goapfs/route_a_zlib.go",
+          "sha256": "217721f95477b068ed062ba4a3f43c31c0372c080ce41076bb95d878b177fe0b",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/route_a_zlib.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/route_a_zlib.go"
+        },
+        {
+          "name": "goapfs/route_a_zlib_test.go",
+          "sha256": "21796821ed31039862704f9649aefa803b5536e5cebf0b4825a2b76751a7b853",
+          "actual_compile_source": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-zlib-build002/apfs/route_a_zlib_test.go",
+          "portable_stage_source": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/rootfs-public-stage003/go-apfs-19d39e62ed62f3fefd6c00811c9358eadab30dfc/route_a_zlib_test.go"
+        }
+      ],
+      "modules": [
+        {
+          "name": "go.mod",
+          "normalized_sha256": "b997ab964127951f0c8294b4d14019251cf0c94a1e1d1a59b90ae23c72cbe917"
+        },
+        {
+          "name": "go.sum",
+          "normalized_sha256": "c7f102825762ab4460ebff07e61a91907e68f3149921fd63f0d7c525f6d9789f"
+        }
+      ],
+      "stage_only_was_not_a_build": true,
+      "guest_executed": false
+    },
+    "source_equivalence_receipt": {
+      "receipt": "rootfs-public-validation003/receipts/production-source-equivalence.json",
+      "bytes": 5265,
+      "sha256": "62173e5d217f7f3c6683286248c5b89459d842341c1862ec1d79e364f980742c"
+    },
+    "python_tests": {
+      "receipt": "rootfs-public-validation003/report.json",
+      "bytes": 1785,
+      "sha256": "d212893b46ee8aa408e844e192466c46ac480e45d3d2883bbad7969a3a5d2b7c",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "/workspace/scratch/11e00c69a808/xnu-userspace-next-11e00/edits/scripts/route_a_rootfs",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "tests": 9
+    },
+    "repository_discovery_test": {
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "xnu-userspace-next-11e00/edits/tests",
+        "-p",
+        "test_route_a_rootfs.py",
+        "-v"
+      ],
+      "returncode": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "55a42d15456d9d2ecba461ba9f4ab68c5366a5ea5bdf19cbcfe5e131c0122a6d",
+      "new_go_build": false,
+      "guest_executed": false,
+      "receipt_sha256": "fe2dc27c6df85c026e75e725933238ea2dcdf4f47ac3734664a9b95c57c61575",
+      "tests": 9
+    }
+  },
+  "actual_metadata_roundtrip": {
+    "receipt": "rootfs-qualified-source008/rootfs-roundtrip003/report.json",
+    "bytes": 12145,
+    "sha256": "df37f9de612c9ff9b03bfd005eb78a37c8cd3e4aeea3f178ec4f3fc769e65ac2",
+    "status": "passed",
+    "inputs": {
+      "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/build008/route-a-rootfs": "65916e74758493f81041f02e11b75e9a6d3f3bf373a601233dd416738e37cd63",
+      "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool": "8120053747effdd41891212514a02cddf99ba61dce5edf55da5382ce51814e19",
+      "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-writer002/apfs-tool": "b3b061f8c9a70813d69386abb10f4177872e82f9ec0010bb5ccc5b9ace51fcad",
+      "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-fixture001/source.raw": "06d94b3ff290fc05f3f6baa2c63951f1924e645d47e616a367cf8843faa695bd"
+    },
+    "commands": [
+      {
+        "label": "create-old",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/old.raw",
+          "create",
+          "64m",
+          "-n",
+          "Roundtrip",
+          "-e",
+          "-r",
+          "none",
+          "-O",
+          "0:0",
+          "-m",
+          "0755"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.5701953259995207
+      },
+      {
+        "label": "untar-old",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/old.raw",
+          "untar",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip002/exports/original/root.tar",
+          "/"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.003976228996179998
+      },
+      {
+        "label": "verify-old",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/old.raw",
+          "verify"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.007905326026957482
+      },
+      {
+        "label": "export-old",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/build008/route-a-rootfs",
+          "--local",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/old.raw",
+          "--mode",
+          "archive",
+          "--output",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/exports/old",
+          "--max-output-bytes",
+          "16777216",
+          "--max-read-bytes",
+          "134217728"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.2679772049887106
+      },
+      {
+        "label": "create-fixed",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/fixed.raw",
+          "create",
+          "64m",
+          "-n",
+          "Roundtrip",
+          "-e",
+          "-r",
+          "none",
+          "-O",
+          "0:0",
+          "-m",
+          "0755"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.0037354049854911864
+      },
+      {
+        "label": "untar-fixed",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-writer002/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/fixed.raw",
+          "untar",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip002/exports/original/root.tar",
+          "/"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.008491058018989861
+      },
+      {
+        "label": "verify-fixed",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/apfs-tool-review001/source/NSSpiral-libdmg-apfs-66c4eda/build/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/fixed.raw",
+          "verify"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.0017140439595095813
+      },
+      {
+        "label": "export-fixed",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-tool001/build008/route-a-rootfs",
+          "--local",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/fixed.raw",
+          "--mode",
+          "archive",
+          "--output",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/exports/fixed",
+          "--max-output-bytes",
+          "16777216",
+          "--max-read-bytes",
+          "134217728"
+        ],
+        "returncode": 0,
+        "expected": 0,
+        "seconds": 0.06535151100251824
+      },
+      {
+        "label": "reject-invalid-root",
+        "argv": [
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-writer002/apfs-tool",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/images/fixed.raw",
+          "untar",
+          "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/rootfs-roundtrip003/invalid-root.tar",
+          "/"
+        ],
+        "returncode": 1,
+        "expected": 1,
+        "seconds": 0.00819645100273192
+      }
+    ],
+    "old_root_only_differences": [
+      {
+        "path": ".",
+        "field": "RawMode",
+        "expected": 17384,
+        "actual": 16877
+      },
+      {
+        "path": ".",
+        "field": "UID",
+        "expected": 501,
+        "actual": 0
+      },
+      {
+        "path": ".",
+        "field": "GID",
+        "expected": 20,
+        "actual": 0
+      },
+      {
+        "path": ".",
+        "field": "CreateTime",
+        "expected": 1795951673112541000,
+        "actual": 1795952315445727000
+      },
+      {
+        "path": ".",
+        "field": "ModTime",
+        "expected": 1795951673155922000,
+        "actual": 1795952315450843000
+      },
+      {
+        "path": ".",
+        "field": "AccessTime",
+        "expected": 1795951673112541000,
+        "actual": 1795952315445727000
+      }
+    ],
+    "fixed_differences": [],
+    "compared_paths": [
+      ".",
+      "empty",
+      "hardlink",
+      "link",
+      "regular"
+    ],
+    "inputs_unchanged": true,
+    "scope": "Numeric mode/UID/GID, available restorable timestamps, BSD flags, binary xattrs, logical bytes, symlink target and hardlink equivalence. Original inode change time and representation remain in the metadata archive; they are not claimed restored."
+  },
+  "original_startup_subset": {
+    "receipt": "rootfs-qualified-source008/rootfs-original-subset001/report.json",
+    "bytes": 3974,
+    "sha256": "12c0a638044e329daa4310288c5a30fac7fdfb278c0bae9a8a74413ee44aed72",
+    "status": "original-startup-bytes-and-metadata-qualified",
+    "files": [
+      {
+        "path": "sbin/launchd",
+        "bytes": 639376,
+        "sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+        "mode": "0o755",
+        "uid": 0,
+        "gid": 0,
+        "pax_keys": [
+          "LIBARCHIVE.creationtime",
+          "SCHILY.fflags",
+          "atime",
+          "ctime"
+        ]
+      },
+      {
+        "path": "usr/lib/dyld",
+        "bytes": 1447088,
+        "sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+        "mode": "0o755",
+        "uid": 0,
+        "gid": 0,
+        "pax_keys": [
+          "LIBARCHIVE.creationtime",
+          "SCHILY.fflags",
+          "atime",
+          "ctime"
+        ]
+      }
+    ],
+    "complete_root": false,
+    "guest_executed": false
+  },
+  "original_os_full_archive": {
+    "receipt": "rootfs-public-validation003/receipts/full-os-report.json",
+    "bytes": 10608,
+    "sha256": "8b5328bba9a409502eebcd37026439d163e1c647dbbf713531df4e31960495c0",
+    "status": "complete-original-tree-archived",
+    "tool_sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+    "raw_path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/os-digest-investigation001/raw/root.apfs",
+    "raw_generation": [
+      44,
+      175078648,
+      9613344768,
+      1795955771061396714,
+      1795956192968579424
+    ],
+    "raw_sha256": "8a12cdad43f8f0d33dadcf01a800a560222baf40c05f71374c460ba57ba3a739",
+    "raw_sha384": "c7fe55f97d327c22f0912a044d76eae97f70feb56c9b9d6643f311b6a22e0efd95c24ecbc5905fd3fca0fe91e41fc460",
+    "fresh_full_raw_digest_performed": false,
+    "digest_receipt_reused_with_exact_generation": {
+      "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/os-original-archive001/report.json",
+      "sha256": "b4eadc05c3cdd0be3010cb36ea681c188b66fc0341024c80d22faf97482bf5a3"
+    },
+    "summary": {
+      "Entries": 474078,
+      "UniqueInodes": 449261,
+      "Directories": 227181,
+      "RegularFiles": 220361,
+      "Symlinks": 1719,
+      "Hardlinks": 24817,
+      "SpecialFiles": 0,
+      "LogicalBytes": 14260766902,
+      "OriginalXattrBytes": 4597870082,
+      "CompleteTree": true
+    },
+    "artifacts": [
+      {
+        "Name": "root.tar",
+        "Bytes": 15052923392,
+        "SHA256": "f7cbad268355878104f361192acc0803822c25e7f0792fb1b3af9c5b267221b6"
+      },
+      {
+        "Name": "metadata.tar",
+        "Bytes": 5504935936,
+        "SHA256": "4ab00931b7f86f8d0be7825defef43533012a2053156ba89fc36776f20404cc8"
+      },
+      {
+        "Name": "entries.jsonl",
+        "Bytes": 150709729,
+        "SHA256": "50317512d82a5d13f3bf5ac2e5331aedb24bb9cd36a624e8eb7d743b17b7499f"
+      }
+    ],
+    "source_requested_bytes": 13423944175,
+    "seconds": 1367.8375441859826,
+    "maximum_rss_kib": 435496,
+    "raw_generation_after": [
+      44,
+      175078648,
+      9613344768,
+      1795955771061396714,
+      1795956192968579424
+    ]
+  },
+  "retained_failures_and_limits": [
+    "The first complete-media attempt compared the BuildManifest digest with AEA ciphertext and failed. The explicit AEA-plaintext mode verifies the complete authenticated plaintext without relabelling that failure.",
+    "os-original-archive001 stopped at a real 87,465,752-byte zlib resource because the earlier reader bounded a whole decoded allocation to 64 MiB. That incomplete archive remains separate; the lazy chunk reader qualified the exact file and then completed the full OS traversal.",
+    "rootfs-zlib-build001 stopped in the optional Go module index cache on the mounted workspace. Its receipt remains separate. The subsequent build used GODEBUG=goindex=0 while preserving pinned source and checksum checks.",
+    "The portable source stage was not another Go build. Its ten production source files and module inputs were compared with the actual compiled source; only owned module replacement paths were normalized.",
+    "The public fetch helper currently supports stored ZIP members and an explicit member or AEA-plaintext digest domain. It rejects unsupported ZIP compression and ambiguous digest scope.",
+    "A complete OS volume is not the separate SystemOS/AppOS Cryptex volumes or a complete installed boot root. Those media and mount paths require separate qualification."
+  ],
+  "guest_executed": false,
+  "apple_root_authentication_verified": false,
+  "global_volume_seal_verified": false,
+  "converted_full_shared_cache_verified": false,
+  "complete_apple_userspace_boot_verified": false
+}

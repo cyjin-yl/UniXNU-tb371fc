@@ -1,0 +1,24 @@
+{
+  "schema": "route-a-iostorage-abi-boundary-tests-v1",
+  "source_sha256": "d3290adf9f936038ca2d87ae0e183c26bc87382e65f152eb09d85725b2fdcb6e",
+  "tests_each_mode": 12,
+  "guest_executed": false,
+  "compiler_executed": false,
+  "original_kernelcache_read": false,
+  "modes": {
+    "normal": {
+      "chunk_id": "219a24",
+      "wall_time_seconds": 0.000079296,
+      "exit_code": 0,
+      "original_token_count": 483,
+      "output": "test_changed_metadata_cannot_create_a_new_approval (test_route_a_iostorage_abi.BoundaryTests.test_changed_metadata_cannot_create_a_new_approval) ... ok\ntest_exclusive_output_does_not_replace_an_existing_result (test_route_a_iostorage_abi.BoundaryTests.test_exclusive_output_does_not_replace_an_existing_result) ... ok\ntest_existing_directory_file_and_dangling_output_are_rejected (test_route_a_iostorage_abi.BoundaryTests.test_existing_directory_file_and_dangling_output_are_rejected) ... ok\ntest_explicit_fresh_scratch_is_only_planned (test_route_a_iostorage_abi.BoundaryTests.test_explicit_fresh_scratch_is_only_planned) ... ok\ntest_fifo_and_directory_are_rejected_without_blocking (test_route_a_iostorage_abi.BoundaryTests.test_fifo_and_directory_are_rejected_without_blocking) ... ok\ntest_git_worktree_file_protects_entire_checkout (test_route_a_iostorage_abi.BoundaryTests.test_git_worktree_file_protects_entire_checkout) ... ok\ntest_hash_and_size_failures_leave_scratch_empty (test_route_a_iostorage_abi.BoundaryTests.test_hash_and_size_failures_leave_scratch_empty) ... ok\ntest_input_and_entire_source_package_are_protected (test_route_a_iostorage_abi.BoundaryTests.test_input_and_entire_source_package_are_protected) ... ok\ntest_missing_or_dangling_parent_is_not_created (test_route_a_iostorage_abi.BoundaryTests.test_missing_or_dangling_parent_is_not_created) ... ok\ntest_projection_is_metadata_only_and_not_a_binding_approval (test_route_a_iostorage_abi.BoundaryTests.test_projection_is_metadata_only_and_not_a_binding_approval) ... ok\ntest_regular_read_is_pinned_and_does_not_write (test_route_a_iostorage_abi.BoundaryTests.test_regular_read_is_pinned_and_does_not_write) ... ok\ntest_resolved_symlink_cannot_enter_input_tree (test_route_a_iostorage_abi.BoundaryTests.test_resolved_symlink_cannot_enter_input_tree) ... ok\n\n----------------------------------------------------------------------\nRan 12 tests in 0.011s\n\nOK\n"
+    },
+    "optimized": {
+      "chunk_id": "9ea787",
+      "wall_time_seconds": 0.174877505,
+      "exit_code": 0,
+      "original_token_count": 483,
+      "output": "test_changed_metadata_cannot_create_a_new_approval (test_route_a_iostorage_abi.BoundaryTests.test_changed_metadata_cannot_create_a_new_approval) ... ok\ntest_exclusive_output_does_not_replace_an_existing_result (test_route_a_iostorage_abi.BoundaryTests.test_exclusive_output_does_not_replace_an_existing_result) ... ok\ntest_existing_directory_file_and_dangling_output_are_rejected (test_route_a_iostorage_abi.BoundaryTests.test_existing_directory_file_and_dangling_output_are_rejected) ... ok\ntest_explicit_fresh_scratch_is_only_planned (test_route_a_iostorage_abi.BoundaryTests.test_explicit_fresh_scratch_is_only_planned) ... ok\ntest_fifo_and_directory_are_rejected_without_blocking (test_route_a_iostorage_abi.BoundaryTests.test_fifo_and_directory_are_rejected_without_blocking) ... ok\ntest_git_worktree_file_protects_entire_checkout (test_route_a_iostorage_abi.BoundaryTests.test_git_worktree_file_protects_entire_checkout) ... ok\ntest_hash_and_size_failures_leave_scratch_empty (test_route_a_iostorage_abi.BoundaryTests.test_hash_and_size_failures_leave_scratch_empty) ... ok\ntest_input_and_entire_source_package_are_protected (test_route_a_iostorage_abi.BoundaryTests.test_input_and_entire_source_package_are_protected) ... ok\ntest_missing_or_dangling_parent_is_not_created (test_route_a_iostorage_abi.BoundaryTests.test_missing_or_dangling_parent_is_not_created) ... ok\ntest_projection_is_metadata_only_and_not_a_binding_approval (test_route_a_iostorage_abi.BoundaryTests.test_projection_is_metadata_only_and_not_a_binding_approval) ... ok\ntest_regular_read_is_pinned_and_does_not_write (test_route_a_iostorage_abi.BoundaryTests.test_regular_read_is_pinned_and_does_not_write) ... ok\ntest_resolved_symlink_cannot_enter_input_tree (test_route_a_iostorage_abi.BoundaryTests.test_resolved_symlink_cannot_enter_input_tree) ... ok\n\n----------------------------------------------------------------------\nRan 12 tests in 0.014s\n\nOK\n"
+    }
+  }
+}

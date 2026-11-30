@@ -1,0 +1,265 @@
+{
+  "schema": "route-a-owned-large-root-writer03-v1",
+  "started": 1795963780.0952508,
+  "passed": true,
+  "guest_executed": false,
+  "signed": false,
+  "original_luns_read": false,
+  "original_luns_written": false,
+  "original_small_image_rehashed": false,
+  "full_apple_userspace": false,
+  "purpose": "24 GiB LUN and 192 MiB manifest allocation/hash runtime fixture",
+  "size_bytes": 25769803776,
+  "logical_blocks": 6291456,
+  "expected_manifest_bytes": 201327136,
+  "commands": [
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "create",
+        "25769803776",
+        "-n",
+        "RouteATestRoot",
+        "-e",
+        "-r",
+        "none",
+        "-O",
+        "0:0",
+        "-m",
+        "0755"
+      ],
+      "started": 1795963780.134639,
+      "stdout": "00.stdout",
+      "stderr": "00.stderr",
+      "returncode": 0,
+      "finished": 1795963780.252653
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "untar",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/payload.tar",
+        "/"
+      ],
+      "started": 1795963780.2629848,
+      "stdout": "01.stdout",
+      "stderr": "01.stderr",
+      "returncode": 0,
+      "finished": 1795963780.2790072
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "verify"
+      ],
+      "started": 1795963780.2794328,
+      "stdout": "02.stdout",
+      "stderr": "02.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3114216
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/readback01/writer-probe",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stats"
+      ],
+      "started": 1795963780.311684,
+      "stdout": "03.stdout",
+      "stderr": "03.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3158705
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stat",
+        "/"
+      ],
+      "started": 1795963780.3165767,
+      "stdout": "04.stdout",
+      "stderr": "04.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3201458
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stat",
+        "/sbin"
+      ],
+      "started": 1795963780.3203654,
+      "stdout": "05.stdout",
+      "stderr": "05.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3239148
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stat",
+        "/dev"
+      ],
+      "started": 1795963780.324156,
+      "stdout": "06.stdout",
+      "stderr": "06.stderr",
+      "returncode": 0,
+      "finished": 1795963780.327729
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stat",
+        "/tmp"
+      ],
+      "started": 1795963780.3279338,
+      "stdout": "07.stdout",
+      "stderr": "07.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3314264
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "stat",
+        "/sbin/launchd"
+      ],
+      "started": 1795963780.3316386,
+      "stdout": "08.stdout",
+      "stderr": "08.stderr",
+      "returncode": 0,
+      "finished": 1795963780.335156
+    },
+    {
+      "argv": [
+        "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool",
+        "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+        "cat",
+        "/sbin/launchd"
+      ],
+      "started": 1795963780.3353858,
+      "stdout": "09.stdout",
+      "stderr": "09.stderr",
+      "returncode": 0,
+      "finished": 1795963780.3389475
+    }
+  ],
+  "builder_pins": {
+    "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/apfs-tool": "ca87212597f6f3f69b103ec7786f6b9c8e7831645308cce63730bc750e1de9b3",
+    "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/writer03/libapfs.a": "5dbd7504ef36ed5c38baaf7eb52863c79a92235b344e242ba566f376d980f750",
+    "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/readback01/writer-probe": "50be3cf67bc1a821db47d96af231229baa11c63d0d31192ff537667b95dbd99b",
+    "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/minimal-root-writer03/report.json": "8cf2164bd9d705189b3e142f7bb57e659622dcb3b28003869efd8c4fe4485cfc",
+    "/work/continuation-20261127-triline-unixnu/apfs-writer-fix-ufs-11e/minimal-root-writer03/payload.tar": "4db34449899130d2123cba08db56018e651b5566ab33ab758e226b69d7fa3fc4"
+  },
+  "members": [
+    {
+      "name": "dev",
+      "type": "5",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "sbin",
+      "type": "5",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "tmp",
+      "type": "5",
+      "mode": "0o1777",
+      "uid": 0,
+      "gid": 0,
+      "size": 0,
+      "mtime": 0,
+      "linkname": ""
+    },
+    {
+      "name": "sbin/launchd",
+      "type": "0",
+      "mode": "0o755",
+      "uid": 0,
+      "gid": 0,
+      "size": 33161,
+      "mtime": 0,
+      "linkname": ""
+    }
+  ],
+  "source_init_sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b",
+  "source_root_prior_sha256": "28b0b5ee2b5e841645bedfad9ffe440aa10b1d0b60b641dd1d46a5f3de9e3a74",
+  "builder_script_sha256": "9ac01c91a3f7939b459f1402c48ecfb843d84c19e3f498fadf4d3fc117cd2f9b",
+  "container": {
+    "block_size": 4096,
+    "block_count": 6291456,
+    "uuid": "84fc4b4756a84903a7712694c7851b46"
+  },
+  "volume": {
+    "block_size": 4096,
+    "paddr": 25304,
+    "xid": 3,
+    "fs_alloc_count": 14,
+    "allocated": 9,
+    "freed": 0,
+    "doc_xid": 3,
+    "doc_flags": 0,
+    "doc_tree": 0,
+    "prev_doc_tree": 0,
+    "fs_nodes": 1,
+    "extref_nodes": 1,
+    "omap_nodes": 1,
+    "snapmeta_nodes": 1,
+    "volume_uuid": "f41b6a4a1970413797dd20a5ec0d9fa7"
+  },
+  "root_semantics": {
+    "/": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/sbin": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/dev": [
+      "Type: d  Mode: 040755  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/tmp": [
+      "Type: d  Mode: 041777  Uid: 0  Gid: 0",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ],
+    "/sbin/launchd": [
+      "Type: -  Mode: 100755  Uid: 0  Gid: 0",
+      "Links: 1  Size: 33161",
+      "Flags: - (0x0)  Internal flags: 0x8000  Protection class: 0"
+    ]
+  },
+  "payload_roundtrip_exact": true,
+  "stage": "completed",
+  "logical_bytes_hashed": 25769803776,
+  "image": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+    "size": 25769803776,
+    "sha256": "19a78c9da67c2eb207ee2ce75b2879a1957f5b3a4fb33a8ea63746ee02b0f3eb",
+    "allocated_bytes": 29184,
+    "stat_blocks_512": 57,
+    "sparsity_is_filesystem_report": true
+  },
+  "protected_input_identity_unchanged": true,
+  "finished": 1795963803.5764794
+}

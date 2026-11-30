@@ -41,10 +41,11 @@ DEBUGGER_SYMBOL = "_DebuggerTrapWithState"
 STRING_LIMIT, STACK_LIMIT, VA_LIST_LIMIT, READ_CHUNK = 512, 256, 256, 64
 CORE_NAMES = tuple(f"x{i}" for i in range(31)) + ("sp", "pc", "cpsr")
 CPUS = platforms.VIRT_CPUS
-CLOCK_MODES = ("host-virtual", "instruction-1ns")
+CLOCK_MODES = ("host-virtual", "instruction-1ns", "instruction-4ns")
 # Keep idle time host-paced: sleep=off can warp an idle CPU to a far-future
 # ARM timer expiry and wedge QEMU 10.0.13 when resuming a GDB breakpoint.
 INSTRUCTION_CLOCK = "shift=0,align=off,sleep=on"
+INSTRUCTION_CLOCK_4NS = "shift=2,align=off,sleep=on"
 QUALIFICATION = {
     "qemu_kernel_entry_executed": False,
     "qemu_early_cpu_entry_observed": False,
@@ -73,8 +74,12 @@ def digest(data):
 
 def identity(path):
     path = Path(path)
-    data = path.read_bytes()
-    return {"path": str(path), "size": len(data), "sha256": digest(data)}
+    hashed, size = hashlib.sha256(), 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            hashed.update(chunk)
+            size += len(chunk)
+    return {"path": str(path), "size": size, "sha256": hashed.hexdigest()}
 
 
 def regular(path):
@@ -96,6 +101,63 @@ def read_seed(path):
         seed = stream.read(257)
     require(len(seed) == 256, "seed file changed size while reading")
     return seed, {"path": str(path), "size": len(seed), "sha256": digest(seed)}
+
+
+def plan_owner_root_manifest(args, platform, adt_kind, native_devices, storage):
+    """Bind an explicit VROOT01 envelope to the selected UFS image, not trust.
+
+    Geometry follows VerifiedRoot 974f043d: 160-byte header, 384-byte signature
+    and one 32-byte digest per 4096-byte block. Signature/table authentication
+    and the independent compiled-in public key remain the kernel's job.
+    """
+    supplied = getattr(args, "owner_root_manifest", None)
+    if supplied is None:
+        return None
+    require(platform["machine"] == "tb371fc" and adt_kind == "tb371fc" and native_devices and
+            getattr(args, "ufs_lun0", None) is not None and getattr(args, "ramdisk", None) is None,
+            "OwnerRootManifest requires native TB371FC with explicit UFS LUN0 and no RAMDisk")
+    require(len(storage) == 1 and storage[0].get("lun") == 0 and
+            storage[0].get("bus") == "ufs0" and storage[0].get("read_only") is True and
+            storage[0].get("logical_block_size") == 4096,
+            "OwnerRootManifest requires the selected read-only UFS LUN0")
+    disk = storage[0]
+    require(type(disk.get("size")) is int and 0 < disk["size"] < UINT64_END and disk["size"] % 4096 == 0 and
+            isinstance(disk.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", disk["sha256"]),
+            "OwnerRootManifest requires a complete UFS input identity")
+    path = regular(supplied)
+    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        memory_size = platform["ram_base"] + platform["ram_size"] - platform["physical_base"]
+        require(stat.S_ISREG(info.st_mode) and 544 <= info.st_size <= memory_size // 2,
+                "OwnerRootManifest is truncated or exceeds half of boot memory")
+        header = stream.read(160)
+        require(len(header) == 160 and header[:8] == b"VROOT01\0",
+                "OwnerRootManifest has an invalid VROOT01 header")
+        version, header_bytes, block_bytes, flags = struct.unpack_from("<4I", header, 8)
+        image_bytes, block_count = struct.unpack_from("<2Q", header, 24)
+        generation = struct.unpack_from("<Q", header, 152)[0]
+        require((version, header_bytes, block_bytes, flags) == (1, 160, 4096, 0) and generation > 0,
+                "OwnerRootManifest header version, sizes, flags or generation differ")
+        require(image_bytes == disk["size"] and block_count == image_bytes // 4096 and
+                0 < block_count <= (UINT64_END - 1 - 544) // 32 and
+                info.st_size == 544 + block_count * 32,
+                "OwnerRootManifest geometry does not match the complete selected UFS image")
+        require(header[56:88].hex() == disk["sha256"],
+                "OwnerRootManifest image identity does not match selected UFS LUN0")
+        hashed, size = hashlib.sha256(header), len(header)
+        while chunk := stream.read(1024 * 1024):
+            hashed.update(chunk)
+            size += len(chunk)
+            require(size <= info.st_size, "OwnerRootManifest grew while reading")
+        require(size == info.st_size and os.fstat(stream.fileno()).st_size == info.st_size,
+                "OwnerRootManifest changed size while reading")
+    return {"input": {"path": str(path), "size": size, "sha256": hashed.hexdigest()},
+            "geometry": {"format": "VROOT01", "header_bytes": header_bytes,
+                         "signature_bytes": 384, "block_bytes": block_bytes,
+                         "image_bytes": image_bytes, "block_count": block_count,
+                         "generation": generation, "authentication_performed": False,
+                         "public_key_from_firmware": False}}
 
 
 def select_tool(name):
@@ -197,15 +259,20 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     names = set()
     for payload in payloads:
         name, address, size = payload["name"], payload["physical_address"], payload["size"]
-        require(name in ("RAMDisk", "TrustCache") and name not in names,
+        require(name in ("RAMDisk", "TrustCache", "OwnerRootManifest") and name not in names,
                 "unknown or duplicate firmware payload")
         names.add(name)
+        require(not {"RAMDisk", "OwnerRootManifest"}.issubset(names),
+                "OwnerRootManifest cannot share a RAMDisk firmware layout")
         require(type(address) is int and type(size) is int and size > 0,
                 "invalid firmware payload address or size")
         require(address % 0x4000 == 0 and address >= top,
                 "firmware payload overlaps a preceding reservation or is unaligned")
         require(name != "RAMDisk" or size % 4096 == 0,
                 "RAMDisk size must contain complete native device pages")
+        require(name != "OwnerRootManifest" or
+                (size <= memory_size // 2 and address + size < UINT64_END),
+                "OwnerRootManifest exceeds its boot memory or physical address bounds")
         top = (address + size + 0x3fff) & -0x4000
         require(top <= conservative_end, "firmware payload exceeds mapped fixture RAM")
     require(len(adt) <= BOOT_SIZE - 0x1000, "synthetic ADT exceeds its reserved buffer")
@@ -695,18 +762,45 @@ def exception_summary(trace, serial, strict, image, layout):
     return result
 
 
+def native_device_option(args):
+    """Accept the existing adapter spelling and the canonical platform field."""
+    values = [getattr(args, name) for name in ("native_devices", "tb371fc_native_devices")
+              if hasattr(args, name)]
+    require(all(type(value) is bool for value in values),
+            "native device flags must be explicit booleans")
+    require(len(values) < 2 or values[0] == values[1],
+            "native device flag spellings disagree")
+    return values[0] if values else False
+
+
 def run_qemu(args, output, layout, symbols, image, strict, report):
+    memory_profile = getattr(args, "tb371fc_memory_profile", None)
     platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
+                                memory_profile=memory_profile,
                                 native_gicv3=getattr(args, "native_gicv3", False),
-                                    native_devices=getattr(args, "native_devices", False))
+                                native_devices=native_device_option(args))
+    if memory_profile is not None:
+        require(layout.get("ram_base") == platform["ram_base"] and
+                layout.get("ram_size") == platform["ram_size"] and
+                layout.get("physical_base") == platform["physical_base"] and
+                layout.get("memory_size") == platform["ram_base"] + platform["ram_size"] - platform["physical_base"],
+                "selected TB371FC memory profile differs from the boot layout")
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
-    icount = INSTRUCTION_CLOCK if clock_mode == "instruction-1ns" else None
+    icount = {"instruction-1ns": INSTRUCTION_CLOCK,
+              "instruction-4ns": INSTRUCTION_CLOCK_4NS}.get(clock_mode)
     clock_args = ["-icount", icount] if icount is not None else []
     endpoint = output / "gdb.sock"
     require(len(os.fsencode(endpoint)) <= 100, "output path is too long for the local GDB socket")
     serial, trace = output / "serial.log", output / "exceptions.log"
-    argv = [args.qemu, *platform["qemu_args"], "-accel", "tcg", *clock_args,
+    machine_args = list(platform["qemu_args"])
+    storage = layout.get("storage_devices", [])
+    if storage:
+        require(platform["machine"] == "tb371fc" and len(storage) == 1,
+                "native UFS attachment requires one TB371FC LUN")
+        index = machine_args.index("-M") + 1
+        machine_args[index] += ",ufs-embedded-ref-clock=on"
+    argv = [args.qemu, *machine_args, "-accel", "tcg", *clock_args,
             "-m", str(platform["ram_size"] // (1024 * 1024)), "-display", "none", "-monitor", "none",
             "-nic", "none", "-no-reboot", "-serial", f"file:{serial}", "-kernel", str(output / "entry.bin"),
             "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
@@ -714,11 +808,17 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             "-device", f"loader,file={output / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
     for payload in layout.get("firmware_payloads", ()):
         argv.extend(["-device", f"loader,file={payload['path']},addr={payload['physical_address']:#x},force-raw=on"])
+    for disk in storage:
+        argv.extend(["-blockdev", json.dumps({"driver": "file", "node-name": "ufs-file0",
+            "filename": disk["path"], "read-only": True}),
+            "-blockdev", json.dumps({"driver": "raw", "node-name": "ufs-disk0",
+            "file": "ufs-file0", "read-only": True}),
+            "-device", "ufs-lu,bus=ufs0,drive=ufs-disk0,lun=0"])
     report["qemu"] = {"argv": argv, "cpu": platform["cpu"], "gic_version": 3, "timeout_seconds": args.timeout,
                       "machine": platform["machine"], "modeled_cpus": platform["modeled_cpus"],
                       "boot_cpus": platform["boot_cpus"],
                       "clock_mode": clock_mode, "icount": icount,
-                      "max_file_bytes": MAX_LOG, "storage_devices": [], "network_devices": [],
+                      "max_file_bytes": MAX_LOG, "storage_devices": storage, "network_devices": [],
                       "firmware_payloads": list(layout.get("firmware_payloads", ()))}
     started = time.monotonic()
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -779,7 +879,7 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
 
 
 def validate_observation_timeout(timeout, limit=60):
-    require(limit in (60, 720), "unsupported observation budget")
+    require(limit in (60, 300, 720), "unsupported observation budget")
     require(0.5 <= timeout <= limit,
             f"timeout must be between 0.5 and {limit} seconds")
 
@@ -814,13 +914,16 @@ def run(args, *, timeout_limit=60):
     try:
         validate_observation_timeout(args.timeout, timeout_limit)
         report["observation_budget"] = dict(limit_seconds=timeout_limit,
-            requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720)
+            requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720,
+            userspace_profile=timeout_limit == 300)
         require(getattr(args, "clock_mode", "host-virtual") in CLOCK_MODES, "unsupported clock mode")
         for path in platforms.source_files(report["machine"]):
             inputs.append(identity(regular(path)))
         platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
+                                    memory_profile=getattr(args, "tb371fc_memory_profile", None),
                                     native_gicv3=getattr(args, "native_gicv3", False),
-                                    native_devices=getattr(args, "native_devices", False))
+                                    native_devices=native_device_option(args))
+        native_devices = platform["native_devices"]
         command_line = platforms.boot_command_line(platform, args.command_line)
         report.update(native_gicv3=platform["native_gicv3"],
                       native_devices=platform["native_devices"], command_line=command_line)
@@ -861,8 +964,35 @@ def run(args, *, timeout_limit=60):
         else:
             seed = os.urandom(256) if adt_kind != "none" else b""
         payloads = []
+        storage = []
+        ufs_lun0 = getattr(args, "ufs_lun0", None)
+        if ufs_lun0 is not None:
+            require(platform["machine"] == "tb371fc" and native_devices and
+                    getattr(args, "ramdisk", None) is None,
+                    "UFS root requires native TB371FC devices without a RAMDisk")
+            tokens = args.command_line.split()
+            require(tokens.count("rd=ufs0") == 1 and
+                    tokens.count("native-ufs-apfs-root=1") == 1 and
+                    sum(t.startswith("rd=") for t in tokens) == 1 and
+                    sum(t.startswith("native-ufs-apfs-root=") for t in tokens) == 1,
+                    "UFS root requires unambiguous explicit root boot arguments")
+            disk = regular(ufs_lun0)
+            require(disk.stat().st_size >= 4096 and disk.stat().st_size % 4096 == 0,
+                    "UFS root must be a whole raw 4 KiB-sector image")
+            with disk.open("rb") as source:
+                superblock = source.read(48)
+            require(superblock[32:36] == b"NXSB" and
+                    struct.unpack_from("<I", superblock, 36)[0] == 4096 and
+                    struct.unpack_from("<Q", superblock, 40)[0] == disk.stat().st_size // 4096,
+                    "UFS LUN 0 must contain an APFS container spanning the raw image")
+            record = identity(disk)
+            inputs.append(record)
+            storage.append(dict(record, lun=0, logical_block_size=4096,
+                                read_only=True, format="raw", bus="ufs0"))
+        owner_manifest = plan_owner_root_manifest(args, platform, adt_kind, native_devices, storage)
         next_payload = boot_args_pa + BOOT_SIZE
-        for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk")):
+        for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk"),
+                             ("owner_root_manifest", "OwnerRootManifest")):
             supplied = getattr(args, option, None)
             if supplied is None:
                 continue
@@ -871,13 +1001,15 @@ def run(args, *, timeout_limit=60):
             supplied = regular(supplied)
             require(0 < supplied.stat().st_size <= platform["ram_size"],
                     "firmware payload is empty or larger than fixture RAM")
-            record = identity(supplied)
+            record = owner_manifest["input"] if name == "OwnerRootManifest" else identity(supplied)
             inputs.append(record)
             require(0 <= next_payload < UINT64_END and
                     next_payload + record["size"] < UINT64_END,
                     "firmware payload address overflows its ADT descriptor")
             payloads.append(dict(record, name=name, physical_address=next_payload))
             next_payload = (next_payload + record["size"] + 0x3fff) & -0x4000
+        if owner_manifest is not None:
+            report["owner_root_manifest"] = owner_manifest["geometry"]
         memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
         if adt_kind == "qemu-virt":
             adt = make_adt(platform["cpu"], seed, memory_map=memory_map)
@@ -892,7 +1024,9 @@ def run(args, *, timeout_limit=60):
                                       stub_limit=platform["stub_limit"])
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
                       boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
-                      smp_boot_verified=False, native_kernel_console_verified=False)
+                      smp_boot_verified=False, native_kernel_console_verified=False,
+                      native_geni_gic_firmware_requested=native_devices,
+                      storage_devices=storage)
         report.update(layout=layout, adt={"kind": adt_kind, "bytes": len(adt), "sha256": digest(adt),
                                         "synthetic": True, "board_identity": False})
         if getattr(args, "debugger_snapshot", False):
@@ -1012,6 +1146,10 @@ def main():
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
+                        help="explicit fixed TB371FC RAM window below the firmware hole; omitted keeps the original 512 MiB")
+    parser.add_argument("--tb371fc-native-devices", action="store_true",
+                        help="advertise native GENI console/GICv3 to a kernel built with those drivers")
     parser.add_argument("--native-gicv3", action="store_true",
                         help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
     parser.add_argument("--physical-base", type=lambda value: int(value, 0),
@@ -1022,12 +1160,16 @@ def main():
                         help="default from the selected machine; none is an explicit boundary experiment")
     parser.add_argument("--seed-file", type=Path, help="replay an exact regular 256-byte synthetic ADT seed")
     parser.add_argument("--ramdisk", type=Path, help="owned page-aligned filesystem image for the real RAMDisk boot interface")
+    parser.add_argument("--ufs-lun0", type=Path,
+                        help="read-only whole APFS image attached through the TB371FC UFS LUN 0")
     parser.add_argument("--trust-cache", type=Path, help="exact static/engineering cache container for the real TrustCache boot interface")
+    parser.add_argument("--owner-root-manifest", type=Path,
+                        help="explicit VROOT01 envelope for native TB371FC UFS; the independent public key stays in the kernel")
     parser.add_argument("--debugger-snapshot", action="store_true",
                         help="stop at the real DebuggerTrapWithState entry and capture bounded read-only state")
     parser.add_argument("--cpu", choices=CPUS, help="virt only; default cortex-a76; TB371FC uses its fixed CPUs")
     parser.add_argument("--clock-mode", choices=CLOCK_MODES, default="host-virtual",
-                        help="QEMU default virtual clock or fixed one-nanosecond instruction counting")
+                        help="QEMU default virtual clock or explicit fixed 1/4-nanosecond instruction counting")
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--timeout", type=float, default=10)
     parser.add_argument("--clang", default="clang")

@@ -1,0 +1,194 @@
+{
+  "actual_dispatch_sha256": "894a2ea346127e6c3f5fc4fc1c2d7dadb571abe4285206a9fbffd75d4b9ed83e",
+  "actual_report_sha256": "7bbc26b3d144a25f9fbde6fc9395513c09679f787798f5042b5d844d9a888e5f",
+  "binding_approval_changed": false,
+  "capstone_version": "5.0.7",
+  "checks": {
+    "chained_pointer_sites_verified": 196,
+    "function_and_stub_spans_verified": [
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "target": "0xfffffe000a409c1c"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "target": "0xfffffe000a409c3c"
+      },
+      {
+        "bytes": 336,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "c360ac7d844ecc740ee985fc54a6d1f067f61a839350148b144c5922668b38e6",
+        "target": "0xfffffe000a409aac"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "1c7bfb61170ddfbb91b4b3bc8b19e5c6c9e78af19b8fdfd4c630e7f88a389e91",
+        "target": "0xfffffe000a409c90"
+      },
+      {
+        "bytes": 148,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "e9ca75ab45ccf7832f5955c32a1bec851b8e495eea8927ce133d22cf23ca75ec",
+        "target": "0xfffffe000a40991c"
+      },
+      {
+        "bytes": 56,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "b6bb78665647aadec52aaa1ffc0b04ff6a5d661c006047dde1c9737113029515",
+        "target": "0xfffffe000a409848"
+      },
+      {
+        "bytes": 8,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "65fd93da3f5c106fab0c1161fccd1fa979581ce655de98ce280eff1beb7acba3",
+        "target": "0xfffffe000a409880"
+      },
+      {
+        "bytes": 252,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "4637e707ebd85839c1892d49801921eb5ebee67a656df1817881e821cece3591",
+        "target": "0xfffffe000a4099b0"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "auth-stub-slot",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "324f542585b51562d263f1fb63492702f2a4ba064d89c1180a5bb240d51de108",
+        "target": "0xfffffe000a421fb4"
+      },
+      {
+        "bytes": 44,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.kernel",
+        "sha256": "4798d472050cf8cce41a8bc7e2fcb1b0e0c2fd64dbe7be4690b9078dc8d95ffc",
+        "target": "0xfffffe000b46c278"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "auth-stub-slot",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "2835e2f51c4220f9fb616d38356d35e31caf7516178d7a2344cdef2d56ca03e3",
+        "target": "0xfffffe000a421fc4"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.kernel",
+        "sha256": "36c614153927e889ba546ff5d63d9e12d41556108c9ba5f965a537c849f64fef",
+        "target": "0xfffffe000b46c2d0"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "9d5cb33c239267adf7bf778a6777dcf9f04533c43118b10ceac5efd57691b12a",
+        "target": "0xfffffe000a409888"
+      },
+      {
+        "bytes": 84,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "874877494d5550f5b4b4cc6e1d3f91658814582b19768b6152c9dc06f8cbd620",
+        "target": "0xfffffe000a409ca8"
+      },
+      {
+        "bytes": 56,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "446ba8ac49597096cbfe7f0afb200d24469b72e0b9965406740f30b9e73f6bf3",
+        "target": "0xfffffe000a406414"
+      },
+      {
+        "bytes": 92,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "15a63c2cc3e95b8fb2a06c76c31200edd2c4afffd393a4db6effd9dede169491",
+        "target": "0xfffffe000a40654c"
+      },
+      {
+        "bytes": 8,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "5ec298a777e467c46de22165beb9980c2338258a84f05af815cf282ebb983800",
+        "target": "0xfffffe000a406454"
+      },
+      {
+        "bytes": 72,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "96a823e9fae51e031b8111a24bd613ffdc9ec8827d6e7e4c2c00e2292309f49a",
+        "target": "0xfffffe000a40645c"
+      },
+      {
+        "bytes": 16,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "b709a3f7a61f018ed4f043ada77ffcd022dcab664bc1c92eb566ecfc3c136428",
+        "target": "0xfffffe000a4064bc"
+      },
+      {
+        "bytes": 84,
+        "extent_kind": "lc-function-starts",
+        "member": "com.apple.iokit.IOStorageFamily",
+        "sha256": "5704759c4a721711e21f876ebe0db4c8b99a6b57e47df2f172c003ff75790fb3",
+        "target": "0xfffffe000a40817c"
+      }
+    ],
+    "instruction_arrays_reconstructed": 14,
+    "instructions_reconstructed": 155,
+    "vtable_slots_verified": 190
+  },
+  "compiler_executed": false,
+  "contract_bytes": 129967,
+  "contract_sha256": "14775fed27ee3b34c5fa72ea90b62fada1632b52e7de52ad87d6ae0d2352aa19",
+  "extractor_sha256": "d3290adf9f936038ca2d87ae0e183c26bc87382e65f152eb09d85725b2fdcb6e",
+  "guest_executed": false,
+  "input_file_identities_unchanged": true,
+  "inputs": {
+    "header": {
+      "bytes": 19811,
+      "sha256": "afe6609327355c84a70f764c55291d41931e47dedbfb49dc9a2b3601902cdd9c"
+    },
+    "implementation": {
+      "bytes": 7912,
+      "sha256": "91391448f3abced8238f71cce6b9f1062bd22e43994243e25c86df3e73ffd848"
+    },
+    "kc_image": {
+      "bytes": 12116,
+      "sha256": "0827ad4e5eabcfeca74aa8606cbc1e0cd56dfba577be0334b662c930b11355c5"
+    },
+    "kernelcache": {
+      "bytes": 80035840,
+      "sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a"
+    },
+    "layout": {
+      "bytes": 30976,
+      "sha256": "3ff6a491849be9d08edca6e8ee186c65ac26e6bb7d4cf96d36857de8114b890d"
+    },
+    "metadata": {
+      "bytes": 121048,
+      "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
+    }
+  },
+  "limits": [
+    "Only the pinned original input and approved contract were reproduced.",
+    "Original full contract with recovered instruction evidence stays outside the public package.",
+    "No provider matching, filesystem mount, or guest run is asserted by this extraction."
+  ],
+  "schema": "route-a-iostorage-abi-public-evidence-v1",
+  "source_opened_read_only": true,
+  "status": "reproduced-exact-reviewed-contract"
+}

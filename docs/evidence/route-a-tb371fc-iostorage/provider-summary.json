@@ -1,0 +1,136 @@
+{
+  "schema": "route-a-tb371fc-iostorage-public-summary-v1",
+  "status": "target compiled and native linked; fileset import binding and guest still required",
+  "source_sha256": "7e7339854784c19d9982dd03c8de30da7333eea7becee80d675522860dc0d7eb",
+  "iokit_header_sha256": "375c4ae7de835dbf333bcd28e575cc78368a48f4e03a9925853a0e36e4cac279",
+  "builder_sha256": "f9c83fbb49cbb6482c617a664d4f75217b13b768ad859257b7f7723f0e159e02",
+  "official_header_revision": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
+  "official_header_tag": "IOStorageFamily-337.100.1",
+  "header_license": "Apple Public Source License 2.0; included APPLE_LICENSE and original header notices",
+  "prepared_target_conditionals_kind": "existing Linux compatibility header derived from the actual Clang target triple; not an Apple SDK",
+  "prepared_target_conditionals_sha256": "2dbd9a6885bd6ece5195c2f67c75e29c63bd7519cbbe8b6bcc6ebd279de118b2",
+  "initial_target": {
+    "object_sha256": "49927ea06cbc54f4412dfdd0ce908f09f9befc7b320411c8c94850bbeae1eea4",
+    "source_pins_unchanged": true,
+    "mod_init_func_absent": true,
+    "family_imports": [
+      "__ZN20IOBlockStorageDevice11requestIdleEv",
+      "__ZN20IOBlockStorageDevice13doSetPriorityEP26IOBlockStorageDeviceExtentjh",
+      "__ZN20IOBlockStorageDevice13setPropertiesEP8OSObject",
+      "__ZN20IOBlockStorageDevice20doGetProvisionStatusEyyPjP35IOBlockStorageProvisionDeviceExtenty",
+      "__ZN20IOBlockStorageDevice4initEP12OSDictionary",
+      "__ZN20IOBlockStorageDeviceC2EPK11OSMetaClass",
+      "__ZN20IOBlockStorageDeviceD2Ev",
+      "__ZNK20IOBlockStorageDevice11getPropertyEPK8OSSymbol",
+      "__ZTV20IOBlockStorageDevice"
+    ],
+    "base_size": 144,
+    "subclass_size": 160,
+    "vtable_function_slots": 190,
+    "report_sha256": "9d0965abedc9dd00725fd6c7d67fffac1196163e9980216629cda024399234d6"
+  },
+  "host_actual_method_gate": {
+    "passed": true,
+    "groups": 12,
+    "sanitizers": [
+      "AddressSanitizer",
+      "UndefinedBehaviorSanitizer"
+    ],
+    "leak_sanitizer_disabled_reason": "host ptrace unsupported; original refusal preserved privately; every allocation/free counted by test",
+    "scope": "host transfer bounds and callback accounting; not target ABI or hardware",
+    "report_sha256": "76b9672bb6ba9bdab943f16dbc4451b5cba18ddc91e7cf66550a1c5303e3ed31"
+  },
+  "native_link": {
+    "baseline_sha256": "0340f7c30da220dd9558500add106b22ce6c156440026da5843c32452cf2cc78",
+    "kernel_sha256": "299749b7b1831e1733ff37ebdfad9226b3556242c87d7602f238611ef3f6ee42",
+    "kernel_size": 22917856,
+    "new_input_count": 1085,
+    "baseline_input_count": 1083,
+    "protected_inputs_unchanged": true,
+    "symbol_contract": {
+      "all_external_definitions_retained": true,
+      "all_named_code_retained": true,
+      "all_other_symbol_bindings_and_sections_retained": true,
+      "hook_line_delta": 2,
+      "compiler_local_startup_labels_renumbered": [
+        {
+          "before": "__ZL47__startup_LOCKS_entry_lck_grp_startup_init_1218",
+          "after": "__ZL47__startup_LOCKS_entry_lck_grp_startup_init_1220",
+          "subsystem_rank": [
+            3,
+            1
+          ],
+          "function": "_lck_grp_startup_init",
+          "argument": "__ZL43__startup_lck_grp_spec_gIOPolledCoreFileGrp"
+        },
+        {
+          "before": "__ZL47__startup_LOCKS_entry_lck_mtx_startup_init_1219",
+          "after": "__ZL47__startup_LOCKS_entry_lck_mtx_startup_init_1221",
+          "subsystem_rank": [
+            3,
+            3
+          ],
+          "function": "_lck_mtx_startup_init",
+          "argument": "__ZL43__startup_lck_mtx_spec_gIOPolledCoreFileMtx"
+        },
+        {
+          "before": "__ZL53__startup_EARLY_BOOT_entry_IOResolveCoreFilePath_1311",
+          "after": "__ZL53__startup_EARLY_BOOT_entry_IOResolveCoreFilePath_1313",
+          "subsystem_rank": [
+            18,
+            2147483647
+          ],
+          "function": "__ZL21IOResolveCoreFilePathv",
+          "argument": null
+        },
+        {
+          "before": "__ZZ21IOVnodeGetEntitlementE48__startup_ZALLOC_entry___zone_site_register_1956",
+          "after": "__ZZ21IOVnodeGetEntitlementE48__startup_ZALLOC_entry___zone_site_register_1958",
+          "subsystem_rank": [
+            7,
+            2147483647
+          ],
+          "function": "___zone_site_register",
+          "argument": "__ZZ21IOVnodeGetEntitlementE4site"
+        },
+        {
+          "before": "__ZZL21copyOSStringAsCStringP8OSStringE48__startup_ZALLOC_entry___zone_site_register_1629",
+          "after": "__ZZL21copyOSStringAsCStringP8OSStringE48__startup_ZALLOC_entry___zone_site_register_1631",
+          "subsystem_rank": [
+            7,
+            2147483647
+          ],
+          "function": "___zone_site_register",
+          "argument": "__ZZL21copyOSStringAsCStringP8OSStringE4site"
+        }
+      ]
+    },
+    "native_bootable": false,
+    "requires_fileset_import_binding": true,
+    "report_sha256": "ff4c85713c89155e60c190a702fe5d89a9f75cd3354098479e4fb0c836675b9f",
+    "prepare_report_sha256": "8d1899f013a901e52283925978889626813314ca0b40fe5269cbe2eed622c9b0",
+    "object_sha256": {
+      "provider": "65eeda598d328665c2a0903404dd42ee45787830b66075c29ad28649ff5e1c79",
+      "root_hook": "8e72fc65534e501f746f0b915cc7ee77ac6337722faddf4397f540d98daa2c23"
+    }
+  },
+  "implementation": [
+    "real IOBlockStorageDevice subclass with actual late OSMetaClass under __kernel__",
+    "all 9 family imports remain real provider bindings; no success stubs",
+    "no original BSD-node registration by the new hook",
+    "actual whole IOMedia and assigned BSD name/dev_t returned to IOFindBSDRoot",
+    "read-only transport callbacks account only actual copied bytes"
+  ],
+  "historical_failures_preserved": [
+    "target001 missing existing platform macro-header dependency",
+    "target002 missing sys/param.h NODEV declaration",
+    "host001 LeakSanitizer ptrace refusal"
+  ],
+  "kernel_executed_by_this_scope": false,
+  "ufs_filesystem_mount_claim": false,
+  "distribution_excludes": [
+    "Apple kernelcache/native Mach-O or object binaries",
+    "raw media or boot arguments",
+    "large compiler/link logs"
+  ]
+}

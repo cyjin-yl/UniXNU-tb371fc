@@ -1,0 +1,70 @@
+{
+  "schema": "route-a-original-cryptex-archives-evidence-v1",
+  "base_commit": "1ff80b3b0df1a626c6017a9c7ebe122f7028a71a",
+  "change": "Bounded ZIP raw-DEFLATE extraction preserving exact original member CRC32 and SHA-384 domains",
+  "source_tests": {
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "xnu-userspace-next-11e00/edits/tests",
+      "-p",
+      "test_route_a_rootfs.py",
+      "-v"
+    ],
+    "returncode": 0,
+    "test_count": 12,
+    "negative_deflate_subcases": 6,
+    "sources": {
+      "fetch_member.py": {
+        "bytes": 22232,
+        "sha256": "7806276adb629c5886f273be0766fa586c082c4e783d079c32ae05d4124b0790"
+      },
+      "test_fetch_member.py": {
+        "bytes": 15224,
+        "sha256": "c8a284fe5e4596095e990466acf230042047ffbb90dbb12a443060359c001568"
+      },
+      "README.md": {
+        "bytes": 10336,
+        "sha256": "a73e9033ad81a411bd24e7d8aacf2d169eaf9b4281a64038296da32702f4b5a5"
+      }
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "9bed5b27f6d5c9e7deeec14042e833a7923ddc2f5f945a31be6778b7263d806f",
+    "guest_executed": false
+  },
+  "raw_receipts": {
+    "system-os-original001": {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/system-os-original001.json",
+      "sha256": "f209ac9e9d930633c841e1eca29249bf5b408e6aa3fd9aa427a6d16e23efe903",
+      "bytes": 15854
+    },
+    "app-os-original001": {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original001.json",
+      "sha256": "45b410fcd46eb17502b1ab9230f1f95dfcde783216df78d6b6376fdffafb3895",
+      "bytes": 2313
+    },
+    "app-os-original002": {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original002.json",
+      "sha256": "d8817bce96aa294be6fa0f567139f4088fe0d2b8d1da7cb4ff182d693b064eec",
+      "bytes": 10335
+    }
+  },
+  "unchanged_reader": {
+    "sha256": "a0c91a4eaa083a7006c7f0776920595a2cd1dbf61e50b19d3ef84a58c493d627",
+    "large_resource_patch": "scripts/route_a_rootfs/patches/go-apfs-zlib-resource.patch",
+    "patch_sha256": "73f6fd7d1dd476982b2864badb60c0d0fffe61b25680a0ae4c752aee38c16d5d",
+    "production_go_source_sha256": "217721f95477b068ed062ba4a3f43c31c0372c080ce41076bb95d878b177fe0b",
+    "source_equivalence_already_in_base": "docs/evidence/route-a-original-root-metadata-20261129.json",
+    "new_go_build": false
+  },
+  "limits": [
+    "Complete original member and logical tree extraction, not kernel root authentication or whole-volume seal verification.",
+    "SystemOS and AppOS source archives are unmodified; complete logical tar normalizes compression metadata while separate metadata tar retains original bytes.",
+    "No Apple source executables, original volume, cache, or xattr payload is included in this source delivery.",
+    "No new cache proof, final root image, guest execution, or complete Apple userspace claim."
+  ]
+}

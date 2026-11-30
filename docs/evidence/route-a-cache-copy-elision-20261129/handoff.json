@@ -1,0 +1,102 @@
+{
+  "schema": "route-a-cache-copy-elision-handoff-v1",
+  "source_manifest": {
+    "file": "source-pins.json",
+    "sha256": "9a0a0ba2bb4bae5d1b07f951db4e3a234d841071ea30d816baf81afc07252f8d",
+    "bytes": 5770
+  },
+  "files": [
+    {
+      "path": "scripts/route_a_zeta/zeta_userland_code.py",
+      "preimage_sha256": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+      "postimage_sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
+      "bytes": 37365
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_dyld_cache.py",
+      "preimage_sha256": "2607c13069d85a9ca8a87aa8f6aa22aa2a3ea9e0802912c10e145cd99321bcc8",
+      "postimage_sha256": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+      "bytes": 24303
+    },
+    {
+      "path": "tests/test_route_a_copy_elision.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "114bebd3e55d887cdbe706dc9d5aa3fc982723473c14cc38f3b202d800159f5f",
+      "bytes": 8913
+    }
+  ],
+  "patch": {
+    "file": "cache-copy-elision.patch",
+    "sha256": "77ea8a2d7efce3f4eb55c4090beef619c159e3c7a6ebc67259bf8d3919a53f5e",
+    "bytes": 10031
+  },
+  "equivalence": {
+    "file": "equivalence003.json",
+    "sha256": "b7c0ad5568edfc1f350a39a3c6d6be18fd05674d80d5b058c26a6b19a617354b",
+    "bytes": 6002
+  },
+  "equivalence_case_count": 14,
+  "all_observations_equal": true,
+  "unit_tests": {
+    "file": "unit-tests001.json",
+    "sha256": "39869ef647dfc1ddb82ce9156c6a8022ee1697f8e6009142ec048b6b64494c47",
+    "bytes": 1503
+  },
+  "unit_test_count": 8,
+  "apply_check": {
+    "file": "apply-check.json",
+    "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
+    "bytes": 1886
+  },
+  "fuzz": 0,
+  "allocation_observation": {
+    "base": {
+      "fromkeys_calls": [
+        {
+          "entries": 2,
+          "grade": "unwind"
+        },
+        {
+          "entries": 4,
+          "grade": "pointer"
+        },
+        {
+          "entries": 1,
+          "grade": "landing"
+        },
+        {
+          "entries": 1,
+          "grade": "start"
+        }
+      ],
+      "refs_at_concatenate": [
+        [
+          2,
+          3
+        ]
+      ]
+    },
+    "candidate": {
+      "fromkeys_calls": [
+        {
+          "entries": 2,
+          "grade": "unwind"
+        }
+      ],
+      "refs_at_concatenate": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  "notes": [
+    "Initial equivalence diagnostic mismatch was only an authored filename; preserved separately.",
+    "No target RSS or large-cache qualification claimed.",
+    "Foreign/shared repos not modified; no root/domain change."
+  ],
+  "guest": false,
+  "original_cache_read": false,
+  "crypto_operation": false
+}

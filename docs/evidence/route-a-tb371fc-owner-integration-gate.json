@@ -1,0 +1,99 @@
+{
+  "schema": "route-a-tb371fc-owner-integration-gate-v1",
+  "date": "2026-11-29",
+  "base_commit": "985d8e1f7764198af47b1962254a391e198a81ff",
+  "scope": "Host validation of the owned UFS root, external manifest and fixed TB371FC memory-profile integration; guest observations are independently sealed receipts.",
+  "status": "full-suite-had-two-timeouts; both affected tests subsequently passed individually",
+  "full_suite_passed": false,
+  "full_suite": {
+    "name": "route-a-integration-gate003",
+    "report_sha256": "bab83a5a730cc3620538db9d1db3911a5aec3d0f26f6dd0014fbbf73a06eb5e9",
+    "command": "python -B scripts/check_route_a.py",
+    "tests": 923,
+    "seconds": 425.21,
+    "errors": 2,
+    "failures": 0,
+    "skipped": 12,
+    "returncode": 1,
+    "error_kinds": [
+      "subprocess.TimeoutExpired during original C++ RPC fixture compilation (30 seconds)",
+      "subprocess.TimeoutExpired during cache prover subprocess (45 seconds)"
+    ],
+    "python_inputs_rechecked": 167,
+    "python_inputs_changed": 0,
+    "source_recheck_sha256": "bb3280213aa78192b68e1405f9a47944732f4dc54437b396b2fa120bc893d3f7"
+  },
+  "first_targeted_retry": {
+    "name": "route-a-integration-gate003-retry001",
+    "report_sha256": "cd6e9e12fee30d365bc63528a45d5fbf7678731ca953ddae97673a57a2c2f3e0",
+    "tests": 2,
+    "seconds": 57.631,
+    "errors": 1,
+    "returncode": 1,
+    "timeouts_unchanged": true,
+    "passed": [
+      "test_route_a_proof.CacheProofTests.test_prover_only_and_unproven_runs_exit_nonzero"
+    ],
+    "timed_out": [
+      "test_route_a_native_apis.NativeApiProtocolTests.test_ioservice_rpc_protocol"
+    ]
+  },
+  "rpc_io_diagnostic": {
+    "diagnosis_sha256": "e04ae035be1af867fbe56fcea5ccf8218fba65d2d3d391cf394f84f5b6589962",
+    "report_sha256": "fa225cce11c1a1cc2e29f61c53437826d2e675f043f8abd1716c801c09719b91",
+    "test": "test_route_a_native_apis.NativeApiProtocolTests.test_ioservice_rpc_protocol",
+    "test_seconds": 27.433,
+    "returncode": 0,
+    "protocol_cases": 11,
+    "only_environment_change": "TMPDIR points to a fresh owned directory on rpool/hot; compiler and system headers remain on original storage",
+    "test_timeout_seconds": 30,
+    "source_files_rechecked": 7,
+    "source_files_changed": 0,
+    "compiler": "Debian GCC 14.2.0-19",
+    "compiler_sha256": "6b3696e4dcb85e1c949c732a02befa50e3983ecf94ce7e8e58d9d503b954b79d",
+    "flags": [
+      "-std=c++17",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Werror"
+    ],
+    "compiler_samples": 23,
+    "compiler_uninterruptible_io_wait_samples": 20,
+    "forced_cleanup": false,
+    "remaining_process_group": [],
+    "interpretation": "Observed compiler I/O waits support host-storage delay rather than an RPC executable deadlock. A single pass does not prove TMPDIR placement was the sole cause or guarantee future timing."
+  },
+  "skips": {
+    "allocation_source_fixture": 9,
+    "separately_prepared_fileset_vm_source_fixture": 1,
+    "production_loader_class_without_source_fixture": 1,
+    "separately_prepared_retained_startup_source_fixture": 1
+  },
+  "environment": {
+    "python": "3.13.5",
+    "capstone": "5.0.6",
+    "fileset_clang": "clang-24",
+    "prepared_tree": "separately pinned prepare-four-source001/tree; not the larger patched native kernel tree"
+  },
+  "publication_content_checks": {
+    "report_sha256": "b0637ae311d232ca683e41268c271020ca71681bd76ad2067df7d60106f8f35f",
+    "source_license_files": 505,
+    "relative_links": 38,
+    "check_repository_returncode": 0,
+    "check_catalog_returncode": 0,
+    "catalog_areas": 13,
+    "note": "These checks ran after the runtime/writer and b011 publication package integration; the new summary itself is checked again at commit time."
+  },
+  "runtime_receipts": [
+    "route-a-tb371fc-owned-ufs-root.json",
+    "route-a-tb371fc-owner-manifest-b009.json",
+    "route-a-tb371fc-owner-manifest-b010.json",
+    "route-a-tb371fc-memory-profile-runtime.json"
+  ],
+  "limits": [
+    "The original full-suite report remains failed. No later full-suite rerun is claimed.",
+    "The passing individual observations resolve the two observed failing items without changing their timeout or source.",
+    "No full original Apple userspace, physical device, SMP, large-root manifest or Android secure-service qualification follows from this host gate."
+  ]
+}

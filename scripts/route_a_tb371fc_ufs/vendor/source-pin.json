@@ -1,0 +1,135 @@
+{
+  "revision": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
+  "files": {
+    "APPLE_LICENSE": {
+      "sha256": "e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b",
+      "size": 19829,
+      "git_blob": "fe81a60cae982c042a69f97623b427666c455093"
+    },
+    "IOAppleLabelScheme.h": {
+      "sha256": "e54d33d4de6043cfddb87d10b4728566b6b6862b02f6c8ded9cfb79afef11c7a",
+      "size": 5572,
+      "git_blob": "3eb950ff791747d2041ed58418cb91a54bae60de"
+    },
+    "IOApplePartitionScheme.h": {
+      "sha256": "e98a25eb498070f8a75229fa061e5b9ef2383b3039e9c7974a74234688432e95",
+      "size": 9766,
+      "git_blob": "0b94068bf2f4a46ee9554862c6a1237756941881"
+    },
+    "IOBlockStorageDevice.cpp": {
+      "sha256": "91391448f3abced8238f71cce6b9f1062bd22e43994243e25c86df3e73ffd848",
+      "size": 7912,
+      "git_blob": "75791f6bb52e8649c70faf7d3ecab93fac421cf7"
+    },
+    "IOBlockStorageDevice.h": {
+      "sha256": "afe6609327355c84a70f764c55291d41931e47dedbfb49dc9a2b3601902cdd9c",
+      "size": 19811,
+      "git_blob": "e39c7fd78599f3b7e8202c85984803185a246543"
+    },
+    "IOBlockStorageDriver.cpp": {
+      "sha256": "2b592995cdd38f3c314940f6f85ac0b8f8523864332b9cd74ee6e9d7710b752e",
+      "size": 118245,
+      "git_blob": "007658c627f20c4aa10f4bc6909803d37ac92178"
+    },
+    "IOBlockStorageDriver.h": {
+      "sha256": "61b9dee6666f0569d82089454e1cabb02e8beeabc3c1a1d8095d6757bd701bcd",
+      "size": 59282,
+      "git_blob": "bdc31af23ea8ab569b9b6ebd6d9e68902f62e305"
+    },
+    "IOBlockStoragePerfControlExports.h": {
+      "sha256": "ee74993d98e760bdcc57e4b5b71f5d8c987e1d2978d8021038d14e26b0bee9e7",
+      "size": 1630,
+      "git_blob": "faf0dae8f55cf194bc06d324c5b2226f9e8e237d"
+    },
+    "IOFDiskPartitionScheme.h": {
+      "sha256": "95181c1f48baa92ae8968c915e26a83efec3380d63aef65fc7d251e99b6183f8",
+      "size": 8577,
+      "git_blob": "ba8a4dd01f1731ec030ac6c9d10fd9109991d140"
+    },
+    "IOFilterScheme.h": {
+      "sha256": "c8fffe18b802827bf45487cdf913a0728bcb1d7a916c7a4ddb51470d0c3146a0",
+      "size": 15785,
+      "git_blob": "819dd3af05cb146710a4ef0eb241c8c8e06d8b54"
+    },
+    "IOGUIDPartitionScheme.h": {
+      "sha256": "c6587895c32a949feb4c71c1b2b98ef61396ee90dd53e0413a5727afe0fd6342",
+      "size": 7864,
+      "git_blob": "7b0c7a5891b03e4c2145231f4bbf0d22c8866d67"
+    },
+    "IOMedia.cpp": {
+      "sha256": "38de6ac74dab48808261eed136137107a30a826e0845c9c5c6d039b53141da30",
+      "size": 40031,
+      "git_blob": "767f457dd36442f828140f65fea331086d802f9e"
+    },
+    "IOMedia.h": {
+      "sha256": "f8d96b002ec37bdc32e8b715394b8324e399f73ede88ac5d2d9770780e7a3bab",
+      "size": 27974,
+      "git_blob": "698555d6eb8623c55cb962ea3648281f3f560b13"
+    },
+    "IOMediaBSDClient.cpp": {
+      "sha256": "6b4ae728a8fdb267df2d35cca832b2c4fa08c489e491863d595614f6da70cc5a",
+      "size": 135424,
+      "git_blob": "8116a621ed4fc2316d6246a736426b094c523af8"
+    },
+    "IOMediaBSDClient.h": {
+      "sha256": "a8937d720ff6de6f513c520aa74be0c656cece9087ff2d3cb9b0ed74b07cd798",
+      "size": 4224,
+      "git_blob": "bedc321a1f48414ad1fc59115b95f06852e53f54"
+    },
+    "IOPartitionScheme.h": {
+      "sha256": "f7f82b8f181a23df558c17af91b382a10a1985c5fa9c19f2339cdbba674564f8",
+      "size": 18631,
+      "git_blob": "418feb14949ac8ff5ac4f816ecd84679447c75c9"
+    },
+    "IORequest.h": {
+      "sha256": "89b821f46f07ba51cf706a73776ceca18f9dcbc0cc3b4d389ccceb58e6f50de8",
+      "size": 2258,
+      "git_blob": "dc5c0dcc6f7dc20f56822274db860155cd8f8260"
+    },
+    "IORequestsPool.h": {
+      "sha256": "9b92f88c419615c2b8ca6e900f753be58355dfc3c07731ec8699c27a1133fb19",
+      "size": 1536,
+      "git_blob": "7a6a08e768200f1655a35063f7c976e928a5bf71"
+    },
+    "IOStorage.cpp": {
+      "sha256": "26dc9ccabccb23a24862b4ce0b4ab6cbe73319743df10fa17f8fb5a0b1943966",
+      "size": 11675,
+      "git_blob": "40c10c72f5e8b86d221ef7bc54c98ff9c5d86a59"
+    },
+    "IOStorage.h": {
+      "sha256": "28a83281984b4ba81e1bbb2455b6e55c3881095de06c5b92c32d1b64536da123",
+      "size": 28158,
+      "git_blob": "8df61b9128791abbf1528864e0f7ea7a9c7f3859"
+    },
+    "IOStorageCardCharacteristics.h": {
+      "sha256": "ba3a7c857cc016ef81a44646af4cbd994b272db0657deed8f9792c2dd4fc90ec",
+      "size": 9659,
+      "git_blob": "075265e0f33bed4d0772e64de7f19279fa222d89"
+    },
+    "IOStorageControllerCharacteristics.h": {
+      "sha256": "2b84c641f32c81e781846ae033e533fafb22a202ea8c6bd9f1f50d3e4f98fe35",
+      "size": 32409,
+      "git_blob": "6dc21b48a0d6b7f5404147cbb64a2b2a47838de9"
+    },
+    "IOStorageDeviceCharacteristics.h": {
+      "sha256": "eb054c1ac78d6d893b1c60221aeedad4edddec735836a76924aef722469b2be4",
+      "size": 15429,
+      "git_blob": "43de57c207ce6e7741338346565600f076ba26dc"
+    },
+    "IOStorageProtocolCharacteristics.h": {
+      "sha256": "704a61da21588227bda6e0fdacadf24e763fe36ff2e215da47b7d922cd619649",
+      "size": 16817,
+      "git_blob": "cb5342924b117854ec4b4ab2320b98586dbc30e6"
+    },
+    "IOUserBlockStorageDevice_kext.h": {
+      "sha256": "7fc745b48f9e83e453ab73a800926be918e212a187d248214a055ae8971d0d4f",
+      "size": 5495,
+      "git_blob": "439160150635319b514e1dd09fd1d8c55b82663b"
+    },
+    "Info.plist": {
+      "sha256": "edefe0f8c9d9cfd3024438086d41fda2fc92f2ccac68ca5f9d9425156abd93bf",
+      "size": 5572,
+      "git_blob": "c310167339cb833f4c3817f804f5441729843b4e"
+    }
+  }
+}

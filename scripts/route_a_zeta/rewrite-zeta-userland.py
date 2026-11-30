@@ -105,12 +105,6 @@ def lower(data, info, *, pacga_policy="reject"):
                         edits_by_evidence={}, anomalies={})
     insns, code, tables_data, tables, anomalies, roots = code_proof.prove(
         data, info, sections, va_to_off(info), code_proof.llvm_oracle, gaps=True)
-    reservation = (pacga.exclusive_analysis(insns, code, tables) if pacga_policy == pacga.ABI
-                   else dict(pacga=set(), escapes=[]))
-    require(not reservation["escapes"],
-            "PACGA ABI rejects " + "; ".join(
-                item["reason"] + " at " + item["va"] for item in reservation["escapes"][:8]))
-    hazards = reservation["pacga"]
     dice = set()
     for offset, length, kind in info['dice']:
         dice.update(range(offset & ~3, (offset + length + 3) & ~3, 4))
@@ -124,8 +118,6 @@ def lower(data, info, *, pacga_policy="reject"):
                 retained_poe2.append(dict(va=hex(address), fileoff=fileoff,
                                           word=hex(word), mnemonic=mnemonic))
             try:
-                if address in hazards and pacga.is_pacga(word):
-                    raise ValueError("PACGA spans a live load-exclusive reservation")
                 lowered = pauth.lower(word, pacga_policy=pacga_policy)
             except ValueError as error:
                 if address in code and fileoff not in dice:
@@ -148,10 +140,18 @@ def lower(data, info, *, pacga_policy="reject"):
             else:
                 unproven.append(f'{name}@{address:#x}')
     require(not unproven, f'{len(unproven)} PAC-shaped words are not proven code: {", ".join(unproven[:8])}')
+    admission = pacga.exclusive_edit_admission(
+        insns, code, tables,
+        ((int(e['va'], 16), int(e['original_word'], 16), int(e['ordinary_word'], 16)) for e in edits),
+        selected=pacga_policy)
+    require(admission['admitted'],
+            "PACGA ABI rejects " + "; ".join(
+                item['reason'] + " at " + item['va'] for item in admission['blocked'][:8]))
     proof = dict(roots=roots, proven_instructions=len(code), jump_tables=len(tables),
                  jump_table_entries=sum(t['entries'] for t in tables), kept=dict(kept),
                  edits_by_evidence=dict(Counter(edit['evidence'] for edit in edits)),
                  anomalies=dict(Counter(a['kind'] for a in anomalies)))
+    proof['exclusive_edit_admission'] = admission
     proof['retained_isa_requirements'] = []
     if retained_poe2:
         proof['retained_isa_requirements'].append(dict(

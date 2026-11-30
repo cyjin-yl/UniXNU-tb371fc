@@ -1,0 +1,15 @@
+{
+  "scope": "Source-only independent BSD frontend review; no compilation or test execution by this reviewer",
+  "initial_source_sha256": "7ce20d54ed12aea438c8c2e84fe96121d0d8dd80967f041243054a088d34ba19",
+  "final_source_sha256": "cf8ffc4f895fb2475f833efeb2a14eead5df9e1ba4a37290608bec189a82355c",
+  "reviewed": [
+    "sector_size addressing matches pinned memdev strategy",
+    "overflow/EOF and conservative residual on transfer or unmap failure",
+    "512B private character-read buffer; uiomove runs without frontend or transport lock",
+    "registration rollback removes nodes and major slots; ready publishes last",
+    "readonly open, strategy, raw write and mutating ioctl rejection",
+    "explicit selected-root failure panics instead of falling back"
+  ],
+  "correction": "Root independently found d_psize is a logical-sector byte size, not a media-sector count. This reviewer had not checked that caller in the first review. Ufs owner fixed ufs_size to sector_size and supplied target002/host103 evidence; this reviewer only read the final change.",
+  "final_result": "No remaining blocker found in the reviewed source scope; does not substitute for owner target/host/runtime receipts"
+}

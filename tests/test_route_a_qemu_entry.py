@@ -47,16 +47,25 @@ def inputs(kernel=None):
     return kernel, bytes(image), report, config
 
 
-def debugger_fixture():
-    """Extend the authored Mach-O with a real third nlist, not an address override."""
+def debugger_fixture(*, native_devices=False):
+    """Extend authored Mach-O symbols without bypassing candidate validation."""
     data = FIXTURE.fixture()
-    strings = b"\0__start\0_start_first_cpu\0_DebuggerTrapWithState\0"
+    names = ["__start", "_start_first_cpu", "_DebuggerTrapWithState"]
+    if native_devices:
+        names += ["_geni_uart_init", "_geni_uart_transmit_data",
+                  "_geni_uart_serial_functions", "__unsafe_kernel_text_initialized",
+                  "__unsafe_kernel_text"]
+    strings = b"\0" + b"".join(name.encode() + b"\0" for name in names)
     cursor = 32
     while struct.unpack_from("<I", data, cursor)[0] != 2:
         cursor += struct.unpack_from("<I", data, cursor + 4)[0]
-    struct.pack_into("<6I", data, cursor, 2, 24, 0x3000, 3, 0x3030, len(strings))
-    struct.pack_into("<IBBHQ", data, 0x3020, strings.index(b"_DebuggerTrapWithState"), 15, 1, 0, FIXTURE.BASE + 0x2040)
-    data[0x3030:0x3030 + len(strings)] = strings
+    string_offset = 0x3000 + 16 * len(names)
+    struct.pack_into("<6I", data, cursor, 2, 24, 0x3000, len(names), string_offset, len(strings))
+    for index, name in enumerate(names[2:], 2):
+        struct.pack_into("<IBBHQ", data, 0x3000 + 16 * index,
+                         strings.index(name.encode() + b"\0"), 15, 1, 0,
+                         FIXTURE.BASE + 0x2040 + 4 * (index - 2))
+    data[string_offset:string_offset + len(strings)] = strings
     return bytes(data)
 
 
@@ -851,7 +860,9 @@ class SeedAndReportTests(unittest.TestCase):
                            mutate_seed=False, current_el=4, counter=None, partial=False,
                            clock_mode="host-virtual", qemu_driver=None, machine="virt", cpu=None,
                            physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None,
-                           payloads=False, mutate_payload=False, native_gicv3=False):
+                           payloads=False, mutate_payload=False, storage=None, mutate_storage=False,
+                           native_devices=False, command_line="-v", owner_manifest=False,
+                           mutate_owner_manifest=False, memory_profile=None, native_gicv3=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -859,7 +870,7 @@ class SeedAndReportTests(unittest.TestCase):
         """
         folder = root / "inputs"
         folder.mkdir()
-        kernel, image, loader_report, config = inputs(debugger_fixture())
+        kernel, image, loader_report, config = inputs(debugger_fixture(native_devices=native_devices))
         for name, data in (("kernel", kernel), ("image", image),
                            ("loader.json", json.dumps(loader_report).encode()),
                            ("config.json", json.dumps(config).encode()),
@@ -867,15 +878,31 @@ class SeedAndReportTests(unittest.TestCase):
             (folder / name).write_bytes(data)
         args = SimpleNamespace(output=root / "out", kernel=folder / "kernel", loaded_image=folder / "image",
                                loader_report=folder / "loader.json", seed_file=folder / "seed.bin" if seed_file else None,
-                               machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu,
-                               physical_base=physical_base, boot_args_pa=boot_args_pa,
-                               command_line="-v", timeout=10, debugger_snapshot=snapshot,
+                               machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
+                               command_line=command_line, timeout=10, debugger_snapshot=snapshot,
+                               tb371fc_native_devices=native_devices,
+                               tb371fc_memory_profile=memory_profile,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
         if payloads:
             args.ramdisk, args.trust_cache = folder / "owned-root.raw", folder / "owned-cache.bin"
             args.ramdisk.write_bytes(bytes(4096))
             args.trust_cache.write_bytes(b"opaque kernel-validated input")
+        if storage is not None:
+            args.ufs_lun0 = folder / "ufs-root.raw"
+            data = bytearray(16384)
+            data[32:36] = b"NXSB" if storage == "valid" else b"BAD!"
+            struct.pack_into("<IQ", data, 36, 4096, 4)
+            args.ufs_lun0.write_bytes(data)
+        if owner_manifest:
+            # Structural fixture only: no key, signing or authentication.
+            args.owner_root_manifest = folder / "owned-root.manifest"
+            envelope = bytearray(544 + 4 * 32)
+            envelope[:8] = b"VROOT01\0"
+            struct.pack_into("<4I2Q", envelope, 8, 1, 160, 4096, 0, 16384, 4)
+            envelope[56:88] = bytes.fromhex(M.digest(args.ufs_lun0.read_bytes()))
+            struct.pack_into("<Q", envelope, 152, 1)
+            args.owner_root_manifest.write_bytes(envelope)
         observed = []
         actual_identity = M.identity
         def file_identity(path):
@@ -912,6 +939,14 @@ class SeedAndReportTests(unittest.TestCase):
                 (folder / "seed.bin").write_bytes(b"x" * 256)
             if mutate_payload:
                 args.ramdisk.write_bytes(b"x" * 4096)
+            if mutate_storage:
+                with args.ufs_lun0.open("r+b") as disk:
+                    disk.seek(4096)
+                    disk.write(b"changed")
+            if mutate_owner_manifest:
+                with args.owner_root_manifest.open("r+b") as envelope:
+                    envelope.seek(160)
+                    envelope.write(b"x")
         with patch.object(M.loader, "CONFIG", folder / "config.json"), \
                 patch.object(M, "identity", side_effect=file_identity), \
                 patch.object(M, "select_tool", side_effect=fake_tool), \
@@ -955,6 +990,61 @@ class SeedAndReportTests(unittest.TestCase):
             self.assertEqual(report["status"], "failed")
             self.assertIn("selected machine's synthetic ADT", report["error"])
             self.assertNotIn("compile", report)
+
+    def test_ufs_root_is_a_pinned_readonly_block_input_outside_firmware_ram(self):
+        for changed in (False, True):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                report, observed = self.run_report_fixture(root, machine="tb371fc",
+                    native_devices=True, storage="valid", mutate_storage=changed,
+                    command_line="rd=ufs0 native-ufs-apfs-root=1")
+                self.assertEqual(observed, [True])
+                disk, = report["layout"]["storage_devices"]
+                self.assertEqual((disk["lun"], disk["logical_block_size"], disk["read_only"]),
+                                 (0, 4096, True))
+                self.assertEqual(report["layout"]["firmware_payloads"], [])
+                self.assertEqual(disk["path"], str(root / "inputs/ufs-root.raw"))
+                self.assertTrue(any(x["path"] == disk["path"] for x in report["inputs"]))
+                self.assertEqual(report["input_recheck"]["unchanged"], not changed)
+                self.assertEqual(report["qemu_kernel_entry_executed"], not changed)
+
+    def test_ufs_root_conflicts_and_invalid_container_fail_before_any_launch(self):
+        base = dict(machine="tb371fc", native_devices=True, storage="valid",
+                    command_line="rd=ufs0 native-ufs-apfs-root=1")
+        for change in ({"machine": "virt"}, {"native_devices": False}, {"payloads": True},
+                       {"storage": "bad"}, {"command_line": "rd=ufs0"},
+                       {"command_line": "rd=ufs0 native-ufs-apfs-root=1 rd=md0"},
+                       {"command_line": "rd=ufs0 native-ufs-apfs-root=1 native-ufs-apfs-root=0"}):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
+                report, observed = self.run_report_fixture(Path(folder), **dict(base, **change))
+                self.assertEqual(observed, [])
+                self.assertEqual(report["status"], "failed")
+                self.assertNotIn("compile", report)
+                self.assertNotIn("qemu", report)
+
+    def test_ufs_launcher_makes_both_block_nodes_readonly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            args = SimpleNamespace(machine="tb371fc", cpu=None, clock_mode="instruction-4ns",
+                                   qemu="authored-test-tool", loaded_image=root / "kernel.raw", timeout=1)
+            disk = {"path": str(root / "root.raw"), "lun": 0, "read_only": True}
+            layout = {"physical_base": 0x90004000, "boot_args_pa": 0x92000000,
+                      "storage_devices": [disk]}
+            process = SimpleNamespace(pid=1234, returncode=1, poll=lambda: 1)
+            connection = SimpleNamespace(close=lambda: None)
+            report = {}
+            with patch.object(M.subprocess, "Popen", return_value=process) as launch, \
+                    patch.object(M.socket, "socket", return_value=connection):
+                with self.assertRaisesRegex(M.EntryError, "exited before debugger attachment"):
+                    M.run_qemu(args, root, layout, {}, b"", {}, report)
+            argv = launch.call_args.args[0]
+            nodes = [json.loads(argv[i + 1]) for i, value in enumerate(argv) if value == "-blockdev"]
+            self.assertEqual([node["driver"] for node in nodes], ["file", "raw"])
+            self.assertTrue(all(node["read-only"] is True for node in nodes))
+            self.assertEqual(nodes[0]["filename"], disk["path"])
+            self.assertEqual(nodes[1]["file"], nodes[0]["node-name"])
+            self.assertIn("ufs-lu,bus=ufs0,drive=ufs-disk0,lun=0", argv)
+            self.assertIn("ufs-embedded-ref-clock=on", argv[argv.index("-M") + 1])
 
     def test_tb371fc_defaults_bind_firmware_helpers_and_actual_board_layout(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1161,7 +1251,7 @@ class SeedAndReportTests(unittest.TestCase):
                 self.returncode = 0
             def wait(self, timeout):
                 return self.returncode
-        for mode in ("host-virtual", "instruction-1ns"):
+        for mode in ("host-virtual", "instruction-1ns", "instruction-4ns"):
             with tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 peer = SnapshotRemote()
@@ -1188,7 +1278,8 @@ class SeedAndReportTests(unittest.TestCase):
                 self.assertEqual(report["qemu"]["clock_mode"], mode)
                 argv = launched[0]
                 icount = [argv[i + 1] for i, value in enumerate(argv) if value == "-icount"]
-                self.assertEqual(icount, [] if mode == "host-virtual" else ["shift=0,align=off,sleep=on"])
+                self.assertEqual(icount, [] if mode == "host-virtual" else
+                                 ["shift=" + ("2" if mode == "instruction-4ns" else "0") + ",align=off,sleep=on"])
                 self.assertEqual(report["qemu"]["icount"], icount[0] if icount else None)
                 if icount:
                     at = argv.index("-icount")
@@ -1197,6 +1288,7 @@ class SeedAndReportTests(unittest.TestCase):
                                 {Path(item["path"]).name: (item["size"], item["sha256"])
                                  for item in report["generated_inputs"]}))
         self.assertEqual(records[0], records[1])
+        self.assertEqual(records[0], records[2])
 
 
 class EvidenceTests(unittest.TestCase):

@@ -107,6 +107,24 @@ def init(cache, ranges, targets, work, guard_targets=None):
     STATE['guard_targets'] = declaration_targets(cache, ranges) if guard_targets is None else guard_targets
 
 
+def instruction_geometry(images, islands):
+    """Use one validated inventory for coverage, scheduling, and ownership.
+
+    Metadata-backed selector pools belong to instruction_sections() even
+    though they are not Mach-O sections. Coverage must name those same bytes
+    before any worker can commit a cross-owner edge to them. This inventory
+    supplies address ranges only; it does not introduce a code root.
+    """
+    sections = [image.instruction_sections() for image in images]
+    ownership = [(s['addr'], s['addr'] + s['size'], i)
+                 for i, owned in enumerate(sections) for s in owned]
+    ownership.extend((start, end, len(images) + i)
+                     for i, (start, end, _, _) in enumerate(islands))
+    ranges = sorted((start, end) for start, end, _ in ownership)
+    order = sorted(range(len(images)), key=lambda i: -sum(s['size'] for s in sections[i]))
+    return ranges, order, ownership
+
+
 def section_va_to_off(cache, file_index):
     def va_to_off(address, length):
         index, offset, room = cache.locate(address)
@@ -135,16 +153,9 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
     coverage.reached = set()
     _, proven, data_words, tables, anomalies, roots = code.prove_roots(
         insns, data, va_to_off, strong, weak, starts, pointers, ordered, coverage, gaps=True,
-        guard_entries=guard_entries)
+        guard_entries=guard_entries, section_ends={s['addr'] + s['size'] for s in sections})
     selected = STATE.get("pacga_policy", "reject")
-    reservation = (pacga.exclusive_analysis(insns, proven, tables) if selected == pacga.ABI
-                   else dict(pacga=set(), escapes=[]))
-    hazards = reservation["pacga"]
     edits, unproven, unlowerable, kept, kept_data = [], [], [], Counter(), []
-    for escape in reservation["escapes"]:
-        offset = va_to_off(int(escape["va"], 16), 4)
-        word = int.from_bytes(data[offset:offset + 4], "little")
-        unlowerable.append(dict(escape, word=hex(word)))
     for section in sections:
         words = np.frombuffer(data, dtype='<u4', count=section['size'] // 4, offset=section['offset'])
         for index in pac_candidates(words):
@@ -152,8 +163,6 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
             word = int(words[index])
             if address in proven:
                 try:
-                    if address in hazards and pacga.is_pacga(word):
-                        raise ValueError("PACGA spans a live load-exclusive reservation")
                     lowered = pauth.lower(word, pacga_policy=selected)
                 except ValueError as error:
                     unlowerable.append(dict(va=hex(address), word=hex(word), reason=str(error)))
@@ -171,7 +180,14 @@ def prove_code(cache, sections, strong, weak, starts, ordered, label):
                 kept_data.append((address, section['offset'] + 4 * int(index), word))
             else:
                 unproven.append((address, word))
+    admission = pacga.exclusive_edit_admission(
+        insns, proven, tables, ((e[0], e[2], e[3]) for e in edits), selected=selected)
+    for block in admission['blocked']:
+        offset = va_to_off(int(block['va'], 16), 4)
+        word = int.from_bytes(data[offset:offset + 4], 'little')
+        unlowerable.append(dict(block, word=hex(word)))
     return dict(edits=edits, unproven=unproven, unlowerable=unlowerable, kept=dict(kept), kept_data=kept_data,
+                exclusive_edit_admission=admission,
                 table_dispatches=sorted({table['dispatch'] for table in tables}),
                 reached=sorted(coverage.reached), file=file_index, proven_instructions=len(proven),
                 tables=len(tables), roots=roots, anomalies=dict(Counter(a['kind'] for a in anomalies)))
@@ -384,20 +400,15 @@ def run_attempt(args, cache, initial_rules, pending_partial):
     with (args.work / 'initial-input.json').open('x') as stream:
         json.dump(initial_input, stream, sort_keys=True)
     images = [dc.Image(cache, address, path) for address, path in cache.images]
-    ranges = [(s['addr'], s['addr'] + s['size']) for image in images for s in image.sections
-              if s['flags'] & dc.INSTRUCTIONS and s['size']]
     islands = [(start, start + size, index, fileoff)
                for index, cache_file in enumerate(cache.files)
                for start, size, fileoff, _, _, flags, maxprot, _ in cache_file.slid if flags & 8]
-    ranges += [(start, end) for start, end, _, _ in islands]
-    ranges.sort()
+    ranges, order, ownership = instruction_geometry(images, islands)
     # Declaration metadata from every image can name another owner or island.
     # Parse it before workers start so those entries can veto their local table
     # claims without acquiring any root/edge evidence.
     guards = declaration_targets(cache, ranges)
     targets = cache.slide_targets()
-    order = sorted(range(len(images)), key=lambda i: -sum(s['size'] for s in images[i].sections
-                                                           if s['flags'] & dc.INSTRUCTIONS))
     if args.only:
         order = [i for i in order if any(images[i].path.endswith(o) for o in args.only)]
     summary = dict(schema='zeta-dyld-cache-proof-v1', cache=str(args.cache), images={})
@@ -464,9 +475,6 @@ def run_attempt(args, cache, initial_rules, pending_partial):
         return results, reached
 
     island_ids = list(range(len(images), len(images)+len(islands)))
-    ownership = [(s['addr'], s['addr'] + s['size'], i) for i, image in enumerate(images)
-                 for s in image.instruction_sections()]
-    ownership.extend((a,b,i) for i,(a,b,_,_) in zip(island_ids,islands))
     results, reached = run([(i, ()) for i in order + island_ids], 'own roots')
     rounds = []
     def batch(jobs):
@@ -542,7 +550,8 @@ def run_attempt(args, cache, initial_rules, pending_partial):
         publish_partial(partial, record)
         raise
     print(json.dumps(summary['totals'], indent=1))
-    return 1 if args.only or totals['unproven'] or totals['unlowerable'] else 0
+    return 1 if (args.only or totals['unproven'] or totals['unlowerable'] or
+                 not summary['exclusive_domain_admission']['admitted']) else 0
 
 
 if __name__ == '__main__':

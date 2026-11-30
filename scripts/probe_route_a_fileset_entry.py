@@ -15,7 +15,6 @@ import time
 
 import route_a_qemu_platform as platforms
 
-
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
@@ -23,16 +22,24 @@ def parse_args(argv=None):
     parser.add_argument("--observe-lifecycle", action="store_true")
     parser.add_argument("--observe-vm-finalize", action="store_true")
     parser.add_argument("--ramdisk", type=Path)
+    parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
+    parser.add_argument("--owner-root-manifest", type=Path,
+                        help="explicit VROOT01 envelope; native TB371FC UFS only, never a firmware public key")
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
+    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
+                        help="explicit TB371FC RAM window below the firmware hole")
     parser.add_argument("--native-gicv3", action="store_true")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
-    parser.add_argument("--heartbeat-window", action="store_true",
-                        help="permit an explicit observation timeout up to 720 seconds for owned-init heartbeats")
+    windows = parser.add_mutually_exclusive_group()
+    windows.add_argument("--userspace-window", action="store_true",
+                         help="permit an explicit timeout up to 300 seconds for filesystem/userspace startup")
+    windows.add_argument("--heartbeat-window", action="store_true",
+                         help="permit an explicit timeout up to 720 seconds for owned-init heartbeats")
     parser.add_argument("--cpu", choices=platforms.VIRT_CPUS,
                         help="virt only; default cortex-a76; TB371FC fixes its CPUs")
-    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
+    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns", "instruction-4ns"),
                         default="instruction-1ns")
     parser.add_argument("--timeout", type=float, default=55)
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
@@ -49,6 +56,7 @@ def runtime_options(args, contract):
 
     profile = platforms.select(args.machine, cpu=args.cpu,
                                native_gicv3=args.native_gicv3,
+                               memory_profile=args.tb371fc_memory_profile,
                                native_devices=getattr(args, "tb371fc_native_devices", False))
     if profile["fixed_layout"]:
         physical, boot_args = platforms.boot_addresses(profile, contract["memory_span"])
@@ -56,12 +64,15 @@ def runtime_options(args, contract):
         physical = (profile["physical_base"] & -entry.BLOCK) + (
             contract["virtual_base"] & (entry.BLOCK - 1))
         boot_args = (physical + contract["memory_span"] + entry.BLOCK - 1) & -entry.BLOCK
-    return dict(machine=profile["machine"], native_gicv3=profile["native_gicv3"],
+    result = dict(machine=profile["machine"], native_gicv3=profile["native_gicv3"],
                 native_devices=profile["native_devices"],
                 cpu=profile["cpu"] if profile["machine"] == "virt" else None,
                 physical_base=physical, boot_args_pa=boot_args, adt=profile["adt_kind"],
                 clock_mode=args.clock_mode,
                 command_line=platforms.boot_command_line(profile, args.command_line))
+    if args.tb371fc_memory_profile is not None:
+        result["tb371fc_memory_profile"] = args.tb371fc_memory_profile
+    return result
 
 
 def main():
@@ -74,11 +85,12 @@ def main():
     import route_a_fileset_native as fileset_native
     import build_route_a_corecrypto as crypto
     import route_a_vm_snapshot as vm_snapshot
+    import route_a_qemu_platform as platforms
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
-                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot)]
+                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms)]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}
@@ -324,10 +336,12 @@ def main():
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
         timeout=args.timeout, seed_file=args.seed_file, debugger_snapshot=True,
-        ramdisk=args.ramdisk, trust_cache=args.trust_cache,
+        ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
+        owner_root_manifest=args.owner_root_manifest,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
         **runtime)
-    report = entry.run(invocation, timeout_limit=720 if args.heartbeat_window else 60)
+    budget = 300 if args.userspace_window else 720 if args.heartbeat_window else 60
+    report = entry.run(invocation, timeout_limit=budget)
     report["schema"] = "route-a-fileset-runtime-v1"
     report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
     report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,

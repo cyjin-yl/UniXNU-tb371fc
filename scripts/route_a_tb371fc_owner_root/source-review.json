@@ -1,0 +1,58 @@
+{
+  "schema": "route-a-tb371fc-owner-root-cli-static-review-v1",
+  "status": "source-only-candidate-not-executed",
+  "cli_sha256": "47a5cfa98f03cdfd7f00c7d1b36cd950d9a8ac327ec928bfed0255ebda242654",
+  "python_ast_parsed": true,
+  "cli_imported_or_executed": false,
+  "preflight_or_help_executed": false,
+  "compiler_or_linker_executed": false,
+  "crypto_tests_or_key_operations_executed": false,
+  "guest_executed": false,
+  "shared_repository_modified": false,
+  "mode_argument_static_inspection": {
+    "default": "audit",
+    "choices": [
+      "audit",
+      "trust"
+    ]
+  },
+  "source_tus_match_executed_input_pins": true,
+  "package_contains_only_text_source_docs_and_metadata": true,
+  "public_private_key_or_binary_payloads_included": false,
+  "relative_links_checked": [
+    {
+      "source": "scripts/route_a_tb371fc_owner_root/README.md",
+      "target": "historical-build.json",
+      "resolved": "scripts/route_a_tb371fc_owner_root/historical-build.json"
+    },
+    {
+      "source": "scripts/route_a_tb371fc_owner_root/README.md",
+      "target": "source-pins.json",
+      "resolved": "scripts/route_a_tb371fc_owner_root/source-pins.json"
+    },
+    {
+      "source": "scripts/route_a_tb371fc_owner_root/README.md",
+      "target": "licenses/VerifiedRoot.BSD-2-Clause-Patent.txt",
+      "resolved": "scripts/route_a_tb371fc_owner_root/licenses/VerifiedRoot.BSD-2-Clause-Patent.txt"
+    },
+    {
+      "source": "scripts/route_a_tb371fc_owner_root/README.md",
+      "target": "licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt",
+      "resolved": "scripts/route_a_tb371fc_owner_root/licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt"
+    },
+    {
+      "source": "scripts/route_a_tb371fc_owner_root/README.md",
+      "target": "NOTICE",
+      "resolved": "scripts/route_a_tb371fc_owner_root/NOTICE"
+    }
+  ],
+  "static_contract_review": [
+    "Exact baseline, source, upstream, recipe, helper, policy/key and existing verification-receipt pins are retained or strengthened.",
+    "All preflight checks precede the first output mkdir; external baseline link-input parent directories are also protected.",
+    "Independent public key is a separate required path; no manifest/disk key discovery or receipt synthesis exists.",
+    "Original Apple ioctl is preserved by fixed prepared-source identity plus exact single-expression rootdev binding.",
+    "Ordinary ARM64, no early constructors, exact family imports, prior symbol/section bindings and immutable non-executable policy data checks remain.",
+    "Six compile commands and one link remain the runtime operations of a future invocation; this review did not invoke them."
+  ],
+  "qualification_limit": "Syntax and static source review do not establish successful execution of the new preflight or CLI. The historical native-owner002 build is separately identified."
+}

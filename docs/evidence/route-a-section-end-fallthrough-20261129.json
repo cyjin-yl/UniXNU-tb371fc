@@ -1,0 +1,115 @@
+{
+  "schema": "route-a-section-end-fallthrough-evidence-v1",
+  "qualification": "source-and-targeted-original-owner-regression",
+  "change": "Only a call or its stack-argument cleanup may fall through exactly to a metadata-declared instruction-section end. The queued callee still has to prove. Section ends never become roots.",
+  "before": {
+    "returncode": 1,
+    "argv": [
+      "/work/route-a-venv/bin/python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tests",
+      "-p",
+      "test_route_a_section_ends.py",
+      "-k",
+      "test_final_call_at_declared_text_end_keeps_caller_proof",
+      "-v"
+    ],
+    "test_sha256": "204352a46cd712fb6aa1c76ddc48a1057bd04ea024f8d610b9e372624ea85bb8",
+    "test_output": "test_final_call_at_declared_text_end_keeps_caller_proof (test_route_a_section_ends.SectionEndProofTests.test_final_call_at_declared_text_end_keeps_caller_proof) ... FAIL\n\n======================================================================\nFAIL: test_final_call_at_declared_text_end_keeps_caller_proof (test_route_a_section_ends.SectionEndProofTests.test_final_call_at_declared_text_end_keeps_caller_proof)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/repo/tests/test_route_a_section_ends.py\", line 49, in test_final_call_at_declared_text_end_keeps_caller_proof\n    self.assertIn(BASE + 0x404, result[1])\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 6442451972 not found in {}\n\n----------------------------------------------------------------------\nRan 1 test in 0.039s\n\nFAILED (failures=1)\n"
+  },
+  "tests": {
+    "new": {
+      "returncode": 0,
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_section_ends.py",
+        "-v"
+      ],
+      "files": {
+        "scripts/route_a_zeta/zeta_userland_code.py": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+        "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "e2092437f803115048ace3a4d0a91b362f1762b2175f96690c0cc4e63c57546a",
+        "tests/test_route_a_section_ends.py": "99b6319699ea8e576d45062b682f7ff028d832e547487c5828abaeec93f85dbf"
+      },
+      "test_output": "test_actual_cache_prover_passes_section_metadata (test_route_a_section_ends.SectionEndProofTests.test_actual_cache_prover_passes_section_metadata) ... ok\ntest_actual_call_target_must_still_prove (test_route_a_section_ends.SectionEndProofTests.test_actual_call_target_must_still_prove) ... ok\ntest_an_undeclared_hole_after_a_call_is_not_a_section_end (test_route_a_section_ends.SectionEndProofTests.test_an_undeclared_hole_after_a_call_is_not_a_section_end) ... ok\ntest_call_stack_cleanup_at_declared_end_is_preserved (test_route_a_section_ends.SectionEndProofTests.test_call_stack_cleanup_at_declared_end_is_preserved) ... ok\ntest_direct_branch_to_section_end_is_not_noreturn_fallthrough (test_route_a_section_ends.SectionEndProofTests.test_direct_branch_to_section_end_is_not_noreturn_fallthrough) ... ok\ntest_end_addresses_are_not_roots (test_route_a_section_ends.SectionEndProofTests.test_end_addresses_are_not_roots) ... ok\ntest_final_call_at_declared_text_end_keeps_caller_proof (test_route_a_section_ends.SectionEndProofTests.test_final_call_at_declared_text_end_keeps_caller_proof) ... ok\ntest_ordinary_fallthrough_still_rejects_the_weak_caller (test_route_a_section_ends.SectionEndProofTests.test_ordinary_fallthrough_still_rejects_the_weak_caller) ... ok\ntest_strong_noncall_fallthrough_remains_an_anomaly (test_route_a_section_ends.SectionEndProofTests.test_strong_noncall_fallthrough_remains_an_anomaly) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 0.999s\n\nOK\n"
+    },
+    "existing_jump_tables": {
+      "returncode": 0,
+      "argv": [
+        "/work/route-a-venv/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_route_a_jump_table*.py",
+        "-v"
+      ],
+      "stderr_sha256": "4a18aa7d76eba6febf2c0fccd24ba52a3e90c66d919dd1fe2c18b9717ae84ebd",
+      "last_lines": [
+        "test_zero_register_bound_has_one_entry (test_route_a_jump_tables.JumpTableReachingValueTests.test_zero_register_bound_has_one_entry) ... ok",
+        "",
+        "----------------------------------------------------------------------",
+        "Ran 29 tests in 0.070s",
+        "",
+        "OK"
+      ]
+    }
+  },
+  "original_owner": {
+    "schema": "private-libdyld-section-end-regression-v1",
+    "cache_rewrite_qualified": false,
+    "omitted": [
+      "slide pointer roots",
+      "cache-wide deny-only declarations",
+      "whole-cache fixed point"
+    ],
+    "path": "/usr/lib/system/libdyld.dylib",
+    "cache_uuid": "ce33b2ba2ebb3b58a04e1953e12112ae",
+    "site": {
+      "va": "0x18046daa0",
+      "instruction": [
+        "retab",
+        ""
+      ],
+      "grade": "start",
+      "table": false
+    },
+    "caller_sha256": "89dadf48542acc05a1e9a62ef80762199c723c30f7f4137ab18d0de629c71c6a",
+    "exact_section_ends": [
+      "0x18047ba64"
+    ],
+    "roots": {
+      "unwind": 29,
+      "pointer_accepted": 10,
+      "start_accepted": 552,
+      "landing_accepted": 2,
+      "stub_accepted": 0,
+      "gap_accepted": 2
+    },
+    "seconds": 107.024,
+    "maxrss_kib": 35796,
+    "sources": {
+      "route_a_zeta/zeta_userland_code.py": "52c06b25776bdaf85a6ce01f8a1c89ea9d72a9156e51f5ffd3db72f7ca02f7e3",
+      "route_a_zeta/zeta_dyld_cache.py": "59f2cb9006eccc5cc5277758c12d847444f39dbe2fb0b6be40d924f5214a66cc"
+    },
+    "inputs_unchanged": true,
+    "passed": true
+  },
+  "limits": {
+    "whole_cache_proof": false,
+    "rewritten_cache": false,
+    "guest_executed": false,
+    "complete_apple_userspace": false
+  },
+  "original_owner_receipt_sha256": "d9647281c414f2af221f0b00572902acbbb73cc6390f0b50f1e46f22f22e159f"
+}

@@ -1,0 +1,42 @@
+{
+  "schema": "route-a-tb371fc-ufs-source-v1",
+  "native_ufs": {
+    "repository": "https://github.com/FFT-infra/NativeUfs-alioth",
+    "revision": "d6bd207347cb9c870452ff7d2e6ae488b9b13feb",
+    "upstream": "https://github.com/UniXNU/ShengUfs"
+  },
+  "files": {
+    "RootTransportLayout.h": "77699362f09e103ceda0d5f216d0be7749cdc1e88c6143ddd15ceb11dfd42e91",
+    "RootCommands.h": "6850ac785d472d94236f8fdf684444231c4a4386bc97fcd8eefef1f0a7220806",
+    "RootQueue.h": "001d06dcc4c3c7073704cffa3105a28d11e3e97985e7fcb49b8cc107216248bf",
+    "RootDiagnostics.h": "0ad96da909e87d161b17694e32768a9d84500da96f975dcc6913535c413fde29",
+    "SmmuTakeover.h": "bce6681a9ffa605ea9ed2f6e9e4df722f626ff7aab550203376da6e2156873ad",
+    "TransferPoll.h": "742df51cdce6d06df6bf93294176f01305c9d1359c8ffdfb99daff7b76a1ece3",
+    "LICENSE": "d3cdce3b19df47f2e4dcafdfd54909eb9bc64ac722645ceb1feae58695c97b09"
+  },
+  "phy_source": {
+    "url": "https://github.com/torvalds/linux/blob/v6.12/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c",
+    "sha256": "88e8d5ca94f14948cc25d9820773e6b7bf4c9b39bbe9be6578f287ab1b330ea8"
+  },
+  "phy_offset_manifest_sha256": "274142ee69586bd1ffa07c2a7dc24e4a378db9871886c508423484bfdb045939",
+  "phy_writes": 158,
+  "phy_distinct_registers": 116,
+  "phy_required_registers": 111,
+  "scope": "digital register protocol; physical calibration is not qualified",
+  "smmu_port": {
+    "path": "source/sm8250_smmu.h",
+    "sha256": "46fa13c0ae95431b1e52818247d585d16968a7eec6835b79060de7a9e20709d1",
+    "derived_from": "upstream/SmmuTakeover.h",
+    "architecture": "ARM IHI 0062D.c",
+    "architecture_url": "https://documentation-service.arm.com/static/5f900d34f86e16515cdc08fb",
+    "register_contracts": [
+      "IDR2 UBS is distinct from IAS/OAS",
+      "1 MiB SM8250 MMIO aperture",
+      "CLIENTPD cleared only after cold exclusive UFS contexts are verified",
+      "cold NSNH/H TLB invalidate and bounded global sync"
+    ],
+    "aperture_bytes": 1048576,
+    "model_source_tree": "adbedc63701c77ec40b3493f586290efbd800d6a",
+    "model_smmu_source_sha256": "b66523e54ff7575ed33b76e5ac5709718c3437ff82cf467e4b795e8f8466fac0"
+  }
+}

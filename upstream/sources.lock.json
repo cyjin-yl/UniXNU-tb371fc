@@ -42,6 +42,18 @@
       "repository": "https://github.com/steelbrain/metal2vulkan",
       "commit": "720ef1ce9ae2a2068999a8675717418b9416283e",
       "role": "translator with 21 Pipa patches"
+    },
+    {
+      "name": "native-ufs-alioth",
+      "repository": "https://github.com/FFT-infra/NativeUfs-alioth",
+      "commit": "d6bd207347cb9c870452ff7d2e6ae488b9b13feb",
+      "role": "unchanged UFS queue/command/poll source; separately documented SM8250 SMMU adaptation"
+    },
+    {
+      "name": "iostoragefamily-337.100.1",
+      "repository": "https://github.com/apple-oss-distributions/IOStorageFamily",
+      "commit": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
+      "role": "pinned public iOS storage interface headers; original 24A446 retained ABI separately verified"
     }
   ]
 }

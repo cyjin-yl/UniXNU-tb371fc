@@ -1,0 +1,58 @@
+{
+  "operations": [
+    {
+      "argv": [
+        "patch",
+        "--fuzz=0",
+        "-p1",
+        "-i",
+        "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/cache-copy-elision.patch",
+        "--dry-run"
+      ],
+      "returncode": 0,
+      "stdout": "checking file scripts/route_a_zeta/zeta_userland_code.py\nchecking file scripts/route_a_zeta/zeta_dyld_cache.py\nchecking file tests/test_route_a_copy_elision.py\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "patch",
+        "--fuzz=0",
+        "-p1",
+        "-i",
+        "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/cache-copy-elision.patch"
+      ],
+      "returncode": 0,
+      "stdout": "patching file scripts/route_a_zeta/zeta_userland_code.py\npatching file scripts/route_a_zeta/zeta_dyld_cache.py\npatching file tests/test_route_a_copy_elision.py\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "patch",
+        "--fuzz=0",
+        "-p1",
+        "-i",
+        "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/cache-copy-elision.patch",
+        "--reverse",
+        "--dry-run"
+      ],
+      "returncode": 0,
+      "stdout": "checking file scripts/route_a_zeta/zeta_userland_code.py\nchecking file scripts/route_a_zeta/zeta_dyld_cache.py\nchecking file tests/test_route_a_copy_elision.py\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "patch",
+        "--fuzz=0",
+        "-p1",
+        "-i",
+        "/workspace/scratch/11e00c69a808/xnu-cache-copy-elision-linux-11e/cache-copy-elision.patch",
+        "--reverse"
+      ],
+      "returncode": 0,
+      "stdout": "patching file scripts/route_a_zeta/zeta_userland_code.py\npatching file scripts/route_a_zeta/zeta_dyld_cache.py\npatching file tests/test_route_a_copy_elision.py\n",
+      "stderr": ""
+    }
+  ],
+  "postimages_match": true,
+  "reverse_restores_base": true
+}

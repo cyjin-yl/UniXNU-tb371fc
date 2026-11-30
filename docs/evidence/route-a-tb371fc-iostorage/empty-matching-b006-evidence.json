@@ -1,0 +1,1032 @@
+{
+  "native": {
+    "functions": [
+      {
+        "instructions": [
+          {
+            "mnemonic": "stp",
+            "operands": "x20, x19, [sp, #-0x20]!",
+            "pc": "0xfffffff007a461b4"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x29, x30, [sp, #0x10]",
+            "pc": "0xfffffff007a461b8"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x29, sp, #0x10",
+            "pc": "0xfffffff007a461bc"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x20, #0xfffffff007cc4000",
+            "pc": "0xfffffff007a461c0"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x19, x0",
+            "pc": "0xfffffff007a461c4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x20, #0x7a0]",
+            "pc": "0xfffffff007a461c8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x8",
+            "pc": "0xfffffff007a461cc"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff007a2d400",
+            "pc": "0xfffffff007a461d0"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x19",
+            "pc": "0xfffffff007a461d4"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w1, #4",
+            "pc": "0xfffffff007a461d8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w2, wzr",
+            "pc": "0xfffffff007a461dc"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff007a3b3ac",
+            "pc": "0xfffffff007a461e0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x20, #0x7a0]",
+            "pc": "0xfffffff007a461e4"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x19, x0",
+            "pc": "0xfffffff007a461e8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x8",
+            "pc": "0xfffffff007a461ec"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff007a2d51c",
+            "pc": "0xfffffff007a461f0"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x29, x30, [sp, #0x10]",
+            "pc": "0xfffffff007a461f4"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x19",
+            "pc": "0xfffffff007a461f8"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x20, x19, [sp], #0x20",
+            "pc": "0xfffffff007a461fc"
+          },
+          {
+            "mnemonic": "ret",
+            "operands": "",
+            "pc": "0xfffffff007a46200"
+          }
+        ],
+        "names": [
+          "__ZN9IOService19getMatchingServicesEP12OSDictionary"
+        ],
+        "sha256": "7be79b81c9ce4d3c790c24c69884409e7ef08323bce5cee379ef5ce41314166f",
+        "size": 80,
+        "start": "0xfffffff007a461b4"
+      },
+      {
+        "instructions": [
+          {
+            "mnemonic": "sub",
+            "operands": "sp, sp, #0x70",
+            "pc": "0xfffffff007a3b3ac"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x24, x23, [sp, #0x30]",
+            "pc": "0xfffffff007a3b3b0"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x22, x21, [sp, #0x40]",
+            "pc": "0xfffffff007a3b3b4"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x20, x19, [sp, #0x50]",
+            "pc": "0xfffffff007a3b3b8"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x29, x30, [sp, #0x60]",
+            "pc": "0xfffffff007a3b3bc"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x29, sp, #0x60",
+            "pc": "0xfffffff007a3b3c0"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b4c0",
+            "pc": "0xfffffff007a3b3c4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x0]",
+            "pc": "0xfffffff007a3b3c8"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x9, #0xfffffff007c7d000",
+            "pc": "0xfffffff007a3b3cc"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w22, w1",
+            "pc": "0xfffffff007a3b3d0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [x9, #0x6c0]",
+            "pc": "0xfffffff007a3b3d4"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w19, w2",
+            "pc": "0xfffffff007a3b3d8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x20, x0",
+            "pc": "0xfffffff007a3b3dc"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x128]",
+            "pc": "0xfffffff007a3b3e0"
+          },
+          {
+            "mnemonic": "str",
+            "operands": "xzr, [sp, #0x28]",
+            "pc": "0xfffffff007a3b3e4"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b3e8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x23, x0",
+            "pc": "0xfffffff007a3b3ec"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b468",
+            "pc": "0xfffffff007a3b3f0"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x8, #0xfffffff007c7d000",
+            "pc": "0xfffffff007a3b3f4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x0, [x8, #0x698]",
+            "pc": "0xfffffff007a3b3f8"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b468",
+            "pc": "0xfffffff007a3b3fc"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x0]",
+            "pc": "0xfffffff007a3b400"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x1, x23",
+            "pc": "0xfffffff007a3b404"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x40]",
+            "pc": "0xfffffff007a3b408"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b40c"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "w0, #0xfffffff007a3b468",
+            "pc": "0xfffffff007a3b410"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x8, #0xfffffff007cc4000",
+            "pc": "0xfffffff007a3b414"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x21, [x8, #0x7d8]",
+            "pc": "0xfffffff007a3b418"
+          },
+          {
+            "mnemonic": "str",
+            "operands": "x21, [sp, #0x28]",
+            "pc": "0xfffffff007a3b41c"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x21, #0xfffffff007a3b468",
+            "pc": "0xfffffff007a3b420"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "w8, [x21, #0x48]",
+            "pc": "0xfffffff007a3b424"
+          },
+          {
+            "mnemonic": "bics",
+            "operands": "wzr, w22, w8",
+            "pc": "0xfffffff007a3b428"
+          },
+          {
+            "mnemonic": "cset",
+            "operands": "w9, ne",
+            "pc": "0xfffffff007a3b42c"
+          },
+          {
+            "mnemonic": "orr",
+            "operands": "w8, w9, w8",
+            "pc": "0xfffffff007a3b430"
+          },
+          {
+            "mnemonic": "tbnz",
+            "operands": "w8, #0, #0xfffffff007a3b4c0",
+            "pc": "0xfffffff007a3b434"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b438"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x1, x20",
+            "pc": "0xfffffff007a3b43c"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w2, w19",
+            "pc": "0xfffffff007a3b440"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff007a41b24",
+            "pc": "0xfffffff007a3b444"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "w0, #0xfffffff007a3b4c0",
+            "pc": "0xfffffff007a3b448"
+          },
+          {
+            "mnemonic": "tbnz",
+            "operands": "w19, #0, #0xfffffff007a3b654",
+            "pc": "0xfffffff007a3b44c"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x0, sp, #0x28",
+            "pc": "0xfffffff007a3b450"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w1, #1",
+            "pc": "0xfffffff007a3b454"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w2, #1",
+            "pc": "0xfffffff007a3b458"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079f3820",
+            "pc": "0xfffffff007a3b45c"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, x0",
+            "pc": "0xfffffff007a3b460"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b60c",
+            "pc": "0xfffffff007a3b464"
+          },
+          {
+            "mnemonic": "str",
+            "operands": "xzr, [sp, #0x20]",
+            "pc": "0xfffffff007a3b468"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x9, #0xfffffff007209000",
+            "pc": "0xfffffff007a3b46c"
+          },
+          {
+            "mnemonic": "orr",
+            "operands": "w8, w19, #0x10",
+            "pc": "0xfffffff007a3b470"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x9, x9, #0x348",
+            "pc": "0xfffffff007a3b474"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x23",
+            "pc": "0xfffffff007a3b478"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "w8, w22, [sp, #0x18]",
+            "pc": "0xfffffff007a3b47c"
+          },
+          {
+            "mnemonic": "stp",
+            "operands": "x20, xzr, [sp, #8]",
+            "pc": "0xfffffff007a3b480"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [x9]",
+            "pc": "0xfffffff007a3b484"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079ce9ec",
+            "pc": "0xfffffff007a3b488"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b4c8",
+            "pc": "0xfffffff007a3b48c"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079f5a10",
+            "pc": "0xfffffff007a3b490"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x1, #0xfffffff007a45000",
+            "pc": "0xfffffff007a3b494"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x1, x1, #0x76c",
+            "pc": "0xfffffff007a3b498"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x2, sp, #8",
+            "pc": "0xfffffff007a3b49c"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, x0",
+            "pc": "0xfffffff007a3b4a0"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079cfeb0",
+            "pc": "0xfffffff007a3b4a4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x21]",
+            "pc": "0xfffffff007a3b4a8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b4ac"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x28]",
+            "pc": "0xfffffff007a3b4b0"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b4b4"
+          },
+          {
+            "mnemonic": "tbnz",
+            "operands": "w19, #0, #0xfffffff007a3b4e4",
+            "pc": "0xfffffff007a3b4b8"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b4f4",
+            "pc": "0xfffffff007a3b4bc"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, xzr",
+            "pc": "0xfffffff007a3b4c0"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b638",
+            "pc": "0xfffffff007a3b4c4"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x0, #0xfffffff007c7d000",
+            "pc": "0xfffffff007a3b4c8"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x0, x0, #0x460",
+            "pc": "0xfffffff007a3b4cc"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x1, #0xfffffff007a45000",
+            "pc": "0xfffffff007a3b4d0"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x1, x1, #0x76c",
+            "pc": "0xfffffff007a3b4d4"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x2, sp, #8",
+            "pc": "0xfffffff007a3b4d8"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079cfe58",
+            "pc": "0xfffffff007a3b4dc"
+          },
+          {
+            "mnemonic": "tbz",
+            "operands": "w19, #0, #0xfffffff007a3b4f4",
+            "pc": "0xfffffff007a3b4e0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x21, [sp, #0x10]",
+            "pc": "0xfffffff007a3b4e4"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x21, #0xfffffff007a3b4f4",
+            "pc": "0xfffffff007a3b4e8"
+          },
+          {
+            "mnemonic": "orr",
+            "operands": "w22, w19, #0x18",
+            "pc": "0xfffffff007a3b4ec"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b534",
+            "pc": "0xfffffff007a3b4f0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x20]",
+            "pc": "0xfffffff007a3b4f4"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x9, #0xfffffff007c7d000",
+            "pc": "0xfffffff007a3b4f8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x20",
+            "pc": "0xfffffff007a3b4fc"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [x9, #0x750]",
+            "pc": "0xfffffff007a3b500"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x128]",
+            "pc": "0xfffffff007a3b504"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b508"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b528",
+            "pc": "0xfffffff007a3b50c"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x0, #0xfffffff007c7d000",
+            "pc": "0xfffffff007a3b510"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x0, x0, #0x640",
+            "pc": "0xfffffff007a3b514"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x1, #0xfffffff007a45000",
+            "pc": "0xfffffff007a3b518"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x1, x1, #0x76c",
+            "pc": "0xfffffff007a3b51c"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x2, sp, #8",
+            "pc": "0xfffffff007a3b520"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079cfe58",
+            "pc": "0xfffffff007a3b524"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x21, [sp, #0x10]",
+            "pc": "0xfffffff007a3b528"
+          },
+          {
+            "mnemonic": "orr",
+            "operands": "w22, w19, #0x18",
+            "pc": "0xfffffff007a3b52c"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x21, #0xfffffff007a3b608",
+            "pc": "0xfffffff007a3b530"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "w9, w8, [sp, #0x20]",
+            "pc": "0xfffffff007a3b534"
+          },
+          {
+            "mnemonic": "cmp",
+            "operands": "w8, w9",
+            "pc": "0xfffffff007a3b538"
+          },
+          {
+            "mnemonic": "b.eq",
+            "operands": "#0xfffffff007a3b608",
+            "pc": "0xfffffff007a3b53c"
+          },
+          {
+            "mnemonic": "adrp",
+            "operands": "x8, #0xfffffff007209000",
+            "pc": "0xfffffff007a3b540"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b544"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x8, x8, #0x160",
+            "pc": "0xfffffff007a3b548"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [x8]",
+            "pc": "0xfffffff007a3b54c"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079ce9ec",
+            "pc": "0xfffffff007a3b550"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x0]",
+            "pc": "0xfffffff007a3b554"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x23, x0",
+            "pc": "0xfffffff007a3b558"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x120]",
+            "pc": "0xfffffff007a3b55c"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b560"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, xzr",
+            "pc": "0xfffffff007a3b564"
+          },
+          {
+            "mnemonic": "str",
+            "operands": "x0, [sp, #0x28]",
+            "pc": "0xfffffff007a3b568"
+          },
+          {
+            "mnemonic": "cbnz",
+            "operands": "x0, #0xfffffff007a3b5b4",
+            "pc": "0xfffffff007a3b56c"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b5f8",
+            "pc": "0xfffffff007a3b570"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "x0, sp, #0x28",
+            "pc": "0xfffffff007a3b574"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w1, #1",
+            "pc": "0xfffffff007a3b578"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w2, #1",
+            "pc": "0xfffffff007a3b57c"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079f3820",
+            "pc": "0xfffffff007a3b580"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, x0",
+            "pc": "0xfffffff007a3b584"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x23]",
+            "pc": "0xfffffff007a3b588"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [sp, #0x28]",
+            "pc": "0xfffffff007a3b58c"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x23",
+            "pc": "0xfffffff007a3b590"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x108]",
+            "pc": "0xfffffff007a3b594"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b598"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x23]",
+            "pc": "0xfffffff007a3b59c"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x23",
+            "pc": "0xfffffff007a3b5a0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x120]",
+            "pc": "0xfffffff007a3b5a4"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b5a8"
+          },
+          {
+            "mnemonic": "str",
+            "operands": "x0, [sp, #0x28]",
+            "pc": "0xfffffff007a3b5ac"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x0, #0xfffffff007a3b5f8",
+            "pc": "0xfffffff007a3b5b0"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x1, x20",
+            "pc": "0xfffffff007a3b5b4"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w2, w22",
+            "pc": "0xfffffff007a3b5b8"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff007a41b24",
+            "pc": "0xfffffff007a3b5bc"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "w0, #0xfffffff007a3b588",
+            "pc": "0xfffffff007a3b5c0"
+          },
+          {
+            "mnemonic": "tbnz",
+            "operands": "w19, #0, #0xfffffff007a3b5e4",
+            "pc": "0xfffffff007a3b5c4"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x21, #0xfffffff007a3b574",
+            "pc": "0xfffffff007a3b5c8"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x21]",
+            "pc": "0xfffffff007a3b5cc"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x1, [sp, #0x28]",
+            "pc": "0xfffffff007a3b5d0"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b5d4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0xf0]",
+            "pc": "0xfffffff007a3b5d8"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b5dc"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b588",
+            "pc": "0xfffffff007a3b5e0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x0, [sp, #0x28]",
+            "pc": "0xfffffff007a3b5e4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x0]",
+            "pc": "0xfffffff007a3b5e8"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x20]",
+            "pc": "0xfffffff007a3b5ec"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b5f0"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x21, [sp, #0x28]",
+            "pc": "0xfffffff007a3b5f4"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x23]",
+            "pc": "0xfffffff007a3b5f8"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x23",
+            "pc": "0xfffffff007a3b5fc"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x28]",
+            "pc": "0xfffffff007a3b600"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b604"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "w19, w22",
+            "pc": "0xfffffff007a3b608"
+          },
+          {
+            "mnemonic": "cbz",
+            "operands": "x21, #0xfffffff007a3b638",
+            "pc": "0xfffffff007a3b60c"
+          },
+          {
+            "mnemonic": "tst",
+            "operands": "w19, #3",
+            "pc": "0xfffffff007a3b610"
+          },
+          {
+            "mnemonic": "b.ne",
+            "operands": "#0xfffffff007a3b638",
+            "pc": "0xfffffff007a3b614"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b618"
+          },
+          {
+            "mnemonic": "bl",
+            "operands": "#0xfffffff0079d2e78",
+            "pc": "0xfffffff007a3b61c"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x21]",
+            "pc": "0xfffffff007a3b620"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x19, x0",
+            "pc": "0xfffffff007a3b624"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b628"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x28]",
+            "pc": "0xfffffff007a3b62c"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b630"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x21, x19",
+            "pc": "0xfffffff007a3b634"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b638"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x29, x30, [sp, #0x60]",
+            "pc": "0xfffffff007a3b63c"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x20, x19, [sp, #0x50]",
+            "pc": "0xfffffff007a3b640"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x22, x21, [sp, #0x40]",
+            "pc": "0xfffffff007a3b644"
+          },
+          {
+            "mnemonic": "ldp",
+            "operands": "x24, x23, [sp, #0x30]",
+            "pc": "0xfffffff007a3b648"
+          },
+          {
+            "mnemonic": "add",
+            "operands": "sp, sp, #0x70",
+            "pc": "0xfffffff007a3b64c"
+          },
+          {
+            "mnemonic": "ret",
+            "operands": "",
+            "pc": "0xfffffff007a3b650"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x21]",
+            "pc": "0xfffffff007a3b654"
+          },
+          {
+            "mnemonic": "mov",
+            "operands": "x0, x21",
+            "pc": "0xfffffff007a3b658"
+          },
+          {
+            "mnemonic": "ldr",
+            "operands": "x8, [x8, #0x20]",
+            "pc": "0xfffffff007a3b65c"
+          },
+          {
+            "mnemonic": "blr",
+            "operands": "x8",
+            "pc": "0xfffffff007a3b660"
+          },
+          {
+            "mnemonic": "tst",
+            "operands": "w19, #3",
+            "pc": "0xfffffff007a3b664"
+          },
+          {
+            "mnemonic": "b.ne",
+            "operands": "#0xfffffff007a3b638",
+            "pc": "0xfffffff007a3b668"
+          },
+          {
+            "mnemonic": "b",
+            "operands": "#0xfffffff007a3b618",
+            "pc": "0xfffffff007a3b66c"
+          }
+        ],
+        "names": [
+          "__ZN9IOService20copyExistingServicesEP12OSDictionaryjj"
+        ],
+        "sha256": "3a93ccbdf00291bf3c771867403fdafcd5fbf84767c76cb41e1ef2ec1cc83d7e",
+        "size": 708,
+        "start": "0xfffffff007a3b3ac"
+      }
+    ],
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-tb371fc-userspace-root-11e00-20261129/native-ufs001/kernel.fileset-input.macho",
+    "sha256": "0340f7c30da220dd9558500add106b22ce6c156440026da5843c32452cf2cc78"
+  },
+  "read_only": true,
+  "source": {
+    "path": "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/Kernel/IOService.cpp",
+    "sha256": "eb88d26393116579f86932497fe99961db55ed095a5e33457d9c166392bc9154",
+    "spans": [
+      {
+        "first": 6256,
+        "last": 6465,
+        "needle": "IOService::copyExistingServices(",
+        "text": "IOService::copyExistingServices( OSDictionary * matching,\n    IOOptionBits inState, IOOptionBits options )\n{\n\tOSObject *   current = NULL;\n\tOSIterator * iter;\n\tIOService *  service;\n\tOSObject *   obj;\n\tOSString *   str;\n\n\tif (!matching) {\n\t\treturn NULL;\n\t}\n\n#if MATCH_DEBUG\n\tOSSerialize * s = OSSerialize::withCapacity(128);\n\tmatching->serialize(s);\n#endif\n\n\tif ((obj = matching->getObject(gIOProviderClassKey))\n\t    && gIOResourcesKey\n\t    && gIOResourcesKey->isEqualTo(obj)\n\t    && (service = gIOResources)) {\n\t\tif ((inState == (service->__state[0] & inState))\n\t\t    && (0 == (service->__state[0] & kIOServiceInactiveState))\n\t\t    && service->matchPassive(matching, options)) {\n\t\t\tif (options & kIONotifyOnce) {\n\t\t\t\tservice->retain();\n\t\t\t\tcurrent = service;\n\t\t\t} else {\n\t\t\t\tcurrent = OSSet::withObjects((const OSObject **) &service, 1, 1 );\n\t\t\t}\n\t\t}\n\t} else {\n\t\tIOServiceMatchContext ctx;\n\n\t\toptions    |= kIOServiceClassDone;\n\t\tctx.table   = matching;\n\t\tctx.state   = inState;\n\t\tctx.count   = 0;\n\t\tctx.done    = 0;\n\t\tctx.options = options;\n\t\tctx.result  = NULL;\n\n\t\tif ((str = OSDynamicCast(OSString, obj))) {\n\t\t\tconst OSSymbol * sym = OSSymbol::withString(str);\n\t\t\tOSMetaClass::applyToInstancesOfClassName(sym, instanceMatch, &ctx);\n\t\t\tsym->release();\n\t\t} else {\n\t\t\tIOService::gMetaClass.applyToInstances(instanceMatch, &ctx);\n\t\t}\n\n\t\tif (((!(options & kIONotifyOnce) || !ctx.result))\n\t\t    && matching->getObject(gIOCompatibilityMatchKey)) {\n\t\t\tIOServiceCompatibility::gMetaClass.applyToInstances(instanceMatch, &ctx);\n\t\t}\n\n\t\tcurrent = ctx.result;\n\t\toptions |= kIOServiceInternalDone;\n\t\tif (current && (ctx.done != ctx.count)) {\n\t\t\tOSSet * source = OSDynamicCast(OSSet, current);\n\t\t\tcurrent = NULL;\n\t\t\twhile ((service = (IOService *) source->getAnyObject())) {\n\t\t\t\tif (service->matchPassive(matching, options)) {\n\t\t\t\t\tif (options & kIONotifyOnce) {\n\t\t\t\t\t\tservice->retain();\n\t\t\t\t\t\tcurrent = service;\n\t\t\t\t\t\tbreak;\n\t\t\t\t\t}\n\t\t\t\t\tif (current) {\n\t\t\t\t\t\t((OSSet *)current)->setObject( service );\n\t\t\t\t\t} else {\n\t\t\t\t\t\tcurrent = OSSet::withObjects(\n\t\t\t\t\t\t\t(const OSObject **) &service, 1, 1 );\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tsource->removeObject(service);\n\t\t\t}\n\t\t\tsource->release();\n\t\t}\n\t}\n\n#if MATCH_DEBUG\n\t{\n\t\tOSObject * _current = 0;\n\n\t\titer = IORegistryIterator::iterateOver( gIOServicePlane,\n\t\t    kIORegistryIterateRecursively );\n\t\tif (iter) {\n\t\t\tdo {\n\t\t\t\titer->reset();\n\t\t\t\twhile ((service = (IOService *) iter->getNextObject())) {\n\t\t\t\t\tif ((inState == (service->__state[0] & inState))\n\t\t\t\t\t    && (0 == (service->__state[0] & kIOServiceInactiveState))\n\t\t\t\t\t    && service->matchPassive(matching, 0)) {\n\t\t\t\t\t\tif (options & kIONotifyOnce) {\n\t\t\t\t\t\t\tservice->retain();\n\t\t\t\t\t\t\t_current = service;\n\t\t\t\t\t\t\tbreak;\n\t\t\t\t\t\t}\n\t\t\t\t\t\tif (_current) {\n\t\t\t\t\t\t\t((OSSet *)_current)->setObject( service );\n\t\t\t\t\t\t} else {\n\t\t\t\t\t\t\t_current = OSSet::withObjects(\n\t\t\t\t\t\t\t\t(const OSObject **) &service, 1, 1 );\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t} while (!service && !iter->isValid());\n\t\t\titer->release();\n\t\t}\n\n\t\tif (((current != 0) != (_current != 0))\n\t\t    || (current && _current && !current->isEqualTo(_current))) {\n\t\t\tOSSerialize * s1 = OSSerialize::withCapacity(128);\n\t\t\tOSSerialize * s2 = OSSerialize::withCapacity(128);\n\t\t\tcurrent->serialize(s1);\n\t\t\t_current->serialize(s2);\n\t\t\tkprintf(\"**mismatch** %p %p\\n%s\\n%s\\n%s\\n\", IOSERVICE_OBFUSCATE(current),\n\t\t\t    IOSERVICE_OBFUSCATE(_current), s->text(), s1->text(), s2->text());\n\t\t\ts1->release();\n\t\t\ts2->release();\n\t\t}\n\n\t\tif (_current) {\n\t\t\t_current->release();\n\t\t}\n\t}\n\n\ts->release();\n#endif\n\n\tif (current && (0 == (options & (kIONotifyOnce | kIOServiceExistingSet)))) {\n\t\titer = OSCollectionIterator::withCollection((OSSet *)current );\n\t\tcurrent->release();\n\t\tcurrent = iter;\n\t}\n\n\treturn current;\n}\n\n// public version\nOSIterator *\nIOService::getMatchingServices( OSDictionary * matching )\n{\n\tOSIterator *        iter;\n\n\t// is a lock even needed?\n\tLOCKWRITENOTIFY();\n\n\titer = (OSIterator *) copyExistingServices( matching,\n\t    kIOServiceMatchedState );\n\n\tUNLOCKNOTIFY();\n\n\treturn iter;\n}\n\nIOService *\nIOService::copyMatchingService( OSDictionary * matching )\n{\n\tIOService * service;\n\n\t// is a lock even needed?\n\tLOCKWRITENOTIFY();\n\n\tservice = (IOService *) copyExistingServices( matching,\n\t    kIOServiceMatchedState, kIONotifyOnce );\n\n\tUNLOCKNOTIFY();\n\n\treturn service;\n}\n\nstruct _IOServiceMatchingNotificationHandlerRef {\n\tIOServiceNotificationHandler handler;\n\tvoid * ref;\n};\n\nstatic bool\n_IOServiceMatchingNotificationHandler( void * target, void * refCon,\n    IOService * newService,\n    IONotifier * notifier )\n{\n\treturn (*((_IOServiceNotifier *) notifier)->compatHandler)(target, refCon, newService);\n}\n\n// internal - call with gNotificationLock\nIONotifier *\nIOService::setNotification(\n\tconst OSSymbol * type, OSDictionary * matching,\n\tIOServiceMatchingNotificationHandler handler, void * target, void * ref,\n\tSInt32 priority )\n{\n\t_IOServiceNotifier * notify = NULL;\n\tOSOrderedSet *      set;\n\n\tif (!matching) {\n\t\treturn NULL;\n\t}\n\n\tnotify = new _IOServiceNotifier;\n\tif (notify && !notify->init()) {\n\t\tnotify->release();\n\t\tnotify = NULL;\n\t}\n\n\tif (notify) {\n\t\tnotify->handler = handler;\n\t\tnotify->target = target;\n\t\tnotify->type = type;"
+      },
+      {
+        "first": 6398,
+        "last": 6607,
+        "needle": "IOService::getMatchingServices(",
+        "text": "IOService::getMatchingServices( OSDictionary * matching )\n{\n\tOSIterator *        iter;\n\n\t// is a lock even needed?\n\tLOCKWRITENOTIFY();\n\n\titer = (OSIterator *) copyExistingServices( matching,\n\t    kIOServiceMatchedState );\n\n\tUNLOCKNOTIFY();\n\n\treturn iter;\n}\n\nIOService *\nIOService::copyMatchingService( OSDictionary * matching )\n{\n\tIOService * service;\n\n\t// is a lock even needed?\n\tLOCKWRITENOTIFY();\n\n\tservice = (IOService *) copyExistingServices( matching,\n\t    kIOServiceMatchedState, kIONotifyOnce );\n\n\tUNLOCKNOTIFY();\n\n\treturn service;\n}\n\nstruct _IOServiceMatchingNotificationHandlerRef {\n\tIOServiceNotificationHandler handler;\n\tvoid * ref;\n};\n\nstatic bool\n_IOServiceMatchingNotificationHandler( void * target, void * refCon,\n    IOService * newService,\n    IONotifier * notifier )\n{\n\treturn (*((_IOServiceNotifier *) notifier)->compatHandler)(target, refCon, newService);\n}\n\n// internal - call with gNotificationLock\nIONotifier *\nIOService::setNotification(\n\tconst OSSymbol * type, OSDictionary * matching,\n\tIOServiceMatchingNotificationHandler handler, void * target, void * ref,\n\tSInt32 priority )\n{\n\t_IOServiceNotifier * notify = NULL;\n\tOSOrderedSet *      set;\n\n\tif (!matching) {\n\t\treturn NULL;\n\t}\n\n\tnotify = new _IOServiceNotifier;\n\tif (notify && !notify->init()) {\n\t\tnotify->release();\n\t\tnotify = NULL;\n\t}\n\n\tif (notify) {\n\t\tnotify->handler = handler;\n\t\tnotify->target = target;\n\t\tnotify->type = type;\n\t\tnotify->matching = matching;\n\t\tmatching->retain();\n\t\tif (handler == &_IOServiceMatchingNotificationHandler) {\n\t\t\tnotify->compatHandler = ((_IOServiceMatchingNotificationHandlerRef *)ref)->handler;\n\t\t\tnotify->ref = ((_IOServiceMatchingNotificationHandlerRef *)ref)->ref;\n\t\t} else if (handler == &IOServiceMatchingNotificationHandlerToBlock) {\n\t\t\tnotify->ref = Block_copy(ref);\n\t\t} else {\n\t\t\tnotify->ref = ref;\n\t\t}\n\t\tnotify->priority = priority;\n\t\tnotify->state = kIOServiceNotifyEnable;\n\t\tqueue_init( &notify->handlerInvocations );\n\n\t\t////// queue\n\n\t\tif (NULL == (set = (OSOrderedSet *) gNotifications->getObject( type ))) {\n\t\t\tset = OSOrderedSet::withCapacity( 1,\n\t\t\t    IONotifyOrdering, NULL );\n\t\t\tif (set) {\n\t\t\t\tgNotifications->setObject( type, set );\n\t\t\t\tset->release();\n\t\t\t}\n\t\t}\n\t\tnotify->whence = set;\n\t\tif (set) {\n\t\t\tset->setObject( notify );\n\t\t}\n\t}\n\n\treturn notify;\n}\n\n// internal - call with gNotificationLock\nIONotifier *\nIOService::doInstallNotification(\n\tconst OSSymbol * type, OSDictionary * matching,\n\tIOServiceMatchingNotificationHandler handler,\n\tvoid * target, void * ref,\n\tSInt32 priority, OSIterator ** existing )\n{\n\tOSIterator *        exist;\n\tIONotifier *        notify;\n\tIOOptionBits        inState;\n\n\tif (!matching) {\n\t\treturn NULL;\n\t}\n\n\tif (type == gIOPublishNotification) {\n\t\tinState = kIOServiceRegisteredState;\n\t} else if (type == gIOFirstPublishNotification) {\n\t\tinState = kIOServiceFirstPublishState;\n\t} else if (type == gIOMatchedNotification) {\n\t\tinState = kIOServiceMatchedState;\n\t} else if (type == gIOFirstMatchNotification) {\n\t\tinState = kIOServiceFirstMatchState;\n\t} else if ((type == gIOTerminatedNotification) || (type == gIOWillTerminateNotification)) {\n\t\tinState = 0;\n\t} else {\n\t\treturn NULL;\n\t}\n\n\tnotify = setNotification( type, matching, handler, target, ref, priority );\n\n\tif (inState) {\n\t\t// get the current set\n\t\texist = (OSIterator *) copyExistingServices( matching, inState );\n\t} else {\n\t\texist = NULL;\n\t}\n\n\t*existing = exist;\n\n\treturn notify;\n}\n\n#if !defined(__LP64__)\nIONotifier *\nIOService::installNotification(const OSSymbol * type, OSDictionary * matching,\n    IOServiceNotificationHandler handler,\n    void * target, void * refCon,\n    SInt32 priority, OSIterator ** existing )\n{\n\tIONotifier * result;\n\t_IOServiceMatchingNotificationHandlerRef ref;\n\tref.handler = handler;\n\tref.ref     = refCon;\n\n\tresult = (_IOServiceNotifier *) installNotification( type, matching,\n\t    &_IOServiceMatchingNotificationHandler,\n\t    target, &ref, priority, existing );\n\tif (result) {\n\t\tmatching->release();\n\t}\n\n\treturn result;\n}\n\n#endif /* !defined(__LP64__) */\n\n\nIONotifier *\nIOService::installNotification(\n\tconst OSSymbol * type, OSDictionary * matching,\n\tIOServiceMatchingNotificationHandler handler,\n\tvoid * target, void * ref,\n\tSInt32 priority, OSIterator ** existing )\n{\n\tIONotifier * notify;\n\n\tLOCKWRITENOTIFY();\n\n\tnotify = doInstallNotification( type, matching, handler, target, ref,\n\t    priority, existing );\n\n\t// in case handler remove()s\n\tif (notify) {\n\t\tnotify->retain();\n\t}\n\n\tUNLOCKNOTIFY();\n\n\treturn notify;\n}\n\nIONotifier *\nIOService::addNotification(\n\tconst OSSymbol * type, OSDictionary * matching,\n\tIOServiceNotificationHandler handler,\n\tvoid * target, void * refCon,\n\tSInt32 priority )\n{\n\tIONotifier * result;\n\t_IOServiceMatchingNotificationHandlerRef ref;\n\n\tref.handler = handler;\n\tref.ref     = refCon;\n\n\tresult = addMatchingNotification(type, matching, &_IOServiceMatchingNotificationHandler,\n\t    target, &ref, priority);\n"
+      }
+    ]
+  }
+}

@@ -1,6 +1,9 @@
 """Public fileset platform/payload contracts; no native guest is executed."""
 from pathlib import Path
 import hashlib
+import contextlib
+import io
+from types import SimpleNamespace
 import struct
 import sys
 import unittest
@@ -99,6 +102,50 @@ class FilesetPlatforms(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<Q", boot, 32), (0x9961c000,))
         self.assertEqual(layout["firmware_payloads"], payloads)
         self.assertLessEqual(layout["top_of_kernel_data"], 0x9fe00000)
+
+    def test_large_native_ufs_profile_retains_its_ram_window_and_single_gic_owner(self):
+        options = self.options("--machine=tb371fc", "--tb371fc-native-devices",
+                               "--tb371fc-memory-profile=896m", "--clock-mode=instruction-4ns",
+                               "--userspace-window",
+                               "--command-line=-v rd=ufs0 native-ufs-apfs-root=1")
+        self.assertEqual(options["tb371fc_memory_profile"], "896m")
+        self.assertEqual(options["clock_mode"], "instruction-4ns")
+        self.assertTrue(options["native_devices"])
+        self.assertTrue(options["native_gicv3"])
+        self.assertEqual(options["command_line"].split().count("armcpu-skip-gic=1"), 1)
+        profile = platforms.select("tb371fc", native_devices=True, memory_profile="896m")
+        adt = platforms.make_adt(profile, self.SEED)
+        tree, _ = decode_adt(adt)
+        self.assertEqual(struct.unpack("<Q", tree["children"]["chosen"]["properties"]["dram-size"]),
+                         (0x38000000,))
+        self.assertIn("gic", tree["children"]["arm-io"]["children"])
+        payload = dict(name="OwnerRootManifest", physical_address=0x95604000, size=0xc000220)
+        _, layout = entry.make_boot_args(self.CONTRACT, options["physical_base"],
+            options["boot_args_pa"], adt, options["command_line"],
+            ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+            stub_limit=profile["stub_limit"], payloads=[payload])
+        self.assertLess(layout["top_of_kernel_data"], 0xb8000000)
+        with self.assertRaisesRegex(entry.EntryError, "OwnerRootManifest exceeds its boot memory"):
+            entry.make_boot_args(self.CONTRACT, options["physical_base"],
+                options["boot_args_pa"], adt, options["command_line"],
+                ram_base=profile["ram_base"], ram_size=0x20000000,
+                stub_limit=profile["stub_limit"], payloads=[payload])
+
+    def test_observation_windows_are_explicit_and_mutually_exclusive(self):
+        required = [f"--{name}=/unused/{name}" for name in
+                    ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            adapter.parse_args(required + ["--userspace-window", "--heartbeat-window"])
+
+    def test_native_device_flag_spellings_cannot_disagree_or_coerce_values(self):
+        self.assertTrue(entry.native_device_option(SimpleNamespace(tb371fc_native_devices=True)))
+        self.assertTrue(entry.native_device_option(SimpleNamespace(native_devices=True)))
+        self.assertFalse(entry.native_device_option(SimpleNamespace()))
+        for args in (SimpleNamespace(native_devices=True, tb371fc_native_devices=False),
+                     SimpleNamespace(native_devices=1),
+                     SimpleNamespace(tb371fc_native_devices="yes")):
+            with self.subTest(args=args), self.assertRaises(entry.EntryError):
+                entry.native_device_option(args)
 
     def test_board_payload_cannot_escape_the_conservative_mapping(self):
         payload = dict(name="RAMDisk", physical_address=0x95604000, size=0x10000000)

@@ -1,0 +1,66 @@
+--- a/reader.go
++++ b/reader.go
+@@ -86,6 +86,7 @@
+ 	root        uint64
+ 	extentRoot  uint64
+ 	sealed      bool // the volume sets APFS_INCOMPAT_SEALED_VOLUME
++	hashedNames bool // case- or normalization-insensitive directory keys
+ 	cache       *lru.Cache[uint64, *readerBlock]
+ }
+ 
+@@ -211,6 +212,7 @@
+ 	r.rootOID = le.Uint64(volume[136:])
+ 	r.extentRoot = le.Uint64(volume[1032:])
+ 	r.sealed = le.Uint64(volume[56:])&uint64(types.APFS_INCOMPAT_SEALED_VOLUME) != 0
++	r.hashedNames = le.Uint64(volume[56:])&uint64(types.APFS_INCOMPAT_CASE_INSENSITIVE|types.APFS_INCOMPAT_NORMALIZATION_INSENSITIVE) != 0
+ 	r.root, err = r.mapping(r.omap, r.rootOID, r.transaction)
+ 	if err != nil {
+ 		return nil, err
+@@ -462,16 +464,9 @@
+ 		if rec.kind() != kindDirRec {
+ 			continue
+ 		}
+-		if len(rec.key) < 12 || len(rec.value) < 18 {
+-			return fmt.Errorf("short APFS directory record")
+-		}
+-		length := int(le.Uint32(rec.key[8:]) & types.J_DREC_LEN_MASK)
+-		if length > len(rec.key)-12 {
+-			return io.ErrUnexpectedEOF
+-		}
+-		name := bytes.TrimSuffix(rec.key[12:12+length], []byte{0})
+-		if len(name) == 0 || string(name) == "." || string(name) == ".." || bytes.ContainsAny(name, "/\x00") {
+-			return fmt.Errorf("unsafe APFS name %q", name)
++		name, err := directoryRecordName(rec, r.hashedNames)
++		if err != nil {
++			return err
+ 		}
+ 		visit(name, le.Uint64(rec.value), le.Uint16(rec.value[16:])&uint16(types.DREC_TYPE_MASK))
+ 	}
+--- a/reader_test.go
++++ b/reader_test.go
+@@ -240,7 +240,7 @@
+ 	le.PutUint64(b[128:], 4)
+ 	le.PutUint64(b[136:], 200)
+ 	le.PutUint64(b[1032:], 8)
+-	le.PutUint64(b[56:], uint64(types.APFS_INCOMPAT_SEALED_VOLUME))
++	le.PutUint64(b[56:], uint64(types.APFS_INCOMPAT_SEALED_VOLUME|types.APFS_INCOMPAT_NORMALIZATION_INSENSITIVE))
+ 	seal(b)
+ 	b = block(4)
+ 	le.PutUint64(b[48:], 5)
+@@ -563,10 +563,15 @@
+ 		t.Fatal("opened an inode number with no inode record")
+ 	}
+ 	fork := &File{ReaderAt: bytes.NewReader(nil)}
++	// The pinned reader already supports resource zlib; its empty source is
++	// a size failure, not an unsupported method. Keep that bound explicit.
++	if _, err := newCompressedFile(fork, 1, uint32(types.CMP_RSRC_ZLIB)); !errContains(err, "zlib resource size outside bounded extractor") {
++		t.Fatalf("error = %v, want the resource-zlib size gate", err)
++	}
+ 	if _, err := newCompressedFile(fork, 0, cmpRsrcLZVN); err == nil || errContains(err, "unsupported resource compression") {
+ 		t.Fatalf("error = %v, want a size error", err)
+ 	}
+-	if _, err := newCompressedFile(fork, 1, uint32(types.CMP_RSRC_ZLIB)); !errContains(err, "unsupported resource compression") {
++	if _, err := newCompressedFile(fork, 1, ^uint32(0)); !errContains(err, "unsupported resource compression") {
+ 		t.Fatalf("error = %v, want an unsupported-method error", err)
+ 	}
+ }

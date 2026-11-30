@@ -1,0 +1,79 @@
+{
+  "schema": "route-a-ufs-bsd-frontend-ready-v3",
+  "files": {
+    "include/route_a_tb371fc_ufs.h": {
+      "sha256": "5b83f02adc4314fc7a7be90bb8e4a16b9bced9005664f0b8f7a6b59d205f12bf",
+      "bytes": 1145
+    },
+    "source/route_a_tb371fc_ufs_bsd.c": {
+      "sha256": "28a9997f23ed73219753a407adc6fa17f69ff0a74b05759f7bc8ed731277e600",
+      "bytes": 12739
+    },
+    "tb371fc-ufs-bsd-hooks.patch": {
+      "sha256": "e240d5b637792d6e72070edf5f9236cbe2b06ae290b5468facb6da53d526d9f0",
+      "bytes": 1017
+    },
+    "tests/test_ufs_bsd.c": {
+      "sha256": "814c7ec172eef65150526e2380328e9caf31701341c3674bb702a94aeb5005a2",
+      "bytes": 10463
+    },
+    "tests/ufs_bsd_test_shim.h": {
+      "sha256": "9fc6a918ad3901ce431ac3741c2a2f3cc1c8b337af323e100f0f17a34ff8bbb0",
+      "bytes": 7348
+    },
+    "source-pins.json": {
+      "sha256": "8d02f7d36e89eaf0e7d51c657f032246d6165160f4c565f644b22b4c2843321b",
+      "bytes": 672
+    },
+    "target001-summary.json": {
+      "sha256": "b6482b0d537d54b800421c304b81cf583483319dd03d3bc462254255b65a4a42",
+      "bytes": 6518
+    },
+    "target002-summary.json": {
+      "sha256": "48633b5aa628e6023f6c52402061130fbf557d16fdcc09547a2f698f15ff1163",
+      "bytes": 3396
+    },
+    "target003-summary.json": {
+      "sha256": "13a7a0532076477dca5f687bd1f6da51d8ea6df3685d8df5c01af27eadece9c1",
+      "bytes": 3560
+    },
+    "README.md": {
+      "sha256": "e8f3f0696575a0c7d313d1771b349ad72b75743cc47b5b8530bb1b570f4852f4",
+      "bytes": 8218
+    },
+    "host001/report.json": {
+      "sha256": "1df741b92f09ef352bf00869b36e49f590fba7337c3103456e7801aeeb429555",
+      "bytes": 751
+    },
+    "host002/report.json": {
+      "sha256": "6ad3b4afb10650508be69998f158ba0572d657342f1acf734d2ac0721a45e5a7",
+      "bytes": 891
+    },
+    "host003/report.json": {
+      "sha256": "8d5753f76184e48fb1352c7f9ea650205a24a6182a76a43fa916515ec0ac4032",
+      "bytes": 891
+    },
+    "reviews/target002-readonly-review.json": {
+      "sha256": "e680528b3dd58d3b49481d5026af5d2f747feff5ec63096c2f4e7ee7a5511e07",
+      "bytes": 1200
+    }
+  },
+  "passed_host_checks": true,
+  "host_assertions": 115,
+  "passed_target_compile": true,
+  "needs_transport_and_runtime_validation": true,
+  "link_objects": {
+    "add": {
+      "path": "target003/route_a_tb371fc_ufs_bsd.o",
+      "sha256": "6cfc521a4c0c96a68869b4e9856a0b923e541a827e096046d659928cc1cb1ffc"
+    },
+    "replace_IOKitBSDInit": {
+      "path": "target001/IOKitBSDInit.cpo",
+      "sha256": "ee531f763bb13e01a3f90ffefbd3ac722bbca880fac0fdd6e20cf753889d610d"
+    }
+  },
+  "superseded_C_objects": {
+    "target001": "d59f94af2b6ae716a90256d1efc6ca85418c05c4eb0c875b94473a2f2cc27d95",
+    "target002": "0077df4e874710b301e66db9c5ed1305ad8a983a0657a52c06180deb744d9d49"
+  }
+}

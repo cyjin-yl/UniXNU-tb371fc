@@ -1,0 +1,61 @@
+{
+  "schema": "route-a-ufs-empty-matching-fix-v1",
+  "source_sha256": "124e78230e4ff1ceaf7c5789428eec28fc167e1e3ac12557d0e5ffa8f1fbc293",
+  "previous_source_sha256": "7e7339854784c19d9982dd03c8de30da7333eea7becee80d675522860dc0d7eb",
+  "source_contract": {
+    "prepared_IOService_cpp_sha256": "eb88d26393116579f86932497fe99961db55ed095a5e33457d9c166392bc9154",
+    "copyExistingServices_start_line": 6256,
+    "empty_match_result": "nullptr; no iterator is constructed without a matching set",
+    "getMatchingServices": "returns copyExistingServices result unchanged",
+    "allocation_ambiguity": "API cannot distinguish failure creating an iterator from an empty result; bounded retry does not claim allocation success"
+  },
+  "change": "Only null iterator classification changes from ENOMEM to EAGAIN; null matching dictionary remains ENOMEM. Existing 300 attempts with 100ms IOSleep remain bounded; no real media by deadline returns ETIMEDOUT.",
+  "unchanged": [
+    "true IOBlockStorageDevice subclass and late original-parent MetaClass registration",
+    "real transport Read",
+    "exact whole-media ancestry and actual BSDClient name/dev_t properties",
+    "read-only transport and legacy BSD object",
+    "selected failure has no fallback"
+  ],
+  "scope": "Source, host regression, actual target compile and intermediate link; no new guest result is implied.",
+  "independent_native_evidence": {
+    "name": "empty-matching-b006-evidence.json",
+    "sha256": "82aa59e24cd36aa25e00648264837a938df97b9f7dce9d032b85ad13aa69460f"
+  },
+  "host": {
+    "host-matching002": {
+      "receipt_sha256": "bcc6ed7deb4af2327e46eb9c6c333fbd25e213fd2481f0bab6bef29abb88847c",
+      "source_sha256": "124e78230e4ff1ceaf7c5789428eec28fc167e1e3ac12557d0e5ffa8f1fbc293",
+      "test_sha256": "31440812de84f0742a47fd30a6f97b16d3908922f334b62476828c1377875127",
+      "source_unchanged": true,
+      "compile_returncode": 0,
+      "run_returncode": 0,
+      "cases": {
+        "passed": true,
+        "groups": 6
+      },
+      "passed": true
+    },
+    "host-old-regression001": {
+      "receipt_sha256": "cd6fcdc200520ea3868edb66dd6f90bc2fb6d8904d8fbaef50ca562c3736d580",
+      "source_sha256": "7e7339854784c19d9982dd03c8de30da7333eea7becee80d675522860dc0d7eb",
+      "test_sha256": "31440812de84f0742a47fd30a6f97b16d3908922f334b62476828c1377875127",
+      "source_unchanged": true,
+      "compile_returncode": 0,
+      "run_returncode": -6,
+      "cases": null,
+      "passed": false
+    }
+  },
+  "candidate_native": {
+    "sha256": "723bee5e3156c6736246e651b7c053ee1f57cdbfae28dd323271953ac89c7250",
+    "size": 22917856,
+    "link_receipt_sha256": "2caeac96498d21a0723f4d5915b095b46cefa5d2f6e6227bf07a57e189b91344",
+    "status": "linked-pending-fileset-import-binding",
+    "native_bootable": false,
+    "kernel_executed": false,
+    "protected_inputs_unchanged": true,
+    "link_inputs_unchanged": 1085,
+    "baseline_inputs_unchanged": 1083
+  }
+}

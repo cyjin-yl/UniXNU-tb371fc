@@ -21,6 +21,7 @@ import sys
 from route_a_fileset_native import ordinary_native, offset_fixups, require, MASK64
 from route_a_fileset_image import header, member, kernel_fixups, function_starts
 from route_a_fileset_providers import conversion_edits, apply_edits
+import route_a_native_provider_imports as provider_imports
 
 UPSTREAM_REVISION = "34c80648e10bb08c13c44502e165fab37342049f"
 PINS = {
@@ -143,7 +144,8 @@ def verify_seals(data, expected):
                 identifier + ": final HMAC verification failed")
 
 
-def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None):
+def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None,
+         native_provider_contract=None):
     modules = load_upstream(upstream)
     image_module, base, segmented = modules["kc_image"], modules["fileset_emit"], modules["fileset_segmented"]
     inputs = base.validate_map(raw, native_data, payload)
@@ -160,6 +162,7 @@ def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None
     cache = image_module.Image(raw)
     require(cache.fixups() == kernel_fixups(raw, original_root), "collection pointer readers disagree")
     closure = base.dependency_closure(cache, roots)
+    imports = provider_imports.prepare(raw, native_data, native_provider_contract, roots, closure)
     retained_startup = None
     if "com.apple.kec.corecrypto" in closure:
         from build_route_a_corecrypto import retained_startup_native_contract
@@ -184,6 +187,7 @@ def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None
     writer.stub, writer.stubbed, writer.old_starts = None, defaultdict(Counter), set(writer.old.function_starts())
     writer.place_kernel()
     writer.rewrite_native_chains()
+    provider_imports.bind(writer, imports, modules["fileset_layout"].split_references, slide)
     writer.rebuild_linkedit()
     writer.rewrite_branches()
     apply_edits(writer.data, edits)
@@ -192,6 +196,7 @@ def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None
     writer.seal_components()
     writer.patch_entry_header()
     writer.patch_headers()
+    provider_imports.finish_symbols(writer, imports)
     report["chains"] = clear_authentication(writer.data)
     written_root = header(writer.data)
     struct.pack_into("<I", writer.data, 8, 0)
@@ -204,6 +209,8 @@ def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None
     final_root = header(output)
     final_fixups = kernel_fixups(output, final_root, ordinary=True)
     require(image_module.Image(output).fixups() == final_fixups, "emitted pointer readers disagree")
+    if imports is not None:
+        report["native_provider_imports"] = provider_imports.verify_final(output, imports, writer.layout)
     expected_members = {name for name in closure if name in original_root.entries} | {"com.apple.kernel"}
     require(set(final_root.entries) == expected_members and final_root.subtype == 0,
             "emitted fileset membership/architecture differs")
@@ -233,6 +240,8 @@ def main():
     parser.add_argument("--root", action="append", required=True)
     parser.add_argument("--early-amfi", action="store_true",
                         help="request the hash-pinned original AMFI initializer through the existing native security owner")
+    parser.add_argument("--native-provider-contract", type=Path,
+                        help="reviewed original provider ABI for native linker-authored imports")
     parser.add_argument("--output", type=Path, required=True, help="fresh attempt directory")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
@@ -240,7 +249,9 @@ def main():
     try:
         image, report = emit(args.kernelcache.read_bytes(), args.native.read_bytes(),
                              json.loads(args.map.read_bytes()), args.root, args.xnuprelink,
-                             early_security_init={AMFI_PROVIDER: AMFI_INITIALIZER} if args.early_amfi else None)
+                             early_security_init={AMFI_PROVIDER: AMFI_INITIALIZER} if args.early_amfi else None,
+                             native_provider_contract=(args.native_provider_contract.read_bytes()
+                                                       if args.native_provider_contract else None))
         if image is not None:
             candidate = args.output / "kernelcache.plain.macho"
             with candidate.open("xb") as stream:

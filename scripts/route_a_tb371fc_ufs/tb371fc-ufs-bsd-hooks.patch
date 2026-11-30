@@ -1,0 +1,33 @@
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -56,6 +56,10 @@
+ #include <pexpert/device_tree.h>
+ #include <kern/startup.h>
+ 
++#if defined(XNU_NATIVE_TB371FC_UFS) && XNU_NATIVE_TB371FC_UFS
++#include "route_a_tb371fc_ufs.h"
++#endif
++
+ // how long to wait for matching root device, secs
+ #if DEBUG
+ #define ROOTDEVICETIMEOUT       120
+@@ -794,6 +798,19 @@
+ 	    && !PE_parse_boot_argn("rootdev", rdBootVar, kMaxBootVar )) {
+ 		rdBootVar[0] = 0;
+ 	}
++
++#if defined(XNU_NATIVE_TB371FC_UFS) && XNU_NATIVE_TB371FC_UFS
++	if (RouteATb371fcUfsRootRequested()) {
++		int ufsError = RouteATb371fcUfsBsdRoot(rootName, rootNameSize, root, oflags);
++		if (ufsError) {
++			panic("IOFindBSDRoot: selected ufs0 initialization failed, errno %d", ufsError);
++		}
++		IOLog("BSD root: %s, major %d, minor %d (read-only UFS LUN0)\n",
++		    rootName, major(*root), minor(*root));
++		service = NULL;
++		goto iofrootx;
++	}
++#endif
+ 
+ 	if ((regEntry = IORegistryEntry::fromPath( "/chosen", gIODTPlane ))) {
+ 		do {

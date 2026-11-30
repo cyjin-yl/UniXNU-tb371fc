@@ -1,0 +1,83 @@
+{
+  "schema": "route-a-oracle-directory-watch-v1",
+  "source_inputs": {
+    "scripts/route_a_zeta/zeta_llvm_oracle.py": {
+      "preimage_sha256": "bf5619117b535d5478ba898e4579912b7704cce6932dea7b92b6460e2be65fdd",
+      "postimage_sha256": "689fd8f219b54112d62de8902d831375c418550f3cd5fae9686b135d89ad9d60"
+    },
+    "tests/test_route_a_llvm_oracle.py": {
+      "preimage_sha256": "312954e88524b1c162ed1b9dab28c1404401bd72e1e95b9bd4ce1c22d46523bf",
+      "postimage_sha256": "f33cd78abecb0d0269b88a566225838a6b64341ae54d0cf3291d6c534204f945"
+    },
+    "tests/test_route_a_directory_watch.py": {
+      "preimage_sha256": null,
+      "postimage_sha256": "3ae9b093e8cc9ad75f43a1c9a8f51f49fb872ab5b1aa1418615b194ff88820ee"
+    }
+  },
+  "actual_container_gate": {
+    "tests": 67,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "elapsed_seconds": 26.637196353985928,
+    "report_sha256": "c44defa22a96ff46aac39e141f8175c7ccfa4e4a9830e1c348401be4e2076eb5"
+  },
+  "actual_filesystem_probe": {
+    "report_sha256": "fa2c39c20666406bc4db3cf38b5890f01e09a3a9348b79722f7d807096b5d7cd",
+    "symlink_same_generation": 227,
+    "symlink_pairs": 256,
+    "preload_same_generation": 212,
+    "preload_pairs": 256,
+    "sleep_used": false
+  },
+  "new_local_tests": {
+    "normal": 16,
+    "python_optimized": 16,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "actual_local_overflow": {
+    "schema": "route-a-oracle-directory-overflow-v1",
+    "queue_capacity": 16384,
+    "create_delete_pairs": 8200,
+    "actual_event_count": 16385,
+    "event_bytes": 524304,
+    "overflow_records": [
+      {
+        "watch_descriptor": -1,
+        "mask": "0x4000",
+        "cookie": 0,
+        "length": 0
+      }
+    ],
+    "rejected_twice": [
+      "overflow fixture directory generation changed (directory watch event or failure)",
+      "overflow fixture directory generation changed (directory watch event or failure)"
+    ],
+    "production_queue_read": false,
+    "diagnostic_drain_after_rejection": true,
+    "sleep_used": false,
+    "sysctl_changed": false,
+    "source_sha256": "689fd8f219b54112d62de8902d831375c418550f3cd5fae9686b135d89ad9d60"
+  },
+  "historical_failure_preserved": true,
+  "baseline_two_this_attempt": "passed; timing-dependent old generation guard",
+  "remote_full_optimized_attempt": "outer runner timeout at 90 seconds during first actual LLVM case; no pass receipt, not retried",
+  "stage001_runner": "module-identity guard rejected reference package shadowing before tests; preserved",
+  "independent_review": {
+    "agent": "ufs_lun",
+    "kind": "source-only",
+    "source_sha256": "689fd8f219b54112d62de8902d831375c418550f3cd5fae9686b135d89ad9d60",
+    "blocking_issues_seen": false
+  },
+  "scope": {
+    "production_files_changed": 3,
+    "reference_repository_modified": false,
+    "original_guest_run": false,
+    "original_media_read": false,
+    "whole_repository_gate_claimed": false
+  },
+  "patch_sha256": "e05ff013f876cd30198d22f4c00b2e739786a0525372c6087953f8efc1f05184"
+}

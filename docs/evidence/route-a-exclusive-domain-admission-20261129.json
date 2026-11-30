@@ -1,0 +1,94 @@
+{
+  "schema": "route-a-exclusive-domain-followup-v1",
+  "qualified_series_head": "1ff80b3b0df1a626c6017a9c7ebe122f7028a71a",
+  "patch_sha256": "4505ad237a6b6d7209b21fe2b2613596cd865184dbffe284c664dd4c63baab96",
+  "source_files": [
+    {
+      "path": "scripts/arm64_lowering/pacga.py",
+      "preimage_sha256": "4d69d91a0eb1ab6090f4e5eac94dd22bc9aeffbafc137f9e2d73c0b4f8e2cdd9",
+      "postimage_sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
+      "bytes": 16616
+    },
+    {
+      "path": "scripts/arm64_lowering/proof.py",
+      "preimage_sha256": "df712cfa95b333a648676019b6899fac3c955613019bd19a9b4716fc77de0688",
+      "postimage_sha256": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
+      "bytes": 23456
+    },
+    {
+      "path": "scripts/route_a_zeta/prove-zeta-dyld-cache.py",
+      "preimage_sha256": "525456d4675b010c09e331f20b05a44987917c40e6dbb48b0d0322b8f0a7df0d",
+      "postimage_sha256": "a1e02b8a9d58e468a688ae090579a4860ab8f776a423190ea29e64ef11aef699",
+      "bytes": 27057
+    },
+    {
+      "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+      "preimage_sha256": "b2f7d8504798ee6e502dbb62bc02c809600502aa650e5593e03dd447a3543b51",
+      "postimage_sha256": "99673cd0f1719db695fed336587838088e50b6526de1bcf3d2a893d5e1c84451",
+      "bytes": 9618
+    },
+    {
+      "path": "tests/test_route_a_exclusive_edits.py",
+      "preimage_sha256": "d1a723b45df9e8cdba4146ddef2b0084e6a83c4cd245cf27270be4035691b1e6",
+      "postimage_sha256": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
+      "bytes": 14634
+    },
+    {
+      "path": "tests/test_route_a_pacga.py",
+      "preimage_sha256": "9a34857dbc1c47f7079519124cc93f62bd68f88ab4c6934812ae0b75564da020",
+      "postimage_sha256": "bd7bc399d14d79a6b1607dd2d7f3f05ae214928bda3732d1ee9cd7f8d7d58020",
+      "bytes": 64260
+    },
+    {
+      "path": "tests/test_route_a_userland_tree.py",
+      "preimage_sha256": "39833bbcdd4c955e9edf4559714aa8a7f84f802fcad739fd0852712117a53830",
+      "postimage_sha256": "7fee2b8a2fb12bc4461a90bd222e550f2922356aa858fe0ffabb2c5dc588eba1",
+      "bytes": 12396
+    },
+    {
+      "path": "tests/test_route_a_selector_geometry.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "88f8d2ed8b9095c0b161d4973fb1c8033877068f7b6a06c3d84e21b122903abe",
+      "bytes": 7445
+    }
+  ],
+  "local_focused_tests": {
+    "tests": 80,
+    "passed": 80,
+    "returncode": 0,
+    "source_pins_sha256": "51048710bbbb5fea31fb8520db940c9b18168f879341b0a5df1cf42c83cdd09d"
+  },
+  "preserved_prior_failure": {
+    "tests": 77,
+    "passed": 76,
+    "errors": 1,
+    "cause": "Local source mirror omitted unchanged rewrite-zeta-dyld-cache.py; exact remote SHA matched existing readonly local copy, then original file added. No production failure or skip."
+  },
+  "unchanged_runtime_and_local_analysis_functions": {
+    "contract": true,
+    "implementation": true,
+    "descriptor": true,
+    "runtime_kernel": true,
+    "runtime_binding": true,
+    "exclusive_edit_admission": true,
+    "exclusive_analysis": true
+  },
+  "independent_review_sha256": "fd273c9840ea40639cdb35ca0604f042102f9b4446bbed8e25541b62daab3d10",
+  "changes": [
+    "Global proof geometry includes selector instruction pools as well as ordinary executable sections.",
+    "All supplied cache image and island admissions compose before final rewrite admission. New PACGA SVC effects plus unresolved live escapes reject.",
+    "Final admission binds actual PACGA-to-SVC edit-array addresses and counts; partial --only proofs cannot qualify.",
+    "Tree discovery read/enumeration errors and failed workers prevent publication of a partial output file list."
+  ],
+  "qualification_limits": [
+    "Supplied cache owner domain only; final inventory and job-receipt checks remain required.",
+    "Tree discovery covers supported thin arm64e filetypes, not fat/ordinary/shared-cache/external code.",
+    "A final root must jointly compose every relevant domain; per-domain pass is not whole-process qualification.",
+    "No new interprocedural, computed-target, or incoming-entry proof.",
+    "Original standalone dyld all-neutral edit qualification is separate.",
+    "No large-cache run, target compile, guest, remote git change, or public publication."
+  ],
+  "actual_guest_execution": false,
+  "full_original_cache_conversion": false,
+  "whole_process_qualified": false
+}

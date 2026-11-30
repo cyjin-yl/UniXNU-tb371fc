@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import probe_route_a_corecrypto as probe
 import probe_route_a_qemu_entry as entry
 import route_a_tb371fc_boot as board
+import route_a_qemu_platform as platforms
 
 
 def decode_adt(data, cursor=0):
@@ -86,6 +87,38 @@ class TB371FCDeviceTree(unittest.TestCase):
         for size in (0, 255, 257):
             with self.subTest(size=size), self.assertRaises(entry.EntryError):
                 board.make_adt(bytes(size))
+
+    def test_native_profile_binds_console_and_gic_without_changing_ram(self):
+        encoded = board.make_adt(self.seed, native_gicv3=True, native_devices=True)
+        root, consumed = decode_adt(encoded)
+        self.assertEqual(consumed, len(encoded))
+        nodes = root["children"]
+        uart = nodes["arm-io"]["children"]["uart"]["properties"]
+        phandle = nodes["defaults"]["properties"]["serial-device"]
+        self.assertEqual(phandle, struct.pack("<I", 1))
+        self.assertEqual(uart["AAPL,phandle"], phandle)
+        self.assertEqual(uart["reg"], self.nodes["arm-io"]["children"]["uart"]["properties"]["reg"])
+        self.assertNotIn("intc", nodes["arm-io"]["children"])
+        gic = nodes["arm-io"]["children"]["gic"]["properties"]
+        self.assertEqual(gic["interrupt-controller"], b"master\0")
+        self.assertEqual(gic["reg"], self.nodes["arm-io"]["children"]["intc"]["properties"]["reg"])
+        self.assertEqual(nodes["chosen"]["properties"]["kernel-ctrr-to-be-enabled"], struct.pack("<I", 0))
+        self.assertNotIn("kernel-ctrr-to-be-enabled", self.nodes["chosen"]["properties"])
+        for name in ("dram-base", "dram-size", "random-seed", "amfi-only-platform-code"):
+            self.assertEqual(nodes["chosen"]["properties"][name], self.nodes["chosen"]["properties"][name])
+
+    def test_payload_descriptors_survive_shared_profile_and_binary_encoding(self):
+        descriptors = [("TrustCache", struct.pack("<QQ", 0x95c04000, 0x1000)),
+                       ("RAMDisk", struct.pack("<QQ", 0x95c08000, 0x4000000))]
+        encoded = platforms.make_adt(platforms.select("tb371fc", native_devices=True), self.seed,
+                                     memory_map=descriptors)
+        root, consumed = decode_adt(encoded)
+        self.assertEqual(consumed, len(encoded))
+        actual = root["children"]["chosen"]["children"]["memory-map"]["properties"]
+        for name, value in descriptors:
+            self.assertEqual(actual[name], value)
+        with self.assertRaisesRegex(ValueError, "require --machine tb371fc"):
+            platforms.make_adt(platforms.select("virt", native_devices=True), self.seed)
 
 
 class TB371FCBootArgs(unittest.TestCase):

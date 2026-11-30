@@ -1,0 +1,146 @@
+--- upstream/SmmuTakeover.h
++++ source/sm8250_smmu.h
+@@ -1,4 +1,20 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
++// Derived from NativeUfs-alioth d6bd207347cb9c870452ff7d2e6ae488b9b13feb,
++// SmmuTakeover.h. The byte-identical source and license remain under upstream/.
++// SM8250 port: 1 MiB aperture, distinct UBS encoding, overflow-safe DMA ranges,
++// and explicit cold CLIENTPD activation after both owned streams are installed.
++// Register contracts: ARM IHI 0062D.c, sections 9.6.1/9.6.3 and 9.6.28-31.
++static constexpr unsigned kSm8250SmmuBytes = 0x100000;
++
++static bool ufsSmmuGeometrySupported(uint32_t idr0, uint32_t idr1)
++{
++  unsigned count = idr0 & 255, banks = idr1 & 255;
++  unsigned pages = 1U << (((idr1 >> 28) & 7) + 1);
++  return !(idr1 >> 31) && count && count <= 128 && pages <= 128 &&
++         banks >= 2 && banks <= 128 &&
++         (pages + banks) * 4096 <= kSm8250SmmuBytes;
++}
++
+ // Plan before any SMMU write. Interface register facts: ARM SMMUv2.
+ struct UfsSmmuPlan {
+   unsigned slot = 0xffffffffU, bank = 0, pages = 0;
+@@ -83,8 +99,7 @@
+   if (!(idr0 & (1U << 30)) || !(idr2 & (1U << 12))) {
+     r.error = "SMMU AArch64 stage 1 unsupported"; return r;
+   }
+-  if (!count || pages > 128 || banks < 2 || banks > 128 ||
+-      (pages + banks) * 4096 > 0xd0000) {
++  if (!ufsSmmuGeometrySupported(idr0, idr1)) {
+     r.error = "unsupported SMMU geometry"; return r;
+   }
+   if (count > 128) count = 128;
+@@ -142,6 +157,30 @@
+     default: return 0;
+   }
+ }
++// IDR2.UBS has a different architectural encoding from IAS/OAS. In particular,
++// code 5 is 49 bits and code 15 is 64 bits; reserved codes remain refusals.
++static unsigned ufsSmmuUpstreamAddressBits(unsigned code)
++{
++  if (code == 5) return 49;
++  if (code == 15) return 64;
++  return ufsSmmuAddressBits(code);
++}
++static bool ufsSmmuDmaAddressable(uint32_t idr2, uint64_t dma, uint64_t bytes)
++{
++  if (!bytes || bytes - 1 > ~uint64_t(0) - dma) return false;
++  unsigned widths[] = {
++    ufsSmmuAddressBits(idr2 & 15),
++    ufsSmmuAddressBits((idr2 >> 4) & 15),
++    ufsSmmuUpstreamAddressBits((idr2 >> 8) & 15)
++  };
++  for (unsigned bits : widths) {
++    if (!bits) return false;
++    if (bits == 64) continue; // Never shift a 64-bit value by 64.
++    uint64_t limit = 1ULL << bits;
++    if (dma >= limit || bytes > limit - dma) return false;
++  }
++  return true;
++}
+ // One attempt with a given context bank (counted from the top). The caller falls back to lower banks when this one is held by another stream.
+ template <class Read>
+ static UfsSmmuPlan planUfsSmmuBank(uint16_t stream, uint64_t dma, uint64_t bytes, Read read, unsigned bankFromTop)
+@@ -152,17 +191,13 @@
+   if (!(idr0 & (1U << 30)) || !(idr2 & (1U << 12))) {
+     p.error = "SMMU AArch64 stage 1 unsupported"; return p;
+   }
+-  for (unsigned shift = 0; shift <= 8; shift += 4) {
+-    unsigned bits = ufsSmmuAddressBits((idr2 >> shift) & 15);
+-    if (!bits || !bytes || dma >= (1ULL << bits) || bytes > (1ULL << bits) - dma) {
+-      p.error = "DMA exceeds SMMU address width"; return p;
+-    }
++  if (!ufsSmmuDmaAddressable(idr2, dma, bytes)) {
++    p.error = "DMA exceeds SMMU address width"; return p;
+   }
+   uint32_t idr1 = read(0x24);
+   unsigned banks = idr1 & 255;
+   p.pages = 1U << (((idr1 >> 28) & 7) + 1);
+-  if ((idr1 >> 31) || !count || p.pages > 128 || banks < 2 || banks > 128 ||
+-      (p.pages + banks) * 4096 > 0xd0000) {
++  if (!ufsSmmuGeometrySupported(idr0, idr1)) {
+     p.error = "unsupported SMMU geometry"; return p;
+   }
+   if (count > 128) count = 128; // Firmware's reliably accessible groups only.
+@@ -288,3 +323,60 @@
+   }
+   return nullptr;
+ }
++
++struct UfsSmmuActivation {
++  uint32_t scr0 = 0;
++  bool cold = false;
++  const char *error = nullptr;
++};
++
++// This adapter owns only the two UFS mappings. Never activate firmware mappings
++// that were dormant behind CLIENTPD, nor reinterpret an extended SMR format.
++template <class Read>
++static UfsSmmuActivation planUfsSmmuActivation(Read read)
++{
++  UfsSmmuActivation p;
++  p.scr0 = read(0);
++  p.cold = (p.scr0 & 1) != 0;
++  uint32_t idr0 = read(0x20);
++  if (!(idr0 & (1U << 27)) || !ufsSmmuGeometrySupported(idr0, read(0x24))) {
++    p.error = "unsupported SMMU stream geometry";
++  } else if ((p.scr0 & (1U << 3)) || (read(8) & ((1U << 31) | (1U << 29)))) {
++    p.error = "unsupported extended SMMU stream format";
++  } else if (p.cold && collectUfsSmmuStreams(read, nullptr, 0)) {
++    p.error = "disabled SMMU has existing stream mappings";
++  }
++  return p;
++}
++
++// Both queues are stopped before planning/configuration. Cold activation is
++// allowed only after an empty stream table becomes exactly the two exclusive
++// UFS contexts. Preserve every CR0 policy bit except CLIENTPD. Warm firmware
++// mappings already active are validated and never cause a global CR0 write.
++// Write completes a barrier; wait(offset, mask, expected) is time bounded.
++template <class Read, class Write, class Wait>
++static const char *activateUfsSmmu(const UfsSmmuActivation &p, Read read,
++                                  Write write, Wait wait)
++{
++  if (p.error) return p.error;
++  if (read(0) != p.scr0) return "SMMU global state changed during setup";
++  UfsSmmuReuse first = reuseUfsSmmuStream(0xe0, read);
++  UfsSmmuReuse second = reuseUfsSmmuStream(0x4e0, read);
++  if (first.error) return first.error;
++  if (second.error) return second.error;
++  if (first.bank == second.bank) return "UFS streams share a context bank";
++  if (!p.cold) return nullptr;
++  if (collectUfsSmmuStreams(read, nullptr, 0) != 2)
++    return "SMMU stream table changed during cold setup";
++  // No other streams were active. Retire stale non-secure translations before
++  // enabling client processing; never clear diagnostic fault status here.
++  write(0x68, 0); // TLBIALLNSNH
++  write(0x6c, 0); // TLBIALLH
++  write(0x70, 0); // TLBGSYNC
++  if (!wait(0x74, 1, 0)) return "SMMU cold TLB synchronization timeout";
++  if (read(0) != p.scr0) return "SMMU global state changed before activation";
++  uint32_t expected = p.scr0 & ~1U;
++  write(0, expected);
++  if (read(0) != expected) return "SMMU CLIENTPD activation readback";
++  return nullptr;
++}

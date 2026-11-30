@@ -1,0 +1,47 @@
+{
+  "schema": "route-a-ufs-bsd-target-v1",
+  "passed": true,
+  "reason": "Support required VFS read-only I/O metadata queries without enabling media writes",
+  "previous_report": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target002/report.json",
+  "previous_report_sha256": "eeed270254a65ccb051175b5e1beeb75164231b5c84ad3d84be2e792815c96d0",
+  "owned_source_pins": {
+    "target003/inputs/source/route_a_tb371fc_ufs_bsd.c": "28a9997f23ed73219753a407adc6fa17f69ff0a74b05759f7bc8ed731277e600",
+    "target003/inputs/include/route_a_tb371fc_ufs.h": "5b83f02adc4314fc7a7be90bb8e4a16b9bced9005664f0b8f7a6b59d205f12bf"
+  },
+  "original_input_pins": {
+    "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/memdev.o.json": "23d80186e85e8d1ef11675144df81ed1822e477bd2eb8792e68f54caec82ad9b",
+    "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/memdev.o": "0491114c7df1f4dc5359ed1e4272e7da4b57961d77f9a25509cb481ceca8e041",
+    "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/dev/memdev.c": "4d50d2fb61096aca3ab354f402069c4ffea1f82d6b6be719518954588e97747a",
+    "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOKitBSDInit.cpo.json": "e32237d62467f47155bdaf9d168c040c6ba8becfc327c51f8a22e3c3d356cf6e",
+    "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOKitBSDInit.cpo": "bf3f65ac256a8d9f89fd4e57d1026d23913d9c218c605ef60e66d17526509c35",
+    "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/iokit/bsddev/IOKitBSDInit.cpp": "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd",
+    "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/miscfs/specfs/spec_vnops.c": "ab793e5aa1a332e8f10731b6d628eb76d2c4606fc86c7cb936571da043aac2f2",
+    "/work/route-a-continue-20261123/kernel-build/.cache/xnu-work/bsd/vfs/vfs_subr.c": "75ffa35def63c2f3a4d815dce2c147717f90e5ca6518a1970058c380aa192738"
+  },
+  "results": [
+    {
+      "source": "target003/inputs/source/route_a_tb371fc_ufs_bsd.c",
+      "source_sha256": "28a9997f23ed73219753a407adc6fa17f69ff0a74b05759f7bc8ed731277e600",
+      "returncode": 0,
+      "object": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target003/route_a_tb371fc_ufs_bsd.o",
+      "object_sha256": "6cfc521a4c0c96a68869b4e9856a0b923e541a827e096046d659928cc1cb1ffc",
+      "object_bytes": 29992,
+      "elapsed": 1.9486865997314453,
+      "cwd": "/work/route-a-continue-20261123/kernel-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT",
+      "warning_count": 151,
+      "own_nonshadow_warnings": [],
+      "stderr_sha256": "af47aabbc2cc137d22bf0c4130605c3118098b29ef9a41097baada1f408e090c"
+    }
+  ],
+  "reused_cpp": {
+    "object": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target001/IOKitBSDInit.cpo",
+    "sha256": "ee531f763bb13e01a3f90ffefbd3ac722bbca880fac0fdd6e20cf753889d610d",
+    "source": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/overlay/iokit/bsddev/IOKitBSDInit.cpp",
+    "source_sha256": "1c0c4935247b27a594b055f62e7b7672f03087329a10014352e09320e9a9e26f"
+  },
+  "original_inputs_unchanged": true,
+  "owned_inputs_unchanged": true,
+  "prior_receipts_preserved": true,
+  "report_sha256": "905bcb668d630c3824e0e96f24eb65005dd16129ccee5d5a5b4ad590b47b2df9",
+  "report_path": "/work/continuation-20261127-triline-unixnu/xnu-ufs-bsd-11e/target003/report.json"
+}

@@ -1,0 +1,47 @@
+{
+  "status": "signed-and-all-blocks-verified",
+  "phase": "complete",
+  "started": 1795963918.0380087,
+  "image": "/work/continuation-20261127-triline-unixnu/xnu-full-root-bulk-11e00-20261129/ufs-owned-init-24g-ufs-11e-001/root.raw",
+  "volume_uuid": "F41B6A4A-1970-4137-97DD-20A5EC0D9FA7",
+  "generation": 3,
+  "image_bytes": 25769803776,
+  "expected_blocks": 6291456,
+  "commands": [
+    {
+      "label": "generate",
+      "returncode": 0,
+      "seconds": 53.10013031959534
+    },
+    {
+      "label": "verify",
+      "returncode": 0,
+      "seconds": 59.24201011657715
+    }
+  ],
+  "purpose": "24 GiB sparse owned-init LUN and large manifest qualification; not full Apple userspace",
+  "image_sha256_before": "19a78c9da67c2eb207ee2ce75b2879a1957f5b3a4fb33a8ea63746ee02b0f3eb",
+  "verification_library_sha256": "1ec0918b208f2d70cedcaa0c735fd8d5d1368e1f2d438a5e4282881aef78ee89",
+  "original_inputs_unchanged": true,
+  "independent_existing_key_reused": true,
+  "private_key_copied": false,
+  "files": {
+    "signed/manifest.bin": {
+      "size": 201327136,
+      "sha256": "dd239ac6422b8be7d7031d45dddf702faea82505d3a935e82833d1bd4b95020c"
+    },
+    "signed/trusted-key.bin": {
+      "size": 395,
+      "sha256": "969ab5a99d58140194bd7ff7861c38d4d0eee9cd1024038b7638f9de9e435398"
+    },
+    "signed/manifest.json": {
+      "size": 628,
+      "sha256": "e9622b165e0ea90da9cb7d91e5df004fac7b716c58522d665f30626efbf860f7"
+    },
+    "c-verification.json": {
+      "size": 513,
+      "sha256": "8f1664d749a07f1ab6b55f7172df58e0b53155e6b397e41785f18e957e19c9ec"
+    }
+  },
+  "finished": 1795964071.9999552
+}

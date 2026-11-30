@@ -1,0 +1,78 @@
+{
+  "schema": "route-a-tb371fc-owner-root-historical-firmware-build-v1",
+  "scope": "existing native-owner003 build; not execution of this public CLI follow-up",
+  "historical_script_sha256": "90725293c822a1a43312acd01b17ab052ce7c6879710df6bfa1e41ae8f60476d",
+  "historical_source_sha256": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2",
+  "historical_receipt": {
+    "label": "native-owner003/report.json",
+    "sha256": "099a8d49e128072fe3177076acd5665669b74ec62767d544798391c1c7dfc5ef",
+    "size_bytes": 97944
+  },
+  "native": {
+    "size": 22923064,
+    "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+  },
+  "commands": [
+    {
+      "label": "compile-provider",
+      "returncode": 0,
+      "manifest_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    },
+    {
+      "label": "compile-verified",
+      "returncode": 0,
+      "manifest_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    },
+    {
+      "label": "compile-vr_parser",
+      "returncode": 0,
+      "manifest_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    },
+    {
+      "label": "compile-vr_crypto",
+      "returncode": 0,
+      "manifest_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    },
+    {
+      "label": "compile-bsd_init",
+      "returncode": 0,
+      "manifest_flags": [
+        "-DXNU_NATIVE_TB371FC_UFS_MANIFEST_PAYLOAD=1"
+      ]
+    },
+    {
+      "label": "compile-policy",
+      "returncode": 0,
+      "manifest_flags": []
+    },
+    {
+      "label": "link",
+      "returncode": 0,
+      "manifest_flags": []
+    }
+  ],
+  "public_cli_revision_compiled": false,
+  "new_crypto_tests_or_key_operations": false,
+  "new_guest": false,
+  "status": "linked-pending-fileset-import-binding",
+  "mode": "trust",
+  "original_apple_root_ioctl_preserved": true,
+  "kernel_executed": false,
+  "native_bootable": false,
+  "requires_fileset_import_binding": true,
+  "baseline_link_inputs_unchanged": 1085,
+  "link_inputs_unchanged": 1089,
+  "all_prior_symbols_bindings_sections_preserved": true,
+  "mounted_device_equals_selected_root_required": true,
+  "requires_manifest_firmware_payload": "OwnerRootManifest",
+  "manifest_private_snapshot_before_authentication": true,
+  "independent_public_key_only_embedded": true
+}

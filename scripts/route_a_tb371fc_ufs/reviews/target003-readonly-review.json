@@ -1,0 +1,12 @@
+{
+  "scope": "read-only five-case metadata ioctl delta",
+  "source_sha256": "28a9997f23ed73219753a407adc6fa17f69ff0a74b05759f7bc8ed731277e600",
+  "checked": [
+    "all four max-write queries return uint64 zero; no write callback permission change",
+    "minimum segment alignment returns uint64 one, matches disk.h ioctl shape and CPU copy transport",
+    "DKIOCISWRITABLE stays zero; FWRITE/strategy/raw write remain EROFS; mutating ioctls unchanged",
+    "d_psize sector-size correction preserved"
+  ],
+  "upstream_vfs_query_reason": "Read-only metadata queries are required by vfs_init_io_attributes, independently identified and tested by ufs owner; this reviewer did not rerun the 115 tests or target003.",
+  "result": "No blocking issue in this narrow delta"
+}

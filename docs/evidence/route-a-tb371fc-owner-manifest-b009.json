@@ -1,0 +1,290 @@
+{
+  "schema": "route-a-tb371fc-external-manifest-owned-init-proof-v1",
+  "status": "actual-private-manifest-copy-ufs-owned-root-and-el0-pid1-verified",
+  "machine": "tb371fc",
+  "clock_mode": "instruction-4ns",
+  "synthetic_firmware": true,
+  "inputs": {
+    "kernel": {
+      "size": 95043584,
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "native": {
+      "size": 22923064,
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "owned_init": {
+      "size": 33161,
+      "sha256": "766f541e83f31ea3665925afcec68791cbe48f3f23887322f93ba03421a98e4b"
+    }
+  },
+  "root_image_sha256": "9c4dba817eacf17e088ffe2c574f955517f4294b68f093200d8d359ab1a25388",
+  "qemu_sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+  "observer_sha256": "345fa0a29377bb04e61a965ac13295261501cf9f5b83f57633b045b5769c028c",
+  "verifier_sha256": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d",
+  "source_receipts": {
+    "progress.json": "112d6a2c7d423fa671293e1c0bcd7534fc780fa3202d7082fcc5c0f4604bb718",
+    "report.json": "8f7fa2bb8b9f78a8668bcd5ae8edfa4e11c713bafba51754124aaf6a2d0710d7",
+    "serial.log": "f884357a0fc64fba61d8276cf00c9f733a8672b41f2b92b5e555c1e00df3b475"
+  },
+  "function_returns": [
+    {
+      "function": "_RouteATb371fcUfsOpen",
+      "entry_event": 31,
+      "return_event": 32,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_vr_open",
+      "entry_event": 34,
+      "return_event": 35,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_RouteATb371fcUfsVerifiedOpen",
+      "entry_event": 33,
+      "return_event": 36,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_RouteATb371fcUfsVerifiedRead",
+      "entry_event": 38,
+      "return_event": 41,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_RouteATb371fcUfsBlockPublish",
+      "entry_event": 30,
+      "return_event": 37,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_RouteATb371fcUfsIokitRoot",
+      "entry_event": 29,
+      "return_event": 42,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_IOFindBSDRoot",
+      "entry_event": 26,
+      "return_event": 43,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_retained_apfs_mountroot",
+      "entry_event": 45,
+      "return_event": 46,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_vfs_mountroot",
+      "entry_event": 44,
+      "return_event": 47,
+      "result": 0,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    },
+    {
+      "function": "_native_verified_block_root_authorized",
+      "entry_event": 48,
+      "return_event": 49,
+      "result": 1,
+      "raw_core_bytes": 268,
+      "sp_and_callee_saved_matched": true
+    }
+  ],
+  "syscall_returns": [
+    {
+      "event": 63,
+      "syscall": 5,
+      "result": 0,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 67,
+      "syscall": 20,
+      "result": 1,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 71,
+      "syscall": 4,
+      "result": 30,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "ROUTE_A_OWN_INIT_EL0 getpid=0x"
+    },
+    {
+      "event": 75,
+      "syscall": 4,
+      "result": 17,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "0000000000000001\n"
+    },
+    {
+      "event": 79,
+      "syscall": 93,
+      "result": 0,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 83,
+      "syscall": 20,
+      "result": 1,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 87,
+      "syscall": 4,
+      "result": 36,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x"
+    },
+    {
+      "event": 91,
+      "syscall": 4,
+      "result": 17,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "0000000000000001\n"
+    },
+    {
+      "event": 95,
+      "syscall": 93,
+      "result": 0,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 99,
+      "syscall": 20,
+      "result": 1,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true
+    },
+    {
+      "event": 103,
+      "syscall": 4,
+      "result": 36,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x"
+    },
+    {
+      "event": 107,
+      "syscall": 4,
+      "result": 17,
+      "code_sha256": "5c2d89343cecef38984aa5edcb7c0451e9fd3408e46069fb2a1a423c7cf5ec62",
+      "raw_core_bytes": 268,
+      "actual_el0": true,
+      "bytes_after_return": "0000000000000001\n"
+    }
+  ],
+  "owner_root": {
+    "apple_ioctl_errno": 80,
+    "original_apple_authentication_succeeded": false,
+    "owner_signature_and_block_policy_accepted": true,
+    "readonly": true,
+    "mount_device": "0x01000002",
+    "selected_root_device": "0x01000002",
+    "actual_media_uuid": "AF2058A3-8163-424F-B52E-A31142AC313C",
+    "unique_media_match": true,
+    "exact_selected_media_and_block_ancestors": true,
+    "ancestor_depth": 7,
+    "policy_generation": 1,
+    "independent_public_key_sha256": "969ab5a99d58140194bd7ff7861c38d4d0eee9cd1024038b7638f9de9e435398"
+  },
+  "counters": {
+    "authorization": {
+      "_route_a_ufs_read_calls": 53,
+      "_route_a_ufs_read_bytes": 217088,
+      "_route_a_ufs_iokit_reads": 53,
+      "_route_a_ufs_verified_blocks": 53,
+      "_route_a_ufs_integrity_failures": 0,
+      "_route_a_ufs_verified_io_failures": 0,
+      "_route_a_ufs_iokit_read_failures": 0
+    },
+    "final": {
+      "_route_a_ufs_read_calls": 56,
+      "_route_a_ufs_read_bytes": 253952,
+      "_route_a_ufs_iokit_reads": 56,
+      "_route_a_ufs_verified_blocks": 62,
+      "_route_a_ufs_integrity_failures": 0,
+      "_route_a_ufs_verified_io_failures": 0,
+      "_route_a_ufs_iokit_read_failures": 0
+    }
+  },
+  "heartbeat_lines": 29,
+  "manifest_transport": {
+    "source": "explicit OwnerRootManifest firmware payload",
+    "bytes": 524832,
+    "sha256": "8f640e6fef5ebea2d82ec35c208eb28f63e7a8588c7286cfdb4dc9388e173077",
+    "physical_address": "0x95c1c000",
+    "reserved_bytes": 540672,
+    "private_copy_bytes": 524832,
+    "private_pointer_distinct_from_static_payload": true,
+    "actual_parser_length_matches": true,
+    "final_stage": 6,
+    "public_key_source": "independent native read-only anchor",
+    "public_key_from_firmware": false,
+    "embedded_manifest_fallback": false,
+    "kernel_signature_and_complete_table_authentication_succeeded": true,
+    "private_snapshot_retained_for_root_lifetime": true
+  },
+  "sched_tick": 1430,
+  "no_ramdisk": true,
+  "original_inputs_unchanged": true,
+  "guest_bytes_modified": false,
+  "qemu_process": {
+    "elapsed_seconds": 289.290279,
+    "stop_reason": "debugger-snapshot-incomplete",
+    "termination": "SIGTERM",
+    "exit_code": 0,
+    "reaped": true
+  },
+  "generic_report_preserved": {
+    "status": "failed",
+    "error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "os_boot_verified": false,
+    "userland_execution_observed": false
+  },
+  "full_apple_userspace_verified": false,
+  "physical_hardware_verified": false,
+  "smp_verified": false,
+  "firmware_handoff_qualified": false,
+  "rtc_wall_clock_qualified": false,
+  "apfs_writer_general_correctness_qualified": false
+}

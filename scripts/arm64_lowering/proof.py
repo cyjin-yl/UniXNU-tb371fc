@@ -128,6 +128,14 @@ def _entries(summary):
     return entries
 
 
+def exclusive_domain(summary, selected):
+    owners = [("image:" + name, entry.get("exclusive_edit_admission"))
+              for name, entry in summary["images"].items()]
+    owners.extend(("island:" + entry["address"], entry.get("exclusive_edit_admission"))
+                  for entry in summary["islands"])
+    return pacga.exclusive_domain_admission(owners, selected=selected)
+
+
 def seal_summary(cache, summary, work_dir, *, partial=False,
                  pacga_policy="reject", pacga_kernel=None):
     """Attach reproducible bindings to a proof, including intentionally partial reports.
@@ -148,6 +156,7 @@ def seal_summary(cache, summary, work_dir, *, partial=False,
         raw = _result_path(work_dir, name).read_bytes()
         blobs[name] = dict(bytes=len(raw), sha256=_digest(raw))
     result["results"] = blobs
+    result["exclusive_domain_admission"] = exclusive_domain(result, pacga_policy)
     return result
 
 
@@ -347,6 +356,10 @@ def _validate_summary(cache, summary, work_dir, *, pacga_policy="reject", pacga_
     require(isinstance(totals, dict), "invalid proof totals")
     require(totals.get("unproven", 0) == 0 and totals.get("unlowerable", 0) == 0,
             "proof contains unproven or unlowerable instructions")
+    domain = exclusive_domain(summary, pacga_policy)
+    require(summary.get("exclusive_domain_admission") == domain,
+            "proof exclusive-domain admission differs from its owners")
+    require(domain["admitted"], "proof conversion-domain has an unsupported exclusive-state escape")
     by_file, edit_count, grades = {}, 0, Counter()
     for entry, geometry in bound:
         file_index = _integer(entry.get("file"), "cache file index")
@@ -372,6 +385,13 @@ def _validate_summary(cache, summary, work_dir, *, pacga_policy="reject", pacga_
                 "invalid kept-data array layout")
         require(_integer(entry.get("edit_count"), "edit count") == len(table), "proof edit count differs")
         _candidate_census(cache, file_index, geometry, entry, table, kept, pacga_policy)
+        if pacga_policy == pacga.ABI:
+            admission = entry["exclusive_edit_admission"]
+            require(admission["checked_edits"] == len(table), "owner exclusive-edit count differs from array")
+            actual_exceptions = [hex(int(pc)) for pc, _, word, replacement, _ in table
+                                 if pacga.is_pacga(int(word)) and pacga.is_svc(int(replacement))]
+            require(admission["introduced_exception_addresses"] == actual_exceptions,
+                    "owner introduced exceptions differ from actual edits")
         edit_count += len(table)
         if not len(table):
             require(entry.get("edits_by_evidence", {}) == {}, "empty proof has evidence counts")

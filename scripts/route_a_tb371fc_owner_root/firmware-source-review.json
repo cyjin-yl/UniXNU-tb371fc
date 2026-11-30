@@ -1,0 +1,48 @@
+{
+  "schema": "route-a-tb371fc-owner-root-firmware-cli-source-review-v1",
+  "cli_sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
+  "previous_cli_sha256": "47a5cfa98f03cdfd7f00c7d1b36cd950d9a8ac327ec928bfed0255ebda242654",
+  "previous_source_review_sha256": "955e666810d0fb812b9cb01ef5f11486de606653c35db81d0f508b260652bb4c",
+  "firmware_source_sha256": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2",
+  "firmware_source_exact_actual003": true,
+  "default_embedded_source_unchanged": true,
+  "default_embedded_assembly_equal_to_previous_cli": true,
+  "default_embedded_assembly_comparison_sha256": "6e66c93f5fe4f30c015a2e01a7be9ad65bc7b57c631ddf39df6dcd075a5735c0",
+  "default_mode": "audit",
+  "default_manifest_source": "embedded",
+  "fixed_image_bytes": 67108864,
+  "fixed_manifest_bytes": 524832,
+  "planning_tests": {
+    "count": 11,
+    "returncode": 0,
+    "module": "tests/test_route_a_owner_root_manifest_build.py",
+    "test_sha256": "a255aa87c8dd7100b4d6c890af6fdd9cf8ae6597a9c56520aec76ef414a02487",
+    "stderr_sha256": "47129492e6e724e586763b1a5e91627db809c0fe082def6a88c0f73ae239c1e2"
+  },
+  "scope": {
+    "python_module_imported": true,
+    "argument_parser_and_pure_planners_called": true,
+    "full_preflight_called": false,
+    "invalid_profile_rejected_before_input_read": true,
+    "compiler_linker_guest_run": false,
+    "key_material_accessed": false,
+    "crypto_or_signature_test_run": false,
+    "shared_repo_modified": false
+  },
+  "independent_source_review": {
+    "reviewer": "xnu_boot",
+    "verdict": "no blocking issue in the reviewed source/profile/flags/constant-data/output-boundary delta",
+    "executed_tests": false
+  },
+  "relative_links_checked": [
+    "historical-build.json",
+    "historical-firmware-build.json",
+    "source-review.json",
+    "firmware-source-review.json",
+    "source-pins.json",
+    "licenses/VerifiedRoot.BSD-2-Clause-Patent.txt",
+    "licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt",
+    "NOTICE"
+  ],
+  "qualification_limit": "This public CLI revision has only ordinary Python planning/path checks. Its actual audit/firmware compile and real boot are separate parent-owned gates."
+}

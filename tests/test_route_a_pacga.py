@@ -30,7 +30,7 @@ from arm64_lowering.proof import validate_summary
 from route_a_zeta import zeta_userland_pauth as pauth
 from route_a_zeta import zeta_dyld_cache as dc
 from test_route_a_pipeline import signed_fixture
-from test_route_a_proof import cache_bytes, module
+from test_route_a_proof import BASE, cache_bytes, module
 
 
 def synthetic_kernel():
@@ -402,11 +402,22 @@ class PacgaTests(unittest.TestCase):
                 # PACGA is only in the callee: source at BL must still refuse.
                 ((0xC85FFC20, 0x94000004, 0xC802FC20, 0xD65F03C0,
                   0xD503201F, 0x9AC23020, 0xD65F03C0), "exclusive-state escape"),
-                ((0xC85FFC20, 0xD65F03C0), "exclusive-state escape"),
             ):
                 with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                     rewrite_userland(signed_fixture(words), plain_pointers=True,
                                      pacga_policy=pacga.ABI, pacga_kernel=kernel)
+            # A plain live RET has no proposed edit, so no new exception or
+            # memory access can alter its monitor. Preserve the live-state
+            # diagnostic instead of demanding an unrelated callgraph proof.
+            live = signed_fixture((0xC85FFC20, 0xD65F03C0))
+            output, report = rewrite_userland(live, plain_pointers=True,
+                                             pacga_policy=pacga.ABI, pacga_kernel=kernel)
+            self.assertEqual(output[0x400:0x408], live[0x400:0x408])
+            effect = report["code_proof"]["exclusive_edit_admission"]
+            self.assertTrue(effect["admitted"] and effect["equivalent_monitor_effects"])
+            self.assertEqual(effect["checked_edits"], 0)
+            self.assertIn("return with live reservation", effect["live_state_escapes"][0]["reason"])
+            self.assertFalse(effect["monitor_or_event_reset_assumed"])
 
     def test_actual_cache_driver_and_admission_bind_policy_runtime_and_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -482,6 +493,79 @@ class PacgaTests(unittest.TestCase):
                 for member in cache.files:
                     member.close()
             self.assertFalse(driver.STATE)
+
+    def test_cache_domain_checks_actual_cross_owner_call_before_final_admission(self):
+        # Two real cache image headers, structural roots, separate code owners,
+        # production worker/closure receipts and the real final rewrite gate.
+        for mode in ('unsafe-cross-owner', 'all-neutral', 'closed-before-call', 'filtered-callee-only'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                kernel = root / 'synthetic-kernel'
+                kernel.write_bytes(synthetic_kernel())
+                data = cache_bytes(images=2)
+                if mode == 'closed-before-call':
+                    words_a = (0xC85FFC20, 0xC802FC20, 0x940003FE, 0xD65F0FFF)
+                else:
+                    words_a = (0xC85FFC20, 0x940003FF, 0xC802FC20, 0xD65F0FFF)
+                words_b = (0xDAC10020 if mode == 'all-neutral' else 0x9AC23020, 0xD65F0FFF)
+                for index, words in enumerate((words_a, words_b)):
+                    section = 0x1000 + index * 0x1000 + 104
+                    struct.pack_into('<Q', data, section + 40, 4 * len(words))
+                    struct.pack_into('<I', data, section + 64, 0x80000408)
+                    struct.pack_into('<I', data, section + 72, 4 * len(words))
+                    struct.pack_into('<' + 'I' * len(words), data, 0x1100 + index * 0x1000, *words)
+                path = root / 'cache'
+                path.write_bytes(data)
+                work = root / 'proof'
+                driver = module('prove-zeta-dyld-cache')
+                expected = 1 if mode in ('unsafe-cross-owner', 'filtered-callee-only') else 0
+                argv = ['--cache', str(path), '--work', str(work), '--jobs', '1',
+                        '--pacga-policy', pacga.ABI, '--pacga-kernel', str(kernel)]
+                if mode == 'filtered-callee-only':
+                    argv += ['--only', 'test1.dylib']
+                with mock.patch.dict(sys.modules, {driver.__name__: driver}):
+                    self.assertEqual(driver.main(argv), expected)
+                summary = json.loads((work / 'summary.json').read_text())
+                self.assertEqual(summary['totals']['unproven'], 0)
+                self.assertEqual(summary['totals']['unlowerable'], 0)
+                self.assertTrue(all(e['exclusive_edit_admission']['admitted'] for e in summary['images'].values()))
+                cache = dc.Cache(path)
+                try:
+                    if mode == 'filtered-callee-only':
+                        self.assertFalse(summary['complete'])
+                        self.assertTrue(summary['exclusive_domain_admission']['admitted'])
+                        with self.assertRaisesRegex(ValueError, 'partial proof'):
+                            validate_summary(cache, summary, work, pacga_policy=pacga.ABI, pacga_kernel=kernel)
+                    elif expected:
+                        domain = summary['exclusive_domain_admission']
+                        self.assertFalse(domain['admitted'])
+                        self.assertEqual(domain['blocked'][0]['owner'], 'image:/usr/lib/test0.dylib')
+                        self.assertEqual(domain['blocked'][0]['va'], hex(BASE + 0x104))
+                        with self.assertRaisesRegex(ValueError, 'conversion-domain'):
+                            validate_summary(cache, summary, work, pacga_policy=pacga.ABI, pacga_kernel=kernel)
+                        rewriter = module('rewrite-zeta-dyld-cache')
+                        output = root / 'rewritten-cache'
+                        diagnostic = io.StringIO()
+                        with mock.patch('sys.stderr', diagnostic):
+                            rc = rewriter.main(['--cache', str(path), '--proof', str(work),
+                                '--output', str(output), '--report', str(root / 'rewrite-report.json'),
+                                '--apple-trust-cache', str(root / 'not-reached.trustcache'),
+                                '--pacga-policy', pacga.ABI, '--pacga-kernel', str(kernel)])
+                        self.assertEqual(rc, 2)
+                        self.assertIn('conversion-domain', diagnostic.getvalue())
+                        self.assertFalse(output.exists())
+                        self.assertFalse((root / 'rewrite-report.json').exists())
+                        summary['exclusive_domain_admission']['admitted'] = True
+                        with self.assertRaisesRegex(ValueError, 'admission differs'):
+                            validate_summary(cache, summary, work, pacga_policy=pacga.ABI, pacga_kernel=kernel)
+                    else:
+                        self.assertTrue(summary['exclusive_domain_admission']['admitted'])
+                        result = validate_summary(cache, summary, work, pacga_policy=pacga.ABI, pacga_kernel=kernel)
+                        self.assertIn(0, result)
+                finally:
+                    for member in cache.files:
+                        member.close()
+                self.assertFalse(driver.STATE)
 
 
     def test_probe_runner_timeout_and_signal_reap_owned_descendants(self):

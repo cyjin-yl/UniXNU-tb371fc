@@ -104,13 +104,20 @@ class ObservationBudget(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(entry.EntryError):
                 entry.validate_observation_timeout(value)
 
+    def test_userspace_budget_preserves_the_separate_three_hundred_second_limit(self):
+        for value in (0.5, 55, 300):
+            entry.validate_observation_timeout(value, 300)
+        for value in (0.499, 300.001, 720, float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(entry.EntryError):
+                entry.validate_observation_timeout(value, 300)
+
     def test_explicit_heartbeat_budget_is_bounded(self):
         for value in (0.5, 300, 720):
             entry.validate_observation_timeout(value, 720)
         for value in (0.499, 720.001, float("nan"), float("inf")):
             with self.subTest(value=value), self.assertRaises(entry.EntryError):
                 entry.validate_observation_timeout(value, 720)
-        for limit in (0, 61, 300, 721, None):
+        for limit in (0, 61, 301, 721, None):
             with self.subTest(limit=limit), self.assertRaises(entry.EntryError):
                 entry.validate_observation_timeout(1, limit)
 

@@ -1,0 +1,215 @@
+{
+  "schema": "route-a-tb371fc-fixed-memory-profiles-v1",
+  "scope": "Source and Python planning qualification only; no larger-RAM guest in this receipt",
+  "qemu_provenance": {
+    "source_repository": "https://github.com/cyjin-yl/qemu-tb371fc",
+    "build_label": "full19",
+    "binary_sha256_from_previously_qualified_receipt": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+    "binary_rehashed_this_review": false,
+    "source_base_commit": "f8fae28e55ce44a264593337aee103ec7c197593",
+    "source_tree": "adbedc63701c77ec40b3493f586290efbd800d6a",
+    "source_tree_ref": "refs/tb371fc-build/full19",
+    "snapshot_sha256": "342f0d031c6fac4b7047e810055dccc87e7ebbd6560c16a5b36185f0aef03ca9",
+    "working_patch_sha256": "32df1769897fd4078c0ceab30359298c53e02883a03fa896b8bc7a34a4b53244",
+    "board_snapshot_entry_matches_git_blob": true,
+    "source_files": {
+      "hw/arm/lenovo-tb371fc.c": {
+        "sha256": "25b81144257c630b5a8ae49243311057db2dd9ed577552b4fe38c146f7402d06",
+        "git_blob": "368b27f4c4226fc3e366ff29af6c1dd756f8514f",
+        "size": 180003
+      },
+      "hw/arm/boot.c": {
+        "sha256": "83c981166b0b9bd28406f14a80caeb2fc572da14614152d07c814a3884540601",
+        "git_blob": "7300955f3b9374ef382caf71560c23c2fc96769d",
+        "size": 47111
+      }
+    }
+  },
+  "source_contract": {
+    "board_ram_admission_bytes": [
+      134217728,
+      8589934592
+    ],
+    "ram_base": "0x80000000",
+    "firmware_hole": [
+      "0xbbb00000",
+      "0xc0000000"
+    ],
+    "board_lines": {
+      "constants": [
+        124,
+        127
+      ],
+      "memory_fixup": [
+        382,
+        472
+      ],
+      "size_admission": [
+        3079,
+        3081
+      ],
+      "ram_mapping": 3104,
+      "loader_start_and_size": [
+        3226,
+        3246
+      ]
+    },
+    "boot_lines": {
+      "aarch64_raw_image": [
+        960,
+        967
+      ],
+      "initrd_position": [
+        1009,
+        1014
+      ],
+      "no_initrd": 1048,
+      "dtb_alignment_and_position": [
+        1059,
+        1084
+      ]
+    },
+    "explicit_kernel_load_base": "0x80000000",
+    "trampoline": [
+      "0x80080000",
+      "0x80090000"
+    ],
+    "raw_image_limit_below_fdt": true,
+    "no_initrd": true,
+    "generated_linux_fdt": "0x88000000"
+  },
+  "profiles": {
+    "default": {
+      "ram_bytes": 536870912,
+      "ram_end": "0xa0000000",
+      "kernel_pa": "0x90004000",
+      "boot_mem_size": "0x0fffc000",
+      "conservative_end": "0x9fe00000"
+    },
+    "896m": {
+      "ram_bytes": 939524096,
+      "ram_end": "0xb8000000",
+      "kernel_pa": "0x90004000",
+      "boot_mem_size": "0x27ffc000",
+      "conservative_end": "0xb7e00000",
+      "gap_to_firmware_hole_bytes": 61865984
+    }
+  },
+  "entry_preimages": {
+    "scripts/probe_route_a_qemu_entry.py": {
+      "sha256": "696fe0c0242ac19783c1b59881efeb13c7fc4535299fdcf43bf11eee05ea2bc2",
+      "size": 66664
+    },
+    "scripts/probe_route_a_fileset_entry.py": {
+      "sha256": "8da3633c3cf720ba8a933f466f72f21a7db7e9933faeb8b4577dd59813eab511",
+      "size": 19623
+    },
+    "scripts/route_a_qemu_platform.py": {
+      "sha256": "9d8a05166c1890ce5b0c4cc21ab108704580b720aab95fc34a0c2f4316e479bc",
+      "size": 4003
+    },
+    "scripts/route_a_tb371fc_boot.py": {
+      "sha256": "6b2dc7f0298b683b0129055bdb17fcc20a742f7cf7b21cee54abd230df5e9deb",
+      "size": 3607
+    },
+    "tests/test_route_a_qemu_entry.py": {
+      "sha256": "5d60b719d857f9dc9d51c03f593f9eb0fefc35d1add51f6f967948758e390370",
+      "size": 74715
+    },
+    "tests/test_route_a_owner_root_manifest.py": {
+      "sha256": "f5a6bb49d2cb50bf111cf51fa69757daea44a1b85bc3c0ea8367192c05a39cf2",
+      "size": 14267
+    },
+    "tests/test_route_a_tb371fc_boot.py": {
+      "sha256": "e3b70c9b2d4a2eb5fda67ae921eecf1931996aa0ffe6fcebb7170f4d8ca582f8",
+      "size": 12178
+    }
+  },
+  "parent_repo_head_at_snapshot": "985d8e1f7764198af47b1962254a391e198a81ff",
+  "owner_manifest_patch_already_in_preimages": true,
+  "tests": {
+    "new_profile_cases": 12,
+    "existing_manifest_layout_ufs_cases": 28,
+    "total": 40,
+    "returncode": 0,
+    "stderr": {
+      "sha256": "b8fdac089731939bbf07967e01d746a58b6f2578f5c4f3e4949195d0408f4d0c",
+      "size_bytes": 6805
+    },
+    "test_module": "tests/test_route_a_tb371fc_memory_profile.py",
+    "test_sha256": "8bb27ad0a897ecdd61642a3cbf5b6a404f6634343e372555127b4080e14d37e3",
+    "compiler_or_qemu_executed": false
+  },
+  "default_compatibility": {
+    "schema": "route-a-tb371fc-default-memory-equivalence-v1",
+    "cases": [
+      {
+        "machine": "virt",
+        "native": false,
+        "payload": "none",
+        "adt_sha256": "48801cd00981ff046d2eb4a44ee7ed2b5e6adf6142a1788c19eea1c16c710c68",
+        "boot_sha256": "db22013d7ac8066a6afea95731a892c277cac08aa527da645d3b480342ffa652"
+      },
+      {
+        "machine": "virt",
+        "native": false,
+        "payload": "legacy",
+        "adt_sha256": "9cbabd8d984754425ab2e091b26ea9513e40729014e7511dccec4e8752b9ceab",
+        "boot_sha256": "8fbf311491520811ecd84a843c443fc64b1277ea0ca343e11dfe085e25a44aee"
+      },
+      {
+        "machine": "tb371fc",
+        "native": false,
+        "payload": "none",
+        "adt_sha256": "c0dd67531edcd8aff63180f93bc608ebb65ea61753ab6766b8fe9c680a580767",
+        "boot_sha256": "26672584a0579cc30d4af0e2fe7dceea2c6fb62a86e52842d890f0caad99a841"
+      },
+      {
+        "machine": "tb371fc",
+        "native": false,
+        "payload": "legacy",
+        "adt_sha256": "64b514ecd3a2afa0e7aa9ecc4fb8b64abfd0def6a6881a6dcc0651bbfc4249cb",
+        "boot_sha256": "060583c4299ed7feb6b4d93d89493e686df075c48c46f9f7f059527aac635b76"
+      },
+      {
+        "machine": "tb371fc",
+        "native": true,
+        "payload": "none",
+        "adt_sha256": "d6f5613eb78aa08bdbee563f50eb834eef494987f20a1785948cc819dd1c8558",
+        "boot_sha256": "8780f7d5b89c76be81458b2cf8663c5f0dbf95376e5156b6cac883161bf6dfc8"
+      },
+      {
+        "machine": "tb371fc",
+        "native": true,
+        "payload": "legacy",
+        "adt_sha256": "caadc8bf9fdabbc54641fbe8f4e8608c3a756f4eb985fd173efe657d1bd28c0b",
+        "boot_sha256": "be484181dcf8f12dcb1798cd245dc2ab82726b58dd8f2ea3f747d2fe4142b562"
+      },
+      {
+        "machine": "tb371fc",
+        "native": true,
+        "payload": "owner",
+        "adt_sha256": "7ec2885da235d4942a5bdc80a645fae274c2ab5f677191652997798f9ce22dce",
+        "boot_sha256": "c9d0a95ff5ff17271aeb1923b605d0e110b4b9b39d8162202e1a827e1110881b"
+      }
+    ],
+    "all_profiles_adts_boot_args_layouts_and_argv_equal": true,
+    "base_snapshot_sha256": "71bd704269abc1912693a6ac07f626ffce55815be6e6504641b79407772e53e1",
+    "candidate_snapshot_sha256": "71bd704269abc1912693a6ac07f626ffce55815be6e6504641b79407772e53e1",
+    "compiler_or_qemu_executed": false,
+    "scope": "Authored 96 MiB kernel layout and fake tools; not a runtime qualification."
+  },
+  "independent_review": {
+    "reviewer": "xnu_boot",
+    "scope": "read-only profile propagation and reserved-range review",
+    "verdict": "no blocking issue",
+    "tests_executed_by_reviewer": false
+  },
+  "qualification": {
+    "new_native_compiled": false,
+    "larger_ram_guest_executed": false,
+    "crypto_or_key_operation": false,
+    "root_image_created_or_modified": false,
+    "full_userspace_qualified": false
+  }
+}

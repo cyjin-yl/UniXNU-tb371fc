@@ -1,0 +1,60 @@
+{
+  "schema": "route-a-tb371fc-owner-root-cli-build-v1",
+  "status": "actual-public-cli-firmware-default-audit-native-link-passed",
+  "cli_sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
+  "build_report_sha256": "778f727c803bbb4c23f012969ef76581c87fcd1f78da71b65f34b499a9e84aa7",
+  "mode": "audit",
+  "mode_argument_supplied": false,
+  "manifest_source": "firmware",
+  "commands": [
+    {
+      "label": "compile-provider",
+      "returncode": 0
+    },
+    {
+      "label": "compile-verified",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_parser",
+      "returncode": 0
+    },
+    {
+      "label": "compile-vr_crypto",
+      "returncode": 0
+    },
+    {
+      "label": "compile-bsd_init",
+      "returncode": 0
+    },
+    {
+      "label": "compile-policy",
+      "returncode": 0
+    },
+    {
+      "label": "link",
+      "returncode": 0
+    }
+  ],
+  "kernel": {
+    "sha256": "079c9dd3461532d88d4eabb35ee81c7e677d5819c57238ad39ddd3a0ab5dabd9",
+    "size": 22923328
+  },
+  "trust_global_value": 0,
+  "trust_global_storage": "S_ZEROFILL",
+  "baseline_link_inputs_unchanged": 1085,
+  "link_inputs_unchanged": 1089,
+  "all_prior_symbols_bindings_sections_preserved": true,
+  "original_apple_root_ioctl_preserved": true,
+  "embedded_policy_inputs": [
+    "independent-public-key"
+  ],
+  "manifest_embedded_fallback_present": false,
+  "manifest_private_snapshot_before_authentication": true,
+  "independent_public_key_only_embedded": true,
+  "kernel_executed": false,
+  "crypto_verification_executed_by_this_build": false,
+  "signing_executed": false,
+  "full_apple_userspace_verified": false,
+  "physical_hardware_verified": false
+}

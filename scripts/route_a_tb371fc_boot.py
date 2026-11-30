@@ -1,7 +1,7 @@
 """Firmware inputs for primary-CPU XNU bring-up on QEMU's TB371FC board.
 
 The modeled hardware follows cyjin-yl/qemu-tb371fc, hw/arm/lenovo-tb371fc.c.
-This describes a 512 MiB diagnostic machine below the reserved SM8250 region,
+This describes a fixed 512 or 896 MiB diagnostic machine below the reserved SM8250 region,
 not the physical tablet's complete memory map or an Apple device identity.
 """
 from pathlib import Path
@@ -13,6 +13,8 @@ import route_a_tb371fc_nvram as nvram
 
 SOURCES = Path(__file__).resolve().parent / "route_a_tb371fc_entry"
 RAM_BASE, RAM_SIZE = 0x80000000, 0x20000000
+RAM_HOLE_BASE = 0xBBB00000
+RAM_PROFILES = {"512m": RAM_SIZE, "896m": 0x38000000}
 STUB_BASE, STUB_LIMIT = 0x80080000, 0x80090000
 KERNEL_PA, BOOT_ARGS_PA = 0x90004000, 0x92000000
 COUNTER_FREQUENCY = 19200000
@@ -23,7 +25,18 @@ MODELED_CPUS, BOOT_CPUS = 8, 1
 MACHINE = "tb371fc,kernel-load-base=0x80000000"
 
 
-def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=()):
+def memory_size(profile=None):
+    """Admit only two reviewed contiguous windows below the firmware hole."""
+    selected = "512m" if profile is None else profile
+    if type(selected) is not str or selected not in RAM_PROFILES:
+        raise ValueError("unsupported TB371FC memory profile")
+    size = RAM_PROFILES[selected]
+    if RAM_BASE + size > RAM_HOLE_BASE:
+        raise ValueError("TB371FC memory profile intersects the firmware hole")
+    return size
+
+
+def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -38,13 +51,16 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=()):
     entry.require(not native_devices or native_gicv3,
                   "native devices require the native GICv3 profile")
     entry.require(len(seed) == 256, "unsupported entropy length")
+    entry.require(type(ram_size) is int and ram_size in RAM_PROFILES.values() and
+                  RAM_BASE + ram_size <= RAM_HOLE_BASE,
+                  "ADT RAM must use a reviewed TB371FC memory profile below the firmware hole")
     u32 = lambda value: struct.pack("<I", value)
     u64 = lambda value: struct.pack("<Q", value)
     node = entry.adt_node
     return node("device-tree", [("model", b"route-a-tb371fc-primary-probe\0"),
                 ("compatible", b"lenovo,tb371fc\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
-                        ("dram-size", u64(RAM_SIZE)),
+                        ("dram-size", u64(ram_size)),
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
                         *([("kernel-ctrr-to-be-enabled", u32(0))] if native_devices else []),

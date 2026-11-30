@@ -229,3 +229,74 @@ def lower(word: int, *, plain_pointers: bool = False,
     if not plain_pointers:
         raise LoweringError(word, info["mnemonic"], "plain_pointer_abi_not_asserted")
     return info["mnemonic"], info["replacement"]
+
+
+def monitor_effect(word: int, replacement: int, *, plain_pointers: bool = False,
+                   pacga_policy: str = "reject") -> str:
+    """Check an exact edit's exclusive/event effect under the plain-pointer ABI.
+
+    This is an instruction-delta certificate, not a claim that the incoming
+    monitor is open, that an arbitrary call clears it, or that indirect targets
+    are closed. Unchanged instructions keep all their original effects.
+
+    The supported pointer operations add no memory access or exception under
+    the already-required plain-pointer contract. Authenticated loads retain the
+    same ordinary 64-bit load, including address, writeback and tag-check mode;
+    they are NOT assumed to leave a monitor intact. Their possible load effects
+    are unchanged. PACGA's SVC is different: its exception return can clear the
+    monitor and must pass the separate reservation analysis.
+
+    See Arm DDI0596, LDRAA/LDRAB, LDR (immediate), LDUR, BR/BLR/RET, and
+    Arm 110478 section 3.2.4. This models the original PAuth families accepted
+    by this module on the non-PAuth target, not later GCS/PAuth-LR extensions.
+    """
+    from . import pacga
+    _check_word(word)
+    _check_word(replacement)
+    if not plain_pointers:
+        raise LoweringError(word, "edit", "plain_pointer_abi_not_asserted")
+    pacga.policy(pacga_policy)
+    if word == replacement:
+        return "unchanged"
+    info = describe(word)
+    if info is None:
+        raise LoweringError(word, "edit", "unmodeled_instruction_effect")
+    expected = lower(word, plain_pointers=True, pacga_policy=pacga_policy)
+    if expected is None or expected[1] != replacement:
+        raise LoweringError(word, info["mnemonic"], "replacement_encoding_differs")
+    family, action = info["family"], info["action"]
+    if family == "generic_signature":
+        if pacga_policy != pacga.ABI or replacement != pacga.encode(word):
+            raise LoweringError(word, info["mnemonic"], "unmodeled_signature_effect")
+        return "introduced_exception_return"
+    if family in {"auth", "sign", "strip"} and action == "nop" and replacement == NOP:
+        return "same_no_memory_or_monitor_operation"
+    if family in {"branch", "call"} and action == "plain_branch":
+        # Same target register, link-register update and branch type/BTYPE.
+        target = info["operands"]["target"]
+        opcode = 0xD63F0000 if family == "call" else 0xD61F0000
+        if replacement != opcode | (target << 5):
+            raise LoweringError(word, info["mnemonic"], "branch_effect_differs")
+        return "same_branch_and_monitor_effect"
+    if family == "return" and action == "plain_return" and replacement == RET:
+        return "same_branch_and_monitor_effect"
+    if family == "load":
+        # Decode the ordinary side independently; do not call a load "neutral"
+        # merely because the proposed edit has a familiar source mnemonic.
+        if replacement & 0xFFC00000 == 0xF9400000:
+            offset, writeback = ((replacement >> 10) & 0xFFF) * 8, False
+        elif replacement & 0xFFE00C00 in {0xF8400000, 0xF8400C00}:
+            offset = (replacement >> 12) & 0x1FF
+            offset -= 0x200 if offset & 0x100 else 0
+            writeback = (replacement & 0xC00) == 0xC00
+        else:
+            raise LoweringError(word, info["mnemonic"], "unmodeled_load_effect")
+        base, destination = (replacement >> 5) & 31, replacement & 31
+        source = info["operands"]
+        original = (source["base"], source["destination"], source["offset"],
+                    source["writeback"], source["writeback"] or source["base"] != 31)
+        ordinary = (base, destination, offset, writeback, writeback or base != 31)
+        if original != ordinary:
+            raise LoweringError(word, info["mnemonic"], "load_access_effect_differs")
+        return "same_64bit_load_and_monitor_effect"
+    raise LoweringError(word, info["mnemonic"], "unmodeled_instruction_effect")

@@ -311,6 +311,7 @@ class OracleIdentityTests(unittest.TestCase):
         Path(directory.name, "libFixture.so").symlink_to(f"/proc/self/fd/{library.fd}")
         os.chmod(directory.name, 0o555)
         decoder.directory_fd = os.open(directory.name, os.O_RDONLY | os.O_DIRECTORY)
+        decoder.directory_watch = llvm._DirectoryWatch(decoder.directory_fd, "decoder FD library directory")
         decoder.directory_generation = llvm.generation(os.fstat(decoder.directory_fd))
         decoder.directory_entries = {"libFixture.so": llvm.generation(os.lstat(Path(directory.name, "libFixture.so")))}
         return directory
@@ -424,7 +425,8 @@ class OracleIdentityTests(unittest.TestCase):
     def test_cleanup_failure_preserves_primary_and_releases_other_owned_fds(self):
         decoder = self.decoder()
         directory = self.attach_directory(decoder)
-        descriptors = [decoder.fd, decoder.directory_fd, decoder.libraries["libFixture.so"].fd]
+        descriptors = [decoder.fd, decoder.directory_fd, decoder.directory_watch.fd,
+                       decoder.libraries["libFixture.so"].fd]
         real_cleanup = directory.cleanup
         primary = RuntimeError("primary oracle failure")
         try:
@@ -449,7 +451,8 @@ class OracleIdentityTests(unittest.TestCase):
     def test_cleanup_failure_without_primary_is_reported_after_all_fd_releases(self):
         decoder = self.decoder()
         directory = self.attach_directory(decoder)
-        descriptors = [decoder.fd, decoder.directory_fd, decoder.libraries["libFixture.so"].fd]
+        descriptors = [decoder.fd, decoder.directory_fd, decoder.directory_watch.fd,
+                       decoder.libraries["libFixture.so"].fd]
         real_cleanup = directory.cleanup
         try:
             with patch.object(llvm, "DecoderSession", return_value=decoder), \
