@@ -323,6 +323,174 @@ def add_subtract(state, word):
     return True
 
 
+def rotate_right(value, amount, width):
+    mask = (1 << width) - 1
+    value &= mask
+    amount %= width
+    return ((value >> amount) | (value << (width - amount))) & mask
+
+
+def decode_bit_masks(n, imms, immr, width, *, immediate):
+    """A64 DecodeBitMasks, including its unallocated immediate encodings.
+
+    The logical-immediate form permits repeated 2..64-bit elements. Bitfield
+    callers additionally require N == sf and in-range R/S for their full-width
+    element. All-ones elements are reserved only for logical immediates.
+    """
+    if width not in (32, 64) or n not in (0, 1) or not (0 <= imms < 64 and 0 <= immr < 64):
+        return None
+    length = ((n << 6) | (~imms & 63)).bit_length() - 1
+    if length < 1 or 1 << length > width:
+        return None
+    levels = (1 << length) - 1
+    s, r = imms & levels, immr & levels
+    if immediate and s == levels:
+        return None
+    element = 1 << length
+    write = rotate_right((1 << (s + 1)) - 1, r, element)
+    top = (1 << (((s - r) & levels) + 1)) - 1
+    return (sum(write << offset for offset in range(0, width, element)),
+            sum(top << offset for offset in range(0, width, element)))
+
+
+def shifted_scalar(value, kind, amount, width):
+    """ShiftReg on known bits; only a whole X-register identity keeps a pointer."""
+    if isinstance(value, Pointer):
+        return value if width == 64 and amount == 0 else None
+    if not isinstance(value, int):
+        return None
+    mask = (1 << width) - 1
+    value &= mask
+    if kind == 0:
+        return (value << amount) & mask
+    if kind == 1:
+        return value >> amount
+    if kind == 2:
+        return (signed(value, width) >> amount) & mask
+    return rotate_right(value, amount, width)
+
+
+def logical_data(state, word):
+    """AND/ORR/EOR/ANDS and inverted register forms, from the encoded word."""
+    immediate = word & 0x1f800000 == 0x12000000
+    register = word & 0x1f000000 == 0x0a000000
+    if not (immediate or register):
+        return False
+    width, opcode = (64 if word & (1 << 31) else 32), (word >> 29) & 3
+    if immediate:
+        masks = decode_bit_masks((word >> 22) & 1, (word >> 10) & 63,
+                                 (word >> 16) & 63, width, immediate=True)
+        if masks is None:
+            return False
+        right = masks[0]
+    else:
+        amount, kind = (word >> 10) & 63, (word >> 22) & 3
+        if amount >= width:
+            return False
+        right = shifted_scalar(state.get(gpr((word >> 16) & 31, width)),
+                               kind, amount, width)
+        if word & (1 << 21):
+            right = (~right & ((1 << width) - 1)) if isinstance(right, int) else None
+    left = state.get(gpr((word >> 5) & 31, width))
+    result = None
+    if isinstance(left, int) and isinstance(right, int):
+        result = ((left & right) if opcode in (0, 3) else
+                  (left | right) if opcode == 1 else (left ^ right))
+        result &= (1 << width) - 1
+    elif opcode == 1 and not immediate:
+        # The ordinary MOV/ORR identity may copy a symbolic X-register pointer.
+        # Other bit operations must not invent the unknown numerical bits of it.
+        if left == 0 and isinstance(right, Pointer):
+            result = right
+        elif right == 0 and isinstance(left, Pointer):
+            result = left
+    if opcode == 3:
+        state.flags = ({'n': bool(result & (1 << (width - 1))), 'z': result == 0,
+                        'c': False, 'v': False} if isinstance(result, int) else None)
+    # Logical immediate permits SP as the destination except when setting NZCV;
+    # every source and every shifted-register destination use ZR for index 31.
+    state.put(gpr(word & 31, width, sp=immediate and opcode != 3), result)
+    return True
+
+
+def bitfield_data(state, word):
+    """SBFM/BFM/UBFM and EXTR, including their shift/extend/insert aliases."""
+    bitfield = word & 0x1f800000 == 0x13000000
+    extract = word & 0x7fa00000 == 0x13800000
+    if not (bitfield or extract):
+        return False
+    width = 64 if word & (1 << 31) else 32
+    if ((word >> 22) & 1) != int(width == 64):
+        return False
+    s, r = (word >> 10) & 63, (word >> 16) & 63
+    if s >= width:
+        return False
+    destination = gpr(word & 31, width)
+    source = state.get(gpr((word >> 5) & 31, width))
+    result = None
+    if extract:
+        low = state.get(gpr((word >> 16) & 31, width))
+        if s == 0:
+            result = low
+        elif isinstance(source, int) and isinstance(low, int):
+            mask = (1 << width) - 1
+            result = (((source & mask) << width) | (low & mask)) >> s
+    else:
+        opcode = (word >> 29) & 3
+        if opcode == 3 or r >= width:
+            return False
+        masks = decode_bit_masks((word >> 22) & 1, s, r, width, immediate=False)
+        if masks is None:
+            return False
+        write, top = masks
+        old = state.get(destination)
+        if r == 0 and s == width - 1:
+            result = source
+        elif isinstance(source, int):
+            bottom = rotate_right(source, r, width) & write
+            if opcode == 0:
+                extension = ((1 << width) - 1) if source & (1 << s) else 0
+                result = (extension & ~top) | (bottom & top)
+            elif opcode == 2:
+                result = bottom & top
+            elif isinstance(old, int):
+                result = (old & ~top) | (((old & ~write) | bottom) & top)
+    state.put(destination, result)
+    return True
+
+
+def variable_shift(state, word):
+    """The four allocated scalar variable shifts; the count is modulo width."""
+    if word & 0x7fe0f000 != 0x1ac02000:
+        return False
+    width = 64 if word & (1 << 31) else 32
+    amount = state.get(gpr((word >> 16) & 31, width))
+    source = state.get(gpr((word >> 5) & 31, width))
+    result = (shifted_scalar(source, (word >> 10) & 3, amount % width, width)
+              if isinstance(amount, int) else None)
+    state.put(gpr(word & 31, width), result)
+    return True
+
+
+def move_wide(state, word):
+    """Keep existing MOV-immediate support independent of disassembler aliases."""
+    if word & 0x1f800000 != 0x12800000:
+        return False
+    width, opcode, halfword = (64 if word & (1 << 31) else 32), (word >> 29) & 3, (word >> 21) & 3
+    if opcode == 1 or halfword * 16 >= width:
+        return False
+    destination = gpr(word & 31, width)
+    shift = halfword * 16
+    value = ((word >> 5) & 0xffff) << shift
+    if opcode == 0:
+        value = ~value
+    elif opcode == 3:
+        old = state.get(destination)
+        value = ((old & ~(0xffff << shift)) | value) if isinstance(old, int) else None
+    state.put(destination, value)
+    return True
+
+
 @dataclass(frozen=True)
 class MemoryAccess:
     registers: tuple
@@ -611,25 +779,12 @@ class Analyzer:
                     current.put(args[0], number(args[1]))
                 elif add_subtract(current, insn.word):
                     pass
+                elif (logical_data(current, insn.word) or bitfield_data(current, insn.word) or
+                      variable_shift(current, insn.word) or move_wide(current, insn.word)):
+                    pass
                 elif (mnemonic == 'movi' and len(args) == 2 and re.fullmatch(r'v(?:[0-9]|[12][0-9]|3[01])\.2d', args[0]) and
                       args[1].startswith('#') and number(args[1]) == 0):
                     current.put('q' + args[0][1:].split('.')[0], 0)
-                elif (mnemonic == 'mov' and len(args) == 2 and scalar(args[0]) and
-                      (args[1].startswith('#') or scalar(args[1]))):
-                    value = number(args[1]) if args[1].startswith('#') else current.get(args[1])
-                    current.put(args[0], value)
-                elif (mnemonic == 'movk' and len(args) in (2, 3) and scalar(args[0]) and args[0] != 'sp' and
-                      args[1].startswith('#') and (len(args) == 2 or re.fullmatch(r'lsl #[0-9]+', args[2]))):
-                    old = current.get(args[0])
-                    shift = number(args[2].removeprefix('lsl ')) if len(args) == 3 else 0
-                    require(shift in ((0, 16) if args[0].startswith('w') else (0, 16, 32, 48)) and
-                            0 <= number(args[1]) <= 0xffff, 'unsupported MOVK immediate/shift')
-                    current.put(args[0], ((old & ~(0xffff << shift)) | (number(args[1]) << shift))
-                                if isinstance(old, int) else None)
-                elif (mnemonic == 'and' and len(args) == 3 and scalar(args[0]) and scalar(args[1]) and
-                      args[2].startswith('#')):
-                    value = current.get(args[1])
-                    current.put(args[0], value & number(args[2]) if isinstance(value, int) else None)
                 elif conditional_data(current, insn.word):
                     pass
                 elif mnemonic == 'b':
