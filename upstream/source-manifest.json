@@ -481,6 +481,12 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "docs/evidence/route-a-x18-observer-failures-20261130.json",
+      "sha256": "da32195764cb200b4d2a9a3b65697ff31fa33419e5a74cdf2cafe22f57911207",
+      "bytes": 6058,
+      "component": "route-a-pacga-el0-preserved-failures-v1"
+    },
+    {
       "path": "docs/route-a-exclusive-edit-admission.md",
       "sha256": "6db7cab55c72c16ae6d6ffa5bd5ec16251cfee3a1f4a9bb5dcc7a55a1dfe906c",
       "bytes": 8862,

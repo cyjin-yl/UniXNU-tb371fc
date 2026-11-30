@@ -88,7 +88,7 @@ physical XNU boot are outside this result.
 ## Verification of the verifier
 
 ```sh
-python -B -m unittest discover -s tests -p test_route_a_x18_return.py -v
+PYTHONPATH=tests python -B -m unittest test_route_a_x18_return test_route_a_fiq_return -v
 python -B scripts/route_a_pacga_el0/negative.py \
   --preflight preflight.json --run NEW_RUN_DIRECTORY --output NEW_NEGATIVES_JSON
 ```
@@ -106,6 +106,28 @@ expects rejection and does not qualify that older run.
 The proof records the observed ordinary preservation-flag distribution.
 A source-level or fixture test for flag=1 is not a runtime observation of that
 branch when the actual owned process only exercises flag=0.
+
+## Preserved run identities
+
+[The independent failure record](../../docs/evidence/route-a-x18-observer-failures-20261130.json)
+binds the following two runs to their unchanged raw files and lifecycle.
+Neither has a passing whole-run proof.
+
+| Run | Executed source | Completed PACGA cases | Whole-run stopping point |
+| --- | --- | ---: | --- |
+| boot003 | 415d4ac | 0 | The observer required EL1h, while all three actual return gates were EL1t/SP0. |
+| boot004 | 24917ad | 38 | Case 38 returned through the PACGA gate, then an EL0 FIQ intervened before the post snapshot; its return policy was not observed. |
+
+boot003's later three-snapshot matcher regression is an offline check of the
+mode fix. It does not create its missing completed receipt. boot004's case 38
+has a successful primary gate observation, followed by a failed final state
+comparison; that incomplete case is not included in its 38 completed cases.
+Both guests exited with code 0, were reaped and left no owned processes.
+Their general adapter status and complete sealer results remain failed.
+
+The earlier boot002 full-state predicate rejection remains separately recorded
+in [the integration runtime record](../../docs/evidence/route-a-integrated-userspace-runtime-20261130.json).
+New observer versions require new run directories and new input freezes.
 
 ## Preserved observer mode failure
 
@@ -171,11 +193,8 @@ cross-frame/thread mixing, duplicate timing or an excessive chain rejects.
 All installed observation points, including the EL0 post and rejecting
 guards, preserve an already obtained single-step stop before continuing.
 
-Run the two focused suites with:
-
-```sh
-PYTHONPATH=tests python -B -m unittest test_route_a_x18_return test_route_a_fiq_return -v
-```
+The two focused suites above contain 27 unittest methods. Their subtests are
+targeted packet variants, not additional guest runs or runtime coverage.
 
 The derived negative runner retains its ten ordinary/PACGA faults. If the
 new actual run has a FIQ chain, it also derives faults from that real chain
