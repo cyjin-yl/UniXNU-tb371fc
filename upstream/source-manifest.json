@@ -3527,6 +3527,24 @@
       "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
       "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
       "bytes": 1886
+    },
+    {
+      "path": "scripts/route_a_android_probe/probe.c",
+      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
+      "bytes": 8041,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/entry.S",
+      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
+      "bytes": 1174,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/build.py",
+      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
+      "bytes": 3608,
+      "component": "route-a-android-el0-public-fixture"
     }
   ]
 }

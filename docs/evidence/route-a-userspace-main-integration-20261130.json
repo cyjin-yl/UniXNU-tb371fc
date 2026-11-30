@@ -1,0 +1,100 @@
+{
+  "schema": "route-a-userspace-main-integration-v1",
+  "native_userspace_parent": "6f936d2b5bb4b3c2392801520d86b98556a34de3",
+  "native_gic_abi_parent": "adc19a8742ca69e17d516fb1f95f41816c70117d",
+  "physical_probe_parent": "04ea45aa15b317881c1016cc5bb7e586a922730b",
+  "tested_merge_commit": "0909fc474b9b9e96b3a59549f5839cb15b585bb7",
+  "tested_sources_unchanged_after_physical_probe_merge": true,
+  "tests": [
+    {
+      "suite": "fileset",
+      "tests": 10,
+      "seconds": 0.01,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "eab1bf0cf34d0896aad5b431e90fdf7a7a3945de733f783545b1da30baf62df4"
+    },
+    {
+      "suite": "native",
+      "tests": 9,
+      "seconds": 0.002,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "44b80a4061589327ae8e9cd3514f705aee12c543f1b7d95bbdd0a9d7bcde3ea9"
+    },
+    {
+      "suite": "entry",
+      "tests": 79,
+      "seconds": 0.543,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "1389b2373ce33ccf5a835140aa7c779f2a8960929c966dd14556659990207ae5"
+    },
+    {
+      "suite": "board",
+      "tests": 15,
+      "seconds": 0.005,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "08c8563a62454bf609e4ea1ba584579843e3f334dce47a52d6eb841356e22d30"
+    },
+    {
+      "suite": "owner",
+      "tests": 15,
+      "seconds": 0.094,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "a047432da0a3ea6f03bf4727403573c66940cee30d3f61fc8ab81311889f5ef2"
+    },
+    {
+      "suite": "memory",
+      "tests": 12,
+      "seconds": 0.035,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "d586c041a03653b523268188f0eedb6ba594c45a7e0d02d5333b5487b106c17f"
+    },
+    {
+      "suite": "layout",
+      "tests": 4,
+      "seconds": 0.002,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "bd5986d9b5397299a27523d6b7fe5b6472fa51811248cb3d0f76b83b91fb2dd2"
+    },
+    {
+      "suite": "gic",
+      "tests": 15,
+      "seconds": 2.366,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "fb7c40bfcae671079e366997320af0499100d170241f8b809f27f7647d6bd482"
+    },
+    {
+      "suite": "corecrypto",
+      "tests": 40,
+      "seconds": 32.655,
+      "skipped": 0,
+      "exit_code": 0,
+      "log_sha256": "2073981f45214635a2ca5a069398f123c79d65da493420b18b66873ce6bff6f5"
+    }
+  ],
+  "total_tests": 199,
+  "total_skipped": 0,
+  "source_sha256": {
+    "scripts/probe_route_a_fileset_entry.py": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+    "scripts/probe_route_a_qemu_entry.py": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+    "scripts/route_a_qemu_platform.py": "8680eb0667d175827d4500ec052120377e97581a6b72d7c87c78c90c670a5d57",
+    "scripts/route_a_tb371fc_boot.py": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
+    "tests/test_route_a_qemu_entry.py": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
+    "tests/test_route_a_fileset_platform.py": "3329b88f4d071f0273abff1a45497f095907fc70a02a2483b8b6b26dc3a8e7f4",
+    "tests/test_route_a_native_devices.py": "28e7f32369066ca6688e998f66bff022eae0683fbfa3a5d116959e1320827679",
+    "tests/test_route_a_tb371fc_boot.py": "d0df782791e9410212214abe86930a22e7bc9a8598ed7895be66a6695b1142ac",
+    "tests/test_route_a_owner_root_manifest.py": "404b63ff648a1b2f0dd5645ced4c3fe5534aea9bb014ef13b6e54f43a8d08730",
+    "tests/test_route_a_tb371fc_memory_profile.py": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c"
+  },
+  "guest_started": false,
+  "physical_device_booted": false,
+  "apple_userspace_qualified": false,
+  "original_owner_worktree_modified": false
+}
