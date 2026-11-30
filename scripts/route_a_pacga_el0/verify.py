@@ -14,6 +14,7 @@ import struct
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from route_a_pacga_el0.x18_return import bind_gate, verify as verify_x18_return
+from route_a_pacga_el0.fiq_chain import verify_window
 
 
 def require(value, message):
@@ -97,7 +98,8 @@ def check_pacga(progress, build, code, gate):
         require(pre_event['label'] == '_owned_pacga_pre' and post_event['label'] == '_owned_pacga_post',
                 'PACGA pre/post event order changed')
         require(site['index'] == index and pre_index < post_index, 'case ordering changed')
-        before, after = decoded[pre_index], decoded[post_index]
+        before, post = decoded[pre_index], decoded[post_index]
+        after = post
         require(before['cpsr'] & 31 == after['cpsr'] & 31 == 0, 'PACGA observation is not at actual EL0')
         require(before['pc'] == base + site['offset'] and after['pc'] == base + site['post_offset'],
                 'PACGA observation is at another instruction')
@@ -124,6 +126,14 @@ def check_pacga(progress, build, code, gate):
         require(int(pre_event['pacga_case_id']['address'], 16) == before['sp'] + 0x400 and
                 len(case_cell) == 8 and int.from_bytes(case_cell, 'little') == index,
                 'actual case cell differs')
+        after, policy = verify_window(post_event.get('x18_return_gate'),
+            gate=gate, expected_pc=before['pc'] + 4, post_pc=post['pc'],
+            expected_sp=before['sp'], expected_esr=0x56000000 | immediate,
+            before_time=pre_event['host_time'], post_event=post_event,
+            anchor=dict(pre_event=pre_index, case_index=index, el0_event=post_index),
+            registers=registers, memory=memory)
+        require(after['sp'] == before['sp'] and after['cpsr'] == before['cpsr'],
+                'actual PACGA endpoint SP or CPSR differs')
         unchanged = [reg for reg in range(31) if reg != rd]
         require(all(before[f'x{reg}'] == after[f'x{reg}'] for reg in unchanged),
                 'PACGA changed a non-destination GPR in case ' + str(index))
@@ -139,12 +149,6 @@ def check_pacga(progress, build, code, gate):
             require(signature & 0xffffffff == 0, 'signature low bits are not zero')
             require(signature_by_operands.setdefault(operands, signature) == signature,
                     'same-key signature recomputation differs')
-        policy = verify_x18_return(post_event.get('x18_return_gate'),
-            kind='pacga', gate=gate, expected_pc=before['pc'] + 4,
-            expected_sp=before['sp'], expected_esr=0x56000000 | immediate,
-            before_time=pre_event['host_time'], after_event=post_event,
-            anchor=dict(pre_event=pre_index, case_index=index, el0_event=post_index),
-            registers=registers, memory=memory)
         results.append(dict(index=index, name=site['name'], rd=rd, rn=rn, rm=rm,
                             x18_return_policy=policy,
                             pre_event=pre_index, post_event=post_index,
@@ -196,7 +200,13 @@ def check_pacga(progress, build, code, gate):
                 memory(event['ordinary_instruction']) == bytes.fromhex('011000d4'), 'ordinary SVC bytes differ')
     return dict(code_base=hex(base), code_bytes=len(code), code_sha256=sha(code),
                 completed_cases=len(results), nzcv_input_masks=sorted({site['nzcv'] for site in build['sites']}),
-                cases=results, normal_getpid_and_one_shot_x18_policy=True,
+                cases=results,
+                pacga_endpoint_counts={kind: sum(row['x18_return_policy']['endpoint']['source'] == kind
+                                                for row in results)
+                                       for kind in ('post-el0-core', 'fiq-saved-el0-state')},
+                observed_fiq_return_count=sum(row['x18_return_policy']['fiq_return_count']
+                                             for row in results),
+                normal_getpid_and_one_shot_x18_policy=True,
                 select_input_seconds=5, select_return=0,
                 same_inputs_after_scheduler_wait=True, private_key_read=False,
                 independent_signature_value_oracle=False)
@@ -384,7 +394,7 @@ def main():
     after = serial.split(b'ROUTE_A_PACGA_EL0_COMPLETED', 1)[1]
     heartbeat = b'ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x0000000000000001\r\r\n'
     require(heartbeat in after, 'PID 1 did not continue after PACGA checks')
-    result.update(schema='route-a-owned-pacga-el0-proof-v2', passed=True,
+    result.update(schema='route-a-owned-pacga-el0-proof-v3', passed=True,
                   preflight_sha256=options.preflight_sha256, observer_sha256=progress['observer_sha256'],
                   progress=file_pin(run / 'progress.json'), generic_report=file_pin(run / 'report.json'),
                   post_battery_heartbeats=after.count(heartbeat),

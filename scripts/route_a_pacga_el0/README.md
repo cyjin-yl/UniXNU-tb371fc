@@ -128,3 +128,56 @@ python -B scripts/route_a_pacga_el0/negative.py \
 This reads and validates the old raw packets and tests the corrected matcher.
 It never fabricates the missing completed receipt, changes the original run
 or qualifies that run as a passing runtime proof. A fresh run is required.
+
+## Bounded asynchronous FIQ window (proof schema v3)
+
+The next preserved run reached 38 completed PACGA cases. In case 38, the
+PACGA gate restored x18 correctly, then QEMU's actual exception log recorded
+an EL0 FIQ between ERET and the probe's direct B. The final post snapshot had
+x18 cleared. That run remains rejected: it did not observe the intervening
+FIQ return's preservation flag.
+
+The new observer leaves a bounded window open after the successful PACGA
+common-return point. It installs the unique FIQ handler observation point
+and rejecting EL0 synchronous, IRQ and SError entry guards while IRQ/FIQ are
+still masked. It changes no kernel code, TPIDR flag, interrupt mask or clock.
+
+The FIQ point is exactly four bytes after `_fleh_fiq`: its first
+`MRS x22, TPIDR_EL1` has executed, and no handler memory write has occurred.
+The preceding EL0 FIQ vector and complete spill dispatcher are separately
+bound by unique symbols, executable ranges and exact linked hashes.
+At this point x0 and x21 must equal the original user PCB, and actual x22
+must equal the kernel thread recorded at the PACGA gate. SP is the CPU
+interrupt stack and is not required to equal that PCB.
+
+With no FIQ, the architectural PACGA endpoint is the actual post core packet.
+With FIQ, it is the first handler entry's original 296-byte saved EL0 state.
+The endpoint's provenance and raw-state hash are explicit in the proof; the
+observer never represents a saved-state projection as a raw core packet.
+Every non-destination GPR, SP and CPSR remains checked, and rd=18's result is
+taken from this same first endpoint.
+
+Each of at most four FIQ entries must have a complete, ordered
+pre/policy/common return. Entry and all three gate frames must match byte
+for byte, including the zero marker. The actual TPIDR bit 48 alone selects
+that return's expected x18. Every other GPR, SP and CPSR must remain equal
+through the next real endpoint, and the final post packet must equal the
+last chain output. An endpoint PC can only be the SVC return address or the
+verified direct-B target, without moving backwards. All stop boundaries
+must be strictly increasing.
+
+Missing entry, phase, flag or guard evidence, another exception class,
+cross-frame/thread mixing, duplicate timing or an excessive chain rejects.
+All installed observation points, including the EL0 post and rejecting
+guards, preserve an already obtained single-step stop before continuing.
+
+Run the two focused suites with:
+
+```sh
+PYTHONPATH=tests python -B -m unittest test_route_a_x18_return test_route_a_fiq_return -v
+```
+
+The derived negative runner retains its ten ordinary/PACGA faults. If the
+new actual run has a FIQ chain, it also derives faults from that real chain
+and reports their number. If no interposed EL0 FIQ occurs, the proof reports
+zero runtime FIQ returns; fixture coverage is not promoted to guest coverage.

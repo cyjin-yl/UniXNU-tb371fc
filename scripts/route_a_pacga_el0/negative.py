@@ -181,6 +181,42 @@ def main():
             ("ordinary-return-inherited-marker", False, ordinary_marker),
             ("ordinary-entry-marker-leak", False, entry_marker),
         ]
+        fiq_cases = [row for row in baseline["cases"]
+                     if row["x18_return_policy"]["fiq_return_count"]]
+        out["baseline_fiq_returns"] = baseline["observed_fiq_return_count"]
+        out["runtime_fiq_branch_observed"] = bool(fiq_cases)
+        out["derived_fiq_mutations"] = 0
+        if fiq_cases:
+            fiq_post = fiq_cases[0]["post_event"]
+            def fiq_receipt(p):
+                return p["events"][fiq_post]["x18_return_gate"]
+            def missing_fiq_entry(p):
+                del fiq_receipt(p)["fiq_chain"][0]["entry"]
+            def wrong_first_saved_x18(p):
+                item = fiq_receipt(p)["fiq_chain"][0]["entry"]["state"]
+                change_memory(item, 8 + 18 * 8, int(item["saved"]["x18"], 16) ^ 1, 8, "x18")
+            def fiq_marker_leak(p):
+                row = fiq_receipt(p)["fiq_chain"][0]
+                for item in [row["entry"]["state"]] + [e["state"] for e in row["snapshots"]]:
+                    change_memory(item, 276, RETURN_TAG, 4)
+            def missing_async_guard(p):
+                fiq_receipt(p)["async_armed_watches"].pop()
+            extra = [
+                ("FIQ-missing-actual-entry", True, missing_fiq_entry),
+                ("FIQ-wrong-first-saved-x18", True, wrong_first_saved_x18),
+                ("FIQ-inherited-marker", True, fiq_marker_leak),
+                ("FIQ-missing-unknown-exception-guard", True, missing_async_guard),
+            ]
+            original_fiq = fiq_receipt(progress)["fiq_chain"][0]
+            original_policy = original_fiq["snapshots"][1]
+            if (int(original_fiq["entry"]["state"]["saved"]["x18"], 16) and
+                    not verifier.registers(original_policy)["x1"] & (1 << PRESERVE_BIT)):
+                def fiq_wrong_preserve(p):
+                    row = fiq_receipt(p)["fiq_chain"][0]["snapshots"][1]
+                    change_register(row, "x1", verifier.registers(row)["x1"] | (1 << PRESERVE_BIT))
+                extra.append(("FIQ-flag-one-incorrectly-cleared-x18", True, fiq_wrong_preserve))
+            out["derived_fiq_mutations"] = len(extra)
+            cases.extend(extra)
         for name, is_pacga, mutate in cases:
             changed = copy.deepcopy(progress)
             mutate(changed)

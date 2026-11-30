@@ -12,6 +12,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from route_a_pacga_el0.x18_return import bind_gate
 from route_a_pacga_el0.watch import Watch
+from route_a_pacga_el0.fiq_chain import verify_window
+from route_a_pacga_el0.verify import registers as raw_registers, memory as raw_memory
 import probe_route_a_qemu_entry as entry
 import probe_route_a_fileset_entry as adapter
 from route_a_fileset_image import header, member, function_starts
@@ -733,7 +735,8 @@ def observe(remote, target, window, record):
                     dict(pre_event=len(result['events']) - 1, case_index=index),
                     pc + 4, registers['sp'],
                     0x56000000 | (int(site['svc_word'], 16) >> 5 & 0xffff),
-                    registers['cpsr'], before=registers.copy(), destination=site['rd'])
+                    registers['cpsr'], before=registers.copy(), destination=site['rd'],
+                    post_pc=known_code_base + site['post_offset'])
                 add_watch(known_code_base + site['post_offset'], '_owned_pacga_post')
             elif name == '_owned_pacga_post':
                 assert pacga_pending is not None
@@ -741,13 +744,22 @@ def observe(remote, target, window, record):
                 index = pacga_pending['index']
                 site = probe_build['sites'][index]
                 before = pacga_pending['registers']
+                returned, window = verify_window(event['x18_return_gate'], gate=GATE,
+                    expected_pc=before['pc'] + 4,
+                    post_pc=known_code_base + site['post_offset'], expected_sp=before['sp'],
+                    expected_esr=0x56000000 | (int(site['svc_word'], 16) >> 5 & 0xffff),
+                    before_time=result['events'][pacga_pending['event_index']]['host_time'],
+                    post_event=event,
+                    anchor=dict(pre_event=pacga_pending['event_index'], case_index=index,
+                                el0_event=len(result['events']) - 1),
+                    registers=raw_registers, memory=raw_memory)
                 assert registers['cpsr'] & 0x1f == 0
                 assert pc == known_code_base + site['post_offset']
                 assert registers['sp'] == before['sp']
                 assert (registers['cpsr'] ^ before['cpsr']) & 0xf0000000 == 0
                 unchanged = [reg for reg in range(31) if reg != site['rd']]
-                assert all(registers['x' + str(reg)] == before['x' + str(reg)] for reg in unchanged)
-                observed = None if site['rd'] == 31 else registers['x' + str(site['rd'])]
+                assert all(returned['x' + str(reg)] == before['x' + str(reg)] for reg in unchanged)
+                observed = None if site['rd'] == 31 else returned['x' + str(site['rd'])]
                 if observed is not None:
                     assert observed & 0xffffffff == 0
                     previous = pacga_signatures.setdefault(pacga_pending['operands'], observed)
@@ -756,7 +768,8 @@ def observe(remote, target, window, record):
                     pre_event=pacga_pending['event_index'], post_event=len(result['events']) - 1,
                     value=hex(pacga_pending['operands'][0]), modifier=hex(pacga_pending['operands'][1]),
                     destination=site['rd'], signature=None if observed is None else hex(observed),
-                    unchanged_gprs=unchanged, sp_unchanged=True, nzcv_unchanged=True)
+                    unchanged_gprs=unchanged, sp_unchanged=True, nzcv_unchanged=True,
+                    return_window=window)
                 result['pacga']['cases'].append(row)
                 event['pacga_stage'] = dict(stage='post', index=index)
                 pacga_pending = None

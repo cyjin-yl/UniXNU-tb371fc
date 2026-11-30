@@ -2409,34 +2409,40 @@
       "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
     },
     {
+      "path": "scripts/route_a_pacga_el0/fiq_chain.py",
+      "sha256": "ca90a251bdabea329f393880338163a304557856f61cbe5340b9dce3105a6c5c",
+      "bytes": 4504,
+      "component": "route-a-pacga-el0-return-observation-v3"
+    },
+    {
       "path": "scripts/route_a_pacga_el0/negative.py",
-      "sha256": "3dc85b9c083d3649590b18a389443ca953c1b9104046a92a72f9bd0a83d79c8e",
-      "bytes": 10351,
-      "component": "route-a-pacga-el0-return-observation-v2"
+      "sha256": "a06e49fc8809d8fa0da64d60110b14008e9aeb13a3a87a4320e6a4e3253f1208",
+      "bytes": 12490,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "scripts/route_a_pacga_el0/observe.py",
-      "sha256": "deff462ebd3ff29b50b5b9f8684538ace9d4a46cd0dc44ba7d99ee6092e1c340",
-      "bytes": 50860,
-      "component": "route-a-pacga-el0-return-observation-v2"
+      "sha256": "03fd01a3a89ab58b5ce657d04a8dd10f687e3949233240735570bcd8e25f6d3b",
+      "bytes": 51780,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "scripts/route_a_pacga_el0/verify.py",
-      "sha256": "d09c83daee3bc64ae20facb7ce46c089ba2843e5034b72e6a6fe74481f614ce2",
-      "bytes": 25003,
-      "component": "route-a-pacga-el0-return-observation-v2"
+      "sha256": "2cee72d6e621ad703c23ceb0a3a1c09530c0d7c70febad39b86b496160324a75",
+      "bytes": 25665,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "scripts/route_a_pacga_el0/watch.py",
-      "sha256": "87a0f46378a7be751cf2906f7d523d0457a965650d334e8284a5431142953ceb",
-      "bytes": 6312,
-      "component": "route-a-pacga-el0-return-observation-v2"
+      "sha256": "c5852dc0f8804e8d464e4807a0ab2d9be4db2ed326e66b51695ddc17d42a5fa3",
+      "bytes": 11710,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "scripts/route_a_pacga_el0/x18_return.py",
-      "sha256": "a3293c24b335aa107e3da123f7626bcadfab636eae2d1055962a69cfd0b4f984",
-      "bytes": 10911,
-      "component": "route-a-pacga-el0-return-observation-v2"
+      "sha256": "d09334b4d2451f9e35e50b833a6dc831ecaf7163a0eec5a98c058268a87d4662",
+      "bytes": 16454,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "scripts/route_a_pacga_probe/probe.c",
@@ -3485,6 +3491,12 @@
       "bytes": 14634,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_fiq_return.py",
+      "sha256": "2ee6108c657e258d47f3fa6481313d5185cf52f88e105ab4e7bee2aa0235b68b",
+      "bytes": 9430,
+      "component": "route-a-pacga-el0-return-observation-v3"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
