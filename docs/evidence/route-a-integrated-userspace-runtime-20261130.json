@@ -1,0 +1,178 @@
+{
+  "schema": "route-a-integrated-userspace-runtime-v1",
+  "date_utc": "2026-11-30T03:07:34.635509+00:00",
+  "adapter_source_commit": "3a18cf9d20e51b53da84635ea6cced564262bfd8",
+  "integrated_branch_merge": "2983875b65eae5c61fa0ee6dee7d45ce2a57e021",
+  "integrated_branch_tree_unchanged": true,
+  "scope": {
+    "guest_started": true,
+    "kernel_rebuilt": false,
+    "physical_hardware": false,
+    "full_original_apple_userspace": false,
+    "whole_frozen_sealer_passed": false,
+    "private_key_read": false,
+    "old_receipts_modified": false,
+    "guest_replayed_again": false
+  },
+  "runtime": {
+    "machine": "tb371fc",
+    "memory_mib": 896,
+    "cpus": 8,
+    "clock_mode": "instruction-4ns",
+    "guest_timeout_seconds": 300,
+    "actual_qemu_seconds": 290.777877,
+    "adapter_driver_seconds": 319.9398418419878,
+    "readonly_ufs_root_mib": 64,
+    "peak_group_pss_bytes": 1296185344
+  },
+  "outcome": {
+    "status": "partial",
+    "pacga_transition_predicate_passed": true,
+    "pacga_completed_cases": 54,
+    "normal_getpid_and_one_shot_x18_policy": true,
+    "select_input_seconds": 5,
+    "select_return": 0,
+    "post_battery_pid1_heartbeats": 28,
+    "ordinary_return_chains_observed": 12,
+    "ordinary_full_state_chains_passed": 10,
+    "ordinary_full_state_chain_failures": [
+      {
+        "event": 186,
+        "syscall": 20,
+        "passed": false,
+        "error": "actual EL0 register differs from raw prepared state: x18",
+        "differing_registers": {
+          "x18": {
+            "prepared": "0x1818",
+            "actual": "0x0"
+          }
+        }
+      },
+      {
+        "event": 197,
+        "syscall": 4,
+        "passed": false,
+        "error": "actual EL0 register differs from raw prepared state: x18",
+        "differing_registers": {
+          "x18": {
+            "prepared": "0x1100000000000112",
+            "actual": "0x0"
+          }
+        }
+      }
+    ],
+    "generic_status": "failed",
+    "generic_stop_reason": "debugger-snapshot-incomplete",
+    "os_boot_verified": false,
+    "frozen_sealer_exit_code": 1,
+    "frozen_sealer_error": "actual EL0 register differs from raw prepared state: x18"
+  },
+  "lifecycle": {
+    "qemu_exit_code": 0,
+    "qemu_reaped": true,
+    "observer_stop": "timed-interrupt",
+    "debugger_panic_seen": false,
+    "guard_stop_reason": null,
+    "remaining_owned_group_members": []
+  },
+  "inputs": {
+    "kernel": {
+      "bytes": 95043584,
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "native": {
+      "bytes": 22923064,
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "loaded_image": {
+      "bytes": 95043584,
+      "sha256": "31a5ca4d15e05f242e71908bb43fd01713458373f4e8f6dd48805d0cfeed02e0"
+    },
+    "root_image": {
+      "bytes": 67108864,
+      "sha256": "ccbee315477c674f6fe29820b1087490f3197712d5e76c6f26dc4a2bb9e41eb5"
+    },
+    "owned_init": {
+      "bytes": 33161,
+      "sha256": "3c502b9af364479025ccbe8fbc9ef8cc0000d6016c61e67dd3aef2a6c1633909"
+    },
+    "owner_manifest": {
+      "bytes": 524832,
+      "sha256": "b5e703c95a8792c960c77a338083dfb47caeac40fe7242905ca3cd4fc238d2db"
+    },
+    "trusted_public_key": {
+      "bytes": 395,
+      "sha256": "969ab5a99d58140194bd7ff7861c38d4d0eee9cd1024038b7638f9de9e435398"
+    },
+    "trust_cache": {
+      "bytes": 85214,
+      "sha256": "5771ac86a53b27016f69236e0de6b56a501d3a48ee4c9d389e2701da03b30db1"
+    },
+    "qemu": {
+      "bytes": 69383936,
+      "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+    },
+    "adapter": {
+      "bytes": 21149,
+      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b"
+    },
+    "observer": {
+      "bytes": 49473,
+      "sha256": "2663578c5d1aada8412dfc8ee64768dd349ab5754d7981187a48b282af6499c8"
+    },
+    "sealer": {
+      "bytes": 23248,
+      "sha256": "7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2"
+    }
+  },
+  "files": {
+    "boot002-preflight.json": {
+      "bytes": 118108,
+      "sha256": "145f06da95a638bce4cd41f0499ffa350f1c7f81a7c2328009bed6ddcd09d4f4"
+    },
+    "boot002-invocation.json": {
+      "bytes": 1896,
+      "sha256": "5612df3f89e9879d6014ea2b661a3c49b2822bcf5f8019d7cdddaa382d55b5b8"
+    },
+    "boot002-job.json": {
+      "bytes": 20561,
+      "sha256": "03958275e8561148e84e5b40e06ad86dbccf4365f702ee13d47e2c05453050ad"
+    },
+    "boot002/report.json": {
+      "bytes": 2601407,
+      "sha256": "54e902cb726e5204d251c10b3279fa40f984f8ce97820585125268fd213ad5d5"
+    },
+    "boot002/progress.json": {
+      "bytes": 2338387,
+      "sha256": "7ebd2bedcc7b0ed26691e1b4dbab039be319be716466b6a86ae27b4c850672b2"
+    },
+    "boot002/serial.log": {
+      "bytes": 11427,
+      "sha256": "fecd9202741f4fbd0ef7a245565a41d181502bf90f9e52f039ec12fad9158bb8"
+    },
+    "boot002-seal.stderr": {
+      "bytes": 1083,
+      "sha256": "450eaf5e8d2113c726115eebe78a4afbd87e61f239d72c68fddb2545444e345a"
+    },
+    "postrun-analysis001.json": {
+      "bytes": 4134,
+      "sha256": "b4335f66b80bd77ae931cdc1febcb456d1ae4e4afbc796f926282ce1984eea08"
+    }
+  },
+  "diagnosis": {
+    "classification": "frozen syscall-chain predicate conflicts with final ordinary-x18 policy",
+    "previous_frozen_run_also_seal_rejected": true,
+    "final_ordinary_x18_expected_by_locore_policy": "zero unless platform preservation flag permits restoration; handled PACGA has a consumed one-shot marker",
+    "saved_frame_is_not_final_el0_x18": true,
+    "production_change_made": false,
+    "sealer_changed": false,
+    "old_failure_reclassified": false,
+    "next_validation_requirement": "Capture the actual final-return policy flag and marker context before validating ordinary x18; retain these rejected runs."
+  },
+  "return_code_binding": {
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "pacga_patch_sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+    "staged_locore_source_sha256": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
+    "linked_locore_object_sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+  }
+}

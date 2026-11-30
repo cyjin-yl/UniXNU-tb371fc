@@ -1,0 +1,262 @@
+{
+  "schema": "route-a-x18-observer-preserved-failures-v1",
+  "date_utc": "2026-11-30",
+  "scope": "owned PACGA program under TB371FC QEMU",
+  "physical_hardware": false,
+  "full_original_apple_userspace": false,
+  "production_kernel_or_owned_program_changed": false,
+  "previous_boot002_record": "route-a-integrated-userspace-runtime-20261130.json",
+  "failures": [
+    {
+      "run": "boot003",
+      "scope": "ha1-x18-20261130",
+      "source_commit": "415d4acfc84d3d688a38859d86bd082025cad78a",
+      "preflight": {
+        "bytes": 115476,
+        "sha256": "be7b88bf602ed5d40db9073855199887a8c89ade995c971f48863eb0d31b9d65"
+      },
+      "whole_proof_passed": false,
+      "prior_receipts_modified": false,
+      "status": "seal-rejected",
+      "observer_status": "partial",
+      "observer_error": "ValueError('EL0 arrived before the final-return gate completed')",
+      "generic_status": "failed",
+      "generic_stop_reason": "debugger-snapshot-incomplete",
+      "os_boot_verified": false,
+      "events": 64,
+      "completed_pacga_cases": 0,
+      "lifecycle": {
+        "qemu_elapsed_seconds": 85.306686,
+        "qemu_exit_code": 0,
+        "qemu_reaped": true,
+        "adapter_elapsed_seconds": 121.44696170202224,
+        "adapter_exit_code": 1,
+        "sealer_exit_code": 1,
+        "guard_stop_reason": null,
+        "remaining_owned_processes": []
+      },
+      "files": {
+        "boot003/progress.json": {
+          "bytes": 1069741,
+          "sha256": "618ce0b6775bd068ae83b9865da40a6393cdeb7943a4e010a027c8b143a672d5"
+        },
+        "boot003/report.json": {
+          "bytes": 1223345,
+          "sha256": "291a86c1648b37f15fa14643f7f2f24483971cc342a80699d9278c7beaede4b6"
+        },
+        "boot003/serial.log": {
+          "bytes": 9783,
+          "sha256": "9ba0ac7a62b7a8908def1c261720df6ca3ed7e13b3775bd26dcb297d1e9668f6"
+        },
+        "boot003/exceptions.log": {
+          "bytes": 64070,
+          "sha256": "ca19cad6cc133bf116bfb73a296bf4ba0ed53b5bd347794a0d26c5510749c6b5"
+        },
+        "boot003-job.json": {
+          "bytes": 8172,
+          "sha256": "b09e3ced34bb050fc68c9ae0602e858b2aba7b1622fc36cbffeb69fe1365b27f"
+        },
+        "boot003-seal.stderr": {
+          "bytes": 869,
+          "sha256": "21f2dd31725d240ba0a6468a7a81460b069ee2a50a03fc229b94abcd4fa392d6"
+        }
+      },
+      "diagnosis": {
+        "kind": "observer-mode-mismatch",
+        "required_mode": 5,
+        "actual_mode": 4,
+        "actual_gate_modes": [
+          4,
+          4,
+          4
+        ],
+        "matched_gate_snapshots": 0,
+        "actual_gate_phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "source_bound_fix": "strict EL1t/SP0 mode 4, with exact entry MSR SPSel,#0 bytes",
+        "old_trace_reclassified": false
+      },
+      "later_offline_matcher_regression": {
+        "file": {
+          "bytes": 1269,
+          "sha256": "44514071bb139a03f558ca6a5fe2e7d6e1693988a22e10a30cfc5e2357b58c01"
+        },
+        "matched_phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "matcher_regression_passed": true,
+        "runtime_proof_passed": false
+      }
+    },
+    {
+      "run": "boot004",
+      "scope": "ha1-x18-mode4-20261130",
+      "source_commit": "24917ad8791aaf1b85dfa8de4051b20062920c15",
+      "preflight": {
+        "bytes": 118410,
+        "sha256": "b9fe00e1289dc5082726d9779312ec5b17f74648354265db7e79db58df84a8f2"
+      },
+      "whole_proof_passed": false,
+      "prior_receipts_modified": false,
+      "status": "seal-rejected",
+      "observer_status": "partial",
+      "observer_error": "AssertionError()",
+      "generic_status": "failed",
+      "generic_stop_reason": "debugger-snapshot-incomplete",
+      "os_boot_verified": false,
+      "events": 153,
+      "completed_pacga_cases": 38,
+      "lifecycle": {
+        "qemu_elapsed_seconds": 91.133931,
+        "qemu_exit_code": 0,
+        "qemu_reaped": true,
+        "adapter_elapsed_seconds": 126.49093307199655,
+        "adapter_exit_code": 1,
+        "sealer_exit_code": 1,
+        "guard_stop_reason": null,
+        "remaining_owned_processes": []
+      },
+      "files": {
+        "boot004/progress.json": {
+          "bytes": 2340815,
+          "sha256": "0d8ed3b1f064c5b60b236c1fc07247629228f8bd2be2ffa3f171f6936c6dd7f8"
+        },
+        "boot004/report.json": {
+          "bytes": 2604051,
+          "sha256": "8c66b82e2f8194494b488f640d514e0d34e756a257194755401ec98a3ca30c4f"
+        },
+        "boot004/serial.log": {
+          "bytes": 9832,
+          "sha256": "50c5489d94c83a60985d228f8be08fefd3096f435c9b7bfc26009b58f1b21410"
+        },
+        "boot004/exceptions.log": {
+          "bytes": 70866,
+          "sha256": "ba5d18d050eb7bd3a314f4ba1225498cf8c484a88600902f5976b106a47fc2c1"
+        },
+        "boot004-job.json": {
+          "bytes": 8499,
+          "sha256": "e3935dcd7246b2246f759ebf0fdd5e2ced88bb3ad88079f9311aabcf715a34d0"
+        },
+        "boot004-seal.stderr": {
+          "bytes": 869,
+          "sha256": "8c4436fb2de4ae689afc544689ca0ffe5b5ce108c9ceae2710877ada8858388c"
+        },
+        "postrun-async-gap001.json": {
+          "bytes": 2514,
+          "sha256": "7e47b78699be82163ef554b8cb1233781c77844fe4e6a0e067bebc4b8087f1d7"
+        }
+      },
+      "diagnosis": {
+        "kind": "unobserved-following-EL0-FIQ-return",
+        "index": 38,
+        "name": "source-modifier-alias",
+        "pre_event": 151,
+        "post_event": 152,
+        "pre_x18": "0x1100000000000112",
+        "gate_saved_x18": "0x1100000000000112",
+        "common_actual_x18": "0x1100000000000112",
+        "final_el0_x18": "0x0",
+        "observer_assertion": "non-destination GPRs must remain equal",
+        "following_el0_fiq": true,
+        "fiq_return_flag_directly_observed": false,
+        "common_to_eret_x18_writes": 0,
+        "final_return_policy_provenance": "FIQ timing was recorded, but its TPIDR flag and raw final-return frame were not observed",
+        "old_trace_reclassified": false
+      }
+    },
+    {
+      "run": "boot005",
+      "scope": "ha1-x18-fiq-20261130",
+      "source_commit": "2580bbd66ad8dca940a11cd5ecc7449f4913326d",
+      "preflight": {
+        "bytes": 118436,
+        "sha256": "e1d045bf462febb5722c8a120c7b12f05458ce3c33cb98f23b240aff9ea6952c"
+      },
+      "whole_proof_passed": false,
+      "prior_receipts_modified": false,
+      "status": "seal-rejected",
+      "observer_status": "partial",
+      "observer_error": "ValueError('FIQ return gate belongs to a different saved context')",
+      "generic_status": "failed",
+      "generic_stop_reason": "debugger-snapshot-incomplete",
+      "os_boot_verified": false,
+      "events": 128,
+      "completed_pacga_cases": 26,
+      "lifecycle": {
+        "qemu_elapsed_seconds": 99.596897,
+        "qemu_exit_code": 0,
+        "qemu_reaped": true,
+        "adapter_elapsed_seconds": 141.7328392729978,
+        "adapter_exit_code": 1,
+        "sealer_exit_code": 1,
+        "guard_stop_reason": null,
+        "remaining_owned_processes": []
+      },
+      "files": {
+        "boot005/progress.json": {
+          "bytes": 2129735,
+          "sha256": "e4282292f8034138e20d7ca0c974bed2b3ee1d99f2a26f979b673f9455a7de4d"
+        },
+        "boot005/report.json": {
+          "bytes": 2377991,
+          "sha256": "c3f2e784ee4e6432f2d2d20babae86c83af134474d02a4cfdd580ed7d73c5eb3"
+        },
+        "boot005/serial.log": {
+          "bytes": 9832,
+          "sha256": "4f39ed7023957ee7aaa482157347b1442f095c4ef5b0eeb28010b6d7f9d6dac3"
+        },
+        "boot005/exceptions.log": {
+          "bytes": 65877,
+          "sha256": "3abf2871b753e80240927e77d1a0a435d3815582b4263026937fe704a6af26b0"
+        },
+        "boot005-job.json": {
+          "bytes": 9420,
+          "sha256": "01c15af4b4633fe586791e993663baff910de45d5b7a8204f84c35c25356a816"
+        },
+        "boot005-seal.stderr": {
+          "bytes": 881,
+          "sha256": "e061c6703a24f7e3caf8352cb713ce37c58109dd11e5f00c6880ae2f98de19bf"
+        }
+      },
+      "diagnosis": {
+        "kind": "observer-FAR-sanitization-assumption",
+        "case_index": 26,
+        "entry_far": "0x16fdb1e60",
+        "first_gate_far": "0x0",
+        "changed_byte_offsets": [
+          280,
+          281,
+          282,
+          283,
+          284
+        ],
+        "source_defined_transformation": "set saved FAR bytes 280..287 to zero only for an EL0 interrupt",
+        "retained_entry_bytes": true,
+        "all_other_288_saved_bytes_equal": true,
+        "missing_phases": [
+          "policy",
+          "common",
+          "post"
+        ],
+        "old_trace_reclassified": false,
+        "actual_native_sleh_source_sha256": "c05fffc6d9ce3a64837d09170120a94cadc0fa6bac73d06e179ad33b05ee894e",
+        "linked_sleh_object_sha256": "58cf717967af03d3f8c1bc79beb5313707827a3c612dd7cf1444ed47fcc51a4b",
+        "bound_clear_instruction": "0xfffffff00aee97d8: STR XZR,[X20,#280]"
+      },
+      "later_offline_FAR_regression": {
+        "file": {
+          "bytes": 998,
+          "sha256": "8570e5867c58ac491b954d76602daf924567a1f8bedeed5f650b7b2c5ffe8308"
+        },
+        "far_regression_passed": true,
+        "runtime_proof_passed": false,
+        "raw_progress_sha256": "e4282292f8034138e20d7ca0c974bed2b3ee1d99f2a26f979b673f9455a7de4d"
+      }
+    }
+  ]
+}

@@ -3,6 +3,570 @@
   "baseline": "V135",
   "files": [
     {
+      "path": "LICENSE",
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "bytes": 2673,
+      "component": "upstream-license"
+    },
+    {
+      "path": "LICENSES/BSD-2-Clause-Patent.txt",
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "bytes": 2673,
+      "component": "upstream-license"
+    },
+    {
+      "path": "LICENSES/MIT-NativeAdreno.txt",
+      "sha256": "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc",
+      "bytes": 1082,
+      "component": "upstream-license"
+    },
+    {
+      "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 8781,
+      "sha256": "1427d756a4ef18dda2a4f755de7cdaca58984df4cbf67ec8d15e01eb9141c329"
+    },
+    {
+      "path": "docs/ROUTE_A_QEMU_USERSPACE.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 15154,
+      "sha256": "b51a2e3159c64cef64eca1447dd38b9befcd4e8439306166929334917cafcb4a",
+      "local_revision": {
+        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+        "previous_bytes": 12355,
+        "previous_sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e",
+        "reason": "Document the public TB371FC fileset invocation and host-only verification scope."
+      }
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/apply-check.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
+      "bytes": 1886
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/equivalence003.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "b7c0ad5568edfc1f350a39a3c6d6be18fd05674d80d5b058c26a6b19a617354b",
+      "bytes": 6002
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/handoff.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "458ffb3d2573a856784d33935930a7e3814b4d127a73d06a415fbd6c18e01946",
+      "bytes": 2739
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/source-pins.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "9a0a0ba2bb4bae5d1b07f951db4e3a234d841071ea30d816baf81afc07252f8d",
+      "bytes": 5770
+    },
+    {
+      "path": "docs/evidence/route-a-cache-copy-elision-20261129/unit-tests001.json",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "39869ef647dfc1ddb82ce9156c6a8022ee1697f8e6009142ec048b6b64494c47",
+      "bytes": 1503
+    },
+    {
+      "path": "docs/evidence/route-a-exclusive-domain-admission-20261129.json",
+      "sha256": "ef527a500c017ba6b3887ffa5ef80c4444065edd21c0f64ffbc4c71355a60f26",
+      "bytes": 4420,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
+      "sha256": "37b4355feb17b9b4aaa083ab05a65d71ee3687907bdb91540fb9800abe64b451",
+      "bytes": 24179,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-oracle-directory-watch.json",
+      "bytes": 3083,
+      "sha256": "f0805cc2bb7504b116f210d88d2fb29cd920753456da67fdcd01ee9b20de73a0",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard"
+    },
+    {
+      "path": "docs/evidence/route-a-ordinary-return-pacga-proof-20261130.json",
+      "sha256": "df83f84a974ead983eb6712a6449f31bf4f5cb5e8a8ff9843ddbc7ed54a51218",
+      "bytes": 25355,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
+    },
+    {
+      "path": "docs/evidence/route-a-ordinary-return-replay-20261130.json",
+      "sha256": "75dac1df41a934a7184dea056265eed0ecc56b5d774b860245d8daf74676a563",
+      "bytes": 3542,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129.json",
+      "sha256": "3c61de907a3a1f9a7e2ca1192b815847c886ba8e0985b17482957aabf9ff8eda",
+      "bytes": 2996,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original001.json",
+      "sha256": "45b410fcd46eb17502b1ab9230f1f95dfcde783216df78d6b6376fdffafb3895",
+      "bytes": 2313,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original002.json",
+      "sha256": "d8817bce96aa294be6fa0f567139f4088fe0d2b8d1da7cb4ff182d693b064eec",
+      "bytes": 10335,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/system-os-original001.json",
+      "sha256": "f209ac9e9d930633c841e1eca29249bf5b408e6aa3fd9aa427a6d16e23efe903",
+      "bytes": 15854,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-dyld-consumers-20261129.json",
+      "sha256": "7eb7b9e4fdcc29877cb3cc0e20dbb84921b2baeb20c165efa8249c82588b303c",
+      "bytes": 11197,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-dyld-edits-20261129.json",
+      "sha256": "e3be42be362a8f4092e6196c1e8015dde3c5aa1f84d665da89a9bd0341bd2a77",
+      "bytes": 11855,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-root-metadata-20261129.json",
+      "sha256": "673846dfcf221ff8b6c076a2b9b57924e97e65ecab1cbab3b9b6711b1f70e672",
+      "bytes": 28601,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-original-startup-declarations-20261129.json",
+      "sha256": "fcff2233d2e3646590555def147214828a0969726a360223255b1b938192398f",
+      "bytes": 13067,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-pacga-el0-policy-negatives-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 3168,
+      "sha256": "40d3a83306a5cec2017da2e7ee10389aac66d2e7c142863ae2703a3b3cbb29d2"
+    },
+    {
+      "path": "docs/evidence/route-a-pacga-el0-policy-proof-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 74818,
+      "sha256": "8164942f073a0e1221c8af31aff71d023202d4ad21ae4ea38116007b71ebd1d4"
+    },
+    {
+      "path": "docs/evidence/route-a-pacga-el0-policy-runtime-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 8088,
+      "sha256": "9ec66315008c417a1e1de87849f76e487e5b4a167c8746639773be6c2725bc6a"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform-20261129.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 47748,
+      "sha256": "c8c0f59328d2cf219b99e474558a0635ddc66f8ca46f83466f086b0356619748"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/apfs-registration-contract.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 31341,
+      "sha256": "a36eb728b12f0679ec27e07cc90b4378933ea07b7fa38367ff0308870892085f"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/boot035-panic-classification02.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 5822,
+      "sha256": "93dee890cb2ce20526de6f88cca187d413220c44468ed248b140cb2d21aa9032"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/command-equivalence.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 1475,
+      "sha256": "cad16b506fe6f7928d62b95c45a1f5669698855c7b9ac1264be1f75beefd4916"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/dtrace-firmware-contract.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 39086,
+      "sha256": "2684488c421cc6dcb41435871ae42a0ffcc118cc9dc1e6fdcbf734bbaccb1231"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/progress-probe007.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 25852,
+      "sha256": "2c472781e3f621210d211e2f7f4b87fdff4b43266c66b3657052d3af2afb70f5"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/pthread-abi-review.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 11614,
+      "sha256": "b19a14cf74532c69b77d8bcde508d77a2ef6c3f642589b046b9fbeb8b49dee54"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/pthread-optional-callback.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 1814,
+      "sha256": "a68e421bed14ba93136a2b4446cb79b6a2093b042026cf01bf5c8b98512e227a"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/return-context-review.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 3366,
+      "sha256": "295effcea7e35ecb55d472651365c0564550b7b78558d56b8575d7e50fddb549"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/root-chain-review.json",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 10189,
+      "sha256": "58d79536f08096dfe977eac697cc1bfdc4618f5b5cd424ece25991adcd124f4b"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-platform/run-boot038.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 2437,
+      "sha256": "ef68d48757d6dde74bec659c87487f4fb3cc1e958a36da6884ce72f563e31178"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace-20261129.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 281383,
+      "sha256": "12245cf8cac827aa5f9202c3796b8cc30671d3944d056dbafd1be661144bf632"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 806,
+      "sha256": "61213db9290626cff70963f8b996440e17375b9aa6dac5c05bffba0dba42fe05"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-bootstrap-assertion.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6068,
+      "sha256": "9c89b83dbe1e82de6dc7062fac3d62bd84cd42ae60ffc9e2a528e2d3d9f71814"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-initialization-contract01.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10164,
+      "sha256": "275fa945840d15f40db4ecb044a5315d5b3f3c14e634adc46ecc812897871452"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot039-preflight.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 16611,
+      "sha256": "a13541063474a13c615667752be1a0fd4f800c5929c38fa7513c95f74e479982"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-first-review-failure.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 525,
+      "sha256": "0d1b89180939d8dc45a142a16ebb3bdb6772fb75ce64eb7fe0e1d96979f4bc5e"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 802,
+      "sha256": "deebd877192f28f662840b0c40f15b8bfa05d9cc3e4c25157116b366b57a6e47"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-owned-userspace-review.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5342,
+      "sha256": "a585f903f99a3d541a671d16e172955a7e7509e0dcee8b5013baa6b78bb58aa8"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/boot040-preflight.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6509,
+      "sha256": "459d0ce817ab94cac07cca6a6394b43a788effae3ae1e18de0f5b2feec5215f6"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/complete-phase-command-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1854,
+      "sha256": "927d30da137b0a9e9b01a3844c894005c47fb1993ce93e2bd2eb418614896623"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/copyio-phase-command-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1652,
+      "sha256": "a6b0e2de9e8d550064d69d624e5b2774221321aabff9ab5aa3b90124f63e9623"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/link-native-pan001.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 7058,
+      "sha256": "24c879523f0b2f9663cb9a786aed5abea4e212323f137880ec306892573d7c6e"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/link-native-uaccess001.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6431,
+      "sha256": "9a7625d6c3aa1336d5a0672453b1c3044575566c42e06a047980fd9ea2aa31a5"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/native-pan001-functions.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 162971,
+      "sha256": "ac24c1410fd38e341c9b198f5f4417705393ba989c35e6eda907bce241e323e8"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/native-uaccess001-functions.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 21676,
+      "sha256": "93dc302561a0b3f7d5710b4482b0db822af5a986353a784f49dbc3b9e8f4e62d"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/progress-probe008.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 34588,
+      "sha256": "210133052442533cec0b7e805cd6306127df2902c2dbc241125b83aef8a16506"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/public-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3909,
+      "sha256": "78acae443465cde0d5f2d42f62cd9d6885c877814855a16b2be4c1aa39d84591"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/review_boot040.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9883,
+      "sha256": "0e22a9a19a37bf05c1076111be06a2e4859cfe66ca9c5b5c06e21e5df55671cb"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/review_boot040_v2.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10077,
+      "sha256": "71dadc6364b535bc5c3c239a0770d20064c48b70b96d790fb86fa65a571f08a1"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run-boot039.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2727,
+      "sha256": "eb268104039b465f261d7e80085c362b8237031c216aecc2f6e1350536c508eb"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run-boot040.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2727,
+      "sha256": "367df692999419bb7843f38e1d511210ec3a5ef89d608b3db57d3bb6bed4e184"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run027.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3966,
+      "sha256": "ba6ae5db52f63ac4dffdfa1a6526c1849f4266add1494d8542b9e3413c430f47"
+    },
+    {
+      "path": "docs/evidence/route-a-qemu-userspace/run028.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3962,
+      "sha256": "112f082426fa9c1069e072a7d8af9049a0142fb8615453975d1f6849c4d2b1f9"
+    },
+    {
+      "path": "docs/evidence/route-a-section-end-fallthrough-20261129.json",
+      "sha256": "cc8eb0bead2726f7563291ed15eed1b75b08fa2e1e0e8bb8897a068be5443f21",
+      "bytes": 6062,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-builder.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 8846,
+      "sha256": "021c7af581b7f6496a61e1f3411591b0a2ccbcd0fd4c77d7ebe477c0cf822802"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-host-verification.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 513,
+      "sha256": "8f1664d749a07f1ab6b55f7172df58e0b53155e6b397e41785f18e957e19c9ec"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-policy.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 1608,
+      "sha256": "f0e5b17f7fe78311845110b2adc7915fae3e7c0d2a0c1268d4b32c4964269db2"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-preflight.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 3631,
+      "sha256": "fc401c3bf8caaae37704a8c324777525bc34ca873a01f2aed6462a2c4e6792a1"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 11940,
+      "sha256": "68836679a51f0abab9126a35d813af4914d002d8a47b9150da2d030ee66e9cf9"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-memory-profile-runtime.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 11088,
+      "sha256": "012e3ee4e56056445e8abc673ac6e4e92339fcad3c4bb5891fbdf2ed75dcf20c"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-memory-profiles.json",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "a4e05ddff21cf3954d9800c117261dd0819c1720bf1fea8e5abc4adb07847833",
+      "bytes": 7328
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owned-ufs-root.json",
+      "bytes": 8248,
+      "sha256": "15660f05fc123f97417e76a3def38c58cc0540568e6336e0d8df78cbc4551391",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-build-cli.json",
+      "bytes": 1589,
+      "sha256": "d53c6cfdf7eb85df677bc66f904ac5e021e3ab14647e1cac9cb7b1a6bff44c0f",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-firmware-build-cli.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 1674,
+      "sha256": "7deac99546a939690b323ddee2966eb212abb037973e8b1cd413058929960984"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-integration-gate.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 4332,
+      "sha256": "4c6219ce189999eff4e6b0e8e545d625bca8bba037a3471908ce24694257c3f9"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b009.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 8963,
+      "sha256": "bd7e80aed5eda40276c685aa2e855e8f21e4eb6e8b044b4e45c2abc7361f021a"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b010.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 10104,
+      "sha256": "ecf21def75483bfbc7df745f6cc4245cd8d731494462edb12ba20da3e3345f65"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-owner-manifest-package.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 5808,
+      "sha256": "a133254a74a7e0e514e29253d717182be4928304f003ed9a4da3d70c3e302dd0"
+    },
+    {
+      "path": "docs/evidence/route-a-tb371fc-ufs-userspace.json",
+      "bytes": 16950,
+      "sha256": "a085794b5aad4cf0be8e2b500e63a152fb551383a43fbaf7726894110d442e22",
+      "component": "route-a-tb371fc-userspace-evidence-20261129",
+      "source": "Owned public runtime evidence summary; no original media or raw registers"
+    },
+    {
+      "path": "docs/evidence/route-a-userland-tree-pacga-20261129.json",
+      "sha256": "4db64590a0882bec19bdb085962af1af59ec949a0dd490c05e472e65119dcd57",
+      "bytes": 1613,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-x18-observer-failures-20261130.json",
+      "sha256": "7539e50e139283439bc47a21eafa229999d9f3b8ca1e1acf7eee36cd8ee1781b",
+      "bytes": 9342,
+      "component": "route-a-pacga-el0-preserved-failures-v1"
+    },
+    {
+      "path": "docs/route-a-exclusive-edit-admission.md",
+      "sha256": "6db7cab55c72c16ae6d6ffa5bd5ec16251cfee3a1f4a9bb5dcc7a55a1dfe906c",
+      "bytes": 8862,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/route-a-monitor-consumers.md",
+      "sha256": "d3bbccfe8923f9532a10c2b22d258fa9904b27f3ed3c10d2925a47f6220b90f9",
+      "bytes": 3914,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/route-a-oracle-directory-watch.md",
+      "bytes": 5031,
+      "sha256": "2f547b3e405090125d6f6821e5f254942b0eaa2a6a988eff36c63e254c4802f9",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard"
+    },
+    {
+      "path": "docs/route-a-ordinary-syscall-return.md",
+      "sha256": "d8b775e88b854b235bca9e9f3a7afbf262f6960793017f5aa84b8ec454aba56d",
+      "bytes": 4668,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
+    },
+    {
+      "path": "docs/route-a-tb371fc-large-owner-manifest.md",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 5343,
+      "sha256": "c25b7ed2ca1469492cf5d5edc19fb0567c69965d03ed891e3fd2883ab5fe3b40"
+    },
+    {
+      "path": "docs/route-a-tb371fc-memory-profiles.md",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "bceb4a9435ed8193734a78ea6fc7cd93adc0cc5f9f47d6a91c3d3001b2006344",
+      "bytes": 7928
+    },
+    {
+      "path": "docs/route-a-tb371fc-owned-ufs-root.md",
+      "bytes": 7383,
+      "sha256": "4d6928e109eb0e39dba98f9ccf3d8bf4274b3318824d9ef835875c0f52f08f5a",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
+    },
+    {
+      "path": "docs/route-a-tb371fc-owner-manifest.md",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 12438,
+      "sha256": "ad3ee8f51fff7f40e20d777b0c7f4018eef73460f8ad3429b0ae59feab252216"
+    },
+    {
+      "path": "docs/route-a-tb371fc-ufs-userspace.md",
+      "bytes": 8710,
+      "sha256": "de9077e9838653e1e7d586ba117667d7391ae3b7fc6b71257cb18b655df06ec5",
+      "component": "route-a-tb371fc-userspace-evidence-20261129",
+      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
+      "previous_sha256": "12cb2db91547637d7e6785fcec869b33bfeb806c9c2f69a824434ca1637a0770"
+    },
+    {
       "path": "drivers/A650Gmu/A650Gmu.c",
       "sha256": "65fe38759188e65de9da700146339f8498116e94b05fcc17202d939dc43c4646",
       "bytes": 25532,
@@ -61,6 +625,12 @@
       "sha256": "a4c67492a26127863f26265a47dc439324e6cf7e19a20e0f0aa6933834fcfb67",
       "bytes": 6062,
       "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/Adreno650/LICENSE",
+      "sha256": "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc",
+      "bytes": 1082,
+      "component": "upstream-license"
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoA740HwInit.h",
@@ -381,348 +951,6 @@
       "component": "gpu-backend-v129"
     },
     {
-      "path": "drivers/AdrenoPM4/AdrenoConstants.h",
-      "sha256": "177b1fd388aba50cd878f40923ec8fdc1f13a6137b59f8ee35aecec8cd044413",
-      "bytes": 2391,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/AdrenoPM4/AdrenoPM4.c",
-      "sha256": "c4b0227859a1e771c5f349524b718b08444f518ef960bfa4b50f6fd4ab30ad2f",
-      "bytes": 2939,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/AdrenoPM4/AdrenoPM4.h",
-      "sha256": "86f4e84eece0f2e67f786d03cea8b82c696377fc5af9f890dd164bbfe24abd29",
-      "bytes": 1630,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/AdrenoPM4/AdrenoRaster.h",
-      "sha256": "f531885d93e77b96f2572da994764c6f840f91ebb9fdcd89e3f104f8badffb85",
-      "bytes": 2014,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/AdrenoPM4/AdrenoShader.h",
-      "sha256": "aa5cf9f26088ae12e9839e3ac5ec502f861e2fd78b0ec88c5576570795652f9a",
-      "bytes": 2008,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/AdrenoPM4/AdrenoVPC.h",
-      "sha256": "8f6f830cc9bb80e0456b8f148667b1222034b08e0b22d3f2a3d9f8b72a517fca",
-      "bytes": 1920,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4K.c",
-      "sha256": "0adb19b483e56e723014ed6cfe2c29f9d9735ae2770f62cf0057b22937dbd157",
-      "bytes": 5786,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4K.h",
-      "sha256": "e25063b9134afc7eb79e7c030bc2858608cf0ade5da714d5dfd600fee5007e8e",
-      "bytes": 3161,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KAudit.c",
-      "sha256": "594739cebc43926b1cb0a0e965867bcf1edfb90fab9c51465b65fa47be3755c1",
-      "bytes": 9848,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KAudit.h",
-      "sha256": "1f313acd46db3dfecc115b8c885c5c43f7d23f73690a6157f900dfc77b2c9f6a",
-      "bytes": 3203,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.c",
-      "sha256": "b8e32e32d1f07e71de65f31b12963ab8b01c05755f8c60c2d6f40cb03fe4eca8",
-      "bytes": 4753,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.h",
-      "sha256": "c842e78f37eab2e7cbba28cb89f4b993d9202503e75fee9e49a871101b936e53",
-      "bytes": 2163,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KLive.c",
-      "sha256": "ad7176398cf1bda9ba506c3b6d2eeb643adc59ef47d5d13d3eecff367083c0d6",
-      "bytes": 33135,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KLive.h",
-      "sha256": "035918bf469517cc020d81fc6b47d8acb31c5a49cd3775a4a9bb206c8113a21a",
-      "bytes": 7669,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KMmio.c",
-      "sha256": "439e6b50a3431c607611aa3b9af1f4f548e53b2fa1c452645a458c0606f7df38",
-      "bytes": 1724,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KMmio.h",
-      "sha256": "face552cf67de969e8e741c0195496949f2c62b418d973e4d71a02f18ab83109",
-      "bytes": 799,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KProgram.c",
-      "sha256": "7586c4da3d9cc2699559807d4ded41f88cba9a01c58ae36dab73117496e63712",
-      "bytes": 12637,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KProgram.h",
-      "sha256": "97a325c5a581d30153ca498f3b538e1b0e1ddf14d5a944769d2f82349210382a",
-      "bytes": 5066,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KStreams.c",
-      "sha256": "b5e602b2181d28038679a80e7783ca5751d40676e0b3da91941cf41aafd93f95",
-      "bytes": 9454,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KStreams.h",
-      "sha256": "1cfca0b4e3acba420cc829098b52d61c4905ec64d2aa57883dedae9dfb212969",
-      "bytes": 3858,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KTableMemory.c",
-      "sha256": "b39d3d4fc292b921672c089e930986345637aa029b422821867c72e7203feb92",
-      "bytes": 1613,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "drivers/ArmSmmu4K/ArmSmmu4KTableMemory.h",
-      "sha256": "316b85ee835686744feb7777b4216917578833e3ff510aeecc4bbe8325568f86",
-      "bytes": 1286,
-      "component": "gpu-backend-v129"
-    },
-    {
-      "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-      "bytes": 93433,
-      "component": "gpu-board-v126"
-    },
-    {
-      "path": "package/Tb371fcGpu/GpuPowerBoard.h",
-      "sha256": "3b245995f63ae13f9435b64c0a7374e5bd196e0c99ba3b826adc8605c89e3087",
-      "bytes": 22006,
-      "component": "gpu-board-v126"
-    },
-    {
-      "path": "package/Tb371fcGpu/A650Gmu.h",
-      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
-      "bytes": 5816,
-      "component": "gpu-board-v126"
-    },
-    {
-      "path": "drivers/AdrenoMetal/NativeAdrenoAccelerator.cpp",
-      "sha256": "e5df79db4329a9254a320ee38c1014b357b7f7ba9218d707359bc233be4eb724",
-      "bytes": 2922,
-      "component": "gpu-board-v126"
-    },
-    {
-      "path": "package/Tb371fcDisplay/DisplaySupport.cpp",
-      "sha256": "2909b2cd558ee0ce80f0a1fe5a81617e09d785d96eda13b258f1209afab829c4",
-      "bytes": 4062,
-      "component": "gpu-display-v126"
-    },
-    {
-      "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
-      "sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
-      "bytes": 21012,
-      "component": "gpu-display-v126"
-    },
-    {
-      "path": "package/Tb371fcDisplay/NativeGOPWire.h",
-      "sha256": "f318da02e91844eb6552584bee1e50081dff633d6238c0c97e83edd91dd7f779",
-      "bytes": 1338,
-      "component": "gpu-display-v126"
-    },
-    {
-      "path": "package/Tb371fcDisplay/TbGpuCacheExport.cpp",
-      "sha256": "a36168c74e3e516693259240891be1cab506ee95b6c77083c2124a6abbb4d0ed",
-      "bytes": 238,
-      "component": "gpu-display-v126"
-    },
-    {
-      "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
-      "sha256": "f87260d78bad8640456bfecc14ef336514840d9d6754f82ef25282e8ae3df44c",
-      "bytes": 5428,
-      "component": "input-startup-v128"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchPublish.c",
-      "sha256": "acce878cec655f6148780cafc523ae3afedc0dc346355ff13045c53ae11b0893",
-      "bytes": 1655,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/NovatekProtocol/NvtProtocol.h",
-      "sha256": "3a5c75ae6fc70c5b84bed5658350ff1cdedc71662411a31426d2e6f965e4b423",
-      "bytes": 9128,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/QcomGeniSpi/GeniSpi.h",
-      "sha256": "e73891e4571c5323bca27aaf987bafa002856dfa1dcee156ff31b119e2d3ae3c",
-      "bytes": 9152,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchBoard.h",
-      "sha256": "85aced5c3d009bfe44868dd91cf1ee0d061bbe8663ad181ea00c4fa8b4d55777",
-      "bytes": 2223,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
-      "sha256": "f46bef28473a21a41b888fc93e1108948515e5e549da51be63f906073ef13719",
-      "bytes": 2915,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/NovatekProtocol/NvtProtocol.c",
-      "sha256": "e443553c2ca93990925ac1a65cde3b01d594a770bf802d15b800d83f9e0c22be",
-      "bytes": 20893,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchPublish.h",
-      "sha256": "4c3a9e298e11f297be88b190dd7150f5f300300bc170523ee045f63cd49d86a7",
-      "bytes": 351,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/QcomGeniSpi/GeniSpi.c",
-      "sha256": "2042cfc9647391e24d5a558202046425ac62a05adfc73afe769367b8374e3f91",
-      "bytes": 15536,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchReport.h",
-      "sha256": "d79d95e38c574f42660a1587da9b15422fa78e946a8579e57100cd05ccf22afa",
-      "bytes": 1358,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp",
-      "sha256": "2924ebc70a9a870edea0fc3766cfcfe2b508c33b667ca53eb42fd56cb9c24167",
-      "bytes": 11527,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/ShengHidInput/NativeHidInput.cpp",
-      "sha256": "ea357ccfe634b078cc47a7c0180cd10f01fef099701654eb64dc87afd9f76ac2",
-      "bytes": 28726,
-      "component": "touch-v121"
-    },
-    {
-      "path": "package/Tb371fcInput/Tb371fcHidLifecycle.cpp",
-      "sha256": "deda8a724f4a3f3eedaa05d0d1eb8ef602b66ba0f962ab52a6ce105ffb456759",
-      "bytes": 5261,
-      "component": "buttons-v122"
-    },
-    {
-      "path": "package/Tb371fcButtons/Tb371fcButtonsRuntime.cpp",
-      "sha256": "9def77794b1d3b6e89aba65a5d00c2a1792ed5f3892756fc813b84a3b16e219b",
-      "bytes": 6537,
-      "component": "buttons-v122"
-    },
-    {
-      "path": "package/Tb371fcButtons/Tb371fcButtonsCore.h",
-      "sha256": "83bfd44110a9e0e5eb5fc7755d07c14a927999216136003d068a85a6f6409e21",
-      "bytes": 1141,
-      "component": "buttons-v122"
-    },
-    {
-      "path": "package/PlatformPower/PublicationLifecycle.h",
-      "sha256": "768cadea0086aff0ef931cdb68f5ec42af43e64981ca7dfe04bd0877d67bc180",
-      "bytes": 1436,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/PlatformPower/Tb371fcPlatformPower.cpp",
-      "sha256": "3ada77ff3349b7f2c31d886c300d62eecf8cdcba14d818551bc90192e8fe1532",
-      "bytes": 10082,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/Tb371fcFastbootReturn/FastbootReturn.c",
-      "sha256": "e0c292f6c9c282abbc9cc8fadd8ebefbb728a06907cfb8d2c42b8b5b08e8c11a",
-      "bytes": 4846,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/Tb371fcEmbeddedFat/Tb371fcEmbeddedFat.c",
-      "sha256": "88f508fa267f6cb162f621e542ab21745ede6aa2d69200dbe290ae2fd75bb77f",
-      "bytes": 3666,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/Tb371fcEmbeddedFat/Tb371fcEmbeddedFat.inf",
-      "sha256": "0e4e078c8826685354edea039256ef23a3e17720358023f746c60977278280b3",
-      "bytes": 542,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/UfsProducerGate/ProducerGate.c",
-      "sha256": "b550aa2cedd3b11bee1827253016a8d93243c0004787da74be2ab177db177545",
-      "bytes": 5051,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/UfsProducerGate/ProducerGate.h",
-      "sha256": "d0c5e010266b425cdd4800973075f6566ea15468bffbe49de84d724b5473c26e",
-      "bytes": 650,
-      "component": "device-integration-source"
-    },
-    {
-      "path": "package/RootLog/Journal32.c",
-      "sha256": "33dd9a31c4d5f83d6b499ddacd46bff2d65bd1c38b46666c71887742b7a13a97",
-      "bytes": 4863,
-      "component": "journal-common-source"
-    },
-    {
-      "path": "package/RootLog/Journal32.h",
-      "sha256": "98f1a528237a762459cc6610b44f4629a5daecd1e2c1028bd90a6cf8c4fcead8",
-      "bytes": 735,
-      "component": "journal-common-source"
-    },
-    {
-      "path": "package/RootLog/RecorderPolicy.h",
-      "sha256": "62a94b13dc942b64ca79f26b043b48859aff02430e84d248930bb9402f65e973",
-      "bytes": 609,
-      "component": "journal-common-source"
-    },
-    {
-      "path": "package/RootLog/WriteGate.h",
-      "sha256": "11181086b9750b68a0e7da8cc50413025a398e125d20c0d0d6fdbef5bf7d0bbe",
-      "bytes": 871,
-      "component": "journal-common-source"
-    },
-    {
-      "path": "package/RootLog/RootLog.h",
-      "sha256": "182a160b97002f2f32b5bf98c64c41faed94c666cdeda7a3c68715f59e4cd9f0",
-      "bytes": 7182,
-      "component": "journal-common-source"
-    },
-    {
       "path": "drivers/AdrenoMetal/CacheExport.h",
       "sha256": "a857be72899e8e1b6b04c0cce5f40e36b5779e06850285a0c796b44d71205cd1",
       "bytes": 16704,
@@ -769,6 +997,12 @@
       "sha256": "c51a32dfc2140d3d56f796a3a7010e574f2e3649b97c42e010303ad57f848265",
       "bytes": 1081,
       "component": "pipa-metal-pinned"
+    },
+    {
+      "path": "drivers/AdrenoMetal/NativeAdrenoAccelerator.cpp",
+      "sha256": "e5df79db4329a9254a320ee38c1014b357b7f7ba9218d707359bc233be4eb724",
+      "bytes": 2922,
+      "component": "gpu-board-v126"
     },
     {
       "path": "drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm",
@@ -1281,39 +1515,141 @@
       "component": "pipa-metal-pinned"
     },
     {
-      "path": "drivers/Adreno650/LICENSE",
-      "sha256": "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc",
-      "bytes": 1082,
-      "component": "upstream-license"
+      "path": "drivers/AdrenoPM4/AdrenoConstants.h",
+      "sha256": "177b1fd388aba50cd878f40923ec8fdc1f13a6137b59f8ee35aecec8cd044413",
+      "bytes": 2391,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/AdrenoPM4/AdrenoPM4.c",
+      "sha256": "c4b0227859a1e771c5f349524b718b08444f518ef960bfa4b50f6fd4ab30ad2f",
+      "bytes": 2939,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/AdrenoPM4/AdrenoPM4.h",
+      "sha256": "86f4e84eece0f2e67f786d03cea8b82c696377fc5af9f890dd164bbfe24abd29",
+      "bytes": 1630,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/AdrenoPM4/AdrenoRaster.h",
+      "sha256": "f531885d93e77b96f2572da994764c6f840f91ebb9fdcd89e3f104f8badffb85",
+      "bytes": 2014,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/AdrenoPM4/AdrenoShader.h",
+      "sha256": "aa5cf9f26088ae12e9839e3ac5ec502f861e2fd78b0ec88c5576570795652f9a",
+      "bytes": 2008,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/AdrenoPM4/AdrenoVPC.h",
+      "sha256": "8f6f830cc9bb80e0456b8f148667b1222034b08e0b22d3f2a3d9f8b72a517fca",
+      "bytes": 1920,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4K.c",
+      "sha256": "0adb19b483e56e723014ed6cfe2c29f9d9735ae2770f62cf0057b22937dbd157",
+      "bytes": 5786,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4K.h",
+      "sha256": "e25063b9134afc7eb79e7c030bc2858608cf0ade5da714d5dfd600fee5007e8e",
+      "bytes": 3161,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KAudit.c",
+      "sha256": "594739cebc43926b1cb0a0e965867bcf1edfb90fab9c51465b65fa47be3755c1",
+      "bytes": 9848,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KAudit.h",
+      "sha256": "1f313acd46db3dfecc115b8c885c5c43f7d23f73690a6157f900dfc77b2c9f6a",
+      "bytes": 3203,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.c",
+      "sha256": "b8e32e32d1f07e71de65f31b12963ab8b01c05755f8c60c2d6f40cb03fe4eca8",
+      "bytes": 4753,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.h",
+      "sha256": "c842e78f37eab2e7cbba28cb89f4b993d9202503e75fee9e49a871101b936e53",
+      "bytes": 2163,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KLive.c",
+      "sha256": "ad7176398cf1bda9ba506c3b6d2eeb643adc59ef47d5d13d3eecff367083c0d6",
+      "bytes": 33135,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KLive.h",
+      "sha256": "035918bf469517cc020d81fc6b47d8acb31c5a49cd3775a4a9bb206c8113a21a",
+      "bytes": 7669,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KMmio.c",
+      "sha256": "439e6b50a3431c607611aa3b9af1f4f548e53b2fa1c452645a458c0606f7df38",
+      "bytes": 1724,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KMmio.h",
+      "sha256": "face552cf67de969e8e741c0195496949f2c62b418d973e4d71a02f18ab83109",
+      "bytes": 799,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KProgram.c",
+      "sha256": "7586c4da3d9cc2699559807d4ded41f88cba9a01c58ae36dab73117496e63712",
+      "bytes": 12637,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KProgram.h",
+      "sha256": "97a325c5a581d30153ca498f3b538e1b0e1ddf14d5a944769d2f82349210382a",
+      "bytes": 5066,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KStreams.c",
+      "sha256": "b5e602b2181d28038679a80e7783ca5751d40676e0b3da91941cf41aafd93f95",
+      "bytes": 9454,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KStreams.h",
+      "sha256": "1cfca0b4e3acba420cc829098b52d61c4905ec64d2aa57883dedae9dfb212969",
+      "bytes": 3858,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KTableMemory.c",
+      "sha256": "b39d3d4fc292b921672c089e930986345637aa029b422821867c72e7203feb92",
+      "bytes": 1613,
+      "component": "gpu-backend-v129"
+    },
+    {
+      "path": "drivers/ArmSmmu4K/ArmSmmu4KTableMemory.h",
+      "sha256": "316b85ee835686744feb7777b4216917578833e3ff510aeecc4bbe8325568f86",
+      "bytes": 1286,
+      "component": "gpu-backend-v129"
     },
     {
       "path": "drivers/ArmSmmu4K/LICENSE",
       "sha256": "7a730b868c1ff986cdfc210a7b140ab4e0a31bf7db1d15db901427973efaa70f",
       "bytes": 1079,
-      "component": "upstream-license"
-    },
-    {
-      "path": "package/Tb371fcGpu/LICENSE",
-      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
-      "bytes": 2673,
-      "component": "upstream-license"
-    },
-    {
-      "path": "package/Tb371fcDisplay/LICENSE",
-      "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
-      "bytes": 2682,
-      "component": "upstream-license"
-    },
-    {
-      "path": "package/QcomGeniSpi/LICENSE",
-      "sha256": "45e326bc5ca67488a547a30fbb713f1303d2770b3340443ebcf38717a62534f9",
-      "bytes": 2645,
-      "component": "upstream-license"
-    },
-    {
-      "path": "package/ShengHidInput/LICENSE",
-      "sha256": "fc56b096347b83da4a300f97ad6182484941bbeff8becf91914b7fdc203d5a9f",
-      "bytes": 2681,
       "component": "upstream-license"
     },
     {
@@ -1323,40 +1659,130 @@
       "component": "upstream-license"
     },
     {
-      "path": "LICENSE",
-      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
-      "bytes": 2673,
+      "path": "package/NovatekProtocol/NvtProtocol.c",
+      "sha256": "e443553c2ca93990925ac1a65cde3b01d594a770bf802d15b800d83f9e0c22be",
+      "bytes": 20893,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/NovatekProtocol/NvtProtocol.h",
+      "sha256": "3a5c75ae6fc70c5b84bed5658350ff1cdedc71662411a31426d2e6f965e4b423",
+      "bytes": 9128,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/PlatformPower/PublicationLifecycle.h",
+      "sha256": "768cadea0086aff0ef931cdb68f5ec42af43e64981ca7dfe04bd0877d67bc180",
+      "bytes": 1436,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/PlatformPower/Tb371fcPlatformPower.cpp",
+      "sha256": "3ada77ff3349b7f2c31d886c300d62eecf8cdcba14d818551bc90192e8fe1532",
+      "bytes": 10082,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/QcomGeniSpi/GeniSpi.c",
+      "sha256": "2042cfc9647391e24d5a558202046425ac62a05adfc73afe769367b8374e3f91",
+      "bytes": 15536,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/QcomGeniSpi/GeniSpi.h",
+      "sha256": "e73891e4571c5323bca27aaf987bafa002856dfa1dcee156ff31b119e2d3ae3c",
+      "bytes": 9152,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/QcomGeniSpi/LICENSE",
+      "sha256": "45e326bc5ca67488a547a30fbb713f1303d2770b3340443ebcf38717a62534f9",
+      "bytes": 2645,
       "component": "upstream-license"
     },
     {
-      "path": "LICENSES/MIT-NativeAdreno.txt",
-      "sha256": "16fbc0170994a48f60938d9f0d992d3bad113383cf90882f75c206e079c2a2dc",
-      "bytes": 1082,
+      "path": "package/RootLog/Journal32.c",
+      "sha256": "33dd9a31c4d5f83d6b499ddacd46bff2d65bd1c38b46666c71887742b7a13a97",
+      "bytes": 4863,
+      "component": "journal-common-source"
+    },
+    {
+      "path": "package/RootLog/Journal32.h",
+      "sha256": "98f1a528237a762459cc6610b44f4629a5daecd1e2c1028bd90a6cf8c4fcead8",
+      "bytes": 735,
+      "component": "journal-common-source"
+    },
+    {
+      "path": "package/RootLog/RecorderPolicy.h",
+      "sha256": "62a94b13dc942b64ca79f26b043b48859aff02430e84d248930bb9402f65e973",
+      "bytes": 609,
+      "component": "journal-common-source"
+    },
+    {
+      "path": "package/RootLog/RootLog.h",
+      "sha256": "182a160b97002f2f32b5bf98c64c41faed94c666cdeda7a3c68715f59e4cd9f0",
+      "bytes": 7182,
+      "component": "journal-common-source"
+    },
+    {
+      "path": "package/RootLog/WriteGate.h",
+      "sha256": "11181086b9750b68a0e7da8cc50413025a398e125d20c0d0d6fdbef5bf7d0bbe",
+      "bytes": 871,
+      "component": "journal-common-source"
+    },
+    {
+      "path": "package/ShengHidInput/LICENSE",
+      "sha256": "fc56b096347b83da4a300f97ad6182484941bbeff8becf91914b7fdc203d5a9f",
+      "bytes": 2681,
       "component": "upstream-license"
     },
     {
-      "path": "LICENSES/BSD-2-Clause-Patent.txt",
-      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
-      "bytes": 2673,
+      "path": "package/ShengHidInput/NativeHidInput.cpp",
+      "sha256": "ea357ccfe634b078cc47a7c0180cd10f01fef099701654eb64dc87afd9f76ac2",
+      "bytes": 28726,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcButtons/Tb371fcButtonsCore.h",
+      "sha256": "83bfd44110a9e0e5eb5fc7755d07c14a927999216136003d068a85a6f6409e21",
+      "bytes": 1141,
+      "component": "buttons-v122"
+    },
+    {
+      "path": "package/Tb371fcButtons/Tb371fcButtonsRuntime.cpp",
+      "sha256": "9def77794b1d3b6e89aba65a5d00c2a1792ed5f3892756fc813b84a3b16e219b",
+      "bytes": 6537,
+      "component": "buttons-v122"
+    },
+    {
+      "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
+      "sha256": "f87260d78bad8640456bfecc14ef336514840d9d6754f82ef25282e8ae3df44c",
+      "bytes": 5428,
+      "component": "input-startup-v128"
+    },
+    {
+      "path": "package/Tb371fcDisplay/DisplaySupport.cpp",
+      "sha256": "2909b2cd558ee0ce80f0a1fe5a81617e09d785d96eda13b258f1209afab829c4",
+      "bytes": 4062,
+      "component": "gpu-display-v126"
+    },
+    {
+      "path": "package/Tb371fcDisplay/LICENSE",
+      "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
+      "bytes": 2682,
       "component": "upstream-license"
     },
     {
-      "path": "upstream/ufs-source-lock.json",
-      "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
-      "bytes": 1929,
-      "component": "ufs-upstream-pin"
+      "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
+      "sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
+      "bytes": 21012,
+      "component": "gpu-display-v126"
     },
     {
-      "path": "tests/tb371fc_buttons_test.c",
-      "sha256": "527f9e2a3ac81c1da0e2d9b7912dd391915cab202d6832e3c2cca5740f59e3ab",
-      "bytes": 1124,
-      "component": "portable-input-test"
-    },
-    {
-      "path": "tests/tb371fc_touch_report_test.c",
-      "sha256": "7e34a57620c0c574830386a1dbc0129b928496f2bc324a788edaa4ff86586c77",
-      "bytes": 4069,
-      "component": "portable-input-test"
+      "path": "package/Tb371fcDisplay/NativeGOPWire.h",
+      "sha256": "f318da02e91844eb6552584bee1e50081dff633d6238c0c97e83edd91dd7f779",
+      "bytes": 1338,
+      "component": "gpu-display-v126"
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyDisplay.cpp",
@@ -1371,10 +1797,579 @@
       "component": "display-v135"
     },
     {
+      "path": "package/Tb371fcDisplay/TbGpuCacheExport.cpp",
+      "sha256": "a36168c74e3e516693259240891be1cab506ee95b6c77083c2124a6abbb4d0ed",
+      "bytes": 238,
+      "component": "gpu-display-v126"
+    },
+    {
+      "path": "package/Tb371fcEmbeddedFat/Tb371fcEmbeddedFat.c",
+      "sha256": "88f508fa267f6cb162f621e542ab21745ede6aa2d69200dbe290ae2fd75bb77f",
+      "bytes": 3666,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/Tb371fcEmbeddedFat/Tb371fcEmbeddedFat.inf",
+      "sha256": "0e4e078c8826685354edea039256ef23a3e17720358023f746c60977278280b3",
+      "bytes": 542,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/Tb371fcFastbootReturn/FastbootReturn.c",
+      "sha256": "e0c292f6c9c282abbc9cc8fadd8ebefbb728a06907cfb8d2c42b8b5b08e8c11a",
+      "bytes": 4846,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/Tb371fcGpu/A650Gmu.h",
+      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
+      "bytes": 5816,
+      "component": "gpu-board-v126"
+    },
+    {
+      "path": "package/Tb371fcGpu/GpuPowerBoard.h",
+      "sha256": "3b245995f63ae13f9435b64c0a7374e5bd196e0c99ba3b826adc8605c89e3087",
+      "bytes": 22006,
+      "component": "gpu-board-v126"
+    },
+    {
+      "path": "package/Tb371fcGpu/GpuProbe.cpp",
+      "sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+      "bytes": 93433,
+      "component": "gpu-board-v126"
+    },
+    {
+      "path": "package/Tb371fcGpu/LICENSE",
+      "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
+      "bytes": 2673,
+      "component": "upstream-license"
+    },
+    {
+      "path": "package/Tb371fcInput/Tb371fcHidLifecycle.cpp",
+      "sha256": "deda8a724f4a3f3eedaa05d0d1eb8ef602b66ba0f962ab52a6ce105ffb456759",
+      "bytes": 5261,
+      "component": "buttons-v122"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchBoard.h",
+      "sha256": "85aced5c3d009bfe44868dd91cf1ee0d061bbe8663ad181ea00c4fa8b4d55777",
+      "bytes": 2223,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchPublish.c",
+      "sha256": "acce878cec655f6148780cafc523ae3afedc0dc346355ff13045c53ae11b0893",
+      "bytes": 1655,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchPublish.h",
+      "sha256": "4c3a9e298e11f297be88b190dd7150f5f300300bc170523ee045f63cd49d86a7",
+      "bytes": 351,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
+      "sha256": "f46bef28473a21a41b888fc93e1108948515e5e549da51be63f906073ef13719",
+      "bytes": 2915,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchReport.h",
+      "sha256": "d79d95e38c574f42660a1587da9b15422fa78e946a8579e57100cd05ccf22afa",
+      "bytes": 1358,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp",
+      "sha256": "2924ebc70a9a870edea0fc3766cfcfe2b508c33b667ca53eb42fd56cb9c24167",
+      "bytes": 11527,
+      "component": "touch-v121"
+    },
+    {
+      "path": "package/UfsProducerGate/ProducerGate.c",
+      "sha256": "b550aa2cedd3b11bee1827253016a8d93243c0004787da74be2ab177db177545",
+      "bytes": 5051,
+      "component": "device-integration-source"
+    },
+    {
+      "path": "package/UfsProducerGate/ProducerGate.h",
+      "sha256": "d0c5e010266b425cdd4800973075f6566ea15468bffbe49de84d724b5473c26e",
+      "bytes": 650,
+      "component": "device-integration-source"
+    },
+    {
       "path": "patches/v135-display-timing-query.patch",
       "sha256": "42f0ad25ca328b922542d710a453b5cf068afd83c90d7688b5bc4b4f8e7211e2",
       "bytes": 862,
       "component": "display-v135"
+    },
+    {
+      "path": "scripts/arm64_lowering/instructions.py",
+      "sha256": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+      "bytes": 13902,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/monitor_consumers.py",
+      "sha256": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
+      "bytes": 9186,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/pacga.py",
+      "sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
+      "bytes": 16616,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/proof.py",
+      "sha256": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
+      "bytes": 23456,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/arm64_lowering/runtime/pacga_qarma5.h",
+      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+      "bytes": 5982,
+      "component": "route-a-pacga-ordinary-arm64-runtime"
+    },
+    {
+      "path": "scripts/arm64_lowering/runtime/route_a_pacga_abi.h",
+      "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
+      "bytes": 642,
+      "component": "route-a-pacga-ordinary-arm64-runtime"
+    },
+    {
+      "path": "scripts/build_route_a_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 11966,
+      "sha256": "9909eea0f1484e38dd4001775958f6e951d34b2d266604df2cdcf7efc932f87e"
+    },
+    {
+      "path": "scripts/build_route_a_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 12010,
+      "sha256": "c2504afce37508492a1b3aaa7fbc88b6b99ff6dc9c01f75f716e602516483427"
+    },
+    {
+      "path": "scripts/build_route_a_qemu_platform.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 12675,
+      "sha256": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_console.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 13793,
+      "sha256": "aafe0329d3957d3d488d6dbfbacad1a4787a418cd6ecb4b61d4b7c858c516ae4"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_iostorage.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 24585,
+      "sha256": "b4547aabaac45731d22e73a5d491cfe46213c4eb4a9d4925bd4190c3defe0cdc"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_owner_root.py",
+      "bytes": 33809,
+      "sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/build_route_a_tb371fc_ufs.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 15510,
+      "sha256": "3306a3e70364ef727665ecb5b8f80781cc5c65f209b754c42f2fba1d47ad0eb0"
+    },
+    {
+      "path": "scripts/build_route_a_uaccess.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 13158,
+      "sha256": "48a3b2c4546604a8e900c04843c0908728841455dabf3149295287264f80782d"
+    },
+    {
+      "path": "scripts/probe_route_a_fileset_entry.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+      "bytes": 21149
+    },
+    {
+      "path": "scripts/probe_route_a_qemu_entry.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 69772,
+      "sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056"
+    },
+    {
+      "path": "scripts/route_a_android_probe/build.py",
+      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
+      "bytes": 3608,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/entry.S",
+      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
+      "bytes": 1174,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/probe.c",
+      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
+      "bytes": 8041,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/LICENSE.upstream",
+      "component": "route-a-apfs-writer",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/README.md",
+      "component": "route-a-apfs-writer",
+      "bytes": 9623,
+      "sha256": "1b1c9668c312acd8a0d8cfa2348870d8321837acfe078725191e591d64bdc11d"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/original-consumer-summary.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1811,
+      "sha256": "cb1b4217b235ed951575bfa9ad2c54c6330de692910268a84e2c291e1774c06b"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/owned-minimal-root.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 3488,
+      "sha256": "f695dcbd0b389663ee088e52d69a0692d3a3a1440336c268498e94528b5bb143"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/publication01-README.md",
+      "component": "route-a-apfs-writer",
+      "bytes": 7408,
+      "sha256": "e6801af35039e367318bb64268856fc56feb7aa7e6ca8ccf05f83890173c1ec7"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/readback01.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 22255,
+      "sha256": "183cac95910f883aea69affd99e3eba4e62f33371ab3c49f6ff0ec483ad302fb"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/evidence/writer03-build.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 11438,
+      "sha256": "4b0786346865e1095e05c225e0848ff0fe5e47c81c0127912d716d16edc0c4f4"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/integration.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 3220,
+      "sha256": "842777f92899fe074ee530d63f0a223b83f6a8a5d89c4d08be3147c0cb8ed79d"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/manifest.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1941,
+      "sha256": "b3638b0adac003e438a59af149bef70a59e79a065511eba1cd89ef00a4e9bcb9"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/package-files.json",
+      "component": "route-a-apfs-writer",
+      "bytes": 1086,
+      "sha256": "8ae935355b5b422ce68474f24529f143d12dc034ee3c8c04ecb4787c0f82786f"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/patches/apfs-data-accounting-docid.patch",
+      "component": "route-a-apfs-writer",
+      "bytes": 6608,
+      "sha256": "eac612b0ad4f08c6e3149fc3658efc38c97ad39cd73e427ad605153aa56991d8"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/patches/apfs-tar-root-metadata.patch",
+      "component": "route-a-apfs-writer",
+      "bytes": 1346,
+      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/tests/test_writer_accounting.py",
+      "component": "route-a-apfs-writer",
+      "bytes": 9936,
+      "sha256": "113e3161f6c66c1d312ac9035ccc33963dc1cd83219164d40c006265c0748d09"
+    },
+    {
+      "path": "scripts/route_a_apfs_writer/tests/writer_probe.c",
+      "component": "route-a-apfs-writer",
+      "bytes": 4452,
+      "sha256": "f75090a2ad17b9939d28c0ac5a52f3b0f4e20be8a230a510e52dc8f54bdb1a95"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/README.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 4631,
+      "sha256": "e501c8c4ec2c54a526afcb2a321388290a51fc413f802c675331b952e57d0360"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 177182,
+      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 177182,
+      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-disassembly.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 313186,
+      "sha256": "8d21dba02e25718ff7b08e7c71be045f172a19b0d1dde4ba68c4d28f4a467974"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-machine-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1390,
+      "sha256": "1f074d580560910ddd24cbf602120aea4fe0e6a7f9907aee2a49ad796c54edc0"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-public-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 8241,
+      "sha256": "007771d460b4ba1f9a67e405e59bff87b1755050231bfd93bbd5572bcd94f200"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 142078,
+      "sha256": "1aedf7c694ab5e460dfa149411deb843ea03e421fe31d39f2d900b9ee52863fb"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 275,
+      "sha256": "d4a805bc70b159415de6421abf47adf7a541e777a4fe40dfb2d11a8a59103b82"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/coordination.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 311,
+      "sha256": "af83581aecb5d391e49882bcf69ce4adcc914d08ce730d9668ded02af1800560"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/manifest.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2121,
+      "sha256": "77925225d4a58d0d027a225f1732ca20a3628c4ee931463cab3546f2d7c9c83f"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/argv-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 548,
+      "sha256": "ef7ecea8894c7cb061e7c3be95bf1547654132ad113167b7530876838999b8ad"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 122471,
+      "sha256": "8838caee310e95afba390ab6dffcf9bbf85ce76a4e0cbc9de2b6ab6b2a28376b"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/evidence/source/compile_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 11282,
+      "sha256": "c51d5bedb884e31a1830f6715b73d16e47a425b53d272a0e44426550d49e1a44"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1875,
+      "sha256": "09d623db8e2111a5c0902c2ae98ae85c20b8dbf0641c259dd98c25fd2fd24b8d"
+    },
+    {
+      "path": "scripts/route_a_arm_init_pan/verify_arm_init_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5843,
+      "sha256": "5adf967a4c3dd00fda18610f9694c0e5fd5dbc7d7c52a5beb892801e268a54af"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/README.md",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6723,
+      "sha256": "81effe04c2482b177105ffc3e4882204f5bddc8466bf2759c8f83e769758a212"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 190814,
+      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 192380,
+      "sha256": "71893a66146f3d651a2879dcf64b0066be5f9308015a2e2d194fe5a899b5d344"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 141715,
+      "sha256": "fb5ba5063fba6805cc9b13ca41ff434a3312a101ada5a8e4a914f0112400e1cb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 190814,
+      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-machine-disassembly.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 193047,
+      "sha256": "43efb41f897247d5229c12edb17e354c54508e18b9ac982a4f74216f3676ac5d"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-object-gates.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 6133,
+      "sha256": "fc2c7347afcbfa7c68363103540203329e9c5edcec6e427236d217a0a5cd989d"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 107333,
+      "sha256": "4d0b7a8e46e8ef60b35ffcf753efdd06073516221ab6345725ff18f0675af79a"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 273,
+      "sha256": "f57c2e5d52a64c2a0a6b758d41fa413e913de628bd90703059ba4fae2b22731f"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stderr",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 618,
+      "sha256": "a4305c5d6df5ab1be7782a13b5bc1dbf2ca325c743ad1cdf23f1f4fb5a4fbaa4"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stdout",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify_copyio_pan_initial.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 7352,
+      "sha256": "785c5f825c462b2a03c33df29a347b82bfb22e5a79eeb1519cf58edba8944550"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/coordination.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 441,
+      "sha256": "824fac86df4b76a73ec3da3ff5605f2dcd2da21089a0d69d9f3d994a99466992"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/manifest.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 3193,
+      "sha256": "80386b4f6edda895f4f0a7be7eb06fd3beae914644cc810d336348bc9ab1760b"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/argv-equivalence.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 546,
+      "sha256": "f1cbe8aa1c2db18642fccb8bca9f301781fcb8bc9813e72e732567577a16553c"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/report.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 119986,
+      "sha256": "d1c91dce6a81e89b9c5af21bc2296c9ef4b2339f54bfe302ce66a1c49eb20d1e"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 10954,
+      "sha256": "2965096174529cfd0656bc30da7f0c09eee48cfcd6cda9dddb8bdb1d8b6daef2"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan_feature.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 5283,
+      "sha256": "3e50a0ff764a10f0ba4d9e0f28d39841785f7904b63d10a69632065b11fa4fda"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/evidence/source/verify_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9028,
+      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/input-pins.json",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 1869,
+      "sha256": "80281f3626cfb2a6359d6aa1351c31627103be175b55527d3b3ade1169eef6f4"
+    },
+    {
+      "path": "scripts/route_a_copyio_pan/verify_copyio_pan.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 9028,
+      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
+    },
+    {
+      "path": "scripts/route_a_corecrypto/abi_contract.h",
+      "sha256": "b746574bfbfbcd8a10b92f68c155ce8e86319850b056f63a4f88fc8d895cb24c",
+      "bytes": 1432,
+      "component": "route-a-original-corecrypto-glue"
     },
     {
       "path": "scripts/route_a_corecrypto/adapter.h",
@@ -1395,22 +2390,83 @@
       "component": "route-a-original-corecrypto-glue"
     },
     {
-      "path": "scripts/route_a_corecrypto/abi_contract.h",
-      "sha256": "b746574bfbfbcd8a10b92f68c155ce8e86319850b056f63a4f88fc8d895cb24c",
-      "bytes": 1432,
-      "component": "route-a-original-corecrypto-glue"
+      "path": "scripts/route_a_iostorage_abi/README.md",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 6806,
+      "sha256": "14d1ed5732546487e06c1f3c73bc845cb21a45aa6d2740cf8d114e33fc23b4ee"
     },
     {
-      "path": "scripts/arm64_lowering/runtime/pacga_qarma5.h",
-      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
-      "bytes": 5982,
-      "component": "route-a-pacga-ordinary-arm64-runtime"
+      "path": "scripts/route_a_iostorage_abi/evidence/boundary-tests001.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 4515,
+      "sha256": "c04bf9123a36a11687792172f83112dd0930c2f9e014857794775b5ecf45fee0"
     },
     {
-      "path": "scripts/arm64_lowering/runtime/route_a_pacga_abi.h",
-      "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
-      "bytes": 642,
-      "component": "route-a-pacga-ordinary-arm64-runtime"
+      "path": "scripts/route_a_iostorage_abi/evidence/reconstruction001.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 7211,
+      "sha256": "57988831d8c307035500a554942de6a12a6c9219fa2c2e147868164c0615e823"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/extract.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 18695,
+      "sha256": "d3290adf9f936038ca2d87ae0e183c26bc87382e65f152eb09d85725b2fdcb6e"
+    },
+    {
+      "path": "scripts/route_a_iostorage_abi/metadata-only.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 121048,
+      "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
+    },
+    {
+      "path": "scripts/route_a_native_provider_imports.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 27574,
+      "sha256": "c5b4c9291d9e57b1c531b6bdf5cdd290a4cfa8dc881e907566d810dc304dda1c"
+    },
+    {
+      "path": "scripts/route_a_ordinary_return.py",
+      "sha256": "c59f3039809f77b38f82427c449f65c45351216dd13bb09a6aca767333411de1",
+      "bytes": 3249,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/fiq_chain.py",
+      "sha256": "ca90a251bdabea329f393880338163a304557856f61cbe5340b9dce3105a6c5c",
+      "bytes": 4504,
+      "component": "route-a-pacga-el0-return-observation-v3"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/negative.py",
+      "sha256": "12d9cfc51f07f3caa513e07d24a0f4a8d51ab8774fd1c786604d7f0a8c555d03",
+      "bytes": 15536,
+      "component": "route-a-pacga-el0-return-observation-v4"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/observe.py",
+      "sha256": "03fd01a3a89ab58b5ce657d04a8dd10f687e3949233240735570bcd8e25f6d3b",
+      "bytes": 51780,
+      "component": "route-a-pacga-el0-return-observation-v3"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/verify.py",
+      "sha256": "80d16f0f780d1a6525aaecc79c4734e601db517003782212e3bb67668e98a6ef",
+      "bytes": 25665,
+      "component": "route-a-pacga-el0-return-observation-v4"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/watch.py",
+      "sha256": "d012b95f1c1e2415bd6b08bc6f5db49af9b4dccb855305cc6cff88a079bfefb3",
+      "bytes": 11933,
+      "component": "route-a-pacga-el0-return-observation-v4"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/x18_return.py",
+      "sha256": "2bbab2ca053adbbc9ccfb4d054c09334c8a88f76807e5ef5897b754cfb8bbfb3",
+      "bytes": 19090,
+      "component": "route-a-pacga-el0-return-observation-v4"
     },
     {
       "path": "scripts/route_a_pacga_probe/probe.c",
@@ -1419,166 +2475,10 @@
       "component": "route-a-pacga-public-fixture"
     },
     {
-      "path": "tests/route_a_native_api/image4/base.c",
-      "sha256": "a9f30df1d44fd6cb49c84c685aee83ed3728100ff1e1bec061aaee665a9eb00b",
-      "bytes": 635,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/image4/include/libkern/libkern.h",
-      "sha256": "6687cbe18d0cc20512750903db98cf4e14373df0b6015a53cc22dbdab01064b8",
-      "bytes": 247,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/image4/include/libkern/section_keywords.h",
-      "sha256": "f01b461689356c0bb95973d1253e1a3c65e6dabded964b06c9589ac33b9c80ed",
-      "bytes": 43,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/image4/include/mach/mach_types.h",
-      "sha256": "1b2fdb1c7a09b77a9cb567067ba647c5c9e372b9e2ea648040e08d721eba8304",
-      "bytes": 53,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/image4/include/vm/pmap.h",
-      "sha256": "c8a53af0871a2e2a8881268bfa18d53e70e50e9cfa017f337b2bec788a6f5e10",
-      "bytes": 45,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/image4/test_image4_v2.c",
-      "sha256": "ec604bb68ccb613e2959d127029ec4a0110e818b79a5bb36e51e4991ee066df4",
-      "bytes": 6558,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/rpc/include/IOKit/IOService.h",
-      "sha256": "c174068cd24668679bdee31794e7dff7884eaffbaf8889363ffaa2193eaf3c7a",
-      "bytes": 2028,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSDictionary.h",
-      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
-      "bytes": 29,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSString.h",
-      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
-      "bytes": 29,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/rpc/include/libkern/libkern.h",
-      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
-      "bytes": 29,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_native_api/rpc/test_rpc.cpp",
-      "sha256": "e1c5b366e77475aafb77a49a7e209d8a28c77358b15f90abc54e282cc775d869",
-      "bytes": 5163,
-      "component": "route-a-native-api-public-fixture"
-    },
-    {
-      "path": "tests/route_a_fileset_vm/test_finalize_ranges.c",
-      "sha256": "a34a0919e0503333aba26362af7301e8313362a1c012312092c055e1f74e29c5",
-      "bytes": 7359,
-      "component": "route-a-fileset-vm-public-fixture"
-    },
-    {
-      "path": "scripts/route_a_userspace_init/route_a_init.S",
-      "sha256": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938",
-      "bytes": 4123,
-      "component": "route-a-owned-static-init"
-    },
-    {
-      "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
+      "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 8781,
-      "sha256": "1427d756a4ef18dda2a4f755de7cdaca58984df4cbf67ec8d15e01eb9141c329"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform-20261129.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 47748,
-      "sha256": "c8c0f59328d2cf219b99e474558a0635ddc66f8ca46f83466f086b0356619748"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/apfs-registration-contract.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 31341,
-      "sha256": "a36eb728b12f0679ec27e07cc90b4378933ea07b7fa38367ff0308870892085f"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/boot035-panic-classification02.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 5822,
-      "sha256": "93dee890cb2ce20526de6f88cca187d413220c44468ed248b140cb2d21aa9032"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/command-equivalence.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 1475,
-      "sha256": "cad16b506fe6f7928d62b95c45a1f5669698855c7b9ac1264be1f75beefd4916"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/dtrace-firmware-contract.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 39086,
-      "sha256": "2684488c421cc6dcb41435871ae42a0ffcc118cc9dc1e6fdcbf734bbaccb1231"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/progress-probe007.py",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 25852,
-      "sha256": "2c472781e3f621210d211e2f7f4b87fdff4b43266c66b3657052d3af2afb70f5"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/pthread-abi-review.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 11614,
-      "sha256": "b19a14cf74532c69b77d8bcde508d77a2ef6c3f642589b046b9fbeb8b49dee54"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/pthread-optional-callback.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 1814,
-      "sha256": "a68e421bed14ba93136a2b4446cb79b6a2093b042026cf01bf5c8b98512e227a"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/return-context-review.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 3366,
-      "sha256": "295effcea7e35ecb55d472651365c0564550b7b78558d56b8575d7e50fddb549"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/root-chain-review.json",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 10189,
-      "sha256": "58d79536f08096dfe977eac697cc1bfdc4618f5b5cd424ece25991adcd124f4b"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-platform/run-boot038.py",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 2437,
-      "sha256": "ef68d48757d6dde74bec659c87487f4fb3cc1e958a36da6884ce72f563e31178"
-    },
-    {
-      "path": "scripts/build_route_a_qemu_platform.py",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 12675,
-      "sha256": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2"
-    },
-    {
-      "path": "scripts/probe_route_a_qemu_entry.py",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 69772,
-      "sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056"
+      "sha256": "8680eb0667d175827d4500ec052120377e97581a6b72d7c87c78c90c670a5d57",
+      "bytes": 6069
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1851,502 +2751,243 @@
       "sha256": "62e8c32b31e0de0bcae43f05b2a9a87a680e2ada0081d887ca71b9fac2a39758"
     },
     {
-      "path": "tests/test_route_a_qemu_entry.py",
+      "path": "scripts/route_a_rootfs/NOTICE.md",
+      "sha256": "7d4942f7e47f024ed4913b01471199fcb50fb0fbc058d33dd20da267e0ce3e96",
+      "bytes": 1217,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/README.md",
+      "sha256": "a73e9033ad81a411bd24e7d8aacf2d169eaf9b4281a64038296da32702f4b5a5",
+      "bytes": 10336,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/archive.go",
+      "sha256": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
+      "bytes": 11251,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/archive_test.go",
+      "sha256": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
+      "bytes": 7054,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/build.py",
+      "sha256": "9a85fa2677b219f15084efbee08de369bcd0d411c53f0329d096ee937e64668c",
+      "bytes": 8934,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/fetch_member.py",
+      "sha256": "7806276adb629c5886f273be0766fa586c082c4e783d079c32ae05d4124b0790",
+      "bytes": 22232,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/go.mod.in",
+      "sha256": "8f659f836363ff54652383b3ebec80b616d6d2d5bb70bae0f8a7b0e5d25769df",
+      "bytes": 5451,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/goapfs/reader_metadata.go",
+      "sha256": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
+      "bytes": 5791,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/goapfs/reader_metadata_test.go",
+      "sha256": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
+      "bytes": 4071,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/main.go",
+      "sha256": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
+      "bytes": 7275,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/apfs-tar-root-metadata.patch",
+      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950",
+      "bytes": 1346,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/go-apfs-directory-formats.patch",
+      "sha256": "a5194100ee8d9bcf5c782779fe90b674ae9e27b43b43d1a0e668ecfbb7abff5f",
+      "bytes": 2778,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/patches/go-apfs-zlib-resource.patch",
+      "sha256": "73f6fd7d1dd476982b2864badb60c0d0fffe61b25680a0ae4c752aee38c16d5d",
+      "bytes": 10909,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/source.go",
+      "sha256": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
+      "bytes": 5417,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/sources.json",
+      "sha256": "963ccfd06e2c8b0580415f95a9f359a16cf8718eba196fd9926de2882d0b28dd",
+      "bytes": 3528,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_rootfs/test_fetch_member.py",
+      "sha256": "c8a284fe5e4596095e990466acf230042047ffbb90dbb12a443060359c001568",
+      "bytes": 15224,
+      "component": "route-a-userspace-integration-20261129",
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 77777,
-      "sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e"
+      "sha256": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
+      "bytes": 5040
     },
     {
-      "path": "tests/test_route_a_qemu_platform_recipe.py",
-      "component": "route-a-qemu-platform-20261129",
-      "bytes": 2598,
-      "sha256": "46b93102e0af298b1160147ef7697532f43ba23cbb587b1f3a39d882855beb33"
+      "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
+      "bytes": 1280,
+      "sha256": "ac8d5771a6e9073096180545ebefb0a7e8b92cee5a25503387ba6f7cb4322028",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/ROUTE_A_QEMU_USERSPACE.md",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 15154,
-      "sha256": "b51a2e3159c64cef64eca1447dd38b9befcd4e8439306166929334917cafcb4a",
-      "local_revision": {
-        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
-        "previous_bytes": 12355,
-        "previous_sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e",
-        "reason": "Document the public TB371FC fileset invocation and host-only verification scope."
-      }
+      "path": "scripts/route_a_tb371fc_owner_root/README.md",
+      "bytes": 14534,
+      "sha256": "b1e58ca4c4d9aa49251732512e952b484e964f1ba0e03569a4a1add68d61976a",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
+      "previous_sha256": "d6b6e537c5bb13de6b2ebf31870d48e8878ef26eb25cd6eb4042cb4875c89b67"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace-20261129.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 281383,
-      "sha256": "12245cf8cac827aa5f9202c3796b8cc30671d3944d056dbafd1be661144bf632"
+      "path": "scripts/route_a_tb371fc_owner_root/firmware-source-review.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 2201,
+      "sha256": "9bac6f5db92b2846fd614f5e5f34bf3365297f9fbbc1958cca290ffd8afcef97"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot039-input-pins.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 806,
-      "sha256": "61213db9290626cff70963f8b996440e17375b9aa6dac5c05bffba0dba42fe05"
+      "path": "scripts/route_a_tb371fc_owner_root/historical-build.json",
+      "bytes": 1648,
+      "sha256": "462bf6e45ee8e82653945f37027ac83a5c90a1b4855d1a94f482e75ce120625e",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-bootstrap-assertion.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 6068,
-      "sha256": "9c89b83dbe1e82de6dc7062fac3d62bd84cd42ae60ffc9e2a528e2d3d9f71814"
+      "path": "scripts/route_a_tb371fc_owner_root/historical-firmware-build.json",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 2345,
+      "sha256": "3d23996275a9db5bc3ee895bc86cdeeae576ee93f755eb1c4f9cbefa6eb1d74c"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot039-pan-initialization-contract01.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 10164,
-      "sha256": "275fa945840d15f40db4ecb044a5315d5b3f3c14e634adc46ecc812897871452"
+      "path": "scripts/route_a_tb371fc_owner_root/include/route_a_tb371fc_ufs_verified.h",
+      "bytes": 830,
+      "sha256": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot039-preflight.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 16611,
-      "sha256": "a13541063474a13c615667752be1a0fd4f800c5929c38fa7513c95f74e479982"
+      "path": "scripts/route_a_tb371fc_owner_root/licenses/VerifiedRoot.BSD-2-Clause-Patent.txt",
+      "bytes": 2679,
+      "sha256": "0c4c3decc1706b584cd7c6cc54d8249fb817d5051c949c9eed25d3c1a5661e67",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot040-first-review-failure.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 525,
-      "sha256": "0d1b89180939d8dc45a142a16ebb3bdb6772fb75ce64eb7fe0e1d96979f4bc5e"
+      "path": "scripts/route_a_tb371fc_owner_root/licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt",
+      "bytes": 2682,
+      "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot040-input-pins.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 802,
-      "sha256": "deebd877192f28f662840b0c40f15b8bfa05d9cc3e4c25157116b366b57a6e47"
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b008.py",
+      "bytes": 17807,
+      "sha256": "af0f4944c1ecc36e9ff2ed03917ce7c921327699b0cc66ac5d503632be1a0412",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot040-owned-userspace-review.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 5342,
-      "sha256": "a585f903f99a3d541a671d16e172955a7e7509e0dcee8b5013baa6b78bb58aa8"
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b009.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 28452,
+      "sha256": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/boot040-preflight.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 6509,
-      "sha256": "459d0ce817ab94cac07cca6a6394b43a788effae3ae1e18de0f5b2feec5215f6"
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b010.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 32442,
+      "sha256": "67d8c5e74cf4a15cff8c7feb65b3ad56aabe3c2cb6a071c7d679ffbc87a4a9e5"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/complete-phase-command-equivalence.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 1854,
-      "sha256": "927d30da137b0a9e9b01a3844c894005c47fb1993ce93e2bd2eb418614896623"
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b011.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 36119,
+      "sha256": "e5f9341e7c19c2bd7fb1a539d53fd71d98f16b18a9a097ae68ec474c1d0ac99a"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/copyio-phase-command-equivalence.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 1652,
-      "sha256": "a6b0e2de9e8d550064d69d624e5b2774221321aabff9ab5aa3b90124f63e9623"
+      "path": "scripts/route_a_tb371fc_owner_root/seal_b012.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
+      "bytes": 43419,
+      "sha256": "2435c8ab75f90b7cd3203f47044ec03f7d60bcdf33dfea5435233dca99722d11"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/link-native-pan001.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 7058,
-      "sha256": "24c879523f0b2f9663cb9a786aed5abea4e212323f137880ec306892573d7c6e"
+      "path": "scripts/route_a_tb371fc_owner_root/source-pins.json",
+      "bytes": 6146,
+      "sha256": "dbdc5c09dff0eae8e7bef77cde922744c2bf67f3d5f2e1b4d42cdabd75f3be62",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/link-native-uaccess001.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 6431,
-      "sha256": "9a7625d6c3aa1336d5a0672453b1c3044575566c42e06a047980fd9ea2aa31a5"
+      "path": "scripts/route_a_tb371fc_owner_root/source-review.json",
+      "bytes": 2835,
+      "sha256": "955e666810d0fb812b9cb01ef5f11486de606653c35db81d0f508b260652bb4c",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/native-pan001-functions.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 162971,
-      "sha256": "ac24c1410fd38e341c9b198f5f4417705393ba989c35e6eda907bce241e323e8"
+      "path": "scripts/route_a_tb371fc_owner_root/source/firmware/route_a_tb371fc_ufs_verified.cpp",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 10247,
+      "sha256": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/native-uaccess001-functions.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 21676,
-      "sha256": "93dc302561a0b3f7d5710b4482b0db822af5a986353a784f49dbc3b9e8f4e62d"
+      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_iokit.cpp",
+      "bytes": 21527,
+      "sha256": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
-      "path": "docs/evidence/route-a-qemu-userspace/progress-probe008.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 34588,
-      "sha256": "210133052442533cec0b7e805cd6306127df2902c2dbc241125b83aef8a16506"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/public-gates.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 3909,
-      "sha256": "78acae443465cde0d5f2d42f62cd9d6885c877814855a16b2be4c1aa39d84591"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/review_boot040.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 9883,
-      "sha256": "0e22a9a19a37bf05c1076111be06a2e4859cfe66ca9c5b5c06e21e5df55671cb"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/review_boot040_v2.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 10077,
-      "sha256": "71dadc6364b535bc5c3c239a0770d20064c48b70b96d790fb86fa65a571f08a1"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/run-boot039.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 2727,
-      "sha256": "eb268104039b465f261d7e80085c362b8237031c216aecc2f6e1350536c508eb"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/run-boot040.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 2727,
-      "sha256": "367df692999419bb7843f38e1d511210ec3a5ef89d608b3db57d3bb6bed4e184"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/run027.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 3966,
-      "sha256": "ba6ae5db52f63ac4dffdfa1a6526c1849f4266add1494d8542b9e3413c430f47"
-    },
-    {
-      "path": "docs/evidence/route-a-qemu-userspace/run028.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 3962,
-      "sha256": "112f082426fa9c1069e072a7d8af9049a0142fb8615453975d1f6849c4d2b1f9"
-    },
-    {
-      "path": "scripts/build_route_a_arm_init_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 11966,
-      "sha256": "9909eea0f1484e38dd4001775958f6e951d34b2d266604df2cdcf7efc932f87e"
-    },
-    {
-      "path": "scripts/build_route_a_copyio_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 12010,
-      "sha256": "c2504afce37508492a1b3aaa7fbc88b6b99ff6dc9c01f75f716e602516483427"
-    },
-    {
-      "path": "scripts/build_route_a_uaccess.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 13158,
-      "sha256": "48a3b2c4546604a8e900c04843c0908728841455dabf3149295287264f80782d"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/README.md",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 4631,
-      "sha256": "e501c8c4ec2c54a526afcb2a321388290a51fc413f802c675331b952e57d0360"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 177182,
-      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/baseline.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 177182,
-      "sha256": "7de34625497d8504cdab26ca62132a2556de9bdddff4f21097278abd27d4c6d2"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/candidate.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-disassembly.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 313186,
-      "sha256": "8d21dba02e25718ff7b08e7c71be045f172a19b0d1dde4ba68c4d28f4a467974"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-machine-gates.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 1390,
-      "sha256": "1f074d580560910ddd24cbf602120aea4fe0e6a7f9907aee2a49ad796c54edc0"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/pan-public-gates.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 8241,
-      "sha256": "007771d460b4ba1f9a67e405e59bff87b1755050231bfd93bbd5572bcd94f200"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/report.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 142078,
-      "sha256": "1aedf7c694ab5e460dfa149411deb843ea03e421fe31d39f2d900b9ee52863fb"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/compile001/verify.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 275,
-      "sha256": "d4a805bc70b159415de6421abf47adf7a541e777a4fe40dfb2d11a8a59103b82"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/coordination.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 311,
-      "sha256": "af83581aecb5d391e49882bcf69ce4adcc914d08ce730d9668ded02af1800560"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/manifest.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 2121,
-      "sha256": "77925225d4a58d0d027a225f1732ca20a3628c4ee931463cab3546f2d7c9c83f"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/argv-equivalence.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 548,
-      "sha256": "ef7ecea8894c7cb061e7c3be95bf1547654132ad113167b7530876838999b8ad"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/public-stage001/report.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 122471,
-      "sha256": "8838caee310e95afba390ab6dffcf9bbf85ce76a4e0cbc9de2b6ab6b2a28376b"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/evidence/source/compile_arm_init_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 11282,
-      "sha256": "c51d5bedb884e31a1830f6715b73d16e47a425b53d272a0e44426550d49e1a44"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/input-pins.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 1875,
-      "sha256": "09d623db8e2111a5c0902c2ae98ae85c20b8dbf0641c259dd98c25fd2fd24b8d"
-    },
-    {
-      "path": "scripts/route_a_arm_init_pan/verify_arm_init_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 5843,
-      "sha256": "5adf967a4c3dd00fda18610f9694c0e5fd5dbc7d7c52a5beb892801e268a54af"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/README.md",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 6723,
-      "sha256": "81effe04c2482b177105ffc3e4882204f5bddc8466bf2759c8f83e769758a212"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 190814,
-      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile001/baseline.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 192380,
-      "sha256": "71893a66146f3d651a2879dcf64b0066be5f9308015a2e2d194fe5a899b5d344"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile001/candidate.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile001/report.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 141715,
-      "sha256": "fb5ba5063fba6805cc9b13ca41ff434a3312a101ada5a8e4a914f0112400e1cb"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 190814,
-      "sha256": "ecb75be1b5c844005d03558505b40ec95cea3c4c92729799716e2bbe4eec0ffb"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/compile.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-machine-disassembly.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 193047,
-      "sha256": "43efb41f897247d5229c12edb17e354c54508e18b9ac982a4f74216f3676ac5d"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/pan-object-gates.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 6133,
-      "sha256": "fc2c7347afcbfa7c68363103540203329e9c5edcec6e427236d217a0a5cd989d"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/report.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 107333,
-      "sha256": "4d0b7a8e46e8ef60b35ffcf753efdd06073516221ab6345725ff18f0675af79a"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify-final.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 273,
-      "sha256": "f57c2e5d52a64c2a0a6b758d41fa413e913de628bd90703059ba4fae2b22731f"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stderr",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 618,
-      "sha256": "a4305c5d6df5ab1be7782a13b5bc1dbf2ca325c743ad1cdf23f1f4fb5a4fbaa4"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify.stdout",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/compile002/verify_copyio_pan_initial.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 7352,
-      "sha256": "785c5f825c462b2a03c33df29a347b82bfb22e5a79eeb1519cf58edba8944550"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/coordination.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 441,
-      "sha256": "824fac86df4b76a73ec3da3ff5605f2dcd2da21089a0d69d9f3d994a99466992"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/manifest.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 3193,
-      "sha256": "80386b4f6edda895f4f0a7be7eb06fd3beae914644cc810d336348bc9ab1760b"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/argv-equivalence.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 546,
-      "sha256": "f1cbe8aa1c2db18642fccb8bca9f301781fcb8bc9813e72e732567577a16553c"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/public-stage001/report.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 119986,
-      "sha256": "d1c91dce6a81e89b9c5af21bc2296c9ef4b2339f54bfe302ce66a1c49eb20d1e"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 10954,
-      "sha256": "2965096174529cfd0656bc30da7f0c09eee48cfcd6cda9dddb8bdb1d8b6daef2"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/source/compile_copyio_pan_feature.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 5283,
-      "sha256": "3e50a0ff764a10f0ba4d9e0f28d39841785f7904b63d10a69632065b11fa4fda"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/evidence/source/verify_copyio_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 9028,
-      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/input-pins.json",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 1869,
-      "sha256": "80281f3626cfb2a6359d6aa1351c31627103be175b55527d3b3ade1169eef6f4"
-    },
-    {
-      "path": "scripts/route_a_copyio_pan/verify_copyio_pan.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 9028,
-      "sha256": "3beeb9c19c5073b54980a1d1af742cfe816ccb53ea1ed375833d67bbcd08d570"
-    },
-    {
-      "path": "tests/test_route_a_uaccess_recipe.py",
-      "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 2318,
-      "sha256": "8ae4c7d6427a451747d73358675de64b69ff4953cd0896fa1da23d595aefdbc8"
-    },
-    {
-      "path": "scripts/build_route_a_tb371fc_console.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 13793,
-      "sha256": "aafe0329d3957d3d488d6dbfbacad1a4787a418cd6ecb4b61d4b7c858c516ae4"
-    },
-    {
-      "path": "scripts/build_route_a_tb371fc_iostorage.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 24585,
-      "sha256": "b4547aabaac45731d22e73a5d491cfe46213c4eb4a9d4925bd4190c3defe0cdc"
-    },
-    {
-      "path": "scripts/build_route_a_tb371fc_ufs.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 15510,
-      "sha256": "3306a3e70364ef727665ecb5b8f80781cc5c65f209b754c42f2fba1d47ad0eb0"
-    },
-    {
-      "path": "scripts/route_a_iostorage_abi/README.md",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 6806,
-      "sha256": "14d1ed5732546487e06c1f3c73bc845cb21a45aa6d2740cf8d114e33fc23b4ee"
-    },
-    {
-      "path": "scripts/route_a_iostorage_abi/evidence/boundary-tests001.json",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 4515,
-      "sha256": "c04bf9123a36a11687792172f83112dd0930c2f9e014857794775b5ecf45fee0"
-    },
-    {
-      "path": "scripts/route_a_iostorage_abi/evidence/reconstruction001.json",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 7211,
-      "sha256": "57988831d8c307035500a554942de6a12a6c9219fa2c2e147868164c0615e823"
-    },
-    {
-      "path": "scripts/route_a_iostorage_abi/extract.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 18695,
-      "sha256": "d3290adf9f936038ca2d87ae0e183c26bc87382e65f152eb09d85725b2fdcb6e"
-    },
-    {
-      "path": "scripts/route_a_iostorage_abi/metadata-only.json",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 121048,
-      "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
-    },
-    {
-      "path": "scripts/route_a_native_provider_imports.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 27574,
-      "sha256": "c5b4c9291d9e57b1c531b6bdf5cdd290a4cfa8dc881e907566d810dc304dda1c"
+      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_verified.cpp",
+      "bytes": 5743,
+      "sha256": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
@@ -2435,6 +3076,18 @@
       "sha256": "9978f2b7bf13ce5a24727bb786aaaf875b30805194d948155ef092d376c9418f"
     },
     {
+      "path": "scripts/route_a_tb371fc_ufs/source-lock.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 2140,
+      "sha256": "ca0fb115c57c7d21c4ad3a7109c8909a578e2dcfbc9584cc93dd1fe00e049738"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_ufs/source-pins.json",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 672,
+      "sha256": "8d02f7d36e89eaf0e7d51c657f032246d6165160f4c565f644b22b4c2843321b"
+    },
+    {
       "path": "scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_bsd.c",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 12739,
@@ -2463,18 +3116,6 @@
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 15366,
       "sha256": "46fa13c0ae95431b1e52818247d585d16968a7eec6835b79060de7a9e20709d1"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_ufs/source-lock.json",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 2140,
-      "sha256": "ca0fb115c57c7d21c4ad3a7109c8909a578e2dcfbc9584cc93dd1fe00e049738"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_ufs/source-pins.json",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 672,
-      "sha256": "8d02f7d36e89eaf0e7d51c657f032246d6165160f4c565f644b22b4c2843321b"
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/target001-summary.json",
@@ -2687,629 +3328,10 @@
       "sha256": "62d091c30b357ed19fedf2e7599072776e9715f7df23019107d66f50a5ba6d5e"
     },
     {
-      "path": "tests/route_a_tb371fc_sm8250_smmu_boundaries.cpp",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 8607,
-      "sha256": "4c634579cd1a35dde55fd839e00d2a9a3052d096578100af7eb95b6a895bfd58"
-    },
-    {
-      "path": "tests/test_route_a_iostorage_abi.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 5877,
-      "sha256": "c802e685ef262c74a91d2c05d9a4c4a20365a91d9dbc1e9b1656efc10735ff85"
-    },
-    {
-      "path": "tests/test_route_a_native_provider_imports.py",
-      "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 10009,
-      "sha256": "720e6e70c3a3661adb7e24b2bdd3fb28044be78e3ab5ec57d0eb7508d57bd406"
-    },
-    {
-      "path": "scripts/route_a_zeta/zeta_llvm_oracle.py",
-      "bytes": 33488,
-      "sha256": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
-      "component": "route-a-oracle-directory-watch-20261129",
-      "source": "owned integration of event-based directory integrity guard",
-      "previous_sha256": "bf5619117b535d5478ba898e4579912b7704cce6932dea7b92b6460e2be65fdd"
-    },
-    {
-      "path": "tests/test_route_a_llvm_oracle.py",
-      "bytes": 39341,
-      "sha256": "f33cd78abecb0d0269b88a566225838a6b64341ae54d0cf3291d6c534204f945",
-      "component": "route-a-oracle-directory-watch-20261129",
-      "source": "owned integration of event-based directory integrity guard",
-      "previous_sha256": "312954e88524b1c162ed1b9dab28c1404401bd72e1e95b9bd4ce1c22d46523bf"
-    },
-    {
-      "path": "tests/test_route_a_directory_watch.py",
-      "bytes": 11457,
-      "sha256": "3ae9b093e8cc9ad75f43a1c9a8f51f49fb872ab5b1aa1418615b194ff88820ee",
-      "component": "route-a-oracle-directory-watch-20261129",
-      "source": "owned integration of event-based directory integrity guard",
-      "previous_sha256": null
-    },
-    {
-      "path": "docs/evidence/route-a-oracle-directory-watch.json",
-      "bytes": 3083,
-      "sha256": "f0805cc2bb7504b116f210d88d2fb29cd920753456da67fdcd01ee9b20de73a0",
-      "component": "route-a-oracle-directory-watch-20261129",
-      "source": "owned integration of event-based directory integrity guard"
-    },
-    {
-      "path": "docs/route-a-oracle-directory-watch.md",
-      "bytes": 5031,
-      "sha256": "2f547b3e405090125d6f6821e5f254942b0eaa2a6a988eff36c63e254c4802f9",
-      "component": "route-a-oracle-directory-watch-20261129",
-      "source": "owned integration of event-based directory integrity guard"
-    },
-    {
-      "path": "docs/route-a-tb371fc-ufs-userspace.md",
-      "bytes": 8710,
-      "sha256": "de9077e9838653e1e7d586ba117667d7391ae3b7fc6b71257cb18b655df06ec5",
-      "component": "route-a-tb371fc-userspace-evidence-20261129",
-      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
-      "previous_sha256": "12cb2db91547637d7e6785fcec869b33bfeb806c9c2f69a824434ca1637a0770"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-ufs-userspace.json",
-      "bytes": 16950,
-      "sha256": "a085794b5aad4cf0be8e2b500e63a152fb551383a43fbaf7726894110d442e22",
-      "component": "route-a-tb371fc-userspace-evidence-20261129",
-      "source": "Owned public runtime evidence summary; no original media or raw registers"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-memory-profile-runtime.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 11088,
-      "sha256": "012e3ee4e56056445e8abc673ac6e4e92339fcad3c4bb5891fbdf2ed75dcf20c"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-memory-profiles.json",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "a4e05ddff21cf3954d9800c117261dd0819c1720bf1fea8e5abc4adb07847833",
-      "bytes": 7328
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owned-ufs-root.json",
-      "bytes": 8248,
-      "sha256": "15660f05fc123f97417e76a3def38c58cc0540568e6336e0d8df78cbc4551391",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-build-cli.json",
-      "bytes": 1589,
-      "sha256": "d53c6cfdf7eb85df677bc66f904ac5e021e3ab14647e1cac9cb7b1a6bff44c0f",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-firmware-build-cli.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 1674,
-      "sha256": "7deac99546a939690b323ddee2966eb212abb037973e8b1cd413058929960984"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b009.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 8963,
-      "sha256": "bd7e80aed5eda40276c685aa2e855e8f21e4eb6e8b044b4e45c2abc7361f021a"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-manifest-b010.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 10104,
-      "sha256": "ecf21def75483bfbc7df745f6cc4245cd8d731494462edb12ba20da3e3345f65"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-manifest-package.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 5808,
-      "sha256": "a133254a74a7e0e514e29253d717182be4928304f003ed9a4da3d70c3e302dd0"
-    },
-    {
-      "path": "docs/route-a-tb371fc-memory-profiles.md",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "bceb4a9435ed8193734a78ea6fc7cd93adc0cc5f9f47d6a91c3d3001b2006344",
-      "bytes": 7928
-    },
-    {
-      "path": "docs/route-a-tb371fc-owned-ufs-root.md",
-      "bytes": 7383,
-      "sha256": "4d6928e109eb0e39dba98f9ccf3d8bf4274b3318824d9ef835875c0f52f08f5a",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
-    },
-    {
-      "path": "docs/route-a-tb371fc-owner-manifest.md",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 12438,
-      "sha256": "ad3ee8f51fff7f40e20d777b0c7f4018eef73460f8ad3429b0ae59feab252216"
-    },
-    {
-      "path": "scripts/build_route_a_tb371fc_owner_root.py",
-      "bytes": 33809,
-      "sha256": "43cb4dcc0bf5e31617920ac6f397a4aa93a411f838b96e9bd133b4a9f65b6b6c",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/probe_route_a_fileset_entry.py",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-      "bytes": 21149
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/LICENSE.upstream",
-      "component": "route-a-apfs-writer",
-      "bytes": 35147,
-      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/README.md",
-      "component": "route-a-apfs-writer",
-      "bytes": 9623,
-      "sha256": "1b1c9668c312acd8a0d8cfa2348870d8321837acfe078725191e591d64bdc11d"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/evidence/original-consumer-summary.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 1811,
-      "sha256": "cb1b4217b235ed951575bfa9ad2c54c6330de692910268a84e2c291e1774c06b"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/evidence/owned-minimal-root.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 3488,
-      "sha256": "f695dcbd0b389663ee088e52d69a0692d3a3a1440336c268498e94528b5bb143"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/evidence/publication01-README.md",
-      "component": "route-a-apfs-writer",
-      "bytes": 7408,
-      "sha256": "e6801af35039e367318bb64268856fc56feb7aa7e6ca8ccf05f83890173c1ec7"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/evidence/readback01.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 22255,
-      "sha256": "183cac95910f883aea69affd99e3eba4e62f33371ab3c49f6ff0ec483ad302fb"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/evidence/writer03-build.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 11438,
-      "sha256": "4b0786346865e1095e05c225e0848ff0fe5e47c81c0127912d716d16edc0c4f4"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/integration.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 3220,
-      "sha256": "842777f92899fe074ee530d63f0a223b83f6a8a5d89c4d08be3147c0cb8ed79d"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/manifest.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 1941,
-      "sha256": "b3638b0adac003e438a59af149bef70a59e79a065511eba1cd89ef00a4e9bcb9"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/package-files.json",
-      "component": "route-a-apfs-writer",
-      "bytes": 1086,
-      "sha256": "8ae935355b5b422ce68474f24529f143d12dc034ee3c8c04ecb4787c0f82786f"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/patches/apfs-data-accounting-docid.patch",
-      "component": "route-a-apfs-writer",
-      "bytes": 6608,
-      "sha256": "eac612b0ad4f08c6e3149fc3658efc38c97ad39cd73e427ad605153aa56991d8"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/patches/apfs-tar-root-metadata.patch",
-      "component": "route-a-apfs-writer",
-      "bytes": 1346,
-      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/tests/test_writer_accounting.py",
-      "component": "route-a-apfs-writer",
-      "bytes": 9936,
-      "sha256": "113e3161f6c66c1d312ac9035ccc33963dc1cd83219164d40c006265c0748d09"
-    },
-    {
-      "path": "scripts/route_a_apfs_writer/tests/writer_probe.c",
-      "component": "route-a-apfs-writer",
-      "bytes": 4452,
-      "sha256": "f75090a2ad17b9939d28c0ac5a52f3b0f4e20be8a230a510e52dc8f54bdb1a95"
-    },
-    {
-      "path": "scripts/route_a_qemu_platform.py",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "8680eb0667d175827d4500ec052120377e97581a6b72d7c87c78c90c670a5d57",
-      "bytes": 6069
-    },
-    {
-      "path": "scripts/route_a_tb371fc_boot.py",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
-      "bytes": 5040
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
-      "bytes": 1280,
-      "sha256": "ac8d5771a6e9073096180545ebefb0a7e8b92cee5a25503387ba6f7cb4322028",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/README.md",
-      "bytes": 14534,
-      "sha256": "b1e58ca4c4d9aa49251732512e952b484e964f1ba0e03569a4a1add68d61976a",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned evidence update: sealed b008 UFS root PID1 and default-audit CLI build; historical raw receipts unchanged",
-      "previous_sha256": "d6b6e537c5bb13de6b2ebf31870d48e8878ef26eb25cd6eb4042cb4875c89b67"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/firmware-source-review.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 2201,
-      "sha256": "9bac6f5db92b2846fd614f5e5f34bf3365297f9fbbc1958cca290ffd8afcef97"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/historical-build.json",
-      "bytes": 1648,
-      "sha256": "462bf6e45ee8e82653945f37027ac83a5c90a1b4855d1a94f482e75ce120625e",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/historical-firmware-build.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 2345,
-      "sha256": "3d23996275a9db5bc3ee895bc86cdeeae576ee93f755eb1c4f9cbefa6eb1d74c"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/include/route_a_tb371fc_ufs_verified.h",
-      "bytes": 830,
-      "sha256": "bb7b5c4cff07ffee9a8b7427240e76cb910f6a09448bf54bb1f6a5d337c4ef4b",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/licenses/VerifiedRoot.BSD-2-Clause-Patent.txt",
-      "bytes": 2679,
-      "sha256": "0c4c3decc1706b584cd7c6cc54d8249fb817d5051c949c9eed25d3c1a5661e67",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/licenses/VirtioMmioBlock.BSD-2-Clause-Patent.txt",
-      "bytes": 2682,
-      "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/seal_b008.py",
-      "bytes": 17807,
-      "sha256": "af0f4944c1ecc36e9ff2ed03917ce7c921327699b0cc66ac5d503632be1a0412",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned UFS-root runtime evidence and independent receipt verifier"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/seal_b009.py",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 28452,
-      "sha256": "2f004bbd82174fbaab1e8a53fdf638e7f1e74c33abdd7728975e209f65e90b6d"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/seal_b010.py",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 32442,
-      "sha256": "67d8c5e74cf4a15cff8c7feb65b3ad56aabe3c2cb6a071c7d679ffbc87a4a9e5"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/seal_b011.py",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 36119,
-      "sha256": "e5f9341e7c19c2bd7fb1a539d53fd71d98f16b18a9a097ae68ec474c1d0ac99a"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/source-pins.json",
-      "bytes": 6146,
-      "sha256": "dbdc5c09dff0eae8e7bef77cde922744c2bf67f3d5f2e1b4d42cdabd75f3be62",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/source-review.json",
-      "bytes": 2835,
-      "sha256": "955e666810d0fb812b9cb01ef5f11486de606653c35db81d0f508b260652bb4c",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/source/firmware/route_a_tb371fc_ufs_verified.cpp",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 10247,
-      "sha256": "e4bdc7c7efe0131487e63bf5ea8011bee433ff2b893af4bfc4583a535ed7efa2"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_iokit.cpp",
-      "bytes": 21527,
-      "sha256": "b791cc84948b5b110c70ff01f1e42374b3e2d38faf24bb2321e449ae1d63e1dc",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_verified.cpp",
-      "bytes": 5743,
-      "sha256": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
-    },
-    {
-      "path": "tests/test_route_a_owner_root_manifest.py",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "404b63ff648a1b2f0dd5645ced4c3fe5534aea9bb014ef13b6e54f43a8d08730",
-      "bytes": 14267
-    },
-    {
-      "path": "tests/test_route_a_owner_root_manifest_build.py",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 7569,
-      "sha256": "a255aa87c8dd7100b4d6c890af6fdd9cf8ae6597a9c56520aec76ef414a02487"
-    },
-    {
-      "path": "tests/test_route_a_tb371fc_memory_profile.py",
-      "component": "route-a-qemu-platform-20261129",
-      "sha256": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c",
-      "bytes": 10987
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-owner-integration-gate.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "bytes": 4332,
-      "sha256": "4c6219ce189999eff4e6b0e8e545d625bca8bba037a3471908ce24694257c3f9"
-    },
-    {
-      "path": "docs/evidence/route-a-exclusive-domain-admission-20261129.json",
-      "sha256": "ef527a500c017ba6b3887ffa5ef80c4444065edd21c0f64ffbc4c71355a60f26",
-      "bytes": 4420,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
-      "sha256": "37b4355feb17b9b4aaa083ab05a65d71ee3687907bdb91540fb9800abe64b451",
-      "bytes": 24179,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-cryptex-archives-20261129.json",
-      "sha256": "3c61de907a3a1f9a7e2ca1192b815847c886ba8e0985b17482957aabf9ff8eda",
-      "bytes": 2996,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original001.json",
-      "sha256": "45b410fcd46eb17502b1ab9230f1f95dfcde783216df78d6b6376fdffafb3895",
-      "bytes": 2313,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/app-os-original002.json",
-      "sha256": "d8817bce96aa294be6fa0f567139f4088fe0d2b8d1da7cb4ff182d693b064eec",
-      "bytes": 10335,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-cryptex-archives-20261129/system-os-original001.json",
-      "sha256": "f209ac9e9d930633c841e1eca29249bf5b408e6aa3fd9aa427a6d16e23efe903",
-      "bytes": 15854,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-dyld-consumers-20261129.json",
-      "sha256": "7eb7b9e4fdcc29877cb3cc0e20dbb84921b2baeb20c165efa8249c82588b303c",
-      "bytes": 11197,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-dyld-edits-20261129.json",
-      "sha256": "e3be42be362a8f4092e6196c1e8015dde3c5aa1f84d665da89a9bd0341bd2a77",
-      "bytes": 11855,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-root-metadata-20261129.json",
-      "sha256": "673846dfcf221ff8b6c076a2b9b57924e97e65ecab1cbab3b9b6711b1f70e672",
-      "bytes": 28601,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-original-startup-declarations-20261129.json",
-      "sha256": "fcff2233d2e3646590555def147214828a0969726a360223255b1b938192398f",
-      "bytes": 13067,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-section-end-fallthrough-20261129.json",
-      "sha256": "cc8eb0bead2726f7563291ed15eed1b75b08fa2e1e0e8bb8897a068be5443f21",
-      "bytes": 6062,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/evidence/route-a-userland-tree-pacga-20261129.json",
-      "sha256": "4db64590a0882bec19bdb085962af1af59ec949a0dd490c05e472e65119dcd57",
-      "bytes": 1613,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/route-a-exclusive-edit-admission.md",
-      "sha256": "6db7cab55c72c16ae6d6ffa5bd5ec16251cfee3a1f4a9bb5dcc7a55a1dfe906c",
-      "bytes": 8862,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "docs/route-a-monitor-consumers.md",
-      "sha256": "d3bbccfe8923f9532a10c2b22d258fa9904b27f3ed3c10d2925a47f6220b90f9",
-      "bytes": 3914,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/arm64_lowering/instructions.py",
-      "sha256": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
-      "bytes": 13902,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/arm64_lowering/monitor_consumers.py",
-      "sha256": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
-      "bytes": 9186,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/arm64_lowering/pacga.py",
-      "sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
-      "bytes": 16616,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/arm64_lowering/proof.py",
-      "sha256": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
-      "bytes": 23456,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/NOTICE.md",
-      "sha256": "7d4942f7e47f024ed4913b01471199fcb50fb0fbc058d33dd20da267e0ce3e96",
-      "bytes": 1217,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/README.md",
-      "sha256": "a73e9033ad81a411bd24e7d8aacf2d169eaf9b4281a64038296da32702f4b5a5",
-      "bytes": 10336,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/archive.go",
-      "sha256": "2959bc87fd81e008fd79d9527b35b76aba63e69320218d3bcdcd02370d9789d2",
-      "bytes": 11251,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/archive_test.go",
-      "sha256": "fc51ba46d399d5bd1d8db86d2db09099a46e04eb9db402f46059559b5084302d",
-      "bytes": 7054,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/build.py",
-      "sha256": "9a85fa2677b219f15084efbee08de369bcd0d411c53f0329d096ee937e64668c",
-      "bytes": 8934,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/fetch_member.py",
-      "sha256": "7806276adb629c5886f273be0766fa586c082c4e783d079c32ae05d4124b0790",
-      "bytes": 22232,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/go.mod.in",
-      "sha256": "8f659f836363ff54652383b3ebec80b616d6d2d5bb70bae0f8a7b0e5d25769df",
-      "bytes": 5451,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/goapfs/reader_metadata.go",
-      "sha256": "6a70cb98e3ef991b328dacec40a86929a4efeda20e5dd7c665fb7e28eda94ed7",
-      "bytes": 5791,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/goapfs/reader_metadata_test.go",
-      "sha256": "ac29a671881ab6c41b44efc9fd96857b3826af07cec58c2fa37b9b4d50018586",
-      "bytes": 4071,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/main.go",
-      "sha256": "5508be0b9498b39fa62d5a18084bcef32c65518ecef289acb7dcfbd6ca2661b0",
-      "bytes": 7275,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/patches/apfs-tar-root-metadata.patch",
-      "sha256": "2e54e85df75add1c1a3f148bef1fdde52d8e8c6aa00565083387f37de6caf950",
-      "bytes": 1346,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/patches/go-apfs-directory-formats.patch",
-      "sha256": "a5194100ee8d9bcf5c782779fe90b674ae9e27b43b43d1a0e668ecfbb7abff5f",
-      "bytes": 2778,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/patches/go-apfs-zlib-resource.patch",
-      "sha256": "73f6fd7d1dd476982b2864badb60c0d0fffe61b25680a0ae4c752aee38c16d5d",
-      "bytes": 10909,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/source.go",
-      "sha256": "6782335ca722fb869f3cc94eee2abb658ba49abd29679670d44938da1a82900a",
-      "bytes": 5417,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/sources.json",
-      "sha256": "963ccfd06e2c8b0580415f95a9f359a16cf8718eba196fd9926de2882d0b28dd",
-      "bytes": 3528,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
-    },
-    {
-      "path": "scripts/route_a_rootfs/test_fetch_member.py",
-      "sha256": "c8a284fe5e4596095e990466acf230042047ffbb90dbb12a443060359c001568",
-      "bytes": 15224,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      "path": "scripts/route_a_userspace_init/route_a_init.S",
+      "sha256": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938",
+      "bytes": 4123,
+      "component": "route-a-owned-static-init"
     },
     {
       "path": "scripts/route_a_zeta/README.md",
@@ -3347,6 +3369,14 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "scripts/route_a_zeta/zeta_llvm_oracle.py",
+      "bytes": 33488,
+      "sha256": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": "bf5619117b535d5478ba898e4579912b7704cce6932dea7b92b6460e2be65fdd"
+    },
+    {
       "path": "scripts/route_a_zeta/zeta_macho_entries.py",
       "sha256": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
       "bytes": 18808,
@@ -3361,6 +3391,110 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "scripts/seal_route_a_pacga_el0.py",
+      "sha256": "cfd3914351f9e3563f72495e42dd52ac03c1d01524ea1dc52d7efd44147b3de4",
+      "bytes": 23625,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "tests/route_a_fileset_vm/test_finalize_ranges.c",
+      "sha256": "a34a0919e0503333aba26362af7301e8313362a1c012312092c055e1f74e29c5",
+      "bytes": 7359,
+      "component": "route-a-fileset-vm-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/base.c",
+      "sha256": "a9f30df1d44fd6cb49c84c685aee83ed3728100ff1e1bec061aaee665a9eb00b",
+      "bytes": 635,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/libkern/libkern.h",
+      "sha256": "6687cbe18d0cc20512750903db98cf4e14373df0b6015a53cc22dbdab01064b8",
+      "bytes": 247,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/libkern/section_keywords.h",
+      "sha256": "f01b461689356c0bb95973d1253e1a3c65e6dabded964b06c9589ac33b9c80ed",
+      "bytes": 43,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/mach/mach_types.h",
+      "sha256": "1b2fdb1c7a09b77a9cb567067ba647c5c9e372b9e2ea648040e08d721eba8304",
+      "bytes": 53,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/include/vm/pmap.h",
+      "sha256": "c8a53af0871a2e2a8881268bfa18d53e70e50e9cfa017f337b2bec788a6f5e10",
+      "bytes": 45,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/image4/test_image4_v2.c",
+      "sha256": "ec604bb68ccb613e2959d127029ec4a0110e818b79a5bb36e51e4991ee066df4",
+      "bytes": 6558,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/IOKit/IOService.h",
+      "sha256": "c174068cd24668679bdee31794e7dff7884eaffbaf8889363ffaa2193eaf3c7a",
+      "bytes": 2028,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSDictionary.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/c++/OSString.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/include/libkern/libkern.h",
+      "sha256": "ebd36245a7e52099be9dca2971207929b0e4ae41cfa5fcf944e5a100d4b6aa20",
+      "bytes": 29,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_native_api/rpc/test_rpc.cpp",
+      "sha256": "e1c5b366e77475aafb77a49a7e209d8a28c77358b15f90abc54e282cc775d869",
+      "bytes": 5163,
+      "component": "route-a-native-api-public-fixture"
+    },
+    {
+      "path": "tests/route_a_tb371fc_sm8250_smmu_boundaries.cpp",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 8607,
+      "sha256": "4c634579cd1a35dde55fd839e00d2a9a3052d096578100af7eb95b6a895bfd58"
+    },
+    {
+      "path": "tests/tb371fc_buttons_test.c",
+      "sha256": "527f9e2a3ac81c1da0e2d9b7912dd391915cab202d6832e3c2cca5740f59e3ab",
+      "bytes": 1124,
+      "component": "portable-input-test"
+    },
+    {
+      "path": "tests/tb371fc_touch_report_test.c",
+      "sha256": "7e34a57620c0c574830386a1dbc0129b928496f2bc324a788edaa4ff86586c77",
+      "bytes": 4069,
+      "component": "portable-input-test"
+    },
+    {
+      "path": "tests/test_route_a_copy_elision.py",
+      "component": "route-a-cache-copy-elision-20261129",
+      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
+      "sha256": "114bebd3e55d887cdbe706dc9d5aa3fc982723473c14cc38f3b202d800159f5f",
+      "bytes": 8913
+    },
+    {
       "path": "tests/test_route_a_declared_guard_entries.py",
       "sha256": "2bed6f7e500fbb33b134ee0c38f4e610b39410c19dbef0514647221e584ed8b0",
       "bytes": 9831,
@@ -3368,11 +3502,39 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_directory_watch.py",
+      "bytes": 11457,
+      "sha256": "3ae9b093e8cc9ad75f43a1c9a8f51f49fb872ab5b1aa1418615b194ff88820ee",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": null
+    },
+    {
       "path": "tests/test_route_a_exclusive_edits.py",
       "sha256": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
       "bytes": 14634,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_fiq_return.py",
+      "sha256": "cf888b8433439b52dddbeb671fb45e9a804275e798a482483497dfb5e26c4a27",
+      "bytes": 10380,
+      "component": "route-a-pacga-el0-return-observation-v4"
+    },
+    {
+      "path": "tests/test_route_a_iostorage_abi.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 5877,
+      "sha256": "c802e685ef262c74a91d2c05d9a4c4a20365a91d9dbc1e9b1656efc10735ff85"
+    },
+    {
+      "path": "tests/test_route_a_llvm_oracle.py",
+      "bytes": 39341,
+      "sha256": "f33cd78abecb0d0269b88a566225838a6b64341ae54d0cf3291d6c534204f945",
+      "component": "route-a-oracle-directory-watch-20261129",
+      "source": "owned integration of event-based directory integrity guard",
+      "previous_sha256": "312954e88524b1c162ed1b9dab28c1404401bd72e1e95b9bd4ce1c22d46523bf"
     },
     {
       "path": "tests/test_route_a_llvm_softfail.py",
@@ -3396,6 +3558,12 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_native_provider_imports.py",
+      "component": "route-a-tb371fc-console-storage-20261129",
+      "bytes": 10009,
+      "sha256": "720e6e70c3a3661adb7e24b2bdd3fb28044be78e3ab5ec57d0eb7508d57bd406"
+    },
+    {
       "path": "tests/test_route_a_objc_selector_pools.py",
       "sha256": "e2942884ad36852ae59cec1b0f875148e52884b8014340cf6ecc701b29f4a7e5",
       "bytes": 8685,
@@ -3403,11 +3571,42 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_ordinary_return.py",
+      "sha256": "245333215a098ab1f529411887697e83b0e10de3e14ce4d3f7694006e58e3aa0",
+      "bytes": 11181,
+      "component": "route-a-ordinary-return-stage-20261130",
+      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "tests/test_route_a_owner_root_manifest.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "404b63ff648a1b2f0dd5645ced4c3fe5534aea9bb014ef13b6e54f43a8d08730",
+      "bytes": 14267
+    },
+    {
+      "path": "tests/test_route_a_owner_root_manifest_build.py",
+      "component": "route-a-tb371fc-owner-root-20261129",
+      "bytes": 7569,
+      "sha256": "a255aa87c8dd7100b4d6c890af6fdd9cf8ae6597a9c56520aec76ef414a02487"
+    },
+    {
       "path": "tests/test_route_a_pacga.py",
       "sha256": "bd7bc399d14d79a6b1607dd2d7f3f05ae214928bda3732d1ee9cd7f8d7d58020",
       "bytes": 64260,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_qemu_entry.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 77777,
+      "sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e"
+    },
+    {
+      "path": "tests/test_route_a_qemu_platform_recipe.py",
+      "component": "route-a-qemu-platform-20261129",
+      "bytes": 2598,
+      "sha256": "46b93102e0af298b1160147ef7697532f43ba23cbb587b1f3a39d882855beb33"
     },
     {
       "path": "tests/test_route_a_rootfs.py",
@@ -3431,6 +3630,18 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_tb371fc_memory_profile.py",
+      "component": "route-a-qemu-platform-20261129",
+      "sha256": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c",
+      "bytes": 10987
+    },
+    {
+      "path": "tests/test_route_a_uaccess_recipe.py",
+      "component": "route-a-qemu-owned-userspace-20261129",
+      "bytes": 2318,
+      "sha256": "8ae4c7d6427a451747d73358675de64b69ff4953cd0896fa1da23d595aefdbc8"
+    },
+    {
       "path": "tests/test_route_a_userland_tree.py",
       "sha256": "7fee2b8a2fb12bc4461a90bd222e550f2922356aa858fe0ffabb2c5dc588eba1",
       "bytes": 12396,
@@ -3438,155 +3649,16 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
-      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 11940,
-      "sha256": "68836679a51f0abab9126a35d813af4914d002d8a47b9150da2d030ee66e9cf9"
+      "path": "tests/test_route_a_x18_return.py",
+      "sha256": "605547497e82a39e87cdb9373fdf557d91125e13a5afc29403168174bb355dcc",
+      "bytes": 9960,
+      "component": "route-a-pacga-el0-return-observation-v2"
     },
     {
-      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-preflight.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 3631,
-      "sha256": "fc401c3bf8caaae37704a8c324777525bc34ca873a01f2aed6462a2c4e6792a1"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-policy.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 1608,
-      "sha256": "f0e5b17f7fe78311845110b2adc7915fae3e7c0d2a0c1268d4b32c4964269db2"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-host-verification.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 513,
-      "sha256": "8f1664d749a07f1ab6b55f7172df58e0b53155e6b397e41785f18e957e19c9ec"
-    },
-    {
-      "path": "scripts/route_a_tb371fc_owner_root/seal_b012.py",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 43419,
-      "sha256": "2435c8ab75f90b7cd3203f47044ec03f7d60bcdf33dfea5435233dca99722d11"
-    },
-    {
-      "path": "docs/evidence/route-a-tb371fc-large-owner-manifest-builder.json",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 8846,
-      "sha256": "021c7af581b7f6496a61e1f3411591b0a2ccbcd0fd4c77d7ebe477c0cf822802"
-    },
-    {
-      "path": "docs/route-a-tb371fc-large-owner-manifest.md",
-      "component": "route-a-tb371fc-owner-root-20261129",
-      "source": "Fixed preflight, immutable runtime receipts and independent b012 large-manifest verifier",
-      "bytes": 5343,
-      "sha256": "c25b7ed2ca1469492cf5d5edc19fb0567c69965d03ed891e3fd2883ab5fe3b40"
-    },
-    {
-      "path": "tests/test_route_a_copy_elision.py",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "114bebd3e55d887cdbe706dc9d5aa3fc982723473c14cc38f3b202d800159f5f",
-      "bytes": 8913
-    },
-    {
-      "path": "docs/evidence/route-a-cache-copy-elision-20261129/handoff.json",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "458ffb3d2573a856784d33935930a7e3814b4d127a73d06a415fbd6c18e01946",
-      "bytes": 2739
-    },
-    {
-      "path": "docs/evidence/route-a-cache-copy-elision-20261129/equivalence003.json",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "b7c0ad5568edfc1f350a39a3c6d6be18fd05674d80d5b058c26a6b19a617354b",
-      "bytes": 6002
-    },
-    {
-      "path": "docs/evidence/route-a-cache-copy-elision-20261129/unit-tests001.json",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "39869ef647dfc1ddb82ce9156c6a8022ee1697f8e6009142ec048b6b64494c47",
-      "bytes": 1503
-    },
-    {
-      "path": "docs/evidence/route-a-cache-copy-elision-20261129/source-pins.json",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "9a0a0ba2bb4bae5d1b07f951db4e3a234d841071ea30d816baf81afc07252f8d",
-      "bytes": 5770
-    },
-    {
-      "path": "docs/evidence/route-a-cache-copy-elision-20261129/apply-check.json",
-      "component": "route-a-cache-copy-elision-20261129",
-      "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
-      "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
-      "bytes": 1886
-    },
-    {
-      "path": "scripts/route_a_android_probe/probe.c",
-      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
-      "bytes": 8041,
-      "component": "route-a-android-el0-public-fixture"
-    },
-    {
-      "path": "scripts/route_a_android_probe/entry.S",
-      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
-      "bytes": 1174,
-      "component": "route-a-android-el0-public-fixture"
-    },
-    {
-      "path": "scripts/route_a_android_probe/build.py",
-      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
-      "bytes": 3608,
-      "component": "route-a-android-el0-public-fixture"
-    },
-    {
-      "path": "scripts/route_a_ordinary_return.py",
-      "sha256": "c59f3039809f77b38f82427c449f65c45351216dd13bb09a6aca767333411de1",
-      "bytes": 3249,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
-    },
-    {
-      "path": "scripts/seal_route_a_pacga_el0.py",
-      "sha256": "cfd3914351f9e3563f72495e42dd52ac03c1d01524ea1dc52d7efd44147b3de4",
-      "bytes": 23625,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
-    },
-    {
-      "path": "tests/test_route_a_ordinary_return.py",
-      "sha256": "245333215a098ab1f529411887697e83b0e10de3e14ce4d3f7694006e58e3aa0",
-      "bytes": 11181,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
-    },
-    {
-      "path": "docs/route-a-ordinary-syscall-return.md",
-      "sha256": "d8b775e88b854b235bca9e9f3a7afbf262f6960793017f5aa84b8ec454aba56d",
-      "bytes": 4668,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
-    },
-    {
-      "path": "docs/evidence/route-a-ordinary-return-replay-20261130.json",
-      "sha256": "75dac1df41a934a7184dea056265eed0ecc56b5d774b860245d8daf74676a563",
-      "bytes": 3542,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
-    },
-    {
-      "path": "docs/evidence/route-a-ordinary-return-pacga-proof-20261130.json",
-      "sha256": "df83f84a974ead983eb6712a6449f31bf4f5cb5e8a8ff9843ddbc7ed54a51218",
-      "bytes": 25355,
-      "component": "route-a-ordinary-return-stage-20261130",
-      "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
+      "path": "upstream/ufs-source-lock.json",
+      "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
+      "bytes": 1929,
+      "component": "ufs-upstream-pin"
     }
   ]
 }
