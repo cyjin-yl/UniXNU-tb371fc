@@ -1,0 +1,104 @@
+# Owned PACGA EL0 return observer
+
+These tools observe the existing, signed 54-case owned PID 1 program on the
+Route A TB371FC QEMU machine. They do not change the guest kernel or program.
+They are a separate version from the earlier frozen observer and sealer; those
+earlier rejected receipts remain rejected.
+
+## Why the final-return observations are needed
+
+The C syscall return helper leaves x18 in its saved frame. The linked XNU
+assembly applies its platform policy afterwards. Ordinary returns use bit 48
+of TPIDR_EL0; a handled PACGA uses a consumed one-shot marker. The verifier
+therefore binds three instruction locations in the exact linked 60-byte gate:
+
+- Before the marker load, it reads the actual saved frame.
+- At the TBZ after MRS TPIDR_EL0, it reads raw x1 and the already cleared x18.
+- At the common return point, it reads the consumed marker and actual x18.
+
+All observations must have the same frame, kernel thread, stopped CPU thread,
+user PC/SP/ESR and invocation indices. The 296 frame bytes must match apart
+from the consumed marker. IRQ and FIQ must be masked at these assembly points.
+Ordinary returns require their entry and helper frames to have no PACGA marker.
+PACGA returns require the exact successful marker, the byte-bound EL0 branch,
+a completed pre/common observation and matching final user GPRs. Unknown
+policy observations fail closed.
+
+The raw stopped PC for PACGA is the SVC's next instruction. The existing probe
+then executes its verified direct B before the final EL0 snapshot. The two
+addresses are checked separately.
+
+## Inputs and invocation
+
+Run inside the existing developer container with its prepared original inputs
+and toolchain. The observer uses the shared fileset adapter's CLI. Add
+`--observer-input-pins pins.json`. That file has schema
+`route-a-pacga-el0-inputs-v2`, the exact `apfs_mountroot_va`, and five roles:
+`kernel`, `native`, `owned_init`, `probe_build`, `probe_spec`.
+Each role contains an absolute `path` and its fixed `sha256`.
+
+The owned program, build report and specification remain the explicitly pinned
+54-case inputs. A different linked return gate is rejected instead of silently
+reusing its address offsets.
+
+For the bounded native replay, use the adapter's existing options:
+
+```text
+python -B scripts/route_a_pacga_el0/observe.py
+  --machine tb371fc --tb371fc-native-devices
+  --tb371fc-memory-profile 896m --clock-mode instruction-4ns
+  --userspace-window --timeout 300
+  --kernel KERNEL --loaded-image LOADED_IMAGE --loader-report LOADER_REPORT
+  --seed-file SEED --ufs-lun0 READ_ONLY_OWNED_ROOT
+  --trust-cache TRUST_CACHE --owner-root-manifest OWNER_MANIFEST
+  --clang CLANG --linker LINKER --objcopy OBJCOPY --qemu QEMU
+  --command-line="-v serial=3 debug=0x14e rd=ufs0 native-ufs-apfs-root=1 launchdsuffix=release offline-apfs-load=1 armcpu-skip-gic=1"
+  --observer-input-pins PINS --output NEW_RUN_DIRECTORY
+```
+
+Before starting, freeze the complete invocation and a preflight JSON containing
+`files` rows (`path`, `bytes`, `sha256`) for every actual input, tool,
+observer, verifier and imported source. Roles used by the verifier include
+`kernel`, `native`, `owned_init`, `probe_build`, `probe_spec`,
+`loaded_image`, `loader_report`, `seed`, `root_image`, `trust_cache`,
+`owner_manifest`, `qemu`, `adapter`, `observer`, `sealer` and `pin_file`.
+The `sealer` row names this version's `verify.py`.
+Include the entire actual `scripts` tree, especially `watch.py`,
+`x18_return.py` and `negative.py`, plus the test source and source manifest.
+Recheck every row immediately before execution. Preserve the preflight hash,
+actual adapter/QEMU argv, raw logs and child-process lifecycle.
+
+The verifier rechecks all frozen rows after execution:
+
+```sh
+python -B scripts/route_a_pacga_el0/verify.py \
+  --preflight preflight.json --preflight-sha256 PREFLIGHT_SHA256 \
+  --run NEW_RUN_DIRECTORY --output NEW_PROOF_JSON
+```
+
+Its success applies to the owned program's return transitions. The general
+adapter's `failed / debugger-snapshot-incomplete` and
+`os_boot_verified=false` remain unchanged, and original Apple userspace and
+physical XNU boot are outside this result.
+
+## Verification of the verifier
+
+```sh
+python -B -m unittest discover -s tests -p test_route_a_x18_return.py -v
+python -B scripts/route_a_pacga_el0/negative.py \
+  --preflight preflight.json --run NEW_RUN_DIRECTORY --output NEW_NEGATIVES_JSON
+```
+
+The negative runner first requires the actual 54 PACGA and 12 ordinary chains
+to pass, then mutates independent in-memory copies of the real trace. It
+re-encodes the raw replies, projections and hashes together. Wrong x18,
+missing flags, non-x18 frame mismatches, frame/SP mixing, repeated phases and
+marker leaks must be rejected. It never rewrites the original trace.
+
+To demonstrate that earlier traces lack the necessary policy evidence, pass
+`--legacy-missing-gate` with their original preflight and run directory. This
+expects rejection and does not qualify that older run.
+
+The proof records the observed ordinary preservation-flag distribution.
+A source-level or fixture test for flag=1 is not a runtime observation of that
+branch when the actual owned process only exercises flag=0.

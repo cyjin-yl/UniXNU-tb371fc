@@ -3545,6 +3545,42 @@
       "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
       "bytes": 3608,
       "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/negative.py",
+      "sha256": "1bceca5e1b9f874a01abe02f656718dff2934e7cdd00a1be5dd397047c5f2799",
+      "bytes": 8053,
+      "component": "route-a-pacga-el0-return-observation-v2"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/observe.py",
+      "sha256": "deff462ebd3ff29b50b5b9f8684538ace9d4a46cd0dc44ba7d99ee6092e1c340",
+      "bytes": 50860,
+      "component": "route-a-pacga-el0-return-observation-v2"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/verify.py",
+      "sha256": "d09c83daee3bc64ae20facb7ce46c089ba2843e5034b72e6a6fe74481f614ce2",
+      "bytes": 25003,
+      "component": "route-a-pacga-el0-return-observation-v2"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/watch.py",
+      "sha256": "ddb3aa8816bc4ad4fd289eeb5ae34fd61186bb88f29b8c1044b743d260375691",
+      "bytes": 6047,
+      "component": "route-a-pacga-el0-return-observation-v2"
+    },
+    {
+      "path": "scripts/route_a_pacga_el0/x18_return.py",
+      "sha256": "bd8437867574f6d7d8d9543ae2614530b43e7de36961a1067f2d1b27ec7b9849",
+      "bytes": 9524,
+      "component": "route-a-pacga-el0-return-observation-v2"
+    },
+    {
+      "path": "tests/test_route_a_x18_return.py",
+      "sha256": "e0bee59b2f4e4392af485f7f459725d51b616e2d117d653eb42df4597065cd6a",
+      "bytes": 8985,
+      "component": "route-a-pacga-el0-return-observation-v2"
     }
   ]
 }

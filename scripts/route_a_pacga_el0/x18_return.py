@@ -1,0 +1,187 @@
+"""Read-only, byte-bound evidence for the Route A final x18 return policy.
+
+The C syscall helper's saved frame precedes the assembly policy. Equality with
+that frame is valid for x18 only on a recorded preservation path.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+import struct
+
+GATE_BYTES = bytes.fromhex(
+    "bf020091e11741b9ff1701b9e26888522208aa723f00026b81000054"
+    "e11341b93f10007280000054120080d241d03bd5410080b6f24f40f9e0030091")
+RETURN_TAG = 0x50414347
+PRESERVE_BIT = 48
+PHASE_OFFSETS = {"pre": 4, "policy": 48, "common": 56}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def bind_gate(image):
+    """Admit one exact linked native gate, with symbols and executable ownership."""
+    from route_a_fileset_image import header, member
+    native = member(image, header(image), "com.apple.kernel")
+    command, = native.commands[2]
+    so, count, strings, size = struct.unpack_from("<4I", image, command[0] + 8)
+    found = {}
+    names = ("exception_return_unint_tpidr_x3",
+             "exception_return_unint_tpidr_x3_restore_x18")
+    for index in range(count):
+        string, kind, section, _, value = struct.unpack_from(
+            "<IBBHQ", image, so + index * 16)
+        if kind & 0xe0 or not section:
+            continue
+        end = image.find(b"\0", strings + string, strings + size)
+        name = image[strings + string:end].decode("ascii")
+        if name in names:
+            found.setdefault(name, []).append(value)
+    require(all(len(found.get(name, [])) == 1 for name in names),
+            "final x18 gate symbols are not unique")
+    base = found[names[0]][0]
+    require(found[names[1]][0] == base + 52, "x18 restore label moved")
+    require(any(section["addr"] <= base and
+                base + len(GATE_BYTES) <= section["addr"] + section["size"]
+                for section in native.code), "x18 gate lacks executable ownership")
+    offset = native.offset(base, len(GATE_BYTES))
+    require(image[offset:offset + len(GATE_BYTES)] == GATE_BYTES,
+            "unsupported final x18 gate machine code")
+    return dict(base=hex(base), code_hex=GATE_BYTES.hex(),
+                sha256=hashlib.sha256(GATE_BYTES).hexdigest(),
+                preserve_bit=PRESERVE_BIT, return_tag=hex(RETURN_TAG),
+                phases={name: hex(base + offset)
+                        for name, offset in PHASE_OFFSETS.items()})
+
+
+def stop_thread(event):
+    match = re.search(r"(?:^T[0-9a-fA-F]{2}|;)thread:([^;]+)(?:;|$)",
+                      event["stop_reply"])
+    require(match is not None, "return observation has no actual stopped thread")
+    return match.group(1)
+
+
+def state(item, memory):
+    raw = memory(item)
+    require(len(raw) == 296 and struct.unpack_from("<II", raw) == (21, 72),
+            "unexpected final-return saved-state ABI")
+    values = {f"x{i}": value for i, value in
+              enumerate(struct.unpack_from("<29Q", raw, 8))}
+    for name, offset in (("fp", 240), ("lr", 248), ("sp", 256),
+                         ("pc", 264), ("far", 280)):
+        values[name] = struct.unpack_from("<Q", raw, offset)[0]
+    cpsr, marker = struct.unpack_from("<II", raw, 272)
+    esr = struct.unpack_from("<Q", raw, 288)[0]
+    require(values == {key: int(value, 16) for key, value in item["saved"].items()},
+            "final-return frame projection differs from raw memory")
+    require(cpsr == int(item["cpsr"], 16) and esr == int(item["esr"], 16),
+            "final-return status projection differs from raw memory")
+    require(cpsr & 31 == 0, "final-return frame is not EL0")
+    return values, cpsr, marker, esr, raw
+
+
+def verify(receipt, *, kind, gate, expected_pc, expected_sp, expected_esr,
+           before_time, after_event, anchor, registers, memory, prepared=None,
+           ordinary_states=()):
+    """Check one matched frame at pre-consumption, policy and common-return PCs.
+
+    Ordinary returns require an actual TPIDR value at the byte-bound TBZ.
+    Handled PACGA requires the exact one-shot tag, EL0 frame and common-path
+    consumption; it must not use an ordinary-policy observation.
+    """
+    require(kind in ("ordinary", "pacga"), "unknown final-return classification")
+    require(isinstance(receipt, dict) and receipt.get("kind") == kind,
+            "missing or mismatched final-return receipt")
+    require(receipt.get("anchor") == anchor, "final-return invocation indices differ")
+    required = ["pre", "policy", "common"] if kind == "ordinary" else ["pre", "common"]
+    snapshots = receipt.get("snapshots")
+    require(isinstance(snapshots, list) and
+            [value.get("phase") for value in snapshots] == required,
+            "missing, repeated or unordered final-return observations; flag unknown")
+    expected_watches = [
+        dict(command=f"Z1,{int(address, 16):x},4", response="OK")
+        for address in gate["phases"].values()]
+    require(receipt.get("armed_watches") == expected_watches,
+            "not all final-return watches were armed")
+    require(receipt.get("unconsumed_watches") == [],
+            "final-return watches were not fully consumed")
+    actual = registers(after_event)
+    require(actual["cpsr"] & 31 == 0 and actual["sp"] == expected_sp,
+            "final observation is not the matched EL0 stack")
+    thread = stop_thread(after_event)
+    prior_time = before_time
+    frames, decoded = [], {}
+    address, kernel_thread = None, None
+    for phase, event in zip(required, snapshots):
+        stamp = event["host_time"]
+        require(type(stamp) in (int, float) and math.isfinite(stamp) and
+                prior_time <= stamp <= after_event["host_time"],
+                "final-return observation leaves its invocation time interval")
+        prior_time = stamp
+        require(stop_thread(event) == thread, "final-return stopped thread changed")
+        regs = registers(event)
+        require(regs["pc"] == int(gate["phases"][phase], 16) and
+                regs["cpsr"] & 31 == 5 and regs["cpsr"] & 0xc0 == 0xc0,
+                "final-return observation is not at the bound EL1 instruction")
+        frame, cpsr, marker, esr, raw = state(event["state"], memory)
+        frame_address = int(event["state"]["address"], 16)
+        if address is None:
+            address, kernel_thread = frame_address, regs["x3"]
+        require(address == frame_address == regs["sp"] == regs["x21"] and
+                regs["x3"] == kernel_thread and kernel_thread != 0,
+                "final-return observations belong to different saved frames or threads")
+        require(frame["pc"] == expected_pc and frame["sp"] == expected_sp and
+                cpsr == actual["cpsr"] and esr == expected_esr,
+                "final-return user PC/SP/status differs")
+        if frames:
+            require(raw[:276] + raw[280:] == frames[0][4][:276] + frames[0][4][280:],
+                    "saved frame changed between final-return observations")
+        frames.append((frame, cpsr, marker, esr, raw))
+        decoded[phase] = regs
+        if phase != "pre":
+            require(marker == 0, "one-shot PACGA marker leaked past consumption")
+    first = snapshots[0]
+    require(int(first["gate_code"]["address"], 16) == int(gate["base"], 16) and
+            memory(first["gate_code"]) == GATE_BYTES,
+            "actual final-return gate differs from the bound native code")
+    saved, _, marker, _, _ = frames[0]
+    if prepared is not None:
+        require(saved == prepared, "final-return frame differs from the C helper completion")
+    if kind == "ordinary":
+        require(marker == 0, "ordinary return inherited a PACGA handled marker")
+        require(len(ordinary_states) == 3, "ordinary entry/helper chain is incomplete")
+        for item in ordinary_states:
+            values, _, entry_marker, esr, _ = state(item, memory)
+            require(int(item["address"], 16) == address and entry_marker == 0 and
+                    esr == 0x56000080,
+                    "ordinary entry/helper frame or reserved marker differs")
+        policy = decoded["policy"]
+        require(policy["x18"] == 0, "ordinary policy point did not clear x18 first")
+        tpidr = policy["x1"]
+        require(type(tpidr) is int and 0 <= tpidr < 1 << 64,
+                "ordinary preservation flag is unknown")
+        preserve = bool(tpidr & (1 << PRESERVE_BIT))
+        expected = saved["x18"] if preserve else 0
+    else:
+        for index in range(31):
+            key = "fp" if index == 29 else "lr" if index == 30 else f"x{index}"
+            require(saved[key] == actual[f"x{index}"],
+                    "PACGA saved GPR differs from the actual EL0 return: " + key)
+        require(marker == RETURN_TAG, "PACGA lacks its successful one-shot marker")
+        require(expected_esr & 0xffff8000 == 0x56008000,
+                "handled marker belongs to another exception class")
+        tpidr, preserve, expected = None, None, saved["x18"]
+    require(decoded["common"]["x18"] == expected,
+            "final assembly x18 does not match the observed return policy")
+    require(actual["x18"] == expected,
+            "actual EL0 x18 does not match the observed return policy")
+    return dict(kind=kind, frame_address=hex(address), stopped_thread=thread,
+                marker_before=hex(marker), marker_after=0,
+                tpidr_el0=None if tpidr is None else hex(tpidr),
+                preservation_flag=preserve, expected_x18=hex(expected),
+                actual_x18=hex(actual["x18"]),
+                phases=required)

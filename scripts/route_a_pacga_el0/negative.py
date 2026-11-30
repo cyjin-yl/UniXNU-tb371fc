@@ -1,0 +1,169 @@
+"""Reject semantic faults derived from actual frozen guest traces.
+
+Copies exist only in memory. Register and memory replies, projections and hashes
+are rewritten together so rejection exercises policy, not a checksum mismatch.
+These derived cases are not additional guest runs or runtime branch coverage.
+"""
+from __future__ import annotations
+import argparse
+import copy
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from route_a_pacga_el0 import verify as verifier
+from route_a_pacga_el0.x18_return import bind_gate, RETURN_TAG, PRESERVE_BIT
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def change_register(event, name, value):
+    values = verifier.registers(event)
+    values[name] = value
+    names = [f"x{i}" for i in range(31)] + ["sp", "pc", "cpsr"]
+    reply = struct.pack("<33QI", *(values[key] for key in names)).hex()
+    event.update(raw_core_reply=reply, register_reply_chars=len(reply),
+                 register_reply_sha256=sha(reply.encode()),
+                 registers={key: hex(value) for key, value in values.items()})
+    assert verifier.registers(event) == values
+
+
+def change_memory(item, offset, value, width, saved_name=None):
+    raw = bytearray(verifier.memory(item))
+    raw[offset:offset + width] = value.to_bytes(width, "little")
+    item["data_hex"] = raw.hex()
+    cursor = 0
+    for part in item["chunks"]:
+        length = part["requested_bytes"]
+        reply = raw[cursor:cursor + length].hex()
+        part.update(response=reply, response_chars=len(reply),
+                    response_sha256=sha(reply.encode()))
+        cursor += length
+    if saved_name is not None:
+        item["saved"][saved_name] = hex(value)
+    assert verifier.memory(item) == bytes(raw)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preflight", type=Path, required=True)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--legacy-missing-gate", action="store_true")
+    args = parser.parse_args()
+    preflight = json.loads(args.preflight.read_text())
+    def load(role):
+        row = preflight["files"][role]
+        data = Path(row["path"]).read_bytes()
+        verifier.require(sha(data) == row["sha256"] and len(data) == row["bytes"],
+                         "negative-test input pin changed: " + role)
+        return data
+    gate = bind_gate(load("kernel"))
+    build = json.loads(load("probe_build"))
+    code = load("owned_init")[0x4000:0x4000 + build["code_bytes"]]
+    path = args.run / "progress.json"
+    original = path.read_bytes()
+    progress = json.loads(original)
+    out = dict(schema="route-a-x18-derived-negatives-v1",
+               raw_progress_sha256=sha(original),
+               preflight_sha256=sha(args.preflight.read_bytes()),
+               test_source_sha256=sha(Path(__file__).read_bytes()),
+               guest_replayed=False, original_receipts_modified=False,
+               synthetic_mutations_are_not_runtime_branch_coverage=True,
+               cases=[])
+    if args.legacy_missing_gate:
+        try:
+            verifier.check_pacga(progress, build, code, gate)
+        except ValueError as error:
+            verifier.require("missing or mismatched final-return receipt" in str(error),
+                             "legacy trace failed for an unexpected reason: " + str(error))
+            out["cases"].append(dict(name="legacy-trace-without-flag-or-marker-observations",
+                                     rejected=True, error=str(error)))
+        else:
+            raise ValueError("legacy trace was accepted without final-return evidence")
+    else:
+        baseline = verifier.check_pacga(progress, build, code, gate)
+        ordinary_indices = [i for i, event in enumerate(progress["events"])
+                            if event["label"] == "_owned_syscall_return"]
+        ordinary = [verifier.syscall_chain(progress["events"], i, gate)
+                    for i in ordinary_indices]
+        verifier.require(baseline["completed_cases"] == 54 and len(ordinary) == 12,
+                         "actual baseline is incomplete")
+        target = next(i for i in ordinary_indices
+                      if progress["events"][i]["syscall_context"]["number"] == 20 and
+                      int(progress["events"][i]["syscall_context"]["after_saved"]["x18"], 16))
+        case = baseline["cases"][0]
+        pacga_post = case["post_event"]
+        out.update(baseline_pacga_cases=54, baseline_ordinary_chains=12)
+        def event(p):
+            return p["events"][target]
+        def snapshot(p, phase, pacga=False):
+            selected = p["events"][pacga_post] if pacga else event(p)
+            return next(row for row in selected["x18_return_gate"]["snapshots"]
+                        if row["phase"] == phase)
+        def ordinary_value(p):
+            value = int(event(p)["syscall_context"]["after_saved"]["x18"], 16)
+            change_register(event(p), "x18", value)
+        def preserve_but_zero(p):
+            row = snapshot(p, "policy")
+            change_register(row, "x1", verifier.registers(row)["x1"] | (1 << PRESERVE_BIT))
+        def pacga_wrong_x18(p):
+            row = p["events"][pacga_post]
+            change_register(row, "x18", verifier.registers(row)["x18"] ^ 1)
+        def pacga_wrong_other_frame_register(p):
+            for phase in ("pre", "common"):
+                item = snapshot(p, phase, True)["state"]
+                value = int(item["saved"]["x19"], 16) ^ 1
+                change_memory(item, 8 + 19 * 8, value, 8, "x19")
+        def missing_flag(p):
+            event(p)["x18_return_gate"]["snapshots"].pop(1)
+        def duplicate_phase(p):
+            rows = event(p)["x18_return_gate"]["snapshots"]
+            rows.insert(1, copy.deepcopy(rows[1]))
+        def wrong_frame_sp(p):
+            row = snapshot(p, "common")
+            change_register(row, "sp", verifier.registers(row)["sp"] + 16)
+        def leaked_marker(p):
+            change_memory(snapshot(p, "common", True)["state"], 276, RETURN_TAG, 4)
+        def ordinary_marker(p):
+            change_memory(snapshot(p, "pre")["state"], 276, RETURN_TAG, 4)
+        def entry_marker(p):
+            index = event(p)["syscall_context"]["inputs"]["entry_event_index"]
+            change_memory(p["events"][index]["actual_saved_state"], 276, RETURN_TAG, 4)
+        cases = [
+            ("flag-zero-nonzero-ordinary-x18", False, ordinary_value),
+            ("flag-one-incorrectly-cleared-x18", False, preserve_but_zero),
+            ("PACGA-wrong-final-x18", True, pacga_wrong_x18),
+            ("PACGA-wrong-non-x18-saved-GPR", True, pacga_wrong_other_frame_register),
+            ("missing-policy-unknown-flag", False, missing_flag),
+            ("duplicate-policy-phase", False, duplicate_phase),
+            ("different-final-frame-SP", False, wrong_frame_sp),
+            ("PACGA-marker-not-consumed", True, leaked_marker),
+            ("ordinary-return-inherited-marker", False, ordinary_marker),
+            ("ordinary-entry-marker-leak", False, entry_marker),
+        ]
+        for name, is_pacga, mutate in cases:
+            changed = copy.deepcopy(progress)
+            mutate(changed)
+            try:
+                if is_pacga:
+                    verifier.check_pacga(changed, build, code, gate)
+                else:
+                    verifier.syscall_chain(changed["events"], target, gate)
+            except ValueError as error:
+                out["cases"].append(dict(name=name, rejected=True, error=str(error)))
+            else:
+                raise ValueError("semantic fault was accepted: " + name)
+    verifier.require(path.read_bytes() == original, "original trace changed")
+    out["negative_test_suite_passed"] = True
+    with args.output.open("x") as stream:
+        stream.write(json.dumps(out, indent=2) + "\n")
+    print(json.dumps(out, indent=2))
+
+
+if __name__ == "__main__":
+    main()
