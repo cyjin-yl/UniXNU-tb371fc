@@ -72,7 +72,7 @@ unchanged. The final tmux process independently exited zero.
 | Frozen validation runner | `dd46e518322b939fc5be6b0362d5ba398382d2a44b5ebd24961b4a69665612be` |
 | Interpreter | `82ca8563043f1d4bbb4bf739d356c703c44f2de14cb8e51b68da6ab803ee79e1` |
 | Private dependency environment receipt | `11ab0b8f09d29c5c9653f60f0e65d7eeef749aaa140297d20d6edbfa62269bd8` |
-| Raw evidence archive | `c8effbd9b841203d3d7795ee153f01478f89258d717e0d77c8b393db276fa8a1` |
+| Original capture archive (outside the current Git tree) | `c8effbd9b841203d3d7795ee153f01478f89258d717e0d77c8b393db276fa8a1` |
 
 ## Preserved failed attempts
 
@@ -104,13 +104,32 @@ Python environments were not modified.
 
 ## Raw records and continuing CI
 
-[raw-qualification.tar.gz](raw-qualification.tar.gz) contains 72 small,
-byte-exact records: all three attempt receipts and their command stdout/stderr,
-the authored assembly and 72-byte text outputs, dependency metadata/logs, and
-the two staging receipts. It contains no dependency wheel, guest image, system
-binary, or original device log. [raw-file-manifest.json](raw-file-manifest.json)
-binds every member's path, size, and hash. The JSON receipts beside this README
-are identical copies of their archive members. The archive is 22,144 bytes.
+The first publication head, `a1ad89a3501548a51f3089175048ec960e0898bd`,
+failed the repository-content check because its compressed evidence archive
+contained binary data. The independent kernel-source and ordinary PACGA
+fixture jobs passed. The original
+[failure log](ci-first-failure.log) and
+[CI run](https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/46357117001)
+remain visible. This delivery-only follow-up removes that archive from the
+current Git tree and expands its UTF-8 text members. It does not change the
+six qualified source/test/documentation paths or rerun/relabel the 145-test
+qualification.
+
+[raw-text/](raw-text/) contains **68** byte-exact UTF-8 records, totaling
+99,011 bytes: the three attempt receipts and their command stdout/stderr,
+authored assembly source, dependency metadata/logs, and staging receipts.
+[public-text-manifest.json](public-text-manifest.json) binds those 68 actual
+public text files. Each JSON receipt beside this README is an identical copy
+of the corresponding raw-text record.
+
+[raw-file-manifest.json](raw-file-manifest.json) is the **original 72-member
+archive manifest**, not a claim that all 72 members were expanded into Git.
+Its four 72-byte assembler text outputs remain in the original archive
+outside the current Git tree. Their SHA256 values remain in both manifests
+and the qualification receipts, and the authored instruction words remain in
+the source fixture. The original 22,144-byte archive is also retained in the
+first publication commit's history; no history was rewritten. No dependency
+wheel, guest image, system binary or original device log is added here.
 
 The existing `source-check.yml` installs `requirements-route-a.txt` and runs
 `scripts/check_route_a.py`, which uses unittest discovery with

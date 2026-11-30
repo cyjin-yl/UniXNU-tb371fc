@@ -1,0 +1,19 @@
+{
+  "python": "/usr/bin/python3",
+  "python_version": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "architecture": "x86_64",
+  "venv_module": true,
+  "ensurepip_module": true,
+  "pip_module": false,
+  "release_json_sha256": "42a297d11957fe6867ae7db4af953c9c7aff06f37ed694ca5c0b5bf1f6af9639",
+  "wheel": {
+    "filename": "capstone-5.0.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/78/7f/ec0687bbe8f6b128f1d41d90ec7cedfd1aaaa4ecb1ae8d334acc7dad8013/capstone-5.0.6-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "size": 1481605,
+    "digests": {
+      "blake2b_256": "787fec0687bbe8f6b128f1d41d90ec7cedfd1aaaa4ecb1ae8d334acc7dad8013",
+      "md5": "7b36dfc7ac73ad0f41ddac8e345703ab",
+      "sha256": "0358855773100bb91ae6681fabce7299df83156945ba943f6211061a592c54a6"
+    }
+  }
+}
