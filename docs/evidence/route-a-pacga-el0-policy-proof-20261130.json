@@ -1,0 +1,2754 @@
+{
+  "code_base": "0x100984000",
+  "code_bytes": 3160,
+  "code_sha256": "e88765eeab60396d80fac1b24cbebd70f8d3f3f68c5c9df399bca91de7facf9c",
+  "completed_cases": 54,
+  "nzcv_input_masks": [
+    0,
+    268435456,
+    536870912,
+    805306368,
+    1073741824,
+    1342177280,
+    1610612736,
+    1879048192,
+    2147483648,
+    2415919104,
+    2684354560,
+    2952790016,
+    3221225472,
+    3489660928,
+    3758096384,
+    4026531840
+  ],
+  "cases": [
+    {
+      "index": 0,
+      "name": "destination-x0",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 76,
+      "post_event": 77,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 1,
+      "name": "destination-x1",
+      "rd": 1,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 78,
+      "post_event": 79,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 2,
+      "name": "destination-x2",
+      "rd": 2,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 80,
+      "post_event": 81,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 3,
+      "name": "destination-x3",
+      "rd": 3,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 82,
+      "post_event": 83,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 4,
+      "name": "destination-x4",
+      "rd": 4,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 84,
+      "post_event": 85,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 5,
+      "name": "destination-x5",
+      "rd": 5,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 86,
+      "post_event": 87,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 6,
+      "name": "destination-x6",
+      "rd": 6,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 88,
+      "post_event": 89,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 7,
+      "name": "destination-x7",
+      "rd": 7,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 90,
+      "post_event": 91,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 8,
+      "name": "destination-x8",
+      "rd": 8,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 92,
+      "post_event": 93,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 9,
+      "name": "destination-x9",
+      "rd": 9,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 94,
+      "post_event": 95,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 10,
+      "name": "destination-x10",
+      "rd": 10,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 96,
+      "post_event": 97,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 11,
+      "name": "destination-x11",
+      "rd": 11,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 98,
+      "post_event": 99,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 12,
+      "name": "destination-x12",
+      "rd": 12,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 100,
+      "post_event": 101,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 13,
+      "name": "destination-x13",
+      "rd": 13,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 102,
+      "post_event": 103,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 14,
+      "name": "destination-x14",
+      "rd": 14,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 104,
+      "post_event": 105,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 15,
+      "name": "destination-x15",
+      "rd": 15,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 106,
+      "post_event": 107,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 16,
+      "name": "destination-x16",
+      "rd": 16,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 108,
+      "post_event": 109,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 17,
+      "name": "destination-x17",
+      "rd": 17,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 110,
+      "post_event": 111,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 18,
+      "name": "destination-x18",
+      "rd": 18,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x784029c800000000",
+          "actual_x18": "0x784029c800000000",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x784029c800000000",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 112,
+      "post_event": 113,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 19,
+      "name": "destination-x19",
+      "rd": 19,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 114,
+      "post_event": 115,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 20,
+      "name": "destination-x20",
+      "rd": 20,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 116,
+      "post_event": 117,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 21,
+      "name": "destination-x21",
+      "rd": 21,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 118,
+      "post_event": 119,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 22,
+      "name": "destination-x22",
+      "rd": 22,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 120,
+      "post_event": 121,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 23,
+      "name": "destination-x23",
+      "rd": 23,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 122,
+      "post_event": 123,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 24,
+      "name": "destination-x24",
+      "rd": 24,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 124,
+      "post_event": 125,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 25,
+      "name": "destination-x25",
+      "rd": 25,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 126,
+      "post_event": 127,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 26,
+      "name": "destination-x26",
+      "rd": 26,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 128,
+      "post_event": 129,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 27,
+      "name": "destination-x27",
+      "rd": 27,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 130,
+      "post_event": 131,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 28,
+      "name": "destination-x28",
+      "rd": 28,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 132,
+      "post_event": 133,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 29,
+      "name": "destination-x29",
+      "rd": 29,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 134,
+      "post_event": 135,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 30,
+      "name": "destination-x30",
+      "rd": 30,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 136,
+      "post_event": 137,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 31,
+      "name": "destination-x31",
+      "rd": 31,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 138,
+      "post_event": 139,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": null,
+      "unchanged_gpr_count": 31,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 32,
+      "name": "source-zero",
+      "rd": 0,
+      "rn": 31,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 140,
+      "post_event": 141,
+      "value": "0x0",
+      "modifier": "0xfedcba987654321",
+      "signature": "0xdc81750700000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 33,
+      "name": "source-zero-equivalent",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 142,
+      "post_event": 143,
+      "value": "0x0",
+      "modifier": "0xfedcba987654321",
+      "signature": "0xdc81750700000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 34,
+      "name": "modifier-sp",
+      "rd": 0,
+      "rn": 1,
+      "rm": 31,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 144,
+      "post_event": 145,
+      "value": "0x123456789abcdef",
+      "modifier": "0x16f47f5e0",
+      "signature": "0xf1a275f00000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 35,
+      "name": "modifier-sp-equivalent",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 146,
+      "post_event": 147,
+      "value": "0x123456789abcdef",
+      "modifier": "0x16f47f5e0",
+      "signature": "0xf1a275f00000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 36,
+      "name": "zero-sp",
+      "rd": 0,
+      "rn": 31,
+      "rm": 31,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 148,
+      "post_event": 149,
+      "value": "0x0",
+      "modifier": "0x16f47f5e0",
+      "signature": "0x9ed961900000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 37,
+      "name": "zero-sp-equivalent",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 150,
+      "post_event": 151,
+      "value": "0x0",
+      "modifier": "0x16f47f5e0",
+      "signature": "0x9ed961900000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 38,
+      "name": "source-modifier-alias",
+      "rd": 0,
+      "rn": 1,
+      "rm": 1,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 152,
+      "post_event": 153,
+      "value": "0x123456789abcdef",
+      "modifier": "0x123456789abcdef",
+      "signature": "0x9c6a96eb00000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 39,
+      "name": "same-operands-equivalent",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 154,
+      "post_event": 155,
+      "value": "0x123456789abcdef",
+      "modifier": "0x123456789abcdef",
+      "signature": "0x9c6a96eb00000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 40,
+      "name": "all-operands-alias",
+      "rd": 1,
+      "rn": 1,
+      "rm": 1,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 156,
+      "post_event": 157,
+      "value": "0x123456789abcdef",
+      "modifier": "0x123456789abcdef",
+      "signature": "0x9c6a96eb00000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 41,
+      "name": "source-x18",
+      "rd": 0,
+      "rn": 18,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x123456789abcdef",
+          "actual_x18": "0x123456789abcdef",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x123456789abcdef",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 158,
+      "post_event": 159,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 42,
+      "name": "modifier-x18",
+      "rd": 0,
+      "rn": 1,
+      "rm": 18,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0xfedcba987654321",
+          "actual_x18": "0xfedcba987654321",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0xfedcba987654321",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 160,
+      "post_event": 161,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 43,
+      "name": "destination-source-x18",
+      "rd": 18,
+      "rn": 18,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x784029c800000000",
+          "actual_x18": "0x784029c800000000",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x784029c800000000",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 162,
+      "post_event": 163,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 44,
+      "name": "destination-modifier-x18",
+      "rd": 18,
+      "rn": 1,
+      "rm": 18,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x784029c800000000",
+          "actual_x18": "0x784029c800000000",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x784029c800000000",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 164,
+      "post_event": 165,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 45,
+      "name": "source-fp",
+      "rd": 0,
+      "rn": 29,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "fiq-saved-el0-state",
+          "frame_address": "0xfffffff50457e7b0",
+          "kernel_thread": "0xfffffff25145bd20",
+          "stopped_thread": "01",
+          "state_sha256": "b3c32618b5d5cd1fe111c20aa3613285d307d35b052d1200bb2ee6ec8f966e98",
+          "esr": "0x56008ba0"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "fiq-saved-el0-state",
+            "frame_address": "0xfffffff50457e7b0",
+            "kernel_thread": "0xfffffff25145bd20",
+            "stopped_thread": "01",
+            "state_sha256": "b3c32618b5d5cd1fe111c20aa3613285d307d35b052d1200bb2ee6ec8f966e98",
+            "esr": "0x56008ba0"
+          }
+        },
+        "fiq_returns": [
+          {
+            "kind": "fiq",
+            "frame_address": "0xfffffff50457e7b0",
+            "stopped_thread": "01",
+            "marker_before": "0x0",
+            "marker_after": 0,
+            "tpidr_el0": "0x0",
+            "preservation_flag": false,
+            "expected_x18": "0x0",
+            "actual_x18": "0x0",
+            "phases": [
+              "pre",
+              "policy",
+              "common"
+            ],
+            "endpoint": {
+              "source": "post-el0-core"
+            },
+            "far_sanitization": {
+              "entry_far": "0x16f47fe60",
+              "return_far": "0x0",
+              "store_pc": "0xfffffff00aee97d8",
+              "transformation": "entry raw bytes with only offsets 280..287 set to zero"
+            }
+          }
+        ],
+        "fiq_return_count": 1,
+        "final_post_x18": "0x0",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 166,
+      "post_event": 167,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 46,
+      "name": "modifier-fp",
+      "rd": 0,
+      "rn": 1,
+      "rm": 29,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 168,
+      "post_event": 169,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 47,
+      "name": "destination-source-fp",
+      "rd": 29,
+      "rn": 29,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 170,
+      "post_event": 171,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 48,
+      "name": "source-lr",
+      "rd": 0,
+      "rn": 30,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 172,
+      "post_event": 173,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 49,
+      "name": "modifier-lr",
+      "rd": 0,
+      "rn": 1,
+      "rm": 30,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 174,
+      "post_event": 175,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 50,
+      "name": "destination-source-lr",
+      "rd": 30,
+      "rn": 30,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 176,
+      "post_event": 177,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 51,
+      "name": "destination-modifier-lr",
+      "rd": 30,
+      "rn": 1,
+      "rm": 30,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 178,
+      "post_event": 179,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 52,
+      "name": "discard-zero-sp",
+      "rd": 31,
+      "rn": 31,
+      "rm": 31,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 180,
+      "post_event": 181,
+      "value": "0x0",
+      "modifier": "0x16f47f5e0",
+      "signature": null,
+      "unchanged_gpr_count": 31,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    },
+    {
+      "index": 53,
+      "name": "after-normal-syscall-and-delay",
+      "rd": 0,
+      "rn": 1,
+      "rm": 2,
+      "x18_return_policy": {
+        "endpoint": {
+          "source": "post-el0-core"
+        },
+        "primary_return": {
+          "kind": "pacga",
+          "frame_address": "0xfffffff50457e7b0",
+          "stopped_thread": "01",
+          "marker_before": "0x50414347",
+          "marker_after": 0,
+          "tpidr_el0": null,
+          "preservation_flag": null,
+          "expected_x18": "0x1100000000000112",
+          "actual_x18": "0x1100000000000112",
+          "phases": [
+            "pre",
+            "common"
+          ],
+          "endpoint": {
+            "source": "post-el0-core"
+          }
+        },
+        "fiq_returns": [],
+        "fiq_return_count": 0,
+        "final_post_x18": "0x1100000000000112",
+        "unknown_async_accepted": false
+      },
+      "pre_event": 192,
+      "post_event": 193,
+      "value": "0x123456789abcdef",
+      "modifier": "0xfedcba987654321",
+      "signature": "0x784029c800000000",
+      "unchanged_gpr_count": 30,
+      "sp_unchanged": true,
+      "nzcv_unchanged": true
+    }
+  ],
+  "pacga_endpoint_counts": {
+    "post-el0-core": 53,
+    "fiq-saved-el0-state": 1
+  },
+  "observed_fiq_return_count": 1,
+  "normal_getpid_and_one_shot_x18_policy": true,
+  "select_input_seconds": 5,
+  "select_return": 0,
+  "same_inputs_after_scheduler_wait": true,
+  "private_key_read": false,
+  "independent_signature_value_oracle": false,
+  "ordinary_raw_state_chains": [
+    {
+      "entry_event": 60,
+      "helper_event": 61,
+      "helper_return_event": 62,
+      "el0_event": 63,
+      "syscall": 5,
+      "result": 0,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 64,
+      "helper_event": 65,
+      "helper_return_event": 66,
+      "el0_event": 67,
+      "syscall": 20,
+      "result": 1,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 68,
+      "helper_event": 69,
+      "helper_return_event": 70,
+      "el0_event": 71,
+      "syscall": 4,
+      "result": 30,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 72,
+      "helper_event": 73,
+      "helper_return_event": 74,
+      "el0_event": 75,
+      "syscall": 4,
+      "result": 17,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 183,
+      "helper_event": 184,
+      "helper_return_event": 185,
+      "el0_event": 186,
+      "syscall": 20,
+      "result": 1,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 188,
+      "helper_event": 189,
+      "helper_return_event": 190,
+      "el0_event": 191,
+      "syscall": 93,
+      "result": 0,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 194,
+      "helper_event": 195,
+      "helper_return_event": 196,
+      "el0_event": 197,
+      "syscall": 4,
+      "result": 36,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 198,
+      "helper_event": 199,
+      "helper_return_event": 200,
+      "el0_event": 201,
+      "syscall": 4,
+      "result": 17,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 202,
+      "helper_event": 203,
+      "helper_return_event": 204,
+      "el0_event": 205,
+      "syscall": 93,
+      "result": 0,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 206,
+      "helper_event": 207,
+      "helper_return_event": 208,
+      "el0_event": 209,
+      "syscall": 20,
+      "result": 1,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 210,
+      "helper_event": 211,
+      "helper_return_event": 212,
+      "el0_event": 213,
+      "syscall": 4,
+      "result": 36,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    },
+    {
+      "entry_event": 214,
+      "helper_event": 215,
+      "helper_return_event": 216,
+      "el0_event": 217,
+      "syscall": 4,
+      "result": 17,
+      "x18_return_policy": {
+        "kind": "ordinary",
+        "frame_address": "0xfffffff50457e7b0",
+        "stopped_thread": "01",
+        "marker_before": "0x0",
+        "marker_after": 0,
+        "tpidr_el0": "0x0",
+        "preservation_flag": false,
+        "expected_x18": "0x0",
+        "actual_x18": "0x0",
+        "phases": [
+          "pre",
+          "policy",
+          "common"
+        ],
+        "endpoint": {
+          "source": "post-el0-core"
+        }
+      }
+    }
+  ],
+  "x18_gate_contract": {
+    "base": "0xfffffff00aee6994",
+    "code_hex": "bf020091e11741b9ff1701b9e26888522208aa723f00026b81000054e11341b93f10007280000054120080d241d03bd5410080b6f24f40f9e0030091",
+    "fiq_far_sanitizer": {
+      "handler_call": {
+        "symbol": "_fleh_fiq",
+        "base": "0xfffffff00aee66ec",
+        "bytes": 60,
+        "sha256": "3c741fc086c116b6a39a05dfa46a9b9454cef03bd244ef12834f1ca345439d0e"
+      },
+      "fiq_call": {
+        "symbol": "_sleh_fiq",
+        "base": "0xfffffff00aee9918",
+        "bytes": 72,
+        "sha256": "c00124dc5fcdb49151e4975ffa84c388300780ff0012b4df93bbfea51edf78bf"
+      },
+      "prologue": {
+        "symbol": "_sleh_interrupt_handler_prologue",
+        "base": "0xfffffff00aee9770",
+        "bytes": 108,
+        "sha256": "deb044dab2503e2536964dc7b8120834e8a275e3cad946b47abcff32783cb07a"
+      },
+      "store_pc": "0xfffffff00aee97d8",
+      "saved_far_offset": 280,
+      "required_after": "0x0"
+    },
+    "fiq_dispatch": {
+      "vector": {
+        "symbol": "el0_fiq_vector_64_long",
+        "base": "0xfffffff00aee643c",
+        "bytes": 88,
+        "sha256": "5ba046fe7fa62fd33e11bedf0bb88bc0558defacaee170c45e6761612b598880"
+      },
+      "dispatcher": {
+        "symbol": "fleh_dispatch64",
+        "base": "0xfffffff00aee64e8",
+        "bytes": 356,
+        "sha256": "6b7ffeedf9cf157dda2fc8e4b6c2ff8451f00ceaa246e193ae35f77fa8d65227"
+      }
+    },
+    "fiq_entry": {
+      "symbol": "_fleh_fiq",
+      "base": "0xfffffff00aee66ec",
+      "pc": "0xfffffff00aee66f0",
+      "code_hex": "96d038d5d71e41f9e10242b921040011e10202b9e10a42b921040011e10a02b9",
+      "sha256": "d3e09e37f1e82c89312b2782801dee0c2e232bc864c8d744c1bd39345cc60816"
+    },
+    "reject_async": {
+      "sync": "0xfffffff00aee6390",
+      "irq": "0xfffffff00aee63e4",
+      "serror": "0xfffffff00aee6494"
+    },
+    "kernel_mode": 4,
+    "entry_sp0": {
+      "base": "0xfffffff00aee6390",
+      "code_hex": "e007bfa980d038d501400491200040f9014138d5018000f9004118d5e007c1a8bf4000d5e08700a9e28f01a9",
+      "sha256": "bb7e5e2e2922d645c41aab3c056ace69a0150db85da31402189cdc5753207117"
+    },
+    "sha256": "33cff677f3270612287e366ee55dd85cb60cf3df5f16451acd09d0ce8f1371e6",
+    "preserve_bit": 48,
+    "return_tag": "0x50414347",
+    "phases": {
+      "pre": "0xfffffff00aee6998",
+      "policy": "0xfffffff00aee69c4",
+      "common": "0xfffffff00aee69cc"
+    }
+  },
+  "ordinary_preserve_flag_counts": {
+    "false": 12,
+    "true": 0
+  },
+  "schema": "route-a-owned-pacga-el0-proof-v4",
+  "passed": true,
+  "preflight_sha256": "be969d2e4ea2965691d7ab2211a00efb27264684ae794e5219ed4624770fed76",
+  "observer_sha256": "03fd01a3a89ab58b5ce657d04a8dd10f687e3949233240735570bcd8e25f6d3b",
+  "progress": {
+    "bytes": 3686338,
+    "sha256": "928823178894a7a0155220e3aaeaa3da47a8c81d12d4d21db70213c66beb517b"
+  },
+  "generic_report": {
+    "bytes": 4067090,
+    "sha256": "41e6bddc752fb248fb08831a6cadc6ca439c9ca8fba3940d6d6881670cdfa595"
+  },
+  "post_battery_heartbeats": 23,
+  "full_original_apple_userspace": false,
+  "physical_hardware": false,
+  "generic_debugger_endpoint_still_failed": true
+}

@@ -5,6 +5,46 @@ Route A TB371FC QEMU machine. They do not change the guest kernel or program.
 They are a separate version from the earlier frozen observer and sealer; those
 earlier rejected receipts remain rejected.
 
+## Sealed owned-program replay on 2026-11-30
+
+The fresh boot006 replay executed source 9f7999a and passed the version-4
+owned-program return proof. Its production kernel, QEMU binary, signed
+54-case program and read-only UFS root were unchanged from the earlier runs.
+
+- [Runtime and lifecycle record](../../docs/evidence/route-a-pacga-el0-policy-runtime-20261130.json)
+- [Complete version-4 proof](../../docs/evidence/route-a-pacga-el0-policy-proof-20261130.json)
+- [Complete derived-negative results](../../docs/evidence/route-a-pacga-el0-policy-negatives-20261130.json)
+
+| Observation | Actual result |
+| --- | --- |
+| PACGA cases | 54 complete |
+| Ordinary syscall chains | 12 complete; all 12 observed preservation flags were zero |
+| PACGA endpoint provenance | 53 actual post core packets; 1 first-FIQ raw saved EL0 state |
+| Interposed EL0 FIQ returns | 1 complete chain, in case 45 (source-fp) |
+| FIQ policy | Actual TPIDR_EL0 was zero; common and final post x18 were zero |
+| FIQ FAR sanitization | Entry FAR 0x16f47fe60 became exactly zero; the other 288 bytes were unchanged |
+| Continued PID 1 execution | 23 post-battery heartbeats |
+| Derived semantic faults | All 16 rejected: 10 ordinary/PACGA faults and 6 from the real FIQ chain |
+
+The guest ran for 294.946865 seconds inside its 300-second budget, exited
+with code 0 and was reaped. The driver observed no guard stop or remaining
+owned processes. The preflight froze 387 inputs, including all 341 actual
+script files; the executed source inventory had 589 source/license entries.
+The two focused suites had 28 passing unittest methods. Preserve-flag-one
+behavior is covered by offline fixtures, not by this guest's runtime paths.
+
+The general adapter still reports failed / debugger-snapshot-incomplete,
+with os_boot_verified=false and adapter exit 1. The specialized owned-return
+sealer reports success. This does not establish original Apple
+launchd/dyld/shared-cache execution or physical XNU boot, and it does not
+supply an independent numeric signature oracle.
+
+The actual run container was unixnu-route-a-triline-ssd-run-008 in CT102,
+with /work/continuation-20261127-triline-unixnu bound from
+/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work. The separate
+qemu-tb371fc-dev container held the development worktree. The runtime record
+includes the complete scope paths and artifact hashes for reproduction.
+
 ## Why the final-return observations are needed
 
 The C syscall return helper leaves x18 in its saved frame. The linked XNU
@@ -110,19 +150,20 @@ branch when the actual owned process only exercises flag=0.
 ## Preserved run identities
 
 [The independent failure record](../../docs/evidence/route-a-x18-observer-failures-20261130.json)
-binds the following two runs to their unchanged raw files and lifecycle.
-Neither has a passing whole-run proof.
+binds the following failed runs to their unchanged raw files and lifecycle.
+None has a passing whole-run proof.
 
 | Run | Executed source | Completed PACGA cases | Whole-run stopping point |
 | --- | --- | ---: | --- |
 | boot003 | 415d4ac | 0 | The observer required EL1h, while all three actual return gates were EL1t/SP0. |
 | boot004 | 24917ad | 38 | Case 38 returned through the PACGA gate, then an EL0 FIQ intervened before the post snapshot; its return policy was not observed. |
+| boot005 | 2580bbd | 26 | The first FIQ entry was captured; the old frame comparison rejected the production prologue sanitizing saved FAR to zero. |
 
 boot003's later three-snapshot matcher regression is an offline check of the
 mode fix. It does not create its missing completed receipt. boot004's case 38
 has a successful primary gate observation, followed by a failed final state
 comparison; that incomplete case is not included in its 38 completed cases.
-Both guests exited with code 0, were reaped and left no owned processes.
+All three guests exited with code 0, were reaped and left no owned processes.
 Their general adapter status and complete sealer results remain failed.
 
 The earlier boot002 full-state predicate rejection remains separately recorded

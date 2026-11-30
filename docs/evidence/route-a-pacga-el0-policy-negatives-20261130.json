@@ -1,0 +1,97 @@
+{
+  "schema": "route-a-x18-derived-negatives-v1",
+  "raw_progress_sha256": "928823178894a7a0155220e3aaeaa3da47a8c81d12d4d21db70213c66beb517b",
+  "preflight_sha256": "be969d2e4ea2965691d7ab2211a00efb27264684ae794e5219ed4624770fed76",
+  "test_source_sha256": "12d9cfc51f07f3caa513e07d24a0f4a8d51ab8774fd1c786604d7f0a8c555d03",
+  "guest_replayed": false,
+  "original_receipts_modified": false,
+  "synthetic_mutations_are_not_runtime_branch_coverage": true,
+  "cases": [
+    {
+      "name": "flag-zero-nonzero-ordinary-x18",
+      "rejected": true,
+      "error": "actual EL0 x18 does not match the observed return policy"
+    },
+    {
+      "name": "flag-one-incorrectly-cleared-x18",
+      "rejected": true,
+      "error": "final assembly x18 does not match the observed return policy"
+    },
+    {
+      "name": "PACGA-wrong-final-x18",
+      "rejected": true,
+      "error": "PACGA saved GPR differs from the actual EL0 return: x18"
+    },
+    {
+      "name": "PACGA-wrong-non-x18-saved-GPR",
+      "rejected": true,
+      "error": "PACGA saved GPR differs from the actual EL0 return: x19"
+    },
+    {
+      "name": "missing-policy-unknown-flag",
+      "rejected": true,
+      "error": "missing, repeated or unordered final-return observations; flag unknown"
+    },
+    {
+      "name": "duplicate-policy-phase",
+      "rejected": true,
+      "error": "missing, repeated or unordered final-return observations; flag unknown"
+    },
+    {
+      "name": "different-final-frame-SP",
+      "rejected": true,
+      "error": "final-return observations belong to different saved frames or threads"
+    },
+    {
+      "name": "PACGA-marker-not-consumed",
+      "rejected": true,
+      "error": "one-shot PACGA marker leaked past consumption"
+    },
+    {
+      "name": "ordinary-return-inherited-marker",
+      "rejected": true,
+      "error": "ordinary return inherited a PACGA handled marker"
+    },
+    {
+      "name": "ordinary-entry-marker-leak",
+      "rejected": true,
+      "error": "ordinary entry/helper frame or reserved marker differs"
+    },
+    {
+      "name": "FIQ-missing-actual-entry",
+      "rejected": true,
+      "error": "FIQ chain is missing its actual saved-state entry"
+    },
+    {
+      "name": "FIQ-wrong-first-saved-x18",
+      "rejected": true,
+      "error": "PACGA saved GPR differs from the actual EL0 return: x18"
+    },
+    {
+      "name": "FIQ-inherited-marker",
+      "rejected": true,
+      "error": "FIQ entry inherited a PACGA marker"
+    },
+    {
+      "name": "FIQ-missing-unknown-exception-guard",
+      "rejected": true,
+      "error": "FIQ and rejecting exception guards were not all armed"
+    },
+    {
+      "name": "FIQ-nonzero-sanitized-FAR",
+      "rejected": true,
+      "error": "FIQ entry differs from the exact FAR-zeroed final-return frame"
+    },
+    {
+      "name": "FIQ-flag-one-incorrectly-cleared-x18",
+      "rejected": true,
+      "error": "final assembly x18 does not match the observed return policy"
+    }
+  ],
+  "baseline_pacga_cases": 54,
+  "baseline_ordinary_chains": 12,
+  "baseline_fiq_returns": 1,
+  "runtime_fiq_branch_observed": true,
+  "derived_fiq_mutations": 6,
+  "negative_test_suite_passed": true
+}

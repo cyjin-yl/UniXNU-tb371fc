@@ -165,6 +165,24 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "docs/evidence/route-a-pacga-el0-policy-negatives-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 3168,
+      "sha256": "40d3a83306a5cec2017da2e7ee10389aac66d2e7c142863ae2703a3b3cbb29d2"
+    },
+    {
+      "path": "docs/evidence/route-a-pacga-el0-policy-proof-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 74818,
+      "sha256": "8164942f073a0e1221c8af31aff71d023202d4ad21ae4ea38116007b71ebd1d4"
+    },
+    {
+      "path": "docs/evidence/route-a-pacga-el0-policy-runtime-20261130.json",
+      "component": "route-a-owned-el0-policy-runtime-v4",
+      "bytes": 8088,
+      "sha256": "9ec66315008c417a1e1de87849f76e487e5b4a167c8746639773be6c2725bc6a"
+    },
+    {
       "path": "docs/evidence/route-a-qemu-platform-20261129.json",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 47748,
@@ -482,8 +500,8 @@
     },
     {
       "path": "docs/evidence/route-a-x18-observer-failures-20261130.json",
-      "sha256": "da32195764cb200b4d2a9a3b65697ff31fa33419e5a74cdf2cafe22f57911207",
-      "bytes": 6058,
+      "sha256": "7539e50e139283439bc47a21eafa229999d9f3b8ca1e1acf7eee36cd8ee1781b",
+      "bytes": 9342,
       "component": "route-a-pacga-el0-preserved-failures-v1"
     },
     {

@@ -168,6 +168,95 @@
         "final_return_policy_provenance": "FIQ timing was recorded, but its TPIDR flag and raw final-return frame were not observed",
         "old_trace_reclassified": false
       }
+    },
+    {
+      "run": "boot005",
+      "scope": "ha1-x18-fiq-20261130",
+      "source_commit": "2580bbd66ad8dca940a11cd5ecc7449f4913326d",
+      "preflight": {
+        "bytes": 118436,
+        "sha256": "e1d045bf462febb5722c8a120c7b12f05458ce3c33cb98f23b240aff9ea6952c"
+      },
+      "whole_proof_passed": false,
+      "prior_receipts_modified": false,
+      "status": "seal-rejected",
+      "observer_status": "partial",
+      "observer_error": "ValueError('FIQ return gate belongs to a different saved context')",
+      "generic_status": "failed",
+      "generic_stop_reason": "debugger-snapshot-incomplete",
+      "os_boot_verified": false,
+      "events": 128,
+      "completed_pacga_cases": 26,
+      "lifecycle": {
+        "qemu_elapsed_seconds": 99.596897,
+        "qemu_exit_code": 0,
+        "qemu_reaped": true,
+        "adapter_elapsed_seconds": 141.7328392729978,
+        "adapter_exit_code": 1,
+        "sealer_exit_code": 1,
+        "guard_stop_reason": null,
+        "remaining_owned_processes": []
+      },
+      "files": {
+        "boot005/progress.json": {
+          "bytes": 2129735,
+          "sha256": "e4282292f8034138e20d7ca0c974bed2b3ee1d99f2a26f979b673f9455a7de4d"
+        },
+        "boot005/report.json": {
+          "bytes": 2377991,
+          "sha256": "c3f2e784ee4e6432f2d2d20babae86c83af134474d02a4cfdd580ed7d73c5eb3"
+        },
+        "boot005/serial.log": {
+          "bytes": 9832,
+          "sha256": "4f39ed7023957ee7aaa482157347b1442f095c4ef5b0eeb28010b6d7f9d6dac3"
+        },
+        "boot005/exceptions.log": {
+          "bytes": 65877,
+          "sha256": "3abf2871b753e80240927e77d1a0a435d3815582b4263026937fe704a6af26b0"
+        },
+        "boot005-job.json": {
+          "bytes": 9420,
+          "sha256": "01c15af4b4633fe586791e993663baff910de45d5b7a8204f84c35c25356a816"
+        },
+        "boot005-seal.stderr": {
+          "bytes": 881,
+          "sha256": "e061c6703a24f7e3caf8352cb713ce37c58109dd11e5f00c6880ae2f98de19bf"
+        }
+      },
+      "diagnosis": {
+        "kind": "observer-FAR-sanitization-assumption",
+        "case_index": 26,
+        "entry_far": "0x16fdb1e60",
+        "first_gate_far": "0x0",
+        "changed_byte_offsets": [
+          280,
+          281,
+          282,
+          283,
+          284
+        ],
+        "source_defined_transformation": "set saved FAR bytes 280..287 to zero only for an EL0 interrupt",
+        "retained_entry_bytes": true,
+        "all_other_288_saved_bytes_equal": true,
+        "missing_phases": [
+          "policy",
+          "common",
+          "post"
+        ],
+        "old_trace_reclassified": false,
+        "actual_native_sleh_source_sha256": "c05fffc6d9ce3a64837d09170120a94cadc0fa6bac73d06e179ad33b05ee894e",
+        "linked_sleh_object_sha256": "58cf717967af03d3f8c1bc79beb5313707827a3c612dd7cf1444ed47fcc51a4b",
+        "bound_clear_instruction": "0xfffffff00aee97d8: STR XZR,[X20,#280]"
+      },
+      "later_offline_FAR_regression": {
+        "file": {
+          "bytes": 998,
+          "sha256": "8570e5867c58ac491b954d76602daf924567a1f8bedeed5f650b7b2c5ffe8308"
+        },
+        "far_regression_passed": true,
+        "runtime_proof_passed": false,
+        "raw_progress_sha256": "e4282292f8034138e20d7ca0c974bed2b3ee1d99f2a26f979b673f9455a7de4d"
+      }
     }
   ]
 }

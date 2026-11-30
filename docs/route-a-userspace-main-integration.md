@@ -40,3 +40,27 @@ The linked locore object's source and patch identity establish the final excepti
 The PACGA-specific check already expects x18 to clear on its ordinary getpid control. Its successful result does not make the contradictory full-frame check pass. The next validation change needs explicit observation of the final-return preservation flag and marker context. No production return policy or sealer was changed in this replay, and neither rejected receipt was relabeled.
 
 The general adapter result also remains `failed / debugger-snapshot-incomplete`, with `os_boot_verified=false`. These bounded owned-user-program observations do not qualify the original Apple launchd/dyld/shared-cache domain or physical XNU boot.
+
+## Final-return policy replay on 2026-11-30
+
+A subsequent fresh replay, boot006 at observer source 9f7999a, passed the
+[version-4 owned-program return proof](evidence/route-a-pacga-el0-policy-proof-20261130.json).
+It used the same production kernel, QEMU and signed program. The verifier
+captured the final marker and TPIDR policy, the actual EL1t/SP0 path, and the
+source-defined FAR sanitization in an interposed EL0 FIQ return.
+
+All 54 PACGA cases and 12 ordinary syscall chains passed. The PACGA result
+endpoints were 53 actual post core packets and one original FIQ-entry saved
+EL0 state, in case 45. That FIQ's independent return chain had a zero
+preservation flag and correctly returned x18 as zero after the PACGA had
+preserved it at its own return. The guest produced 23 subsequent PID 1
+heartbeats; the [16 derived negative cases](evidence/route-a-pacga-el0-policy-negatives-20261130.json)
+were all rejected without modifying the original trace or replaying a guest.
+
+The [runtime record](evidence/route-a-pacga-el0-policy-runtime-20261130.json)
+binds the 387-file preflight, real execution container, inputs, complete proof
+and lifecycle. QEMU exited with code 0 and was reaped, with no owned process
+left behind. The generic debugger endpoint remains failed and
+os_boot_verified remains false. The older rejected runs retain their original
+results in the [preserved failure record](evidence/route-a-x18-observer-failures-20261130.json).
+Original Apple userspace and physical XNU boot remain outside this result.

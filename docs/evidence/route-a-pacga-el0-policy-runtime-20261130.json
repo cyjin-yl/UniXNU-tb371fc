@@ -1,0 +1,244 @@
+{
+  "schema": "route-a-owned-el0-policy-runtime-v1",
+  "date_utc": "2026-11-30",
+  "run": "boot006",
+  "executed_source_commit": "9f7999a2c55d12639fa5689056b385e978a67b4f",
+  "execution_environment": {
+    "proxmox_ct": 102,
+    "run_container": "unixnu-route-a-triline-ssd-run-008",
+    "container_root": "/work/continuation-20261127-triline-unixnu",
+    "host_bind_source": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work",
+    "development_container": "qemu-tb371fc-dev",
+    "development_worktree": "/work/ha1wfxqg-unixnu-20261130/integrated-userspace"
+  },
+  "input_freeze": {
+    "preflight": {
+      "bytes": 120261,
+      "sha256": "be969d2e4ea2965691d7ab2211a00efb27264684ae794e5219ed4624770fed76"
+    },
+    "pinned_files": 387,
+    "actual_script_files": 341
+  },
+  "scope": {
+    "owned_program": true,
+    "physical_hardware": false,
+    "full_original_apple_userspace": false,
+    "production_kernel_changed": false,
+    "qemu_changed": false,
+    "owned_program_changed": false,
+    "previous_failed_receipts_modified": false,
+    "guest_replayed_for_negatives": false
+  },
+  "runtime": {
+    "machine": "tb371fc",
+    "guest_budget_seconds": 300,
+    "memory_mib": 896,
+    "cpus": 8,
+    "clock_mode": "instruction-4ns",
+    "readonly_ufs_root_bytes": 67108864,
+    "qemu_elapsed_seconds": 294.946865,
+    "adapter_elapsed_seconds": 338.9710047179833,
+    "peak_owned_group_pss_bytes": 1280149504
+  },
+  "outcome": {
+    "proof_schema": "route-a-owned-pacga-el0-proof-v4",
+    "owned_return_proof_passed": true,
+    "completed_pacga_cases": 54,
+    "ordinary_return_chains": 12,
+    "ordinary_preserve_flag_counts": {
+      "false": 12,
+      "true": 0
+    },
+    "pacga_endpoint_counts": {
+      "post-el0-core": 53,
+      "fiq-saved-el0-state": 1
+    },
+    "observed_fiq_return_count": 1,
+    "post_battery_pid1_heartbeats": 23,
+    "fiq_cases": [
+      {
+        "index": 45,
+        "name": "source-fp",
+        "pre_event": 166,
+        "post_event": 167,
+        "endpoint": {
+          "source": "fiq-saved-el0-state",
+          "frame_address": "0xfffffff50457e7b0",
+          "kernel_thread": "0xfffffff25145bd20",
+          "stopped_thread": "01",
+          "state_sha256": "b3c32618b5d5cd1fe111c20aa3613285d307d35b052d1200bb2ee6ec8f966e98",
+          "esr": "0x56008ba0"
+        },
+        "returns": [
+          {
+            "kind": "fiq",
+            "frame_address": "0xfffffff50457e7b0",
+            "stopped_thread": "01",
+            "marker_before": "0x0",
+            "marker_after": 0,
+            "tpidr_el0": "0x0",
+            "preservation_flag": false,
+            "expected_x18": "0x0",
+            "actual_x18": "0x0",
+            "phases": [
+              "pre",
+              "policy",
+              "common"
+            ],
+            "endpoint": {
+              "source": "post-el0-core"
+            },
+            "far_sanitization": {
+              "entry_far": "0x16f47fe60",
+              "return_far": "0x0",
+              "store_pc": "0xfffffff00aee97d8",
+              "transformation": "entry raw bytes with only offsets 280..287 set to zero"
+            }
+          }
+        ]
+      }
+    ],
+    "generic_adapter_status": "failed",
+    "generic_stop_reason": "debugger-snapshot-incomplete",
+    "os_boot_verified": false,
+    "full_original_apple_userspace": false,
+    "private_key_read": false,
+    "independent_signature_value_oracle": false
+  },
+  "validation": {
+    "unit_test_methods": 28,
+    "unit_tests_passed": true,
+    "frozen_source_license_files": 589,
+    "source_integrity_passed": true,
+    "derived_negative_cases": 16,
+    "derived_negatives_all_rejected": true,
+    "runtime_fiq_branch_observed": true,
+    "derived_fiq_mutations": 6,
+    "preserve_flag_true_is_fixture_coverage_only": true
+  },
+  "lifecycle": {
+    "job_status": "sealed",
+    "sealer_exit_code": 0,
+    "adapter_exit_code": 1,
+    "qemu_exit_code": 0,
+    "qemu_reaped": true,
+    "guard_stop_reason": null,
+    "remaining_owned_processes": []
+  },
+  "inputs": {
+    "kernel": {
+      "bytes": 95043584,
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "native": {
+      "bytes": 22923064,
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "loaded_image": {
+      "bytes": 95043584,
+      "sha256": "31a5ca4d15e05f242e71908bb43fd01713458373f4e8f6dd48805d0cfeed02e0"
+    },
+    "qemu": {
+      "bytes": 69383936,
+      "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+    },
+    "owned_init": {
+      "bytes": 33161,
+      "sha256": "3c502b9af364479025ccbe8fbc9ef8cc0000d6016c61e67dd3aef2a6c1633909"
+    },
+    "root_image": {
+      "bytes": 67108864,
+      "sha256": "ccbee315477c674f6fe29820b1087490f3197712d5e76c6f26dc4a2bb9e41eb5"
+    },
+    "trust_cache": {
+      "bytes": 85214,
+      "sha256": "5771ac86a53b27016f69236e0de6b56a501d3a48ee4c9d389e2701da03b30db1"
+    },
+    "owner_manifest": {
+      "bytes": 524832,
+      "sha256": "b5e703c95a8792c960c77a338083dfb47caeac40fe7242905ca3cd4fc238d2db"
+    },
+    "adapter": {
+      "bytes": 21149,
+      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b"
+    },
+    "observer": {
+      "bytes": 51780,
+      "sha256": "03fd01a3a89ab58b5ce657d04a8dd10f687e3949233240735570bcd8e25f6d3b"
+    },
+    "sealer": {
+      "bytes": 25665,
+      "sha256": "80d16f0f780d1a6525aaecc79c4734e601db517003782212e3bb67668e98a6ef"
+    },
+    "negative_tests": {
+      "bytes": 15536,
+      "sha256": "12d9cfc51f07f3caa513e07d24a0f4a8d51ab8774fd1c786604d7f0a8c555d03"
+    },
+    "fiq_far_source": {
+      "bytes": 110302,
+      "sha256": "c05fffc6d9ce3a64837d09170120a94cadc0fa6bac73d06e179ad33b05ee894e"
+    },
+    "fiq_far_object": {
+      "bytes": 195008,
+      "sha256": "58cf717967af03d3f8c1bc79beb5313707827a3c612dd7cf1444ed47fcc51a4b"
+    }
+  },
+  "files": {
+    "boot006-preflight.json": {
+      "bytes": 120261,
+      "sha256": "be969d2e4ea2965691d7ab2211a00efb27264684ae794e5219ed4624770fed76"
+    },
+    "boot006-invocation.json": {
+      "bytes": 1863,
+      "sha256": "88315fab5edc0ef01d532687e22ef380b481b7801e10b8bcfc7a9e3f4d68862b"
+    },
+    "boot006-job.json": {
+      "bytes": 21797,
+      "sha256": "280fa7bf44cf7b8aca512bb9c7547127f28b36d10116f336f39ab80ea355d0fd"
+    },
+    "boot006/report.json": {
+      "bytes": 4067090,
+      "sha256": "41e6bddc752fb248fb08831a6cadc6ca439c9ca8fba3940d6d6881670cdfa595"
+    },
+    "boot006/progress.json": {
+      "bytes": 3686338,
+      "sha256": "928823178894a7a0155220e3aaeaa3da47a8c81d12d4d21db70213c66beb517b"
+    },
+    "boot006/serial.log": {
+      "bytes": 11152,
+      "sha256": "bda4bc6520bd826d1960dfb49277253d3157af2c9dd1d5e17c7841af69e53e04"
+    },
+    "boot006/exceptions.log": {
+      "bytes": 1917861,
+      "sha256": "d3352ea7f51e54bb6b27a61493acb459ad3414dbeee8794f89d55c21d5db2de3"
+    },
+    "boot006-pacga-proof.json": {
+      "bytes": 74818,
+      "sha256": "8164942f073a0e1221c8af31aff71d023202d4ad21ae4ea38116007b71ebd1d4"
+    },
+    "boot006-derived-negatives.json": {
+      "bytes": 3168,
+      "sha256": "40d3a83306a5cec2017da2e7ee10389aac66d2e7c142863ae2703a3b3cbb29d2"
+    },
+    "unit-tests.log": {
+      "bytes": 3763,
+      "sha256": "ca17e53ed95f0c71d49850a45df3877088445e91525dcdf16733c5e77efc6aa8"
+    },
+    "source-integrity.log": {
+      "bytes": 177,
+      "sha256": "41dcc7bb9e93958ab929bbc78d2c9a34d1590d9421ea4dcc6f9c40a4fd7674d1"
+    },
+    "far-regression.json": {
+      "bytes": 998,
+      "sha256": "8570e5867c58ac491b954d76602daf924567a1f8bedeed5f650b7b2c5ffe8308"
+    }
+  },
+  "published_artifacts": {
+    "proof": "route-a-pacga-el0-policy-proof-20261130.json",
+    "negatives": "route-a-pacga-el0-policy-negatives-20261130.json",
+    "earlier_failures": "route-a-x18-observer-failures-20261130.json"
+  },
+  "scope_directory_name": "ha1-x18-far-20261130",
+  "container_scope": "/work/continuation-20261127-triline-unixnu/ha1-x18-far-20261130",
+  "host_scope": "/tank/hot/unixnu-triline/unixnu-triline-20261127-008/work/ha1-x18-far-20261130"
+}
