@@ -103,6 +103,40 @@ and GNU as. The checks cover operand extensions, flags, SP/ZR roles, access
 widths, object boundaries, unknown aliases and reserved forms. They do not
 execute original Apple instructions or discharge a runtime premise.
 
+The scalar bit-operation paths also decode instruction words rather than
+disassembler aliases. Logical immediates use A64 `DecodeBitMasks`, including
+repeated elements and the reserved all-ones element. Shifted register logical
+operations apply LSL/LSR/ASR/ROR before optional operand inversion; ANDS/BICS/TST
+replace NZCV and clear C/V. Logical immediate destinations may be SP/WSP only
+when the instruction does not set flags; register forms always interpret 31 as
+ZR. Existing MOV-immediate support uses the allocated MOVZ/MOVN/MOVK words, so
+reserved halfword positions cannot enter through a textual MOV alias.
+
+SBFM/UBFM/BFM cover extraction, insertion, sign/zero extension and immediate
+shift aliases. BFM preserves the destination bits outside the selected field.
+EXTR concatenates Rn above Rm before shifting, including the zero-shift case
+that reads only Rm's value. The four variable shifts reduce their register count
+modulo 32 or 64. W results always zero-extend; these families preserve NZCV unless
+they explicitly set it. The encoded N/sf, immediate ranges and reserved opcode
+bits are checked before applying any effect.
+
+Unknown values overwrite their destinations with unknown facts; unknown logical
+flag results discard prior NZCV. A symbolic pointer survives only a proven
+whole-register identity, not a numerical mask, changed bitfield or nonzero
+shift. Unsupported or unallocated encodings still stop the path. The shared
+ProtectedStack interpreter uses these same semantics without gaining any new
+caller, object-lifetime or capability assumptions.
+
+The definitions are documented in Arm's
+[logical and variable-shift encoding tables](https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register),
+[bitfield definition](https://support.arm.com/documentation/ddi0602/2025-03/Base-Instructions/BFM--Bitfield-move-?lang=en)
+and [variable-shift definition](https://support.arm.com/documentation/ddi0602/2022-03/Base-Instructions/LSLV--Logical-Shift-Left-Variable-?lang=en).
+`tests/test_route_a_nontpro_bitops.py` exercises independent ordinary A64
+programs and synthetic state, with instruction encodings checked by LLVM MC and
+GNU as. Its checks include aliases, width truncation, flags, unknown inputs,
+reserved forms and branches to synthetic hazards. They do not read original
+Apple instruction fragments or establish runtime non-TPRO coverage.
+
 `conditional_local_exclusion` means the 16 hazards in these function frames
 are excluded under the listed premises. It leaves all-entry coverage, nested
 callee closure, post-call object invariants, cache handoff and runtime execution
