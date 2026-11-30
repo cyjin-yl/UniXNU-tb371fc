@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
   "base_source_inventory_sha256": "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8",
   "scope": "Explicit repairs applied after the unchanged 71-patch preparation and public header staging.",
@@ -14,6 +14,46 @@
           "path": "osfmk/kern/debug.c",
           "before_sha256": "fd749f59d773dac9cb95f8183ff9dece13f2ae2888f5da6f2efd9197acc9e5b0",
           "after_sha256": "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be"
+        }
+      ]
+    },
+    {
+      "id": "native-gicv3-timer",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-native-gicv3-timer.patch",
+      "patch_sha256": "488604fa5a7983f54cc8c2e6da6495115459a957f3176da38214ecda9529bb43",
+      "reason": "Opt in to the native BCM2837 GICv3 Group 0 architectural timer. The runtime profile must retain ArmCpu CPU publication while skipping its legacy GIC setup.",
+      "files": [
+        {
+          "path": "pexpert/pexpert/arm64/BCM2837.h",
+          "before_sha256": "72f19d77aeae88bbf67c75091f0041388fc41192ee5181d49d238889929c8d51",
+          "after_sha256": "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/VMAPPLE.h",
+          "before_sha256": "e95763a8288b6b9879a7fe3ab541ee31f4d1f08e0b9b345ca2ee3c167153d5ee",
+          "after_sha256": "80b945fda2968b2083e2b50ece1a53f5d5c52f9160af0e512bb56508290f9307"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/Makefile",
+          "before_sha256": "7c51f2c34fd0711b58184ad0fdbc5064d38d169b32ce1261c39e98965b3f9919",
+          "after_sha256": "09eb98f63c7272a64050878be0131f4f2e05981f874f3f58fc45e7994b7877f9"
+        },
+        {
+          "path": "pexpert/pexpert/arm64/gic_v3.h",
+          "before_sha256": null,
+          "after_sha256": "ff9d8eb95546c713aefe65cf0676984d887ff8524294461c82cfaad13fdaad0d",
+          "mode": 420
+        },
+        {
+          "path": "pexpert/arm/pe_identify_machine.c",
+          "before_sha256": "f7a7bbd1d9102b538abf548715f7bd5f86c1ac90ef6473fb4f09c2659cd8a74d",
+          "after_sha256": "f1847dba3f64ee24e624a3c90c241937668360b61483fdcf8e4c0bcc266b778a"
+        },
+        {
+          "path": "osfmk/arm64/sleh.c",
+          "before_sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1",
+          "after_sha256": "0b51a694114807b421d916cb737c50627df13fd092bc7d368928f7b0054eda91"
         }
       ]
     }

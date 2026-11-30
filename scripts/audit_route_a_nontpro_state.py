@@ -51,7 +51,6 @@ PREMISES = {
     'pauth_control': 'PAuth prologue/return instructions preserve the modeled local call/return structure; correspondence to lowered output is a separate proof.',
 }
 _MASK64 = (1 << 64) - 1
-_MEM = re.compile(r'^\[(x\d+|sp)(?:, #(-?(?:0x[0-9a-f]+|[0-9]+)))?\](!)?(?:, #(-?(?:0x[0-9a-f]+|[0-9]+)))?$')
 _GPR = re.compile(r'(?:[xw](?:[0-9]|[12][0-9]|30)|[xw]zr|sp)')
 
 
@@ -101,7 +100,8 @@ class State:
     def get(self, register):
         if register in ('xzr', 'wzr'):
             return 0
-        key = 'x' + register[1:] if register.startswith('w') else register
+        key = ('sp' if register == 'wsp' else
+               'x' + register[1:] if register.startswith('w') else register)
         value = self.registers.get(key)
         if register.startswith('w'):
             return value & 0xffffffff if isinstance(value, int) else None
@@ -112,7 +112,7 @@ class State:
             return
         if register.startswith('w'):
             value = value & 0xffffffff if isinstance(value, int) else None
-            register = 'x' + register[1:]
+            register = 'sp' if register == 'wsp' else 'x' + register[1:]
         elif isinstance(value, int):
             value &= (1 << (128 if register.startswith('q') else 64)) - 1
         self.registers[register] = value
@@ -253,6 +253,339 @@ def compare(left, right, width, add=False):
             'c': full > mask if add else left >= right, 'v': bool(overflow)}
 
 
+def signed(value, width):
+    """Interpret the low width bits as a signed integer, without guessing bits."""
+    if not isinstance(value, int):
+        return None
+    value &= (1 << width) - 1
+    return value - (1 << width) if value & (1 << (width - 1)) else value
+
+
+def gpr(index, width=64, *, sp=False):
+    if index == 31 and sp:
+        return 'sp' if width == 64 else 'wsp'
+    return ('x' if width == 64 else 'w') + ('zr' if index == 31 else str(index))
+
+
+def extended(value, option, width, shift=0):
+    """ExtendReg's integer bits; symbolic pointers survive only identity forms."""
+    bits = min((8, 16, 32, 64)[option & 3], width)
+    if isinstance(value, Pointer):
+        return value if bits == width == 64 and shift == 0 else None
+    if not isinstance(value, int):
+        return None
+    value = signed(value, bits) if option & 4 else value & ((1 << bits) - 1)
+    return (value << shift) & ((1 << width) - 1)
+
+
+def add_subtract(state, word):
+    """Allocated ADD/SUB immediate, shifted and extended register families.
+
+    This includes CMP/CMN/NEG and SP move aliases. Operand roles come from the
+    encoding, so register 31 is SP only where that form allows it. Reserved
+    shifts/options are not accepted through a disassembler alias.
+    """
+    immediate = word & 0x1f800000 == 0x11000000
+    shifted = word & 0x1f200000 == 0x0b000000
+    extend = word & 0x1fe00000 == 0x0b200000
+    if not (immediate or shifted or extend):
+        return False
+    width = 64 if word & (1 << 31) else 32
+    subtract, set_flags = bool(word & (1 << 30)), bool(word & (1 << 29))
+    left = state.get(gpr((word >> 5) & 31, width, sp=not shifted))
+    if immediate:
+        right = ((word >> 10) & 0xfff) << (12 if word & (1 << 22) else 0)
+    else:
+        right = state.get(gpr((word >> 16) & 31, width))
+        if extend:
+            shift = (word >> 10) & 7
+            if shift > 4:
+                return False
+            right = extended(right, (word >> 13) & 7, width, shift)
+        else:
+            shift, kind = (word >> 10) & 63, (word >> 22) & 3
+            if kind == 3 or shift >= width:
+                return False
+            if isinstance(right, int):
+                right &= (1 << width) - 1
+                right = ((right << shift) if kind == 0 else
+                         (right >> shift) if kind == 1 else
+                         (signed(right, width) >> shift)) & ((1 << width) - 1)
+            elif shift or kind:
+                right = None
+    if set_flags:
+        state.flags = compare(left, right, width, add=not subtract)
+    # Register offsets are bit-vectors. Use their signed representative for a
+    # relative symbolic object, while retaining Pointer.add's no-wrap bound.
+    delta = signed(right, width) if isinstance(left, Pointer) and isinstance(right, int) else right
+    state.put(gpr(word & 31, width, sp=not shifted and not set_flags),
+              plus(left, delta, subtract, width))
+    return True
+
+
+def rotate_right(value, amount, width):
+    mask = (1 << width) - 1
+    value &= mask
+    amount %= width
+    return ((value >> amount) | (value << (width - amount))) & mask
+
+
+def decode_bit_masks(n, imms, immr, width, *, immediate):
+    """A64 DecodeBitMasks, including its unallocated immediate encodings.
+
+    The logical-immediate form permits repeated 2..64-bit elements. Bitfield
+    callers additionally require N == sf and in-range R/S for their full-width
+    element. All-ones elements are reserved only for logical immediates.
+    """
+    if width not in (32, 64) or n not in (0, 1) or not (0 <= imms < 64 and 0 <= immr < 64):
+        return None
+    length = ((n << 6) | (~imms & 63)).bit_length() - 1
+    if length < 1 or 1 << length > width:
+        return None
+    levels = (1 << length) - 1
+    s, r = imms & levels, immr & levels
+    if immediate and s == levels:
+        return None
+    element = 1 << length
+    write = rotate_right((1 << (s + 1)) - 1, r, element)
+    top = (1 << (((s - r) & levels) + 1)) - 1
+    return (sum(write << offset for offset in range(0, width, element)),
+            sum(top << offset for offset in range(0, width, element)))
+
+
+def shifted_scalar(value, kind, amount, width):
+    """ShiftReg on known bits; only a whole X-register identity keeps a pointer."""
+    if isinstance(value, Pointer):
+        return value if width == 64 and amount == 0 else None
+    if not isinstance(value, int):
+        return None
+    mask = (1 << width) - 1
+    value &= mask
+    if kind == 0:
+        return (value << amount) & mask
+    if kind == 1:
+        return value >> amount
+    if kind == 2:
+        return (signed(value, width) >> amount) & mask
+    return rotate_right(value, amount, width)
+
+
+def logical_data(state, word):
+    """AND/ORR/EOR/ANDS and inverted register forms, from the encoded word."""
+    immediate = word & 0x1f800000 == 0x12000000
+    register = word & 0x1f000000 == 0x0a000000
+    if not (immediate or register):
+        return False
+    width, opcode = (64 if word & (1 << 31) else 32), (word >> 29) & 3
+    if immediate:
+        masks = decode_bit_masks((word >> 22) & 1, (word >> 10) & 63,
+                                 (word >> 16) & 63, width, immediate=True)
+        if masks is None:
+            return False
+        right = masks[0]
+    else:
+        amount, kind = (word >> 10) & 63, (word >> 22) & 3
+        if amount >= width:
+            return False
+        right = shifted_scalar(state.get(gpr((word >> 16) & 31, width)),
+                               kind, amount, width)
+        if word & (1 << 21):
+            right = (~right & ((1 << width) - 1)) if isinstance(right, int) else None
+    left = state.get(gpr((word >> 5) & 31, width))
+    result = None
+    if isinstance(left, int) and isinstance(right, int):
+        result = ((left & right) if opcode in (0, 3) else
+                  (left | right) if opcode == 1 else (left ^ right))
+        result &= (1 << width) - 1
+    elif opcode == 1 and not immediate:
+        # The ordinary MOV/ORR identity may copy a symbolic X-register pointer.
+        # Other bit operations must not invent the unknown numerical bits of it.
+        if left == 0 and isinstance(right, Pointer):
+            result = right
+        elif right == 0 and isinstance(left, Pointer):
+            result = left
+    if opcode == 3:
+        state.flags = ({'n': bool(result & (1 << (width - 1))), 'z': result == 0,
+                        'c': False, 'v': False} if isinstance(result, int) else None)
+    # Logical immediate permits SP as the destination except when setting NZCV;
+    # every source and every shifted-register destination use ZR for index 31.
+    state.put(gpr(word & 31, width, sp=immediate and opcode != 3), result)
+    return True
+
+
+def bitfield_data(state, word):
+    """SBFM/BFM/UBFM and EXTR, including their shift/extend/insert aliases."""
+    bitfield = word & 0x1f800000 == 0x13000000
+    extract = word & 0x7fa00000 == 0x13800000
+    if not (bitfield or extract):
+        return False
+    width = 64 if word & (1 << 31) else 32
+    if ((word >> 22) & 1) != int(width == 64):
+        return False
+    s, r = (word >> 10) & 63, (word >> 16) & 63
+    if s >= width:
+        return False
+    destination = gpr(word & 31, width)
+    source = state.get(gpr((word >> 5) & 31, width))
+    result = None
+    if extract:
+        low = state.get(gpr((word >> 16) & 31, width))
+        if s == 0:
+            result = low
+        elif isinstance(source, int) and isinstance(low, int):
+            mask = (1 << width) - 1
+            result = (((source & mask) << width) | (low & mask)) >> s
+    else:
+        opcode = (word >> 29) & 3
+        if opcode == 3 or r >= width:
+            return False
+        masks = decode_bit_masks((word >> 22) & 1, s, r, width, immediate=False)
+        if masks is None:
+            return False
+        write, top = masks
+        old = state.get(destination)
+        if r == 0 and s == width - 1:
+            result = source
+        elif isinstance(source, int):
+            bottom = rotate_right(source, r, width) & write
+            if opcode == 0:
+                extension = ((1 << width) - 1) if source & (1 << s) else 0
+                result = (extension & ~top) | (bottom & top)
+            elif opcode == 2:
+                result = bottom & top
+            elif isinstance(old, int):
+                result = (old & ~top) | (((old & ~write) | bottom) & top)
+    state.put(destination, result)
+    return True
+
+
+def variable_shift(state, word):
+    """The four allocated scalar variable shifts; the count is modulo width."""
+    if word & 0x7fe0f000 != 0x1ac02000:
+        return False
+    width = 64 if word & (1 << 31) else 32
+    amount = state.get(gpr((word >> 16) & 31, width))
+    source = state.get(gpr((word >> 5) & 31, width))
+    result = (shifted_scalar(source, (word >> 10) & 3, amount % width, width)
+              if isinstance(amount, int) else None)
+    state.put(gpr(word & 31, width), result)
+    return True
+
+
+def move_wide(state, word):
+    """Keep existing MOV-immediate support independent of disassembler aliases."""
+    if word & 0x1f800000 != 0x12800000:
+        return False
+    width, opcode, halfword = (64 if word & (1 << 31) else 32), (word >> 29) & 3, (word >> 21) & 3
+    if opcode == 1 or halfword * 16 >= width:
+        return False
+    destination = gpr(word & 31, width)
+    shift = halfword * 16
+    value = ((word >> 5) & 0xffff) << shift
+    if opcode == 0:
+        value = ~value
+    elif opcode == 3:
+        old = state.get(destination)
+        value = ((old & ~(0xffff << shift)) | value) if isinstance(old, int) else None
+    state.put(destination, value)
+    return True
+
+
+@dataclass(frozen=True)
+class MemoryAccess:
+    registers: tuple
+    address: object
+    width: int
+    load: bool
+    sign_extend: bool = False
+    writeback: tuple | None = None
+
+
+def memory_access(state, insn):
+    """Decode ordinary GPR transfers and the existing whole-Q transfers.
+
+    Return one effective byte interval before effects. Unprivileged, atomic,
+    exclusive, authenticated, prefetch and other SIMD forms stay unsupported.
+    In particular a signed X-register load still reads only 1/2/4 bytes.
+    """
+    word = insn.word
+    rn, rt = (word >> 5) & 31, word & 31
+    base = gpr(rn, sp=True)
+    original = state.get(base)
+    pre = post = sign_extend = False
+    vector = bool(word & (1 << 26))
+    registers = None
+    if word & 0x3f000000 == 0x18000000:  # GPR literal, not SIMD/PRFM.
+        opc = word >> 30
+        if opc == 3:
+            return None
+        width = 8 if opc == 1 else 4
+        register = gpr(rt, 32 if opc == 0 else 64)
+        address = plus(insn.pc, signed((word >> 5) & 0x7ffff, 19) * 4)
+        return MemoryAccess((register,), address, width, True, opc == 2)
+    if word & 0x3a000000 == 0x28000000:  # Pair, including non-temporal hints.
+        opc, mode = word >> 30, (word >> 23) & 3
+        load = bool(word & (1 << 22))
+        if vector:
+            if opc != 2:
+                return None
+            width = 16
+            registers = ('q' + str(rt), 'q' + str((word >> 10) & 31))
+        else:
+            if opc == 3 or (opc == 1 and (not load or mode == 0)):
+                return None
+            width = 8 if opc == 2 else 4
+            sign_extend = opc == 1
+            regwidth = 64 if opc else 32
+            registers = (gpr(rt, regwidth), gpr((word >> 10) & 31, regwidth))
+        offset = signed((word >> 15) & 127, 7) * width
+        pre, post = mode == 3, mode == 1
+    elif word & 0x3a000000 == 0x38000000:
+        size, opc = word >> 30, (word >> 22) & 3
+        if vector:
+            if size != 0 or opc not in (2, 3):
+                return None
+            width, load, register = 16, bool(opc & 1), 'q' + str(rt)
+        else:
+            if (opc == 2 and size == 3) or (opc == 3 and size >= 2):
+                return None
+            width, load = 1 << size, opc != 0
+            sign_extend = opc >= 2
+            register = gpr(rt, 64 if size == 3 or opc == 2 else 32)
+        registers = (register,)
+        if word & (1 << 24):  # Unsigned scaled immediate.
+            offset = ((word >> 10) & 0xfff) * width
+        elif word & (1 << 21):
+            # Register offset is the sole supported bit-21 form. Keep the
+            # adjacent atomics/authenticated encodings and SIMD forms closed.
+            if vector or (word >> 10) & 3 != 2:
+                return None
+            option = (word >> 13) & 7
+            if not option & 2:
+                return None
+            index = state.get(gpr((word >> 16) & 31))
+            offset = extended(index, option, 64, size if word & (1 << 12) else 0)
+            offset = signed(offset, 64)
+        else:
+            mode = (word >> 10) & 3
+            if mode == 2:  # LDTR/STTR use a different access privilege.
+                return None
+            offset = signed((word >> 12) & 0x1ff, 9)
+            pre, post = mode == 3, mode == 1
+    else:
+        return None
+    # GPR writeback overlaps (including Wn/Xn) and duplicate pair load targets
+    # are constrained-unpredictable. Qn never aliases an Xn base.
+    if ((pre or post) and not vector and rn != 31 and
+            any(register[1:] == str(rn) for register in registers)):
+        return None
+    if load and len(registers) == 2 and registers[0] == registers[1]:
+        return None
+    address = original if post else plus(original, offset)
+    writeback = (base, plus(original, offset)) if pre or post else None
+    return MemoryAccess(registers, address, width, load, sign_extend, writeback)
+
+
 def condition(flags, code):
     # A64 ConditionHolds treats both 1110 (AL) and 1111 (NV) as always.
     if code in ('al', 'nv'):
@@ -378,53 +711,29 @@ class Analyzer:
                                      'protected_stack': state.fact(self.bootstrap.add(0x30), 8),
                                      'security_transition': state.fact(self.bootstrap.add(0x22), 1)})
 
+    def memory_allowed(self, state, insn, access):
+        """Subclasses constrain the decoded interval before any memory effect."""
+        return True
+
     def memory(self, state, insn):
-        split = insn.operands.find('[')
-        if split < 0:
+        access = memory_access(state, insn)
+        if access is None or not self.memory_allowed(state, insn, access):
             return False
-        match = _MEM.fullmatch(insn.operands[split:])
-        if match is None:
-            return False
-        registers = [item.strip() for item in insn.operands[:split].rstrip(', ').split(',')]
-        if not all(re.fullmatch(r'(?:[xw](?:[0-9]|[12][0-9]|30)|[xw]zr|q(?:[0-9]|[12][0-9]|3[01]))', item)
-                   for item in registers):
-            return False
-        base, displacement, pre, post = match.groups()
-        mnemonic = insn.mnemonic
-        pair = mnemonic in ('stp', 'ldp')
-        require(len(registers) == (2 if pair else 1), 'unsupported memory operand count')
-        # These encodings are constrained-unpredictable. In particular a Wn
-        # transfer also aliases an Xn writeback base. Do not invent a concrete
-        # load/store ordering (or let LDP's second destination win).
-        if ((pre or post) and base != 'sp' and
-                any(register.startswith(('x', 'w')) and register[1:] == base[1:]
-                    for register in registers)):
-            return False
-        if mnemonic == 'ldp' and registers[0] == registers[1]:
-            return False
-        offset = int(displacement, 0) if displacement else 0
-        original = state.get(base)
-        address = plus(original, offset)
-        if pre:
-            state.put(base, address)
-        width = (16 if registers[0].startswith('q') else
-                 8 if registers[0].startswith(('x', 'd')) else 4)
-        if mnemonic.endswith('b'):
-            width = 1
-        elif mnemonic.endswith('h'):
-            width = 2
-        for index, register in enumerate(registers):
-            at = plus(address, index * width)
-            if mnemonic.startswith('ld'):
-                state.put(register, state.load(at, width))
+        for index, register in enumerate(access.registers):
+            at = plus(access.address, index * access.width)
+            if access.load:
+                value = state.load(at, access.width)
+                if access.sign_extend:
+                    value = signed(value, access.width * 8)
+                state.put(register, value)
             else:
-                invalidation = state.store(at, width, state.get(register), insn.pc)
+                invalidation = state.store(at, access.width, state.get(register), insn.pc)
                 if invalidation:
                     self.event(invalidation, insn.pc)
                     if invalidation == 'invalid_store_interval':
                         return False
-        if post:
-            state.put(base, plus(original, int(post, 0)))
+        if access.writeback:
+            state.put(*access.writeback)
         return True
 
     def run(self, entry, state):
@@ -463,44 +772,19 @@ class Analyzer:
                         else:
                             self.returned += 1
                             next_pc = None
-                elif mnemonic in ('stp', 'ldp', 'str', 'ldr', 'stur', 'ldur',
-                                  'strb', 'ldrb', 'sturb', 'ldurb', 'strh', 'ldrh'):
+                elif insn.word & 0x0a000000 == 0x08000000:  # Loads/stores major class.
                     handled = self.memory(current, insn)
                 elif (mnemonic in ('adr', 'adrp') and len(args) == 2 and
                       re.fullmatch(r'x(?:[0-9]|[12][0-9]|30)', args[0]) and args[1].startswith('#')):
                     current.put(args[0], number(args[1]))
+                elif add_subtract(current, insn.word):
+                    pass
+                elif (logical_data(current, insn.word) or bitfield_data(current, insn.word) or
+                      variable_shift(current, insn.word) or move_wide(current, insn.word)):
+                    pass
                 elif (mnemonic == 'movi' and len(args) == 2 and re.fullmatch(r'v(?:[0-9]|[12][0-9]|3[01])\.2d', args[0]) and
                       args[1].startswith('#') and number(args[1]) == 0):
                     current.put('q' + args[0][1:].split('.')[0], 0)
-                elif (mnemonic == 'mov' and len(args) == 2 and scalar(args[0]) and
-                      (args[1].startswith('#') or scalar(args[1]))):
-                    value = number(args[1]) if args[1].startswith('#') else current.get(args[1])
-                    current.put(args[0], value)
-                elif (mnemonic == 'movk' and len(args) in (2, 3) and scalar(args[0]) and args[0] != 'sp' and
-                      args[1].startswith('#') and (len(args) == 2 or re.fullmatch(r'lsl #[0-9]+', args[2]))):
-                    old = current.get(args[0])
-                    shift = number(args[2].removeprefix('lsl ')) if len(args) == 3 else 0
-                    require(shift in ((0, 16) if args[0].startswith('w') else (0, 16, 32, 48)) and
-                            0 <= number(args[1]) <= 0xffff, 'unsupported MOVK immediate/shift')
-                    current.put(args[0], ((old & ~(0xffff << shift)) | (number(args[1]) << shift))
-                                if isinstance(old, int) else None)
-                elif (mnemonic in ('add', 'sub', 'adds', 'subs') and len(args) == 3 and
-                      scalar(args[0]) and scalar(args[1]) and (args[2].startswith('#') or scalar(args[2]))):
-                    left = current.get(args[1])
-                    right = number(args[2]) if args[2].startswith('#') else current.get(args[2])
-                    width = 32 if args[0].startswith('w') else 64
-                    if mnemonic.endswith('s'):
-                        current.flags = compare(left, right, width, add=mnemonic.startswith('add'))
-                    current.put(args[0], plus(left, right, mnemonic.startswith('sub'), width))
-                elif (mnemonic == 'and' and len(args) == 3 and scalar(args[0]) and scalar(args[1]) and
-                      args[2].startswith('#')):
-                    value = current.get(args[1])
-                    current.put(args[0], value & number(args[2]) if isinstance(value, int) else None)
-                elif (mnemonic in ('cmp', 'cmn') and len(args) == 2 and scalar(args[0]) and
-                      (args[1].startswith('#') or scalar(args[1]))):
-                    right = number(args[1]) if args[1].startswith('#') else current.get(args[1])
-                    current.flags = compare(current.get(args[0]), right, 32 if args[0].startswith('w') else 64,
-                                            add=mnemonic == 'cmn')
                 elif conditional_data(current, insn.word):
                     pass
                 elif mnemonic == 'b':

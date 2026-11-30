@@ -1577,8 +1577,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 67540,
-      "sha256": "d394ea14ade8abecf46c4198a0a4c77054a84d016dd9d538b004bc5f6c3aaebf"
+      "bytes": 69772,
+      "sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -1853,8 +1853,8 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 74806,
-      "sha256": "48220ecc8c997f514e5fa53f43fdbc01985e9240be3cd0f6d6d934a0c9ccb958"
+      "bytes": 77777,
+      "sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e"
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",
@@ -1865,8 +1865,14 @@
     {
       "path": "docs/ROUTE_A_QEMU_USERSPACE.md",
       "component": "route-a-qemu-owned-userspace-20261129",
-      "bytes": 12355,
-      "sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e"
+      "bytes": 15154,
+      "sha256": "b51a2e3159c64cef64eca1447dd38b9befcd4e8439306166929334917cafcb4a",
+      "local_revision": {
+        "derived_from_commit": "6c10a26ebf09581c0da2bd37b5807ed7266f0b90",
+        "previous_bytes": 12355,
+        "previous_sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e",
+        "reason": "Document the public TB371FC fileset invocation and host-only verification scope."
+      }
     },
     {
       "path": "docs/evidence/route-a-qemu-userspace-20261129.json",
@@ -2830,8 +2836,8 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "233091fad2383bfedc4bc1fcb513d4029f3d5165ca1dbdec38432d08b3a4ce59",
-      "bytes": 19920
+      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+      "bytes": 21149
     },
     {
       "path": "scripts/route_a_apfs_writer/LICENSE.upstream",
@@ -2920,14 +2926,14 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "a0f37e5905aa2871923e9ed2e051ff31c1aba191b68a17975a65538bea8cd079",
-      "bytes": 4216
+      "sha256": "8680eb0667d175827d4500ec052120377e97581a6b72d7c87c78c90c670a5d57",
+      "bytes": 6069
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "5a5537d3ebb48695ffeeda0caa84d73698b2473dd52b34bd0dad1dab29e8fb50",
-      "bytes": 4418
+      "sha256": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
+      "bytes": 5040
     },
     {
       "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
@@ -3046,7 +3052,7 @@
     {
       "path": "tests/test_route_a_owner_root_manifest.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "f5a6bb49d2cb50bf111cf51fa69757daea44a1b85bc3c0ea8367192c05a39cf2",
+      "sha256": "404b63ff648a1b2f0dd5645ced4c3fe5534aea9bb014ef13b6e54f43a8d08730",
       "bytes": 14267
     },
     {
@@ -3058,7 +3064,7 @@
     {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "8bb27ad0a897ecdd61642a3cbf5b6a404f6634343e372555127b4080e14d37e3",
+      "sha256": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c",
       "bytes": 10987
     },
     {
@@ -3521,6 +3527,24 @@
       "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
       "sha256": "5f2fbf9aac5c138d60d5f35568021d0c2bd87d5cfd9d30a47368f381e133fb06",
       "bytes": 1886
+    },
+    {
+      "path": "scripts/route_a_android_probe/probe.c",
+      "sha256": "809b45233e33c0032eb9dd0983cc4af5b9ceb479cff2e38bc18a899237313ca4",
+      "bytes": 8041,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/entry.S",
+      "sha256": "4fe50ccbec7a93089ee18faef4333085e62693481252e35b4a82ba2dabd33497",
+      "bytes": 1174,
+      "component": "route-a-android-el0-public-fixture"
+    },
+    {
+      "path": "scripts/route_a_android_probe/build.py",
+      "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
+      "bytes": 3608,
+      "component": "route-a-android-el0-public-fixture"
     }
   ]
 }

@@ -44,6 +44,14 @@ BUILD_ENVIRONMENT = {
     "UNIXNU_XNU_DARWIN": "25.5.0", "UNIXNU_XNU_TARGET": "ios",
     "UNIXNU_IOS_VERSION": "27.0", "XNU_BOOT_PROGRESS": "0",
 }
+# XNU_EXTRA_CFLAGS replaces, rather than appends to, this fixed builder default.
+# Keep the warnings from UniXNU 8542980d's build-xnu-4k-baseline.sh when selecting
+# the native GIC feature; no flags are accepted from the caller's environment.
+UPSTREAM_EXTRA_CFLAGS = (
+    "-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers "
+    "-Wno-suggest-override -Wno-unnecessary-virtual-specifier "
+    "-Wno-suggest-destructor-override -Wno-ms-bitfield-padding"
+)
 
 
 class BuildError(RuntimeError):
@@ -193,30 +201,45 @@ def seed_header_cache(repository: Path, commit: str, directory: str, target: Pat
     return records
 
 
-def source_environment(work: Path) -> dict:
+def native_gicv3_option(value: bool) -> bool:
+    if type(value) is not bool:
+        raise BuildError("native_gicv3 must be an explicit boolean")
+    return value
+
+
+def source_environment(work: Path, *, native_gicv3: bool = False) -> dict:
     env = {**BUILD_ENVIRONMENT, "UNIXNU_DRIVERKIT_TAG": "xnu-12377.121.6",
            "UNIXNU_TRUSTCACHE_TAG": "xnu-8796.101.5",
            "UNIXNU_PATCH_LIST": str(work / ".route-a/selected-patches.txt")}
     for name, (tag, commit) in PUBLIC_REFERENCES.items():
         env[f"UNIXNU_{name.upper()}_TAG"] = tag
         env[f"UNIXNU_{name.upper()}_COMMIT"] = commit
+    if native_gicv3_option(native_gicv3):
+        env["XNU_EXTRA_CFLAGS"] = UPSTREAM_EXTRA_CFLAGS + " -DXNU_NATIVE_GICV3=1"
     return env
 
 
-def build_fix_plan(source_root: Path):
+def build_fix_plan(source_root: Path, *, native_gicv3: bool = False):
     """Bind narrowly scoped build repairs to the unchanged prepared baseline."""
+    native_gicv3_option(native_gicv3)
     raw = (source_root / "upstream/route-a-build-fixes.json").read_bytes()
     spec = json.loads(raw)
-    if (spec.get("schema_version") != 1 or spec.get("xnu_commit") != XNU_COMMIT or
+    version = spec.get("schema_version")
+    if (type(version) is not int or version not in (1, 2) or spec.get("xnu_commit") != XNU_COMMIT or
             spec.get("base_source_inventory_sha256") != SOURCE_INVENTORY_SHA256 or
             not isinstance(spec.get("fixes"), list) or not spec["fixes"]):
         raise BuildError("build-fix manifest does not match the prepared baseline")
-    records, payloads, identifiers = [], [], set()
+    records, payloads, identifiers, features = [], [], set(), set()
     for index, fix in enumerate(spec["fixes"], 1):
         name = fix["id"]
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name in identifiers:
             raise BuildError("build-fix identifiers must be unique simple names")
         identifiers.add(name)
+        feature = fix.get("feature")
+        if feature is not None:
+            if version != 2 or feature != "native-gicv3" or feature in features:
+                raise BuildError("unrecognized or duplicate build-fix feature")
+            features.add(feature)
         patch = safe_child(source_root, fix["patch"])
         if patch.is_symlink() or not patch.is_file():
             raise BuildError("build fix must be a regular patch file")
@@ -232,18 +255,31 @@ def build_fix_plan(source_root: Path):
             if path in paths or item["before_sha256"] == item["after_sha256"]:
                 raise BuildError("build-fix file declarations must be unique actual changes")
             paths.add(path)
-            if any(not re.fullmatch(r"[0-9a-f]{64}", item[key])
-                   for key in ("before_sha256", "after_sha256")):
+            before, after = item["before_sha256"], item["after_sha256"]
+            if not isinstance(after, str) or not re.fullmatch(r"[0-9a-f]{64}", after):
                 raise BuildError("invalid build-fix file digest")
+            if before is None:
+                if version != 2 or type(item.get("mode")) is not int or item["mode"] != 0o644:
+                    raise BuildError("new build-fix files require schema 2 and explicit mode 0644")
+                if set(item) != {"path", "before_sha256", "after_sha256", "mode"}:
+                    raise BuildError("unrecognized new build-fix file declaration")
+            elif not isinstance(before, str) or not re.fullmatch(r"[0-9a-f]{64}", before):
+                raise BuildError("invalid build-fix file digest")
+            elif "mode" in item:
+                raise BuildError("existing build-fix files must preserve their input mode")
+        if feature == "native-gicv3" and not native_gicv3:
+            continue
         records.append({"id": name, "source_patch": fix["patch"],
                         "stored_patch": f"build-fixes/{index:03d}-{name}.patch",
                         "patch_sha256": fix["patch_sha256"], "files": files})
         payloads.append(data)
+    if native_gicv3 and "native-gicv3" not in features:
+        raise BuildError("native GICv3 was selected without its declared source fix")
     return raw, records, payloads
 
 
-def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT) -> dict:
-    raw, records, payloads = build_fix_plan(source_root)
+def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT, *, native_gicv3: bool = False) -> dict:
+    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3)
     (metadata / "build-fixes").mkdir(exist_ok=False)
     (metadata / "build-fixes/manifest.json").write_bytes(raw)
     for record, data in zip(records, payloads):
@@ -251,7 +287,11 @@ def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT) -> d
         paths = {item["path"] for item in record["files"]}
         for item in record["files"]:
             entry = before.get(item["path"])
-            if not entry or entry["kind"] != "file" or entry["sha256"] != item["before_sha256"]:
+            target = safe_child(tree, item["path"])
+            if item["before_sha256"] is None:
+                if entry is not None or os.path.lexists(target):
+                    raise BuildError(f"new build-fix input already exists: {item['path']}")
+            elif not entry or entry["kind"] != "file" or entry["sha256"] != item["before_sha256"]:
                 raise BuildError(f"build-fix input changed: {item['path']}")
         patch = safe_child(metadata, record["stored_patch"])
         patch.write_bytes(data)
@@ -267,14 +307,17 @@ def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT) -> d
             raise BuildError("build fix changed an unexpected source inventory entry")
         for item in record["files"]:
             entry = after.get(item["path"])
+            mode = item["mode"] if item["before_sha256"] is None else before[item["path"]]["mode"]
             if (not entry or entry["kind"] != "file" or entry["sha256"] != item["after_sha256"] or
-                    entry["mode"] != before[item["path"]]["mode"]):
+                    entry["mode"] != mode or
+                    (item["before_sha256"] is None and (tree / item["path"]).stat().st_mode & 0o7777 != mode)):
                 raise BuildError(f"build-fix output does not match its declaration: {item['path']}")
     return {"manifest_sha256": digest(raw), "applied": records}
 
 
-def verify_build_fixes(tree: Path, metadata: Path, receipt: dict, source_root: Path = ROOT):
-    raw, records, payloads = build_fix_plan(source_root)
+def verify_build_fixes(tree: Path, metadata: Path, receipt: dict, source_root: Path = ROOT, *,
+                       native_gicv3: bool = False):
+    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3)
     if receipt != {"manifest_sha256": digest(raw), "applied": records}:
         raise BuildError("staged build-fix receipt differs from the current fixed plan")
     if (metadata / "build-fixes/manifest.json").read_bytes() != raw:
@@ -283,14 +326,18 @@ def verify_build_fixes(tree: Path, metadata: Path, receipt: dict, source_root: P
         if safe_child(metadata, record["stored_patch"]).read_bytes() != data:
             raise BuildError("saved build-fix patch changed")
     # Later fixes may intentionally update a file again; check its final digest.
-    final = {item["path"]: item["after_sha256"] for record in records for item in record["files"]}
-    for name, expected in final.items():
+    final = {item["path"]: item for record in records for item in record["files"]}
+    created_modes = {item["path"]: item["mode"] for record in records for item in record["files"]
+                     if item["before_sha256"] is None}
+    for name, item in final.items():
         path = safe_child(tree, name)
-        if path.is_symlink() or toolchain.sha256_file(path) != expected:
+        if (path.is_symlink() or not path.is_file() or toolchain.sha256_file(path) != item["after_sha256"] or
+                (name in created_modes and path.stat().st_mode & 0o7777 != created_modes[name])):
             raise BuildError(f"staged build-fix source changed: {name}")
 
 
 def stage_inputs(args):
+    native_gicv3 = native_gicv3_option(getattr(args, "native_gicv3", False))
     prepared = args.prepared_kernel.resolve()
     preparation = verify_prepared(prepared)
     work = toolchain.require_external_work(args.work_dir)
@@ -304,7 +351,7 @@ def stage_inputs(args):
               "preparation_scope": PREPARATION_SCOPE, "full_upstream_profile_applied": False,
               "sources": [], "restored_headers": [], "kernel_compiled": False,
               "kernel_linked": False, "os_boot_verified": False,
-              "driver_sha256": toolchain.sha256_file(Path(__file__))}
+              "driver_sha256": toolchain.sha256_file(Path(__file__)), "native_gicv3": native_gicv3}
     try:
         # work already contains only our state directory; initialize and fetch
         # explicitly, which also works with bare, shallow, FETCH_HEAD-only input.
@@ -355,10 +402,10 @@ def stage_inputs(args):
         toolchain.save_json(metadata / "pre-build-fix-source-inventory.json", inventory(xnu))
         report["pre_build_fix_source_inventory_sha256"] = toolchain.sha256_file(
             metadata / "pre-build-fix-source-inventory.json")
-        report["build_fixes"] = apply_build_fixes(xnu, metadata)
+        report["build_fixes"] = apply_build_fixes(xnu, metadata, native_gicv3=native_gicv3)
         toolchain.save_json(metadata / "staged-source-inventory.json", inventory(xnu))
         report["staged_source_inventory_sha256"] = toolchain.sha256_file(metadata / "staged-source-inventory.json")
-        report["source_environment"] = source_environment(work)
+        report["source_environment"] = source_environment(work, native_gicv3=native_gicv3)
         report.update(status="inputs_staged", crypto_provider_selected=False,
                       complete_board_archive_closure=False)
         toolchain.save_json(metadata / "stage-report.json", report)
@@ -370,7 +417,7 @@ def stage_inputs(args):
         raise
 
 
-def build_environment(work: Path, prefix: Path, jobs: int) -> dict:
+def build_environment(work: Path, prefix: Path, jobs: int, *, native_gicv3: bool = False) -> dict:
     # A caller's other board configuration must not enable providers or supply
     # foreign archives in this explicit source-only first pass.
     reserved = {"CC", "CXX", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "MAKEFLAGS", "MFLAGS",
@@ -378,7 +425,7 @@ def build_environment(work: Path, prefix: Path, jobs: int) -> dict:
     env = {key: value for key, value in os.environ.items()
            if key not in reserved and not key.startswith(("XNU_", "UNIXNU_", "CROSS_"))}
     env.update(toolchain.toolchain_environment(prefix, work / ".cache/fakeroot"))
-    env.update(source_environment(work))
+    env.update(source_environment(work, native_gicv3=native_gicv3))
     env.update(XNU_BOOTSTRAP="1", XNU_BUILD_TARGET="build", JOBS=str(jobs))
     env["PATH"] = os.pathsep.join((str(prefix / "CommandLineTools/usr/bin"),
                                   str(prefix / "bin"), env.get("PATH", "/usr/bin:/bin")))
@@ -397,6 +444,7 @@ def kernel_header(path: Path) -> dict:
 
 def verify_staged_sources(work: Path, report: dict):
     metadata = work / ".route-a"
+    native_gicv3 = native_gicv3_option(report.get("native_gicv3", False))
     for name, key in (
             ("source-inventory.json", "prepared_source_inventory_sha256"),
             ("pre-build-fix-source-inventory.json", "pre_build_fix_source_inventory_sha256"),
@@ -408,7 +456,11 @@ def verify_staged_sources(work: Path, report: dict):
             raise BuildError("staged original inventory differs from the 71-patch baseline")
     if inventory(work / ".cache/xnu-work") != read_json(metadata / "staged-source-inventory.json"):
         raise BuildError("staged XNU sources changed before the build")
-    verify_build_fixes(work / ".cache/xnu-work", metadata, report.get("build_fixes"))
+    verify_build_fixes(work / ".cache/xnu-work", metadata, report.get("build_fixes"),
+                       native_gicv3=native_gicv3)
+    if report.get("source_environment") != source_environment(work, native_gicv3=native_gicv3):
+        raise BuildError("staged source environment differs from its selected build fixes")
+    return native_gicv3
 
 
 def build_diagnostics(log: Path, limit: int = 20) -> dict:
@@ -465,7 +517,7 @@ def run_build(args):
         # Recheck within the workspace lock; do not run two first passes.
         if (metadata / "build-report.json").exists():
             raise BuildError("this first-pass attempt has already started")
-        verify_staged_sources(work, report)
+        native_gicv3 = verify_staged_sources(work, report)
         identity, clang_state = read_json(toolwork / "identity.json"), read_json(toolwork / "state.json")
         host_state = read_json(toolwork / "host-tools-state.json")
         prefix = Path(identity["prefix"])
@@ -478,7 +530,7 @@ def run_build(args):
         for entry in host_state["outputs"]:
             if toolchain.sha256_file(Path(entry["path"])) != entry["sha256"]:
                 raise BuildError(f"host tool changed after verification: {entry['path']}")
-        env = build_environment(work, prefix, args.jobs)
+        env = build_environment(work, prefix, args.jobs, native_gicv3=native_gicv3)
         public_env = {key: value for key, value in env.items() if
                       key.startswith(("XNU_", "UNIXNU_", "CROSS_")) or
                       key in ("PATH", "JOBS", "CLT_PREFIX", "XCTOOLCHAIN_PREFIX", "ZERO_AR_DATE", "LC_ALL", "CCC_OVERRIDE_OPTIONS", "DARWIN_TRIPLE")}
@@ -486,7 +538,7 @@ def run_build(args):
                   "unixnu_commit": UNIXNU_COMMIT, "xnu_commit": XNU_COMMIT, "environment": public_env,
                   "driver_sha256": toolchain.sha256_file(Path(__file__)), "compiler": clang_state["verification"]["compiler"],
                   "toolchain_driver_sha256": toolchain.sha256_file(Path(toolchain.__file__)),
-                  "build_fixes": report["build_fixes"],
+                  "build_fixes": report["build_fixes"], "native_gicv3": native_gicv3,
                   "whole_profile_applied": False, "complete_board_archive_closure": False,
                   "kernel_compiled": False, "kernel_linked": False, "os_boot_verified": False}
         toolchain.save_json(metadata / "build-report.json", result)
@@ -551,6 +603,8 @@ def main(argv=None):
     stage.add_argument("--unixnu-repository", type=Path, required=True)
     stage.add_argument("--prepared-kernel", type=Path, required=True)
     stage.add_argument("--work-dir", type=Path, required=True)
+    stage.add_argument("--native-gicv3", action="store_true",
+                       help="stage the native BCM2837 GICv3/architectural-timer source fix and compiler flag")
     stage.add_argument("--llvm-repository", type=Path,
                        help="reuse this retained LLVM working repository's Git objects instead of downloading them")
     run = commands.add_parser("run")

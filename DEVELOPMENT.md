@@ -108,6 +108,8 @@ CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch �
 
 安装组件后可执行 `scripts/check_route_a_host_tools.py`，用自写样本核验归档／链接、MIGCOM 输出和 LZFSE 往返。它不改动工具 prefix，每次输出目录必须新建；命令见工具链文档。组件检查与定制 Clang、SDK、完整 XNU 的验证分别记录。
 
+[Android 实机 EL0 验证](docs/route-a-android-el0.md)可在原厂系统中运行公开 QARMA / saved-state 矩阵与 Linux x18 系统调用对照；它不需要 root，也不替代 XNU 实机启动或异常返回验收。
+
 ## 6. 文件导航
 
 | 路径 | 工作范围 |

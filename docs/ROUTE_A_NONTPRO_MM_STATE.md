@@ -45,8 +45,9 @@ ordinary-return continuations are explored conservatively to cover the local
 function frames. The output lists the unresolved callee sites and arguments;
 it does not claim that callees cannot invoke another entry or mutate the MM.
 Unknown alias writes and pointer escape discard all affected knowledge. Only
-explicitly supported operand forms are interpreted; shifted comparisons and
-unmodeled SIMD aliases are rejected rather than silently preserving facts.
+explicitly supported operand forms are interpreted; unmodeled SIMD, atomic,
+exclusive and authenticated-memory operations remain unresolved rather than
+silently preserving facts.
 
 The integer conditional-select families (including CSET/CINC/CINV/CNEG aliases)
 and CCMP/CCMN are decoded from their allocated A64 instruction words. The
@@ -64,6 +65,77 @@ and [CCMP immediate definition](https://support.arm.com/documentation/100069/060
 `tests/test_route_a_nontpro_conditionals.py` exercises independently assembled
 ordinary A64 programs and synthetic memory only; it does not read or execute
 Apple firmware, original dyld bytes, or an XNU candidate.
+
+The ordinary address-generation paths decode ADD/SUB immediate, shifted-register
+and extended-register words, including CMP/CMN/NEG and SP-move aliases. The model
+applies the shift or signed/unsigned extension before arithmetic and NZCV
+calculation. Register 31 is SP or ZR according to the encoded form; WSP accesses
+the low 32 bits of SP and writes zero-extend back to SP. Symbolic object pointers
+survive only known address arithmetic, and an overflowing object interval stays
+unknown. Reserved shift amounts and encoding fields do not fall through to an
+unshifted operation.
+
+GPR loads/stores support unsigned-scaled and signed-unscaled immediates,
+pre/post-index writeback, register offsets and PC-relative loads. Register
+offsets use the encoded UXTW/SXTW/LSL/SXTX and transfer-size scaling. Signed
+byte/halfword loads extend to the selected W or X destination; signed word loads
+and LDPSW extend to X. LDPSW reads two four-byte words, even though its two
+destinations are X registers. Ordinary pairs, non-temporal pair hints and the
+existing whole-Q transfers share the same access description. Other SIMD
+transfers, unprivileged accesses and prefetch operations remain unsupported.
+
+The memory interpreter computes one effective interval before applying effects.
+ProtectedStack's live-object check consumes that same interval, including
+register-indexed and literal accesses; it does not infer access size from the
+destination register or independently parse disassembly text. Both words of a
+pair must fit in the named object. An unknown or out-of-bounds load remains
+unresolved even when its destination is ZR. Unknown stores retain the existing
+alias-invalidation diagnostic, and base/transfer writeback overlap or duplicate
+pair-load destinations still stop analysis.
+
+These address and transfer semantics follow Arm's
+[ADD/SUB encoding tables](https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register),
+[load/store addressing definitions](https://support.arm.com/documentation/ddi0487/mb/-Part-C-The-AArch64-Instruction-Set/-C1-3-Address-generation/-C1-3-3-Load-store-addressing-modes)
+and [signed-load definitions](https://support.arm.com/documentation/100076/0100/A64-Instruction-Set-Reference/A64-Data-Transfer-Instructions/LDURSB?lang=en).
+`tests/test_route_a_nontpro_addressing.py` uses independently authored synthetic
+programs; its checked-in instruction fixture was assembled with both LLVM MC
+and GNU as. The checks cover operand extensions, flags, SP/ZR roles, access
+widths, object boundaries, unknown aliases and reserved forms. They do not
+execute original Apple instructions or discharge a runtime premise.
+
+The scalar bit-operation paths also decode instruction words rather than
+disassembler aliases. Logical immediates use A64 `DecodeBitMasks`, including
+repeated elements and the reserved all-ones element. Shifted register logical
+operations apply LSL/LSR/ASR/ROR before optional operand inversion; ANDS/BICS/TST
+replace NZCV and clear C/V. Logical immediate destinations may be SP/WSP only
+when the instruction does not set flags; register forms always interpret 31 as
+ZR. Existing MOV-immediate support uses the allocated MOVZ/MOVN/MOVK words, so
+reserved halfword positions cannot enter through a textual MOV alias.
+
+SBFM/UBFM/BFM cover extraction, insertion, sign/zero extension and immediate
+shift aliases. BFM preserves the destination bits outside the selected field.
+EXTR concatenates Rn above Rm before shifting, including the zero-shift case
+that reads only Rm's value. The four variable shifts reduce their register count
+modulo 32 or 64. W results always zero-extend; these families preserve NZCV unless
+they explicitly set it. The encoded N/sf, immediate ranges and reserved opcode
+bits are checked before applying any effect.
+
+Unknown values overwrite their destinations with unknown facts; unknown logical
+flag results discard prior NZCV. A symbolic pointer survives only a proven
+whole-register identity, not a numerical mask, changed bitfield or nonzero
+shift. Unsupported or unallocated encodings still stop the path. The shared
+ProtectedStack interpreter uses these same semantics without gaining any new
+caller, object-lifetime or capability assumptions.
+
+The definitions are documented in Arm's
+[logical and variable-shift encoding tables](https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register),
+[bitfield definition](https://support.arm.com/documentation/ddi0602/2025-03/Base-Instructions/BFM--Bitfield-move-?lang=en)
+and [variable-shift definition](https://support.arm.com/documentation/ddi0602/2022-03/Base-Instructions/LSLV--Logical-Shift-Left-Variable-?lang=en).
+`tests/test_route_a_nontpro_bitops.py` exercises independent ordinary A64
+programs and synthetic state, with instruction encodings checked by LLVM MC and
+GNU as. Its checks include aliases, width truncation, flags, unknown inputs,
+reserved forms and branches to synthetic hazards. They do not read original
+Apple instruction fragments or establish runtime non-TPRO coverage.
 
 `conditional_local_exclusion` means the 16 hazards in these function frames
 are excluded under the listed premises. It leaves all-entry coverage, nested

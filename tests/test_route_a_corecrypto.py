@@ -482,6 +482,43 @@ time.sleep(30)
                 self.assertFalse(any(report[name] for name in P.FLAGS))
                 self.assertFalse(report["os_boot_verified"])
 
+    def test_runtime_freezes_virt_nvram_source_and_revokes_changed_inputs(self):
+        for change in (False, True):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "minimal_empty_nvram.py"
+                original = b"# isolated virt NVRAM source fixture\n"
+                source.write_bytes(original)
+                output = Path(tmp) / "out"
+                args = SimpleNamespace(output=output, mode="positive", timeout=2)
+
+                def prepare(args, out, journal, report):
+                    if change:
+                        source.write_bytes(original + b"# changed after source freeze\n")
+
+                def launch(args, out, journal, report, prepared):
+                    report.update(dict.fromkeys(P.FLAGS, True))
+
+                with patch.object(P.entry.nvram, "__file__", str(source)), \
+                     patch.object(P, "prepare", prepare), patch.object(P, "launch", launch):
+                    report = P.run(args)
+
+                self.assertEqual(report["machine"], "virt")
+                records = {item["path"]: item for item in report["inputs"]}
+                self.assertEqual(records[str(source)]["sha256"], hashlib.sha256(original).hexdigest())
+                self.assertEqual((output / "driver-source" / source.name).read_bytes(), original)
+                self.assertEqual(report["input_recheck"]["unchanged"], not change)
+                self.assertEqual(report["commands"], [])  # No guest or compiler is invoked.
+                if change:
+                    self.assertEqual(report["status"], "failed")
+                    self.assertEqual(report["error"], "declared runtime inputs changed")
+                    self.assertFalse(any(report[name] for name in P.FLAGS))
+                    self.assertEqual([item["path"] for item in report["input_recheck"]["changes"]],
+                                     [str(source)])
+                else:
+                    self.assertEqual(report["status"], "provider_and_consumer_observed")
+                    self.assertTrue(all(report[name] for name in P.FLAGS))
+                self.assertFalse(report["os_boot_verified"])
+
 
 class CoreCryptoReviewRegressions(unittest.TestCase):
     """Synthetic receipts exercise the verifier; they never claim a real build."""
