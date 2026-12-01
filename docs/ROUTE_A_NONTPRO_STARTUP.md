@@ -1,6 +1,6 @@
 # Route A：非 TPRO 启动合同的精确输入检查
 
-本轮连接实际 dyld 的入口、完整候选指令清单与真实内核的 syscall 38 表项，并提供有限片段执行器。**A01 尚未闭合**：已执行静态绑定和定向回归；有限片段尚未编译／运行。真实 XNU 用户态 SVC、全部状态传播、commpage、VM fallback 和缓存交接仍有独立门槛。
+本轮连接实际 dyld 的入口、完整候选指令清单与真实内核的 syscall 38 表项，并提供有限片段执行器。2026-12-01 的 run005 已完成 **20／20 原始 dyld EL0 case**，完整回读 650,660 字节代码并确认未变。**A01 尚未闭合**：真实 XNU 用户态 SVC、全部状态传播、commpage、VM fallback 和缓存交接仍有独立门槛。
 
 [公开摘要](evidence/route-a-nontpro-static-20261126.json)绑定输入、源码与原始私有报告摘要。[原 TPRO 合同](ROUTE_A_TPRO.md)、[内核能力发布](ROUTE_A_TPRO_KERNEL_PUBLICATION.md)和[MemoryManager 调用边界](ROUTE_A_MEMORY_MANAGER_CALL.md)继续有效，历史记录保持。
 
@@ -71,7 +71,7 @@ python3 scripts/route_a_nontpro_xnu.py \
   --report /path/to/new-syscall38-binding.json
 ```
 
-有限 fixture 的待执行命令：
+有限 fixture 的执行命令：
 
 ```sh
 python3 scripts/probe_route_a_nontpro_fragments.py \
@@ -81,14 +81,56 @@ python3 scripts/probe_route_a_nontpro_fragments.py \
   --prepared /path/to/prepared-xnu \
   --filelist /path/to/platform-link.filelist \
   --output /path/to/new-fixture-run \
-  --timeout 15
+  --timeout 60
 ```
 
 结果路径必须新建。远端扫描、测试及 QEMU 遵守工作区资源准入；本轮没有绕过重任务协调。
 
-## 验证及剩余门槛
+### 夹具页权限与模型回读
 
-前三次独立轻量执行为 17／17、7／7、13／13，全部零跳过；其间共覆盖 29 个不同测试，没有声称一次运行完整现行套件。validation-003 同时重绑真实候选并生成完整 standalone 账本，超时界限 60 秒、地址空间上限 96 MiB，实际 22.98 秒，峰值 RSS 32,684 KiB。之后新增两项 linked-segment 拒绝变体，当前共有 31 项测试；其验证任务在 host 资源准入阶段退出 75，CT driver 未启动，因此两项新变体尚未执行，最终两处源码变化也没有冒称复测。公开摘要分别保存已验证源码与这次后续变化的身份。
+夹具从 `0x40200000` 加载，避开 QEMU virt 的完整 DTB 保留区。TTBR0 使用固定的九页、39 位虚拟地址／4 KiB 页表；没有整块 RAM 的用户可写映射。Arm 的规则是 EL0 可写页隐含 EL1 不可执行，清除 PXN 或 WXN 不能消除这个限制，见 [Arm 内存属性指南的权限章节](https://documentation-service.arm.com/static/63a43e333f28e5456434e18b#page=26)。
+
+| 区域 | 页权限 |
+| --- | --- |
+| bootstrap、EL1 vectors 与异常 handler | EL1 只读可执行，EL0 无访问权限 |
+| EL0 harness 与 completed | EL0 只读可执行、PXN |
+| 原始 dyld | 按已验证 Mach-O 段的初始权限映射；拒绝 RWX、越界和重叠；不映射未加载的 `__LINKEDIT` |
+| 模型记录与 EL1 栈 | EL1 可读写、不可执行，EL0 无访问权限 |
+| 输入、结果与 EL0 栈 | EL0／EL1 可读写、不可执行 |
+| 页表与 commpage 物理 backing | EL1 只读、不可执行；commpage 高地址别名保留 EL0 只读权限 |
+
+异常保存断点位于 `BOOT_BASE + 0x1c24`，模型记录从独立页 `BOOT_BASE + 0x3000` 开始，镜像末端为 `BOOT_BASE + 0x7040`。现有 SCTLR、PAN、TCR 设置及 syscall 返回合同保持原样。
+
+在 EL0 停住时，观察器只为读取 EL1 私有模型页切换 [QEMU GDB 的物理内存模式](https://www.qemu.org/docs/master/system/gdb.html#examining-physical-memory)，并在读取用户结果和原始 dyld 指令前恢复虚拟模式。报告保留模式切换响应和每次读取的地址空间；切换、读取或恢复任一步失败都不能通过片段验证。这是调试器读操作，不赋予 guest 新权限。
+
+## 2026-12-01 原始 dyld 片段执行
+
+[run005 公开摘要](evidence/route-a-nontpro-execution-20261201.json)绑定实际执行源码 `653d2de6cd7e910986349ca139394944db27b1c4`、工具和私有原始报告的 SHA-256。报告始于 UTC 07:06:36，终于 07:07:50；有界外层控制器耗时 90.033 秒并退出 0，QEMU 观察／回读区间为 14.816428 秒。此次没有更换 standalone dyld 输入或修改其加载后的原始指令。
+
+| 实际检查 | run005 结果 |
+| --- | --- |
+| apple 向量／键查找、MemoryManager 和禁用状态的 stack case | 20／20，寄存器和声明的对象字节均匹配 |
+| 合成 syscall-38 模型 | 5 次尝试、5 次接受；参数与声明模型相符，无未预期 ESR／ELR／FAR |
+| 完整加载代码回读 | 虚拟地址 `0x48001000` 起 650,660 字节，318 个请求，每次不超过 2,048 字节 |
+| 指令完整性 | 回读 SHA-256 `eb8c42a3a7b8e7af9fdbddd682887073c55ad0b42b7f450fcbe74b69c0132da7`；与原始加载指令相同 |
+| 物理模式恢复 | 模型页读取后恢复虚拟模式，随后读取 case 结果与原始 dyld 代码 |
+| 资源及输入 | QEMU 直接子进程已 wait/reap、进程组已消失、无清理错误；36 项输入／工具复核全部未变 |
+
+执行使用 Debian QEMU 10.0.13 的 `virt / -cpu max`，保留原始 PAuth 字节。它观察的是原始 arm64e 函数语义；没有用此结果替代普通 ARM64 改写、Cortex-A77 或 TB371FC 实机验收。
+
+### 已复现并修复的执行堵点
+
+早期 run001 在工具版本查询超时，run002 在 DTB／bootstrap 重叠检查失败。之后的页权限修复分离了 EL1 可执行区与 EL0 可写区，并为 EL1 私有模型页使用可恢复的调试器物理读取。
+
+run004 已到达全部 case 后的 completed 断点，却在最终代码回读的首个 `m48001000,1000` 请求收到 `E22`，因此保留为失败。实际 QEMU 的 GDB 内存读回复最多 4,096 个十六进制字符，每次只能请求 2,048 个原始字节。修复只缩小观察器分块，保留完整长度、响应、地址递进、错误记录和最终指令一致性检查。run005 对同一输入完成全部 318 次读取。
+
+新增 650,660 字节回读回归在旧实现上先复现 `E22`；修复后定向执行 `test_route_a_nontpro.py` 41 项和 `test_route_a_nontpro_probe.py` 6 项，**47／47 通过、零跳过**。之前更广的 192 项冷启动尝试出现两项既有进程就绪超时，失败记录保留；这里不将那次尝试写成全量通过。定向复测包含这两项进程生命周期测试。
+
+`fragment_execution_verified=true`；`a01_verified`、`actual_xnu_dispatch_verified`、`darwin_process_started`、`os_boot_verified` 和 `tb371fc_verified` 全部保持 false。原始系统文件、加载镜像及完整私有执行日志不进入仓库。
+
+## 历史静态验证及剩余门槛
+
+以下保留 2026-11-26 静态验证时的历史状态；当前片段执行和定向测试结果见上节。前三次独立轻量执行为 17／17、7／7、13／13，全部零跳过；其间共覆盖 29 个不同测试，没有声称一次运行完整现行套件。validation-003 同时重绑真实候选并生成完整 standalone 账本，超时界限 60 秒、地址空间上限 96 MiB，实际 22.98 秒，峰值 RSS 32,684 KiB。之后新增两项 linked-segment 拒绝变体，当前共有 31 项测试；其验证任务在 host 资源准入阶段退出 75，CT driver 未启动，因此两项新变体尚未执行，最终两处源码变化也没有冒称复测。公开摘要分别保存已验证源码与这次后续变化的身份。
 
 新回归覆盖 in-bounds 但不符合加载映射的 section、错误 owner、零 section 段、不可执行纯指令区间，以及相同 binary 字节下的父目录 alias 更换、version 中途变化和观察结束后工具变化撤销资格。
 
@@ -98,7 +140,7 @@ python3 scripts/probe_route_a_nontpro_fragments.py \
 - MemoryManager／ProtectedStack 状态到每个必要调用点的传播，全部 119 组的前驱、写入者和 callback 合同。
 - 用户入口时的 commpage 实际值和普通 VM 保护路径，不能仅用分配时清零推断。
 - standalone→cache dyld 的交接及之后加载器入口。
-- 有限原始字节片段运行，以及最终候选中的真实用户 SVC／返回合同。
+- 最终候选中的真实用户 SVC／返回合同；有限原始字节片段已通过上述 20 个 case，不能代替真实 XNU dispatch。
 
 任一门槛未闭合都不把 A01 记为完成。完整 Darwin 用户态启动及板级验收另行记录。
 

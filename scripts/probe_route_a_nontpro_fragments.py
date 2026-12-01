@@ -30,12 +30,15 @@ import probe_route_a_corecrypto as process_tools
 from route_a_pacga_probe import run as execution
 from route_a_nontpro_xnu import bind_syscall38
 from route_a_nontpro_fixture import (
-    BOOT_BASE, COMPLETED, COMMPAGE_PA, DYLD_BASE, INPUT_BASE, INPUT_SIZE,
+    BOOT_BASE, COMPLETED, COMMPAGE_PA, DYLD_BASE, FIXTURE_END, INPUT_BASE, INPUT_SIZE,
     MAX_CASES, MODEL_STATE, RESULTS_OFFSET, TABLE_BASE, UNEXPECTED,
     build_cases, check_results, decode_model_state, page_tables,
 )
 
 MAX_LOG = 8 << 20
+# Loading a tool's shared libraries can exceed ten seconds on the shared
+# development host. Keep startup bounded independently of guest observation.
+TOOL_VERSION_TIMEOUT = 60
 HERE = Path(__file__).resolve().parent
 
 
@@ -82,22 +85,25 @@ def selected_tool(name):
     require(invocation is not None, f"tool missing: {name}")
     invocation = str(Path(invocation).absolute())
     before = invocation_identity(invocation)
-    result = subprocess.run([invocation, "--version"], capture_output=True, timeout=10)
+    result = subprocess.run([invocation, "--version"], capture_output=True, timeout=TOOL_VERSION_TIMEOUT)
     require(result.returncode == 0, f"tool version failed: {invocation}")
     require(invocation_identity(invocation) == before, "tool identity changed during version check")
     return invocation, {"invocation": invocation, "identity": before,
                         "version": (result.stdout + result.stderr).decode(errors="replace")[:4096]}
 
 
-def memory_read(remote, address, length, record):
+def memory_read(remote, address, length, record, *, address_space="virtual"):
     require(type(address) is int and type(length) is int and 0 <= address < 1 << 64 and
             0 < length <= 1 << 20 and address + length <= 1 << 64, "invalid bounded memory read")
-    record.update(address=hex(address), requested_bytes=length, chunks=[], complete=False)
+    record.update(address=hex(address), address_space=address_space,
+                  requested_bytes=length, chunks=[], complete=False)
     result = bytearray()
     try:
         while len(result) < length:
             require(time.monotonic() < remote.deadline, "fixture observation timed out")
-            amount = min(4096, length - len(result))
+            # QEMU hex-encodes each byte and caps m replies at 4096
+            # characters, rejecting requests above 2048 bytes with E22.
+            amount = min(2048, length - len(result))
             command = f"m{address + len(result):x},{amount:x}"
             response = remote.request(command)
             chunk = {"command": command, "response_chars": len(response),
@@ -113,6 +119,48 @@ def memory_read(remote, address, length, record):
         record.update(received_bytes=len(result), sha256=sha256(result))
         if length <= 4096:
             record["received_hex"] = result.hex()
+
+
+def read_syscall_model(remote, report):
+    """Observe EL1-private records while stopped at EL0, without guest writes.
+
+    QEMU's documented PhyMemMode applies only to debugger memory accesses.
+    Restoring virtual mode is required before observing EL0 results/code.
+    """
+    mode = report.setdefault("model_memory_mode", {"commands": [], "restored_virtual": False})
+
+    def request(command):
+        response = remote.request(command)
+        mode["commands"].append({"command": command, "response": response})
+        return response
+
+    require(request("qqemu.PhyMemMode") == "0", "debugger did not start in virtual memory mode")
+    primary = None
+    try:
+        require(request("Qqemu.PhyMemMode:1") == "OK" and request("qqemu.PhyMemMode") == "1",
+                "debugger physical memory mode rejected")
+        header = memory_read(remote, MODEL_STATE, 64, report.setdefault("model_header_read", {}),
+                             address_space="physical")
+        attempts = struct.unpack_from("<Q", header)[0]
+        require(attempts <= MAX_CASES, "model attempt count exceeds bound")
+        raw = header
+        if attempts:
+            raw += memory_read(remote, MODEL_STATE + 64, attempts * 256,
+                               report.setdefault("model_records_read", {}), address_space="physical")
+        return decode_model_state(raw)
+    except BaseException as error:
+        primary = error
+        raise
+    finally:
+        try:
+            require(request("Qqemu.PhyMemMode:0") == "OK" and request("qqemu.PhyMemMode") == "0",
+                    "debugger virtual memory mode restoration failed")
+            mode["restored_virtual"] = True
+        except BaseException as error:
+            mode["restore_error"] = {"type": type(error).__name__, "message": str(error)}
+            if primary is None:
+                raise
+            primary.add_note(f"A01 debugger memory-mode restore: {type(error).__name__}: {error}")
 
 
 def compile_fixture(output, tools, report):
@@ -135,7 +183,7 @@ def compile_fixture(output, tools, report):
             process = subprocess.run(command, stdout=stream, stderr=stream, timeout=20)
         record.update(exit_code=process.returncode, log=file_identity(log))
         require(process.returncode == 0, "fixture assembly/link failed")
-    require(0x6340 <= (output / "entry.bin").stat().st_size <= 0x10000, "unexpected fixture extent")
+    require((output / "entry.bin").stat().st_size == FIXTURE_END - BOOT_BASE, "unexpected fixture extent")
 
 
 def finish_launch(process, connection, log, report, paths, started, primary):
@@ -251,15 +299,7 @@ def launch(args, output, source, cases, report):
             core = remote.core_registers(report["final_core"])
             report["final_core"]["registers"] = {k: hex(v) for k, v in core.items()}
             report["qemu"]["stop_reason"] = "completed" if core["pc"] == COMPLETED else "unexpected"
-            header_record = report.setdefault("model_header_read", {})
-            header = memory_read(remote, MODEL_STATE, 64, header_record)
-            attempts = struct.unpack_from("<Q", header)[0]
-            require(attempts <= MAX_CASES, "model attempt count exceeds bound")
-            model_raw = header
-            if attempts:
-                model_raw += memory_read(remote, MODEL_STATE + 64, attempts * 256,
-                                         report.setdefault("model_records_read", {}))
-            report["syscall_model"] = decode_model_state(model_raw)
+            report["syscall_model"] = read_syscall_model(remote, report)
             result = memory_read(remote, INPUT_BASE + RESULTS_OFFSET, 16 * len(cases),
                                  report.setdefault("results_read", {}))
             observations = []
@@ -331,7 +371,7 @@ def run(args):
         for case in cases:
             require(int(case["target"], 16) in source.starts, "fixture target lacks a real function start")
         payloads = {"dyld.load.bin": source.flat_image(), "inputs.bin": inputs,
-                    "tables.bin": page_tables(), "commpage.bin": bytes(4096)}
+                    "tables.bin": page_tables(source), "commpage.bin": bytes(4096)}
         for name, data in payloads.items():
             (output / name).write_bytes(data)
         generated = {str(output / name): file_identity(output / name)

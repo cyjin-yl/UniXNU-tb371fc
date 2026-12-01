@@ -158,6 +158,22 @@ lower_sync:
     eret
 .ltorg
 
+.org 0x1c00
+unexpected:
+    ldr x9, =model_state
+    mrs x10, esr_el1
+    str x10, [x9, #16]
+    mrs x10, elr_el1
+    str x10, [x9, #24]
+    mrs x10, far_el1
+    str x10, [x9, #32]
+    mrs x10, CurrentEL
+    str x10, [x9, #40]
+unexpected_saved:
+    brk #0x502
+    b unexpected_saved
+.ltorg
+
 .org 0x2000
 user_main:
     ldr x8, =0x49000000
@@ -184,22 +200,6 @@ completed:
     brk #0x501
     b completed
 
-.org 0x2200
-unexpected:
-    ldr x9, =model_state
-    mrs x10, esr_el1
-    str x10, [x9, #16]
-    mrs x10, elr_el1
-    str x10, [x9, #24]
-    mrs x10, far_el1
-    str x10, [x9, #32]
-    mrs x10, CurrentEL
-    str x10, [x9, #40]
-unexpected_saved:
-    brk #0x502
-    b unexpected_saved
-.ltorg
-
-.org 0x2300
+.org 0x3000
 model_state:
     .zero 64 + 64 * 256
