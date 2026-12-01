@@ -283,7 +283,7 @@ jobs:
         working-directory: sosetta/crates/sosetta-el1-probe
         run: |
           cargo build --release
-          timeout 20 qemu-system-aarch64 -M virt -cpu cortex-a55 -m 64M \
+          timeout 20 qemu-system-aarch64 -M virt -cpu cortex-a55 -m 64M -nic none \
             -display none -monitor none -serial file:/dev/stdout \
             -kernel target/aarch64-unknown-none/release/sosetta-el1-probe | tee "$RUNNER_TEMP/el1-probe.json"
           python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["checks_failed"] == 0 and d["checks_passed"] == 13 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 4, d'
