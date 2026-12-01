@@ -1,5 +1,6 @@
 import copy
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -155,6 +156,35 @@ class FixtureInputTests(unittest.TestCase):
         ram = struct.unpack_from("<Q", tables, 8)[0]
         self.assertEqual((ram >> 6) & 3, 1)
         self.assertEqual(ram & 3, 1)
+
+    def test_fixture_link_and_mapping_clear_the_virt_dtb_reservation(self):
+        linker = (probe.HERE / "route-a-nontpro/link.ld").read_text()
+        origin = re.search(r"\.\s*=\s*(0x[0-9a-fA-F]+)\s*;", linker)
+        self.assertIsNotNone(origin)
+        self.assertEqual(int(origin.group(1), 16), fixture.BOOT_BASE)
+        # QEMU virt reserves the entire first MiB of RAM for its DTB, even
+        # when the actual tree is shorter. The raw loader must clear it.
+        self.assertGreaterEqual(fixture.BOOT_BASE, 0x40100000)
+        fixture_end = fixture.MODEL_STATE + 64 + fixture.MAX_CASES * 256
+        self.assertLessEqual(fixture_end, fixture.DYLD_BASE)
+        tables = fixture.page_tables()
+        addresses = (fixture.BOOT_BASE, fixture.BOOT_BASE + 0x1000,
+                     fixture.BOOT_BASE + 0x2000, fixture.COMPLETED,
+                     fixture.UNEXPECTED, fixture.MODEL_STATE, fixture_end - 1,
+                     fixture.DYLD_BASE, fixture.INPUT_BASE, fixture.TABLE_BASE,
+                     fixture.COMMPAGE_PA, 0x4b000000, 0x4b00ffff,
+                     0x4b010000, 0x4b01ffff)  # Complete EL0 and EL1 stacks.
+        for address in addresses:
+            with self.subTest(address=hex(address)):
+                self.assertGreaterEqual(address, 0x40000000)
+                self.assertLess(address, 0x50000000)  # The configured 256 MiB.
+                block = struct.unpack_from("<Q", tables, (address >> 30) * 8)[0]
+                self.assertEqual(block & 3, 1)
+                self.assertEqual((block >> 6) & 3, 1)  # EL0/EL1 read-write.
+                self.assertEqual((block >> 10) & 1, 1)  # Access flag.
+                self.assertEqual((block >> 53) & 3, 0)  # Both levels executable.
+                physical = (block & 0x0000ffffc0000000) | (address & ((1 << 30) - 1))
+                self.assertEqual(physical, address)
 
     def test_zero_and_empty_feature_values_have_nonnull_expected_results(self):
         raw, cases = fixture.build_cases()
