@@ -36,6 +36,9 @@ from route_a_nontpro_fixture import (
 )
 
 MAX_LOG = 8 << 20
+# Loading a tool's shared libraries can exceed ten seconds on the shared
+# development host. Keep startup bounded independently of guest observation.
+TOOL_VERSION_TIMEOUT = 60
 HERE = Path(__file__).resolve().parent
 
 
@@ -82,7 +85,7 @@ def selected_tool(name):
     require(invocation is not None, f"tool missing: {name}")
     invocation = str(Path(invocation).absolute())
     before = invocation_identity(invocation)
-    result = subprocess.run([invocation, "--version"], capture_output=True, timeout=10)
+    result = subprocess.run([invocation, "--version"], capture_output=True, timeout=TOOL_VERSION_TIMEOUT)
     require(result.returncode == 0, f"tool version failed: {invocation}")
     require(invocation_identity(invocation) == before, "tool identity changed during version check")
     return invocation, {"invocation": invocation, "identity": before,
