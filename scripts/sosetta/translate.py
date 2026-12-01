@@ -100,7 +100,7 @@ def _function_context(data, info, insns, code, addresses):
 
 
 def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: int | None = None,
-         pacga_policy: str = "reject") -> dict:
+         pacga_policy: str = "reject", share_helpers: bool = False) -> dict:
     """Classify proven code as it is after the equal-width stage and decide every site.
 
     Without ``stage1`` this is an audit: nothing is written and no signature is
@@ -116,7 +116,7 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
         empty = dict(proven_instructions=0, audited_instructions=0, unproven_words=0,
                      equal_width_edits=0)
         return dict(image=image, proof=empty, census={}, native_requires={}, inline=[], islands=[],
-                    retained=[], functions={}, pool=None, used=0,
+                    helpers=[], retained=[], functions={}, pool=None, used=0,
                     exclusive_state=dict(live=set(), escapes=[]))
     insns, code, _, tables, _, _ = code_proof.prove(
         data, info, sections, rewriter.va_to_off(info), code_proof.llvm_oracle, gaps=True)
@@ -125,6 +125,7 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
     sites, section_words, equal_width = _proven_sites(
         stage1, dict(info, data=data), sections, code, pacga_policy)
     verdicts = classify.classify_words({word for _, _, word, _ in sites}, target)
+    word_counts = Counter(word for _, _, word, _ in sites) if share_helpers else None
     census, requires = Counter(), Counter()
     inline, placed, retained = [], [], []
     allocator = islands.Allocator(islands.find_pool(image, data))
@@ -145,36 +146,63 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
             reason = blocker or ("no_lowering_rule" if verdict.status == "foreign" else verdict.status)
         except rules.Reject as rejected:
             lowering, reason = None, rejected.reason
+        used_shared = False
         if lowering is not None and lowering.kind == "island":
             if address in exclusive["live"]:
                 lowering, reason = None, "inside_exclusive_sequence"
             elif exclusive["escapes"]:
                 lowering, reason = None, "unresolved_exclusive_state_escape"
             else:
+                helper = (rules.shared_helper_body(word, lowering)
+                          if share_helpers and word_counts[word] >= 2 else None)
                 try:
-                    record.update(allocator.place(address, lowering.words))
+                    if helper is not None:
+                        record.update(allocator.place_shared(address, word, helper, rules.FRAME))
+                        used_shared = True
+                    else:
+                        record.update(allocator.place(address, lowering.words))
                 except islands.IslandError as error:
                     lowering, reason = None, str(error)
         if lowering is None:
             retained.append(dict(record, reason=reason))
             continue
-        record.update(rule=lowering.rule, strategy=lowering.strategy, stack_bytes=lowering.stack_bytes)
+        record.update(rule=lowering.rule,
+                      strategy=f"{lowering.strategy}:shared_helper" if used_shared else lowering.strategy,
+                      stack_bytes=rules.FRAME if used_shared else lowering.stack_bytes)
         if lowering.kind == "inline":
             inline.append(dict(record, replacement=lowering.words[0]))
         else:
             placed.append(record)
+    helpers = list(allocator.helpers.values())
     emitted = {edit["replacement"] for edit in inline} | {edit["site_word"] for edit in placed}
     for edit in placed:
         emitted.update(edit["words"])
-    foreign = {word: verdict.name for word, verdict in classify.classify_words(emitted, target).items()
+    for helper in helpers:
+        emitted.update(helper["words"])
+    emitted_verdicts = classify.classify_words(emitted, target)
+    foreign = {word: verdict.name for word, verdict in emitted_verdicts.items()
                if verdict.status != "native"}
     _require(not foreign, "a lowering emitted an instruction the target lacks: " +
              ", ".join(f"{word:#010x} {name}" for word, name in sorted(foreign.items())[:4]))
+    for edit in inline:
+        req = emitted_verdicts[edit["replacement"]].requires
+        if req:
+            requires[req] += 1
+    for edit in placed:
+        for word in edit["words"]:
+            req = emitted_verdicts[word].requires
+            if req:
+                requires[req] += 1
+    for helper in helpers:
+        for word in helper["words"]:
+            req = emitted_verdicts[word].requires
+            if req:
+                requires[req] += 1
     owners, functions = _function_context(data, info, insns, code, [site["va"] for site in retained])
     for site in retained:
         site["function"] = owners.get(site["va"])
     return dict(image=image, census=dict(census), native_requires=dict(requires), inline=inline,
-                islands=placed, retained=retained, functions=functions,
+                islands=placed, helpers=helpers, retained=retained, functions=functions,
                 pool=allocator.pool, used=allocator.used, exclusive_state=exclusive,
                 proof=dict(proven_instructions=len(code), audited_instructions=len(sites),
                            unproven_words=section_words - len(code), equal_width_edits=equal_width))
@@ -195,6 +223,9 @@ def apply(stage1: bytes, decided: dict) -> tuple[bytes, dict | None]:
     for edit in decided["inline"]:
         _require(image.is_candidate(edit["fileoff"]), "edit outside validated code candidates")
         put(edit["fileoff"], edit["replacement"], edit["word"])
+    for helper in decided.get("helpers", ()):
+        for index, word in enumerate(helper["words"]):
+            put(helper["helper_fileoff"] + 4 * index, word, 0)
     for edit in decided["islands"]:
         _require(image.is_candidate(edit["fileoff"]), "edit outside validated code candidates")
         put(edit["fileoff"], edit["site_word"], edit["word"])
@@ -202,9 +233,10 @@ def apply(stage1: bytes, decided: dict) -> tuple[bytes, dict | None]:
             put(edit["island_fileoff"] + 4 * index, word, 0)
     result = parse_macho(bytes(out))
     _require(not result.blockers, "translated image has unexpected geometry")
-    directory = rewriter.code_directory(out, result.to_zeta_info())
+    directory = pipeline.validated_code_directory(
+        out, result.code_signature, require_ad_hoc=True, page_shifts=(12, 14))
     _require(all(offset < directory["code_limit"] for offset in owned), "edit inside the signature")
-    rewriter.resign(out, directory)
+    pipeline.resign_code_pages(out, directory)
     first = directory["at"] + directory["hash_offset"]
     owned.update(range(first, first + 32 * directory["code_slots"]))
     changed = [index for index in range(len(out)) if out[index] != stage1[index]]
@@ -255,10 +287,19 @@ def _edit_report(edits, *, island):
             entry.update(island_va=hex(edit["island_va"]), island_fileoff=edit["island_fileoff"],
                          site_word=f'{edit["site_word"]:#010x}', stack_bytes=edit["stack_bytes"],
                          words=[f"{word:#010x}" for word in edit["words"]])
+            if "helper_va" in edit:
+                entry["helper_va"] = hex(edit["helper_va"])
         else:
             entry["replacement"] = f'{edit["replacement"]:#010x}'
         report.append(entry)
     return report
+
+
+def _helper_report(helpers):
+    return [dict(word=f'{h["word"]:#010x}', helper_va=hex(h["helper_va"]),
+                 helper_fileoff=h["helper_fileoff"],
+                 words=[f"{word:#010x}" for word in h["words"]])
+            for h in helpers]
 
 
 def describe(decided: dict, target) -> dict:
@@ -266,14 +307,18 @@ def describe(decided: dict, target) -> dict:
     beyond individual retained or lowered words."""
     pool = decided["pool"]
     retained = _retained_report(decided)
+    helpers = decided.get("helpers", ())
+    lowered = dict(inline=_edit_report(decided["inline"], island=False),
+                   islands=_edit_report(decided["islands"], island=True),
+                   by_rule=dict(sorted(Counter(edit["rule"] for edit in
+                                               decided["inline"] + decided["islands"]).items())))
+    if helpers:
+        lowered["shared_helpers"] = _helper_report(helpers)
     return dict(
         schema=SCHEMA, target=target.summary(), decoder=_decoder_identity(),
         proof=decided["proof"], census=dict(sorted(decided["census"].items())),
         native_requires=dict(sorted(decided["native_requires"].items())),
-        lowered=dict(inline=_edit_report(decided["inline"], island=False),
-                     islands=_edit_report(decided["islands"], island=True),
-                     by_rule=dict(sorted(Counter(edit["rule"] for edit in
-                                                 decided["inline"] + decided["islands"]).items()))),
+        lowered=lowered,
         exclusive_state=dict(
             scope="local-load-exclusive-origins-in-supplied-proven-code",
             live_instruction_count=len(decided["exclusive_state"]["live"]),
@@ -291,9 +336,10 @@ def describe(decided: dict, target) -> dict:
         physical_execution_verified=False)
 
 
-def audit_userland(data: bytes, *, target, pacga_policy: str = "reject") -> dict:
+def audit_userland(data: bytes, *, target, pacga_policy: str = "reject",
+                   share_helpers: bool = False) -> dict:
     """Classify an image as translation would leave it, without writing anything."""
-    decided = plan(data, target, pacga_policy=pacga_policy)
+    decided = plan(data, target, pacga_policy=pacga_policy, share_helpers=share_helpers)
     section = describe(decided, target)
     return dict(schema="sosetta-audit-v1", input_sha256=hashlib.sha256(data).hexdigest(),
                 input_bytes=len(data), pacga_policy=pacga_policy, sosetta=section,
@@ -301,17 +347,27 @@ def audit_userland(data: bytes, *, target, pacga_policy: str = "reject") -> dict
 
 
 def translate_userland(data: bytes, *, target, plain_pointers: bool = False,
-                       retained: str = "report", **stage1_options) -> tuple[bytes, dict]:
+                       retained: str = "report", share_helpers: bool = False,
+                       strip_cms_to_adhoc: bool = False, **stage1_options) -> tuple[bytes, dict]:
     """Equal-width PAuth lowering followed by Sosetta; returns (image, report).
 
     ``retained="reject"`` refuses an image that keeps any instruction the
     target cannot execute. The default reports them and leaves them unchanged.
+    ``strip_cms_to_adhoc=True`` explicitly stages a CMS-signed Mach-O (common
+    on macOS system and app binaries) as an equal-length ad-hoc image before
+    rewriting.
     """
     _require(retained in RETAINED_POLICIES, "unsupported retained-instruction policy")
-    stage1, report = pipeline.rewrite_userland(data, plain_pointers=plain_pointers, **stage1_options)
-    decided = plan(data, target, stage1=stage1,
+    original_sha256 = hashlib.sha256(data).hexdigest()
+    cms_staging = None
+    working = data
+    if strip_cms_to_adhoc:
+        working, cms_staging = pipeline.stage_adhoc_signature(data)
+    stage1, report = pipeline.rewrite_userland(working, plain_pointers=plain_pointers, **stage1_options)
+    decided = plan(working, target, stage1=stage1,
                    expected_proven=report["code_proof"]["proven_instructions"],
-                   pacga_policy=stage1_options.get("pacga_policy", "reject"))
+                   pacga_policy=stage1_options.get("pacga_policy", "reject"),
+                   share_helpers=share_helpers)
     _require(decided["proof"]["equal_width_edits"] == report["instruction_edits"],
              "Sosetta and the equal-width stage count different edits")
     section = describe(decided, target)
@@ -320,6 +376,9 @@ def translate_userland(data: bytes, *, target, plain_pointers: bool = False,
         raise TranslationError("image retains instructions the target lacks: " + summary)
     output, verified = apply(stage1, decided)
     report["equal_width_stage"] = dict(output_sha256=report["output_sha256"], cdhash=report["cdhash"])
+    if cms_staging is not None:
+        report["original_input_sha256"] = original_sha256
+        report["cms_staging"] = cms_staging
     if verified is not None:
         report.update(cdhash=verified["cdhash"], independent_signature=verified,
                       output_sha256=hashlib.sha256(output).hexdigest())

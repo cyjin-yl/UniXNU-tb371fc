@@ -14,6 +14,7 @@ import sys
 
 from arm64_lowering.macho import MachOError, UnsupportedMachO
 
+from . import cache as cache_audit
 from . import target as targets
 from . import translate
 
@@ -74,6 +75,8 @@ def main(argv=None):
         command = commands.add_parser(name)
         command.add_argument("--target", required=True)
         command.add_argument("--pacga-policy", choices=POLICIES, default="reject")
+        command.add_argument("--share-helpers", action="store_true",
+                             help="deduplicate repeated long islands via 4-word X30-saving trampolines")
         if name == "audit":
             command.add_argument("--input", type=Path, required=True)
             command.add_argument("--report", type=Path)
@@ -85,6 +88,10 @@ def main(argv=None):
         command.add_argument("--platform-identifier", type=int)
         command.add_argument("--hardened-runtime", action=argparse.BooleanOptionalAction, default=None)
         command.add_argument("--retained", choices=translate.RETAINED_POLICIES, default="report")
+        command.add_argument("--universal-slice", action="store_true",
+                             help="extract the arm64e slice when the input is a macOS universal binary")
+        command.add_argument("--strip-cms-to-adhoc", action="store_true",
+                             help="stage a CMS-signed binary as an equal-length ad-hoc image before translating")
         if name == "translate":
             command.add_argument("--input", type=Path, required=True)
             command.add_argument("--output", type=Path, required=True)
@@ -94,15 +101,38 @@ def main(argv=None):
             command.add_argument("--original", type=Path, required=True)
             command.add_argument("--translated", type=Path, required=True)
             command.add_argument("--report", type=Path, required=True, help="the existing translation report")
+    cache_cmd = commands.add_parser("cache-audit", help="audit images in a split arm64e dyld shared cache")
+    cache_cmd.add_argument("--target", required=True)
+    cache_cmd.add_argument("--cache", type=Path, required=True)
+    cache_cmd.add_argument("--image", action="append", dest="images",
+                           help="image path inside the cache (repeatable; defaults to all images)")
+    cache_cmd.add_argument("--pacga-policy", choices=POLICIES, default="reject")
+    cache_cmd.add_argument("--share-helpers", action=argparse.BooleanOptionalAction, default=True)
+    cache_cmd.add_argument("--jobs", type=int, default=1)
+    cache_cmd.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
     if args.command == "targets":
         _dump({name: item.summary() for name, item in sorted(targets.catalog().items())}, None)
         return 0
     target = targets.load(args.target)
+    if args.command == "cache-audit":
+        report = cache_audit.audit_cache(
+            args.cache, target, image_paths=args.images,
+            pacga_policy=args.pacga_policy, share_helpers=args.share_helpers, jobs=args.jobs,
+        )
+        _dump(report, args.report)
+        if args.report is not None:
+            print(json.dumps(dict(
+                target=target.name, audited_images=report["audited_images"],
+                subcaches=len(report["subcaches"]),
+                total_subcache_pool_bytes=report["total_subcache_pool_bytes"],
+            )))
+        return 0
     if args.command == "audit":
         data, fat = thin_arm64e(args.input.read_bytes())
         try:
-            report = translate.audit_userland(data, target=target, pacga_policy=args.pacga_policy)
+            report = translate.audit_userland(data, target=target, pacga_policy=args.pacga_policy,
+                                              share_helpers=args.share_helpers)
         except UnsupportedMachO as error:
             raise MachOError(f"{error} ({error.format})") from error
         report.update(input_name=args.input.name, universal_slice=fat)
@@ -111,13 +141,16 @@ def main(argv=None):
             print(json.dumps(_summary(report["sosetta"])))
         return 2 if args.strict and not report["sosetta"]["native_on_target"] else 0
     options = dict(plain_pointers=args.plain_pointer_abi, retained=args.retained,
+                   share_helpers=args.share_helpers, strip_cms_to_adhoc=args.strip_cms_to_adhoc,
                    pacga_policy=args.pacga_policy, pacga_kernel=args.pacga_kernel,
                    platform_identifier=args.platform_identifier, hardened_runtime=args.hardened_runtime)
     if args.command == "verify":
         # Translation is a pure function of the input, the options and these
         # sources, so recomputing it is the complete check of a stored result.
         recorded = json.loads(args.report.read_text(encoding="utf-8"))
-        output, report = translate.translate_userland(args.original.read_bytes(), target=target, **options)
+        raw_original = args.original.read_bytes()
+        raw_original, _ = thin_arm64e(raw_original) if args.universal_slice else (raw_original, None)
+        output, report = translate.translate_userland(raw_original, target=target, **options)
         stored = args.translated.read_bytes()
         checks = dict(image_identical=output == stored,
                       output_sha256=recorded.get("output_sha256") == report["output_sha256"],
@@ -128,10 +161,12 @@ def main(argv=None):
         return 0 if all(checks.values()) else 2
     if args.output.exists() or args.output.resolve() in (args.input.resolve(), args.report.resolve()):
         raise ValueError("translate needs a new output separate from input and report")
+    raw_input = args.input.read_bytes()
+    raw_input, fat = thin_arm64e(raw_input) if args.universal_slice else (raw_input, None)
     with route_a.staged_new_outputs(args.output, args.report) as (output_stage, report_stage):
-        output, report = translate.translate_userland(args.input.read_bytes(), target=target, **options)
+        output, report = translate.translate_userland(raw_input, target=target, **options)
         route_a.add_trust_entry(report, args.apple_trust_cache)
-        report.update(input_name=args.input.name, output_name=args.output.name)
+        report.update(input_name=args.input.name, output_name=args.output.name, universal_slice=fat)
         output_stage.write_bytes(output)
         report_stage.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(dict(_summary(report["sosetta"]), instruction_edits=report["instruction_edits"],

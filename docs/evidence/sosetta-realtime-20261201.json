@@ -1,0 +1,994 @@
+{
+  "base_cases": 64,
+  "guest_elf_sha256": "6c7d5460877275142a0d603f6b51f387f681ab3b382ba5b7693fc2ff5472d687",
+  "os_boot_verified": false,
+  "passed": true,
+  "physical_execution_verified": true,
+  "physical_targets": [
+    {
+      "ecv_monotonic": {
+        "passed": true,
+        "tier1_monotonic": true,
+        "tier1_traps": 2,
+        "tier2_cold_patched": 2,
+        "tier2_monotonic": true,
+        "tier2_warm_traps": 0
+      },
+      "exclusive_guard": {
+        "cold_emulated": 1,
+        "cold_ldapur_exact": true,
+        "cold_patched": 0,
+        "passed": true,
+        "rejected_exclusive": 1,
+        "warm_ldapur_exact": true,
+        "warm_still_emulated": 1
+      },
+      "passed": true,
+      "target": "sm8250:cluster0_cpu0_silver_a55",
+      "tier1_families": {
+        "FEAT_CSSC": {
+          "bit_exact": 462,
+          "cases": 462,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 462
+        },
+        "FEAT_FCMA": {
+          "bit_exact": 356,
+          "cases": 356,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 356
+        },
+        "FEAT_FRINTTS": {
+          "bit_exact": 248,
+          "cases": 248,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 248
+        },
+        "FEAT_FlagM": {
+          "bit_exact": 176,
+          "cases": 176,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 176
+        },
+        "FEAT_JSCVT": {
+          "bit_exact": 192,
+          "cases": 192,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 192
+        },
+        "FEAT_LRCPC2": {
+          "bit_exact": 104,
+          "cases": 104,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 104
+        },
+        "FEAT_LSE2_UNALIGNED": {
+          "bit_exact": 315,
+          "cases": 315,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGBUS",
+          "traps_intercepted": 315
+        },
+        "FEAT_SB_DIT": {
+          "bit_exact": 32,
+          "cases": 32,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 32
+        },
+        "FEAT_SHA3": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SHA512": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SSBS": {
+          "bit_exact": 16,
+          "cases": 16,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 16
+        }
+      },
+      "tier2_direct": {
+        "FEAT_CSSC_CTZ": {
+          "cold_exact": 32,
+          "cold_patched": 32,
+          "pairs": 32,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 32,
+          "warm_zero_traps": 32
+        },
+        "FEAT_FlagM": {
+          "cold_exact": 176,
+          "cold_patched": 176,
+          "pairs": 176,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 176,
+          "warm_zero_traps": 176
+        },
+        "FEAT_JSCVT": {
+          "cold_exact": 192,
+          "cold_patched": 192,
+          "pairs": 192,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 192,
+          "warm_zero_traps": 192
+        },
+        "FEAT_LRCPC2": {
+          "cold_exact": 130,
+          "cold_patched": 130,
+          "pairs": 130,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 130,
+          "warm_zero_traps": 130
+        },
+        "FEAT_SB": {
+          "cold_exact": 16,
+          "cold_patched": 16,
+          "pairs": 16,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 16,
+          "warm_zero_traps": 16
+        },
+        "FEAT_SHA3": {
+          "cold_exact": 256,
+          "cold_patched": 256,
+          "pairs": 256,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 256,
+          "warm_zero_traps": 256
+        }
+      },
+      "tier2_shared_helper": {
+        "cold_bit_exact": true,
+        "cold_patched": 4,
+        "cold_traps": 4,
+        "helpers_emitted": 1,
+        "passed": true,
+        "pool_used_bytes": 196,
+        "sites_in_block": 4,
+        "warm_bit_exact": true,
+        "warm_traps": 0
+      }
+    },
+    {
+      "ecv_monotonic": {
+        "passed": true,
+        "tier1_monotonic": true,
+        "tier1_traps": 2,
+        "tier2_cold_patched": 2,
+        "tier2_monotonic": true,
+        "tier2_warm_traps": 0
+      },
+      "exclusive_guard": {
+        "cold_emulated": 1,
+        "cold_ldapur_exact": true,
+        "cold_patched": 0,
+        "passed": true,
+        "rejected_exclusive": 1,
+        "warm_ldapur_exact": true,
+        "warm_still_emulated": 1
+      },
+      "passed": true,
+      "target": "sm8250:cluster1_cpu4_gold_a77",
+      "tier1_families": {
+        "FEAT_CSSC": {
+          "bit_exact": 462,
+          "cases": 462,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 462
+        },
+        "FEAT_FCMA": {
+          "bit_exact": 356,
+          "cases": 356,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 356
+        },
+        "FEAT_FRINTTS": {
+          "bit_exact": 248,
+          "cases": 248,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 248
+        },
+        "FEAT_FlagM": {
+          "bit_exact": 176,
+          "cases": 176,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 176
+        },
+        "FEAT_JSCVT": {
+          "bit_exact": 192,
+          "cases": 192,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 192
+        },
+        "FEAT_LRCPC2": {
+          "bit_exact": 104,
+          "cases": 104,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 104
+        },
+        "FEAT_LSE2_UNALIGNED": {
+          "bit_exact": 315,
+          "cases": 315,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGBUS",
+          "traps_intercepted": 315
+        },
+        "FEAT_SB_DIT": {
+          "bit_exact": 32,
+          "cases": 32,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 32
+        },
+        "FEAT_SHA3": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SHA512": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SSBS": {
+          "bit_exact": 16,
+          "cases": 16,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 16
+        }
+      },
+      "tier2_direct": {
+        "FEAT_CSSC_CTZ": {
+          "cold_exact": 32,
+          "cold_patched": 32,
+          "pairs": 32,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 32,
+          "warm_zero_traps": 32
+        },
+        "FEAT_FlagM": {
+          "cold_exact": 176,
+          "cold_patched": 176,
+          "pairs": 176,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 176,
+          "warm_zero_traps": 176
+        },
+        "FEAT_JSCVT": {
+          "cold_exact": 192,
+          "cold_patched": 192,
+          "pairs": 192,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 192,
+          "warm_zero_traps": 192
+        },
+        "FEAT_LRCPC2": {
+          "cold_exact": 130,
+          "cold_patched": 130,
+          "pairs": 130,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 130,
+          "warm_zero_traps": 130
+        },
+        "FEAT_SB": {
+          "cold_exact": 16,
+          "cold_patched": 16,
+          "pairs": 16,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 16,
+          "warm_zero_traps": 16
+        },
+        "FEAT_SHA3": {
+          "cold_exact": 256,
+          "cold_patched": 256,
+          "pairs": 256,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 256,
+          "warm_zero_traps": 256
+        }
+      },
+      "tier2_shared_helper": {
+        "cold_bit_exact": true,
+        "cold_patched": 4,
+        "cold_traps": 4,
+        "helpers_emitted": 1,
+        "passed": true,
+        "pool_used_bytes": 196,
+        "sites_in_block": 4,
+        "warm_bit_exact": true,
+        "warm_traps": 0
+      }
+    },
+    {
+      "ecv_monotonic": {
+        "passed": true,
+        "tier1_monotonic": true,
+        "tier1_traps": 2,
+        "tier2_cold_patched": 2,
+        "tier2_monotonic": true,
+        "tier2_warm_traps": 0
+      },
+      "exclusive_guard": {
+        "cold_emulated": 1,
+        "cold_ldapur_exact": true,
+        "cold_patched": 0,
+        "passed": true,
+        "rejected_exclusive": 1,
+        "warm_ldapur_exact": true,
+        "warm_still_emulated": 1
+      },
+      "passed": true,
+      "target": "sm8250:cluster2_cpu7_prime_a77",
+      "tier1_families": {
+        "FEAT_CSSC": {
+          "bit_exact": 462,
+          "cases": 462,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 462
+        },
+        "FEAT_FCMA": {
+          "bit_exact": 356,
+          "cases": 356,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 356
+        },
+        "FEAT_FRINTTS": {
+          "bit_exact": 248,
+          "cases": 248,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 248
+        },
+        "FEAT_FlagM": {
+          "bit_exact": 176,
+          "cases": 176,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 176
+        },
+        "FEAT_JSCVT": {
+          "bit_exact": 192,
+          "cases": 192,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 192
+        },
+        "FEAT_LRCPC2": {
+          "bit_exact": 104,
+          "cases": 104,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 104
+        },
+        "FEAT_LSE2_UNALIGNED": {
+          "bit_exact": 315,
+          "cases": 315,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGBUS",
+          "traps_intercepted": 315
+        },
+        "FEAT_SB_DIT": {
+          "bit_exact": 32,
+          "cases": 32,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 32
+        },
+        "FEAT_SHA3": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SHA512": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SSBS": {
+          "bit_exact": 16,
+          "cases": 16,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 16
+        }
+      },
+      "tier2_direct": {
+        "FEAT_CSSC_CTZ": {
+          "cold_exact": 32,
+          "cold_patched": 32,
+          "pairs": 32,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 32,
+          "warm_zero_traps": 32
+        },
+        "FEAT_FlagM": {
+          "cold_exact": 176,
+          "cold_patched": 176,
+          "pairs": 176,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 176,
+          "warm_zero_traps": 176
+        },
+        "FEAT_JSCVT": {
+          "cold_exact": 192,
+          "cold_patched": 192,
+          "pairs": 192,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 192,
+          "warm_zero_traps": 192
+        },
+        "FEAT_LRCPC2": {
+          "cold_exact": 130,
+          "cold_patched": 130,
+          "pairs": 130,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 130,
+          "warm_zero_traps": 130
+        },
+        "FEAT_SB": {
+          "cold_exact": 16,
+          "cold_patched": 16,
+          "pairs": 16,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 16,
+          "warm_zero_traps": 16
+        },
+        "FEAT_SHA3": {
+          "cold_exact": 256,
+          "cold_patched": 256,
+          "pairs": 256,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 256,
+          "warm_zero_traps": 256
+        }
+      },
+      "tier2_shared_helper": {
+        "cold_bit_exact": true,
+        "cold_patched": 4,
+        "cold_traps": 4,
+        "helpers_emitted": 1,
+        "passed": true,
+        "pool_used_bytes": 196,
+        "sites_in_block": 4,
+        "warm_bit_exact": true,
+        "warm_traps": 0
+      }
+    }
+  ],
+  "qemu_targets": [
+    {
+      "ecv_monotonic": {
+        "passed": true,
+        "tier1_monotonic": true,
+        "tier1_traps": 2,
+        "tier2_cold_patched": 2,
+        "tier2_monotonic": true,
+        "tier2_warm_traps": 0
+      },
+      "exclusive_guard": {
+        "cold_emulated": 1,
+        "cold_ldapur_exact": true,
+        "cold_patched": 0,
+        "passed": true,
+        "rejected_exclusive": 1,
+        "warm_ldapur_exact": true,
+        "warm_still_emulated": 1
+      },
+      "passed": true,
+      "target": "qemu:cortex-a55",
+      "tier1_families": {
+        "FEAT_CSSC": {
+          "bit_exact": 462,
+          "cases": 462,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 462
+        },
+        "FEAT_FCMA": {
+          "bit_exact": 356,
+          "cases": 356,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 356
+        },
+        "FEAT_FRINTTS": {
+          "bit_exact": 248,
+          "cases": 248,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 248
+        },
+        "FEAT_FlagM": {
+          "bit_exact": 176,
+          "cases": 176,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 176
+        },
+        "FEAT_JSCVT": {
+          "bit_exact": 192,
+          "cases": 192,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 192
+        },
+        "FEAT_LRCPC2": {
+          "bit_exact": 104,
+          "cases": 104,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 104
+        },
+        "FEAT_LSE2_UNALIGNED": {
+          "bit_exact": 315,
+          "cases": 315,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGBUS",
+          "traps_intercepted": 315
+        },
+        "FEAT_SB_DIT": {
+          "bit_exact": 32,
+          "cases": 32,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 32
+        },
+        "FEAT_SHA3": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SHA512": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SSBS": {
+          "bit_exact": 16,
+          "cases": 16,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 0
+        }
+      },
+      "tier2_direct": {
+        "FEAT_CSSC_CTZ": {
+          "cold_exact": 32,
+          "cold_patched": 32,
+          "pairs": 32,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 32,
+          "warm_zero_traps": 32
+        },
+        "FEAT_FlagM": {
+          "cold_exact": 176,
+          "cold_patched": 176,
+          "pairs": 176,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 176,
+          "warm_zero_traps": 176
+        },
+        "FEAT_JSCVT": {
+          "cold_exact": 192,
+          "cold_patched": 192,
+          "pairs": 192,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 192,
+          "warm_zero_traps": 192
+        },
+        "FEAT_LRCPC2": {
+          "cold_exact": 130,
+          "cold_patched": 130,
+          "pairs": 130,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 130,
+          "warm_zero_traps": 130
+        },
+        "FEAT_SB": {
+          "cold_exact": 16,
+          "cold_patched": 16,
+          "pairs": 16,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 16,
+          "warm_zero_traps": 16
+        },
+        "FEAT_SHA3": {
+          "cold_exact": 256,
+          "cold_patched": 256,
+          "pairs": 256,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 256,
+          "warm_zero_traps": 256
+        }
+      },
+      "tier2_shared_helper": {
+        "cold_bit_exact": true,
+        "cold_patched": 4,
+        "cold_traps": 4,
+        "helpers_emitted": 1,
+        "passed": true,
+        "pool_used_bytes": 196,
+        "sites_in_block": 4,
+        "warm_bit_exact": true,
+        "warm_traps": 0
+      }
+    },
+    {
+      "ecv_monotonic": {
+        "passed": true,
+        "tier1_monotonic": true,
+        "tier1_traps": 2,
+        "tier2_cold_patched": 2,
+        "tier2_monotonic": true,
+        "tier2_warm_traps": 0
+      },
+      "exclusive_guard": {
+        "cold_emulated": 1,
+        "cold_ldapur_exact": true,
+        "cold_patched": 0,
+        "passed": true,
+        "rejected_exclusive": 1,
+        "warm_ldapur_exact": true,
+        "warm_still_emulated": 1
+      },
+      "passed": true,
+      "target": "qemu:cortex-a76",
+      "tier1_families": {
+        "FEAT_CSSC": {
+          "bit_exact": 462,
+          "cases": 462,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 462
+        },
+        "FEAT_FCMA": {
+          "bit_exact": 356,
+          "cases": 356,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 356
+        },
+        "FEAT_FRINTTS": {
+          "bit_exact": 248,
+          "cases": 248,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 248
+        },
+        "FEAT_FlagM": {
+          "bit_exact": 176,
+          "cases": 176,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 176
+        },
+        "FEAT_JSCVT": {
+          "bit_exact": 192,
+          "cases": 192,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 192
+        },
+        "FEAT_LRCPC2": {
+          "bit_exact": 104,
+          "cases": 104,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 104
+        },
+        "FEAT_LSE2_UNALIGNED": {
+          "bit_exact": 315,
+          "cases": 315,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGBUS",
+          "traps_intercepted": 315
+        },
+        "FEAT_SB_DIT": {
+          "bit_exact": 32,
+          "cases": 32,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 32
+        },
+        "FEAT_SHA3": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SHA512": {
+          "bit_exact": 256,
+          "cases": 256,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 256
+        },
+        "FEAT_SSBS": {
+          "bit_exact": 16,
+          "cases": 16,
+          "mismatches": 0,
+          "passed": true,
+          "samples": [],
+          "trap_signal": "SIGILL",
+          "traps_intercepted": 0
+        }
+      },
+      "tier2_direct": {
+        "FEAT_CSSC_CTZ": {
+          "cold_exact": 32,
+          "cold_patched": 32,
+          "pairs": 32,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 32,
+          "warm_zero_traps": 32
+        },
+        "FEAT_FlagM": {
+          "cold_exact": 176,
+          "cold_patched": 176,
+          "pairs": 176,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 176,
+          "warm_zero_traps": 176
+        },
+        "FEAT_JSCVT": {
+          "cold_exact": 192,
+          "cold_patched": 192,
+          "pairs": 192,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 192,
+          "warm_zero_traps": 192
+        },
+        "FEAT_LRCPC2": {
+          "cold_exact": 130,
+          "cold_patched": 130,
+          "pairs": 130,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 130,
+          "warm_zero_traps": 130
+        },
+        "FEAT_SB": {
+          "cold_exact": 16,
+          "cold_patched": 16,
+          "pairs": 16,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 16,
+          "warm_zero_traps": 16
+        },
+        "FEAT_SHA3": {
+          "cold_exact": 256,
+          "cold_patched": 256,
+          "pairs": 256,
+          "passed": true,
+          "samples": [],
+          "warm_exact": 256,
+          "warm_zero_traps": 256
+        }
+      },
+      "tier2_shared_helper": {
+        "cold_bit_exact": true,
+        "cold_patched": 4,
+        "cold_traps": 4,
+        "helpers_emitted": 1,
+        "passed": true,
+        "pool_used_bytes": 196,
+        "sites_in_block": 4,
+        "warm_bit_exact": true,
+        "warm_traps": 0
+      }
+    }
+  ],
+  "schema": "sosetta-realtime-v1",
+  "seed": 20261201,
+  "source_model": "max,sve=off,sme=off",
+  "sources_sha256": {
+    "rt_guest.c": "857cf839f8f5b3169f725781343aa5c7f4f3d5c37b90b9ad230a033e37521789",
+    "sosetta_rt_emulate.h": "7f09440a990caa35bcffbfb351fe3610247575b95baff906c2fa98f71355b84e",
+    "sosetta_rt_jit.h": "209a3e7e844a7b92bbe989aa1a7fd4284529ae36241cd744e93c461b7ce3f823",
+    "verify_rt.py": "3639d95631d2cd920962b64ae2ef1d79d543218fb75dfc97e4ed07a20d8f68c6"
+  },
+  "target": {
+    "architecture": "Armv8.2-A",
+    "described_grade": "source-described",
+    "features": [
+      "FEAT_AES",
+      "FEAT_AdvSIMD",
+      "FEAT_CRC32",
+      "FEAT_DPB",
+      "FEAT_DotProd",
+      "FEAT_FP",
+      "FEAT_FP16",
+      "FEAT_LRCPC",
+      "FEAT_LSE",
+      "FEAT_PMULL",
+      "FEAT_RDM",
+      "FEAT_SHA1",
+      "FEAT_SHA256"
+    ],
+    "llvm_mattr": "+v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp",
+    "name": "sm8250-kryo585",
+    "observed_grade": "android-observed",
+    "physical_execution_verified": false,
+    "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7"
+  },
+  "tools": {
+    "clang_version": "clang version 22.1.8 (Fedora 22.1.8-4.fc44)",
+    "qemu_version": "qemu-aarch64 version 10.2.2 (qemu-10.2.2-1.fc44)"
+  },
+  "xnu_kernel_boot_verified": false
+}

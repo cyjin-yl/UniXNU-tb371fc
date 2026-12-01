@@ -3900,6 +3900,34 @@
       "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
       "bytes": 31669,
       "sha256": "b6afe60e8302ab84625edf38421f9285b571c4915a9624e4dc72ef6aeb01e93b"
+    },
+    {
+      "path": "scripts/sosetta_probe/silicon_id.c",
+      "sha256": "5da0c93f068bc9062b2de1c5585d0d9f37d61f40580547e61677d4c45f84e2f5",
+      "bytes": 4391,
+      "component": "sosetta-hardware-probe",
+      "source": "Freestanding AArch64 EL0 CPUID and HWCAP reader for physical SM8250 verification"
+    },
+    {
+      "path": "scripts/sosetta_runtime/rt_guest.c",
+      "sha256": "857cf839f8f5b3169f725781343aa5c7f4f3d5c37b90b9ad230a033e37521789",
+      "bytes": 13115,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta real-time translation differential execution guest"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_emulate.h",
+      "sha256": "7f09440a990caa35bcffbfb351fe3610247575b95baff906c2fa98f71355b84e",
+      "bytes": 55420,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta Tier 1 freestanding A64 instruction emulator"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_jit.h",
+      "sha256": "209a3e7e844a7b92bbe989aa1a7fd4284529ae36241cd744e93c461b7ce3f823",
+      "bytes": 39432,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
     }
   ]
 }

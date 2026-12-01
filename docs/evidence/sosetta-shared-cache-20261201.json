@@ -1,0 +1,614 @@
+{
+  "audited_images": 8,
+  "cache_files": 78,
+  "cache_total_images": 4654,
+  "decoder": {
+    "invocation": "/usr/bin/llvm-mc",
+    "sha256": "d934d7015ec1fdb2e1cab279814a21cb35e588387ed21d777de02d40ce1caf5a",
+    "version": "Debian LLVM version 19.1.7"
+  },
+  "image_written": false,
+  "images": [
+    {
+      "census": {
+        "foreign": 5902,
+        "native": 4725039
+      },
+      "equal_width_edits": 81956,
+      "island_pool_unshared_bytes": 78540,
+      "island_pool_used_bytes": 13028,
+      "lowered": {
+        "by_rule": {
+          "fjcvtzs": 561
+        },
+        "strategies": {
+          "fjcvtzs:island:stack_scratch": 5,
+          "fjcvtzs:island:stack_scratch:shared_helper": 556
+        },
+        "unique_words_by_feature": {
+          "FEAT_JSCVT": 31
+        }
+      },
+      "max_branch_distance_bytes": 96775368,
+      "native_on_target": false,
+      "native_requires": {
+        "CNTKCTL_EL1.EL0VCTEN": 27,
+        "plain-pointer ABI": 24536
+      },
+      "path": "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore",
+      "proven_instructions": 4730941,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_MTE",
+          "instructions": {
+            "dc gva": 2464,
+            "irg": 612,
+            "ldg": 685,
+            "msr tco, #0": 193,
+            "msr tco, #1": 193,
+            "st2g": 595,
+            "stg": 595
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 5337
+          },
+          "sites": 5337
+        },
+        {
+          "executes_on_target": false,
+          "feature": "IMPLEMENTATION_DEFINED",
+          "instructions": {
+            "mrs S3_4_C15_C15_6": 2,
+            "msr S3_4_C15_C15_6": 2
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 4
+          },
+          "sites": 4
+        }
+      ],
+      "shared_helpers_added": 26,
+      "subcache": "dyld_shared_cache_arm64e.07",
+      "subcache_pool_bytes": 15984,
+      "unproven_words": 4767779
+    },
+    {
+      "census": {
+        "foreign": 124,
+        "native": 8866039
+      },
+      "equal_width_edits": 208298,
+      "island_pool_unshared_bytes": 17360,
+      "island_pool_used_bytes": 2636,
+      "lowered": {
+        "by_rule": {
+          "fjcvtzs": 124
+        },
+        "strategies": {
+          "fjcvtzs:island:stack_scratch": 1,
+          "fjcvtzs:island:stack_scratch:shared_helper": 123
+        },
+        "unique_words_by_feature": {
+          "FEAT_JSCVT": 5
+        }
+      },
+      "max_branch_distance_bytes": 126515824,
+      "native_on_target": true,
+      "native_requires": {
+        "plain-pointer ABI": 71321
+      },
+      "path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+      "proven_instructions": 8866163,
+      "retained": [],
+      "shared_helpers_added": 4,
+      "subcache": "dyld_shared_cache_arm64e.09",
+      "subcache_pool_bytes": 4960,
+      "unproven_words": 5656241
+    },
+    {
+      "census": {
+        "foreign": 335,
+        "native": 142514
+      },
+      "equal_width_edits": 3534,
+      "island_pool_unshared_bytes": 2696,
+      "island_pool_used_bytes": 2696,
+      "lowered": {
+        "by_rule": {
+          "bcax": 50,
+          "eor3": 20,
+          "rax1": 10,
+          "xar": 48
+        },
+        "strategies": {
+          "bcax:island:stack_scratch": 28,
+          "bcax:island:two_step": 22,
+          "eor3:island:two_step": 20,
+          "rax1:island:destination_as_temporary": 4,
+          "rax1:island:stack_scratch": 6,
+          "xar:island:reversible_source": 32,
+          "xar:island:stack_scratch": 16
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 64
+        }
+      },
+      "max_branch_distance_bytes": 89117468,
+      "native_on_target": false,
+      "native_requires": {
+        "plain-pointer ABI": 1928
+      },
+      "path": "/usr/lib/system/libcorecrypto.dylib",
+      "proven_instructions": 142849,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_DIT",
+          "instructions": {
+            "mrs DIT": 30,
+            "msr dit, #0": 2,
+            "msr dit, #1": 30
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 62
+          },
+          "sites": 62
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SB",
+          "instructions": {
+            "sb": 1
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 1
+          },
+          "sites": 1
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SHA512",
+          "instructions": {
+            "sha512h": 40,
+            "sha512h2": 40,
+            "sha512su0": 32,
+            "sha512su1": 32
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 144
+          },
+          "sites": 144
+        }
+      ],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.21",
+      "subcache_pool_bytes": 7136,
+      "unproven_words": 349
+    },
+    {
+      "census": {
+        "foreign": 335,
+        "native": 137562
+      },
+      "equal_width_edits": 3466,
+      "island_pool_unshared_bytes": 2696,
+      "island_pool_used_bytes": 2696,
+      "lowered": {
+        "by_rule": {
+          "bcax": 50,
+          "eor3": 20,
+          "rax1": 10,
+          "xar": 48
+        },
+        "strategies": {
+          "bcax:island:stack_scratch": 28,
+          "bcax:island:two_step": 22,
+          "eor3:island:two_step": 20,
+          "rax1:island:destination_as_temporary": 4,
+          "rax1:island:stack_scratch": 6,
+          "xar:island:reversible_source": 32,
+          "xar:island:stack_scratch": 16
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 64
+        }
+      },
+      "max_branch_distance_bytes": 92667376,
+      "native_on_target": false,
+      "native_requires": {
+        "plain-pointer ABI": 1935
+      },
+      "path": "/usr/lib/system/libcorecrypto_noasm.dylib",
+      "proven_instructions": 137897,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_DIT",
+          "instructions": {
+            "mrs DIT": 30,
+            "msr dit, #0": 2,
+            "msr dit, #1": 30
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 62
+          },
+          "sites": 62
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SB",
+          "instructions": {
+            "sb": 1
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 1
+          },
+          "sites": 1
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SHA512",
+          "instructions": {
+            "sha512h": 40,
+            "sha512h2": 40,
+            "sha512su0": 32,
+            "sha512su1": 32
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 144
+          },
+          "sites": 144
+        }
+      ],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.73",
+      "subcache_pool_bytes": 5392,
+      "unproven_words": 3
+    },
+    {
+      "census": {
+        "foreign": 335,
+        "native": 143026
+      },
+      "equal_width_edits": 3555,
+      "island_pool_unshared_bytes": 2696,
+      "island_pool_used_bytes": 2696,
+      "lowered": {
+        "by_rule": {
+          "bcax": 50,
+          "eor3": 20,
+          "rax1": 10,
+          "xar": 48
+        },
+        "strategies": {
+          "bcax:island:stack_scratch": 28,
+          "bcax:island:two_step": 22,
+          "eor3:island:two_step": 20,
+          "rax1:island:destination_as_temporary": 4,
+          "rax1:island:stack_scratch": 6,
+          "xar:island:reversible_source": 32,
+          "xar:island:stack_scratch": 16
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 64
+        }
+      },
+      "max_branch_distance_bytes": 91939956,
+      "native_on_target": false,
+      "native_requires": {
+        "plain-pointer ABI": 1942
+      },
+      "path": "/usr/lib/system/libcorecrypto_trace.dylib",
+      "proven_instructions": 143361,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_DIT",
+          "instructions": {
+            "mrs DIT": 30,
+            "msr dit, #0": 2,
+            "msr dit, #1": 30
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 62
+          },
+          "sites": 62
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SB",
+          "instructions": {
+            "sb": 1
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 1
+          },
+          "sites": 1
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SHA512",
+          "instructions": {
+            "sha512h": 40,
+            "sha512h2": 40,
+            "sha512su0": 32,
+            "sha512su1": 32
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 144
+          },
+          "sites": 144
+        }
+      ],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.73",
+      "subcache_pool_bytes": 5392,
+      "unproven_words": 348
+    },
+    {
+      "census": {
+        "foreign": 212,
+        "native": 109674
+      },
+      "equal_width_edits": 2153,
+      "island_pool_unshared_bytes": 1348,
+      "island_pool_used_bytes": 1348,
+      "lowered": {
+        "by_rule": {
+          "bcax": 25,
+          "eor3": 10,
+          "rax1": 5,
+          "xar": 24
+        },
+        "strategies": {
+          "bcax:island:stack_scratch": 14,
+          "bcax:island:two_step": 11,
+          "eor3:island:two_step": 10,
+          "rax1:island:destination_as_temporary": 2,
+          "rax1:island:stack_scratch": 3,
+          "xar:island:reversible_source": 16,
+          "xar:island:stack_scratch": 8
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 64
+        }
+      },
+      "max_branch_distance_bytes": 7509044,
+      "native_on_target": false,
+      "native_requires": {
+        "plain-pointer ABI": 2557
+      },
+      "path": "/usr/lib/libMobileGestalt.dylib",
+      "proven_instructions": 109886,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_DIT",
+          "instructions": {
+            "mrs DIT": 1,
+            "msr dit, #0": 1,
+            "msr dit, #1": 1
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 3
+          },
+          "sites": 3
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SB",
+          "instructions": {
+            "sb": 1
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 1
+          },
+          "sites": 1
+        },
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SHA512",
+          "instructions": {
+            "sha512h": 40,
+            "sha512h2": 40,
+            "sha512su0": 32,
+            "sha512su1": 32
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 144
+          },
+          "sites": 144
+        }
+      ],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.11",
+      "subcache_pool_bytes": 2960,
+      "unproven_words": 148
+    },
+    {
+      "census": {
+        "foreign": 64,
+        "native": 622481
+      },
+      "equal_width_edits": 4537,
+      "island_pool_unshared_bytes": 1348,
+      "island_pool_used_bytes": 1348,
+      "lowered": {
+        "by_rule": {
+          "bcax": 25,
+          "eor3": 10,
+          "rax1": 5,
+          "xar": 24
+        },
+        "strategies": {
+          "bcax:island:stack_scratch": 14,
+          "bcax:island:two_step": 11,
+          "eor3:island:two_step": 10,
+          "rax1:island:destination_as_temporary": 2,
+          "rax1:island:stack_scratch": 3,
+          "xar:island:reversible_source": 16,
+          "xar:island:stack_scratch": 8
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 64
+        }
+      },
+      "max_branch_distance_bytes": 56223620,
+      "native_on_target": true,
+      "native_requires": {
+        "plain-pointer ABI": 5315
+      },
+      "path": "/System/Library/PrivateFrameworks/MobileAssetDaemon.framework/MobileAssetDaemon",
+      "proven_instructions": 622545,
+      "retained": [],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.42",
+      "subcache_pool_bytes": 8192,
+      "unproven_words": 4485
+    },
+    {
+      "census": {
+        "foreign": 179,
+        "native": 1341305
+      },
+      "equal_width_edits": 15091,
+      "island_pool_unshared_bytes": 420,
+      "island_pool_used_bytes": 420,
+      "lowered": {
+        "by_rule": {
+          "eor3": 35
+        },
+        "strategies": {
+          "eor3:island:two_step": 35
+        },
+        "unique_words_by_feature": {
+          "FEAT_SHA3": 25
+        }
+      },
+      "max_branch_distance_bytes": 32003396,
+      "native_on_target": false,
+      "native_requires": {
+        "plain-pointer ABI": 4381
+      },
+      "path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib",
+      "proven_instructions": 1341484,
+      "retained": [
+        {
+          "executes_on_target": false,
+          "feature": "FEAT_SHA512",
+          "instructions": {
+            "sha512h": 40,
+            "sha512h2": 40,
+            "sha512su0": 32,
+            "sha512su1": 32
+          },
+          "instructions_unchanged": true,
+          "reasons": {
+            "no_lowering_rule": 144
+          },
+          "sites": 144
+        }
+      ],
+      "shared_helpers_added": 0,
+      "subcache": "dyld_shared_cache_arm64e.69",
+      "subcache_pool_bytes": 5216,
+      "unproven_words": 1459852
+    }
+  ],
+  "os_boot_verified": false,
+  "pacga_policy": "qarma5-svc-v1",
+  "schema": "sosetta-cache-audit-v1",
+  "share_helpers": true,
+  "sosetta_schema": "sosetta-translation-v1",
+  "subcaches": {
+    "dyld_shared_cache_arm64e.07": {
+      "islands": 561,
+      "pool_bytes": 15984,
+      "remaining_bytes": 2956,
+      "shared_helpers": 26,
+      "used_bytes": 13028
+    },
+    "dyld_shared_cache_arm64e.09": {
+      "islands": 124,
+      "pool_bytes": 4960,
+      "remaining_bytes": 2324,
+      "shared_helpers": 4,
+      "used_bytes": 2636
+    },
+    "dyld_shared_cache_arm64e.11": {
+      "islands": 64,
+      "pool_bytes": 2960,
+      "remaining_bytes": 1612,
+      "shared_helpers": 0,
+      "used_bytes": 1348
+    },
+    "dyld_shared_cache_arm64e.21": {
+      "islands": 128,
+      "pool_bytes": 7136,
+      "remaining_bytes": 4440,
+      "shared_helpers": 0,
+      "used_bytes": 2696
+    },
+    "dyld_shared_cache_arm64e.42": {
+      "islands": 64,
+      "pool_bytes": 8192,
+      "remaining_bytes": 6844,
+      "shared_helpers": 0,
+      "used_bytes": 1348
+    },
+    "dyld_shared_cache_arm64e.69": {
+      "islands": 35,
+      "pool_bytes": 5216,
+      "remaining_bytes": 4796,
+      "shared_helpers": 0,
+      "used_bytes": 420
+    },
+    "dyld_shared_cache_arm64e.73": {
+      "islands": 256,
+      "pool_bytes": 5392,
+      "remaining_bytes": 0,
+      "shared_helpers": 0,
+      "used_bytes": 5392
+    }
+  },
+  "target": {
+    "architecture": "Armv8.2-A",
+    "described_grade": "source-described",
+    "features": [
+      "FEAT_AES",
+      "FEAT_AdvSIMD",
+      "FEAT_CRC32",
+      "FEAT_DPB",
+      "FEAT_DotProd",
+      "FEAT_FP",
+      "FEAT_FP16",
+      "FEAT_LRCPC",
+      "FEAT_LSE",
+      "FEAT_PMULL",
+      "FEAT_RDM",
+      "FEAT_SHA1",
+      "FEAT_SHA256"
+    ],
+    "llvm_mattr": "+v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp",
+    "name": "sm8250-kryo585",
+    "observed_grade": "android-observed",
+    "physical_execution_verified": false,
+    "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7"
+  },
+  "total_subcache_pool_bytes": 785152
+}

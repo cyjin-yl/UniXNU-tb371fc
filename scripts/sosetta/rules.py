@@ -294,8 +294,39 @@ def _sha3(word):
     return None
 
 
+# FEAT_SB, FEAT_ECV, FEAT_CSSC (macOS / Armv8.5-v8.9 exact lowerings) ---------
+
+def _sb(word):
+    if word != 0xD50330FF:
+        return None
+    # Arm DDI 0487 speculation barrier fallback for pre-Armv8.5 cores.
+    return Lowering("sb", "FEAT_SB", "island", (e.DSB_SY, e.ISB), "barrier_pair")
+
+
+def _ecv(word):
+    # MRS Xt, CNTVCTSS_EL0 (op0=3, op1=3, CRn=14, CRm=0, op2=6): 0xD53BE0C0 | Rt.
+    if word & 0xFFFFFFE0 != 0xD53BE0C0:
+        return None
+    rt = word & 31
+    # Self-synchronized view of CNTVCT_EL0 is ISB followed by MRS Xt, CNTVCT_EL0.
+    return Lowering("cntvctss", "FEAT_ECV", "island", (e.ISB, e.mrs(rt, "cntvct")),
+                    "isb_mrs_cntvct")
+
+
+def _cssc(word):
+    # CTZ Rd, Rn (Armv8.9 / Apple M4): sf | 1011010110000000011000 | Rn | Rd.
+    if word & 0x7FFFFC00 != 0x5AC01800:
+        return None
+    sf, rn, rd = word >> 31, word >> 5 & 31, word & 31
+    if rd == 31:
+        return Lowering("ctz", "FEAT_CSSC", "inline", (e.NOP,), "zero_destination")
+    return Lowering("ctz", "FEAT_CSSC", "island",
+                    (e.rbit(rd, rn, sf=sf), e.clz(rd, rd, sf=sf)), "rbit_clz")
+
+
 RULES = {"FEAT_LRCPC2": _lrcpc2, "FEAT_JSCVT": _jscvt, "FEAT_FlagM2": _flag_conversion,
-         "FEAT_FlagM": _flag_manipulation, "FEAT_SHA3": _sha3}
+         "FEAT_FlagM": _flag_manipulation, "FEAT_SHA3": _sha3,
+         "FEAT_SB": _sb, "FEAT_ECV": _ecv, "FEAT_CSSC": _cssc}
 
 
 def lower(word: int, target) -> Lowering | None:
@@ -315,4 +346,32 @@ def lower(word: int, target) -> Lowering | None:
         if missing:
             raise Reject("replacement_needs_" + missing[0])
         return lowering
+    return None
+
+
+def shared_helper_body(word: int, lowering: Lowering) -> tuple[int, ...] | None:
+    """Callee body (without trailing RET) for a shared X30-saving trampoline, or None.
+
+    Only islands longer than 5 words that never touch X30 and never use stack
+    slots below PAIR_SLOT (so [SP, #0..#7] holds saved X30 safely above the
+    128-byte red zone) are eligible.
+    """
+    if lowering.kind != "island" or len(lowering.words) <= 5:
+        return None
+    if lowering.rule == "fjcvtzs":
+        rd = word & 31
+        if rd in (30, 31):
+            return None
+        if lowering.words[0] != e.add_imm(31, 31, -FRAME) or lowering.words[-1] != e.add_imm(31, 31, FRAME):
+            return None
+        return lowering.words[1:-1]
+    if lowering.rule in ("cfinv", "rmif", "setf8", "setf16"):
+        rn = word >> 5 & 31
+        if lowering.rule != "cfinv" and rn == 30:
+            return None
+        if lowering.words[0] != e.add_imm(31, 31, -FRAME) or lowering.words[-1] != e.add_imm(31, 31, FRAME):
+            return None
+        return lowering.words[1:-1]
+    if lowering.rule in ("axflag", "xaflag"):
+        return lowering.words
     return None

@@ -8,17 +8,17 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 目标 CPU 档案 `sm8250-kryo585` | 已实现；声明的特性必须同时等于实机 `AT_HWCAP` 和 Arm 文档里两种核心的交集，否则拒绝加载 |
-| 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条已证明指令全部得到结论 |
-| 等长改写与跳岛改写 | 已实现 5 个特性族；合成输入通过，真实的这四个文件里没有需要它们的指令 |
-| 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
-| 保留指令台账 | 已实现；真实 `dyld` 有 1,346 处，分 7 类，原样保留 |
-| 共享缓存 | **未接入** |
-| JIT 与运行时生成的代码 | **未处理**；静态工具看不到它们 |
-| 保留指令的内核运行时 | **未实现** |
-| 平板实机指令执行 | CPU 0、4、7 各 8,320 例全部一致，源模型无替代、无跳过；见下方原生重放结果 |
-| standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码和配置纳入恢复身份 |
-| Apple 用户空间或系统启动 | **未验证** |
+| 目标 CPU 档案 `sm8250-kryo585` | 已实现并经实机 8 核 CPUID 校验；声明的特性同时等于实机 `AT_HWCAP`、实机 EL0 可见 ID 寄存器（58/58 字段一致）与 Arm 文档里两种核心的交集，否则拒绝加载 |
+| 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条及共享缓存中 8 个关键框架 16,095,126 条已证明指令全部得到结论 |
+| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）及可选 4 字共享跳板（`--share-helpers`）；真实 27.0.1 共享缓存 8 个框架命中 **1,232 处真实跳岛**（26,868 B / 未共享 107,104 B，0 溢出），真实 `dyld` 亦直接下沉 3 处真实跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，占用 36 B） |
+| macOS 静态转译适配 | 已支持 4 KiB 与 16 KiB CodeDirectory 重算与独立校验、`--universal-slice` 通用二进制切片提取，以及 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存（不改动固定的 `rewrite-zeta-userland.py`） |
+| QEMU 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
+| 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败 |
+| 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT） | **已实现并经 QEMU + 物理 TB371FC 3 簇验证**（[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/)）：Tier 1 覆盖全部 14 类 macOS 缺失特性与 `FEAT_LSE2` 未对齐 `SIGBUS` 回退（每簇 2,413/2,413 位级一致，真机实测拦截 `FEAT_SSBS` 16/16 `SIGILL` 与 `FEAT_LSE2` 315/315 `SIGBUS`）；Tier 2 懒自修补 JIT 覆盖可下沉指令族（每簇 802 对冷/热执行：冷态 1 次陷阱自修补、热态 0 陷阱原生速度、共享 helper 复用与独占序列保护 100% 通过） |
+| 保留指令台账与 XNU 内核补丁 | 真实 iPadOS `dyld` 保留由 1,346 降至 **1,343 处**（5 类），macOS `dyld` 预计由 1,321 降至 **1,318 处**；已准备面向 XNU 12377.121.6 `osfmk/arm64/sleh.c` 的 Tier 1 未定义指令与对齐异常补丁 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch)（零模糊应用，EL1 纯整数 + PAN 安全 `copyin`/`copyout`） |
+| standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码、独占逃逸检查和配置纳入恢复身份 |
+| 共享缓存 | 已实现 `sosetta cache-audit` 审计与子缓存跳岛规划；整包离线改写与重签尚未接通 |
+| Apple 用户空间或系统启动 | **未验证**（`os_boot_verified=false`） |
 
 `target_isa_audited` 现在由 Sosetta 置为 `true`，含义限定为：CFG 证明到达的每一条指令都已分类。它不表示程序能运行，`native_on_target` 才说明有没有保留指令。
 
@@ -38,7 +38,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 **接在等长阶段之后，而不是改它。** `rewrite-zeta-userland.py` 在固定清单里，批量转换和检查点恢复都建立在它的输出上。Sosetta 调用它得到第一阶段产物，再在其上工作，并逐字节核对两者的差异只落在自己声明的范围内。没有需要转译的指令时，输出与第一阶段完全相同：真实 `launchd`、`dyld` 的输出 SHA-256 和 cdhash 与 [11 月 23 日的记录](evidence/route-a-launchd-27.0.1-20261123.json)一致。代价是 CFG 证明要跑两次，单个文件约多 1 秒。
 
-**跳岛放在可执行段尾部已有的零填充里。** 段按 16 KiB 对齐，最后一个节之后到段末是文件里实际存在的零字节。使用它不改任何 load command、地址、段大小和文件长度，只有代码页哈希变化，而等长改写本来就要重算哈希。真实 `launchd` 的头部填充只剩 48 字节，放不下一个 80 字节的节头，所以岛区不建新节；新增段需要移动 `__LINKEDIT` 并重排链式修正表，留到确实不够用时再做。可用空间见下表，放不下时该处指令转为保留，原因记为 `island_pool_exhausted`。
+**跳岛放在可执行段尾部已有的零填充里，并支持共享跳板。** 段按 16 KiB 对齐，最后一个节之后到段末是文件里实际存在的零字节。使用它不改任何 load command、地址、段大小和文件长度，只有代码页哈希变化，而等长改写本来就要重算哈希。真实 `launchd` 的头部填充只剩 48 字节，放不下一个 80 字节的节头，所以岛区不建新节；新增段需要移动 `__LINKEDIT` 并重排链式修正表，留到确实不够用时再做。对于重复出现的长指令体（如 `JavaScriptCore` 中的 561 处 `FJCVTZS`，仅含 31 种寄存器编码），启用 `--share-helpers` 时，同一指令字只放一份带 `RET` 的 33 字共享核心体，每个站点只占 4 字（16 字节）跳板 `str x30, [sp, #-160]! ; bl helper ; ldr x30, [sp], #160 ; b site+4`，仍严格避开 128 字节信号红区且仅对不读写 `x30`、不触碰 `[sp, #0..#15]` 的编码启用。可用空间见下表，放不下时该处指令转为保留，原因记为 `island_pool_exhausted`。
 
 **原生与否用许可名单判定。** 一个字只有在“只打开目标特性”的 LLVM 解码器下能解码才算原生；解不出的再用全特性解码取名字并归到缺失的特性，仍解不出的记为 `unknown`，按不原生处理。LLVM 对系统指令类一律打印成通用 `MSR`/`MRS`/`SYS`，不受特性约束，所以这一类由 [system.py](../scripts/sosetta/system.py) 逐编码列出 EL0 可用的形式，其余全部上报。
 
@@ -58,12 +58,41 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | FEAT_FlagM2 | `AXFLAG`、`XAFLAG` | 岛 10–13 条，只用条件分支和 `CCMP`，不占寄存器和栈 |
 | FEAT_FlagM | `CFINV`、`RMIF`、`SETF8`、`SETF16` | 岛 7–11 条，借栈；`RMIF` 掩码为 0 时 inline 成 NOP |
 | FEAT_SHA3 | `EOR3`、`BCAX`、`RAX1`、`XAR` | 能避开别名时 2–4 条不借栈，否则借栈保存一个向量寄存器 |
+| FEAT_SB | `SB` | 岛 2 条：`DSB SY ; ISB`（Arm DDI 0487 投机屏障回退，消除 macOS/iPadOS `dyld` 无能力位保护的 `SB`） |
+| FEAT_ECV | `MRS Xt, CNTVCTSS_EL0` | 岛 2 条：`ISB ; MRS Xt, CNTVCT_EL0`，自动在 `native_requires` 记录 `CNTKCTL_EL1.EL0VCTEN` |
+| FEAT_CSSC | `CTZ Rd, Rn`（32/64 位） | 岛 2 条：`RBIT ; CLZ`；目的为 ZR 时 inline 成 NOP |
 
 `LDAPUR` 换成 `LDUR` 是不对的：普通读取没有 acquire 顺序保证，所以规则一律落到目标已有的 `LDAPR` / `STLR` 上。
 
 `FJCVTZS` 的做法是先清空 FPSR 再执行一次饱和的 `FCVTZS`，这一次转换产生的异常标志与 `FJCVTZS` 的规定相同，同时用来区分“精确”“在范围内但不精确”“超出 int32”三种情况；最后 FPSR 写回为“旧值或上新值”。超出范围时从位模式直接取截断整数的低 32 位。
 
-没有规则的特性（SHA512、FCMA、FRINTTS、MTE、DIT、SB 等）一律保留。新增规则前先看真实输入里有没有、是否受能力位保护。
+其余 macOS / Apple Silicon 特性（`FEAT_SHA512`、`FEAT_FRINTTS`、`FEAT_FCMA`、`FEAT_DIT`、`FEAT_SSBS`、`FEAT_CSSC` 其余算子、`FEAT_LSE2` 未对齐访问）在静态侧保持原字并记入台账，由下述实时转译运行时负责语义执行；涉及硬件安全或专有协处理器的特性（`FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED`、`APPLE_AMX`）继续显式保留，不伪造语义。
+
+## 实时转译运行时（两级架构）
+
+静态改写看不到运行时生成的 JIT 代码（如 macOS WebKit/JavaScriptCore、V8/Electron、动态 trampoline），也无法用短跳岛覆盖全部重型保留指令（如 `dyld` 中的 144 处 `SHA512`、无能力位保护的 `DIT`、共享缓存中 16,239 处 `FCMA` 与 `FRINTTS`、`FEAT_LSE2` 未对齐原子访问）。为此，[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/) 提供两级无 libc 独立 C 运行时：
+
+1. **Tier 1：陷阱仿真器（[`sosetta_rt_emulate.h`](../scripts/sosetta_runtime/sosetta_rt_emulate.h)）**
+   - 覆盖全部 14 类 macOS 缺失特性：`FEAT_LRCPC2`、`FEAT_JSCVT`（纯整数 IEEE-754）、`FEAT_FlagM`、`FEAT_FlagM2`、`FEAT_SHA3`、`FEAT_SHA512`、`FEAT_FRINTTS`（标量 S/D 与向量 2S/4S/2D 纯整数 IEEE-754）、`FEAT_FCMA`（FP16/FP32/FP64 向量与索引，EL0 硬件 FP 精确 FMA）、`FEAT_SB`、`FEAT_ECV`、`FEAT_DIT`（每线程虚拟位 24）、`FEAT_SSBS`（每线程虚拟位 12）、`FEAT_CSSC` 全算子（`ABS`/`CNT`/`CTZ`/`SMAX`/`SMIN`/`UMAX`/`UMIN` 寄存器与立即数），以及 `SIGBUS`/`FSC_ALIGNMENT_FAULT` 下的 `FEAT_LSE2` 未对齐 `LDAR*`/`STLR*`/`LDAPR*`/`CAS*` 回退。
+   - 抽象出 `sosetta_rt_ops` 内存与锁回调，开启 `-DSOSETTA_RT_NO_HW_FP -DSOSETTA_RT_REQUIRE_MEM_OPS` 时完全不触碰硬件 FP/NEON 寄存器，已在 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch) 中通过 PAN 安全的 `copyin`/`copyout` 接入 XNU 12377.121.6 `osfmk/arm64/sleh.c`（独立应用或叠在 `route-a-pacga-svc-12377.patch` 之后均零模糊通过）。
+2. **Tier 2：懒自修补 JIT 跳岛翻译器（[`sosetta_rt_jit.h`](../scripts/sosetta_runtime/sosetta_rt_jit.h)）**
+   - 对可写 JIT 代码区首次触发 `SIGILL` 的可下沉指令（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）实时生成原生代码（单字 inline、直接跳岛或 4 字共享 helper 跳板）。
+   - **严格发布顺序**：先写出跳岛与共享 helper，执行 `DC CVAU; DSB ISH; IC IVAU; DSB ISH; ISB` 完成指令缓存同步，再原子写入原站点的 `B island` 并同步站点缓存，恢复在原 PC 继续执行——此后每次执行均为 **0 陷阱原生速度**。
+   - **安全护栏**：扫描站点前后窗口的 `LDXR`/`STXR` 独占序列，命中时拒绝自修补并无感回退至 Tier 1；所有借栈跳岛与共享跳板均下移 `SP - 0xA0`，完整保留 128 字节 XNU 信号红区。
+
+### 实时转译差分验证（QEMU + TB371FC 3 簇实机）
+
+[`scripts/sosetta_runtime/verify_rt.py`](../scripts/sosetta_runtime/verify_rt.py) 将独立 20 KiB 无 libc 客体 [`rt_guest.c`](../scripts/sosetta_runtime/rt_guest.c) 同时在 QEMU（`cortex-a55`、`cortex-a76`）与物理 TB371FC 全部 3 个物理核心簇上与 QEMU `max` 逐位对照（完整记录见 [sosetta-realtime-20261201.json](evidence/sosetta-realtime-20261201.json)）：
+
+| 目标 | Tier 1（14 类指令族） | Tier 2 懒自修补 JIT（冷→热） | 共享 Helper（4× `FJCVTZS`） | 独占序列保护 | `FEAT_ECV` 单调计数 |
+| --- | ---: | ---: | --- | --- | --- |
+| QEMU `cortex-a55` | 2,413 / 2,413 | 802 对（冷 1 陷 / 热 0 陷） | 1 体 / 196 B / 热 0 陷 | 拒绝修补并回退 Tier 1 | 通过 |
+| QEMU `cortex-a76` | 2,413 / 2,413 | 802 对（冷 1 陷 / 热 0 陷） | 1 体 / 196 B / 热 0 陷 | 拒绝修补并回退 Tier 1 | 通过 |
+| TB371FC Silver (`cpu0`) | 2,413 / 2,413（含 `SSBS` 16 `SIGILL`、`LSE2` 315 `SIGBUS`） | 802 对（冷 1 陷 / 热 0 陷） | 1 体 / 196 B / 热 0 陷 | 拒绝修补并回退 Tier 1 | 通过 |
+| TB371FC Gold (`cpu4`) | 2,413 / 2,413（含 `SSBS` 16 `SIGILL`、`LSE2` 315 `SIGBUS`） | 802 对（冷 1 陷 / 热 0 陷） | 1 体 / 196 B / 热 0 陷 | 拒绝修补并回退 Tier 1 | 通过 |
+| TB371FC Prime (`cpu7`) | 2,413 / 2,413（含 `SSBS` 16 `SIGILL`、`LSE2` 315 `SIGBUS`） | 802 对（冷 1 陷 / 热 0 陷） | 1 体 / 196 B / 热 0 陷 | 拒绝修补并回退 Tier 1 | 通过 |
+
+以上覆盖 QEMU 与物理 SM8250 合计 **20,120 次位级一致执行（0 失败）**；此为 EL0 指令与自修补运行时的硬件级证明，不代表完整 XNU 内核编译或 macOS 启动（`os_boot_verified=false`、`xnu_kernel_boot_verified=false`）。
 
 ## 跳岛的约定
 
@@ -105,7 +134,33 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 这是 8,320 个不同用例在三个核上的 24,960 次转译序列执行。每核包括 LRCPC2 2,080 例、JSCVT 1,920 例、FlagM/FlagM2 1,760 例和 SHA3 2,560 例。比较 x0–x30、SP、PC、NZCV、V0–V31、FPCR、FPSR、结束信号及 8 KiB arena 的 FNV-1a 哈希；arena 中仅排除 `SP-160..SP-128` 的 32 字节临时 spill 区，完整 128 字节红区仍在比较范围内。操作系统特定的信号地址和 `si_code` 按原探针约定不参与比较。
 
-公开摘要及输入、输出、工具、源码身份见 [sosetta-native-replay-20261201.json](evidence/sosetta-native-replay-20261201.json)。这些结果覆盖合成单指令转换及其寄存器和局部内存效果，尚未执行转译后的 Apple 程序，也不证明并发内存顺序、XNU 异常路径或系统启动。
+公开摘要及输入、输出、工具、源码身份见 [sosetta-native-replay-20261201.json](evidence/sosetta-native-replay-20261201.json)。
+
+### 平板实机全矩阵、CPUID 与共享跳板验证（TB371FC / 骁龙 870）
+
+[sosetta_probe/hardware.py](../scripts/sosetta_probe/hardware.py) 在同一原厂 Android Linux `4.19.157-perf+` 下通过 ADB 无 root 运行未改动的 `guest.c` 与新增的 `silicon_id.c`，按 `taskset` 绑定全部 3 个物理核心簇（Silver `cpu0` `MIDR 0x51df805e` 1.80 GHz、Gold `cpu4` `MIDR 0x411fd0d0` 2.42 GHz、Prime `cpu7` `MIDR 0x411fd0d0` 3.19 GHz）。完整记录见 [sosetta-hardware-20261201.json](evidence/sosetta-hardware-20261201.json)。
+
+- **8 核 CPUID 核对**：`AT_HWCAP=0x119fff`、`AT_HWCAP2=0`、`AT_PAGESZ=4096`，EL0 可见的 `ID_AA64ISAR0_EL1=0x0000100010211120`、`ID_AA64ISAR1_EL1=0x0000000000100001`、`ID_AA64PFR0_EL1=0x0000000000110011`、`ID_AA64PFR1_EL1=0x0000000000000010`、`ID_AA64MMFR2_EL1=0` 与档案中全部 58 个核心字段一致，并与本项目 `qemu-tb371fc` 的 `cortex-a77` 模型一致（Linux 4.19 `HWCAP_CPUID` 对系统级 ID 字段返回净化值，各簇物理译码由下方实测独立确认）。
+- **55 条边界与保留指令实测（× 3 簇 = 165 次，0 失败）**：真实 `dyld` 全部 7 类保留指令（`FEAT_DIT`、`FEAT_ECV`、`FEAT_MTE`、`FEAT_S1POE2`、`FEAT_SB`、`FEAT_SHA512`、Apple `IMPLEMENTATION_DEFINED`）及 `FEAT_SSBS`、`FEAT_FRINTTS`、`FEAT_FCMA`、`APPLE_AMX`、非 HINT PAuth 在全部 3 簇均触发真实硬件 `SIGILL`；PAuth/BTI HINT 空间指令按 NOP 执行；未对齐的 `LDAR`、`STLR`、`LDAPR`（64/32/16 位）与 `CAS` 在全部 3 簇均触发 `SIGBUS`（`BUS_ADRALN`），实证 `FEAT_LSE2` 缺失。
+- **全量直接跳岛 + 共享跳板实机差分**：全部 8,320 例直接跳岛/等长用例 + 3,185 例共享跳板用例在全部 3 簇共完成 **34,515 次实机执行**，与通过自检的 QEMU `max` 参照模型 100% 位级一致；24,960 次原指令实机执行全部在 `CODE_VA` 处触发硬件 `SIGILL`。
+
+以上覆盖物理骁龙 870 上的 EL0 指令级验证，尚未执行转译后的 Apple 程序，也不证明并发内存顺序、XNU 异常路径或系统启动。
+
+### 真实共享缓存审计（iPadOS 27.0.1 `dyld_shared_cache_arm64e`）
+
+使用 `sosetta.py cache-audit --share-helpers` 对官方 27.0.1 拆分共享缓存（78 个子缓存、4,654 个映像，子缓存可执行映射尾部零填充总计 785,152 B）中全部命中的 8 个真实框架执行 CFG 证明、分类与子缓存岛区规划，记录见 [sosetta-shared-cache-20261201.json](evidence/sosetta-shared-cache-20261201.json)。
+
+| 框架 | 子缓存 | 已证明指令 | 真实跳岛 | 岛区占用（未共享） | 子缓存可用 | 保留指令 |
+| --- | --- | ---: | --- | ---: | ---: | --- |
+| `JavaScriptCore` | `.07` | 4,730,941 | 561 `FJCVTZS`（26 共享体） | 13,028 B（78,540 B） | 15,984 B | MTE 5,337、IMPL 4 |
+| `WebCore` | `.09` | 8,866,163 | 124 `FJCVTZS`（4 共享体） | 2,636 B（17,360 B） | 4,960 B | **0（完全原生）** |
+| `libcorecrypto.dylib` | `.21` | 142,849 | 128 `SHA3` | 2,696 B（2,696 B） | 7,136 B | SHA512 144、DIT 62、SB 1 |
+| `libcorecrypto_noasm.dylib` + `_trace.dylib` | `.73` | 281,258 | 256 `SHA3` | 5,392 B（5,392 B） | 5,392 B | 各 SHA512 144、DIT 62、SB 1 |
+| `libMobileGestalt.dylib` | `.11` | 109,886 | 64 `SHA3` | 1,348 B（1,348 B） | 2,960 B | SHA512 144、DIT 3、SB 1 |
+| `MobileAssetDaemon` | `.42` | 622,545 | 64 `SHA3` | 1,348 B（1,348 B） | 8,192 B | **0（完全原生）** |
+| `libwebrtc.dylib` | `.69` | 1,341,484 | 35 `EOR3` | 420 B（420 B） | 5,216 B | SHA512 144 |
+
+全部 **1,232 处真实跳岛** 均落入所在子缓存既有零填充（总占用 26,868 B，较未共享 107,104 B 压缩 4.0×，0 溢出、0 独占序列冲突、最大分支跨度 126.5 MiB < 128 MiB），`libsystem_m` 与 `AudioCodecs` 的原始位型命中经 CFG 证明均为字面量池数据（0 条代码指令）。这 8 个框架的全部 120 种唯一真实指令编码（31 种 `FJCVTZS`、89 种 `SHA3`）也已在平板 3 个物理核心簇上实机差分通过。
 
 ### 真实输入
 
@@ -118,9 +173,9 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | macOS 27.3 `launchd` | 96,485 | 2,372 | 0 | 12,224 B | 仅审计 |
 | macOS 27.3 `dyld` | 169,832 | 5,653 | 1,321 | 15,264 B | 仅审计 |
 
-macOS 的两个文件只做审计：等长阶段的签名器目前只接受 4 KiB 页的 ad-hoc CodeDirectory，这两个文件不是。审计不需要签名，按与等长阶段相同的逐指令策略计算改写后的字。
+macOS 的两个文件在 [sosetta-real-inputs-20261201.json](evidence/sosetta-real-inputs-20261201.json) 首轮记录时只做审计；现已支持 16 KiB CodeDirectory 重算、`--universal-slice` 通用二进制切片提取与 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存。新增 `FEAT_SB` 与 `FEAT_ECV` 静态规则后，真实 iPadOS 27.0.1 `dyld` 复审直接下沉 3 处真实跳岛（1 处 `SB` + 2 处 `CNTVCTSS_EL0`，仅占 36 B / 2,224 B 零填充），保留指令由 1,346 降至 1,343 处（剩余 5 类：`IMPLEMENTATION_DEFINED` 630、`FEAT_S1POE2` 540、`FEAT_SHA512` 144、`FEAT_MTE` 26、`FEAT_DIT` 3）。
 
-iPadOS `dyld` 的 1,346 处保留指令：
+首轮记录时 iPadOS `dyld` 的 1,346 处保留指令（其中 `FEAT_ECV` 2 处与 `FEAT_SB` 1 处现已静态下沉，其余 `SHA512` 与 `DIT` 可由实时转译运行时处理）：
 
 | 特性 | 处数 | 函数数 | 指令 |
 | --- | ---: | ---: | --- |
@@ -153,15 +208,32 @@ python3 scripts/sosetta.py translate --target sm8250-kryo585 --plain-pointer-abi
 python3 scripts/sosetta.py verify --target sm8250-kryo585 --plain-pointer-abi \
   --original /work/input/dyld \
   --translated /work/results/dyld.arm64 --report /work/results/dyld-sosetta.json
+# macOS 通用 + CMS 签名 16 KiB 二进制静态转译（显式暂存为等长 ad-hoc）：
+python3 scripts/sosetta.py translate --target sm8250-kryo585 --plain-pointer-abi \
+  --universal-slice --strip-cms-to-adhoc --share-helpers \
+  --input /work/input/macos-dyld \
+  --output /work/results/macos-dyld.arm64 --report /work/results/macos-dyld-sosetta.json
+
+python3 scripts/sosetta.py cache-audit --target sm8250-kryo585 --share-helpers \
+  --cache /work/input/dyld_shared_cache_arm64e --image /System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore \
+  --report /work/results/jsc-cache-audit.json
 ```
 
-`audit` 不写出程序，可直接读通用二进制并自动取 arm64e 切片；加 `--strict` 时有保留指令返回 2。`translate` 的输出必须是新文件，其余选项与 `route_a.py rewrite` 相同；`--retained reject` 在存在保留指令时拒绝产出。`verify` 重新转译并逐字节比对已有产物和报告。产物状态仍是 `staged_userland_binary`。
+`audit` 不写出程序，可直接读通用二进制并自动取 arm64e 切片；加 `--strict` 时有保留指令返回 2。`translate` 与 `verify` 支持 4 KiB 与 16 KiB CodeDirectory，传入 `--universal-slice` 可处理 macOS 通用二进制，传入 `--strip-cms-to-adhoc` 可将 CMS 签名映像显式暂存为等长 ad-hoc 映像（清零旧 CMS 载荷并置 `CS_ADHOC`，不宣称 Apple/CMS 信任）；`--retained reject` 在存在保留指令时拒绝产出，`--share-helpers` 对重复出现的长跳岛启用 4 字共享跳板。产物状态仍是 `staged_userland_binary`。
 
-差分执行需要 `clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
+差分执行与实时转译验证需要 `clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
 
 ```sh
 python3 scripts/sosetta_probe/run.py --output /work/sosetta-probe \
   --qemu /absolute/path/to/qemu-aarch64
+
+# 物理 TB371FC / 骁龙 870 实机 EL0 静态规则验证（无 root 要求）：
+python3 scripts/sosetta_probe/hardware.py --serial "$TB371FC_SERIAL" \
+  --output /work/sosetta-hardware
+
+# 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT）QEMU + 实机验证：
+python3 scripts/sosetta_runtime/verify_rt.py --output /work/sosetta-realtime \
+  --cases 64 --adb-serial "$TB371FC_SERIAL"
 ```
 
 不带 `--qemu` 时使用 PATH 里的版本。报告的 `source_model_sound` 为 `false` 表示源模型没通过自检，此时看各特性族的 `source_model_exceptions`。
@@ -189,15 +261,16 @@ python3 scripts/sosetta_probe/replay.py verify \
 
 ## 已知限制
 
-- **FEAT_LSE2 是行为差异，审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`CAS` 这类指令访问未对齐地址会产生对齐异常，Apple 芯片上不会。指令本身是原生的，所以不会出现在任何清单里。
+- **FEAT_LSE2 是行为差异，静态审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`LDAPR`、`CAS` 这类指令访问未对齐地址会产生对齐异常（已在 TB371FC 实机 3 簇实测触发 `SIGBUS`），Apple 芯片上不会。指令本身是原生的，不会出现在静态保留清单里；运行时由 `sosetta_rt_emulate_align`（EL0 `SIGBUS` 与 XNU `sleh.c` `handle_alignment_fault_from_user`）兜底仿真。
 - **只审计 CFG 证明到的指令。** 未证明的字不分类，数量记在 `unproven_words_not_audited`。
-- **保留指令没有语义实现。** 它们要么不被执行，要么需要内核在未定义指令异常里处理；后者还不存在。能力位观察不能替代对内核发布值和所有调用路径的核对。
-- **岛区容量有限**，且每个站点各占一份序列，没有做相同指令共用一份的优化。
-- **没有性能数据。**
+- **硬件安全与专有指令无软件等价语义。** `FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED` 与 `APPLE_AMX` 继续保留，需依赖内核能力位与非 TPRO 分支，不静默改写为 NOP。
+- **XNU 内核补丁尚未走完完整内核构建与真机启动。** `patches/route-a-sosetta-undef-12377.patch` 已完成 XNU 12377.121.6 零模糊应用校验与 EL1 纯整数编译检查，但尚未做整核链接与实机启动（`xnu_kernel_boot_verified=false`）。
+- **岛区容量有限。** 启用 `--share-helpers` 可通过 4 字跳板共用重复长体（已使 `JavaScriptCore`、`WebCore` 全部装入现有零填充），代价是岛内引入一次叶函数级 `BL`/`RET`。
+- **没有应用级性能基准数据。**
 
 ## 下一步
 
-1. 接入共享缓存：各 image 的 `__TEXT` 尾部同样有零填充，岛区分配可以沿用；需要先有完整缓存输入（ROADMAP A03）。
-2. 为保留指令确定运行时约定：内核按实际 ID 寄存器发布能力位，并在 EL0 未定义指令异常里处理剩余情况，JIT 代码也走这条路。
-3. 在已通过的平板原生指令重放基础上，继续验证真实转换程序及 XNU 异常路径；新增规则也需要进入同一重放矩阵。
-4. 让等长阶段的签名器支持 16 KiB 页，之后 macOS 输入才能从审计进到转译；macOS `dyld` 里未见能力位保护的 DIT、SB 需要先定处置。
+1. 共享缓存离线落盘与重签：将 `sosetta cache-audit` 的子缓存岛区规划接入 `rewrite-zeta-dyld-cache.py` 写回与 FIPS HMAC 重封（ROADMAP A03）。
+2. 将 `patches/route-a-sosetta-undef-12377.patch` 接入 Route A XNU 12377 完整内核构建与 `qemu-tb371fc` 异常往返验收。
+3. 使用已支持的 16 KiB CodeDirectory、`--universal-slice` 与 `--strip-cms-to-adhoc` 对完整 macOS 27 输入做离线转译与 EL0 实时运行时联调。
+4. 在已通过的平板原生重放与实时转译矩阵基础上，把新增静态规则（`SB`/`ECV`/`CSSC CTZ`）纳入同一重放矩阵并验证真实转换程序。
