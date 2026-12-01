@@ -1,0 +1,337 @@
+{
+  "schema": "route-a-owned-syscall38-runtime-summary-v1",
+  "recorded_utc": "2026-12-01T10:40:42Z",
+  "scope": "One bounded namespace-zero syscall 38 chain in an independently signed generation-5 owned PID 1, with the pinned real XNU native/fileset and TB371FC QEMU board.",
+  "qualifications": {
+    "actual_xnu_namespace_zero_dispatch_verified": true,
+    "ordinary_error_return_verified": true,
+    "subsequent_owned_pid1_heartbeat_verified": true,
+    "original_apple_userspace_qualified": false,
+    "a01_closed": false,
+    "full_os_boot_verified": false,
+    "physical_hardware_verified": false,
+    "runtime_pac_emulator_added": false
+  },
+  "source": {
+    "executed_base_commit": "ed88e7de5f7cca61d2758b7b4898e3ec62b5680c",
+    "publication_base_commit": "8047d1fdf1292852321cd9ff7c31faa540dfb39b",
+    "executed_additions": [
+      {
+        "path": "scripts/route_a_syscall38/runtime_contract.py",
+        "bytes": 6788,
+        "sha256": "549d63ebd271e0ea023ebb6f7add5205ddcfefbd2f2eb5fa733899ff09232b9f"
+      },
+      {
+        "path": "scripts/route_a_syscall38/runtime_check.py",
+        "bytes": 15280,
+        "sha256": "c8e8d7d76f7c9a516b60de038660d1071fcbee7919d48248ec8a2fe04b745ec2"
+      },
+      {
+        "path": "scripts/route_a_syscall38/observe.py",
+        "bytes": 48204,
+        "sha256": "e42ad7c795db5e7ed79ede7e73949f9d3b31086dfe393dc688c81a5b45be6680"
+      },
+      {
+        "path": "scripts/route_a_syscall38/seal.py",
+        "bytes": 13960,
+        "sha256": "05853b1d70943774feeffb615af909bc4dc9fbcd53a3ae5b747946a88760e759"
+      },
+      {
+        "path": "tests/test_route_a_syscall38_runtime.py",
+        "bytes": 26021,
+        "sha256": "a7ab4c8430c1c100dcb8a8aa507570f89b7a2762d3ea34cd0e8ad068a5c18534"
+      },
+      {
+        "path": "tests/fixtures/route-a-syscall38-runtime.json",
+        "bytes": 6470,
+        "sha256": "f2e85f01284137ee26d620b295b453fe445580d1d39269a9721c729dcf26afad"
+      }
+    ],
+    "runtime_source_patch": {
+      "bytes": 119152,
+      "sha256": "f4eb5f80ec5e8698145cc780d309425bf95300eb87bd6bbb18fdc4ede9b8aeb9"
+    },
+    "publication_is_not_the_historical_execution_commit": true,
+    "provenance": "Project-owned observer and verifier, reusing the ordinary-return checks and read-only watch/packet helpers at the executed base. No existing production source or PAC conversion rule changed during this experiment."
+  },
+  "inputs": {
+    "native": {
+      "bytes": 22923064,
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "kernel": {
+      "bytes": 95043584,
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "loaded_image": {
+      "bytes": 95043584,
+      "sha256": "31a5ca4d15e05f242e71908bb43fd01713458373f4e8f6dd48805d0cfeed02e0"
+    },
+    "loader_report": {
+      "bytes": 22697,
+      "sha256": "79e25b47ae2b0b324e2bf8aecb91b2698a0181307faa13c73c79668d7e716ec0"
+    },
+    "owned_init": {
+      "bytes": 33161,
+      "sha256": "b960ceca64c7d988b2b19728c51f7e5693868a258cdbec76eecf70fb1c506100"
+    },
+    "owned_code": {
+      "bytes": 700,
+      "sha256": "d81687c3dc1129e8b37daf1c29720f29994531ec0eadf508f9c431b901d6d635"
+    },
+    "root_image": {
+      "bytes": 67108864,
+      "sha256": "7eac3ad6033b5e5dcf0f821153ed23eecbee89aeee5ed495b1ccbb8f9647ebc9"
+    },
+    "trust_cache": {
+      "bytes": 85214,
+      "sha256": "b96213a1bf47c681f65fc245d7d382c54714552d2393da666a4545ab19cbf825"
+    },
+    "owner_manifest": {
+      "bytes": 524832,
+      "sha256": "8ce099b66c46e236b355aa6450ddf30eaeb3c8c4f3841c10d4da34ff7209c5e4"
+    },
+    "root_preparation": {
+      "bytes": 20451,
+      "sha256": "90118cfcffa8c805b344bc55e22370b3e396acd381584d9ce3c2cadd6e7a80ed"
+    },
+    "host_c_verification": {
+      "bytes": 508,
+      "sha256": "26a5da5828df2cfdc35f5ea0e07437cdb48774371be84696edb258742385b284"
+    },
+    "static_fileset_binding": {
+      "bytes": 11569,
+      "sha256": "9eec569d4314af277a6d5348ef1473a158067da0831fb7ccf0f148dd6a7e4585"
+    },
+    "seed": {
+      "bytes": 256,
+      "sha256": "6a4a031fd89e80230e7cc0097b18ee9719dedf566db9b5fb78e08eb22074745e"
+    },
+    "qemu": {
+      "bytes": 69383936,
+      "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+    }
+  },
+  "generation": {
+    "number": 5,
+    "root_uuid": "93995dd8-4ef1-4d81-b4cf-e55a3784f96a",
+    "host_c_verified_blocks": 16384,
+    "minimum_generation_6_rejected": true,
+    "previous_generation_4_unchanged": true
+  },
+  "execution": {
+    "container": "CT102 Docker",
+    "board": "tb371fc",
+    "cpu": "cortex-a55",
+    "modeled_cpus": 8,
+    "boot_cpus": 1,
+    "memory_mib": 896,
+    "clock_mode": "instruction-4ns",
+    "guest_limit_seconds": 300,
+    "actual_qemu_seconds": 86.830178,
+    "driver_seconds": 111.068887,
+    "peak_owned_group_pss_bytes": 1303328768,
+    "network_devices": [],
+    "read_only_root": true,
+    "guest_bytes_modified": false,
+    "preflight": {
+      "bytes": 444058,
+      "sha256": "152dcd41ee9c4814980564515a7d624bab6386f56c0dae11d9180fd503a3e082"
+    },
+    "input_roles": 1265,
+    "source_files": 1178,
+    "python_sources": 244,
+    "driver": {
+      "bytes": 11244,
+      "sha256": "b263bc52a8f6556b2c3b184afad05fce2d778de032b443ae87feaac2a119451f"
+    },
+    "control": {
+      "bytes": 9383,
+      "sha256": "486223099e418eb53f10ecf0ae54594d03a3c403e270b0849e3dac348ea494d6"
+    },
+    "freezer": {
+      "bytes": 15570,
+      "sha256": "bad32abe11c5a4fbd1780c97b6f39661ddfcecb39753ac0662a4fbd67d8ebaa3"
+    },
+    "freeze_report": {
+      "bytes": 9401,
+      "sha256": "5879baf14a7da6eef58219d46cd763808d044044aed1fa2ed60451fcfbace109"
+    },
+    "invocation": {
+      "bytes": 1949,
+      "sha256": "d0b0d5d489a421227b93e28c363377520d3ad85dc19a0302db78ba00b72fcab0"
+    },
+    "argv_diff": {
+      "bytes": 1867,
+      "sha256": "0b2d1ba2176810999c9df446a3b358a3c8af6bc6832a4c46da9c1ab16f8f02d0"
+    },
+    "changed_boot006_arguments": [
+      "observer",
+      "--ufs-lun0",
+      "--trust-cache",
+      "--output",
+      "--observer-input-pins",
+      "--owner-root-manifest"
+    ],
+    "guest_flags_clock_and_command_line_unchanged": true,
+    "loader_closure": {
+      "bytes": 4506,
+      "sha256": "5f3cce8b75406f42034c5fe09bb69fe17b2af4b914feb4ba752886ea8c82b27e"
+    },
+    "resolved_dso_count": 10,
+    "actual_qemu_executable_maps_verified": true,
+    "frozen_inputs_aliases_and_container_epoch_unchanged": true
+  },
+  "chain": {
+    "event_indices": {
+      "pre": 76,
+      "entry": 77,
+      "blr": 78,
+      "handler": 79,
+      "handler_return": 80,
+      "helper": 81,
+      "helper_return": 82,
+      "el0": 83
+    },
+    "syscall": 38,
+    "namespace": 0,
+    "errno": 45,
+    "code_base": "0x100274000",
+    "kernel_thread": "0xfffffff563ab90d0",
+    "uthread": "0xfffffff563ab9760",
+    "uthread_offset_bytes": 1680,
+    "saved_frame": "0xfffffff730562720",
+    "sysent_slot": "0xfffffff007e23568",
+    "live_sysent_expanded": true,
+    "live_sysent_hex": "6cf31d0bf0ffffffd87af20af0ffffff0100000001000400",
+    "handler": "0xfffffff00b1df36c",
+    "dispatch_call": "0xfffffff00b390d6c",
+    "blr_single_step_to_bound_handler_recorded": true,
+    "complete_handler_bytes": 24,
+    "handler_static_memory_stores": 0,
+    "handler_return_pc": "0xfffffff00b390d70",
+    "helper_return_pc": "0xfffffff00b390d98",
+    "pre_el0": {
+      "pc": "0x1002740c8",
+      "sp": "0x16fb8fce0",
+      "x0": "0x0",
+      "x1": "0x5151",
+      "x2": "0x0",
+      "x3": "0x16fb8fd68",
+      "x16": "0x26",
+      "x18": "0x1818",
+      "x30": "0x10027406c",
+      "cpsr": "0x90000000"
+    },
+    "post_el0": {
+      "pc": "0x1002740cc",
+      "sp": "0x16fb8fce0",
+      "x0": "0x2d",
+      "x1": "0x0",
+      "x2": "0x0",
+      "x3": "0x16fb8fd68",
+      "x16": "0x26",
+      "x18": "0x0",
+      "x30": "0x10027406c",
+      "cpsr": "0xb0000000"
+    },
+    "compared_final_registers": 33,
+    "all_32_cpsr_bits_compared": true,
+    "carry_set": true,
+    "x1_sentinel_cleared": true,
+    "x18_policy": "clear",
+    "saved_x18": "0x1818",
+    "actual_x18": "0x0",
+    "protected_output": {
+      "address": "0x16fb8fd60",
+      "bytes": 48,
+      "sha256": "068cdbb993060a8f726cf441fe4f3bdc8431159e1fa9d5e238b0f67247fea7ce",
+      "observation": "equal before SVC and at the first post-SVC instruction"
+    },
+    "kernel_retval_slots_unchanged": true,
+    "ordinary_sequence": [
+      5,
+      20,
+      4,
+      4,
+      38,
+      4,
+      4,
+      93,
+      20,
+      4,
+      4
+    ],
+    "successful_other_ordinary_returns": 10,
+    "owned_pid": 1,
+    "serial_errno_and_subsequent_heartbeat_observed": true
+  },
+  "outcomes": {
+    "driver_status": "sealed",
+    "adapter_returncode": 1,
+    "adapter_status": "failed",
+    "adapter_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "adapter_stop_reason": "debugger-snapshot-incomplete",
+    "adapter_os_boot_verified": false,
+    "sealer_returncode": 0,
+    "sealer_passed": true,
+    "qemu_exit_code": 0,
+    "qemu_termination": "SIGTERM",
+    "qemu_reaped": true,
+    "adapter_and_sealer_groups_empty": true
+  },
+  "validation": {
+    "local_new_unittest_methods": 28,
+    "local_new_unittest_seconds": 0.466,
+    "local_existing_ordinary_unittest_methods": 30,
+    "local_existing_ordinary_unittest_seconds": 0.035,
+    "local_test_failures": 0,
+    "local_test_skips": 0,
+    "real_current_binding_matches_fixture": true,
+    "observer_initializer_help_passed": true,
+    "source_validation_report": {
+      "bytes": 5637,
+      "sha256": "7d64bd9504b32256499a4b7d079bc12fe39f3719475fb645f036d5cb281f3924"
+    },
+    "public_ci_executed_at_recording": false,
+    "synthetic_raw_fixtures_are_not_actual_guest_evidence": true
+  },
+  "private_evidence": {
+    "run001-job.json": {
+      "bytes": 114520,
+      "sha256": "e236512b4a65e59c0cd60e5f2bf0bf75e170e86057ad65e913d1f6b537d3367c"
+    },
+    "run001-proof.json": {
+      "bytes": 18202,
+      "sha256": "1cbe160d6f95c5f94040a700faa2978ac92859a295a1fd13df79ffb7686b51c4"
+    },
+    "run001-qemu-loader.json": {
+      "bytes": 3210,
+      "sha256": "acb162f51992cf396c906ae9a9450dfb29fc1cd90e7b03ef853a35186210008b"
+    },
+    "report.json": {
+      "bytes": 2000496,
+      "sha256": "ce85317c694f122e8f5df7b5199f18a683f93d06796aac2b3072b7f0a130ed04"
+    },
+    "progress.json": {
+      "bytes": 1781045,
+      "sha256": "e07fabbe179c74af712027c7439956afafa95145f2d25ba58ade472307ef4eb5"
+    },
+    "serial.log": {
+      "bytes": 9955,
+      "sha256": "7f3fa2508a816f1b03ee22a83319aaa7363ccc93a2145ea463f46bbde5a11eff"
+    },
+    "qemu.stderr.log": {
+      "bytes": 91,
+      "sha256": "b83437e7c05279ddac56543e4efa3729cfb968d6bf1d2faf9c0855c9352c634a"
+    }
+  },
+  "limitations": [
+    "This closes one owned namespace-zero actual-dispatch/error-return subgate only.",
+    "Original dyld and Apple launchd did not execute in this guest; real dyld fragment models remain separately qualified.",
+    "Only equality of the same 48-byte user region before SVC and at the first post-SVC instruction is observed; absence of stores is a separate static property of the complete 24-byte handler.",
+    "The generic debugger snapshot/full-OS endpoint intentionally remains failed.",
+    "No board SMP, graphics, power management, complete A01, or physical TB371FC boot qualification is added.",
+    "The static contract and raw-only predicate retain their own runtime-unverified fields; actual-run qualification comes from the separately frozen sealer and bounded driver together."
+  ]
+}

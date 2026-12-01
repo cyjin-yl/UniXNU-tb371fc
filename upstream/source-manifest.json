@@ -3788,6 +3788,62 @@
       "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
       "bytes": 12979,
       "sha256": "524b331b705a67db041d47cf3cccb6bfe010550681ff5fe95c16abd22e561d44"
+    },
+    {
+      "path": "scripts/route_a_syscall38/runtime_contract.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 6788,
+      "sha256": "549d63ebd271e0ea023ebb6f7add5205ddcfefbd2f2eb5fa733899ff09232b9f"
+    },
+    {
+      "path": "scripts/route_a_syscall38/runtime_check.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 15280,
+      "sha256": "c8e8d7d76f7c9a516b60de038660d1071fcbee7919d48248ec8a2fe04b745ec2"
+    },
+    {
+      "path": "scripts/route_a_syscall38/observe.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 48204,
+      "sha256": "e42ad7c795db5e7ed79ede7e73949f9d3b31086dfe393dc688c81a5b45be6680"
+    },
+    {
+      "path": "scripts/route_a_syscall38/seal.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 13960,
+      "sha256": "05853b1d70943774feeffb615af909bc4dc9fbcd53a3ae5b747946a88760e759"
+    },
+    {
+      "path": "tests/test_route_a_syscall38_runtime.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 26021,
+      "sha256": "a7ab4c8430c1c100dcb8a8aa507570f89b7a2762d3ea34cd0e8ad068a5c18534"
+    },
+    {
+      "path": "tests/fixtures/route-a-syscall38-runtime.json",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 6470,
+      "sha256": "f2e85f01284137ee26d620b295b453fe445580d1d39269a9721c729dcf26afad"
+    },
+    {
+      "path": "docs/route-a-owned-syscall38-runtime.md",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 9126,
+      "sha256": "32492c45e1d58d0b65a626ba0a1546c15b0066c586ea36430daf1df07388ecbc"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-syscall38-runtime-20261201.json",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 11577,
+      "sha256": "ed72dd5bac70cdd044a124abef8424070a84d271becadaf6b8ed1200ad6c7274"
     }
   ]
 }

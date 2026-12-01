@@ -2,6 +2,20 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## Owned syscall 38 的真实分派与 CF=1 返回：2026-12-01
+
+[本轮公开摘要](route-a-owned-syscall38-runtime-20261201.json)记录独立 generation 5
+owned PID 1 对 namespace 0 的实际调用：live sysent[38]、真实 BLR→handler、
+同一 thread/frame、errno 45、x1=0、全部 33 寄存器与 CF=1 返回均通过核对，
+之后 select/getpid=1 与心跳输出已观察。QEMU 实际 86.830178 秒，所有输入不变、
+实际 loader 依赖一致，子进程全部回收。
+
+28 项新 raw-event 回归与 30 项既有 ordinary-return 检查通过、0 跳过。
+通用 adapter 仍 exit 1 / debugger-snapshot-incomplete，独立有限 sealer exit 0；
+只关闭这条 owned 调用的实际 dispatch/error-return 子门槛。
+原始 Apple 用户态、A01 全闭合、OS boot 和实机资格保持 false。
+[实现、原始事件与复核入口](../route-a-owned-syscall38-runtime.md)。
+
 ## Sosetta 指令集审计与静态转译：2026-12-01
 
 [真实输入摘要](sosetta-real-inputs-20261201.json)记录四个官方 arm64e 文件的逐指令分类：
