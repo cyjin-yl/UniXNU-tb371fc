@@ -44,6 +44,31 @@ QEMU 11.1.3 的 `cortex-a55`／`cortex-a77` 模型上 8,320 例全部一致；Ub
 `FJCVTZS` 标志错误未比较。9 项新测试通过、0 跳过。结果限于 QEMU CPU 模型；共享缓存、
 JIT、保留指令的运行时、平板实机与 OS boot 未验证。实现和限制见[说明](../SOSETTA.md)。
 
+[平板实机 EL0 验证摘要](sosetta-hardware-20261201.json)记录 TB371FC（SM8250 / 骁龙 870，
+Android Linux `4.19.157-perf+`）无 root 实机结果：8 核 CPUID 与 `sm8250-kryo585` 全部 58 个
+字段一致；55 条边界与 `dyld` 保留指令在 3 个物理核心簇（Silver `cpu0`、Gold `cpu4`、Prime
+`cpu7`）实测 0 失败（7 类保留指令及 `SSBS` 全触发 `SIGILL`，未对齐 `LDAR`/`STLR`/`LDAPR`/`CAS`
+全触发 `SIGBUS`）；8,320 例直接跳岛与 3,185 例共享跳板用例在 3 簇共 **34,515 次执行全部位级一致**，
+24,960 次原指令执行全部实机 `SIGILL`。这是物理 SoC 上的 EL0 指令级验证，不是 XNU 或系统启动。
+
+[共享缓存审计摘要](sosetta-shared-cache-20261201.json)记录对官方 iPadOS 27.0.1 拆分共享缓存
+（78 个子缓存、4,654 个映像）中全部 8 个命中 Sosetta 规则框架的 CFG 证明与子缓存跳岛规划：
+`JavaScriptCore`（561 `FJCVTZS`）、`WebCore`（124 `FJCVTZS`，保留为 0）、3 份 `libcorecrypto*`
+（384 `SHA3`）、`libMobileGestalt`（64 `SHA3`）、`MobileAssetDaemon`（64 `SHA3`，保留为 0）与
+`libwebrtc`（35 `EOR3`）合计 **1,232 处真实跳岛**，启用 4 字共享跳板后总占用由 107,104 B 降至
+26,868 B，7 个子缓存全部装入既有尾部零填充（0 溢出，最大分支距离 126.5 MiB）。这是只读审计与规划，
+未写出改写后的共享缓存。
+
+[实时转译运行时验证摘要](sosetta-realtime-20261201.json)记录 [`scripts/sosetta_runtime/`](../../scripts/sosetta_runtime/)
+两级实时转译（Tier 1 陷阱仿真器 + Tier 2 懒自修补 JIT）在 QEMU（`cortex-a55`、`cortex-a76`）与物理
+TB371FC 全部 3 个物理核心簇（Silver `cpu0`、Gold `cpu4`、Prime `cpu7`）上的差分验证：每个目标完成
+2,413 组 Tier 1（14 类 macOS 缺失特性，真机实测拦截 `FEAT_SSBS` 16/16 `SIGILL` 与 `FEAT_LSE2` 315/315
+未对齐 `SIGBUS`）、802 对 Tier 2 懒自修补 JIT（冷态 1 陷自修补、热态 0 陷原生执行）、4 站点 `FJCVTZS`
+共享 helper 复用（196 B、热态 0 陷）、`LDXR..STXR` 独占序列拒修补回退以及 `FEAT_ECV` 单调计数校验，
+跨 5 个执行目标共 **20,120 次执行 100% 位级一致（0 失败）**；同时准备了面向 XNU 12377.121.6 `sleh.c`
+的 EL1 补丁 [`patches/route-a-sosetta-undef-12377.patch`](../../patches/route-a-sosetta-undef-12377.patch)。
+这是 EL0 实时转译与静态补丁应用验证，不代表完整 XNU 内核编译或系统启动（`os_boot_verified=false`）。
+
 ## 可恢复的 standalone 批次：2026-12-01
 
 [实际转换与续跑记录](route-a-standalone-batch-20261201.json)记录固定源码对真实

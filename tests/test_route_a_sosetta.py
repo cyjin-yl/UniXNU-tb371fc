@@ -19,8 +19,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from arm64_lowering.macho import parse_macho
 from arm64_lowering.pipeline import rewrite_userland, verify_code_pages
-from sosetta import classify, encode, islands, rules, system, target as targets, translate
+from sosetta import cache as cache_audit, classify, encode, islands, rules, system, target as targets, translate
 from sosetta.cli import thin_arm64e
+from sosetta_probe import hardware as hw_probe
+from test_route_a_cache_signing import signed_cache
 from test_route_a_pipeline import signed_fixture
 
 LLVM = shutil.which("llvm-mc")
@@ -30,6 +32,7 @@ BASE = 0x100000000
 PACIASP, RETAA, RET = 0xD503233F, 0xD65F0BFF, 0xD65F03C0
 LDAPUR_8, LDAPUR_0, FJCVTZS, EOR3 = 0xD9408041, 0xD9400041, 0x1E7E00A3, 0xCE031041
 SHA512H, SB, MRS_TPIDRRO = 0xCE608020, 0xD50330FF, 0xD53BD068
+CNTVCTSS_X8, CTZ_X0_X1, IRG = 0xD53BE0C8, 0xDAC01820, 0x9AC01020
 
 
 class TargetTests(unittest.TestCase):
@@ -130,6 +133,15 @@ class LoweringTests(unittest.TestCase):
             (e.shl_2d(1, 2, 37), "shl v1.2d, v2.2d, #37"), (e.sri_2d(1, 2, 27), "sri v1.2d, v2.2d, #27"),
             (e.b_cond(e.GT, 4), "b.gt #16"), (e.b_rel(3), "b #12"), (e.cbz(1, 16, 5, nonzero=True), "cbnz x16, #20"),
             (e.tbz(17, 63, 3, nonzero=True), "tbnz x17, #63, #12"), (e.tbz(17, 4, 3), "tbz w17, #4, #12"),
+            (e.str_sp_pre(30, -160), "str x30, [sp, #-160]!"),
+            (e.ldr_sp_post(30, 160), "ldr x30, [sp], #160"),
+            (e.branch_link(0x1000, 0x2000), "bl #4096"),
+            (e.DSB_SY, "dsb sy"),
+            (e.ISB, "isb"),
+            (e.mrs(8, "cntvct"), "mrs x8, CNTVCT_EL0"),
+            (e.mrs(9, "cntpct"), "mrs x9, CNTPCT_EL0"),
+            (e.rbit(0, 1, sf=1), "rbit x0, x1"),
+            (e.clz(0, 0, sf=0), "clz w0, w0"),
         ]
         text = "".join(" ".join(f"0x{word >> shift & 255:02x}" for shift in (0, 8, 16, 24)) + "\n" for word, _ in cases)
         done = subprocess.run([LLVM, "--disassemble", "-triple=aarch64", "-mattr=+v8.2a,+rcpc"],
@@ -156,6 +168,10 @@ class LoweringTests(unittest.TestCase):
             EOR3: ("island", "two_step", 2), 0xCE010421: ("inline", "identity", 1),
             0xCE231021: ("island", "stack_scratch", 6),     # bcax v1, v1, v3, v4
             0xCE834441: ("island", "reversible_source", 4), 0xCE830041: ("inline", "no_rotation", 1),
+            SB: ("island", "barrier_pair", 2),
+            CNTVCTSS_X8: ("island", "isb_mrs_cntvct", 2),
+            CTZ_X0_X1: ("island", "rbit_clz", 2),
+            0x5AC0183F: ("inline", "zero_destination", 1),  # ctz wzr, w1
         }
         emitted = set()
         for word, (kind, strategy, length) in expected.items():
@@ -286,25 +302,29 @@ class TranslationTests(unittest.TestCase):
         self.target = targets.load(TARGET)
 
     def test_islands_use_zero_slack_and_every_changed_byte_is_accounted_for(self):
-        words = (PACIASP, LDAPUR_8, LDAPUR_0, FJCVTZS, EOR3, SHA512H, SB, MRS_TPIDRRO, RETAA)
+        words = (PACIASP, LDAPUR_8, LDAPUR_0, FJCVTZS, EOR3, SB, CNTVCTSS_X8, CTZ_X0_X1,
+                 SHA512H, IRG, MRS_TPIDRRO, RETAA)
         original = signed_fixture(words)
         stage1, _ = rewrite_userland(original, plain_pointers=True)
         output, report = translate.translate_userland(original, target=self.target, plain_pointers=True)
         section = report["sosetta"]
         self.assertEqual(len(output), len(original))
-        self.assertEqual(section["lowered"]["by_rule"], {"eor3": 1, "fjcvtzs": 1, "ldapurx": 2})
-        self.assertEqual({g["feature"]: g["sites"] for g in section["retained"]}, {"FEAT_SB": 1, "FEAT_SHA512": 1})
-        self.assertEqual(section["census"], {"foreign": 6, "native": 3})
+        self.assertEqual(section["lowered"]["by_rule"],
+                         {"cntvctss": 1, "ctz": 1, "eor3": 1, "fjcvtzs": 1, "ldapurx": 2, "sb": 1})
+        self.assertEqual({g["feature"]: g["sites"] for g in section["retained"]},
+                         {"FEAT_MTE": 1, "FEAT_SHA512": 1})
+        self.assertEqual(section["census"], {"foreign": 9, "native": 3})
+        self.assertEqual(section["native_requires"].get("CNTKCTL_EL1.EL0VCTEN"), 1)
         self.assertFalse(section["native_on_target"])
         self.assertTrue(report["target_isa_audited"])
         self.assertFalse(report["os_boot_verified"])
         got = struct.unpack_from(f"<{len(words)}I", output, 0x400)
-        self.assertEqual((got[0], got[2], got[5], got[6], got[7], got[8]),
-                         (PACIASP, encode.ldapr(3, 1, 2), SHA512H, SB, MRS_TPIDRRO, RET))
+        self.assertEqual((got[0], got[2], got[8], got[9], got[10], got[11]),
+                         (PACIASP, encode.ldapr(3, 1, 2), SHA512H, IRG, MRS_TPIDRRO, RET))
         pool = section["island_pool"]
         self.assertEqual((pool["segment"], pool["va"], pool["fileoff"]), ("__TEXT", hex(BASE + 0x520), 0x520))
         cursor = BASE + 0x520
-        for index, island in zip((1, 3, 4), section["lowered"]["islands"]):
+        for index, island in zip((1, 3, 4, 5, 6, 7), section["lowered"]["islands"]):
             site = BASE + 0x400 + 4 * index
             body = [int(word, 16) for word in island["words"]]
             self.assertEqual((int(island["va"], 16), int(island["island_va"], 16)), (site, cursor))
@@ -317,13 +337,12 @@ class TranslationTests(unittest.TestCase):
         signature = parse_macho(output).code_signature
         slot = signature["offset"] + 20 + 88
         changed = {index for index in range(len(output)) if output[index] != stage1[index]}
-        owned = set(range(0x404, 0x408)) | set(range(0x408, 0x40C)) | set(range(0x40C, 0x414)) | \
-            set(range(0x520, cursor - BASE)) | set(range(slot, slot + 32))
+        owned = set(range(0x404, 0x420)) | set(range(0x520, cursor - BASE)) | set(range(slot, slot + 32))
         self.assertTrue(changed <= owned and changed)
         self.assertEqual(output[slot:slot + 32], hashlib.sha256(output[:0x1000]).digest())
         self.assertEqual(verify_code_pages(output, signature)["cdhash"], report["cdhash"])
         self.assertNotEqual(report["cdhash"], report["equal_width_stage"]["cdhash"])
-        with self.assertRaisesRegex(translate.TranslationError, "FEAT_SB:1, FEAT_SHA512:1"):
+        with self.assertRaisesRegex(translate.TranslationError, "FEAT_MTE:1, FEAT_SHA512:1"):
             translate.translate_userland(original, target=self.target, plain_pointers=True, retained="reject")
 
     def test_image_without_foreign_code_is_exactly_the_equal_width_result(self):
@@ -398,14 +417,14 @@ class TranslationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source, output, report = root / "input", root / "output", root / "report.json"
-            source.write_bytes(signed_fixture((PACIASP, LDAPUR_8, SB, RETAA)))
+            source.write_bytes(signed_fixture((PACIASP, LDAPUR_8, SB, IRG, RETAA)))
             tool = [sys.executable, str(ROOT / "scripts/sosetta.py")]
             common = ["--target", TARGET, "--plain-pointer-abi"]
             translate_command = tool + ["translate", *common, "--input", str(source), "--output", str(output),
                                         "--report", str(report)]
             first = subprocess.run(translate_command, capture_output=True, text=True)
             self.assertEqual(first.returncode, 0, first.stderr)
-            self.assertEqual(json.loads(first.stdout)["retained"], {"FEAT_SB": 1})
+            self.assertEqual(json.loads(first.stdout)["retained"], {"FEAT_MTE": 1})
             saved = output.read_bytes()
             verify = tool + ["verify", *common, "--original", str(source), "--translated", str(output),
                              "--report", str(report)]
@@ -419,13 +438,165 @@ class TranslationTests(unittest.TestCase):
             strict = subprocess.run(tool + ["audit", "--target", TARGET, "--strict", "--input", str(source)],
                                     capture_output=True, text=True)
             self.assertEqual(strict.returncode, 2, strict.stderr)
-        thin = signed_fixture()
+        thin = signed_fixture((PACIASP, SB, CNTVCTSS_X8, CTZ_X0_X1, RETAA),
+                              version=0x20400, page_shift=14, pages=1, cms_payload=b"MACOSCMS" * 4)
         fat = struct.pack(">2I", 0xCAFEBABE, 2) + struct.pack(">5I", 0x01000007, 3, 0x100, 16, 4) + \
             struct.pack(">5I", 0x0100000C, 0x80000002, 0x4000, len(thin), 14)
         fat = fat.ljust(0x4000, b"\0") + thin
         selected, record = thin_arm64e(fat)
         self.assertEqual((selected, record["offset"], record["bytes"]), (thin, 0x4000, len(thin)))
         self.assertEqual(thin_arm64e(thin), (thin, None))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            uni, out, rep = root / "macos.fat", root / "macos.arm64", root / "macos.json"
+            uni.write_bytes(fat)
+            tool = [sys.executable, str(ROOT / "scripts/sosetta.py")]
+            common = ["--target", TARGET, "--plain-pointer-abi", "--universal-slice", "--strip-cms-to-adhoc"]
+            done = subprocess.run(tool + ["translate", *common, "--input", str(uni), "--output", str(out),
+                                          "--report", str(rep)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            summary = json.loads(done.stdout)
+            self.assertTrue(summary["native_on_target"])
+            self.assertEqual(summary["lowered"], {"cntvctss": 1, "ctz": 1, "sb": 1})
+            ver = subprocess.run(tool + ["verify", *common, "--original", str(uni), "--translated", str(out),
+                                         "--report", str(rep)], capture_output=True, text=True)
+            self.assertEqual(ver.returncode, 0, ver.stderr)
+            self.assertTrue(json.loads(ver.stdout)["verified"])
+
+    def test_16k_code_directory_translates_islands_and_verifies(self):
+        words = (PACIASP, LDAPUR_8, LDAPUR_0, FJCVTZS, EOR3, RETAA)
+        original = signed_fixture(words, version=0x20400, page_shift=14, pages=2)
+        output, report = translate.translate_userland(original, target=self.target, plain_pointers=True)
+        self.assertEqual(len(output), len(original))
+        self.assertEqual(report["independent_signature"]["code_page_shift"], 14)
+        self.assertEqual(report["independent_signature"]["code_pages_verified"], 2)
+        self.assertEqual(report["sosetta"]["lowered"]["by_rule"], {"eor3": 1, "fjcvtzs": 1, "ldapurx": 2})
+        self.assertTrue(report["sosetta"]["native_on_target"])
+        signature = parse_macho(output).code_signature
+        self.assertEqual(verify_code_pages(output, signature)["cdhash"], report["cdhash"])
+
+    def test_shared_helper_trampolines_fit_repeated_fjcvtzs_in_zero_slack(self):
+        crowded = signed_fixture((FJCVTZS,) * 30 + (RETAA,))
+        output, report = translate.translate_userland(
+            crowded, target=self.target, plain_pointers=True, share_helpers=True)
+        section = report["sosetta"]
+        self.assertTrue(section["native_on_target"])
+        self.assertEqual(section["retained"], [])
+        self.assertEqual(section["lowered"]["by_rule"], {"fjcvtzs": 30})
+        self.assertEqual(len(section["lowered"]["shared_helpers"]), 1)
+        # 1 helper (33 words = 132 B) + 30 trampolines (4 words = 16 B each) = 612 B
+        self.assertEqual(section["island_pool"]["used_bytes"], 132 + 30 * 16)
+        signature = parse_macho(output).code_signature
+        self.assertEqual(verify_code_pages(output, signature)["cdhash"], report["cdhash"])
+
+
+class HardwareProbeTests(unittest.TestCase):
+    def test_sm8250_observed_id_registers_match_target_profile(self):
+        target = targets.load(TARGET)
+        raw = {
+            "AT_HWCAP": "0x0000000000119fff",
+            "AT_HWCAP2": "0x0000000000000000",
+            "ID_AA64ISAR0_EL1": "0x0000100010211120",
+            "ID_AA64ISAR1_EL1": "0x0000000000100001",
+            "ID_AA64PFR0_EL1": "0x0000000000110011",
+            "ID_AA64PFR1_EL1": "0x0000000000000010",
+            "ID_AA64MMFR2_EL1": "0x0000000000000000",
+        }
+        decoded = hw_probe.decode_id_fields(raw)
+        result = hw_probe.check_target_alignment(target, raw, decoded)
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["checked_core_fields"], 58)
+        raw_bad = dict(raw, ID_AA64ISAR1_EL1="0x0000000000200001")
+        bad_result = hw_probe.check_target_alignment(target, raw_bad, hw_probe.decode_id_fields(raw_bad))
+        self.assertFalse(bad_result["passed"])
+        self.assertTrue(any("LRCPC" in item for item in bad_result["mismatches"]))
+
+    @needs_llvm
+    def test_boundary_matrix_words_match_sosetta_classification(self):
+        target = targets.load(TARGET)
+        cases = hw_probe.boundary_cases()
+        verdicts = classify.classify_words({item["word"] for item in cases}, target)
+        for item in cases:
+            verdict = verdicts[item["word"]]
+            with self.subTest(item["name"]):
+                if item["group"] == "retained_dyld":
+                    self.assertEqual((verdict.status, verdict.feature), ("foreign", item["feature"]))
+                elif item["group"] == "isa_boundary":
+                    if item["feature"].endswith("_HINT"):
+                        self.assertEqual(verdict.status, "native")
+                    else:
+                        self.assertEqual((verdict.status, verdict.feature), ("foreign", item["feature"]))
+                elif item["group"] in ("kernel_el0", "lse2_alignment"):
+                    self.assertEqual(verdict.status, "native")
+
+    def test_subcache_pool_finds_trailing_zero_slack(self):
+        from route_a_zeta import zeta_dyld_cache as dc
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dyld_shared_cache_arm64e"
+            path.write_bytes(signed_cache())
+            cache = dc.Cache(path)
+            try:
+                pool = cache_audit.subcache_pool(cache, 0)
+            finally:
+                for cf in cache.files:
+                    cf.close()
+        self.assertIsNotNone(pool)
+        # EDIT_OFFSET=0x1000..0x1004, +16 guard -> 0x1014, 16-byte aligned -> 0x1020..0x4000
+        self.assertEqual((pool.fileoff, pool.size), (0x1020, 0x4000 - 0x1020))
+
+
+class RealtimeRuntimeTests(unittest.TestCase):
+    def test_xnu_undef_patch_targets_sleh_with_pan_safe_el1_guardrails(self):
+        patch = (ROOT / "patches/route-a-sosetta-undef-12377.patch").read_text(encoding="utf-8")
+        for marker in (
+            "diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c",
+            "CONFIG_ROUTE_A_SOSETTA_UNDEF",
+            "SOSETTA_RT_NO_HW_FP",
+            "SOSETTA_RT_REQUIRE_MEM_OPS",
+            "copyin(",
+            "copyout(",
+            "sosetta_rt_emulate(",
+            "sosetta_rt_emulate_align(",
+            "handle_alignment_fault_from_user",
+            "os_boot_verified=false",
+        ):
+            self.assertIn(marker, patch)
+
+    @unittest.skipUnless(shutil.which("clang") and shutil.which("ld.lld"),
+                         "clang and ld.lld are required for freestanding AArch64 runtime compilation")
+    def test_realtime_runtime_compiles_for_el0_jit_and_el1_kernel_modes(self):
+        rt_dir = ROOT / "scripts/sosetta_runtime"
+        clang = shutil.which("clang")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            el0_bin = root / "rt-guest"
+            el0 = subprocess.run([
+                clang, "--target=aarch64-linux-gnu", "-O2", "-ffreestanding",
+                "-fno-builtin", "-fno-stack-protector", "-mgeneral-regs-only",
+                "-nostdlib", "-static", "-fuse-ld=lld", "-Wl,-e,_start",
+                "-Wl,--build-id=none", "-Wall", "-Wextra", "-Werror",
+                "-o", str(el0_bin), str(rt_dir / "rt_guest.c"),
+            ], capture_output=True, text=True, timeout=120)
+            self.assertEqual(el0.returncode, 0, el0.stderr)
+            self.assertTrue(el0_bin.stat().st_size > 0)
+
+            el1_src = root / "el1_probe.c"
+            el1_src.write_text(
+                '#include "sosetta_rt_emulate.h"\n'
+                "int probe_el1(struct sosetta_rt_state *st, uint32_t w, const struct sosetta_rt_ops *ops) {\n"
+                "    return sosetta_rt_emulate(st, w, ops, SOSETTA_RT_FEAT_ALL) |\n"
+                "           sosetta_rt_emulate_align(st, w, ops, SOSETTA_RT_FEAT_ALL);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            el1 = subprocess.run([
+                clang, "--target=aarch64-linux-gnu", "-O2", "-ffreestanding",
+                "-fno-builtin", "-mgeneral-regs-only",
+                "-DSOSETTA_RT_NO_HW_FP=1", "-DSOSETTA_RT_REQUIRE_MEM_OPS=1",
+                "-I", str(rt_dir), "-Wall", "-Wextra", "-Werror",
+                "-c", "-o", str(root / "el1.o"), str(el1_src),
+            ], capture_output=True, text=True, timeout=120)
+            self.assertEqual(el1.returncode, 0, el1.stderr)
 
 
 if __name__ == "__main__":

@@ -183,6 +183,61 @@ def verify_code_pages(data: bytes, signature: dict) -> dict:
     }
 
 
+def resign_code_pages(data: bytearray, directory: dict) -> None:
+    """Recompute SHA-256 code-page hashes in place for validated 4 KiB or 16 KiB CodeDirectories."""
+    shift = directory["page_shift"]
+    if shift not in (12, 14):
+        raise MachOError("unsupported code-page signature layout")
+    page = 1 << shift
+    for index in range(directory["code_slots"]):
+        chunk = data[index * page:min((index + 1) * page, directory["code_limit"])]
+        slot = directory["at"] + directory["hash_offset"] + 32 * index
+        data[slot:slot + 32] = hashlib.sha256(chunk).digest()
+
+
+def stage_adhoc_signature(data: bytes) -> tuple[bytes, dict]:
+    """Convert a validated CMS-signed Mach-O into an equal-length ad-hoc staged image.
+
+    Preserves file length, LC_CODE_SIGNATURE bounds, CodeDirectory layout and
+    all other embedded blobs (requirements, entitlements). Sets CS_ADHOC (0x2)
+    on the primary CodeDirectory and truncates any non-empty CMS blob (slot
+    0x10000) to an 8-byte empty CSMAGIC_BLOBWRAPPER while zeroing the old CMS
+    payload bytes. Never claims Apple or CMS trust.
+    """
+    image = parse_macho(data)
+    if image.blockers:
+        raise MachOError("blocked input: " + "; ".join(image.blockers))
+    if image.code_signature is None:
+        raise MachOError("image lacks an embedded code signature")
+    directory = validated_code_directory(data, image.code_signature, require_ad_hoc=False)
+    verify_code_pages(data, image.code_signature)
+    offset, size = image.code_signature["offset"], image.code_signature["size"]
+    _, sb_len, count = struct.unpack_from(">III", data, offset)
+    out = bytearray(data)
+    original_flags = directory["flags"]
+    cms_stripped_bytes = 0
+    for slot in range(count):
+        slot_type, relative = struct.unpack_from(">II", out, offset + 12 + 8 * slot)
+        if slot_type == 0x10000:
+            kind, blob_len = struct.unpack_from(">II", out, offset + relative)
+            if kind != 0xFADE0B01:
+                raise MachOError("unexpected magic in CMS signature slot")
+            if blob_len > 8:
+                struct.pack_into(">II", out, offset + relative, 0xFADE0B01, 8)
+                out[offset + relative + 8:offset + relative + blob_len] = bytes(blob_len - 8)
+                cms_stripped_bytes = blob_len - 8
+    new_flags = original_flags | 2
+    struct.pack_into(">I", out, directory["at"] + 12, new_flags)
+    validated_code_directory(bytes(out), image.code_signature, require_ad_hoc=True)
+    return bytes(out), dict(
+        cms_stripped_to_adhoc=bool(cms_stripped_bytes or not (original_flags & 2)),
+        original_code_directory_flags=hex(original_flags),
+        staged_code_directory_flags=hex(new_flags),
+        stripped_cms_payload_bytes=cms_stripped_bytes,
+        cms_or_apple_trust_verified=False,
+    )
+
+
 def rewrite_userland(data: bytes, *, plain_pointers: bool = False,
                      platform_identifier: int | None = None,
                      hardened_runtime: bool | None = None,
@@ -201,8 +256,14 @@ def rewrite_userland(data: bytes, *, plain_pointers: bool = False,
         raise MachOError("platform identifier must fit one byte")
     original_signature = verify_code_pages(data, image.code_signature)
     rewriter = load_rewriter()
-    # The stronger parser owns all geometry used by the upstream CFG engine.
+    # The stronger parser owns all geometry used by the upstream CFG engine,
+    # and the pipeline signer supports both 4 KiB (iPadOS) and 16 KiB (macOS)
+    # ad-hoc SHA-256 CodeDirectories without modifying the pinned vendor script.
     rewriter.parse = lambda blob: parse_macho(blob).to_zeta_info()
+    rewriter.code_directory = lambda blob, info: validated_code_directory(
+        blob, {"offset": info["signature"][0], "size": info["signature"][1]},
+        require_ad_hoc=True, page_shifts=(12, 14))
+    rewriter.resign = resign_code_pages
     upstream_lower = rewriter.lower
 
     def checked_lower(blob, info, **options):

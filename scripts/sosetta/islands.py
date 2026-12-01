@@ -73,10 +73,11 @@ def find_pool(image, data) -> Pool | None:
 
 
 class Allocator:
-    """Sequential island placement inside one pool."""
+    """Sequential island placement inside one pool, with optional shared helpers."""
 
     def __init__(self, pool: Pool | None):
         self.pool, self.used, self.islands = pool, 0, []
+        self.helpers: dict[int, dict] = {}
 
     def place(self, site_va: int, body: tuple[int, ...]) -> dict:
         """Reserve an island for ``site_va``; returns its record or raises."""
@@ -94,6 +95,47 @@ class Allocator:
         record = dict(island_va=address, island_fileoff=self.pool.fileoff + self.used,
                       site_word=enter, words=tuple(body) + (leave,))
         self.used += size
+        self.islands.append(record)
+        return record
+
+    def place_shared(self, site_va: int, key: int, helper_body: tuple[int, ...],
+                     frame: int = 160) -> dict:
+        """Reserve a 4-word trampoline calling one shared helper for ``key``.
+
+        The trampoline executes ``str x30, [sp, #-frame]! ; bl helper ;
+        ldr x30, [sp], #frame ; b site+4``, keeping the 128-byte red zone clear
+        and reducing per-site pool cost from 140 bytes (FJCVTZS) to 16 bytes.
+        """
+        if self.pool is None:
+            raise IslandError("no_island_pool")
+        new_helper = key not in self.helpers
+        helper_size = 4 * (len(helper_body) + 1) if new_helper else 0
+        tramp_size = 16
+        if self.used + helper_size + tramp_size > self.pool.size:
+            raise IslandError("island_pool_exhausted")
+        if new_helper:
+            helper_va = self.pool.vmaddr + self.used
+            helper_off = self.pool.fileoff + self.used
+            helper_words = tuple(helper_body) + (encode.RET,)
+            tramp_va = helper_va + helper_size
+            tramp_off = helper_off + helper_size
+        else:
+            helper_va = self.helpers[key]["helper_va"]
+            tramp_va = self.pool.vmaddr + self.used
+            tramp_off = self.pool.fileoff + self.used
+        try:
+            enter = encode.branch(site_va, tramp_va)
+            call = encode.branch_link(tramp_va + 4, helper_va)
+            leave = encode.branch(tramp_va + 12, site_va + 4)
+        except encode.EncodeError as error:
+            raise IslandError("island_out_of_branch_range") from error
+        tramp_words = (encode.str_sp_pre(30, -frame), call, encode.ldr_sp_post(30, frame), leave)
+        if new_helper:
+            self.helpers[key] = dict(word=key, helper_va=helper_va,
+                                     helper_fileoff=helper_off, words=helper_words)
+        record = dict(island_va=tramp_va, island_fileoff=tramp_off, helper_va=helper_va,
+                      site_word=enter, words=tramp_words)
+        self.used += helper_size + tramp_size
         self.islands.append(record)
         return record
 

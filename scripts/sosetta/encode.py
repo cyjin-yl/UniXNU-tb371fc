@@ -12,6 +12,9 @@ architecture does, the register-form helpers treat it as the zero register.
 from __future__ import annotations
 
 NOP = 0xD503201F
+RET = 0xD65F03C0
+DSB_SY = 0xD5033F9F
+ISB = 0xD5033FDF
 MASK32 = 0xFFFFFFFF
 
 
@@ -39,6 +42,13 @@ def branch(source: int, target: int) -> int:
     delta = target - source
     _need(delta % 4 == 0 and -(1 << 27) <= delta < (1 << 27), "branch target out of range")
     return 0x14000000 | ((delta >> 2) & 0x03FFFFFF)
+
+
+def branch_link(source: int, target: int) -> int:
+    """BL from ``source`` to ``target`` (both virtual addresses)."""
+    delta = target - source
+    _need(delta % 4 == 0 and -(1 << 27) <= delta < (1 << 27), "branch-link target out of range")
+    return 0x94000000 | ((delta >> 2) & 0x03FFFFFF)
 
 
 def branch_target(word: int, source: int) -> int | None:
@@ -235,7 +245,18 @@ def msr(register: str, rt: int) -> int:
 # op0=3 is implied by bit 19; these are (op1, CRn, CRm, op2) for EL0 registers.
 _SYSTEM = {name: (1 << 19) | (op1 << 16) | (crn << 12) | (crm << 8) | (op2 << 5)
            for name, (op1, crn, crm, op2) in {"nzcv": (3, 4, 2, 0), "fpcr": (3, 4, 4, 0),
-                                              "fpsr": (3, 4, 4, 1)}.items()}
+                                              "fpsr": (3, 4, 4, 1), "cntvct": (3, 14, 0, 2),
+                                              "cntpct": (3, 14, 0, 1)}.items()}
+
+
+def rbit(rd: int, rn: int, *, sf: int = 1) -> int:
+    """RBIT Rd, Rn (reverse bits)."""
+    return 0x5AC00000 | (_field(sf, 1, "sf") << 31) | (_reg(rn) << 5) | _reg(rd)
+
+
+def clz(rd: int, rn: int, *, sf: int = 1) -> int:
+    """CLZ Rd, Rn (count leading zeros)."""
+    return 0x5AC01000 | (_field(sf, 1, "sf") << 31) | (_reg(rn) << 5) | _reg(rd)
 
 
 def str_sp(rt: int, offset: int) -> int:
@@ -246,6 +267,18 @@ def str_sp(rt: int, offset: int) -> int:
 
 def ldr_sp(rt: int, offset: int) -> int:
     return str_sp(rt, offset) | 0x00400000
+
+
+def str_sp_pre(rt: int, offset: int) -> int:
+    """STR Xt, [SP, #offset]! (pre-indexed writeback)."""
+    _need(-256 <= offset <= 255, "pre-indexed stack offset out of range")
+    return 0xF8000FE0 | ((offset & 0x1FF) << 12) | _reg(rt)
+
+
+def ldr_sp_post(rt: int, offset: int) -> int:
+    """LDR Xt, [SP], #offset (post-indexed writeback)."""
+    _need(-256 <= offset <= 255, "post-indexed stack offset out of range")
+    return 0xF84007E0 | ((offset & 0x1FF) << 12) | _reg(rt)
 
 
 def stp_sp(rt: int, rt2: int, offset: int) -> int:
