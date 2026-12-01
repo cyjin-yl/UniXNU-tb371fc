@@ -5,6 +5,8 @@
 /tools/
 /.cache/
 /vendor/
+/sosetta/target/
+/sosetta/crates/sosetta-el1-probe/target/
 /local.toml
 *.img
 *.bin

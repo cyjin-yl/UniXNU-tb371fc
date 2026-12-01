@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//! `#![no_std]` Rust real-time Sosetta instruction emulator (Tier 1) and lazy
+//! self-patching JIT translator (Tier 2).
+
+#![cfg_attr(not(test), no_std)]
+
+#[cfg(all(not(test), feature = "c-staticlib"))]
+#[panic_handler]
+fn sosetta_panic(_info: &core::panic::PanicInfo) -> ! {
+    loop {
+        core::hint::spin_loop();
+    }
+}
+
+pub mod emulate;
+pub mod ffi;
+pub mod jit;
+
+#[cfg(test)]
+mod tests {
+    use super::emulate::*;
+    use super::jit::*;
+    use core::ffi::c_void;
+
+    struct MemCtx {
+        buf: [u8; 256],
+        base: u64,
+    }
+
+    unsafe extern "C" fn test_read(ctx: *mut c_void, addr: u64, dst: *mut u8, size: usize, _acq: i32) -> i32 {
+        let m = &*(ctx as *const MemCtx);
+        if addr < m.base || (addr - m.base) as usize + size > m.buf.len() {
+            return -1;
+        }
+        let off = (addr - m.base) as usize;
+        core::ptr::copy_nonoverlapping(m.buf.as_ptr().add(off), dst, size);
+        0
+    }
+
+    unsafe extern "C" fn test_write(ctx: *mut c_void, addr: u64, src: *const u8, size: usize, _rel: i32) -> i32 {
+        let m = &mut *(ctx as *mut MemCtx);
+        if addr < m.base || (addr - m.base) as usize + size > m.buf.len() {
+            return -1;
+        }
+        let off = (addr - m.base) as usize;
+        core::ptr::copy_nonoverlapping(src, m.buf.as_mut_ptr().add(off), size);
+        0
+    }
+
+    unsafe extern "C" fn test_cntvct(_ctx: *mut c_void) -> u64 {
+        0x0123_4567_89AB_CDEF
+    }
+
+    #[test]
+    fn abi_layout_matches_c_header() {
+        assert_eq!(core::mem::size_of::<SosettaRtState>(), 800);
+        assert_eq!(core::mem::align_of::<SosettaRtState>(), 16);
+    }
+
+    #[test]
+    fn tier1_emulates_all_integer_and_fp_families() {
+        let mut mem = MemCtx { buf: [0u8; 256], base: 0x1000 };
+        let ops = SosettaRtOps {
+            ctx: &mut mem as *mut MemCtx as *mut c_void,
+            read_mem: Some(test_read),
+            write_mem: Some(test_write),
+            read_cntvct: Some(test_cntvct),
+            read_cntpct: Some(test_cntvct),
+            lock: None,
+            unlock: None,
+        };
+
+        // 1. LRCPC2: STLUR X1, [X2, #-5] + LDAPUR X3, [X2, #-5] (unaligned!)
+        let mut st = SosettaRtState::default();
+        st.x[1] = 0x1122_3344_5566_7788;
+        st.x[2] = 0x1020;
+        let stlur = 0xD900_0000u32 | ((0x1FBu32) << 12) | (2 << 5) | 1;
+        let ldapur = 0xD940_0000u32 | ((0x1FBu32) << 12) | (2 << 5) | 3;
+        assert_eq!(emulate(&mut st, stlur, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(emulate(&mut st, ldapur, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[3], 0x1122_3344_5566_7788);
+
+        // 2. JSCVT: FJCVTZS W0, D0 with exact 42.0, -0.0, 2^32 + 7, NaN
+        st.vset64(0, 0, 42.0f64.to_bits());
+        assert_eq!(emulate(&mut st, 0x1E7E_0000, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[0], 42);
+        assert_eq!(st.nzcv, 1 << 30);
+
+        st.fpsr = 0;
+        st.vset64(0, 0, (-0.0f64).to_bits());
+        assert_eq!(emulate(&mut st, 0x1E7E_0000, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[0], 0);
+        assert_eq!(st.nzcv, 0);
+
+        st.fpsr = 0;
+        st.vset64(0, 0, ((1u64 << 32) as f64 + 7.0).to_bits());
+        assert_eq!(emulate(&mut st, 0x1E7E_0000, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[0], 7);
+        assert_eq!(st.nzcv, 0);
+        assert_ne!(st.fpsr & FPSR_IOC, 0);
+
+        // 3. FlagM + FlagM2
+        st.nzcv = 0x4000_0000; // Z=1
+        assert_eq!(emulate(&mut st, 0xD500_401F, None, FEAT_ALL), RT_HANDLED); // CFINV
+        assert_eq!(st.nzcv, 0x6000_0000); // Z=1, C=1
+        assert_eq!(emulate(&mut st, 0xD500_403F, None, FEAT_ALL), RT_HANDLED); // XAFLAG -> 0x6<<28
+        assert_eq!(st.nzcv, 0x6000_0000);
+        assert_eq!(emulate(&mut st, 0xD500_405F, None, FEAT_ALL), RT_HANDLED); // AXFLAG -> Z=1,C=1
+        assert_eq!(st.nzcv, 0x6000_0000);
+
+        // 4. SHA3: EOR3 / BCAX / RAX1 / XAR
+        st.vset64(1, 0, 0xAAAA_BBBB_CCCC_DDDD);
+        st.vset64(2, 0, 0x1234_5678_9ABC_DEF0);
+        st.vset64(3, 0, 0x0F0F_0F0F_F0F0_F0F0);
+        let eor3 = 0xCE00_0000 | (2 << 16) | (3 << 10) | (1 << 5) | 0;
+        assert_eq!(emulate(&mut st, eor3, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.vget64(0, 0), 0xAAAA_BBBB_CCCC_DDDD ^ 0x1234_5678_9ABC_DEF0 ^ 0x0F0F_0F0F_F0F0_F0F0);
+
+        // 5. SHA512SU0 & SHA512H smoke
+        st.vset64(4, 0, 0x0123_4567_89AB_CDEF);
+        st.vset64(4, 1, 0xFEDC_BA98_7654_3210);
+        st.vset64(5, 0, 0x1111_2222_3333_4444);
+        assert_eq!(emulate(&mut st, 0xCEC0_8000 | (5 << 5) | 4, None, FEAT_ALL), RT_HANDLED);
+        let s0 = |x: u64| x.rotate_right(1) ^ x.rotate_right(8) ^ (x >> 7);
+        assert_eq!(st.vget64(4, 0), 0x0123_4567_89AB_CDEFu64.wrapping_add(s0(0xFEDC_BA98_7654_3210)));
+
+        // 6. FRINTTS: FRINT32Z D0, D1 (0x1E684020) on -3.75 -> -3.0 + IXC
+        st.fpsr = 0;
+        st.vset64(1, 0, (-3.75f64).to_bits());
+        assert_eq!(emulate(&mut st, 0x1E68_4020, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(f64::from_bits(st.vget64(0, 0)), -3.0);
+        assert_ne!(st.fpsr & FPSR_IXC, 0);
+
+        // 7. SB, ECV, DIT, SSBS
+        assert_eq!(emulate(&mut st, 0xD503_30FF, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(emulate(&mut st, 0xD53B_E0C0 | 6, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[6], 0x0123_4567_89AB_CDEF);
+        assert_eq!(emulate(&mut st, 0xD503_415F, None, FEAT_ALL), RT_HANDLED); // MSR DIT, #1
+        assert_eq!(emulate(&mut st, 0xD53B_42A0 | 7, None, FEAT_ALL), RT_HANDLED); // MRS X7, DIT
+        assert_eq!(st.x[7], PSTATE_DIT_BIT as u64);
+        assert_eq!(emulate(&mut st, 0xD503_413F, None, FEAT_ALL), RT_HANDLED); // MSR SSBS, #1
+        assert_eq!(emulate(&mut st, 0xD53B_42C0 | 8, None, FEAT_ALL), RT_HANDLED); // MRS X8, SSBS
+        assert_eq!(st.x[8], PSTATE_SSBS_BIT as u64);
+
+        // 8. CSSC: CTZ X9, X10 + CNT X11, X10 + ABS X12, X13
+        st.x[10] = 0x0080_0000;
+        assert_eq!(emulate(&mut st, 0xDAC0_1800 | (10 << 5) | 9, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[9], 23);
+        assert_eq!(emulate(&mut st, 0xDAC0_1C00 | (10 << 5) | 11, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[11], 1);
+        st.x[13] = (-42i64) as u64;
+        assert_eq!(emulate(&mut st, 0xDAC0_2000 | (13 << 5) | 12, None, FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[12], 42);
+
+        // 9. LSE2 alignment fallback: unaligned STLR + LDAR + CASAL
+        st.x[14] = 0x1043; // unaligned!
+        st.x[15] = 0xCAFE_BABE_DEAD_BEEF;
+        assert_eq!(emulate_align(&mut st, 0xC89F_FC00 | (14 << 5) | 15, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(emulate_align(&mut st, 0xC8DF_FC00 | (14 << 5) | 16, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[16], 0xCAFE_BABE_DEAD_BEEF);
+        st.x[17] = 0xCAFE_BABE_DEAD_BEEF; // expected
+        st.x[18] = 0x0102_0304_0506_0708; // desired
+        let casal = 0xC8E0_FC00 | (17 << 16) | (14 << 5) | 18;
+        assert_eq!(emulate_align(&mut st, casal, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[17], 0xCAFE_BABE_DEAD_BEEF);
+        assert_eq!(emulate_align(&mut st, 0xC8DF_FC00 | (14 << 5) | 19, Some(&ops), FEAT_ALL), RT_HANDLED);
+        assert_eq!(st.x[19], 0x0102_0304_0506_0708);
+    }
+
+    #[test]
+    fn tier2_jit_patches_shared_and_rejects_exclusive() {
+        let mut code = [0u32; 16];
+        let mut pool_buf = [0u8; 4096];
+        // Site 0: FJCVTZS W0, D0; Site 1: FJCVTZS W0, D0 (shares helper!)
+        code[0] = 0x1E7E_0000;
+        code[1] = 0x1E7E_0000;
+        // Exclusive sequence around site 6: LDXR X0, [X1] ... FJCVTZS ... STXR W2, X0, [X1]
+        code[5] = 0xC85F_7C20; // ldxr x0, [x1]
+        code[6] = 0x1E7E_0000; // fjcvtzs w0, d0
+        code[7] = 0xC802_7C20; // stxr w2, x0, [x1]
+
+        let code_lo = code.as_ptr() as usize as u64;
+        let code_hi = code_lo + (code.len() * 4) as u64;
+
+        struct CodeMem {
+            ptr: *const u8,
+            base: u64,
+            len: usize,
+        }
+        unsafe extern "C" fn read_code(ctx: *mut c_void, addr: u64, dst: *mut u8, size: usize, _: i32) -> i32 {
+            let m = &*(ctx as *const CodeMem);
+            if addr < m.base || (addr - m.base) as usize + size > m.len { return -1; }
+            core::ptr::copy_nonoverlapping(m.ptr.add((addr - m.base) as usize), dst, size);
+            0
+        }
+        let mut cm = CodeMem { ptr: code.as_ptr() as *const u8, base: code_lo, len: code.len() * 4 };
+        let ops = SosettaRtOps {
+            ctx: &mut cm as *mut CodeMem as *mut c_void,
+            read_mem: Some(read_code),
+            ..SosettaRtOps::default()
+        };
+
+        let mut pool = SosettaJitPool {
+            base: core::ptr::null_mut(),
+            capacity: 0,
+            used: 0,
+            code_lo: 0,
+            code_hi: 0,
+            share_helpers: 0,
+            helpers: [HelperEntry::default(); HELPER_SLOTS],
+            stats: SosettaJitStats::default(),
+        };
+        pool.init(pool_buf.as_mut_ptr(), pool_buf.len(), code_lo, code_hi, true);
+
+        let mut st = SosettaRtState::default();
+        st.pc = code_lo;
+        assert_eq!(handle_sigill(Some(&mut pool), &mut st, Some(&ops), FEAT_ALL), JIT_PATCHED);
+        assert_eq!(pool.stats.helpers_emitted, 1);
+        assert_eq!(pool.stats.patched_shared, 1);
+
+        st.pc = code_lo + 4;
+        assert_eq!(handle_sigill(Some(&mut pool), &mut st, Some(&ops), FEAT_ALL), JIT_PATCHED);
+        assert_eq!(pool.stats.helpers_emitted, 1); // reused!
+        assert_eq!(pool.stats.patched_shared, 2);
+
+        // Exclusive-guarded site must NOT be patched; falls back to Tier 1!
+        st.pc = code_lo + 24;
+        st.vset64(0, 0, 9.0f64.to_bits());
+        assert_eq!(handle_sigill(Some(&mut pool), &mut st, Some(&ops), FEAT_ALL), JIT_EMULATED);
+        assert_eq!(pool.stats.rejected_exclusive, 1);
+        assert_eq!(pool.stats.emulated_fallback, 1);
+        assert_eq!(code[6], 0x1E7E_0000); // untouched!
+        assert_eq!(st.x[0], 9);
+    }
+}

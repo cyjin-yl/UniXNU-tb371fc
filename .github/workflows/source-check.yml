@@ -253,3 +253,37 @@ jobs:
             ${{ runner.temp }}/route-a-kernel-build/.route-a/staged-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/pre-build-fix-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/build-fixes/
+  sosetta-rust:
+    name: Build and verify pure-Rust Sosetta workspace and EL1 probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install bare-metal AArch64 target and QEMU system emulator
+        run: |
+          rustc --version
+          cargo --version
+          rustup target add aarch64-unknown-none
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes qemu-system-arm
+      - name: Test pure-Rust workspace (sosetta-core, sosetta-rt, sosetta-cli)
+        working-directory: sosetta
+        run: |
+          cargo test --workspace -- --nocapture
+          cargo check -p sosetta-rt --target aarch64-unknown-none --features require-mem-ops
+          cargo rustc --release -p sosetta-rt --target aarch64-unknown-none --features require-mem-ops,c-staticlib --crate-type staticlib
+          cargo build --release -p sosetta-cli
+          ./target/release/sosetta targets
+      - name: Run bare-metal EL0->EL1->EL0 Rust exception probe in QEMU
+        working-directory: sosetta/crates/sosetta-el1-probe
+        run: |
+          cargo build --release
+          timeout 20 qemu-system-aarch64 -M virt -cpu cortex-a55 -m 64M \
+            -display none -monitor none -serial file:/dev/stdout \
+            -kernel target/aarch64-unknown-none/release/sosetta-el1-probe | tee "$RUNNER_TEMP/el1-probe.json"
+          python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["checks_failed"] == 0 and d["checks_passed"] == 13 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 4, d'

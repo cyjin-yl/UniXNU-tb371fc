@@ -1,0 +1,18 @@
+[package]
+name = "sosetta-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Single native binary for Sosetta static Mach-O/shared-cache translation and real-time TB371FC verification"
+
+[[bin]]
+name = "sosetta"
+path = "src/main.rs"
+
+[features]
+default = []
+hw-fp = ["sosetta-rt/hw-fp"]
+
+[dependencies]
+sosetta-core = { path = "../sosetta-core" }
+sosetta-rt = { path = "../sosetta-rt" }

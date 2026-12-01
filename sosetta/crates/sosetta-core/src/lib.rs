@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+//! Sosetta core library (`#![no_std]` core + optional `std` Mach-O & shared-cache engine).
+
+#![cfg_attr(not(feature = "std"), no_std)]
+
+pub mod decode;
+pub mod encode;
+pub mod rules;
+pub mod sha256;
+
+#[cfg(feature = "std")]
+pub mod cache;
+#[cfg(feature = "std")]
+pub mod islands;
+#[cfg(feature = "std")]
+pub mod macho;
+#[cfg(feature = "std")]
+pub mod translate;
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+    use crate::decode::{classify_sm8250, VerdictKind};
+    use crate::macho::{thin_arm64e, verify_code_pages, MachO};
+    use crate::rules::{lower_sm8250, LoweringKind, RejectReason};
+    use crate::sha256::sha256;
+    use crate::translate::{translate_macho, RetainedPolicy, TranslateOptions};
+
+    fn signed_fixture(words: &[u32], page_shift: u8, pages: usize, cms: &[u8]) -> Vec<u8> {
+        let base: u64 = 0x1_0000_0000;
+        let text_off: usize = 0x400;
+        let const_off: usize = 0x500;
+        let page_size: usize = 1usize << page_shift;
+        let sig_off: usize = page_size * pages;
+        let ident = b"route-a.rust-synthetic\0";
+        let version: u32 = 0x20400;
+        let ident_off: usize = 88;
+        let hash_off: usize = ((ident_off + ident.len() + 7) / 8) * 8;
+        let mut cd = vec![0u8; hash_off + 32 * pages];
+        let cd_flags: u32 = if cms.is_empty() { 2 } else { 0 };
+        let cd_len = cd.len() as u32;
+        cd[0..4].copy_from_slice(&0xFADE_0C02u32.to_be_bytes());
+        cd[4..8].copy_from_slice(&cd_len.to_be_bytes());
+        cd[8..12].copy_from_slice(&version.to_be_bytes());
+        cd[12..16].copy_from_slice(&cd_flags.to_be_bytes());
+        cd[16..20].copy_from_slice(&(hash_off as u32).to_be_bytes());
+        cd[20..24].copy_from_slice(&(ident_off as u32).to_be_bytes());
+        cd[28..32].copy_from_slice(&(pages as u32).to_be_bytes());
+        cd[32..36].copy_from_slice(&(sig_off as u32).to_be_bytes());
+        cd[36] = 32;
+        cd[37] = 2;
+        cd[39] = page_shift;
+        cd[ident_off..ident_off + ident.len()].copy_from_slice(ident);
+
+        let (sb_hdr_len, cms_blob) = if cms.is_empty() {
+            (20usize, Vec::new())
+        } else {
+            let mut b = Vec::with_capacity(8 + cms.len());
+            b.extend_from_slice(&0xFADE_0B01u32.to_be_bytes());
+            b.extend_from_slice(&((8 + cms.len()) as u32).to_be_bytes());
+            b.extend_from_slice(cms);
+            (28usize, b)
+        };
+        let sig_size = sb_hdr_len + cd.len() + cms_blob.len();
+
+        let make_sec = |name: &[u8], off: usize, sz: usize, flags: u32| -> Vec<u8> {
+            let mut s = vec![0u8; 80];
+            s[..name.len()].copy_from_slice(name);
+            s[16..22].copy_from_slice(b"__TEXT");
+            s[32..40].copy_from_slice(&(base + off as u64).to_le_bytes());
+            s[40..48].copy_from_slice(&(sz as u64).to_le_bytes());
+            s[48..52].copy_from_slice(&(off as u32).to_le_bytes());
+            s[52..56].copy_from_slice(&2u32.to_le_bytes());
+            s[64..68].copy_from_slice(&flags.to_le_bytes());
+            s
+        };
+
+        let mut text_cmd = vec![0u8; 72];
+        text_cmd[0..4].copy_from_slice(&0x19u32.to_le_bytes());
+        text_cmd[4..8].copy_from_slice(&232u32.to_le_bytes());
+        text_cmd[8..14].copy_from_slice(b"__TEXT");
+        text_cmd[24..32].copy_from_slice(&base.to_le_bytes());
+        text_cmd[32..40].copy_from_slice(&(sig_off as u64).to_le_bytes());
+        text_cmd[48..56].copy_from_slice(&(sig_off as u64).to_le_bytes());
+        text_cmd[56..60].copy_from_slice(&5u32.to_le_bytes());
+        text_cmd[60..64].copy_from_slice(&5u32.to_le_bytes());
+        text_cmd[64..68].copy_from_slice(&2u32.to_le_bytes());
+        text_cmd.extend_from_slice(&make_sec(b"__text", text_off, words.len() * 4, 0x8000_0400));
+        text_cmd.extend_from_slice(&make_sec(b"__const", const_off, 16, 0));
+
+        let mut le_cmd = vec![0u8; 72];
+        le_cmd[0..4].copy_from_slice(&0x19u32.to_le_bytes());
+        le_cmd[4..8].copy_from_slice(&72u32.to_le_bytes());
+        le_cmd[8..18].copy_from_slice(b"__LINKEDIT");
+        le_cmd[24..32].copy_from_slice(&(base + sig_off as u64).to_le_bytes());
+        le_cmd[32..40].copy_from_slice(&(page_size.max(0x1000) as u64).to_le_bytes());
+        le_cmd[40..48].copy_from_slice(&(sig_off as u64).to_le_bytes());
+        le_cmd[48..56].copy_from_slice(&(sig_size as u64).to_le_bytes());
+        le_cmd[56..60].copy_from_slice(&1u32.to_le_bytes());
+        le_cmd[60..64].copy_from_slice(&1u32.to_le_bytes());
+
+        let mut main_cmd = vec![0u8; 24];
+        main_cmd[0..4].copy_from_slice(&0x8000_0028u32.to_le_bytes());
+        main_cmd[4..8].copy_from_slice(&24u32.to_le_bytes());
+        main_cmd[8..16].copy_from_slice(&(text_off as u64).to_le_bytes());
+
+        let mut cs_cmd = vec![0u8; 16];
+        cs_cmd[0..4].copy_from_slice(&0x1Du32.to_le_bytes());
+        cs_cmd[4..8].copy_from_slice(&16u32.to_le_bytes());
+        cs_cmd[8..12].copy_from_slice(&(sig_off as u32).to_le_bytes());
+        cs_cmd[12..16].copy_from_slice(&(sig_size as u32).to_le_bytes());
+
+        let cmds = [text_cmd, le_cmd, main_cmd, cs_cmd];
+        let sizeofcmds: usize = cmds.iter().map(|c| c.len()).sum();
+
+        let mut data = vec![0u8; sig_off + sig_size];
+        data[0..4].copy_from_slice(&0xFEED_FACFu32.to_le_bytes());
+        data[4..8].copy_from_slice(&0x0100_000Cu32.to_le_bytes());
+        data[8..12].copy_from_slice(&0x8000_0002u32.to_le_bytes());
+        data[12..16].copy_from_slice(&2u32.to_le_bytes());
+        data[16..20].copy_from_slice(&(cmds.len() as u32).to_le_bytes());
+        data[20..24].copy_from_slice(&(sizeofcmds as u32).to_le_bytes());
+        let mut at = 32;
+        for c in &cmds {
+            data[at..at + c.len()].copy_from_slice(c);
+            at += c.len();
+        }
+        for (i, &w) in words.iter().enumerate() {
+            data[text_off + 4 * i..text_off + 4 * i + 4].copy_from_slice(&w.to_le_bytes());
+        }
+        for p in 0..pages {
+            let chunk = &data[p * page_size..((p + 1) * page_size).min(sig_off)];
+            let d = sha256(chunk);
+            cd[hash_off + 32 * p..hash_off + 32 * (p + 1)].copy_from_slice(&d);
+        }
+        let mut sb = Vec::with_capacity(sig_size);
+        sb.extend_from_slice(&0xFADE_0CC0u32.to_be_bytes());
+        sb.extend_from_slice(&(sig_size as u32).to_be_bytes());
+        if cms.is_empty() {
+            sb.extend_from_slice(&1u32.to_be_bytes());
+            sb.extend_from_slice(&0u32.to_be_bytes());
+            sb.extend_from_slice(&20u32.to_be_bytes());
+            sb.extend_from_slice(&cd);
+        } else {
+            sb.extend_from_slice(&2u32.to_be_bytes());
+            sb.extend_from_slice(&0u32.to_be_bytes());
+            sb.extend_from_slice(&28u32.to_be_bytes());
+            sb.extend_from_slice(&0x10000u32.to_be_bytes());
+            sb.extend_from_slice(&((28 + cd.len()) as u32).to_be_bytes());
+            sb.extend_from_slice(&cd);
+            sb.extend_from_slice(&cms_blob);
+        }
+        data[sig_off..].copy_from_slice(&sb);
+        data
+    }
+
+    #[test]
+    fn rules_and_classification_match_sm8250() {
+        assert_eq!(classify_sm8250(0xD503_30FF).feature, Some("FEAT_SB"));
+        assert_eq!(classify_sm8250(0xD53B_E0C8).feature, Some("FEAT_ECV"));
+        assert_eq!(classify_sm8250(0xDAC0_1820).feature, Some("FEAT_CSSC"));
+        assert_eq!(classify_sm8250(0x9AC0_1020).feature, Some("FEAT_MTE"));
+        assert_eq!(classify_sm8250(0xD400_0002).status, VerdictKind::Privileged);
+        assert_eq!(lower_sm8250(0xD940_0041).unwrap().unwrap().kind, LoweringKind::Inline);
+        assert_eq!(lower_sm8250(0x1E7E_00A3).unwrap().unwrap().words().len(), 34);
+        assert_eq!(lower_sm8250(0xD503_30FF).unwrap().unwrap().words(), &[encode::DSB_SY, encode::ISB]);
+        assert_eq!(lower_sm8250(0xD913_83E0).unwrap_err(), RejectReason::SpRelativeAccessBelowRedZone);
+    }
+
+    #[test]
+    fn macos_16k_universal_cms_and_shared_helpers_translate_and_verify() {
+        let mut words = vec![0xD503_233F, 0xD940_8041, 0xD503_30FF, 0xD53B_E0C8, 0xDAC0_1820];
+        for _ in 0..30 {
+            words.push(0x1E7E_00A3); // 30x FJCVTZS -> shared helper compresses to 132 + 30*16 = 612 B!
+        }
+        words.push(0xD65F_0BFF); // RETAA
+        let thin = signed_fixture(&words, 14, 2, b"MACOSCMS12345678");
+        let mut fat = Vec::new();
+        fat.extend_from_slice(&0xCAFE_BABEu32.to_be_bytes());
+        fat.extend_from_slice(&1u32.to_be_bytes());
+        fat.extend_from_slice(&0x0100_000Cu32.to_be_bytes());
+        fat.extend_from_slice(&0x8000_0002u32.to_be_bytes());
+        fat.extend_from_slice(&0x4000u32.to_be_bytes());
+        fat.extend_from_slice(&(thin.len() as u32).to_be_bytes());
+        fat.extend_from_slice(&14u32.to_be_bytes());
+        fat.resize(0x4000, 0);
+        fat.extend_from_slice(&thin);
+
+        let (slice, meta) = thin_arm64e(&fat).unwrap();
+        assert_eq!(meta.unwrap().offset, 0x4000);
+        // Without --strip-cms-to-adhoc, CMS image is rejected
+        assert!(translate_macho(slice, &TranslateOptions::default()).is_err());
+
+        let opts = TranslateOptions {
+            plain_pointers: true,
+            share_helpers: true,
+            strip_cms_to_adhoc: true,
+            retained: RetainedPolicy::Reject,
+        };
+        let (out, rep) = translate_macho(slice, &opts).unwrap();
+        assert_eq!(out.len(), thin.len());
+        assert!(rep.native_on_target);
+        assert_eq!(rep.cms_stripped_bytes, 16);
+        assert_eq!(rep.signature.code_page_shift, 14);
+        assert_eq!(rep.signature.code_pages_verified, 2);
+        assert_eq!(rep.plan.helpers.len(), 1);
+        assert_eq!(rep.plan.by_rule.get("fjcvtzs"), Some(&30));
+        assert_eq!(rep.plan.by_rule.get("sb"), Some(&1));
+        assert_eq!(rep.plan.by_rule.get("cntvctss"), Some(&1));
+        assert_eq!(rep.plan.by_rule.get("ctz"), Some(&1));
+        assert_eq!(rep.plan.native_requires.get("CNTKCTL_EL1.EL0VCTEN"), Some(&1));
+        let parsed = MachO::parse(&out).unwrap();
+        assert_eq!(parsed.cpusubtype, 0);
+        assert_eq!(verify_code_pages(&out, parsed.code_signature.unwrap()).unwrap().cdhash, rep.signature.cdhash);
+    }
+
+    #[test]
+    fn exclusive_sequence_escape_blocks_islands() {
+        // LDXR x0, [x1]; LDAPUR x1, [x2, #8]; STXR w3, x0, [x1]; LDAPUR x1, [x2, #8]; RETAA
+        let words = [0xC85F_7C20, 0xD940_8041, 0xC803_7C20, 0xD940_8041, 0xD65F_0BFF];
+        let bin = signed_fixture(&words, 12, 1, &[]);
+        let (_, rep) = translate_macho(&bin, &TranslateOptions::default()).unwrap();
+        assert_eq!(rep.plan.islands.len(), 1);
+        assert_eq!(rep.plan.retained.len(), 1);
+        assert_eq!(rep.plan.retained[0].reason, "inside_exclusive_sequence");
+    }
+}

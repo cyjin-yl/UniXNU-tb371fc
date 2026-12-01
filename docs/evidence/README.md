@@ -69,6 +69,12 @@ TB371FC 全部 3 个物理核心簇（Silver `cpu0`、Gold `cpu4`、Prime `cpu7`
 的 EL1 补丁 [`patches/route-a-sosetta-undef-12377.patch`](../../patches/route-a-sosetta-undef-12377.patch)。
 这是 EL0 实时转译与静态补丁应用验证，不代表完整 XNU 内核编译或系统启动（`os_boot_verified=false`）。
 
+### Sosetta 纯 Rust 重写（RIIR）、共享缓存写回重签、EL1 往返与实机基准：2026-12-01
+
+- [纯 Rust 共享缓存写回与单文件实测摘要](sosetta-rust-cache-translate-20261201.json)：零外部依赖 Rust 工作区 [`sosetta/`](../../sosetta/) 对真实 iPadOS 27.0.1 `launchd`（72 ms、2,394 处 PAuth、0 保留、150 页校验通过）、`dyld`（111 ms、5,365 处 PAuth、347 页校验通过，并复现 PR #62 对 `0xcd40..0xcd4c` 活保留返回的保守拦截）以及完整 78 子缓存 / 4,654 映像 `dyld_shared_cache_arm64e` 中 8 个目标框架执行离线跳岛规划、写回、`libcorecrypto.dylib` `__fips_hmacs` 零密钥 HMAC-SHA256 重封（1 处）及全部 6 个变更子缓存 **47,882 个 16 KiB 代码页**重哈希与独立验证（**1,347 处真实跳岛**、30 个共享体、总占用 28,480 B，全部 `verified=true`；同时明确记录 `.07` 池满后保留 93 处 `FJCVTZS` 与 `.73` 池满后保留 1 处 `SHA3` 的剩余项）。
+- [裸机 EL0→EL1→EL0 异常往返摘要](sosetta-el1-roundtrip-20261201.json)：`#![no_std]` Rust 裸机内核 [`sosetta-el1-probe`](../../sosetta/crates/sosetta-el1-probe/) 链接 `sosetta-rt`（启用 `require-mem-ops`、EL1 禁用硬件 FP），在自建 `cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`（`MIDR 0x411fd0d0`）及上游 QEMU 10.2.2 `-cpu cortex-a55`/`cortex-a76` 上由 EL1h `ERET` 降级至真实 EL0t，触发 **32 次真实硬件同步异常**（28 次 `ESR_EC=0x00` + 4 次未对齐 `ESR_EC=0x24 / DFSC=0x21`）并在 `VBAR_EL1` 中由 Rust `sosetta-rt` 仿真后 `ERET` 返回，**3 个模型全部 13/13 通过（0 失败）**。
+- [TB371FC 真机 Rust 静态二进制验证与延迟基准摘要](sosetta-rust-tb371fc-20261201.json)：静态 `aarch64-unknown-linux-musl` `sosetta rt-bench`（启用 `hw-fp`）在物理 TB371FC（`Qualcomm Technologies, Inc. kona QRD`，Linux `4.19.157-perf+`，slot `_a`）全部 3 个物理核心簇（Silver `cpu0` `MIDR 0x51df805e` 1.71 GHz、Gold `cpu4` `MIDR 0x411fd0d0` 2.34 GHz、Prime `cpu7` `MIDR 0x411fd0d0` 2.84 GHz）均 **14/14 通过**（含 FP16/FP32 `FCMA`、`SSBS` 3 簇实测全陷 Tier 1、`LSE2` 硬件 `SIGBUS`、`FJCVTZS` 4 站点共享 helper 复用与 `LDXR..STXR` 拒修补），测得 Tier 2 热态 0 陷相对 Tier 1 `SIGILL` 陷阱仿真最高 **1,995×** 加速（Prime 核 `LDAPUR` 单次 **1.06 ns**、`EOR3`/`CTZ` **1.76 ns**）。以上仍不代表完整 XNU 启动（`os_boot_verified=false`、`xnu_kernel_boot_verified=false`）。
+
 ## 可恢复的 standalone 批次：2026-12-01
 
 [实际转换与续跑记录](route-a-standalone-batch-20261201.json)记录固定源码对真实
