@@ -1,0 +1,416 @@
+{
+  "cases": {
+    "count": 20,
+    "observations": [
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "walker-empty",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "walker-full-vectors",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-null-vector",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-empty-vector",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-absent",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-prefixes-and-bare-key",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-first-value-zero",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-middle-empty-value",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-last-value-one",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-duplicate-first-wins",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "lookup-pager-key",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 1,
+        "name": "manager-no-tpro-keys",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 1,
+        "name": "manager-zero-still-enables",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 1,
+        "name": "manager-empty-still-enables",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 1,
+        "name": "manager-prefix-does-not-enable",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 1,
+        "name": "manager-sec-transition-separate",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "default-stack-empty-vector",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "default-stack-absent-key",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "protected-stack-disabled",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      },
+      {
+        "expected_syscall38_model_calls": 0,
+        "name": "empty-protected-stack-not-in-use",
+        "object_matches": true,
+        "registers_match": true,
+        "verified": true
+      }
+    ],
+    "passed": 20
+  },
+  "cleanup": {
+    "direct_child_reaped": true,
+    "direct_exit_code": 0,
+    "group_absent": true,
+    "reaped": true,
+    "signals": [
+      "SIGTERM"
+    ],
+    "teardown_errors": []
+  },
+  "execution": {
+    "finished_utc": "2026-12-01T07:07:50.559006+00:00",
+    "guest_observation_and_readback_seconds": 14.816428,
+    "guest_timeout_seconds": 60.0,
+    "outer_address_space_limit": 4294967296,
+    "outer_exit_code": 0,
+    "outer_seconds": 90.033,
+    "started_utc": "2026-12-01T07:06:36.480082+00:00",
+    "status": "passed"
+  },
+  "execution_source": {
+    "commit": "653d2de6cd7e910986349ca139394944db27b1c4",
+    "source_files": [
+      {
+        "name": "audit_route_a_nontpro.py",
+        "sha256": "abfb02a2c4cbabb469801f5f7514ef3f911a7928f19143ce26f3d66c6c1aa100",
+        "size": 21039
+      },
+      {
+        "name": "route_a_nontpro_fixture.py",
+        "sha256": "805a3cf25bd6aa8757cf387ed97b0a026bc61f84e372c766757023cc6ed6f91b",
+        "size": 12977
+      },
+      {
+        "name": "route_a_nontpro_xnu.py",
+        "sha256": "a518f931914f788e319988330a06581d94890d6794e05f7e085c9655ff173699",
+        "size": 18981
+      },
+      {
+        "name": "probe_route_a_nontpro_fragments.py",
+        "sha256": "c66abed1e411eb40dc4b37a74ef41127b7c0e7a3b9d0732fea0dcdd352126ec0",
+        "size": 23892
+      },
+      {
+        "name": "probe_route_a_qemu_entry.py",
+        "sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+        "size": 69772
+      },
+      {
+        "name": "entry.S",
+        "sha256": "2d32ce60cd8d618f5999f935be11f31128d8f315741bd59c1d9051a3737714af",
+        "size": 3866
+      },
+      {
+        "name": "link.ld",
+        "sha256": "d131986654e31f838d2bc149c92f419ab924de48501671d52e3ace6d011dea3d",
+        "size": 190
+      },
+      {
+        "name": "probe_route_a_corecrypto.py",
+        "sha256": "4e3eb07a6c7c79b544389c78ed4f976b3238519f6294f7b44cc2bcbca2f9d85e",
+        "size": 42807
+      },
+      {
+        "name": "run.py",
+        "sha256": "20848591b62d63274a7bfd09014e9c7f3be001d6bd067385668b825f2fc953ad",
+        "size": 21536
+      }
+    ],
+    "tree": "da42f588ba970ed6c721bd38493e581eeaf18027"
+  },
+  "fixture": {
+    "a77_isa_verified": false,
+    "cpu": "max",
+    "final_cpsr": "0x60000000",
+    "final_pc": "0x40202100",
+    "gic_version": 3,
+    "machine": "virt",
+    "memory_mib": 256,
+    "network_devices": [],
+    "original_pauth_bytes_retained": true,
+    "stop_reason": "completed",
+    "storage_devices": []
+  },
+  "input_recheck": {
+    "all_unchanged": true,
+    "count": 36
+  },
+  "loaded_code_read": {
+    "address": "0x48001000",
+    "address_space": "virtual",
+    "all_response_lengths_match": true,
+    "chunk_count": 318,
+    "complete": true,
+    "loaded_instruction_bytes_unchanged": true,
+    "maximum_requested_chunk_bytes": 2048,
+    "received_bytes": 650660,
+    "requested_bytes": 650660,
+    "sha256": "eb8c42a3a7b8e7af9fdbddd682887073c55ad0b42b7f450fcbe74b69c0132da7",
+    "sum_requested_chunk_bytes": 650660
+  },
+  "model_memory_mode": {
+    "commands": [
+      {
+        "command": "qqemu.PhyMemMode",
+        "response": "0"
+      },
+      {
+        "command": "Qqemu.PhyMemMode:1",
+        "response": "OK"
+      },
+      {
+        "command": "qqemu.PhyMemMode",
+        "response": "1"
+      },
+      {
+        "command": "Qqemu.PhyMemMode:0",
+        "response": "OK"
+      },
+      {
+        "command": "qqemu.PhyMemMode",
+        "response": "0"
+      }
+    ],
+    "restored_virtual": true
+  },
+  "prior_failure": {
+    "error": {
+      "message": "invalid or partial GDB memory reply",
+      "notes": [],
+      "type": "AuditError"
+    },
+    "loaded_code_read": {
+      "address": "0x48001000",
+      "address_space": "virtual",
+      "chunks": [
+        {
+          "command": "m48001000,1000",
+          "invalid_response_prefix": "E22",
+          "response_chars": 3,
+          "response_sha256": "a65730c43a07137c0894232ba3c9619409d781507b59ec63aa70cc5fc92f7936"
+        }
+      ],
+      "complete": false,
+      "received_bytes": 0,
+      "requested_bytes": 650660,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "preserved": true,
+    "report_sha256": "51e9b4d6b1785b4bf75bb6c54a54ee5b292a57e190bc04940b38c757626a02ab",
+    "run": "run004",
+    "source_commit": "0ffdcf8d1c21f270b8fcf5eef50e6d5ae4e7f5f8",
+    "status": "failed"
+  },
+  "private_evidence": {
+    "controller_receipt": {
+      "bytes": 1224,
+      "sha256": "a07b6ab976ab489ee5b7c0e6b665dc3db5cf0f82a2f3e35a3cd84a2e862888e3"
+    },
+    "raw_system_files_or_logs_published": false,
+    "report": {
+      "bytes": 134808,
+      "sha256": "57484966f122b833d9939093bb35a9a145721c6528b36f7e543855e85a3303e6"
+    }
+  },
+  "results_read": {
+    "address_space": "virtual",
+    "complete": true,
+    "received_bytes": 320,
+    "requested_bytes": 320,
+    "sha256": "c3a350c1fa95a2d3cc2df1ee6863357de1ea0e300a871156b91f41f82d175eef"
+  },
+  "schema": "route-a-nontpro-execution-public-summary-v1",
+  "scope": "finite original-dyld EL0 cases; synthetic vectors, commpage and syscall-38 model",
+  "source_code_pages": {
+    "cdhash": "aa7847c769647402eab56e9a03ea4a746918a2ca",
+    "cms_or_apple_trust_verified": false,
+    "code_directory_version": "0x20400",
+    "code_page_shift": 12,
+    "code_pages_verified": 347,
+    "effective_code_limit": 1417744
+  },
+  "standalone": {
+    "name": "dyld",
+    "sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+    "size": 1447088
+  },
+  "syscall_model": {
+    "accepted": 5,
+    "actual_xnu_dispatch_verified": false,
+    "attempts": 5,
+    "synthetic_model_verified": true,
+    "unexpected": {
+      "current_el": "0x0",
+      "elr": "0x0",
+      "esr": "0x0",
+      "far": "0x0"
+    }
+  },
+  "targeted_regression": {
+    "earlier_broad_attempt": {
+      "claimed_passed": false,
+      "errors": 2,
+      "reason": "Two existing process-readiness tests timed out during shared-host cold I/O; failure log retained. Both lifecycle tests are included in the successful targeted rerun.",
+      "tests_run": 192
+    },
+    "large_memory_read_bytes": 650660,
+    "large_read_failed_with_old_chunk_size": true,
+    "passed": 47,
+    "skipped": 0,
+    "test_source_sha256": "c764f79a3a61b845da7d54a9d46598e873ea128b4800d6e5883542131d8313f4",
+    "tests": [
+      {
+        "count": 41,
+        "file": "tests/test_route_a_nontpro.py",
+        "seconds": 0.833
+      },
+      {
+        "count": 6,
+        "file": "tests/test_route_a_nontpro_probe.py",
+        "seconds": 1.297
+      }
+    ],
+    "total": 47
+  },
+  "tools": {
+    "clang": {
+      "binary": {
+        "name": "clang",
+        "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+        "size": 132352
+      },
+      "version": "Debian clang version 19.1.7 (3+b1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib/llvm-19/bin"
+    },
+    "lld": {
+      "binary": {
+        "name": "lld",
+        "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+        "size": 5634096
+      },
+      "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+    },
+    "objcopy": {
+      "binary": {
+        "name": "llvm-objcopy",
+        "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+        "size": 212000
+      },
+      "version": "llvm-objcopy, compatible with GNU objcopy\nDebian LLVM version 19.1.7\n  Optimized build."
+    },
+    "qemu": {
+      "binary": {
+        "name": "qemu-system-aarch64",
+        "sha256": "2e7fe3008a900980493a85e606036793fd162153edac0228477579988c53e1f5",
+        "size": 34073536
+      },
+      "version": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)\nCopyright (c) 2003-2025 Fabrice Bellard and the QEMU Project developers"
+    }
+  },
+  "verification": {
+    "a01_verified": false,
+    "actual_xnu_dispatch_verified": false,
+    "darwin_process_started": false,
+    "fixture_result_observed": true,
+    "fragment_execution_verified": true,
+    "os_boot_verified": false,
+    "tb371fc_verified": false
+  }
+}
