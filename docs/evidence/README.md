@@ -2,6 +2,20 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## Owned syscall 停点的 commpage 观察：2026-12-01
+
+[本轮公开摘要](route-a-owned-commpage-observation-20261201.json)记录新的有界 guest
+在 syscall 38 前后各一次的只读采样：三个 commpage 别名各 64 字节相同，
+实际 DYLD_FLAGS、+0x162 和未命名 +0x10c byte 均为零。
+mode、原始 packet、stop/core、执行 ID 和完整旧 dispatch/return 合同均通过。
+QEMU 实际 94.938222 秒，输入不变、loader 一致，所有子进程回收。
+
+若原始 dyld 的 LDRB 成功并读到同一字节，MemoryManager 的 0x71e4 将转到
+0x71ec、保留对象 +0x22。这是条件推导；debugger 字节观察不证明普通 EL0
+访问权限或实时页表权限，也没有执行原始 dyld。A01、OS boot 和实机仍为 false。
+23 项新检查和 28 项既有 raw-event 检查通过；原 generation 5 输入与此前运行原样保留。
+[范围、原始值与复核入口](../route-a-owned-commpage-observation.md)。
+
 ## Owned syscall 38 的真实分派与 CF=1 返回：2026-12-01
 
 [本轮公开摘要](route-a-owned-syscall38-runtime-20261201.json)记录独立 generation 5
