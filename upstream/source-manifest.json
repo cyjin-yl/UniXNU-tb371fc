@@ -1906,10 +1906,19 @@
     },
     {
       "path": "scripts/arm64_lowering/instructions.py",
-      "sha256": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
-      "bytes": 13902,
+      "sha256": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb",
+      "bytes": 14907,
       "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained",
+      "local_revision": {
+        "derived_from_commit": "1591139209a753c62bfa0f62e13094c1eb652278",
+        "delivery_base_commit": "6f936d2b5bb4b3c2392801520d86b98556a34de3",
+        "integration_base_commit": "ee75f293095744e82dfac93dc1b8effcc8a4c674",
+        "previous_bytes": 13902,
+        "previous_sha256": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+        "reason": "Restore the two exact PAuth-LR authentication forms from the hash-verified publication02 delivery under the existing explicit plain-pointer ABI.",
+        "prior_validation": "13 new and 28 existing instruction/exclusive-effect tests; original owner/cache proof and runtime qualification were not rerun."
+      }
     },
     {
       "path": "scripts/arm64_lowering/monitor_consumers.py",
@@ -3385,10 +3394,25 @@
     },
     {
       "path": "scripts/route_a_zeta/zeta_userland_code.py",
-      "sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
-      "bytes": 37365,
+      "sha256": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+      "bytes": 38198,
       "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained",
+      "local_revision": {
+        "derived_from_commit": "1591139209a753c62bfa0f62e13094c1eb652278",
+        "delivery_base_commit": "6f936d2b5bb4b3c2392801520d86b98556a34de3",
+        "integration_base_commit": "ee75f293095744e82dfac93dc1b8effcc8a4c674",
+        "previous_bytes": 37365,
+        "previous_sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
+        "reason": "Restore exact-pair LLVM +pauth-lr decoding from the hash-verified publication02 delivery; retain strict roots, unknown register effects and all existing CFG guards.",
+        "prior_validation": "13 new and 28 existing instruction/exclusive-effect tests; original owner/cache proof and runtime qualification were not rerun.",
+        "ci_followup": {
+          "run_id": 46585660923,
+          "delivery_bytes": 38155,
+          "delivery_sha256": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
+          "reason": "Do not request the extra PAuth-LR oracle for an empty fixed-auth partition; retain exact word, mnemonic and operand validation for nonempty partitions. The unchanged failing protocol regression and nine selected PAuth-LR regressions pass locally."
+        }
+      }
     },
     {
       "path": "scripts/seal_route_a_pacga_el0.py",
