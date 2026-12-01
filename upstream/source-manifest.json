@@ -3739,6 +3739,48 @@
       "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
       "bytes": 20269,
       "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
+    },
+    {
+      "path": "scripts/route_a_ordinary_error.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 4424,
+      "sha256": "cfd65f27199f0ad835e0d49f0f7a7a7492a4e378f1aeefe5fe7549140ce16d96"
+    },
+    {
+      "path": "tests/test_route_a_ordinary_error.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 7359,
+      "sha256": "5a70d4a6aa784f8c99c108b5aab776541edae670f12b88ea476e05cbbedc660f"
+    },
+    {
+      "path": "scripts/route_a_syscall38/entry.S",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 6317,
+      "sha256": "613e216ebe262a1867fa0908ba2c2c3161fa16a09a9f93599dde71abf9453f0b"
+    },
+    {
+      "path": "scripts/build_route_a_syscall38.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 11599,
+      "sha256": "e96136c00e7a183cd02d4d8d2145bd578482771e0f3b903a88af4ce05a10901d"
+    },
+    {
+      "path": "docs/route-a-owned-syscall38-input.md",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 8993,
+      "sha256": "c1c3ed6578d2a69458daf7a8914974e25d153ee3843339b3a7c670466a8a098f"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-syscall38-preparation-20261201.json",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 12979,
+      "sha256": "524b331b705a67db041d47cf3cccb6bfe010550681ff5fe95c16abd22e561d44"
     }
   ]
 }

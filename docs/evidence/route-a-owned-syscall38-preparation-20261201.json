@@ -1,0 +1,400 @@
+{
+  "schema": "route-a-owned-syscall38-preparation-v1",
+  "source_base": "10c244fa095e2fc98e6f68ac5e1904f4d86e481a",
+  "scope": "host state checker, separately signed owned init input, selected static native/collection binding",
+  "runtime": {
+    "guest_started": false,
+    "actual_xnu_dispatch_verified": false,
+    "error_return_machine_path_verified": false,
+    "runtime_sysent_materialization_verified": false,
+    "runtime_filter_state_verified": false,
+    "amfi_acceptance_verified": false,
+    "a01_verified": false,
+    "full_original_apple_userspace": false,
+    "physical_hardware": false
+  },
+  "source_files": {
+    "scripts/route_a_ordinary_error.py": {
+      "bytes": 4424,
+      "sha256": "cfd65f27199f0ad835e0d49f0f7a7a7492a4e378f1aeefe5fe7549140ce16d96"
+    },
+    "tests/test_route_a_ordinary_error.py": {
+      "bytes": 7359,
+      "sha256": "5a70d4a6aa784f8c99c108b5aab776541edae670f12b88ea476e05cbbedc660f"
+    },
+    "scripts/route_a_syscall38/entry.S": {
+      "bytes": 6317,
+      "sha256": "613e216ebe262a1867fa0908ba2c2c3161fa16a09a9f93599dde71abf9453f0b"
+    },
+    "scripts/build_route_a_syscall38.py": {
+      "bytes": 11599,
+      "sha256": "e96136c00e7a183cd02d4d8d2145bd578482771e0f3b903a88af4ce05a10901d"
+    }
+  },
+  "production_files_unchanged": {
+    "scripts/route_a_ordinary_return.py": true,
+    "scripts/route_a_nontpro_xnu.py": true,
+    "scripts/route_a_nontpro_fixture.py": true,
+    "scripts/route_a_pacga_el0/x18_return.py": true,
+    "scripts/route_a_userspace_init/build_static_macho.py": true,
+    "scripts/route_a_userspace_init/verify_static_macho.py": true,
+    "scripts/route_a_userspace_init/make_engineering_input.py": true
+  },
+  "unit_tests": {
+    "new_error_methods": 15,
+    "existing_success_and_raw_chain_methods": 15,
+    "total_methods": 30,
+    "seconds": 0.052,
+    "passed": true,
+    "log": {
+      "bytes": 4789,
+      "sha256": "f5a7050534184c85783f6bac665b8ada2d05cb50f34e15960651f5b1e525101a"
+    }
+  },
+  "owned_input": {
+    "executable": {
+      "bytes": 33161,
+      "sha256": "b960ceca64c7d988b2b19728c51f7e5693868a258cdbec76eecf70fb1c506100"
+    },
+    "object": {
+      "bytes": 1544,
+      "sha256": "afd838064b9723f5a1e43fa95d7772ef47ee5e02abf9b0df09115433df78f9b2"
+    },
+    "code_contract": {
+      "code_bytes": 700,
+      "code_sha256": "d81687c3dc1129e8b37daf1c29720f29994531ec0eadf508f9c431b901d6d635",
+      "decoded_instructions": 175,
+      "darwin_svc_offsets": [
+        40,
+        72,
+        200,
+        396,
+        408,
+        540,
+        576
+      ],
+      "symbols": {
+        "_route_a_code_end": 700,
+        "_route_a_init_start": 0,
+        "_route_a_syscall38_after": 204,
+        "_route_a_syscall38_continue": 332,
+        "_route_a_syscall38_setup": 136,
+        "_route_a_syscall38_svc": 200
+      },
+      "syscall_number": 38,
+      "namespace": 0,
+      "input_registers": {
+        "x0": 0,
+        "x1": 20817,
+        "x2": 0,
+        "x16": 38,
+        "x18": 6168
+      },
+      "input_nzcv": "0x90000000",
+      "x3_stack_offset": 136,
+      "protected_stack": {
+        "offset": 128,
+        "bytes": 48,
+        "words": [
+          161,
+          {
+            "sp_plus": 160
+          },
+          178,
+          195,
+          0,
+          212
+        ],
+        "claim_after_runtime_observation": "pre-and-post bytes unchanged"
+      },
+      "result_storage": {
+        "offset": 64,
+        "bytes": 32
+      },
+      "expected_errno": 45,
+      "expected_x1": 0,
+      "expected_carry": true,
+      "expected_ordinary_x18_policy": "observe actual gate; owned input requests no preservation",
+      "actual_xnu_dispatch_verified": false,
+      "guest_executed": false
+    },
+    "signature_verification": {
+      "passed": true,
+      "entry": "0x100004000",
+      "sealed_code_pages": 8,
+      "cdhash": "4dbc30a16ab20fc12393a3db248d11790f9e50b1",
+      "code_directory_sha256": "4dbc30a16ab20fc12393a3db248d11790f9e50b1b4cdf9e0d9a1cc133cabdc10",
+      "file_sha256": "b960ceca64c7d988b2b19728c51f7e5693868a258cdbec76eecf70fb1c506100",
+      "cms_present": false,
+      "platform_claim": false,
+      "amfi_trust_verified": false,
+      "guest_executed": false
+    },
+    "negative_checks": [
+      "header",
+      "code",
+      "padding",
+      "signature-hash",
+      "namespace-one",
+      "wrong-syscall",
+      "missing-x1-sentinel",
+      "wrong-output-slot",
+      "wrong-svc-immediate",
+      "post-clobbers-before-snapshot"
+    ],
+    "compiler": {
+      "bytes": 155202456,
+      "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04"
+    },
+    "compiler_unchanged": true,
+    "all_sources_rechecked": true
+  },
+  "new_root_generation": {
+    "status": "root-trustcache-manifest-not-created",
+    "previous_generation": 4,
+    "new_signed_init_created": true,
+    "root_created": false,
+    "trust_cache_created": false,
+    "owner_manifest_created": false,
+    "prior_generation_modified": false
+  },
+  "preserved_raw_binder_rejection": {
+    "report": {
+      "bytes": 405,
+      "sha256": "1e43cc87fb2ea56a3660e991a200f27cc3c0e814dc68ee61689151055dcb94e9"
+    },
+    "error": {
+      "type": "AuditError",
+      "message": "final syscall-38 table differs from its compiled object"
+    },
+    "original_binder_modified": false
+  },
+  "selected_fileset_binding": {
+    "compiled_sysent_count": 558,
+    "compiled_sysent_stride": 24,
+    "function": {
+      "symbol": "_sys_crossarch_trap",
+      "bytes": 24,
+      "sha256": "91e655e45640718bb0c93580c552954fae543808d9820903b5288da9c0adcc0e",
+      "namespace_zero_return": 45,
+      "other_namespace_return": 22,
+      "contains_memory_store": false
+    },
+    "native": {
+      "pointer_format": 6,
+      "symbols": {
+        "_sysent": "0xfffffff0071df1d8",
+        "_arm_prepare_syscall_return": "0xfffffff0079c8ec8",
+        "_munge_w": "0xfffffff00755fad8",
+        "_nsysent": "0xfffffff007024d40",
+        "_sys_crossarch_trap": "0xfffffff00781736c",
+        "_unix_syscall": "0xfffffff0079c8a68"
+      },
+      "slot_address": "0xfffffff0071df568",
+      "encoded_slot_hex": "6c33810000001000d8ba5500000020000100000001000400",
+      "selected_decoded_targets_match": true
+    },
+    "collection": {
+      "pointer_format": 8,
+      "base": "0xfffffff007004000",
+      "native_header": "0xfffffff007184000",
+      "symbols": {
+        "_sysent": "0xfffffff007e231d8",
+        "_arm_prepare_syscall_return": "0xfffffff00b390ec8",
+        "_munge_w": "0xfffffff00af27ad8",
+        "_nsysent": "0xfffffff0071a4d40",
+        "_sys_crossarch_trap": "0xfffffff00b1df36c",
+        "_unix_syscall": "0xfffffff00b390a68"
+      },
+      "slot_address": "0xfffffff007e23568",
+      "encoded_slot_hex": "6cb31d0400001000d83af203000020000100000001000400",
+      "selected_decoded_targets_match": true
+    },
+    "loaded": {
+      "selected_encoded_slot_unchanged": true,
+      "selected_handler_bytes_unchanged": true,
+      "fixups_applied_by_loader": false,
+      "fixups_owned_by": "XNU arm_init"
+    },
+    "expected_live_slot": {
+      "address": "0xfffffff007e23568",
+      "after_runtime_fixups_hex": "6cf31d0bf0ffffffd87af20af0ffffff0100000001000400",
+      "observed": false
+    },
+    "required_runtime_observations": [
+      "actual expanded sysent[38] pointer and ABI fields",
+      "handler entry uu_arg namespace zero",
+      "matching unix_syscall BLR callsite and target",
+      "handler returned errno45 with matched SP/LR/thread",
+      "same raw syscall frame and completed error return helper",
+      "actual ordinary x18 gate policy",
+      "all 33 final EL0 registers and CPSR",
+      "owned output region pre-and-post bytes unchanged"
+    ]
+  },
+  "binding_inputs": {
+    "native": {
+      "bytes": 22923064,
+      "sha256": "bf59b716caae3f5541affa40ca501a252c44bcd50248ec11a689d536416e73ec"
+    },
+    "kernel": {
+      "bytes": 95043584,
+      "sha256": "94b59a06f36e6f37b0d7a869430372816aaf2c376ddec7f6ec24b02db045255a"
+    },
+    "loaded_image": {
+      "bytes": 95043584,
+      "sha256": "31a5ca4d15e05f242e71908bb43fd01713458373f4e8f6dd48805d0cfeed02e0"
+    },
+    "loader_report": {
+      "bytes": 22697,
+      "sha256": "79e25b47ae2b0b324e2bf8aecb91b2698a0181307faa13c73c79668d7e716ec0"
+    }
+  },
+  "binding_objects": {
+    "init_sysent": {
+      "bytes": 76064,
+      "sha256": "48bd8cfdd431f878a9c70423fa20a86d1b00f970681bee91a84c2e72b6f93719"
+    },
+    "kern_crossarch": {
+      "bytes": 39040,
+      "sha256": "402159e7f4aef562444db689534ade7545bff46625f962b003ade2ec0627da44"
+    },
+    "systemcalls": {
+      "bytes": 62800,
+      "sha256": "35b762f64f2a7a957ed04ba3538f07f942818aebc6aff943f0d9834e79d5839b"
+    }
+  },
+  "link_filelist": {
+    "bytes": 129819,
+    "sha256": "bd7ea0d73864d73b878f66ffce430bd1f36a1fd0435cfb480d42d7ddcdd3cbeb"
+  },
+  "source_contract": {
+    "bsd/sys/sysent.h": {
+      "bytes": 2969,
+      "sha256": "715e6d3de51faeed3edf30db6b872b8b2716b0c676fd1a7faf0bbfd2a980f07c"
+    },
+    "bsd/kern/syscalls.master": {
+      "bytes": 59222,
+      "sha256": "0e22c8fa035bcdbd826e64afd9bf0bb85c4d2a6e8e43e503f278fdc5aab668d2"
+    },
+    "bsd/kern/kern_crossarch.c": {
+      "bytes": 1616,
+      "sha256": "07bfe90e3036a36bb0dcfb978dc0f11b218981b7a67d4834ac150b2f5c271a91"
+    },
+    "bsd/dev/arm/systemcalls.c": {
+      "bytes": 17115,
+      "sha256": "7eb44232e6da37c8e6f5d2317ed5cf1d55d02032410b0ddf7007e4ca7b495df4"
+    },
+    "osfmk/arm64/sleh.c": {
+      "bytes": 105843,
+      "sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1"
+    },
+    "osfmk/mach/arm/thread_status.h": {
+      "bytes": 37302,
+      "sha256": "60434026c659eebe0137ad2dd6536637e7330cf355958f580afe95bc34a82e95"
+    },
+    "osfmk/arm64/proc_reg.h": {
+      "bytes": 151666,
+      "sha256": "5bdb14d2cc33dfa5d771f81794dea0a961801331be519904c02fdc6141f57ab5"
+    },
+    "bsd/sys/errno.h": {
+      "bytes": 14075,
+      "sha256": "b16e5eb195f153793b14c3826e6b04db945e9ed6a37c5a9046196555bded6906"
+    }
+  },
+  "compile_configuration": {
+    "init_sysent": {
+      "recipe": {
+        "bytes": 9051,
+        "sha256": "eccd2f848fe494c5a3e6ccf850aa87abc725adbfa162e0c00c0de59e9aff0309"
+      },
+      "source": {
+        "bytes": 177209,
+        "sha256": "daf4bd9b4b82fd2f399be37f909e6be96cfc7ff981cae9b1f6a08d46e59b82a8"
+      },
+      "defines": {
+        "CONFIG_REQUIRES_U32_MUNGING": "1",
+        "CONFIG_DEBUG_SYSCALL_REJECTION": "1"
+      }
+    },
+    "kern_crossarch": {
+      "recipe": {
+        "bytes": 9203,
+        "sha256": "70098082f5b8b8d0b5c69c44281f65c5f30cbd15d4b53607f0425febc99fa990"
+      },
+      "source": {
+        "bytes": 1616,
+        "sha256": "07bfe90e3036a36bb0dcfb978dc0f11b218981b7a67d4834ac150b2f5c271a91"
+      },
+      "defines": {
+        "CONFIG_REQUIRES_U32_MUNGING": "1",
+        "CONFIG_DEBUG_SYSCALL_REJECTION": "1"
+      }
+    },
+    "systemcalls": {
+      "recipe": {
+        "bytes": 9297,
+        "sha256": "d601a6d6af16b13c199b28475328a8d2f4d89812887f5e828647197afd72c33d"
+      },
+      "source": {
+        "bytes": 17115,
+        "sha256": "7eb44232e6da37c8e6f5d2317ed5cf1d55d02032410b0ddf7007e4ca7b495df4"
+      },
+      "defines": {
+        "CONFIG_REQUIRES_U32_MUNGING": "1",
+        "CONFIG_DEBUG_SYSCALL_REJECTION": "1"
+      }
+    }
+  },
+  "all_binding_input_generations_unchanged": true,
+  "private_reports": {
+    "source-preparation001.json": {
+      "bytes": 509,
+      "sha256": "42702f40bd0f599c81179a88f9fe8b4a05a168f5ee946e3165103f75201b3894"
+    },
+    "prepare001-job.json": {
+      "bytes": 3393,
+      "sha256": "d2ecba8f07df96434948366735d45408829bbf9a9a0df0770f13bd576aeb11d8"
+    },
+    "native-binding001.json": {
+      "bytes": 405,
+      "sha256": "1e43cc87fb2ea56a3660e991a200f27cc3c0e814dc68ee61689151055dcb94e9"
+    },
+    "native-diagnostic001.json": {
+      "bytes": 1029,
+      "sha256": "49feb3acac68f865e21c98009b4c5618665cf358558af823ee6bacdc40efcdab"
+    },
+    "inspect001-job.json": {
+      "bytes": 208,
+      "sha256": "913961135156b0691506bdc1dd98c58c110925e9e07c5c11bf042c566c8e20ff"
+    },
+    "build001/report.json": {
+      "bytes": 7346,
+      "sha256": "5e9f13d8140d16f237645a2c655072798270d26668b28513013adbb2744476b0"
+    },
+    "build001-job.json": {
+      "bytes": 625,
+      "sha256": "b643c02933d5ec481af7a259b4b70b780d517d3869e64e234524d1aeeddb8f1c"
+    },
+    "fileset-binding001.json": {
+      "bytes": 11569,
+      "sha256": "9eec569d4314af277a6d5348ef1473a158067da0831fb7ccf0f148dd6a7e4585"
+    },
+    "fileset-binding001-job.json": {
+      "bytes": 322,
+      "sha256": "48307dc16bd0b433eb8a67d92bea425cecd67cdd602e19dafe672ed9bafec963"
+    }
+  },
+  "independent_review": {
+    "reviewer": "parallel qemu_gpu agent",
+    "scope": [
+      "scripts/route_a_ordinary_error.py",
+      "tests/test_route_a_ordinary_error.py",
+      "scripts/route_a_syscall38/entry.S"
+    ],
+    "blocking_findings": [],
+    "review_was_read_only": true,
+    "builder_review_pending": true
+  },
+  "public_ci_executed": false
+}
