@@ -172,6 +172,114 @@ class LoweringTests(unittest.TestCase):
         self.assertEqual(rejected.exception.reason, "sp_relative_access_below_red_zone")
 
 
+class ExclusiveAnalysisTests(unittest.TestCase):
+    def test_direct_callee_is_live_and_reset_stops_only_its_own_path(self):
+        insns = {
+            0x1000: ("ldxr", "x0, [x1]"), 0x1004: ("bl", "#0x2000"),
+            0x1008: ("fjcvtzs", "w3, d5"), 0x100C: ("stxr", "w2, x0, [x1]"),
+            0x1010: ("fjcvtzs", "w3, d5"), 0x1014: ("ret", ""),
+            0x2000: ("fjcvtzs", "w3, d5"), 0x2004: ("clrex", ""),
+            0x2008: ("fjcvtzs", "w3, d5"), 0x200C: ("ret", ""),
+        }
+        result = islands.exclusive_analysis(insns, set(insns), [])
+        self.assertEqual(result["live"], {0x1004, 0x1008, 0x100C, 0x2000, 0x2004})
+        self.assertEqual(result["escapes"], [])
+        # The callee's CLREX is not a return-state proof for its caller.
+        self.assertIn(0x1008, result["live"])
+
+    def test_callee_return_is_an_escape_not_an_assumed_clear(self):
+        insns = {
+            0x1000: ("ldxr", "x0, [x1]"), 0x1004: ("bl", "#0x2000"),
+            0x1008: ("stxr", "w2, x0, [x1]"), 0x100C: ("fjcvtzs", "w3, d5"),
+            0x1010: ("ret", ""), 0x2000: ("fjcvtzs", "w3, d5"), 0x2004: ("ret", ""),
+        }
+        result = islands.exclusive_analysis(insns, set(insns), [])
+        self.assertIn(0x2000, result["live"])
+        self.assertNotIn(0x100C, result["live"])
+        self.assertEqual(result["escapes"], [dict(
+            va="0x2004", reason="unsupported exclusive-state escape: return with live reservation")])
+        self.assertEqual(islands.live_exclusive(insns, set(insns), []), set(insns))
+
+    def test_reservation_established_in_callee_can_escape_to_caller(self):
+        insns = {
+            0x1000: ("bl", "#0x2000"), 0x1004: ("fjcvtzs", "w3, d5"),
+            0x1008: ("stxr", "w2, x0, [x1]"), 0x100C: ("ret", ""),
+            0x2000: ("ldxr", "x0, [x1]"), 0x2004: ("ret", ""),
+        }
+        result = islands.exclusive_analysis(insns, set(insns), [])
+        self.assertEqual(result["live"], {0x2004})
+        self.assertEqual(result["escapes"][0]["va"], "0x2004")
+        self.assertIn(0x1004, islands.live_exclusive(insns, set(insns), []))
+
+    def test_unknown_computed_transfers_retain_other_proven_sites(self):
+        for mnemonic in ("blr", "blraa", "blraaz", "blrab", "blrabz", "br", "braa", "brab"):
+            with self.subTest(mnemonic=mnemonic):
+                insns = {
+                    0x1000: ("ldxr", "x0, [x1]"), 0x1004: (mnemonic, "x3"),
+                    0x1008: ("stxr", "w2, x0, [x1]"), 0x100C: ("ret", ""),
+                    0x2000: ("fjcvtzs", "w3, d5"), 0x2004: ("ret", ""),
+                }
+                result = islands.exclusive_analysis(insns, set(insns), [])
+                self.assertEqual(len(result["escapes"]), 1)
+                self.assertEqual(result["escapes"][0]["va"], "0x1004")
+                self.assertNotIn(0x2000, result["live"])
+                self.assertEqual(islands.live_exclusive(insns, set(insns), []), set(insns))
+
+    def test_direct_edges_outside_proof_and_unparsed_edges_are_escapes(self):
+        for mnemonic, operand in (("b", "#0x2000"), ("bl", "#0x2000"),
+                                  ("b.eq", "#0x2000"), ("cbnz", "x3, #0x2000"),
+                                  ("b", "unresolved"), ("bl", "unresolved")):
+            with self.subTest(mnemonic=mnemonic, operand=operand):
+                insns = {0x1000: ("ldxr", "x0, [x1]"), 0x1004: (mnemonic, operand),
+                         0x1008: ("clrex", ""), 0x100C: ("ret", "")}
+                result = islands.exclusive_analysis(insns, set(insns), [])
+                self.assertEqual(len(result["escapes"]), 1)
+                self.assertEqual(result["escapes"][0]["va"], "0x1004")
+                if "#" in operand:
+                    self.assertEqual(result["escapes"][0]["target"], "0x2000")
+                self.assertNotIn(0x2000, result["live"])
+        # Falling out of the proof after a load is also an escape.
+        result = islands.exclusive_analysis({0x1000: ("ldxr", "x0, [x1]")}, {0x1000}, [])
+        self.assertEqual(result["escapes"][0]["target"], "0x1004")
+
+    def test_conditional_and_proven_table_edges_keep_both_reservation_paths(self):
+        insns = {
+            0x1000: ("ldxr", "x0, [x1]"), 0x1004: ("cbz", "x3, #0x1020"),
+            0x1008: ("br", "x16"), 0x1020: ("fjcvtzs", "w3, d5"),
+            0x1024: ("clrex", ""), 0x1028: ("fjcvtzs", "w3, d5"),
+            0x1040: ("fjcvtzs", "w3, d5"), 0x1044: ("stxr", "w2, x0, [x1]"),
+        }
+        tables = [dict(dispatch=0x1008, targets=[0x1020, 0x1040])]
+        result = islands.exclusive_analysis(insns, set(insns), tables)
+        self.assertEqual(result["live"], {0x1004, 0x1008, 0x1020, 0x1024, 0x1040, 0x1044})
+        self.assertEqual(result["escapes"], [])
+        result = islands.exclusive_analysis(insns, set(insns), [dict(dispatch=0x1008, targets=[0x2000])])
+        self.assertEqual(result["escapes"][0]["target"], "0x2000")
+
+    def test_nested_recursive_calls_terminate_without_dropping_callees(self):
+        insns = {
+            0x1000: ("ldxr", "x0, [x1]"), 0x1004: ("bl", "#0x2000"),
+            0x1008: ("stxr", "w2, x0, [x1]"), 0x100C: ("ret", ""),
+            0x2000: ("fjcvtzs", "w3, d5"), 0x2004: ("bl", "#0x3000"),
+            0x2008: ("clrex", ""), 0x200C: ("ret", ""),
+            0x3000: ("fjcvtzs", "w3, d5"), 0x3004: ("bl", "#0x2000"),
+            0x3008: ("clrex", ""), 0x300C: ("ret", ""),
+        }
+        result = islands.exclusive_analysis(insns, set(insns), [])
+        self.assertTrue({0x2000, 0x3000} <= result["live"])
+        self.assertEqual(result["escapes"], [])
+
+    def test_resets_and_no_local_load_do_not_invent_a_live_origin(self):
+        for reset in islands.END_EXCLUSIVE:
+            with self.subTest(reset=reset):
+                insns = {0x1000: ("ldxr", "x0, [x1]"), 0x1004: (reset, ""),
+                         0x1008: ("blr", "x3"), 0x100C: ("fjcvtzs", "w3, d5")}
+                self.assertEqual(islands.exclusive_analysis(insns, set(insns), []),
+                                 dict(live={0x1004}, escapes=[]))
+        insns = {0x1000: ("blr", "x3"), 0x1004: ("fjcvtzs", "w3, d5"), 0x1008: ("ret", "")}
+        self.assertEqual(islands.exclusive_analysis(insns, set(insns), []), dict(live=set(), escapes=[]))
+
+
 @needs_llvm
 class TranslationTests(unittest.TestCase):
     def setUp(self):
@@ -248,6 +356,43 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", output, 0x400 + 4 * 29)[0], FJCVTZS)
         image = parse_macho(guarded)
         self.assertIsNone(islands.find_pool(image, guarded[:0x600] + b"\x01" + guarded[0x601:]))
+
+    def test_direct_callee_island_is_retained_while_post_store_site_can_lower(self):
+        # LDXR; BL helper; STXR; LDAPUR; RET; helper: FJCVTZS; CLREX; RET.
+        original = signed_fixture((0xC85F7C20, 0x94000004, 0xC8037C20, LDAPUR_8, RET,
+                                   FJCVTZS, 0xD5033F5F, RET))
+        output, report = translate.translate_userland(original, target=self.target, plain_pointers=True)
+        section = report["sosetta"]
+        self.assertEqual(section["exclusive_state"]["escapes"], [])
+        self.assertEqual(section["lowered"]["by_rule"], {"ldapurx": 1})
+        self.assertEqual(struct.unpack_from("<I", output, 0x414)[0], FJCVTZS)
+        self.assertEqual(section["retained"][0]["reasons"], {"inside_exclusive_sequence": 1})
+
+    def test_unresolved_return_retention_has_a_distinct_reason(self):
+        original = signed_fixture((0xC85F7C20, 0x94000004, 0xC8037C20, LDAPUR_8, RET,
+                                   FJCVTZS, RET))
+        output, report = translate.translate_userland(original, target=self.target, plain_pointers=True)
+        section = report["sosetta"]
+        self.assertEqual(section["lowered"]["islands"], [])
+        retained = {group["feature"]: group for group in section["retained"]}
+        self.assertEqual(retained["FEAT_JSCVT"]["reasons"], {"inside_exclusive_sequence": 1})
+        self.assertEqual(retained["FEAT_LRCPC2"]["reasons"], {"unresolved_exclusive_state_escape": 1})
+        state = section["exclusive_state"]
+        self.assertTrue(state["unresolved_escape_blocks_islands"])
+        self.assertFalse(state["external_entry_state_proven"])
+        self.assertEqual(state["escapes"], [dict(
+            va=hex(BASE + 0x418), reason="unsupported exclusive-state escape: return with live reservation")])
+        self.assertEqual(struct.unpack_from("<I", output, 0x40C)[0], LDAPUR_8)
+
+    def test_image_without_candidate_islands_still_reports_live_escape(self):
+        original = signed_fixture((0xC85F7C20, 0xD63F0060, 0xC8037C20, RET))
+        output, report = translate.translate_userland(original, target=self.target, plain_pointers=True)
+        section = report["sosetta"]
+        self.assertEqual(section["lowered"]["islands"], [])
+        self.assertEqual(section["exclusive_state"]["escapes"], [dict(
+            va=hex(BASE + 0x404), reason="unsupported exclusive-state escape: unresolved call with live reservation")])
+        self.assertEqual(section["exclusive_state"]["live_instruction_count"], 2)
+        self.assertTrue(section["native_on_target"])
 
     def test_cli_translates_verifies_and_never_replaces_a_file(self):
         with tempfile.TemporaryDirectory() as directory:

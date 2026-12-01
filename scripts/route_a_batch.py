@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Stage a resumable batch of supported standalone arm64e Mach-O files.
 
-This calls the existing strict single-file converter. It neither extracts IPSWs
-nor converts shared caches, installs trust entries, or establishes runtime boot.
+This calls the existing strict single-file converter, optionally followed by
+Sosetta. It neither extracts IPSWs nor converts shared caches, installs trust
+entries, or establishes runtime boot.
 """
 from __future__ import annotations
 
@@ -80,7 +81,8 @@ def load_plan(manifest):
         return path
 
     options = dict(spec.get("options", {}))
-    fields(options, ("pacga_policy", "pacga_kernel", "platform_identifier", "hardened_runtime"), "options")
+    fields(options, ("pacga_policy", "pacga_kernel", "platform_identifier", "hardened_runtime",
+                     "sosetta_target", "sosetta_retained"), "options")
     from arm64_lowering.pacga import POLICIES
     options.setdefault("pacga_policy", "reject")
     require(options["pacga_policy"] in POLICIES, "unsupported PACGA policy")
@@ -89,6 +91,17 @@ def load_plan(manifest):
             "platform_identifier must be a byte")
     require(options.get("hardened_runtime") is None or type(options["hardened_runtime"]) is bool,
             "hardened_runtime must be boolean")
+    if "sosetta_target" in options:
+        from sosetta import target as targets
+        from sosetta.translate import RETAINED_POLICIES
+        require(isinstance(options["sosetta_target"], str) and options["sosetta_target"],
+                "sosetta_target must name a target")
+        targets.load(options["sosetta_target"])
+        options.setdefault("sosetta_retained", "report")
+        require(options["sosetta_retained"] in RETAINED_POLICIES,
+                "unsupported Sosetta retained-instruction policy")
+    else:
+        require("sosetta_retained" not in options, "sosetta_retained needs sosetta_target")
     if "pacga_kernel" in options:
         options["pacga_kernel"] = source(options["pacga_kernel"])
     cache_names = spec.get("apple_trust_caches", [])
@@ -125,6 +138,11 @@ def execution_identity(options):
              ROOT / "requirements-route-a.txt"]
     for folder in (ROOT / "scripts/arm64_lowering", ROOT / "scripts/route_a_zeta"):
         paths.extend(p for p in folder.rglob("*") if p.suffix in (".py", ".h", ".S"))
+    if "sosetta_target" in options:
+        from sosetta import target as targets
+        paths.extend((ROOT / "scripts/sosetta").glob("*.py"))
+        paths.append(ROOT / "configs/sosetta-targets.json")
+        rules["sosetta_target"] = targets.load(options["sosetta_target"]).summary()
     rules["standalone_sources"] = {str(p.relative_to(ROOT)): file_identity(p) for p in sorted(set(paths))}
     rules["python"] = python_identity()
     rules["packages"] = {name: package_identity(name) for name in ("capstone", "numpy")}
@@ -173,14 +191,64 @@ def regular(path):
 
 
 def result_summary(name, report, *, reused=False):
-    return dict(name=name, status="staged", reused=reused,
+    summary = dict(name=name, status="staged", reused=reused,
                 instruction_edits=report["instruction_edits"], cdhash=report["cdhash"],
                 output_sha256=report["output_sha256"],
                 retained_isa_requirements=report.get("retained_isa_requirements", []),
-                native_execution_verified=False, target_isa_audited=False, os_boot_verified=False,
+                native_execution_verified=False, target_isa_audited=report["target_isa_audited"],
+                os_boot_verified=False,
                 runtime_requirements=report["runtime_requirements"],
                 owner_trust_entry_ready=report["owner_trust_entry_ready"],
                 exclusive_edit_admission=report["code_proof"]["exclusive_edit_admission"])
+    if "sosetta" in report:
+        section = report["sosetta"]
+        summary["sosetta"] = dict(
+            target=section["target"], native_on_target=section["native_on_target"],
+            unproven_words_not_audited=section["unproven_words_not_audited"],
+            lowered_by_rule=section["lowered"]["by_rule"],
+            island_addresses=[entry["va"] for entry in section["lowered"]["islands"]],
+            retained=[{key: group[key] for key in ("feature", "sites", "instructions", "reasons")}
+                      for group in section["retained"]],
+            exclusive_state=section["exclusive_state"], physical_execution_verified=False)
+    return summary
+
+
+def rewrite_selected(data, options):
+    """Keep the ordinary converter as the default and the first Sosetta stage."""
+    options = dict(options)
+    selected = options.pop("sosetta_target", None)
+    retained = options.pop("sosetta_retained", "report")
+    if options.get("pacga_kernel") is not None:
+        options["pacga_kernel"] = Path(options["pacga_kernel"])
+    if selected is None:
+        return rewrite_userland(data, plain_pointers=True, **options)
+    from sosetta import target as targets, translate
+    return translate.translate_userland(data, target=targets.load(selected),
+                                        plain_pointers=True, retained=retained, **options)
+
+
+def sosetta_domain_admission(results):
+    """Do not combine a live reservation escape with another owner's island.
+
+    The per-image guard cannot see a separately converted callee. Its entry
+    state is not proven by a CFG root, so any unresolved escape in the supplied
+    images blocks a batch containing islands. Equal-width-only batches retain
+    their existing behavior; omitted images are never qualified.
+    """
+    islands, escapes = [], []
+    for row in results:
+        if row["status"] != "staged":
+            continue
+        section = row["sosetta"]
+        islands.extend(dict(owner=row["name"], va=address) for address in section["island_addresses"])
+        escapes.extend(dict(escape, owner=row["name"])
+                       for escape in section["exclusive_state"]["escapes"])
+    blocked = [dict(escape, reason="conversion-domain introduces islands; " + escape["reason"])
+               for escape in escapes] if islands else []
+    return dict(scope="supplied-images-without-inter-image-exclusive-assumptions",
+                admitted=not blocked, introduced_islands=islands, live_state_escapes=escapes,
+                blocked=blocked, omitted_external_owners_qualified=False,
+                inter_image_entry_state_proven=False)
 
 
 def item_binding(item, expected):
@@ -196,9 +264,9 @@ def reuse(item_dir, key, item, expected):
     require(isinstance(attempt, str) and re.fullmatch(r"attempt-[0-9]{6}", attempt), "invalid attempt path")
     directory = item_dir / attempt
     require(directory.is_dir() and not directory.is_symlink(), "missing or symlinked completed attempt")
-    expected = ("audit.json", "rewrite.json", "output.arm64")
-    require(set(receipt.get("artifacts", {})) == set(expected), "incomplete success receipt")
-    for name in expected:
+    artifacts = ("audit.json", "rewrite.json", "output.arm64")
+    require(set(receipt.get("artifacts", {})) == set(artifacts), "incomplete success receipt")
+    for name in artifacts:
         require(file_identity(regular(directory / name)) == receipt["artifacts"][name],
                 f"completed artifact changed: {name}")
     report = read_json(directory / "rewrite.json")
@@ -209,7 +277,8 @@ def reuse(item_dir, key, item, expected):
     audit = read_json(directory / "audit.json")
     require(audit.get("input_sha256") == owner["sha256"] and audit.get("input_bytes") == owner["bytes"],
             "audit input identity differs")
-    require(report.get("os_boot_verified") is False and report.get("target_isa_audited") is False,
+    uses_sosetta = "sosetta_target" in expected["options"]
+    require(report.get("os_boot_verified") is False and report.get("target_isa_audited") is uses_sosetta,
             "invalid runtime qualification in staged report")
     data = (directory / "output.arm64").read_bytes()
     image = parse_macho(data)
@@ -217,6 +286,16 @@ def reuse(item_dir, key, item, expected):
     verified = verify_code_pages(data, image.code_signature)
     require(verified == report["independent_signature"] and digest(data) == report["output_sha256"],
             "completed output disagrees with its report")
+    if uses_sosetta:
+        original = item["path"].read_bytes()
+        require(dict(bytes=len(original), sha256=digest(original)) == expected["inputs"][str(item["path"])],
+                "input changed before Sosetta verification")
+        recomputed, evidence = rewrite_selected(original, expected["options"])
+        require(data == recomputed, "completed output differs from recomputed Sosetta translation")
+        # Recomputing the complete core report rechecks the original CFG,
+        # PACGA admission, signatures, island ownership and retained sites.
+        require(canonical({key: report.get(key) for key in evidence}) == canonical(evidence),
+                "completed report differs from recomputed Sosetta proof")
     return report
 
 
@@ -244,7 +323,7 @@ def convert(item, plan, work, expected, key, resume):
         write_json(attempt / "audit.json", audit)
         # The candidate scan is not a CFG proof. The existing rewriter decides
         # admission, including an explicitly selected, kernel-bound PACGA ABI.
-        output, report = rewrite_userland(data, plain_pointers=True, **plan["options"])
+        output, report = rewrite_selected(data, plan["options"])
         add_trust_entry(report, plan["caches"])
         report.update(target=expected["target"], input_name=item["path"].name,
                       output_name="output.arm64", batch_binding_sha256=key,
@@ -299,17 +378,22 @@ def run_batch(manifest, work, *, plain_pointer_abi=False, resume=False):
         domain = pacga.exclusive_domain_admission(
             ((row["name"], row["exclusive_edit_admission"]) for row in results if row["status"] == "staged"),
             selected=plan["options"]["pacga_policy"])
+        sosetta_domain = (sosetta_domain_admission(results)
+                          if "sosetta_target" in plan["options"] else None)
+        admitted = domain["admitted"] and (sosetta_domain is None or sosetta_domain["admitted"])
         complete = all(row["status"] == "staged" for row in results)
         summary = dict(schema=SCHEMA, binding_sha256=key, items=results,
                        staged=sum(row["status"] == "staged" for row in results),
                        failed=sum(row["status"] == "failed" for row in results),
                        reused=sum(row.get("reused", False) for row in results),
-                       complete=complete and domain["admitted"], supplied_inputs_complete=complete,
-                       supplied_domain_qualified=complete and domain["admitted"],
+                       complete=complete and admitted, supplied_inputs_complete=complete,
+                       supplied_domain_qualified=complete and admitted,
                        exclusive_domain_admission=domain, omitted_external_owners_qualified=False,
                        whole_process_qualified=False,
                        artifact_kind="staged_userland_batch", os_boot_verified=False,
                        native_execution_verified=False, shared_cache_processed=False)
+        if sosetta_domain is not None:
+            summary["sosetta_exclusive_domain_admission"] = sosetta_domain
         path = new_numbered(work, "summary")
         write_json(path, summary)
         return summary, path
@@ -323,9 +407,12 @@ def main(argv=None):
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     summary, path = run_batch(args.manifest, args.work, plain_pointer_abi=args.plain_pointer_abi, resume=args.resume)
+    admitted = summary["exclusive_domain_admission"]["admitted"]
+    if "sosetta_exclusive_domain_admission" in summary:
+        admitted &= summary["sosetta_exclusive_domain_admission"]["admitted"]
     print(json.dumps(dict(summary=str(path), staged=summary["staged"], failed=summary["failed"],
                          reused=summary["reused"], complete=summary["complete"],
-                         domain_admitted=summary["exclusive_domain_admission"]["admitted"], os_boot_verified=False)))
+                         domain_admitted=admitted, os_boot_verified=False)))
     return 0 if summary["complete"] else 2
 
 
