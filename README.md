@@ -17,6 +17,7 @@
 | 平板原生正确性测试 | TB371FC 上 23/23 组，46 次独立函数执行 | Android 环境的合成 AArch64 函数 |
 | 真实 27.0.1 `launchd` 改写 | 2,409 处；150 个签名代码页通过独立校验 | 离线单文件暂存产物 |
 | 真实 27.0.1 `dyld` 改写 | 5,385 处；347 个签名代码页通过独立校验 | 仍保留 236 条 FEAT_S1POE2 指令；非 TPRO 路径待完整验证 |
+| Sosetta 全指令集审计与静态转译 | 真实 `launchd` 95,991 条已证明指令在 PAuth 转换后全部是骁龙 870 原生指令；`dyld` 162,106 条中 **1,346 处保留**、分 7 类；5 个特性族的转译规则经 8,320 例差分执行与原指令一致 | [实现与证据](docs/SOSETTA.md)；QEMU CPU 模型上的结果，四个真实文件没有需要跳岛的指令；共享缓存、JIT、保留指令运行时和实机未覆盖 |
 | 普通 arm64 / XNU 12377 源码准备 | **71 项所选补丁**应用成功，6,119 个源码条目有摘要；配置探针编译通过 | 通用源码子集，1 项板级进度／看门狗补丁明确延后；完整 TB371FC profile 尚未接入 |
 | 首次内核构建输入 | 7 份固定公开源码；21 个已适配 header 保留，补齐 5 个 TrustCache header | CI 与开发容器的 staged source 摘要一致；[实际报告](docs/evidence/route-a-kernel-staging-20261123.json) |
 | 定制 Clang 与组合工具链 | 固定 Clang 24 构建完成，**19 个类型语义断言通过**；host-tools finalization 完成 | [实际报告](docs/evidence/route-a-toolchain-success-20261124.json)；完整指令集资格单独验证 |
@@ -64,6 +65,7 @@ TB371FC 的 native GICv3 / architectural timer 使用显式 `--native-gicv3` 源
 | [Native GICv3 源码与运行模式](docs/ROUTE_A_NATIVE_GICV3.md) | 固定 prepared baseline、opt-in build fix、ArmCpu 协同和默认 ADT 回归 |
 | [首个编译阻塞与 CPU 修复](docs/ROUTE_A_FILESET_PTRAUTH.md) | fileset panic 能力分支、实际返回地址 codegen 与生产 CPU 约定 |
 | [内核 TPRO 能力发布核对](docs/ROUTE_A_TPRO_KERNEL_PUBLICATION.md) | apple 向量、task security_config、commpage 与最终配置边界 |
+| [Sosetta：骁龙 870 指令集审计与静态转译](docs/SOSETTA.md) | 目标 CPU 档案、逐指令分类、等长与跳岛改写、保留指令台账、差分执行 |
 | [输入提取方法](docs/ROUTE_A_EXTRACTION.md) | 官方镜像定位、分段读取与 APFS type 4 支持 |
 
 ```sh

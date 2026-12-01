@@ -13,6 +13,7 @@
 - [x] 原始 trust cache 条目属性提取；新 cdhash 条目信息准备。
 - [x] v3/v5/分块 v5 与 dyld pager 普通指针补丁、错误返回修正及局部 C 验证。
 - [x] 共享缓存完整 proof 门禁实现与合成回归检查。
+- [x] [Sosetta](docs/SOSETTA.md)：骁龙 870 目标档案、独立文件的全指令集分类、等长／跳岛转译与差分执行；真实 `launchd`、`dyld` 的剩余指令清单已生成。共享缓存、JIT 和保留指令运行时未覆盖。
 - [x] 普通 arm64 / XNU 12377 通用源码准备：71 项补丁、源码摘要和配置编译探针通过。
 - [x] 首次构建的公开输入 staging：7 份固定源码，保留 21 个已适配 header，补齐 5 个缺失 header。
 - [x] 主机组件构建及自写样本：普通 ARM64 静态链接、MIGCOM 生成、LZFSE 往返通过。
@@ -47,6 +48,8 @@ A02 的[第二轮结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md)保存 21,905,888
 随后[平台候选](docs/ROUTE_A_PLATFORM_RESULT.md)已加入实际 `ArmDTPlatform`、`ArmCpu` 与真实 `cpu.c` callback，候选 SHA 为 `46eff436250d905e9f3aec59dbcc8c04d594e614e790860236917c7cbfe39f1b`。该候选的 [DarwinBoot 合同](docs/ROUTE_A_LOADER_CONTRACT.md)已在第三次真实执行中通过：生产 parser 和复制代码处理 10 段，23,035,904 字节映像一致，102,103 条 local pointer 全表、入口 trampoline 和 boot_args 布局完成核验；前两次失败及原 driver 可精确恢复。UEFI 分配、板级 ADT、MMU 交接、设备 entry 及 OS boot 保持独立门槛。
 
 2026-11-26 的[独立 QEMU 诊断](docs/ROUTE_A_QEMU_ENTRY.md)已实际观察 `__start` → `_start_first_cpu`，随后在 `0xfffffff0072f5fe4` 捕获 Undefined Instruction。run004 复用同一 ADT／boot buffer／trampoline，取得完整有限 debugger 快照，实际 caller 及参数指向 preemption timeout panic，计数差值对应 1.984688 ms。run005 仅改变 QEMU 计时选项，首异常变为 `_crypto_random_kmem_ctx_size` 的 Data Abort；保留的 34 个 core 寄存器不代表完整快照，原窗口拒绝与格式串截断使本轮严格失败。后续需故障前的动态状态核对 provider 调度前置条件；这些合成 ADT／标准 `virt` 结果不填写设备 M3 或整机硬件验收状态。
+
+2026-12-01 的 [Sosetta 审计](docs/SOSETTA.md#真实输入)把 `dyld` 的剩余指令从 236 条 TCHANGE 扩展为 1,346 处、7 类：另有 304 处读 `TINDEX_EL0`、630 处 Apple 实现定义寄存器访问、144 条 SHA-512、26 处 MTE，以及 DIT、ECV、SB 共 6 处。A01 的“全部闭合”需按这份清单计数；M1 所要求的剩余 ISA 清单对这两个独立文件已具备，共享缓存仍缺。
 
 A01 不能通过“把 `dyld_hw_tpro` 设为 0”关闭硬件路径，已有二进制检查只看键是否存在。还需分别核对 DATA_CONST pager 的 TPRO 策略和早期能力发布。不得用批量 NOP 掩盖未证明的指令路径。
 

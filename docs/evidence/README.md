@@ -2,6 +2,20 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## Sosetta 指令集审计与静态转译：2026-12-01
+
+[真实输入摘要](sosetta-real-inputs-20261201.json)记录四个官方 arm64e 文件的逐指令分类：
+iPadOS 27.0.1 `launchd`／`dyld` 转译后与既有等长产物逐字节相同并通过重算复核，
+macOS 27.3 `launchd`／`dyld` 因签名页布局只做审计。两个 `launchd` 在 PAuth 转换后没有
+骁龙 870 缺少的指令；iPadOS `dyld` 保留 1,346 处、macOS `dyld` 保留 1,321 处，均分 7 类。
+这是静态结果，没有执行任何 Apple 程序。
+
+[差分执行摘要](sosetta-differential-20261201.json)记录转译规则与原指令的对照：本项目
+QEMU 11.1.3 的 `cortex-a55`／`cortex-a77` 模型上 8,320 例全部一致；Ubuntu 自带 8.2.2 上
+8,310 例一致，另有 896 例因其 `LDAPUR` 偏移解码错误改与 `LDUR`／`STUR` 对照、10 例因
+`FJCVTZS` 标志错误未比较。9 项新测试通过、0 跳过。结果限于 QEMU CPU 模型；共享缓存、
+JIT、保留指令的运行时、平板实机与 OS boot 未验证。实现和限制见[说明](../SOSETTA.md)。
+
 ## 可恢复的 standalone 批次：2026-12-01
 
 [实际转换与续跑记录](route-a-standalone-batch-20261201.json)记录固定源码对真实
