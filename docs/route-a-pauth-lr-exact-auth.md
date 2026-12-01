@@ -63,3 +63,9 @@ PATH=/usr/lib/llvm-19/bin:$PATH PYTHONDONTWRITEBYTECODE=1 \
 ```
 
 The report path must be new. Exit status zero means only `original_function_static_verified=true` after the input generations, slice, decoder, source identities and cleanup have all passed. A failed check emits a failed report and returns one. The script's metadata/identity negative tests can be run with `python3 -B -m unittest discover -s tests -p test_route_a_pauth_lr_cache_function.py -v`. Preparing this script does not establish that the original-input check has executed.
+
+## CI integration follow-up
+
+PR #57 CI run `46585660923` ran 1,260 tests with one error and one skip. The error was the existing `OracleProtocolTests.test_control_and_transaction_forms_remain_unknown_after_oracle` regression. Its mocked decoder returns the supplied control/transaction records for every call. `llvm_oracle()` unnecessarily called the additional `+pauth-lr` decoder with an empty fixed-auth partition, then correctly rejected those unrelated returned records in the exact-pair check. The failure was reproduced locally before the fix.
+
+The follow-up calls the additional oracle only when the fixed-auth partition is nonempty. The exact word, mnemonic and empty-operands checks remain unchanged, and no test assertion is weakened. The full 13-test `OracleProtocolTests` class and nine PAuth-LR tests that do not require a real LLVM executable passed locally: 22 tests, no failures or skips. Those nine cover the plain-pointer contract, exact encoding census, reserved neighbors, oracle feature selection and rejection, unknown register writes, replacement effects and cross-owner exception rejection. A subsequent complete CI run and original-cache qualification remain separate results. The source manifest retains the delivered producer's original bytes and SHA-256 alongside this follow-up; historical evidence files are unchanged.

@@ -3394,8 +3394,8 @@
     },
     {
       "path": "scripts/route_a_zeta/zeta_userland_code.py",
-      "sha256": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
-      "bytes": 38155,
+      "sha256": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+      "bytes": 38198,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained",
       "local_revision": {
@@ -3405,7 +3405,13 @@
         "previous_bytes": 37365,
         "previous_sha256": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
         "reason": "Restore exact-pair LLVM +pauth-lr decoding from the hash-verified publication02 delivery; retain strict roots, unknown register effects and all existing CFG guards.",
-        "prior_validation": "13 new and 28 existing instruction/exclusive-effect tests; original owner/cache proof and runtime qualification were not rerun."
+        "prior_validation": "13 new and 28 existing instruction/exclusive-effect tests; original owner/cache proof and runtime qualification were not rerun.",
+        "ci_followup": {
+          "run_id": 46585660923,
+          "delivery_bytes": 38155,
+          "delivery_sha256": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
+          "reason": "Do not request the extra PAuth-LR oracle for an empty fixed-auth partition; retain exact word, mnemonic and operand validation for nonempty partitions. The unchanged failing protocol regression and nine selected PAuth-LR regressions pass locally."
+        }
       }
     },
     {

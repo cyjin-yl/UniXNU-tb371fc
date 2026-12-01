@@ -360,11 +360,12 @@ def llvm_oracle(words):
         for word, (mnemonic, operands) in llvm.disassemble(ordinary, LLVM_FEATURES).items():
             if not LLVM_CONTROL.fullmatch(mnemonic):
                 known[word] = (mnemonic, operands)
-        decoded_auth = llvm.disassemble(fixed_auth, LLVM_FEATURES + ',+pauth-lr')
-        for word, (mnemonic, operands) in decoded_auth.items():
-            if word not in PAUTH_LR_AUTH_FORMS or mnemonic != PAUTH_LR_AUTH_FORMS[word].lower() or operands:
-                raise ValueError('llvm-mc fixed-register PAuth-LR decoding differs')
-            known[word] = (mnemonic, operands)
+        if fixed_auth:
+            decoded_auth = llvm.disassemble(fixed_auth, LLVM_FEATURES + ',+pauth-lr')
+            for word, (mnemonic, operands) in decoded_auth.items():
+                if word not in PAUTH_LR_AUTH_FORMS or mnemonic != PAUTH_LR_AUTH_FORMS[word].lower() or operands:
+                    raise ValueError('llvm-mc fixed-register PAuth-LR decoding differs')
+                known[word] = (mnemonic, operands)
     return known
 
 
