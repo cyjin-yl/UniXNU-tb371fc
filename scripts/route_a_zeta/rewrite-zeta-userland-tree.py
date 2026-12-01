@@ -28,6 +28,7 @@ spec = importlib.util.spec_from_file_location('zeta_userland_rewriter', Path(__f
 rewriter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rewriter)
 pacga = rewriter.pacga
+from arm64_lowering import tree_checkpoint as checkpoint
 
 STATE = {}
 
@@ -60,37 +61,47 @@ def candidates(root):
 
 def rewrite_one(paths):
     root, output = STATE['root'], STATE['output']
-    source = root / paths[0].lstrip('/')
     try:
-        status = source.lstat()
-        original = source.read_bytes()
-        data, report = rewriter.rewrite(original, platform_identifier=STATE.get('platform_identifier'),
-                                        hardened_runtime=STATE.get('hardened_runtime'),
-                                        pacga_policy=STATE.get('pacga_policy', 'reject'),
-                                        pacga_kernel=STATE.get('pacga_kernel'))
-        rewriter.require(report['pacga_runtime'] == STATE.get('pacga_runtime'),
-                         'PACGA runtime changed after tree admission')
-        attributes = STATE['entries'].get(bytes.fromhex(report['original_cdhash']))
-        rewriter.require(attributes is not None, 'the original image is not in the supplied Apple trust caches')
-    except (OSError, ValueError, struct.error, KeyError, IndexError) as error:
+        original, source = checkpoint.source_snapshot(root, paths)
+        binding = STATE.get('checkpoint_binding')
+        resumed = checkpoint.restore(STATE.get('resume_from'), binding, paths, source,
+                                     original, rewriter, STATE['entries'])
+        if resumed is not None:
+            data, image = resumed
+        else:
+            data, report = rewriter.rewrite(original, platform_identifier=STATE.get('platform_identifier'),
+                                            hardened_runtime=STATE.get('hardened_runtime'),
+                                            pacga_policy=STATE.get('pacga_policy', 'reject'),
+                                            pacga_kernel=STATE.get('pacga_kernel'))
+            rewriter.require(report['pacga_runtime'] == STATE.get('pacga_runtime'),
+                             'PACGA runtime changed after tree admission')
+            attributes = STATE['entries'].get(bytes.fromhex(report['original_cdhash']))
+            rewriter.require(attributes is not None, 'the original image is not in the supplied Apple trust caches')
+            image = dict(paths=paths, output=paths[0], uid=source['uid'], gid=source['gid'],
+                         mode=source['mode'], filetype=report['filetype'], identifier=report['identifier'],
+                         instruction_edits=report['instruction_edits'], instruction_counts=report['instruction_counts'],
+                         edits_by_evidence=report['code_proof']['edits_by_evidence'], kept=report['code_proof']['kept'],
+                         original_cdhash=report['original_cdhash'], cdhash=report['cdhash'],
+                         input_sha256=source['sha256'], output_sha256=hashlib.sha256(data).hexdigest(),
+                         pacga_policy=report['pacga_policy'], pacga_runtime=report['pacga_runtime'],
+                         exclusive_edit_admission=report['code_proof']['exclusive_edit_admission'],
+                         retained_isa_requirements=report['retained_isa_requirements'],
+                         os_boot_verified=False, target_isa_audited=False, hardware_tested=False,
+                         checkpoint_reused=False,
+                         trust_cache_entry=dict(cdhash=report['cdhash'], hash_type=attributes[0], flags=attributes[1],
+                                                constraint_category=attributes[2], copied_from_original=True))
+        target = checkpoint.rooted(output, paths[0])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        checkpoint.atomic_bytes(target, data)
+        if binding is not None:
+            checkpoint.save(output, binding, paths, source, image)
+        return image
+    except (OSError, ValueError, struct.error, KeyError, IndexError, TypeError) as error:
         return dict(paths=paths, error=f'{type(error).__name__}: {error}')
-    target = output / paths[0].lstrip('/')
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open('xb') as stream:
-        stream.write(data)
-    return dict(paths=paths, output=paths[0], uid=status.st_uid, gid=status.st_gid,
-                mode=f'{status.st_mode & 0o7777:o}', filetype=report['filetype'], identifier=report['identifier'],
-                instruction_edits=report['instruction_edits'], instruction_counts=report['instruction_counts'],
-                edits_by_evidence=report['code_proof']['edits_by_evidence'], kept=report['code_proof']['kept'],
-                original_cdhash=report['original_cdhash'], cdhash=report['cdhash'],
-                input_sha256=hashlib.sha256(original).hexdigest(), output_sha256=hashlib.sha256(data).hexdigest(),
-                pacga_policy=report['pacga_policy'], pacga_runtime=report['pacga_runtime'],
-                exclusive_edit_admission=report['code_proof']['exclusive_edit_admission'],
-                trust_cache_entry=dict(cdhash=report['cdhash'], hash_type=attributes[0], flags=attributes[1],
-                                       constraint_category=attributes[2], copied_from_original=True))
 
 
 def initialize(state):
+    STATE.clear()
     STATE.update(state)
 
 
@@ -102,27 +113,58 @@ def main(argv=None):
                         help='IM4P trust cache that lists the original images (repeatable)')
     parser.add_argument('--report', required=True, type=Path)
     parser.add_argument('--file-list', type=Path, help='write-zeta-apfs-files --file-list for every path')
-    parser.add_argument('--jobs', type=int, default=os.cpu_count())
+    parser.add_argument('--jobs', type=int, default=os.cpu_count() or 1)
+    parser.add_argument('--resume-from', type=Path,
+                        help='reuse verified per-image checkpoints from a previous output; --output stays new')
     parser.add_argument('--pacga-policy', choices=pacga.POLICIES, default='reject')
     parser.add_argument('--pacga-kernel', type=Path, help='matching linked kernel for the explicit PACGA ABI')
     parser.add_argument('--platform-identifier', type=int, help='explicit CodeDirectory platform byte override')
     parser.add_argument('--hardened-runtime', action=argparse.BooleanOptionalAction, default=None)
     args = parser.parse_args(argv)
-    rewriter.require(not args.output.exists() and not args.report.exists(), 'refusing to overwrite output')
+    destinations = [args.output, args.report] + ([args.file_list] if args.file_list else [])
+    rewriter.require(len({path.resolve() for path in destinations}) == len(destinations),
+                     'output, report and file list must be distinct')
+    rewriter.require(all(not path.exists() and not path.is_symlink() for path in destinations),
+                     'refusing to overwrite output, report or file list')
+    rewriter.require(args.jobs > 0, 'jobs must be positive')
+    rewriter.require(args.root.is_dir() and not args.root.is_symlink(), 'root must be a real directory')
+    root = args.root.resolve()
+    rewriter.require(not args.output.resolve().is_relative_to(root), 'output must be outside input root')
     runtime = pacga.runtime_binding(args.pacga_policy, args.pacga_kernel)
-    entries = {}
+    entries, trust_inputs = {}, []
     for path in args.apple_trust_cache:
-        _, raw = rewriter.im4p_payload(path.read_bytes())
+        container, _ = checkpoint.read_stable(path)
+        kind, raw = rewriter.im4p_payload(container)
+        rewriter.require(kind in ('trst', 'trcs'), 'unsupported trust-cache IM4P type')
         entries.update(rewriter.trust_cache_entries(raw))
+        trust_inputs.append(dict(bytes=len(container), sha256=hashlib.sha256(container).hexdigest(), kind=kind))
+    options = dict(trust_inputs=trust_inputs, platform_identifier=args.platform_identifier,
+                   hardened_runtime=args.hardened_runtime, pacga_policy=args.pacga_policy,
+                   pacga_kernel=args.pacga_kernel)
+    binding = checkpoint.make_binding(**options)
+    previous = checkpoint.validate_resume(args.resume_from, binding)
     groups = sorted(candidates(args.root).values())
+    for group in groups:
+        for path in group:
+            checkpoint.relative_path(path)
     args.output.mkdir(parents=True)
+    checkpoint.start(args.output, binding)
     state = dict(root=args.root, output=args.output.resolve(), entries=entries,
                  platform_identifier=args.platform_identifier, hardened_runtime=args.hardened_runtime,
-                 pacga_policy=args.pacga_policy, pacga_kernel=args.pacga_kernel, pacga_runtime=runtime)
+                 pacga_policy=args.pacga_policy, pacga_kernel=args.pacga_kernel, pacga_runtime=runtime,
+                 checkpoint_binding=binding, resume_from=previous)
     with multiprocessing.Pool(args.jobs, initialize, (state,)) as pool:
         results = list(pool.imap_unordered(rewrite_one, groups, chunksize=2))
     rewriter.require(pacga.runtime_binding(args.pacga_policy, args.pacga_kernel) == runtime,
                      'PACGA runtime changed during tree rewrite')
+    rewriter.require(checkpoint.make_binding(**options) == binding,
+                     'conversion rules or decoders changed during tree rewrite')
+    current_trust = []
+    for path in args.apple_trust_cache:
+        container, _ = checkpoint.read_stable(path)
+        kind, _ = rewriter.im4p_payload(container)
+        current_trust.append(dict(bytes=len(container), sha256=hashlib.sha256(container).hexdigest(), kind=kind))
+    rewriter.require(current_trust == trust_inputs, 'trust inputs changed during tree rewrite')
     results.sort(key=lambda result: result['paths'][0])
     images = [result for result in results if 'error' not in result]
     failures = [result for result in results if 'error' in result]
@@ -144,7 +186,12 @@ def main(argv=None):
                               instruction_edits=sum(i['instruction_edits'] for i in images),
                               filetypes=dict(Counter(i['filetype'] for i in images)),
                               edits_by_evidence=dict(sum((Counter(i['edits_by_evidence']) for i in images), Counter()))),
-                  hardware_tested=False)
+                  hardware_tested=False, os_boot_verified=False, target_isa_audited=False,
+                  checkpoints=dict(schema=checkpoint.SCHEMA, directory=checkpoint.DIRECTORY,
+                                   resume_from=str(previous) if previous else None,
+                                   rules_sha256=checkpoint.digest(checkpoint.canonical(binding)),
+                                   reused_images=sum(bool(i['checkpoint_reused']) for i in images),
+                                   analyzed_images=sum(not i['checkpoint_reused'] for i in images)))
     with args.report.open('x') as stream:
         json.dump(report, stream, indent=1)
         stream.write('\n')

@@ -1,0 +1,2 @@
+PASS: 594 source/license files match; upstream commits pinned; no generated/private payload files
+This checks repository content only, not complete builds or hardware behavior.

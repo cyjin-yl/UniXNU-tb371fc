@@ -3335,10 +3335,10 @@
     },
     {
       "path": "scripts/route_a_zeta/README.md",
-      "sha256": "8583379e6d2016adec7adff26e9ffc493a388013c26faa2f591451ffe1c31bb6",
-      "bytes": 8614,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      "sha256": "496f6f116793c8bb36b079004cef1368d04104af9d160fe8b0172060d4773006",
+      "bytes": 9101,
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Intentional local adaptation of the qualified 5f9c491 snapshot; upstream zeta eb489285 provenance and license retained in upstream/route-a-sources.json. Exact previous/current identities, 40 real-rewriter tests and independent review: docs/evidence/route-a-tree-checkpoint-20261201/."
     },
     {
       "path": "scripts/route_a_zeta/prove-zeta-dyld-cache.py",
@@ -3349,10 +3349,10 @@
     },
     {
       "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
-      "sha256": "99673cd0f1719db695fed336587838088e50b6526de1bcf3d2a893d5e1c84451",
-      "bytes": 9618,
-      "component": "route-a-userspace-integration-20261129",
-      "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      "sha256": "23be30b3c28957eab443db679464554e9bf3f2c4fd4827a5b303bb38435fbb8f",
+      "bytes": 13049,
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Intentional local adaptation of the qualified 5f9c491 snapshot; upstream zeta eb489285 provenance and license retained in upstream/route-a-sources.json. Exact previous/current identities, 40 real-rewriter tests and independent review: docs/evidence/route-a-tree-checkpoint-20261201/."
     },
     {
       "path": "scripts/route_a_zeta/rewrite-zeta-userland.py",
@@ -3659,6 +3659,20 @@
       "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
       "bytes": 1929,
       "component": "ufs-upstream-pin"
+    },
+    {
+      "path": "scripts/arm64_lowering/tree_checkpoint.py",
+      "bytes": 9474,
+      "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15",
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Original project implementation for trusted local restart checkpoints; qualified by the production-rewriter recovery tests and review in docs/evidence/route-a-tree-checkpoint-20261201/."
+    },
+    {
+      "path": "tests/test_route_a_tree_checkpoint.py",
+      "bytes": 11406,
+      "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d",
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Original authored restart regression tests using the repository's signed synthetic Mach-O fixtures; no Apple binary input."
     }
   ]
 }
