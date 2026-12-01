@@ -18,11 +18,11 @@ jobs:
       - name: Install Route A analysis dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes llvm-18 clang-21
+          sudo apt-get install --no-install-recommends --yes llvm-19 clang-21
           mkdir -p "$RUNNER_TEMP/route-a-llvm-bin"
-          ln -s /usr/bin/llvm-mc-18 "$RUNNER_TEMP/route-a-llvm-bin/llvm-mc"
+          ln -s /usr/bin/llvm-mc-19 "$RUNNER_TEMP/route-a-llvm-bin/llvm-mc"
           printf '%s\n' "$RUNNER_TEMP/route-a-llvm-bin" >> "$GITHUB_PATH"
-          llvm-mc-18 --version
+          llvm-mc-19 --version
           clang-21 --version
           python3 -m venv "$RUNNER_TEMP/route-a-venv"
           "$RUNNER_TEMP/route-a-venv/bin/python" -m pip install --requirement requirements-route-a.txt

@@ -10,7 +10,8 @@ Encoding reference: LLVM's original, accepted PAuth assembler/disassembler patch
 https://reviews.llvm.org/D36517 (AuthBase, BaseAuthLoad, SignAuth* and MC vectors).
 Semantic reference: https://clang.llvm.org/docs/PointerAuthentication.html .
 
-The decoder is deliberately limited to the original Armv8.3 PAuth families. A
+The decoder accepts the original Armv8.3 PAuth families and the two exact
+fixed-register PAuth-LR authentication forms documented below. A
 ``None`` result means "not recognized here", not "compatible with Cortex-A77".
 An independent target-feature scan is still required for an entire executable.
 """
@@ -47,6 +48,15 @@ _ZERO_FORMS = {
     0xDAC13BE0: "AUTDZA", 0xDAC13FE0: "AUTDZB",
     0xDAC143E0: "XPACI", 0xDAC147E0: "XPACD",
 }
+# FEAT_PAuth_LR fixed-register authentication: authenticate X17 with X16
+# and X15 as its two modifiers (Arm DDI0602, AUTIA171615/AUTIB171615).
+# LLVM AArch64 SignAuthFixedRegs fixes all 32 encoding bits. These are not
+# hints; only the explicit process-wide plain-pointer ABI permits NOP here.
+# Other PAuth-LR, PC-relative signing and GCS forms remain unsupported.
+PAUTH_LR_AUTH_FORMS = {
+    0xDAC1BBFE: "AUTIA171615", 0xDAC1BFFE: "AUTIB171615",
+}
+
 _HINT_FORMS = {
     0xD503211F: "PACIA1716", 0xD503215F: "PACIB1716",
     0xD503219F: "AUTIA1716", 0xD50321DF: "AUTIB1716",
@@ -101,6 +111,12 @@ def describe(word: int) -> dict[str, Any] | None:
     they matter. Unsupported instructions retain a machine-readable ``reason``.
     """
     _check_word(word)
+
+    if word in PAUTH_LR_AUTH_FORMS:
+        return _record(word, PAUTH_LR_AUTH_FORMS[word], "auth", NOP, "nop", {
+            "destination": 17, "modifier": 16, "modifier_is_sp": False,
+            "second_modifier": 15, "second_modifier_is_sp": False,
+        })
 
     if word in _HINT_FORMS:
         # These exact hints already execute as NOP on the non-PAuth A77 target.
@@ -247,8 +263,11 @@ def monitor_effect(word: int, replacement: int, *, plain_pointers: bool = False,
     monitor and must pass the separate reservation analysis.
 
     See Arm DDI0596, LDRAA/LDRAB, LDR (immediate), LDUR, BR/BLR/RET, and
-    Arm 110478 section 3.2.4. This models the original PAuth families accepted
-    by this module on the non-PAuth target, not later GCS/PAuth-LR extensions.
+    Arm 110478 section 3.2.4. This models the original PAuth families and the
+    two fixed-register auth forms accepted by this module. AUTIA171615 and
+    AUTIB171615 only authenticate X17 with two register modifiers; the explicit
+    plain-pointer ABI removes that authentication, not a memory/monitor action.
+    Other PAuth-LR extensions and GCS remain outside this effect model.
     """
     from . import pacga
     _check_word(word)

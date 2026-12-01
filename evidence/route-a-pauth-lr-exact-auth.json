@@ -1,0 +1,396 @@
+{
+  "changed_sources": {
+    "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb",
+    "scripts/route_a_zeta/zeta_userland_code.py": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
+    "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+    "tests/test_route_a_pauth_lr_auth.py": "38d4161d1e68fcfbcfd0da607742b8e36735652f6174b350f9c3a599ab48898d"
+  },
+  "full_cache_old_result": {
+    "admitted": false,
+    "introduced_exceptions": 728,
+    "live_escapes": 19,
+    "report_sha256": "3fa34f387a98726a1d2774c165b96b4709d2385ab09663073ed8ae25b27999da",
+    "source_requalification": false,
+    "summary_sha256": "aa22cb10e99e6e966b55c66a01ceaa06182f5fe22d964761816d2398a36cd619",
+    "unchanged": true,
+    "unproven": 2
+  },
+  "full_userspace_qualified": false,
+  "guest_executed": false,
+  "independent_review": {
+    "file": "evidence/route-a-pauth-lr-text-review.md",
+    "scope": "supplied source-delta text only",
+    "sha256": "f4f7c768eeb3927a2cfe712a46249cd7a5ebbe6e534030b26998ccbc84da80be"
+  },
+  "llvm_probe": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/pauth-lr-oracle001/report.json",
+    "receipt": {
+      "cleanup_completed": true,
+      "decoder": {
+        "binary": {
+          "path": "/usr/lib/llvm-19/bin/llvm-mc",
+          "sha256": "d934d7015ec1fdb2e1cab279814a21cb35e588387ed21d777de02d40ce1caf5a",
+          "size": 93928
+        },
+        "dependencies": {
+          "ld-linux-x86-64.so.2": {
+            "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+            "sha256": "8642358c60bdf4579911381070c69cc7b1a447809b73d483ce799c4421609d21",
+            "size": 225672
+          },
+          "libLLVM.so.19.1": {
+            "path": "/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1",
+            "sha256": "3523f50f635d2a1ea47518a392451f2854b92823ceaf1345fb806099dd1a3b8a",
+            "size": 129673080
+          },
+          "libbsd.so.0": {
+            "path": "/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.2",
+            "sha256": "167e3fa2b6320ce61534a48002e6d0921f61d61eae88a669c117e23ed3de9f37",
+            "size": 84904
+          },
+          "libc.so.6": {
+            "path": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+            "sha256": "cc7377e8816cefadbb4ee083f5387f67a4a883d90bc273160842a6ac075af662",
+            "size": 1995216
+          },
+          "libedit.so.2": {
+            "path": "/usr/lib/x86_64-linux-gnu/libedit.so.2.0.75",
+            "sha256": "4cde661dc336a1a835e605532086c629f6279a312374c91795215b8489ad4bcf",
+            "size": 220752
+          },
+          "libffi.so.8": {
+            "path": "/usr/lib/x86_64-linux-gnu/libffi.so.8.1.4",
+            "sha256": "922024ec5a23f7de1095b1cff2f6cbfb377b5d58cd51fd0ec2e8fe35427653e2",
+            "size": 47576
+          },
+          "libgcc_s.so.1": {
+            "path": "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1",
+            "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af",
+            "size": 182856
+          },
+          "liblzma.so.5": {
+            "path": "/usr/lib/x86_64-linux-gnu/liblzma.so.5.8.1",
+            "sha256": "7ca392e92ebb94b6f8ee094cbd5243185e4452377b94acc657f7ba8c8f9dda2c",
+            "size": 198832
+          },
+          "libm.so.6": {
+            "path": "/usr/lib/x86_64-linux-gnu/libm.so.6",
+            "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3",
+            "size": 977112
+          },
+          "libmd.so.0": {
+            "path": "/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0",
+            "sha256": "1c8c51474c0eb67dabd9f1605097eb58195cdabef64427ae17cfcd2053c37479",
+            "size": 59472
+          },
+          "libstdc++.so.6": {
+            "path": "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33",
+            "sha256": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00",
+            "size": 2497768
+          },
+          "libtinfo.so.6": {
+            "path": "/usr/lib/x86_64-linux-gnu/libtinfo.so.6.5",
+            "sha256": "4013e7651ac68f547d8333517def25b2366c97eec7de7f06e105dbf3444ffebf",
+            "size": 220464
+          },
+          "libxml2.so.2": {
+            "path": "/usr/lib/x86_64-linux-gnu/libxml2.so.2.9.14",
+            "sha256": "8f2643af68a9eba917929046806dabd1848867068d0eee0f6799288a8e886963",
+            "size": 1799256
+          },
+          "libz.so.1": {
+            "path": "/usr/lib/x86_64-linux-gnu/libz.so.1.3.1",
+            "sha256": "6c13931760210e8b391b63a337dfe4071346c4ad6e3827694edb7b6989bb16dd",
+            "size": 125376
+          },
+          "libz3.so.4": {
+            "path": "/usr/lib/x86_64-linux-gnu/libz3.so.4",
+            "sha256": "7accc397d4ac387468b09489bdaff9d82bfac4ca6a7e339b8fbb2167edf9c1c0",
+            "size": 27751664
+          },
+          "libzstd.so.1": {
+            "path": "/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7",
+            "sha256": "27f07c9a49c2c956bcfb64cd4712976586a66facbf15fc7f09bc37413b5f2b21",
+            "size": 825336
+          }
+        },
+        "execution": "held-fd-library-directory-v1",
+        "invocation": "/usr/bin/llvm-mc",
+        "loader": {
+          "path": "/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+          "sha256": "8642358c60bdf4579911381070c69cc7b1a447809b73d483ce799c4421609d21",
+          "size": 225672
+        },
+        "loader_inventory": "glibc-list-trace-one-v1",
+        "schema": "route-a-llvm-mc-v2",
+        "system_preload": {
+          "path": "/etc/ld.so.preload",
+          "policy": "require-absence"
+        },
+        "version": "Debian LLVM version 19.1.7\n  Optimized build.\n\n  Registered Targets:\n    aarch64     - AArch64 (little endian)\n    aarch64_32  - AArch64 (little endian ILP32)\n    aarch64_be  - AArch64 (big endian)\n    amdgcn      - AMD GCN GPUs\n    arm         - ARM\n    arm64       - ARM64 (little endian)\n    arm64_32    - ARM64 (little endian ILP32)\n    armeb       - ARM (big endian)\n    avr         - Atmel AVR Microcontroller\n    bpf         - BPF (host endian)\n    bpfeb       - BPF (big endian)\n    bpfel       - BPF (little endian)\n    hexagon     - Hexagon\n    lanai       - Lanai\n    loongarch32 - 32-bit LoongArch\n    loongarch64 - 64-bit LoongArch\n    m68k        - Motorola 68000 family\n    mips        - MIPS (32-bit big endian)\n    mips64      - MIPS (64-bit big endian)\n    mips64el    - MIPS (64-bit little endian)\n    mipsel      - MIPS (32-bit little endian)\n    msp430      - MSP430 [experimental]\n    nvptx       - NVIDIA PTX 32-bit\n    nvptx64     - NVIDIA PTX 64-bit\n    ppc32       - PowerPC 32\n    ppc32le     - PowerPC 32 LE\n    ppc64       - PowerPC 64\n    ppc64le     - PowerPC 64 LE\n    r600        - AMD GPUs HD2XXX-HD6XXX\n    riscv32     - 32-bit RISC-V\n    riscv64     - 64-bit RISC-V\n    sparc       - Sparc\n    sparcel     - Sparc LE\n    sparcv9     - Sparc V9\n    systemz     - SystemZ\n    thumb       - Thumb\n    thumbeb     - Thumb (big endian)\n    ve          - VE\n    wasm32      - WebAssembly 32-bit\n    wasm64      - WebAssembly 64-bit\n    x86         - 32-bit X86: Pentium-Pro and above\n    x86-64      - 64-bit X86: EM64T and AMD64\n    xcore       - XCore\n    xtensa      - Xtensa 32"
+      },
+      "guest_executed": false,
+      "maxrss_kib": 18744,
+      "proof_executed": false,
+      "rewrite_executed": false,
+      "runs": [
+        {
+          "argv": [
+            "--disassemble",
+            "-triple=aarch64",
+            "-mattr=+v9.5a,+sve2,+sve2-aes,+sve2-sha3,+sve2-sm4,+sve2-bitperm,+sve2p1,+sme2p1,+sme-f64f64,+sme-i16i64,+sme-f16f16,+sme-lutv2,+bf16,+i8mm,+mops,+cssc,+sha3,+sm4,+fp16fml,+rcpc3,+lse128,+the,+d128,+gcs,+ite,+lut,+faminmax,+fp8,+jsconv,+complxnum,+rand,+mte,+ls64,+wfxt,+hbc,+flagm,+altnzcv,+pauth,+predres,+sb,+specrestrict,+ssbs,+tme"
+          ],
+          "decoded": {
+            "0xdac10528": [
+              "pacib",
+              "x8, x9"
+            ]
+          },
+          "label": "current",
+          "stderr": "<stdin>:1:1: warning: invalid instruction encoding\n0xfe 0xbf 0xc1 0xda\n^\n<stdin>:2:1: warning: invalid instruction encoding\n0xfe 0xbb 0xc1 0xda\n^\n<stdin>:4:1: warning: invalid instruction encoding\n0xff 0xbf 0xc1 0xda\n^\n<stdin>:5:1: warning: invalid instruction encoding\n0xff 0xff 0xff 0xff\n^\n",
+          "stdout": "\t.text\n\tpacib\tx8, x9\n",
+          "words": [
+            "0xdac1bffe",
+            "0xdac1bbfe",
+            "0xdac10528",
+            "0xdac1bfff",
+            "0xffffffff"
+          ]
+        },
+        {
+          "argv": [
+            "--disassemble",
+            "-triple=aarch64",
+            "-mattr=+v9.5a,+sve2,+sve2-aes,+sve2-sha3,+sve2-sm4,+sve2-bitperm,+sve2p1,+sme2p1,+sme-f64f64,+sme-i16i64,+sme-f16f16,+sme-lutv2,+bf16,+i8mm,+mops,+cssc,+sha3,+sm4,+fp16fml,+rcpc3,+lse128,+the,+d128,+gcs,+ite,+lut,+faminmax,+fp8,+jsconv,+complxnum,+rand,+mte,+ls64,+wfxt,+hbc,+flagm,+altnzcv,+pauth,+predres,+sb,+specrestrict,+ssbs,+tme,+pauth-lr"
+          ],
+          "decoded": {
+            "0xdac10528": [
+              "pacib",
+              "x8, x9"
+            ],
+            "0xdac1bbfe": [
+              "autia171615",
+              ""
+            ],
+            "0xdac1bffe": [
+              "autib171615",
+              ""
+            ]
+          },
+          "label": "explicit-pauth-lr",
+          "stderr": "<stdin>:4:1: warning: invalid instruction encoding\n0xff 0xbf 0xc1 0xda\n^\n<stdin>:5:1: warning: invalid instruction encoding\n0xff 0xff 0xff 0xff\n^\n",
+          "stdout": "\t.text\n\tautib171615\n\tautia171615\n\tpacib\tx8, x9\n",
+          "words": [
+            "0xdac1bffe",
+            "0xdac1bbfe",
+            "0xdac10528",
+            "0xdac1bfff",
+            "0xffffffff"
+          ]
+        }
+      ],
+      "schema": "route-a-pauth-lr-oracle-capability-v1",
+      "seconds": 11.333539010956883,
+      "source_pins": {
+        "scripts/route_a_zeta/zeta_llvm_oracle.py": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
+        "scripts/route_a_zeta/zeta_userland_code.py": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965"
+      },
+      "source_unchanged": true,
+      "status": "observed"
+    },
+    "sha256": "756d710422234efab1abf19678f22f843d2f979baf7da850b8b5bb9b40dd2519"
+  },
+  "original_function": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/cache-unwind-boundary001/report.json",
+    "receipt": {
+      "capstone": "5.0.6",
+      "cleanup_completed": true,
+      "expected_word": "0xdac10528",
+      "full_function_read": true,
+      "function_bytes": 36,
+      "function_end": "0x2c2955848",
+      "function_start": "0x2c2955824",
+      "guest_executed": false,
+      "image_address": "0x2c294f000",
+      "input_generations_unchanged": true,
+      "instructions": [
+        {
+          "address": "0x2c2955824",
+          "decoded": [
+            "mov",
+            "x17, x1"
+          ],
+          "word": "f10301aa"
+        },
+        {
+          "address": "0x2c2955828",
+          "decoded": [
+            "mov",
+            "x15, x2"
+          ],
+          "word": "ef0302aa"
+        },
+        {
+          "address": "0x2c295582c",
+          "decoded": [
+            "ldr",
+            "x16, [x0, #0xf8]"
+          ],
+          "word": "107c40f9"
+        },
+        {
+          "address": "0x2c2955830",
+          "decoded": [
+            "add",
+            "x9, x0, #0x100"
+          ],
+          "word": "09000491"
+        },
+        {
+          "address": "0x2c2955834",
+          "decoded": null,
+          "word": "febfc1da"
+        },
+        {
+          "address": "0x2c2955838",
+          "decoded": [
+            "mov",
+            "x8, x17"
+          ],
+          "word": "e80311aa"
+        },
+        {
+          "address": "0x2c295583c",
+          "decoded": [
+            "pacib",
+            "x8, x9"
+          ],
+          "word": "2805c1da"
+        },
+        {
+          "address": "0x2c2955840",
+          "decoded": [
+            "str",
+            "x8, [x0, #0x100]"
+          ],
+          "word": "088000f9"
+        },
+        {
+          "address": "0x2c2955844",
+          "decoded": [
+            "ret",
+            ""
+          ],
+          "word": "c0035fd6"
+        }
+      ],
+      "maxrss_kib": 30536,
+      "owner": "/usr/lib/system/libunwind.dylib",
+      "proof_executed": false,
+      "raw_hex": "f10301aaef0302aa107c40f909000491febfc1dae80311aa2805c1da088000f9c0035fd6",
+      "read_end": "0x2c2955848",
+      "read_sha256": "6998b917336e9b84cfc9a10ddd4c9a4ff036c7c63a86950c4e891f0ce03105b0",
+      "read_start": "0x2c2955824",
+      "rewrite_executed": false,
+      "schema": "route-a-cache-unproven-boundary-v1",
+      "seconds": 16.822666827996727,
+      "section": {
+        "addr": 11854484456,
+        "file": 73,
+        "fileoff": 39130088,
+        "flags": 2147484672,
+        "name": "__text",
+        "offset": 39130088,
+        "reserved2": 0,
+        "segment": "__TEXT",
+        "size": 27552
+      },
+      "site": "0x2c295583c",
+      "source_pins": {
+        "scripts/route_a_zeta/zeta_dyld_cache.py": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+        "scripts/route_a_zeta/zeta_userland_code.py": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965"
+      },
+      "source_unchanged": true,
+      "status": "bounded-original-read"
+    },
+    "sha256": "4635b36d6d658682ebe804166542be701013a56fda79361e45e3579c4af590da"
+  },
+  "original_media_changed": false,
+  "preimages": {
+    ".github/workflows/source-check.yml": "546e415bb5725ce809226371d229a067b352f84cff39ff7ec8446b3a9fb8d96b",
+    "scripts/arm64_lowering/instructions.py": "473c34a6d5b400ba61374e0d98dc654ab4b6ceed139c25e54bb83e1fcc4d0a5f",
+    "scripts/route_a_zeta/zeta_userland_code.py": "d537426ffe8f356fe7ed28811f83c39c2bbd3438a10af963f478aafce5092965",
+    "scripts/route_a_zeta/zeta_userland_pauth.py": "f211c11a256e6b43a904ec51446a5d89cb193a202d07d4bcb74b48bf143710a2"
+  },
+  "remaining_libm_metadata": {
+    "data_in_code_entries": 0,
+    "exclusion_authorized": false,
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/cache-libm-data-in-code-ufs-11e001/report.json",
+    "sha256": "f3ffb8f043dc4abeb1b66e7502874bf5cd01c38c075f4b714b9042429189058f"
+  },
+  "schema": "route-a-pauth-lr-exact-auth-evidence-v1",
+  "shared_repo_changed": false,
+  "test001": {
+    "legacy_passed": 28,
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/pauth-lr-auth001/test001/report.json",
+    "receipt": {
+      "baseline_unchanged": true,
+      "child_reaped": true,
+      "maxrss_kib": 32008,
+      "returncode": 1,
+      "schema": "route-a-pauth-lr-tests-v1",
+      "seconds": 42.17822055000579,
+      "source_unchanged": true,
+      "sources": {
+        "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb",
+        "scripts/route_a_zeta/zeta_userland_code.py": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
+        "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+        "tests/fixtures/route_a_instruction_vectors.json": "18fe63e83b1f65817a4edcf75e49975ef0a0143bea3af4549868f1c476445949",
+        "tests/test_route_a_exclusive_edits.py": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
+        "tests/test_route_a_instructions.py": "cb44eb120882c2fdddb4d6eb53689cf45bd4da8ab9151b759d666f396421057d",
+        "tests/test_route_a_pauth_lr_auth.py": "9c15bd77750bf7688e402a5b213bf82dd482a3ddd1526a153c5d3a4894180ddf"
+      },
+      "stderr_sha256": "fa82a1b45a26bc5be62c7ee67e1849b6b3680d4f5b36c5e2781b7cecbbc8c146",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false
+    },
+    "retained_failure": "test-only NumPy int64 PC rejected by type(pc) is int; no production guard changed",
+    "sha256": "23f7c2aa713334bdbc11819656576e293ead44cccda0b6ea0ca002e80ba08f39",
+    "stderr_sha256": "fa82a1b45a26bc5be62c7ee67e1849b6b3680d4f5b36c5e2781b7cecbbc8c146",
+    "total_errors": 1,
+    "total_tests": 41
+  },
+  "test002": {
+    "new_tests_passed": 13,
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-userspace-next-11e00/pauth-lr-auth001/test002/report.json",
+    "receipt": {
+      "baseline_unchanged": true,
+      "child_reaped": true,
+      "maxrss_kib": 31056,
+      "returncode": 0,
+      "schema": "route-a-pauth-lr-tests-v1",
+      "seconds": 28.99749337695539,
+      "source_unchanged": true,
+      "sources": {
+        "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb",
+        "scripts/route_a_zeta/zeta_userland_code.py": "79e8139fa3fc013e1bb034a1a098c76245d4dc90e61bb39f1ab421440025985f",
+        "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+        "tests/fixtures/route_a_instruction_vectors.json": "18fe63e83b1f65817a4edcf75e49975ef0a0143bea3af4549868f1c476445949",
+        "tests/test_route_a_exclusive_edits.py": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
+        "tests/test_route_a_instructions.py": "cb44eb120882c2fdddb4d6eb53689cf45bd4da8ab9151b759d666f396421057d",
+        "tests/test_route_a_pauth_lr_auth.py": "38d4161d1e68fcfbcfd0da607742b8e36735652f6174b350f9c3a599ab48898d"
+      },
+      "stderr_sha256": "4d4c7f7d231a033aa69e2676a56045fdb417b398c47da1332f6264042e08b7cc",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false
+    },
+    "sha256": "0df58b28135a3cfd98dcb6a568c6c6c9d939256784e8d84cfe4db241f57da153",
+    "stderr_sha256": "4d4c7f7d231a033aa69e2676a56045fdb417b398c47da1332f6264042e08b7cc"
+  },
+  "workflow": {
+    "change": "analysis llvm-18 -> llvm-19; clang and other jobs unchanged",
+    "output": "ceef6bd975b1211e44ac7503cf9d741ad490f0d18117536bde59d664a216d7c1",
+    "preimage": "546e415bb5725ce809226371d229a067b352f84cff39ff7ec8446b3a9fb8d96b",
+    "public_ci_executed": false
+  }
+}

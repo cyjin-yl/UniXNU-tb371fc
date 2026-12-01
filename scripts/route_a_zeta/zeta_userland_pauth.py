@@ -6,7 +6,7 @@ PACGA requires an explicitly selected, separately bound software ABI. Hint-space
 original encoding, so they require no patch and are omitted from edits.
 The pinned upstream source and license are recorded in route-a-sources.json.
 """
-from arm64_lowering.instructions import lower as _lower
+from arm64_lowering.instructions import PAUTH_LR_AUTH_FORMS, lower as _lower
 from arm64_lowering import pacga
 import numpy as np
 
@@ -25,6 +25,9 @@ def candidate_indices(words, *, pacga_policy="reject"):
         if value == 0xdac10000:
             match &= ((words >> np.uint32(10)) & np.uint32(0x3f)) <= np.uint32(0x11)
         hit |= match
+    # No broad extension-class mask: these two encodings fix every operand.
+    for word in PAUTH_LR_AUTH_FORMS:
+        hit |= words == np.uint32(word)
     return np.nonzero(hit)[0]
 
 

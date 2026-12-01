@@ -31,6 +31,7 @@ from capstone import (Cs, CsError, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN,
                       CS_GRP_PRIVILEGE, CS_GRP_BRANCH_RELATIVE)
 from capstone.arm64 import ARM64_OP_REG
 from route_a_zeta import zeta_llvm_oracle as llvm
+from arm64_lowering.instructions import PAUTH_LR_AUTH_FORMS
 
 LC_UNIXTHREAD, LC_FUNCTION_STARTS, LC_MAIN, LC_SYMTAB = 0x5, 0x26, 0x80000028, 0x2
 LC_DYLD_CHAINED_FIXUPS = 0x80000034
@@ -351,8 +352,18 @@ def llvm_oracle(words):
     rest = sorted(word for word in words if word not in known)
     if not rest:
         return known
-    for word, (mnemonic, operands) in llvm.disassemble(rest, LLVM_FEATURES).items():
-        if not LLVM_CONTROL.fullmatch(mnemonic):
+    # Enable the later feature only for the two exact supported auth words.
+    # This must not make other PAuth-LR words into newly accepted instructions.
+    fixed_auth = [word for word in rest if word in PAUTH_LR_AUTH_FORMS]
+    ordinary = [word for word in rest if word not in PAUTH_LR_AUTH_FORMS]
+    with llvm.session():
+        for word, (mnemonic, operands) in llvm.disassemble(ordinary, LLVM_FEATURES).items():
+            if not LLVM_CONTROL.fullmatch(mnemonic):
+                known[word] = (mnemonic, operands)
+        decoded_auth = llvm.disassemble(fixed_auth, LLVM_FEATURES + ',+pauth-lr')
+        for word, (mnemonic, operands) in decoded_auth.items():
+            if word not in PAUTH_LR_AUTH_FORMS or mnemonic != PAUTH_LR_AUTH_FORMS[word].lower() or operands:
+                raise ValueError('llvm-mc fixed-register PAuth-LR decoding differs')
             known[word] = (mnemonic, operands)
     return known
 
