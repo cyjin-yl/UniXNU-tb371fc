@@ -17,12 +17,13 @@ COMMPAGE_VA = 0x0000000fffffc000
 # Leave QEMU virt's complete DTB reservation [0x40000000, 0x40100000) free.
 BOOT_BASE = 0x40200000
 COMPLETED = BOOT_BASE + 0x2100
-UNEXPECTED = BOOT_BASE + 0x2224
-MODEL_STATE = BOOT_BASE + 0x2300
+UNEXPECTED = BOOT_BASE + 0x1c24
+MODEL_STATE = BOOT_BASE + 0x3000
 INPUT_SIZE = 1 << 20
 RESULTS_OFFSET = 0x2000
 DATA_OFFSET = 0x4000
 MAX_CASES = 64
+FIXTURE_END = MODEL_STATE + 64 + MAX_CASES * 256
 
 
 class Arena:
@@ -60,17 +61,61 @@ class Arena:
         return address, apple_address
 
 
-def page_tables():
-    """39-bit TTBR0: identity RAM + one RO user commpage alias."""
-    result = bytearray(3 * 4096)
-    # Normal-memory AF, inner-shareable, EL0/EL1 read/write identity block.
-    struct.pack_into("<Q", result, 1 * 8, 0x40000000 | 1 | (1 << 10) | (3 << 8) | (1 << 6))
+def page_tables(source):
+    """Fixed 39-bit/4KiB layout with separate EL1 code, EL0 code and data.
+
+    An EL0-writable mapping is implicitly XN at EL1 even with PXN=WXN=0
+    (Arm memory attributes guide, 102376, Permissions; QEMU get_S1prot).
+    The nine table pages fit below the separately loaded commpage backing.
+    """
+    page = 4096
+    result = bytearray(9 * page)
+    require(TABLE_BASE + len(result) <= COMMPAGE_PA, "fixture tables overlap commpage")
+    normal = (1 << 10) | (3 << 8)  # AF, inner-shareable, MAIR index zero.
+    pxn, uxn = 1 << 53, 1 << 54
+
+    def descriptor(table, index, value):
+        offset = table * page + index * 8
+        require(struct.unpack_from("<Q", result, offset)[0] == 0, "overlapping fixture mapping")
+        struct.pack_into("<Q", result, offset, value)
+
+    def identity(table, begin, end, permissions):
+        require(begin % page == 0 and end % page == 0 and begin < end and
+                begin >> 21 == (end - 1) >> 21, "invalid fixture page extent")
+        for address in range(begin, end, page):
+            descriptor(table, address >> 12 & 511, address | 3 | normal | permissions)
+
+    # L1 -> one RAM L2 -> five fixed L3 tables. No all-RAM writable alias.
+    descriptor(0, 1, TABLE_BASE + page | 3)
+    for table, address in ((2, BOOT_BASE), (3, DYLD_BASE), (4, INPUT_BASE),
+                           (5, TABLE_BASE), (6, 0x4b000000)):
+        require(address >> 30 == 1 and address % (2 << 20) == 0, "fixture L2 geometry changed")
+        descriptor(1, address >> 21 & 511, TABLE_BASE + table * page | 3)
+
+    identity(2, BOOT_BASE, BOOT_BASE + 0x2000, (2 << 6) | uxn)  # EL1 RX only.
+    identity(2, BOOT_BASE + 0x2000, MODEL_STATE, (3 << 6) | pxn)  # EL0 RX only.
+    identity(2, MODEL_STATE, (FIXTURE_END + page - 1) & -page, pxn | uxn)  # EL1 RW.
+    allocated = [s for s in source.image.segments if s.name != "__LINKEDIT" and s.vmsize]
+    require(allocated, "empty fixture dyld segments")
+    for segment in allocated:
+        require(0 <= segment.vmaddr < 2 << 20 and
+                segment.vmaddr + segment.vmsize <= 2 << 20 and
+                segment.initprot in (1, 3, 5), "unsupported fixture dyld segment permissions or extent")
+        writable, executable = bool(segment.initprot & 2), bool(segment.initprot & 4)
+        permissions = ((1 if writable else 3) << 6) | pxn | (0 if executable else uxn)
+        identity(3, DYLD_BASE + segment.vmaddr, DYLD_BASE + segment.vmaddr + segment.vmsize,
+                 permissions)
+    identity(4, INPUT_BASE, INPUT_BASE + INPUT_SIZE, (1 << 6) | pxn | uxn)
+    identity(5, TABLE_BASE, TABLE_BASE + len(result), (2 << 6) | pxn | uxn)
+    identity(5, COMMPAGE_PA, COMMPAGE_PA + page, (2 << 6) | pxn | uxn)
+    identity(6, 0x4b000000, 0x4b010000, (1 << 6) | pxn | uxn)  # EL0 stack.
+    identity(6, 0x4b010000, 0x4b020000, pxn | uxn)  # EL1 stack.
+
     require(COMMPAGE_VA >> 30 == 63 and COMMPAGE_VA >> 21 & 511 == 511 and
             COMMPAGE_VA >> 12 & 511 == 508, "commpage translation geometry changed")
-    struct.pack_into("<Q", result, 63 * 8, TABLE_BASE + 4096 | 3)
-    struct.pack_into("<Q", result, 4096 + 511 * 8, TABLE_BASE + 8192 | 3)
-    struct.pack_into("<Q", result, 8192 + 508 * 8,
-                     COMMPAGE_PA | 3 | (1 << 10) | (3 << 8) | (3 << 6) | (1 << 53) | (1 << 54))
+    descriptor(0, 63, TABLE_BASE + 7 * page | 3)
+    descriptor(7, 511, TABLE_BASE + 8 * page | 3)
+    descriptor(8, 508, COMMPAGE_PA | 3 | normal | (3 << 6) | pxn | uxn)
     return bytes(result)
 
 

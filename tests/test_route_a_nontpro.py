@@ -27,6 +27,49 @@ def thread_command(pc=0x5a90, flavor=6, count=68):
     return bytes(command)
 
 
+def fixture_mapping(tables, address):
+    """Walk the emitted 39-bit/4KiB tables independently of the builder."""
+    table = fixture.TABLE_BASE
+    for level, shift in enumerate((30, 21, 12), 1):
+        offset = table - fixture.TABLE_BASE + ((address >> shift) & 511) * 8
+        descriptor = struct.unpack_from("<Q", tables, offset)[0]
+        kind = descriptor & 3
+        if kind == 0:
+            return None
+        if level < 3 and kind == 3:
+            # The fixed fixture uses leaf permissions, not table overrides.
+            assert descriptor >> 59 == 0
+            table = descriptor & 0x0000fffffffff000
+            continue
+        assert kind == (3 if level == 3 else 1)
+        mask = (1 << shift) - 1
+        physical = (descriptor & 0x0000fffffffff000 & ~mask) | (address & mask)
+        return descriptor, physical
+    raise AssertionError("incomplete fixture translation")
+
+
+def fixture_access(descriptor, level, *, wxn=False):
+    """Arm/QEMU direct AP/PXN/UXN rules, including implicit EL1 XN."""
+    ap = descriptor >> 6 & 3
+    user_write = ap == 1
+    readable = level == 1 or bool(ap & 1)
+    writable = readable and not ap & 2
+    if level == 1:
+        executable = not (descriptor & (1 << 53) or user_write)
+    else:
+        executable = not descriptor & (1 << 54)
+    return readable, writable, bool(executable and not (wxn and writable))
+
+
+def fixture_source(segments=None):
+    if segments is None:
+        segments = [("__TEXT", 0, 0x100000, 5), ("__DATA", 0x100000, 0x10000, 3),
+                    ("__RO", 0x110000, 0x4000, 1), ("__LINKEDIT", 0x114000, 0x1000, 1)]
+    return SimpleNamespace(image=SimpleNamespace(segments=[
+        SimpleNamespace(name=name, vmaddr=address, vmsize=size, initprot=protection)
+        for name, address, size, protection in segments]))
+
+
 class ExactInputTests(unittest.TestCase):
     def test_unixthread_entry_rejects_wrong_state_and_duplicate_command(self):
         self.assertEqual(audit.unixthread_entry(macho([thread_command()])), 0x5a90)
@@ -124,6 +167,15 @@ class LedgerTests(unittest.TestCase):
 
 
 class FixtureInputTests(unittest.TestCase):
+    def test_bootstrap_and_vectors_are_privileged_executable_without_user_write(self):
+        tables = fixture.page_tables(fixture_source())
+        for address in (fixture.BOOT_BASE + 0x64, fixture.BOOT_BASE + 0x1200):
+            descriptor, physical = fixture_mapping(tables, address)
+            with self.subTest(address=hex(address)):
+                self.assertEqual(physical, address)
+                self.assertTrue(fixture_access(descriptor, 1)[2])
+                self.assertEqual(fixture_access(descriptor, 0), (False, False, False))
+
     def test_vector_builder_places_apple_after_both_terminators(self):
         arena = fixture.Arena()
         block, apple = arena.block(["a", "b"], ["E=1", "F=2"], ["x=0", "y="])
@@ -146,16 +198,11 @@ class FixtureInputTests(unittest.TestCase):
             arena.allocate(bytes(fixture.INPUT_SIZE))
 
     def test_commpage_has_separate_readonly_nonexecute_page(self):
-        tables = fixture.page_tables()
-        l1 = struct.unpack_from("<Q", tables, 63 * 8)[0]
-        l2 = struct.unpack_from("<Q", tables, (l1 & ~4095) - fixture.TABLE_BASE + 511 * 8)[0]
-        leaf = struct.unpack_from("<Q", tables, (l2 & ~4095) - fixture.TABLE_BASE + 508 * 8)[0]
-        self.assertEqual(leaf & 0x0000fffffffff000, fixture.COMMPAGE_PA)
-        self.assertEqual((leaf >> 6) & 3, 3)
-        self.assertEqual((leaf >> 53) & 3, 3)
-        ram = struct.unpack_from("<Q", tables, 8)[0]
-        self.assertEqual((ram >> 6) & 3, 1)
-        self.assertEqual(ram & 3, 1)
+        tables = fixture.page_tables(fixture_source())
+        leaf, physical = fixture_mapping(tables, fixture.COMMPAGE_VA)
+        self.assertEqual(physical, fixture.COMMPAGE_PA)
+        self.assertEqual(fixture_access(leaf, 0), (True, False, False))
+        self.assertEqual(fixture_access(leaf, 1), (True, False, False))
 
     def test_fixture_link_and_mapping_clear_the_virt_dtb_reservation(self):
         linker = (probe.HERE / "route-a-nontpro/link.ld").read_text()
@@ -167,7 +214,7 @@ class FixtureInputTests(unittest.TestCase):
         self.assertGreaterEqual(fixture.BOOT_BASE, 0x40100000)
         fixture_end = fixture.MODEL_STATE + 64 + fixture.MAX_CASES * 256
         self.assertLessEqual(fixture_end, fixture.DYLD_BASE)
-        tables = fixture.page_tables()
+        tables = fixture.page_tables(fixture_source())
         addresses = (fixture.BOOT_BASE, fixture.BOOT_BASE + 0x1000,
                      fixture.BOOT_BASE + 0x2000, fixture.COMPLETED,
                      fixture.UNEXPECTED, fixture.MODEL_STATE, fixture_end - 1,
@@ -178,13 +225,57 @@ class FixtureInputTests(unittest.TestCase):
             with self.subTest(address=hex(address)):
                 self.assertGreaterEqual(address, 0x40000000)
                 self.assertLess(address, 0x50000000)  # The configured 256 MiB.
-                block = struct.unpack_from("<Q", tables, (address >> 30) * 8)[0]
-                self.assertEqual(block & 3, 1)
-                self.assertEqual((block >> 6) & 3, 1)  # EL0/EL1 read-write.
-                self.assertEqual((block >> 10) & 1, 1)  # Access flag.
-                self.assertEqual((block >> 53) & 3, 0)  # Both levels executable.
-                physical = (block & 0x0000ffffc0000000) | (address & ((1 << 30) - 1))
+                leaf, physical = fixture_mapping(tables, address)
+                self.assertEqual((leaf >> 10) & 1, 1)  # Access flag.
                 self.assertEqual(physical, address)
+
+    def test_code_data_and_stacks_have_distinct_effective_permissions(self):
+        tables = fixture.page_tables(fixture_source())
+        no_access, ro, rw, rx = (False, False, False), (True, False, False), (True, True, False), (True, False, True)
+        cases = ((fixture.BOOT_BASE, no_access, rx),
+                 (fixture.BOOT_BASE + 0x1000, no_access, rx),
+                 (fixture.UNEXPECTED, no_access, rx),
+                 (fixture.BOOT_BASE + 0x2000, rx, ro),
+                 (fixture.COMPLETED, rx, ro),
+                 (fixture.MODEL_STATE, no_access, rw),
+                 (fixture.FIXTURE_END - 1, no_access, rw),
+                 (fixture.DYLD_BASE + 0x1000, rx, ro),
+                 (fixture.DYLD_BASE + 0x100000, rw, rw),
+                 (fixture.DYLD_BASE + 0x110000, ro, ro),
+                 (fixture.INPUT_BASE, rw, rw),
+                 (fixture.INPUT_BASE + fixture.INPUT_SIZE - 1, rw, rw),
+                 (fixture.TABLE_BASE, no_access, ro),
+                 (fixture.TABLE_BASE + len(tables) - 1, no_access, ro),
+                 (fixture.COMMPAGE_PA, no_access, ro),
+                 (0x4b000000, rw, rw), (0x4b00ffff, rw, rw),
+                 (0x4b010000, no_access, rw), (0x4b01ffff, no_access, rw))
+        for address, user, privileged in cases:
+            leaf, physical = fixture_mapping(tables, address)
+            for wxn in (False, True):
+                with self.subTest(address=hex(address), wxn=wxn):
+                    self.assertEqual(physical, address)
+                    self.assertEqual(fixture_access(leaf, 0, wxn=wxn), user)
+                    self.assertEqual(fixture_access(leaf, 1, wxn=wxn), privileged)
+        self.assertLessEqual(fixture.TABLE_BASE + len(tables), fixture.COMMPAGE_PA)
+
+    def test_unallocated_ram_and_linkedit_are_not_mapped(self):
+        tables = fixture.page_tables(fixture_source())
+        for address in (0x40000000, 0x40100000, fixture.BOOT_BASE + 0x8000,
+                        fixture.DYLD_BASE + 0x114000, fixture.INPUT_BASE + fixture.INPUT_SIZE,
+                        fixture.TABLE_BASE + len(tables), fixture.COMMPAGE_PA + 4096,
+                        0x4b020000, 0x50000000):
+            with self.subTest(address=hex(address)):
+                self.assertIsNone(fixture_mapping(tables, address))
+
+    def test_invalid_dyld_permissions_extents_and_overlaps_are_rejected(self):
+        for segment in (("__TEXT", 0, 4096, 7), ("__TEXT", 0, 4096, 6),
+                        ("__TEXT", 0, 4096, 0), ("__TEXT", -4096, 4096, 5),
+                        ("__TEXT", 0, 0x201000, 5), ("__TEXT", 1, 4096, 5),
+                        ("__TEXT", 0, 4095, 5)):
+            with self.subTest(segment=segment), self.assertRaises(audit.AuditError):
+                fixture.page_tables(fixture_source([segment]))
+        with self.assertRaisesRegex(audit.AuditError, "overlapping"):
+            fixture.page_tables(fixture_source([("__TEXT", 0, 4096, 5), ("__DATA", 0, 4096, 3)]))
 
     def test_zero_and_empty_feature_values_have_nonnull_expected_results(self):
         raw, cases = fixture.build_cases()
@@ -334,6 +425,75 @@ class XnuBindingTests(unittest.TestCase):
 
 
 class FixtureReadTests(unittest.TestCase):
+    def model_remote(self, *, read_error=None, restore_response="OK"):
+        raw, mode = SyscallModelTests().record(), ["0"]
+        def request(packet):
+            if packet == "qqemu.PhyMemMode":
+                return mode[0]
+            if packet == "Qqemu.PhyMemMode:1":
+                mode[0] = "1"
+                return "OK"
+            if packet == "Qqemu.PhyMemMode:0":
+                if restore_response == "OK":
+                    mode[0] = "0"
+                return restore_response
+            if packet.startswith("m"):
+                if mode[0] != "1":
+                    return "E14"  # Current EL0 cannot read an EL1-private page.
+                if read_error:
+                    raise read_error
+                address, length = (int(value, 16) for value in packet[1:].split(","))
+                offset = address - fixture.MODEL_STATE
+                self.assertGreaterEqual(offset, 0)
+                self.assertLessEqual(offset + length, len(raw))
+                return raw[offset:offset + length].hex()
+            raise AssertionError("unexpected remote packet " + packet)
+        return SimpleNamespace(deadline=float("inf"), request=mock.Mock(side_effect=request), mode=mode)
+
+    def test_private_model_observation_uses_physical_mode_then_restores_virtual(self):
+        remote, report = self.model_remote(), {}
+        model = probe.read_syscall_model(remote, report)
+        self.assertTrue(model["synthetic_model_verified"])
+        self.assertEqual(remote.mode, ["0"])
+        self.assertTrue(report["model_memory_mode"]["restored_virtual"])
+        for name in ("model_header_read", "model_records_read"):
+            self.assertEqual(report[name]["address_space"], "physical")
+            self.assertTrue(report[name]["complete"])
+
+    def test_failed_model_read_still_restores_virtual_and_retains_primary_error(self):
+        primary = probe.EntryError("model read timeout")
+        remote, report = self.model_remote(read_error=primary), {}
+        with self.assertRaises(probe.EntryError) as raised:
+            probe.read_syscall_model(remote, report)
+        self.assertIs(raised.exception, primary)
+        self.assertTrue(report["model_memory_mode"]["restored_virtual"])
+        self.assertEqual(remote.mode, ["0"])
+        self.assertFalse(report["model_header_read"]["complete"])
+
+    def test_virtual_mode_restore_failure_cannot_pass_or_replace_primary_failure(self):
+        for primary in (None, probe.EntryError("model read timeout")):
+            remote = self.model_remote(read_error=primary, restore_response="E14")
+            report = {}
+            with self.subTest(primary=primary), self.assertRaises(Exception) as raised:
+                probe.read_syscall_model(remote, report)
+            if primary is not None:
+                self.assertIs(raised.exception, primary)
+                self.assertIn("restoration failed", " ".join(primary.__notes__))
+            else:
+                self.assertIsInstance(raised.exception, audit.AuditError)
+                self.assertIn("restoration failed", str(raised.exception))
+            self.assertFalse(report["model_memory_mode"]["restored_virtual"])
+            self.assertIn("restore_error", report["model_memory_mode"])
+
+    def test_unsupported_physical_mode_is_rejected_before_reading_model(self):
+        remote = SimpleNamespace(deadline=float("inf"),
+                                 request=mock.Mock(side_effect=["0", "", "OK", "0"]))
+        report = {}
+        with self.assertRaisesRegex(audit.AuditError, "physical memory mode rejected"):
+            probe.read_syscall_model(remote, report)
+        self.assertNotIn("model_header_read", report)
+        self.assertTrue(report["model_memory_mode"]["restored_virtual"])
+
     def test_partial_memory_error_preserves_completed_chunk_and_error_reply(self):
         remote = SimpleNamespace(deadline=float("inf"), request=mock.Mock(side_effect=["ab" * 4096, "E14"]))
         record = {}

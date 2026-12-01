@@ -86,6 +86,23 @@ python3 scripts/probe_route_a_nontpro_fragments.py \
 
 结果路径必须新建。远端扫描、测试及 QEMU 遵守工作区资源准入；本轮没有绕过重任务协调。
 
+### 夹具页权限与模型回读
+
+夹具从 `0x40200000` 加载，避开 QEMU virt 的完整 DTB 保留区。TTBR0 使用固定的九页、39 位虚拟地址／4 KiB 页表；没有整块 RAM 的用户可写映射。Arm 的规则是 EL0 可写页隐含 EL1 不可执行，清除 PXN 或 WXN 不能消除这个限制，见 [Arm 内存属性指南的权限章节](https://documentation-service.arm.com/static/63a43e333f28e5456434e18b#page=26)。
+
+| 区域 | 页权限 |
+| --- | --- |
+| bootstrap、EL1 vectors 与异常 handler | EL1 只读可执行，EL0 无访问权限 |
+| EL0 harness 与 completed | EL0 只读可执行、PXN |
+| 原始 dyld | 按已验证 Mach-O 段的初始权限映射；拒绝 RWX、越界和重叠；不映射未加载的 `__LINKEDIT` |
+| 模型记录与 EL1 栈 | EL1 可读写、不可执行，EL0 无访问权限 |
+| 输入、结果与 EL0 栈 | EL0／EL1 可读写、不可执行 |
+| 页表与 commpage 物理 backing | EL1 只读、不可执行；commpage 高地址别名保留 EL0 只读权限 |
+
+异常保存断点位于 `BOOT_BASE + 0x1c24`，模型记录从独立页 `BOOT_BASE + 0x3000` 开始，镜像末端为 `BOOT_BASE + 0x7040`。现有 SCTLR、PAN、TCR 设置及 syscall 返回合同保持原样。
+
+在 EL0 停住时，观察器只为读取 EL1 私有模型页切换 [QEMU GDB 的物理内存模式](https://www.qemu.org/docs/master/system/gdb.html#examining-physical-memory)，并在读取用户结果和原始 dyld 指令前恢复虚拟模式。报告保留模式切换响应和每次读取的地址空间；切换、读取或恢复任一步失败都不能通过片段验证。这是调试器读操作，不赋予 guest 新权限。
+
 ## 验证及剩余门槛
 
 前三次独立轻量执行为 17／17、7／7、13／13，全部零跳过；其间共覆盖 29 个不同测试，没有声称一次运行完整现行套件。validation-003 同时重绑真实候选并生成完整 standalone 账本，超时界限 60 秒、地址空间上限 96 MiB，实际 22.98 秒，峰值 RSS 32,684 KiB。之后新增两项 linked-segment 拒绝变体，当前共有 31 项测试；其验证任务在 host 资源准入阶段退出 75，CT driver 未启动，因此两项新变体尚未执行，最终两处源码变化也没有冒称复测。公开摘要分别保存已验证源码与这次后续变化的身份。

@@ -155,6 +155,7 @@ class FixtureLifecycle(unittest.TestCase):
             class Remote:
                 def __init__(self):
                     self.reads = 0
+                    self.physical = "0"
 
                 def validate_architecture(self):
                     ready()
@@ -170,6 +171,11 @@ class FixtureLifecycle(unittest.TestCase):
                             "cpsr": 5 if self.reads == 1 else 0}
 
                 def request(self, packet):
+                    if packet == "qqemu.PhyMemMode":
+                        return self.physical
+                    if packet.startswith("Qqemu.PhyMemMode:"):
+                        self.physical = packet[-1]
+                        return "OK"
                     return "S05" if packet == "c" else "OK"
 
             def identity(path):
@@ -195,7 +201,7 @@ class FixtureLifecycle(unittest.TestCase):
                      patch.object(Path, "open", open_log), \
                      patch.object(probe.socket, "socket", return_value=Connection()), \
                      patch.object(probe, "Remote", return_value=Remote()), \
-                     patch.object(probe, "memory_read", side_effect=lambda _r, _a, n, _v: bytes(n)), \
+                     patch.object(probe, "memory_read", side_effect=lambda _r, _a, n, _v, **_kw: bytes(n)), \
                      patch.object(probe, "decode_model_state", return_value={"accepted": 0, "synthetic_model_verified": True}), \
                      patch.object(probe, "check_results", return_value=True), \
                      patch.object(probe, "file_identity", side_effect=identity), \
