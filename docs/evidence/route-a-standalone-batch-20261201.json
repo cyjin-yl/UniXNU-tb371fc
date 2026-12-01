@@ -1,0 +1,537 @@
+{
+  "schema": "route-a-standalone-batch-evidence-v1",
+  "recorded_date": "2026-12-01",
+  "qualification": "real-input-offline-conversion-and-verified-resume",
+  "source_commit": "4a56980154edcdb1c3d28f282c45206673e75f0c",
+  "source_base_commit": "5f9c491be30b12932f193ee7e10ccfebf5b4ceaf",
+  "conversion_scope": "Two extracted standalone Mach-O files from iPadOS 27.0.1 / 24A446; not a full IPSW, shared cache, installation, or OS launch.",
+  "options": {
+    "profile": "ipados27",
+    "plain_pointer_abi": true,
+    "pacga_policy": "reject",
+    "apple_trust_cache_inputs": 2
+  },
+  "previous_attempts": [
+    {
+      "source_commit": "1d9ddde7ae94e48ee413d748dcd84574104714d6",
+      "started_utc": "2026-12-01T03:38:41.828956+00:00",
+      "runs": [
+        {
+          "phase": "initial",
+          "exit_code": 2,
+          "seconds": 92.471
+        }
+      ],
+      "os_boot_verified": false,
+      "native_execution_verified": false,
+      "finished_utc": "2026-12-01T03:40:14.312030+00:00",
+      "attempt": "attempt001",
+      "error": "route-a-batch: package has no installed file inventory: numpy",
+      "receipts": {
+        "receipt.json": {
+          "bytes": 340,
+          "sha256": "1c428f60fb121e8aaaeb0ae70fce5462ed5ed57cb2ef05cd7d0d298a6d991fef"
+        },
+        "initial.stderr": {
+          "bytes": 62,
+          "sha256": "32308b23486609f2fce1b00cce0eb4920efec2ca5258ac275ee3c4e6586fa155"
+        },
+        "initial.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "source-update.json": {
+          "bytes": 850,
+          "sha256": "83d4d65c47bbf44cc5f41f521fe51b4769a458b801dc804f1650b661c43cad7c"
+        },
+        "batch.json": {
+          "bytes": 525,
+          "sha256": "aa1dddb00a1401cd2d41156b4a80fe1b4bdbbbbbdac25561d782992a9e1c71dd"
+        },
+        "run_pair.py": {
+          "bytes": 3100,
+          "sha256": "4714c32c706ba55aa9936a07284dc1a1c941bb0d8d1523d12ed936f492215191"
+        }
+      }
+    },
+    {
+      "source_commit": "acc05ee29ad4a0d1a3cec49244f5403b44d81deb",
+      "started_utc": "2026-12-01T03:44:08.608566+00:00",
+      "runs": [
+        {
+          "phase": "initial",
+          "exit_code": 2,
+          "seconds": 56.381
+        }
+      ],
+      "os_boot_verified": false,
+      "native_execution_verified": false,
+      "finished_utc": "2026-12-01T03:45:04.990399+00:00",
+      "attempt": "attempt002",
+      "error": "route-a-batch: symlinked package directory requires an explicit inventory: numpy",
+      "receipts": {
+        "receipt.json": {
+          "bytes": 340,
+          "sha256": "63d7258b21da3594ccd8453e8727e93ed3f9cd72992a51feead620369d85c4c6"
+        },
+        "initial.stderr": {
+          "bytes": 81,
+          "sha256": "ed058de4447300608ca5b387a9e34bf231549ed2112c5e6250aae5db606f5032"
+        },
+        "initial.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "source-update.json": {
+          "bytes": 850,
+          "sha256": "b0ca6a98ab46f28e8d18687b52c6f12652335049ef485c5f9d5f60b08972ffbd"
+        },
+        "batch.json": {
+          "bytes": 525,
+          "sha256": "aa1dddb00a1401cd2d41156b4a80fe1b4bdbbbbbdac25561d782992a9e1c71dd"
+        },
+        "run_pair.py": {
+          "bytes": 3111,
+          "sha256": "a3524907085929e425ac33570cf4e5e68c9e5e93442161b4ed80ff33df5dd62c"
+        }
+      }
+    },
+    {
+      "source_commit": "4a56980154edcdb1c3d28f282c45206673e75f0c",
+      "started_utc": "2026-12-01T03:51:14.972212+00:00",
+      "runs": [
+        {
+          "phase": "initial",
+          "exit_code": 2,
+          "seconds": 238.387
+        }
+      ],
+      "os_boot_verified": false,
+      "native_execution_verified": false,
+      "finished_utc": "2026-12-01T03:55:13.372555+00:00",
+      "attempt": "attempt003-initial",
+      "error": "route-a-batch: cannot retain llvm-mc decoder identity: system preload directory generation changed (directory watch event or failure)",
+      "receipts": {
+        "receipt.json": {
+          "bytes": 341,
+          "sha256": "32af30dbabae56930b23f3dc6d8319407f39c896903331d7552dc70b9ed4b6dc"
+        },
+        "initial.stderr": {
+          "bytes": 134,
+          "sha256": "e73fd65bd6acfd83bf7efca4a51287a2acf5e3bca62b0382dd5b09a93bd9fb82"
+        },
+        "initial.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "source-update.json": {
+          "bytes": 550,
+          "sha256": "40857a2b33ad8128cfe9803bbc3ddabf0feb9202a695cf660c8fccfca57cc3c4"
+        },
+        "batch.json": {
+          "bytes": 525,
+          "sha256": "aa1dddb00a1401cd2d41156b4a80fe1b4bdbbbbbdac25561d782992a9e1c71dd"
+        },
+        "run_pair.py": {
+          "bytes": 3111,
+          "sha256": "cc36444a7d898e432c53a37d56f3bcf5338565be0fb249925a4726efeb5e0986"
+        },
+        "batch/job.json": {
+          "bytes": 16584,
+          "sha256": "646c0f15bf2bf09da0c0d7f4645894bc2be4e4cd60c0acd3bea68235edf134b3"
+        }
+      },
+      "item_failures": {
+        "launchd": {
+          "attempt": "attempt-000001",
+          "error": "cannot retain llvm-mc decoder identity: system preload directory generation changed (directory watch event or failure)",
+          "error_type": "ValueError",
+          "name": "launchd",
+          "os_boot_verified": false,
+          "status": "failed"
+        },
+        "dyld": {
+          "attempt": "attempt-000001",
+          "error": "cannot retain llvm-mc decoder identity: system preload directory generation changed (directory watch event or failure)",
+          "error_type": "ValueError",
+          "name": "dyld",
+          "os_boot_verified": false,
+          "status": "failed"
+        }
+      }
+    }
+  ],
+  "local_validation": {
+    "batch_tests": {
+      "run": 20,
+      "passed": 20,
+      "skipped": 0
+    },
+    "existing_pipeline_tests": {
+      "run": 13,
+      "passed": 13,
+      "skipped": 0
+    },
+    "independent_dependency_tests": {
+      "run": 5,
+      "passed": 5,
+      "skipped": 0
+    },
+    "independent_byte_budget_rejection": true,
+    "independent_batch_review_completed": true,
+    "repository_integrity_check_passed": true,
+    "catalog_check_passed": true
+  },
+  "limitations": {
+    "native_execution_verified": false,
+    "whole_shared_cache_qualified": false,
+    "omitted_external_owners_qualified": false,
+    "whole_process_qualified": false,
+    "owner_trust_bundle_installed": false,
+    "target_isa_audited": false,
+    "ipados_boot_verified": false,
+    "macos_boot_verified": false,
+    "os_boot_verified": false
+  },
+  "ci": {
+    "run_id": 46571439403,
+    "url": "https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/46571439403",
+    "source_commit": "4a56980154edcdb1c3d28f282c45206673e75f0c",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "check",
+        "conclusion": "success",
+        "id": 142383286593
+      },
+      {
+        "name": "Prepare ordinary arm64 kernel sources",
+        "conclusion": "success",
+        "id": 142383286631
+      },
+      {
+        "name": "Verify ordinary arm64 PACGA fixture",
+        "conclusion": "success",
+        "id": 142383286864
+      }
+    ],
+    "check_summary_lines": [
+      "2026-12-01T03:51:43.2858553Z Ran 1226 tests in 43.340s",
+      "2026-12-01T03:51:43.2858790Z OK (skipped=1)"
+    ],
+    "tests": {
+      "run": 1226,
+      "failed": 0,
+      "skipped": 1
+    },
+    "skipped_test": "test_actual_protection_helper_with_all_three_assertion_policies: requires the separately prepared pinned XNU source tree"
+  },
+  "environment": {
+    "python_version": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+    "packages": {
+      "capstone": {
+        "file_bytes": 9998633,
+        "file_count": 38,
+        "files_sha256": "093e0116e45c70d62c91ebd75d427bdf5cfde39c573ca8dd27f33183f82c6551",
+        "imported_version": "5.0.6",
+        "inventory_source": "distribution-and-imported-roots",
+        "version": "5.0.6"
+      },
+      "numpy": {
+        "file_bytes": 24938664,
+        "file_count": 430,
+        "files_sha256": "b4ee531542e5825a754323f6f9f1e33d0698bec216abaece5bec45180199267a",
+        "imported_version": "2.2.4",
+        "inventory_source": "imported-roots",
+        "version": "2.2.4"
+      }
+    },
+    "llvm_version": "Debian LLVM version 19.1.7",
+    "numpy_directory_symlink_count": 4,
+    "decoder_directory_observation": {
+      "child_ctime_changed_utc": "2026-12-01T03:54:17.206340+00:00",
+      "entries": [
+        "hostname",
+        "resolv.conf",
+        "hosts"
+      ],
+      "note": "Observed ctime changes correlate with the strict directory-watch rejection; the mutation source was not established. No decoder guard was changed."
+    }
+  },
+  "conversion_source_sha256": "11c951d3ecd1658a9cf19ef88af736b6f107a98e31402e6710a78c713fa0b211",
+  "batch_tests_source_sha256": "f5671726a945e610f3ca3a88066ef32472e8b0bc96bde172925c516b89f05a69",
+  "real_input_validation": {
+    "source_commit": "4a56980154edcdb1c3d28f282c45206673e75f0c",
+    "started_utc": "2026-12-01T03:58:55.730137+00:00",
+    "runs": [
+      {
+        "phase": "retry",
+        "exit_code": 0,
+        "seconds": 137.28
+      },
+      {
+        "phase": "resume",
+        "exit_code": 0,
+        "seconds": 23.045
+      }
+    ],
+    "os_boot_verified": false,
+    "native_execution_verified": false,
+    "items": [
+      {
+        "name": "launchd",
+        "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+        "input_bytes": 639376,
+        "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "instruction_edits": 2409,
+        "signature": {
+          "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+          "cms_or_apple_trust_verified": false,
+          "code_directory_version": "0x20400",
+          "code_page_shift": 12,
+          "code_pages_verified": 150,
+          "effective_code_limit": 612096
+        },
+        "matches_prior_output_bytes": true,
+        "owner_trust_entry_ready": true,
+        "trust_cache_entry": {
+          "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+          "constraint_category": 2,
+          "copied_from_original": true,
+          "flags": 0,
+          "hash_type": 2
+        },
+        "retained_isa_requirements": []
+      },
+      {
+        "name": "dyld",
+        "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+        "input_bytes": 1447088,
+        "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "instruction_edits": 5385,
+        "signature": {
+          "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+          "cms_or_apple_trust_verified": false,
+          "code_directory_version": "0x20400",
+          "code_page_shift": 12,
+          "code_pages_verified": 347,
+          "effective_code_limit": 1417744
+        },
+        "matches_prior_output_bytes": true,
+        "owner_trust_entry_ready": true,
+        "trust_cache_entry": {
+          "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+          "constraint_category": 2,
+          "copied_from_original": true,
+          "flags": 0,
+          "hash_type": 2
+        },
+        "retained_isa_requirements": [
+          {
+            "feature": "FEAT_S1POE2",
+            "instruction_count": 236,
+            "instructions_unchanged": true,
+            "mnemonic_counts": {
+              "tchangeb": 120,
+              "tchangef": 116
+            },
+            "native_on_a77": false,
+            "runtime_dispatch_verified": false
+          }
+        ]
+      }
+    ],
+    "finished_utc": "2026-12-01T04:01:36.626926+00:00",
+    "attempt": "attempt003-retry-and-resume",
+    "summaries": {
+      "initial_summary": {
+        "artifact_kind": "staged_userland_batch",
+        "binding_sha256": "872e057705cd3999735b7577391f30010148e685bac707f51dbc69b60eaf1abf",
+        "complete": true,
+        "exclusive_domain_admission": {
+          "admitted": true,
+          "blocked": [],
+          "code_closure_does_not_prove_exclusive_closure": true,
+          "computed_target_closure_claimed": false,
+          "equivalent_monitor_effects": true,
+          "introduced_exceptions": [],
+          "live_state_escapes": [],
+          "omitted_external_owners_qualified": false,
+          "owner_admissions_sha256": "763ee905eeb723fbbe764839ff8efc759918c3c1c395854d51cd9c2f1c80386b",
+          "owner_count": 2,
+          "schema": "route-a-exclusive-domain-admission-v1",
+          "scope": "supplied-owner-set-without-interprocedural-exclusive-assumptions"
+        },
+        "failed": 0,
+        "native_execution_verified": false,
+        "omitted_external_owners_qualified": false,
+        "os_boot_verified": false,
+        "reused": 0,
+        "schema": "route-a-standalone-batch-v1",
+        "shared_cache_processed": false,
+        "staged": 2,
+        "supplied_domain_qualified": true,
+        "supplied_inputs_complete": true,
+        "whole_process_qualified": false
+      },
+      "resume_summary": {
+        "artifact_kind": "staged_userland_batch",
+        "binding_sha256": "872e057705cd3999735b7577391f30010148e685bac707f51dbc69b60eaf1abf",
+        "complete": true,
+        "exclusive_domain_admission": {
+          "admitted": true,
+          "blocked": [],
+          "code_closure_does_not_prove_exclusive_closure": true,
+          "computed_target_closure_claimed": false,
+          "equivalent_monitor_effects": true,
+          "introduced_exceptions": [],
+          "live_state_escapes": [],
+          "omitted_external_owners_qualified": false,
+          "owner_admissions_sha256": "763ee905eeb723fbbe764839ff8efc759918c3c1c395854d51cd9c2f1c80386b",
+          "owner_count": 2,
+          "schema": "route-a-exclusive-domain-admission-v1",
+          "scope": "supplied-owner-set-without-interprocedural-exclusive-assumptions"
+        },
+        "failed": 0,
+        "native_execution_verified": false,
+        "omitted_external_owners_qualified": false,
+        "os_boot_verified": false,
+        "reused": 2,
+        "schema": "route-a-standalone-batch-v1",
+        "shared_cache_processed": false,
+        "staged": 2,
+        "supplied_domain_qualified": true,
+        "supplied_inputs_complete": true,
+        "whole_process_qualified": false
+      }
+    },
+    "receipts": {
+      "retry-receipt.json": {
+        "bytes": 96748,
+        "sha256": "8fa8effd380669343303ec08a30d8bd0b2b3e45996bbf76fa01090eff8739660"
+      },
+      "retry_pair.py": {
+        "bytes": 3191,
+        "sha256": "f66a5b11551e22aa23fc7030df8f9fbcdd009e96bed2572ead490beab04deeae"
+      },
+      "retry.stdout": {
+        "bytes": 194,
+        "sha256": "eb8466d64e06483880f33016251b5a7469d02b6b7855f82eb685aeaf300e118a"
+      },
+      "retry.stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "resume.stdout": {
+        "bytes": 194,
+        "sha256": "827eb7b229d12216a8dd04204c9969883244bccfc473ea87d33ee16c089ef0bb"
+      },
+      "resume.stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "batch/job.json": {
+        "bytes": 16584,
+        "sha256": "646c0f15bf2bf09da0c0d7f4645894bc2be4e4cd60c0acd3bea68235edf134b3"
+      },
+      "batch/summary-000001.json": {
+        "bytes": 43992,
+        "sha256": "347473fcca98d433c1d8a4b6fe92b091ba1b6ec2efea651d576998a46ea38639"
+      },
+      "batch/summary-000002.json": {
+        "bytes": 43990,
+        "sha256": "e8d09ed9ac3b7dd2637041d679db944a740ca6ace6fc89673a4be22475e38def"
+      },
+      "batch/launchd/success.json": {
+        "bytes": 754,
+        "sha256": "56601682b77a5a77ef81eabc2a3e01644cda3763ddc8b1c98b70e6f99dab7918"
+      },
+      "batch/launchd/attempt-000002/audit.json": {
+        "bytes": 39675,
+        "sha256": "82f06a3e0cf8fdbd223e93a2e2f5111a68741969147c6d9ade898afcad45f8c9"
+      },
+      "batch/launchd/attempt-000002/rewrite.json": {
+        "bytes": 5155,
+        "sha256": "b5fc1203fbc835c90c26c11fd52922849a162665efc1ba89245fb75b75bd1c09"
+      },
+      "batch/launchd/attempt-000002/output.arm64": {
+        "bytes": 639376,
+        "sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d"
+      },
+      "batch/dyld/success.json": {
+        "bytes": 754,
+        "sha256": "51b70cc8b1cb4e2de8166fd37e332b23f416fe46d3fcde05d8435445e8cfcc17"
+      },
+      "batch/dyld/attempt-000002/audit.json": {
+        "bytes": 35638,
+        "sha256": "b2a7d94a695e8790c75850de34f9f98b6c9e41451fad71b436fcdf29cd86f650"
+      },
+      "batch/dyld/attempt-000002/rewrite.json": {
+        "bytes": 40678,
+        "sha256": "0b581382b3677b8af1cda35f113da0b14a274db1c1debcddd91e8ce7fac4e86e"
+      },
+      "batch/dyld/attempt-000002/output.arm64": {
+        "bytes": 1447088,
+        "sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c"
+      }
+    },
+    "inputs": {
+      "BuildManifest.plist": {
+        "bytes": 3017377,
+        "sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac"
+      },
+      "launchd": {
+        "bytes": 639376,
+        "sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b"
+      },
+      "dyld": {
+        "bytes": 1447088,
+        "sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608"
+      },
+      "043-68950-668.dmg.aea.trustcache": {
+        "bytes": 85177,
+        "sha256": "dc3642e0b44bcb3912126b19770cffcf07b9fb40f7196df32d54bb54acc0550a"
+      },
+      "043-69086-713.dmg.aea.trustcache": {
+        "bytes": 3167,
+        "sha256": "34d6186ffd6278b66ac06c9b86961ba3dd195bd120ce2b8278c0f89d48eda7db"
+      },
+      "batch.json": {
+        "bytes": 525,
+        "sha256": "aa1dddb00a1401cd2d41156b4a80fe1b4bdbbbbbdac25561d782992a9e1c71dd"
+      }
+    },
+    "target": {
+      "binary_membership_verified": false,
+      "boot_verified": false,
+      "build": "24A446",
+      "device_class": "j820ap",
+      "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/6074e110-d48d-40c2-b0e8-b611520941a3/iPad17,1,iPad17,2,iPad17,3,iPad17,4_27.0.1_24A446_Restore.ipsw",
+      "manifest_sha256": "7655fd412eb2249724227503ee016122cf0292df7b6fc49c8caf9ba44e6ab2ac",
+      "manifest_verified": true,
+      "product": "iPad17,3",
+      "profile": "ipados-27.0.1-24A446",
+      "source_revision": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+      "target_kernel_abi": "not-yet-qualified",
+      "version": "27.0.1",
+      "xnu_source_revision": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
+    },
+    "source_update": {
+      "commit": "4a56980154edcdb1c3d28f282c45206673e75f0c",
+      "files": {
+        "scripts/route_a_batch.py": "11c951d3ecd1658a9cf19ef88af736b6f107a98e31402e6710a78c713fa0b211",
+        "tests/test_route_a_batch.py": "f5671726a945e610f3ca3a88066ef32472e8b0bc96bde172925c516b89f05a69",
+        "docs/ROUTE_A_BATCH.md": "905058704a17ca6cf731adc44f8629e9f9f85da51770b3a9f8fd71498fdf4a89",
+        "DEVELOPMENT.md": "7b7057509de7cf02edb523aef458eefa61aafd7a90b8d5dd5d9ffdecdfe9ae6c",
+        "README.md": "a4acde6348082c1b24da1391ac3e7f445b3f1dcc5d080623549325b76cb03566"
+      }
+    }
+  },
+  "timing_note": "Measured wall times include interpreter/import startup, complete input/tool/package identity checks, conversion or revalidation, and shared-host I/O waits. They are not isolated instruction-lowering throughput measurements.",
+  "commands": {
+    "initial": "python -B scripts/route_a_batch.py --manifest /absolute/batch.json --work /absolute/batch --plain-pointer-abi",
+    "retry_and_reuse": "python -B scripts/route_a_batch.py --manifest /absolute/batch.json --work /absolute/batch --plain-pointer-abi --resume",
+    "note": "Initial conversion in attempt003 was rejected by the decoder directory watch. The first --resume retried both failed owners in attempt-000002; the next --resume independently checked and reused both completed owners. Source and input bindings were unchanged.",
+    "phase_timeout_seconds": 600
+  }
+}

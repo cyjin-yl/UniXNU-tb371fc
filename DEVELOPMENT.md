@@ -90,6 +90,8 @@ ROUTE_A_LOADER_SOURCES="$ROUTE_A_WORK/loader-sources" \
 
 完整共享缓存需同时提供主缓存和全部子缓存，并通过源码、工具版本、覆盖与 edit 绑定检查。诊断性的部分 image 分析不能获得完整改写资格。
 
+已提取的多个 standalone 文件可使用[可恢复批处理入口](docs/ROUTE_A_BATCH.md)。它串行复用上述转换器，保留逐项失败，并在输入、工具和产物身份一致时恢复成功项；整批的 PACGA exclusive-state 组合仍需通过。全树扫描继续使用现有 `rewrite-zeta-userland-tree.py`，共享缓存仍走独立管线。
+
 ## 5. 继续进行集成验证
 
 集成入口按实际依赖顺序使用：
