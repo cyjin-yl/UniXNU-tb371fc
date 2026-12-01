@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -180,6 +181,52 @@ class BatchTests(unittest.TestCase):
         with mock.patch.object(batch, "execution_identity", side_effect=changed):
             with self.assertRaisesRegex(ValueError, "dependencies differ"):
                 self.run_batch(resume=True)
+
+    def test_system_package_without_record_binds_imported_code_and_libraries(self):
+        root = self.base / "system-numpy"
+        root.mkdir()
+        init, library, implementation = root / "__init__.py", root / "_core.so", root / "impl.py"
+        init.write_text("__version__ = '1.2.3'\n")
+        library.write_bytes(b"authored native library placeholder")
+        implementation.write_text("VALUE = 1\n")
+        (root / "README.txt").write_text("Non-executable packaging text")
+        module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
+        distribution = SimpleNamespace(files=None, version="1.2.3")
+        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
+             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+            before = batch.package_identity("numpy")
+            self.assertEqual(before["inventory_source"], "imported-roots")
+            self.assertEqual(before["file_count"], 3)
+            self.assertEqual(before["imported_file"], str(init))
+            self.assertEqual(before["package_roots"], [str(root)])
+            for path, changed in ((implementation, b"VALUE = 2\n"), (library, b"changed native library")):
+                with self.subTest(path=path.name):
+                    original = path.read_bytes()
+                    path.write_bytes(changed)
+                    self.assertNotEqual(before["files_sha256"], batch.package_identity("numpy")["files_sha256"])
+                    path.write_bytes(original)
+            with mock.patch.object(batch, "MAX_PACKAGE_ENTRIES", 1):
+                with self.assertRaisesRegex(ValueError, "entry budget"):
+                    batch.package_identity("numpy")
+
+    def test_wheel_libraries_outside_imported_root_stay_bound(self):
+        root = self.base / "numpy"
+        root.mkdir()
+        init = root / "__init__.py"
+        init.write_text("__version__ = '1.2.3'\n")
+        libraries = self.base / "numpy.libs"
+        libraries.mkdir()
+        native = libraries / "libmath.so.1"
+        native.write_bytes(b"authored external library placeholder")
+        module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
+        distribution = SimpleNamespace(files=[Path("numpy/__init__.py"), Path("numpy.libs/libmath.so.1")],
+                                       version="1.2.3", locate_file=lambda path: self.base / path)
+        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
+             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+            before = batch.package_identity("numpy")
+            self.assertEqual(before["file_count"], 2)
+            native.write_bytes(b"changed outside library")
+            self.assertNotEqual(before["files_sha256"], batch.package_identity("numpy")["files_sha256"])
 
     def test_duplicate_names_paths_and_hardlinks_reject_before_work(self):
         alias = self.base / "hardlink"

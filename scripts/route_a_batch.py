@@ -24,6 +24,8 @@ from arm64_lowering.pipeline import audit_userland, rewrite_userland, verify_cod
 from route_a import ROOT, add_trust_entry, staged_new_outputs, target_record
 
 SCHEMA = "route-a-standalone-batch-v1"
+MAX_PACKAGE_ENTRIES = 20_000
+MAX_PACKAGE_BYTES = 512 * 1024 * 1024
 
 
 def require(condition, message):
@@ -130,6 +132,51 @@ def load_plan(manifest):
                 options=options, items=items, inputs=sorted(inputs))
 
 
+def package_identity(name):
+    """Bind the imported package even when a system install has no RECORD."""
+    module = importlib.import_module(name)
+    dist = importlib.metadata.distribution(name)
+    entry = Path(module.__file__).resolve(strict=True)
+    roots = sorted({Path(path).resolve(strict=True) for path in module.__path__})
+    require(bool(roots) and all(path.is_dir() for path in roots), f"invalid package roots: {name}")
+
+    def relevant(path):
+        return path.suffix in (".py", ".dll", ".dylib") or ".so" in path.name
+
+    paths, seen = {entry}, 0
+    for root in roots:
+        def walk_error(error):
+            raise error
+        for folder, directories, filenames in os.walk(root, followlinks=False, onerror=walk_error):
+            directories[:] = [part for part in directories if part != "__pycache__"]
+            # Do not silently omit code behind a directory link. Ordinary
+            # package-file links are resolved and hashed below.
+            require(not any((Path(folder) / part).is_symlink() for part in directories),
+                    f"symlinked package directory requires an explicit inventory: {name}")
+            seen += len(directories) + len(filenames)
+            require(seen <= MAX_PACKAGE_ENTRIES, f"package inventory exceeds entry budget: {name}")
+            paths.update((Path(folder) / part).resolve(strict=True) for part in filenames
+                         if relevant(Path(part)))
+    # Wheels can keep runtime libraries beside their import root (numpy.libs).
+    # Preserve that inventory in addition to the files actually being imported.
+    inventory = dist.files
+    if inventory is not None:
+        require(len(inventory) <= MAX_PACKAGE_ENTRIES, f"distribution inventory exceeds entry budget: {name}")
+        paths.update(Path(dist.locate_file(path)).resolve(strict=True) for path in inventory
+                     if relevant(Path(path)))
+    require(bool(paths) and len(paths) <= MAX_PACKAGE_ENTRIES, f"empty or oversized package identity: {name}")
+    files, total = {}, 0
+    for path in sorted(paths):
+        require(path.is_file(), f"package dependency is not a regular file: {path}")
+        total += path.stat().st_size
+        require(total <= MAX_PACKAGE_BYTES, f"package identity exceeds byte budget: {name}")
+        files[str(path)] = file_identity(path)
+    return dict(version=dist.version, imported_version=getattr(module, "__version__", None),
+                imported_file=str(entry), package_roots=[str(path) for path in roots],
+                inventory_source="distribution-and-imported-roots" if inventory is not None else "imported-roots",
+                files_sha256=digest(canonical(files)), file_count=len(files), file_bytes=total)
+
+
 def execution_identity(options):
     """Reuse decoder binding and also bind the wrapper, parser and package bytes."""
     from arm64_lowering.proof import rules_manifest
@@ -139,16 +186,8 @@ def execution_identity(options):
     for folder in (ROOT / "scripts/arm64_lowering", ROOT / "scripts/route_a_zeta"):
         paths.extend(p for p in folder.rglob("*") if p.suffix in (".py", ".h", ".S"))
     rules["standalone_sources"] = {str(p.relative_to(ROOT)): file_identity(p) for p in sorted(set(paths))}
-    packages = {}
-    for name in ("capstone", "numpy"):
-        dist = importlib.metadata.distribution(name)
-        require(dist.files is not None, f"package has no installed file inventory: {name}")
-        files = {str(p): file_identity(Path(dist.locate_file(p))) for p in dist.files
-                 if str(p).endswith((".py", ".dll", ".dylib")) or ".so" in Path(p).name}
-        require(bool(files), f"empty package identity: {name}")
-        packages[name] = dict(version=dist.version, files_sha256=digest(canonical(files)), file_count=len(files))
     rules["python"] = dict(version=sys.version, executable=file_identity(Path(sys.executable)))
-    rules["packages"] = packages
+    rules["packages"] = {name: package_identity(name) for name in ("capstone", "numpy")}
     return rules
 
 
