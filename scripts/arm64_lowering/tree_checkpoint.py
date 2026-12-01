@@ -13,8 +13,9 @@ import json
 import os
 from pathlib import Path
 import stat
-import sys
 import tempfile
+
+from .dependency_identity import package_identity, python_identity
 
 SCHEMA = "route-a-userland-tree-checkpoint-v1"
 DIRECTORY = ".route-a-checkpoints"
@@ -105,7 +106,9 @@ def make_binding(*, trust_inputs, platform_identifier, hardened_runtime,
             require(not path.is_symlink(), "symlinked conversion rule")
             standalone[str(path.relative_to(scripts))] = digest(read_stable(path)[0])
     return dict(schema=SCHEMA, rules=rules, standalone_sources=standalone,
-                python=list(sys.version_info[:3]), trust_inputs=trust_inputs,
+                python=python_identity(),
+                packages={name: package_identity(name) for name in ("capstone", "numpy")},
+                trust_inputs=trust_inputs,
                 signing_policy=dict(platform_identifier=platform_identifier,
                                     hardened_runtime=hardened_runtime))
 

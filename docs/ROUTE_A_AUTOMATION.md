@@ -57,10 +57,19 @@ run binding and one checksum-protected JSON record for each completed hard-link
 group. Output binaries remain at their ordinary root-relative paths.
 
 The binding covers the conversion and CFG sources, standalone parser and signer,
-checkpoint implementation, decoder identities, Python version, ordered trust
-inputs, signing options and complete selected PACGA runtime binding. A different
+checkpoint implementation, decoder identities, Python version and executable
+bytes, actual Capstone/NumPy package files, ordered trust inputs, signing options
+and complete selected PACGA runtime binding. The package inventory is shared with
+the standalone batch entry point: system packages without a wheel RECORD,
+bounded directory-symlink traversal and wheel libraries outside the import root
+remain covered. A same-version package or interpreter rebuild changes the binding.
+A different
 binding rejects `--resume-from` before creating output; start a fresh batch for a
 new rule set, toolchain, runtime or trust-input set.
+Older checkpoints with version-only dependency records cannot be resumed by
+this stronger contract; their original outputs and records remain untouched.
+The [dependency-identity follow-up](evidence/route-a-tree-checkpoint-identity-20261201.json)
+records the source extraction, regression results and same-version change check.
 
 For a candidate with the same paths and current source bytes/metadata, recovery:
 
@@ -119,7 +128,8 @@ blindly masking high bits is not the implementation contract. See
 The regression suite uses signed, authored Mach-O fixtures and the production
 rewriter. It covers interruption after a completed image, a real worker-pool
 initial pass, hard-link grouping, changed-input recomputation, changed-rule /
-trust / signing rejection, damaged outputs and checkpoints, missing checkpoints,
+trust / signing rejection, same-version package and interpreter byte changes,
+damaged outputs and checkpoints, missing checkpoints,
 symlink rejection, destination preservation, and mixed reused/new owner
 composition rejection.
 

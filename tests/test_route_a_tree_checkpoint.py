@@ -9,12 +9,14 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from test_route_a_pipeline import signed_fixture
 from test_route_a_pacga import synthetic_kernel
 from test_route_a_proof import module
+from arm64_lowering import dependency_identity
 from arm64_lowering import tree_checkpoint as checkpoint
 
 
@@ -180,6 +182,65 @@ class TreeRestartTests(unittest.TestCase):
 
         with mock.patch.object(checkpoint, "make_binding", side_effect=changed):
             with self.assertRaisesRegex(ValueError, "resume rules"):
+                self.run_batch(2, previous=1)
+        self.assertFalse((self.base / "output-2").exists())
+
+    def test_same_version_package_content_changes_reject_resume_before_output_creation(self):
+        # Only package locations/metadata are supplied by fixtures. The shared
+        # inventory reads real files and the initial conversion uses the real CFG.
+        real_import = dependency_identity.importlib.import_module
+        real_distribution = dependency_identity.importlib.metadata.distribution
+        modules, distributions, files = {}, {}, []
+        for name in ("capstone", "numpy"):
+            package = self.base / "dependency-fixtures" / name
+            package.mkdir(parents=True)
+            version = real_import(name).__version__
+            init, library = package / "__init__.py", package / "native.so"
+            init.write_text(f"__version__ = {version!r}\nVALUE = 1\n")
+            library.write_bytes(b"original native library fixture\n")
+            modules[name] = SimpleNamespace(__file__=str(init), __path__=[str(package)], __version__=version)
+            distributions[name] = SimpleNamespace(files=None, version=real_distribution(name).version)
+            files.extend(((name, init), (name, library)))
+
+        def imported(name, *args, **kwargs):
+            return modules[name] if name in modules else real_import(name, *args, **kwargs)
+
+        def distribution(name):
+            return distributions[name] if name in distributions else real_distribution(name)
+
+        with mock.patch.object(dependency_identity.importlib, "import_module", side_effect=imported), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", side_effect=distribution):
+            self.assertEqual(self.run_batch(1)[0], 0)
+            before = {name: dependency_identity.package_identity(name) for name in modules}
+            for number, (name, path) in enumerate(files, 2):
+                with self.subTest(package=name, file=path.name):
+                    original = path.read_bytes()
+                    changed = original.replace(b"VALUE = 1", b"VALUE = 2").replace(b"original", b"modified")
+                    self.assertEqual(len(original), len(changed))
+                    path.write_bytes(changed)
+                    after = dependency_identity.package_identity(name)
+                    self.assertEqual(before[name]["version"], after["version"])
+                    self.assertEqual(before[name]["imported_version"], after["imported_version"])
+                    self.assertNotEqual(before[name]["files_sha256"], after["files_sha256"])
+                    with self.assertRaisesRegex(ValueError, "resume rules, decoder"):
+                        self.run_batch(number, previous=1)
+                    self.assertFalse((self.base / f"output-{number}").exists())
+                    path.write_bytes(original)
+
+    def test_same_version_python_bytes_reject_resume_before_output_creation(self):
+        executable = self.base / "interpreter-identity-fixture"
+        executable.write_bytes(b"original interpreter fixture\n")
+        # InlinePool does not launch this authored file. The production identity
+        # helper must still bind its bytes rather than only sys.version_info.
+        with mock.patch.object(dependency_identity.sys, "executable", str(executable)):
+            self.assertEqual(self.run_batch(1)[0], 0)
+            before = dependency_identity.python_identity()
+            executable.write_bytes(b"modified interpreter fixture\n")
+            after = dependency_identity.python_identity()
+            self.assertEqual(before["version"], after["version"])
+            self.assertEqual(before["executable"]["bytes"], after["executable"]["bytes"])
+            self.assertNotEqual(before["executable"]["sha256"], after["executable"]["sha256"])
+            with self.assertRaisesRegex(ValueError, "resume rules, decoder"):
                 self.run_batch(2, previous=1)
         self.assertFalse((self.base / "output-2").exists())
 

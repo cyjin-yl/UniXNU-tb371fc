@@ -3662,17 +3662,24 @@
     },
     {
       "path": "scripts/arm64_lowering/tree_checkpoint.py",
-      "bytes": 9474,
-      "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15",
-      "component": "route-a-tree-checkpoint-20261201",
-      "source": "Original project implementation for trusted local restart checkpoints; qualified by the production-rewriter recovery tests and review in docs/evidence/route-a-tree-checkpoint-20261201/."
+      "bytes": 9629,
+      "sha256": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
     },
     {
       "path": "tests/test_route_a_tree_checkpoint.py",
-      "bytes": 11406,
-      "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d",
-      "component": "route-a-tree-checkpoint-20261201",
-      "source": "Original authored restart regression tests using the repository's signed synthetic Mach-O fixtures; no Apple binary input."
+      "bytes": 15402,
+      "sha256": "ca90f005bebc91f89a1fb62995391b40c48d1fd3ef313f243a6c82a67b38343b",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
+    },
+    {
+      "path": "scripts/arm64_lowering/dependency_identity.py",
+      "bytes": 5162,
+      "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Project-owned file_identity/package_identity extracted without AST changes from scripts/route_a_batch.py at main ee75f293 (PR54); Python executable identity reuses that entry point's existing content hash contract. Extraction and same-version rejection evidence: docs/evidence/route-a-tree-checkpoint-identity-20261201.json."
     }
   ]
 }
