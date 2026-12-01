@@ -16,7 +16,9 @@
 | 共享缓存 | **未接入** |
 | JIT 与运行时生成的代码 | **未处理**；静态工具看不到它们 |
 | 保留指令的内核运行时 | **未实现** |
-| 平板实机执行、任何系统启动 | **未验证** |
+| 平板实机指令执行 | CPU 0、4、7 各 8,320 例全部一致，源模型无替代、无跳过；见下方原生重放结果 |
+| standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码和配置纳入恢复身份 |
+| Apple 用户空间或系统启动 | **未验证** |
 
 `target_isa_audited` 现在由 Sosetta 置为 `true`，含义限定为：CFG 证明到达的每一条指令都已分类。它不表示程序能运行，`native_on_target` 才说明有没有保留指令。
 
@@ -68,7 +70,8 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 - 岛内序列结束时的体系结构状态与原指令相同，包括 NZCV 和 FPSR。
 - 需要借栈的序列先把 SP 下移 160 字节再写，SP 之下 128 字节的红区保持不动。128 来自 XNU 发送信号时跳过的长度（`bsd/dev/arm/unix_signal.c` 的 `C_64_REDZONE_LEN`，xnu-12377.121.6）。
 - 岛内没有调用，不产生新的返回地址和展开条目。
-- 落在 load-exclusive 与 store-exclusive 之间的指令不搬进岛，保留并记为 `inside_exclusive_sequence`：多出来的分支和栈访问可能让 store-exclusive 永远失败。
+- 落在 load-exclusive 与 store-exclusive 之间的指令不搬进岛，保留并记为 `inside_exclusive_sequence`：多出来的分支和栈访问可能让 store-exclusive 永远失败。分析同时进入直接调用的函数并跟踪调用后的路径，不能漏掉 helper 内的指令。
+- 活跃独占状态遇到未证明返回目标的 `RET`、未知间接转移或离开已证明指令范围时，记录 escape，并将本 image 的其他跳岛候选保留为 `unresolved_exclusive_state_escape`。报告区分实际到达的 live 站点和因 escape 而保守保留的站点。批处理还拒绝“一个 image 输出未闭合独占状态、另一个 image 引入跳岛”的组合；没有提供的外部 image 不因此获得资格。
 - 基于 SP 且落在红区以下的访问会与借栈区域重叠，拒绝并保留。
 
 两件事只有调试器或故障处理代码能看到：执行岛内序列时 PC 在岛里；读取类指令如果在地址已写入目的寄存器之后发生缺页，该寄存器的值与原程序不同。不发生故障的代码观察不到差别。
@@ -89,6 +92,20 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 探针查出自带 QEMU 8.2.2 的两处模拟错误：`LDAPUR`/`STLUR` 的 9 位偏移被当成无符号数；`FJCVTZS` 在 FPCR.FZ 把次正规数冲成零时仍然置 Z。探针先测这两点再决定是否信任源模型。在 8.2.2 上，896 个负偏移用例改与数据行为相同的 `LDUR`/`STUR` 对照，10 个次正规数用例不比较，数量都写在报告里。11.1.3 没有这两个问题，全部用例与原指令直接对照。记录见 [sosetta-differential-20261201.json](evidence/sosetta-differential-20261201.json)。
 
 这是 QEMU CPU 模型上的结果，不是平板上的执行。
+
+### 平板原生重放
+
+2026-12-01 在 TB371FC 原厂 Android 的 Linux `4.19.157-perf+` 下，使用同一份静态 AArch64 guest 原生执行转译后的序列。原指令的参考状态来自通过两项自检的 QEMU 10.2.2 `max,sve=off,sme=off`，没有替代指令或跳过项。guest 及两份输入在传输后、各核执行后均核对 SHA-256，实际 affinity 由执行 guest 的同一个 shell 在 `exec` 前记录。
+
+| 固定 CPU | MIDR_EL1 | 转译后状态一致 | 原指令在原位置 SIGILL |
+| --- | --- | ---: | ---: |
+| 0，小核 | `0x51df805e` | 8,320 / 8,320 | 8,320 / 8,320 |
+| 4，大核 | `0x411fd0d0` | 8,320 / 8,320 | 8,320 / 8,320 |
+| 7，Prime 核 | `0x411fd0d0` | 8,320 / 8,320 | 8,320 / 8,320 |
+
+这是 8,320 个不同用例在三个核上的 24,960 次转译序列执行。每核包括 LRCPC2 2,080 例、JSCVT 1,920 例、FlagM/FlagM2 1,760 例和 SHA3 2,560 例。比较 x0–x30、SP、PC、NZCV、V0–V31、FPCR、FPSR、结束信号及 8 KiB arena 的 FNV-1a 哈希；arena 中仅排除 `SP-160..SP-128` 的 32 字节临时 spill 区，完整 128 字节红区仍在比较范围内。操作系统特定的信号地址和 `si_code` 按原探针约定不参与比较。
+
+公开摘要及输入、输出、工具、源码身份见 [sosetta-native-replay-20261201.json](evidence/sosetta-native-replay-20261201.json)。这些结果覆盖合成单指令转换及其寄存器和局部内存效果，尚未执行转译后的 Apple 程序，也不证明并发内存顺序、XNU 异常路径或系统启动。
 
 ### 真实输入
 
@@ -149,6 +166,27 @@ python3 scripts/sosetta_probe/run.py --output /work/sosetta-probe \
 
 不带 `--qemu` 时使用 PATH 里的版本。报告的 `source_model_sound` 为 `false` 表示源模型没通过自检，此时看各特性族的 `source_model_exceptions`。
 
+原生重放使用 [replay.py](../scripts/sosetta_probe/replay.py)。先在主机生成新目录：
+
+```sh
+python3 scripts/sosetta_probe/replay.py prepare --output /work/sosetta-native-bundle
+```
+
+把其中的 `sosetta-guest`、`lowered.cases`、`original.cases` 复制到目标设备的独立目录，固定 CPU 后分别从标准输入执行两份用例并保存标准输出。执行记录需要绑定实际 guest、两份输入、两份输出的 SHA-256、退出码以及 `bundle.json` 的 SHA-256；字段说明在脚本的 `--help` 中。然后在主机比较：
+
+```sh
+python3 scripts/sosetta_probe/replay.py verify \
+  --bundle /work/sosetta-native-bundle \
+  --lowered-outcomes /work/cpu0-lowered.outcomes \
+  --original-outcomes /work/cpu0-original.outcomes \
+  --execution-record /work/cpu0-execution.json \
+  --report /work/cpu0-new-report.json
+```
+
+`native_original_semantics_verified` 要求实际 native 记录匹配、全部状态一致、所有原指令在原位置 SIGILL、源模型自检通过且没有替代或跳过。执行记录保留调用方观察的设备及 affinity 信息，不提供远程硬件证明。用于 QEMU 对照的记录必须标为 `qemu-control`，不会成为物理执行结果。
+
+需要批量转换 standalone Mach-O 时，按 [批处理文档](ROUTE_A_BATCH.md) 在 manifest 的 `options` 中选择 `sosetta_target` 和 `sosetta_retained`。恢复成功项会重新转换原输入，核对完整产物和核心报告；这一入口仍不处理共享缓存。
+
 ## 已知限制
 
 - **FEAT_LSE2 是行为差异，审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`CAS` 这类指令访问未对齐地址会产生对齐异常，Apple 芯片上不会。指令本身是原生的，所以不会出现在任何清单里。
@@ -161,5 +199,5 @@ python3 scripts/sosetta_probe/run.py --output /work/sosetta-probe \
 
 1. 接入共享缓存：各 image 的 `__TEXT` 尾部同样有零填充，岛区分配可以沿用；需要先有完整缓存输入（ROADMAP A03）。
 2. 为保留指令确定运行时约定：内核按实际 ID 寄存器发布能力位，并在 EL0 未定义指令异常里处理剩余情况，JIT 代码也走这条路。
-3. 在平板上重放差分用例：探针的测试程序是静态 AArch64 Linux 程序，可以在 Android 下运行转译一侧并与记录的期望状态比较。
+3. 在已通过的平板原生指令重放基础上，继续验证真实转换程序及 XNU 异常路径；新增规则也需要进入同一重放矩阵。
 4. 让等长阶段的签名器支持 16 KiB 页，之后 macOS 输入才能从审计进到转译；macOS `dyld` 里未见能力位保护的 DIT、SB 需要先定处置。

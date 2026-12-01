@@ -116,7 +116,8 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
         empty = dict(proven_instructions=0, audited_instructions=0, unproven_words=0,
                      equal_width_edits=0)
         return dict(image=image, proof=empty, census={}, native_requires={}, inline=[], islands=[],
-                    retained=[], functions={}, pool=None, used=0)
+                    retained=[], functions={}, pool=None, used=0,
+                    exclusive_state=dict(live=set(), escapes=[]))
     insns, code, _, tables, _, _ = code_proof.prove(
         data, info, sections, rewriter.va_to_off(info), code_proof.llvm_oracle, gaps=True)
     _require(expected_proven is None or expected_proven == len(code),
@@ -127,7 +128,9 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
     census, requires = Counter(), Counter()
     inline, placed, retained = [], [], []
     allocator = islands.Allocator(islands.find_pool(image, data))
-    live = None
+    # Record live escapes even when this image needs no islands: another image
+    # in a conversion domain may contain a callee that would otherwise move.
+    exclusive = islands.exclusive_analysis(insns, code, tables)
     for address, offset, word, blocker in sites:
         verdict = verdicts[word]
         census[verdict.status] += 1
@@ -143,10 +146,10 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
         except rules.Reject as rejected:
             lowering, reason = None, rejected.reason
         if lowering is not None and lowering.kind == "island":
-            if live is None:
-                live = islands.live_exclusive(insns, code, tables)
-            if address in live:
+            if address in exclusive["live"]:
                 lowering, reason = None, "inside_exclusive_sequence"
+            elif exclusive["escapes"]:
+                lowering, reason = None, "unresolved_exclusive_state_escape"
             else:
                 try:
                     record.update(allocator.place(address, lowering.words))
@@ -172,7 +175,7 @@ def plan(data: bytes, target, *, stage1: bytes | None = None, expected_proven: i
         site["function"] = owners.get(site["va"])
     return dict(image=image, census=dict(census), native_requires=dict(requires), inline=inline,
                 islands=placed, retained=retained, functions=functions,
-                pool=allocator.pool, used=allocator.used,
+                pool=allocator.pool, used=allocator.used, exclusive_state=exclusive,
                 proof=dict(proven_instructions=len(code), audited_instructions=len(sites),
                            unproven_words=section_words - len(code), equal_width_edits=equal_width))
 
@@ -271,6 +274,12 @@ def describe(decided: dict, target) -> dict:
                      islands=_edit_report(decided["islands"], island=True),
                      by_rule=dict(sorted(Counter(edit["rule"] for edit in
                                                  decided["inline"] + decided["islands"]).items()))),
+        exclusive_state=dict(
+            scope="local-load-exclusive-origins-in-supplied-proven-code",
+            live_instruction_count=len(decided["exclusive_state"]["live"]),
+            escapes=decided["exclusive_state"]["escapes"],
+            unresolved_escape_blocks_islands=bool(decided["exclusive_state"]["escapes"]),
+            external_entry_state_proven=False),
         retained=retained,
         island_pool=None if pool is None else dict(
             segment=pool.segment, va=hex(pool.vmaddr), fileoff=pool.fileoff, bytes=pool.size,

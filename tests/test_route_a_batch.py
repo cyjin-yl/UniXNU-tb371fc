@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -18,6 +19,8 @@ from arm64_lowering.pipeline import verify_code_pages
 from test_route_a_dyld_roots import synthetic_dyld
 from test_route_a_pacga import synthetic_kernel
 from test_route_a_pipeline import signed_fixture
+
+needs_llvm = unittest.skipUnless(shutil.which("llvm-mc"), "llvm-mc is required for Sosetta batch decoding")
 
 
 class BatchTests(unittest.TestCase):
@@ -332,6 +335,142 @@ class BatchTests(unittest.TestCase):
         path.symlink_to(copy)
         with self.assertRaisesRegex(ValueError, "symlinked batch artifact"):
             self.run_batch(resume=True)
+
+    def test_sosetta_options_require_a_known_target_and_policy(self):
+        for options in (dict(sosetta_retained="reject"), dict(sosetta_target="missing"),
+                        dict(sosetta_target=None),
+                        dict(sosetta_target="sm8250-kryo585", sosetta_retained="skip")):
+            with self.subTest(options=options):
+                self.spec["options"] = options
+                self.save()
+                with self.assertRaises(ValueError):
+                    self.run_batch()
+                self.assertFalse(self.work.exists())
+
+    @needs_llvm
+    def test_sosetta_opt_in_lowers_signed_fixture_and_resumes_with_recomputed_proof(self):
+        self.source.write_bytes(signed_fixture((0xD503233F, 0xD9408041, 0x1E7E00A3, 0xD65F0BFF)))
+        self.spec["options"] = dict(sosetta_target="sm8250-kryo585")
+        self.save()
+        result = self.run_batch()
+        self.assertEqual((result["staged"], result["failed"]), (1, 0))
+        self.assertTrue(result["complete"])
+        row = result["items"][0]
+        self.assertTrue(row["target_isa_audited"] and row["sosetta"]["native_on_target"])
+        self.assertEqual(len(row["sosetta"]["island_addresses"]), 2)
+        self.assertFalse(row["native_execution_verified"] or row["os_boot_verified"])
+        report = json.loads(self.artifact("rewrite.json").read_text())
+        output = self.artifact("output.arm64").read_bytes()
+        self.assertEqual(report["independent_signature"],
+                         verify_code_pages(output, parse_macho(output).code_signature))
+        original_report = self.artifact("rewrite.json").read_bytes()
+        with mock.patch.object(batch, "rewrite_selected", wraps=batch.rewrite_selected) as rewrite:
+            resumed = self.run_batch(resume=True)
+        self.assertEqual(resumed["reused"], 1)
+        self.assertGreaterEqual(rewrite.call_count, 1)
+        self.assertEqual(self.artifact("rewrite.json").read_bytes(), original_report)
+        self.assertEqual(len(list((self.work / "first").glob("attempt-*"))), 1)
+
+    @needs_llvm
+    def test_sosetta_retained_policy_reports_or_rejects_without_losing_later_items(self):
+        self.source.write_bytes(synthetic_dyld((0xD503237F, 0xD5900040, 0xD5940000, 0xD65F0FFF)))
+        second = self.base / "second"
+        second.write_bytes(signed_fixture())
+        self.spec["inputs"].append(dict(name="second", path=second.name))
+        self.spec["options"] = dict(sosetta_target="sm8250-kryo585")
+        self.save()
+        result = self.run_batch()
+        self.assertEqual((result["staged"], result["failed"]), (2, 0))
+        row = result["items"][0]
+        self.assertTrue(row["target_isa_audited"])
+        self.assertFalse(row["sosetta"]["native_on_target"])
+        retained = row["sosetta"]["retained"]
+        self.assertEqual([(group["feature"], group["sites"]) for group in retained], [("FEAT_S1POE2", 2)])
+        self.spec["options"]["sosetta_retained"] = "reject"
+        self.save()
+        with self.assertRaisesRegex(ValueError, "job inputs.*differ"):
+            self.run_batch(resume=True)
+        self.work = self.base / "strict-work"
+        result = self.run_batch()
+        self.assertEqual((result["staged"], result["failed"]), (1, 1))
+        self.assertIn("image retains instructions", result["items"][0]["error"])
+        self.assertFalse(self.artifact("output.arm64").exists())
+        self.assertFalse(result["complete"] or result["supplied_domain_qualified"])
+
+    @needs_llvm
+    def test_sosetta_source_and_target_catalog_identity_prevent_stale_resume(self):
+        self.spec["options"] = dict(sosetta_target="sm8250-kryo585")
+        self.save()
+        self.assertTrue(self.run_batch()["complete"])
+        bound = json.loads((self.work / "job.json").read_text())
+        self.assertEqual(bound["options"]["sosetta_retained"], "report")
+        self.assertIn("scripts/sosetta/islands.py", bound["execution"]["standalone_sources"])
+        self.assertIn("configs/sosetta-targets.json", bound["execution"]["standalone_sources"])
+        self.assertEqual(bound["execution"]["sosetta_target"]["name"], "sm8250-kryo585")
+        identity = batch.file_identity
+        for name in ("scripts/sosetta/rules.py", "configs/sosetta-targets.json"):
+            def changed(path):
+                result = identity(path)
+                if path == ROOT / name:
+                    result = dict(result, sha256="0" * 64)
+                return result
+            with self.subTest(name=name), mock.patch.object(batch, "file_identity", side_effect=changed):
+                with self.assertRaisesRegex(ValueError, "dependencies differ"):
+                    self.run_batch(resume=True)
+
+    @needs_llvm
+    def test_sosetta_report_cannot_be_resealed_to_skip_recomputation(self):
+        self.spec["options"] = dict(sosetta_target="sm8250-kryo585")
+        self.save()
+        self.assertTrue(self.run_batch()["complete"])
+        report_path = self.artifact("rewrite.json")
+        report = json.loads(report_path.read_text())
+        report["sosetta"]["proof"]["proven_instructions"] += 1
+        report_path.write_text(json.dumps(report))
+        success_path = self.work / "first/success.json"
+        receipt = json.loads(success_path.read_text())
+        receipt["artifacts"]["rewrite.json"] = batch.file_identity(report_path)
+        success_path.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, "recomputed Sosetta proof"):
+            self.run_batch(resume=True)
+
+    @needs_llvm
+    def test_sosetta_cross_image_exclusive_escape_blocks_islands_on_resume_too(self):
+        # The first image can call a second image with a live monitor. Under
+        # PACGA reject the old admission report does not analyze this state.
+        self.source.write_bytes(signed_fixture((0xC85FFC20, 0xD63F00A0, 0xC802FC20, 0xD65F0FFF)))
+        callee = self.base / "callee"
+        callee.write_bytes(signed_fixture((0x1E7E00A3, 0xD65F0FFF)))
+        self.spec["inputs"].append(dict(name="callee", path=callee.name))
+        self.spec["options"] = dict(sosetta_target="sm8250-kryo585")
+        self.save()
+        for resume in (False, True):
+            with self.subTest(resume=resume):
+                result = self.run_batch(resume=resume)
+                self.assertEqual((result["staged"], result["failed"]), (2, 0))
+                self.assertTrue(result["exclusive_domain_admission"]["admitted"])
+                domain = result["sosetta_exclusive_domain_admission"]
+                self.assertFalse(domain["admitted"])
+                self.assertEqual(domain["introduced_islands"][0]["owner"], "callee")
+                self.assertEqual(domain["live_state_escapes"][0]["owner"], "first")
+                self.assertFalse(result["complete"] or result["supplied_domain_qualified"])
+                self.assertEqual(result["reused"], 2 if resume else 0)
+
+    @needs_llvm
+    def test_sosetta_opt_in_preserves_kernel_bound_pacga_admission(self):
+        kernel = self.base / "kernel"
+        kernel.write_bytes(synthetic_kernel())
+        self.source.write_bytes(signed_fixture((0x9AC23020, 0xD65F0FFF)))
+        self.spec["options"] = dict(pacga_policy="qarma5-svc-v1", pacga_kernel=kernel.name,
+                                    sosetta_target="sm8250-kryo585")
+        self.save()
+        result = self.run_batch()
+        self.assertEqual((result["staged"], result["failed"]), (1, 0))
+        report = json.loads(self.artifact("rewrite.json").read_text())
+        self.assertEqual(report["pacga_policy"], "qarma5-svc-v1")
+        self.assertTrue(report["target_isa_audited"])
+        self.assertFalse(report["pacga_runtime"]["runtime_boot_verified"])
+        self.assertTrue(result["exclusive_domain_admission"]["introduced_exceptions"])
 
 
 if __name__ == "__main__":

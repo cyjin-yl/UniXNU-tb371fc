@@ -98,34 +98,85 @@ class Allocator:
         return record
 
 
-def live_exclusive(insns, proven, tables) -> set[int]:
-    """Proven addresses that can execute between a load-exclusive and its store.
+def exclusive_analysis(insns, proven, tables) -> dict:
+    """Local reservation reachability and unresolved transfers, kept separate.
 
     An island adds two taken branches and, for bodies that spill, memory
     accesses. Inside an exclusive sequence either may prevent the store from
-    ever succeeding (Arm DDI 0487, B2.9.5), so such sites are not moved. The
-    walk follows both edges of conditional branches and decoded jump tables,
-    keeps a reservation live across calls, and stops at a store-exclusive,
-    CLREX, exception, return or unresolved indirect branch.
+    ever succeeding (Arm DDI 0487, B2.9.5), so such sites are not moved.
+
+    Follow direct callees as well as their return continuations: a call does
+    not clear the reservation. A RET is not a proved edge back to any one
+    callsite, and a function can itself establish a reservation before
+    returning. Keep those returns, unknown computed transfers and edges out of
+    proven code as explicit escapes. Any such escape prevents island placement
+    throughout the supplied domain; it does not make every address locally
+    reachable or prove an external caller's entry state.
+
+    This scan adds no code roots. All traversed instructions must already
+    belong to the CFG proof. Store-exclusive, CLREX and existing exceptions
+    terminate a live path. A callee reset is not used to clear its caller's
+    continuation without a separate return-state proof.
     """
     jumps = {table["dispatch"]: table["targets"] for table in tables}
-    work = [pc + 4 for pc in proven if insns[pc][0] in LOAD_EXCLUSIVE]
-    live = set()
+    work = [(pc + 4, pc) for pc in proven if insns[pc][0] in LOAD_EXCLUSIVE]
+    live, escaped = set(), set()
+
+    def escape(source, reason, target=None):
+        escaped.add((source, reason, target))
+
     while work:
-        pc = work.pop()
-        if pc in live or pc not in proven:
+        pc, source = work.pop()
+        if pc not in proven:
+            escape(source, "leaves proven instruction domain", pc)
             continue
+        if pc in live:
+            continue
+        if pc & 3:
+            raise ValueError("unaligned proven instruction in Sosetta reservation analysis")
         live.add(pc)
         mnemonic, operands = insns[pc]
-        if mnemonic in END_EXCLUSIVE or mnemonic in cfg.STOPS:
+        if mnemonic in END_EXCLUSIVE:
+            continue
+        if mnemonic in cfg.CALLS:
+            target = cfg.TARGET.search(operands) if mnemonic == "bl" else None
+            if target:
+                work.append((int(target.group(1), 0), pc))
+            else:
+                escape(pc, "unresolved call with live reservation")
+            work.append((pc + 4, pc))
+            continue
+        if mnemonic in cfg.STOPS:
+            escape(pc, "return with live reservation")
             continue
         if mnemonic in cfg.INDIRECT:
-            work.extend(jumps.get(pc, ()))
+            targets = jumps.get(pc)
+            if targets:
+                work.extend((target, pc) for target in targets)
+            else:
+                escape(pc, "unknown indirect branch with live reservation")
             continue
         target = cfg.TARGET.search(operands)
         direct = mnemonic == "b" or mnemonic.startswith(("b.", "bc.")) or mnemonic in cfg.CONDITIONAL
-        if direct and target:
-            work.append(int(target.group(1), 0))
+        if direct:
+            if target:
+                work.append((int(target.group(1), 0), pc))
+            else:
+                escape(pc, "unresolved branch with live reservation")
         if mnemonic != "b":
-            work.append(pc + 4)
-    return live
+            work.append((pc + 4, pc))
+    escapes = [dict(va=hex(pc), reason="unsupported exclusive-state escape: " + reason,
+                    **({"target": hex(target)} if target is not None else {}))
+               for pc, reason, target in sorted(
+                   escaped, key=lambda row: (row[0], row[1], -1 if row[2] is None else row[2]))]
+    return dict(live=live, escapes=escapes)
+
+
+def live_exclusive(insns, proven, tables) -> set[int]:
+    """Addresses not proved safe for islands, including unresolved live escapes.
+
+    Use :func:`exclusive_analysis` when reporting the distinction between local
+    reachability and conservative retention caused by an unresolved transfer.
+    """
+    analysis = exclusive_analysis(insns, proven, tables)
+    return set(proven) if analysis["escapes"] else analysis["live"]

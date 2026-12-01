@@ -1,0 +1,545 @@
+{
+  "schema": "sosetta-native-replay-evidence-v1",
+  "recorded_utc": "2026-12-01T11:26:06.794631+00:00",
+  "source_base_commit": "a3a396f0f87d0735996192495da510ffca1dee07",
+  "scope": "Authored single-instruction lowerings executed natively under the tablet's stock Android kernel and compared with QEMU source-instruction results.",
+  "physical_execution_verified": true,
+  "native_original_semantics_verified": true,
+  "os_boot_verified": false,
+  "shared_cache_conversion_verified": false,
+  "concurrent_memory_order_verified": false,
+  "unique_cases": 8320,
+  "physical_core_runs": 3,
+  "native_lowered_case_executions": 24960,
+  "native_original_instruction_sigill_executions": 24960,
+  "seed": 20261201,
+  "base_cases": 160,
+  "target": {
+    "name": "sm8250-kryo585",
+    "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7",
+    "features": [
+      "FEAT_AES",
+      "FEAT_AdvSIMD",
+      "FEAT_CRC32",
+      "FEAT_DPB",
+      "FEAT_DotProd",
+      "FEAT_FP",
+      "FEAT_FP16",
+      "FEAT_LRCPC",
+      "FEAT_LSE",
+      "FEAT_PMULL",
+      "FEAT_RDM",
+      "FEAT_SHA1",
+      "FEAT_SHA256"
+    ]
+  },
+  "device": {
+    "model": "TB371FC",
+    "device": "TB371FC",
+    "android_release": "14",
+    "kernel": "4.19.157-perf+",
+    "online_cpus": "0-7"
+  },
+  "reference": {
+    "model": "max,sve=off,sme=off",
+    "checks": {
+      "fjcvtzs_flushed_denormal_clears_z": true,
+      "ldapur_signed_offset": true
+    },
+    "sound": true,
+    "substituted": 0,
+    "skipped": 0,
+    "qemu": {
+      "version": "qemu-aarch64 version 10.2.2 (qemu-10.2.2-1.fc44)",
+      "sha256": "717cf6807e16b6c1c670f7f8ce325e5de72eea113073b5b568053ea58bbb1663"
+    },
+    "clang": {
+      "version": "clang version 22.1.8 (Fedora 22.1.8-4.fc44)",
+      "sha256": "4ea85504401d9f5c05109d6cb05778b241aa8d56fde1da2e5bc7ba46cffd44f5"
+    }
+  },
+  "payloads": {
+    "expected.outcomes": {
+      "bytes": 6789136,
+      "sha256": "59fc32ea5764eebc45c1929fcc4b97674ca78fad6d275c04e76f919d8203d65f"
+    },
+    "lowered.cases": {
+      "bytes": 8919056,
+      "sha256": "68d0af05fa28ef6f85fe7d767153fb34346f728935e0b59d34e257bd493ae56d"
+    },
+    "original.cases": {
+      "bytes": 8919056,
+      "sha256": "9690ba195a4ba06aced1cac225002d6659a5bb5e20b1129a96818dbfce23c0df"
+    },
+    "sosetta-guest": {
+      "bytes": 3760,
+      "sha256": "b43e5f93ba0812297a7b434c74895ecb0b5c1d95e410f4b166ac96d48a3e8840"
+    }
+  },
+  "tested_source_sha256": {
+    "scripts/sosetta/__init__.py": "c04853cbc76ca1a8edd04ba038fdedf2667cdfd89a1e12bbbc239fdc7624f233",
+    "scripts/sosetta/classify.py": "dbe6145d844015ee5bea1599c5ee7300e4de7878a64a34985d0e54e29229aed3",
+    "scripts/sosetta/cli.py": "e23ed95cdc4c79c09e97692d89cb0af24787e63104cb320e5ccc081888eb59eb",
+    "scripts/sosetta/commpage.py": "f6a9a41de3eaf24c740e14e55b6400682750320e156b12b4e1c6bb925cb2ed96",
+    "scripts/sosetta/encode.py": "f77d3c7421087120d55e1fb8000f1b42985b1b3a5609c0da6fc78bdbc8e54571",
+    "scripts/sosetta/islands.py": "6253e91acf165573c3b61d2e52b030930ce6d4a06f796cf9596a526b5c5a67e7",
+    "scripts/sosetta/rules.py": "bd087cbeccc8bfdd8e5ce1815f742a7cafcf066e6410f8a3e7c0fd28facf469d",
+    "scripts/sosetta/system.py": "985792a00da1719688b04694218ecdfc90cc2afa01b12a6165b9416426e7b023",
+    "scripts/sosetta/target.py": "5e3ea7ece889050cff0764b047137ea3525b4c70d287c128ae198501d1318747",
+    "scripts/sosetta/translate.py": "83d8a379b3458ee3723601c8bc5d7392903fe977ef4035b41aaaf3f320346e91",
+    "scripts/sosetta_probe/guest.c": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96",
+    "scripts/sosetta_probe/replay.py": "3ff1f0f4d146489ecf1d465ba516bfe649c54a93dd389381563d1d57d1171f56",
+    "scripts/sosetta_probe/run.py": "8ae3cdbf605a55aa9c2ddeca4553dc7752c2c5cd545b28504df3e6c9b2429e3f"
+  },
+  "compared_fields": [
+    "x0",
+    "x1",
+    "x2",
+    "x3",
+    "x4",
+    "x5",
+    "x6",
+    "x7",
+    "x8",
+    "x9",
+    "x10",
+    "x11",
+    "x12",
+    "x13",
+    "x14",
+    "x15",
+    "x16",
+    "x17",
+    "x18",
+    "x19",
+    "x20",
+    "x21",
+    "x22",
+    "x23",
+    "x24",
+    "x25",
+    "x26",
+    "x27",
+    "x28",
+    "x29",
+    "x30",
+    "sp",
+    "pc",
+    "nzcv",
+    "arena",
+    "fpcr",
+    "fpsr",
+    "signal",
+    "v"
+  ],
+  "ignored_fields": {
+    "code": "OS-specific si_code",
+    "fault": "OS-specific signal address"
+  },
+  "arena_comparison": "FNV-1a over the 8 KiB arena, excluding the 32-byte temporary spill range [SP-160, SP-128); all 128 bytes of the red zone are included.",
+  "cores": [
+    {
+      "cpu": 0,
+      "affinity_mask": "1",
+      "effective_allowed_cpu_list": [
+        0
+      ],
+      "midr_el1": "0x0000000051df805e",
+      "started_utc": "2026-12-01T11:25:57.105583+00:00",
+      "finished_utc": "2026-12-01T11:26:00.818645+00:00",
+      "passed": true,
+      "native_original_semantics_verified": true,
+      "total_cases": 8320,
+      "substituted": 0,
+      "skipped": 0,
+      "lowered_exit_code": 0,
+      "original_exit_code": 0,
+      "lowered_output_sha256": "59fc32ea5764eebc45c1929fcc4b97674ca78fad6d275c04e76f919d8203d65f",
+      "original_output_sha256": "85067d6821801e5ca69a2d8258e5c7543b8b0b84a981eba12915df27fd4308d3",
+      "execution_record": {
+        "bytes": 2054,
+        "sha256": "8b50d4acaaa9cb540be58750c088348132553ab64ca0dc6da6880d3d019391a4"
+      },
+      "comparison_report": {
+        "bytes": 7955,
+        "sha256": "1428ebbceb3cdf56aae63d6a8c662a657bcf83ebe7e8464f41c0a6180906b376"
+      },
+      "families": [
+        {
+          "feature": "FEAT_LRCPC2",
+          "cases": 2080,
+          "identical": 2080,
+          "different": 0,
+          "original_raises_sigill": 2080,
+          "passed": true,
+          "forms": {
+            "ldapurb:inline:same_address": 12,
+            "ldapurb:island:base_adjust": 11,
+            "ldapurb:island:destination_as_address": 130,
+            "ldapurb:island:stack_scratch": 7,
+            "ldapurh:inline:same_address": 11,
+            "ldapurh:island:base_adjust": 22,
+            "ldapurh:island:destination_as_address": 118,
+            "ldapurh:island:stack_scratch": 9,
+            "ldapursb:inline:same_address": 4,
+            "ldapursb:island:base_adjust": 39,
+            "ldapursb:island:destination_as_address": 255,
+            "ldapursb:island:stack_scratch": 22,
+            "ldapursh:inline:same_address": 3,
+            "ldapursh:island:base_adjust": 43,
+            "ldapursh:island:destination_as_address": 261,
+            "ldapursh:island:stack_scratch": 13,
+            "ldapursw:inline:same_address": 1,
+            "ldapursw:island:base_adjust": 18,
+            "ldapursw:island:destination_as_address": 134,
+            "ldapursw:island:stack_scratch": 7,
+            "ldapurw:inline:same_address": 13,
+            "ldapurw:island:base_adjust": 25,
+            "ldapurw:island:destination_as_address": 111,
+            "ldapurw:island:stack_scratch": 11,
+            "ldapurx:inline:same_address": 15,
+            "ldapurx:island:base_adjust": 22,
+            "ldapurx:island:destination_as_address": 116,
+            "ldapurx:island:stack_scratch": 7,
+            "stlurb:inline:same_address": 7,
+            "stlurb:island:base_adjust": 103,
+            "stlurb:island:stack_scratch": 50,
+            "stlurh:inline:same_address": 15,
+            "stlurh:island:base_adjust": 92,
+            "stlurh:island:stack_scratch": 53,
+            "stlurw:inline:same_address": 15,
+            "stlurw:island:base_adjust": 92,
+            "stlurw:island:stack_scratch": 53,
+            "stlurx:inline:same_address": 12,
+            "stlurx:island:base_adjust": 96,
+            "stlurx:island:stack_scratch": 52
+          }
+        },
+        {
+          "feature": "FEAT_JSCVT",
+          "cases": 1920,
+          "identical": 1920,
+          "different": 0,
+          "original_raises_sigill": 1920,
+          "passed": true,
+          "forms": {
+            "fjcvtzs:island:stack_scratch": 1920
+          }
+        },
+        {
+          "feature": "FEAT_FlagM",
+          "cases": 1760,
+          "identical": 1760,
+          "different": 0,
+          "original_raises_sigill": 1760,
+          "passed": true,
+          "forms": {
+            "axflag:island:flag_branch_tree": 160,
+            "cfinv:island:stack_scratch": 160,
+            "rmif:inline:empty_mask": 39,
+            "rmif:island:stack_scratch": 601,
+            "setf16:island:stack_scratch": 335,
+            "setf8:island:stack_scratch": 305,
+            "xaflag:island:flag_branch_tree": 160
+          }
+        },
+        {
+          "feature": "FEAT_SHA3",
+          "cases": 2560,
+          "identical": 2560,
+          "different": 0,
+          "original_raises_sigill": 2560,
+          "passed": true,
+          "forms": {
+            "bcax:island:stack_scratch": 57,
+            "bcax:island:two_step": 583,
+            "eor3:inline:identity": 2,
+            "eor3:island:two_step": 638,
+            "rax1:island:destination_as_temporary": 541,
+            "rax1:island:stack_scratch": 99,
+            "xar:inline:no_rotation": 93,
+            "xar:island:reversible_source": 464,
+            "xar:island:stack_scratch": 83
+          }
+        }
+      ]
+    },
+    {
+      "cpu": 4,
+      "affinity_mask": "10",
+      "effective_allowed_cpu_list": [
+        4
+      ],
+      "midr_el1": "0x00000000411fd0d0",
+      "started_utc": "2026-12-01T11:26:01.211874+00:00",
+      "finished_utc": "2026-12-01T11:26:03.833538+00:00",
+      "passed": true,
+      "native_original_semantics_verified": true,
+      "total_cases": 8320,
+      "substituted": 0,
+      "skipped": 0,
+      "lowered_exit_code": 0,
+      "original_exit_code": 0,
+      "lowered_output_sha256": "59fc32ea5764eebc45c1929fcc4b97674ca78fad6d275c04e76f919d8203d65f",
+      "original_output_sha256": "85067d6821801e5ca69a2d8258e5c7543b8b0b84a981eba12915df27fd4308d3",
+      "execution_record": {
+        "bytes": 2059,
+        "sha256": "d5e5b16982a75b907f26d149eab67eadbd3dde9e3b44314a26793fff3ec73ed0"
+      },
+      "comparison_report": {
+        "bytes": 7960,
+        "sha256": "34c995cf7177ab1af040235dbd0427ea92d4d8f8f3d2b71d75801b4e9722fe81"
+      },
+      "families": [
+        {
+          "feature": "FEAT_LRCPC2",
+          "cases": 2080,
+          "identical": 2080,
+          "different": 0,
+          "original_raises_sigill": 2080,
+          "passed": true,
+          "forms": {
+            "ldapurb:inline:same_address": 12,
+            "ldapurb:island:base_adjust": 11,
+            "ldapurb:island:destination_as_address": 130,
+            "ldapurb:island:stack_scratch": 7,
+            "ldapurh:inline:same_address": 11,
+            "ldapurh:island:base_adjust": 22,
+            "ldapurh:island:destination_as_address": 118,
+            "ldapurh:island:stack_scratch": 9,
+            "ldapursb:inline:same_address": 4,
+            "ldapursb:island:base_adjust": 39,
+            "ldapursb:island:destination_as_address": 255,
+            "ldapursb:island:stack_scratch": 22,
+            "ldapursh:inline:same_address": 3,
+            "ldapursh:island:base_adjust": 43,
+            "ldapursh:island:destination_as_address": 261,
+            "ldapursh:island:stack_scratch": 13,
+            "ldapursw:inline:same_address": 1,
+            "ldapursw:island:base_adjust": 18,
+            "ldapursw:island:destination_as_address": 134,
+            "ldapursw:island:stack_scratch": 7,
+            "ldapurw:inline:same_address": 13,
+            "ldapurw:island:base_adjust": 25,
+            "ldapurw:island:destination_as_address": 111,
+            "ldapurw:island:stack_scratch": 11,
+            "ldapurx:inline:same_address": 15,
+            "ldapurx:island:base_adjust": 22,
+            "ldapurx:island:destination_as_address": 116,
+            "ldapurx:island:stack_scratch": 7,
+            "stlurb:inline:same_address": 7,
+            "stlurb:island:base_adjust": 103,
+            "stlurb:island:stack_scratch": 50,
+            "stlurh:inline:same_address": 15,
+            "stlurh:island:base_adjust": 92,
+            "stlurh:island:stack_scratch": 53,
+            "stlurw:inline:same_address": 15,
+            "stlurw:island:base_adjust": 92,
+            "stlurw:island:stack_scratch": 53,
+            "stlurx:inline:same_address": 12,
+            "stlurx:island:base_adjust": 96,
+            "stlurx:island:stack_scratch": 52
+          }
+        },
+        {
+          "feature": "FEAT_JSCVT",
+          "cases": 1920,
+          "identical": 1920,
+          "different": 0,
+          "original_raises_sigill": 1920,
+          "passed": true,
+          "forms": {
+            "fjcvtzs:island:stack_scratch": 1920
+          }
+        },
+        {
+          "feature": "FEAT_FlagM",
+          "cases": 1760,
+          "identical": 1760,
+          "different": 0,
+          "original_raises_sigill": 1760,
+          "passed": true,
+          "forms": {
+            "axflag:island:flag_branch_tree": 160,
+            "cfinv:island:stack_scratch": 160,
+            "rmif:inline:empty_mask": 39,
+            "rmif:island:stack_scratch": 601,
+            "setf16:island:stack_scratch": 335,
+            "setf8:island:stack_scratch": 305,
+            "xaflag:island:flag_branch_tree": 160
+          }
+        },
+        {
+          "feature": "FEAT_SHA3",
+          "cases": 2560,
+          "identical": 2560,
+          "different": 0,
+          "original_raises_sigill": 2560,
+          "passed": true,
+          "forms": {
+            "bcax:island:stack_scratch": 57,
+            "bcax:island:two_step": 583,
+            "eor3:inline:identity": 2,
+            "eor3:island:two_step": 638,
+            "rax1:island:destination_as_temporary": 541,
+            "rax1:island:stack_scratch": 99,
+            "xar:inline:no_rotation": 93,
+            "xar:island:reversible_source": 464,
+            "xar:island:stack_scratch": 83
+          }
+        }
+      ]
+    },
+    {
+      "cpu": 7,
+      "affinity_mask": "80",
+      "effective_allowed_cpu_list": [
+        7
+      ],
+      "midr_el1": "0x00000000411fd0d0",
+      "started_utc": "2026-12-01T11:26:04.299302+00:00",
+      "finished_utc": "2026-12-01T11:26:06.794631+00:00",
+      "passed": true,
+      "native_original_semantics_verified": true,
+      "total_cases": 8320,
+      "substituted": 0,
+      "skipped": 0,
+      "lowered_exit_code": 0,
+      "original_exit_code": 0,
+      "lowered_output_sha256": "59fc32ea5764eebc45c1929fcc4b97674ca78fad6d275c04e76f919d8203d65f",
+      "original_output_sha256": "85067d6821801e5ca69a2d8258e5c7543b8b0b84a981eba12915df27fd4308d3",
+      "execution_record": {
+        "bytes": 2059,
+        "sha256": "a67762bef4d93c02126f9ef84d27041860a0c2436e898fbc7671b3986dd38f73"
+      },
+      "comparison_report": {
+        "bytes": 7960,
+        "sha256": "2152182b68a6bf15a477d1dda42cc3d538842a0e63f283cd5ab06e588e78e46e"
+      },
+      "families": [
+        {
+          "feature": "FEAT_LRCPC2",
+          "cases": 2080,
+          "identical": 2080,
+          "different": 0,
+          "original_raises_sigill": 2080,
+          "passed": true,
+          "forms": {
+            "ldapurb:inline:same_address": 12,
+            "ldapurb:island:base_adjust": 11,
+            "ldapurb:island:destination_as_address": 130,
+            "ldapurb:island:stack_scratch": 7,
+            "ldapurh:inline:same_address": 11,
+            "ldapurh:island:base_adjust": 22,
+            "ldapurh:island:destination_as_address": 118,
+            "ldapurh:island:stack_scratch": 9,
+            "ldapursb:inline:same_address": 4,
+            "ldapursb:island:base_adjust": 39,
+            "ldapursb:island:destination_as_address": 255,
+            "ldapursb:island:stack_scratch": 22,
+            "ldapursh:inline:same_address": 3,
+            "ldapursh:island:base_adjust": 43,
+            "ldapursh:island:destination_as_address": 261,
+            "ldapursh:island:stack_scratch": 13,
+            "ldapursw:inline:same_address": 1,
+            "ldapursw:island:base_adjust": 18,
+            "ldapursw:island:destination_as_address": 134,
+            "ldapursw:island:stack_scratch": 7,
+            "ldapurw:inline:same_address": 13,
+            "ldapurw:island:base_adjust": 25,
+            "ldapurw:island:destination_as_address": 111,
+            "ldapurw:island:stack_scratch": 11,
+            "ldapurx:inline:same_address": 15,
+            "ldapurx:island:base_adjust": 22,
+            "ldapurx:island:destination_as_address": 116,
+            "ldapurx:island:stack_scratch": 7,
+            "stlurb:inline:same_address": 7,
+            "stlurb:island:base_adjust": 103,
+            "stlurb:island:stack_scratch": 50,
+            "stlurh:inline:same_address": 15,
+            "stlurh:island:base_adjust": 92,
+            "stlurh:island:stack_scratch": 53,
+            "stlurw:inline:same_address": 15,
+            "stlurw:island:base_adjust": 92,
+            "stlurw:island:stack_scratch": 53,
+            "stlurx:inline:same_address": 12,
+            "stlurx:island:base_adjust": 96,
+            "stlurx:island:stack_scratch": 52
+          }
+        },
+        {
+          "feature": "FEAT_JSCVT",
+          "cases": 1920,
+          "identical": 1920,
+          "different": 0,
+          "original_raises_sigill": 1920,
+          "passed": true,
+          "forms": {
+            "fjcvtzs:island:stack_scratch": 1920
+          }
+        },
+        {
+          "feature": "FEAT_FlagM",
+          "cases": 1760,
+          "identical": 1760,
+          "different": 0,
+          "original_raises_sigill": 1760,
+          "passed": true,
+          "forms": {
+            "axflag:island:flag_branch_tree": 160,
+            "cfinv:island:stack_scratch": 160,
+            "rmif:inline:empty_mask": 39,
+            "rmif:island:stack_scratch": 601,
+            "setf16:island:stack_scratch": 335,
+            "setf8:island:stack_scratch": 305,
+            "xaflag:island:flag_branch_tree": 160
+          }
+        },
+        {
+          "feature": "FEAT_SHA3",
+          "cases": 2560,
+          "identical": 2560,
+          "different": 0,
+          "original_raises_sigill": 2560,
+          "passed": true,
+          "forms": {
+            "bcax:island:stack_scratch": 57,
+            "bcax:island:two_step": 583,
+            "eor3:inline:identity": 2,
+            "eor3:island:two_step": 638,
+            "rax1:island:destination_as_temporary": 541,
+            "rax1:island:stack_scratch": 99,
+            "xar:inline:no_rotation": 93,
+            "xar:island:reversible_source": 464,
+            "xar:island:stack_scratch": 83
+          }
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "focused_tests": {
+      "command": "PATH=<llvm-19-bin>:$PATH PYTHONPATH=tests python3 -B -m unittest -v test_route_a_sosetta test_route_a_batch test_route_a_sosetta_replay",
+      "tests": 57,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "llvm": "Debian LLVM 19.1.7"
+    },
+    "source_integrity": {
+      "passed": true,
+      "pinned_files": 615
+    },
+    "catalog": {
+      "passed": true,
+      "structured_areas": 13
+    }
+  },
+  "limits": [
+    "The cases exercise generated inline/island sequences; they do not execute a translated Apple program.",
+    "CPU affinity and device identity were observed through ADB; the result is an execution record, not remote attestation.",
+    "The native Android result does not qualify XNU signal/exception paths or concurrent memory-order equivalence.",
+    "Full shared-cache conversion, retained-instruction runtime handling and Apple userspace boot remain separate work."
+  ],
+  "raw_artifact_policy": "Binary streams and original device logs remain outside the source repository; this file publishes identities and result summaries only."
+}
