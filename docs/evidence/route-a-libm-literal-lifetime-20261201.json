@@ -1,0 +1,554 @@
+{
+  "schema": "route-a-libm-literal-lifetime-evidence-v1",
+  "recorded_utc": "2026-12-01T08:16:06.978759+00:00",
+  "outcome": "original-libsystem_m-candidates-remain-unproven",
+  "publication_base_commit": "f14abb82aa0cd0e73ff795b6e095dbbdde155b39",
+  "scope": "read-only-local-diagnostics-and-rejection-regressions",
+  "diagnostic_observations_complete": true,
+  "data_exclusion_admitted": false,
+  "applied_edit_count": 0,
+  "whole_owner_verified": false,
+  "whole_cache_verified": false,
+  "whole_cache_entry_guards_verified": false,
+  "conversion_domain_admitted": false,
+  "cache_rewrite_verified": false,
+  "guest_execution_verified": false,
+  "target_execution_verified": false,
+  "os_boot_verified": false,
+  "original_diagnostics": [
+    {
+      "label": "System",
+      "raw_report": {
+        "name": "system.json",
+        "bytes": 20764,
+        "sha256": "b6ad60a7b451fd8f74cc16053b81c485365af4580bf38b7c4aba4611a0175986"
+      },
+      "exit_code": 1,
+      "status": "blocked-unproven-candidates",
+      "owner": "/usr/lib/system/libsystem_m.dylib",
+      "symbol": "_coshf",
+      "atom": {
+        "start": "0x2c28fe3d8",
+        "end": "0x2c28fe590",
+        "bytes": 440,
+        "sha256": "293c0d9ee5a73b02bffde343f2850bc81f78bb648c9f8c127b3a8a7caaf11803",
+        "root_kind": "function-start"
+      },
+      "proven_instructions": 95,
+      "observations": [
+        {
+          "kind": "adr-ld1-four-1d-diagnostic-v1",
+          "root_kind": "function-start",
+          "atom_start": "0x2c28fe3d8",
+          "atom_end": "0x2c28fe590",
+          "producer": "0x2c28fe4ec",
+          "load": "0x2c28fe4f4",
+          "data_start": "0x2c28fe570",
+          "data_end": "0x2c28fe590",
+          "atom_sha256": "293c0d9ee5a73b02bffde343f2850bc81f78bb648c9f8c127b3a8a7caaf11803",
+          "strict_local_cfg_verified": true,
+          "data_exclusion_admitted": false,
+          "materialized_address_entry_present": true,
+          "protected_entry_addresses": [
+            "0x2c28fe570"
+          ],
+          "address_lifetime": {
+            "address_lifetime_closed": false,
+            "reason": "address-live-at-return",
+            "at": "0x2c28fe528",
+            "word": "0xd65f0fff",
+            "base_register": "x0",
+            "checked_words": 15,
+            "kill": null
+          }
+        }
+      ],
+      "unproven_candidates": [
+        {
+          "address": "0x2c28fe578",
+          "word": "0xf8e397b6",
+          "proven_code": false,
+          "kept_data": false
+        }
+      ],
+      "candidates": [
+        {
+          "address": "0x2c28fe480",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x2c28fe4dc",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x2c28fe528",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x2c28fe540",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x2c28fe550",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x2c28fe578",
+          "word": "0xf8e397b6",
+          "proven_code": false,
+          "kept_data": false
+        }
+      ],
+      "cache_member_count": 78,
+      "cache_image_count": 4654,
+      "opened_generations_sha256": "c0ff237402f063d8fb5be394def7fd5aff26bf263f7a85cc394b7e9f14816853",
+      "environment": {
+        "python": "3.13.5",
+        "capstone": "5.0.6",
+        "numpy": "2.2.4"
+      },
+      "source_sha256": {
+        "scripts/probe_route_a_literal_pool.py": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1",
+        "scripts/route_a_zeta/zeta_literal_pool.py": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc",
+        "scripts/route_a_zeta/zeta_userland_code.py": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+        "scripts/route_a_zeta/zeta_dyld_cache.py": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+        "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+        "scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+        "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb"
+      },
+      "inputs_unchanged": true,
+      "sources_unchanged": true,
+      "cleanup_completed": true,
+      "applied_edit_count": 0,
+      "data_exclusion_admitted": false,
+      "cache_wide_slide_targets_scanned": false,
+      "complete_owner_entries_scanned": false,
+      "own_declared_entries_scanned": true
+    },
+    {
+      "label": "DriverKit",
+      "raw_report": {
+        "name": "driverkit.json",
+        "bytes": 4176,
+        "sha256": "e205fb2bbac4b0f28c35b98a46efcd26808c6678b961d8a8e14277907d2f5866"
+      },
+      "exit_code": 1,
+      "status": "blocked-unproven-candidates",
+      "owner": "/System/DriverKit/usr/lib/system/libsystem_m.dylib",
+      "symbol": "_coshf",
+      "atom": {
+        "start": "0x1815cbe98",
+        "end": "0x1815cc050",
+        "bytes": 440,
+        "sha256": "2fbdc57ca8b92373131b4ae933e55794bf6e3e7ea2c4b278687ab97379b5de3c",
+        "root_kind": "function-start"
+      },
+      "proven_instructions": 95,
+      "observations": [
+        {
+          "kind": "adr-ld1-four-1d-diagnostic-v1",
+          "root_kind": "function-start",
+          "atom_start": "0x1815cbe98",
+          "atom_end": "0x1815cc050",
+          "producer": "0x1815cbfac",
+          "load": "0x1815cbfb4",
+          "data_start": "0x1815cc030",
+          "data_end": "0x1815cc050",
+          "atom_sha256": "2fbdc57ca8b92373131b4ae933e55794bf6e3e7ea2c4b278687ab97379b5de3c",
+          "strict_local_cfg_verified": true,
+          "data_exclusion_admitted": false,
+          "materialized_address_entry_present": true,
+          "protected_entry_addresses": [
+            "0x1815cc030"
+          ],
+          "address_lifetime": {
+            "address_lifetime_closed": false,
+            "reason": "address-live-at-return",
+            "at": "0x1815cbfe8",
+            "word": "0xd65f0fff",
+            "base_register": "x0",
+            "checked_words": 15,
+            "kill": null
+          }
+        }
+      ],
+      "unproven_candidates": [
+        {
+          "address": "0x1815cc038",
+          "word": "0xf8e397b6",
+          "proven_code": false,
+          "kept_data": false
+        }
+      ],
+      "candidates": [
+        {
+          "address": "0x1815cbf40",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x1815cbf9c",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x1815cbfe8",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x1815cc000",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x1815cc010",
+          "word": "0xd65f0fff",
+          "proven_code": true,
+          "kept_data": false
+        },
+        {
+          "address": "0x1815cc038",
+          "word": "0xf8e397b6",
+          "proven_code": false,
+          "kept_data": false
+        }
+      ],
+      "cache_member_count": 1,
+      "cache_image_count": 68,
+      "opened_generations_sha256": "6181261db07bc1dbd370155a32891d9b104de632449eacd2b96f3e9bbb2fb73d",
+      "environment": {
+        "python": "3.13.5",
+        "capstone": "5.0.6",
+        "numpy": "2.2.4"
+      },
+      "source_sha256": {
+        "scripts/probe_route_a_literal_pool.py": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1",
+        "scripts/route_a_zeta/zeta_literal_pool.py": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc",
+        "scripts/route_a_zeta/zeta_userland_code.py": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+        "scripts/route_a_zeta/zeta_dyld_cache.py": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+        "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+        "scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+        "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb"
+      },
+      "inputs_unchanged": true,
+      "sources_unchanged": true,
+      "cleanup_completed": true,
+      "applied_edit_count": 0,
+      "data_exclusion_admitted": false,
+      "cache_wide_slide_targets_scanned": false,
+      "complete_owner_entries_scanned": false,
+      "own_declared_entries_scanned": true
+    }
+  ],
+  "symbol_metadata_receipt": {
+    "name": "report.json",
+    "bytes": 8079,
+    "sha256": "57eabd386709e4fa07c8c0917b30e52faa830049d0a5b867247b08688fcd88c6"
+  },
+  "new_regressions": {
+    "tests_passed": 13,
+    "test_names": [
+      "test_actual_macho_bare_start_still_leaves_literal_candidate_unproven",
+      "test_forged_single_and_paired_data_claims_are_rejected_by_actual_consumer",
+      "test_other_materializers_never_disappear_from_the_existing_entry_context",
+      "test_data_read_with_live_return_keeps_materialized_entry_and_unproven_word",
+      "test_diagnostics_do_not_mutate_raw_bytes_or_proof_state",
+      "test_exact_x_and_w_zero_kills_close_local_lifetime_without_data_admission",
+      "test_metadata_root_class_is_observed_without_inventing_missing_roots",
+      "test_mov_x_or_w_alias_before_and_after_load_is_an_address_copy",
+      "test_movk_and_conditional_write_are_never_full_value_kills",
+      "test_store_on_one_branch_and_kill_on_only_one_branch_remain_open",
+      "test_str_x_or_w_before_and_after_load_is_not_preservation_of_use",
+      "test_unknown_instruction_and_unproven_base_definition_fail_closed",
+      "test_wrong_load_width_postindex_sp_and_changed_extent_do_not_match"
+    ]
+  },
+  "local_validation": {
+    "initial_suite": {
+      "schema": "route-a-literal-diagnostic-tests-v1",
+      "tests_run": 49,
+      "failures": 0,
+      "errors": 2,
+      "skipped": 0,
+      "success": false,
+      "seconds": 271.73455452919006,
+      "source_sha256": {
+        "scripts/probe_route_a_literal_pool.py": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1",
+        "scripts/route_a_zeta/zeta_literal_pool.py": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc",
+        "scripts/route_a_zeta/zeta_userland_code.py": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+        "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "a1e02b8a9d58e468a688ae090579a4860ab8f776a423190ea29e64ef11aef699",
+        "scripts/route_a_zeta/rewrite-zeta-userland.py": "8d560dab33ce750cf0d5a39e48302663a92ecfa0f99a2a89f37c5f538a79aabc",
+        "scripts/arm64_lowering/proof.py": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
+        "tests/test_route_a_literal_pool.py": "90bae0cfa00ccae87306ad1b91af7bf50bc12c516129eaf32e3f276921852342",
+        "tests/test_route_a_proof.py": "b186748b8d3dba643c910ecbc904b8ab7133af8ec6585b89df6cdc44b9e61b20"
+      },
+      "sources_unchanged": true,
+      "log_sha256": "6af4dd8adfb4b53ef8129fd9e5c01a38f1b773e8661484a18b53cf674d6a8964"
+    },
+    "initial_suite_receipt": {
+      "name": "tests004.json",
+      "bytes": 1222,
+      "sha256": "8bb9809310d73328e38b93b72975c84b57732bc669ec66b90ebf31cdad1603b8"
+    },
+    "unchanged_timeout_retry": {
+      "test": "test_route_a_proof.CacheProofTests.test_prover_only_and_unproven_runs_exit_nonzero",
+      "tests_run": 1,
+      "failures": 0,
+      "errors": 2,
+      "skipped": 0,
+      "success": false,
+      "seconds": 191.61786553205457,
+      "timeout_unchanged": true,
+      "log_sha256": "89ab737fa9e084f346be3f5d3321a65746978826636bcfc60930614cd59bbfd3"
+    },
+    "retry_receipt": {
+      "name": "tests005.json",
+      "bytes": 331,
+      "sha256": "8e106a7de3c9cbdf04e23db8b3c25ed530d3bbeeadb054d8f390c67605a298b9"
+    },
+    "interpretation": "New diagnostic tests pass; one unchanged existing test has two 45-second subprocess timeout errors in each local attempt. No test was skipped or timeout relaxed.",
+    "complete_local_suite_passed": false,
+    "public_ci_executed_in_this_snapshot": false
+  },
+  "independent_review": {
+    "reviewed_patch_sha256": "eabde9b635ebcb3dcd4ff5978402c59328a5ad2d0c315f82aa5c718c5f3c650e",
+    "scope": "diagnostic-only-no-production-admission-changes",
+    "result": "No blocker in diagnostic-only interface and restored production gates",
+    "production_baseline_unchanged": {
+      "scripts/route_a_zeta/zeta_userland_code.py": "1bfd6c086365d32eff7f37daa55fb67d38cacc02",
+      "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "4957a5fe31b44b65e14b8e6c8f8d9727869073cc",
+      "scripts/route_a_zeta/rewrite-zeta-userland.py": "5aecae405e03db74c0fea4e9cc3aa1e647134f63",
+      "scripts/arm64_lowering/proof.py": "183801b05287d53ce6e0ba04ba82b5ada24a3e20",
+      "tests/test_route_a_proof.py": "80a4a92919eebfcd9121bd9ff66b401e8c216ce5"
+    }
+  },
+  "rejected_research_candidate": {
+    "merged": false,
+    "admission_evidence_accepted": false,
+    "first_original_attempt": {
+      "name": "original-atoms001.json",
+      "bytes": 2019,
+      "sha256": "13074c1cafb5858c4a172f22f9bd45e5bb9fec13403a630e9cfb46fc18c02d2f"
+    },
+    "first_attempt_reason": "unwind / next LC_FUNCTION_STARTS boundary differs",
+    "later_candidate_only_observations": {
+      "name": "original-atoms002.json",
+      "bytes": 4010,
+      "sha256": "60cb3e3eeb38cd47e0a97404d6297cdf18e53d102c97f6f6f8b25f526a8c1093"
+    },
+    "later_observations_disposition": "Rejected after independent review; never use as data-admission evidence",
+    "counterexamples_receipt": {
+      "name": "review-negatives001.json",
+      "bytes": 4103,
+      "sha256": "b78c107f07099b87ca41a039ffb59d68b720ecf0ae696a35f275b2fc85ade768"
+    },
+    "counterexamples": {
+      "schema": "route-a-literal-candidate-review-v1",
+      "scope": "synthetic-real-aarch64-encodings",
+      "source_sha256": {
+        "scripts/route_a_zeta/zeta_literal_pool.py": "a11850bc5789c92b4a88c3ddce273f7238a82ccc260d4c46e953aa41120d2c9a",
+        "scripts/route_a_zeta/zeta_userland_code.py": "c282a972ad6b36d434b5d48b17a838683d25c34afb22444333e5ddc8194161d8",
+        "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "3aaf1f49c744bf524d68da79553f2450a887497a1aa7788d863f045f6ddee637",
+        "scripts/route_a_zeta/rewrite-zeta-userland.py": "b80360f26716bf90865c300b94851ef1986534235585a9fccbbe85860e2d076c",
+        "scripts/arm64_lowering/proof.py": "d442a565bf03692e6139048efcb54b5e4fb17704fad9fa130e9c4d366f8d1822",
+        "tests/test_route_a_literal_pool.py": "16b43b7cd0186028d48b45fd19d8b22fa6ba25a4615bb1547b15972a3214d801",
+        "tests/test_route_a_proof.py": "9123884923e7f3a6f84700228ae29daff0497d49c1212eced14dc075798c72cb"
+      },
+      "disposition": "rejected-research-candidate-do-not-admit",
+      "cases": [
+        {
+          "case": "live-return",
+          "modified_words": [],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "store-before-load",
+          "modified_words": [
+            {
+              "offset": 4,
+              "word": "0xf9000040"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "copy-before-load",
+          "modified_words": [
+            {
+              "offset": 4,
+              "word": "0xaa0003e2"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "store-after-load",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0xf9000040"
+            },
+            {
+              "offset": 16,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "copy-after-load",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0xaa0003e2"
+            },
+            {
+              "offset": 16,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "store-on-one-branch",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0xb4000041"
+            },
+            {
+              "offset": 16,
+              "word": "0xf9000040"
+            },
+            {
+              "offset": 20,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "kill-on-only-one-branch",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0xb4000061"
+            },
+            {
+              "offset": 16,
+              "word": "0xd2800000"
+            },
+            {
+              "offset": 20,
+              "word": "0xd65f03c0"
+            },
+            {
+              "offset": 24,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "movk-preserves-address",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0xf2a00000"
+            },
+            {
+              "offset": 16,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        },
+        {
+          "case": "conditional-copy-preserves-address",
+          "modified_words": [
+            {
+              "offset": 12,
+              "word": "0x9a9f0000"
+            },
+            {
+              "offset": 16,
+              "word": "0xd65f03c0"
+            }
+          ],
+          "old_candidate_admitted": true,
+          "old_retained_false_candidate": true
+        }
+      ],
+      "multiple_materializers": {
+        "case": "two-materializers-same-suffix",
+        "candidate_count": 2,
+        "producer_admitted": false,
+        "forged_consumer_admitted": true,
+        "error": null
+      },
+      "data_exclusion_admitted": false,
+      "cache_rewrite_verified": false,
+      "guest_execution_verified": false,
+      "os_boot_verified": false
+    },
+    "private_source_snapshot_preserved": true,
+    "original_reports_preserved": true
+  },
+  "retained_main_changes": [
+    {
+      "path": "docs/ROUTE_A_NONTPRO_STARTUP.md",
+      "git_blob": "b2d779170bcaa7961ab1ca0a3599d1257aafe76d"
+    },
+    {
+      "path": "docs/evidence/route-a-nontpro-execution-20261201.json",
+      "git_blob": "1d18eb3dbb8fde25d45b289d5b8a791ecc61fdcc"
+    },
+    {
+      "path": "scripts/probe_route_a_nontpro_fragments.py",
+      "git_blob": "d774a6ae1c812665926917347be5a2b7d9dd7481"
+    },
+    {
+      "path": "scripts/route-a-nontpro/entry.S",
+      "git_blob": "841abe96741d5140e9a4a8341d1b6e86973b1c12"
+    },
+    {
+      "path": "scripts/route-a-nontpro/link.ld",
+      "git_blob": "d227555b5670d52c5c690dbbe9a088098d925221"
+    },
+    {
+      "path": "scripts/route_a_nontpro_fixture.py",
+      "git_blob": "fff0cacf6ab24c60ea62b1171a65a795e4e2f3eb"
+    },
+    {
+      "path": "tests/test_route_a_nontpro.py",
+      "git_blob": "ad5eb841126ec3f0a83cf0b5b1644f5261606a80"
+    },
+    {
+      "path": "tests/test_route_a_nontpro_probe.py",
+      "git_blob": "f2043c9d68f06fce7440fb0cc8a30a6fa9292fd3"
+    }
+  ]
+}

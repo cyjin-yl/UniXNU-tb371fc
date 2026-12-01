@@ -3704,6 +3704,41 @@
       "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
       "component": "route-a-tree-checkpoint-identity-20261201",
       "source": "Project-owned file_identity/package_identity extracted without AST changes from scripts/route_a_batch.py at main ee75f293 (PR54); Python executable identity reuses that entry point's existing content hash contract. Extraction and same-version rejection evidence: docs/evidence/route-a-tree-checkpoint-identity-20261201.json."
+    },
+    {
+      "path": "scripts/probe_route_a_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 7899,
+      "sha256": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1"
+    },
+    {
+      "path": "scripts/route_a_zeta/zeta_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 7898,
+      "sha256": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc"
+    },
+    {
+      "path": "tests/test_route_a_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 11231,
+      "sha256": "90bae0cfa00ccae87306ad1b91af7bf50bc12c516129eaf32e3f276921852342"
+    },
+    {
+      "path": "docs/route-a-libm-literal-lifetime.md",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 6923,
+      "sha256": "6014ceeceb8827c685549fddaee817344fd73e1fd29816121599bb0cab4aa896"
+    },
+    {
+      "path": "docs/evidence/route-a-libm-literal-lifetime-20261201.json",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 20269,
+      "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
     }
   ]
 }
