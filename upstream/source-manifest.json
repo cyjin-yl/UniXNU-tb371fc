@@ -3844,6 +3844,62 @@
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
       "bytes": 11577,
       "sha256": "ed72dd5bac70cdd044a124abef8424070a84d271becadaf6b8ed1200ad6c7274"
+    },
+    {
+      "path": "scripts/route_a_commpage/contract.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 6158,
+      "sha256": "3a8fe7cf81c1215be7c5ff35023ddd9a993551661ef057437815ce1472ef5d7b"
+    },
+    {
+      "path": "scripts/route_a_commpage/capture.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 5481,
+      "sha256": "d97c23e43bdffe3b5c7dc1dc8718b56e2616b3aba888ccbefcff1149ae65f577"
+    },
+    {
+      "path": "scripts/route_a_commpage/verify.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 8194,
+      "sha256": "4e8f57675f38d19094aafe8cf7889247f9f0420e0f8a13e0e55fc4ae0c6dc62c"
+    },
+    {
+      "path": "scripts/route_a_commpage/observe.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 5869,
+      "sha256": "e74d65f3cfd6ec410d8c89b3f7f8b114327537106fb6be9fe0360d3a7e5cde8e"
+    },
+    {
+      "path": "scripts/route_a_commpage/seal.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 8661,
+      "sha256": "82e8cb451d05d06b17f4d7c9de04d33547e6b3273ac8eb9b125d817387fceaa2"
+    },
+    {
+      "path": "tests/test_route_a_commpage.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 17674,
+      "sha256": "94c39fb6f04299882d25f3aabb1705cee04367406fa79a202c063c335f72c437"
+    },
+    {
+      "path": "docs/route-a-owned-commpage-observation.md",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 10419,
+      "sha256": "2ebd6c85f60ac7ff993e467d1e0065cb0bd67c941e17783ffb58b9fab8a91a56"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-commpage-observation-20261201.json",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 31669,
+      "sha256": "b6afe60e8302ab84625edf38421f9285b571c4915a9624e4dc72ef6aeb01e93b"
     }
   ]
 }
