@@ -1,0 +1,29 @@
+{
+  "complete": false,
+  "passed": false,
+  "commands": [
+    {
+      "label": "head",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "unixnu-route-a-dev",
+        "git",
+        "-C",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "rev-parse",
+        "HEAD"
+      ],
+      "returncode": 0,
+      "reaped": true
+    }
+  ],
+  "error": "Traceback (most recent call last):\n  File \"/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-tests01/run.py\", line 30, in <module>\n    if head!=\"3c91cfa270c4690ba5bd667bb65dd6b74338e988\":raise ValueError(\"base head changed\")\n                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: base head changed\n",
+  "elapsed_seconds": 1.8337287199683487
+}

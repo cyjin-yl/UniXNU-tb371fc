@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import route_a_batch as batch
+from arm64_lowering import dependency_identity
 from arm64_lowering.macho import parse_macho
 from arm64_lowering.pipeline import verify_code_pages
 from test_route_a_dyld_roots import synthetic_dyld
@@ -192,8 +193,8 @@ class BatchTests(unittest.TestCase):
         (root / "README.txt").write_text("Non-executable packaging text")
         module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
         distribution = SimpleNamespace(files=None, version="1.2.3")
-        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
-             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+        with mock.patch.object(dependency_identity.importlib, "import_module", return_value=module), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", return_value=distribution):
             before = batch.package_identity("numpy")
             self.assertEqual(before["inventory_source"], "imported-roots")
             self.assertEqual(before["file_count"], 3)
@@ -205,7 +206,7 @@ class BatchTests(unittest.TestCase):
                     path.write_bytes(changed)
                     self.assertNotEqual(before["files_sha256"], batch.package_identity("numpy")["files_sha256"])
                     path.write_bytes(original)
-            with mock.patch.object(batch, "MAX_PACKAGE_ENTRIES", 1):
+            with mock.patch.object(dependency_identity, "MAX_PACKAGE_ENTRIES", 1):
                 with self.assertRaisesRegex(ValueError, "entry budget"):
                     batch.package_identity("numpy")
 
@@ -221,8 +222,8 @@ class BatchTests(unittest.TestCase):
         module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
         distribution = SimpleNamespace(files=[Path("numpy/__init__.py"), Path("numpy.libs/libmath.so.1")],
                                        version="1.2.3", locate_file=lambda path: self.base / path)
-        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
-             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+        with mock.patch.object(dependency_identity.importlib, "import_module", return_value=module), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", return_value=distribution):
             before = batch.package_identity("numpy")
             self.assertEqual(before["file_count"], 2)
             native.write_bytes(b"changed outside library")
@@ -241,8 +242,8 @@ class BatchTests(unittest.TestCase):
         link.symlink_to("../multiarch", target_is_directory=True)
         module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
         distribution = SimpleNamespace(files=None, version="1.2.3")
-        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
-             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+        with mock.patch.object(dependency_identity.importlib, "import_module", return_value=module), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", return_value=distribution):
             before = batch.package_identity("numpy")
             self.assertEqual(before["file_count"], 3)
             self.assertEqual(before["symlinks"][str(link)], dict(target="../multiarch", resolved=str(external)))
@@ -270,12 +271,12 @@ class BatchTests(unittest.TestCase):
             (root / label).symlink_to("../multiarch", target_is_directory=True)
         module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
         distribution = SimpleNamespace(files=None, version="1.2.3")
-        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
-             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+        with mock.patch.object(dependency_identity.importlib, "import_module", return_value=module), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", return_value=distribution):
             identity = batch.package_identity("numpy")
             self.assertEqual(identity["file_count"], 2)
             self.assertEqual(len(identity["symlinks"]), 2)
-            with mock.patch.object(batch, "MAX_PACKAGE_ENTRIES", 4):
+            with mock.patch.object(dependency_identity, "MAX_PACKAGE_ENTRIES", 4):
                 self.assertEqual(batch.package_identity("numpy")["file_count"], 2)
             (external / "back").symlink_to(root, target_is_directory=True)
             with self.assertRaisesRegex(ValueError, "cyclic package directory"):
@@ -290,8 +291,8 @@ class BatchTests(unittest.TestCase):
         (root / "cycle-b").symlink_to("cycle-a")
         module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
         distribution = SimpleNamespace(files=None, version="1.2.3")
-        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
-             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+        with mock.patch.object(dependency_identity.importlib, "import_module", return_value=module), \
+             mock.patch.object(dependency_identity.importlib.metadata, "distribution", return_value=distribution):
             with self.assertRaisesRegex(ValueError, "cyclic package symlink"):
                 batch.package_identity("numpy")
 

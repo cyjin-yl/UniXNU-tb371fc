@@ -1,0 +1,17 @@
+[
+  {
+    "path": "scripts/arm64_lowering/tree_checkpoint.py",
+    "bytes": 9474,
+    "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15"
+  },
+  {
+    "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+    "bytes": 13049,
+    "sha256": "23be30b3c28957eab443db679464554e9bf3f2c4fd4827a5b303bb38435fbb8f"
+  },
+  {
+    "path": "tests/test_route_a_tree_checkpoint.py",
+    "bytes": 11406,
+    "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d"
+  }
+]

@@ -1,0 +1,148 @@
+{
+  "complete": false,
+  "passed": false,
+  "commands": [
+    {
+      "label": "head",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "unixnu-route-a-dev",
+        "git",
+        "-C",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "rev-parse",
+        "HEAD"
+      ],
+      "returncode": 0,
+      "reaped": true
+    },
+    {
+      "label": "status",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "unixnu-route-a-dev",
+        "git",
+        "-C",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "status",
+        "--porcelain"
+      ],
+      "returncode": 0,
+      "reaped": true
+    },
+    {
+      "label": "branch",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "unixnu-route-a-dev",
+        "git",
+        "-C",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "switch",
+        "-c",
+        "codex/route-a-tree-restart-91bf"
+      ],
+      "returncode": 0,
+      "reaped": true
+    },
+    {
+      "label": "copy",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "cp",
+        "-",
+        "unixnu-route-a-dev:/tmp/route-a-tree-resume-91bf-20261201"
+      ],
+      "returncode": 0,
+      "reaped": true
+    },
+    {
+      "label": "tests",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "-w",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-e",
+        "PYTHONPATH=tests:scripts",
+        "unixnu-route-a-dev",
+        "timeout",
+        "--kill-after=5",
+        "300",
+        "/work/route-a-venv/bin/python",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "test_route_a_tree_checkpoint",
+        "test_route_a_userland_tree",
+        "test_route_a_pipeline",
+        "test_route_a_trust_inputs"
+      ],
+      "returncode": 0,
+      "reaped": true
+    },
+    {
+      "label": "repository",
+      "argv": [
+        "sudo",
+        "-n",
+        "/usr/sbin/pct",
+        "exec",
+        "102",
+        "--",
+        "docker",
+        "exec",
+        "-w",
+        "/tmp/route-a-tree-resume-91bf-20261201",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "unixnu-route-a-dev",
+        "timeout",
+        "60",
+        "/work/route-a-venv/bin/python",
+        "-B",
+        "scripts/check_repository.py"
+      ],
+      "returncode": 124,
+      "reaped": true
+    }
+  ],
+  "error": "Traceback (most recent call last):\n  File \"/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-tests02/run.py\", line 43, in <module>\n    call(\"repository\",prefix+[\"exec\",\"-w\",repo,\"-e\",\"PYTHONDONTWRITEBYTECODE=1\",cid,\"timeout\",\"60\",\n    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                              \"/work/route-a-venv/bin/python\",\"-B\",\"scripts/check_repository.py\"],limit=80)\n                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-tests02/run.py\", line 26, in call\n    if p.returncode or row.get(\"host_client_timeout\"): raise RuntimeError(label+\" failed\")\n                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: repository failed\n",
+  "elapsed_seconds": 382.0335847979877
+}

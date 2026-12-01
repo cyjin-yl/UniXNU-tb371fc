@@ -1,0 +1,183 @@
+{
+  "schema": "route-a-tree-checkpoint-dependency-identity-followup-v1",
+  "recorded_date": "2026-12-01",
+  "reviewed_pr55_head": "ebce2a2978d6374449371a020f9012a2a42dc8c9",
+  "integrated_main_commit": "ee75f293095744e82dfac93dc1b8effcc8a4c674",
+  "problem": "Whole-root checkpoints bound Capstone/NumPy and Python version labels without the actual dependency/interpreter bytes; same-version package changes could reuse old CFG work.",
+  "change": "The standalone file/package identity helpers are shared unchanged. Both batch entry points now bind actual Python executable content and Capstone/NumPy package files, including system-package links and wheel external libraries.",
+  "sources": {
+    "scripts/route_a_batch.py": {
+      "previous": {
+        "bytes": 21618,
+        "sha256": "11c951d3ecd1658a9cf19ef88af736b6f107a98e31402e6710a78c713fa0b211"
+      },
+      "current": {
+        "bytes": 17386,
+        "sha256": "fe30db5a017fb3cf91d5c05a227ee619ac3072b3290c095c11cfa326e24f035b"
+      }
+    },
+    "tests/test_route_a_batch.py": {
+      "previous": {
+        "bytes": 18243,
+        "sha256": "f5671726a945e610f3ca3a88066ef32472e8b0bc96bde172925c516b89f05a69"
+      },
+      "current": {
+        "bytes": 18458,
+        "sha256": "cbdccc1ac58c3efc9bbb61d5e4d87315ab3fb0ce55bb07310306ed601b5a1a33"
+      }
+    },
+    "scripts/arm64_lowering/tree_checkpoint.py": {
+      "previous": {
+        "bytes": 9474,
+        "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15"
+      },
+      "current": {
+        "bytes": 9629,
+        "sha256": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45"
+      }
+    },
+    "tests/test_route_a_tree_checkpoint.py": {
+      "previous": {
+        "bytes": 11406,
+        "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d"
+      },
+      "current": {
+        "bytes": 15402,
+        "sha256": "ca90f005bebc91f89a1fb62995391b40c48d1fd3ef313f243a6c82a67b38343b"
+      }
+    },
+    "docs/ROUTE_A_AUTOMATION.md": {
+      "previous": {
+        "bytes": 6397,
+        "sha256": "2c98261cc51a089d3486e88eff0e498547ccfe10f1f05deb3521608acbf136b4"
+      },
+      "current": {
+        "bytes": 7107,
+        "sha256": "357612f9324eb76bbbe3d07eb8e25dd49e7cdb5df83daf8ad7720a0670017296"
+      }
+    },
+    "scripts/arm64_lowering/dependency_identity.py": {
+      "previous": null,
+      "current": {
+        "bytes": 5162,
+        "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03"
+      }
+    }
+  },
+  "source_manifest_adaptation": {
+    "changed": [
+      {
+        "previous": {
+          "path": "scripts/arm64_lowering/tree_checkpoint.py",
+          "bytes": 9474,
+          "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15",
+          "component": "route-a-tree-checkpoint-20261201",
+          "source": "Original project implementation for trusted local restart checkpoints; qualified by the production-rewriter recovery tests and review in docs/evidence/route-a-tree-checkpoint-20261201/."
+        },
+        "current": {
+          "path": "scripts/arm64_lowering/tree_checkpoint.py",
+          "bytes": 9629,
+          "sha256": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45",
+          "component": "route-a-tree-checkpoint-identity-20261201",
+          "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
+        }
+      },
+      {
+        "previous": {
+          "path": "tests/test_route_a_tree_checkpoint.py",
+          "bytes": 11406,
+          "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d",
+          "component": "route-a-tree-checkpoint-20261201",
+          "source": "Original authored restart regression tests using the repository's signed synthetic Mach-O fixtures; no Apple binary input."
+        },
+        "current": {
+          "path": "tests/test_route_a_tree_checkpoint.py",
+          "bytes": 15402,
+          "sha256": "ca90f005bebc91f89a1fb62995391b40c48d1fd3ef313f243a6c82a67b38343b",
+          "component": "route-a-tree-checkpoint-identity-20261201",
+          "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
+        }
+      }
+    ],
+    "added": [
+      {
+        "path": "scripts/arm64_lowering/dependency_identity.py",
+        "bytes": 5162,
+        "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
+        "component": "route-a-tree-checkpoint-identity-20261201",
+        "source": "Project-owned file_identity/package_identity extracted without AST changes from scripts/route_a_batch.py at main ee75f293 (PR54); Python executable identity reuses that entry point's existing content hash contract. Extraction and same-version rejection evidence: docs/evidence/route-a-tree-checkpoint-identity-20261201.json."
+      }
+    ],
+    "original_upstream_manifest_modified": false
+  },
+  "validation": {
+    "command": "PYTHONPATH=tests:scripts python -B -m unittest -v test_route_a_batch test_route_a_tree_checkpoint test_route_a_userland_tree",
+    "tests_run": 47,
+    "tests_passed": 47,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "suites": {
+      "standalone_batch": 20,
+      "whole_root_checkpoints_existing": 12,
+      "whole_root_checkpoints_new_same_version_tests": 2,
+      "whole_root_pacga_and_discovery": 13
+    },
+    "seconds_reported_by_unittest": 14.947,
+    "wall_seconds": 15.348,
+    "exit_code": 0,
+    "stdout": {
+      "bytes": 3311,
+      "sha256": "c9744edd2e62f8ed92237f3035036fa4fe6df0b5164b0fb8da9007bdf74d3969"
+    },
+    "stderr": {
+      "bytes": 8886,
+      "sha256": "ea12221c48ec467769358fab0a4dac3dd66bb3a0db8366c939fdc290111e1eee"
+    },
+    "extracted_helpers_ast_identical_to_pr54": {
+      "file_identity": true,
+      "package_identity": true
+    },
+    "same_version_real_capstone_reproduction": {
+      "version_before": "5.0.6",
+      "version_after": "5.0.6",
+      "module_before_sha256": "de6aa463d9008ce52827d5b6074780bc141f5422ccc07e4163851d0fee7c1719",
+      "module_after_sha256": "af112139e641d438adfa9330166b618679a2ef3eca55f8c1fb6f78739c8ad50a",
+      "binding_changed": true,
+      "package_content_hash_changed": true
+    },
+    "repository_content_check": {
+      "exit_code": 0,
+      "pinned_source_license_entries": 595
+    },
+    "catalog_check": {
+      "exit_code": 0,
+      "structured_areas": 13
+    },
+    "whitespace_check": {
+      "worktree_exit_code": 0,
+      "index_exit_code": 0
+    }
+  },
+  "earlier_local_failure": {
+    "exit_code": 1,
+    "tests_run": 47,
+    "errors": 19,
+    "reason": "The initial extraction left the old local helper definition shadowing the shared import, raising NameError after its import was removed. The duplicate definition was removed and all 47 tests were rerun successfully.",
+    "wall_seconds": 10.176,
+    "stderr": {
+      "bytes": 38115,
+      "sha256": "9331f7b6e0b81d63351f8df9a3e99bfb527b1293756787f5eb67aa5e79e5e556"
+    }
+  },
+  "limits": {
+    "authored_macho_fixtures_only": true,
+    "original_apple_payloads_read": false,
+    "remote_devices_contacted": false,
+    "guest_executed": false,
+    "hardware_tested": false,
+    "os_boot_verified": false,
+    "full_repository_tests_run": false,
+    "historical_pr55_evidence_rewritten": false
+  },
+  "publication": "Working-tree source qualification. A subsequent commit/CI result must be reported separately."
+}

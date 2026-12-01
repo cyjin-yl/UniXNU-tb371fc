@@ -147,6 +147,10 @@ python3 scripts/route_a.py rewrite \
 
 审计会列出结构、候选指令和当前不支持的形式。改写输出标记为 `staged_userland_binary`；它还不是可部署的系统文件。加入 `--apple-trust-cache` 可从匹配的原始条目继承 hash type、flags 和 constraint category，生成新 cdhash 的条目信息；把该条目集成进匹配内核的 owner trust bundle 是下一步工作。
 
+### 整棵用户空间批处理与中断恢复
+
+现有整树工具可并行发现、改写和重新计算签名页，并按硬链接组保留路径信息。新增的逐镜像检查点可在中断后用 `--resume-from` 读取上次输出、写入新目录；恢复时重验输入、规则、工具、信任输入和签名页，最后重新核验跨镜像转换域。命令、复用条件与失败行为见[自动化与恢复说明](ROUTE_A_AUTOMATION.md)。这不把离线转换状态提升为 ISA 或系统启动验证。
+
 ### 复现平板原生测试
 
 在 AArch64 交叉工具链容器中构建缓存同步辅助库：

@@ -1,0 +1,101 @@
+{
+  "actual_root_test_receipts": "handled independently by root; not executed or attested here",
+  "blockers": [],
+  "boundaries": {
+    "actual_test_execution_qualified_by_this_review": false,
+    "cache_trust": "local trusted build state; not an untrusted proof format",
+    "global_atomic_input_snapshot_claimed": false,
+    "guest_boot_verified": false,
+    "hardware_tested": false,
+    "target_ISA_audited": false,
+    "whole_root_rewrite_executed_by_reviewer": false
+  },
+  "complete": true,
+  "findings": [
+    {
+      "reason": "The resume manifest binds rules/decoder manifest, both production Python source packages, Python version, trust input bytes and signing policy. Each entry additionally binds current hard-link paths, source bytes/SHA and uid/gid/mode; changed input is fresh work.",
+      "status": "PASS",
+      "topic": "cache-binding"
+    },
+    {
+      "reason": "Restoration parses original and cached output independently and verifies each code-page signature and cdhash; output hash/length/architecture, PACGA policy/runtime and current trust attributes are checked. The checksum is explicitly local build-state integrity, not hostile-party authentication.",
+      "status": "PASS",
+      "topic": "signatures-and-trust"
+    },
+    {
+      "reason": "Every batch discovers its current input owners and repeats aggregate exclusive-domain admission across fresh and restored images. Added caller plus restored callee is included. Any image/domain failure withholds the file list.",
+      "status": "PASS",
+      "topic": "cross-owner-domain"
+    },
+    {
+      "reason": "An output is published through fsynced private bytes and exclusive link before its similarly published checkpoint. Missing checkpoint causes fresh rewriting in a new output. Existing targets are not overwritten. A complete checkpoint references a separately revalidated output.",
+      "status": "PASS",
+      "topic": "crash-publication"
+    },
+    {
+      "reason": "The reviewed 12 test definitions use real authored signed Mach-O input and the real rewriter/signature logic. Scheduling is replaced only in selected cases; a first batch uses the actual pool. Coverage includes interruption, changed input/rules/trust/signing policy, corrupt output/checkpoint, symlink rejection, missing checkpoint, hard links and cross-owner composition.",
+      "status": "PASS",
+      "topic": "tests-static-scope"
+    }
+  ],
+  "manifest": {
+    "bytes": 508,
+    "sha256": "c244a039b8c038ddf5bb0fe83adb6133a807e2df68277dd56f6111749bca7baa"
+  },
+  "mode": "full source read and static reasoning on three pinned public files",
+  "passed": true,
+  "production_or_tests_executed_by_reviewer": false,
+  "reviewer": "review_qemu_stack",
+  "root_worktree_modified": false,
+  "schema": "route-a-tree-resume-independent-static-review-v1",
+  "sources": {
+    "scripts/arm64_lowering/tree_checkpoint.py": {
+      "bytes": 9474,
+      "path": "/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-preparation01/scripts/arm64_lowering/tree_checkpoint.py",
+      "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15",
+      "stat": {
+        "st_ctime_ns": 1796096024987456526,
+        "st_dev": 29,
+        "st_gid": 1000,
+        "st_ino": 3361004,
+        "st_mode": 33204,
+        "st_mtime_ns": 1796096024987456526,
+        "st_nlink": 1,
+        "st_size": 9474,
+        "st_uid": 1000
+      }
+    },
+    "scripts/route_a_zeta/rewrite-zeta-userland-tree.py": {
+      "bytes": 13049,
+      "path": "/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-preparation01/scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+      "sha256": "23be30b3c28957eab443db679464554e9bf3f2c4fd4827a5b303bb38435fbb8f",
+      "stat": {
+        "st_ctime_ns": 1796096024991456736,
+        "st_dev": 29,
+        "st_gid": 1000,
+        "st_ino": 3361006,
+        "st_mode": 33204,
+        "st_mtime_ns": 1796096024991456736,
+        "st_nlink": 1,
+        "st_size": 13049,
+        "st_uid": 1000
+      }
+    },
+    "tests/test_route_a_tree_checkpoint.py": {
+      "bytes": 11406,
+      "path": "/home/ezra/tmp/tb371fc-publish-91bf/route-a-tree-resume-preparation01/tests/test_route_a_tree_checkpoint.py",
+      "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d",
+      "stat": {
+        "st_ctime_ns": 1796096024995456946,
+        "st_dev": 29,
+        "st_gid": 1000,
+        "st_ino": 3361008,
+        "st_mode": 33204,
+        "st_mtime_ns": 1796096024995456946,
+        "st_nlink": 1,
+        "st_size": 11406,
+        "st_uid": 1000
+      }
+    }
+  }
+}

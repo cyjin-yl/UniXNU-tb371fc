@@ -1,0 +1,74 @@
+{
+  "schema": "route-a-tree-checkpoint-source-adaptation-v1",
+  "previous_commit": "5f9c491be30b12932f193ee7e10ccfebf5b4ceaf",
+  "previous_manifest_git_blob": "88b540a2e74761c060a0ca2dd969a7060d7f29fa",
+  "original_upstream_manifest": "upstream/route-a-sources.json",
+  "original_upstream_manifest_modified": false,
+  "upstream_zeta_revision": "eb489285a1d9153872f00c93ebb519a269b249b5",
+  "changed": [
+    {
+      "previous": {
+        "path": "scripts/route_a_zeta/README.md",
+        "sha256": "8583379e6d2016adec7adff26e9ffc493a388013c26faa2f591451ffe1c31bb6",
+        "bytes": 8614,
+        "component": "route-a-userspace-integration-20261129",
+        "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      },
+      "current": {
+        "path": "scripts/route_a_zeta/README.md",
+        "sha256": "496f6f116793c8bb36b079004cef1368d04104af9d160fe8b0172060d4773006",
+        "bytes": 9101,
+        "component": "route-a-tree-checkpoint-20261201",
+        "source": "Intentional local adaptation of the qualified 5f9c491 snapshot; upstream zeta eb489285 provenance and license retained in upstream/route-a-sources.json. Exact previous/current identities, 40 real-rewriter tests and independent review: docs/evidence/route-a-tree-checkpoint-20261201/."
+      }
+    },
+    {
+      "previous": {
+        "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+        "sha256": "99673cd0f1719db695fed336587838088e50b6526de1bcf3d2a893d5e1c84451",
+        "bytes": 9618,
+        "component": "route-a-userspace-integration-20261129",
+        "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+      },
+      "current": {
+        "path": "scripts/route_a_zeta/rewrite-zeta-userland-tree.py",
+        "sha256": "23be30b3c28957eab443db679464554e9bf3f2c4fd4827a5b303bb38435fbb8f",
+        "bytes": 13049,
+        "component": "route-a-tree-checkpoint-20261201",
+        "source": "Intentional local adaptation of the qualified 5f9c491 snapshot; upstream zeta eb489285 provenance and license retained in upstream/route-a-sources.json. Exact previous/current identities, 40 real-rewriter tests and independent review: docs/evidence/route-a-tree-checkpoint-20261201/."
+      }
+    }
+  ],
+  "added": [
+    {
+      "path": "scripts/arm64_lowering/tree_checkpoint.py",
+      "bytes": 9474,
+      "sha256": "c03b06a54fef94000bd31c5d57cc077825d9090b7c6bf37263ab7d3caf5ddd15",
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Original project implementation for trusted local restart checkpoints; qualified by the production-rewriter recovery tests and review in docs/evidence/route-a-tree-checkpoint-20261201/."
+    },
+    {
+      "path": "tests/test_route_a_tree_checkpoint.py",
+      "bytes": 11406,
+      "sha256": "e7b5b02fc447ef39dd2604166f0aea69d9ba365dde689780722bd61e4d28cf5d",
+      "component": "route-a-tree-checkpoint-20261201",
+      "source": "Original authored restart regression tests using the repository's signed synthetic Mach-O fixtures; no Apple binary input."
+    }
+  ],
+  "unchanged_existing_entries": 590,
+  "validation": {
+    "targeted_tests": 40,
+    "new_checkpoint_tests": 12,
+    "existing_regressions": 28,
+    "skipped": 0,
+    "seconds": 217.751,
+    "log_sha256": "b1229702a953114aef2be796893e9836f7f597dcb71067075a50f3ea4f047a05",
+    "independent_static_review_sha256": "2a07efd16078c647ae2e7da7622b144326313f6818d3269626d36a210c885497"
+  },
+  "scope": {
+    "apple_payloads_read": false,
+    "guest_executed": false,
+    "hardware_tested": false,
+    "os_boot_verified": false
+  }
+}

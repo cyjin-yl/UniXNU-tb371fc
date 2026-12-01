@@ -74,6 +74,15 @@ edits_by_file = validate_summary(cache, sealed, work_dir)
 (N×2: VA, word), and `kept_data` (N×3: VA, file offset, word); the upstream `reached`
 array is retained for diagnostics.
 
+## Interrupted whole-root batches
+
+The tree rewriter stores complete per-image checkpoints and accepts
+`--resume-from /path/to/previous-output` with a new output directory. It binds
+sources, decoders, signing policy, trust inputs and the selected runtime, rechecks
+both code signatures before reuse, and repeats whole-domain admission. See
+[batch automation and restart](../../docs/ROUTE_A_AUTOMATION.md) for commands,
+failure behavior and the limits of trusted local checkpoint reuse.
+
 ## POE2 decoding and the ISA boundary
 
 The CFG decoder explicitly recognizes the four `TCHANGEF` / `TCHANGEB` register
