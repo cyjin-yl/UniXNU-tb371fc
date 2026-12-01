@@ -1,0 +1,65 @@
+{
+  "schema": "multiply-candidate-v2-stage-v1",
+  "passed": true,
+  "created_epoch": 1796014189.98464,
+  "bundle_sha256": "6ab097f2d0c1016c12e25f105a63e47ea4517eabcc7c6e022f41a6769cdad9db",
+  "bundle_bytes": 52221,
+  "files": 15,
+  "inputs": {
+    "docs/ROUTE_A_NONTPRO_MM_STATE.md": {
+      "sha256": "34d7d54aab50cd7dcf9bc0970584c0b7c8c1c49f05b68667fd2efac10a1a258a",
+      "bytes": 12554
+    },
+    "scripts/audit_route_a_nontpro_stack.py": {
+      "sha256": "4b77375238f82ca652868a8103e73ec48fa11255791f2a1af9c674188365199d",
+      "bytes": 18551
+    },
+    "scripts/audit_route_a_nontpro_state.py": {
+      "sha256": "82ca8563043f1d4bbb4bf739d356c703c44f2de14cb8e51b68da6ab803ee79e1",
+      "bytes": 44372
+    },
+    "tests/fixtures/route_a_nontpro_addressing.json": {
+      "sha256": "31b732946d4ac3f0274abe594addc7fcec8fc31ff05340c9d001ae578782da04",
+      "bytes": 10125
+    },
+    "tests/fixtures/route_a_nontpro_bitops.json": {
+      "sha256": "b65759ea9dfade3327358adc2d5a8b36a6e2b8d672462af23df43aad5129dd0e",
+      "bytes": 18201
+    },
+    "tests/fixtures/route_a_nontpro_multiply.json": {
+      "sha256": "2b1d545fa761c28e2f9aeb39d363406c462afdf0be66e64789ffaaa1e1943e94",
+      "bytes": 4279
+    },
+    "tests/test_route_a_nontpro_addressing.py": {
+      "sha256": "b6e8c5b3453393cd06d0f0ee2fd3fdd555a42977aa947c18c09a3cefda9d75be",
+      "bytes": 21199
+    },
+    "tests/test_route_a_nontpro_bitops.py": {
+      "sha256": "4dea2082e7ef27b2fdd21fbd6b7147d51be06e525ae31abb750ba07de2b50923",
+      "bytes": 23357
+    },
+    "tests/test_route_a_nontpro_conditionals.py": {
+      "sha256": "e456a534a41296d82c07bd2a01fbbae65f4e335d7d306abbdf500bb4a64a52a6",
+      "bytes": 9668
+    },
+    "tests/test_route_a_nontpro_multiply.py": {
+      "sha256": "7ddf9e42455b1d46a4a66ffc3577dbe2ccc76566ae84bc3eb938322dd0ba96c6",
+      "bytes": 18126
+    },
+    "tests/test_route_a_nontpro_multiply_decode.py": {
+      "sha256": "b7fc484ce972c8057db9622f7d50588628466c7fd766095244503f526a3d7c0f",
+      "bytes": 3104
+    },
+    "tests/test_route_a_nontpro_stack.py": {
+      "sha256": "74112e2546c92d50f4c5b420ec3351d1a310e8351e5158429ea0c058d38e23c5",
+      "bytes": 13984
+    },
+    "tests/test_route_a_nontpro_state.py": {
+      "sha256": "0239c6d883b009102748abf2a845bd02200a388e545774e73f3ef0a4ddc56275",
+      "bytes": 12754
+    }
+  },
+  "source_base": "22d4b705d0228d24e83e5bf8a5a0bd148b293d53",
+  "candidate_manifest_sha256": "a47cef597683a3699015dd572d051f02a7e64b38808f17464133d0aeac7a80c3",
+  "runner_sha256": "dd46e518322b939fc5be6b0362d5ba398382d2a44b5ebd24961b4a69665612be"
+}

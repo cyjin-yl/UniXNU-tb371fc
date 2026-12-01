@@ -1,0 +1,10 @@
+test_all_18_authored_encodings_use_real_disassembly_and_analysis (test_route_a_nontpro_multiply_decode.MultiplyDecodeTests.test_all_18_authored_encodings_use_real_disassembly_and_analysis) ... ok
+test_real_cbz_does_not_reach_a_hazard_for_a_known_zero_product_sum (test_route_a_nontpro_multiply_decode.MultiplyDecodeTests.test_real_cbz_does_not_reach_a_hazard_for_a_known_zero_product_sum) ... ok
+test_real_cbz_keeps_the_hazard_path_for_an_unknown_product (test_route_a_nontpro_multiply_decode.MultiplyDecodeTests.test_real_cbz_keeps_the_hazard_path_for_an_unknown_product) ... ok
+test_real_program_keeps_the_existing_capstone_version_metadata_alias (test_route_a_nontpro_multiply_decode.MultiplyDecodeTests.test_real_program_keeps_the_existing_capstone_version_metadata_alias) ... ok
+test_shared_stack_analyzer_uses_the_real_decoded_multiply (test_route_a_nontpro_multiply_decode.MultiplyDecodeTests.test_shared_stack_analyzer_uses_the_real_decoded_multiply) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.007s
+
+OK

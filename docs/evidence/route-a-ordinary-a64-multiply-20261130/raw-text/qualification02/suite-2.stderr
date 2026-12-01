@@ -1,0 +1,41 @@
+test_reserved_forms_reject_before_mutating_any_state (test_route_a_nontpro_bitops.AllocationTests.test_reserved_forms_reject_before_mutating_any_state) ... ok
+test_reserved_word_cannot_reenter_the_old_textual_mov_fallback (test_route_a_nontpro_bitops.AllocationTests.test_reserved_word_cannot_reenter_the_old_textual_mov_fallback) ... ok
+test_unsupported_neighbor_families_do_not_become_bit_operations (test_route_a_nontpro_bitops.AllocationTests.test_unsupported_neighbor_families_do_not_become_bit_operations) ... FAIL
+test_bfm_keeps_destination_bits_and_reads_before_an_overlap_write (test_route_a_nontpro_bitops.BitfieldTests.test_bfm_keeps_destination_bits_and_reads_before_an_overlap_write) ... ok
+test_bitfield_pointer_identity_does_not_extend_to_masked_fields (test_route_a_nontpro_bitops.BitfieldTests.test_bitfield_pointer_identity_does_not_extend_to_masked_fields) ... ok
+test_extr_uses_rn_high_rm_low_and_modular_widths (test_route_a_nontpro_bitops.BitfieldTests.test_extr_uses_rn_high_rm_low_and_modular_widths) ... ok
+test_extr_zero_shift_does_not_require_irrelevant_high_bits (test_route_a_nontpro_bitops.BitfieldTests.test_extr_zero_shift_does_not_require_irrelevant_high_bits) ... ok
+test_extract_insert_and_boundary_bitfields_use_field_geometry (test_route_a_nontpro_bitops.BitfieldTests.test_extract_insert_and_boundary_bitfields_use_field_geometry) ... ok
+test_immediate_shift_and_rotate_aliases_keep_their_exact_width (test_route_a_nontpro_bitops.BitfieldTests.test_immediate_shift_and_rotate_aliases_keep_their_exact_width) ... ok
+test_signed_unsigned_extension_and_bitfield_aliases (test_route_a_nontpro_bitops.BitfieldTests.test_signed_unsigned_extension_and_bitfield_aliases) ... ok
+test_unknown_insert_destination_or_source_cannot_keep_stale_bits (test_route_a_nontpro_bitops.BitfieldTests.test_unknown_insert_destination_or_source_cannot_keep_stale_bits) ... ok
+test_all_authored_aliases_execute_without_an_unmodeled_fallback (test_route_a_nontpro_bitops.LogicalTests.test_all_authored_aliases_execute_without_an_unmodeled_fallback) ... ok
+test_all_shifted_logical_operations_shift_before_inversion (test_route_a_nontpro_bitops.LogicalTests.test_all_shifted_logical_operations_shift_before_inversion) ... ok
+test_decode_bit_masks_repeats_rotates_and_separates_logical_reservations (test_route_a_nontpro_bitops.LogicalTests.test_decode_bit_masks_repeats_rotates_and_separates_logical_reservations) ... ok
+test_fixture_matches_the_independent_assembler_bytes (test_route_a_nontpro_bitops.LogicalTests.test_fixture_matches_the_independent_assembler_bytes) ... ok
+test_immediate_sp_destinations_and_register_zr_destinations_differ (test_route_a_nontpro_bitops.LogicalTests.test_immediate_sp_destinations_and_register_zr_destinations_differ) ... ok
+test_logical_flags_clear_old_carry_before_a_conditional_branch (test_route_a_nontpro_bitops.LogicalTests.test_logical_flags_clear_old_carry_before_a_conditional_branch) ... ok
+test_logical_immediates_apply_repeated_and_wrapping_masks (test_route_a_nontpro_bitops.LogicalTests.test_logical_immediates_apply_repeated_and_wrapping_masks) ... ok
+test_only_whole_pointer_identities_preserve_symbolic_provenance (test_route_a_nontpro_bitops.LogicalTests.test_only_whole_pointer_identities_preserve_symbolic_provenance) ... ok
+test_test_aliases_update_flags_without_writing_sp_or_source (test_route_a_nontpro_bitops.LogicalTests.test_test_aliases_update_flags_without_writing_sp_or_source) ... ok
+test_unknown_logical_values_destroy_stale_destination_and_flags (test_route_a_nontpro_bitops.LogicalTests.test_unknown_logical_values_destroy_stale_destination_and_flags) ... ok
+test_bitmask_mov_and_mvn_aliases_do_not_use_textual_immediates (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_bitmask_mov_and_mvn_aliases_do_not_use_textual_immediates) ... ok
+test_move_wide_uses_each_halfword_and_zero_extends_writes (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_move_wide_uses_each_halfword_and_zero_extends_writes) ... ok
+test_shared_protected_stack_interpreter_uses_the_same_bitfield_result (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_shared_protected_stack_interpreter_uses_the_same_bitfield_result) ... ok
+test_unknown_variable_count_overwrites_value_without_changing_flags (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_unknown_variable_count_overwrites_value_without_changing_flags) ... ok
+test_variable_counts_use_low_five_or_six_bits_including_aliases (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_variable_counts_use_low_five_or_six_bits_including_aliases) ... ok
+test_variable_pointer_identity_requires_known_zero_modulo_count (test_route_a_nontpro_bitops.ShiftAndMoveTests.test_variable_pointer_identity_requires_known_zero_modulo_count) ... ok
+
+======================================================================
+FAIL: test_unsupported_neighbor_families_do_not_become_bit_operations (test_route_a_nontpro_bitops.AllocationTests.test_unsupported_neighbor_families_do_not_become_bit_operations)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/work/nontpro-multiply-9811-20261130/repo/tests/test_route_a_nontpro_bitops.py", line 391, in test_unsupported_neighbor_families_do_not_become_bit_operations
+    self.assertEqual(result.returned, 0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.123s
+
+FAILED (failures=1)

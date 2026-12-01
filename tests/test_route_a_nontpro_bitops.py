@@ -381,16 +381,25 @@ class AllocationTests(unittest.TestCase):
         self.assertIsNone(state.get('x0'))
         self.assertIsNone(state.flags)
 
-    def test_unsupported_neighbor_families_do_not_become_bit_operations(self):
+    def test_neighbor_families_do_not_become_bit_operations(self):
         for encoding in (0x9ac20820, 0x9ac20c20, 0x9a020020, 0x9b027c20, 0x4ea11c20):
-            # UDIV, SDIV, ADC, MUL and vector ORR remain outside this change.
+            # UDIV, SDIV, ADC, MUL and vector ORR are not bit operations.
+            # MUL now has its own scalar multiply handler; the other four
+            # families remain conservatively unmodeled by the Analyzer.
             state = State(registers={'x0': 7, 'x1': 8, 'x2': 9})
+            before = state.clone()
             for handler in (logical_data, bitfield_data, variable_shift, move_wide):
                 self.assertFalse(handler(state, encoding))
+                self.assertEqual(state, before)
             result = execute([encoding, RET], state)
-            self.assertEqual(result.returned, 0)
-            self.assertEqual(len(result.unmodeled), 1)
-            self.assertIsNone(state.get('x0'))
+            if encoding == 0x9b027c20:  # mul x0, x1, x2
+                self.assertEqual(result.returned, 1)
+                self.assertEqual(result.unmodeled, [])
+                self.assertEqual(state.get('x0'), 72)
+            else:
+                self.assertEqual(result.returned, 0)
+                self.assertEqual(len(result.unmodeled), 1)
+                self.assertIsNone(state.get('x0'))
 
 
 if __name__ == '__main__':

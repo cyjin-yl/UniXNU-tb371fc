@@ -22,10 +22,6 @@ from pathlib import Path
 import re
 import struct
 
-import capstone
-from capstone import Cs, CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN
-
-
 SOURCE_SHA256 = 'ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608'
 SOURCE_SIZE = 1447088
 PINS = {
@@ -187,8 +183,13 @@ class Instruction:
 
 class Program:
     def __init__(self, functions):
+        # Word/state semantics do not need a disassembler. Byte-bound programs
+        # still require the real Capstone decoder; there is no fallback decoder.
+        global capstone
+        import capstone
+
         self.instructions, self.functions = {}, {}
-        decoder = Cs(CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN)
+        decoder = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_LITTLE_ENDIAN)
         decoder.skipdata = True
         for name, start, blob in functions:
             require(start % 4 == 0 and len(blob) % 4 == 0 and blob, 'invalid function byte extent')
@@ -456,6 +457,44 @@ def bitfield_data(state, word):
             elif isinstance(old, int):
                 result = (old & ~top) | (((old & ~write) | bottom) & top)
     state.put(destination, result)
+    return True
+
+
+def multiply_data(state, word):
+    """Ordinary scalar multiply/add/subtract, widening and high-half forms.
+
+    Register 31 is ZR in every role. Canonical SMULH/UMULH encodings require
+    Ra == 31 here; other should-be-one Ra encodings remain unsupported. These
+    integer operations never derive numerical bits from symbolic pointers or
+    update NZCV, memory or SP. The accumulator is read before any destination
+    write, including when Rd aliases a source.
+    """
+    if word & 0x7f000000 != 0x1b000000:
+        return False
+    width, opcode = (64 if word & (1 << 31) else 32), (word >> 21) & 7
+    subtract, accumulator = bool(word & (1 << 15)), (word >> 10) & 31
+    high = opcode in (2, 6)
+    if (opcode not in (0, 1, 2, 5, 6) or (opcode and width != 64) or
+            (high and (subtract or accumulator != 31))):
+        return False
+    source_width = 32 if opcode in (1, 5) else width
+    source_mask = (1 << source_width) - 1
+    left = state.get(gpr((word >> 5) & 31, source_width))
+    right = state.get(gpr((word >> 16) & 31, source_width))
+    result = None
+    if isinstance(left, int) and isinstance(right, int):
+        if opcode in (1, 2):
+            left, right = signed(left, source_width), signed(right, source_width)
+        else:
+            left, right = left & source_mask, right & source_mask
+        product = left * right
+        if high:
+            result = product >> 64
+        else:
+            addend = state.get(gpr(accumulator, width))
+            if isinstance(addend, int):
+                result = addend - product if subtract else addend + product
+    state.put(gpr(word & 31, width), result)
     return True
 
 
@@ -780,7 +819,8 @@ class Analyzer:
                 elif add_subtract(current, insn.word):
                     pass
                 elif (logical_data(current, insn.word) or bitfield_data(current, insn.word) or
-                      variable_shift(current, insn.word) or move_wide(current, insn.word)):
+                      variable_shift(current, insn.word) or move_wide(current, insn.word) or
+                      multiply_data(current, insn.word)):
                     pass
                 elif (mnemonic == 'movi' and len(args) == 2 and re.fullmatch(r'v(?:[0-9]|[12][0-9]|3[01])\.2d', args[0]) and
                       args[1].startswith('#') and number(args[1]) == 0):
@@ -841,6 +881,8 @@ class Analyzer:
 
 def analyze_mm_init(source, assumptions=None):
     """Analyze one explicitly assumed bootstrap context, preserving open gates."""
+    import capstone
+
     assumptions = {} if assumptions is None else dict(assumptions)
     require(set(assumptions) <= set(PREMISES) and all(type(value) is bool for value in assumptions.values()),
             'unknown or non-boolean premise')

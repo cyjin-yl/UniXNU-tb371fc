@@ -1,0 +1,19 @@
+test_32_bit_selection_zero_extends_the_destination (test_route_a_nontpro_conditionals.ConditionalDataTests.test_32_bit_selection_zero_extends_the_destination) ... ok
+test_aliases_use_the_inverted_encoded_condition (test_route_a_nontpro_conditionals.ConditionalDataTests.test_aliases_use_the_inverted_encoded_condition) ... ok
+test_compare_immediates_and_false_path_replace_nzcv (test_route_a_nontpro_conditionals.ConditionalDataTests.test_compare_immediates_and_false_path_replace_nzcv) ... ok
+test_compare_register_add_and_subtract_flags (test_route_a_nontpro_conditionals.ConditionalDataTests.test_compare_register_add_and_subtract_flags) ... ok
+test_reserved_neighbor_encodings_are_not_selected (test_route_a_nontpro_conditionals.ConditionalDataTests.test_reserved_neighbor_encodings_are_not_selected) ... ok
+test_select_families_preserve_flags_and_choose_correct_operand (test_route_a_nontpro_conditionals.ConditionalDataTests.test_select_families_preserve_flags_and_choose_correct_operand) ... ok
+test_unknown_compare_condition_merges_equal_flags_only (test_route_a_nontpro_conditionals.ConditionalDataTests.test_unknown_compare_condition_merges_equal_flags_only) ... ok
+test_unknown_compare_does_not_preserve_old_flags_or_skip_hazard (test_route_a_nontpro_conditionals.ConditionalDataTests.test_unknown_compare_does_not_preserve_old_flags_or_skip_hazard) ... ok
+test_unknown_condition_joins_only_identical_values_and_pointer_objects (test_route_a_nontpro_conditionals.ConditionalDataTests.test_unknown_condition_joins_only_identical_values_and_pointer_objects) ... ok
+test_unknown_conditional_select_cannot_hide_a_hazard (test_route_a_nontpro_conditionals.ConditionalDataTests.test_unknown_conditional_select_cannot_hide_a_hazard) ... ok
+test_zero_register_and_unconditional_conditions_do_not_need_known_flags (test_route_a_nontpro_conditionals.ConditionalDataTests.test_zero_register_and_unconditional_conditions_do_not_need_known_flags) ... ok
+test_constrained_unpredictable_writeback_and_pair_overlap_stop (test_route_a_nontpro_conditionals.WritebackTests.test_constrained_unpredictable_writeback_and_pair_overlap_stop) ... ok
+test_simd_register_does_not_alias_same_numbered_gpr_base (test_route_a_nontpro_conditionals.WritebackTests.test_simd_register_does_not_alias_same_numbered_gpr_base) ... ok
+test_valid_pre_and_post_index_use_old_address_and_update_base_once (test_route_a_nontpro_conditionals.WritebackTests.test_valid_pre_and_post_index_use_old_address_and_update_base_once) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.060s
+
+OK

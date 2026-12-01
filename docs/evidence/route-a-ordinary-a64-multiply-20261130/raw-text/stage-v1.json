@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "staged_epoch": 1796013351.4419892,
+  "target": "/work/nontpro-multiply-9811-20261130",
+  "archive_sha256": "f6b57b2a5072a2c1ebc96a087d01682f4b6d7780d33115a0c92238dc85e1ac4f",
+  "manifest_sha256": "23deffb28fd0bc60f77c4337c7ff379d2b9edb10774245ea66c0462bfdc55888",
+  "source_files": {
+    "docs/ROUTE_A_NONTPRO_MM_STATE.md": {
+      "sha256": "34d7d54aab50cd7dcf9bc0970584c0b7c8c1c49f05b68667fd2efac10a1a258a",
+      "bytes": 12554
+    },
+    "scripts/audit_route_a_nontpro_stack.py": {
+      "sha256": "4b77375238f82ca652868a8103e73ec48fa11255791f2a1af9c674188365199d",
+      "bytes": 18551
+    },
+    "scripts/audit_route_a_nontpro_state.py": {
+      "sha256": "82ca8563043f1d4bbb4bf739d356c703c44f2de14cb8e51b68da6ab803ee79e1",
+      "bytes": 44372
+    },
+    "tests/fixtures/route_a_nontpro_addressing.json": {
+      "sha256": "31b732946d4ac3f0274abe594addc7fcec8fc31ff05340c9d001ae578782da04",
+      "bytes": 10125
+    },
+    "tests/fixtures/route_a_nontpro_bitops.json": {
+      "sha256": "b65759ea9dfade3327358adc2d5a8b36a6e2b8d672462af23df43aad5129dd0e",
+      "bytes": 18201
+    },
+    "tests/fixtures/route_a_nontpro_multiply.json": {
+      "sha256": "2b1d545fa761c28e2f9aeb39d363406c462afdf0be66e64789ffaaa1e1943e94",
+      "bytes": 4279
+    },
+    "tests/test_route_a_nontpro_addressing.py": {
+      "sha256": "b6e8c5b3453393cd06d0f0ee2fd3fdd555a42977aa947c18c09a3cefda9d75be",
+      "bytes": 21199
+    },
+    "tests/test_route_a_nontpro_bitops.py": {
+      "sha256": "6e328e9f002086bf7943f1e3ebe9e3c55026101fee1349ae3d4542055740f126",
+      "bytes": 22895
+    },
+    "tests/test_route_a_nontpro_conditionals.py": {
+      "sha256": "e456a534a41296d82c07bd2a01fbbae65f4e335d7d306abbdf500bb4a64a52a6",
+      "bytes": 9668
+    },
+    "tests/test_route_a_nontpro_multiply.py": {
+      "sha256": "7ddf9e42455b1d46a4a66ffc3577dbe2ccc76566ae84bc3eb938322dd0ba96c6",
+      "bytes": 18126
+    },
+    "tests/test_route_a_nontpro_multiply_decode.py": {
+      "sha256": "b7fc484ce972c8057db9622f7d50588628466c7fd766095244503f526a3d7c0f",
+      "bytes": 3104
+    },
+    "tests/test_route_a_nontpro_stack.py": {
+      "sha256": "74112e2546c92d50f4c5b420ec3351d1a310e8351e5158429ea0c058d38e23c5",
+      "bytes": 13984
+    },
+    "tests/test_route_a_nontpro_state.py": {
+      "sha256": "0239c6d883b009102748abf2a845bd02200a388e545774e73f3ef0a4ddc56275",
+      "bytes": 12754
+    }
+  },
+  "runner_sha256": "dd46e518322b939fc5be6b0362d5ba398382d2a44b5ebd24961b4a69665612be",
+  "python": "/usr/bin/python3",
+  "prior_assembler_tools": {
+    "llvm-mc-19": "Debian LLVM version 19.1.7",
+    "aarch64-linux-gnu-as": "GNU assembler (GNU Binutils for Debian) 2.44"
+  },
+  "qualification_started": false,
+  "original_inputs_read": false,
+  "target_guest_started": false
+}

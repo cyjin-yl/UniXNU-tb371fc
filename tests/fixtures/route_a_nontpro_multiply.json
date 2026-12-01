@@ -1,0 +1,166 @@
+{
+  "schema": "route-a-synthetic-scalar-multiply-v1",
+  "source": "Independently authored A64 assembly and canonical words from published encoding definitions; no original image inputs.",
+  "references": [
+    {
+      "url": "https://support.arm.com/documentation/ddi0602/2025-09/Index-by-Encoding/Data-Processing----Register",
+      "scope": "ordinary integer data-processing (3 source)"
+    },
+    {
+      "url": "https://github.com/llvm/llvm-project/blob/cd708029e0b2869e80abe31ddb175f7c35361f90/llvm/lib/Target/AArch64/AArch64InstrFormats.td",
+      "git_blob": "e1ecc5a57dd2699b02e2740ba988a51b8cb0a1ac",
+      "scope": "BaseMulAccum, MulAccum, WideMulAccum and MulHi encoding definitions"
+    },
+    {
+      "url": "https://github.com/qemu/qemu/blob/7c949c53e936aa3a658d84ab53bae5cadaa5d59c/target/arm/tcg/a64.decode",
+      "git_blob": "8c798cde2b43d72ccb80a0aac392cabe9bc87af2",
+      "scope": "ten allocated canonical multiply forms"
+    }
+  ],
+  "vectors": {
+    "madd_w": {
+      "asm": "madd w0, w1, w2, w3",
+      "word": "0x1b020c20",
+      "source_width": 32,
+      "operation": "add",
+      "signed": false,
+      "widening": false
+    },
+    "msub_w": {
+      "asm": "msub w0, w1, w2, w3",
+      "word": "0x1b028c20",
+      "source_width": 32,
+      "operation": "sub",
+      "signed": false,
+      "widening": false
+    },
+    "madd_x": {
+      "asm": "madd x0, x1, x2, x3",
+      "word": "0x9b020c20",
+      "source_width": 64,
+      "operation": "add",
+      "signed": false,
+      "widening": false
+    },
+    "msub_x": {
+      "asm": "msub x0, x1, x2, x3",
+      "word": "0x9b028c20",
+      "source_width": 64,
+      "operation": "sub",
+      "signed": false,
+      "widening": false
+    },
+    "mul_w": {
+      "asm": "mul w0, w1, w2",
+      "word": "0x1b027c20",
+      "source_width": 32,
+      "operation": "mul",
+      "signed": false,
+      "widening": false
+    },
+    "mneg_w": {
+      "asm": "mneg w0, w1, w2",
+      "word": "0x1b02fc20",
+      "source_width": 32,
+      "operation": "neg",
+      "signed": false,
+      "widening": false
+    },
+    "mul_x": {
+      "asm": "mul x0, x1, x2",
+      "word": "0x9b027c20",
+      "source_width": 64,
+      "operation": "mul",
+      "signed": false,
+      "widening": false
+    },
+    "mneg_x": {
+      "asm": "mneg x0, x1, x2",
+      "word": "0x9b02fc20",
+      "source_width": 64,
+      "operation": "neg",
+      "signed": false,
+      "widening": false
+    },
+    "smaddl": {
+      "asm": "smaddl x0, w1, w2, x3",
+      "word": "0x9b220c20",
+      "source_width": 32,
+      "operation": "add",
+      "signed": true,
+      "widening": true
+    },
+    "smsubl": {
+      "asm": "smsubl x0, w1, w2, x3",
+      "word": "0x9b228c20",
+      "source_width": 32,
+      "operation": "sub",
+      "signed": true,
+      "widening": true
+    },
+    "umaddl": {
+      "asm": "umaddl x0, w1, w2, x3",
+      "word": "0x9ba20c20",
+      "source_width": 32,
+      "operation": "add",
+      "signed": false,
+      "widening": true
+    },
+    "umsubl": {
+      "asm": "umsubl x0, w1, w2, x3",
+      "word": "0x9ba28c20",
+      "source_width": 32,
+      "operation": "sub",
+      "signed": false,
+      "widening": true
+    },
+    "smull": {
+      "asm": "smull x0, w1, w2",
+      "word": "0x9b227c20",
+      "source_width": 32,
+      "operation": "mul",
+      "signed": true,
+      "widening": true
+    },
+    "smnegl": {
+      "asm": "smnegl x0, w1, w2",
+      "word": "0x9b22fc20",
+      "source_width": 32,
+      "operation": "neg",
+      "signed": true,
+      "widening": true
+    },
+    "umull": {
+      "asm": "umull x0, w1, w2",
+      "word": "0x9ba27c20",
+      "source_width": 32,
+      "operation": "mul",
+      "signed": false,
+      "widening": true
+    },
+    "umnegl": {
+      "asm": "umnegl x0, w1, w2",
+      "word": "0x9ba2fc20",
+      "source_width": 32,
+      "operation": "neg",
+      "signed": false,
+      "widening": true
+    },
+    "smulh": {
+      "asm": "smulh x0, x1, x2",
+      "word": "0x9b427c20",
+      "source_width": 64,
+      "operation": "high",
+      "signed": true,
+      "widening": false
+    },
+    "umulh": {
+      "asm": "umulh x0, x1, x2",
+      "word": "0x9bc27c20",
+      "source_width": 64,
+      "operation": "high",
+      "signed": false,
+      "widening": false
+    }
+  }
+}
