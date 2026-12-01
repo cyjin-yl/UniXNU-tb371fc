@@ -228,6 +228,73 @@ class BatchTests(unittest.TestCase):
             native.write_bytes(b"changed outside library")
             self.assertNotEqual(before["files_sha256"], batch.package_identity("numpy")["files_sha256"])
 
+    def test_system_package_directory_links_bind_targets_and_their_code(self):
+        root, external, replacement = (self.base / part for part in ("numpy", "multiarch", "replacement"))
+        for folder in (root, external, replacement):
+            folder.mkdir()
+        init = root / "__init__.py"
+        init.write_text("__version__ = '1.2.3'\n")
+        for folder in (external, replacement):
+            (folder / "impl.py").write_text("VALUE = 1\n")
+            (folder / "native.so").write_bytes(b"authored native library placeholder")
+        link = root / "lib"
+        link.symlink_to("../multiarch", target_is_directory=True)
+        module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
+        distribution = SimpleNamespace(files=None, version="1.2.3")
+        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
+             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+            before = batch.package_identity("numpy")
+            self.assertEqual(before["file_count"], 3)
+            self.assertEqual(before["symlinks"][str(link)], dict(target="../multiarch", resolved=str(external)))
+            for filename in ("impl.py", "native.so"):
+                with self.subTest(filename=filename):
+                    source = external / filename
+                    original = source.read_bytes()
+                    source.write_bytes(original + b" changed")
+                    self.assertNotEqual(before["files_sha256"], batch.package_identity("numpy")["files_sha256"])
+                    source.write_bytes(original)
+            link.unlink()
+            link.symlink_to("../replacement", target_is_directory=True)
+            after = batch.package_identity("numpy")
+            self.assertNotEqual(before["symlinks"], after["symlinks"])
+            self.assertNotEqual(batch.digest(batch.canonical(before)), batch.digest(batch.canonical(after)))
+
+    def test_system_package_directory_aliases_scan_once_and_cycles_reject(self):
+        root, external = self.base / "numpy", self.base / "multiarch"
+        root.mkdir()
+        external.mkdir()
+        init = root / "__init__.py"
+        init.write_text("__version__ = '1.2.3'\n")
+        (external / "impl.py").write_text("VALUE = 1\n")
+        for label in ("lib", "lib-alias"):
+            (root / label).symlink_to("../multiarch", target_is_directory=True)
+        module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
+        distribution = SimpleNamespace(files=None, version="1.2.3")
+        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
+             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+            identity = batch.package_identity("numpy")
+            self.assertEqual(identity["file_count"], 2)
+            self.assertEqual(len(identity["symlinks"]), 2)
+            with mock.patch.object(batch, "MAX_PACKAGE_ENTRIES", 4):
+                self.assertEqual(batch.package_identity("numpy")["file_count"], 2)
+            (external / "back").symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "cyclic package directory"):
+                batch.package_identity("numpy")
+
+    def test_system_package_pure_symlink_cycle_rejects(self):
+        root = self.base / "numpy"
+        root.mkdir()
+        init = root / "__init__.py"
+        init.write_text("__version__ = '1.2.3'\n")
+        (root / "cycle-a").symlink_to("cycle-b")
+        (root / "cycle-b").symlink_to("cycle-a")
+        module = SimpleNamespace(__file__=str(init), __path__=[str(root)], __version__="1.2.3")
+        distribution = SimpleNamespace(files=None, version="1.2.3")
+        with mock.patch.object(batch.importlib, "import_module", return_value=module), \
+             mock.patch.object(batch.importlib.metadata, "distribution", return_value=distribution):
+            with self.assertRaisesRegex(ValueError, "cyclic package symlink"):
+                batch.package_identity("numpy")
+
     def test_duplicate_names_paths_and_hardlinks_reject_before_work(self):
         alias = self.base / "hardlink"
         os.link(self.source, alias)

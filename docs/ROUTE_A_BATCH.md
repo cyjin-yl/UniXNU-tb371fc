@@ -47,8 +47,10 @@ python3 scripts/route_a_batch.py \
 
 `job.json` 固定 manifest 原始内容、输入文件、可选 manifest/kernel/trust-cache
 的 SHA-256，以及转换源码、目标配置、Python、Capstone、NumPy 和 LLVM decoder 身份。
-Capstone/NumPy 除版本号外绑定安装的 Python/原生库文件内容；LLVM 复用现有的
-二进制与动态库绑定。输入、选项、源码或依赖变化都需使用新工作目录。
+Capstone/NumPy 除版本号外绑定实际导入包的 Python/原生库文件内容；没有 wheel
+`RECORD` 的系统包也会扫描实际导入目录。发行版目录链接会有界展开并绑定链接目标，
+目标代码变化、链接改指和目录循环不会静默通过；wheel 的包外运行库仍由文件清单绑定。
+LLVM 复用现有的二进制与动态库绑定。输入、选项、源码或依赖变化都需使用新工作目录。
 
 每项的 `attempt-000001/` 保存 `audit.json`，成功后保存 `output.arm64` 与
 `rewrite.json`；失败保存 `failure.json`。完成记录 `success.json` 只在两个完整
