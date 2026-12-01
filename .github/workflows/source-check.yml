@@ -107,6 +107,59 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: ${{ runner.temp }}/route-a-pacga-ci/
+  sosetta-differential:
+    name: Execute Sosetta lowerings against the original instructions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install decoder, compiler, linker and user-mode emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes \
+            llvm-18 clang-18 lld-18 qemu-user python3-venv
+          mkdir -p "$RUNNER_TEMP/sosetta-bin"
+          ln -s /usr/bin/llvm-mc-18 "$RUNNER_TEMP/sosetta-bin/llvm-mc"
+          ln -s /usr/bin/ld.lld-18 "$RUNNER_TEMP/sosetta-bin/ld.lld"
+          printf '%s\n' "$RUNNER_TEMP/sosetta-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/sosetta-venv"
+          "$RUNNER_TEMP/sosetta-venv/bin/python" -m pip install --requirement requirements-route-a.txt
+          dpkg-query -W -f='${binary:Package} ${Version}\n' llvm-18 clang-18 lld-18 qemu-user
+      - name: Compare every lowering with the instruction it replaces
+        run: |
+          "$RUNNER_TEMP/sosetta-venv/bin/python" -u scripts/sosetta_probe/run.py \
+            --output "$RUNNER_TEMP/sosetta-probe" --clang clang-18
+      - name: Report compared, substituted and skipped cases
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = Path(os.environ['RUNNER_TEMP']) / 'sosetta-probe/report.json'
+          data = json.loads(report.read_text()) if report.exists() else {
+              'complete': False, 'passed': False, 'physical_execution_verified': False}
+          summary = {key: data.get(key) for key in (
+              'complete', 'passed', 'source_model_sound', 'source_model_checks', 'target_models',
+              'target_model_stand_ins', 'total_cases', 'physical_execution_verified')}
+          summary['families'] = [
+              {key: family.get(key) for key in (
+                  'feature', 'cases', 'compared_with_original', 'source_model_exceptions', 'passed')}
+              for family in data.get('families', [])]
+          print('SOSETTA_DIFFERENTIAL_REPORT_JSON=' + json.dumps(summary, sort_keys=True))
+          PY
+      - name: Preserve the probe report, guest and build log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sosetta-differential
+          if-no-files-found: warn
+          retention-days: 30
+          path: ${{ runner.temp }}/sosetta-probe/
   kernel-preparation:
     name: Prepare ordinary arm64 kernel sources
     runs-on: ubuntu-24.04

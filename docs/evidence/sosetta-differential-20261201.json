@@ -1,0 +1,524 @@
+{
+  "command": "python3 scripts/sosetta_probe/run.py --output NEW_DIRECTORY [--qemu PATH]",
+  "compared_state": "x0-x30, SP, PC, NZCV, V0-V31, FPCR, FPSR, terminating signal, and a hash of the memory arena including the 128-byte red zone; only the 32 bytes a spilling island uses below it are excluded",
+  "date": "2026-12-01",
+  "os_boot_verified": false,
+  "physical_execution_verified": false,
+  "repository_commit": "7428a508f7ea8988fac51c5939283612dbd8142a",
+  "runs": [
+    {
+      "base_cases": 160,
+      "complete": true,
+      "families": [
+        {
+          "cases": 2080,
+          "compared_with_original": 2080,
+          "feature": "FEAT_LRCPC2",
+          "forms": {
+            "ldapurb:inline:same_address": 12,
+            "ldapurb:island:base_adjust": 11,
+            "ldapurb:island:destination_as_address": 130,
+            "ldapurb:island:stack_scratch": 7,
+            "ldapurh:inline:same_address": 11,
+            "ldapurh:island:base_adjust": 22,
+            "ldapurh:island:destination_as_address": 118,
+            "ldapurh:island:stack_scratch": 9,
+            "ldapursb:inline:same_address": 4,
+            "ldapursb:island:base_adjust": 39,
+            "ldapursb:island:destination_as_address": 255,
+            "ldapursb:island:stack_scratch": 22,
+            "ldapursh:inline:same_address": 3,
+            "ldapursh:island:base_adjust": 43,
+            "ldapursh:island:destination_as_address": 261,
+            "ldapursh:island:stack_scratch": 13,
+            "ldapursw:inline:same_address": 1,
+            "ldapursw:island:base_adjust": 18,
+            "ldapursw:island:destination_as_address": 134,
+            "ldapursw:island:stack_scratch": 7,
+            "ldapurw:inline:same_address": 13,
+            "ldapurw:island:base_adjust": 25,
+            "ldapurw:island:destination_as_address": 111,
+            "ldapurw:island:stack_scratch": 11,
+            "ldapurx:inline:same_address": 15,
+            "ldapurx:island:base_adjust": 22,
+            "ldapurx:island:destination_as_address": 116,
+            "ldapurx:island:stack_scratch": 7,
+            "stlurb:inline:same_address": 7,
+            "stlurb:island:base_adjust": 103,
+            "stlurb:island:stack_scratch": 50,
+            "stlurh:inline:same_address": 15,
+            "stlurh:island:base_adjust": 92,
+            "stlurh:island:stack_scratch": 53,
+            "stlurw:inline:same_address": 15,
+            "stlurw:island:base_adjust": 92,
+            "stlurw:island:stack_scratch": 53,
+            "stlurx:inline:same_address": 12,
+            "stlurx:island:base_adjust": 96,
+            "stlurx:island:stack_scratch": 52
+          },
+          "longest_island_words": {
+            "ldapurb": 7,
+            "ldapurh": 7,
+            "ldapursb": 7,
+            "ldapursh": 7,
+            "ldapursw": 7,
+            "ldapurw": 7,
+            "ldapurx": 7,
+            "stlurb": 7,
+            "stlurh": 7,
+            "stlurw": 7,
+            "stlurx": 7
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 2080,
+              "original_raises_sigill": 2080
+            },
+            "cortex-a77": {
+              "different": 0,
+              "identical": 2080,
+              "original_raises_sigill": 2080
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 2080,
+          "source_model_exceptions": {}
+        },
+        {
+          "cases": 1920,
+          "compared_with_original": 1920,
+          "feature": "FEAT_JSCVT",
+          "forms": {
+            "fjcvtzs:island:stack_scratch": 1920
+          },
+          "longest_island_words": {
+            "fjcvtzs": 37
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 1920,
+              "original_raises_sigill": 1920
+            },
+            "cortex-a77": {
+              "different": 0,
+              "identical": 1920,
+              "original_raises_sigill": 1920
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 1920,
+          "source_model_exceptions": {}
+        },
+        {
+          "cases": 1760,
+          "compared_with_original": 1760,
+          "feature": "FEAT_FlagM",
+          "forms": {
+            "axflag:island:flag_branch_tree": 160,
+            "cfinv:island:stack_scratch": 160,
+            "rmif:inline:empty_mask": 39,
+            "rmif:island:stack_scratch": 601,
+            "setf16:island:stack_scratch": 335,
+            "setf8:island:stack_scratch": 305,
+            "xaflag:island:flag_branch_tree": 160
+          },
+          "longest_island_words": {
+            "axflag": 14,
+            "cfinv": 8,
+            "rmif": 11,
+            "setf16": 12,
+            "setf8": 12,
+            "xaflag": 11
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 1760,
+              "original_raises_sigill": 1760
+            },
+            "cortex-a77": {
+              "different": 0,
+              "identical": 1760,
+              "original_raises_sigill": 1760
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 1760,
+          "source_model_exceptions": {}
+        },
+        {
+          "cases": 2560,
+          "compared_with_original": 2560,
+          "feature": "FEAT_SHA3",
+          "forms": {
+            "bcax:island:stack_scratch": 57,
+            "bcax:island:two_step": 583,
+            "eor3:inline:identity": 2,
+            "eor3:island:two_step": 638,
+            "rax1:island:destination_as_temporary": 541,
+            "rax1:island:stack_scratch": 99,
+            "xar:inline:no_rotation": 93,
+            "xar:island:reversible_source": 464,
+            "xar:island:stack_scratch": 83
+          },
+          "longest_island_words": {
+            "bcax": 7,
+            "eor3": 3,
+            "rax1": 8,
+            "xar": 8
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 2560,
+              "original_raises_sigill": 2560
+            },
+            "cortex-a77": {
+              "different": 0,
+              "identical": 2560,
+              "original_raises_sigill": 2560
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 2560,
+          "source_model_exceptions": {}
+        }
+      ],
+      "guest": {
+        "sha256": "490733ce2774711ce303d70ccb053052e1b36adf51723fd2a5c51e035824ece8",
+        "source_sha256": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96"
+      },
+      "passed": true,
+      "physical_execution_verified": false,
+      "rules_sha256": {
+        "__init__.py": "c04853cbc76ca1a8edd04ba038fdedf2667cdfd89a1e12bbbc239fdc7624f233",
+        "classify.py": "dbe6145d844015ee5bea1599c5ee7300e4de7878a64a34985d0e54e29229aed3",
+        "cli.py": "e23ed95cdc4c79c09e97692d89cb0af24787e63104cb320e5ccc081888eb59eb",
+        "commpage.py": "f6a9a41de3eaf24c740e14e55b6400682750320e156b12b4e1c6bb925cb2ed96",
+        "encode.py": "f77d3c7421087120d55e1fb8000f1b42985b1b3a5609c0da6fc78bdbc8e54571",
+        "islands.py": "76922d3b56918898d48ce109229cb396cf15443c7bf5e182cc3a2ebbc099adf0",
+        "rules.py": "bd087cbeccc8bfdd8e5ce1815f742a7cafcf066e6410f8a3e7c0fd28facf469d",
+        "system.py": "985792a00da1719688b04694218ecdfc90cc2afa01b12a6165b9416426e7b023",
+        "target.py": "5e3ea7ece889050cff0764b047137ea3525b4c70d287c128ae198501d1318747",
+        "translate.py": "44f7ee57b3119faba1d693013cc15a58e161ad3c104b8dffc77417aacaf11f52"
+      },
+      "schema": "sosetta-differential-v1",
+      "scope": "QEMU user-mode CPU models; not the physical SoC, not an OS boot",
+      "seed": 20261201,
+      "source_model": "max,sve=off,sme=off",
+      "source_model_checks": {
+        "fjcvtzs_flushed_denormal_clears_z": true,
+        "ldapur_signed_offset": true
+      },
+      "source_model_sound": true,
+      "target": {
+        "architecture": "Armv8.2-A",
+        "described_grade": "source-described",
+        "features": [
+          "FEAT_AES",
+          "FEAT_AdvSIMD",
+          "FEAT_CRC32",
+          "FEAT_DPB",
+          "FEAT_DotProd",
+          "FEAT_FP",
+          "FEAT_FP16",
+          "FEAT_LRCPC",
+          "FEAT_LSE",
+          "FEAT_PMULL",
+          "FEAT_RDM",
+          "FEAT_SHA1",
+          "FEAT_SHA256"
+        ],
+        "llvm_mattr": "+v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp",
+        "name": "sm8250-kryo585",
+        "observed_grade": "android-observed",
+        "physical_execution_verified": false,
+        "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7"
+      },
+      "target_model_stand_ins": {},
+      "target_models": [
+        "cortex-a55",
+        "cortex-a77"
+      ],
+      "tools": {
+        "clang": {
+          "sha256": "8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45",
+          "version": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+        },
+        "qemu": {
+          "origin": "built from cyjin-yl/qemu-tb371fc c45c8d25eabd5764f82ce989b0578a9f6f1b70d6 with --target-list=aarch64-linux-user",
+          "sha256": "c2c5212bb8500b289fb67aa98fb5d1d5530dbaa5b535fdba382bc0660dd17972",
+          "version": "qemu-aarch64 version 11.1.3"
+        }
+      },
+      "total_cases": 8320
+    },
+    {
+      "base_cases": 160,
+      "complete": true,
+      "families": [
+        {
+          "cases": 2080,
+          "compared_with_original": 1184,
+          "feature": "FEAT_LRCPC2",
+          "forms": {
+            "ldapurb:inline:same_address": 12,
+            "ldapurb:island:base_adjust": 11,
+            "ldapurb:island:destination_as_address": 130,
+            "ldapurb:island:stack_scratch": 7,
+            "ldapurh:inline:same_address": 11,
+            "ldapurh:island:base_adjust": 22,
+            "ldapurh:island:destination_as_address": 118,
+            "ldapurh:island:stack_scratch": 9,
+            "ldapursb:inline:same_address": 4,
+            "ldapursb:island:base_adjust": 39,
+            "ldapursb:island:destination_as_address": 255,
+            "ldapursb:island:stack_scratch": 22,
+            "ldapursh:inline:same_address": 3,
+            "ldapursh:island:base_adjust": 43,
+            "ldapursh:island:destination_as_address": 261,
+            "ldapursh:island:stack_scratch": 13,
+            "ldapursw:inline:same_address": 1,
+            "ldapursw:island:base_adjust": 18,
+            "ldapursw:island:destination_as_address": 134,
+            "ldapursw:island:stack_scratch": 7,
+            "ldapurw:inline:same_address": 13,
+            "ldapurw:island:base_adjust": 25,
+            "ldapurw:island:destination_as_address": 111,
+            "ldapurw:island:stack_scratch": 11,
+            "ldapurx:inline:same_address": 15,
+            "ldapurx:island:base_adjust": 22,
+            "ldapurx:island:destination_as_address": 116,
+            "ldapurx:island:stack_scratch": 7,
+            "stlurb:inline:same_address": 7,
+            "stlurb:island:base_adjust": 103,
+            "stlurb:island:stack_scratch": 50,
+            "stlurh:inline:same_address": 15,
+            "stlurh:island:base_adjust": 92,
+            "stlurh:island:stack_scratch": 53,
+            "stlurw:inline:same_address": 15,
+            "stlurw:island:base_adjust": 92,
+            "stlurw:island:stack_scratch": 53,
+            "stlurx:inline:same_address": 12,
+            "stlurx:island:base_adjust": 96,
+            "stlurx:island:stack_scratch": 52
+          },
+          "longest_island_words": {
+            "ldapurb": 7,
+            "ldapurh": 7,
+            "ldapursb": 7,
+            "ldapursh": 7,
+            "ldapursw": 7,
+            "ldapurw": 7,
+            "ldapurx": 7,
+            "stlurb": 7,
+            "stlurh": 7,
+            "stlurw": 7,
+            "stlurx": 7
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 2080,
+              "original_raises_sigill": 2080
+            },
+            "cortex-a76": {
+              "different": 0,
+              "identical": 2080,
+              "original_raises_sigill": 2080
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 2080,
+          "source_model_exceptions": {
+            "unordered_form_for_negative_offset": 896
+          }
+        },
+        {
+          "cases": 1910,
+          "compared_with_original": 1910,
+          "feature": "FEAT_JSCVT",
+          "forms": {
+            "fjcvtzs:island:stack_scratch": 1910
+          },
+          "longest_island_words": {
+            "fjcvtzs": 37
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 1910,
+              "original_raises_sigill": 1910
+            },
+            "cortex-a76": {
+              "different": 0,
+              "identical": 1910,
+              "original_raises_sigill": 1910
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 1910,
+          "source_model_exceptions": {
+            "flushed_denormal_input": 10
+          }
+        },
+        {
+          "cases": 1760,
+          "compared_with_original": 1760,
+          "feature": "FEAT_FlagM",
+          "forms": {
+            "axflag:island:flag_branch_tree": 160,
+            "cfinv:island:stack_scratch": 160,
+            "rmif:inline:empty_mask": 39,
+            "rmif:island:stack_scratch": 601,
+            "setf16:island:stack_scratch": 335,
+            "setf8:island:stack_scratch": 305,
+            "xaflag:island:flag_branch_tree": 160
+          },
+          "longest_island_words": {
+            "axflag": 14,
+            "cfinv": 8,
+            "rmif": 11,
+            "setf16": 12,
+            "setf8": 12,
+            "xaflag": 11
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 1760,
+              "original_raises_sigill": 1760
+            },
+            "cortex-a76": {
+              "different": 0,
+              "identical": 1760,
+              "original_raises_sigill": 1760
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 1760,
+          "source_model_exceptions": {}
+        },
+        {
+          "cases": 2560,
+          "compared_with_original": 2560,
+          "feature": "FEAT_SHA3",
+          "forms": {
+            "bcax:island:stack_scratch": 57,
+            "bcax:island:two_step": 583,
+            "eor3:inline:identity": 2,
+            "eor3:island:two_step": 638,
+            "rax1:island:destination_as_temporary": 541,
+            "rax1:island:stack_scratch": 99,
+            "xar:inline:no_rotation": 93,
+            "xar:island:reversible_source": 464,
+            "xar:island:stack_scratch": 83
+          },
+          "longest_island_words": {
+            "bcax": 7,
+            "eor3": 3,
+            "rax1": 8,
+            "xar": 8
+          },
+          "models": {
+            "cortex-a55": {
+              "different": 0,
+              "identical": 2560,
+              "original_raises_sigill": 2560
+            },
+            "cortex-a76": {
+              "different": 0,
+              "identical": 2560,
+              "original_raises_sigill": 2560
+            }
+          },
+          "passed": true,
+          "rejected": {},
+          "source_completed": 2560,
+          "source_model_exceptions": {}
+        }
+      ],
+      "guest": {
+        "sha256": "490733ce2774711ce303d70ccb053052e1b36adf51723fd2a5c51e035824ece8",
+        "source_sha256": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96"
+      },
+      "passed": true,
+      "physical_execution_verified": false,
+      "rules_sha256": {
+        "__init__.py": "c04853cbc76ca1a8edd04ba038fdedf2667cdfd89a1e12bbbc239fdc7624f233",
+        "classify.py": "dbe6145d844015ee5bea1599c5ee7300e4de7878a64a34985d0e54e29229aed3",
+        "cli.py": "e23ed95cdc4c79c09e97692d89cb0af24787e63104cb320e5ccc081888eb59eb",
+        "commpage.py": "f6a9a41de3eaf24c740e14e55b6400682750320e156b12b4e1c6bb925cb2ed96",
+        "encode.py": "f77d3c7421087120d55e1fb8000f1b42985b1b3a5609c0da6fc78bdbc8e54571",
+        "islands.py": "76922d3b56918898d48ce109229cb396cf15443c7bf5e182cc3a2ebbc099adf0",
+        "rules.py": "bd087cbeccc8bfdd8e5ce1815f742a7cafcf066e6410f8a3e7c0fd28facf469d",
+        "system.py": "985792a00da1719688b04694218ecdfc90cc2afa01b12a6165b9416426e7b023",
+        "target.py": "5e3ea7ece889050cff0764b047137ea3525b4c70d287c128ae198501d1318747",
+        "translate.py": "44f7ee57b3119faba1d693013cc15a58e161ad3c104b8dffc77417aacaf11f52"
+      },
+      "schema": "sosetta-differential-v1",
+      "scope": "QEMU user-mode CPU models; not the physical SoC, not an OS boot",
+      "seed": 20261201,
+      "source_model": "max,sve=off,sme=off",
+      "source_model_checks": {
+        "fjcvtzs_flushed_denormal_clears_z": false,
+        "ldapur_signed_offset": false
+      },
+      "source_model_sound": false,
+      "target": {
+        "architecture": "Armv8.2-A",
+        "described_grade": "source-described",
+        "features": [
+          "FEAT_AES",
+          "FEAT_AdvSIMD",
+          "FEAT_CRC32",
+          "FEAT_DPB",
+          "FEAT_DotProd",
+          "FEAT_FP",
+          "FEAT_FP16",
+          "FEAT_LRCPC",
+          "FEAT_LSE",
+          "FEAT_PMULL",
+          "FEAT_RDM",
+          "FEAT_SHA1",
+          "FEAT_SHA256"
+        ],
+        "llvm_mattr": "+v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp",
+        "name": "sm8250-kryo585",
+        "observed_grade": "android-observed",
+        "physical_execution_verified": false,
+        "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7"
+      },
+      "target_model_stand_ins": {
+        "cortex-a77": "cortex-a76"
+      },
+      "target_models": [
+        "cortex-a55",
+        "cortex-a76"
+      ],
+      "tools": {
+        "clang": {
+          "sha256": "8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45",
+          "version": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+        },
+        "qemu": {
+          "origin": "Ubuntu 24.04 package qemu-user 1:8.2.2+ds-0ubuntu1.18",
+          "sha256": "0338d0ed6013abe5e0f41c5a22976ac6fe2f1b5869edf05d4a9098c121248f02",
+          "version": "qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)"
+        }
+      },
+      "total_cases": 8310
+    }
+  ],
+  "schema": "sosetta-differential-summary-v1",
+  "scope": "Each lowering executed against the instruction it replaces on QEMU user-mode CPU models. Not an execution on the physical tablet and not an operating-system boot."
+}

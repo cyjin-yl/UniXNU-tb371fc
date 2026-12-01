@@ -3741,6 +3741,13 @@
       "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
     },
     {
+      "path": "scripts/sosetta_probe/guest.c",
+      "sha256": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96",
+      "bytes": 8267,
+      "component": "sosetta-differential-guest",
+      "source": "Authored for this repository; freestanding AArch64 Linux test program, BSD-2-Clause-Patent"
+    },
+    {
       "path": "scripts/route_a_ordinary_error.py",
       "component": "route-a-owned-syscall38-input-20261201",
       "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
