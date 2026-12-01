@@ -101,7 +101,9 @@ def memory_read(remote, address, length, record, *, address_space="virtual"):
     try:
         while len(result) < length:
             require(time.monotonic() < remote.deadline, "fixture observation timed out")
-            amount = min(4096, length - len(result))
+            # QEMU hex-encodes each byte and caps m replies at 4096
+            # characters, rejecting requests above 2048 bytes with E22.
+            amount = min(2048, length - len(result))
             command = f"m{address + len(result):x},{amount:x}"
             response = remote.request(command)
             chunk = {"command": command, "response_chars": len(response),

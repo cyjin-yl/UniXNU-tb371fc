@@ -494,13 +494,34 @@ class FixtureReadTests(unittest.TestCase):
         self.assertNotIn("model_header_read", report)
         self.assertTrue(report["model_memory_mode"]["restored_virtual"])
 
+    def test_large_memory_reads_respect_qemu_hex_reply_limit(self):
+        # The executed QEMU rejects an m request above 4096 / 2 bytes.
+        base = 0x48001000
+        payload = bytes((index * 37) & 255 for index in range(650660))
+        requests = []
+        def request(packet):
+            address, length = (int(value, 16) for value in packet[1:].split(","))
+            requests.append((address, length))
+            if length > 2048:
+                return "E22"
+            offset = address - base
+            return payload[offset:offset + length].hex()
+        remote = SimpleNamespace(deadline=float("inf"), request=request)
+        record = {}
+        self.assertEqual(probe.memory_read(remote, base, len(payload), record), payload)
+        self.assertTrue(record["complete"])
+        self.assertEqual(record["received_bytes"], len(payload))
+        self.assertEqual(record["sha256"], probe.sha256(payload))
+        self.assertEqual(sum(length for _, length in requests), len(payload))
+        self.assertTrue(all(0 < length <= 2048 for _, length in requests))
+
     def test_partial_memory_error_preserves_completed_chunk_and_error_reply(self):
-        remote = SimpleNamespace(deadline=float("inf"), request=mock.Mock(side_effect=["ab" * 4096, "E14"]))
+        remote = SimpleNamespace(deadline=float("inf"), request=mock.Mock(side_effect=["ab" * 2048, "E14"]))
         record = {}
         with self.assertRaises(audit.AuditError):
             probe.memory_read(remote, 0x48001000, 4100, record)
         self.assertFalse(record["complete"])
-        self.assertEqual(record["received_bytes"], 4096)
+        self.assertEqual(record["received_bytes"], 2048)
         self.assertEqual(record["chunks"][-1]["invalid_response_prefix"], "E14")
 
     def test_expired_deadline_and_overflow_do_not_send_a_read(self):
