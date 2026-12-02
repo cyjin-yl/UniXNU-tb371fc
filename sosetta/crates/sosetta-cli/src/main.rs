@@ -8,6 +8,7 @@ mod publication;
 mod rt_bench;
 
 use sosetta_core::cache;
+use sosetta_core::{cache_audit, dyld_cache};
 use sosetta_core::macho;
 use sosetta_core::sha256::sha256_hex;
 use sosetta_core::json::Json;
@@ -330,6 +331,63 @@ fn cmd_lower(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
+/// `cache-audit`: the `sosetta-cache-audit-v1` report of `scripts/sosetta.py cache-audit`.
+///
+/// `--jobs` is accepted and ignored: each subcache already has its own island
+/// pool, so the reference's parallel and serial runs report the same.
+fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
+    let (mut target, mut cache_path, mut report): (Option<String>, Option<String>, Option<String>) = (None, None, None);
+    let mut images: Option<Vec<String>> = None;
+    let mut share_helpers = true;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => target = Some(next_arg(args, &mut i, "--target")),
+            "--cache" => cache_path = Some(next_arg(args, &mut i, "--cache")),
+            "--image" => images.get_or_insert_with(Vec::new).push(next_arg(args, &mut i, "--image")),
+            "--share-helpers" => share_helpers = true,
+            "--no-share-helpers" => share_helpers = false,
+            "--report" => report = Some(next_arg(args, &mut i, "--report")),
+            "--jobs" => {
+                let value = next_arg(args, &mut i, "--jobs");
+                value.parse::<i64>().map_err(|_| format!("invalid --jobs value: {value}"))?;
+            }
+            "--pacga-policy" => {
+                let value = next_arg(args, &mut i, "--pacga-policy");
+                if value != "reject" {
+                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
+                }
+            }
+            other => return Err(format!("unknown cache-audit argument: {other}")),
+        }
+        i += 1;
+    }
+    match target.as_deref() {
+        Some("sm8250-kryo585") => {}
+        Some(other) => return Err(format!("unknown Sosetta target '{other}'; known: sm8250-kryo585")),
+        None => return Err("cache-audit requires --target".into()),
+    }
+    let cache_path = cache_path.ok_or("cache-audit requires --cache")?;
+    let cache = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
+    let audit = cache_audit::audit_cache(&cache, images.as_deref(), share_helpers).map_err(|error| error.to_string())?;
+    match &report {
+        Some(path) => {
+            write_new(path, (audit.pretty() + "\n").as_bytes())?;
+            let field = |key: &str| audit.get(key).cloned().unwrap_or(Json::Null);
+            let subcaches = match audit.get("subcaches") {
+                Some(Json::Object(map)) => map.len(),
+                _ => 0,
+            };
+            // The reference prints these keys in this order, unsorted.
+            println!("{{\"target\": \"sm8250-kryo585\", \"audited_images\": {}, \"subcaches\": {subcaches}, \
+                      \"total_subcache_pool_bytes\": {}}}",
+                     field("audited_images").compact(), field("total_subcache_pool_bytes").compact());
+        }
+        None => println!("{}", audit.pretty()),
+    }
+    Ok(0)
+}
+
 fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut cache_path: Option<String> = None;
     let mut output_dir: Option<String> = None;
@@ -480,6 +538,7 @@ fn main() {
         "audit" => cmd_audit(&args[2..]),
         "translate" => cmd_translate(&args[2..]),
         "verify" => cmd_verify(&args[2..]),
+        "cache-audit" => cmd_cache_audit(&args[2..]),
         "cache-translate" => cmd_cache_translate(&args[2..]).map(|()| 0),
         "lower" => cmd_lower(&args[2..]),
         "rt-bench" => cmd_rt_bench(&args[2..]).map(|()| 0),

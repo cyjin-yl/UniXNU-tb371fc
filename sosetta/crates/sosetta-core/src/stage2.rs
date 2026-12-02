@@ -410,7 +410,7 @@ fn edit_base(record: &Record, rule: &str, strategy: &str) -> Json {
 
 /// What the decision tables say about where they came from, in place of the
 /// reference's llvm-mc identity.
-fn decoder_identity() -> Json {
+pub(crate) fn decoder_identity() -> Json {
     let table = tables::walk_table();
     let target = tables::sm8250_table();
     Json::object()

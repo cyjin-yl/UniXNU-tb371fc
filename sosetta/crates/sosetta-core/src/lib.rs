@@ -13,7 +13,11 @@ pub mod a64;
 #[cfg(feature = "std")]
 pub mod cache;
 #[cfg(feature = "std")]
+pub mod cache_audit;
+#[cfg(feature = "std")]
 pub mod commpage;
+#[cfg(feature = "std")]
+pub mod dyld_cache;
 #[cfg(feature = "std")]
 pub mod entries;
 #[cfg(feature = "std")]

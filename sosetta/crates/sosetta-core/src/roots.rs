@@ -61,7 +61,7 @@ impl<'a> Bytes<'a> {
 
 /// One ULEB128 value of any length; a value above 2^128 saturates, which keeps
 /// it outside every address range it could be compared with.
-fn uleb128(bytes: &Bytes, mut at: u128, end: u128) -> Checked<(u128, u128)> {
+pub(crate) fn uleb128(bytes: &Bytes, mut at: u128, end: u128) -> Checked<(u128, u128)> {
     let (mut value, mut shift) = (0u128, 0u32);
     loop {
         if at >= end {
@@ -172,14 +172,26 @@ pub fn seeds(data: &[u8], image: &Image) -> Checked<Seeds> {
 
 /// Function address -> compact unwind encoding, from `__TEXT,__unwind_info`.
 fn unwind_encodings(data: &[u8], image: &Image, base: u64) -> Checked<BTreeMap<u128, u32>> {
+    match unwind_section(data, image)? {
+        Some(blob) => unwind_blob_encodings(blob, base),
+        None => Ok(BTreeMap::new()),
+    }
+}
+
+/// Function address -> compact unwind encoding, from the bytes of an `__unwind_info` section.
+pub(crate) fn unwind_blob_encodings(blob: &[u8], base: u64) -> Checked<BTreeMap<u128, u32>> {
     let mut result = BTreeMap::new();
-    let Some(blob) = unwind_section(data, image)? else { return Ok(result) };
     let blob = Bytes(blob);
     let (version, common_off, common_count) = (blob.u32(0)?, u128::from(blob.u32(4)?), u128::from(blob.u32(8)?));
     let (index_off, index_count) = (u128::from(blob.u32(20)?), u128::from(blob.u32(24)?));
     if version != 1 {
         return fail("unsupported __unwind_info version");
     }
+    // `struct.unpack_from` refuses a table past the end even when it is empty.
+    let table = |offset: u128, count: u128| -> Checked<()> {
+        if offset + 4 * count > blob.0.len() as u128 { fail("__unwind_info table leaves the section") } else { Ok(()) }
+    };
+    table(common_off, common_count)?;
     let mut common = Vec::new();
     for index in 0..common_count {
         common.push(blob.u32(common_off + 4 * index)?);
@@ -197,6 +209,7 @@ fn unwind_encodings(data: &[u8], image: &Image, base: u64) -> Checked<BTreeMap<u
             }
         } else if kind == 3 {
             let (local_off, local_count) = (u128::from(blob.u16(second + 8)?), u128::from(blob.u16(second + 10)?));
+            table(second + local_off, local_count)?;
             let mut encodings = common.clone();
             for entry in 0..local_count {
                 encodings.push(blob.u32(second + local_off + 4 * entry)?);
@@ -216,7 +229,7 @@ fn unwind_encodings(data: &[u8], image: &Image, base: u64) -> Checked<BTreeMap<u
 }
 
 /// Function address -> LSDA address, from the LSDA index of an `__unwind_info` blob.
-fn unwind_lsdas(blob: &[u8], base: u64) -> Checked<HashMap<u128, u128>> {
+pub(crate) fn unwind_lsdas(blob: &[u8], base: u64) -> Checked<HashMap<u128, u128>> {
     let blob = Bytes(blob);
     let (version, index_off, index_count) = (blob.u32(0)?, u128::from(blob.u32(20)?), u128::from(blob.u32(24)?));
     blob.u32(24)?;
@@ -251,18 +264,24 @@ fn encoded(table: &Bytes, at: u128, encoding: u8) -> Checked<(i128, u128)> {
     }
 }
 
-/// Landing pads of one LSDA, with LPStart at the function. Pads outside the
-/// 64-bit address space cannot be instruction addresses and are dropped.
+/// Landing pads of one LSDA in a standalone image, whose reads past the
+/// mapped bytes stop at the end of the file, as slices do.
 fn landing_pads(data: &[u8], image: &Image, function: u128, lsda: u128, pads: &mut BTreeSet<u64>) -> Checked<()> {
     let Some(offset) = u64::try_from(lsda).ok().and_then(|address| image.offset_of(address, 1)) else {
         return fail(format!("address {lsda:#x} is not file-backed"));
     };
-    // Reads past the mapped bytes stop at the end of the file, as slices do.
-    let read = |length: u128| {
+    lsda_landing_pads(function, lsda, |length| {
         let end = (offset as u128).saturating_add(length).min(data.len() as u128);
-        Bytes(&data[offset as usize..end as usize])
-    };
-    let header = read(32);
+        Ok(&data[offset as usize..end as usize])
+    }, pads)
+}
+
+/// Landing pads of one LSDA, with LPStart at the function; `read(length)`
+/// returns the bytes at the LSDA. Pads outside the 64-bit address space cannot
+/// be instruction addresses and are dropped.
+pub(crate) fn lsda_landing_pads<'d>(function: u128, lsda: u128, read: impl Fn(u128) -> Checked<&'d [u8]>,
+                                    pads: &mut BTreeSet<u64>) -> Checked<()> {
+    let header = Bytes(read(32)?);
     let limit = header.0.len() as u128;
     if header.u8(0)? != 0xFF {
         return fail(format!("LSDA at {lsda:#x} has an explicit LPStart"));
@@ -276,7 +295,7 @@ fn landing_pads(data: &[u8], image: &Image, function: u128, lsda: u128, pads: &m
     let call_site_encoding = header.u8(at)?;
     let (length, next) = uleb128(&header, at + 1, limit)?;
     at = next;
-    let table = read(at.saturating_add(length));
+    let table = Bytes(read(at.saturating_add(length))?);
     while at < table.0.len() as u128 {
         at = encoded(&table, at, call_site_encoding)?.1;
         at = encoded(&table, at, call_site_encoding)?.1;
