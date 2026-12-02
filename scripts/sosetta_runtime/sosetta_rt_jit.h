@@ -9,7 +9,7 @@
 // resumes execution AT the patched PC so every subsequent execution runs at
 // native Snapdragon 870 speed with zero traps.
 //
-// Defensive invariants (matching scripts/sosetta/rules.py and islands.py):
+// Defensive invariants (matching sosetta-core rules.rs and islands.rs):
 //   * Never patches inside or adjacent to an LL/SC exclusive sequence
 //     (LDXR/LDAXR/LDXP/STXR/STLXR/STXP scan window).
 //   * Keeps the 128-byte XNU signal red zone below SP untouched by adjusting
@@ -113,7 +113,7 @@ static inline void sosetta_jit_flush_icache(uint64_t start, size_t len) {
 #endif
 }
 
-/* --- Minimal verified A64 encoders (mirroring scripts/sosetta/encode.py) - */
+/* --- Minimal verified A64 encoders (mirroring sosetta-core encode.rs) - */
 
 #define SOSETTA_A64_NOP     0xD503201Fu
 #define SOSETTA_A64_RET     0xD65F03C0u

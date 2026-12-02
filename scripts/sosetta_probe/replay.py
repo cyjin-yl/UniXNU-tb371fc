@@ -138,8 +138,7 @@ def prepare(args):
                     source_model_sound=all(oracle.values()), tools=dict(clang=clang, qemu=qemu),
                     build_command=command, files={name: identity(output / name) for name in PAYLOADS},
                     sources={str(path.relative_to(ROOT)): probe.sha256(path)
-                             for path in [HERE / "guest.c", HERE / "run.py", Path(__file__),
-                                          *sorted((HERE.parent / "sosetta").glob("*.py"))]},
+                             for path in [HERE / "guest.c", HERE / "run.py", Path(__file__)]},
                     families=families, records=records,
                     scope="single-instruction state and arena equivalence; no concurrency or OS boot")
     (output / "bundle.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")

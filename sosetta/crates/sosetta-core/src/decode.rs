@@ -32,7 +32,7 @@ impl Verdict {
     }
 }
 
-/// Exact EL0 system-instruction allow-list (matching `scripts/sosetta/system.py`).
+/// Exact EL0 system-instruction allow-list (matching the retired Python `scripts/sosetta/system.py`).
 pub fn classify_system(word: u32) -> Option<Verdict> {
     if (word & 0xFFC0_0000) != 0xD500_0000 {
         return None;

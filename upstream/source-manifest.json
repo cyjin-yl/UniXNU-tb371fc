@@ -3924,8 +3924,8 @@
     },
     {
       "path": "scripts/sosetta_runtime/sosetta_rt_jit.h",
-      "sha256": "209a3e7e844a7b92bbe989aa1a7fd4284529ae36241cd744e93c461b7ce3f823",
-      "bytes": 39432,
+      "sha256": "848d19bbc1c4865fc2a372b33073f3179fef268fc70c695f521667f6fe13c74c",
+      "bytes": 39426,
       "component": "sosetta-realtime-runtime",
       "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
     },
@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 28709,
-      "sha256": "79bcb8e83da9c3184ee9b9463166f93acd2c9ee727a007fccb451c8595ded623"
+      "bytes": 30128,
+      "sha256": "350797b1b8b7f4826a618b368997945000dce324f973976095a39a7b1bb160d3"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3951,13 +3951,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
-      "bytes": 27321,
-      "sha256": "457d903d6683a76c75989df2ea52ff6719100d3248ac185154b41eb80c780a5e"
+      "bytes": 27340,
+      "sha256": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/encode.rs",
-      "bytes": 14384,
-      "sha256": "0a0e5cf2cbf671c808de94ea05e5bdedee37721b841cbe4f4b6837502bceae2f"
+      "bytes": 14403,
+      "sha256": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/islands.rs",
@@ -3976,8 +3976,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
-      "bytes": 33987,
-      "sha256": "04e5a4869865c4eb4e326476a4e447a382197f1c66656cf685799bf6f96b6683"
+      "bytes": 34006,
+      "sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/sha256.rs",
@@ -4070,8 +4070,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/commpage.rs",
-      "bytes": 4627,
-      "sha256": "9061f7097db629e4ce9596ad2cd57181d50e95f75227c7ee5ec819fbc3be4049"
+      "bytes": 4646,
+      "sha256": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/json.rs",
@@ -4090,13 +4090,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/stage2.rs",
-      "bytes": 28894,
-      "sha256": "19d349d724d9b4e3ca3bfb5f86e267d9aa554c7b9eec764d46fdaa35a71a1267"
+      "bytes": 28913,
+      "sha256": "227bea0ce5af0ce735d3723c5a3719e279dec0cb6f178a5afd52c2b75afbe15f"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/system.rs",
-      "bytes": 14418,
-      "sha256": "156f2be0c2772d25afd25103aeb6e86115838f93f90448af5c2eb7f50b0935df"
+      "bytes": 14437,
+      "sha256": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/trust.rs",
@@ -4105,13 +4105,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/verdict.rs",
-      "bytes": 4378,
-      "sha256": "5a7eb639458d9cf57d1a6227eabbd8b5f7f8ef91e9394f05ed7c7ee15bb96a24"
+      "bytes": 4397,
+      "sha256": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/target.rs",
-      "bytes": 10822,
-      "sha256": "844652304a2131b21c89d2934f66a02041a0836a85a4f9a3a5ecce441936545b"
+      "bytes": 12112,
+      "sha256": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/publication.rs",
@@ -4134,8 +4134,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 17076,
-      "sha256": "b0b88ee9165345cdf98d264644fe06d1da821d34e9fd4cca8dadb619a408aab4"
+      "bytes": 17095,
+      "sha256": "a30dc827973bad5d12d188db3b81777f12a5690c84b68b4eaee54305828be86e"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
@@ -4150,7 +4150,7 @@
     {
       "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
       "bytes": 5452,
-      "sha256": "3fe19eae65993b46faad4c70b71fa04ddb7768fc44d05d6caeba76d3175a24c6",
+      "sha256": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
       "license": "BSD-2-Clause-Patent",
       "origin": "cyjin-yl/UniXNU-tb371fc (PR #69 Python retirement)"
     }

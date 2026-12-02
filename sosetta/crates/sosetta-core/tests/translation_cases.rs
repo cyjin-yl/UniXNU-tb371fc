@@ -109,5 +109,5 @@ fn translations_match_the_frozen_python_fixtures() {
             other => panic!("{name}: invalid fixture result {other}"),
         }
     }
-    assert_eq!((translated, rejected), (15, 7));
+    assert_eq!((translated, rejected), (26, 7));
 }

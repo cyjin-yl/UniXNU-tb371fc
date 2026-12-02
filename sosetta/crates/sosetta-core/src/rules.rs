@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Lowering rules: one foreign instruction to target-native instructions.
 //!
-//! Exact port of `scripts/sosetta/rules.py`, shared by static translation
+//! Exact port of the retired Python `scripts/sosetta/rules.py`, shared by static translation
 //! (`sosetta-cli`) and the real-time JIT (`sosetta-rt`). The contracts every
 //! island body keeps (final state, the 128-byte red zone, no calls) are
 //! documented there.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Range-checked, `#![no_std]` A64 instruction encoder for Sosetta islands and JIT.
 //!
-//! Port of `scripts/sosetta/encode.py`: each function ports the Python function
+//! Port of the retired Python `scripts/sosetta/encode.py`: each function ports the Python function
 //! of the same name, with the same range checks in the same order, so it fails
 //! exactly where Python raises `EncodeError`. Keyword `sf` and flag arguments
 //! are positional here; Python leaves `sf` unchecked except in `rbit`/`clz`,

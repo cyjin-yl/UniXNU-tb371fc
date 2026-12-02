@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Sosetta proper: translate one thin arm64e userland Mach-O for `sm8250-kryo585`.
 //!
-//! Ported from `scripts/sosetta/translate.py`. Stage 1 is the equal-width
+//! Ported from the retired Python `scripts/sosetta/translate.py`. Stage 1 is the equal-width
 //! PAuth lowering with all of its Mach-O, code-proof and signature gates.
 //! Stage 2 classifies every instruction the proof reached, as stage 1 leaves
 //! it, lowers the foreign ones it has a rule for and records the rest. Its

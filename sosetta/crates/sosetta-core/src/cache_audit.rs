@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Whole-ISA Sosetta audit and subcache island-pool planning for dyld shared caches.
 //!
-//! Ported from `scripts/sosetta/cache.py` (`subcache_pool`, `audit_image`,
+//! Ported from the retired Python `scripts/sosetta/cache.py` (`subcache_pool`, `audit_image`,
 //! `audit_cache`), which remains the reference; the report is
 //! `sosetta-cache-audit-v1` and differs from the reference only in `decoder`,
 //! which names the decision tables instead of llvm-mc.

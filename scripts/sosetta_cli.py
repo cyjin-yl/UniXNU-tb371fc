@@ -1,7 +1,7 @@
 """Client for the Rust Sosetta command line (sosetta/crates/sosetta-cli).
 
 Every harness and the standalone batch call the Rust binary; the Python
-translator is no longer used. ``SOSETTA_BIN`` names the binary and defaults to
+translator is retired. ``SOSETTA_BIN`` names the binary and defaults to
 the release build in this checkout (``cd sosetta && cargo build --release -p
 sosetta-cli``).
 
@@ -100,6 +100,18 @@ def load(name: str) -> Target:
 
 def _words(values) -> tuple[int, ...]:
     return tuple(int(value, 16) for value in values)
+
+
+def classify(words, *, target: str) -> dict[int, dict]:
+    """The whole-ISA verdict of each word: status, name, feature and requires."""
+    words = sorted(set(words))
+    if not words:
+        return {}
+    output = run("classify", "--target", target, stdin="".join(f"{word:#010x}\n" for word in words))
+    rows = [json.loads(line) for line in output.splitlines()]
+    if [row.get("word") for row in rows] != [f"{word:#010x}" for word in words]:
+        raise SosettaError("sosetta classify returned rows that do not match its input words")
+    return {word: row for word, row in zip(words, rows)}
 
 
 def lower(words, *, target: str, site_va: int, pool_va: int, pool_bytes: int) -> list[dict]:

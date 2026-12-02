@@ -108,7 +108,7 @@ ROUTE_A_LOADER_SOURCES="$ROUTE_A_WORK/loader-sources" \
 
 CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch 准备及 source/header staging；它不在每次提交时编译整个 LLVM 或 XNU。准备报告、源码摘要和编译器诊断保存在该次 Actions 产物中。[191 项回归对应的实际 staging 报告](docs/evidence/route-a-kernel-staging-20261123.json) 记录了 7 份公开源码、21 个保留 header 和 5 个新增 header。
 
-[Sosetta](docs/SOSETTA.md) 在等长改写之后对已证明代码做全指令集分类和静态转译：`scripts/sosetta.py audit` 只出报告，`translate` 产出新文件，`verify` 重新计算并逐字节比对。转译规则的差分执行用 `scripts/sosetta_probe/run.py`，需要 `clang`、`lld` 与 `qemu-aarch64`；本项目 QEMU 提供 `cortex-a77` 模型，自带 8.2.2 的两处模拟错误由探针自检并计数。
+[Sosetta](docs/SOSETTA.md) 在等长改写之后对已证明代码做全指令集分类和静态转译：Rust 命令行 `sosetta`（`cd sosetta && cargo build --release -p sosetta-cli`）的 `audit` 只出报告，`translate` 产出新文件，`verify` 重新计算并逐字节比对；Python 版已退役。转译规则的差分执行用 `scripts/sosetta_probe/run.py`，需要 `clang`、`lld` 与 `qemu-aarch64`；本项目 QEMU 提供 `cortex-a77` 模型，自带 8.2.2 的两处模拟错误由探针自检并计数。
 
 `scripts/sosetta_probe/replay.py prepare` 导出同一静态 guest、原指令和转换后输入以及源模型参考状态；`verify` 比较外部原生执行记录与结果。TB371FC CPU 0、4、7 的首轮各 8,320 例已通过，范围见 [实机重放摘要](docs/evidence/sosetta-native-replay-20261201.json)。Standalone 批处理可在 manifest 的 `options` 中选择 `sosetta_target` / `sosetta_retained`；恢复时重新转换并核对产物，跨 image 的独占状态与跳岛也会组合检查。
 
@@ -133,7 +133,7 @@ CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch �
 | `scripts/probe_route_a_loader.py` | 固定生产 loader parser／复制代码、真实候选 heap 装载与 boot_args 合同 |
 | `scripts/probe_route_a_qemu_entry.py` | 标准 QEMU virt 的真实入口单步与有界首异常诊断 |
 | `scripts/check_route_a_host_tools.py` | 已构建主机工具的实际语义小样本 |
-| `scripts/sosetta/`、`scripts/sosetta.py` | Sosetta：目标档案、逐指令分类、转译规则、跳岛与 CLI |
+| `sosetta/`、`scripts/sosetta_cli.py` | Sosetta：Rust 工作区（目标档案、逐指令分类、转译规则、跳岛与 CLI）及 Python 工具调用它的客户端 |
 | `scripts/sosetta_probe/` | 转译序列与原指令的 QEMU 差分执行 |
 | `configs/sosetta-targets.json` | 目标 CPU 的特性、实机观察与文档来源 |
 | `tests/test_route_a_*.py` | 回归检查；由统一入口发现 |

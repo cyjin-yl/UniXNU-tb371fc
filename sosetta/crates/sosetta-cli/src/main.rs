@@ -23,7 +23,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "sosetta {} — Snapdragon 870 sparse static translator (same commands and reports as scripts/sosetta.py)\n\
+        "sosetta {} — Snapdragon 870 sparse static translator\n\
          \n\
          USAGE:\n\
            sosetta targets\n\
@@ -40,6 +40,7 @@ fn usage() -> ! {
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
+           sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
          \n\
         ",
@@ -265,6 +266,34 @@ fn cmd_verify(args: &[String]) -> Result<i32, String> {
 /// hexadecimal or decimal word per line), with its island placed for a site at
 /// `--site-va` in a pool at `--pool-va` of `--pool-bytes`, as JSON lines. The
 /// probe harnesses execute these sequences against the original instructions.
+/// The whole-ISA verdict of each word read from stdin, one JSON line per word:
+/// status, name, and the missing feature or the runtime requirement.
+fn cmd_classify(args: &[String]) -> Result<i32, String> {
+    if args != ["--target", "sm8250-kryo585"] {
+        return Err("classify requires --target sm8250-kryo585".into());
+    }
+    sosetta_core::target::load("sm8250-kryo585")?;
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|error| error.to_string())?;
+    for line in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let parsed = match line.strip_prefix("0x") {
+            Some(digits) => u32::from_str_radix(digits, 16),
+            None => line.parse(),
+        };
+        let word = parsed.map_err(|_| format!("not a 32-bit word: {line}"))?;
+        let verdict = sosetta_core::verdict::classify(word);
+        let optional = |value: Option<&str>| value.map_or(Json::Null, Json::from);
+        println!("{}", Json::object()
+            .with("word", format!("{word:#010x}"))
+            .with("status", verdict.status.name())
+            .with("name", verdict.name.as_str())
+            .with("feature", optional(verdict.feature))
+            .with("requires", optional(verdict.requires))
+            .compact());
+    }
+    Ok(0)
+}
+
 fn cmd_lower(args: &[String]) -> Result<i32, String> {
     use sosetta_core::islands::{Allocator, Pool};
     use sosetta_core::json::hex;
@@ -331,7 +360,7 @@ fn cmd_lower(args: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
-/// `cache-audit`: the `sosetta-cache-audit-v1` report of `scripts/sosetta.py cache-audit`.
+/// `cache-audit`: the `sosetta-cache-audit-v1` report the retired Python `scripts/sosetta.py cache-audit` produced.
 ///
 /// `--jobs` is accepted and ignored: each subcache already has its own island
 /// pool, so the reference's parallel and serial runs report the same.
@@ -541,6 +570,7 @@ fn main() {
         "cache-audit" => cmd_cache_audit(&args[2..]),
         "cache-translate" => cmd_cache_translate(&args[2..]).map(|()| 0),
         "lower" => cmd_lower(&args[2..]),
+        "classify" => cmd_classify(&args[2..]),
         "rt-bench" => cmd_rt_bench(&args[2..]).map(|()| 0),
         "-h" | "--help" => usage(),
         other => Err(format!("unknown subcommand: {}", other)),
