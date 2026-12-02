@@ -31,7 +31,9 @@ The original global-table revision was compiled and linked for the historical
 fresh full kernel build with consistent exported headers and regenerated assym;
 that earlier object/link/probe evidence does not validate the revised layout.
 Host C contract tests and strict patch application are separate validations.
-No Apple userspace or hardware boot is established.
+No Apple userspace or hardware boot is established:
+os_boot_verified=false, apple_userspace_verified=false,
+xnu_kernel_boot_verified=false, physical_device_tested=false.
 
 DIT/SSBS shadow storage is an unconditional machine_thread member. Creation and
 exec reset it; machine_thread_dup copies only the two supported bits. EL0
