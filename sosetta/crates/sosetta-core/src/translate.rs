@@ -4,11 +4,12 @@
 //! 4 KiB / 16 KiB signature verification.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use crate::decode::{classify_sm8250, decode_flow, lower_pauth_plain, Flow, VerdictKind};
+use crate::decode::{classify_sm8250, lower_pauth_plain, VerdictKind};
 use crate::islands::{exclusive_analysis, find_trailing_zero_pool, Allocator, ExclusiveState, Pool, SharedHelper};
 use crate::macho::{
-    read_u32_le, resign_code_pages, stage_adhoc_signature, validated_code_directory,
-    verify_code_pages, MachO, MachOError, VerifiedSignature,
+    parse_unwind_roots, prove_cfg, read_u32_le, resign_code_pages, stage_adhoc_signature,
+    validated_code_directory, verify_code_pages, MachO, MachOError, VerifiedSignature,
+    OBJC_STUB_STRIDE, S_SYMBOL_STUBS,
 };
 use crate::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
 use crate::sha256::sha256_hex;
@@ -102,8 +103,8 @@ pub struct TranslationReport {
     pub os_boot_verified: bool,
 }
 
-/// Prove reachable instruction VAs from `LC_MAIN`, `LC_FUNCTION_STARTS`, and section entry points
-/// within validated instruction sections, excluding `LC_DATA_IN_CODE` ranges.
+/// Prove reachable instruction VAs from `__unwind_info` strong starts, `LC_MAIN`, structured stubs,
+/// jump tables, materialized pointers, and strict-validated `LC_FUNCTION_STARTS` atoms.
 pub fn prove_code_words(image: &MachO, data: &[u8]) -> HashMap<u64, (u64, u32)> {
     let mut excluded: HashSet<u64> = HashSet::new();
     for &(off, len) in &image.data_in_code {
@@ -118,57 +119,99 @@ pub fn prove_code_words(image: &MachO, data: &[u8]) -> HashMap<u64, (u64, u32)> 
     let inst_secs: Vec<_> = image
         .sections
         .iter()
-        .filter(|s| s.is_instruction_section() && s.size >= 4)
+        .filter(|s| s.is_instruction_section() && s.size >= 4 && (s.addr & 3) == 0)
+        .collect();
+    let sec_ranges: Vec<(u64, u64)> = inst_secs.iter().map(|s| (s.addr, s.size)).collect();
+
+    let read_va = |va: u64, len: usize| -> Option<Vec<u8>> {
+        let off = image.va_to_off(va)? as usize;
+        data.get(off..off.checked_add(len)?).map(|s| s.to_vec())
+    };
+
+    let mut strong_set: HashSet<u64> = HashSet::new();
+    let mut ordered: Vec<u64> = Vec::new();
+    if let Some(text_va) = image.text_vmaddr() {
+        if let Some(entry) = image.entry_offset {
+            strong_set.insert(text_va.wrapping_add(entry));
+        }
+        if let Some(uw) = image.sections.iter().find(|s| s.name == "__unwind_info") {
+            let uoff = uw.offset as usize;
+            let usz = uw.size as usize;
+            if let Some(blob) = data.get(uoff..uoff.saturating_add(usz)) {
+                let (uw_starts, pads) = parse_unwind_roots(blob, text_va, read_va);
+                for &st in &image.function_starts {
+                    if uw_starts.contains(&st) {
+                        strong_set.insert(st);
+                    }
+                }
+                ordered.extend(pads);
+            }
+        }
+    }
+
+    for s in &inst_secs {
+        if (s.flags & 0xFF) == S_SYMBOL_STUBS && s.reserved2 >= 4 && (s.reserved2 & 3) == 0 {
+            let step = s.reserved2 as u64;
+            let mut a = s.addr;
+            while a + step <= s.addr + s.size {
+                ordered.push(a);
+                a += step;
+            }
+        } else if s.name == "__objc_stubs" && (s.size % OBJC_STUB_STRIDE) == 0 {
+            let mut a = s.addr;
+            while a + OBJC_STUB_STRIDE <= s.addr + s.size {
+                ordered.push(a);
+                a += OBJC_STUB_STRIDE;
+            }
+        }
+    }
+
+    let strong_roots: Vec<u64> = strong_set.iter().copied().collect();
+    let weak_roots: Vec<u64> = image
+        .function_starts
+        .iter()
+        .copied()
+        .filter(|a| !strong_set.contains(a))
         .collect();
 
-    let in_code_sec = |va: u64| -> Option<u64> {
+    let read_word = |va: u64| -> Option<(u64, u32)> {
         if (va & 3) != 0 {
             return None;
         }
         for s in &inst_secs {
             if va >= s.addr && va + 4 <= s.addr + s.size {
                 let off = s.offset as u64 + (va - s.addr);
-                if !excluded.contains(&off) {
-                    return Some(off);
+                if excluded.contains(&off) {
+                    return None;
                 }
+                let w = read_u32_le(data, off as usize).ok()?;
+                return Some((off, w));
             }
         }
         None
     };
 
-    let mut seeds: Vec<u64> = Vec::new();
-    if let (Some(base), Some(entry)) = (image.text_vmaddr(), image.entry_offset) {
-        seeds.push(base + entry);
-    }
-    seeds.extend_from_slice(&image.function_starts);
-    for s in &inst_secs {
-        seeds.push(s.addr);
-    }
-
-    let mut proven: HashMap<u64, (u64, u32)> = HashMap::new();
-    let mut work = seeds;
-
-    while let Some(pc) = work.pop() {
-        if proven.contains_key(&pc) {
-            continue;
+    let read_i32s = |va: u64, count: usize| -> Option<Vec<i32>> {
+        let bytes = read_va(va, count.checked_mul(4)?)?;
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let b: [u8; 4] = bytes[4 * i..4 * i + 4].try_into().ok()?;
+            out.push(i32::from_le_bytes(b));
         }
-        let Some(off) = in_code_sec(pc) else { continue };
-        let Ok(word) = read_u32_le(data, off as usize) else { continue };
-        proven.insert(pc, (off, word));
+        Some(out)
+    };
 
-        match decode_flow(word, pc) {
-            Flow::DirectBranch(t) => work.push(t),
-            Flow::CondBranch(t) | Flow::DirectCall(t) => {
-                work.push(t);
-                work.push(pc.wrapping_add(4));
-            }
-            Flow::Fallthrough | Flow::IndirectCall => {
-                work.push(pc.wrapping_add(4));
-            }
-            Flow::ReturnOrStop | Flow::IndirectBranch => {}
-        }
-    }
-    proven
+    prove_cfg(
+        &sec_ranges,
+        &strong_roots,
+        &ordered,
+        &weak_roots,
+        &image.function_starts,
+        &[],
+        read_word,
+        read_i32s,
+        |_| false,
+    )
 }
 
 pub fn find_macho_pool(image: &MachO, data: &[u8]) -> Option<Pool> {

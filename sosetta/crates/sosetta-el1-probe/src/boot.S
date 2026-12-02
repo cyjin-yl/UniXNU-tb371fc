@@ -168,12 +168,22 @@ el0_sync_entry:
     stp q28, q29, [sp, #736]
     stp q30, q31, [sp, #768]
 
+    // Hardware-disable EL1 & EL0 FP/SIMD (CPACR_EL1.FPEN = 0b00) during Rust EL1 handler
+    // so any accidental SIMD/FP instruction in EL1 immediately traps to el1_unexpected!
+    msr cpacr_el1, xzr
+    isb
+
     // Call Rust EL1 handler: el1_handle_el0_sync(st, esr, far, spsr) -> new_spsr
     mov x0, sp
     mrs x1, esr_el1
     mrs x2, far_el1
     ldr x3, [sp, #800]
     bl el1_handle_el0_sync
+
+    // Re-enable FP/SIMD (CPACR_EL1.FPEN = 0b11) solely to restore EL0t Q0..Q31 & FPCR/FPSR
+    mov x9, #(3 << 20)
+    msr cpacr_el1, x9
+    isb
 
     // x0 holds updated SPSR_EL1
     msr spsr_el1, x0

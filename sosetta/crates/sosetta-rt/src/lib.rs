@@ -232,4 +232,50 @@ mod tests {
         assert_eq!(code[6], 0x1E7E_0000); // untouched!
         assert_eq!(st.x[0], 9);
     }
+
+    #[test]
+    fn tier2_jit_near_exclusive_handles_ldxp_stxp_via_ops_without_raw_deref() {
+        let fake_lo: u64 = 0xDEAD_0000_1000;
+        let words: [u32; 5] = [
+            0xC87F_0820, // ldxp x0, x2, [x1]
+            0xD503_201F, // nop
+            0x1E7E_0000, // fjcvtzs w0, d0
+            0xD503_201F, // nop
+            0xC823_0820, // stxp w3, x0, x2, [x1]
+        ];
+        struct FakeWindow([u32; 5], u64);
+        unsafe extern "C" fn read_fake(ctx: *mut c_void, addr: u64, dst: *mut u8, size: usize, _: i32) -> i32 {
+            let fw = &*(ctx as *const FakeWindow);
+            let bytes = core::slice::from_raw_parts(fw.0.as_ptr() as *const u8, fw.0.len() * 4);
+            if addr < fw.1 || (addr - fw.1) as usize + size > bytes.len() {
+                return -1;
+            }
+            core::ptr::copy_nonoverlapping(bytes.as_ptr().add((addr - fw.1) as usize), dst, size);
+            0
+        }
+        let mut fw = FakeWindow(words, fake_lo);
+        let ops = SosettaRtOps {
+            ctx: &mut fw as *mut FakeWindow as *mut c_void,
+            read_mem: Some(read_fake),
+            ..SosettaRtOps::default()
+        };
+        let mut pool_buf = [0u8; 512];
+        let mut pool = SosettaJitPool {
+            base: core::ptr::null_mut(),
+            capacity: 0,
+            used: 0,
+            code_lo: 0,
+            code_hi: 0,
+            share_helpers: 0,
+            helpers: [HelperEntry::default(); HELPER_SLOTS],
+            stats: SosettaJitStats::default(),
+        };
+        pool.init(pool_buf.as_mut_ptr(), pool_buf.len(), fake_lo, fake_lo + 20, true);
+        let mut st = SosettaRtState::default();
+        st.pc = fake_lo + 8;
+        st.vset64(0, 0, 17.0f64.to_bits());
+        assert_eq!(handle_sigill(Some(&mut pool), &mut st, Some(&ops), FEAT_ALL), JIT_EMULATED);
+        assert_eq!(pool.stats.rejected_exclusive, 1);
+        assert_eq!(st.x[0], 17);
+    }
 }

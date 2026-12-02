@@ -9,36 +9,46 @@
   "standalone_macho_runs": [
     {
       "image": "iPadOS 27.0.1 (24A446__iPad17,3) /sbin/launchd",
-      "elapsed_ms": 72.124,
+      "elapsed_ms": 122.39,
       "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
-      "output_sha256": "b20787a8103f51baa6813a948eed41a9d070500b1fefb635f0b986e76425d465",
-      "cdhash": "be652500531da62d261813fe518e1aad2e8032bd",
+      "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+      "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
       "page_size": 4096,
       "pages_verified": 150,
       "code_pages_verified": true,
-      "proven_instructions": 92841,
-      "pauth_lowered": 2394,
+      "proven_instructions": 95991,
+      "pauth_lowered": 2409,
       "inline_lowered": 0,
       "island_lowered": 0,
       "retained_count": 0,
-      "exclusive_escape_count": 0
+      "exclusive_escape_count": 0,
+      "python_oracle_parity": "exact (95,991 proven instructions, 2,409 PAuth edits, and identical cdhash 66046a8149547198b0e269952c20bad26cb3484b matching route-a-launchd-27.0.1-20261123.json)"
     },
     {
       "image": "iPadOS 27.0.1 (24A446__iPad17,3) /usr/lib/dyld",
-      "elapsed_ms": 111.034,
+      "elapsed_ms": 145.857,
       "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
-      "output_sha256": "081b11e3dd33bb2f8b7dfc57df37e32efe58d2db8f93b6f6da8f0c3d619d76a6",
-      "cdhash": "6ca4c62bd8e56229617a90dc638e47d25661942c",
+      "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+      "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
       "page_size": 4096,
       "pages_verified": 347,
       "code_pages_verified": true,
-      "proven_instructions": 160535,
-      "pauth_lowered": 5365,
+      "proven_instructions": 162119,
+      "pauth_lowered": 5385,
       "inline_lowered": 0,
       "island_lowered": 0,
-      "retained_count": 1341,
+      "retained_count": 1346,
+      "retained_by_feature": {
+        "FEAT_DIT": 3,
+        "FEAT_ECV": 2,
+        "FEAT_MTE": 26,
+        "FEAT_S1POE2": 540,
+        "FEAT_SB": 1,
+        "FEAT_SHA512": 144,
+        "IMPLEMENTATION_DEFINED": 630
+      },
       "exclusive_escape_count": 1,
-      "exclusive_escape_note": "Conservative PR #62 exclusive_analysis detects early-exit ldxr/cbnz/stxr/ret at __TEXT,__text+0xcd40..0xcd4c returning without clrex, blocking static island placement for the 1 SB + 2 ECV sites."
+      "exclusive_escape_note": "Conservative PR #62 exclusive_analysis detects early-exit ldxr/cbnz/stxr/ret at __TEXT,__text+0xcd40..0xcd4c returning without clrex, blocking static island placement for the 1 SB + 2 ECV sites (exact 5,385 PAuth edits and 1,346 retained sites across all 7 categories)."
     }
   ],
   "shared_cache_run": {
@@ -77,27 +87,246 @@
       "UNKNOWN_ENCODING": 83
     },
     "images": [
-      {"path": "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore", "subcache_index": 7, "proven_instructions": 7816337, "islands_lowered": 744, "fips_hmac_resealed": false, "by_rule": {"fjcvtzs": 744}, "retained_by_feature": {"FEAT_JSCVT": 93, "FEAT_MTE": 9195, "FEAT_PAuth": 124927, "IMPLEMENTATION_DEFINED": 12, "UNKNOWN_ENCODING": 54}},
-      {"path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore", "subcache_index": 9, "proven_instructions": 13669496, "islands_lowered": 117, "fips_hmac_resealed": false, "by_rule": {"fjcvtzs": 117}, "retained_by_feature": {"FEAT_PAuth": 334978, "UNKNOWN_ENCODING": 4}},
-      {"path": "/System/Library/PrivateFrameworks/MobileAsset.framework/MobileAsset", "subcache_index": 11, "proven_instructions": 143831, "islands_lowered": 0, "fips_hmac_resealed": false, "by_rule": {}, "retained_by_feature": {"FEAT_PAuth": 2319}},
-      {"path": "/usr/lib/libMobileGestalt.dylib", "subcache_index": 11, "proven_instructions": 109838, "islands_lowered": 65, "fips_hmac_resealed": false, "by_rule": {"bcax": 25, "eor3": 10, "rax1": 5, "sb": 1, "xar": 24}, "retained_by_feature": {"FEAT_DIT": 3, "FEAT_PAuth": 2153, "FEAT_PAuth_LR": 1, "FEAT_SHA512": 144, "FEAT_SVE_OR_SME": 4, "UNKNOWN_ENCODING": 5}},
-      {"path": "/usr/lib/system/libcorecrypto.dylib", "subcache_index": 21, "proven_instructions": 142901, "islands_lowered": 129, "fips_hmac_resealed": true, "by_rule": {"bcax": 50, "eor3": 20, "rax1": 10, "sb": 1, "xar": 48}, "retained_by_feature": {"FEAT_DIT": 62, "FEAT_PAuth": 3534, "FEAT_PAuth_LR": 2, "FEAT_SHA512": 144, "FEAT_SVE_OR_SME": 10, "UNKNOWN_ENCODING": 10}},
-      {"path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib", "subcache_index": 69, "proven_instructions": 2755943, "islands_lowered": 35, "fips_hmac_resealed": false, "by_rule": {"eor3": 35}, "retained_by_feature": {"FEAT_PAuth": 54916, "FEAT_SHA512": 144}},
-      {"path": "/usr/lib/system/libcorecrypto_noasm.dylib", "subcache_index": 73, "proven_instructions": 137897, "islands_lowered": 129, "fips_hmac_resealed": false, "by_rule": {"bcax": 50, "eor3": 20, "rax1": 10, "sb": 1, "xar": 48}, "retained_by_feature": {"FEAT_DIT": 62, "FEAT_PAuth": 3466, "FEAT_SHA512": 144}},
-      {"path": "/usr/lib/system/libcorecrypto_trace.dylib", "subcache_index": 73, "proven_instructions": 143412, "islands_lowered": 128, "fips_hmac_resealed": false, "by_rule": {"bcax": 49, "eor3": 20, "rax1": 10, "sb": 1, "xar": 48}, "retained_by_feature": {"FEAT_DIT": 62, "FEAT_PAuth": 3555, "FEAT_PAuth_LR": 2, "FEAT_SHA3": 1, "FEAT_SHA512": 144, "FEAT_SVE_OR_SME": 10, "UNKNOWN_ENCODING": 10}}
+      {
+        "path": "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore",
+        "subcache_index": 7,
+        "proven_instructions": 7816337,
+        "islands_lowered": 744,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "fjcvtzs": 744
+        },
+        "retained_by_feature": {
+          "FEAT_JSCVT": 93,
+          "FEAT_MTE": 9195,
+          "FEAT_PAuth": 124927,
+          "IMPLEMENTATION_DEFINED": 12,
+          "UNKNOWN_ENCODING": 54
+        }
+      },
+      {
+        "path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+        "subcache_index": 9,
+        "proven_instructions": 13669496,
+        "islands_lowered": 117,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "fjcvtzs": 117
+        },
+        "retained_by_feature": {
+          "FEAT_PAuth": 334978,
+          "UNKNOWN_ENCODING": 4
+        }
+      },
+      {
+        "path": "/System/Library/PrivateFrameworks/MobileAsset.framework/MobileAsset",
+        "subcache_index": 11,
+        "proven_instructions": 143831,
+        "islands_lowered": 0,
+        "fips_hmac_resealed": false,
+        "by_rule": {},
+        "retained_by_feature": {
+          "FEAT_PAuth": 2319
+        }
+      },
+      {
+        "path": "/usr/lib/libMobileGestalt.dylib",
+        "subcache_index": 11,
+        "proven_instructions": 109838,
+        "islands_lowered": 65,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "bcax": 25,
+          "eor3": 10,
+          "rax1": 5,
+          "sb": 1,
+          "xar": 24
+        },
+        "retained_by_feature": {
+          "FEAT_DIT": 3,
+          "FEAT_PAuth": 2153,
+          "FEAT_PAuth_LR": 1,
+          "FEAT_SHA512": 144,
+          "FEAT_SVE_OR_SME": 4,
+          "UNKNOWN_ENCODING": 5
+        }
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto.dylib",
+        "subcache_index": 21,
+        "proven_instructions": 142901,
+        "islands_lowered": 129,
+        "fips_hmac_resealed": true,
+        "by_rule": {
+          "bcax": 50,
+          "eor3": 20,
+          "rax1": 10,
+          "sb": 1,
+          "xar": 48
+        },
+        "retained_by_feature": {
+          "FEAT_DIT": 62,
+          "FEAT_PAuth": 3534,
+          "FEAT_PAuth_LR": 2,
+          "FEAT_SHA512": 144,
+          "FEAT_SVE_OR_SME": 10,
+          "UNKNOWN_ENCODING": 10
+        }
+      },
+      {
+        "path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib",
+        "subcache_index": 69,
+        "proven_instructions": 2755943,
+        "islands_lowered": 35,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "eor3": 35
+        },
+        "retained_by_feature": {
+          "FEAT_PAuth": 54916,
+          "FEAT_SHA512": 144
+        }
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_noasm.dylib",
+        "subcache_index": 73,
+        "proven_instructions": 137897,
+        "islands_lowered": 129,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "bcax": 50,
+          "eor3": 20,
+          "rax1": 10,
+          "sb": 1,
+          "xar": 48
+        },
+        "retained_by_feature": {
+          "FEAT_DIT": 62,
+          "FEAT_PAuth": 3466,
+          "FEAT_SHA512": 144
+        }
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_trace.dylib",
+        "subcache_index": 73,
+        "proven_instructions": 143412,
+        "islands_lowered": 128,
+        "fips_hmac_resealed": false,
+        "by_rule": {
+          "bcax": 49,
+          "eor3": 20,
+          "rax1": 10,
+          "sb": 1,
+          "xar": 48
+        },
+        "retained_by_feature": {
+          "FEAT_DIT": 62,
+          "FEAT_PAuth": 3555,
+          "FEAT_PAuth_LR": 2,
+          "FEAT_SHA3": 1,
+          "FEAT_SHA512": 144,
+          "FEAT_SVE_OR_SME": 10,
+          "UNKNOWN_ENCODING": 10
+        }
+      }
     ],
     "subcaches": [
-      {"index": 7, "filename": "dyld_shared_cache_arm64e.07", "pool_bytes": 15984, "pool_used_bytes": 15972, "sosetta_islands": 744, "shared_helpers": 28, "fips_seals_updated": 0, "pages_verified": 7996, "page_size": 16384, "original_cdhash": "fb18da17976f37f3e236a7a00fa22861fc5a9ff1", "new_cdhash": "3dcb282f1dbfc64be18e59b23daafd97300f02fe", "output_sha256": "a8538901b8b27739307c4e631a62eac8eea86d45e68d71a13fc57ff3616b5e64", "verified": true},
-      {"index": 9, "filename": "dyld_shared_cache_arm64e.09", "pool_bytes": 4960, "pool_used_bytes": 2632, "sosetta_islands": 117, "shared_helpers": 2, "fips_seals_updated": 0, "pages_verified": 7988, "page_size": 16384, "original_cdhash": "f99c29664f5f7469f6f68fb74cde2100d61cfcae", "new_cdhash": "2a5c3bf6fa908b1ee5cae19bc681fbdc85fbfa5b", "output_sha256": "4d48d711701516f838bea548cac46ba53b53d5c9f232d2aa4f65bf9880bed30d", "verified": true},
-      {"index": 11, "filename": "dyld_shared_cache_arm64e.11", "pool_bytes": 2960, "pool_used_bytes": 1360, "sosetta_islands": 65, "shared_helpers": 0, "fips_seals_updated": 0, "pages_verified": 8009, "page_size": 16384, "original_cdhash": "148be3bc43fd4e47b3119ec43640d3f397e7e3d6", "new_cdhash": "9f681ceec1ead647c0213f4e09a1cd9337ff0ccf", "output_sha256": "37cbf5f369eabc79578e0ea63f99ab66dac020e5948312d399b7f004ef6ae7e7", "verified": true},
-      {"index": 21, "filename": "dyld_shared_cache_arm64e.21", "pool_bytes": 7136, "pool_used_bytes": 2708, "sosetta_islands": 129, "shared_helpers": 0, "fips_seals_updated": 1, "pages_verified": 7971, "page_size": 16384, "original_cdhash": "2c4db3de4cf15a88bc78f65f683954d59a1c5346", "new_cdhash": "fe7baddbb2727ace4b415fffc49f08a9545a6121", "output_sha256": "c5dd358c56a12bf69940555971f0704b2bd086c1052e7e52053563106d5b579e", "verified": true},
-      {"index": 69, "filename": "dyld_shared_cache_arm64e.69", "pool_bytes": 5216, "pool_used_bytes": 420, "sosetta_islands": 35, "shared_helpers": 0, "fips_seals_updated": 0, "pages_verified": 7974, "page_size": 16384, "original_cdhash": "9fc12839c68ce029e6cff4180755096361bd5d72", "new_cdhash": "dcd8b3c54dc536308b2da6a2d1aa0bc2cd1f3658", "output_sha256": "3fe0c85b6c476a1adb038bc9c72261edea06e998ed82f6a5a373be5ec45e23ce", "verified": true},
-      {"index": 73, "filename": "dyld_shared_cache_arm64e.73", "pool_bytes": 5392, "pool_used_bytes": 5388, "sosetta_islands": 257, "shared_helpers": 0, "fips_seals_updated": 0, "pages_verified": 7944, "page_size": 16384, "original_cdhash": "42cb7037b96126950aed8fbe7f9a76039a8d8e38", "new_cdhash": "da274e53bbc121513da459133a80ebf0ff2db2f6", "output_sha256": "9479cec504bba6b47326e60a432150bf37201915c1121b555ea2dde83924feb3", "verified": true}
+      {
+        "index": 7,
+        "filename": "dyld_shared_cache_arm64e.07",
+        "pool_bytes": 15984,
+        "pool_used_bytes": 15972,
+        "sosetta_islands": 744,
+        "shared_helpers": 28,
+        "fips_seals_updated": 0,
+        "pages_verified": 7996,
+        "page_size": 16384,
+        "original_cdhash": "fb18da17976f37f3e236a7a00fa22861fc5a9ff1",
+        "new_cdhash": "3dcb282f1dbfc64be18e59b23daafd97300f02fe",
+        "output_sha256": "a8538901b8b27739307c4e631a62eac8eea86d45e68d71a13fc57ff3616b5e64",
+        "verified": true
+      },
+      {
+        "index": 9,
+        "filename": "dyld_shared_cache_arm64e.09",
+        "pool_bytes": 4960,
+        "pool_used_bytes": 2632,
+        "sosetta_islands": 117,
+        "shared_helpers": 2,
+        "fips_seals_updated": 0,
+        "pages_verified": 7988,
+        "page_size": 16384,
+        "original_cdhash": "f99c29664f5f7469f6f68fb74cde2100d61cfcae",
+        "new_cdhash": "2a5c3bf6fa908b1ee5cae19bc681fbdc85fbfa5b",
+        "output_sha256": "4d48d711701516f838bea548cac46ba53b53d5c9f232d2aa4f65bf9880bed30d",
+        "verified": true
+      },
+      {
+        "index": 11,
+        "filename": "dyld_shared_cache_arm64e.11",
+        "pool_bytes": 2960,
+        "pool_used_bytes": 1360,
+        "sosetta_islands": 65,
+        "shared_helpers": 0,
+        "fips_seals_updated": 0,
+        "pages_verified": 8009,
+        "page_size": 16384,
+        "original_cdhash": "148be3bc43fd4e47b3119ec43640d3f397e7e3d6",
+        "new_cdhash": "9f681ceec1ead647c0213f4e09a1cd9337ff0ccf",
+        "output_sha256": "37cbf5f369eabc79578e0ea63f99ab66dac020e5948312d399b7f004ef6ae7e7",
+        "verified": true
+      },
+      {
+        "index": 21,
+        "filename": "dyld_shared_cache_arm64e.21",
+        "pool_bytes": 7136,
+        "pool_used_bytes": 2708,
+        "sosetta_islands": 129,
+        "shared_helpers": 0,
+        "fips_seals_updated": 1,
+        "pages_verified": 7971,
+        "page_size": 16384,
+        "original_cdhash": "2c4db3de4cf15a88bc78f65f683954d59a1c5346",
+        "new_cdhash": "fe7baddbb2727ace4b415fffc49f08a9545a6121",
+        "output_sha256": "c5dd358c56a12bf69940555971f0704b2bd086c1052e7e52053563106d5b579e",
+        "verified": true
+      },
+      {
+        "index": 69,
+        "filename": "dyld_shared_cache_arm64e.69",
+        "pool_bytes": 5216,
+        "pool_used_bytes": 420,
+        "sosetta_islands": 35,
+        "shared_helpers": 0,
+        "fips_seals_updated": 0,
+        "pages_verified": 7974,
+        "page_size": 16384,
+        "original_cdhash": "9fc12839c68ce029e6cff4180755096361bd5d72",
+        "new_cdhash": "dcd8b3c54dc536308b2da6a2d1aa0bc2cd1f3658",
+        "output_sha256": "3fe0c85b6c476a1adb038bc9c72261edea06e998ed82f6a5a373be5ec45e23ce",
+        "verified": true
+      },
+      {
+        "index": 73,
+        "filename": "dyld_shared_cache_arm64e.73",
+        "pool_bytes": 5392,
+        "pool_used_bytes": 5388,
+        "sosetta_islands": 257,
+        "shared_helpers": 0,
+        "fips_seals_updated": 0,
+        "pages_verified": 7944,
+        "page_size": 16384,
+        "original_cdhash": "42cb7037b96126950aed8fbe7f9a76039a8d8e38",
+        "new_cdhash": "da274e53bbc121513da459133a80ebf0ff2db2f6",
+        "output_sha256": "9479cec504bba6b47326e60a432150bf37201915c1121b555ea2dde83924feb3",
+        "verified": true
+      }
     ],
     "known_open_items": [
       "Subcache .07 (JavaScriptCore) fills 15,972 / 15,984 B of trailing zero slack with 744 FJCVTZS islands + 28 shared helpers; 93 remaining FJCVTZS sites are retained due to pool exhaustion and fall back to Tier 1/Tier 2 runtime.",
       "Subcache .73 (libcorecrypto_noasm + libcorecrypto_trace) fills 5,388 / 5,392 B of trailing zero slack; 1 remaining FEAT_SHA3 site is retained due to pool exhaustion.",
       "Combined --apply-pauth + --output-dir full-cache writeback across all 78 subcaches and cross-verification with Python verify_code_pages remains a handoff task."
-    ]
+    ],
+    "cfg_audit_note": "Recorded on 2026-12-01 prior to adding __unwind_info strong-root filtering, atom-boundary stopping, and hardened arm64e jump-table decoding in sosetta-core::macho::prove_cfg (2026-12-02 review fix); the 2026-12-01 run walked bare LC_FUNCTION_STARTS table atoms (producing UNKNOWN_ENCODING: 83 and extra FJCVTZS candidates in .07). Standalone launchd and dyld runs above reflect the post-fix prove_cfg."
   }
 }

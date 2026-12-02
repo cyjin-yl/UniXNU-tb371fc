@@ -129,15 +129,7 @@ pub fn flush_icache(start: u64, len: usize) {
     }
 }
 
-#[inline]
-fn is_exclusive_word(w: u32) -> bool {
-    if (w & 0x3F20_0000) == 0x0800_0000 {
-        return (w & 0x3F80_8000) != 0x0880_8000;
-    }
-    false
-}
-
-fn near_exclusive(pool: &SosettaJitPool, pc: u64) -> bool {
+fn near_exclusive(pool: &SosettaJitPool, pc: u64, ops: Option<&SosettaRtOps>) -> bool {
     if pool.code_hi <= pool.code_lo || pc < pool.code_lo || pc + 4 > pool.code_hi {
         return false;
     }
@@ -145,18 +137,21 @@ fn near_exclusive(pool: &SosettaJitPool, pc: u64) -> bool {
     let hi = if pc + 68 <= pool.code_hi { pc + 68 } else { pool.code_hi };
     let mut saw_before = false;
     let mut saw_after = false;
+    let mut buf = [0u8; 4];
     let mut a = lo;
     while a < pc {
-        let w = unsafe { core::ptr::read_volatile(a as usize as *const u32) };
-        if is_exclusive_word(w) {
+        if emulate::read_mem(ops, a, &mut buf, false) == 0
+            && sosetta_core::decode::is_exclusive_access_word(u32::from_le_bytes(buf))
+        {
             saw_before = true;
         }
         a += 4;
     }
     let mut a = pc + 4;
     while a < hi {
-        let w = unsafe { core::ptr::read_volatile(a as usize as *const u32) };
-        if is_exclusive_word(w) {
+        if emulate::read_mem(ops, a, &mut buf, false) == 0
+            && sosetta_core::decode::is_exclusive_access_word(u32::from_le_bytes(buf))
+        {
             saw_after = true;
         }
         a += 4;
@@ -201,7 +196,7 @@ pub fn handle_sigill(
             && st.pc >= p.code_lo
             && st.pc + 4 <= p.code_hi;
         if in_window {
-            if near_exclusive(p, st.pc) {
+            if near_exclusive(p, st.pc, ops) {
                 p.stats.rejected_exclusive += 1;
             } else if let Ok(Some(lowering)) = rules::lower_sm8250(word) {
                 if (policy & feature_bit(lowering.feature)) != 0 {

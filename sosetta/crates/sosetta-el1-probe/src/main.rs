@@ -80,6 +80,14 @@ fn panic(info: &PanicInfo) -> ! {
     unsafe { psci_system_off() }
 }
 
+#[inline]
+const fn sosetta_core_popcnt(mut x: u64) -> u32 {
+    x = x.wrapping_sub((x >> 1) & 0x5555_5555_5555_5555);
+    x = (x & 0x3333_3333_3333_3333).wrapping_add((x >> 2) & 0x3333_3333_3333_3333);
+    x = (x.wrapping_add(x >> 4)) & 0x0F0F_0F0F_0F0F_0F0F;
+    (x.wrapping_mul(0x0101_0101_0101_0101) >> 56) as u32
+}
+
 fn check_user_range(addr: u64, size: usize, writable: bool) -> bool {
     let end = match addr.checked_add(size as u64) {
         Some(e) => e,
@@ -198,21 +206,25 @@ pub extern "C" fn el1_handle_el0_sync(
         let midr: u64;
         let revidr: u64;
         let cntfrq: u64;
+        let cpacr: u64;
         unsafe {
             asm!("mrs {}, midr_el1", out(reg) midr, options(nostack, preserves_flags));
             asm!("mrs {}, revidr_el1", out(reg) revidr, options(nostack, preserves_flags));
             asm!("mrs {}, cntfrq_el0", out(reg) cntfrq, options(nostack, preserves_flags));
+            asm!("mrs {}, cpacr_el1", out(reg) cpacr, options(nostack, preserves_flags));
         }
+        let hw_fp_disabled = ((cpacr >> 20) & 3) == 0;
         let ec00 = G_TRAPS_EC00.load(Ordering::Relaxed);
         let ec18 = G_TRAPS_EC18.load(Ordering::Relaxed);
         let ec24 = G_TRAPS_EC24_ALIGN.load(Ordering::Relaxed);
-        let passed = passed_mask.count_ones();
-        let failed = failed_mask.count_ones();
+        let passed = sosetta_core_popcnt(passed_mask);
+        let failed = sosetta_core_popcnt(failed_mask) + u32::from(!hw_fp_disabled);
 
         uprintln!("{{");
         uprintln!("  \"probe\": \"sosetta-el1-probe\",");
         uprintln!("  \"engine\": \"sosetta-rt-rust-no_std\",");
-        uprintln!("  \"el1_hw_fp_disabled\": true,");
+        uprintln!("  \"target_arch\": \"aarch64-unknown-none-softfloat\",");
+        uprintln!("  \"el1_hw_fp_disabled\": {},", hw_fp_disabled);
         uprintln!("  \"guest_el\": \"EL0t\",");
         uprintln!("  \"guest_spsr_el1_mode\": \"{:#x}\",", spsr & 0x1F);
         uprintln!("  \"midr_el1\": \"{:#010x}\",", midr);
@@ -572,18 +584,25 @@ extern "C" fn el0_guest_entry() -> ! {
         record(10, got1 == PSTATE_SSBS_BIT as u64 && got0 == 0, &mut pass_mask, &mut fail_mask);
     }
 
-    // 11. FEAT_CSSC: CTZ, CNT, ABS, SMAX, UMIN
+    // 11. FEAT_CSSC: CTZ, CNT, ABS, SMAX (plus live Q0 128-bit canary preservation across EL1 traps!)
     {
+        let q_canary_in = [0xDEAD_BEEF_CAFE_F00Du64, 0x1357_9BDF_2468_ACE0u64];
+        let mut q_canary_out = [0u64; 2];
         let ctz_r: u64;
         let cnt_r: u64;
         let abs_r: u64;
         let smax_r: u64;
         unsafe {
             asm!(
+                ".arch armv8.2-a+fp",
+                "ldr q0, [{qin}]",
                 ".inst 0xDAC01801", // ctz x1, x0
                 ".inst 0xDAC01C02", // cnt x2, x0
                 ".inst 0xDAC02063", // abs x3, x3
                 ".inst 0x9AC46064", // smax x4, x3, x4
+                "str q0, [{qout}]",
+                qin = in(reg) q_canary_in.as_ptr(),
+                qout = in(reg) q_canary_out.as_mut_ptr(),
                 in("x0") 0x0080_0000u64,
                 lateout("x1") ctz_r,
                 lateout("x2") cnt_r,
@@ -592,7 +611,12 @@ extern "C" fn el0_guest_entry() -> ! {
                 options(nostack, preserves_flags),
             );
         }
-        record(11, ctz_r == 23 && cnt_r == 1 && abs_r == 55 && smax_r == 100, &mut pass_mask, &mut fail_mask);
+        record(
+            11,
+            ctz_r == 23 && cnt_r == 1 && abs_r == 55 && smax_r == 100 && q_canary_out == q_canary_in,
+            &mut pass_mask,
+            &mut fail_mask,
+        );
     }
 
     // 12. FEAT_LSE2: unaligned STLR + LDAR + CASAL at arena + 131 (addr % 8 == 3)

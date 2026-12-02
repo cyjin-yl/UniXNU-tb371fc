@@ -251,7 +251,7 @@ pub fn classify_sm8250(word: u32) -> Verdict {
         return Verdict::foreign(if (word >> 14) & 1 != 0 { "setf16" } else { "setf8" }, "FEAT_FlagM");
     }
 
-    // FEAT_SHA3 & FEAT_SHA512
+    // FEAT_SHA3, FEAT_SHA512, FEAT_SM4 & FEAT_SM3
     if (word & 0xFF00_0000) == 0xCE00_0000 {
         if (word & 0xFFE0_8000) == 0xCE00_0000 { return Verdict::foreign("eor3", "FEAT_SHA3"); }
         if (word & 0xFFE0_8000) == 0xCE20_0000 { return Verdict::foreign("bcax", "FEAT_SHA3"); }
@@ -261,10 +261,11 @@ pub fn classify_sm8250(word: u32) -> Verdict {
         if (word & 0xFFE0_FC00) == 0xCE60_8400 { return Verdict::foreign("sha512h2", "FEAT_SHA512"); }
         if (word & 0xFFFF_FC00) == 0xCEC0_8000 { return Verdict::foreign("sha512su0", "FEAT_SHA512"); }
         if (word & 0xFFE0_FC00) == 0xCE60_8800 { return Verdict::foreign("sha512su1", "FEAT_SHA512"); }
-        if (word & 0xFFE0_FC00) == 0xCE60_8000 { return Verdict::foreign("sha512", "FEAT_SHA512"); }
-        // SM3 / SM4 in 0xCE..
+        if (word & 0xFFFF_FC00) == 0xCEC0_8400 || (word & 0xFFE0_FC00) == 0xCE60_C800 {
+            return Verdict::foreign("sm4", "FEAT_SM4");
+        }
         if (word & 0xFFE0_0000) == 0xCE40_0000 || (word & 0xFFE0_0000) == 0xCE60_0000 {
-            return Verdict::foreign("sm3/sm4", "FEAT_SM3");
+            return Verdict::foreign("sm3", "FEAT_SM3");
         }
     }
 
@@ -320,11 +321,66 @@ pub fn classify_sm8250(word: u32) -> Verdict {
         return Verdict::foreign("addg/subg", "FEAT_MTE");
     }
     if (word & 0xDFE0_FC00) == 0x9AC0_0000 { return Verdict::foreign("subp", "FEAT_MTE"); }
-    if (word & 0xFF20_0C00) == 0xD920_0000 || (word & 0xFF20_0C00) == 0xD960_0000
-        || (word & 0xFF20_0C00) == 0xD9A0_0000 || (word & 0xFF20_0C00) == 0xD9E0_0000
-        || (word & 0xFFC0_0000) == 0x6900_0000
+    if (word & 0xFF20_0000) == 0xD920_0000
+        || ((word & 0xFE40_0000) == 0x6800_0000 && (word & 0x0180_0000) != 0)
     {
         return Verdict::foreign("mte_mem", "FEAT_MTE");
+    }
+
+    // FEAT_HBC: BC.cond (bit 4 == 1, cond != 0b1111)
+    if (word & 0xFF00_0010) == 0x5400_0010 && (word & 0x0F) != 0x0F {
+        return Verdict::foreign("bc.cond", "FEAT_HBC");
+    }
+
+    // FEAT_TME: TCANCEL #imm16
+    if (word & 0xFFE0_001F) == 0xD460_0000 {
+        return Verdict::foreign("tcancel", "FEAT_TME");
+    }
+
+    // FEAT_MOPS: CPY* / SET*
+    if (word & 0x3F20_0C00) == 0x1900_0400 {
+        return Verdict::foreign("mops", "FEAT_MOPS");
+    }
+
+    // FEAT_LS64: LD64B / ST64B / ST64BV / ST64BV0
+    if (word & 0xFFFF_FC00) == 0xF83F_D000
+        || (word & 0xFFFF_FC00) == 0xF83F_9000
+        || (word & 0xFFE0_FC00) == 0xF820_B000
+        || (word & 0xFFE0_FC00) == 0xF820_A000
+    {
+        return Verdict::foreign("ls64", "FEAT_LS64");
+    }
+
+    // FEAT_FHM: FMLAL / FMLSL / FMLAL2 / FMLSL2 (vector & indexed)
+    if (word & 0xBF60_FC00) == 0x0E20_EC00
+        || (word & 0xBF60_FC00) == 0x2E20_CC00
+        || ((word & 0x2000_0000) == 0 && (word & 0xBF80_B400) == 0x0F80_0000)
+        || ((word & 0x2000_0000) != 0 && (word & 0xBF80_B400) == 0x2F80_8000)
+    {
+        return Verdict::foreign("fmlal", "FEAT_FHM");
+    }
+
+    // FEAT_BF16: BFDOT, BFMMLA, BFMLALB/T, BFCVT, BFCVTN/2
+    if (word & 0xBFE0_FC00) == 0x2E40_FC00
+        || (word & 0xBFC0_F400) == 0x0F40_F000
+        || (word & 0xFFE0_FC00) == 0x6E40_EC00
+        || (word & 0xBFE0_FC00) == 0x2EC0_FC00
+        || (word & 0xBFC0_B400) == 0x0FC0_B000
+        || (word & 0xFFFF_FC00) == 0x1E63_4000
+        || (word & 0xBFFF_FC00) == 0x0EA1_6800
+    {
+        return Verdict::foreign("bf16", "FEAT_BF16");
+    }
+
+    // FEAT_I8MM: SMMLA, UMMLA, USMMLA, USDOT, SUDOT
+    if (word & 0xFFE0_FC00) == 0x4E80_A400
+        || (word & 0xFFE0_FC00) == 0x6E80_A400
+        || (word & 0xFFE0_FC00) == 0x4E80_AC00
+        || (word & 0xBFE0_FC00) == 0x0E80_9C00
+        || (word & 0xBFC0_F400) == 0x0F80_F000
+        || (word & 0xBFC0_F400) == 0x0F00_F000
+    {
+        return Verdict::foreign("i8mm", "FEAT_I8MM");
     }
 
     // FEAT_SVE / FEAT_SME (op0 = 0b0010, bits[28:25] == 0b0010 -> bits[31:25] & 0x1E == 0x04)
@@ -332,8 +388,11 @@ pub fn classify_sm8250(word: u32) -> Verdict {
         return Verdict::foreign("sve/sme", "FEAT_SVE_OR_SME");
     }
 
-    // Unallocated / UDF (0x0000_0000..0x0000_FFFF is UDF, native trap; 0xFFFF_FFFF is unknown)
-    if word == 0xFFFF_FFFF || (word & 0x1E00_0000) == 0x0000_0000 && (word & 0xFFFF_0000) != 0x0000_0000 {
+    // Unallocated top-level encoding groups (op0 = 0b0000 except UDF 0x0000_xxxx, op0 = 0b0001, or 0xFFFF_FFFF)
+    if word == 0xFFFF_FFFF
+        || ((word & 0x1E00_0000) == 0x0000_0000 && (word & 0xFFFF_0000) != 0x0000_0000)
+        || (word & 0x1E00_0000) == 0x0200_0000
+    {
         return Verdict { status: VerdictKind::Unknown, name: "unknown", feature: Some("UNKNOWN_ENCODING"), requires: None };
     }
 
@@ -519,6 +578,26 @@ pub fn decode_exclusive(word: u32) -> ExclusiveOp {
     ExclusiveOp::None
 }
 
+/// True for explicit Load-Exclusive / Store-Exclusive (single or pair) and `CLREX` words.
+#[inline]
+pub fn is_exclusive_access_word(word: u32) -> bool {
+    if (word & 0xFFFF_F0FF) == 0xD503_305F {
+        return true;
+    }
+    if (word & 0x3FA0_0000) == 0x0800_0000 {
+        let l = (word >> 22) & 1;
+        let rs = (word >> 16) & 31;
+        let rt2 = (word >> 10) & 31;
+        return (l != 0 && rs == 31 && rt2 == 31) || (l == 0 && rt2 == 31);
+    }
+    if (word & 0xBFA0_0000) == 0x8820_0000 {
+        let l = (word >> 22) & 1;
+        let rs = (word >> 16) & 31;
+        return l == 0 || rs == 31;
+    }
+    false
+}
+
 pub fn decode_flow(word: u32, pc: u64) -> Flow {
     // B imm26
     if (word & 0xFC00_0000) == 0x1400_0000 {
@@ -532,8 +611,8 @@ pub fn decode_flow(word: u32, pc: u64) -> Flow {
         if (imm & 0x0200_0000) != 0 { imm -= 0x0400_0000; }
         return Flow::DirectCall(pc.wrapping_add((imm * 4) as u64));
     }
-    // B.cond / BC.cond imm19
-    if (word & 0xFF00_0010) == 0x5400_0000 {
+    // B.cond (bit 4 == 0) or BC.cond (bit 4 == 1, cond != 0xF) imm19
+    if (word & 0xFF00_0000) == 0x5400_0000 && ((word & 0x10) == 0 || (word & 0x0F) != 0x0F) {
         let mut imm = ((word >> 5) & 0x7FFFF) as i64;
         if (imm & 0x40000) != 0 { imm -= 0x80000; }
         return Flow::CondBranch(pc.wrapping_add((imm * 4) as u64));
@@ -550,13 +629,17 @@ pub fn decode_flow(word: u32, pc: u64) -> Flow {
         if (imm & 0x2000) != 0 { imm -= 0x4000; }
         return Flow::CondBranch(pc.wrapping_add((imm * 4) as u64));
     }
-    // RET / RETAA / RETAB / ERET / ERETAA / ERETAB / DRPS / BRK / HLT / UDF
+    // RET / RETAA / RETAB / ERET / ERETAA / ERETAB / DRPS / HVC / SMC / BRK / HLT / TCANCEL / UDF
     if (word & 0xFFFF_FC1F) == 0xD65F_0000
         || (word & 0xFFFF_FBFF) == 0xD65F_0BFF
         || word == 0xD69F_03E0
+        || word == 0xD6BF_03E0
         || (word & 0xFFFF_FBFF) == 0xD69F_0BFF
+        || (word & 0xFFE0_001F) == 0xD400_0002
+        || (word & 0xFFE0_001F) == 0xD400_0003
         || (word & 0xFFE0_001F) == 0xD420_0000
         || (word & 0xFFE0_001F) == 0xD440_0000
+        || (word & 0xFFE0_001F) == 0xD460_0000
         || (word & 0xFFFF_0000) == 0x0000_0000
     {
         return Flow::ReturnOrStop;

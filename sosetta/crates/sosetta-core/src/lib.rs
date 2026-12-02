@@ -224,4 +224,27 @@ mod tests {
         assert_eq!(rep.plan.retained.len(), 1);
         assert_eq!(rep.plan.retained[0].reason, "inside_exclusive_sequence");
     }
+
+    #[test]
+    fn encoder_overflow_and_extended_classifier_guards() {
+        assert_eq!(encode::ubfx(0, 0, 200, 100, 1), Err(encode::EncodeError::FieldOutOfRange));
+        assert_eq!(encode::bfi(0, 0, 200, 100, 1), Err(encode::EncodeError::FieldOutOfRange));
+        assert_eq!(encode::popcnt64(0xFFFF_FFFF_FFFF_FFFF), 64);
+
+        assert_eq!(classify_sm8250(0x5400_0050).feature, Some("FEAT_HBC"));
+        assert_eq!(classify_sm8250(0xCEC0_8420).feature, Some("FEAT_SM4"));
+        assert_eq!(classify_sm8250(0xCE62_C820).feature, Some("FEAT_SM4"));
+        assert_eq!(classify_sm8250(0xD460_00A0).feature, Some("FEAT_TME"));
+        assert_eq!(classify_sm8250(0x4E22_EC20).feature, Some("FEAT_FHM"));
+        assert_eq!(classify_sm8250(0x6E42_FC20).feature, Some("FEAT_BF16"));
+        assert_eq!(classify_sm8250(0x4E82_A420).feature, Some("FEAT_I8MM"));
+        assert_eq!(classify_sm8250(0xF83F_D100).feature, Some("FEAT_LS64"));
+        assert_eq!(classify_sm8250(0x1901_0440).feature, Some("FEAT_MOPS"));
+        assert_eq!(classify_sm8250(0x0200_1234).status, VerdictKind::Unknown);
+
+        assert!(decode::is_exclusive_access_word(0xC87F_0020));
+        assert!(decode::is_exclusive_access_word(0xC822_0020));
+        assert!(decode::is_exclusive_access_word(0xD503_3F5F));
+        assert!(!decode::is_exclusive_access_word(0xD400_0001));
+    }
 }

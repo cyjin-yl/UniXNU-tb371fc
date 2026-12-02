@@ -273,14 +273,14 @@ python3 scripts/sosetta_probe/replay.py verify \
 为替代多文件 Python 脚本栈、提供单一静态原生可执行文件与可直接链接至裸机 EL1/XNU 的 `#![no_std]` 静态库，项目在 [`sosetta/`](../sosetta/) 建立了**零外部第三方 crate** 的纯 Rust 工作区：
 
 - [`sosetta-core`](../sosetta/crates/sosetta-core/)：`#![no_std]` 友好的 A64 编码器、整集解码/分类器、Stage 1 plain-pointer PAuth 降级、Sosetta 全部 8 族静态规则（含 4 字共享 helper 切片）、SHA-256 / HMAC-SHA256，以及 `std` 下的 Mach-O / Fat 通用二进制解析、4 KiB & 16 KiB CodeDirectory 重签校验与 78 子缓存 `dyld_shared_cache` 写回/FIPS 重封引擎。
-- [`sosetta-rt`](../sosetta/crates/sosetta-rt/)：`#![no_std]` 两级实时转译运行时（Tier 1 覆盖 14 类缺失特性 + `FEAT_LSE2` 对齐兜底；Tier 2 懒自修补 JIT 直接复用 `sosetta-core::rules`，零重复规则实现），暴露与 C 头文件 ABI 兼容的 `extern "C"` FFI，并可离线编出面向 `aarch64-unknown-none` 的零依赖 `libsosetta_rt.a`。
+- [`sosetta-rt`](../sosetta/crates/sosetta-rt/)：`#![no_std]` 两级实时转译运行时（Tier 1 覆盖 14 类缺失特性 + `FEAT_LSE2` 对齐兜底；Tier 2 懒自修补 JIT 直接复用 `sosetta-core::rules`，零重复规则实现），暴露与 C 头文件 ABI 兼容的 `extern "C"` FFI，并可离线编出面向 `aarch64-unknown-none-softfloat` 的零硬件 FP/SIMD、零依赖 `libsosetta_rt.a`。
 - [`sosetta-cli`](../sosetta/crates/sosetta-cli/)：单文件静态 `sosetta` 二进制（支持 `x86_64-unknown-linux-musl` 与 `aarch64-unknown-linux-musl`，strip 后约 629 KiB），集成 `targets`、`audit`、`translate`、`verify`、`cache-translate` 与原生 AArch64 `rt-bench`。
 - [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/)：独立 `#![no_std]` 裸机 AArch64 EL1→EL0t→EL1 异常往返内核，用于在 `qemu-tb371fc` 与上游 QEMU 上脱离用户态信号直接验证真实硬件 `VBAR_EL1` + `ESR_EL1` + `ERET` 路径。
 
 ### 纯 Rust 实测证据（2026-12-01）
 
 1. **真实共享缓存写回、FIPS 重封与 47,882 页签名校验**（[sosetta-rust-cache-translate-20261201.json](evidence/sosetta-rust-cache-translate-20261201.json)）：
-   - 单文件：iPadOS 27.0.1 `launchd` 耗时 **72 ms**（2,394 处 PAuth、0 保留、150 页复核通过）；`dyld` 耗时 **111 ms**（5,365 处 PAuth、347 页复核通过，并保守复现 PR #62 对 `__TEXT,__text+0xcd40..0xcd4c` 活保留返回的拦截）。
+   - 单文件（接入 `__unwind_info` 强根筛选、原子边界阻断与 arm64e 硬化跳表解析后）：iPadOS 27.0.1 `launchd` 耗时 **122 ms**（95,991 条证明指令、2,409 处 PAuth、0 保留、150 页复核通过，`cdhash: 66046a8149547198b0e269952c20bad26cb3484b` 与 Python 参照产物逐字节一致）；`dyld` 耗时 **146 ms**（5,385 处 PAuth、1,346 处保留指令 7 类计数逐项一致、347 页复核通过，并保守复现 PR #62 对 `__TEXT,__text+0xcd40..0xcd4c` 活保留返回的拦截）。
    - 共享缓存：处理完整 78 子缓存 / 4,654 映像中的 8 个目标框架，在 6 个子缓存中实际写回 **1,347 处真实跳岛**（30 个共享 helper，总占用 28,480 B），重封 `libcorecrypto.dylib` `__fips_hmacs` 1 处，重哈希并独立验证全部 **47,882 个 16 KiB 代码页**（0 失败）。同时如实记录 `.07` 子缓存尾部零填充写至 `15,972 / 15,984 B` 后保留 93 处 `FJCVTZS`、`.73` 写至 `5,388 / 5,392 B` 后保留 1 处 `SHA3`（交由运行时兜底或后续多段池扩展）。
 2. **裸机 EL0t→EL1→EL0t 硬件异常往返**（[sosetta-el1-roundtrip-20261201.json](evidence/sosetta-el1-roundtrip-20261201.json)）：
    - 在 `cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`（`MIDR 0x411fd0d0`）及 QEMU 10.2.2 `cortex-a55`/`cortex-a76` 上均通过 **13/13 项**检查，每个模型实测 **32 次真实硬件同步异常**（28 次 `ESR_EC=0x00` + 4 次 `ESR_EC=0x24 / DFSC=0x21` 未对齐原子访问）。

@@ -1235,7 +1235,7 @@ fn emul_cssc(st: &mut SosettaRtState, word: u32) -> i32 {
     }
     if (word & 0x7FFF_FC00) == 0x5AC0_1C00 {
         let v = st.get_x_zr(rn);
-        let r = if sf { v.count_ones() as u64 } else { (v as u32).count_ones() as u64 };
+        let r = if sf { sosetta_core::encode::popcnt64(v) as u64 } else { sosetta_core::encode::popcnt64(v & 0xFFFF_FFFF) as u64 };
         st.set_x_zr(rd, r);
         st.pc = st.pc.wrapping_add(4);
         return RT_HANDLED;
