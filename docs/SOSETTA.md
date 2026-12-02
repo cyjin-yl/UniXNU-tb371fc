@@ -264,7 +264,7 @@ python3 scripts/sosetta_probe/replay.py verify \
 - **FEAT_LSE2 是行为差异，静态审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`LDAPR`、`CAS` 这类指令访问未对齐地址会产生对齐异常（已在 TB371FC 实机 3 簇实测触发 `SIGBUS`），Apple 芯片上不会。指令本身是原生的，不会出现在静态保留清单里；运行时由 `sosetta_rt_emulate_align`（EL0 `SIGBUS` 与 XNU `sleh.c` `handle_alignment_fault_from_user`）兜底仿真。
 - **只审计 CFG 证明到的指令。** 未证明的字不分类，数量记在 `unproven_words_not_audited`。
 - **硬件安全与专有指令无软件等价语义。** `FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED` 与 `APPLE_AMX` 继续保留，需依赖内核能力位与非 TPRO 分支，不静默改写为 NOP。
-- **XNU 内核补丁尚未走完完整内核构建与真机启动。** `patches/route-a-sosetta-undef-12377.patch` 已完成 XNU 12377.121.6 零模糊应用校验与 EL1 纯整数编译检查，但尚未做整核链接与实机启动（`xnu_kernel_boot_verified=false`）。
+- **XNU 12377 已完成零浮点 Rust `libsosetta_rt.a` 整核链接，尚未做 Apple 用户态与真机启动。** 新增 [`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 将零浮点 Mach-O `libsosetta_rt.a`（`sosetta_rt.o` + `sosetta_core.o`，7,835 条指令、0 条 FP/SIMD、仅依赖 `_bzero`/`_memcpy`）接入 `sleh.c` 的 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`) 与 `handle_alignment_fault_from_user` (`0x21`，采用睡眠安全 `LCK_MTX_DECLARE` 互斥锁），并通过 XNU 12377.121.6 `clang-24` 编译 `sleh.o`（0 FP/SIMD）与完整 Mach-O 内核候选链接（0 未定义符号、与 `libcc_kext.a` 0 冲突），但尚未代表完整 XNU 启动或 Apple 用户空间验证（`os_boot_verified=false`、`apple_userspace_verified=false`）。
 - **岛区容量有限。** 启用 `--share-helpers` 可通过 4 字跳板共用重复长体（已使 `JavaScriptCore`、`WebCore` 全部装入现有零填充），代价是岛内引入一次叶函数级 `BL`/`RET`。
 - **没有应用级性能基准数据。**
 
@@ -284,6 +284,7 @@ python3 scripts/sosetta_probe/replay.py verify \
    - 共享缓存：处理完整 78 子缓存 / 4,654 映像中的 8 个目标框架，在 6 个子缓存中实际写回 **1,347 处真实跳岛**（30 个共享 helper，总占用 28,480 B），重封 `libcorecrypto.dylib` `__fips_hmacs` 1 处，重哈希并独立验证全部 **47,882 个 16 KiB 代码页**（0 失败）。同时如实记录 `.07` 子缓存尾部零填充写至 `15,972 / 15,984 B` 后保留 93 处 `FJCVTZS`、`.73` 写至 `5,388 / 5,392 B` 后保留 1 处 `SHA3`（交由运行时兜底或后续多段池扩展）。
 2. **裸机 EL0t→EL1→EL0t 硬件异常往返**（[sosetta-el1-roundtrip-20261201.json](evidence/sosetta-el1-roundtrip-20261201.json)）：
    - 在 `cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`（`MIDR 0x411fd0d0`）及 QEMU 10.2.2 `cortex-a55`/`cortex-a76` 上均通过 **13/13 项**检查，每个模型实测 **32 次真实硬件同步异常**（28 次 `ESR_EC=0x00` + 4 次 `ESR_EC=0x24 / DFSC=0x21` 未对齐原子访问）。
+   - **阶段 2 XNU 12377 整核链接与 Stage-1 页表隔离往返**（[xnu12377-sosetta-rt-roundtrip-20261202.json](evidence/xnu12377-sosetta-rt-roundtrip-20261202.json)）：通过 [`scripts/sosetta_runtime/build_macho_rt.py`](../scripts/sosetta_runtime/build_macho_rt.py) 构建零浮点 Mach-O `libsosetta_rt.a` 并完成 XNU 12377.121.6 真实 Mach-O 内核候选链接（0 未定义符号）；`sosetta-el1-probe` 开启 4 KiB VMSAv8-64 Stage-1 页表（`SCTLR_EL1.M=1`、硬件 `AT S1E0R`/`AT S1E0W` `copyin`/`copyout` 权限校验），在 `qemu-tb371fc` 11.1.3 `-M virt,gic-version=3 -cpu cortex-a77` 及 `cortex-a55`/`cortex-a76` 上通过 **15/15 项**检查（**43 次真实硬件陷阱**：36 次 `EC=0x00`、2 次 XNU `CNTKCTL_EL1` 策略下的 `EC=0x18` 系统寄存器陷阱、5 次 `EC=0x24/0x21` 未对齐原子访问，并拦截 4 次跨 EL1/RO/未映射页的 `EFAULT` 访问且 `CAS` 互斥锁深度归零）。
 3. **TB371FC 真机三簇 Rust 静态二进制验证与延迟基准**（[sosetta-rust-tb371fc-20261201.json](evidence/sosetta-rust-tb371fc-20261201.json)）：
    - 全部 3 个物理核心簇（Silver `cpu0` 1.71 GHz、Gold `cpu4` 2.34 GHz、Prime `cpu7` 2.84 GHz）均 **14/14 通过**（实测 `FEAT_SSBS` 在 3 个物理簇全部触发 `SIGILL` 并由 Tier 1 仿真通过）。
 

@@ -268,7 +268,7 @@ jobs:
         run: |
           rustc --version
           cargo --version
-          rustup target add aarch64-unknown-none-softfloat aarch64-unknown-none
+          rustup target add aarch64-unknown-none-softfloat aarch64-unknown-none aarch64-apple-ios
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes qemu-system-arm
       - name: Test pure-Rust workspace and verify zero FP/SIMD in libsosetta_rt.a
@@ -316,6 +316,8 @@ jobs:
           assert not bad, f"FP/SIMD instructions leaked into softfloat kernel runtime: {bad[:5]}"
           print("Verified 0 FP/SIMD instructions across sosetta_rt, sosetta_core, and core in libsosetta_rt.a")
           PY
+          python3 ../scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
+          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
           cargo build --release -p sosetta-cli
           ./target/release/sosetta targets
       - name: Run bare-metal EL0->EL1->EL0 Rust exception probe in QEMU (from repo root)
@@ -324,4 +326,4 @@ jobs:
           timeout 20 qemu-system-aarch64 -M virt -cpu cortex-a55 -m 64M -nic none \
             -display none -monitor none -serial stdio \
             -kernel sosetta/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe | tee "$RUNNER_TEMP/el1-probe.json"
-          python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["el1_hw_fp_disabled"] is True and d["target_arch"] == "aarch64-unknown-none-softfloat" and d["checks_failed"] == 0 and d["checks_passed"] == 13 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 4, d'
+          python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["el1_hw_fp_disabled"] is True and d["stage1_mmu_enabled"] is True and d["el1_secret_intact"] is True and d["target_arch"] == "aarch64-unknown-none-softfloat" and d["checks_failed"] == 0 and d["checks_passed"] == 15 and d["traps_esr_ec_0x18_sysreg"] == 2 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 5 and d["stage1_efault_caught"] == 4 and d["cas_mtx_final_depth"] == 0, d'
