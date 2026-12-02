@@ -96,7 +96,7 @@ fn stage2_bytes_reports_and_rejections_match_frozen_python() {
         };
         let share = flag(field(case, "share_helpers"));
         let strip_cms = flag(field(case, "strip_cms_to_adhoc"));
-        let actual = translate(&input, retained, share, strip_cms);
+        let actual = translate(&input, retained, share, strip_cms, &Default::default());
         match text(field(case, "result")) {
             "rejected" => {
                 assert!(actual.is_err(), "{name}: Rust accepted a Python-rejected input");
@@ -122,7 +122,7 @@ fn stage2_bytes_reports_and_rejections_match_frozen_python() {
                 assert!(difference.is_none(), "{name}: full report differs: {difference:?}");
                 if retained == RetainedPolicy::Report {
                     assert!(
-                        translate(&input, RetainedPolicy::Reject, share, strip_cms).is_err(),
+                        translate(&input, RetainedPolicy::Reject, share, strip_cms, &Default::default()).is_err(),
                         "{name}: reject policy accepted retained instructions"
                     );
                 }

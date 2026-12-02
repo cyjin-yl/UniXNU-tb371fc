@@ -27,6 +27,8 @@ pub mod macho;
 #[cfg(feature = "std")]
 pub mod pauth;
 #[cfg(feature = "std")]
+pub mod pacga;
+#[cfg(feature = "std")]
 pub mod proof;
 #[cfg(feature = "std")]
 pub mod roots;
@@ -217,9 +219,9 @@ mod tests {
         let (slice, meta) = thin_arm64e(&fat).unwrap();
         assert_eq!(meta.unwrap().offset, 0x4000);
         // Without CMS staging the CMS-signed image is refused.
-        assert!(translate(slice, RetainedPolicy::Report, true, false).is_err());
+        assert!(translate(slice, RetainedPolicy::Report, true, false, &Default::default()).is_err());
 
-        let (out, report) = translate(slice, RetainedPolicy::Reject, true, true).unwrap();
+        let (out, report) = translate(slice, RetainedPolicy::Reject, true, true, &Default::default()).unwrap();
         assert_eq!(out.len(), thin.len());
         assert_eq!(field(&report, &["sosetta", "native_on_target"]), &Json::Bool(true));
         assert_eq!(field(&report, &["cms_staging", "stripped_cms_payload_bytes"]), &Json::Int(16));
@@ -244,7 +246,7 @@ mod tests {
         // LDXR x0, [x1]; LDAPUR x1, [x2, #8]; STXR w3, x0, [x1]; LDAPUR x1, [x2, #8]; RETAA
         let words = [0xC85F_7C20, 0xD940_8041, 0xC803_7C20, 0xD940_8041, 0xD65F_0BFF];
         let bin = signed_fixture(&words, 12, 1, &[]);
-        let (_, report) = translate(&bin, RetainedPolicy::Report, false, false).unwrap();
+        let (_, report) = translate(&bin, RetainedPolicy::Report, false, false, &Default::default()).unwrap();
         assert!(matches!(field(&report, &["sosetta", "lowered", "islands"]), Json::List(islands) if islands.len() == 1));
         let retained = field(&report, &["sosetta", "retained"]);
         let Json::List(groups) = retained else { panic!("retained is not a list") };

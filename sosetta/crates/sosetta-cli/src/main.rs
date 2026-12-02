@@ -30,6 +30,8 @@ fn usage() -> ! {
            sosetta translate --target sm8250-kryo585 --plain-pointer-abi --input <path> --output <path>\n\
                              --report <json> [--retained report|reject] [--universal-slice]\n\
                              [--strip-cms-to-adhoc] [--share-helpers] [--apple-trust-cache <im4p>]...\n\
+                             [--pacga-policy reject|qarma5-svc-v1 [--pacga-kernel <kernel>]]\n\
+                             [--platform-identifier N] [--hardened-runtime|--no-hardened-runtime]\n\
            sosetta verify --target sm8250-kryo585 --plain-pointer-abi --original <path> --translated <path>\n\
                           --report <json> [--retained report|reject] [--universal-slice]\n\
                           [--strip-cms-to-adhoc] [--share-helpers]\n\
@@ -39,7 +41,7 @@ fn usage() -> ! {
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
          \n\
-         --pacga-policy accepts only reject (the default); the QARMA5 SVC ABI is not ported.",
+        ",
         env!("CARGO_PKG_VERSION")
     );
     process::exit(2);
@@ -70,6 +72,10 @@ struct Options {
     strip_cms_to_adhoc: bool,
     share_helpers: bool,
     retained: Option<RetainedPolicy>,
+    pacga_policy: Option<sosetta_core::pacga::Policy>,
+    pacga_kernel: Option<String>,
+    platform_identifier: Option<u8>,
+    hardened_runtime: Option<bool>,
 }
 
 fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
@@ -90,11 +96,15 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             "--strip-cms-to-adhoc" if command != "audit" => options.strip_cms_to_adhoc = true,
             "--share-helpers" => options.share_helpers = true,
             "--pacga-policy" => {
-                let value = next_arg(args, &mut i, "--pacga-policy");
-                if value != "reject" {
-                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
-                }
+                options.pacga_policy = Some(sosetta_core::pacga::Policy::parse(&next_arg(args, &mut i, "--pacga-policy"))?);
             }
+            "--pacga-kernel" if command != "audit" => options.pacga_kernel = Some(next_arg(args, &mut i, "--pacga-kernel")),
+            "--platform-identifier" if command != "audit" => {
+                let value = next_arg(args, &mut i, "--platform-identifier");
+                options.platform_identifier = Some(value.parse().map_err(|_| "platform identifier must fit one byte".to_owned())?);
+            }
+            "--hardened-runtime" if command != "audit" => options.hardened_runtime = Some(true),
+            "--no-hardened-runtime" if command != "audit" => options.hardened_runtime = Some(false),
             "--retained" if command != "audit" => {
                 let value = next_arg(args, &mut i, "--retained");
                 options.retained = Some(match value.as_str() {
@@ -172,7 +182,8 @@ fn cmd_audit(args: &[String]) -> Result<i32, String> {
     let options = parse_options("audit", args)?;
     let input = options.input.ok_or("audit requires --input")?;
     let (data, fat) = thin(&read(&input)?)?;
-    let mut report = stage2::audit(&data, options.share_helpers).map_err(|error| error.to_string())?;
+    let policy = options.pacga_policy.unwrap_or(sosetta_core::pacga::Policy::Reject);
+    let mut report = stage2::audit(&data, options.share_helpers, policy).map_err(|error| error.to_string())?;
     report.set("input_name", file_name(&input));
     report.set("universal_slice", fat);
     let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
@@ -190,8 +201,14 @@ fn cmd_audit(args: &[String]) -> Result<i32, String> {
 fn translated(options: &Options, input: &str) -> Result<(Vec<u8>, Json, Json), String> {
     let raw = read(input)?;
     let (data, fat) = if options.universal_slice { thin(&raw)? } else { (raw, Json::Null) };
+    let stage1 = sosetta_core::stage1::Options {
+        policy: options.pacga_policy,
+        pacga_kernel: options.pacga_kernel.as_deref().map(read).transpose()?,
+        platform_identifier: options.platform_identifier,
+        hardened_runtime: options.hardened_runtime,
+    };
     let (output, report) = stage2::translate(&data, options.retained.unwrap_or(RetainedPolicy::Report),
-                                             options.share_helpers, options.strip_cms_to_adhoc)
+                                             options.share_helpers, options.strip_cms_to_adhoc, &stage1)
         .map_err(|error| error.to_string())?;
     Ok((output, report, fat))
 }

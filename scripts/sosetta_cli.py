@@ -132,7 +132,8 @@ def lower(words, *, target: str, site_va: int, pool_va: int, pool_bytes: int) ->
 
 
 def translate(data: bytes, *, target: str, retained: str = "report", share_helpers: bool = False,
-              strip_cms_to_adhoc: bool = False) -> tuple[bytes, dict]:
+              strip_cms_to_adhoc: bool = False, pacga_policy: str = "reject", pacga_kernel=None,
+              platform_identifier: int | None = None, hardened_runtime: bool | None = None) -> tuple[bytes, dict]:
     """``sosetta translate --plain-pointer-abi`` on ``data``: the image and its translation report.
 
     The report omits the fields the command adds for its own input, output and
@@ -143,6 +144,13 @@ def translate(data: bytes, *, target: str, retained: str = "report", share_helpe
         source, output, report = folder / "input", folder / "output", folder / "report.json"
         source.write_bytes(data)
         options = ["--share-helpers"] * share_helpers + ["--strip-cms-to-adhoc"] * strip_cms_to_adhoc
+        options += ["--pacga-policy", pacga_policy]
+        if pacga_kernel is not None:
+            options += ["--pacga-kernel", Path(pacga_kernel)]
+        if platform_identifier is not None:
+            options += ["--platform-identifier", platform_identifier]
+        if hardened_runtime is not None:
+            options.append("--hardened-runtime" if hardened_runtime else "--no-hardened-runtime")
         run("translate", "--target", target, "--plain-pointer-abi", "--retained", retained, *options,
             "--input", source, "--output", output, "--report", report, error=TranslationError)
         image, recorded = output.read_bytes(), json.loads(report.read_text(encoding="utf-8"))

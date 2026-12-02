@@ -308,6 +308,49 @@ pub fn lower(word: u32) -> Result<Option<(&'static str, u32)>, Unlowerable> {
     })
 }
 
+#[cfg(feature = "std")]
+/// [`lower`] under a PACGA policy: `qarma5-svc-v1` lowers PACGA to its SVC and
+/// refuses a source SVC in the ABI's namespace (`zeta_userland_pauth.lower`).
+pub fn lower_with(word: u32, policy: crate::pacga::Policy) -> Result<Option<(&'static str, u32)>, Unlowerable> {
+    use crate::pacga::{encode, is_svc, Policy};
+    if policy == Policy::Qarma5Svc {
+        if is_svc(word) {
+            return Err(Unlowerable { mnemonic: "", reason: "source instruction collides with the PACGA SVC ABI namespace" });
+        }
+        if is_pacga(word) {
+            return Ok(Some(("pacga", encode(word))));
+        }
+    }
+    lower(word)
+}
+
+#[cfg(feature = "std")]
+/// [`monitor_effect`] under a PACGA policy: the SVC that replaces PACGA introduces
+/// an exception return, which the reservation analysis must then admit.
+pub fn monitor_effect_with(word: u32, replacement: u32, policy: crate::pacga::Policy) -> Result<&'static str, Unlowerable> {
+    use crate::pacga::{encode, Policy};
+    if policy == Policy::Qarma5Svc && word != replacement && is_pacga(word) {
+        return if replacement == encode(word) {
+            Ok("introduced_exception_return")
+        } else {
+            Err(Unlowerable { mnemonic: "PACGA", reason: "replacement_encoding_differs" })
+        };
+    }
+    monitor_effect(word, replacement)
+}
+
+#[cfg(feature = "std")]
+impl Unlowerable {
+    /// The reference's exception text for this failure on `word`.
+    pub fn text(&self, word: u32) -> String {
+        if self.mnemonic.is_empty() {
+            self.reason.to_owned()
+        } else {
+            format!("{} (0x{word:08x}): {}", self.mnemonic, self.reason)
+        }
+    }
+}
+
 const fn edit_error(reason: &'static str) -> Unlowerable {
     Unlowerable { mnemonic: "edit", reason }
 }
