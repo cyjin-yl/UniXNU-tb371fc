@@ -294,10 +294,23 @@ python3 scripts/sosetta_probe/replay.py verify \
 | `CTZ` | 5,777.9 ns / 8.14 ns (**710×**) | 1,170.4 ns / 2.14 ns (**548×**) | 955.2 ns / 1.76 ns (**543×**) |
 | `FJCVTZS`（共享体） | 5,604.3 ns / 18.52 ns (**303×**) | 1,127.9 ns / 19.80 ns (**57×**) | 2,467.4 ns / 23.94 ns (**103×**) |
 
+### Rust 与 Python 的等价性（2026-12-02）
+
+PR #65 的 Rust `translate` 与 Python 版本**并不等价**。它只从所有函数起点和节起点顺着直接分支找代码，没有跳转表解码、没有严格的试探性遍历，也没有“未证明的 PAC 形字一律拒绝”这道闸门；分类器还是以“否则即原生”结尾的黑名单。在真实的 iPadOS 27.0.1 输入上，它在 `launchd` 里留下 15 条、在 `dyld` 里留下 20 条 Python 证明可达却未降级的 PAuth 指令，同时报告 0 处保留，输出也和 Python 不同（`launchd` `b20787a8103f…` 对 `72d6252046ef…`，`dyld` `081b11e3dd33…` 对 `bbd9143c6cf8…`）。上面“2,394 / 5,365 处 PAuth”的数字来自这条路径，Python 的对应数字是 2,409 / 5,385。
+
+修正方法是不再手写解码器：
+
+- **穷举判定表**（[`scripts/sosetta_tables/`](../scripts/sosetta_tables/)）：`scan.c` 用 Python 流水线所用的同一套解码器（Capstone 5.0.6 + LLVM 18.1.3）对全部 2³² 个指令字求出遍历类别、跳转表与地址构造所认的精确操作数形式、独占序列角色、PAuth 助记符、寄存器写集合和 `sm8250-kryo585` 判定，`build.py` 把它们压成约简决策图（[`sosetta-core/tables/`](../sosetta/crates/sosetta-core/tables/)，合计约 0.7 MiB 文本）。凡是 Rust 从编码里直接读的字段（分支目标、ADR/ADRP 地址、立即数、寄存器号、`mov` 常量），扫描时都把按编码渲染的文本与解码器实际输出逐字比对，全部 2³² 个字的不一致计数均为 0，表头记录这些检查和解码器版本。
+- **忠实移植**：`image.rs`（`arm64_lowering/macho.py`）、`entries.rs`（`zeta_macho_entries.py`）、`roots.rs` 与 `proof.rs`（`zeta_userland_code.py` 的根、unwind/LSDA、链式修复目标、跳转表钳位、遍历顺序与各级根）。遍历用与 Python 相同的后进先出顺序，因为严格遍历在函数边界处的判定与访问顺序有关。
+
+结果（[sosetta-riir-equivalence-20261202.json](evidence/sosetta-riir-equivalence-20261202.json)）：在 6 个真实输入（iPadOS 27.0.1 `launchd`/`dyld`、macOS 27 两个通用切片里的 `launchd`/`dyld`）上，Rust 证明与 Python 证明**逐项相同**：每个已证明指令的地址和证据等级、每个跳转表数据字、各级根的接受数与被拒绝根列表、异常计数，耗时约 0.01–0.06 s，对 Python 的 0.5–1.2 s。
+
+尚未完成，按顺序：第一阶段降级闸门、系统指令白名单与外来指令命名、逐字降级规则、跳岛池与独占序列分析接到这个证明上，再以输出字节逐一相同为验收；随后把共享缓存路径换到同一套实现。按用户的决定，这些完成并核对之后删除 Python 版 Sosetta，不保留兼容包装。
+
 ## 下一步与待交接项
 
 1. **共享缓存完整落盘（`--apply-pauth --output-dir`）与池容量扩展**：当前 Rust `cache-translate` 已在内存完成 6 个子缓存写回、FIPS 重封与 47,882 页验证，后续需完成带 `--apply-pauth` 的全 78 子缓存落盘、与 Python `verify_code_pages` 交叉校验，并解决 `.07`（93 处 `FJCVTZS`）与 `.73`（1 处 `SHA3`）尾部零填充耗尽后的备用岛池策略（或与 Tier 2 运行时配合）。
 2. **XNU 12377 完整内核链接与启动**：将 `libsosetta_rt.a`（或 `patches/route-a-sosetta-undef-12377.patch`）接入 Route A XNU 12377 完整内核构建，并在 `qemu-tb371fc` 与真机上完成真实 XNU `sleh.c` 异常路径验收（当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`）。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
 4. **单文件 `dyld` 独占序列细粒度分析**：评估 PR #62 的全镜像逃逸拦截规则是否可升级为按调用图/函数边界证明，以安全解除 `dyld` `0xcd40..0xcd4c` 提前返回路径对无关函数 3 处 `SB`/`ECV` 跳岛的全局阻断。
-5. **逐步退役旧 Python 路径**：待上述 1–3 项全部通过并与 Rust CLI 完成回归等价核对后，可将 `scripts/sosetta*` 切换为薄包装或归档。
+5. **退役 Python 版 Sosetta**：Rust 输出与 Python 逐字节相同（见上节“Rust 与 Python 的等价性”的剩余项）并完成回归核对后，删除 `scripts/sosetta*`，不保留薄包装（用户 2026-12-02 的决定）。

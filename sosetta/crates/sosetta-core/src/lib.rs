@@ -9,11 +9,23 @@ pub mod rules;
 pub mod sha256;
 
 #[cfg(feature = "std")]
+pub mod a64;
+#[cfg(feature = "std")]
 pub mod cache;
+#[cfg(feature = "std")]
+pub mod entries;
+#[cfg(feature = "std")]
+pub mod image;
 #[cfg(feature = "std")]
 pub mod islands;
 #[cfg(feature = "std")]
 pub mod macho;
+#[cfg(feature = "std")]
+pub mod proof;
+#[cfg(feature = "std")]
+pub mod roots;
+#[cfg(feature = "std")]
+pub mod tables;
 #[cfg(feature = "std")]
 pub mod translate;
 

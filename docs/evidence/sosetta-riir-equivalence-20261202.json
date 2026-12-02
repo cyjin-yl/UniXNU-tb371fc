@@ -1,0 +1,198 @@
+{
+  "compared": [
+    "every proven instruction address and its root grade (proof_listing_sha256 over \"<address> <grade>\" lines in address order)",
+    "every jump-table data word",
+    "jump tables and entries",
+    "per-grade root counts and the rejected root list",
+    "anomaly counts"
+  ],
+  "date_utc": "2026-12-02",
+  "hardware_tested": false,
+  "inputs": [
+    {
+      "anomalies": {},
+      "grades": {
+        "landing": 38,
+        "unwind": 95953
+      },
+      "identical": true,
+      "input": "iPadOS 27.0.1 (24A446) iPad17,3 /sbin/launchd",
+      "input_bytes": 639376,
+      "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+      "jump_table_entries": 212,
+      "jump_tables": 10,
+      "proof_listing_sha256": "01b47a01832d9f7c9f622dd9468b7e2695a731ee9ef4c12ae86945520321f3f8",
+      "proven_instructions": 95991,
+      "python_seconds": 1.15,
+      "rejected_roots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "roots": {
+        "gap_accepted": 0,
+        "landing_accepted": 10,
+        "pointer_accepted": 0,
+        "rejected": 0,
+        "start_accepted": 0,
+        "unwind": 1479
+      },
+      "rust_seconds": 0.04,
+      "table_words_sha256": "ffe08e72412f7407c55bd0bcf3f1e2995f4b3da9fe400a510d15d67e49cf4f44"
+    },
+    {
+      "anomalies": {},
+      "grades": {
+        "gap": 19,
+        "pointer": 77686,
+        "start": 743,
+        "unwind": 83658
+      },
+      "identical": true,
+      "input": "iPadOS 27.0.1 (24A446) iPad17,3 /usr/lib/dyld",
+      "input_bytes": 1447088,
+      "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+      "jump_table_entries": 403,
+      "jump_tables": 13,
+      "proof_listing_sha256": "e0966776753f16c1564cf4a742b638ac6e39e0a665109b9294432172e8a47130",
+      "proven_instructions": 162106,
+      "python_seconds": 1.06,
+      "rejected_roots_sha256": "c72f785a5a3034d5a49f745f703ebf7a95bf343e495006fc1d55c210f7915581",
+      "roots": {
+        "gap_accepted": 9,
+        "landing_accepted": 0,
+        "pointer_accepted": 946,
+        "rejected": 21,
+        "start_accepted": 83,
+        "unwind": 274
+      },
+      "rust_seconds": 0.06,
+      "table_words_sha256": "26e5227f28a0835cf8eb7b4b19d73e937db138ccd51637e78813614fb283f1a1"
+    },
+    {
+      "anomalies": {},
+      "grades": {
+        "landing": 24,
+        "unwind": 96461
+      },
+      "identical": true,
+      "input": "macOS 27 (26C5035r) Mac17,11 launchd, arm64e slice (cpu_subtype 0x80000002)",
+      "input_bytes": 647632,
+      "input_sha256": "d35f01f9669f314a1058e17acca27d3141ba8be1b0ca0d9e9d5edbb787607243",
+      "jump_table_entries": 224,
+      "jump_tables": 11,
+      "proof_listing_sha256": "c987964ce752a21c565881b4327325d656222c571d4ddc000a27ec85c8e10418",
+      "proven_instructions": 96485,
+      "python_seconds": 0.62,
+      "rejected_roots_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "roots": {
+        "gap_accepted": 0,
+        "landing_accepted": 14,
+        "pointer_accepted": 0,
+        "rejected": 0,
+        "start_accepted": 0,
+        "unwind": 1464
+      },
+      "rust_seconds": 0.04,
+      "table_words_sha256": "f56af6f93f800637f4f9487ac0e15f62546e5ff500d86dfaa66dd60de41edaf1"
+    },
+    {
+      "anomalies": {},
+      "grades": {
+        "gap": 19,
+        "pointer": 80487,
+        "start": 646,
+        "unwind": 88680
+      },
+      "identical": true,
+      "input": "macOS 27 (26C5035r) Mac17,11 dyld, arm64e slice (cpu_subtype 0x80000002)",
+      "input_bytes": 1492272,
+      "input_sha256": "e3e7bd2d6f7f2930bc09581b4b58f86c9556e26e5266eac5a11ceb4f9075fa06",
+      "jump_table_entries": 403,
+      "jump_tables": 13,
+      "proof_listing_sha256": "6e773df008b09be109f90275c7f2e89b81371f7c4dd7932a8724b79a4104d8dd",
+      "proven_instructions": 169832,
+      "python_seconds": 1.05,
+      "rejected_roots_sha256": "1de999190ce9950d8d1c66ca53f067191fd554a0e4905b2eb464b02649c0e4ed",
+      "roots": {
+        "gap_accepted": 9,
+        "landing_accepted": 0,
+        "pointer_accepted": 1041,
+        "rejected": 20,
+        "start_accepted": 72,
+        "unwind": 308
+      },
+      "rust_seconds": 0.05,
+      "table_words_sha256": "e424baae37d63735f64c3aae02a1e3dcca44ff5c7f741b57fa1cf8ef0a790e74"
+    },
+    {
+      "anomalies": {
+        "reaches_undecodable_word": 1321
+      },
+      "grades": {
+        "landing": 10,
+        "unwind": 2174
+      },
+      "identical": true,
+      "input": "macOS 27 (26C5035r) Mac17,11 launchd, second universal slice (Mach-O cpu_subtype 0x8000000c)",
+      "input_bytes": 647616,
+      "input_sha256": "c742a3c40c7835df7d945f43a94a97aeb6f43f57f03a4a8cc71d321a493e501b",
+      "jump_table_entries": 14,
+      "jump_tables": 1,
+      "proof_listing_sha256": "4a330a39e5a39a69f734c1f95fe6ecb048fbc569a79ecc92515352a1c67cd938",
+      "proven_instructions": 2184,
+      "python_seconds": 0.49,
+      "rejected_roots_sha256": "4c82254d8cc53a2fd3138c26d5e6170d63cba8d4668e96558fd3ef2ffaf9cff6",
+      "roots": {
+        "gap_accepted": 0,
+        "landing_accepted": 2,
+        "pointer_accepted": 0,
+        "rejected": 243,
+        "start_accepted": 0,
+        "unwind": 1464
+      },
+      "rust_seconds": 0.01,
+      "table_words_sha256": "e98c747e24321d7021b61780ee67f0f308d083fd8ae366e3a78e6a56cd701cdc"
+    },
+    {
+      "anomalies": {
+        "reaches_undecodable_word": 243
+      },
+      "grades": {
+        "gap": 19,
+        "pointer": 917,
+        "start": 8230,
+        "unwind": 3250
+      },
+      "identical": true,
+      "input": "macOS 27 (26C5035r) Mac17,11 dyld, second universal slice (Mach-O cpu_subtype 0x8000000c)",
+      "input_bytes": 1459392,
+      "input_sha256": "a1c8829308563d6a352644e58803e1be5e1dfdbc7b852a856f89258294728eff",
+      "jump_table_entries": 80,
+      "jump_tables": 2,
+      "proof_listing_sha256": "3152e0b9db4c5306a7a6e8f74c95abd53f9ef07d5b07315059c886d994262c9f",
+      "proven_instructions": 12416,
+      "python_seconds": 0.72,
+      "rejected_roots_sha256": "5af436ad57d381a688ec2425ea0c0a6a7cf301227de6b57b82873f3b0bcc25d4",
+      "roots": {
+        "gap_accepted": 9,
+        "landing_accepted": 0,
+        "pointer_accepted": 235,
+        "rejected": 2198,
+        "start_accepted": 682,
+        "unwind": 308
+      },
+      "rust_seconds": 0.01,
+      "table_words_sha256": "90f8d92db559ce16a137ddc7d14e874a17f5ebd1ebdadc159c6a0a17111ae54c"
+    }
+  ],
+  "not_compared": [
+    "stage 1 lowering gates, Sosetta classification, lowering rules, island placement, exclusive-state analysis and output bytes: the Rust translate command does not use this proof yet",
+    "dyld shared cache images (no cache in this environment)"
+  ],
+  "os_boot_verified": false,
+  "previous_rust_translate": {
+    "effect_on_real_inputs": "left 15 PAuth instructions in iPadOS launchd and 20 in iPadOS dyld unlowered that the Python proof reaches, reported 0 retained, and produced output that differs from Python (launchd b20787a8103f... vs 72d6252046ef...; dyld 081b11e3dd33... vs bbd9143c6cf8...)",
+    "finding": "PR #65 sosetta translate proved code with direct branches from all function and section starts, without jump tables, strict tentative walks or the unproven-PAC gate, and classified with a deny-list"
+  },
+  "reference": "scripts/route_a_zeta/zeta_userland_code.py with Capstone 5.0.6 and llvm-mc 18.1.3",
+  "rust": "sosetta/crates/sosetta-core/src/proof.rs reading sosetta/crates/sosetta-core/tables/*.table",
+  "schema": "sosetta-riir-equivalence-v1",
+  "scope": "CFG code proof only (zeta_userland_code.prove with gaps, as stage 1 and Sosetta run it) on standalone thin arm64e Mach-O files"
+}
