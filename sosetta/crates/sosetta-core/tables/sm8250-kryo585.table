@@ -12,6 +12,22 @@ check form-mismatches 0
 target sm8250-kryo585
 target-sha256 9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7
 target-features +v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp
+target-architecture Armv8.2-A
+target-feature FEAT_AES
+target-feature FEAT_AdvSIMD
+target-feature FEAT_CRC32
+target-feature FEAT_DPB
+target-feature FEAT_DotProd
+target-feature FEAT_FP
+target-feature FEAT_FP16
+target-feature FEAT_LRCPC
+target-feature FEAT_LSE
+target-feature FEAT_PMULL
+target-feature FEAT_RDM
+target-feature FEAT_SHA1
+target-feature FEAT_SHA256
+target-observed-grade android-observed
+target-described-grade source-described
 layout status:3 feature:8
 note system-class words (bits 31:22 = 1101010100) are classified by the core's EL0 allow-list, not by this table
 legend status 0 native

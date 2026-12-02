@@ -221,3 +221,4 @@ macro_rules! embedded {
 embedded!(walk_table, "walk.table");
 embedded!(writes_table, "writes.table");
 embedded!(sm8250_table, "sm8250-kryo585.table");
+embedded!(sm8250_names_table, "sm8250-kryo585.names.table");

@@ -52,6 +52,8 @@ pub enum Grade {
     Pointer,
     /// An exception landing pad named by an LSDA.
     Landing,
+    /// The entry of a symbol stub or an Objective-C stub in a shared cache.
+    Stub,
     /// A function start without unwind coverage, or a defined symbol.
     Start,
     /// Code after a proven terminator inside a proven atom.
@@ -64,6 +66,7 @@ impl Grade {
             Grade::Unwind => "unwind",
             Grade::Pointer => "pointer",
             Grade::Landing => "landing",
+            Grade::Stub => "stub",
             Grade::Start => "start",
             Grade::Gap => "gap",
         }
@@ -175,7 +178,7 @@ impl<'a> Insns<'a> {
     }
 
     /// One past the highest word address.
-    fn end(&self) -> u128 {
+    pub fn end(&self) -> u128 {
         self.spans.iter().map(|span| u128::from(span.addr) + u128::from(span.size)).max().unwrap_or(0)
     }
 
@@ -421,6 +424,8 @@ struct Walked {
 
 struct Walker<'a, 'b> {
     insns: &'b Insns<'a>,
+    /// Ranges of code that other proofs own; reaching one ends that path.
+    external: &'b [(u64, u64)],
     starts: &'b BTreeSet<u64>,
     section_ends: HashSet<u128>,
     context: TableContext,
@@ -455,6 +460,12 @@ impl Walker<'_, '_> {
                     break;
                 }
                 let seen = index.map(|index| insns.seen(index));
+                if seen.is_none() && u64::try_from(pc).is_ok_and(|pc| {
+                    let position = self.external.partition_point(|&(begin, _)| begin <= pc);
+                    position > 0 && pc < self.external[position - 1].1
+                }) {
+                    break;      // another proof owns this code
+                }
                 if strict && after_call && seen.is_some_and(|seen| seen.flow() == Flow::Udf) {
                     break;      // the trap clang places after a call to a noreturn function
                 }
@@ -536,6 +547,8 @@ pub struct Proof<'a> {
     pub tables: Vec<JumpTable>,
     pub anomalies: Vec<(Anomaly, i128)>,
     pub roots: RootCounts,
+    /// The declared function starts (`LC_FUNCTION_STARTS`), which bound atoms.
+    pub starts: BTreeSet<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -543,7 +556,8 @@ pub struct RootCounts {
     pub unwind: usize,
     pub pointer_accepted: usize,
     pub start_accepted: usize,
-    pub landing_accepted: usize,
+    /// Accepted roots of each ordered grade, in order.
+    pub ordered_accepted: Vec<(Grade, usize)>,
     pub gap_accepted: Option<usize>,
     /// (root, grade) of every tentative walk that failed and was not later accepted.
     pub rejected: Vec<(i128, Grade)>,
@@ -565,9 +579,13 @@ pub struct Roots {
     pub weak: BTreeSet<u64>,
     pub starts: BTreeSet<u64>,
     pub pointers: BTreeSet<u64>,
-    pub landing: BTreeSet<u64>,
+    /// Further tentative grades, tried in this order after code pointers: landing
+    /// pads for a standalone image, then stub entries in a shared cache.
+    pub ordered: Vec<(Grade, BTreeSet<u64>)>,
     /// Declared addresses that only veto table guards.
     pub guard_entries: BTreeSet<u64>,
+    /// Sorted, disjoint ranges of code that other proofs own (a shared cache).
+    pub external: Vec<(u64, u64)>,
 }
 
 /// `prove_roots`: strong roots are walked first, then code pointers and
@@ -577,10 +595,11 @@ pub struct Roots {
 /// terminator inside a proven atom.
 pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: bool) -> Checked<Proof<'a>> {
     let potential: BTreeSet<i128> = roots.strong.iter().chain(&roots.weak).chain(&roots.starts).chain(&roots.pointers)
-        .chain(&roots.guard_entries).chain(&roots.landing).map(|&address| i128::from(address)).collect();
+        .chain(&roots.guard_entries).chain(roots.ordered.iter().flat_map(|(_, extra)| extra))
+        .map(|&address| i128::from(address)).collect();
     let context = table_entry_context(&insns, image, &potential)?;
     drop(potential);
-    let walker = Walker { insns: &insns, starts: &roots.starts, section_ends: insns.section_ends(), context };
+    let walker = Walker { insns: &insns, external: &roots.external, starts: &roots.starts, section_ends: insns.section_ends(), context };
     let mut code: Vec<Option<Grade>> = vec![None; insns.len()];
     let strong: Vec<i128> = roots.strong.iter().filter(|&&pc| insns.index(pc).is_some()).map(|&pc| pc.into()).collect();
     let first = walker.walk(&strong, &code, &HashSet::new(), false)?.expect("a non-strict walk always finishes");
@@ -624,7 +643,8 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: boo
             && !tried.contains(&pc)
     };
 
-    let (mut pointer_accepted, mut landing_accepted, mut start_accepted) = (0usize, 0usize, 0usize);
+    let (mut pointer_accepted, mut start_accepted) = (0usize, 0usize);
+    let mut ordered_accepted: Vec<(Grade, usize)> = roots.ordered.iter().map(|(grade, _)| (*grade, 0)).collect();
     let none = HashSet::new();
     loop {
         let members: Vec<usize> = (0..insns.len()).filter(|&index| code[index].is_some()).collect();
@@ -642,10 +662,12 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: boo
                                                     &mut tried, &mut rejected)?);
         }
     }
-    for &root in &roots.landing {
-        if open(root.into(), &code, &data_words, &tried) {
-            landing_accepted += usize::from(attempt(root.into(), Grade::Landing, &mut code, &mut tables,
-                                                    &mut data_words, &mut tried, &mut rejected)?);
+    for (position, (grade, extra)) in roots.ordered.iter().enumerate() {
+        for &root in extra {
+            if open(root.into(), &code, &data_words, &tried) {
+                ordered_accepted[position].1 += usize::from(attempt(root.into(), *grade, &mut code, &mut tables,
+                                                                    &mut data_words, &mut tried, &mut rejected)?);
+            }
         }
     }
     for &root in &roots.weak {
@@ -666,9 +688,12 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: boo
             if attempt(root, grade, &mut code, &mut tables, &mut data_words, &mut tried, &mut rejected)? {
                 match grade {
                     Grade::Pointer => pointer_accepted += 1,
-                    Grade::Landing => landing_accepted += 1,
                     Grade::Start => start_accepted += 1,
-                    Grade::Unwind | Grade::Gap => unreachable!("only tentative grades are retried"),
+                    Grade::Unwind | Grade::Gap => unreachable!("gap roots are never retried"),
+                    other => {
+                        let entry = ordered_accepted.iter_mut().find(|(grade, _)| *grade == other).unwrap();
+                        entry.1 += 1;
+                    }
                 }
                 progress = true;
             }
@@ -716,11 +741,11 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: boo
         return fail(format!("jump table overlaps proven code at {word:#x}"));
     }
     let counts = RootCounts {
-        unwind: roots.strong.len(), pointer_accepted, start_accepted, landing_accepted, gap_accepted, rejected,
+        unwind: roots.strong.len(), pointer_accepted, start_accepted, ordered_accepted, gap_accepted, rejected,
     };
     let tables = tables.iter().map(|pc| walker.context.candidates[pc].clone()).collect();
     drop(walker);
-    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts })
+    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts, starts: roots.starts.clone() })
 }
 
 /// The image's instruction sections, checked as the rewriter checks them.
@@ -755,7 +780,8 @@ pub fn prove<'a>(data: &'a [u8], image: &Image, sections: &[&Section]) -> Checke
     let landing = crate::roots::image_landing_pads(data, image)?;
     let pointers = crate::roots::pointer_targets(data, image)?;
     let roots = Roots {
-        strong: seeds.strong, weak: seeds.weak, starts: seeds.starts, pointers, landing, guard_entries,
+        strong: seeds.strong, weak: seeds.weak, starts: seeds.starts, pointers,
+        ordered: vec![(Grade::Landing, landing)], guard_entries, external: vec![],
     };
     prove_roots(insns, image, &roots, true)
 }

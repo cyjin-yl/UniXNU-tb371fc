@@ -367,7 +367,11 @@ def main(argv=None):
 
     target_root = target.join(diagram, target_leaf)
     header = list(source) + [f"target {args.target}", f"target-sha256 {record_sha256}",
-                             f"target-features {record['llvm_mattr']}", "layout status:3 feature:8",
+                             f"target-features {record['llvm_mattr']}",
+                             f"target-architecture {record['architecture']}"]
+    header += [f"target-feature {feature}" for feature in record["features"]]
+    header += [f"target-observed-grade {record['observed']['grade']}",
+               f"target-described-grade {record['described']['grade']}", "layout status:3 feature:8",
                              "note system-class words (bits 31:22 = 1101010100) are classified by the core's "
                              "EL0 allow-list, not by this table"]
     header += [f"legend status {index} {name}" for index, name in enumerate(STATUS)]

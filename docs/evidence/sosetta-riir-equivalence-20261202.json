@@ -183,16 +183,286 @@
     }
   ],
   "not_compared": [
-    "stage 1 lowering gates, Sosetta classification, lowering rules, island placement, exclusive-state analysis and output bytes: the Rust translate command does not use this proof yet",
-    "dyld shared cache images (no cache in this environment)"
+    "dyld shared cache images (no cache in this environment; the Rust cache path is still the earlier engine)"
   ],
   "os_boot_verified": false,
   "previous_rust_translate": {
     "effect_on_real_inputs": "left 15 PAuth instructions in iPadOS launchd and 20 in iPadOS dyld unlowered that the Python proof reaches, reported 0 retained, and produced output that differs from Python (launchd b20787a8103f... vs 72d6252046ef...; dyld 081b11e3dd33... vs bbd9143c6cf8...)",
-    "finding": "PR #65 sosetta translate proved code with direct branches from all function and section starts, without jump tables, strict tentative walks or the unproven-PAC gate, and classified with a deny-list"
+    "finding": "PR #65 sosetta translate proved code with direct branches from all function and section starts, without jump tables, strict tentative walks or the unproven-PAC gate, and classified with a deny-list",
+    "status": "removed: sosetta-core/src/translate.rs is deleted and the CLI runs stage1/stage2"
   },
   "reference": "scripts/route_a_zeta/zeta_userland_code.py with Capstone 5.0.6 and llvm-mc 18.1.3",
   "rust": "sosetta/crates/sosetta-core/src/proof.rs reading sosetta/crates/sosetta-core/tables/*.table",
   "schema": "sosetta-riir-equivalence-v1",
-  "scope": "CFG code proof only (zeta_userland_code.prove with gaps, as stage 1 and Sosetta run it) on standalone thin arm64e Mach-O files"
+  "scope": "standalone thin arm64e Mach-O files: the CFG code proof, and the whole translation (stage 1 PAuth lowering + Sosetta stage 2) with its report",
+  "translation": {
+    "compared": "output bytes, and every leaf of the JSON report",
+    "intended_report_difference": "/sosetta/decoder: Rust records the decision tables and their scanner and decoders instead of the llvm-mc binary identity",
+    "reference": "scripts/sosetta/translate.py translate_userland (plain pointers, retained=report) with capstone 5.0.6 and llvm-mc 18.1.3",
+    "runs": [
+      {
+        "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+        "input": "iPadOS 27.0.1 (24A446) iPad17,3 /sbin/launchd",
+        "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+        "instruction_edits": 2409,
+        "lowered": {},
+        "options": [],
+        "output_identical": true,
+        "proven_instructions": 95991,
+        "python_output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "python_seconds": 3.27,
+        "report_fields_compared": 132,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {},
+        "rust_output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "rust_seconds": 0.1
+      },
+      {
+        "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+        "input": "iPadOS 27.0.1 (24A446) iPad17,3 /sbin/launchd",
+        "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+        "instruction_edits": 2409,
+        "lowered": {},
+        "options": [
+          "--share-helpers"
+        ],
+        "output_identical": true,
+        "proven_instructions": 95991,
+        "python_output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "python_seconds": 3.2,
+        "report_fields_compared": 132,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {},
+        "rust_output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "rust_seconds": 0.16
+      },
+      {
+        "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+        "input": "iPadOS 27.0.1 (24A446) iPad17,3 /usr/lib/dyld",
+        "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+        "instruction_edits": 5385,
+        "lowered": {},
+        "options": [],
+        "output_identical": true,
+        "proven_instructions": 162106,
+        "python_output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "python_seconds": 4.96,
+        "report_fields_compared": 9769,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {
+          "FEAT_DIT": 3,
+          "FEAT_ECV": 2,
+          "FEAT_MTE": 26,
+          "FEAT_S1POE2": 540,
+          "FEAT_SB": 1,
+          "FEAT_SHA512": 144,
+          "IMPLEMENTATION_DEFINED": 630
+        },
+        "rust_output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "rust_seconds": 0.23
+      },
+      {
+        "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+        "input": "iPadOS 27.0.1 (24A446) iPad17,3 /usr/lib/dyld",
+        "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+        "instruction_edits": 5385,
+        "lowered": {},
+        "options": [
+          "--share-helpers"
+        ],
+        "output_identical": true,
+        "proven_instructions": 162106,
+        "python_output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "python_seconds": 5.25,
+        "report_fields_compared": 9769,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {
+          "FEAT_DIT": 3,
+          "FEAT_ECV": 2,
+          "FEAT_MTE": 26,
+          "FEAT_S1POE2": 540,
+          "FEAT_SB": 1,
+          "FEAT_SHA512": 144,
+          "IMPLEMENTATION_DEFINED": 630
+        },
+        "rust_output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "rust_seconds": 0.23
+      },
+      {
+        "cdhash": "2c05141d3e583e4706c5dea6ce6c5a4594543d25",
+        "input": "macOS 27 (26C5035r) Mac17,11 launchd, arm64e slice (cpu_subtype 0x80000002)",
+        "input_sha256": "d35f01f9669f314a1058e17acca27d3141ba8be1b0ca0d9e9d5edbb787607243",
+        "instruction_edits": 2372,
+        "lowered": {},
+        "options": [
+          "--strip-cms-to-adhoc"
+        ],
+        "output_identical": true,
+        "proven_instructions": 96485,
+        "python_output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+        "python_seconds": 3.59,
+        "report_fields_compared": 137,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {},
+        "rust_output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+        "rust_seconds": 0.11
+      },
+      {
+        "cdhash": "2c05141d3e583e4706c5dea6ce6c5a4594543d25",
+        "input": "macOS 27 (26C5035r) Mac17,11 launchd, arm64e slice (cpu_subtype 0x80000002)",
+        "input_sha256": "d35f01f9669f314a1058e17acca27d3141ba8be1b0ca0d9e9d5edbb787607243",
+        "instruction_edits": 2372,
+        "lowered": {},
+        "options": [
+          "--strip-cms-to-adhoc",
+          "--share-helpers"
+        ],
+        "output_identical": true,
+        "proven_instructions": 96485,
+        "python_output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+        "python_seconds": 3.13,
+        "report_fields_compared": 137,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {},
+        "rust_output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+        "rust_seconds": 0.15
+      },
+      {
+        "cdhash": "91af5a40d919a6fc3439764e335ca0de5d84b5ec",
+        "input": "macOS 27 (26C5035r) Mac17,11 dyld, arm64e slice (cpu_subtype 0x80000002)",
+        "input_sha256": "e3e7bd2d6f7f2930bc09581b4b58f86c9556e26e5266eac5a11ceb4f9075fa06",
+        "instruction_edits": 5653,
+        "lowered": {},
+        "options": [
+          "--strip-cms-to-adhoc"
+        ],
+        "output_identical": true,
+        "proven_instructions": 169832,
+        "python_output_sha256": "1de6ed0df15a111b0dfade766be4f72207f69324a7e1930c6def396378150941",
+        "python_seconds": 4.95,
+        "report_fields_compared": 9701,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {
+          "FEAT_DIT": 3,
+          "FEAT_ECV": 2,
+          "FEAT_MTE": 17,
+          "FEAT_S1POE2": 490,
+          "FEAT_SB": 1,
+          "FEAT_SHA512": 144,
+          "IMPLEMENTATION_DEFINED": 664
+        },
+        "rust_output_sha256": "1de6ed0df15a111b0dfade766be4f72207f69324a7e1930c6def396378150941",
+        "rust_seconds": 0.19
+      },
+      {
+        "cdhash": "91af5a40d919a6fc3439764e335ca0de5d84b5ec",
+        "input": "macOS 27 (26C5035r) Mac17,11 dyld, arm64e slice (cpu_subtype 0x80000002)",
+        "input_sha256": "e3e7bd2d6f7f2930bc09581b4b58f86c9556e26e5266eac5a11ceb4f9075fa06",
+        "instruction_edits": 5653,
+        "lowered": {},
+        "options": [
+          "--strip-cms-to-adhoc",
+          "--share-helpers"
+        ],
+        "output_identical": true,
+        "proven_instructions": 169832,
+        "python_output_sha256": "1de6ed0df15a111b0dfade766be4f72207f69324a7e1930c6def396378150941",
+        "python_seconds": 4.9,
+        "report_fields_compared": 9701,
+        "report_fields_differing": [
+          "/sosetta/decoder/decoders[0]",
+          "/sosetta/decoder/decoders[1]",
+          "/sosetta/decoder/invocation",
+          "/sosetta/decoder/kind",
+          "/sosetta/decoder/scanner_sha256",
+          "/sosetta/decoder/sha256",
+          "/sosetta/decoder/target_table_sha256",
+          "/sosetta/decoder/version",
+          "/sosetta/decoder/walk_table_sha256"
+        ],
+        "retained": {
+          "FEAT_DIT": 3,
+          "FEAT_ECV": 2,
+          "FEAT_MTE": 17,
+          "FEAT_S1POE2": 490,
+          "FEAT_SB": 1,
+          "FEAT_SHA512": 144,
+          "IMPLEMENTATION_DEFINED": 664
+        },
+        "rust_output_sha256": "1de6ed0df15a111b0dfade766be4f72207f69324a7e1930c6def396378150941",
+        "rust_seconds": 0.19
+      }
+    ],
+    "rust": "sosetta_core::stage2::translate (sosetta/crates/sosetta-core/src/stage1.rs, stage2.rs)"
+  }
 }

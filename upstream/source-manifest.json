@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 18323,
-      "sha256": "1615f9c7bb65880ab71404a58b2ea8b9ce5e5a1779116ceeae6e0df454a4fd63"
+      "bytes": 18559,
+      "sha256": "307ef94db20867ed2ce07df01c901ba4933ea0ba01b3182d11b54465b97f259a"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3961,13 +3961,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/islands.rs",
-      "bytes": 7918,
-      "sha256": "66cab308aaaead92ca382291a613588e59a753c1c463ec6f16f1007db8385e7a"
+      "bytes": 14072,
+      "sha256": "e689f1dd707d08058955d70abc66e70a3882d6f77d68c0497b4c855a4aa70a84"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 11069,
-      "sha256": "35a6a47ed4ed2bcd022de07e5818053668ede639263e83a1b7a854ee3eb9818d"
+      "bytes": 11761,
+      "sha256": "662480a087283c5098caced16f3e9bf74b856de8db75ac1b1cec5a14d3496862"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
@@ -3983,11 +3983,6 @@
       "path": "sosetta/crates/sosetta-core/src/sha256.rs",
       "bytes": 6984,
       "sha256": "011c9536e91cdfb69ecde521ef82930f685c74f958aa040f639fafb35de4e152"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/translate.rs",
-      "bytes": 16076,
-      "sha256": "06e5530186641618f9cc17b2f8831acccd49ec167d23cd93853ba4e3a969aa01"
     },
     {
       "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
@@ -4021,8 +4016,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/examples/prove.rs",
-      "bytes": 2068,
-      "sha256": "53fb5f654434393c1ce0a5fd923ea0755055c3eb078b7e02a16032817435faf6"
+      "bytes": 2103,
+      "sha256": "540d009fdf2c95e58bf0f06be82381e71ed1841562dcc5b2d6d683dd9cd4e61a"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/a64.rs",
@@ -4041,8 +4036,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/proof.rs",
-      "bytes": 33021,
-      "sha256": "cbb710f853fe70d09f4f3df20cea9cbd42e6af7d825b45ee2f8d8d744c3ac918"
+      "bytes": 34547,
+      "sha256": "7943520ba083cc3313ce1f6199bb8df0b6ed229b8ff8bed26764f9a134756e20"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/roots.rs",
@@ -4051,8 +4046,53 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/tables.rs",
-      "bytes": 9016,
-      "sha256": "04e223c512d31632286d643f7aa27bc5edcbf81747e1248ef040f260d33498bb"
+      "bytes": 9077,
+      "sha256": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/examples/translate.rs",
+      "bytes": 987,
+      "sha256": "532b2a961ae9f94512dea1a5d0029929a8bb919a61da68716782d27a7da686c0"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/commpage.rs",
+      "bytes": 4627,
+      "sha256": "9061f7097db629e4ce9596ad2cd57181d50e95f75227c7ee5ec819fbc3be4049"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/json.rs",
+      "bytes": 12719,
+      "sha256": "698354722e281db4ed4c17b4c635ff9b237911d2c4f02ff8249ad1c5ffa13626"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/pauth.rs",
+      "bytes": 22571,
+      "sha256": "8077caaa18f00602b22b3be2e21e06a9c588c9c866945ff52159c620dc45e0fd"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/stage1.rs",
+      "bytes": 16992,
+      "sha256": "b02b4fbed4929d03eb50df5815000416295a9db9e0a1b18061cc5c1fe0cdef0a"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/stage2.rs",
+      "bytes": 28813,
+      "sha256": "ed99ca36a766689abe8ba0817ae42703c49b952097a9aae179a7787ddfed190c"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/system.rs",
+      "bytes": 14418,
+      "sha256": "156f2be0c2772d25afd25103aeb6e86115838f93f90448af5c2eb7f50b0935df"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/trust.rs",
+      "bytes": 4739,
+      "sha256": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/verdict.rs",
+      "bytes": 4378,
+      "sha256": "5a7eb639458d9cf57d1a6227eabbd8b5f7f8ef91e9394f05ed7c7ee15bb96a24"
     }
   ]
 }

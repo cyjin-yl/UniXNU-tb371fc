@@ -305,7 +305,9 @@ PR #65 的 Rust `translate` 与 Python 版本**并不等价**。它只从所有�
 
 结果（[sosetta-riir-equivalence-20261202.json](evidence/sosetta-riir-equivalence-20261202.json)）：在 6 个真实输入（iPadOS 27.0.1 `launchd`/`dyld`、macOS 27 两个通用切片里的 `launchd`/`dyld`）上，Rust 证明与 Python 证明**逐项相同**：每个已证明指令的地址和证据等级、每个跳转表数据字、各级根的接受数与被拒绝根列表、异常计数，耗时约 0.01–0.06 s，对 Python 的 0.5–1.2 s。
 
-尚未完成，按顺序：第一阶段降级闸门、系统指令白名单与外来指令命名、逐字降级规则、跳岛池与独占序列分析接到这个证明上，再以输出字节逐一相同为验收；随后把共享缓存路径换到同一套实现。按用户的决定，这些完成并核对之后删除 Python 版 Sosetta，不保留兼容包装。
+在这个证明之上，第一阶段（`stage1.rs`，移植 `rewrite-zeta-userland.py` 的降级闸门与 `pipeline.rewrite_userland`）与 Sosetta 第二阶段（`stage2.rs`，移植 `translate.py` 的分类、规则、跳岛池、独占序列分析与写回）也已换成忠实移植：系统指令白名单 `system.rs` 对全部 2²² 个系统类指令字与 Python 逐项相同，外来指令的助记符来自约简后的名称表，报告由 `json.rs` 按 Python `json.dumps(indent=2, sort_keys=True)` 的格式写出。在 4 个真实输入 × 是否共享 helper 的 8 次转译里（iPadOS 27.0.1 与 macOS 27 的 `launchd`/`dyld`，macOS 两个经 CMS→ad-hoc 暂存），**Rust 输出与 Python 输出逐字节相同**，报告除 `sosetta.decoder` 外逐字段相同（Rust 在这里写出它读取的判定表及其来源，而不是 llvm-mc 的身份）。`sosetta translate/audit/verify` 的参数、拒绝覆盖已有文件和退出码也与 Python CLI 一致；`verify` 用真正的 JSON 比较。PR #65 的旧 `translate.rs`（直接分支证明 + 黑名单分类）已删除。
+
+仍待完成：PAuth 降级、逐字规则与签名代码的穷举等价核对（进行中），由 Python 测试夹具冻结成的等价语料与 Rust 回归测试（进行中），共享缓存审计/写回路径（`cache.rs` 仍是旧实现，尚未与 Python `cache.py` 等价），以及删除 Python 版 Sosetta 及其调用方（`route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py`、相关测试与 CI）的迁移。
 
 ## 下一步与待交接项
 

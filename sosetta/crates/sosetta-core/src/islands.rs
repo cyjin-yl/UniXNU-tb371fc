@@ -229,3 +229,127 @@ pub fn exclusive_analysis(proven: &HashMap<u64, u32>) -> ExclusiveState {
         .collect();
     ExclusiveState { live, escapes }
 }
+
+/// `islands.find_pool`: the zero slack ending the one executable segment that
+/// holds instruction sections.
+///
+/// None when the image has no usable slack: the segment must be the only such
+/// segment, not writable, without segment flags, zero in the input from the end
+/// of its last section to its file end, and clear of the signature and the
+/// chained fixups. The pool starts sixteen bytes after the last section,
+/// sixteen-byte aligned, and ends at the segment's file end.
+pub fn find_pool(image: &crate::image::Image, data: &[u8]) -> Option<Pool> {
+    let executable: Vec<&crate::image::Segment> = image.segments.iter()
+        .filter(|segment| segment.initprot & 4 != 0 && segment.filesize != 0
+                && segment.sections.iter().any(|section| section.flags & crate::image::INSTRUCTIONS != 0 && section.size != 0))
+        .collect();
+    let [segment] = executable[..] else { return None };
+    if segment.initprot & 2 != 0 || segment.flags != 0 {
+        return None;
+    }
+    let used = segment.sections.iter().map(|section| u128::from(section.addr) + u128::from(section.size)).max()?;
+    let file_end = u128::from(segment.vmaddr) + u128::from(segment.filesize);
+    let start = (used + GUARD_BYTES as u128).div_ceil(ALIGN as u128) * ALIGN as u128;
+    if start >= file_end {
+        return None;
+    }
+    // Sections lie inside the segment, so these offsets are inside the file.
+    let tail = u128::from(segment.fileoff) + used.checked_sub(u128::from(segment.vmaddr))?;
+    let end = u128::from(segment.fileoff) + u128::from(segment.filesize);
+    if data.get(tail as usize..end as usize).is_none_or(|bytes| bytes.iter().any(|&byte| byte != 0)) {
+        return None;
+    }
+    for region in [image.code_signature, image.chained_fixups].into_iter().flatten() {
+        if u128::from(region.offset) < end && u128::from(segment.fileoff) < u128::from(region.offset) + u128::from(region.size) {
+            return None;
+        }
+    }
+    let size = (file_end - start) / 4 * 4;
+    Some(Pool {
+        segment: segment.name.clone(),
+        vmaddr: start as u64,
+        fileoff: (u128::from(segment.fileoff) + start - u128::from(segment.vmaddr)) as u64,
+        size: size as u64,
+    })
+}
+
+/// An unresolved transfer with a live reservation, as `islands.exclusive_analysis` reports it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LiveEscape {
+    pub va: u64,
+    pub reason: &'static str,
+    pub target: Option<i128>,
+}
+
+/// Addresses inside a load-exclusive/store-exclusive interval, and the escapes.
+pub struct LiveExclusive {
+    pub live: HashSet<u64>,
+    pub escapes: Vec<LiveEscape>,
+}
+
+/// `islands.exclusive_analysis` over a proof: local reservation reachability and
+/// unresolved transfers, kept separate.
+///
+/// An island adds two taken branches and, for bodies that spill, memory
+/// accesses; inside an exclusive sequence either may keep the store from ever
+/// succeeding (Arm DDI 0487, B2.9.5), so such sites are not moved. Direct
+/// callees are followed as well as the return continuation: a call does not
+/// clear the reservation. Returns, unknown computed transfers and edges out of
+/// proven code are escapes; any escape keeps islands out of the whole image.
+/// The scan adds no code roots, and it reads the words as the proof decoded
+/// them, before the PAuth lowering.
+pub fn exclusive_live(proof: &crate::proof::Proof) -> LiveExclusive {
+    use crate::a64::{branch_target, Exclusive, Flow};
+    let insns = &proof.insns;
+    let jumps: HashMap<u64, &Vec<i128>> = proof.tables.iter().map(|table| (table.dispatch, &table.targets)).collect();
+    let mut work: Vec<(i128, u64)> = insns.iter()
+        .filter(|&(index, _)| proof.code[index].is_some() && insns.seen(index).exclusive() == Exclusive::Load)
+        .map(|(_, pc)| (i128::from(pc) + 4, pc))
+        .collect();
+    let (mut live, mut escaped) = (HashSet::new(), BTreeSet::new());
+    while let Some((pc, source)) = work.pop() {
+        let index = u64::try_from(pc).ok().and_then(|pc| insns.index(pc)).filter(|&index| proof.code[index].is_some());
+        let Some(index) = index else {
+            escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
+            continue;
+        };
+        let address = pc as u64;
+        if !live.insert(address) {
+            continue;
+        }
+        let (word, seen) = (insns.word(index), insns.seen(index));
+        if seen.exclusive() == Exclusive::End {
+            continue;
+        }
+        let flow = seen.flow();
+        match flow {
+            Flow::Call => {
+                work.push((branch_target(word, address, flow).into(), address));
+                work.push((pc + 4, address));
+            }
+            Flow::IndirectCall => {
+                escaped.insert(LiveEscape { va: address, reason: "unresolved call with live reservation", target: None });
+                work.push((pc + 4, address));
+            }
+            Flow::Stop | Flow::Udf => {
+                escaped.insert(LiveEscape { va: address, reason: "return with live reservation", target: None });
+            }
+            Flow::Indirect => match jumps.get(&address) {
+                Some(targets) => work.extend(targets.iter().map(|&target| (target, address))),
+                None => {
+                    escaped.insert(LiveEscape { va: address, reason: "unknown indirect branch with live reservation", target: None });
+                }
+            },
+            Flow::Branch => work.push((branch_target(word, address, flow).into(), address)),
+            Flow::Conditional | Flow::CompareBranch => {
+                work.push((branch_target(word, address, flow).into(), address));
+                work.push((pc + 4, address));
+            }
+            _ => work.push((pc + 4, address)),
+        }
+    }
+    // The reference orders escapes by address, reason, then target with "none" first.
+    let mut escapes: Vec<LiveEscape> = escaped.into_iter().collect();
+    escapes.sort_by(|a, b| (a.va, a.reason, a.target.unwrap_or(-1)).cmp(&(b.va, b.reason, b.target.unwrap_or(-1))));
+    LiveExclusive { live, escapes }
+}
