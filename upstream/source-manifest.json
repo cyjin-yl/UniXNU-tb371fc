@@ -3971,8 +3971,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
-      "bytes": 44645,
-      "sha256": "cef6668e74322f3a63db66fd41803d1605810610b2bce1c8a07b7b1ea52371e7"
+      "bytes": 45697,
+      "sha256": "8c68e3bd29b8f310b8af8ce9918bbfb0f7b5384977b741904119feb966770b45"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
@@ -4146,6 +4146,13 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
       "bytes": 5587,
       "sha256": "ebad5e29ee0968627d2e84b0d0be527440a3fc1eb00c191a06106568552207da"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
+      "bytes": 5452,
+      "sha256": "3fe19eae65993b46faad4c70b71fa04ddb7768fc44d05d6caeba76d3175a24c6",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (PR #69 Python retirement)"
     }
   ]
 }

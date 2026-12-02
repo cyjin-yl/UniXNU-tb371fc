@@ -374,11 +374,16 @@ pub fn validated_code_directory(
     if magic != CSMAGIC_EMBEDDED_SIGNATURE || 12 + count * 8 > sb_len || sb_len > size {
         return Err(err("invalid embedded signature"));
     }
-    let mut primary: Option<(usize, usize)> = None;
+    let mut found: Vec<(u32, usize, usize)> = Vec::new();
+    let mut slot_types: Vec<u32> = Vec::with_capacity(count);
     let mut cms_blob: Option<(u32, usize)> = None;
     for slot in 0..count {
         let slot_type = read_u32_be(data, offset + 12 + 8 * slot)?;
         let rel = read_u32_be(data, offset + 16 + 8 * slot)? as usize;
+        if slot_types.contains(&slot_type) {
+            return Err(err("duplicate embedded signature slot"));
+        }
+        slot_types.push(slot_type);
         if rel < 12 + count * 8 || rel + 8 > sb_len {
             return Err(err("signature slot leaves superblob"));
         }
@@ -387,20 +392,19 @@ pub fn validated_code_directory(
         if blen < 8 || rel + blen > sb_len {
             return Err(err("signature blob is truncated"));
         }
-        if (0x1000..0x1005).contains(&slot_type) {
-            return Err(err("alternate CodeDirectories are unsupported"));
-        }
         if slot_type == 0x10000 {
             cms_blob = Some((kind, blen));
         }
         if kind == CSMAGIC_CODEDIRECTORY {
-            if slot_type != 0 || primary.is_some() {
-                return Err(err("expected exactly one primary CodeDirectory"));
-            }
-            primary = Some((offset + rel, blen));
+            found.push((slot_type, offset + rel, blen));
         }
     }
-    let (base, length) = primary.ok_or_else(|| err("missing primary CodeDirectory"))?;
+    let [(0, base, length)] = found[..] else {
+        return Err(err("expected exactly one primary CodeDirectory"));
+    };
+    if slot_types.iter().any(|slot| (0x1000..0x1005).contains(slot)) {
+        return Err(err("alternate CodeDirectories are unsupported"));
+    }
     if length < 44 {
         return Err(err("CodeDirectory header is truncated"));
     }
@@ -433,6 +437,7 @@ pub fn validated_code_directory(
     if version >= 0x20100 && read_u32_be(data, base + 44)? != 0 {
         return Err(err("CodeDirectory scatter signatures are unsupported"));
     }
+    let team_offset = if version >= 0x20200 { read_u32_be(data, base + 48)? as usize } else { 0 };
     let limit64 = if version >= 0x20300 {
         if read_u32_be(data, base + 52)? != 0 {
             return Err(err("nonzero CodeDirectory spare3"));
@@ -448,6 +453,9 @@ pub fn validated_code_directory(
     if version >= 0x20500 && read_u32_be(data, base + 92)? != 0 {
         return Err(err("pre-encryption CodeDirectory hashes are unsupported"));
     }
+    if version >= 0x20600 && data[base + 96..base + 108].iter().any(|&byte| byte != 0) {
+        return Err(err("linked CodeDirectory signatures are unsupported"));
+    }
     let code_limit = if limit64 != 0 { limit64 } else { limit32 };
     let hash_size = data[base + 36];
     let hash_type = data[base + 37];
@@ -459,17 +467,28 @@ pub fn validated_code_directory(
     if code_limit != sig.offset || code_slots as u64 != (code_limit + page - 1) / page {
         return Err(err("CodeDirectory does not cover every code byte"));
     }
-    if hash_offset < header_size + special_slots * 32 || hash_offset + code_slots * 32 > length {
+    // Python computes hashes_start = hash_offset - special * 32 and may go negative.
+    let hashes_start = hash_offset as i128 - special_slots as i128 * 32;
+    let hashes_end = hash_offset as i128 + code_slots as i128 * 32;
+    if hashes_start < header_size as i128 || hashes_end > length as i128 {
         return Err(err("code-page hashes leave CodeDirectory"));
     }
-    if ident_offset < header_size || ident_offset >= length {
-        return Err(err("CodeDirectory identifier offset out of bounds"));
+    let string_at = |relative: usize, label: &str| -> Result<String, MachOError> {
+        if !(header_size <= relative && relative < length) {
+            return Err(err(format!("CodeDirectory {label} offset is outside its payload")));
+        }
+        let end = data[base + relative..base + length].iter().position(|&b| b == 0)
+            .ok_or_else(|| err(format!("CodeDirectory {label} is unterminated")))? + relative;
+        if (relative as i128) < hashes_end && hashes_start < end as i128 + 1 {
+            return Err(err(format!("CodeDirectory {label} overlaps hash slots")));
+        }
+        String::from_utf8(data[base + relative..base + end].to_vec())
+            .map_err(|_| err(format!("CodeDirectory {label} is not UTF-8")))
+    };
+    let identifier = string_at(ident_offset, "identifier")?;
+    if team_offset != 0 {
+        string_at(team_offset, "team identifier")?;
     }
-    let ident_end = data[base + ident_offset..base + length]
-        .iter()
-        .position(|&b| b == 0)
-        .ok_or_else(|| err("CodeDirectory identifier is unterminated"))?;
-    let identifier = String::from_utf8_lossy(&data[base + ident_offset..base + ident_offset + ident_end]).into_owned();
 
     if require_ad_hoc {
         if (flags & 2) == 0 {
@@ -477,7 +496,7 @@ pub fn validated_code_directory(
         }
         if let Some((kind, blen)) = cms_blob {
             if kind != CSMAGIC_BLOBWRAPPER || blen != 8 {
-                return Err(err("CMS-signed image; use --strip-cms-to-adhoc to stage as ad-hoc"));
+                return Err(err("CMS-signed image; only ad-hoc images are supported"));
             }
         }
     }
