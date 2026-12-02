@@ -92,13 +92,12 @@ def load_plan(manifest):
     require(options.get("hardened_runtime") is None or type(options["hardened_runtime"]) is bool,
             "hardened_runtime must be boolean")
     if "sosetta_target" in options:
-        from sosetta import target as targets
-        from sosetta.translate import RETAINED_POLICIES
+        import sosetta_cli
         require(isinstance(options["sosetta_target"], str) and options["sosetta_target"],
                 "sosetta_target must name a target")
-        targets.load(options["sosetta_target"])
+        sosetta_cli.load(options["sosetta_target"])
         options.setdefault("sosetta_retained", "report")
-        require(options["sosetta_retained"] in RETAINED_POLICIES,
+        require(options["sosetta_retained"] in ("report", "reject"),
                 "unsupported Sosetta retained-instruction policy")
     else:
         require("sosetta_retained" not in options, "sosetta_retained needs sosetta_target")
@@ -139,10 +138,10 @@ def execution_identity(options):
     for folder in (ROOT / "scripts/arm64_lowering", ROOT / "scripts/route_a_zeta"):
         paths.extend(p for p in folder.rglob("*") if p.suffix in (".py", ".h", ".S"))
     if "sosetta_target" in options:
-        from sosetta import target as targets
-        paths.extend((ROOT / "scripts/sosetta").glob("*.py"))
-        paths.append(ROOT / "configs/sosetta-targets.json")
-        rules["sosetta_target"] = targets.load(options["sosetta_target"]).summary()
+        import sosetta_cli
+        paths.append(Path(sosetta_cli.__file__).resolve())
+        rules["sosetta_target"] = sosetta_cli.load(options["sosetta_target"]).summary
+        rules["sosetta_cli"] = sosetta_cli.binding()
     rules["standalone_sources"] = {str(p.relative_to(ROOT)): file_identity(p) for p in sorted(set(paths))}
     rules["python"] = python_identity()
     rules["packages"] = {name: package_identity(name) for name in ("capstone", "numpy")}
@@ -222,9 +221,11 @@ def rewrite_selected(data, options):
         options["pacga_kernel"] = Path(options["pacga_kernel"])
     if selected is None:
         return rewrite_userland(data, plain_pointers=True, **options)
-    from sosetta import target as targets, translate
-    return translate.translate_userland(data, target=targets.load(selected),
-                                        plain_pointers=True, retained=retained, **options)
+    import sosetta_cli
+    try:
+        return sosetta_cli.translate(data, target=selected, retained=retained, **options)
+    except sosetta_cli.TranslationError as error:
+        raise ValueError(str(error)) from error
 
 
 def sosetta_domain_admission(results):

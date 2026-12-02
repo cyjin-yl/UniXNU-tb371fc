@@ -8,6 +8,7 @@ mod publication;
 mod rt_bench;
 
 use sosetta_core::cache;
+use sosetta_core::{cache_audit, dyld_cache};
 use sosetta_core::macho;
 use sosetta_core::sha256::sha256_hex;
 use sosetta_core::json::Json;
@@ -22,7 +23,7 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "sosetta {} — Snapdragon 870 sparse static translator (same commands and reports as scripts/sosetta.py)\n\
+        "sosetta {} — Snapdragon 870 sparse static translator\n\
          \n\
          USAGE:\n\
            sosetta targets\n\
@@ -30,6 +31,8 @@ fn usage() -> ! {
            sosetta translate --target sm8250-kryo585 --plain-pointer-abi --input <path> --output <path>\n\
                              --report <json> [--retained report|reject] [--universal-slice]\n\
                              [--strip-cms-to-adhoc] [--share-helpers] [--apple-trust-cache <im4p>]...\n\
+                             [--pacga-policy reject|qarma5-svc-v1 [--pacga-kernel <kernel>]]\n\
+                             [--platform-identifier N] [--hardened-runtime|--no-hardened-runtime]\n\
            sosetta verify --target sm8250-kryo585 --plain-pointer-abi --original <path> --translated <path>\n\
                           --report <json> [--retained report|reject] [--universal-slice]\n\
                           [--strip-cms-to-adhoc] [--share-helpers]\n\
@@ -37,9 +40,10 @@ fn usage() -> ! {
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
+           sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
          \n\
-         --pacga-policy accepts only reject (the default); the QARMA5 SVC ABI is not ported.",
+        ",
         env!("CARGO_PKG_VERSION")
     );
     process::exit(2);
@@ -70,6 +74,10 @@ struct Options {
     strip_cms_to_adhoc: bool,
     share_helpers: bool,
     retained: Option<RetainedPolicy>,
+    pacga_policy: Option<sosetta_core::pacga::Policy>,
+    pacga_kernel: Option<String>,
+    platform_identifier: Option<u8>,
+    hardened_runtime: Option<bool>,
 }
 
 fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
@@ -90,11 +98,15 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             "--strip-cms-to-adhoc" if command != "audit" => options.strip_cms_to_adhoc = true,
             "--share-helpers" => options.share_helpers = true,
             "--pacga-policy" => {
-                let value = next_arg(args, &mut i, "--pacga-policy");
-                if value != "reject" {
-                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
-                }
+                options.pacga_policy = Some(sosetta_core::pacga::Policy::parse(&next_arg(args, &mut i, "--pacga-policy"))?);
             }
+            "--pacga-kernel" if command != "audit" => options.pacga_kernel = Some(next_arg(args, &mut i, "--pacga-kernel")),
+            "--platform-identifier" if command != "audit" => {
+                let value = next_arg(args, &mut i, "--platform-identifier");
+                options.platform_identifier = Some(value.parse().map_err(|_| "platform identifier must fit one byte".to_owned())?);
+            }
+            "--hardened-runtime" if command != "audit" => options.hardened_runtime = Some(true),
+            "--no-hardened-runtime" if command != "audit" => options.hardened_runtime = Some(false),
             "--retained" if command != "audit" => {
                 let value = next_arg(args, &mut i, "--retained");
                 options.retained = Some(match value.as_str() {
@@ -172,7 +184,8 @@ fn cmd_audit(args: &[String]) -> Result<i32, String> {
     let options = parse_options("audit", args)?;
     let input = options.input.ok_or("audit requires --input")?;
     let (data, fat) = thin(&read(&input)?)?;
-    let mut report = stage2::audit(&data, options.share_helpers).map_err(|error| error.to_string())?;
+    let policy = options.pacga_policy.unwrap_or(sosetta_core::pacga::Policy::Reject);
+    let mut report = stage2::audit(&data, options.share_helpers, policy).map_err(|error| error.to_string())?;
     report.set("input_name", file_name(&input));
     report.set("universal_slice", fat);
     let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
@@ -190,8 +203,14 @@ fn cmd_audit(args: &[String]) -> Result<i32, String> {
 fn translated(options: &Options, input: &str) -> Result<(Vec<u8>, Json, Json), String> {
     let raw = read(input)?;
     let (data, fat) = if options.universal_slice { thin(&raw)? } else { (raw, Json::Null) };
+    let stage1 = sosetta_core::stage1::Options {
+        policy: options.pacga_policy,
+        pacga_kernel: options.pacga_kernel.as_deref().map(read).transpose()?,
+        platform_identifier: options.platform_identifier,
+        hardened_runtime: options.hardened_runtime,
+    };
     let (output, report) = stage2::translate(&data, options.retained.unwrap_or(RetainedPolicy::Report),
-                                             options.share_helpers, options.strip_cms_to_adhoc)
+                                             options.share_helpers, options.strip_cms_to_adhoc, &stage1)
         .map_err(|error| error.to_string())?;
     Ok((output, report, fat))
 }
@@ -247,6 +266,34 @@ fn cmd_verify(args: &[String]) -> Result<i32, String> {
 /// hexadecimal or decimal word per line), with its island placed for a site at
 /// `--site-va` in a pool at `--pool-va` of `--pool-bytes`, as JSON lines. The
 /// probe harnesses execute these sequences against the original instructions.
+/// The whole-ISA verdict of each word read from stdin, one JSON line per word:
+/// status, name, and the missing feature or the runtime requirement.
+fn cmd_classify(args: &[String]) -> Result<i32, String> {
+    if args != ["--target", "sm8250-kryo585"] {
+        return Err("classify requires --target sm8250-kryo585".into());
+    }
+    sosetta_core::target::load("sm8250-kryo585")?;
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|error| error.to_string())?;
+    for line in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let parsed = match line.strip_prefix("0x") {
+            Some(digits) => u32::from_str_radix(digits, 16),
+            None => line.parse(),
+        };
+        let word = parsed.map_err(|_| format!("not a 32-bit word: {line}"))?;
+        let verdict = sosetta_core::verdict::classify(word);
+        let optional = |value: Option<&str>| value.map_or(Json::Null, Json::from);
+        println!("{}", Json::object()
+            .with("word", format!("{word:#010x}"))
+            .with("status", verdict.status.name())
+            .with("name", verdict.name.as_str())
+            .with("feature", optional(verdict.feature))
+            .with("requires", optional(verdict.requires))
+            .compact());
+    }
+    Ok(0)
+}
+
 fn cmd_lower(args: &[String]) -> Result<i32, String> {
     use sosetta_core::islands::{Allocator, Pool};
     use sosetta_core::json::hex;
@@ -309,6 +356,63 @@ fn cmd_lower(args: &[String]) -> Result<i32, String> {
             }
         }
         println!("{}", entry.compact());
+    }
+    Ok(0)
+}
+
+/// `cache-audit`: the `sosetta-cache-audit-v1` report the retired Python `scripts/sosetta.py cache-audit` produced.
+///
+/// `--jobs` is accepted and ignored: each subcache already has its own island
+/// pool, so the reference's parallel and serial runs report the same.
+fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
+    let (mut target, mut cache_path, mut report): (Option<String>, Option<String>, Option<String>) = (None, None, None);
+    let mut images: Option<Vec<String>> = None;
+    let mut share_helpers = true;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => target = Some(next_arg(args, &mut i, "--target")),
+            "--cache" => cache_path = Some(next_arg(args, &mut i, "--cache")),
+            "--image" => images.get_or_insert_with(Vec::new).push(next_arg(args, &mut i, "--image")),
+            "--share-helpers" => share_helpers = true,
+            "--no-share-helpers" => share_helpers = false,
+            "--report" => report = Some(next_arg(args, &mut i, "--report")),
+            "--jobs" => {
+                let value = next_arg(args, &mut i, "--jobs");
+                value.parse::<i64>().map_err(|_| format!("invalid --jobs value: {value}"))?;
+            }
+            "--pacga-policy" => {
+                let value = next_arg(args, &mut i, "--pacga-policy");
+                if value != "reject" {
+                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
+                }
+            }
+            other => return Err(format!("unknown cache-audit argument: {other}")),
+        }
+        i += 1;
+    }
+    match target.as_deref() {
+        Some("sm8250-kryo585") => {}
+        Some(other) => return Err(format!("unknown Sosetta target '{other}'; known: sm8250-kryo585")),
+        None => return Err("cache-audit requires --target".into()),
+    }
+    let cache_path = cache_path.ok_or("cache-audit requires --cache")?;
+    let cache = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
+    let audit = cache_audit::audit_cache(&cache, images.as_deref(), share_helpers).map_err(|error| error.to_string())?;
+    match &report {
+        Some(path) => {
+            write_new(path, (audit.pretty() + "\n").as_bytes())?;
+            let field = |key: &str| audit.get(key).cloned().unwrap_or(Json::Null);
+            let subcaches = match audit.get("subcaches") {
+                Some(Json::Object(map)) => map.len(),
+                _ => 0,
+            };
+            // The reference prints these keys in this order, unsorted.
+            println!("{{\"target\": \"sm8250-kryo585\", \"audited_images\": {}, \"subcaches\": {subcaches}, \
+                      \"total_subcache_pool_bytes\": {}}}",
+                     field("audited_images").compact(), field("total_subcache_pool_bytes").compact());
+        }
+        None => println!("{}", audit.pretty()),
     }
     Ok(0)
 }
@@ -463,8 +567,10 @@ fn main() {
         "audit" => cmd_audit(&args[2..]),
         "translate" => cmd_translate(&args[2..]),
         "verify" => cmd_verify(&args[2..]),
+        "cache-audit" => cmd_cache_audit(&args[2..]),
         "cache-translate" => cmd_cache_translate(&args[2..]).map(|()| 0),
         "lower" => cmd_lower(&args[2..]),
+        "classify" => cmd_classify(&args[2..]),
         "rt-bench" => cmd_rt_bench(&args[2..]).map(|()| 0),
         "-h" | "--help" => usage(),
         other => Err(format!("unknown subcommand: {}", other)),

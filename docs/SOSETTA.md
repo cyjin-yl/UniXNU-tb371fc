@@ -40,7 +40,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 **跳岛放在可执行段尾部已有的零填充里，并支持共享跳板。** 段按 16 KiB 对齐，最后一个节之后到段末是文件里实际存在的零字节。使用它不改任何 load command、地址、段大小和文件长度，只有代码页哈希变化，而等长改写本来就要重算哈希。真实 `launchd` 的头部填充只剩 48 字节，放不下一个 80 字节的节头，所以岛区不建新节；新增段需要移动 `__LINKEDIT` 并重排链式修正表，留到确实不够用时再做。对于重复出现的长指令体（如 `JavaScriptCore` 中的 561 处 `FJCVTZS`，仅含 31 种寄存器编码），启用 `--share-helpers` 时，同一指令字只放一份带 `RET` 的 33 字共享核心体，每个站点只占 4 字（16 字节）跳板 `str x30, [sp, #-160]! ; bl helper ; ldr x30, [sp], #160 ; b site+4`，仍严格避开 128 字节信号红区且仅对不读写 `x30`、不触碰 `[sp, #0..#15]` 的编码启用。可用空间见下表，放不下时该处指令转为保留，原因记为 `island_pool_exhausted`。
 
-**原生与否用许可名单判定。** 一个字只有在“只打开目标特性”的 LLVM 解码器下能解码才算原生；解不出的再用全特性解码取名字并归到缺失的特性，仍解不出的记为 `unknown`，按不原生处理。LLVM 对系统指令类一律打印成通用 `MSR`/`MRS`/`SYS`，不受特性约束，所以这一类由 [system.py](../scripts/sosetta/system.py) 逐编码列出 EL0 可用的形式，其余全部上报。
+**原生与否用许可名单判定。** 一个字只有在“只打开目标特性”的 LLVM 解码器下能解码才算原生；解不出的再用全特性解码取名字并归到缺失的特性，仍解不出的记为 `unknown`，按不原生处理。LLVM 对系统指令类一律打印成通用 `MSR`/`MRS`/`SYS`，不受特性约束，所以这一类由 [system.rs](../sosetta/crates/sosetta-core/src/system.rs) 逐编码列出 EL0 可用的形式，其余全部上报。
 
 **目标档案必须三方一致。** [sosetta-targets.json](../configs/sosetta-targets.json) 里的特性列表要同时等于两样东西：平板上观察到的 `AT_HWCAP=0x119fff` 解码结果，以及 Arm 技术参考手册里 Cortex-A77、Cortex-A55 的 ID 寄存器字段取交集。取交集是因为线程会在大小核之间迁移。任何一方对不上，档案加载失败。Linux 4.19 没有为 SB、PACA、PACG 定义 HWCAP 位，这些特性的缺失来自手册字段，证据等级分别标注。
 
@@ -148,7 +148,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 ### 真实共享缓存审计（iPadOS 27.0.1 `dyld_shared_cache_arm64e`）
 
-使用 `sosetta.py cache-audit --share-helpers` 对官方 27.0.1 拆分共享缓存（78 个子缓存、4,654 个映像，子缓存可执行映射尾部零填充总计 785,152 B）中全部命中的 8 个真实框架执行 CFG 证明、分类与子缓存岛区规划，记录见 [sosetta-shared-cache-20261201.json](evidence/sosetta-shared-cache-20261201.json)。
+使用当时的 Python `sosetta.py cache-audit --share-helpers` 对官方 27.0.1 拆分共享缓存（78 个子缓存、4,654 个映像，子缓存可执行映射尾部零填充总计 785,152 B）中全部命中的 8 个真实框架执行 CFG 证明、分类与子缓存岛区规划，记录见 [sosetta-shared-cache-20261201.json](evidence/sosetta-shared-cache-20261201.json)。
 
 | 框架 | 子缓存 | 已证明指令 | 真实跳岛 | 岛区占用（未共享） | 子缓存可用 | 保留指令 |
 | --- | --- | ---: | --- | ---: | ---: | --- |
@@ -193,35 +193,42 @@ macOS 的两个文件在 [sosetta-real-inputs-20261201.json](evidence/sosetta-re
 
 ## 使用
 
-依赖与路线 A 相同：Python 3.11+、[requirements-route-a.txt](../requirements-route-a.txt) 和 `llvm-mc`。
+转译器是 Rust 命令行 `sosetta`（[`sosetta/crates/sosetta-cli`](../sosetta/crates/sosetta-cli)），判定表已编译在内，运行时不需要 `llvm-mc` 或 Python。先构建：
 
 ```sh
-python3 scripts/sosetta.py targets
+cd sosetta && cargo build --release -p sosetta-cli && cd ..
+S=sosetta/target/release/sosetta
 
-python3 scripts/sosetta.py audit --target sm8250-kryo585 \
+$S targets
+
+$S audit --target sm8250-kryo585 \
   --input /work/input/dyld --report /work/results/dyld-sosetta-audit.json
 
-python3 scripts/sosetta.py translate --target sm8250-kryo585 --plain-pointer-abi \
+$S translate --target sm8250-kryo585 --plain-pointer-abi \
   --input /work/input/dyld \
   --output /work/results/dyld.arm64 --report /work/results/dyld-sosetta.json
 
-python3 scripts/sosetta.py verify --target sm8250-kryo585 --plain-pointer-abi \
+$S verify --target sm8250-kryo585 --plain-pointer-abi \
   --original /work/input/dyld \
   --translated /work/results/dyld.arm64 --report /work/results/dyld-sosetta.json
 # macOS 通用 + CMS 签名 16 KiB 二进制静态转译（显式暂存为等长 ad-hoc）：
-python3 scripts/sosetta.py translate --target sm8250-kryo585 --plain-pointer-abi \
+$S translate --target sm8250-kryo585 --plain-pointer-abi \
   --universal-slice --strip-cms-to-adhoc --share-helpers \
   --input /work/input/macos-dyld \
   --output /work/results/macos-dyld.arm64 --report /work/results/macos-dyld-sosetta.json
 
-python3 scripts/sosetta.py cache-audit --target sm8250-kryo585 --share-helpers \
+$S cache-audit --target sm8250-kryo585 --share-helpers \
   --cache /work/input/dyld_shared_cache_arm64e --image /System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore \
   --report /work/results/jsc-cache-audit.json
+
+# 单个字的全指令集判定与下沉（每行一个字，输出每行一个 JSON）：
+printf '0xce608020\n' | $S classify --target sm8250-kryo585
+printf '0x1e7e00a3\n' | $S lower --target sm8250-kryo585
 ```
 
 `audit` 不写出程序，可直接读通用二进制并自动取 arm64e 切片；加 `--strict` 时有保留指令返回 2。`translate` 与 `verify` 支持 4 KiB 与 16 KiB CodeDirectory，传入 `--universal-slice` 可处理 macOS 通用二进制，传入 `--strip-cms-to-adhoc` 可将 CMS 签名映像显式暂存为等长 ad-hoc 映像（清零旧 CMS 载荷并置 `CS_ADHOC`，不宣称 Apple/CMS 信任）；`--retained reject` 在存在保留指令时拒绝产出，`--share-helpers` 对重复出现的长跳岛启用 4 字共享跳板。产物状态仍是 `staged_userland_binary`。
 
-差分执行与实时转译验证需要 `clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
+差分执行与实时转译验证是 Python 工具，经 [`sosetta_cli.py`](../scripts/sosetta_cli.py) 调用上面构建的 CLI（`SOSETTA_BIN` 可另指二进制）；还需要 Python 3.11+、[requirements-route-a.txt](../requirements-route-a.txt)、`clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
 
 ```sh
 python3 scripts/sosetta_probe/run.py --output /work/sosetta-probe \
@@ -378,7 +385,7 @@ PR #66 的历史对照从 `178e5c5f6f5ebaeeaf1c48b927d055a75737e7cf` 分叉基�
 
 [`pipeline_parity.rs`](../sosetta/crates/sosetta-core/tests/pipeline_parity.rs) 读取 [6 个冻结的合成 Mach-O 夹具](../tests/fixtures/sosetta_riir_stage2_parity.json)。这些输入由仓库现有 `signed_fixture` 构造，包含实际 inline、独立跳岛、30 处 `FJCVTZS` 共用一个 helper、跨直接调用的独占状态、未解析返回导致的全局跳岛阻断，以及跳过数据字、可达未知字和越界分支。四个接受用例比较全部输出字节及报告，两个拒绝用例要求 Rust 同样拒绝；含保留指令的用例还必须在 `retained=reject` 时拒绝。
 
-冻结 oracle 使用未修改的 `b6c39fa4` Python 流水线、Capstone 5.0.6 和实际 LLVM 19.1.7；Rust 判定表的历史生成器为 Capstone 5.0.6 / LLVM 18.1.3。测试分别固定完整 Python decoder 对象（含 LLVM 二进制摘要）和 Rust decoder 对象（含 scanner、walk 与 target 表摘要），只在**预期报告**中替换这一个来源字段，然后比较其余完整报告；输出字节、证明摘要及任何算法字段均不忽略。这是 6 个固定输入的等价检查，没有宣称两个 LLVM 版本在全指令空间中等价。[`freeze_stage2_parity.py`](../scripts/sosetta_checks/freeze_stage2_parity.py) 是显式重生成入口，校验参考源与固定提交一致并拒绝覆盖已有夹具。
+冻结 oracle 使用未修改的 `b6c39fa4` Python 流水线、Capstone 5.0.6 和实际 LLVM 19.1.7；Rust 判定表的历史生成器为 Capstone 5.0.6 / LLVM 18.1.3。测试分别固定完整 Python decoder 对象（含 LLVM 二进制摘要）和 Rust decoder 对象（含 scanner、walk 与 target 表摘要），只在**预期报告**中替换这一个来源字段，然后比较其余完整报告；输出字节、证明摘要及任何算法字段均不忽略。这是 6 个固定输入的等价检查，没有宣称两个 LLVM 版本在全指令空间中等价。重生成入口 `scripts/sosetta_checks/freeze_stage2_parity.py` 校验参考源与固定提交一致并拒绝覆盖已有夹具；它依赖 Python 转译器，已随其退役删除，可在 git 历史中取用。
 
 共享的 `Lowering::words`、`Body` 和编码结果通过 `Result` 传播错误。无效公开长度、容量溢出、未定义或重复标签、编码失败均拒绝，不能夹短后继续，也不能把编码错误改成 `NOP`。静态流水线、CLI 和运行时调用方均先验证；JIT 的拒绝测试要求真实 code、pool 及 helper 表不被发布或消耗。Python 规则本来定义的空操作仍保持原语义。保留主线的零硬件 FP/SIMD、无新增运行时未定义符号门禁，并分别执行 softfloat 静态库与 Mach-O 构建检查。
 
@@ -393,7 +400,19 @@ cargo test --manifest-path sosetta/Cargo.toml --workspace
 cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
 ```
 
-这些是主机测试与交叉构建门禁，不构成新 guest、XNU 内核、Darwin 用户空间或 TB371FC 物理机的运行验收。仍待完成的工作包括更广的 Python 夹具语料、签名代码等价核对、共享缓存路径的等价移植，以及将 `route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py` 等调用方迁到 Rust CLI。**`cache.rs` 保留旧主线引擎，尚未与 Python `cache.py` 等价**；本轮的 standalone 夹具不能用于宣称缓存路径已完成，Python 实现目前仍保留。
+这些是主机测试与交叉构建门禁，不构成新 guest、XNU 内核、Darwin 用户空间或 TB371FC 物理机的运行验收。仍待完成的工作包括更广的 Python 夹具语料、签名代码等价核对、共享缓存路径的等价移植，以及将 `route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py` 等调用方迁到 Rust CLI。**`cache.rs` 保留旧主线引擎，尚未与 Python `cache.py` 等价**；本轮的 standalone 夹具不能用于宣称缓存路径已完成，Python 实现目前仍保留。（以上为 PR #66 整合时的状态；调用方迁移、`cache-audit` 等价移植和 Python 退役见下节。）
+
+### Python 版退役（2026-12-02）
+
+用户决定 Rust 完成后删除 Python 版，不保留薄包装。退役前依次完成：
+
+- **调用方迁移。** `route_a_batch.py`、`sosetta_probe/run.py`、`hardware.py`、`replay.py` 与 `sosetta_runtime/verify_rt.py` 均经 [`sosetta_cli.py`](../scripts/sosetta_cli.py) 调用 Rust CLI，并以 `binding()` 记录二进制及其构建读取的全部源文件摘要；批处理的恢复身份随之改为该绑定。QEMU 差分探针在迁移前后的报告除绑定与输出路径外相同。
+- **共享缓存审计等价移植。** `cache-audit` 由 [`cache_audit.rs`](../sosetta/crates/sosetta-core/src/cache_audit.rs) 与 [`dyld_cache.rs`](../sosetta/crates/sosetta-core/src/dyld_cache.rs) 实现，[`cache_corpus.rs`](../sosetta/crates/sosetta-core/tests/cache_corpus.rs) 回放 22 个合成缓存与 440 个变异：接受的报告与 Python 逐字节相同，其余两者都拒绝。`cache-translate` 仍是旧引擎，未做等价声明。`Cache::open` 与参照的 `mmap` 一样以只读私有映射打开各子缓存，不把整套缓存读入堆；语料的基础用例同时经磁盘映射路径审计，结果须与内存路径相同。
+- **测试夹具冻结。** Python 测试曾翻译的全部夹具（混合跳岛、16 KiB 页、拥挤池、共享 helper、CMS 暂存、通用切片），原 `ExclusiveAnalysisTests` 的独占保留 CFG 形状（被调者建立后逃逸到调用者、四种未知间接转移、加载后落出代码、条件双路径、相互递归调用、CLREX/STXR 复位、无本地加载），以及 PACGA ABI 与签名策略覆盖，共 33 例，冻结在 [sosetta_python_translation_cases.json](../tests/fixtures/sosetta_python_translation_cases.json)。[`translation_cases.rs`](../sosetta/crates/sosetta-core/tests/translation_cases.rs) 要求 26 例输出字节和报告（除 `sosetta.decoder`）完全相同，7 例拒绝原文相同。冻结脚本 `scripts/sosetta_checks/freeze_translation_cases.py` 需要 Python 转译器，随之删除；夹具记录的参考提交 `acd7dd2f` 含该脚本的确切版本，另记录了 Capstone 与 LLVM 解码器身份。
+- **签名变异对照。** 对 iPadOS 与 macOS `launchd` 的签名区做 178 个单字节变异：0 处输出字节差异，4 处 Rust 接受而 Python 拒绝。原因是 Rust 的 CodeDirectory 校验缺少重复槽位、团队标识、字符串与哈希槽重叠、严格 UTF-8 和 0x20600 链接签名检查；现已按 Python 的顺序和原文移植（UTF-8 失败的原文改为 `CodeDirectory identifier is not UTF-8`），四个变异均被拒绝。记录见 [sosetta-signature-mutations-20261202.json](evidence/sosetta-signature-mutations-20261202.json)。
+- **其余测试的去向。** 目标档案的变异检查（单核加宽不扩大目标、`AT_HWCAP`/单核/声明各自拒绝修改）移入 `target.rs`；分类、规则策略、硬件探针的 ID 寄存器与边界矩阵检查保留在 [test_route_a_sosetta.py](../tests/test_route_a_sosetta.py)，改经新增的 `sosetta classify` 与 `sosetta lower` 调用 CLI；子缓存池选择由缓存语料的 `total_subcache_pool_bytes` 覆盖。编码器形式的 `llvm-mc` 反汇编检查随 Python 编码器删除：Rust 编码器与它在规则族全空间逐字相同，下沉序列的语义由 QEMU 差分探针执行核对。
+
+删除的是 `scripts/sosetta/`、`scripts/sosetta.py` 与两份冻结脚本。路线 A 共用的 Python 等长流水线 `scripts/arm64_lowering/` 不属于 Sosetta，仍由 zeta、批处理、PACGA 与内核工具使用，保留。历史证据 JSON 中的 Python 命令与摘要保持原字节。
 
 ## 下一步与待交接项
 
@@ -401,4 +420,4 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
 4. **单文件 `dyld` 独占序列细粒度分析**：评估 PR #62 的全镜像逃逸拦截规则是否可升级为按调用图/函数边界证明，以安全解除 `dyld` `0xcd40..0xcd4c` 提前返回路径对无关函数 3 处 `SB`/`ECV` 跳岛的全局阻断。
-5. **退役 Python 版 Sosetta**：Rust 输出与 Python 逐字节相同（见上节“Rust 与 Python 的等价性”的剩余项）并完成回归核对后，删除 `scripts/sosetta*`，不保留薄包装（用户 2026-12-02 的决定）。
+5. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。

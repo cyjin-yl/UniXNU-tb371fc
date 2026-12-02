@@ -53,7 +53,7 @@ class RecordTests(unittest.TestCase):
         with mock.patch.object(probe, "FAMILIES", (("FEAT_LRCPC2", load_cases),
                                                   ("FEAT_JSCVT", convert_cases))):
             original, reference, _lowered, records, families = replay.generate(
-                probe.targets.load("sm8250-kryo585"), 1, 1, oracle)
+                probe.sosetta_cli.load("sm8250-kryo585"), 1, 1, oracle)
         self.assertEqual(len(records), 1)
         self.assertNotEqual(original, reference)
         self.assertFalse(records[0]["reference_is_original"])
@@ -70,7 +70,7 @@ class RecordTests(unittest.TestCase):
                 mock.patch.object(replay, "MAX_CASES", 2), \
                 mock.patch.object(probe, "pack", wraps=probe.pack) as pack:
             with self.assertRaisesRegex(ValueError, "generated case count exceeds guest limit"):
-                replay.generate(probe.targets.load("sm8250-kryo585"), 1, 65536, oracle)
+                replay.generate(probe.sosetta_cli.load("sm8250-kryo585"), 1, 65536, oracle)
             # Two accepted cases each retain original, reference and lowered.
             self.assertEqual(pack.call_count, 6)
 

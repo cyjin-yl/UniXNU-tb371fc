@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, HashSet};
 use crate::image::{self, Image};
 use crate::json::{hex, Json};
 use crate::macho::{validated_code_directory, verify_code_pages, resign_code_pages, CodeSigRange, VerifiedSignature};
+use crate::pacga::Policy;
 use crate::pauth;
 use crate::proof::{self, Grade, Proof};
 use crate::sha256::{sha256, sha256_hex};
@@ -99,39 +100,55 @@ fn counts<K: Into<String>>(entries: impl IntoIterator<Item = K>) -> Json {
     map.into()
 }
 
-/// The reference's `exclusive_edit_admission` under the "reject" policy: every
-/// edit's monitor and branch effect is the same as the original's, so no
-/// reservation analysis is needed and nothing can be blocked.
-fn admission(edits: &[Edit], proof: &Proof) -> Checked<Json> {
+/// The reference's `exclusive_edit_admission`: every edit's monitor and branch
+/// effect is checked against the original. Only an SVC introduced for PACGA
+/// (the qarma5-svc-v1 ABI) can change the monitor; then every live-state escape
+/// and every PACGA inside a reservation blocks the image.
+fn admission(edits: &[Edit], proof: &Proof, policy: Policy) -> Checked<Json> {
     let mut seen = HashSet::new();
     let mut effects: BTreeMap<String, usize> = BTreeMap::new();
     let mut digest = String::new();
+    let mut exceptions = Vec::new();
     for edit in edits {
         require(edit.va & 3 == 0 && proof.grade(edit.va).is_some(), || "monitor edit is outside proven aligned code".into())?;
         require(seen.insert(edit.va), || "duplicate monitor edit address".into())?;
-        let effect = pauth::monitor_effect(edit.original, edit.ordinary)
-            .map_err(|failure| error(format!("{} ({:#010x}): {}", failure.mnemonic, edit.original, failure.reason)))?;
+        let effect = pauth::monitor_effect_with(edit.original, edit.ordinary, policy)
+            .map_err(|failure| error(failure.text(edit.original)))?;
         *effects.entry(effect.into()).or_insert(0) += 1;
+        if effect == "introduced_exception_return" {
+            exceptions.push(edit.va);
+        }
         digest.push_str(&format!("[{},{},{},\"{effect}\"]\n", edit.va, edit.original, edit.ordinary));
+    }
+    let (hazards, escapes) = if policy == Policy::Qarma5Svc {
+        crate::pacga::exclusive_analysis(proof)
+    } else {
+        (Default::default(), Vec::new())
+    };
+    let mut blocked = Vec::new();
+    if !exceptions.is_empty() {
+        blocked.extend(escapes.iter().cloned());
+        blocked.extend(exceptions.iter().filter(|pc| hazards.contains(pc)).map(|&pc| Json::object()
+            .with("va", hex(pc)).with("reason", "PACGA spans a live load-exclusive reservation")));
     }
     Ok(Json::object()
         .with("schema", "route-a-exclusive-edit-admission-v1")
         .with("scope", "this-owner-instruction-delta-under-plain-pointer-ABI")
-        .with("admitted", true)
+        .with("admitted", blocked.is_empty())
         .with("checked_edits", seen.len())
         .with("checked_edit_sha256", sha256_hex(digest.as_bytes()))
         .with("effect_counts", Json::from(effects))
-        .with("introduced_exception_addresses", Json::List(vec![]))
-        .with("equivalent_monitor_effects", true)
-        .with("live_state_escapes", Json::List(vec![]))
-        .with("blocked", Json::List(vec![]))
+        .with("introduced_exception_addresses", Json::List(exceptions.iter().map(|&pc| hex(pc).into()).collect()))
+        .with("equivalent_monitor_effects", exceptions.is_empty())
+        .with("live_state_escapes", Json::List(escapes))
+        .with("blocked", Json::List(blocked))
         .with("monitor_or_event_reset_assumed", false)
         .with("computed_target_closure_claimed", false)
         .with("inter_owner_entry_state_proven", false))
 }
 
 /// `lower`: edits for proven PAC instructions; fails on any unproven PAC word.
-pub fn lower<'a>(data: &'a [u8], image: &Image) -> Checked<Lowered<'a>> {
+pub fn lower<'a>(data: &'a [u8], image: &Image, policy: Policy) -> Checked<Lowered<'a>> {
     let sections = proof::instruction_sections(image).map_err(error)?;
     if sections.is_empty() {
         // Umbrella and resource-only images: an empty __text, nothing to lower.
@@ -153,10 +170,10 @@ pub fn lower<'a>(data: &'a [u8], image: &Image) -> Checked<Lowered<'a>> {
                 retained_poe2.push(RetainedPoe2 { va: address, fileoff, word, mnemonic: name });
             }
         }
-        let lowered = match pauth::lower(word) {
+        let lowered = match pauth::lower_with(word, policy) {
             Ok(lowered) => lowered,
             Err(failure) => {
-                let text = format!("{} (0x{word:08x}): {}", failure.mnemonic, failure.reason);
+                let text = failure.text(word);
                 if in_code {
                     return Err(error(format!("unlowerable PAC instruction in proven code at {address:#x}: {text}")));
                 }
@@ -184,7 +201,17 @@ pub fn lower<'a>(data: &'a [u8], image: &Image) -> Checked<Lowered<'a>> {
     }
     require(unproven.is_empty(), || format!("{} PAC-shaped words are not proven code: {}", unproven.len(),
                                             unproven.iter().take(8).cloned().collect::<Vec<_>>().join(", ")))?;
-    let admission = admission(&edits, &proof)?;
+    let admission = admission(&edits, &proof, policy)?;
+    if admission.get("admitted") != Some(&Json::Bool(true)) {
+        let reasons: Vec<String> = match admission.get("blocked") {
+            Some(Json::List(items)) => items.iter().take(8).map(|item| match (item.get("reason"), item.get("va")) {
+                (Some(Json::Str(reason)), Some(Json::Str(va))) => format!("{reason} at {va}"),
+                _ => String::new(),
+            }).collect(),
+            _ => vec![],
+        };
+        return Err(error(format!("PACGA ABI rejects {}", reasons.join("; "))));
+    }
     let mut roots = Json::object()
         .with("unwind", proof.roots.unwind)
         .with("pointer_accepted", proof.roots.pointer_accepted)
@@ -234,15 +261,42 @@ pub struct Rewritten<'a> {
 
 const FILETYPES: [(u32, &str); 4] = [(2, "execute"), (6, "dylib"), (7, "dylinker"), (8, "bundle")];
 
-/// `pipeline.rewrite_userland` around `rewrite`, with the default signing policy.
-pub fn rewrite_userland(data: &[u8]) -> Checked<Rewritten<'_>> {
+/// Stage-1 choices beyond the defaults, as `pipeline.rewrite_userland` takes them.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    pub policy: Option<Policy>,
+    /// The linked kernel that the qarma5-svc-v1 ABI binds to.
+    pub pacga_kernel: Option<Vec<u8>>,
+    /// An explicit CodeDirectory platform byte.
+    pub platform_identifier: Option<u8>,
+    /// An explicit CS_RUNTIME choice for executables.
+    pub hardened_runtime: Option<bool>,
+}
+
+impl Options {
+    pub fn policy(&self) -> Policy {
+        self.policy.unwrap_or(Policy::Reject)
+    }
+}
+
+const CS_RUNTIME: u32 = 0x10000;
+
+/// `pipeline.rewrite_userland` around `rewrite`.
+pub fn rewrite_userland<'a>(data: &'a [u8], options: &Options) -> Checked<Rewritten<'a>> {
+    let policy = options.policy();
     let image = image::parse(data).map_err(error)?;
     require(image.blockers.is_empty(), || format!("blocked input: {}", image.blockers.join("; ")))?;
     require(image.is_arm64e(), || "rewrite requires a thin arm64e userland image".into())?;
     let range = signature_range(&image)?;
     let original_signature = verify_code_pages(data, range).map_err(error)?;
+    let runtime = match (policy, &options.pacga_kernel) {
+        (Policy::Reject, None) => Json::Null,
+        (Policy::Reject, Some(_)) => return Err(error("a PACGA kernel requires explicit PACGA ABI selection")),
+        (Policy::Qarma5Svc, None) => return Err(error("PACGA ABI requires the matching runtime kernel")),
+        (Policy::Qarma5Svc, Some(kernel)) => crate::pacga::runtime_kernel(kernel).map_err(error)?,
+    };
     let directory = validated_code_directory(data, range, true).map_err(error)?;
-    let lowered = lower(data, &image)?;
+    let lowered = lower(data, &image, policy)?;
     let mut seen = HashSet::new();
     for edit in &lowered.edits {
         require(edit.fileoff % 4 == 0 && seen.insert(edit.fileoff) && image.is_candidate(edit.fileoff, 4),
@@ -260,10 +314,16 @@ pub fn rewrite_userland(data: &[u8]) -> Checked<Rewritten<'_>> {
     }
     output[8..12].copy_from_slice(&0u32.to_le_bytes());
     owned.extend(8..12);
-    let flags = directory.flags;
+    let mut flags = directory.flags;
+    if let (Some(hardened), 2) = (options.hardened_runtime, image.file_type) {
+        flags = if hardened { flags | CS_RUNTIME } else { flags & !CS_RUNTIME };
+    }
     output[directory.at + CD_FLAGS..directory.at + CD_FLAGS + 4].copy_from_slice(&flags.to_be_bytes());
     owned.extend(directory.at + CD_FLAGS..directory.at + CD_FLAGS + 4);
     owned.insert(directory.at + CD_PLATFORM);
+    if let Some(platform) = options.platform_identifier {
+        output[directory.at + CD_PLATFORM] = platform;
+    }
     let cdhash = |bytes: &[u8]| -> String {
         sha256(&bytes[directory.at..directory.at + directory.length])[..20].iter().map(|byte| format!("{byte:02x}")).collect()
     };
@@ -295,7 +355,8 @@ pub fn rewrite_userland(data: &[u8]) -> Checked<Rewritten<'_>> {
         .with("subtype", "0x0")
         .with("code_directory_flags", hex(flags))
         .with("platform_identifier", output[directory.at + CD_PLATFORM])
-        .with("signing_policy_overrides", Json::object().with("platform_identifier", Json::Null).with("hardened_runtime", Json::Null))
+        .with("signing_policy_overrides", Json::object().with("platform_identifier", options.platform_identifier)
+            .with("hardened_runtime", options.hardened_runtime))
         .with("instruction_counts", counts(lowered.edits.iter().map(|edit| edit.mnemonic)))
         .with("instruction_edits", lowered.edits.len())
         .with("code_proof", proof_report)
@@ -310,8 +371,8 @@ pub fn rewrite_userland(data: &[u8]) -> Checked<Rewritten<'_>> {
         .with("independent_signature", signature_json(&verified))
         .with("retained_isa_requirements", retained_isa)
         .with("target_isa_audited", false)
-        .with("pacga_policy", "reject")
-        .with("pacga_runtime", Json::Null)
+        .with("pacga_policy", policy.name())
+        .with("pacga_runtime", runtime)
         .with("input_sha256", sha256_hex(data))
         .with("output_sha256", sha256_hex(&output))
         .with("input_bytes", data.len())

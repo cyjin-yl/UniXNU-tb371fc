@@ -48,7 +48,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from sosetta import target as targets  # noqa: E402
+import sosetta_cli  # noqa: E402
 from sosetta_probe import run as probe_run  # noqa: E402
 
 RT_CODE_VA = 0x10000000
@@ -654,7 +654,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     args.output.mkdir(parents=True, exist_ok=True)
-    target = targets.load(args.target)
+    target = sosetta_cli.load(args.target)
     clang = probe_run.tool(args.clang)
     qemu = probe_run.tool(args.qemu)
     guest, build_cmd = build_guest(args.output, clang["invocation"])
@@ -801,7 +801,7 @@ def main(argv=None) -> int:
     all_passed = all(r["passed"] for r in qemu_results + physical_results)
     report = dict(
         schema="sosetta-realtime-v1",
-        target=target.summary(),
+        target=target.summary,
         seed=args.seed,
         base_cases=args.cases,
         source_model=probe_run.SOURCE_MODEL,

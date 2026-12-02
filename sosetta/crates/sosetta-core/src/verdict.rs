@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Whole-instruction-set classification of proven code for `sm8250-kryo585`.
 //!
-//! Ported from `scripts/sosetta/classify.py`. The result is an allow-list
+//! Ported from the retired Python `scripts/sosetta/classify.py`. The result is an allow-list
 //! decision for every word:
 //!
 //! * native: decodes with only the target's features (LLVM's feature-gated

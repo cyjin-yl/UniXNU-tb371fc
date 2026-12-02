@@ -1,0 +1,54 @@
+{
+ "schema": "sosetta-signature-mutation-comparison-v1",
+ "date": "2026-12-02",
+ "purpose": "Compare the Python and Rust translators on corrupted embedded signatures before the Python Sosetta was retired.",
+ "inputs": [
+  {
+   "name": "iPadOS 24A446 iPad17,3 /sbin/launchd",
+   "options": []
+  },
+  {
+   "name": "macOS launchd 100000c.2 (arm64e slice input)",
+   "options": [
+    "--strip-cms-to-adhoc"
+   ]
+  }
+ ],
+ "mutation": "one byte in the SuperBlob header, its index, the CodeDirectory header or the first 400 CodeDirectory bytes, set to 0, 0xff, +1, -1 or random; seed 7, 100 draws per input, identical draws skipped",
+ "apple_bytes_committed": false,
+ "first_run": {
+  "compared": 178,
+  "same_reject": 105,
+  "same_accept": 69,
+  "byte_differences": 0,
+  "accept_reject_differences": 4
+ },
+ "differences": [
+  {
+   "input": "iPadOS launchd",
+   "offset": "0x95717",
+   "python": "duplicate embedded signature slot"
+  },
+  {
+   "input": "macOS launchd",
+   "offset": "0x984ef",
+   "python": "CodeDirectory team identifier overlaps hash slots"
+  },
+  {
+   "input": "macOS launchd",
+   "offset": "0x98514",
+   "python": "UnicodeDecodeError on the CodeDirectory identifier"
+  },
+  {
+   "input": "macOS launchd",
+   "offset": "0x984ec",
+   "python": "CodeDirectory team identifier offset is outside its payload"
+  }
+ ],
+ "cause": "the Rust validated_code_directory lacked Python's duplicate-slot, team-identifier, string/hash-slot overlap, strict UTF-8 and 0x20600 linkage checks; Rust accepted all four",
+ "fix": "sosetta/crates/sosetta-core/src/macho.rs ports those checks in Python's order and texts (UTF-8 failure reads 'CodeDirectory identifier is not UTF-8')",
+ "after_fix": "all four mutants refused by the rebuilt Rust CLI with the reasons above",
+ "scope": "host translation only; no guest executed, no OS boot",
+ "os_boot_verified": false,
+ "physical_device_tested": false
+}

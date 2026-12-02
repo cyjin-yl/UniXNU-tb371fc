@@ -40,8 +40,18 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from sosetta import encode as e, islands, rules, target as targets  # noqa: E402
+import sosetta_cli  # noqa: E402
 from sosetta_probe import run as probe  # noqa: E402
+
+
+def ldapr(size, rt, rn):
+    """LDAPRB/LDAPRH/LDAPR (FEAT_LRCPC) for the boundary matrix; rn 31 is SP."""
+    return 0x38BFC000 | size << 30 | rn << 5 | rt
+
+
+def stlr(size, rt, rn):
+    """STLRB/STLRH/STLR for the boundary matrix; rn 31 is SP."""
+    return 0x089FFC00 | size << 30 | rn << 5 | rt
 
 SCHEMA = "sosetta-hardware-v1"
 SIG_NAMES = {4: "SIGILL", 5: "SIGTRAP", 7: "SIGBUS", 8: "SIGFPE", 11: "SIGSEGV"}
@@ -173,21 +183,21 @@ def boundary_cases() -> list[dict]:
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldar x0, [x1] (aligned)",
              word=0xC8DFFC20, offset=0, expect="EXECUTED"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldapr x0, [x1] (aligned)",
-             word=e.ldapr(3, 0, 1), offset=0, expect="EXECUTED"),
+             word=ldapr(3, 0, 1), offset=0, expect="EXECUTED"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldar x0, [x1+1] (unaligned)",
              word=0xC8DFFC20, offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="stlr x0, [x1+1] (unaligned)",
-             word=e.stlr(3, 0, 1), offset=1, expect="SIGBUS"),
+             word=stlr(3, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="stlr w0, [x1+1] (32b unaligned)",
-             word=e.stlr(2, 0, 1), offset=1, expect="SIGBUS"),
+             word=stlr(2, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="stlrh w0, [x1+1] (16b unaligned)",
-             word=e.stlr(1, 0, 1), offset=1, expect="SIGBUS"),
+             word=stlr(1, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldapr x0, [x1+1] (64b unaligned)",
-             word=e.ldapr(3, 0, 1), offset=1, expect="SIGBUS"),
+             word=ldapr(3, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldapr w0, [x1+1] (32b unaligned)",
-             word=e.ldapr(2, 0, 1), offset=1, expect="SIGBUS"),
+             word=ldapr(2, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldaprh w0, [x1+1] (16b unaligned)",
-             word=e.ldapr(1, 0, 1), offset=1, expect="SIGBUS"),
+             word=ldapr(1, 0, 1), offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="cas x0, x2, [x1+1] (unaligned)",
              word=0xC8A07C22, offset=1, expect="SIGBUS"),
         dict(group="lse2_alignment", feature="FEAT_LSE2", name="ldur x0, [x1+1] (ordinary unaligned)",
@@ -357,7 +367,7 @@ def main(argv=None) -> int:
     scratch = args.output / "scratch"
     scratch.mkdir()
 
-    target = targets.load(args.target)
+    target = sosetta_cli.load(args.target)
     clang = probe.tool(args.clang)
     qemu = probe.tool(args.qemu)
 
@@ -446,37 +456,29 @@ def main(argv=None) -> int:
             originals, references, lowered, names, rejected = [], [], [], [], Counter()
             shared_refs, shared_lows, shared_origs, shared_names = [], [], [], []
             strategies, sizes = Counter(), Counter()
-            for word, case in generate(rng, args.cases):
-                try:
-                    lowering = rules.lower(word, target)
-                except rules.Reject as error:
-                    rejected[error.reason] += 1
+            generated = list(generate(rng, args.cases))
+            for (word, case), row in zip(generated, probe.lowerings([word for word, _ in generated], target.name)):
+                if "reject" in row:
+                    rejected[row["reject"]] += 1
                     continue
+                lowering = row["lowering"]
                 probe.require(lowering is not None, f"no rule for generated word {word:#010x}")
                 executed, why = probe.reference(feature, word, case, oracle)
                 probe.require(executed == word and not why, f"unexpected oracle substitution: {why}")
-                if lowering.kind == "inline":
-                    site, island = [lowering.words[0], probe.BRK], ()
-                else:
-                    pool = islands.Pool("probe", probe.CODE_VA + probe.ISLAND_OFF, 0, 4 * probe.ISLAND_WORDS)
-                    placed = islands.Allocator(pool).place(probe.CODE_VA, lowering.words)
-                    site, island = [placed["site_word"], probe.BRK], placed["words"]
-                strategies[f"{lowering.rule}:{lowering.kind}:{lowering.strategy}"] += 1
-                sizes[lowering.rule] = max(sizes[lowering.rule], len(island))
+                site, island = probe.placed(row)
+                strategies[f"{lowering['rule']}:{lowering['kind']}:{lowering['strategy']}"] += 1
+                sizes[lowering["rule"]] = max(sizes[lowering["rule"]], len(island))
                 originals.append(probe.pack(case, [word, probe.BRK]))
                 references.append(probe.pack(case, [executed, probe.BRK]))
                 lowered.append(probe.pack(case, site, island))
-                names.append((word, lowering.rule))
-                helper = rules.shared_helper_body(word, lowering)
-                if helper is not None:
-                    spool = islands.Pool("probe", probe.CODE_VA + probe.ISLAND_OFF, 0, 4 * probe.ISLAND_WORDS)
-                    salloc = islands.Allocator(spool)
-                    splaced = salloc.place_shared(probe.CODE_VA, word, helper, rules.FRAME)
-                    swords = list(salloc.helpers[word]["words"]) + list(splaced["words"])
+                names.append((word, lowering["rule"]))
+                shared = row.get("shared")
+                if shared is not None:
+                    swords = list(shared["helper_words"]) + list(shared["trampoline_words"])
                     shared_origs.append(probe.pack(case, [word, probe.BRK]))
                     shared_refs.append(probe.pack(case, [executed, probe.BRK]))
-                    shared_lows.append(probe.pack(case, [splaced["site_word"], probe.BRK], swords))
-                    shared_names.append((word, lowering.rule))
+                    shared_lows.append(probe.pack(case, [shared["site_word"], probe.BRK], swords))
+                    shared_names.append((word, lowering["rule"]))
             expected = probe.execute(qemu["invocation"], probe.SOURCE_MODEL, guest, references)
             source_completed = sum(
                 o[probe.SIGNAL] == probe.SIGTRAP and o[probe.PC] == probe.CODE_VA + 4 for o in expected
@@ -568,7 +570,8 @@ def main(argv=None) -> int:
         physical_execution_verified=passed,
         os_boot_verified=False,
         device=device_meta,
-        target=target.summary(),
+        target=target.summary,
+        sosetta_cli=sosetta_cli.binding(),
         seed=args.seed,
         base_cases=args.cases,
         total_cases=total_cases,
@@ -587,7 +590,6 @@ def main(argv=None) -> int:
             silicon_id=dict(source_sha256=probe.sha256(HERE / "silicon_id.c"), sha256=probe.sha256(silicon_id),
                             bytes=silicon_id.stat().st_size),
         ),
-        rules_sha256={p.name: probe.sha256(p) for p in sorted((HERE.parent / "sosetta").glob("*.py"))},
         cpuid=dict(
             hwcap_cpuid_note=(
                 "Linux 4.19 HWCAP_CPUID traps EL0 MRS of ID_AA64* registers and returns the kernel's "

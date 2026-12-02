@@ -55,11 +55,13 @@ pub struct Allocator {
     pub pool: Option<Pool>,
     pub used: u64,
     pub helpers: BTreeMap<u32, SharedHelper>,
+    /// Islands and trampolines placed so far (the reference keeps their records).
+    pub islands: usize,
 }
 
 impl Allocator {
     pub fn new(pool: Option<Pool>) -> Self {
-        Self { pool, used: 0, helpers: BTreeMap::new() }
+        Self { pool, used: 0, helpers: BTreeMap::new(), islands: 0 }
     }
 
     pub fn place(&mut self, site_va: u64, body: &[u32]) -> Result<PlacedIsland, IslandError> {
@@ -77,6 +79,7 @@ impl Allocator {
         words.extend_from_slice(body);
         words.push(leave);
         self.used += size;
+        self.islands += 1;
         Ok(PlacedIsland { island_va, island_fileoff, helper_va: None, site_word: enter, words })
     }
 
@@ -123,6 +126,7 @@ impl Allocator {
             });
         }
         self.used += helper_size + tramp_size;
+        self.islands += 1;
         Ok(PlacedIsland {
             island_va: tramp_va,
             island_fileoff: tramp_off,

@@ -404,17 +404,16 @@ class BatchTests(unittest.TestCase):
         self.assertTrue(self.run_batch()["complete"])
         bound = json.loads((self.work / "job.json").read_text())
         self.assertEqual(bound["options"]["sosetta_retained"], "report")
-        self.assertIn("scripts/sosetta/islands.py", bound["execution"]["standalone_sources"])
-        self.assertIn("configs/sosetta-targets.json", bound["execution"]["standalone_sources"])
+        sources = bound["execution"]["sosetta_cli"]["sources_sha256"]
+        self.assertIn("sosetta/crates/sosetta-core/src/rules.rs", sources)
+        self.assertIn("configs/sosetta-targets.json", sources)
         self.assertEqual(bound["execution"]["sosetta_target"]["name"], "sm8250-kryo585")
-        identity = batch.file_identity
-        for name in ("scripts/sosetta/rules.py", "configs/sosetta-targets.json"):
+        import sosetta_cli
+        digest = sosetta_cli.sha256
+        for name in ("sosetta/crates/sosetta-core/src/rules.rs", "configs/sosetta-targets.json"):
             def changed(path):
-                result = identity(path)
-                if path == ROOT / name:
-                    result = dict(result, sha256="0" * 64)
-                return result
-            with self.subTest(name=name), mock.patch.object(batch, "file_identity", side_effect=changed):
+                return "0" * 64 if Path(path) == ROOT / name else digest(path)
+            with self.subTest(name=name), mock.patch.object(sosetta_cli, "sha256", side_effect=changed):
                 with self.assertRaisesRegex(ValueError, "dependencies differ"):
                     self.run_batch(resume=True)
 

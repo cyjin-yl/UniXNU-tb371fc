@@ -8,7 +8,7 @@ fn main() {
     let share = args.iter().any(|arg| arg == "--share-helpers");
     let data = std::fs::read(input).unwrap();
     let started = std::time::Instant::now();
-    match stage2::translate(&data, RetainedPolicy::Report, share, strip) {
+    match stage2::translate(&data, RetainedPolicy::Report, share, strip, &Default::default()) {
         Ok((image, report)) => {
             std::fs::write(output, &image).unwrap();
             std::fs::write(report_path, report.pretty() + "\n").unwrap();

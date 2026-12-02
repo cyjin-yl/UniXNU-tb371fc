@@ -31,7 +31,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from sosetta import islands, rules, target as targets          # noqa: E402
+import sosetta_cli                                              # noqa: E402
 
 CODE_VA, ISLAND_OFF, ARENA_VA, ARENA_BYTES = 0x10000000, 0x1000, 0x20000000, 0x2000
 SITE_WORDS, ISLAND_WORDS = 4, 60
@@ -44,6 +44,10 @@ SIGILL, SIGTRAP = 4, 5
 PC, NZCV, SIGNAL = 32, 33, 38           # positions in an unpacked outcome
 FPSR_BITS = (1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 7, 1 << 27)
 SOURCE_MODEL = "max,sve=off,sme=off"     # the frame's FPSIMD record is authoritative only without SVE
+# A lowering that borrows stack first moves SP down by FRAME and leaves the
+# RED_ZONE below the original SP untouched (sosetta-core rules.rs). The guest
+# checks both bounds; lowerings() holds every borrowed size to FRAME.
+FRAME, RED_ZONE = 0xA0, 128
 
 
 def require(condition, message):
@@ -62,6 +66,24 @@ def tool(name):
     resolved = str(Path(path).resolve())
     return dict(invocation=path, resolved=resolved, sha256=sha256(resolved),
                 version=version.splitlines()[0] if version else "")
+
+
+def lowerings(words, target):
+    """The Rust translator's row for each word, its island placed for a site at CODE_VA."""
+    rows = sosetta_cli.lower(words, target=target, site_va=CODE_VA, pool_va=CODE_VA + ISLAND_OFF,
+                             pool_bytes=4 * ISLAND_WORDS)
+    for row in rows:
+        borrowed = (row.get("lowering") or {}).get("stack_bytes", 0)
+        require(borrowed in (0, FRAME), f"lowering of {row['word']:#010x} borrows {borrowed} bytes, not {FRAME}")
+    return rows
+
+
+def placed(row):
+    """Site and island words that execute one lowering row in the guest."""
+    lowering = row["lowering"]
+    if lowering["kind"] == "inline":
+        return [lowering["words"][0], BRK], ()
+    return [row["island"]["site_word"], BRK], row["island"]["words"]
 
 
 def state(rng):
@@ -204,7 +226,7 @@ def reference(feature, word, case, oracle):
 def pack(case, site, island=()):
     require(len(site) <= SITE_WORDS and len(island) <= ISLAND_WORDS, "case code does not fit the guest")
     return CASE.pack(*case["x"], case["sp"], case["nzcv"], case["seed"],
-                     case["sp"] - rules.FRAME, case["sp"] - rules.RED_ZONE,
+                     case["sp"] - FRAME, case["sp"] - RED_ZONE,
                      case["fpcr"], case["fpsr"], len(site), len(island),
                      *site, *([0] * (SITE_WORDS - len(site))),
                      *island, *([0] * (ISLAND_WORDS - len(island))), bytes(case["v"]))
@@ -251,7 +273,7 @@ def main(argv=None):
     parser.add_argument("--qemu", default="qemu-aarch64")
     args = parser.parse_args(argv)
     args.output.mkdir(parents=True)
-    target = targets.load(args.target)
+    target = sosetta_cli.load(args.target)
     clang, qemu = tool(args.clang), tool(args.qemu)
     listed = subprocess.run([qemu["invocation"], "-cpu", "help"], capture_output=True, text=True,
                             timeout=60).stdout.split()
@@ -264,12 +286,12 @@ def main(argv=None):
             stand_ins[model] = chosen
     guest, command = build(args.output, clang)
     rng = random.Random(args.seed)
-    report = dict(schema="sosetta-differential-v1", complete=False, target=target.summary(),
+    report = dict(schema="sosetta-differential-v1", complete=False, target=target.summary,
                   seed=args.seed, base_cases=args.cases, source_model=SOURCE_MODEL, target_models=models,
                   target_model_stand_ins=stand_ins,
                   tools=dict(clang=clang, qemu=qemu),
                   guest=dict(source_sha256=sha256(HERE / "guest.c"), sha256=sha256(guest), command=command),
-                  rules_sha256={path.name: sha256(path) for path in sorted((HERE.parent / "sosetta").glob("*.py"))},
+                  sosetta_cli=sosetta_cli.binding(),
                   scope="QEMU user-mode CPU models; not the physical SoC, not an OS boot",
                   physical_execution_verified=False, families=[])
     oracle = oracle_checks(qemu["invocation"], guest)
@@ -278,30 +300,25 @@ def main(argv=None):
     for feature, generate in FAMILIES:
         originals, references, lowered, names, rejected = [], [], [], [], Counter()
         strategies, sizes, substituted = Counter(), Counter(), Counter()
-        for word, case in generate(rng, args.cases):
-            try:
-                lowering = rules.lower(word, target)
-            except rules.Reject as error:
-                rejected[error.reason] += 1
+        generated = list(generate(rng, args.cases))
+        for (word, case), row in zip(generated, lowerings([word for word, _ in generated], target.name)):
+            if "reject" in row:
+                rejected[row["reject"]] += 1
                 continue
+            lowering = row["lowering"]
             require(lowering is not None, f"no rule for generated word {word:#010x}")
             executed, why = reference(feature, word, case, oracle)
             if why:
                 substituted[why] += 1
             if executed is None:
                 continue
-            if lowering.kind == "inline":
-                site, island = [lowering.words[0], BRK], ()
-            else:
-                pool = islands.Pool("probe", CODE_VA + ISLAND_OFF, 0, 4 * ISLAND_WORDS)
-                placed = islands.Allocator(pool).place(CODE_VA, lowering.words)
-                site, island = [placed["site_word"], BRK], placed["words"]
-            strategies[f"{lowering.rule}:{lowering.kind}:{lowering.strategy}"] += 1
-            sizes[lowering.rule] = max(sizes[lowering.rule], len(island))
+            site, island = placed(row)
+            strategies[f"{lowering['rule']}:{lowering['kind']}:{lowering['strategy']}"] += 1
+            sizes[lowering["rule"]] = max(sizes[lowering["rule"]], len(island))
             originals.append(pack(case, [word, BRK]))
             references.append(pack(case, [executed, BRK]))
             lowered.append(pack(case, site, island))
-            names.append((word, lowering.rule))
+            names.append((word, lowering["rule"]))
         expected = execute(qemu["invocation"], SOURCE_MODEL, guest, references)
         family = dict(feature=feature, cases=len(names), forms=dict(sorted(strategies.items())),
                       longest_island_words=dict(sorted(sizes.items())), rejected=dict(rejected),

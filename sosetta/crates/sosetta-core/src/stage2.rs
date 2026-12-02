@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Sosetta proper: translate one thin arm64e userland Mach-O for `sm8250-kryo585`.
 //!
-//! Ported from `scripts/sosetta/translate.py`. Stage 1 is the equal-width
+//! Ported from the retired Python `scripts/sosetta/translate.py`. Stage 1 is the equal-width
 //! PAuth lowering with all of its Mach-O, code-proof and signature gates.
 //! Stage 2 classifies every instruction the proof reached, as stage 1 leaves
 //! it, lowers the foreign ones it has a rule for and records the rest. Its
@@ -14,6 +14,7 @@ use crate::image::{self, Image};
 use crate::islands::{self, Allocator, LiveExclusive, Pool};
 use crate::json::{hex, Json};
 use crate::macho::{resign_code_pages, stage_adhoc_signature, validated_code_directory, verify_code_pages, CodeSigRange};
+use crate::pacga::Policy;
 use crate::pauth;
 use crate::proof::{self, Proof};
 use crate::rules::{self, LoweringKind, FRAME};
@@ -105,7 +106,8 @@ impl Plan {
 /// The words each proven instruction holds after stage 1, computed with the
 /// stage's own per-instruction policy. When the stage's real output is given
 /// the two must agree, so an audit and a translation see identical code.
-fn proven_sites(proof: &Proof, image: &Image, stage1: Option<&[u8]>) -> Checked<(Vec<Site>, usize, usize)> {
+fn proven_sites(proof: &Proof, image: &Image, stage1: Option<&[u8]>, policy: Policy)
+                -> Checked<(Vec<Site>, usize, usize)> {
     let dice = stage1::data_in_code_words(image);
     let (mut sites, mut edits) = (Vec::new(), 0usize);
     for (index, va) in proof.insns.iter() {
@@ -114,7 +116,7 @@ fn proven_sites(proof: &Proof, image: &Image, stage1: Option<&[u8]>) -> Checked<
             continue;
         }
         let (mut word, mut blocker) = (proof.insns.word(index), None);
-        match pauth::lower(word) {
+        match pauth::lower_with(word, policy) {
             Ok(Some((_, replacement))) => {
                 word = replacement;
                 edits += 1;
@@ -172,7 +174,8 @@ fn function_context(proof: &Proof, addresses: &[u64]) -> (HashMap<u64, u64>, BTr
 ///
 /// Without `stage1` this is an audit: nothing is written and no signature is
 /// needed, so it also covers images the stage-1 signer cannot yet handle.
-pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool) -> Checked<(Plan, Image)> {
+pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, policy: Policy)
+            -> Checked<(Plan, Image)> {
     crate::target::load(TARGET).map_err(error)?;
     let image = image::parse(data).map_err(error)?;
     require(image.blockers.is_empty(), || format!("blocked input: {}", image.blockers.join("; ")))?;
@@ -192,7 +195,7 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool) ->
     if let Some((_, expected)) = stage1 {
         require(proof.proven() == expected, || "Sosetta and the equal-width stage proved different code".into())?;
     }
-    let (sites, section_words, equal_width) = proven_sites(&proof, &image, stage1.map(|(bytes, _)| bytes))?;
+    let (sites, section_words, equal_width) = proven_sites(&proof, &image, stage1.map(|(bytes, _)| bytes), policy)?;
     let mut verdicts: HashMap<u32, Verdict> = HashMap::new();
     for site in &sites {
         verdicts.entry(site.word).or_insert_with(|| verdict::classify(site.word));
@@ -407,7 +410,7 @@ fn edit_base(record: &Record, rule: &str, strategy: &str) -> Json {
 
 /// What the decision tables say about where they came from, in place of the
 /// reference's llvm-mc identity.
-fn decoder_identity() -> Json {
+pub(crate) fn decoder_identity() -> Json {
     let table = tables::walk_table();
     let target = tables::sm8250_table();
     Json::object()
@@ -491,13 +494,13 @@ pub fn describe(plan: &Plan) -> Json {
 }
 
 /// `audit_userland`: classify an image as translation would leave it, without writing anything.
-pub fn audit(data: &[u8], share_helpers: bool) -> Checked<Json> {
-    let (plan, _) = plan(data, None, share_helpers)?;
+pub fn audit(data: &[u8], share_helpers: bool, policy: Policy) -> Checked<Json> {
+    let (plan, _) = plan(data, None, share_helpers, policy)?;
     Ok(Json::object()
         .with("schema", "sosetta-audit-v1")
         .with("input_sha256", sha256_hex(data))
         .with("input_bytes", data.len())
-        .with("pacga_policy", "reject")
+        .with("pacga_policy", policy.name())
         .with("sosetta", describe(&plan))
         .with("image_written", false)
         .with("os_boot_verified", false))
@@ -515,7 +518,8 @@ pub enum RetainedPolicy {
 /// execute; `Report` records them and leaves them unchanged. With
 /// `strip_cms_to_adhoc` a CMS-signed Mach-O is first staged as an
 /// equal-length ad-hoc image.
-pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, strip_cms_to_adhoc: bool)
+pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, strip_cms_to_adhoc: bool,
+                 options: &stage1::Options)
                  -> Checked<(Vec<u8>, Json)> {
     let original_sha256 = sha256_hex(data);
     let (working, staging) = if strip_cms_to_adhoc {
@@ -535,9 +539,9 @@ pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, str
     } else {
         (data.to_vec(), None)
     };
-    let stage = stage1::rewrite_userland(&working)?;
+    let stage = stage1::rewrite_userland(&working, options)?;
     let proven = stage.lowered.proof.as_ref().map_or(0, Proof::proven);
-    let (plan, image) = plan(&working, Some((&stage.output, proven)), share_helpers)?;
+    let (plan, image) = plan(&working, Some((&stage.output, proven)), share_helpers, options.policy())?;
     let edits = stage.report.get("instruction_edits").cloned();
     require(plan.proof.get("equal_width_edits") == edits.as_ref(),
             || "Sosetta and the equal-width stage count different edits".into())?;

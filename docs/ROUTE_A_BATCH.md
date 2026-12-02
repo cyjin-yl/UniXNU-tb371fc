@@ -75,8 +75,10 @@ Capstone/NumPy 除版本号外绑定实际导入包的 Python/原生库文件内
 `RECORD` 的系统包也会扫描实际导入目录。发行版目录链接会有界展开并绑定链接目标，
 目标代码变化、链接改指和目录循环不会静默通过；wheel 的包外运行库仍由文件清单绑定。
 LLVM 复用现有的二进制与动态库绑定。输入、选项、源码或依赖变化都需使用新工作目录。
-启用 Sosetta 时，身份另包含全部 `scripts/sosetta/*.py`、
-`configs/sosetta-targets.json`、验证后的目标摘要以及所选保留策略。修改其中任何一项
+启用 Sosetta 时，身份另包含 Rust CLI 的绑定（`scripts/sosetta_cli.py` 的 `binding()`：
+二进制及其构建读取的全部源文件摘要，其中有 `configs/sosetta-targets.json`）、
+`scripts/sosetta_cli.py` 本身、验证后的目标摘要以及所选保留策略。批处理前先构建
+CLI：`cd sosetta && cargo build --release -p sosetta-cli`。修改其中任何一项
 都不能复用旧批次。
 
 每项的 `attempt-000001/` 保存 `audit.json`，成功后保存 `output.arm64` 与

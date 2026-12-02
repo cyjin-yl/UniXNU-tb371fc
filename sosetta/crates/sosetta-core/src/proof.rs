@@ -198,6 +198,18 @@ impl<'a> Insns<'a> {
     }
 }
 
+/// Where a proof reads the bytes of a jump table: `va_to_off` in the reference.
+pub trait FileBacked {
+    /// File offset of `length` file-backed bytes at `address`, in the data the instructions come from.
+    fn offset_of(&self, address: u64, length: u64) -> Option<u64>;
+}
+
+impl FileBacked for Image {
+    fn offset_of(&self, address: u64, length: u64) -> Option<u64> {
+        Image::offset_of(self, address, length)
+    }
+}
+
 /// A decoded hardened arm64e jump-table dispatch.
 #[derive(Debug, Clone)]
 pub struct JumpTable {
@@ -235,7 +247,7 @@ fn before(insns: &Insns, pc: u64, back: u64) -> Option<(u64, u32, Seen)> {
 /// index, the flags or the bound. This local check does not prove that every
 /// path into the dispatch runs the clamp; `table_entry_context` vetoes tables
 /// whose guard can be entered past its start.
-pub fn jump_table(insns: &Insns, image: &Image, pc: u64) -> Checked<Option<JumpTable>> {
+pub fn jump_table(insns: &Insns, image: &dyn FileBacked, pc: u64) -> Checked<Option<JumpTable>> {
     let Some((at, word, seen)) = before(insns, pc, 5) else { return Ok(None) };
     // The reference matches "x17, #0x..." and Capstone prints a page of zero as "#0".
     let page = a64::adrp_page(word, at);
@@ -375,7 +387,7 @@ struct TableContext {
 /// every locally recognized table contributes potential entries, whether or not
 /// its source is proven code. They only disqualify table bounds; they never
 /// grant code roots. `roots` are all declared roots and guard-only entries.
-fn table_entry_context(insns: &Insns, image: &Image, roots: &BTreeSet<i128>) -> Checked<TableContext> {
+fn table_entry_context(insns: &Insns, image: &dyn FileBacked, roots: &BTreeSet<i128>) -> Checked<TableContext> {
     let mut entries: Vec<i128> = roots.iter().copied().collect();
     let (mut candidates, mut order) = (HashMap::new(), Vec::new());
     for (index, pc) in insns.iter() {
@@ -593,7 +605,7 @@ pub struct Roots {
 /// strict tentative walk; then roots that ran into a start proven only later
 /// are retried, and finally, when `gaps` is set, code after a proven
 /// terminator inside a proven atom.
-pub fn prove_roots<'a>(insns: Insns<'a>, image: &Image, roots: &Roots, gaps: bool) -> Checked<Proof<'a>> {
+pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, gaps: bool) -> Checked<Proof<'a>> {
     let potential: BTreeSet<i128> = roots.strong.iter().chain(&roots.weak).chain(&roots.starts).chain(&roots.pointers)
         .chain(&roots.guard_entries).chain(roots.ordered.iter().flat_map(|(_, extra)| extra))
         .map(|&address| i128::from(address)).collect();

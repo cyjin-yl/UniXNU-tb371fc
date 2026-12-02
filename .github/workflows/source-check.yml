@@ -36,6 +36,9 @@ jobs:
         run: |
           cc --version
           python3 scripts/probe_route_a_allocation.py prepare-sources --output "$RUNNER_TEMP/route-a-allocation-sources"
+      - name: Build the Rust Sosetta CLI the Sosetta probes and tests call
+        working-directory: sosetta
+        run: cargo build --release -p sosetta-cli
       - name: Check Route A parsing, lowering, proof gates and extracted pager C
         env:
           ROUTE_A_FILESET_CLANG: /usr/bin/clang-21
@@ -130,6 +133,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/sosetta-venv"
           "$RUNNER_TEMP/sosetta-venv/bin/python" -m pip install --requirement requirements-route-a.txt
           dpkg-query -W -f='${binary:Package} ${Version}\n' llvm-18 clang-18 lld-18 qemu-user
+      - name: Build the Rust Sosetta CLI that supplies the lowerings
+        working-directory: sosetta
+        run: cargo build --release -p sosetta-cli
       - name: Compare every lowering with the instruction it replaces
         run: |
           "$RUNNER_TEMP/sosetta-venv/bin/python" -u scripts/sosetta_probe/run.py \

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Observe CPU-capability tests that surround retained instructions.
 //!
-//! Ported from `scripts/sosetta/commpage.py`. Apple user code selects optional
+//! Ported from the retired Python `scripts/sosetta/commpage.py`. Apple user code selects optional
 //! instruction paths by testing bits of the 64-bit capability word the kernel
 //! publishes on the commpage. Seeing such a test in the function that holds a
 //! retained instruction is evidence for the runtime-dispatch contract. It is an

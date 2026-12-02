@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Exact classification of the A64 system-instruction class at EL0
-//! (port of `scripts/sosetta/system.py`).
+//! (port of the retired Python `scripts/sosetta/system.py`).
 //!
 //! LLVM prints every word of this class as a generic MSR, MRS or SYS whatever
 //! features are enabled, so a decode says nothing about the target. This is an

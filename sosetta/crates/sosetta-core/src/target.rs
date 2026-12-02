@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-//! Target CPU descriptions, ported from `scripts/sosetta/target.py`.
+//! Target CPU descriptions, ported from the retired Python `scripts/sosetta/target.py`.
 //!
 //! A target is the set of AArch64 EL0 instructions every core of one SoC
 //! implements; heterogeneous cores are intersected, because a thread can
@@ -202,5 +202,22 @@ mod tests {
         // A declared feature the device does not report is refused.
         let edited = CATALOG.replacen("\"FEAT_RDM\", ", "\"FEAT_RDM\", \"FEAT_SB\", ", 1);
         assert!(catalog_from(&edited).unwrap_err().contains("observed AT_HWCAP"));
+        assert!(!target.features.contains("FEAT_PAuth") && !target.features.contains("FEAT_LRCPC2"));
+        assert_eq!(target.summary().get("physical_execution_verified"), Some(&Json::Bool(false)));
+        // One core gaining a feature must not widen the target: threads migrate.
+        let widened = CATALOG.replacen("\"JSCVT\": 0", "\"JSCVT\": 1", 1);
+        assert!(widened.find("\"JSCVT\": 1") < widened.find("cortex-a55"), "the edit must land in cortex-a77");
+        assert_eq!(catalog_from(&widened).unwrap()["sm8250-kryo585"].features, target.features);
+        // Each binding alone refuses a change: observed, one documented core, declared.
+        let (head, a55) = CATALOG.split_at(CATALOG.find("\"cortex-a55\"").unwrap());
+        let narrowed = format!("{head}{}", a55.replacen("{\"LRCPC\": 1", "{\"LRCPC\": 0", 1));
+        for (edited, reason) in [
+            (CATALOG.replacen("\"at_hwcap\": \"0x119fff\"", "\"at_hwcap\": \"0x11bfff\"", 1), "observed AT_HWCAP"),
+            (narrowed, "documented core intersection"),
+            (CATALOG.replacen("\"FEAT_LRCPC\", ", "", 1), "observed AT_HWCAP"),
+        ] {
+            assert_ne!(edited, CATALOG);
+            assert!(catalog_from(&edited).unwrap_err().contains(reason), "{reason}");
+        }
     }
 }

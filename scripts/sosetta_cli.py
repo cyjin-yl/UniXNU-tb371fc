@@ -1,0 +1,174 @@
+"""Client for the Rust Sosetta command line (sosetta/crates/sosetta-cli).
+
+Every harness and the standalone batch call the Rust binary; the Python
+translator is retired. ``SOSETTA_BIN`` names the binary and defaults to
+the release build in this checkout (``cd sosetta && cargo build --release -p
+sosetta-cli``).
+
+A result that depends on the binary binds it with :func:`binding`: the bytes of
+the binary and of every file its build reads, recorded side by side. Nothing
+here proves the binary was built from those sources; a stale build is caught
+only where its output disagrees with them, for example a target catalog whose
+digest differs from the one compiled in.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_BINARY = ROOT / "sosetta/target/release/sosetta"
+CATALOG = ROOT / "configs/sosetta-targets.json"
+BUILD = "cd sosetta && cargo build --release -p sosetta-cli"
+# Fields `sosetta translate` adds for its own files and trust option; the
+# translation report itself ends before them.
+COMMAND_FIELDS = ("input_name", "output_name", "universal_slice",
+                  "owner_trust_bundle_installed", "owner_trust_entry_ready")
+
+
+class SosettaError(ValueError):
+    """The binary is missing, refused its arguments or produced malformed output."""
+
+
+class TranslationError(SosettaError):
+    """The translator refused the input; the message is its own diagnostic."""
+
+
+def binary() -> Path:
+    path = Path(os.environ.get("SOSETTA_BIN") or DEFAULT_BINARY)
+    if not path.is_file() or not os.access(path, os.X_OK):
+        raise SosettaError(f"Rust Sosetta CLI not found at {path}; run `{BUILD}` or set SOSETTA_BIN")
+    return path
+
+
+def run(*args, stdin: str | None = None, error=SosettaError, timeout: int = 3600) -> str:
+    done = subprocess.run([str(binary()), *map(str, args)], input=stdin, capture_output=True,
+                          text=True, timeout=timeout)
+    if done.returncode:
+        message = done.stderr.strip().removeprefix("sosetta: ")
+        raise error(message or f"sosetta {args[0]} exited with status {done.returncode}")
+    return done.stdout
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def sources() -> list[Path]:
+    """Every file the binary's build reads, plus this client, in a stable order."""
+    found = [CATALOG, Path(__file__).resolve()]
+    for directory, folders, files in os.walk(ROOT / "sosetta"):
+        folders[:] = sorted(name for name in folders if name != "target")
+        found.extend(Path(directory) / name for name in sorted(files))
+    return sorted(found)
+
+
+def binding() -> dict:
+    raw = binary().read_bytes()
+    return dict(binary=dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()),
+                sources_sha256={str(path.relative_to(ROOT)): sha256(path) for path in sources()})
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    summary: dict       # exactly as `sosetta targets` prints it
+    record: dict        # the catalog entry the binary validated
+
+
+def targets() -> dict:
+    return json.loads(run("targets"))
+
+
+def load(name: str) -> Target:
+    """A target the binary accepts, with the catalog record its summary digest names."""
+    summaries = targets()
+    if name not in summaries:
+        raise SosettaError(f"unknown Sosetta target {name!r}; known: {', '.join(sorted(summaries))}")
+    record = json.loads(CATALOG.read_text(encoding="utf-8"))["targets"].get(name)
+    digest = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if digest != summaries[name]["sha256"]:
+        raise SosettaError(f"{CATALOG.relative_to(ROOT)} differs from the catalog built into {binary()}; "
+                           f"run `{BUILD}`")
+    return Target(name, summaries[name], record)
+
+
+def _words(values) -> tuple[int, ...]:
+    return tuple(int(value, 16) for value in values)
+
+
+def classify(words, *, target: str) -> dict[int, dict]:
+    """The whole-ISA verdict of each word: status, name, feature and requires."""
+    words = sorted(set(words))
+    if not words:
+        return {}
+    output = run("classify", "--target", target, stdin="".join(f"{word:#010x}\n" for word in words))
+    rows = [json.loads(line) for line in output.splitlines()]
+    if [row.get("word") for row in rows] != [f"{word:#010x}" for word in words]:
+        raise SosettaError("sosetta classify returned rows that do not match its input words")
+    return {word: row for word, row in zip(words, rows)}
+
+
+def lower(words, *, target: str, site_va: int, pool_va: int, pool_bytes: int) -> list[dict]:
+    """One row per word: ``reject`` (a reason), or ``lowering`` (None without a rule) and,
+    for an island, ``island`` placed for a site at ``site_va`` in an empty pool, and
+    ``shared`` when the word has a shared-helper form. Words are integers."""
+    words = list(words)
+    if not words:
+        return []
+    output = run("lower", "--target", target, "--site-va", hex(site_va), "--pool-va", hex(pool_va),
+                 "--pool-bytes", pool_bytes, stdin="".join(f"{word:#010x}\n" for word in words))
+    rows = [json.loads(line) for line in output.splitlines()]
+    if [row.get("word") for row in rows] != [f"{word:#010x}" for word in words]:
+        raise SosettaError("sosetta lower returned rows that do not match its input words")
+    for word, row in zip(words, rows):
+        row["word"] = word
+        if row.get("lowering"):
+            row["lowering"]["words"] = _words(row["lowering"]["words"])
+        if "island" in row:
+            island = row["island"]
+            row["island"] = dict(island_va=int(island["island_va"], 16), site_word=int(island["site_word"], 16),
+                                 words=_words(island["words"]))
+        if "shared" in row:
+            shared = row["shared"]
+            row["shared"] = dict(helper_va=int(shared["helper_va"], 16), helper_words=_words(shared["helper_words"]),
+                                 trampoline_va=int(shared["trampoline_va"], 16),
+                                 site_word=int(shared["site_word"], 16),
+                                 trampoline_words=_words(shared["trampoline_words"]))
+    return rows
+
+
+def translate(data: bytes, *, target: str, retained: str = "report", share_helpers: bool = False,
+              strip_cms_to_adhoc: bool = False, pacga_policy: str = "reject", pacga_kernel=None,
+              platform_identifier: int | None = None, hardened_runtime: bool | None = None) -> tuple[bytes, dict]:
+    """``sosetta translate --plain-pointer-abi`` on ``data``: the image and its translation report.
+
+    The report omits the fields the command adds for its own input, output and
+    trust-cache files (:data:`COMMAND_FIELDS`); callers add their own.
+    """
+    with tempfile.TemporaryDirectory(prefix="sosetta-translate-") as directory:
+        folder = Path(directory)
+        source, output, report = folder / "input", folder / "output", folder / "report.json"
+        source.write_bytes(data)
+        options = ["--share-helpers"] * share_helpers + ["--strip-cms-to-adhoc"] * strip_cms_to_adhoc
+        options += ["--pacga-policy", pacga_policy]
+        if pacga_kernel is not None:
+            options += ["--pacga-kernel", Path(pacga_kernel)]
+        if platform_identifier is not None:
+            options += ["--platform-identifier", platform_identifier]
+        if hardened_runtime is not None:
+            options.append("--hardened-runtime" if hardened_runtime else "--no-hardened-runtime")
+        run("translate", "--target", target, "--plain-pointer-abi", "--retained", retained, *options,
+            "--input", source, "--output", output, "--report", report, error=TranslationError)
+        image, recorded = output.read_bytes(), json.loads(report.read_text(encoding="utf-8"))
+    missing = [name for name in COMMAND_FIELDS if name not in recorded]
+    if missing:
+        raise SosettaError(f"sosetta translate report lacks {missing}")
+    for name in COMMAND_FIELDS:
+        del recorded[name]
+    return image, recorded
