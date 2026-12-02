@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-//! Island pool allocation (single-pool & multi-section zero-slack pools, direct
-//! islands + 4-word shared-helper trampolines) and inter-procedural call-graph
-//! (Tarjan SCC + IFDS/CFL summary) exclusive-reservation analysis.
+//! Island pool allocation (single-pool and multi-span zero-slack pools, direct
+//! islands and 4-word shared-helper trampolines) and the exclusive-reservation
+//! analyses that keep islands out of load-exclusive/store-exclusive windows.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::decode::{decode_exclusive, decode_flow, ExclusiveOp, Flow};
@@ -445,21 +445,20 @@ pub fn is_excluded_slack_section_name(name: &str) -> bool {
     )
 }
 
-/// Multi-section zero-slack pool harvester for a standalone Mach-O image.
+/// Multi-span zero-slack pool harvester for a standalone Mach-O image.
 ///
 /// Harvests:
 /// 1. The primary segment-tail pool (`find_pool`, placed first so existing layouts keep identical VAs
 ///    until the tail slack fills or falls outside `±128 MiB`), followed by
-/// 2. Proven-unreachable aligned trailing zero slack inside regular executable code sections
-///    (`S_REGULAR` + `S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS`, strictly excluding
-///    `__unwind_info`, `__eh_frame`, stub tables, data sections, `LC_DATA_IN_CODE`, and decoded
-///    jump tables) plus contiguous all-zero inter-section padding inside the same non-writable
+/// 2. All-zero padding between the end of a regular executable code section
+///    (`S_REGULAR` + `S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS`, excluding stub tables
+///    and a `__fips_hmacs`-sealed `__text`) and the next section, inside the same non-writable
 ///    `VM_PROT_EXECUTE` segment within `CodeDirectory` `code_limit`.
-pub fn find_multi_section_pools(
-    image: &crate::image::Image,
-    proof: &crate::proof::Proof,
-    data: &[u8],
-) -> Vec<(Pool, Option<String>)> {
+///
+/// Only bytes that no section owns are taken. Zero bytes inside a section are
+/// its contents: a zero-valued literal or table tail there reads the same as
+/// padding, and nothing here tracks what code reads, so they are never a pool.
+pub fn find_multi_section_pools(image: &crate::image::Image, data: &[u8]) -> Vec<(Pool, Option<String>)> {
     let mut out: Vec<(Pool, Option<String>)> = Vec::new();
     let executable: Vec<&crate::image::Segment> = image
         .segments
@@ -509,15 +508,6 @@ pub fn find_multi_section_pools(
     let mut sections: Vec<&crate::image::Section> = segment.sections.iter().collect();
     sections.sort_by_key(|s| (s.offset, s.addr));
 
-    // Pre-compute max proven instruction fileoff+4 per section and jump-table bounds.
-    let mut table_va_ends: Vec<(u64, u64)> = Vec::new();
-    for t in &proof.tables {
-        let bytes = (t.targets.len() as u64).saturating_mul(4);
-        if bytes > 0 {
-            table_va_ends.push((t.table, t.table.saturating_add(bytes)));
-        }
-    }
-
     for (idx, sec) in sections.iter().enumerate() {
         let is_regular_code = (sec.flags & crate::image::INSTRUCTIONS) != 0
             && !sec.zero_fill()
@@ -546,21 +536,10 @@ pub fn find_multi_section_pools(
             continue;
         }
 
-        // Determine the highest used file offset inside `[sec.offset, window_end_fileoff)`:
-        let mut used_fileoff = sec.offset;
+        // The section owns all of its bytes; only the gap after it is a candidate.
+        let mut used_fileoff = sec.offset.saturating_add(sec.size).min(window_end_fileoff);
 
-        // 1. Proven reachable instructions inside `sec`
-        let sec_va_end = sec.addr.saturating_add(sec.size);
-        for (insn_idx, va) in proof.insns.iter() {
-            if va >= sec.addr && va < sec_va_end && proof.code[insn_idx].is_some() {
-                let foff_end = proof.insns.offset(insn_idx).saturating_add(4);
-                if foff_end > used_fileoff {
-                    used_fileoff = foff_end;
-                }
-            }
-        }
-
-        // 2. LC_DATA_IN_CODE entries overlapping `[sec.offset, window_end_fileoff)`
+        // LC_DATA_IN_CODE entries reaching into the gap.
         for &(doff, dlen, _) in &image.data_in_code {
             let dend = doff.saturating_add(dlen);
             if doff < window_end_fileoff && dend > sec.offset && dend > used_fileoff {
@@ -568,18 +547,7 @@ pub fn find_multi_section_pools(
             }
         }
 
-        // 3. Decoded jump tables overlapping `[sec.addr, sec.addr + (window_end_fileoff - sec.offset))`
-        let window_va_end = sec.addr.saturating_add(window_end_fileoff - sec.offset);
-        for &(tlo, thi) in &table_va_ends {
-            if tlo < window_va_end && thi > sec.addr {
-                let toff_end = sec.offset.saturating_add(thi.min(window_va_end) - sec.addr);
-                if toff_end > used_fileoff {
-                    used_fileoff = toff_end;
-                }
-            }
-        }
-
-        // 4. Last non-zero byte inside `data[sec.offset..window_end_fileoff]`
+        // The last non-zero byte before the next section.
         let slice = &data[sec.offset as usize..window_end_fileoff as usize];
         if let Some(last_nz) = slice.iter().rposition(|&b| b != 0) {
             let nz_end = sec.offset + last_nz as u64 + 1;
@@ -686,538 +654,388 @@ pub fn exclusive_live(proof: &crate::proof::Proof) -> LiveExclusive {
 }
 
 /* =========================================================================
- * Fine-Grained Call-Graph (Tarjan SCC + CFL/IFDS Summary) Exclusive Analysis
- * ========================================================================= */
+ * Closed store-exclusive consumers
+ * =========================================================================
+ *
+ * An island adds instructions, and a stack-scratch island adds stores. Inside
+ * a load-exclusive/store-exclusive window that can make the store-exclusive
+ * fail forever, so a site is left alone when a reservation that some
+ * store-exclusive later consumes can be live there.
+ *
+ * `exclusive_live` follows a reservation forward from every load-exclusive
+ * along proven edges. Where the reservation leaves those edges (a return, an
+ * unresolved call or branch, unproven code) it records an escape, and the
+ * reference then keeps every island out of the image, because the reservation
+ * could be anywhere.
+ *
+ * Only a store-exclusive consumes a reservation. `consumer_closure` walks
+ * backward from every store-exclusive over proven predecessor edges and stops
+ * at load-exclusives, at other store-exclusives and at instructions that clear
+ * the monitor. The store-exclusive is *closed* when that walk never visits
+ *
+ *   - an entry: a declared root of any grade, a call target, or an address
+ *     proven code forms (`Proof::entries`);
+ *   - the instruction after a call, where a callee returns;
+ *   - a function that holds an indirect branch the proof did not resolve,
+ *     which could be a jump table entering the region.
+ *
+ * Those are the places control can arrive other than through a proven
+ * predecessor. So when a closed store-exclusive runs with the monitor set,
+ * every instruction since the load-exclusive that set it lies in the walked
+ * region: by induction backward from the store-exclusive, each executed
+ * instruction is a proven predecessor of the next, and the walk covers all of
+ * them until a load-exclusive. A reservation that escaped can therefore not be
+ * consumed by a closed store-exclusive. When every store-exclusive of an image
+ * is closed, its escapes stop blocking islands outside the live set and the
+ * walked regions.
+ *
+ * Not proven here: store-exclusives outside the supplied proven code. A batch
+ * of images checks the others it was given (scripts/route_a_batch.py).
+ */
 
-#[derive(Debug, Clone)]
-pub struct CallGraphExclusive {
-    /// Instructions directly inside an active `LDXR..STXR/CLREX` interval (local, post-call continuation, or incoming).
-    pub live: HashSet<u64>,
-    /// Functions that execute a direct call or inter-function tail jump while holding a live reservation `(a)`.
-    pub calls_under_live_exclusive: BTreeSet<u64>,
-    /// Transitive closure (over direct call graph / SCCs) of callees reachable while a caller holds a live reservation `(a)`.
-    pub reachable_under_live_exclusive: BTreeSet<u64>,
-    /// Functions with at least one path from a locally established (or callee-returned) reservation to `RET` without `STXR/CLREX` `(b)`.
-    pub may_return_live_exclusive: BTreeSet<u64>,
-    /// Subset of `RET` instructions whose open reservation came solely from a locally-paired LL/SC early-abort path with zero caller `STXR` consumers.
-    pub abandoned_early_exit_returns: BTreeSet<u64>,
-    /// Diagnostic escape records (live returns, indirect calls/branches, or leaving proven domain).
-    pub escapes: Vec<LiveEscape>,
-    /// True iff an active exclusive interval encountered `BLR`, unknown `BR`, or left proven function-owned code `(c)`.
-    pub whole_image_fallback: bool,
-    pub fallback_reason: Option<&'static str>,
-    /// Sorted half-open function atoms `(start_va, end_va)`.
-    pub functions: Vec<(u64, u64)>,
-    /// Number of Tarjan Strongly Connected Components in the direct call graph.
-    pub scc_count: usize,
-    /// Number of non-trivial (self-recursive or mutually recursive) SCCs in the direct call graph.
-    pub recursive_scc_count: usize,
-}
-
+/// What a proven word does to the local exclusive monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SiteExclusiveBlock {
-    InsideLiveInterval,
-    ReachableUnderLiveExclusive,
-    WholeImageFallback,
+pub enum Monitor {
+    None,
+    /// A load-exclusive: a reservation is live after it.
+    Load,
+    /// A store-exclusive: the only instruction that consumes a reservation.
+    Store,
+    /// `clrex` or an exception-generating instruction: no reservation survives it.
+    Clear,
 }
 
-impl SiteExclusiveBlock {
-    pub const fn reason_str(self) -> &'static str {
-        match self {
-            SiteExclusiveBlock::InsideLiveInterval => "inside_exclusive_sequence",
-            SiteExclusiveBlock::ReachableUnderLiveExclusive => "reachable_under_live_exclusive",
-            SiteExclusiveBlock::WholeImageFallback => "unresolved_exclusive_state_escape",
-        }
+/// Where a proven word hands control.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Transfer {
+    Next,
+    /// A direct call: control enters the target and comes back to the next word.
+    Call(i128),
+    IndirectCall,
+    /// A return, a trap, or anything else with no successor.
+    Stop,
+    Branch(i128),
+    /// The target or the next word.
+    Conditional(i128),
+    /// An indirect branch whose jump table the proof decoded.
+    Table(Vec<i128>),
+    UnknownBranch,
+}
+
+/// Store-exclusive encodings by their fixed bits alone: the single forms
+/// (`o2 = L = o1 = 0`) and the pair forms (`o2 = L = 0`, `o1 = 1`). The
+/// should-be-one Rt2 field is not read, so an encoding that executes as a
+/// store-exclusive is never taken for a monitor clear.
+pub const fn is_store_exclusive(word: u32) -> bool {
+    word & 0x3FE0_0000 == 0x0800_0000 || word & 0xBFE0_0000 == 0x8820_0000
+}
+
+/// Proven code as the closure reads it.
+pub trait ReservationCode {
+    /// The proven instruction at `pc`.
+    fn at(&self, pc: u64) -> Option<(Monitor, Transfer)>;
+    /// Every proven instruction.
+    fn each(&self, visit: &mut dyn FnMut(u64, Monitor, Transfer));
+    /// Whether something other than a proven predecessor may transfer to `pc`.
+    /// Call targets need not be included; the closure collects them itself.
+    fn entry(&self, pc: u64) -> bool;
+    /// The half-open declared function atom holding `pc`.
+    fn atom(&self, pc: u64) -> Option<(u64, u64)>;
+}
+
+/// The atom of `pc`: from the last declared start at or before it to the next
+/// one, both clamped to the instruction section holding `pc`.
+pub fn atom_of(starts: &BTreeSet<u64>, sections: &[(u64, u64)], pc: u64) -> Option<(u64, u64)> {
+    let &(low, high) = sections.iter().find(|&&(low, high)| low <= pc && pc < high)?;
+    let start = starts.range(..=pc).next_back().copied().filter(|&start| start >= low).unwrap_or(low);
+    let end = starts.range(pc + 1..).next().copied().filter(|&end| end < high).unwrap_or(high);
+    Some((start, end))
+}
+
+/// A store-exclusive that may consume a reservation set outside its own window.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct OpenConsumer {
+    /// The store-exclusive.
+    pub va: u64,
+    /// The instruction of its backward region where control can arrive from elsewhere.
+    pub at: u64,
+    pub reason: &'static str,
+}
+
+/// The result of `consumer_closure`.
+#[derive(Debug, Clone, Default)]
+pub struct ConsumerClosure {
+    /// Store-exclusives in proven code.
+    pub consumers: usize,
+    /// Every instruction a backward walk visited: the windows of the closed
+    /// store-exclusives, and what was walked of the open ones.
+    pub interior: HashSet<u64>,
+    /// The store-exclusives that are not closed, by address.
+    pub open: Vec<OpenConsumer>,
+}
+
+impl ConsumerClosure {
+    /// Every store-exclusive consumes only a reservation set inside its own window.
+    pub fn closed(&self) -> bool {
+        self.open.is_empty()
     }
 }
 
-impl CallGraphExclusive {
-    /// Find the declared function atom owning `va`.
-    #[inline]
-    pub fn owner_of(&self, va: u64) -> Option<u64> {
-        let pos = self.functions.partition_point(|&(start, _)| start <= va);
-        if pos == 0 {
-            return None;
-        }
-        let (start, end) = self.functions[pos - 1];
-        (va < end).then_some(start)
-    }
+/// Instructions one backward walk may visit before the store-exclusive is
+/// called open. A real window is a handful of instructions.
+const REGION_LIMIT: usize = 1 << 16;
 
-    /// Precise site-level island blocking decision:
-    /// - If `whole_image_fallback` is set (`BLR`/`BR` or unowned transfer inside an active reservation),
-    ///   conservatively blocks every island in the image.
-    /// - Otherwise blocks ONLY sites inside `live` or owned by a function in `reachable_under_live_exclusive`.
-    #[inline]
-    pub fn site_block(&self, site_va: u64) -> Option<SiteExclusiveBlock> {
-        if self.live.contains(&site_va) {
-            return Some(SiteExclusiveBlock::InsideLiveInterval);
+/// Walk backward from every store-exclusive; see the comment above.
+pub fn consumer_closure(code: &dyn ReservationCode) -> ConsumerClosure {
+    let mut consumers: Vec<u64> = Vec::new();
+    code.each(&mut |pc, monitor, _| {
+        if monitor == Monitor::Store {
+            consumers.push(pc);
         }
-        if self.whole_image_fallback {
-            return Some(SiteExclusiveBlock::WholeImageFallback);
-        }
-        if let Some(func) = self.owner_of(site_va) {
-            if self.reachable_under_live_exclusive.contains(&func) {
-                return Some(SiteExclusiveBlock::ReachableUnderLiveExclusive);
+    });
+    if consumers.is_empty() {
+        return ConsumerClosure::default();
+    }
+    consumers.sort_unstable();
+    // Reverse edges of direct transfers, call targets, and unresolved indirect branches.
+    let (mut sources, mut called, mut unresolved): (Vec<(u64, u64)>, HashSet<u64>, Vec<u64>) = (Vec::new(), HashSet::new(), Vec::new());
+    code.each(&mut |pc, _, transfer| {
+        let mut edge = |target: i128| {
+            if let Ok(target) = u64::try_from(target) {
+                sources.push((target, pc));
             }
+        };
+        match transfer {
+            Transfer::Branch(target) | Transfer::Conditional(target) => edge(target),
+            Transfer::Table(targets) => targets.into_iter().for_each(edge),
+            Transfer::Call(target) => {
+                if let Ok(target) = u64::try_from(target) {
+                    called.insert(target);
+                }
+            }
+            Transfer::UnknownBranch => unresolved.push(pc),
+            Transfer::Next | Transfer::IndirectCall | Transfer::Stop => {}
         }
+    });
+    sources.sort_unstable();
+    unresolved.sort_unstable();
+    let branches_to = |pc: u64| {
+        let first = sources.partition_point(|&(target, _)| target < pc);
+        sources[first..].iter().take_while(move |&&(target, _)| target == pc).map(|&(_, source)| source)
+    };
+    let unresolved_in = |(low, high): (u64, u64)| {
+        unresolved.get(unresolved.partition_point(|&pc| pc < low)).is_some_and(|&pc| pc < high)
+    };
+
+    let (mut interior, mut open) = (HashSet::new(), Vec::new());
+    for &consumer in &consumers {
+        let (mut seen, mut work, mut fault) = (HashSet::new(), vec![consumer], None);
+        'walk: while let Some(pc) = work.pop() {
+            if !seen.insert(pc) {
+                continue;
+            }
+            if seen.len() > REGION_LIMIT {
+                fault = Some((pc, "the region before the store-exclusive is too large to bound"));
+                break;
+            }
+            if code.entry(pc) || called.contains(&pc) {
+                fault = Some((pc, "reachable from an entry without a load-exclusive"));
+                break;
+            }
+            match code.atom(pc) {
+                Some(atom) if !unresolved_in(atom) => {}
+                Some(_) => {
+                    fault = Some((pc, "its function holds an unresolved indirect branch"));
+                    break;
+                }
+                None => {
+                    fault = Some((pc, "outside every instruction section"));
+                    break;
+                }
+            }
+            // The physical predecessor reaches `pc` by falling through, or by returning to it.
+            let before = pc.checked_sub(4).and_then(|before| code.at(before).map(|read| (before, read)));
+            let mut predecessors: Vec<(u64, Monitor)> = Vec::new();
+            if let Some((before, (monitor, transfer))) = before {
+                match transfer {
+                    Transfer::Call(_) | Transfer::IndirectCall => {
+                        fault = Some((pc, "reachable from a call return without a load-exclusive"));
+                        break 'walk;
+                    }
+                    Transfer::Next | Transfer::Conditional(_) => predecessors.push((before, monitor)),
+                    Transfer::Stop | Transfer::Branch(_) | Transfer::Table(_) | Transfer::UnknownBranch => {}
+                }
+            }
+            for source in branches_to(pc) {
+                // `sources` only holds proven instructions.
+                if let Some((monitor, _)) = code.at(source) {
+                    predecessors.push((source, monitor));
+                }
+            }
+            // A load-exclusive opens the window; a store-exclusive or a clear
+            // before it leaves no reservation to consume on that path.
+            work.extend(predecessors.into_iter().filter(|&(_, monitor)| monitor == Monitor::None).map(|(pc, _)| pc));
+        }
+        interior.extend(seen);
+        if let Some((at, reason)) = fault {
+            open.push(OpenConsumer { va: consumer, at, reason });
+        }
+    }
+    ConsumerClosure { consumers: consumers.len(), interior, open }
+}
+
+/// Why an island may not replace the instruction at `va`, if it may not.
+///
+/// `live` and `escapes` are the forward analysis of the same code. Escapes
+/// only block the rest of the image while some store-exclusive is open.
+pub fn island_block(live: &HashSet<u64>, escapes: bool, closure: &ConsumerClosure, va: u64) -> Option<&'static str> {
+    if live.contains(&va) || closure.interior.contains(&va) {
+        Some("inside_exclusive_sequence")
+    } else if escapes && !closure.closed() {
+        Some("unresolved_exclusive_state_escape")
+    } else {
         None
     }
+}
 
-    #[inline]
-    pub fn is_blocked(&self, site_va: u64) -> bool {
-        self.site_block(site_va).is_some()
+/// A proof read as `ReservationCode`.
+struct ProofCode<'a, 'b> {
+    proof: &'a crate::proof::Proof<'b>,
+    tables: HashMap<u64, &'a Vec<i128>>,
+    sections: Vec<(u64, u64)>,
+}
+
+impl ProofCode<'_, '_> {
+    fn read(&self, index: usize, pc: u64) -> (Monitor, Transfer) {
+        use crate::a64::{branch_target, Exclusive, Flow};
+        let (word, seen) = (self.proof.insns.word(index), self.proof.insns.seen(index));
+        // The fixed bits decide what consumes, whatever the decoders made of the word.
+        let monitor = match seen.exclusive() {
+            _ if is_store_exclusive(word) => Monitor::Store,
+            Exclusive::None => Monitor::None,
+            Exclusive::Load => Monitor::Load,
+            Exclusive::End => Monitor::Clear,
+        };
+        let flow = seen.flow();
+        let transfer = match flow {
+            Flow::Call => Transfer::Call(branch_target(word, pc, flow).into()),
+            Flow::IndirectCall => Transfer::IndirectCall,
+            Flow::Stop | Flow::Udf => Transfer::Stop,
+            Flow::Indirect => self.tables.get(&pc).map_or(Transfer::UnknownBranch, |targets| Transfer::Table((*targets).clone())),
+            Flow::Branch => Transfer::Branch(branch_target(word, pc, flow).into()),
+            Flow::Conditional | Flow::CompareBranch => Transfer::Conditional(branch_target(word, pc, flow).into()),
+            Flow::Undecodable | Flow::Straight | Flow::AddSp => Transfer::Next,
+        };
+        (monitor, transfer)
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CgExcl { None, Load, Store, Clear }
-impl CgExcl {
-    #[inline] const fn is_end(self) -> bool { matches!(self, CgExcl::Store | CgExcl::Clear) }
-    #[inline] const fn from_end_word(w: u32) -> Self {
-        if (w & 0x3FE0_7C00) == 0x0800_7C00 || (w & 0xBFE0_0000) == 0x8820_0000 {
-            CgExcl::Store
-        } else {
-            CgExcl::Clear
+impl ReservationCode for ProofCode<'_, '_> {
+    fn at(&self, pc: u64) -> Option<(Monitor, Transfer)> {
+        let index = self.proof.insns.index(pc).filter(|&index| self.proof.code[index].is_some())?;
+        Some(self.read(index, pc))
+    }
+
+    fn each(&self, visit: &mut dyn FnMut(u64, Monitor, Transfer)) {
+        for (index, pc) in self.proof.insns.iter() {
+            if self.proof.code[index].is_some() {
+                let (monitor, transfer) = self.read(index, pc);
+                visit(pc, monitor, transfer);
+            }
         }
+    }
+
+    fn entry(&self, pc: u64) -> bool {
+        self.proof.entries.contains(&pc)
+    }
+
+    fn atom(&self, pc: u64) -> Option<(u64, u64)> {
+        atom_of(&self.proof.starts, &self.sections, pc)
     }
 }
 
-#[derive(Clone)]
-enum CgFlow {
-    Fallthrough, DirectCall(i128), IndirectCall, Stop,
-    DirectBranch(i128), CondBranch(i128), JumpTable(Vec<i128>), UnknownIndirectBranch,
-}
-struct CgInsn { excl: CgExcl, flow: CgFlow }
-
-fn tarjan_sccs(nodes: &[u64], edges: &BTreeMap<u64, BTreeSet<u64>>) -> (usize, usize) {
-    struct Env<'a> {
-        edges: &'a BTreeMap<u64, BTreeSet<u64>>, index: usize,
-        indices: HashMap<u64, usize>, lowlink: HashMap<u64, usize>,
-        stack: Vec<u64>, on_stack: HashSet<u64>, scc_count: usize, recursive_count: usize,
-    }
-    fn strong(v: u64, env: &mut Env<'_>) {
-        let idx = env.index; env.index += 1;
-        env.indices.insert(v, idx); env.lowlink.insert(v, idx);
-        env.stack.push(v); env.on_stack.insert(v);
-        if let Some(succs) = env.edges.get(&v) {
-            for &w in succs {
-                if !env.indices.contains_key(&w) {
-                    strong(w, env);
-                    let lw = env.lowlink[&w];
-                    let lv = env.lowlink.get_mut(&v).unwrap();
-                    if lw < *lv { *lv = lw; }
-                } else if env.on_stack.contains(&w) {
-                    let iw = env.indices[&w];
-                    let lv = env.lowlink.get_mut(&v).unwrap();
-                    if iw < *lv { *lv = iw; }
-                }
-            }
-        }
-        if env.lowlink[&v] == env.indices[&v] {
-            let mut m = Vec::new();
-            while let Some(w) = env.stack.pop() {
-                env.on_stack.remove(&w); m.push(w);
-                if w == v { break; }
-            }
-            env.scc_count += 1;
-            if m.len() > 1 || env.edges.get(&v).is_some_and(|s| s.contains(&v)) { env.recursive_count += 1; }
-        }
-    }
-    let mut env = Env {
-        edges, index: 0, indices: HashMap::with_capacity(nodes.len()),
-        lowlink: HashMap::with_capacity(nodes.len()), stack: Vec::new(),
-        on_stack: HashSet::new(), scc_count: 0, recursive_count: 0,
-    };
-    for &n in nodes { if !env.indices.contains_key(&n) { strong(n, &mut env); } }
-    (env.scc_count, env.recursive_count)
-}
-
-fn run_callgraph_exclusive(insns: &HashMap<u64, CgInsn>, functions: Vec<(u64, u64)>) -> CallGraphExclusive {
-    let owner_of = |va: u64| -> Option<u64> {
-        let pos = functions.partition_point(|&(s, _)| s <= va);
-        if pos == 0 { return None; }
-        let (s, e) = functions[pos - 1];
-        (va < e).then_some(s)
-    };
-    let fn_nodes: Vec<u64> = functions.iter().map(|&(s, _)| s).collect();
-    let fn_set: HashSet<u64> = fn_nodes.iter().copied().collect();
-    let mut direct_edges: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
-    let mut load_pcs: Vec<u64> = Vec::new();
-    for (&pc, insn) in insns {
-        if insn.excl == CgExcl::Load { load_pcs.push(pc); }
-        let Some(src_fn) = owner_of(pc) else { continue };
-        let mut add = |t: i128| {
-            if let Some(dst_fn) = u64::try_from(t).ok().filter(|a| insns.contains_key(a)).and_then(owner_of) {
-                if matches!(insn.flow, CgFlow::DirectCall(_)) || dst_fn != src_fn {
-                    direct_edges.entry(src_fn).or_default().insert(dst_fn);
-                }
-            }
-        };
-        match &insn.flow {
-            CgFlow::DirectCall(t) | CgFlow::DirectBranch(t) => add(*t),
-            CgFlow::CondBranch(t) => { add(*t); add(i128::from(pc) + 4); }
-            CgFlow::JumpTable(ts) => { for &t in ts { add(t); } }
-            CgFlow::Fallthrough | CgFlow::IndirectCall => add(i128::from(pc) + 4),
-            CgFlow::Stop | CgFlow::UnknownIndirectBranch => {}
-        }
-    }
-    load_pcs.sort_unstable();
-    let (scc_count, recursive_scc_count) = tarjan_sccs(&fn_nodes, &direct_edges);
-    if load_pcs.is_empty() {
-        return CallGraphExclusive {
-            live: HashSet::new(), calls_under_live_exclusive: BTreeSet::new(),
-            reachable_under_live_exclusive: BTreeSet::new(), may_return_live_exclusive: BTreeSet::new(),
-            abandoned_early_exit_returns: BTreeSet::new(), escapes: Vec::new(),
-            whole_image_fallback: false, fallback_reason: None, functions, scc_count, recursive_scc_count,
-        };
-    }
-    if functions.is_empty() || load_pcs.iter().any(|&pc| owner_of(pc).is_none()) {
-        let mut work: Vec<(i128, u64)> = load_pcs.iter().map(|&pc| (i128::from(pc) + 4, pc)).collect();
-        let (mut live, mut escaped) = (HashSet::new(), BTreeSet::new());
-        while let Some((pc, source)) = work.pop() {
-            let Some((addr, insn)) = u64::try_from(pc).ok().and_then(|a| insns.get(&a).map(|i| (a, i))) else {
-                escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
-                continue;
-            };
-            if !live.insert(addr) || insn.excl.is_end() { continue; }
-            match &insn.flow {
-                CgFlow::DirectCall(t) => { work.push((*t, addr)); work.push((pc + 4, addr)); }
-                CgFlow::IndirectCall => {
-                    escaped.insert(LiveEscape { va: addr, reason: "unresolved call with live reservation", target: None });
-                    work.push((pc + 4, addr));
-                }
-                CgFlow::Stop => { escaped.insert(LiveEscape { va: addr, reason: "return with live reservation", target: None }); }
-                CgFlow::UnknownIndirectBranch => { escaped.insert(LiveEscape { va: addr, reason: "unknown indirect branch with live reservation", target: None }); }
-                CgFlow::JumpTable(ts) => work.extend(ts.iter().map(|&t| (t, addr))),
-                CgFlow::DirectBranch(t) => work.push((*t, addr)),
-                CgFlow::CondBranch(t) => { work.push((*t, addr)); work.push((pc + 4, addr)); }
-                CgFlow::Fallthrough => work.push((pc + 4, addr)),
-            }
-        }
-        let mut escapes: Vec<LiveEscape> = escaped.into_iter().collect();
-        escapes.sort_by(|a, b| (a.va, a.reason, a.target.unwrap_or(-1)).cmp(&(b.va, b.reason, b.target.unwrap_or(-1))));
-        let fb = !escapes.is_empty();
-        return CallGraphExclusive {
-            live, calls_under_live_exclusive: BTreeSet::new(), reachable_under_live_exclusive: BTreeSet::new(),
-            may_return_live_exclusive: BTreeSet::new(), abandoned_early_exit_returns: BTreeSet::new(), escapes,
-            whole_image_fallback: fb,
-            fallback_reason: fb.then_some(if functions.is_empty() { "missing_function_starts" } else { "load_outside_declared_function" }),
-            functions, scc_count, recursive_scc_count,
-        };
-    }
-
-    let mut loads_by_fn: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
-    let mut calls_by_fn: BTreeMap<u64, Vec<(u64, u64)>> = BTreeMap::new();
-    for &pc in &load_pcs { if let Some(f) = owner_of(pc) { loads_by_fn.entry(f).or_default().push(pc); } }
-    for (&pc, insn) in insns {
-        if let CgFlow::DirectCall(t) = insn.flow {
-            if let (Some(c), Some( target_fn )) = (owner_of(pc), u64::try_from(t).ok().filter(|a| insns.contains_key(a)).and_then(owner_of)) {
-                calls_by_fn.entry(c).or_default().push((pc, target_fn));
-            }
-        }
-    }
-
-    // Pre-analysis A: Locally-paired LL/SC loads (`LDXR` reaching local `StoreExclusive` inside same function without indirect escape).
-    let mut locally_paired_loads: HashSet<u64> = HashSet::new();
-    for &ld_pc in &load_pcs {
-        let Some(f) = owner_of(ld_pc) else { continue };
-        let (mut work, mut visited, mut saw_store, mut clean) = (vec![i128::from(ld_pc) + 4], HashSet::new(), false, true);
-        while let Some(pc) = work.pop() {
-            let Some((addr, insn)) = u64::try_from(pc).ok().and_then(|a| insns.get(&a).map(|i| (a, i))) else { clean = false; continue; };
-            if owner_of(addr) != Some(f) { clean = false; continue; }
-            if !visited.insert(addr) { continue; }
-            match insn.excl {
-                CgExcl::Store => { saw_store = true; continue; }
-                CgExcl::Clear | CgExcl::Load => continue,
-                CgExcl::None => {}
-            }
-            match &insn.flow {
-                CgFlow::Stop => {}
-                CgFlow::DirectCall(t) => {
-                    if u64::try_from(*t).ok().filter(|a| insns.contains_key(a)).and_then(owner_of).is_none() { clean = false; }
-                    work.push(pc + 4);
-                }
-                CgFlow::IndirectCall | CgFlow::UnknownIndirectBranch => clean = false,
-                CgFlow::DirectBranch(t) => work.push(*t),
-                CgFlow::CondBranch(t) => { work.push(*t); work.push(pc + 4); }
-                CgFlow::JumpTable(ts) => work.extend(ts.iter().copied()),
-                CgFlow::Fallthrough => work.push(pc + 4),
-            }
-        }
-        if saw_store && clean { locally_paired_loads.insert(ld_pc); }
-    }
-
-    // Pre-analysis B: O(V + E) backward reachability to any unpaired `StoreExclusive`.
-    let (mut rev_edges, mut reaches_stxr, mut bwd_work, mut ind_pcs, mut any_store) =
-        (HashMap::<u64, Vec<u64>>::new(), HashSet::<u64>::new(), Vec::new(), Vec::new(), false);
-    for (&pc, insn) in insns {
-        match insn.excl {
-            CgExcl::Store => { any_store = true; if reaches_stxr.insert(pc) { bwd_work.push(pc); } continue; }
-            CgExcl::Load | CgExcl::Clear => continue,
-            CgExcl::None => {}
-        }
-        if matches!(insn.flow, CgFlow::IndirectCall | CgFlow::UnknownIndirectBranch) { ind_pcs.push(pc); }
-        let mut add_fwd = |t: i128| {
-            if let Some(tva) = u64::try_from(t).ok().filter(|a| insns.contains_key(a) && owner_of(*a).is_some()) {
-                rev_edges.entry(tva).or_default().push(pc);
-            }
-        };
-        match &insn.flow {
-            CgFlow::Stop | CgFlow::UnknownIndirectBranch => {}
-            CgFlow::Fallthrough | CgFlow::IndirectCall => add_fwd(i128::from(pc) + 4),
-            CgFlow::DirectBranch(t) => add_fwd(*t),
-            CgFlow::CondBranch(t) | CgFlow::DirectCall(t) => { add_fwd(*t); add_fwd(i128::from(pc) + 4); }
-            CgFlow::JumpTable(ts) => { for &t in ts { add_fwd(t); } }
-        }
-    }
-    let mut had_entry_unpaired = false;
-    if any_store {
-        while let Some(v) = bwd_work.pop() {
-            if !had_entry_unpaired && fn_set.contains(&v) {
-                had_entry_unpaired = true;
-                for &ipc in &ind_pcs { if reaches_stxr.insert(ipc) { bwd_work.push(ipc); } }
-            }
-            if let Some(preds) = rev_edges.get(&v) {
-                for &p in preds { if reaches_stxr.insert(p) { bwd_work.push(p); } }
-            }
-        }
-    }
-    let post_call_reaches_stxr = |call_pc: u64| -> bool {
-        let Ok(ret_pc) = u64::try_from(i128::from(call_pc) + 4) else { return true; };
-        !insns.contains_key(&ret_pc) || owner_of(ret_pc).is_none() || reaches_stxr.contains(&ret_pc)
-    };
-    let all_local_paired = |f: u64| -> bool {
-        loads_by_fn.get(&f).is_some_and(|lds| !lds.is_empty() && lds.iter().all(|pc| locally_paired_loads.contains(pc)))
-    };
-
-    let (mut may_return_live, mut unpaired_ret_fns, mut abandoned_exits) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let (mut calls_under_live, mut reachable_under_live, mut preserves_in) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let (mut live_all, mut escaped, mut whole_image_fallback, mut fallback_reason) =
-        (HashSet::new(), BTreeSet::new(), false, None::<&'static str>);
-    let set_fb = |flag: &mut bool, slot: &mut Option<&'static str>, why: &'static str| {
-        *flag = true; if slot.is_none() { *slot = Some(why); }
-    };
-
-    loop {
-        let prev = (may_return_live.len(), unpaired_ret_fns.len(), abandoned_exits.len(),
-                    calls_under_live.len(), reachable_under_live.len(), preserves_in.len(), whole_image_fallback);
-        live_all.clear(); abandoned_exits.clear();
-        let seeds_caller = |cp: u64, ce: u64, unp: &BTreeSet<u64>, mr: &BTreeSet<u64>| {
-            mr.contains(&ce) && (unp.contains(&ce) || post_call_reaches_stxr(cp))
-        };
-        let mut active_fns: BTreeSet<u64> = loads_by_fn.keys().copied().collect();
-        for (&caller, cs) in &calls_by_fn {
-            if cs.iter().any(|&(cp, ce)| seeds_caller(cp, ce, &unpaired_ret_fns, &may_return_live)) {
-                active_fns.insert(caller);
-            }
-        }
-        for f in active_fns {
-            let mut work: Vec<(i128, u64, bool)> = Vec::new();
-            if let Some(lds) = loads_by_fn.get(&f) {
-                for &ld in lds { work.push((i128::from(ld) + 4, ld, !locally_paired_loads.contains(&ld))); }
-            }
-            if let Some(cs) = calls_by_fn.get(&f) {
-                for &(cp, ce) in cs {
-                    if seeds_caller(cp, ce, &unpaired_ret_fns, &may_return_live) { work.push((i128::from(cp) + 4, cp, true)); }
-                }
-            }
-            let mut visited: HashSet<(u64, bool)> = HashSet::new();
-            while let Some((pc, source, unp)) = work.pop() {
-                let Some((addr, insn)) = u64::try_from(pc).ok().and_then(|a| insns.get(&a).map(|i| (a, i))) else {
-                    escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
-                    set_fb(&mut whole_image_fallback, &mut fallback_reason, "leaves_proven_instruction_domain"); continue;
-                };
-                let Some(cur_owner) = owner_of(addr) else {
-                    escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
-                    set_fb(&mut whole_image_fallback, &mut fallback_reason, "leaves_declared_function_domain"); continue;
-                };
-                if cur_owner != f {
-                    calls_under_live.insert(f); reachable_under_live.insert(cur_owner);
-                    if addr != cur_owner { set_fb(&mut whole_image_fallback, &mut fallback_reason, "mid_function_tail_transfer_under_live_exclusive"); }
-                    else if preserves_in.contains(&cur_owner) { may_return_live.insert(f); unpaired_ret_fns.insert(f); }
-                    continue;
-                }
-                if !visited.insert((addr, unp)) { continue; }
-                live_all.insert(addr);
-                if insn.excl.is_end() { continue; }
-                match &insn.flow {
-                    CgFlow::DirectCall(t) => {
-                        if let Some((tva, cfn)) = u64::try_from(*t).ok().filter(|a| insns.contains_key(a)).and_then(|a| owner_of(a).map(|o| (a, o))) {
-                            calls_under_live.insert(f); reachable_under_live.insert(cfn);
-                            if tva != cfn && !fn_set.contains(&tva) { set_fb(&mut whole_image_fallback, &mut fallback_reason, "mid_function_call_under_live_exclusive"); }
-                        } else {
-                            escaped.insert(LiveEscape { va: addr, reason: "leaves proven instruction domain", target: Some(*t) });
-                            set_fb(&mut whole_image_fallback, &mut fallback_reason, "direct_call_outside_proven_code");
-                        }
-                        work.push((pc + 4, addr, unp));
-                    }
-                    CgFlow::IndirectCall => {
-                        escaped.insert(LiveEscape { va: addr, reason: "unresolved call with live reservation", target: None });
-                        set_fb(&mut whole_image_fallback, &mut fallback_reason, "indirect_call_under_live_exclusive");
-                        work.push((pc + 4, addr, unp));
-                    }
-                    CgFlow::Stop => {
-                        may_return_live.insert(f);
-                        let caller_consumes = calls_by_fn.values().flatten().any(|&(cp, ce)| ce == f && post_call_reaches_stxr(cp));
-                        if !unp && all_local_paired(f) && !caller_consumes {
-                            abandoned_exits.insert(addr);
-                        } else {
-                            unpaired_ret_fns.insert(f);
-                            escaped.insert(LiveEscape { va: addr, reason: "return with live reservation", target: None });
-                        }
-                    }
-                    CgFlow::UnknownIndirectBranch => {
-                        escaped.insert(LiveEscape { va: addr, reason: "unknown indirect branch with live reservation", target: None });
-                        set_fb(&mut whole_image_fallback, &mut fallback_reason, "indirect_branch_under_live_exclusive");
-                    }
-                    CgFlow::JumpTable(ts) => { for &t in ts { work.push((t, addr, unp)); } }
-                    CgFlow::DirectBranch(t) => work.push((*t, addr, unp)),
-                    CgFlow::CondBranch(t) => { work.push((*t, addr, unp)); work.push((pc + 4, addr, unp)); }
-                    CgFlow::Fallthrough => work.push((pc + 4, addr, unp)),
-                }
-            }
-        }
-        let cur_reach: Vec<u64> = reachable_under_live.iter().copied().collect();
-        for g in cur_reach {
-            let (mut work, mut visited) = (vec![(i128::from(g), g)], HashSet::new());
-            while let Some((pc, source)) = work.pop() {
-                let Some((addr, insn)) = u64::try_from(pc).ok().and_then(|a| insns.get(&a).map(|i| (a, i))) else {
-                    escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
-                    set_fb(&mut whole_image_fallback, &mut fallback_reason, "leaves_proven_instruction_domain"); continue;
-                };
-                let Some(cur_owner) = owner_of(addr) else {
-                    escaped.insert(LiveEscape { va: source, reason: "leaves proven instruction domain", target: Some(pc) });
-                    set_fb(&mut whole_image_fallback, &mut fallback_reason, "leaves_declared_function_domain"); continue;
-                };
-                if cur_owner != g {
-                    calls_under_live.insert(g); reachable_under_live.insert(cur_owner);
-                    if addr != cur_owner { set_fb(&mut whole_image_fallback, &mut fallback_reason, "mid_function_tail_transfer_under_live_exclusive"); }
-                    else if preserves_in.contains(&cur_owner) { preserves_in.insert(g); }
-                    continue;
-                }
-                if !visited.insert(addr) { continue; }
-                live_all.insert(addr);
-                if insn.excl.is_end() { continue; }
-                match &insn.flow {
-                    CgFlow::DirectCall(t) => {
-                        if let Some((tva, cfn)) = u64::try_from(*t).ok().filter(|a| insns.contains_key(a)).and_then(|a| owner_of(a).map(|o| (a, o))) {
-                            calls_under_live.insert(g); reachable_under_live.insert(cfn);
-                            if tva != cfn && !fn_set.contains(&tva) { set_fb(&mut whole_image_fallback, &mut fallback_reason, "mid_function_call_under_live_exclusive"); }
-                        } else {
-                            escaped.insert(LiveEscape { va: addr, reason: "leaves proven instruction domain", target: Some(*t) });
-                            set_fb(&mut whole_image_fallback, &mut fallback_reason, "direct_call_outside_proven_code");
-                        }
-                        work.push((pc + 4, addr));
-                    }
-                    CgFlow::IndirectCall => {
-                        escaped.insert(LiveEscape { va: addr, reason: "unresolved call with live reservation", target: None });
-                        set_fb(&mut whole_image_fallback, &mut fallback_reason, "indirect_call_under_live_exclusive");
-                        work.push((pc + 4, addr));
-                    }
-                    CgFlow::Stop => { preserves_in.insert(g); }
-                    CgFlow::UnknownIndirectBranch => {
-                        escaped.insert(LiveEscape { va: addr, reason: "unknown indirect branch with live reservation", target: None });
-                        set_fb(&mut whole_image_fallback, &mut fallback_reason, "indirect_branch_under_live_exclusive");
-                    }
-                    CgFlow::JumpTable(ts) => { for &t in ts { work.push((t, addr)); } }
-                    CgFlow::DirectBranch(t) => work.push((*t, addr)),
-                    CgFlow::CondBranch(t) => { work.push((*t, addr)); work.push((pc + 4, addr)); }
-                    CgFlow::Fallthrough => work.push((pc + 4, addr)),
-                }
-            }
-        }
-        let next = (may_return_live.len(), unpaired_ret_fns.len(), abandoned_exits.len(),
-                    calls_under_live.len(), reachable_under_live.len(), preserves_in.len(), whole_image_fallback);
-        if next == prev { break; }
-    }
-    let mut escapes: Vec<LiveEscape> = escaped.into_iter().collect();
-    escapes.sort_by(|a, b| (a.va, a.reason, a.target.unwrap_or(-1)).cmp(&(b.va, b.reason, b.target.unwrap_or(-1))));
-    CallGraphExclusive {
-        live: live_all, calls_under_live_exclusive: calls_under_live,
-        reachable_under_live_exclusive: reachable_under_live, may_return_live_exclusive: may_return_live,
-        abandoned_early_exit_returns: abandoned_exits, escapes, whole_image_fallback, fallback_reason,
-        functions, scc_count, recursive_scc_count,
-    }
-}
-
-pub fn build_function_bounds(starts: &BTreeSet<u64>, section_spans: &[(u64, u64)]) -> Vec<(u64, u64)> {
-    let starts_vec: Vec<u64> = starts.iter().copied().collect();
-    let mut bounds = Vec::with_capacity(starts_vec.len());
-    for (i, &start) in starts_vec.iter().enumerate() {
-        let Some(&(_, sec_end)) = section_spans.iter().find(|&&(lo, hi)| start >= lo && start < hi) else { continue };
-        let end = starts_vec.get(i + 1).copied().unwrap_or(sec_end).min(sec_end);
-        if start < end { bounds.push((start, end)); }
-    }
-    bounds
-}
-
-pub fn exclusive_callgraph(proof: &crate::proof::Proof) -> CallGraphExclusive {
-    use crate::a64::{branch_target, Exclusive, Flow as AFlow};
-    let insns_ref = &proof.insns;
-    let jumps: HashMap<u64, &Vec<i128>> = proof.tables.iter().map(|t| (t.dispatch, &t.targets)).collect();
-    let mut map: HashMap<u64, CgInsn> = HashMap::new();
-    for (idx, pc) in insns_ref.iter() {
-        if proof.code[idx].is_none() { continue; }
-        let (word, seen) = (insns_ref.word(idx), insns_ref.seen(idx));
-        let excl = match seen.exclusive() {
-            Exclusive::Load => CgExcl::Load,
-            Exclusive::End => CgExcl::from_end_word(word),
-            Exclusive::None => CgExcl::None,
-        };
-        let f = seen.flow();
-        let flow = match f {
-            AFlow::Call => CgFlow::DirectCall(branch_target(word, pc, f).into()),
-            AFlow::IndirectCall => CgFlow::IndirectCall,
-            AFlow::Stop | AFlow::Udf => CgFlow::Stop,
-            AFlow::Indirect => jumps.get(&pc).map_or(CgFlow::UnknownIndirectBranch, |ts| CgFlow::JumpTable((*ts).clone())),
-            AFlow::Branch => CgFlow::DirectBranch(branch_target(word, pc, f).into()),
-            AFlow::Conditional | AFlow::CompareBranch => CgFlow::CondBranch(branch_target(word, pc, f).into()),
-            _ => CgFlow::Fallthrough,
-        };
-        map.insert(pc, CgInsn { excl, flow });
-    }
-    let functions = build_function_bounds(&proof.starts, &insns_ref.section_ranges());
-    run_callgraph_exclusive(&map, functions)
-}
-
-pub fn exclusive_analysis_callgraph(proven: &HashMap<u64, u32>, fn_starts: &[u64], sec_ranges: &[(u64, u64)]) -> CallGraphExclusive {
-    let mut map: HashMap<u64, CgInsn> = HashMap::with_capacity(proven.len());
-    for (&pc, &word) in proven {
-        let excl = match decode_exclusive(word) {
-            ExclusiveOp::LoadExclusive => CgExcl::Load,
-            ExclusiveOp::EndExclusive => CgExcl::from_end_word(word),
-            ExclusiveOp::None => CgExcl::None,
-        };
-        let flow = match decode_flow(word, pc) {
-            Flow::DirectCall(t) => CgFlow::DirectCall(i128::from(t)),
-            Flow::IndirectCall => CgFlow::IndirectCall,
-            Flow::ReturnOrStop => CgFlow::Stop,
-            Flow::IndirectBranch => CgFlow::UnknownIndirectBranch,
-            Flow::DirectBranch(t) => CgFlow::DirectBranch(i128::from(t)),
-            Flow::CondBranch(t) => CgFlow::CondBranch(i128::from(t)),
-            Flow::Fallthrough => CgFlow::Fallthrough,
-        };
-        map.insert(pc, CgInsn { excl, flow });
-    }
-    let starts_set: BTreeSet<u64> = fn_starts.iter().copied().collect();
-    let spans: Vec<(u64, u64)> = sec_ranges.iter().map(|&(lo, sz)| (lo, lo.saturating_add(sz))).collect();
-    run_callgraph_exclusive(&map, build_function_bounds(&starts_set, &spans))
+/// `consumer_closure` over a proof.
+pub fn proof_consumer_closure(proof: &crate::proof::Proof) -> ConsumerClosure {
+    consumer_closure(&ProofCode {
+        proof,
+        tables: proof.tables.iter().map(|table| (table.dispatch, &table.targets)).collect(),
+        sections: proof.insns.section_ranges(),
+    })
 }
 
 #[cfg(test)]
-mod callgraph_and_slack_tests {
+mod reservation_and_span_tests {
     use super::*;
 
     const RET: u32 = 0xD65F_03C0;
-    const CLREX: u32 = 0xD503_3F5F;
+    const NOP: u32 = 0xD503_201F;
     const LDXR_X0_X1: u32 = 0xC85F_7C20;
     const STXR_W2_X0_X1: u32 = 0xC802_7C20;
     const CBNZ_W0_PLUS8: u32 = 0x3500_0040; // cbnz w0, pc+8
     const BLR_X8: u32 = 0xD63F_0100;
     const BR_X8: u32 = 0xD61F_0100;
+    const SVC_80: u32 = 0xD400_1001;
     const SB: u32 = 0xD503_30FF;
-    const CNTVCTSS_X8: u32 = 0xD53B_E0C8;
     const FJCVTZS_W0_D0: u32 = 0x1E7E_0000;
+    const SECTION: [(u64, u64); 1] = [(0x1000, 0x10000)];
+
+    /// Proven words with declared function starts, read as `ReservationCode`.
+    struct WordCode<'a> {
+        words: &'a HashMap<u64, u32>,
+        starts: BTreeSet<u64>,
+        sections: Vec<(u64, u64)>,
+    }
+
+    impl WordCode<'_> {
+        fn read(word: u32, pc: u64) -> (Monitor, Transfer) {
+            let monitor = match decode_exclusive(word) {
+                _ if is_store_exclusive(word) => Monitor::Store,
+                ExclusiveOp::None => Monitor::None,
+                ExclusiveOp::LoadExclusive => Monitor::Load,
+                ExclusiveOp::EndExclusive => Monitor::Clear,
+            };
+            let transfer = match decode_flow(word, pc) {
+                Flow::Fallthrough => Transfer::Next,
+                Flow::DirectCall(target) => Transfer::Call(target.into()),
+                Flow::IndirectCall => Transfer::IndirectCall,
+                Flow::ReturnOrStop => Transfer::Stop,
+                Flow::IndirectBranch => Transfer::UnknownBranch,
+                Flow::DirectBranch(target) => Transfer::Branch(target.into()),
+                Flow::CondBranch(target) => Transfer::Conditional(target.into()),
+            };
+            (monitor, transfer)
+        }
+    }
+
+    impl ReservationCode for WordCode<'_> {
+        fn at(&self, pc: u64) -> Option<(Monitor, Transfer)> {
+            self.words.get(&pc).map(|&word| Self::read(word, pc))
+        }
+
+        fn each(&self, visit: &mut dyn FnMut(u64, Monitor, Transfer)) {
+            for (&pc, &word) in self.words {
+                let (monitor, transfer) = Self::read(word, pc);
+                visit(pc, monitor, transfer);
+            }
+        }
+
+        fn entry(&self, pc: u64) -> bool {
+            self.starts.contains(&pc)
+        }
+
+        fn atom(&self, pc: u64) -> Option<(u64, u64)> {
+            atom_of(&self.starts, &self.sections, pc)
+        }
+    }
+
+    /// `consumer_closure` over proven words; `sections` are `(address, size)`.
+    fn word_consumer_closure(words: &HashMap<u64, u32>, starts: &[u64], sections: &[(u64, u64)]) -> ConsumerClosure {
+        consumer_closure(&WordCode {
+            words,
+            starts: starts.iter().copied().collect(),
+            sections: sections.iter().map(|&(address, size)| (address, address.saturating_add(size))).collect(),
+        })
+    }
 
     fn place_fn(map: &mut HashMap<u64, u32>, base: u64, words: &[u32]) {
         for (i, &w) in words.iter().enumerate() {
@@ -1225,145 +1043,212 @@ mod callgraph_and_slack_tests {
         }
     }
 
-    #[test]
-    fn exception_insns_svc_brk_and_stlr_do_not_act_as_unpaired_stxr_consumers() {
-        // Real dyld _getpid (0xcd00..0xcd4c) contains `svc #0x80` (0xd4001001) before
-        // `0xcd40: ldxr w10, [x9]; cbnz w10, 0xcd4c; stxr wzr, w0, [x9] (0x881f7d20); ret`,
-        // while callers/other functions execute `svc #0x80`, `brk #1` (0xd4200020), and `stlr` (0xc89ffd28).
-        // Exception instructions are `Exclusive::End` (`CgExcl::Clear`), NEVER unpaired `STXR` consumers!
-        let mut map = HashMap::new();
-        // 0x1000 (_getpid): svc #0x80; ldxr w10, [x9]; cbnz w10, 0x1010; stxr wzr, w0, [x9]; ret
-        place_fn(&mut map, 0x1000, &[0xD400_1001, 0x885F_7D2A, 0x3500_004A, 0x881F_7D20, RET]);
-        // 0x1100 (caller with BLR + SVC + STLR + BRK): bl 0x1000; blr x8; stlr x8, [x9]; svc #0x80; brk #1
-        let bl_getpid = encode::branch_link(0x1100, 0x1000).unwrap();
-        place_fn(&mut map, 0x1100, &[bl_getpid, BLR_X8, 0xC89F_FD28, 0xD400_1001, 0xD420_0020]);
-        // 0x1200 (unrelated function with SB and CNTVCTSS_EL0):
-        place_fn(&mut map, 0x1200, &[SB, CNTVCTSS_X8, RET]);
+    fn bl(from: u64, to: u64) -> u32 {
+        encode::branch_link(from, to).unwrap()
+    }
 
-        let cg = exclusive_analysis_callgraph(&map, &[0x1000, 0x1100, 0x1200], &[(0x1000, 0x1000)]);
-        assert!(!cg.whole_image_fallback, "SVC/BRK/STLR must not trigger fallback: {:?}", cg.fallback_reason);
-        assert!(cg.abandoned_early_exit_returns.contains(&0x1010));
-        assert!(cg.escapes.is_empty());
-        assert_eq!(cg.site_block(0x1200), None);
-        assert_eq!(cg.site_block(0x1204), None);
+    /// The forward analysis, the closure, and the decision for one site.
+    fn analyse(map: &HashMap<u64, u32>, starts: &[u64]) -> (ExclusiveState, ConsumerClosure) {
+        (exclusive_analysis(map), word_consumer_closure(map, starts, &SECTION))
+    }
+
+    fn block(state: &(ExclusiveState, ConsumerClosure), va: u64) -> Option<&'static str> {
+        island_block(&state.0.live, !state.0.escapes.is_empty(), &state.1, va)
     }
 
     #[test]
-    fn dyld_style_early_return_helper_does_not_block_callers_with_blr_or_unrelated_sb_ecv() {
-        // Exact model of dyld __TEXT,__text+0xcd40..0xcd4c (_getpid cache init):
-        // fn_atomic (0x1000): ldxr x0, [x1]; cbnz w0, 0x100c; stxr w2, x0, [x1]; ret
-        // fn_caller (0x1100): bl 0x1000; blr x8; sb; ret  (no unpaired STXR in caller!)
-        // fn_sb     (0x1200): sb; ret
-        // fn_ecv    (0x1300): mrs x8, cntvctss_el0; bl 0x1200; ret
+    fn store_exclusive_encodings_are_recognised_by_fixed_bits() {
+        // stxrb, stxrh, stxr w, stxr x, stlxr x, stxp w, stxp x, stlxp x, and stxr with Rt2 != 31.
+        for word in [0x0802_7C20, 0x4802_7C20, 0x8802_7C20, 0xC802_7C20, 0xC802_FC20,
+                     0x8822_0820, 0xC822_0820, 0xC822_8820, 0xC802_0020] {
+            assert!(is_store_exclusive(word), "{word:#010x}");
+        }
+        // ldxr, ldaxr, ldxp, clrex, svc, brk, stlr, stllr, ldar, cas, casal, casp.
+        for word in [LDXR_X0_X1, 0xC85F_FC20, 0xC87F_0820, 0xD503_3F5F, SVC_80, 0xD420_0020,
+                     0xC89F_FC20, 0xC89F_7C20, 0xC8DF_FC20, 0xC8A0_7C20, 0xC8E0_FC20, 0x4820_7C20] {
+            assert!(!is_store_exclusive(word), "{word:#010x}");
+        }
+    }
+
+    #[test]
+    fn dyld_getpid_window_is_closed_and_its_live_return_blocks_nothing_else() {
+        // libsyscall's __getpid as dyld carries it at __text+0xcd40:
+        //   svc #0x80; ldxr w10, [x9]; cbnz w10, done; stxr wzr, w0, [x9]; done: ret
         let mut map = HashMap::new();
-        place_fn(&mut map, 0x1000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
-        let bl_atomic = encode::branch_link(0x1100, 0x1000).unwrap();
-        place_fn(&mut map, 0x1100, &[bl_atomic, BLR_X8, SB, RET]);
+        place_fn(&mut map, 0x1000, &[SVC_80, 0x885F_7D2A, 0x3500_004A, 0x881F_7D20, RET]);
+        place_fn(&mut map, 0x1100, &[bl(0x1100, 0x1000), BLR_X8, SB, RET]);
         place_fn(&mut map, 0x1200, &[SB, RET]);
-        let bl_sb = encode::branch_link(0x1304, 0x1200).unwrap();
-        place_fn(&mut map, 0x1300, &[CNTVCTSS_X8, bl_sb, RET]);
-
-        let cg = exclusive_analysis_callgraph(
-            &map,
-            &[0x1000, 0x1100, 0x1200, 0x1300],
-            &[(0x1000, 0x1000)],
-        );
-        assert!(!cg.whole_image_fallback, "unexpected whole-image fallback: {:?}", cg.fallback_reason);
-        assert!(cg.may_return_live_exclusive.contains(&0x1000));
-        assert!(cg.abandoned_early_exit_returns.contains(&0x100c));
-        assert!(!cg.may_return_live_exclusive.contains(&0x1100));
-        // Inside fn_atomic diamond (0x1004) IS blocked:
-        assert_eq!(cg.site_block(0x1004), Some(SiteExclusiveBlock::InsideLiveInterval));
-        // Caller's post-call SB (0x1108) and unrelated SB/ECV (0x1200, 0x1300) are ALL unblocked!
-        assert_eq!(cg.site_block(0x1108), None);
-        assert_eq!(cg.site_block(0x1200), None);
-        assert_eq!(cg.site_block(0x1300), None);
+        let state = analyse(&map, &[0x1000, 0x1100, 0x1200]);
+        // The early exit returns with the reservation set: the reference would block the image.
+        assert_eq!(state.0.escapes.len(), 1);
+        assert_eq!(state.0.escapes[0].va, 0x1010);
+        assert_eq!((state.1.consumers, state.1.closed()), (1, true));
+        assert_eq!(state.1.interior, HashSet::from([0x1008, 0x100C]));
+        assert_eq!(block(&state, 0x1008), Some("inside_exclusive_sequence"));
+        assert_eq!(block(&state, 0x1108), None);
+        assert_eq!(block(&state, 0x1200), None);
     }
 
     #[test]
-    fn paired_early_return_helper_consumed_by_caller_unpaired_stxr_still_blocks_caller() {
-        // Even if fn_tricky (0x1000) has a local stxr on one branch, if fn_caller (0x1100)
-        // actually executes an unpaired STXR after `bl fn_tricky`, backward STXR reachability
-        // detects the live continuation and blocks `0x1104`!
+    fn retry_loop_is_closed() {
+        // retry: ldxr; nop; stxr w2; cbnz w2, retry; ret
         let mut map = HashMap::new();
-        place_fn(&mut map, 0x1000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
-        let bl_tricky = encode::branch_link(0x1100, 0x1000).unwrap();
-        place_fn(&mut map, 0x1100, &[bl_tricky, FJCVTZS_W0_D0, STXR_W2_X0_X1, SB, RET]);
-        place_fn(&mut map, 0x1200, &[CNTVCTSS_X8, RET]);
-
-        let cg = exclusive_analysis_callgraph(
-            &map,
-            &[0x1000, 0x1100, 0x1200],
-            &[(0x1000, 0x1000)],
-        );
-        assert!(!cg.whole_image_fallback);
-        assert!(cg.abandoned_early_exit_returns.is_empty());
-        assert_eq!(cg.site_block(0x1104), Some(SiteExclusiveBlock::InsideLiveInterval));
-        assert_eq!(cg.site_block(0x110c), None); // after STXR
-        assert_eq!(cg.site_block(0x1200), None); // unrelated function
+        place_fn(&mut map, 0x1000, &[NOP, LDXR_X0_X1, NOP, STXR_W2_X0_X1, 0x35FF_FFA2, RET]);
+        let state = analyse(&map, &[0x1000]);
+        assert!(state.0.escapes.is_empty());
+        assert!(state.1.closed());
+        assert_eq!(state.1.interior, HashSet::from([0x1008, 0x100C]));
     }
 
     #[test]
-    fn ldxr_bl_helper_stxr_blocks_direct_and_mutually_recursive_scc_callees_only() {
+    fn store_exclusive_after_an_indirect_call_is_open() {
+        // helper: ldxr; ret      user: blr x8; fjcvtzs; stxr; ret
         let mut map = HashMap::new();
-        let bl_a_from_caller = encode::branch_link(0x2004, 0x2100).unwrap();
-        place_fn(&mut map, 0x2000, &[LDXR_X0_X1, bl_a_from_caller, STXR_W2_X0_X1, SB, RET]);
-        let bl_b = encode::branch_link(0x2108, 0x2200).unwrap();
-        place_fn(&mut map, 0x2100, &[CBNZ_W0_PLUS8, RET, bl_b, RET]);
-        let bl_a_from_b = encode::branch_link(0x2204, 0x2100).unwrap();
-        place_fn(&mut map, 0x2200, &[FJCVTZS_W0_D0, bl_a_from_b, RET]);
-        place_fn(&mut map, 0x2300, &[CNTVCTSS_X8, RET]);
+        place_fn(&mut map, 0x1000, &[LDXR_X0_X1, RET]);
+        place_fn(&mut map, 0x1100, &[BLR_X8, FJCVTZS_W0_D0, STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x1200, &[SB, RET]);
+        let state = analyse(&map, &[0x1000, 0x1100, 0x1200]);
+        assert_eq!(state.1.open, [OpenConsumer { va: 0x1108, at: 0x1104, reason: "reachable from a call return without a load-exclusive" }]);
+        assert!(block(&state, 0x1104).is_some());
+        // The reservation left the helper, so no island anywhere.
+        assert_eq!(block(&state, 0x1200), Some("unresolved_exclusive_state_escape"));
 
-        let cg = exclusive_analysis_callgraph(
-            &map,
-            &[0x2000, 0x2100, 0x2200, 0x2300],
-            &[(0x2000, 0x1000)],
-        );
-        assert!(!cg.whole_image_fallback);
-        assert_eq!(cg.recursive_scc_count, 1);
-        assert!(cg.calls_under_live_exclusive.contains(&0x2000));
-        assert!(cg.reachable_under_live_exclusive.contains(&0x2100));
-        assert!(cg.reachable_under_live_exclusive.contains(&0x2200));
-        assert!(!cg.may_return_live_exclusive.contains(&0x2100));
-        assert!(cg.is_blocked(0x2200));
-        assert!(!cg.is_blocked(0x200c));
-        assert!(!cg.is_blocked(0x2300));
+        // The same with a helper that pairs its own store-exclusive and only
+        // returns the reservation from its early exit.
+        let mut map = HashMap::new();
+        place_fn(&mut map, 0x4000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x4100, &[BLR_X8, FJCVTZS_W0_D0, STXR_W2_X0_X1, RET]);
+        let state = analyse(&map, &[0x4000, 0x4100]);
+        assert_eq!(state.1.consumers, 2);
+        assert_eq!((state.1.open.len(), state.1.open[0].va, state.1.open[0].at), (1, 0x4108, 0x4104));
+        assert!(block(&state, 0x4104).is_some());
     }
 
     #[test]
-    fn callee_returning_live_reservation_blocks_caller_until_stxr_or_clrex() {
+    fn reservation_returned_through_two_frames_is_still_consumed() {
+        // h: ldxr; cbnz +8; stxr; ret     g: bl h; fjcvtzs; ret     k: bl g; stxr; ret
         let mut map = HashMap::new();
-        place_fn(&mut map, 0x3000, &[LDXR_X0_X1, RET]);
-        let bl_acq = encode::branch_link(0x3100, 0x3000).unwrap();
-        place_fn(&mut map, 0x3100, &[bl_acq, FJCVTZS_W0_D0, CLREX, SB, RET]);
-
-        let cg = exclusive_analysis_callgraph(&map, &[0x3000, 0x3100], &[(0x3000, 0x1000)]);
-        assert!(!cg.whole_image_fallback);
-        assert!(cg.may_return_live_exclusive.contains(&0x3000));
-        assert!(!cg.may_return_live_exclusive.contains(&0x3100));
-        assert_eq!(cg.site_block(0x3104), Some(SiteExclusiveBlock::InsideLiveInterval));
-        assert_eq!(cg.site_block(0x310c), None);
+        place_fn(&mut map, 0x2000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x2100, &[bl(0x2100, 0x2000), FJCVTZS_W0_D0, RET]);
+        place_fn(&mut map, 0x2200, &[bl(0x2200, 0x2100), STXR_W2_X0_X1, RET]);
+        let state = analyse(&map, &[0x2000, 0x2100, 0x2200]);
+        assert_eq!(state.1.consumers, 2);
+        assert_eq!(state.1.open, [OpenConsumer { va: 0x2204, at: 0x2204, reason: "reachable from a call return without a load-exclusive" }]);
+        // g's site lies between h's load-exclusive and k's store-exclusive.
+        assert_eq!(block(&state, 0x2104), Some("unresolved_exclusive_state_escape"));
     }
 
     #[test]
-    fn indirect_blr_or_br_under_live_exclusive_falls_back_to_whole_image_block() {
+    fn reservation_returned_through_a_tail_call_is_still_consumed() {
+        // h: ldxr; cbnz +8; stxr; ret     wrapper: b h     k: bl wrapper; fjcvtzs; stxr; ret
         let mut map = HashMap::new();
-        place_fn(&mut map, 0x4000, &[LDXR_X0_X1, BLR_X8, STXR_W2_X0_X1, RET]);
-        place_fn(&mut map, 0x4100, &[SB, RET]);
-        let cg = exclusive_analysis_callgraph(&map, &[0x4000, 0x4100], &[(0x4000, 0x1000)]);
-        assert!(cg.whole_image_fallback);
-        assert_eq!(cg.fallback_reason, Some("indirect_call_under_live_exclusive"));
-        assert_eq!(cg.site_block(0x4100), Some(SiteExclusiveBlock::WholeImageFallback));
+        place_fn(&mut map, 0x3000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x3100, &[encode::branch(0x3100, 0x3000).unwrap()]);
+        place_fn(&mut map, 0x3200, &[bl(0x3200, 0x3100), FJCVTZS_W0_D0, STXR_W2_X0_X1, RET]);
+        let state = analyse(&map, &[0x3000, 0x3100, 0x3200]);
+        assert_eq!(state.1.open.len(), 1);
+        assert_eq!((state.1.open[0].va, state.1.open[0].at), (0x3208, 0x3204));
+        assert!(block(&state, 0x3204).is_some());
+    }
 
-        let mut map2 = HashMap::new();
-        let bl_h = encode::branch_link(0x5004, 0x5100).unwrap();
-        place_fn(&mut map2, 0x5000, &[LDXR_X0_X1, bl_h, STXR_W2_X0_X1, RET]);
-        place_fn(&mut map2, 0x5100, &[BR_X8]);
-        place_fn(&mut map2, 0x5200, &[SB, RET]);
-        let cg2 = exclusive_analysis_callgraph(&map2, &[0x5000, 0x5100, 0x5200], &[(0x5000, 0x1000)]);
-        assert!(cg2.whole_image_fallback);
-        assert_eq!(cg2.fallback_reason, Some("indirect_branch_under_live_exclusive"));
-        assert_eq!(cg2.site_block(0x5200), Some(SiteExclusiveBlock::WholeImageFallback));
+    #[test]
+    fn store_exclusive_reachable_from_its_function_entry_is_open() {
+        // f: stxr; ret            g: cbz x3, mid; ldxr; mid: nop; stxr; ret
+        let mut map = HashMap::new();
+        place_fn(&mut map, 0x1000, &[STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x1100, &[0xB400_0043, LDXR_X0_X1, NOP, STXR_W2_X0_X1, RET]);
+        let state = analyse(&map, &[0x1000, 0x1100]);
+        let reason = "reachable from an entry without a load-exclusive";
+        assert_eq!(state.1.open, [OpenConsumer { va: 0x1000, at: 0x1000, reason },
+                                  OpenConsumer { va: 0x110C, at: 0x1100, reason }]);
+        // A direct call target is an entry even when no start declares it.
+        let mut map = HashMap::new();
+        place_fn(&mut map, 0x1000, &[bl(0x1000, 0x1008), RET, NOP, STXR_W2_X0_X1, RET]);
+        let state = analyse(&map, &[0x1000]);
+        assert_eq!((state.1.open[0].va, state.1.open[0].at), (0x100C, 0x1008));
+    }
+
+    #[test]
+    fn unresolved_indirect_branch_opens_only_its_own_function() {
+        // f: ldxr; cbnz +8; stxr; br x8        g: ldxr; cbnz +8; stxr; ret       h: br x8
+        let mut map = HashMap::new();
+        place_fn(&mut map, 0x1000, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, BR_X8]);
+        place_fn(&mut map, 0x1100, &[LDXR_X0_X1, CBNZ_W0_PLUS8, STXR_W2_X0_X1, RET]);
+        place_fn(&mut map, 0x1200, &[BR_X8]);
+        let state = analyse(&map, &[0x1000, 0x1100, 0x1200]);
+        assert_eq!(state.1.open, [OpenConsumer { va: 0x1008, at: 0x1008, reason: "its function holds an unresolved indirect branch" }]);
+    }
+
+    /// Code given as a list, for edges and entries the word decoder cannot express.
+    struct Listed {
+        code: BTreeMap<u64, (Monitor, Transfer)>,
+        entries: HashSet<u64>,
+        starts: BTreeSet<u64>,
+    }
+
+    impl ReservationCode for Listed {
+        fn at(&self, pc: u64) -> Option<(Monitor, Transfer)> {
+            self.code.get(&pc).cloned()
+        }
+        fn each(&self, visit: &mut dyn FnMut(u64, Monitor, Transfer)) {
+            for (&pc, (monitor, transfer)) in &self.code {
+                visit(pc, *monitor, transfer.clone());
+            }
+        }
+        fn entry(&self, pc: u64) -> bool {
+            self.entries.contains(&pc)
+        }
+        fn atom(&self, pc: u64) -> Option<(u64, u64)> {
+            atom_of(&self.starts, &SECTION, pc)
+        }
+    }
+
+    fn listed(words: &[(Monitor, Transfer)], entries: &[u64]) -> Listed {
+        Listed {
+            code: words.iter().cloned().enumerate().map(|(index, word)| (0x1000 + 4 * index as u64, word)).collect(),
+            entries: entries.iter().copied().collect(),
+            starts: BTreeSet::from([0x1000]),
+        }
+    }
+
+    #[test]
+    fn decoded_jump_tables_are_predecessors_and_declared_roots_are_entries() {
+        use Monitor::{Clear, Load, None as Plain, Store};
+        use Transfer::{Next, Stop, Table};
+        // 0x1000 ldxr; 0x1004 table -> {0x1008, 0x100c}; 0x1008 plain; 0x100c stxr; 0x1010 ret
+        let table = Table(vec![0x1008, 0x100C]);
+        let shape = [(Load, Next), (Plain, table.clone()), (Plain, Next), (Store, Next), (Plain, Stop)];
+        let closure = consumer_closure(&listed(&shape, &[0x1000]));
+        assert!(closure.closed());
+        assert_eq!(closure.interior, HashSet::from([0x1004, 0x1008, 0x100C]));
+        // A landing pad or code pointer inside the window opens it.
+        let closure = consumer_closure(&listed(&shape, &[0x1000, 0x1008]));
+        assert_eq!(closure.open, [OpenConsumer { va: 0x100C, at: 0x1008, reason: "reachable from an entry without a load-exclusive" }]);
+        // A path from a monitor clear carries no reservation and ends the walk.
+        let cleared = [(Plain, Next), (Clear, Next), (Plain, Next), (Store, Next), (Plain, Stop)];
+        let closure = consumer_closure(&listed(&cleared, &[0x1000]));
+        assert!(closure.closed());
+        assert_eq!(closure.interior, HashSet::from([0x1008, 0x100C]));
+        // No store-exclusive: nothing to close, whatever else the code does.
+        let closure = consumer_closure(&listed(&[(Load, Next), (Plain, Stop)], &[0x1000]));
+        assert_eq!((closure.consumers, closure.closed()), (0, true));
+    }
+
+    #[test]
+    fn escapes_block_islands_only_while_a_store_exclusive_is_open() {
+        let live = HashSet::from([0x1004]);
+        let closed = ConsumerClosure { consumers: 1, interior: HashSet::from([0x1008]), open: vec![] };
+        let open = ConsumerClosure { open: vec![OpenConsumer { va: 0x2000, at: 0x2000, reason: "" }], ..closed.clone() };
+        for (escapes, closure, site, expected) in [
+            (false, &closed, 0x1004, Some("inside_exclusive_sequence")),
+            (false, &closed, 0x1008, Some("inside_exclusive_sequence")),
+            (false, &closed, 0x3000, None),
+            (true, &closed, 0x3000, None),
+            (false, &open, 0x3000, None),
+            (true, &open, 0x3000, Some("unresolved_exclusive_state_escape")),
+        ] {
+            assert_eq!(island_block(&live, escapes, closure, site), expected);
+        }
     }
 
     #[test]

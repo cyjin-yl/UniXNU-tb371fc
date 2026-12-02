@@ -28,11 +28,13 @@ fn usage() -> ! {
          USAGE:\n\
            sosetta targets\n\
            sosetta audit --target sm8250-kryo585 --input <path> [--report <json>] [--strict] [--share-helpers]\n\
+                         [--legacy-v1]\n\
            sosetta translate --target sm8250-kryo585 --plain-pointer-abi --input <path> --output <path>\n\
                              --report <json> [--retained report|reject] [--universal-slice]\n\
                              [--strip-cms-to-adhoc] [--share-helpers] [--apple-trust-cache <im4p>]...\n\
                              [--pacga-policy reject|qarma5-svc-v1 [--pacga-kernel <kernel>]]\n\
                              [--platform-identifier N] [--hardened-runtime|--no-hardened-runtime]\n\
+                             [--legacy-v1]\n\
            sosetta verify --target sm8250-kryo585 --plain-pointer-abi --original <path> --translated <path>\n\
                           --report <json> [--retained report|reject] [--universal-slice]\n\
                           [--strip-cms-to-adhoc] [--share-helpers] [--legacy-v1]\n\
@@ -44,6 +46,9 @@ fn usage() -> ! {
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
+         \n\
+         --legacy-v1 plans as the retired Python reference did: any escape of a live\n\
+         reservation blocks every island of the image, and the one pool is the segment tail.\n\
          \n\
         ",
         env!("CARGO_PKG_VERSION")

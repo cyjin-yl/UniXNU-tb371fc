@@ -101,11 +101,18 @@ Sosetta 成功项还会从原输入重新计算转换，逐字节核对保存的
 仍为 false，独立缓存或其他运行代码未被自动覆盖。
 
 Sosetta 批次另外组合每个 image 的 exclusive-state 结果。即使第一份 image 本身
-没有跳岛，它也可能带着活跃的 exclusive monitor 调用第二份 image。若任一已提供
-image 有尚未闭合的 exclusive-state escape，同时该批次有任意跳岛，
-`sosetta_exclusive_domain_admission.admitted` 为 false，整批不通过；所有单项产物
-仍按实际状态记录为 staged。没有跳岛时，诊断保留且不因此阻止等长转换。
+没有跳岛，它也可能带着活跃的 exclusive monitor 调用第二份 image。逃逸出去的
+reservation 只有被某条 store-exclusive 消费才有害，Sosetta 报告每个 image 的
+store-exclusive 是否全部闭合（只能从它自己的 load-exclusive 沿已证明的边到达，
+途中没有入口和调用返回点，见 [Sosetta 文档](SOSETTA.md)）。批次同时满足三条时
+`sosetta_exclusive_domain_admission.admitted` 为 false，整批不通过：有任意跳岛；
+任一已提供 image 有 exclusive-state escape；任一已提供 image 有未闭合的
+store-exclusive（列在 `open_store_exclusive_owners`）。报告里没有闭合结果的 image
+（`--legacy-v1` 产出）按未闭合处理，此时规则与旧版相同：有 escape 且有跳岛即拒绝。
+所有单项产物仍按实际状态记录为 staged。没有跳岛时，诊断保留且不因此阻止等长转换。
 该检查在恢复时重新组合，PACGA `reject` 策略也不会跳过 Sosetta 的跨 image 检查。
+未提供的 image 里的 store-exclusive 不在检查范围内，
+`omitted_external_owners_qualified` 始终为 false。
 
 单项失败不阻止后续输入处理。批次有失败或组合检查失败时退出 2；全部暂存且组合检查
 通过时退出 0。`failed` 是单文件失败数，组合准入另见 `complete` 和

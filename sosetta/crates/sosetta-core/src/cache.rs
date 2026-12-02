@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use crate::decode::{classify_sm8250, lower_pauth_plain, VerdictKind};
-use crate::islands::{exclusive_analysis_callgraph, find_trailing_zero_pool, is_excluded_slack_section_name, Allocator, Pool, ALIGN, GUARD_BYTES};
+use crate::islands::{exclusive_analysis, find_trailing_zero_pool, Allocator, Pool};
 use crate::runtime_tier::{classify_retained, RuntimeTier};
 use crate::macho::{
     parse_unwind_roots, prove_cfg, read_u32_le, read_u64_le, resign_code_pages,
@@ -391,151 +391,6 @@ pub fn find_subcache_pool(meta: &CacheFileMeta, bytes: &[u8]) -> Option<Pool> {
     )
 }
 
-/// Harvest primary mapping-tail slack plus proven-unreachable executable section tails and
-/// inter-image RX alignment zero gaps inside a subcache's signed non-writable `VM_PROT_EXECUTE` mapping.
-pub fn find_subcache_multi_pools(
-    cache: &SplitCache,
-    file_bytes: &HashMap<usize, Vec<u8>>,
-    sc_idx: usize,
-) -> Vec<(Pool, Option<String>)> {
-    let meta = &cache.files[sc_idx];
-    let Some(bytes) = file_bytes.get(&sc_idx) else { return Vec::new() };
-    let mut out: Vec<(Pool, Option<String>)> = Vec::new();
-    let Some(exec) = meta
-        .mappings
-        .iter()
-        .find(|m| (m.initprot & VM_PROT_EXECUTE) != 0 && (m.initprot & 2) == 0 && (m.maxprot & 2) == 0 && m.size > 0)
-    else {
-        return out;
-    };
-    if exec.fileoff.saturating_add(exec.size) > meta.signature.offset
-        || (exec.fileoff.saturating_add(exec.size) as usize) > bytes.len()
-    {
-        return out;
-    }
-    let primary = find_subcache_pool(meta, bytes);
-    let primary_foff = primary.as_ref().map(|p| p.fileoff);
-    if let Some(p) = primary {
-        out.push((p, None));
-    }
-
-    let map_va_lo = exec.address;
-    let map_va_hi = exec.address.saturating_add(exec.size);
-    let in_rx = |va: u64, sz: u64| -> Option<(u64, u64)> {
-        let hi = va.saturating_add(sz);
-        if hi <= map_va_lo || va >= map_va_hi {
-            return None;
-        }
-        let clo = va.max(map_va_lo);
-        let chi = hi.min(map_va_hi);
-        let f0 = exec.fileoff + (clo - map_va_lo);
-        let f1 = exec.fileoff + (chi - map_va_lo);
-        (f0 < f1).then_some((f0, f1))
-    };
-
-    let mut occupied: Vec<(u64, u64)> = Vec::new();
-    let mut exec_labels: Vec<(u64, u64, String)> = Vec::new();
-    let mut min_img_foff: Option<u64> = None;
-
-    for img in &cache.images {
-        let Some((idx, hdr_foff, _)) = cache.locate(img.address) else { continue };
-        if idx != sc_idx {
-            // Even if header is in another subcache, check if any section maps here? Split caches keep __TEXT in one subcache.
-            continue;
-        }
-        min_img_foff = Some(min_img_foff.map_or(hdr_foff, |c| c.min(hdr_foff)));
-        let Ok(parsed) = parse_embedded_image(cache, file_bytes, img.address) else { continue };
-        // Protect Mach-O header + load commands
-        if let Ok(sizeofcmds) = read_u32_le(bytes, hdr_foff as usize + 20) {
-            if let Some(span) = in_rx(img.address, 32 + sizeofcmds as u64) {
-                occupied.push(span);
-            }
-        }
-        let has_fips = parsed.sections.iter().any(|s| s.name == "__fips_hmacs");
-        for sec in &parsed.sections {
-            let Some((s0, s1)) = in_rx(sec.addr, sec.size) else { continue };
-            let is_regular_exec = (sec.flags & S_ATTR_INSTRUCTIONS) != 0
-                && (sec.flags & 0xFF) == 0
-                && !is_excluded_slack_section_name(&sec.name)
-                && !(has_fips && sec.name == "__text")
-                && (sec.addr & 3) == 0
-                && (s0 & 3) == 0;
-            if !is_regular_exec {
-                occupied.push((s0, s1));
-                continue;
-            }
-            let slice = &bytes[s0 as usize..s1 as usize];
-            let mut used_end = s0 + slice.iter().rposition(|&b| b != 0).map_or(0, |i| i as u64 + 1);
-            for &(dva, dlen) in &parsed.dice {
-                let dhi = dva.saturating_add(dlen);
-                if dva < sec.addr.saturating_add(sec.size) && dhi > sec.addr {
-                    let df = s0 + (dhi.min(sec.addr.saturating_add(sec.size)) - sec.addr);
-                    used_end = used_end.max(df);
-                }
-            }
-            if used_end > s0 {
-                occupied.push((s0, used_end));
-            }
-            exec_labels.push((s0, s1, format!("{}:{}", img.path, sec.name)));
-        }
-    }
-
-    if sc_idx == 0 && exec.fileoff == 0 {
-        occupied.push((0, min_img_foff.unwrap_or(exec.fileoff + exec.size)));
-    }
-
-    let limit = primary_foff
-        .unwrap_or(exec.fileoff + exec.size)
-        .min(exec.fileoff + exec.size)
-        .min(meta.signature.offset);
-    occupied.sort_unstable();
-    let mut merged: Vec<(u64, u64)> = Vec::new();
-    for (lo, hi) in occupied {
-        let lo = lo.max(exec.fileoff);
-        let hi = hi.min(limit);
-        if lo >= hi {
-            continue;
-        }
-        match merged.last_mut() {
-            Some(prev) if lo <= prev.1 => prev.1 = prev.1.max(hi),
-            _ => merged.push((lo, hi)),
-        }
-    }
-
-    let seg_label = if meta.suffix.is_empty() { "main" } else { &meta.suffix };
-    let mut cursor = exec.fileoff;
-    for (occ_lo, occ_hi) in merged.into_iter().chain(std::iter::once((limit, limit))) {
-        if cursor < occ_lo {
-            let raw = &bytes[cursor as usize..occ_lo as usize];
-            let nz_prefix = raw.iter().rposition(|&b| b != 0).map_or(0, |i| i as u64 + 1);
-            let start = ((cursor + nz_prefix + GUARD_BYTES) + ALIGN - 1) & !(ALIGN - 1);
-            let end = occ_lo & !3;
-            if start < end && (end - start) >= 4 && bytes[start as usize..end as usize].iter().all(|&b| b == 0) {
-                let vmaddr = exec.address + (start - exec.fileoff);
-                if (vmaddr & 3) == 0 {
-                    let sec_lbl = exec_labels
-                        .iter()
-                        .find(|&&(c0, c1, _)| start >= c0 && start < c1)
-                        .map(|(_, _, n)| n.clone())
-                        .unwrap_or_else(|| "rx_inter_section_slack".to_owned());
-                    out.push((
-                        Pool {
-                            segment: seg_label.to_owned(),
-                            vmaddr,
-                            fileoff: start,
-                            size: end - start,
-                        },
-                        Some(sec_lbl),
-                    ));
-                }
-            }
-        }
-        cursor = cursor.max(occ_hi);
-    }
-
-    out
-}
-
 /// Offline split-cache Sosetta translator: writes modified subcaches to `output_dir`,
 /// applies Sosetta inline/island/shared-helper edits (and optional Stage 1 PAuth),
 /// reseals `corecrypto` `__fips_hmacs` (HMAC-SHA256 with 32-byte zero key),
@@ -608,8 +463,11 @@ pub fn translate_cache_subcaches(
         // Verify original subcache signature before modifying a single byte!
         let orig_sig = verify_code_pages(orig_bytes, meta.signature)?;
         let cd = validated_code_directory(orig_bytes, meta.signature, true)?;
-        let multi_spans = find_subcache_multi_pools(&cache, &file_bytes, sc_idx);
-        let mut allocator = Allocator::with_spans(multi_spans);
+        // One pool, the zero tail of the executable mapping, as the reference
+        // takes it. This translator writes, and it parses neither the image
+        // segments nor the cache's own tables that share the mapping, so it
+        // cannot tell padding from zero-valued data anywhere else.
+        let mut allocator = Allocator::new(find_subcache_pool(meta, orig_bytes));
         let pool_total = allocator.total_pool_bytes();
         let pool_span_count = allocator.spans.len();
 
@@ -801,20 +659,18 @@ pub fn translate_cache_subcaches(
                     *global_word_counts.entry(post).or_insert(0) += 1;
                 }
             }
-            proven_per_img.push((img, proven, parsed.fn_starts.clone(), sec_ranges));
+            proven_per_img.push((img, proven));
         }
 
         // Plan & apply edits for each image in this subcache
         let mut resealed_paths: BTreeSet<String> = BTreeSet::new();
-        for (img, proven, fn_starts, sec_ranges) in proven_per_img {
+        for (img, proven) in proven_per_img {
             let mut sites: Vec<(u64, u64, u32)> = proven.iter().map(|(&va, &(off, w))| (va, off, w)).collect();
             sites.sort_unstable_by_key(|&(va, _, _)| va);
 
-            let mut orig_map: HashMap<u64, u32> = HashMap::with_capacity(sites.len());
             let mut post_map: HashMap<u64, u32> = HashMap::with_capacity(sites.len());
             let mut img_pauth = 0usize;
             for &(va, off, orig) in &sites {
-                orig_map.insert(va, orig);
                 let w = if apply_pauth {
                     match lower_pauth_plain(orig) {
                         Ok(Some(repl)) => {
@@ -831,7 +687,12 @@ pub fn translate_cache_subcaches(
             }
             sc_pauth += img_pauth;
 
-            let exclusive = exclusive_analysis_callgraph(&orig_map, &fn_starts, &sec_ranges);
+            // This translator writes images that share one address space and
+            // never sees the store-exclusives of the images it was not given,
+            // so an escaped reservation keeps every island out of its image,
+            // as the reference does. `islands::consumer_closure` lifts that for
+            // a standalone image only.
+            let exclusive = exclusive_analysis(&post_map);
             let mut img_inline = 0usize;
             let mut img_islands = 0usize;
             let mut by_rule: BTreeMap<String, usize> = BTreeMap::new();
@@ -868,8 +729,10 @@ pub fn translate_cache_subcaches(
                             out_bytes[off as usize..off as usize + 4].copy_from_slice(&repl.to_le_bytes());
                             img_inline += 1;
                             *by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
-                        } else if let Some(blk) = exclusive.site_block(va) {
-                            record_retained(feat, word, blk.reason_str());
+                        } else if exclusive.live.contains(&va) {
+                            record_retained(feat, word, "inside_exclusive_sequence");
+                        } else if !exclusive.escapes.is_empty() {
+                            record_retained(feat, word, "unresolved_exclusive_state_escape");
                         } else {
                             let helper_opt = if share_helpers && global_word_counts.get(&word).copied().unwrap_or(0) >= 2 {
                                 shared_helper_slice(word, &lowering).map_err(|why| MachOError(why.as_str().to_owned()))?

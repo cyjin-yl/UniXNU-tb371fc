@@ -156,49 +156,87 @@ fn cache_audit_matches_the_python_reference() {
     assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
 }
 
+fn corpus_cache(set: &str) -> Cache {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/cache-fixtures.json");
+    let corpus = Json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
+    let Some(Json::Object(sets)) = corpus.get("sets") else { panic!("missing sets") };
+    let files = file_set(&sets[set]);
+    Cache::load(NAME, |suffix| files.get(suffix).cloned()
+        .ok_or_else(|| CacheError(format!("{NAME}{suffix}: no such file")))).unwrap()
+}
+
+fn member<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
+    path.iter().fold(value, |value, key| value.get(key).unwrap_or_else(|| panic!("no {key}")))
+}
+
 #[test]
-fn post_riir_cache_audit_harvests_multi_section_pools_and_classifies_runtime_tiers() {
+fn post_riir_cache_audit_pools_only_bytes_an_image_segment_owns_and_no_section_does() {
+    use sosetta_core::cache_audit::audit_cache_with_mode;
+    use sosetta_core::dyld_cache::Image;
+    use sosetta_core::stage2::PlanMode;
+
+    let cache = corpus_cache("rich");
+    let v1 = audit_cache(&cache, None, true).unwrap();
+    let post = audit_cache_with_mode(&cache, None, true, PlanMode::PostRiir).unwrap();
+    assert!(int(member(&post, &["total_subcache_pool_bytes"])) > int(member(&v1, &["total_subcache_pool_bytes"])));
+
+    // Every extra span lies in one image's segment and touches none of any image's sections.
+    let images: Vec<Image> = cache.images.iter().map(|(address, path)| Image::parse(&cache, *address, path).unwrap()).collect();
+    let (mut spans, mut extra) = (0, 0);
+    let Json::Object(subcaches) = member(&post, &["subcaches"]) else { panic!("no subcaches") };
+    for subcache in subcaches.values() {
+        for span in list(subcache.get("spans")) {
+            spans += 1;
+            if span.get("section") == Some(&Json::Null) {
+                continue; // the reference mapping-tail pool
+            }
+            extra += 1;
+            let low = u64::from_str_radix(text(span.get("va")).trim_start_matches("0x"), 16).unwrap();
+            let high = low + int(span.get("bytes").unwrap()) as u64;
+            assert!(images.iter().any(|image| image.segments.iter()
+                        .any(|(_, segment)| segment.vmaddr <= low && high <= segment.vmaddr + segment.vmsize)),
+                    "span {low:#x}..{high:#x} is outside every image segment");
+            for image in &images {
+                for section in image.sections.iter().chain(&image.selector_sections) {
+                    assert!(high <= section.addr || section.addr + section.size <= low,
+                            "span {low:#x}..{high:#x} overlaps {}", section.name);
+                }
+            }
+        }
+    }
+    assert!(extra >= 4 && spans > extra, "{extra} extra spans of {spans}");
+
+    // libescape lets a reservation escape; no audited image has an open
+    // store-exclusive, so the cache admits islands and libescape keeps its own.
+    let domain = member(&post, &["exclusive_domain"]);
+    assert_eq!(domain.compact(), r#"{"images_with_escapes": 1, "images_with_open_store_exclusives": 0, "islands_admitted": true, "islands_planned": true, "scope": "audited-images", "unaudited_images_qualified": false}"#);
+    let escape = |report: &Json| list(report.get("images")).iter()
+        .find(|image| text(image.get("path")) == "/usr/lib/libescape.dylib").unwrap().clone();
+    assert_eq!(member(&escape(&v1), &["lowered", "by_rule"]).compact(), "{}");
+    assert_eq!(member(&escape(&post), &["lowered", "by_rule"]).compact(), r#"{"ctz": 1, "fjcvtzs": 1}"#);
+
+    // liblower: red-zone stlur (tier 1), MTE irg, PACGA, an SVE word and hvc (unlowerable);
+    // libexclusive: two sites inside its window; libescape: one.
+    let tiers = member(&post, &["retained_runtime_tiers"]);
+    assert_eq!(tiers.compact(), r#"{"architectural_unlowerable": 4, "exclusive_blocked": 3, "tier1_emulate_only": 1, "tier2_jit_eligible": 0}"#);
+}
+
+#[test]
+fn post_riir_cache_audit_plans_no_island_when_an_escape_meets_an_open_store_exclusive() {
     use sosetta_core::cache_audit::audit_cache_with_mode;
     use sosetta_core::stage2::PlanMode;
 
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/cache-fixtures.json");
-    let corpus = Json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
-    let sets = match corpus.get("sets") {
-        Some(Json::Object(found)) => found,
-        _ => panic!("missing sets"),
-    };
-    let rich_files = file_set(&sets["rich"]);
-    let cache = Cache::load(NAME, |suffix| {
-        rich_files
-            .get(suffix)
-            .cloned()
-            .ok_or_else(|| CacheError(format!("{NAME}{suffix}: no such file")))
-    })
-    .unwrap();
-
-    let v1 = audit_cache(&cache, None, true).unwrap();
-    let post = audit_cache_with_mode(&cache, None, true, PlanMode::PostRiir).unwrap();
-
-    // Post-RIIR multi-section RX zero-slack harvester must find >= the v1 mapping-tail pool bytes:
-    let v1_pool = int(v1.get("total_subcache_pool_bytes").unwrap());
-    let post_pool = int(post.get("total_subcache_pool_bytes").unwrap());
-    assert!(
-        post_pool > v1_pool,
-        "expected PostRiir multi-section subcache pool ({post_pool} B) > ReferenceV1 tail-only pool ({v1_pool} B)"
-    );
-
-    // Every retained site across all 5 images in `rich` must be accounted for in `retained_runtime_tiers`:
-    let tiers = post.get("retained_runtime_tiers").expect("missing retained_runtime_tiers");
-    let t2 = int(tiers.get("tier2_jit_eligible").unwrap());
-    let t1 = int(tiers.get("tier1_emulate_only").unwrap());
-    let ex = int(tiers.get("exclusive_blocked").unwrap());
-    let un = int(tiers.get("architectural_unlowerable").unwrap());
-    // In `rich`:
-    // - liblower retains: red-zone stlur (1 -> tier1_emulate_only) + MTE irg (1) + PACGA (1) + SVE index (1) + HVC (1) = 4 architectural_unlowerable
-    // - libexclusive + libescape retain exclusive-guarded sites -> exclusive_blocked >= 2
-    assert_eq!(t2, 0);
-    assert_eq!(t1, 1);
-    assert!(ex >= 2, "expected exclusive_blocked >= 2, got {ex}");
-    assert_eq!(un, 4);
-    assert_eq!(t2 + t1 + ex + un, 1 + ex + 4);
+    // In this set a declared root names libexclusive's store-exclusive, so it
+    // may be entered with a reservation that libescape let go.
+    let post = audit_cache_with_mode(&corpus_cache("exhausted"), None, true, PlanMode::PostRiir).unwrap();
+    let domain = member(&post, &["exclusive_domain"]);
+    assert_eq!((domain.get("images_with_escapes"), domain.get("images_with_open_store_exclusives")),
+               (Some(&Json::Int(1)), Some(&Json::Int(1))));
+    assert_eq!((domain.get("islands_admitted"), domain.get("islands_planned")), (Some(&Json::Bool(false)), Some(&Json::Bool(false))));
+    let Json::Object(subcaches) = member(&post, &["subcaches"]) else { panic!("no subcaches") };
+    assert!(subcaches.values().all(|subcache| subcache.get("islands") == Some(&Json::Int(0))));
+    let open = list(post.get("images")).iter()
+        .find(|image| text(image.get("path")) == "/usr/lib/libexclusive.dylib").unwrap();
+    assert_eq!(member(open, &["exclusive_state", "open_store_exclusive_records"]).compact(),
+               r#"[{"at": "0x18000140c", "reason": "reachable from an entry without a load-exclusive", "va": "0x18000140c"}]"#);
 }
