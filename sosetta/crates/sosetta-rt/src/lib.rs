@@ -281,4 +281,59 @@ mod tests {
         assert_eq!(pool.stats.rejected_exclusive, 1);
         assert_eq!(st.x[0], 17);
     }
+
+    #[test]
+    fn runtime_tier_classifier_matches_zero_fp_el1_emulator_contract() {
+        use sosetta_core::runtime_tier::{classify_retained, is_el1_tier1_emulatable, RuntimeTier};
+        let mut mem = MemCtx { buf: [0u8; 256], base: 0x1000 };
+        let ops = SosettaRtOps {
+            ctx: &mut mem as *mut MemCtx as *mut c_void,
+            read_mem: Some(test_read),
+            write_mem: Some(test_write),
+            read_cntvct: Some(test_cntvct),
+            read_cntpct: Some(test_cntvct),
+            lock: None,
+            unlock: None,
+        };
+        let el1_policy = FEAT_ALL & !FEAT_FCMA;
+
+        // Every word classified as Tier2JitEligible, Tier1EmulateOnly, or ExclusiveBlocked
+        // must be handled by the zero-FP EL1 emulator when valid registers/addresses are supplied:
+        let handled_cases: &[(u32, &str, RuntimeTier)] = &[
+            (0x1E7E_0000, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
+            (0xCE00_0000, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
+            (0xD503_30FF, "no_island_pool", RuntimeTier::Tier2JitEligible),
+            (0x1E7E_0000, "inside_exclusive_sequence", RuntimeTier::ExclusiveBlocked),
+            (0xD503_30FF, "reachable_under_live_exclusive", RuntimeTier::ExclusiveBlocked),
+            (0xCEC0_8004, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
+            (0x1E68_4020, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
+            (0xD503_415F, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
+            (0xD503_413F, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
+            (0xDAC0_1C20, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
+            (0xD900_8041, "sp_relative_access_below_red_zone", RuntimeTier::Tier1EmulateOnly),
+        ];
+        for &(word, reason, expected_tier) in handled_cases {
+            assert_eq!(classify_retained(word, reason), expected_tier, "{word:#010x} ({reason})");
+            assert!(is_el1_tier1_emulatable(word), "{word:#010x} must be EL1 emulatable");
+            let mut st = SosettaRtState::default();
+            st.x[2] = 0x1040;
+            st.sp = 0x1080;
+            assert_eq!(emulate(&mut st, word, Some(&ops), el1_policy), RT_HANDLED, "{word:#010x}");
+        }
+
+        // ArchitecturalUnlowerable words must return RT_UNHANDLED under zero-FP EL1 policy:
+        for &(word, reason) in &[
+            (0x9AC0_1020u32, "no_lowering_rule"), // FEAT_MTE IRG
+            (0xD590_0040u32, "no_lowering_rule"), // FEAT_S1POE2 TCHANGEF
+            (0xD51E_F1A0u32, "no_lowering_rule"), // Apple sysreg
+            (0x6E82_C420u32, "no_lowering_rule"), // FEAT_FCMA (excluded from zero-FP EL1)
+            (0xD400_0002u32, "privileged"),       // HVC #0
+            (0xFFFF_FFFFu32, "unknown"),
+        ] {
+            assert_eq!(classify_retained(word, reason), RuntimeTier::ArchitecturalUnlowerable, "{word:#010x}");
+            assert!(!is_el1_tier1_emulatable(word), "{word:#010x}");
+            let mut st = SosettaRtState::default();
+            assert_eq!(emulate(&mut st, word, Some(&ops), el1_policy), RT_UNHANDLED, "{word:#010x}");
+        }
+    }
 }

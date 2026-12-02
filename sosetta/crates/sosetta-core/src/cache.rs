@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use crate::decode::{classify_sm8250, lower_pauth_plain, VerdictKind};
-use crate::islands::{exclusive_analysis, find_trailing_zero_pool, Allocator, Pool};
+use crate::islands::{exclusive_analysis_callgraph, find_trailing_zero_pool, is_excluded_slack_section_name, Allocator, Pool, ALIGN, GUARD_BYTES};
+use crate::runtime_tier::{classify_retained, RuntimeTier};
 use crate::macho::{
     parse_unwind_roots, prove_cfg, read_u32_le, read_u64_le, resign_code_pages,
     validated_code_directory, verify_code_pages, CodeSigRange, MachOError,
@@ -188,6 +189,7 @@ pub struct ImagePlanSummary {
     pub islands_lowered: usize,
     pub by_rule: BTreeMap<String, usize>,
     pub retained_by_feature: BTreeMap<String, usize>,
+    pub retained_runtime_tiers: BTreeMap<String, usize>,
     pub fips_hmac_resealed: bool,
 }
 
@@ -197,6 +199,7 @@ pub struct SubcacheTranslateSummary {
     pub filename: String,
     pub pool_bytes: u64,
     pub pool_used_bytes: u64,
+    pub pool_span_count: usize,
     pub pauth_edits: usize,
     pub sosetta_inline: usize,
     pub sosetta_islands: usize,
@@ -222,6 +225,7 @@ pub struct CacheTranslateReport {
     pub total_pauth_edits: usize,
     pub total_pool_used_bytes: u64,
     pub total_fips_seals: usize,
+    pub retained_runtime_tiers: BTreeMap<String, usize>,
     pub share_helpers: bool,
     pub apply_pauth: bool,
     pub os_boot_verified: bool,
@@ -387,6 +391,151 @@ pub fn find_subcache_pool(meta: &CacheFileMeta, bytes: &[u8]) -> Option<Pool> {
     )
 }
 
+/// Harvest primary mapping-tail slack plus proven-unreachable executable section tails and
+/// inter-image RX alignment zero gaps inside a subcache's signed non-writable `VM_PROT_EXECUTE` mapping.
+pub fn find_subcache_multi_pools(
+    cache: &SplitCache,
+    file_bytes: &HashMap<usize, Vec<u8>>,
+    sc_idx: usize,
+) -> Vec<(Pool, Option<String>)> {
+    let meta = &cache.files[sc_idx];
+    let Some(bytes) = file_bytes.get(&sc_idx) else { return Vec::new() };
+    let mut out: Vec<(Pool, Option<String>)> = Vec::new();
+    let Some(exec) = meta
+        .mappings
+        .iter()
+        .find(|m| (m.initprot & VM_PROT_EXECUTE) != 0 && (m.initprot & 2) == 0 && (m.maxprot & 2) == 0 && m.size > 0)
+    else {
+        return out;
+    };
+    if exec.fileoff.saturating_add(exec.size) > meta.signature.offset
+        || (exec.fileoff.saturating_add(exec.size) as usize) > bytes.len()
+    {
+        return out;
+    }
+    let primary = find_subcache_pool(meta, bytes);
+    let primary_foff = primary.as_ref().map(|p| p.fileoff);
+    if let Some(p) = primary {
+        out.push((p, None));
+    }
+
+    let map_va_lo = exec.address;
+    let map_va_hi = exec.address.saturating_add(exec.size);
+    let in_rx = |va: u64, sz: u64| -> Option<(u64, u64)> {
+        let hi = va.saturating_add(sz);
+        if hi <= map_va_lo || va >= map_va_hi {
+            return None;
+        }
+        let clo = va.max(map_va_lo);
+        let chi = hi.min(map_va_hi);
+        let f0 = exec.fileoff + (clo - map_va_lo);
+        let f1 = exec.fileoff + (chi - map_va_lo);
+        (f0 < f1).then_some((f0, f1))
+    };
+
+    let mut occupied: Vec<(u64, u64)> = Vec::new();
+    let mut exec_labels: Vec<(u64, u64, String)> = Vec::new();
+    let mut min_img_foff: Option<u64> = None;
+
+    for img in &cache.images {
+        let Some((idx, hdr_foff, _)) = cache.locate(img.address) else { continue };
+        if idx != sc_idx {
+            // Even if header is in another subcache, check if any section maps here? Split caches keep __TEXT in one subcache.
+            continue;
+        }
+        min_img_foff = Some(min_img_foff.map_or(hdr_foff, |c| c.min(hdr_foff)));
+        let Ok(parsed) = parse_embedded_image(cache, file_bytes, img.address) else { continue };
+        // Protect Mach-O header + load commands
+        if let Ok(sizeofcmds) = read_u32_le(bytes, hdr_foff as usize + 20) {
+            if let Some(span) = in_rx(img.address, 32 + sizeofcmds as u64) {
+                occupied.push(span);
+            }
+        }
+        let has_fips = parsed.sections.iter().any(|s| s.name == "__fips_hmacs");
+        for sec in &parsed.sections {
+            let Some((s0, s1)) = in_rx(sec.addr, sec.size) else { continue };
+            let is_regular_exec = (sec.flags & S_ATTR_INSTRUCTIONS) != 0
+                && (sec.flags & 0xFF) == 0
+                && !is_excluded_slack_section_name(&sec.name)
+                && !(has_fips && sec.name == "__text")
+                && (sec.addr & 3) == 0
+                && (s0 & 3) == 0;
+            if !is_regular_exec {
+                occupied.push((s0, s1));
+                continue;
+            }
+            let slice = &bytes[s0 as usize..s1 as usize];
+            let mut used_end = s0 + slice.iter().rposition(|&b| b != 0).map_or(0, |i| i as u64 + 1);
+            for &(dva, dlen) in &parsed.dice {
+                let dhi = dva.saturating_add(dlen);
+                if dva < sec.addr.saturating_add(sec.size) && dhi > sec.addr {
+                    let df = s0 + (dhi.min(sec.addr.saturating_add(sec.size)) - sec.addr);
+                    used_end = used_end.max(df);
+                }
+            }
+            if used_end > s0 {
+                occupied.push((s0, used_end));
+            }
+            exec_labels.push((s0, s1, format!("{}:{}", img.path, sec.name)));
+        }
+    }
+
+    if sc_idx == 0 && exec.fileoff == 0 {
+        occupied.push((0, min_img_foff.unwrap_or(exec.fileoff + exec.size)));
+    }
+
+    let limit = primary_foff
+        .unwrap_or(exec.fileoff + exec.size)
+        .min(exec.fileoff + exec.size)
+        .min(meta.signature.offset);
+    occupied.sort_unstable();
+    let mut merged: Vec<(u64, u64)> = Vec::new();
+    for (lo, hi) in occupied {
+        let lo = lo.max(exec.fileoff);
+        let hi = hi.min(limit);
+        if lo >= hi {
+            continue;
+        }
+        match merged.last_mut() {
+            Some(prev) if lo <= prev.1 => prev.1 = prev.1.max(hi),
+            _ => merged.push((lo, hi)),
+        }
+    }
+
+    let seg_label = if meta.suffix.is_empty() { "main" } else { &meta.suffix };
+    let mut cursor = exec.fileoff;
+    for (occ_lo, occ_hi) in merged.into_iter().chain(std::iter::once((limit, limit))) {
+        if cursor < occ_lo {
+            let raw = &bytes[cursor as usize..occ_lo as usize];
+            let nz_prefix = raw.iter().rposition(|&b| b != 0).map_or(0, |i| i as u64 + 1);
+            let start = ((cursor + nz_prefix + GUARD_BYTES) + ALIGN - 1) & !(ALIGN - 1);
+            let end = occ_lo & !3;
+            if start < end && (end - start) >= 4 && bytes[start as usize..end as usize].iter().all(|&b| b == 0) {
+                let vmaddr = exec.address + (start - exec.fileoff);
+                if (vmaddr & 3) == 0 {
+                    let sec_lbl = exec_labels
+                        .iter()
+                        .find(|&&(c0, c1, _)| start >= c0 && start < c1)
+                        .map(|(_, _, n)| n.clone())
+                        .unwrap_or_else(|| "rx_inter_section_slack".to_owned());
+                    out.push((
+                        Pool {
+                            segment: seg_label.to_owned(),
+                            vmaddr,
+                            fileoff: start,
+                            size: end - start,
+                        },
+                        Some(sec_lbl),
+                    ));
+                }
+            }
+        }
+        cursor = cursor.max(occ_hi);
+    }
+
+    out
+}
+
 /// Offline split-cache Sosetta translator: writes modified subcaches to `output_dir`,
 /// applies Sosetta inline/island/shared-helper edits (and optional Stage 1 PAuth),
 /// reseals `corecrypto` `__fips_hmacs` (HMAC-SHA256 with 32-byte zero key),
@@ -451,6 +600,7 @@ pub fn translate_cache_subcaches(
     let mut total_pauth = 0usize;
     let mut total_pool_used = 0u64;
     let mut total_fips = 0usize;
+    let mut total_tiers: BTreeMap<String, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str().to_owned(), 0)).collect();
 
     for (&sc_idx, imgs) in &by_subcache {
         let meta = &cache.files[sc_idx];
@@ -458,9 +608,10 @@ pub fn translate_cache_subcaches(
         // Verify original subcache signature before modifying a single byte!
         let orig_sig = verify_code_pages(orig_bytes, meta.signature)?;
         let cd = validated_code_directory(orig_bytes, meta.signature, true)?;
-        let pool = find_subcache_pool(meta, orig_bytes);
-        let pool_total = pool.as_ref().map_or(0, |p| p.size);
-        let mut allocator = Allocator::new(pool);
+        let multi_spans = find_subcache_multi_pools(&cache, &file_bytes, sc_idx);
+        let mut allocator = Allocator::with_spans(multi_spans);
+        let pool_total = allocator.total_pool_bytes();
+        let pool_span_count = allocator.spans.len();
 
         let mut out_bytes = orig_bytes.clone();
         let mut sc_pauth = 0usize;
@@ -650,18 +801,20 @@ pub fn translate_cache_subcaches(
                     *global_word_counts.entry(post).or_insert(0) += 1;
                 }
             }
-            proven_per_img.push((img, proven));
+            proven_per_img.push((img, proven, parsed.fn_starts.clone(), sec_ranges));
         }
 
         // Plan & apply edits for each image in this subcache
         let mut resealed_paths: BTreeSet<String> = BTreeSet::new();
-        for (img, proven) in proven_per_img {
+        for (img, proven, fn_starts, sec_ranges) in proven_per_img {
             let mut sites: Vec<(u64, u64, u32)> = proven.iter().map(|(&va, &(off, w))| (va, off, w)).collect();
             sites.sort_unstable_by_key(|&(va, _, _)| va);
 
+            let mut orig_map: HashMap<u64, u32> = HashMap::with_capacity(sites.len());
             let mut post_map: HashMap<u64, u32> = HashMap::with_capacity(sites.len());
             let mut img_pauth = 0usize;
             for &(va, off, orig) in &sites {
+                orig_map.insert(va, orig);
                 let w = if apply_pauth {
                     match lower_pauth_plain(orig) {
                         Ok(Some(repl)) => {
@@ -678,11 +831,18 @@ pub fn translate_cache_subcaches(
             }
             sc_pauth += img_pauth;
 
-            let exclusive = exclusive_analysis(&post_map);
+            let exclusive = exclusive_analysis_callgraph(&orig_map, &fn_starts, &sec_ranges);
             let mut img_inline = 0usize;
             let mut img_islands = 0usize;
             let mut by_rule: BTreeMap<String, usize> = BTreeMap::new();
             let mut retained: BTreeMap<String, usize> = BTreeMap::new();
+            let mut img_tiers: BTreeMap<String, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str().to_owned(), 0)).collect();
+            let mut record_retained = |feat: &str, word: u32, reason: &str| {
+                *retained.entry(feat.to_owned()).or_insert(0) += 1;
+                let tier = classify_retained(word, reason).as_str();
+                *img_tiers.entry(tier.to_owned()).or_insert(0) += 1;
+                *total_tiers.entry(tier.to_owned()).or_insert(0) += 1;
+            };
 
             for &(va, off, _) in &sites {
                 let word = post_map[&va];
@@ -692,7 +852,12 @@ pub fn translate_cache_subcaches(
                 }
                 let feat = verdict.feature.unwrap_or("UNATTRIBUTED");
                 if verdict.status != VerdictKind::Foreign {
-                    *retained.entry(feat.to_owned()).or_insert(0) += 1;
+                    let why = match verdict.status {
+                        VerdictKind::Privileged => "privileged",
+                        VerdictKind::Unknown => "unknown",
+                        _ => "no_lowering_rule",
+                    };
+                    record_retained(feat, word, why);
                     continue;
                 }
                 match lower_sm8250(word) {
@@ -703,8 +868,8 @@ pub fn translate_cache_subcaches(
                             out_bytes[off as usize..off as usize + 4].copy_from_slice(&repl.to_le_bytes());
                             img_inline += 1;
                             *by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
-                        } else if exclusive.live.contains(&va) || !exclusive.escapes.is_empty() {
-                            *retained.entry(feat.to_owned()).or_insert(0) += 1;
+                        } else if let Some(blk) = exclusive.site_block(va) {
+                            record_retained(feat, word, blk.reason_str());
                         } else {
                             let helper_opt = if share_helpers && global_word_counts.get(&word).copied().unwrap_or(0) >= 2 {
                                 shared_helper_slice(word, &lowering).map_err(|why| MachOError(why.as_str().to_owned()))?
@@ -730,15 +895,14 @@ pub fn translate_cache_subcaches(
                                     img_islands += 1;
                                     *by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
                                 }
-                                Err(_) => {
-                                    *retained.entry(feat.to_owned()).or_insert(0) += 1;
+                                Err(err) => {
+                                    record_retained(feat, word, err.as_str());
                                 }
                             }
                         }
                     }
-                    _ => {
-                        *retained.entry(feat.to_owned()).or_insert(0) += 1;
-                    }
+                    Ok(None) => record_retained(feat, word, "no_lowering_rule"),
+                    Err(rej) => record_retained(feat, word, rej.as_str()),
                 }
             }
             sc_inline += img_inline;
@@ -753,13 +917,14 @@ pub fn translate_cache_subcaches(
                 islands_lowered: img_islands,
                 by_rule,
                 retained_by_feature: retained,
+                retained_runtime_tiers: img_tiers,
                 fips_hmac_resealed: false,
             });
         }
 
-        // Write shared helpers into the zero-slack pool
-        let shared_helpers_cnt = allocator.helpers.len();
-        for helper in allocator.helpers.values() {
+        // Write shared helpers across all spans into the zero-slack pools
+        let shared_helpers_cnt = allocator.all_helpers.len();
+        for helper in &allocator.all_helpers {
             for (i, &hw) in helper.words.iter().enumerate() {
                 let hoff = (helper.helper_fileoff + 4 * i as u64) as usize;
                 if read_u32_le(&out_bytes, hoff)? != 0 {
@@ -811,6 +976,7 @@ pub fn translate_cache_subcaches(
             filename: meta.path.file_name().unwrap().to_string_lossy().into_owned(),
             pool_bytes: pool_total,
             pool_used_bytes: allocator.used,
+            pool_span_count,
             pauth_edits: sc_pauth,
             sosetta_inline: sc_inline,
             sosetta_islands: sc_islands,
@@ -836,6 +1002,7 @@ pub fn translate_cache_subcaches(
         total_pauth_edits: total_pauth,
         total_pool_used_bytes: total_pool_used,
         total_fips_seals: total_fips,
+        retained_runtime_tiers: total_tiers,
         share_helpers,
         apply_pauth,
         os_boot_verified: false,

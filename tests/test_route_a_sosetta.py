@@ -258,5 +258,255 @@ class RealtimeRuntimeTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
 
 
+
+
+class PostRiirUpgradeContractTests(unittest.TestCase):
+    def _build_multifunc_signed_macho(self, text_words, fn_offsets, *, text_size=None, const_offset=0x800, const_size=16):
+        """Construct a minimal thin arm64e MH_EXECUTE with LC_FUNCTION_STARTS and ad-hoc CodeDirectory."""
+        import hashlib, struct
+        base, text_off, sig_off = 0x100000000, 0x400, 0x1000
+        code_bytes = b"".join(struct.pack("<I", w) for w in text_words)
+        actual_text_size = text_size if text_size is not None else len(code_bytes)
+        assert actual_text_size >= len(code_bytes)
+
+        uleb = bytearray()
+        prev = 0
+        for off in fn_offsets:
+            delta = off - prev
+            prev = off
+            while True:
+                b = delta & 0x7F
+                delta >>= 7
+                uleb.append(b | (0x80 if delta else 0))
+                if not delta:
+                    break
+        while len(uleb) % 8 != 0:
+            uleb.append(0)
+        fs_bytes = bytes(uleb)
+
+        fs_off = sig_off
+        # Mach-O LC_CODE_SIGNATURE must be 16-byte aligned and CodeDirectory codeLimit == real_sig_off
+        while len(fs_bytes) % 16 != 0:
+            fs_bytes += b"\0"
+        real_sig_off = fs_off + len(fs_bytes)
+        n_pages = (real_sig_off + 0xFFF) // 0x1000
+        ident = b"post-riir-contract\0"
+        ident_off = 48
+        hash_off = max(88, (ident_off + len(ident) + 7) // 8 * 8)
+        cd = bytearray(hash_off + 32 * n_pages)
+        struct.pack_into(
+            ">9I4BI", cd, 0,
+            0xFADE0C02, len(cd), 0x20100, 2,
+            hash_off, ident_off, 0, n_pages, real_sig_off,
+            32, 2, 0, 12, 0,
+        )
+        cd[ident_off:ident_off + len(ident)] = ident
+        sb_len = 20 + len(cd)
+        link_filesz = len(fs_bytes) + sb_len
+
+        def sec(name, off, sz, flags):
+            return struct.pack("<16s16s2Q8I", name.encode(), b"__TEXT", base + off, sz, off, 2, 0, 0, flags, 0, 0, 0)
+
+        lc_text = (
+            struct.pack("<2I16s4Q4I", 0x19, 232, b"__TEXT", base, sig_off, 0, sig_off, 5, 5, 2, 0)
+            + sec("__text", text_off, actual_text_size, 0x80000400)
+            + sec("__const", const_offset, const_size, 0)
+        )
+        lc_link = struct.pack("<2I16s4Q4I", 0x19, 72, b"__LINKEDIT", base + sig_off, 0x1000, sig_off, link_filesz, 1, 1, 0, 0)
+        lc_fs = struct.pack("<4I", 0x26, 16, fs_off, len(fs_bytes))
+        lc_main = struct.pack("<2I2Q", 0x80000028, 24, fn_offsets[0], 0)
+        lc_sig = struct.pack("<4I", 0x1D, 16, real_sig_off, sb_len)
+        cmds = [lc_text, lc_link, lc_fs, lc_main, lc_sig]
+
+        data = bytearray(sig_off + link_filesz)
+        data[:32] = struct.pack("<8I", 0xFEEDFACF, 0x0100000C, 0x80000002, 2, len(cmds), sum(map(len, cmds)), 0, 0)
+        at = 32
+        for cmd in cmds:
+            data[at:at + len(cmd)] = cmd
+            at += len(cmd)
+        data[text_off:text_off + len(code_bytes)] = code_bytes
+        # Non-zero sentinel in __const
+        struct.pack_into("<I", data, const_offset + const_size - 4, 0xDEADBEEF)
+        data[fs_off:fs_off + len(fs_bytes)] = fs_bytes
+
+        for pidx in range(n_pages):
+            lo = pidx * 0x1000
+            hi = min((pidx + 1) * 0x1000, real_sig_off)
+            cd[hash_off + 32 * pidx:hash_off + 32 * (pidx + 1)] = hashlib.sha256(bytes(data[lo:hi])).digest()
+        data[real_sig_off:real_sig_off + sb_len] = struct.pack(">5I", 0xFADE0CC0, sb_len, 1, 0, 20) + cd
+        return bytes(data)
+
+    def test_cli_post_riir_vs_legacy_v1_callgraph_multislack_and_runtime_tiers(self):
+        # Place __const at 0xFF0..0x1000 so segment-tail slack after __const is 0 bytes (find_pool == None!),
+        # while __text spans 0x400..0x480 (used up to 0x44c -> 16B guard -> 0x460..0x480 = 32 B section slack!).
+        bl_fn1 = 0x94000000 | ((0x424 - 0x404) >> 2)
+        bl_fn2 = 0x94000000 | ((0x434 - 0x408) >> 2)
+        bl_fn3 = 0x94000000 | ((0x444 - 0x438) >> 2)
+        words = [
+            0xD4001001,  # 0x400: svc #0x80 (monitor clear, NOT unpaired STXR)
+            bl_fn1,      # 0x404: bl fn1
+            bl_fn2,      # 0x408: bl fn2
+            SB,          # 0x40c: sb -> 12 B island in harvested __text slack
+            CNTVCTSS_X8, # 0x410: mrs x8, cntvctss_el0 -> 12 B island in harvested __text slack
+            SHA512H,     # 0x414: sha512h -> tier1_emulate_only
+            0x9AC01020,  # 0x418: irg x0, x1 -> architectural_unlowerable
+            FJCVTZS,     # 0x41c: fjcvtzs -> needs 140 B > remaining 8 B slack -> tier2_jit_eligible
+            0xD65F03C0,  # 0x420: ret
+            # fn1 (+0x424): dyld-style early-abort helper
+            0x885F7D2A,  # 0x424: ldxr w10, [x9]
+            0x3500004A,  # 0x428: cbnz w10, 0x430
+            0x881F7D20,  # 0x42c: stxr wzr, w0, [x9]
+            0xD65F03C0,  # 0x430: ret
+            # fn2 (+0x434): caller holding live reservation across bl fn3
+            0xC85F7C20,  # 0x434: ldxr x0, [x1]
+            bl_fn3,      # 0x438: bl fn3
+            0xC8027C20,  # 0x43c: stxr w2, x0, [x1]
+            0xD65F03C0,  # 0x440: ret
+            # fn3 (+0x444): callee under live exclusive
+            CTZ_X0_X1,   # 0x444: ctz x0, x1 -> blocked by reachable_under_live_exclusive -> exclusive_blocked
+            0xD65F03C0,  # 0x448: ret
+        ]
+        macho_bytes = self._build_multifunc_signed_macho(
+            words, [0x400, 0x424, 0x434, 0x444], text_size=0x80, const_offset=0xFF0, const_size=16
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            src = tdir / "in.macho"
+            src.write_bytes(macho_bytes)
+
+            # 1. Legacy v1 (--legacy-v1): no segment-tail pool AND whole-image escape -> 0 islands lowered
+            sosetta_cli.run(
+                "translate", "--target", TARGET, "--plain-pointer-abi", "--retained", "report", "--legacy-v1",
+                "--input", src, "--output", tdir / "leg.out", "--report", tdir / "leg.json",
+            )
+            leg_ver = json.loads(sosetta_cli.run(
+                "verify", "--target", TARGET, "--plain-pointer-abi", "--retained", "report", "--legacy-v1",
+                "--original", src, "--translated", tdir / "leg.out", "--report", tdir / "leg.json",
+            ))
+            self.assertTrue(leg_ver["verified"])
+            leg_rep = json.loads((tdir / "leg.json").read_text(encoding="utf-8"))["sosetta"]
+            self.assertIsNone(leg_rep["island_pool"])
+            self.assertEqual(leg_rep["lowered"]["islands"], [])
+            self.assertTrue(leg_rep["exclusive_state"]["unresolved_escape_blocks_islands"])
+
+            # 2. Default PostRiir: harvests 0x460..0xFF0 (or __text slack), isolates 0x430 as abandoned_early_exit_returns,
+            #    lowers sb + cntvctss while capping pool at text_size=0x80..const_offset=0x480 so fjcvtzs overflows!
+            #    Wait: let's set const_offset=0x480 and const_size=0xB78 (0x480..0xFF8, leaving 8 B < 16 B at segment tail)
+            #    so ONLY the 32 B of __text slack (0x460..0x480) is harvestable!
+            src_tight = tdir / "tight.macho"
+            src_tight.write_bytes(self._build_multifunc_signed_macho(
+                words, [0x400, 0x424, 0x434, 0x444], text_size=0x80, const_offset=0x480, const_size=0xB78
+            ))
+            sosetta_cli.run(
+                "translate", "--target", TARGET, "--plain-pointer-abi", "--retained", "report",
+                "--input", src_tight, "--output", tdir / "post.out", "--report", tdir / "post.json",
+            )
+            post_ver = json.loads(sosetta_cli.run(
+                "verify", "--target", TARGET, "--plain-pointer-abi", "--retained", "report",
+                "--original", src_tight, "--translated", tdir / "post.out", "--report", tdir / "post.json",
+            ))
+            self.assertTrue(post_ver["verified"])
+            post_rep = json.loads((tdir / "post.json").read_text(encoding="utf-8"))["sosetta"]
+            es = post_rep["exclusive_state"]
+            self.assertEqual(es["mode"], "callgraph-scc-v1")
+            self.assertFalse(es["whole_image_fallback"])
+            self.assertEqual(es["abandoned_early_exit_returns"], ["0x100000430"])
+            self.assertEqual(es["escapes"], [])
+            self.assertEqual(es["reachable_under_live_exclusive_functions"], ["0x100000444"])
+            self.assertEqual(post_rep["island_pool"]["bytes"], 32)
+            self.assertEqual(post_rep["island_pool"]["used_bytes"], 24)
+            self.assertEqual(post_rep["island_pool"]["spans"][0]["section"], "__text")
+            self.assertEqual(post_rep["lowered"]["by_rule"], {"cntvctss": 1, "sb": 1})
+            self.assertEqual(
+                post_rep["retained_runtime_tiers"],
+                {
+                    "tier2_jit_eligible": 1,
+                    "tier1_emulate_only": 1,
+                    "exclusive_blocked": 1,
+                    "architectural_unlowerable": 1,
+                },
+            )
+
+    def test_unpaired_live_return_unblocks_intra_image_siblings_but_blocks_cross_image_batch(self):
+        import route_a_batch as batch
+        bl_fn1 = 0x94000000 | ((0x40c - 0x400) >> 2)
+        # fn0 (+0x400): sb; ret (unrelated to fn1; fn1 is reachable via a conditional branch that never executes or separate root)
+        # Wait: LC_FUNCTION_STARTS is only a start hint unless proven reachable, OR unwind/pointer root!
+        # Let's make fn0 call fn1 AFTER sb (`sb; cbnz x0, +8; ret; bl fn1; ret`) so fn1 is CFG-proven reachable!
+        bl_to_fn1 = 0x94000000 | ((0x414 - 0x40c) >> 2)
+        img_a = self._build_multifunc_signed_macho(
+            [
+                SB,          # 0x400: sb (executes BEFORE bl fn1 -> NOT under live reservation -> lowers!)
+                0xB5000040,  # 0x404: cbnz x0, 0x40c
+                0xD65F03C0,  # 0x408: ret
+                bl_to_fn1,   # 0x40c: bl 0x414
+                0xD65F03C0,  # 0x410: ret (receives live reservation from fn1 -> recorded in escapes!)
+                0xC85F7C20,  # 0x414 (fn1): genuinely unpaired ldxr x0, [x1]
+                0xD65F03C0,  # 0x418: ret (recorded in escapes!)
+            ],
+            [0x400, 0x414],
+        )
+        img_b = self._build_multifunc_signed_macho([CNTVCTSS_X8, 0xD65F03C0], [0x400])
+        _, rep_a = sosetta_cli.translate(img_a, target=TARGET, retained="report")
+        _, rep_b = sosetta_cli.translate(img_b, target=TARGET, retained="report")
+        rep_a["owner_trust_entry_ready"] = False
+        rep_b["owner_trust_entry_ready"] = False
+        self.assertEqual(rep_a["sosetta"]["lowered"]["by_rule"], {"sb": 1})
+        self.assertGreaterEqual(len(rep_a["sosetta"]["exclusive_state"]["escapes"]), 1)
+        domain = batch.sosetta_domain_admission([
+            batch.result_summary("img_a", rep_a),
+            batch.result_summary("img_b", rep_b),
+        ])
+        self.assertFalse(domain["admitted"])
+        self.assertEqual(domain["live_state_escapes"][0]["owner"], "img_a")
+
+    def test_post_riir_evidence_and_source_manifest_guardrails(self):
+        raw_text = (ROOT / "docs/evidence/sosetta-post-riir-20261202.json").read_text(encoding="utf-8")
+        self.assertNotIn("/work/", raw_text)
+        ev = json.loads(raw_text)
+        self.assertEqual(ev["schema"], "sosetta-post-riir-upgrade-v1")
+        self.assertFalse(ev["os_boot_verified"])
+        self.assertFalse(ev["apple_userspace_verified"])
+        self.assertFalse(ev["xnu_kernel_boot_verified"])
+        self.assertFalse(ev["physical_tb371fc_verified"])
+
+        dyld = ev["standalone_real_inputs"]["ipados_27_0_1_dyld"]
+        self.assertEqual(dyld["post_riir_default"]["lowered"]["by_rule"], {"cntvctss": 2, "sb": 1})
+        self.assertEqual(dyld["post_riir_default"]["retained_sites_total"], 1343)
+        self.assertEqual(
+            dyld["post_riir_default"]["retained_runtime_tiers"],
+            {
+                "architectural_unlowerable": 1196,
+                "exclusive_blocked": 0,
+                "tier1_emulate_only": 147,
+                "tier2_jit_eligible": 0,
+            },
+        )
+        self.assertTrue(dyld["post_riir_default"]["verify"]["verified"])
+        self.assertEqual(dyld["legacy_v1_mode"]["retained_sites_total"], 1346)
+        self.assertTrue(dyld["legacy_v1_mode"]["verify"]["verified"])
+
+        mt = ev["xnu_12377_machine_thread_layout"]["configurations"]
+        for cfg_name, expected_sz in (
+            ("route_a_ordinary_arm64_release", 256),
+            ("route_a_ordinary_arm64_xnupost", 280),
+            ("route_a_ordinary_arm64_sched_hygiene_xnupost", 320),
+        ):
+            self.assertEqual(mt[cfg_name]["mt_sizeof_before"], expected_sz)
+            self.assertEqual(mt[cfg_name]["mt_sizeof_after"], expected_sz)
+            self.assertEqual(mt[cfg_name]["mt_alignof"], 8)
+            self.assertEqual(mt[cfg_name]["mt_off_sosetta_virt_pstate"], expected_sz - 4)
+
+        self.assertTrue(ev["macho_rt_archive"]["zero_fp_verified"])
+        self.assertEqual(ev["macho_rt_archive"]["total_fp_simd_instruction_count"], 0)
+        for run in ev["el1_roundtrip_probe"]["runs"]:
+            self.assertEqual((run["checks_passed"], run["checks_failed"]), (15, 0))
+
+        manifest = json.loads((ROOT / "upstream/source-manifest.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(manifest["files"]), 671)
+        by_path = {entry["path"]: entry for entry in manifest["files"]}
+        self.assertIn("sosetta/crates/sosetta-core/src/runtime_tier.rs", by_path)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,7 @@ use sosetta_core::{cache_audit, dyld_cache};
 use sosetta_core::macho;
 use sosetta_core::sha256::sha256_hex;
 use sosetta_core::json::Json;
-use sosetta_core::stage2::{self, RetainedPolicy};
+use sosetta_core::stage2::{self, PlanMode, RetainedPolicy};
 use std::collections::BTreeMap;
 use std::env;
 use std::fmt::Write as _;
@@ -35,7 +35,9 @@ fn usage() -> ! {
                              [--platform-identifier N] [--hardened-runtime|--no-hardened-runtime]\n\
            sosetta verify --target sm8250-kryo585 --plain-pointer-abi --original <path> --translated <path>\n\
                           --report <json> [--retained report|reject] [--universal-slice]\n\
-                          [--strip-cms-to-adhoc] [--share-helpers]\n\
+                          [--strip-cms-to-adhoc] [--share-helpers] [--legacy-v1]\n\
+           sosetta cache-audit --target sm8250-kryo585 --cache <main-cache>\n\
+                               [--image <install-name>]... [--share-helpers] [--legacy-v1] [--report <json>]\n\
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
@@ -78,6 +80,7 @@ struct Options {
     pacga_kernel: Option<String>,
     platform_identifier: Option<u8>,
     hardened_runtime: Option<bool>,
+    legacy_v1: bool,
 }
 
 fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
@@ -97,6 +100,7 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             "--universal-slice" if command != "audit" => options.universal_slice = true,
             "--strip-cms-to-adhoc" if command != "audit" => options.strip_cms_to_adhoc = true,
             "--share-helpers" => options.share_helpers = true,
+            "--legacy-v1" => options.legacy_v1 = true,
             "--pacga-policy" => {
                 options.pacga_policy = Some(sosetta_core::pacga::Policy::parse(&next_arg(args, &mut i, "--pacga-policy"))?);
             }
@@ -185,7 +189,8 @@ fn cmd_audit(args: &[String]) -> Result<i32, String> {
     let input = options.input.ok_or("audit requires --input")?;
     let (data, fat) = thin(&read(&input)?)?;
     let policy = options.pacga_policy.unwrap_or(sosetta_core::pacga::Policy::Reject);
-    let mut report = stage2::audit(&data, options.share_helpers, policy).map_err(|error| error.to_string())?;
+    let mode = if options.legacy_v1 { PlanMode::ReferenceV1 } else { PlanMode::PostRiir };
+    let mut report = stage2::audit_with_mode(&data, options.share_helpers, policy, mode).map_err(|error| error.to_string())?;
     report.set("input_name", file_name(&input));
     report.set("universal_slice", fat);
     let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
@@ -209,8 +214,9 @@ fn translated(options: &Options, input: &str) -> Result<(Vec<u8>, Json, Json), S
         platform_identifier: options.platform_identifier,
         hardened_runtime: options.hardened_runtime,
     };
-    let (output, report) = stage2::translate(&data, options.retained.unwrap_or(RetainedPolicy::Report),
-                                             options.share_helpers, options.strip_cms_to_adhoc, &stage1)
+    let mode = if options.legacy_v1 { PlanMode::ReferenceV1 } else { PlanMode::PostRiir };
+    let (output, report) = stage2::translate_with_mode(&data, options.retained.unwrap_or(RetainedPolicy::Report),
+                                                       options.share_helpers, options.strip_cms_to_adhoc, &stage1, mode)
         .map_err(|error| error.to_string())?;
     Ok((output, report, fat))
 }
@@ -368,6 +374,7 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
     let (mut target, mut cache_path, mut report): (Option<String>, Option<String>, Option<String>) = (None, None, None);
     let mut images: Option<Vec<String>> = None;
     let mut share_helpers = true;
+    let mut legacy_v1 = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -376,6 +383,7 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
             "--image" => images.get_or_insert_with(Vec::new).push(next_arg(args, &mut i, "--image")),
             "--share-helpers" => share_helpers = true,
             "--no-share-helpers" => share_helpers = false,
+            "--legacy-v1" => legacy_v1 = true,
             "--report" => report = Some(next_arg(args, &mut i, "--report")),
             "--jobs" => {
                 let value = next_arg(args, &mut i, "--jobs");
@@ -398,7 +406,8 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
     }
     let cache_path = cache_path.ok_or("cache-audit requires --cache")?;
     let cache = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
-    let audit = cache_audit::audit_cache(&cache, images.as_deref(), share_helpers).map_err(|error| error.to_string())?;
+    let mode = if legacy_v1 { PlanMode::ReferenceV1 } else { PlanMode::PostRiir };
+    let audit = cache_audit::audit_cache_with_mode(&cache, images.as_deref(), share_helpers, mode).map_err(|error| error.to_string())?;
     match &report {
         Some(path) => {
             write_new(path, (audit.pretty() + "\n").as_bytes())?;
@@ -479,12 +488,13 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"os_boot_verified\": {},", r.os_boot_verified);
     let _ = writeln!(out, "  \"by_rule\": {},", json::fmt_u64_map(&by_rule));
     let _ = writeln!(out, "  \"retained_by_feature\": {},", json::fmt_u64_map(&retained_by_feature));
+    let _ = writeln!(out, "  \"retained_runtime_tiers\": {},", json::fmt_u64_map(&r.retained_runtime_tiers));
     let _ = writeln!(out, "  \"images\": [");
     for (idx, img) in r.image_summaries.iter().enumerate() {
         let comma = if idx + 1 < r.image_summaries.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"by_rule\": {}, \"retained_by_feature\": {}}}{}",
+            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"by_rule\": {}, \"retained_by_feature\": {}, \"retained_runtime_tiers\": {}}}{}",
             json::escape(&img.path),
             img.subcache_index,
             img.proven_instructions,
@@ -494,6 +504,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             img.fips_hmac_resealed,
             json::fmt_u64_map(&img.by_rule),
             json::fmt_u64_map(&img.retained_by_feature),
+            json::fmt_u64_map(&img.retained_runtime_tiers),
             comma
         );
     }
@@ -503,11 +514,12 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         let comma = if idx + 1 < r.modified_subcaches.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
+            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
             sc.index,
             json::escape(&sc.filename),
             sc.pool_bytes,
             sc.pool_used_bytes,
+            sc.pool_span_count,
             sc.pauth_edits,
             sc.sosetta_inline,
             sc.sosetta_islands,
