@@ -63,6 +63,18 @@ def specs():
     yield "cms_refused_without_staging", cms, {}
     yield "cms_staged", cms, dict(strip_cms_to_adhoc=True)
     yield "universal_cms_staged", universal(cms), dict(strip_cms_to_adhoc=True, universal_slice=True)
+    # The exclusive-reservation CFG shapes of the retired ExclusiveAnalysisTests, as images.
+    yield "exclusive_from_callee_escapes_to_caller", signed_fixture((0x94000004, FJCVTZS, STXR, RET, LDXR, RET)), {}
+    for name, word in (("blr", 0xD63F0060), ("br", 0xD61F0060), ("blraaz", 0xD63F087F), ("braaz", 0xD61F087F)):
+        yield f"exclusive_unknown_{name}", signed_fixture((FJCVTZS, LDXR, word, STXR, RET)), {}
+    yield "exclusive_load_falls_out_of_code", signed_fixture((FJCVTZS, LDXR)), {}
+    yield "exclusive_conditional_keeps_both_paths", signed_fixture(
+        (LDXR, 0xB4000063, FJCVTZS, STXR, FJCVTZS, CLREX, FJCVTZS, RET)), {}
+    yield "exclusive_nested_recursive_calls", signed_fixture(
+        (LDXR, 0x94000003, STXR, RET, FJCVTZS, 0x94000003, CLREX, RET, FJCVTZS, 0x97FFFFFB, CLREX, RET)), {}
+    yield "exclusive_reset_by_clrex", signed_fixture((LDXR, CLREX, 0xD63F0060, FJCVTZS, RET)), {}
+    yield "exclusive_reset_by_store", signed_fixture((LDXR, STXR, 0xD63F0060, FJCVTZS, RET)), {}
+    yield "exclusive_no_local_load", signed_fixture((0xD63F0060, FJCVTZS, RET)), {}
     yield "pacga_admitted", signed_fixture((PACGA, 0xD65F0FFF)), pacga
     yield "pacga_in_reservation", signed_fixture((LDXR, PACGA, STXR, 0xD65F0FFF)), pacga
     yield "pacga_call_escape", signed_fixture((LDXR, 0xD63F0060, STXR, PACGA, 0xD65F0FFF)), pacga
@@ -100,6 +112,8 @@ def freeze(kernel_path: Path) -> dict:
             case.update(result="translated", output_hex=output.hex(), output_sha256=hashlib.sha256(output).hexdigest(),
                         report=report)
         cases.append(case)
+    if len(decoders) != 1:
+        raise ValueError("the Python reference used more than one decoder")
     if len(decoders) != 1:
         raise ValueError("the Python reference used more than one decoder")
     head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
