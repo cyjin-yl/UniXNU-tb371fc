@@ -268,20 +268,40 @@ def emit(path, name, diagram, root, header):
     return nodes, root
 
 
+def scan_inputs(scanner, target_mattr, workers):
+    """Everything a scan's outputs depend on; reused outputs must have been made from exactly this."""
+    return dict(scanner_sha256=hashlib.sha256(scanner.read_bytes()).hexdigest(),
+                scanner_source_sha256=hashlib.sha256((ROOT / "scripts/sosetta_tables/scan.c").read_bytes()).hexdigest(),
+                decoders=decoder_identity(scanner), target_features=target_mattr, walk_features=WALK_FEATURES,
+                wide_features=WIDE_FEATURES, workers=workers, chunk_bits=CHUNK_BITS)
+
+
 def run_scans(scanner, work, target_mattr, workers):
-    """Run the three scan modes, `workers` processes each, unless their outputs already exist."""
+    """Run the three scan modes, `workers` processes each.
+
+    Outputs already in `work` are reused only when `<mode>.inputs.json` beside
+    them records exactly the current scan inputs; anything else is refused, so
+    a table never carries the provenance of inputs that did not produce it.
+    `scan.c` must be the source the scanner binary was built from."""
     work.mkdir(parents=True, exist_ok=True)
-    environment = dict(os.environ)
+    inputs = scan_inputs(scanner, target_mattr, workers)
     jobs = []
     for mode in ("walk", "target", "writes"):
-        if all((work / f"{mode}-{worker}.{kind}").exists() for worker in range(workers) for kind in ("chunks", "names")):
+        record = work / f"{mode}.inputs.json"
+        outputs = [work / f"{mode}-{worker}.{kind}" for worker in range(workers) for kind in ("chunks", "names")]
+        if record.exists() or any(path.exists() for path in outputs):
+            require(record.exists() and json.loads(record.read_text()) == inputs and all(map(Path.exists, outputs)),
+                    f"{work} holds {mode} scan outputs made from other inputs or left incomplete; use a new --work")
             continue
         for worker in range(workers):
             jobs.append((mode, subprocess.Popen(
                 [str(scanner), mode, target_mattr, WALK_FEATURES, WIDE_FEATURES, str(worker), str(workers),
-                 str(1 << (32 - CHUNK_BITS)), str(work / f"{mode}-{worker}")], env=environment)))
+                 str(1 << (32 - CHUNK_BITS)), str(work / f"{mode}-{worker}")])))
     for mode, job in jobs:
         require(job.wait() == 0, f"the {mode} scan failed")
+    for mode in {mode for mode, _ in jobs}:
+        (work / f"{mode}.inputs.json").write_text(json.dumps(inputs, indent=2, sort_keys=True) + "\n")
+    return inputs
 
 
 def decoder_identity(scanner):
@@ -301,11 +321,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     record = json.loads(args.targets.read_text())["targets"][args.target]
     record_sha256 = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    run_scans(args.scanner, args.work, record["llvm_mattr"], args.workers)
+    scanner = args.scanner.resolve()       # a bare "./scan" must not be looked up on PATH
+    inputs = run_scans(scanner, args.work, record["llvm_mattr"], args.workers)
     walk, target, writes = (Scan(args.work / mode, args.workers) for mode in ("walk", "target", "writes"))
-    source = [f"decoder {line}" for line in decoder_identity(args.scanner)]
+    source = [f"decoder {line}" for line in inputs["decoders"]]
     source += [f"walk-features {WALK_FEATURES}", f"wide-features {WIDE_FEATURES}",
-               f"scanner-sha256 {hashlib.sha256((ROOT / 'scripts/sosetta_tables/scan.c').read_bytes()).hexdigest()}",
+               f"scanner-sha256 {inputs['scanner_source_sha256']}",
+               f"scanner-binary-sha256 {inputs['scanner_sha256']}",
                f"words {1 << 32}", "check target-mismatches 0", "check form-mismatches 0"]
     args.output.mkdir(parents=True, exist_ok=True)
     diagram = Diagram()

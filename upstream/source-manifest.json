@@ -4016,8 +4016,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/examples/prove.rs",
-      "bytes": 2103,
-      "sha256": "540d009fdf2c95e58bf0f06be82381e71ed1841562dcc5b2d6d683dd9cd4e61a"
+      "bytes": 2158,
+      "sha256": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/a64.rs",
