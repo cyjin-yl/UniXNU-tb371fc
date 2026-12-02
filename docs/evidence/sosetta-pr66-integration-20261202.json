@@ -1,0 +1,486 @@
+{
+  "base_main_commit": "b6c39fa4ea88124a2573a743f982a56046ba0756",
+  "date_utc": "2026-12-02",
+  "final_source_test_coverage": {
+    "cli_methods_passed_from_validation05": 17,
+    "core_methods_passed_from_validation04": 28,
+    "non_cli_compilation_sources_unchanged_since_validation04": true,
+    "pipeline_cases_in_that_one_method": 6,
+    "pipeline_parity_methods_passed_from_validation04": 1,
+    "runtime_methods_passed_from_validation04": 6,
+    "scope": "Combination of unchanged validation04 core/runtime/parity source and separately revalidated final CLI source; not a second whole-workspace run.",
+    "separate_full_pauth_methods_passed_from_validation04": 1,
+    "softfloat_and_macho_results_remain_bound_to_unchanged_core_runtime_sources": true,
+    "total_default_test_methods_passed": 52
+  },
+  "final_sources_rehashed_and_equal_to_validation05": true,
+  "historical_table_scan_scope": {
+    "full_2_to_32_scan_rerun_in_this_integration": false,
+    "generator_build_and_execution_fully_reproduced_in_this_integration": false,
+    "original_pr_table_headers_and_inputs_preserved": true,
+    "tables_regenerated_in_this_integration": false
+  },
+  "integrated_pr_66_head": "67a2e40f68acc536b50b474cd296463e9fc59454",
+  "later_main_integration": {
+    "all_47_recorded_rust_inputs_unchanged_from_validation05": true,
+    "commit": "49a564facd4ed5abdd25d62a0408c0425d009442",
+    "new_full_xnu_build_or_layout_qualification_in_this_integration": false,
+    "required_followup": [
+      "target machine_thread/thread size, alignment and existing offsets",
+      "refresh exported headers and regenerate genassym/assym.s",
+      "rebuild affected C and assembly objects and full kernel link",
+      "separate actual XNU exception path and boot verification"
+    ],
+    "source_commit_for_the_thread_fix": "e33c84e58e05ebb2cb039ebda85aa696404d7e9c",
+    "thread_sources_preserved_byte_for_byte": {
+      "patches/route-a-sosetta-rust-ffi-12377.patch": {
+        "bytes": 16598,
+        "git_blob": "b3eb6abde832ddafe81e29aebf4487aafbe105b4",
+        "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e"
+      },
+      "tests/test_route_a_sosetta_thread_state.py": {
+        "bytes": 24757,
+        "git_blob": "7eb5becfe3b2cb1519e3b1b08b04fc06d9bf72cc",
+        "sha256": "2afef9061bbe260a5de337e58eff7df31c26677ec0a7ecfc4c06044d3c31308e"
+      }
+    },
+    "tree": "76a06a6c5d6d85b62f2097471c8291851b1531da",
+    "workflow_retains_full_pauth_gate_and_thread_lifecycle_gate": true
+  },
+  "legacy_source_manifest_rows_preserved_except_explicit_integration_source_changes": true,
+  "limits": {
+    "cache_python_parity_complete": false,
+    "darwin_userspace_boot_verified": false,
+    "empty_original_0700_stage_directories_are_retained": true,
+    "guest_run_in_this_validation": false,
+    "os_boot_verified": false,
+    "other_cli_commands_and_rust_libraries_are_not_made_linux_only": true,
+    "paired_translation_publication_requires_linux_procfs": true,
+    "physical_device_tested_in_this_validation": false,
+    "publication_is_crash_atomic_across_two_paths": false,
+    "python_callers_fully_migrated": false,
+    "python_sosetta_retired": false,
+    "same_uid_hostile_changes_inside_private_stages_are_covered": false,
+    "xnu_kernel_boot_verified": false
+  },
+  "original_pr_evidence_files_rewritten": false,
+  "pipeline_fixture": {
+    "algorithm_fields_or_digests_ignored": false,
+    "case_names": [
+      "mixed_inline_islands_shared_helpers",
+      "exclusive_direct_callee",
+      "exclusive_unresolved_return",
+      "branch_skips_non_code_word",
+      "reachable_unknown_word_rejected",
+      "branch_outside_code_rejected"
+    ],
+    "entire_output_bytes_compared": true,
+    "fixture": {
+      "bytes": 146862,
+      "path": "tests/fixtures/sosetta_riir_stage2_parity.json",
+      "sha256": "1f489e2e22b5cb7e4da3477a2f87418e21c081d41d596903f0e6b6a732c16e11"
+    },
+    "generator": {
+      "bytes": 5984,
+      "path": "scripts/sosetta_checks/freeze_stage2_parity.py",
+      "sha256": "36fb74fe80add4f74e21a0d274f1586684cc59eea3f236733c04ffa1d3c52df8"
+    },
+    "python_capstone_version": "5.0.6",
+    "python_llvm_mc_version": "Debian LLVM version 19.1.7",
+    "python_reference_commit": "b6c39fa4ea88124a2573a743f982a56046ba0756",
+    "reference_source_sha256": {
+      "configs/sosetta-targets.json": "1a24d0302d9dbada7e8e097f1ac34c84907901eb762ebf519d9b40b78556631b",
+      "scripts/arm64_lowering/__init__.py": "a036da27b4860b73c7ae4ef8d2d775a1748beb817cc58729a1fb87d8b1eab07f",
+      "scripts/arm64_lowering/closure_receipts.py": "fc579a2a5fa5d656eb826148a6c59e9594511df9c8658d7aadbdd6ddd44125c8",
+      "scripts/arm64_lowering/dependency_identity.py": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
+      "scripts/arm64_lowering/instructions.py": "b98d406e748508a4db558e40c9d14c73d4134e9a3434cee0e5fca11e7871deeb",
+      "scripts/arm64_lowering/macho.py": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+      "scripts/arm64_lowering/monitor_consumers.py": "ae8c0c0e20e911617b23cac1bff482abbc66e6555f8b2d7bcda3ce6603be8648",
+      "scripts/arm64_lowering/pacga.py": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
+      "scripts/arm64_lowering/pipeline.py": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22",
+      "scripts/arm64_lowering/proof.py": "4c1e9a4ac96b846521f734827a02a201ff4e1d1f1fb1c7191b377a62bb462e6c",
+      "scripts/arm64_lowering/slide_v5.py": "3ee325e250eeb6b02717eb2a467c73a47ae2d16e70a247f700f2292a5c31f6f4",
+      "scripts/arm64_lowering/tree_checkpoint.py": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45",
+      "scripts/route_a_zeta/__init__.py": "4bdfddf6e565709def04a1a6b9faf655e8ed789d2167c0e9c484cb95891e428c",
+      "scripts/route_a_zeta/prove-zeta-dyld-cache.py": "a1e02b8a9d58e468a688ae090579a4860ab8f776a423190ea29e64ef11aef699",
+      "scripts/route_a_zeta/rewrite-zeta-dyld-cache.py": "69220eb7af75e56412525ebb5507af7a9e536edd159b4663d595f3d16b1a5970",
+      "scripts/route_a_zeta/rewrite-zeta-userland-tree.py": "23be30b3c28957eab443db679464554e9bf3f2c4fd4827a5b303bb38435fbb8f",
+      "scripts/route_a_zeta/rewrite-zeta-userland.py": "8d560dab33ce750cf0d5a39e48302663a92ecfa0f99a2a89f37c5f538a79aabc",
+      "scripts/route_a_zeta/zeta_closure.py": "d43e2a090a28b9e3f37251f884f8429f8801fece790f521ea630d3d5e8f6dbef",
+      "scripts/route_a_zeta/zeta_dyld_cache.py": "31012e7e062f324bc16fb4671d8396a7392c92c573498c1d145ac531705c938e",
+      "scripts/route_a_zeta/zeta_elf_tools.py": "1fb417cc425518c3b099104e8a43a3050ffae1f9245d56b887038b2d960abdd8",
+      "scripts/route_a_zeta/zeta_literal_pool.py": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc",
+      "scripts/route_a_zeta/zeta_llvm_oracle.py": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
+      "scripts/route_a_zeta/zeta_macho_entries.py": "4d5c7b79e8376658e49d1e75b5db59ca94f309b73dff2ce9beeef026d7483fcd",
+      "scripts/route_a_zeta/zeta_userland_code.py": "56833ff9b648499bfb98dabeb6ca81325f20a93f28ddb9b7cfc082ae0eea4556",
+      "scripts/route_a_zeta/zeta_userland_pauth.py": "0e1661d3c03e726dcd9e94d4fafb1d37d95be54442b8b90632521ba1605505ed",
+      "scripts/sosetta/__init__.py": "c04853cbc76ca1a8edd04ba038fdedf2667cdfd89a1e12bbbc239fdc7624f233",
+      "scripts/sosetta/cache.py": "00ec082b1d62af836c0365d8bcbf2648032a7f51df45715c8d5134a1024693b2",
+      "scripts/sosetta/classify.py": "dbe6145d844015ee5bea1599c5ee7300e4de7878a64a34985d0e54e29229aed3",
+      "scripts/sosetta/cli.py": "c08ed5ae33378115927739fb4ca0a85b71e625889bfbd40f0d4acda72d6829a4",
+      "scripts/sosetta/commpage.py": "f6a9a41de3eaf24c740e14e55b6400682750320e156b12b4e1c6bb925cb2ed96",
+      "scripts/sosetta/encode.py": "bbb0c39010ccc0e555745370dd5ef6225b8f19f0dd9ba47579ed6dbb4f05f661",
+      "scripts/sosetta/islands.py": "d386e632cf4e7d2b1a0af334c34fc1375ec5ca4cd7a1a8c118d9c705324a3985",
+      "scripts/sosetta/rules.py": "60add9775dc7274e435b436baf7f44424f2dba2ae7389bba9313ad7aac10335b",
+      "scripts/sosetta/system.py": "985792a00da1719688b04694218ecdfc90cc2afa01b12a6165b9416426e7b023",
+      "scripts/sosetta/target.py": "5e3ea7ece889050cff0764b047137ea3525b4c70d287c128ae198501d1318747",
+      "scripts/sosetta/translate.py": "37e8e03b7f94acb1d76add49a1e63d2f9969636ec2bced3a1dd75f808bd7b9db",
+      "tests/test_route_a_pipeline.py": "8de954d5a1a1d9380e23348bb9fb3cabac10a9557534a47233ee33990d9aed1f"
+    },
+    "report_provenance_exception": "Pin both complete decoder identity objects, then replace only /sosetta/decoder in the expected report before full comparison.",
+    "rust_table_decoder_versions": [
+      "capstone 5.0.6",
+      "LLVM 18.1.3"
+    ],
+    "test": {
+      "bytes": 6106,
+      "path": "sosetta/crates/sosetta-core/tests/pipeline_parity.rs",
+      "sha256": "020dae55cd04cfce5618de94c8424938343f991fd47ddec9b3689e7ba8f6f7fb"
+    }
+  },
+  "post_validation04_review_finding": {
+    "finding": "Path-based stage cleanup could unlink foreign content if the external stage directory entry changed between content metadata and unlink.",
+    "previous_cli_tests_did_not_cover_this_race": true,
+    "qualified_by": "validation05_cli_revalidation",
+    "resolution": "Hold parent and stage directory descriptors; resolve content, link source, destination, rollback and cleanup through verified /proc/self/fd anchors. Do not rmdir replaceable external stage names."
+  },
+  "pr_66_branch_point": "178e5c5f6f5ebaeeaf1c48b927d055a75737e7cf",
+  "preserved_failed_runs": [
+    {
+      "complete": false,
+      "exit_code": 101,
+      "finding": "PAuth candidate and system-word digests failed with the pre-fix incremental SHA-256 implementation; expected digests were not changed.",
+      "raw_log": {
+        "bytes": 5080,
+        "path": "/work/pr66-validation-02/workspace-tests.log",
+        "sha256": "178ba4bca8618d5248fa6971bd92e43ec0d6e351448482ad54d0ef59709bd47c"
+      },
+      "record": {
+        "bytes": 5884,
+        "path": "/work/pr66-validation-02/result.json",
+        "sha256": "92268b7914b3ec7c107edc7b857c3c6916f2e23b9a6aa2adabaef5c318fb9992"
+      }
+    },
+    {
+      "complete": false,
+      "exit_code": 101,
+      "finding": "The first emitted output was byte-identical, but report comparison had not yet accounted for the deliberately different decoder provenance; the frozen oracle was retained unchanged.",
+      "raw_log": {
+        "bytes": 45147,
+        "path": "/work/combined-validation-03/stage2-parity.log",
+        "sha256": "10a429fb8b84c9b7f9b8346b16402bb3a830812a23d5e6dabde561e3a7d8b790"
+      },
+      "record": {
+        "bytes": 279,
+        "path": "/work/combined-validation-03/result.json",
+        "sha256": "e256e50508641825dcbf7c92b4203e4fca7eb861c260f348be64d69fdfda8769"
+      }
+    }
+  ],
+  "schema": "sosetta-pr66-integration-validation-v2",
+  "scope": "public-source host tests and compile-only runtime audits; no guest or proprietary payload execution",
+  "sha256_incremental_fix": {
+    "independent_oracle": {
+      "bytes": 1796,
+      "path": "/work/pr66-integration-evidence01/sha256-incremental01/hashlib-oracle.json",
+      "sha256": "db4d3920d58978986bc0ce88315554808eb4ebd379c87be583c0becc87824964"
+    },
+    "oracle_input_recipe": "bytes((i * 37 + 11) & 255 for i in range(n))",
+    "oracle_lengths": [
+      0,
+      1,
+      55,
+      56,
+      63,
+      64,
+      65,
+      127,
+      128,
+      129,
+      257,
+      1025
+    ],
+    "production_change": "Preserve the buffered prefix and return when an update does not fill a 64-byte compression block.",
+    "reference_digest_values_changed": false,
+    "regressions": [
+      "all two-part split points",
+      "fixed short chunks with and without empty updates",
+      "mixed chunks crossing block boundaries"
+    ]
+  },
+  "source_sha256": {
+    "sosetta/.cargo/config.toml": "9b3829336759834fe61425a8cb52c708f7fd078ee6c3c91d224621464ff56ec5",
+    "sosetta/Cargo.toml": "30e42e3be0cd7a67f4d4985e889f1695536de99ef2eb842001fa7e6722bcfa76",
+    "sosetta/crates/sosetta-cli/Cargo.toml": "7cf5e252c135887a0fbc32c27c36ddaaa02cd798299f108c1f5d3b00df5140e2",
+    "sosetta/crates/sosetta-cli/src/json.rs": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243",
+    "sosetta/crates/sosetta-cli/src/main.rs": "fc13d71823c616cf788dc4f118fe90536f7326872710e4e44307539e45a8fa75",
+    "sosetta/crates/sosetta-cli/src/publication.rs": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
+    "sosetta/crates/sosetta-cli/src/rt_bench.rs": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492",
+    "sosetta/crates/sosetta-core/Cargo.toml": "9b8831fae0eb1b7a6d478b8b6a17c95964d4cd82a1b38d68a39ad7e37a73fe82",
+    "sosetta/crates/sosetta-core/examples/prove.rs": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298",
+    "sosetta/crates/sosetta-core/examples/translate.rs": "532b2a961ae9f94512dea1a5d0029929a8bb919a61da68716782d27a7da686c0",
+    "sosetta/crates/sosetta-core/src/a64.rs": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2",
+    "sosetta/crates/sosetta-core/src/cache.rs": "9836830a72e85011bde5e9c3d8fd203e0ef123ada543d77cb0b5191bf642a60c",
+    "sosetta/crates/sosetta-core/src/commpage.rs": "9061f7097db629e4ce9596ad2cd57181d50e95f75227c7ee5ec819fbc3be4049",
+    "sosetta/crates/sosetta-core/src/decode.rs": "457d903d6683a76c75989df2ea52ff6719100d3248ac185154b41eb80c780a5e",
+    "sosetta/crates/sosetta-core/src/encode.rs": "0a0e5cf2cbf671c808de94ea05e5bdedee37721b841cbe4f4b6837502bceae2f",
+    "sosetta/crates/sosetta-core/src/entries.rs": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1",
+    "sosetta/crates/sosetta-core/src/image.rs": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7",
+    "sosetta/crates/sosetta-core/src/islands.rs": "e689f1dd707d08058955d70abc66e70a3882d6f77d68c0497b4c855a4aa70a84",
+    "sosetta/crates/sosetta-core/src/json.rs": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e",
+    "sosetta/crates/sosetta-core/src/lib.rs": "7a45100ece0e36a3985e711e6f85a84af055eabb49bb9d520001400d67ba1195",
+    "sosetta/crates/sosetta-core/src/macho.rs": "cef6668e74322f3a63db66fd41803d1605810610b2bce1c8a07b7b1ea52371e7",
+    "sosetta/crates/sosetta-core/src/pauth.rs": "0fd6eed74f210a3e864b2ae94f2b7b208e9821e22e72d7857f798864c6d46c71",
+    "sosetta/crates/sosetta-core/src/proof.rs": "7943520ba083cc3313ce1f6199bb8df0b6ed229b8ff8bed26764f9a134756e20",
+    "sosetta/crates/sosetta-core/src/roots.rs": "4734049ccd0fc0d9a0363e2e238ff254acfc3433df8d6236a63c3abcc04ef307",
+    "sosetta/crates/sosetta-core/src/rules.rs": "04e5a4869865c4eb4e326476a4e447a382197f1c66656cf685799bf6f96b6683",
+    "sosetta/crates/sosetta-core/src/sha256.rs": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45",
+    "sosetta/crates/sosetta-core/src/stage1.rs": "b02b4fbed4929d03eb50df5815000416295a9db9e0a1b18061cc5c1fe0cdef0a",
+    "sosetta/crates/sosetta-core/src/stage2.rs": "d1ba4c1bebe01affa333baaaa12906fba4886aeed2892eaad86aa6f7b22ab70a",
+    "sosetta/crates/sosetta-core/src/system.rs": "156f2be0c2772d25afd25103aeb6e86115838f93f90448af5c2eb7f50b0935df",
+    "sosetta/crates/sosetta-core/src/tables.rs": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808",
+    "sosetta/crates/sosetta-core/src/target.rs": "844652304a2131b21c89d2934f66a02041a0836a85a4f9a3a5ecce441936545b",
+    "sosetta/crates/sosetta-core/src/trust.rs": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702",
+    "sosetta/crates/sosetta-core/src/verdict.rs": "5a7eb639458d9cf57d1a6227eabbd8b5f7f8ef91e9394f05ed7c7ee15bb96a24",
+    "sosetta/crates/sosetta-core/tables/sm8250-kryo585.names.table": "543a0b1885530157313d66318b61e48feacaea7e8b6e6583affa80342cc9556a",
+    "sosetta/crates/sosetta-core/tables/sm8250-kryo585.table": "4c0711fa4df58399d03c9fefdd50cea48e84b3599442dd528b21826315a1e62c",
+    "sosetta/crates/sosetta-core/tables/walk.table": "7cd09163ea9088ece388fd1bfbd7e5272aff0cde53e0056aa098b86c22039ade",
+    "sosetta/crates/sosetta-core/tables/writes.table": "a1e2b50108004e3bc683e5f44b51c9856cee3d4ce02388060070fbc732ac1fdf",
+    "sosetta/crates/sosetta-core/tests/pipeline_parity.rs": "020dae55cd04cfce5618de94c8424938343f991fd47ddec9b3689e7ba8f6f7fb",
+    "sosetta/crates/sosetta-el1-probe/.cargo/config.toml": "abd4a5e135cef5b0b5b07f24752c3aff71901a5919511125fea955b59070cfd3",
+    "sosetta/crates/sosetta-el1-probe/Cargo.toml": "261f1f6c6def71b636b4106e11affd126097293c1df4139047310bdf354643b7",
+    "sosetta/crates/sosetta-el1-probe/build.rs": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
+    "sosetta/crates/sosetta-el1-probe/src/main.rs": "c74eb6842d8099bab2d08b00a1be2795d62ac19cd558b2041072abe4159aa5f4",
+    "sosetta/crates/sosetta-rt/Cargo.toml": "0b0f258c6d69c56cf8ba107d94afbada6ca59e206ba47c492bcab105c5d3b44a",
+    "sosetta/crates/sosetta-rt/src/emulate.rs": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767",
+    "sosetta/crates/sosetta-rt/src/ffi.rs": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303",
+    "sosetta/crates/sosetta-rt/src/jit.rs": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc",
+    "sosetta/crates/sosetta-rt/src/lib.rs": "ca54d09caa638208b746fa94a0fbdd2af8caa716d27f178c554e27fa48261e2a"
+  },
+  "toolchain": {
+    "record": {
+      "bytes": 842,
+      "path": "/work/toolchain-setup/result.json",
+      "sha256": "0200f14501cd18dd4d250f093a58a86ec897c8c3e057e5607d3c6e2c632e7f9d"
+    },
+    "versions": {
+      "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+      "python": "Python 3.13.5",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)"
+    }
+  },
+  "validation": {
+    "cli_scope": "The 12 CLI tests apply to the pre-directory-anchor source; final CLI qualification is validation05 below.",
+    "complete": true,
+    "epoch": "validation04",
+    "finished_utc": "2026-12-02T09:51:59.784276+00:00",
+    "full_pauth_gate": {
+      "candidate_and_hint_words": 4249747,
+      "failed": 0,
+      "ignored": 0,
+      "passed": 1,
+      "run_separately_from_default_workspace_tests": true,
+      "test": "pauth::tests::pauth_lowering_matches_python_full"
+    },
+    "macho": {
+      "archive_bytes": 74304,
+      "archive_sha256": "9ab24e532e6f8407c277e2b999ffb113e2b40b5b6dd592ded4f11676aa0defcf",
+      "external_undefined_symbols": [
+        "_bzero",
+        "_memcpy"
+      ],
+      "total_fp_simd_instruction_count": 0,
+      "total_instruction_count": 8935
+    },
+    "original_record": {
+      "bytes": 6269,
+      "path": "/work/pr66-validation-04/result.json",
+      "sha256": "2fae62f702e0ad9cbf4d108308392cd8fadcda5899fb06f5938ae16efc49a3e3"
+    },
+    "raw_logs": [
+      {
+        "bytes": 5721,
+        "path": "/work/pr66-validation-04/workspace-tests.log",
+        "sha256": "839d772db8cca1ef5939091fa5708241c7966dd84db29e8bc86b828ccaadd582"
+      },
+      {
+        "bytes": 240,
+        "path": "/work/pr66-validation-04/softfloat-check.log",
+        "sha256": "93cec161ad58910edd197c7644189583466b6b9f5c21a4a33b08041396378357"
+      },
+      {
+        "bytes": 230,
+        "path": "/work/pr66-validation-04/softfloat-staticlib.log",
+        "sha256": "7e699c03813de0a43e28f339a8b8aa521c71f63c615794f22dffc7a8a140a100"
+      },
+      {
+        "bytes": 93,
+        "path": "/work/pr66-validation-04/softfloat-zero-fp.log",
+        "sha256": "872a332660a45031efe2bcf1d4bff5a7c4164f7e1092383643b3142ed96dc9da"
+      },
+      {
+        "bytes": 259,
+        "path": "/work/pr66-validation-04/macho-runtime-audit.log",
+        "sha256": "0eca8b7a6f4259fb3cb5f27150a23469005f7eefe88860f26ec5b240d9258db7"
+      },
+      {
+        "bytes": 463,
+        "path": "/work/pr66-validation-04/pauth-full-semantics.log",
+        "sha256": "9e2282bed22ef20a8e914a22cadbc393d98f61dc0f2d3b985c10310a6b8cc76b"
+      }
+    ],
+    "raw_logs_are_preserved_outside_the_public_repository": true,
+    "softfloat": {
+      "check_passed": true,
+      "fp_simd_instruction_count": 0,
+      "inspected_archive_member_families": [
+        "sosetta_rt",
+        "sosetta_core",
+        "core"
+      ],
+      "staticlib_build_passed": true,
+      "target": "aarch64-unknown-none-softfloat"
+    },
+    "source_sha256": {
+      "sosetta/.cargo/config.toml": "9b3829336759834fe61425a8cb52c708f7fd078ee6c3c91d224621464ff56ec5",
+      "sosetta/Cargo.toml": "30e42e3be0cd7a67f4d4985e889f1695536de99ef2eb842001fa7e6722bcfa76",
+      "sosetta/crates/sosetta-cli/Cargo.toml": "7cf5e252c135887a0fbc32c27c36ddaaa02cd798299f108c1f5d3b00df5140e2",
+      "sosetta/crates/sosetta-cli/src/json.rs": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243",
+      "sosetta/crates/sosetta-cli/src/main.rs": "523794e325ae528cd2129637bf2c7ddd7cc648f3bd926120e0306e6ce96a9475",
+      "sosetta/crates/sosetta-cli/src/publication.rs": "e23df3205e2fa8217e16fb610ff0d09e76744e96d3790958848e65f2f8dd18ac",
+      "sosetta/crates/sosetta-cli/src/rt_bench.rs": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492",
+      "sosetta/crates/sosetta-core/Cargo.toml": "9b8831fae0eb1b7a6d478b8b6a17c95964d4cd82a1b38d68a39ad7e37a73fe82",
+      "sosetta/crates/sosetta-core/examples/prove.rs": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298",
+      "sosetta/crates/sosetta-core/examples/translate.rs": "532b2a961ae9f94512dea1a5d0029929a8bb919a61da68716782d27a7da686c0",
+      "sosetta/crates/sosetta-core/src/a64.rs": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2",
+      "sosetta/crates/sosetta-core/src/cache.rs": "9836830a72e85011bde5e9c3d8fd203e0ef123ada543d77cb0b5191bf642a60c",
+      "sosetta/crates/sosetta-core/src/commpage.rs": "9061f7097db629e4ce9596ad2cd57181d50e95f75227c7ee5ec819fbc3be4049",
+      "sosetta/crates/sosetta-core/src/decode.rs": "457d903d6683a76c75989df2ea52ff6719100d3248ac185154b41eb80c780a5e",
+      "sosetta/crates/sosetta-core/src/encode.rs": "0a0e5cf2cbf671c808de94ea05e5bdedee37721b841cbe4f4b6837502bceae2f",
+      "sosetta/crates/sosetta-core/src/entries.rs": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1",
+      "sosetta/crates/sosetta-core/src/image.rs": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7",
+      "sosetta/crates/sosetta-core/src/islands.rs": "e689f1dd707d08058955d70abc66e70a3882d6f77d68c0497b4c855a4aa70a84",
+      "sosetta/crates/sosetta-core/src/json.rs": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e",
+      "sosetta/crates/sosetta-core/src/lib.rs": "7a45100ece0e36a3985e711e6f85a84af055eabb49bb9d520001400d67ba1195",
+      "sosetta/crates/sosetta-core/src/macho.rs": "cef6668e74322f3a63db66fd41803d1605810610b2bce1c8a07b7b1ea52371e7",
+      "sosetta/crates/sosetta-core/src/pauth.rs": "0fd6eed74f210a3e864b2ae94f2b7b208e9821e22e72d7857f798864c6d46c71",
+      "sosetta/crates/sosetta-core/src/proof.rs": "7943520ba083cc3313ce1f6199bb8df0b6ed229b8ff8bed26764f9a134756e20",
+      "sosetta/crates/sosetta-core/src/roots.rs": "4734049ccd0fc0d9a0363e2e238ff254acfc3433df8d6236a63c3abcc04ef307",
+      "sosetta/crates/sosetta-core/src/rules.rs": "04e5a4869865c4eb4e326476a4e447a382197f1c66656cf685799bf6f96b6683",
+      "sosetta/crates/sosetta-core/src/sha256.rs": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45",
+      "sosetta/crates/sosetta-core/src/stage1.rs": "b02b4fbed4929d03eb50df5815000416295a9db9e0a1b18061cc5c1fe0cdef0a",
+      "sosetta/crates/sosetta-core/src/stage2.rs": "d1ba4c1bebe01affa333baaaa12906fba4886aeed2892eaad86aa6f7b22ab70a",
+      "sosetta/crates/sosetta-core/src/system.rs": "156f2be0c2772d25afd25103aeb6e86115838f93f90448af5c2eb7f50b0935df",
+      "sosetta/crates/sosetta-core/src/tables.rs": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808",
+      "sosetta/crates/sosetta-core/src/target.rs": "844652304a2131b21c89d2934f66a02041a0836a85a4f9a3a5ecce441936545b",
+      "sosetta/crates/sosetta-core/src/trust.rs": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702",
+      "sosetta/crates/sosetta-core/src/verdict.rs": "5a7eb639458d9cf57d1a6227eabbd8b5f7f8ef91e9394f05ed7c7ee15bb96a24",
+      "sosetta/crates/sosetta-core/tables/sm8250-kryo585.names.table": "543a0b1885530157313d66318b61e48feacaea7e8b6e6583affa80342cc9556a",
+      "sosetta/crates/sosetta-core/tables/sm8250-kryo585.table": "4c0711fa4df58399d03c9fefdd50cea48e84b3599442dd528b21826315a1e62c",
+      "sosetta/crates/sosetta-core/tables/walk.table": "7cd09163ea9088ece388fd1bfbd7e5272aff0cde53e0056aa098b86c22039ade",
+      "sosetta/crates/sosetta-core/tables/writes.table": "a1e2b50108004e3bc683e5f44b51c9856cee3d4ce02388060070fbc732ac1fdf",
+      "sosetta/crates/sosetta-core/tests/pipeline_parity.rs": "020dae55cd04cfce5618de94c8424938343f991fd47ddec9b3689e7ba8f6f7fb",
+      "sosetta/crates/sosetta-el1-probe/.cargo/config.toml": "abd4a5e135cef5b0b5b07f24752c3aff71901a5919511125fea955b59070cfd3",
+      "sosetta/crates/sosetta-el1-probe/Cargo.toml": "261f1f6c6def71b636b4106e11affd126097293c1df4139047310bdf354643b7",
+      "sosetta/crates/sosetta-el1-probe/build.rs": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
+      "sosetta/crates/sosetta-el1-probe/src/main.rs": "c74eb6842d8099bab2d08b00a1be2795d62ac19cd558b2041072abe4159aa5f4",
+      "sosetta/crates/sosetta-rt/Cargo.toml": "0b0f258c6d69c56cf8ba107d94afbada6ca59e206ba47c492bcab105c5d3b44a",
+      "sosetta/crates/sosetta-rt/src/emulate.rs": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767",
+      "sosetta/crates/sosetta-rt/src/ffi.rs": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303",
+      "sosetta/crates/sosetta-rt/src/jit.rs": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc",
+      "sosetta/crates/sosetta-rt/src/lib.rs": "ca54d09caa638208b746fa94a0fbdd2af8caa716d27f178c554e27fa48261e2a"
+    },
+    "started_utc": "2026-12-02T09:50:52.533840+00:00",
+    "steps": [
+      {
+        "exit_code": 0,
+        "name": "workspace-tests"
+      },
+      {
+        "exit_code": 0,
+        "name": "softfloat-check"
+      },
+      {
+        "exit_code": 0,
+        "name": "softfloat-staticlib"
+      },
+      {
+        "exit_code": 0,
+        "name": "softfloat-zero-fp"
+      },
+      {
+        "exit_code": 0,
+        "name": "macho-runtime-audit"
+      },
+      {
+        "exit_code": 0,
+        "name": "pauth-full-semantics"
+      }
+    ],
+    "workspace": {
+      "cli": {
+        "failed": 0,
+        "passed": 12
+      },
+      "core": {
+        "failed": 0,
+        "ignored_full_pauth_gate": 1,
+        "passed": 28
+      },
+      "pipeline_parity_test": {
+        "cases": 6,
+        "failed": 0,
+        "passed": 1,
+        "rejected_cases": 2,
+        "translated_cases": 4
+      },
+      "runtime": {
+        "failed": 0,
+        "passed": 6
+      },
+      "total_test_methods_passed": 47
+    }
+  },
+  "validation05_cli_revalidation": {
+    "changed_since_validation04": [
+      "sosetta/crates/sosetta-cli/src/main.rs",
+      "sosetta/crates/sosetta-cli/src/publication.rs"
+    ],
+    "changed_source_sha256": {
+      "sosetta/crates/sosetta-cli/src/main.rs": "fc13d71823c616cf788dc4f118fe90536f7326872710e4e44307539e45a8fa75",
+      "sosetta/crates/sosetta-cli/src/publication.rs": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41"
+    },
+    "complete": true,
+    "epoch": "validation05",
+    "failed": 0,
+    "finished_utc": "2026-12-02T10:15:39.210151+00:00",
+    "ignored": 0,
+    "original_record": {
+      "bytes": 5983,
+      "path": "/work/pr66-validation-05/result.json",
+      "sha256": "47d113de8215a0c89566e94621b16774b11df9fa5bacaa8468b024f73019eaa7"
+    },
+    "passed": 17,
+    "raw_log": {
+      "bytes": 2749,
+      "path": "/work/pr66-validation-05/cli-publication-tests.log",
+      "sha256": "13d2efb3d2b3dfaa3776087d437748b625e25a73580f0b33519a2b552f6c14bd"
+    },
+    "regressions": [
+      "cleanup after content metadata and before unlink, with entire stage replaced",
+      "Drop after fill failure with entire stage replaced",
+      "publication link source after entire stage replacement",
+      "rollback claim with a replacement-stage sentinel",
+      "destination parent replacement with rollback through the held parent"
+    ],
+    "scope": "synthetic public-source CLI publication tests; no guest",
+    "source_unchanged_during_run": true,
+    "started_utc": "2026-12-02T10:15:34.269591+00:00",
+    "steps": [
+      {
+        "exit_code": 0,
+        "name": "cli-publication-tests"
+      }
+    ]
+  }
+}

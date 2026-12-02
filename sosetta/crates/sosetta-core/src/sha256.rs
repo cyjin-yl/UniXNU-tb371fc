@@ -52,6 +52,10 @@ impl Sha256 {
                 let block = self.buf;
                 self.compress(&block);
                 self.buf_len = 0;
+            } else {
+                // A short (including empty) update consumed all of data but
+                // leaves a buffered prefix. Do not reset its length below.
+                return;
             }
         }
         while let Some((chunk, rest)) = data.split_first_chunk::<64>() {
@@ -249,5 +253,135 @@ mod tests {
             core::str::from_utf8(&hex).unwrap(),
             "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
         );
+    }
+
+    // Independent Python 3.13 hashlib/OpenSSL 3.5 oracle, not this SHA implementation:
+    // hashlib.sha256(bytes((i * 37 + 11) & 255 for i in range(n))).hexdigest()
+    // The lengths span padding boundaries and one, two and many compression blocks.
+    const HASHLIB_VECTORS: &[(usize, &str)] = &[
+        (
+            0,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            1,
+            "e7cf46a078fed4fafd0b5e3aff144802b853f8ae459a4f0c14add3314b7cc3a6",
+        ),
+        (
+            55,
+            "2900465fcb533e05a158fd2b3be0e5e3b03740d83060aa3580e0d98a96bf2384",
+        ),
+        (
+            56,
+            "31454ff48ef36af2f08fd511bdc37d9d5855ac23e992e5ff5445cb6b7674a674",
+        ),
+        (
+            63,
+            "5f6401b96532c36de4e65beec0409b69b1d181864c8009b7a04f43e5d56350d1",
+        ),
+        (
+            64,
+            "94eb5de4943613fd048dc93393ab06877405faa39c11f53e9386083339833e7e",
+        ),
+        (
+            65,
+            "fc518669b6eb4b4dd91827ecacef86689c725bd5bab888fd3b26dbb196eec954",
+        ),
+        (
+            127,
+            "0fe729ff19257bd6fec853acc2ea355f6b34b58e6c0f684c3e188fcdfcd9baae",
+        ),
+        (
+            128,
+            "0aedd4856f8eba0963627336ad5144a9a7dbe12498e6066f0165fc97d8ddee4c",
+        ),
+        (
+            129,
+            "4f1757ae4bffbae86d775b831765b75af154d52f7deaa46dd378051a2d3ad57f",
+        ),
+        (
+            257,
+            "08570fb3dfab53bcb3e8f4ca60b7331d9c603460a45d978226e18dd019468d07",
+        ),
+        (
+            1025,
+            "7bec35b7137ed53c8a2f2e7d254838c9bbd8b0d3cd93f8d006fc776f8d50ce15",
+        ),
+    ];
+
+    fn patterned_bytes() -> [u8; 1025] {
+        core::array::from_fn(|index| (index * 37 + 11) as u8)
+    }
+
+    #[test]
+    fn sha256_every_two_part_split_matches_hashlib() {
+        let bytes = patterned_bytes();
+        for &(length, expected) in HASHLIB_VECTORS {
+            assert_eq!(
+                sha256_hex(&bytes[..length]),
+                expected,
+                "one-shot length={length}"
+            );
+            for split in 0..=length {
+                let mut hash = Sha256::new();
+                hash.update(&bytes[..split]);
+                hash.update(&bytes[split..length]);
+                let digest = hex_encode_32(&hash.finalize());
+                assert_eq!(
+                    core::str::from_utf8(&digest).unwrap(),
+                    expected,
+                    "length={length}, split={split}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sha256_fixed_chunks_with_and_without_empty_updates_match_hashlib() {
+        let bytes = patterned_bytes();
+        // Four-byte chunks reproduce the PAuth candidate digest's update pattern.
+        for &(length, expected) in HASHLIB_VECTORS {
+            for step in [1, 2, 4, 7, 31, 55, 56, 63, 64, 65, 127] {
+                for empty_between in [false, true] {
+                    let mut hash = Sha256::new();
+                    hash.update(&[]);
+                    for chunk in bytes[..length].chunks(step) {
+                        hash.update(chunk);
+                        if empty_between {
+                            hash.update(&[]);
+                        }
+                    }
+                    let digest = hex_encode_32(&hash.finalize());
+                    assert_eq!(
+                        core::str::from_utf8(&digest).unwrap(),
+                        expected,
+                        "length={length}, step={step}, empty_between={empty_between}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sha256_mixed_chunks_crossing_blocks_match_hashlib() {
+        let bytes = patterned_bytes();
+        let schedule = [0, 1, 55, 0, 4, 56, 63, 64, 65, 0, 3, 127];
+        for &(length, expected) in HASHLIB_VECTORS {
+            let mut hash = Sha256::new();
+            let (mut at, mut part) = (0usize, 0usize);
+            while at < length {
+                let next = (at + schedule[part % schedule.len()]).min(length);
+                hash.update(&bytes[at..next]);
+                at = next;
+                part += 1;
+            }
+            hash.update(&[]);
+            let digest = hex_encode_32(&hash.finalize());
+            assert_eq!(
+                core::str::from_utf8(&digest).unwrap(),
+                expected,
+                "length={length}"
+            );
+        }
     }
 }

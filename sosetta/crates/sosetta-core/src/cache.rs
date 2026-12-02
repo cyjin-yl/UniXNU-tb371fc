@@ -697,8 +697,9 @@ pub fn translate_cache_subcaches(
                 }
                 match lower_sm8250(word) {
                     Ok(Some(lowering)) => {
+                        let body = lowering.words().map_err(|why| MachOError(why.as_str().to_owned()))?;
                         if lowering.kind == LoweringKind::Inline {
-                            let repl = lowering.words()[0];
+                            let repl = *body.first().ok_or_else(|| MachOError("empty inline lowering".into()))?;
                             out_bytes[off as usize..off as usize + 4].copy_from_slice(&repl.to_le_bytes());
                             img_inline += 1;
                             *by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
@@ -706,14 +707,14 @@ pub fn translate_cache_subcaches(
                             *retained.entry(feat.to_owned()).or_insert(0) += 1;
                         } else {
                             let helper_opt = if share_helpers && global_word_counts.get(&word).copied().unwrap_or(0) >= 2 {
-                                shared_helper_slice(word, &lowering)
+                                shared_helper_slice(word, &lowering).map_err(|why| MachOError(why.as_str().to_owned()))?
                             } else {
                                 None
                             };
                             let placed_res = if let Some(hbody) = helper_opt {
                                 allocator.place_shared(va, word, hbody, FRAME)
                             } else {
-                                allocator.place(va, lowering.words())
+                                allocator.place(va, body)
                             };
                             match placed_res {
                                 Ok(placed) => {

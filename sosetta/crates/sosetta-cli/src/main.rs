@@ -4,12 +4,14 @@
 //! benchmarking.
 
 mod json;
+mod publication;
 mod rt_bench;
 
 use sosetta_core::cache;
-use sosetta_core::macho::{self, MachO};
+use sosetta_core::macho;
 use sosetta_core::sha256::sha256_hex;
-use sosetta_core::translate::{self, RetainedPolicy, TranslateOptions, TranslationPlan};
+use sosetta_core::json::Json;
+use sosetta_core::stage2::{self, RetainedPolicy};
 use std::collections::BTreeMap;
 use std::env;
 use std::fmt::Write as _;
@@ -20,20 +22,24 @@ use std::time::Instant;
 
 fn usage() -> ! {
     eprintln!(
-        "sosetta {} — Pure-Rust Snapdragon 870 ISA auditor, translator & real-time JIT verifier\n\
+        "sosetta {} — Snapdragon 870 sparse static translator (same commands and reports as scripts/sosetta.py)\n\
          \n\
          USAGE:\n\
            sosetta targets\n\
-           sosetta audit --input <path> [--universal-slice] [--share-helpers] [--strict] [--json]\n\
-           sosetta translate --input <path> --output <path> [--universal-slice]\n\
-                             [--strip-cms-to-adhoc] [--share-helpers]\n\
-                             [--retained report|reject] [--report <json>]\n\
-           sosetta verify --original <path> --translated <path> [--universal-slice]\n\
+           sosetta audit --target sm8250-kryo585 --input <path> [--report <json>] [--strict] [--share-helpers]\n\
+           sosetta translate --target sm8250-kryo585 --plain-pointer-abi --input <path> --output <path>\n\
+                             --report <json> [--retained report|reject] [--universal-slice]\n\
+                             [--strip-cms-to-adhoc] [--share-helpers] [--apple-trust-cache <im4p>]...\n\
+           sosetta verify --target sm8250-kryo585 --plain-pointer-abi --original <path> --translated <path>\n\
+                          --report <json> [--retained report|reject] [--universal-slice]\n\
                           [--strip-cms-to-adhoc] [--share-helpers]\n\
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
-           sosetta rt-bench [--tier1-iters N] [--tier2-iters N]",
+           sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
+           sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
+         \n\
+         --pacga-policy accepts only reject (the default); the QARMA5 SVC ABI is not ported.",
         env!("CARGO_PKG_VERSION")
     );
     process::exit(2);
@@ -48,220 +54,263 @@ fn next_arg(args: &[String], i: &mut usize, flag: &str) -> String {
     args[*i].clone()
 }
 
-fn maybe_thin<'a>(raw: &'a [u8], universal_slice: bool) -> Result<&'a [u8], String> {
-    if universal_slice {
-        macho::thin_arm64e(raw).map(|(slice, _)| slice).map_err(|e| e.to_string())
-    } else {
-        Ok(raw)
-    }
+/// Options shared by audit, translate and verify, parsed as the Python CLI parses them.
+#[derive(Default)]
+struct Options {
+    target: Option<String>,
+    input: Option<String>,
+    output: Option<String>,
+    report: Option<String>,
+    original: Option<String>,
+    translated: Option<String>,
+    caches: Vec<String>,
+    strict: bool,
+    plain_pointer_abi: bool,
+    universal_slice: bool,
+    strip_cms_to_adhoc: bool,
+    share_helpers: bool,
+    retained: Option<RetainedPolicy>,
 }
 
-fn fmt_plan_json(
-    plan: &TranslationPlan,
-    input_sha: &str,
-    output_sha: Option<&str>,
-    cdhash: Option<&str>,
-    page_size: Option<usize>,
-    cms_stripped: usize,
-    elapsed_ms: f64,
-    verified: Option<bool>,
-) -> String {
-    let mut retained_by_feature: BTreeMap<String, usize> = BTreeMap::new();
-    let mut retained_by_reason: BTreeMap<String, usize> = BTreeMap::new();
-    for r in &plan.retained {
-        *retained_by_feature.entry(r.feature.to_string()).or_insert(0) += 1;
-        *retained_by_reason.entry(r.reason.to_string()).or_insert(0) += 1;
-    }
-    let pool_cap = plan.pool.as_ref().map_or(0, |p| p.size);
-
-    let mut out = String::new();
-    let _ = writeln!(out, "{{");
-    let _ = writeln!(out, "  \"target\": \"sm8250-kryo585\",");
-    let _ = writeln!(out, "  \"engine\": \"sosetta-rust\",");
-    let _ = writeln!(out, "  \"elapsed_ms\": {:.3},", elapsed_ms);
-    let _ = writeln!(out, "  \"input_sha256\": {},", json::escape(input_sha));
-    if let Some(os) = output_sha {
-        let _ = writeln!(out, "  \"output_sha256\": {},", json::escape(os));
-    }
-    if let Some(cd) = cdhash {
-        let _ = writeln!(out, "  \"cdhash\": {},", json::escape(cd));
-    }
-    if let Some(ps) = page_size {
-        let _ = writeln!(out, "  \"page_size\": {},", ps);
-    }
-    if cms_stripped > 0 {
-        let _ = writeln!(out, "  \"cms_stripped_bytes\": {},", cms_stripped);
-    }
-    if let Some(v) = verified {
-        let _ = writeln!(out, "  \"code_pages_verified\": {},", v);
-    }
-    let _ = writeln!(out, "  \"proven_instructions\": {},", plan.proven_instructions);
-    let _ = writeln!(out, "  \"pauth_lowered\": {},", plan.pauth_edits.len());
-    let _ = writeln!(out, "  \"inline_lowered\": {},", plan.inline.len());
-    let _ = writeln!(out, "  \"island_lowered\": {},", plan.islands.len());
-    let _ = writeln!(out, "  \"shared_helpers\": {},", plan.helpers.len());
-    let _ = writeln!(out, "  \"island_bytes_used\": {},", plan.pool_used);
-    let _ = writeln!(out, "  \"island_pool_capacity\": {},", pool_cap);
-    let _ = writeln!(out, "  \"retained_count\": {},", plan.retained.len());
-    let _ = writeln!(out, "  \"by_rule\": {},", json::fmt_u64_map(&plan.by_rule));
-    let _ = writeln!(out, "  \"retained_by_feature\": {},", json::fmt_u64_map(&retained_by_feature));
-    let _ = writeln!(out, "  \"retained_by_reason\": {},", json::fmt_u64_map(&retained_by_reason));
-    let _ = writeln!(out, "  \"exclusive_escape_count\": {}", plan.exclusive_state.escapes.len());
-    let _ = write!(out, "}}");
-    out
-}
-
-fn cmd_targets() {
-    println!(
-        "{{\n\
-         \x20 \"target\": \"sm8250-kryo585\",\n\
-         \x20 \"architecture\": \"ARMv8.2-A + FEAT_LRCPC + FEAT_FP16 + FEAT_LSE + FEAT_RDM + FEAT_DotProd\",\n\
-         \x20 \"static_lowered_families\": [\"FEAT_PAuth\", \"FEAT_LRCPC2\", \"FEAT_JSCVT\", \"FEAT_FlagM\", \"FEAT_FlagM2\", \"FEAT_SHA3\", \"FEAT_SB\", \"FEAT_ECV\", \"FEAT_CSSC\"],\n\
-         \x20 \"runtime_emulated_families\": [\"FEAT_LRCPC2\", \"FEAT_JSCVT\", \"FEAT_FlagM\", \"FEAT_FlagM2\", \"FEAT_SHA3\", \"FEAT_SHA512\", \"FEAT_FRINTTS\", \"FEAT_FCMA\", \"FEAT_SB\", \"FEAT_ECV\", \"FEAT_DIT\", \"FEAT_SSBS\", \"FEAT_CSSC\", \"FEAT_LSE2\"],\n\
-         \x20 \"engine\": \"sosetta-rust\",\n\
-         \x20 \"version\": {}\n\
-         }}",
-        json::escape(env!("CARGO_PKG_VERSION"))
-    );
-}
-
-fn cmd_audit(args: &[String]) -> Result<(), String> {
-    let mut input: Option<String> = None;
-    let mut universal_slice = false;
-    let mut share_helpers = false;
-    let mut strict = false;
+fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
+    let mut options = Options::default();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--input" => input = Some(next_arg(args, &mut i, "--input")),
-            "--universal-slice" => universal_slice = true,
-            "--share-helpers" => share_helpers = true,
-            "--strict" => strict = true,
-            "--json" => {}
-            other => return Err(format!("unknown audit argument: {}", other)),
-        }
-        i += 1;
-    }
-    let input = input.ok_or("audit requires --input <path>")?;
-    let t0 = Instant::now();
-    let raw = fs::read(&input).map_err(|e| format!("read {}: {}", input, e))?;
-    let in_sha = sha256_hex(&raw);
-    let data = maybe_thin(&raw, universal_slice)?;
-    let plan = translate::plan_macho(&data, share_helpers).map_err(|e| e.to_string())?;
-    if strict && !plan.retained.is_empty() {
-        return Err(format!("strict audit rejected {} retained foreign instructions", plan.retained.len()));
-    }
-    let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    println!("{}", fmt_plan_json(&plan, &in_sha, None, None, None, 0, ms, None));
-    Ok(())
-}
-
-fn cmd_translate(args: &[String]) -> Result<(), String> {
-    let mut input: Option<String> = None;
-    let mut output: Option<String> = None;
-    let mut report: Option<String> = None;
-    let mut universal_slice = false;
-    let mut strip_cms_to_adhoc = false;
-    let mut share_helpers = false;
-    let mut retained = RetainedPolicy::Report;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--input" => input = Some(next_arg(args, &mut i, "--input")),
-            "--output" => output = Some(next_arg(args, &mut i, "--output")),
-            "--report" => report = Some(next_arg(args, &mut i, "--report")),
-            "--universal-slice" => universal_slice = true,
-            "--strip-cms-to-adhoc" => strip_cms_to_adhoc = true,
-            "--share-helpers" => share_helpers = true,
-            "--retained" => {
-                let v = next_arg(args, &mut i, "--retained");
-                retained = match v.as_str() {
+            "--target" => options.target = Some(next_arg(args, &mut i, "--target")),
+            "--input" => options.input = Some(next_arg(args, &mut i, "--input")),
+            "--output" if command == "translate" => options.output = Some(next_arg(args, &mut i, "--output")),
+            "--report" => options.report = Some(next_arg(args, &mut i, "--report")),
+            "--original" if command == "verify" => options.original = Some(next_arg(args, &mut i, "--original")),
+            "--translated" if command == "verify" => options.translated = Some(next_arg(args, &mut i, "--translated")),
+            "--apple-trust-cache" if command == "translate" => options.caches.push(next_arg(args, &mut i, "--apple-trust-cache")),
+            "--strict" if command == "audit" => options.strict = true,
+            "--plain-pointer-abi" if command != "audit" => options.plain_pointer_abi = true,
+            "--universal-slice" if command != "audit" => options.universal_slice = true,
+            "--strip-cms-to-adhoc" if command != "audit" => options.strip_cms_to_adhoc = true,
+            "--share-helpers" => options.share_helpers = true,
+            "--pacga-policy" => {
+                let value = next_arg(args, &mut i, "--pacga-policy");
+                if value != "reject" {
+                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
+                }
+            }
+            "--retained" if command != "audit" => {
+                let value = next_arg(args, &mut i, "--retained");
+                options.retained = Some(match value.as_str() {
                     "report" => RetainedPolicy::Report,
                     "reject" => RetainedPolicy::Reject,
-                    _ => return Err(format!("invalid --retained value: {}", v)),
-                };
+                    _ => return Err(format!("invalid --retained value: {value}")),
+                });
             }
-            other => return Err(format!("unknown translate argument: {}", other)),
+            other => return Err(format!("unknown {command} argument: {other}")),
         }
         i += 1;
     }
-    let input = input.ok_or("translate requires --input <path>")?;
-    let output = output.ok_or("translate requires --output <path>")?;
-    let t0 = Instant::now();
-    let raw = fs::read(&input).map_err(|e| format!("read {}: {}", input, e))?;
-    let data = maybe_thin(&raw, universal_slice)?;
-    let opts = TranslateOptions {
-        plain_pointers: true,
-        share_helpers,
-        strip_cms_to_adhoc,
-        retained,
-    };
-    let (out_bytes, rep_obj) = translate::translate_macho(&data, &opts).map_err(|e| e.to_string())?;
-    let parsed = MachO::parse(&out_bytes).map_err(|e| e.to_string())?;
-    let sig = parsed.code_signature.ok_or("translated image missing signature")?;
-    let verified = macho::verify_code_pages(&out_bytes, sig).map_err(|e| e.to_string())?;
-    fs::write(&output, &out_bytes).map_err(|e| format!("write {}: {}", output, e))?;
-    let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let rep = fmt_plan_json(
-        &rep_obj.plan,
-        &rep_obj.input_sha256,
-        Some(&rep_obj.output_sha256),
-        Some(&verified.cdhash),
-        Some(1usize << verified.code_page_shift),
-        rep_obj.cms_stripped_bytes,
-        ms,
-        Some(true),
-    );
-    if let Some(rp) = report {
-        fs::write(&rp, &rep).map_err(|e| format!("write {}: {}", rp, e))?;
+    match options.target.as_deref() {
+        Some(name) => {
+            sosetta_core::target::load(name)?;
+        }
+        None => return Err(format!("{command} requires --target")),
     }
-    println!("{}", rep);
-    Ok(())
+    if command != "audit" && !options.plain_pointer_abi {
+        return Err(format!("{command} requires --plain-pointer-abi"));
+    }
+    Ok(options)
 }
 
-fn cmd_verify(args: &[String]) -> Result<(), String> {
-    let mut original: Option<String> = None;
-    let mut translated: Option<String> = None;
-    let mut universal_slice = false;
-    let mut strip_cms_to_adhoc = false;
-    let mut share_helpers = false;
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|error| format!("{path}: {error}"))
+}
+
+/// Write a new file; an existing one is never replaced.
+fn write_new(path: &str, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .map_err(|error| format!("{path}: {error}"))?;
+    file.write_all(bytes).map_err(|error| format!("{path}: {error}"))
+}
+
+fn file_name(path: &str) -> String {
+    Path::new(path).file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+}
+
+/// The arm64e slice of a universal file, or the input when it is already thin.
+fn thin(data: &[u8]) -> Result<(Vec<u8>, Json), String> {
+    let (slice, fat) = macho::thin_arm64e(data).map_err(|error| error.to_string())?;
+    let fat = fat.map_or(Json::Null, |fat| Json::object()
+        .with("offset", fat.offset).with("bytes", fat.bytes).with("cpu_subtype", sosetta_core::json::hex(fat.cpu_subtype))
+        .with("container_sha256", sha256_hex(data)));
+    Ok((slice.to_vec(), fat))
+}
+
+fn summary(section: &Json) -> Json {
+    let retained = match section.get("retained") {
+        Some(Json::List(groups)) => Json::Object(groups.iter().filter_map(|group| match (group.get("feature"), group.get("sites")) {
+            (Some(Json::Str(feature)), Some(sites)) => Some((feature.clone(), sites.clone())),
+            _ => None,
+        }).collect()),
+        _ => Json::object(),
+    };
+    let field = |path: &[&str]| path.iter().try_fold(section, |value, key| value.get(key)).cloned().unwrap_or(Json::Null);
+    Json::object()
+        .with("target", field(&["target", "name"]))
+        .with("proven", field(&["proof", "proven_instructions"]))
+        .with("lowered", field(&["lowered", "by_rule"]))
+        .with("retained", retained)
+        .with("native_on_target", field(&["native_on_target"]))
+}
+
+fn cmd_targets() -> Result<i32, String> {
+    let catalog = sosetta_core::target::catalog_from(sosetta_core::target::CATALOG)?;
+    let section = Json::Object(catalog.iter().map(|(name, target)| (name.clone(), target.summary())).collect());
+    println!("{}", section.pretty());
+    Ok(0)
+}
+
+fn cmd_audit(args: &[String]) -> Result<i32, String> {
+    let options = parse_options("audit", args)?;
+    let input = options.input.ok_or("audit requires --input")?;
+    let (data, fat) = thin(&read(&input)?)?;
+    let mut report = stage2::audit(&data, options.share_helpers).map_err(|error| error.to_string())?;
+    report.set("input_name", file_name(&input));
+    report.set("universal_slice", fat);
+    let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
+    match &options.report {
+        Some(path) => {
+            write_new(path, (report.pretty() + "\n").as_bytes())?;
+            println!("{}", summary(&section).compact());
+        }
+        None => println!("{}", report.pretty()),
+    }
+    let native = section.get("native_on_target") == Some(&Json::Bool(true));
+    Ok(if options.strict && !native { 2 } else { 0 })
+}
+
+fn translated(options: &Options, input: &str) -> Result<(Vec<u8>, Json, Json), String> {
+    let raw = read(input)?;
+    let (data, fat) = if options.universal_slice { thin(&raw)? } else { (raw, Json::Null) };
+    let (output, report) = stage2::translate(&data, options.retained.unwrap_or(RetainedPolicy::Report),
+                                             options.share_helpers, options.strip_cms_to_adhoc)
+        .map_err(|error| error.to_string())?;
+    Ok((output, report, fat))
+}
+
+fn cmd_translate(args: &[String]) -> Result<i32, String> {
+    let options = parse_options("translate", args)?;
+    let input = options.input.clone().ok_or("translate requires --input")?;
+    let output = options.output.clone().ok_or("translate requires --output")?;
+    let report_path = options.report.clone().ok_or("translate requires --report")?;
+    let publication = publication::OutputPair::prepare(
+        Path::new(&input), Path::new(&output), Path::new(&report_path),
+    )?;
+    let (image, mut report, fat) = translated(&options, &input)?;
+    let caches: Vec<(String, Vec<u8>)> = options.caches.iter()
+        .map(|path| read(path).map(|bytes| (file_name(path), bytes))).collect::<Result<_, _>>()?;
+    sosetta_core::trust::add_trust_entry(&mut report, &caches)?;
+    report.set("input_name", file_name(&input));
+    report.set("output_name", file_name(&output));
+    report.set("universal_slice", fat);
+    publication.finish(&image, (report.pretty() + "\n").as_bytes())?;
+    let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
+    let mut line = summary(&section);
+    for key in ["instruction_edits", "output_sha256", "cdhash", "os_boot_verified"] {
+        line.set(key, report.get(key).cloned().unwrap_or(Json::Null));
+    }
+    println!("{}", line.compact());
+    Ok(0)
+}
+
+/// Translation is a pure function of the input, the options and the sources,
+/// so recomputing it is the complete check of a stored result.
+fn cmd_verify(args: &[String]) -> Result<i32, String> {
+    let options = parse_options("verify", args)?;
+    let original = options.original.clone().ok_or("verify requires --original")?;
+    let stored = read(options.translated.as_deref().ok_or("verify requires --translated")?)?;
+    let recorded = String::from_utf8(read(options.report.as_deref().ok_or("verify requires --report")?)?)
+        .map_err(|_| "the report is not UTF-8".to_owned())?;
+    let recorded = Json::parse(&recorded).map_err(|error| format!("the report is not JSON: {error}"))?;
+    let (output, report, _) = translated(&options, &original)?;
+    let same = |key: &str| recorded.get(key) == report.get(key);
+    let checks = Json::object()
+        .with("image_identical", output == stored)
+        .with("output_sha256", same("output_sha256"))
+        .with("cdhash", same("cdhash"))
+        .with("sosetta", same("sosetta"));
+    let verified = matches!(&checks, Json::Object(map) if map.values().all(|value| *value == Json::Bool(true)));
+    println!("{}", Json::object().with("verified", verified).with("checks", checks)
+        .with("output_sha256", report.get("output_sha256").cloned().unwrap_or(Json::Null)).compact());
+    Ok(if verified { 0 } else { 2 })
+}
+
+/// `sosetta lower`: the lowering of each word read from standard input (one
+/// hexadecimal or decimal word per line), with its island placed for a site at
+/// `--site-va` in a pool at `--pool-va` of `--pool-bytes`, as JSON lines. The
+/// probe harnesses execute these sequences against the original instructions.
+fn cmd_lower(args: &[String]) -> Result<i32, String> {
+    use sosetta_core::islands::{Allocator, Pool};
+    use sosetta_core::json::hex;
+    use sosetta_core::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
+    let (mut target, mut site, mut pool_va, mut pool_bytes) = (None, 0u64, 0u64, 0u64);
+    let number = |text: &str| -> Result<u64, String> {
+        let parsed = match text.strip_prefix("0x") {
+            Some(digits) => u64::from_str_radix(digits, 16),
+            None => text.parse(),
+        };
+        parsed.map_err(|_| format!("not a number: {text}"))
+    };
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--original" => original = Some(next_arg(args, &mut i, "--original")),
-            "--translated" => translated = Some(next_arg(args, &mut i, "--translated")),
-            "--universal-slice" => universal_slice = true,
-            "--strip-cms-to-adhoc" => strip_cms_to_adhoc = true,
-            "--share-helpers" => share_helpers = true,
-            other => return Err(format!("unknown verify argument: {}", other)),
+            "--target" => target = Some(next_arg(args, &mut i, "--target")),
+            "--site-va" => site = number(&next_arg(args, &mut i, "--site-va"))?,
+            "--pool-va" => pool_va = number(&next_arg(args, &mut i, "--pool-va"))?,
+            "--pool-bytes" => pool_bytes = number(&next_arg(args, &mut i, "--pool-bytes"))?,
+            other => return Err(format!("unknown lower argument: {other}")),
         }
         i += 1;
     }
-    let original = original.ok_or("verify requires --original <path>")?;
-    let translated = translated.ok_or("verify requires --translated <path>")?;
-    let orig_raw = fs::read(&original).map_err(|e| format!("read {}: {}", original, e))?;
-    let got_bytes = fs::read(&translated).map_err(|e| format!("read {}: {}", translated, e))?;
-    let orig_data = maybe_thin(&orig_raw, universal_slice)?;
-    let opts = TranslateOptions {
-        plain_pointers: true,
-        share_helpers,
-        strip_cms_to_adhoc,
-        retained: RetainedPolicy::Report,
-    };
-    let (expected_bytes, _) = translate::translate_macho(&orig_data, &opts).map_err(|e| e.to_string())?;
-    if expected_bytes != got_bytes {
-        return Err("translated output does not match deterministic Sosetta lowering".to_string());
+    if target.as_deref() != Some("sm8250-kryo585") {
+        return Err("lower requires --target sm8250-kryo585".into());
     }
-    let parsed = MachO::parse(&got_bytes).map_err(|e| e.to_string())?;
-    let sig = parsed.code_signature.ok_or("translated image missing signature")?;
-    let verified = macho::verify_code_pages(&got_bytes, sig).map_err(|e| e.to_string())?;
-    println!(
-        "{{\"verified\": true, \"cdhash\": {}, \"pages_verified\": {}, \"page_size\": {}}}",
-        json::escape(&verified.cdhash),
-        verified.code_pages_verified,
-        1usize << verified.code_page_shift
-    );
-    Ok(())
+    let pool = || Pool { segment: "probe".into(), vmaddr: pool_va, fileoff: 0, size: pool_bytes };
+    let words = |list: &[u32]| Json::List(list.iter().map(|&word| Json::from(format!("{word:#010x}"))).collect());
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|error| error.to_string())?;
+    for line in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let word = u32::try_from(number(line)?).map_err(|_| format!("not a 32-bit word: {line}"))?;
+        let mut entry = Json::object().with("word", format!("{word:#010x}"));
+        match lower_sm8250(word) {
+            Err(reason) => {
+                entry.set("reject", reason.as_str());
+            }
+            Ok(None) => {
+                entry.set("lowering", Json::Null);
+            }
+            Ok(Some(lowering)) => {
+                let kind = if lowering.kind == LoweringKind::Inline { "inline" } else { "island" };
+                let body = lowering.words().map_err(|error| error.as_str().to_owned())?;
+                entry.set("lowering", Json::object().with("rule", lowering.rule).with("feature", lowering.feature)
+                    .with("kind", kind).with("strategy", lowering.strategy)
+                    .with("stack_bytes", lowering.stack_bytes).with("words", words(body)));
+                if lowering.kind == LoweringKind::Island && pool_bytes != 0 {
+                    let placed = Allocator::new(Some(pool())).place(site, body).map_err(|e| e.as_str().to_owned())?;
+                    entry.set("island", Json::object().with("island_va", hex(placed.island_va))
+                        .with("site_word", format!("{:#010x}", placed.site_word)).with("words", words(&placed.words)));
+                }
+                if let Some(body) = shared_helper_slice(word, &lowering).map_err(|error| error.as_str().to_owned())?.filter(|_| pool_bytes != 0) {
+                    let mut allocator = Allocator::new(Some(pool()));
+                    let placed = allocator.place_shared(site, word, body, FRAME).map_err(|e| e.as_str().to_owned())?;
+                    let helper = &allocator.helpers[&word];
+                    entry.set("shared", Json::object().with("helper_va", hex(helper.helper_va))
+                        .with("helper_words", words(&helper.words)).with("trampoline_va", hex(placed.island_va))
+                        .with("site_word", format!("{:#010x}", placed.site_word)).with("trampoline_words", words(&placed.words)));
+                }
+            }
+        }
+        println!("{}", entry.compact());
+    }
+    Ok(0)
 }
 
 fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
@@ -410,20 +459,67 @@ fn main() {
         usage();
     }
     let res = match args[1].as_str() {
-        "targets" => {
-            cmd_targets();
-            Ok(())
-        }
+        "targets" => cmd_targets(),
         "audit" => cmd_audit(&args[2..]),
         "translate" => cmd_translate(&args[2..]),
         "verify" => cmd_verify(&args[2..]),
-        "cache-translate" => cmd_cache_translate(&args[2..]),
-        "rt-bench" => cmd_rt_bench(&args[2..]),
+        "cache-translate" => cmd_cache_translate(&args[2..]).map(|()| 0),
+        "lower" => cmd_lower(&args[2..]),
+        "rt-bench" => cmd_rt_bench(&args[2..]).map(|()| 0),
         "-h" | "--help" => usage(),
         other => Err(format!("unknown subcommand: {}", other)),
     };
-    if let Err(err) = res {
-        eprintln!("sosetta error: {}", err);
-        process::exit(1);
+    match res {
+        Ok(code) => process::exit(code),
+        Err(err) => {
+            eprintln!("sosetta: {}", err);
+            process::exit(2);
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod publication_cli_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    fn fixture() -> (PathBuf, PathBuf) {
+        let base = env::var_os("SOSETTA_TEST_OUTPUT_DIR").map(PathBuf::from).unwrap_or_else(env::temp_dir);
+        let root = base.join(format!("sosetta-cli-preflight-{}-{}", process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir(&root).unwrap();
+        let input = root.join("input");
+        fs::write(&input, b"not a Mach-O; destination checks must precede translation").unwrap();
+        (root, input)
+    }
+
+    fn args(input: &Path, output: &Path, report: &Path) -> Vec<String> {
+        ["--target".into(), "sm8250-kryo585".into(),
+         "--input".into(), input.to_string_lossy().into_owned(),
+         "--output".into(), output.to_string_lossy().into_owned(),
+         "--report".into(), report.to_string_lossy().into_owned(),
+         "--plain-pointer-abi".into()].into()
+    }
+
+    #[test]
+    fn same_new_output_and_report_fail_before_parsing_the_input() {
+        let (root, input) = fixture();
+        let output = root.join("new");
+        let error = cmd_translate(&args(&input, &output, &output)).unwrap_err();
+        assert!(error.contains("prepare output/report") && error.contains("separate"), "{error}");
+        assert!(!output.exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn bad_report_parent_fails_before_parsing_the_input() {
+        let (root, input) = fixture();
+        let output = root.join("new");
+        let error = cmd_translate(&args(&input, &output, &root.join("missing/report"))).unwrap_err();
+        assert!(error.contains("prepare output/report"), "{error}");
+        assert!(!output.exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
     }
 }

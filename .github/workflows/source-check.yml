@@ -303,6 +303,7 @@ jobs:
         working-directory: sosetta
         run: |
           cargo test --workspace -- --nocapture
+          cargo test --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
           cargo check -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops
           cargo rustc --release -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib --crate-type staticlib
           python3 - <<'PY'

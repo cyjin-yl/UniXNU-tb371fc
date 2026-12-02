@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Range-checked, `#![no_std]` A64 instruction encoder for Sosetta islands and JIT.
+//!
+//! Port of `scripts/sosetta/encode.py`: each function ports the Python function
+//! of the same name, with the same range checks in the same order, so it fails
+//! exactly where Python raises `EncodeError`. Keyword `sf` and flag arguments
+//! are positional here; Python leaves `sf` unchecked except in `rbit`/`clz`,
+//! and only 0 and 1 give it a 32-bit word, so other `sf` values are masked.
 
 pub const NOP: u32 = 0xD503_201F;
 pub const RET: u32 = 0xD65F_03C0;
@@ -62,17 +68,20 @@ const fn field(v: u32, bits: u32) -> Result<u32, EncodeError> {
     if v < (1u32 << bits) { Ok(v) } else { Err(EncodeError::FieldOutOfRange) }
 }
 
+/// B from `source` to `target`. The difference is exact, as in Python; a
+/// wrapping u64 difference put addresses nearly 2^64 apart in range.
 pub fn branch(source: u64, target: u64) -> Result<u32, EncodeError> {
-    let delta = target.wrapping_sub(source) as i64;
-    if (delta & 3) != 0 || delta < -(1i64 << 27) || delta >= (1i64 << 27) {
+    let delta = target as i128 - source as i128;
+    if (delta & 3) != 0 || delta < -(1i128 << 27) || delta >= (1i128 << 27) {
         return Err(EncodeError::BranchOutOfRange);
     }
     Ok(0x1400_0000 | (((delta >> 2) as u32) & 0x03FF_FFFF))
 }
 
+/// BL from `source` to `target`, with the same exact difference as `branch`.
 pub fn branch_link(source: u64, target: u64) -> Result<u32, EncodeError> {
-    let delta = target.wrapping_sub(source) as i64;
-    if (delta & 3) != 0 || delta < -(1i64 << 27) || delta >= (1i64 << 27) {
+    let delta = target as i128 - source as i128;
+    if (delta & 3) != 0 || delta < -(1i128 << 27) || delta >= (1i128 << 27) {
         return Err(EncodeError::BranchOutOfRange);
     }
     Ok(0x9400_0000 | (((delta >> 2) as u32) & 0x03FF_FFFF))
@@ -177,21 +186,23 @@ pub const fn popcnt64(mut x: u64) -> u32 {
     (x.wrapping_mul(0x0101_0101_0101_0101) >> 56) as u32
 }
 
+
+// ubfx and bfi add in u32: Python's `lsb + width` cannot wrap, and a wrapped u8
+// sum let an out-of-range bitfield through.
 pub fn ubfx(rd: u8, rn: u8, lsb: u8, width: u8, sf: u8) -> Result<u32, EncodeError> {
-    let size: u16 = if sf != 0 { 64 } else { 32 };
-    if width < 1 || (lsb as u16) + (width as u16) > size {
+    let size = if sf != 0 { 64 } else { 32 };
+    if width < 1 || lsb as u32 + width as u32 > size {
         return Err(EncodeError::FieldOutOfRange);
     }
     ubfm(sf, rd, rn, lsb, lsb + width - 1)
 }
 
 pub fn bfi(rd: u8, rn: u8, lsb: u8, width: u8, sf: u8) -> Result<u32, EncodeError> {
-    let size: u16 = if sf != 0 { 64 } else { 32 };
-    if width < 1 || (lsb as u16) + (width as u16) > size {
+    let size = if sf != 0 { 64 } else { 32 };
+    if width < 1 || lsb as u32 + width as u32 > size {
         return Err(EncodeError::FieldOutOfRange);
     }
-    let sz8 = size as u8;
-    bfm(sf, rd, rn, (sz8 - lsb) % sz8, width - 1)
+    bfm(sf, rd, rn, ((size - lsb as u32) % size) as u8, width - 1)
 }
 
 pub fn lsl_imm(rd: u8, rn: u8, shift: u8, sf: u8) -> Result<u32, EncodeError> {
@@ -328,12 +339,13 @@ pub fn msr(sr: SysReg, rt: u8) -> Result<u32, EncodeError> {
     Ok(0xD510_0000 | sr.encoded() | reg(rt)?)
 }
 
+// Python range-checks sf here (and only here), before the registers.
 pub fn rbit(rd: u8, rn: u8, sf: u8) -> Result<u32, EncodeError> {
-    Ok(0x5AC0_0000 | ((sf as u32 & 1) << 31) | (reg(rn)? << 5) | reg(rd)?)
+    Ok(0x5AC0_0000 | (field(sf as u32, 1)? << 31) | (reg(rn)? << 5) | reg(rd)?)
 }
 
 pub fn clz(rd: u8, rn: u8, sf: u8) -> Result<u32, EncodeError> {
-    Ok(0x5AC0_1000 | ((sf as u32 & 1) << 31) | (reg(rn)? << 5) | reg(rd)?)
+    Ok(0x5AC0_1000 | (field(sf as u32, 1)? << 31) | (reg(rn)? << 5) | reg(rd)?)
 }
 
 pub fn str_sp(rt: u8, offset: u32) -> Result<u32, EncodeError> {

@@ -20,3 +20,8 @@ lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = false
+
+# The core's tests enumerate whole encoding spaces (2^22 system words, every
+# PAuth candidate among 2^32 words) to pin equivalence with the reference.
+[profile.test]
+opt-level = 3
