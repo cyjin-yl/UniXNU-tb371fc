@@ -37,46 +37,74 @@ impl Sha256 {
 
     pub fn update(&mut self, mut data: &[u8]) {
         self.total_len = self.total_len.wrapping_add(data.len() as u64);
-        if self.buf_len > 0 {
+        if self.buf_len > 0 && self.buf_len < 64 {
             let take = core::cmp::min(64 - self.buf_len, data.len());
-            self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&data[..take]);
+            let mut i = 0;
+            while i < take {
+                if let (Some(dst), Some(&src)) = (self.buf.get_mut(self.buf_len + i), data.get(i)) {
+                    *dst = src;
+                }
+                i += 1;
+            }
             self.buf_len += take;
-            data = &data[take..];
+            data = data.get(take..).unwrap_or(&[]);
             if self.buf_len == 64 {
                 let block = self.buf;
                 self.compress(&block);
                 self.buf_len = 0;
             }
         }
-        while data.len() >= 64 {
-            let block: &[u8; 64] = data[..64].try_into().unwrap();
-            self.compress(block);
-            data = &data[64..];
+        while let Some((chunk, rest)) = data.split_first_chunk::<64>() {
+            self.compress(chunk);
+            data = rest;
         }
-        if !data.is_empty() {
-            self.buf[..data.len()].copy_from_slice(data);
-            self.buf_len = data.len();
+        let rem = data.len().min(64);
+        let mut i = 0;
+        while i < rem {
+            self.buf[i] = data[i];
+            i += 1;
         }
+        self.buf_len = rem;
     }
 
     pub fn finalize(mut self) -> [u8; 32] {
         let bit_len = self.total_len.wrapping_mul(8);
-        self.buf[self.buf_len] = 0x80;
-        self.buf_len += 1;
+        let idx = self.buf_len.min(63);
+        self.buf[idx] = 0x80;
+        self.buf_len = idx + 1;
         if self.buf_len > 56 {
-            self.buf[self.buf_len..64].fill(0);
+            let mut i = self.buf_len;
+            while i < 64 {
+                self.buf[i] = 0;
+                i += 1;
+            }
             let block = self.buf;
             self.compress(&block);
             self.buf_len = 0;
         }
-        self.buf[self.buf_len..56].fill(0);
-        self.buf[56..64].copy_from_slice(&bit_len.to_be_bytes());
+        let mut i = self.buf_len;
+        while i < 56 {
+            self.buf[i] = 0;
+            i += 1;
+        }
+        let len_bytes = bit_len.to_be_bytes();
+        let mut j = 0;
+        while j < 8 {
+            self.buf[56 + j] = len_bytes[j];
+            j += 1;
+        }
         let block = self.buf;
         self.compress(&block);
 
         let mut out = [0u8; 32];
-        for (i, word) in self.state.iter().enumerate() {
-            out[4 * i..4 * i + 4].copy_from_slice(&word.to_be_bytes());
+        let mut w_idx = 0;
+        while w_idx < 8 {
+            let wb = self.state[w_idx].to_be_bytes();
+            out[4 * w_idx] = wb[0];
+            out[4 * w_idx + 1] = wb[1];
+            out[4 * w_idx + 2] = wb[2];
+            out[4 * w_idx + 3] = wb[3];
+            w_idx += 1;
         }
         out
     }
@@ -141,9 +169,19 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
 pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
     let mut k_block = [0u8; 64];
     if key.len() > 64 {
-        k_block[..32].copy_from_slice(&sha256(key));
+        let d = sha256(key);
+        let mut i = 0;
+        while i < 32 {
+            k_block[i] = d[i];
+            i += 1;
+        }
     } else {
-        k_block[..key.len()].copy_from_slice(key);
+        let n = key.len().min(64);
+        let mut i = 0;
+        while i < n {
+            k_block[i] = key[i];
+            i += 1;
+        }
     }
     let mut ipad = [0x36u8; 64];
     let mut opad = [0x5cu8; 64];

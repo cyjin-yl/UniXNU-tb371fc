@@ -1130,10 +1130,12 @@ fn emul_system(st: &mut SosettaRtState, word: u32, ops: Option<&SosettaRtOps>, p
         return RT_HANDLED;
     }
 
-    if (word & 0xFFFF_FFE0) == 0xD53B_E0C0 && (policy & FEAT_ECV) != 0 {
+    if ((word & 0xFFFF_FFE0) == 0xD53B_E0C0 || (word & 0xFFFF_FFE0) == 0xD53B_E040)
+        && (policy & FEAT_ECV) != 0
+    {
         let mut v = 0u64;
-        if let Some(f) = ops.and_then(|o| o.read_cntvct) {
-            v = unsafe { f(ops.unwrap().ctx) };
+        if let Some((ctx, f)) = ops.and_then(|o| o.read_cntvct.map(|f| (o.ctx, f))) {
+            v = unsafe { f(ctx) };
         } else {
             #[cfg(target_arch = "aarch64")]
             unsafe {
@@ -1145,10 +1147,12 @@ fn emul_system(st: &mut SosettaRtState, word: u32, ops: Option<&SosettaRtOps>, p
         return RT_HANDLED;
     }
 
-    if (word & 0xFFFF_FFE0) == 0xD53B_E0A0 && (policy & FEAT_ECV) != 0 {
+    if ((word & 0xFFFF_FFE0) == 0xD53B_E0A0 || (word & 0xFFFF_FFE0) == 0xD53B_E020)
+        && (policy & FEAT_ECV) != 0
+    {
         let mut v = 0u64;
-        if let Some(f) = ops.and_then(|o| o.read_cntpct) {
-            v = unsafe { f(ops.unwrap().ctx) };
+        if let Some((ctx, f)) = ops.and_then(|o| o.read_cntpct.map(|f| (o.ctx, f))) {
+            v = unsafe { f(ctx) };
         } else {
             #[cfg(target_arch = "aarch64")]
             unsafe {

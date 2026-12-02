@@ -1,0 +1,216 @@
+{
+  "schema": "xnu12377-sosetta-rt-roundtrip-v1",
+  "date": "2026-12-02",
+  "repository": "https://github.com/cyjin-yl/UniXNU-tb371fc",
+  "base_commit": "e7bb4f6efb7f0041ad28f37ab2cd60d5f5ab3a7e",
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "xnu_kernel_boot_verified": false,
+  "physical_device_tested": false,
+  "sources": {
+    "patch": {
+      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
+      "bytes": 9495,
+      "sha256": "80cbe6b9f190639f542b6db15c83cd5736a13cf9331777e86d3eb4769a6dccb7"
+    },
+    "ffi_header": {
+      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+      "bytes": 3033,
+      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+    },
+    "macho_archive_builder": {
+      "path": "scripts/sosetta_runtime/build_macho_rt.py",
+      "bytes": 10735,
+      "sha256": "372de1ac9399f8b9b03c950f19a0ff9ece9a9a10979af0d60f59665ac5083054"
+    }
+  },
+  "macho_archive": {
+    "target": "aarch64-apple-ios",
+    "archive_name": "libsosetta_rt.a",
+    "archive_bytes": 68880,
+    "archive_sha256": "26a70ae839a257fce6cb03925fbf3ca7158b07f68f3da9ed8aa51ced5476cb26",
+    "members": [
+      {
+        "name": "sosetta_rt.o",
+        "bytes": 10032,
+        "sha256": "d9f5b9902b625cad215d1fb80820f958f641ab3c3f65de997bf5d4ee479b3c19",
+        "instruction_count": 1974,
+        "fp_simd_instruction_count": 0
+      },
+      {
+        "name": "sosetta_core.o",
+        "bytes": 56248,
+        "sha256": "2651ac7b60403dd3a3b6e08b2f99cdd641427c8fad72cfbc2e904f8ae5680012",
+        "instruction_count": 5861,
+        "fp_simd_instruction_count": 0
+      }
+    ],
+    "total_instruction_count": 7835,
+    "total_fp_simd_instruction_count": 0,
+    "exported_ffi_symbols": [
+      "_sosetta_jit_handle_sigbus_rs",
+      "_sosetta_jit_handle_sigill_rs",
+      "_sosetta_jit_init_rs",
+      "_sosetta_rt_emulate_align_rs",
+      "_sosetta_rt_emulate_rs"
+    ],
+    "external_undefined_symbols": [
+      "_bzero",
+      "_memcpy"
+    ],
+    "zero_fp_verified": true,
+    "zero_core_fmt_verified": true,
+    "zero_libcc_kext_collision_verified": true
+  },
+  "xnu_12377_kernel_link": {
+    "xnu_version": "12377.121.6",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "compiler": "clang-24 (--target=arm64-apple-ios27.0 -mkernel -mgeneral-regs-only -DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1)",
+    "standalone_and_pacga_stacked_patch_verified": true,
+    "sleh_object": {
+      "name": "sleh.sosetta_rt.o",
+      "bytes": 195024,
+      "sha256": "1da9244081765be6c243bc938b26cb6f89f852d4f889e15dc64ef5d1f54c0e93",
+      "instruction_count": 3098,
+      "fp_simd_instruction_count": 0
+    },
+    "linked_kernel_candidate": {
+      "name": "mach.development.bcm2837.sosetta_rt.unstripped",
+      "bytes": 21958840,
+      "sha256": "0f339029f84f9681d38db46ef84b15bb5d9a4d576dbd57b85e6f877e4bc4b612",
+      "link_exit_code": 0,
+      "undefined_symbol_count": 0,
+      "duplicate_symbol_count": 0,
+      "key_allocated_symbols": [
+        "fffffff007d3ddc8 s ___startup_lck_grp_spec_route_a_sosetta_lck_grp",
+        "fffffff007d3de30 s ___startup_lck_mtx_spec_route_a_sosetta_cas_mtx",
+        "fffffff007d3de18 s ___startup_lck_spin_spec_route_a_sosetta_vstate_lck",
+        "fffffff007510788 s _route_a_sosetta_cas_lock",
+        "fffffff007c65700 b _route_a_sosetta_cas_mtx",
+        "fffffff007510794 s _route_a_sosetta_cas_unlock",
+        "fffffff007510738 s _route_a_sosetta_copyin",
+        "fffffff007510770 s _route_a_sosetta_copyout",
+        "fffffff00750f12c s _route_a_sosetta_handle_undef",
+        "fffffff007b66e88 s _route_a_sosetta_lck_grp",
+        "fffffff007510388 s _route_a_sosetta_load_state",
+        "fffffff0071b7178 s _route_a_sosetta_ops",
+        "fffffff007510784 s _route_a_sosetta_read_cntvct",
+        "fffffff007510554 s _route_a_sosetta_store_state",
+        "fffffff007c65718 b _route_a_sosetta_vstate",
+        "fffffff007c656f0 b _route_a_sosetta_vstate_lck",
+        "fffffff007b0d8d8 S _sosetta_jit_handle_sigbus_rs",
+        "fffffff007b0d990 S _sosetta_jit_handle_sigill_rs",
+        "fffffff007b0d9a0 S _sosetta_jit_init_rs",
+        "fffffff007b0d9d0 S _sosetta_rt_emulate_align_rs",
+        "fffffff007b0d9dc S _sosetta_rt_emulate_rs"
+      ],
+      "link_map_members": [
+        "[335] sleh.sosetta_rt.o",
+        "[1073] libsosetta_rt.a(sosetta_rt.o)",
+        "[1074] libsosetta_rt.a(sosetta_core.o)"
+      ]
+    },
+    "sleh_dispatch_wiring": [
+      "ESR_EC_UNCATEGORIZED (0x00) -> route_a_sosetta_handle_undef -> sosetta_rt_emulate_rs",
+      "ESR_EC_MSR_TRAP (0x18) -> route_a_sosetta_handle_undef -> sosetta_rt_emulate_rs",
+      "FSC_ALIGNMENT_FAULT (0x21) -> handle_alignment_fault_from_user -> sosetta_rt_emulate_align_rs (LCK_MTX_DECLARE sleep-safe mutex)"
+    ]
+  },
+  "el1_roundtrip_verification": {
+    "probe": "sosetta-el1-probe",
+    "engine": "sosetta-rt-rust-no_std-ffi",
+    "target_arch": "aarch64-unknown-none-softfloat",
+    "stage1_isolation_mechanism": "VMSAv8-64 4 KiB L1/L2/L3 page tables (SCTLR_EL1.M=1) + hardware AT S1E0R / AT S1E0W PAR_EL1 copyin/copyout validation",
+    "runs": [
+      {
+        "emulator": "cyjin-yl/qemu-tb371fc 11.1.3",
+        "machine": "virt,gic-version=3",
+        "cpu": "cortex-a77",
+        "midr_el1": "0x411fd0d0",
+        "revidr_el1": "0x00000000",
+        "cntfrq_hz": 1000000000,
+        "guest_el": "EL0t",
+        "guest_spsr_el1_mode": "0x0",
+        "el1_hw_fp_disabled": true,
+        "stage1_mmu_enabled": true,
+        "el1_secret_intact": true,
+        "traps_esr_ec_0x00_uncat": 36,
+        "traps_esr_ec_0x18_sysreg": 2,
+        "traps_esr_ec_0x24_dabt_align_0x21": 5,
+        "traps_total": 43,
+        "stage1_efault_caught": 4,
+        "cas_mtx_acquires": 2,
+        "cas_mtx_releases": 2,
+        "cas_mtx_final_depth": 0,
+        "checks_total": 15,
+        "checks_passed": 15,
+        "checks_failed": 0
+      },
+      {
+        "emulator": "qemu-system-aarch64 11.1.3",
+        "machine": "virt",
+        "cpu": "cortex-a55",
+        "midr_el1": "0x412fd050",
+        "revidr_el1": "0x00000000",
+        "cntfrq_hz": 62500000,
+        "guest_el": "EL0t",
+        "guest_spsr_el1_mode": "0x0",
+        "el1_hw_fp_disabled": true,
+        "stage1_mmu_enabled": true,
+        "el1_secret_intact": true,
+        "traps_esr_ec_0x00_uncat": 36,
+        "traps_esr_ec_0x18_sysreg": 2,
+        "traps_esr_ec_0x24_dabt_align_0x21": 5,
+        "traps_total": 43,
+        "stage1_efault_caught": 4,
+        "cas_mtx_acquires": 2,
+        "cas_mtx_releases": 2,
+        "cas_mtx_final_depth": 0,
+        "checks_total": 15,
+        "checks_passed": 15,
+        "checks_failed": 0
+      },
+      {
+        "emulator": "qemu-system-aarch64 11.1.3",
+        "machine": "virt,gic-version=3",
+        "cpu": "cortex-a76",
+        "midr_el1": "0x414fd0b1",
+        "revidr_el1": "0x00000000",
+        "cntfrq_hz": 62500000,
+        "guest_el": "EL0t",
+        "guest_spsr_el1_mode": "0x0",
+        "el1_hw_fp_disabled": true,
+        "stage1_mmu_enabled": true,
+        "el1_secret_intact": true,
+        "traps_esr_ec_0x00_uncat": 36,
+        "traps_esr_ec_0x18_sysreg": 2,
+        "traps_esr_ec_0x24_dabt_align_0x21": 5,
+        "traps_total": 43,
+        "stage1_efault_caught": 4,
+        "cas_mtx_acquires": 2,
+        "cas_mtx_releases": 2,
+        "cas_mtx_final_depth": 0,
+        "checks_total": 15,
+        "checks_passed": 15,
+        "checks_failed": 0
+      }
+    ],
+    "checks_verified": [
+      "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+      "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+      "FEAT_FlagM_cfinv_rmif_setf8_setf16",
+      "FEAT_FlagM2_xaflag_axflag",
+      "FEAT_SHA3_eor3_bcax_rax1_xar",
+      "FEAT_SHA512_h_h2_su0_su1",
+      "FEAT_FRINTTS_scalar_and_vector",
+      "FEAT_SB_barrier",
+      "FEAT_ECV_cntvctss_cntpctss_monotonic",
+      "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+      "FEAT_SSBS_imm_and_reg_roundtrip",
+      "FEAT_CSSC_ctz_cnt_abs_smax_umin",
+      "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+      "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+      "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault"
+    ]
+  }
+}

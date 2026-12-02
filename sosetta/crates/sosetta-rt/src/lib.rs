@@ -135,6 +135,9 @@ mod tests {
         assert_eq!(emulate(&mut st, 0xD503_30FF, Some(&ops), FEAT_ALL), RT_HANDLED);
         assert_eq!(emulate(&mut st, 0xD53B_E0C0 | 6, Some(&ops), FEAT_ALL), RT_HANDLED);
         assert_eq!(st.x[6], 0x0123_4567_89AB_CDEF);
+        st.x[6] = 0;
+        assert_eq!(emulate(&mut st, 0xD53B_E020 | 6, Some(&ops), FEAT_ALL), RT_HANDLED); // trapped MRS CNTPCT_EL0 (EC=0x18)
+        assert_eq!(st.x[6], 0x0123_4567_89AB_CDEF);
         assert_eq!(emulate(&mut st, 0xD503_415F, None, FEAT_ALL), RT_HANDLED); // MSR DIT, #1
         assert_eq!(emulate(&mut st, 0xD53B_42A0 | 7, None, FEAT_ALL), RT_HANDLED); // MRS X7, DIT
         assert_eq!(st.x[7], PSTATE_DIT_BIT as u64);

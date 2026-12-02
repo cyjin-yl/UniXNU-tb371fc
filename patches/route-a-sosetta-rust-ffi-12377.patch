@@ -1,0 +1,278 @@
+Sosetta Tier 1 pure-Rust FFI EL0 exception & alignment-fault wiring, XNU 12377.121.6.
+
+Base XNU: ac9718fb1af618d5ce8678d0dc6e8a58f252216f.
+Applies cleanly either standalone or stacked on top of
+patches/route-a-pacga-svc-12377.patch.
+
+Links zero-FP Mach-O libsosetta_rt.a (sosetta_rt.o + sosetta_core.o, compiled
+from pure-Rust #![no_std] sosetta-rt via scripts/sosetta_runtime/build_macho_rt.py
+and scripts/sosetta_runtime/sosetta_rt_ffi.h staged as osfmk/arm64/sosetta_rt_ffi.h)
+into XNU EL0 synchronous exception handling under CONFIG_ROUTE_A_SOSETTA_RUST_FFI:
+
+  * ESR_EC_UNCATEGORIZED (0x00, EL0 AArch64): PAN-safe copyin() + pure-integer
+    Rust FFI emulation (sosetta_rt_emulate_rs) covering FEAT_LRCPC2, FEAT_JSCVT,
+    FEAT_FlagM, FEAT_FlagM2, FEAT_SHA3, FEAT_SHA512, FEAT_FRINTTS, FEAT_SB,
+    FEAT_ECV, FEAT_DIT, FEAT_SSBS, and FEAT_CSSC without touching hardware FP/SIMD
+    in EL1.
+  * ESR_EC_MSR_TRAP (0x18, EL0 AArch64): intercepts trapped EL0 system-register
+    instructions (CNTVCTSS_EL0, CNTPCTSS_EL0, DIT, SSBS, CFINV/XAFLAG/AXFLAG)
+    before falling back to handle_msr_trap().
+  * FSC_ALIGNMENT_FAULT (0x21, handle_alignment_fault_from_user): PAN-safe
+    copyin()/copyout() + sleep-safe kernel mutex (LCK_MTX_DECLARE) serialized
+    FEAT_LSE2 alignment fallback (sosetta_rt_emulate_align_rs) for unaligned
+    LDAR*/STLR*/LDAPR*/CAS*, never holding a spinlock across page-faulting
+    copyin()/copyout().
+
+Affected XNU files retain their APSL-2.0 / OSREFERENCE notices; Sosetta
+additions are BSD-2-Clause-Patent.
+
+Verified by real clang-24 compilation of sleh.o (-mgeneral-regs-only, 0 FP/SIMD
+instructions) and full XNU 12377.121.6 Mach-O kernel candidate link against
+libsosetta_rt.a and libcc_kext.a; NOT an Apple userspace or hardware boot proof
+(os_boot_verified=false, apple_userspace_verified=false).
+
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -169,6 +169,185 @@ extern kern_return_t arm_fast_fault(pmap_t, vm_map_address_t, vm_prot_t, bool, b
+ 
+ static void handle_uncategorized(arm_saved_state_t *);
+ 
++#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
++#include <arm64/sosetta_rt_ffi.h>
++#include <kern/locks.h>
++
++/*
++ * Sosetta Tier 1 pure-Rust FFI EL0 exception & alignment-fault glue for
++ * Snapdragon 870 (SM8250 / Kryo 585, Armv8.2-A + FEAT_LRCPC).
++ *
++ * Uses PAN-safe copyin()/copyout() for all user memory accesses, a sleep-safe
++ * adaptive mutex (route_a_sosetta_cas_mtx) across unaligned CAS* user memory
++ * RMW operations, and zero-FP Mach-O libsosetta_rt.a so EL1 exception context
++ * never executes FP/SIMD instructions.
++ */
++
++#ifndef CONFIG_ROUTE_A_SOSETTA_POLICY
++#define CONFIG_ROUTE_A_SOSETTA_POLICY \
++	(SOSETTA_RT_FEAT_ALL & ~SOSETTA_RT_FEAT_FCMA)
++#endif
++
++static LCK_GRP_DECLARE(route_a_sosetta_lck_grp, "route_a_sosetta");
++static LCK_SPIN_DECLARE(route_a_sosetta_vstate_lck, &route_a_sosetta_lck_grp);
++static LCK_MTX_DECLARE(route_a_sosetta_cas_mtx, &route_a_sosetta_lck_grp);
++
++struct route_a_sosetta_vstate_slot {
++	thread_t thread;
++	uint32_t virt_pstate;
++};
++
++#define ROUTE_A_SOSETTA_VSTATE_SLOTS 64u
++static struct route_a_sosetta_vstate_slot route_a_sosetta_vstate[ROUTE_A_SOSETTA_VSTATE_SLOTS];
++
++static uint32_t
++route_a_sosetta_get_vpstate(thread_t t)
++{
++	uint32_t out = 0;
++	lck_spin_lock(&route_a_sosetta_vstate_lck);
++	for (uint32_t i = 0; i < ROUTE_A_SOSETTA_VSTATE_SLOTS; i++) {
++		if (route_a_sosetta_vstate[i].thread == t) {
++			out = route_a_sosetta_vstate[i].virt_pstate;
++			break;
++		}
++	}
++	lck_spin_unlock(&route_a_sosetta_vstate_lck);
++	return out;
++}
++
++static void
++route_a_sosetta_set_vpstate(thread_t t, uint32_t val)
++{
++	lck_spin_lock(&route_a_sosetta_vstate_lck);
++	uint32_t slot = (uint32_t)(((uintptr_t)t >> 6) & (ROUTE_A_SOSETTA_VSTATE_SLOTS - 1u));
++	for (uint32_t i = 0; i < ROUTE_A_SOSETTA_VSTATE_SLOTS; i++) {
++		uint32_t idx = (slot + i) & (ROUTE_A_SOSETTA_VSTATE_SLOTS - 1u);
++		if (route_a_sosetta_vstate[idx].thread == t || route_a_sosetta_vstate[idx].thread == NULL) {
++			route_a_sosetta_vstate[idx].thread = t;
++			route_a_sosetta_vstate[idx].virt_pstate = val;
++			lck_spin_unlock(&route_a_sosetta_vstate_lck);
++			return;
++		}
++	}
++	route_a_sosetta_vstate[slot].thread = t;
++	route_a_sosetta_vstate[slot].virt_pstate = val;
++	lck_spin_unlock(&route_a_sosetta_vstate_lck);
++}
++
++static int
++route_a_sosetta_copyin(void *ctx __unused, uint64_t addr, void *dst, size_t size, int acquire)
++{
++	int err = copyin((user_addr_t)addr, dst, size);
++	if (err == 0 && acquire) {
++		__builtin_arm_dmb(DMB_ISHLD);
++	}
++	return err;
++}
++
++static int
++route_a_sosetta_copyout(void *ctx __unused, uint64_t addr, const void *src, size_t size, int release)
++{
++	if (release) {
++		__builtin_arm_dmb(DMB_ISH);
++	}
++	return copyout(src, (user_addr_t)addr, size);
++}
++
++static uint64_t
++route_a_sosetta_read_cntvct(void *ctx __unused)
++{
++	return ml_get_timebase();
++}
++
++static void
++route_a_sosetta_cas_lock(void *ctx __unused)
++{
++	lck_mtx_lock(&route_a_sosetta_cas_mtx);
++}
++
++static void
++route_a_sosetta_cas_unlock(void *ctx __unused)
++{
++	lck_mtx_unlock(&route_a_sosetta_cas_mtx);
++}
++
++static const struct sosetta_rt_ops route_a_sosetta_ops = {
++	.ctx         = NULL,
++	.read_mem    = route_a_sosetta_copyin,
++	.write_mem   = route_a_sosetta_copyout,
++	.read_cntvct = route_a_sosetta_read_cntvct,
++	.read_cntpct = route_a_sosetta_read_cntvct,
++	.lock        = route_a_sosetta_cas_lock,
++	.unlock      = route_a_sosetta_cas_unlock,
++};
++
++static void
++route_a_sosetta_load_state(struct sosetta_rt_state *st, const arm_saved_state64_t *ss,
++    const arm_neon_saved_state64_t *ns, thread_t thread)
++{
++	for (unsigned i = 0; i < 29u; i++) {
++		st->x[i] = ss->x[i];
++	}
++	st->x[29] = ss->fp;
++	st->x[30] = ss->lr;
++	st->sp = ss->sp;
++	st->pc = ss->pc;
++	st->nzcv = ss->cpsr & 0xF0000000u;
++	st->virt_pstate = route_a_sosetta_get_vpstate(thread);
++	if (ns != NULL) {
++		st->fpcr = ns->fpcr;
++		st->fpsr = ns->fpsr;
++		memcpy(st->v, ns->v.q, sizeof(st->v));
++	} else {
++		st->fpcr = 0;
++		st->fpsr = 0;
++		bzero(st->v, sizeof(st->v));
++	}
++}
++
++static void
++route_a_sosetta_store_state(const struct sosetta_rt_state *st, arm_saved_state64_t *ss,
++    arm_neon_saved_state64_t *ns, thread_t thread)
++{
++	for (unsigned i = 0; i < 29u; i++) {
++		ss->x[i] = st->x[i];
++	}
++	ss->fp = st->x[29];
++	ss->lr = st->x[30];
++	ss->sp = st->sp;
++	ss->pc = st->pc;
++	ss->cpsr = (ss->cpsr & ~0xF0000000u) | (st->nzcv & 0xF0000000u);
++	route_a_sosetta_set_vpstate(thread, st->virt_pstate);
++	if (ns != NULL) {
++		ns->fpcr = st->fpcr;
++		ns->fpsr = st->fpsr;
++		memcpy(ns->v.q, st->v, sizeof(st->v));
++	}
++}
++
++static bool
++route_a_sosetta_handle_undef(arm_context_t *context)
++{
++	if (!is_saved_state64(&context->ss) || !PSR64_IS_USER64(get_saved_state_cpsr(&context->ss))) {
++		return false;
++	}
++	arm_saved_state64_t *ss = saved_state64(&context->ss);
++	arm_neon_saved_state64_t *ns = is_neon_saved_state64(&context->ns) ? neon_state64(&context->ns) : NULL;
++	uint32_t instr = 0;
++	if (copyin((user_addr_t)ss->pc, &instr, sizeof(instr)) != 0) {
++		return false;
++	}
++	thread_t thread = current_thread();
++	struct sosetta_rt_state st __attribute__((aligned(16)));
++	route_a_sosetta_load_state(&st, ss, ns, thread);
++	int rc = sosetta_rt_emulate_rs(&st, instr, &route_a_sosetta_ops, CONFIG_ROUTE_A_SOSETTA_POLICY);
++	if (rc == SOSETTA_RT_HANDLED) {
++		route_a_sosetta_store_state(&st, ss, ns, thread);
++		return true;
++	}
++	return false;
++}
++#endif /* CONFIG_ROUTE_A_SOSETTA_RUST_FFI */
+ static void handle_kernel_breakpoint(arm_saved_state_t *, uint64_t);
+ 
+ static void handle_user_breakpoint(arm_saved_state_t *, uint64_t) __dead2;
+@@ -950,6 +1129,11 @@ sleh_synchronous(arm_context_t *context, uint64_t esr, vm_offset_t far, __unused
+ 		break;
+ 
+ 	case ESR_EC_MSR_TRAP:
++#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
++		if (is_user && route_a_sosetta_handle_undef(context)) {
++			break;
++		}
++#endif /* CONFIG_ROUTE_A_SOSETTA_RUST_FFI */
+ 		handle_msr_trap(state, esr);
+ 		break;
+ /**
+@@ -1010,6 +1194,11 @@ sleh_synchronous(arm_context_t *context, uint64_t esr, vm_offset_t far, __unused
+ 			break;
+ 		}
+ #endif /* CONFIG_XNUPOST */
++#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
++		if (is_user && route_a_sosetta_handle_undef(context)) {
++			break;
++		}
++#endif /* CONFIG_ROUTE_A_SOSETTA_RUST_FFI */
+ 		handle_uncategorized(&context->ss);
+ 		break;
+ 
+@@ -1831,7 +2020,31 @@ handle_alignment_fault_from_user(arm_saved_state_t *state, kern_return_t *vmfr)
+ {
+ 	int ret = -1;
+ 
++#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
++	if (is_saved_state64(state) && PSR64_IS_USER64(get_saved_state_cpsr(state))) {
++		arm_saved_state64_t *ss = saved_state64(state);
++		uint32_t instr = 0;
++		if (copyin((user_addr_t)ss->pc, &instr, sizeof(instr)) == 0) {
++			thread_t thread = current_thread();
++			arm_neon_saved_state64_t *ns =
++			    (thread->machine.uNeon != NULL && is_neon_saved_state64(thread->machine.uNeon))
++			    ? neon_state64(thread->machine.uNeon) : NULL;
++			struct sosetta_rt_state st __attribute__((aligned(16)));
++			route_a_sosetta_load_state(&st, ss, ns, thread);
++			int rc = sosetta_rt_emulate_align_rs(&st, instr, &route_a_sosetta_ops,
++			    CONFIG_ROUTE_A_SOSETTA_POLICY);
++			if (rc == SOSETTA_RT_HANDLED) {
++				route_a_sosetta_store_state(&st, ss, ns, thread);
++				return 0;
++			}
++			if (rc == SOSETTA_RT_MEM_FAULT) {
++				return EFAULT;
++			}
++		}
++	}
++#else
+ #pragma unused (state)
++#endif /* CONFIG_ROUTE_A_SOSETTA_RUST_FFI */
+ #pragma unused (vmfr)
+ 
+ 	return ret;

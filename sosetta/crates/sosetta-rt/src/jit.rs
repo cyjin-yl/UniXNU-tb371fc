@@ -203,12 +203,14 @@ pub fn handle_sigill(
                     let body = lowering.words();
                     match lowering.kind {
                         LoweringKind::Inline => {
-                            unsafe {
-                                core::ptr::write_volatile(st.pc as usize as *mut u32, body[0]);
+                            if let Some(&insn0) = body.first() {
+                                unsafe {
+                                    core::ptr::write_volatile(st.pc as usize as *mut u32, insn0);
+                                }
+                                flush_icache(st.pc, 4);
+                                p.stats.patched_inline += 1;
+                                return JIT_PATCHED;
                             }
-                            flush_icache(st.pc, 4);
-                            p.stats.patched_inline += 1;
-                            return JIT_PATCHED;
                         }
                         LoweringKind::Island => {
                             if p.share_helpers != 0 {
@@ -220,10 +222,12 @@ pub fn handle_sigill(
                                         let cursor_va = unsafe { p.base.add(p.used) } as usize as u64;
                                         let helper_va = if existing != 0 { existing } else { cursor_va };
                                         let tramp_va = if existing != 0 { cursor_va } else { cursor_va + need_helper as u64 };
-                                        if let (Ok(site_b), Ok(bl_h), Ok(back_b)) = (
+                                        if let (Ok(site_b), Ok(bl_h), Ok(back_b), Ok(pro), Ok(epi)) = (
                                             e::branch(st.pc, tramp_va),
                                             e::branch_link(tramp_va + 4, helper_va),
                                             e::branch(tramp_va + 12, st.pc + 4),
+                                            e::str_sp_pre(30, -(FRAME as i32)),
+                                            e::ldr_sp_post(30, FRAME as i32),
                                         ) {
                                             unsafe {
                                                 if existing == 0 {
@@ -236,9 +240,9 @@ pub fn handle_sigill(
                                                     p.stats.helpers_emitted += 1;
                                                 }
                                                 let tp = tramp_va as usize as *mut u32;
-                                                core::ptr::write_volatile(tp.add(0), e::str_sp_pre(30, -(FRAME as i32)).unwrap());
+                                                core::ptr::write_volatile(tp.add(0), pro);
                                                 core::ptr::write_volatile(tp.add(1), bl_h);
-                                                core::ptr::write_volatile(tp.add(2), e::ldr_sp_post(30, FRAME as i32).unwrap());
+                                                core::ptr::write_volatile(tp.add(2), epi);
                                                 core::ptr::write_volatile(tp.add(3), back_b);
                                                 flush_icache(cursor_va, need_helper + need_tramp);
                                                 p.used += need_helper + need_tramp;

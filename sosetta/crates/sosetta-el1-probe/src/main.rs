@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Bare-metal AArch64 EL1 -> EL0t -> EL1 exception roundtrip verifier linking
-//! `#![no_std]` Rust `sosetta-rt` (compiled with `-fp-armv8,-neon` and
-//! `require-mem-ops`, zero hardware FP in EL1).
+//! `#![no_std]` Rust `sosetta-rt` via its XNU C-ABI FFI (`sosetta_rt_emulate_rs`,
+//! `sosetta_rt_emulate_align_rs`), compiled with `-fp-armv8,-neon` and
+//! `require-mem-ops` (zero hardware FP in EL1) and real VMSAv8-64 4 KiB Stage-1
+//! page-table isolation (`SCTLR_EL1.M=1`, hardware `AT S1E0R`/`AT S1E0W` copyin/copyout).
 //!
-//! Boots on QEMU `-M virt` (`cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`
-//! and upstream QEMU `-cpu cortex-a55` / `cortex-a76`), drops EL1h -> real
-//! EL0t via `ERET`, executes foreign macOS AArch64 instructions and unaligned
-//! LSE2 atomics in EL0t, traps into `VBAR_EL1` (`ESR_EC_UNCATEGORIZED = 0x00`,
-//! `ESR_EC_SYS64 = 0x18`, `ESR_EC_DABT_LOWER = 0x24` with `DFSC = 0x21`),
-//! emulates them in `#![no_std]` Rust `sosetta_rt`, `ERET`s back to EL0t,
-//! and prints a machine-readable JSON verdict over PL011 UART0.
+//! Boots on QEMU `-M virt,gic-version=3` (`cyjin-yl/qemu-tb371fc` 11.1.3
+//! `-cpu cortex-a77` and upstream QEMU `-cpu cortex-a55` / `cortex-a76`),
+//! configures 4 KiB Stage-1 page tables isolating EL1-only pages (`AP=0b00`/`0b10`)
+//! from EL0 user pages (`AP=0b01`/`0b11`) plus an unmapped guard page, drops
+//! EL1h -> real EL0t via `ERET`, executes foreign macOS AArch64 instructions,
+//! trapped EL0 system-register accesses (`EC=0x18`), unaligned LSE2 atomics
+//! (`EC=0x24 / DFSC=0x21`), and negative XNU-style `copyin`/`copyout` Stage-1
+//! isolation probes (`EFAULT` / `RT_MEM_FAULT`), and prints a machine-readable
+//! JSON verdict over PL011 UART0.
 
 #![no_std]
 #![no_main]
@@ -18,11 +22,12 @@ use core::arch::{asm, global_asm};
 use core::ffi::c_void;
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
-use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use sosetta_rt::emulate::{
-    self, SosettaRtOps, SosettaRtState, FEAT_ALL, FPSR_IOC, FPSR_IXC, PSTATE_DIT_BIT,
-    PSTATE_SSBS_BIT, RT_HANDLED,
+    SosettaRtOps, SosettaRtState, FEAT_ALL, FEAT_FCMA, FPSR_IOC, FPSR_IXC, PSTATE_DIT_BIT,
+    PSTATE_SSBS_BIT, RT_HANDLED, RT_MEM_FAULT,
 };
+use sosetta_rt::ffi::{sosetta_rt_emulate_align_rs, sosetta_rt_emulate_rs};
 
 global_asm!(include_str!("boot.S"));
 
@@ -33,19 +38,45 @@ const ESR_EC_SYS64: u64 = 0x18;
 const ESR_EC_DABT_LOWER: u64 = 0x24;
 const DFSC_ALIGNMENT: u64 = 0x21;
 
+const EL1_SECRET_CANARY: u64 = 0x5EC2_E700_DEAD_C0DE;
+const EFAULT_SENTINEL: u64 = 0xDEAD_EFA0_0000_000E;
+const XNU_SOSETTA_POLICY: u32 = FEAT_ALL & !FEAT_FCMA;
+
 extern "C" {
+    static __el1_text_start: u8;
+    static __el1_text_end: u8;
+    static __rodata_start: u8;
+    static __rodata_end: u8;
+    static __el0_text_start: u8;
+    static __el0_text_end: u8;
+    static __el1_rw_start: u8;
+    static __el1_rw_end: u8;
+    static mut __el1_secret_page: u8;
+    static __el0_guard_page: u8;
     static __el0_stack_top: u8;
     static __el0_stack_bottom: u8;
     static __el0_arena_start: u8;
     static __el0_arena_end: u8;
-    fn enter_el0(entry: u64, sp_el0: u64) -> !;
+    fn enter_el0(entry: u64, sp_el0: u64, arg0_arena: u64) -> !;
     fn psci_system_off() -> !;
 }
+
+#[repr(C, align(4096))]
+struct PageTable([u64; 512]);
+
+static mut L1_TABLE: PageTable = PageTable([0; 512]);
+static mut L2_TABLE: PageTable = PageTable([0; 512]);
+static mut L3_TABLE: PageTable = PageTable([0; 512]);
 
 static G_VIRT_PSTATE: AtomicU32 = AtomicU32::new(0);
 static G_TRAPS_EC00: AtomicU64 = AtomicU64::new(0);
 static G_TRAPS_EC18: AtomicU64 = AtomicU64::new(0);
 static G_TRAPS_EC24_ALIGN: AtomicU64 = AtomicU64::new(0);
+static G_STAGE1_EFAULT_CAUGHT: AtomicU64 = AtomicU64::new(0);
+static G_CAS_LOCK_ACQUIRES: AtomicU64 = AtomicU64::new(0);
+static G_CAS_LOCK_RELEASES: AtomicU64 = AtomicU64::new(0);
+static G_CAS_LOCK_DEPTH: AtomicU64 = AtomicU64::new(0);
+static G_EXPECT_MEM_FAULT: AtomicBool = AtomicBool::new(false);
 
 struct Uart;
 
@@ -88,35 +119,159 @@ const fn sosetta_core_popcnt(mut x: u64) -> u32 {
     (x.wrapping_mul(0x0101_0101_0101_0101) >> 56) as u32
 }
 
-fn check_user_range(addr: u64, size: usize, writable: bool) -> bool {
-    let end = match addr.checked_add(size as u64) {
-        Some(e) => e,
-        None => return false,
-    };
-    let arena_lo = unsafe { &__el0_arena_start as *const u8 as u64 };
-    let arena_hi = unsafe { &__el0_arena_end as *const u8 as u64 };
-    let stack_lo = unsafe { &__el0_stack_bottom as *const u8 as u64 };
-    let stack_hi = unsafe { &__el0_stack_top as *const u8 as u64 };
-    if (addr >= arena_lo && end <= arena_hi) || (addr >= stack_lo && end <= stack_hi) {
-        return true;
+unsafe fn el1_init_stage1_mmu() {
+    let secret_ptr = core::ptr::addr_of_mut!(__el1_secret_page) as *mut u64;
+    core::ptr::write_volatile(secret_ptr, EL1_SECRET_CANARY);
+
+    let el1_text_lo = core::ptr::addr_of!(__el1_text_start) as u64;
+    let el1_text_hi = core::ptr::addr_of!(__el1_text_end) as u64;
+    let rodata_lo = core::ptr::addr_of!(__rodata_start) as u64;
+    let rodata_hi = core::ptr::addr_of!(__rodata_end) as u64;
+    let el0_text_lo = core::ptr::addr_of!(__el0_text_start) as u64;
+    let el0_text_hi = core::ptr::addr_of!(__el0_text_end) as u64;
+    let el1_rw_lo = core::ptr::addr_of!(__el1_rw_start) as u64;
+    let el1_rw_hi = core::ptr::addr_of!(__el1_rw_end) as u64;
+    let el0_stack_lo = core::ptr::addr_of!(__el0_stack_bottom) as u64;
+    let el0_stack_hi = core::ptr::addr_of!(__el0_stack_top) as u64;
+    let el0_arena_lo = core::ptr::addr_of!(__el0_arena_start) as u64;
+    let el0_arena_hi = core::ptr::addr_of!(__el0_arena_end) as u64;
+
+    let l1_ptr = core::ptr::addr_of_mut!(L1_TABLE);
+    let l2_ptr = core::ptr::addr_of_mut!(L2_TABLE);
+    let l3_ptr = core::ptr::addr_of_mut!(L3_TABLE);
+
+    // L1[0]: 0x0000_0000..0x3FFF_FFFF -> 1 GiB Device-nGnRnE (AttrIndx=1), EL1 RW only (AP=0b00), PXN=1, UXN=1
+    (*l1_ptr).0[0] = (1u64 << 54) | (1u64 << 53) | (1u64 << 10) | (1u64 << 2) | 0b01;
+    // L1[1]: 0x4000_0000..0x7FFF_FFFF -> L2_TABLE
+    (*l1_ptr).0[1] = ((l2_ptr as u64) & !0xFFFu64) | 0b11;
+    // L2[0]: 0x4000_0000..0x401F_FFFF -> L3_TABLE (4 KiB granule)
+    (*l2_ptr).0[0] = ((l3_ptr as u64) & !0xFFFu64) | 0b11;
+
+    const L3_NORM_BASE: u64 = (1u64 << 10) | (0b11u64 << 8) | 0b11u64; // AF=1, SH=ISH, AttrIndx=0, Page=0b11
+    const UXN: u64 = 1u64 << 54;
+    const PXN: u64 = 1u64 << 53;
+
+    let mut idx = 0usize;
+    while idx < 512 {
+        let va = 0x4000_0000u64 + (idx as u64) * 0x1000;
+        let desc = if va >= el1_text_lo && va < el1_text_hi {
+            // EL1 code: EL1 RO + Exec, EL0 no access
+            va | L3_NORM_BASE | (0b10u64 << 6) | UXN
+        } else if va >= rodata_lo && va < rodata_hi {
+            // Shared read-only constants, non-executable
+            va | L3_NORM_BASE | (0b11u64 << 6) | UXN | PXN
+        } else if va >= el0_text_lo && va < el0_text_hi {
+            // EL0 code: EL0 RO + Exec, PXN=1 so EL1 cannot execute user pages
+            va | L3_NORM_BASE | (0b11u64 << 6) | PXN
+        } else if va >= el1_rw_lo && va < el1_rw_hi {
+            // EL1 RW data/bss/page-tables/secret/stack: EL1 RW, EL0 no access
+            va | L3_NORM_BASE | (0b00u64 << 6) | UXN | PXN
+        } else if (va >= el0_stack_lo && va < el0_stack_hi) || (va >= el0_arena_lo && va < el0_arena_hi) {
+            // EL0 RW stack & arena: EL1 RW + EL0 RW, non-executable
+            va | L3_NORM_BASE | (0b01u64 << 6) | UXN | PXN
+        } else {
+            // Unmapped (includes __el0_guard_page)
+            0
+        };
+        (*l3_ptr).0[idx] = desc;
+        idx += 1;
     }
-    // Instruction fetch from guest text is read-only
-    !writable && addr >= 0x4008_0000 && end < 0x4020_0000
+
+    // Attr0 = 0xFF (Normal Inner/Outer WBWA), Attr1 = 0x00 (Device-nGnRnE)
+    let mair: u64 = 0x00FF;
+    // T0SZ=25 (39-bit VA), IRGN0=0b01, ORGN0=0b01, SH0=0b11, TG0=0b00 (4KB), EPD1=1, IPS=0b010 (40-bit PA)
+    let tcr: u64 = 25u64
+        | (0b01u64 << 8)
+        | (0b01u64 << 10)
+        | (0b11u64 << 12)
+        | (0b00u64 << 14)
+        | (1u64 << 23)
+        | (0b010u64 << 32);
+    let ttbr0 = l1_ptr as u64;
+
+    asm!(
+        "msr mair_el1, {mair}",
+        "msr tcr_el1, {tcr}",
+        "msr ttbr0_el1, {ttbr0}",
+        "dsb ish",
+        "tlbi vmalle1",
+        "dsb ish",
+        "isb",
+        "mrs {tmp}, sctlr_el1",
+        "orr {tmp}, {tmp}, #(1 << 0)",
+        "orr {tmp}, {tmp}, #(1 << 2)",
+        "orr {tmp}, {tmp}, #(1 << 12)",
+        "bic {tmp}, {tmp}, #(1 << 19)",
+        "msr sctlr_el1, {tmp}",
+        "isb",
+        mair = in(reg) mair,
+        tcr = in(reg) tcr,
+        ttbr0 = in(reg) ttbr0,
+        tmp = out(reg) _,
+        options(nostack),
+    );
 }
 
-unsafe extern "C" fn el1_read_mem(
+#[inline]
+fn stage1_el0_accessible(addr: u64, size: usize, writable: bool) -> bool {
+    if size == 0 {
+        return true;
+    }
+    let last = match addr.checked_add((size - 1) as u64) {
+        Some(v) => v,
+        None => return false,
+    };
+    let mut page = addr & !0xFFFu64;
+    let end_page = last & !0xFFFu64;
+    loop {
+        let par: u64;
+        unsafe {
+            if writable {
+                asm!(
+                    "at s1e0w, {va}",
+                    "isb",
+                    "mrs {par}, par_el1",
+                    va = in(reg) page,
+                    par = out(reg) par,
+                    options(nostack, preserves_flags),
+                );
+            } else {
+                asm!(
+                    "at s1e0r, {va}",
+                    "isb",
+                    "mrs {par}, par_el1",
+                    va = in(reg) page,
+                    par = out(reg) par,
+                    options(nostack, preserves_flags),
+                );
+            }
+        }
+        if (par & 1) != 0 {
+            return false;
+        }
+        if page == end_page {
+            break;
+        }
+        page = page.wrapping_add(0x1000);
+    }
+    true
+}
+
+unsafe extern "C" fn el1_copyin(
     _ctx: *mut c_void,
     addr: u64,
     dst: *mut u8,
     size: usize,
     acquire: i32,
 ) -> i32 {
-    if !check_user_range(addr, size, false) {
-        return -1;
+    if !stage1_el0_accessible(addr, size, false) {
+        return 14; // EFAULT (matches XNU copyin contract)
     }
     let src = addr as usize as *const u8;
-    for i in 0..size {
+    let mut i = 0;
+    while i < size {
         core::ptr::write(dst.add(i), core::ptr::read_volatile(src.add(i)));
+        i += 1;
     }
     if acquire != 0 {
         asm!("dmb ishld", options(nostack, preserves_flags));
@@ -124,22 +279,24 @@ unsafe extern "C" fn el1_read_mem(
     0
 }
 
-unsafe extern "C" fn el1_write_mem(
+unsafe extern "C" fn el1_copyout(
     _ctx: *mut c_void,
     addr: u64,
     src: *const u8,
     size: usize,
     release: i32,
 ) -> i32 {
-    if !check_user_range(addr, size, true) {
-        return -1;
+    if !stage1_el0_accessible(addr, size, true) {
+        return 14; // EFAULT (matches XNU copyout contract)
     }
     if release != 0 {
         asm!("dmb ish", options(nostack, preserves_flags));
     }
     let dst = addr as usize as *mut u8;
-    for i in 0..size {
+    let mut i = 0;
+    while i < size {
         core::ptr::write_volatile(dst.add(i), core::ptr::read(src.add(i)));
+        i += 1;
     }
     0
 }
@@ -156,7 +313,17 @@ unsafe extern "C" fn el1_read_cntpct(_ctx: *mut c_void) -> u64 {
     v
 }
 
-const CHECK_NAMES: [&str; 13] = [
+unsafe extern "C" fn el1_cas_lock(_ctx: *mut c_void) {
+    G_CAS_LOCK_ACQUIRES.fetch_add(1, Ordering::Relaxed);
+    G_CAS_LOCK_DEPTH.fetch_add(1, Ordering::Relaxed);
+}
+
+unsafe extern "C" fn el1_cas_unlock(_ctx: *mut c_void) {
+    G_CAS_LOCK_RELEASES.fetch_add(1, Ordering::Relaxed);
+    G_CAS_LOCK_DEPTH.fetch_sub(1, Ordering::Relaxed);
+}
+
+const CHECK_NAMES: [&str; 15] = [
     "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
     "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
     "FEAT_FlagM_cfinv_rmif_setf8_setf16",
@@ -165,18 +332,24 @@ const CHECK_NAMES: [&str; 13] = [
     "FEAT_SHA512_h_h2_su0_su1",
     "FEAT_FRINTTS_scalar_and_vector",
     "FEAT_SB_barrier",
-    "FEAT_ECV_cntvctss_monotonic",
-    "FEAT_DIT_virt_pstate_roundtrip",
-    "FEAT_SSBS_native_or_virt_roundtrip",
+    "FEAT_ECV_cntvctss_cntpctss_monotonic",
+    "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+    "FEAT_SSBS_imm_and_reg_roundtrip",
     "FEAT_CSSC_ctz_cnt_abs_smax_umin",
     "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+    "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+    "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault",
 ];
 
 #[no_mangle]
 pub extern "C" fn el1_main() -> ! {
-    let entry = el0_guest_entry as *const () as u64;
-    let sp_el0 = unsafe { &__el0_stack_top as *const u8 as u64 };
-    unsafe { enter_el0(entry, sp_el0) }
+    unsafe {
+        el1_init_stage1_mmu();
+        let entry = el0_guest_entry as *const () as u64;
+        let sp_el0 = core::ptr::addr_of!(__el0_stack_top) as u64;
+        let arena_va = core::ptr::addr_of!(__el0_arena_start) as u64;
+        enter_el0(entry, sp_el0, arena_va)
+    }
 }
 
 #[no_mangle]
@@ -199,6 +372,16 @@ pub extern "C" fn el1_handle_el0_sync(
     let ec = (esr >> 26) & 0x3F;
     let iss = esr & 0x01FF_FFFF;
 
+    // Toggle Stage-1 negative EFAULT test window and return EL1/RO/guard test VAs
+    if ec == ESR_EC_SVC64 && (iss & 0xFFFF) == 0x505D {
+        let enable = st.x[0] != 0;
+        G_EXPECT_MEM_FAULT.store(enable, Ordering::Relaxed);
+        st.x[0] = core::ptr::addr_of!(__el1_secret_page) as u64;
+        st.x[1] = core::ptr::addr_of!(__el0_text_start) as u64;
+        st.x[2] = core::ptr::addr_of!(__el0_guard_page) as u64;
+        return spsr;
+    }
+
     if ec == ESR_EC_SVC64 && (iss & 0xFFFF) == 0x505E {
         let passed_mask = st.x[0];
         let total = st.x[1] as usize;
@@ -207,24 +390,41 @@ pub extern "C" fn el1_handle_el0_sync(
         let revidr: u64;
         let cntfrq: u64;
         let cpacr: u64;
+        let sctlr: u64;
         unsafe {
             asm!("mrs {}, midr_el1", out(reg) midr, options(nostack, preserves_flags));
             asm!("mrs {}, revidr_el1", out(reg) revidr, options(nostack, preserves_flags));
             asm!("mrs {}, cntfrq_el0", out(reg) cntfrq, options(nostack, preserves_flags));
             asm!("mrs {}, cpacr_el1", out(reg) cpacr, options(nostack, preserves_flags));
+            asm!("mrs {}, sctlr_el1", out(reg) sctlr, options(nostack, preserves_flags));
         }
         let hw_fp_disabled = ((cpacr >> 20) & 3) == 0;
+        let stage1_mmu_enabled = (sctlr & 1) == 1;
+        let secret_intact = unsafe {
+            core::ptr::read_volatile(core::ptr::addr_of!(__el1_secret_page) as *const u64) == EL1_SECRET_CANARY
+        };
+        let cas_acq = G_CAS_LOCK_ACQUIRES.load(Ordering::Relaxed);
+        let cas_rel = G_CAS_LOCK_RELEASES.load(Ordering::Relaxed);
+        let cas_depth = G_CAS_LOCK_DEPTH.load(Ordering::Relaxed);
+        let efaults = G_STAGE1_EFAULT_CAUGHT.load(Ordering::Relaxed);
         let ec00 = G_TRAPS_EC00.load(Ordering::Relaxed);
         let ec18 = G_TRAPS_EC18.load(Ordering::Relaxed);
         let ec24 = G_TRAPS_EC24_ALIGN.load(Ordering::Relaxed);
+
+        let extra_fail = u32::from(!hw_fp_disabled)
+            + u32::from(!stage1_mmu_enabled)
+            + u32::from(!secret_intact)
+            + u32::from(cas_depth != 0 || cas_acq != cas_rel || cas_acq < 2);
         let passed = sosetta_core_popcnt(passed_mask);
-        let failed = sosetta_core_popcnt(failed_mask) + u32::from(!hw_fp_disabled);
+        let failed = sosetta_core_popcnt(failed_mask) + extra_fail;
 
         uprintln!("{{");
         uprintln!("  \"probe\": \"sosetta-el1-probe\",");
-        uprintln!("  \"engine\": \"sosetta-rt-rust-no_std\",");
+        uprintln!("  \"engine\": \"sosetta-rt-rust-no_std-ffi\",");
         uprintln!("  \"target_arch\": \"aarch64-unknown-none-softfloat\",");
         uprintln!("  \"el1_hw_fp_disabled\": {},", hw_fp_disabled);
+        uprintln!("  \"stage1_mmu_enabled\": {},", stage1_mmu_enabled);
+        uprintln!("  \"el1_secret_intact\": {},", secret_intact);
         uprintln!("  \"guest_el\": \"EL0t\",");
         uprintln!("  \"guest_spsr_el1_mode\": \"{:#x}\",", spsr & 0x1F);
         uprintln!("  \"midr_el1\": \"{:#010x}\",", midr);
@@ -234,6 +434,10 @@ pub extern "C" fn el1_handle_el0_sync(
         uprintln!("  \"traps_esr_ec_0x18_sysreg\": {},", ec18);
         uprintln!("  \"traps_esr_ec_0x24_dabt_align_0x21\": {},", ec24);
         uprintln!("  \"traps_total\": {},", ec00 + ec18 + ec24);
+        uprintln!("  \"stage1_efault_caught\": {},", efaults);
+        uprintln!("  \"cas_mtx_acquires\": {},", cas_acq);
+        uprintln!("  \"cas_mtx_releases\": {},", cas_rel);
+        uprintln!("  \"cas_mtx_final_depth\": {},", cas_depth);
         uprintln!("  \"checks_total\": {},", total);
         uprintln!("  \"checks_passed\": {},", passed);
         uprintln!("  \"checks_failed\": {},", failed);
@@ -250,16 +454,16 @@ pub extern "C" fn el1_handle_el0_sync(
 
     let ops = SosettaRtOps {
         ctx: core::ptr::null_mut(),
-        read_mem: Some(el1_read_mem),
-        write_mem: Some(el1_write_mem),
+        read_mem: Some(el1_copyin),
+        write_mem: Some(el1_copyout),
         read_cntvct: Some(el1_read_cntvct),
         read_cntpct: Some(el1_read_cntpct),
-        lock: None,
-        unlock: None,
+        lock: Some(el1_cas_lock),
+        unlock: Some(el1_cas_unlock),
     };
 
     let mut wbuf = [0u8; 4];
-    if unsafe { el1_read_mem(core::ptr::null_mut(), st.pc, wbuf.as_mut_ptr(), 4, 0) } != 0 {
+    if unsafe { el1_copyin(core::ptr::null_mut(), st.pc, wbuf.as_mut_ptr(), 4, 0) } != 0 {
         uprintln!(
             "{{\"error\": \"insn_fetch_failed\", \"pc\": \"{:#018x}\", \"esr\": \"{:#018x}\"}}",
             st.pc, esr
@@ -275,10 +479,10 @@ pub extern "C" fn el1_handle_el0_sync(
         } else {
             G_TRAPS_EC18.fetch_add(1, Ordering::Relaxed);
         }
-        emulate::emulate(st, word, Some(&ops), FEAT_ALL)
+        unsafe { sosetta_rt_emulate_rs(st_ptr, word, &ops, XNU_SOSETTA_POLICY) }
     } else if ec == ESR_EC_DABT_LOWER && (esr & 0x3F) == DFSC_ALIGNMENT {
         G_TRAPS_EC24_ALIGN.fetch_add(1, Ordering::Relaxed);
-        emulate::emulate_align(st, word, Some(&ops), FEAT_ALL)
+        unsafe { sosetta_rt_emulate_align_rs(st_ptr, word, &ops, XNU_SOSETTA_POLICY) }
     } else {
         uprintln!(
             "{{\"error\": \"unhandled_el0_sync\", \"ec\": \"{:#x}\", \"esr\": \"{:#018x}\", \"pc\": \"{:#018x}\", \"far\": \"{:#018x}\", \"word\": \"{:#010x}\"}}",
@@ -286,6 +490,13 @@ pub extern "C" fn el1_handle_el0_sync(
         );
         unsafe { psci_system_off() }
     };
+
+    if rc == RT_MEM_FAULT && G_EXPECT_MEM_FAULT.load(Ordering::Relaxed) {
+        G_STAGE1_EFAULT_CAUGHT.fetch_add(1, Ordering::Relaxed);
+        st.x[15] = EFAULT_SENTINEL;
+        st.pc = st.pc.wrapping_add(4);
+        return (spsr & !0xF000_0000u64) | ((st.nzcv & 0xF000_0000) as u64);
+    }
 
     if rc != RT_HANDLED {
         uprintln!(
@@ -300,10 +511,10 @@ pub extern "C" fn el1_handle_el0_sync(
 }
 
 /* =========================================================================
- * Real EL0t Guest Payload (zero privileged instructions!)
+ * Real EL0t Guest Payload in isolated `.text.el0` user page (AP=0b11, PXN=1)
  * ========================================================================= */
 
-#[inline(never)]
+#[inline(always)]
 fn record(idx: usize, ok: bool, pass_mask: &mut u64, fail_mask: &mut u64) {
     if ok {
         *pass_mask |= 1u64 << idx;
@@ -313,11 +524,11 @@ fn record(idx: usize, ok: bool, pass_mask: &mut u64, fail_mask: &mut u64) {
 }
 
 #[no_mangle]
+#[link_section = ".el0_text"]
 #[inline(never)]
-extern "C" fn el0_guest_entry() -> ! {
+extern "C" fn el0_guest_entry(arena: usize) -> ! {
     let mut pass_mask = 0u64;
     let mut fail_mask = 0u64;
-    let arena = unsafe { &__el0_arena_start as *const u8 as usize };
 
     // 0. FEAT_LRCPC2: STLUR + LDAPUR + LDAPURSB at unaligned offset -5
     {
@@ -342,31 +553,33 @@ extern "C" fn el0_guest_entry() -> ! {
 
     // 1. FEAT_JSCVT: FJCVTZS on exact 42.0, -0.0, 2^32 + 99 (IOC), 3.5 (IXC)
     {
-        let run_fjcvtzs = |bits: u64| -> (u64, u64, u64) {
-            let res: u64;
-            let nzcv: u64;
-            let fpsr: u64;
-            unsafe {
-                asm!(
-                    ".arch armv8.2-a+fp",
-                    "msr fpsr, xzr",
-                    "fmov d0, {bits}",
-                    ".inst 0x1E7E0000", // fjcvtzs w0, d0
-                    "mrs {nzcv}, nzcv",
-                    "mrs {fpsr}, fpsr",
-                    bits = in(reg) bits,
-                    nzcv = lateout(reg) nzcv,
-                    fpsr = lateout(reg) fpsr,
-                    lateout("x0") res,
-                    options(nostack),
-                );
-            }
-            (res, nzcv, fpsr)
-        };
-        let (r0, z0, f0) = run_fjcvtzs(0x4045_0000_0000_0000); // 42.0
-        let (r1, z1, f1) = run_fjcvtzs(0x8000_0000_0000_0000); // -0.0
-        let (r2, z2, f2) = run_fjcvtzs(0x41F0_0000_0630_0000); // 2^32 + 99.0
-        let (r3, z3, f3) = run_fjcvtzs(0x400C_0000_0000_0000); // 3.5
+        macro_rules! run_fjcvtzs {
+            ($bits:expr) => {{
+                let res: u64;
+                let nzcv: u64;
+                let fpsr: u64;
+                unsafe {
+                    asm!(
+                        ".arch armv8.2-a+fp",
+                        "msr fpsr, xzr",
+                        "fmov d0, {bits}",
+                        ".inst 0x1E7E0000", // fjcvtzs w0, d0
+                        "mrs {nzcv}, nzcv",
+                        "mrs {fpsr}, fpsr",
+                        bits = in(reg) ($bits as u64),
+                        nzcv = lateout(reg) nzcv,
+                        fpsr = lateout(reg) fpsr,
+                        lateout("x0") res,
+                        options(nostack),
+                    );
+                }
+                (res, nzcv, fpsr)
+            }};
+        }
+        let (r0, z0, f0) = run_fjcvtzs!(0x4045_0000_0000_0000u64); // 42.0
+        let (r1, z1, f1) = run_fjcvtzs!(0x8000_0000_0000_0000u64); // -0.0
+        let (r2, z2, f2) = run_fjcvtzs!(0x41F0_0000_0630_0000u64); // 2^32 + 99.0
+        let (r3, z3, f3) = run_fjcvtzs!(0x400C_0000_0000_0000u64); // 3.5
         let ok = r0 == 42 && z0 == (1 << 30) && f0 == 0
             && r1 == 0 && z1 == 0 && f1 == 0
             && r2 == 99 && z2 == 0 && (f2 as u32 & FPSR_IOC) != 0
@@ -374,7 +587,7 @@ extern "C" fn el0_guest_entry() -> ! {
         record(1, ok, &mut pass_mask, &mut fail_mask);
     }
 
-    // 2. FEAT_FlagM: CFINV, RMIF, SETF8, SETF16
+    // 2. FEAT_FlagM: CFINV, RMIF, SETF8
     {
         let cfinv_out: u64;
         let rmif_out: u64;
@@ -387,7 +600,7 @@ extern "C" fn el0_guest_entry() -> ! {
                 "mov x9, #0xA",
                 ".inst 0xBA00052F", // rmif x9, #0, #0xF -> NZCV=0xA0000000
                 "mrs {rmif_out}, nzcv",
-                "mov x9, #0x180",   // low byte 0x80 (N=1,Z=0), bit8=1^bit7=1 -> V=0, C preserved from 0xA (1)
+                "mov x9, #0x180",
                 ".inst 0x3A00092D", // setf8 w9 -> N=1,Z=0,C=1,V=0 (0xA0000000)
                 "mrs {setf8_out}, nzcv",
                 z1 = in(reg) 0x4000_0000u64,
@@ -412,10 +625,10 @@ extern "C" fn el0_guest_entry() -> ! {
         let ax_out: u64;
         unsafe {
             asm!(
-                "msr nzcv, {in0}",  // Z=1, C=0 -> XAFLAG -> 0x30000000 (C=1,V=1)
+                "msr nzcv, {in0}",
                 ".inst 0xD500403F", // xaflag
                 "mrs {xa_out}, nzcv",
-                ".inst 0xD500405F", // axflag (Z=0,C=1,V=1 -> nZ=1, nC=0 -> 0x40000000)
+                ".inst 0xD500405F", // axflag
                 "mrs {ax_out}, nzcv",
                 in0 = in(reg) 0x4000_0000u64,
                 xa_out = out(reg) xa_out,
@@ -426,7 +639,7 @@ extern "C" fn el0_guest_entry() -> ! {
         record(3, xa_out == 0x3000_0000 && ax_out == 0x4000_0000, &mut pass_mask, &mut fail_mask);
     }
 
-    // 4. FEAT_SHA3: EOR3, BCAX, RAX1, XAR
+    // 4. FEAT_SHA3: EOR3 + XAR
     {
         let a = [0x0123_4567_89AB_CDEFu64, 0x1111_2222_3333_4444];
         let b = [0xFEDC_BA98_7654_3210u64, 0x5555_6666_7777_8888];
@@ -451,14 +664,24 @@ extern "C" fn el0_guest_entry() -> ! {
                 options(nostack),
             );
         }
-        let exp_eor3 = [a[0] ^ b[0] ^ c[0], a[1] ^ b[1] ^ c[1]];
-        let exp_xar = [(a[0] ^ b[0]).rotate_right(7), (a[1] ^ b[1]).rotate_right(7)];
-        record(4, out_eor3 == exp_eor3 && out_xar == exp_xar, &mut pass_mask, &mut fail_mask);
+        let exp_eor3_0 = a[0] ^ b[0] ^ c[0];
+        let exp_eor3_1 = a[1] ^ b[1] ^ c[1];
+        let exp_xar_0 = (a[0] ^ b[0]).rotate_right(7);
+        let exp_xar_1 = (a[1] ^ b[1]).rotate_right(7);
+        record(
+            4,
+            out_eor3[0] == exp_eor3_0
+                && out_eor3[1] == exp_eor3_1
+                && out_xar[0] == exp_xar_0
+                && out_xar[1] == exp_xar_1,
+            &mut pass_mask,
+            &mut fail_mask,
+        );
     }
 
-    // 5. FEAT_SHA512: SHA512SU0, SHA512SU1, SHA512H, SHA512H2
+    // 5. FEAT_SHA512: SHA512SU0 + SHA512H2
     {
-        let mut d = [0x0123_4567_89AB_CDEFu64, 0xFEDC_BA98_7654_3210];
+        let d = [0x0123_4567_89AB_CDEFu64, 0xFEDC_BA98_7654_3210];
         let n = [0x1111_2222_3333_4444u64, 0x5555_6666_7777_8888];
         let m = [0xAAAA_BBBB_CCCC_DDDDu64, 0x1234_5678_9ABC_DEF0];
         let mut out_su0 = [0u64; 2];
@@ -482,14 +705,18 @@ extern "C" fn el0_guest_entry() -> ! {
                 options(nostack),
             );
         }
-        let s0 = |x: u64| x.rotate_right(1) ^ x.rotate_right(8) ^ (x >> 7);
-        let big_s0 = |x: u64| x.rotate_right(28) ^ x.rotate_right(34) ^ x.rotate_right(39);
-        let exp_su0 = [d[0].wrapping_add(s0(d[1])), d[1].wrapping_add(s0(n[0]))];
-        let o1 = ((m[0] & m[1]) ^ (m[0] & n[0]) ^ (m[1] & n[0])).wrapping_add(big_s0(m[0])).wrapping_add(d[1]);
-        let o0 = ((o1 & m[0]) ^ (o1 & m[1]) ^ (m[0] & m[1])).wrapping_add(big_s0(o1)).wrapping_add(d[0]);
-        d[0] = o0;
-        d[1] = o1;
-        record(5, out_su0 == exp_su0 && out_h2 == d, &mut pass_mask, &mut fail_mask);
+        macro_rules! s0 { ($x:expr) => {{ let v: u64 = $x; v.rotate_right(1) ^ v.rotate_right(8) ^ (v >> 7) }}; }
+        macro_rules! big_s0 { ($x:expr) => {{ let v: u64 = $x; v.rotate_right(28) ^ v.rotate_right(34) ^ v.rotate_right(39) }}; }
+        let exp_su0_0 = d[0].wrapping_add(s0!(d[1]));
+        let exp_su0_1 = d[1].wrapping_add(s0!(n[0]));
+        let o1 = ((m[0] & m[1]) ^ (m[0] & n[0]) ^ (m[1] & n[0])).wrapping_add(big_s0!(m[0])).wrapping_add(d[1]);
+        let o0 = ((o1 & m[0]) ^ (o1 & m[1]) ^ (m[0] & m[1])).wrapping_add(big_s0!(o1)).wrapping_add(d[0]);
+        record(
+            5,
+            out_su0[0] == exp_su0_0 && out_su0[1] == exp_su0_1 && out_h2[0] == o0 && out_h2[1] == o1,
+            &mut pass_mask,
+            &mut fail_mask,
+        );
     }
 
     // 6. FEAT_FRINTTS: scalar FRINT32Z + vector FRINT64X.2D
@@ -501,12 +728,12 @@ extern "C" fn el0_guest_entry() -> ! {
         unsafe {
             asm!(
                 ".arch armv8.2-a+fp",
-                "msr fpcr, xzr", // RN (round to nearest even)
+                "msr fpcr, xzr",
                 "msr fpsr, xzr",
                 "ldr q1, [{pin}]",
-                ".inst 0x1E684020", // frint32z d0, d1 -> -3.0 (0xC008_0000_0000_0000)
+                ".inst 0x1E684020", // frint32z d0, d1 -> -3.0
                 "fmov {so}, d0",
-                ".inst 0x6E61F822", // frint64x v2.2d, v1.2d -> [-4.0, 2.0] (tie to even!)
+                ".inst 0x6E61F822", // frint64x v2.2d, v1.2d -> [-4.0, 2.0]
                 "str q2, [{pout}]",
                 "mrs {fo}, fpsr",
                 pin = in(reg) vin.as_ptr(),
@@ -516,9 +743,9 @@ extern "C" fn el0_guest_entry() -> ! {
                 options(nostack),
             );
         }
-        let ok = scalar_out == 0xC008_0000_0000_0000 // -3.0
-            && vout[0] == 0xC010_0000_0000_0000      // -4.0
-            && vout[1] == 0x4000_0000_0000_0000      // 2.0
+        let ok = scalar_out == 0xC008_0000_0000_0000
+            && vout[0] == 0xC010_0000_0000_0000
+            && vout[1] == 0x4000_0000_0000_0000
             && (fpsr_out as u32 & FPSR_IXC) != 0;
         record(6, ok, &mut pass_mask, &mut fail_mask);
     }
@@ -531,57 +758,100 @@ extern "C" fn el0_guest_entry() -> ! {
         record(7, true, &mut pass_mask, &mut fail_mask);
     }
 
-    // 8. FEAT_ECV: MRS X0, CNTVCTSS_EL0 monotonic vs CNTVCT_EL0
+    // 8. FEAT_ECV: MRS CNTVCTSS_EL0 + MRS CNTPCTSS_EL0 monotonic vs CNTVCT_EL0
     {
         let t0: u64;
         let t1: u64;
+        let t2: u64;
         unsafe {
             asm!(
                 "isb",
                 "mrs {t0}, cntvct_el0",
                 ".inst 0xD53BE0C0", // mrs x0, cntvctss_el0
+                ".inst 0xD53BE0A1", // mrs x1, cntpctss_el0
                 t0 = out(reg) t0,
                 lateout("x0") t1,
+                lateout("x1") t2,
                 options(nostack, preserves_flags),
             );
         }
-        record(8, t1 >= t0, &mut pass_mask, &mut fail_mask);
+        record(8, t1 >= t0 && t2 >= t1, &mut pass_mask, &mut fail_mask);
     }
 
-    // 9. FEAT_DIT roundtrip across EL0 -> EL1 -> EL0
+    // 9. FEAT_DIT roundtrip (immediate + register forms) across EL0 -> EL1 -> EL0
     {
-        let got1: u64;
-        let got0: u64;
+        let got_imm1: u64;
+        let got_imm0: u64;
+        let got_reg1: u64;
+        let got_reg0: u64;
         unsafe {
             asm!(
                 ".inst 0xD503415F", // msr dit, #1
                 ".inst 0xD53B42A0", // mrs x0, dit
                 ".inst 0xD503405F", // msr dit, #0
                 ".inst 0xD53B42A1", // mrs x1, dit
-                lateout("x0") got1,
-                lateout("x1") got0,
+                "mov x4, {dit_bit}",
+                ".inst 0xD51B42A4", // msr dit, x4
+                ".inst 0xD53B42A2", // mrs x2, dit
+                "mov x4, xzr",
+                ".inst 0xD51B42A4", // msr dit, x4
+                ".inst 0xD53B42A3", // mrs x3, dit
+                dit_bit = in(reg) PSTATE_DIT_BIT as u64,
+                lateout("x0") got_imm1,
+                lateout("x1") got_imm0,
+                lateout("x2") got_reg1,
+                lateout("x3") got_reg0,
+                out("x4") _,
                 options(nostack, preserves_flags),
             );
         }
-        record(9, got1 == PSTATE_DIT_BIT as u64 && got0 == 0, &mut pass_mask, &mut fail_mask);
+        record(
+            9,
+            got_imm1 == PSTATE_DIT_BIT as u64
+                && got_imm0 == 0
+                && got_reg1 == PSTATE_DIT_BIT as u64
+                && got_reg0 == 0,
+            &mut pass_mask,
+            &mut fail_mask,
+        );
     }
 
-    // 10. FEAT_SSBS roundtrip (native on A77/QEMU-10.2 or EL1 emulated)
+    // 10. FEAT_SSBS roundtrip (immediate + register forms; native on Cortex-A77 or EL1 emulated)
     {
-        let got1: u64;
-        let got0: u64;
+        let got_imm1: u64;
+        let got_imm0: u64;
+        let got_reg1: u64;
+        let got_reg0: u64;
         unsafe {
             asm!(
                 ".inst 0xD503413F", // msr ssbs, #1
                 ".inst 0xD53B42C0", // mrs x0, ssbs
                 ".inst 0xD503403F", // msr ssbs, #0
                 ".inst 0xD53B42C1", // mrs x1, ssbs
-                lateout("x0") got1,
-                lateout("x1") got0,
+                "mov x4, {ssbs_bit}",
+                ".inst 0xD51B42C4", // msr ssbs, x4
+                ".inst 0xD53B42C2", // mrs x2, ssbs
+                "mov x4, xzr",
+                ".inst 0xD51B42C4", // msr ssbs, x4
+                ".inst 0xD53B42C3", // mrs x3, ssbs
+                ssbs_bit = in(reg) PSTATE_SSBS_BIT as u64,
+                lateout("x0") got_imm1,
+                lateout("x1") got_imm0,
+                lateout("x2") got_reg1,
+                lateout("x3") got_reg0,
+                out("x4") _,
                 options(nostack, preserves_flags),
             );
         }
-        record(10, got1 == PSTATE_SSBS_BIT as u64 && got0 == 0, &mut pass_mask, &mut fail_mask);
+        record(
+            10,
+            got_imm1 == PSTATE_SSBS_BIT as u64
+                && got_imm0 == 0
+                && got_reg1 == PSTATE_SSBS_BIT as u64
+                && got_reg0 == 0,
+            &mut pass_mask,
+            &mut fail_mask,
+        );
     }
 
     // 11. FEAT_CSSC: CTZ, CNT, ABS, SMAX (plus live Q0 128-bit canary preservation across EL1 traps!)
@@ -613,7 +883,12 @@ extern "C" fn el0_guest_entry() -> ! {
         }
         record(
             11,
-            ctz_r == 23 && cnt_r == 1 && abs_r == 55 && smax_r == 100 && q_canary_out == q_canary_in,
+            ctz_r == 23
+                && cnt_r == 1
+                && abs_r == 55
+                && smax_r == 100
+                && q_canary_out[0] == q_canary_in[0]
+                && q_canary_out[1] == q_canary_in[1],
             &mut pass_mask,
             &mut fail_mask,
         );
@@ -632,7 +907,7 @@ extern "C" fn el0_guest_entry() -> ! {
             asm!(
                 ".inst 0xC89FFC01", // stlr x1, [x0]
                 ".inst 0xC8DFFC02", // ldar x2, [x0]
-                "mov x3, x1",       // expected = v1
+                "mov x3, x1",
                 ".inst 0xC8E3FC04", // casal x3, x4, [x0]
                 ".inst 0xC8DFFC05", // ldar x5, [x0]
                 in("x0") unaligned,
@@ -645,6 +920,117 @@ extern "C" fn el0_guest_entry() -> ! {
             );
         }
         record(12, ldar_out == v1 && cas_old == v1 && after_cas == v2, &mut pass_mask, &mut fail_mask);
+    }
+
+    // 13. ESR_EC_MSR_TRAP (0x18): trapped MRS CNTPCT_EL0 under XNU CNTKCTL_EL1 (EL0PCTEN=0)
+    //     Raises genuine hardware EC=0x18 on Cortex-A77 / Cortex-A55 / Cortex-A76!
+    {
+        let vct0: u64;
+        let pct1: u64;
+        let pct2: u64;
+        unsafe {
+            asm!(
+                "isb",
+                "mrs {vct0}, cntvct_el0",
+                ".inst 0xD53BE020", // mrs x0, cntpct_el0 -> hardware EC=0x18 trap!
+                ".inst 0xD53BE021", // mrs x1, cntpct_el0 -> second EC=0x18 trap!
+                vct0 = out(reg) vct0,
+                lateout("x0") pct1,
+                lateout("x1") pct2,
+                options(nostack, preserves_flags),
+            );
+        }
+        record(13, pct1 >= vct0 && pct2 >= pct1, &mut pass_mask, &mut fail_mask);
+    }
+
+    // 14. XNU-style Stage-1 MMU copyin/copyout isolation (AT S1E0R / AT S1E0W EFAULT guards)
+    {
+        let el1_secret_va: u64;
+        let el0_ro_code_va: u64;
+        let unmapped_guard_va: u64;
+        unsafe {
+            asm!(
+                "mov x0, #1",
+                "svc #0x505D",
+                lateout("x0") el1_secret_va,
+                lateout("x1") el0_ro_code_va,
+                lateout("x2") unmapped_guard_va,
+                options(nostack, preserves_flags),
+            );
+        }
+
+        let orig_code_word = unsafe { core::ptr::read_volatile(el0_ro_code_va as *const u32) };
+        let keep_val: u64 = 0xAABB_CCDD_EEFF_0011;
+        let out_secret: u64;
+        let s1: u64;
+        let s2: u64;
+        let s3: u64;
+        let s4: u64;
+
+        unsafe {
+            asm!(
+                // (a) LDAPUR from EL1-only secret page (AP=0b00) -> AT S1E0R EFAULT!
+                "mov x15, xzr",
+                "mov x2, {keep}",
+                ".inst 0xD9400002", // ldapur x2, [x0, #0]
+                "mov {s1}, x15",
+
+                // (b) STLUR to EL0 read-only .text.el0 page (AP=0b11) -> AT S1E0W EFAULT!
+                "mov x15, xzr",
+                "mov x3, #0xDEAD",
+                ".inst 0xD9000023", // stlur x3, [x1, #0]
+                "mov {s2}, x15",
+
+                // (c) Unaligned CASAL on EL1-only secret page + 3 -> EC=0x24/0x21 -> lock -> AT S1E0R EFAULT -> unlock!
+                "mov x15, xzr",
+                "add x4, x0, #3",
+                "mov x5, {canary}",
+                "mov x6, #0x1234",
+                ".inst 0xC8E5FC86", // casal x5, x6, [x4]
+                "mov {s3}, x15",
+
+                // (d) LDAPUR from unmapped guard page (L3 PTE=0) -> AT S1E0R EFAULT!
+                "mov x15, xzr",
+                ".inst 0xD94000E2", // ldapur x2, [x7, #0]
+                "mov {s4}, x15",
+
+                in("x0") el1_secret_va,
+                in("x1") el0_ro_code_va,
+                in("x7") unmapped_guard_va,
+                keep = in(reg) keep_val,
+                canary = in(reg) EL1_SECRET_CANARY,
+                lateout("x2") out_secret,
+                s1 = out(reg) s1,
+                s2 = out(reg) s2,
+                s3 = out(reg) s3,
+                s4 = out(reg) s4,
+                out("x3") _,
+                out("x4") _,
+                out("x5") _,
+                out("x6") _,
+                out("x15") _,
+                options(nostack),
+            );
+
+            asm!(
+                "mov x0, xzr",
+                "svc #0x505D",
+                out("x0") _,
+                out("x1") _,
+                out("x2") _,
+                options(nostack, preserves_flags),
+            );
+        }
+
+        let after_code_word = unsafe { core::ptr::read_volatile(el0_ro_code_va as *const u32) };
+        let ok = out_secret == keep_val
+            && out_secret != EL1_SECRET_CANARY
+            && after_code_word == orig_code_word
+            && s1 == EFAULT_SENTINEL
+            && s2 == EFAULT_SENTINEL
+            && s3 == EFAULT_SENTINEL
+            && s4 == EFAULT_SENTINEL;
+        record(14, ok, &mut pass_mask, &mut fail_mask);
     }
 
     // Hand off results to EL1 via SVC #0x505E

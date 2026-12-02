@@ -45,9 +45,25 @@ pub struct Lowering {
     pub words: [u32; MAX_BODY_WORDS],
 }
 
+#[inline(always)]
+fn enc(r: Result<u32, e::EncodeError>) -> u32 {
+    match r {
+        Ok(w) => w,
+        Err(_) => e::NOP,
+    }
+}
+
+#[inline(always)]
+fn set_at(buf: &mut [u32], idx: usize, val: u32) {
+    if let Some(slot) = buf.get_mut(idx) {
+        *slot = val;
+    }
+}
+
 impl Lowering {
     pub fn words(&self) -> &[u32] {
-        &self.words[..self.len as usize]
+        let n = (self.len as usize).min(MAX_BODY_WORDS);
+        &self.words[..n]
     }
 
     fn from_slice(
@@ -59,8 +75,13 @@ impl Lowering {
         src: &[u32],
     ) -> Self {
         let mut words = [0u32; MAX_BODY_WORDS];
-        words[..src.len()].copy_from_slice(src);
-        Self { rule, feature, kind, strategy, stack_bytes, len: src.len() as u8, words }
+        let n = src.len().min(MAX_BODY_WORDS);
+        let mut i = 0;
+        while i < n {
+            words[i] = src[i];
+            i += 1;
+        }
+        Self { rule, feature, kind, strategy, stack_bytes, len: n as u8, words }
     }
 }
 
@@ -123,7 +144,7 @@ fn lower_lrcpc2(word: u32) -> Result<Option<Lowering>, RejectReason> {
         _ => "ldapur",
     };
     let access = |rt_r: u8, rn_r: u8| {
-        if store { e::stlr(size, rt_r, rn_r).unwrap() } else { e::ldapr(size, rt_r, rn_r).unwrap() }
+        if store { enc(e::stlr(size, rt_r, rn_r)) } else { enc(e::ldapr(size, rt_r, rn_r)) }
     };
 
     if offset == 0 && !(is_signed && rt != 31) {
@@ -135,23 +156,23 @@ fn lower_lrcpc2(word: u32) -> Result<Option<Lowering>, RejectReason> {
     let mut n = 0usize;
     if !store && rt != 31 {
         if offset != 0 {
-            buf[n] = e::add_imm(rt, rn, offset, 1).unwrap();
+            set_at(&mut buf, n, enc(e::add_imm(rt, rn, offset, 1)));
             n += 1;
         }
-        buf[n] = e::ldapr(size, rt, if offset != 0 { rt } else { rn }).unwrap();
+        set_at(&mut buf, n, enc(e::ldapr(size, rt, if offset != 0 { rt } else { rn })));
         n += 1;
         if is_signed {
-            buf[n] = e::sign_extend(rt, rt, 8 << size, opc == 2).unwrap();
+            set_at(&mut buf, n, enc(e::sign_extend(rt, rt, 8 << size, opc == 2)));
             n += 1;
         }
         return Ok(Some(Lowering::from_slice(
-            rule, "FEAT_LRCPC2", LoweringKind::Island, "destination_as_address", 0, &buf[..n],
+            rule, "FEAT_LRCPC2", LoweringKind::Island, "destination_as_address", 0, buf.get(..n).unwrap_or(&[]),
         )));
     }
     if rn != 31 && (rt != rn || rt == 31) {
-        buf[0] = e::add_imm(rn, rn, offset, 1).unwrap();
+        buf[0] = enc(e::add_imm(rn, rn, offset, 1));
         buf[1] = access(rt, rn);
-        buf[2] = e::add_imm(rn, rn, -offset, 1).unwrap();
+        buf[2] = enc(e::add_imm(rn, rn, -offset, 1));
         return Ok(Some(Lowering::from_slice(
             rule, "FEAT_LRCPC2", LoweringKind::Island, "base_adjust", 0, &buf[..3],
         )));
@@ -161,12 +182,12 @@ fn lower_lrcpc2(word: u32) -> Result<Option<Lowering>, RejectReason> {
     }
     let [sc] = pick_scratch::<1>(&GPR_SCRATCH, (1u32 << rt) | (1u32 << rn))?;
     let (base, delta) = if rn == 31 { (31u8, FRAME as i32 + offset) } else { (rn, offset) };
-    buf[0] = e::add_imm(31, 31, -(FRAME as i32), 1).unwrap();
-    buf[1] = e::str_sp(sc, PAIR_SLOT).unwrap();
-    buf[2] = e::add_imm(sc, base, delta, 1).unwrap();
+    buf[0] = enc(e::add_imm(31, 31, -(FRAME as i32), 1));
+    buf[1] = enc(e::str_sp(sc, PAIR_SLOT));
+    buf[2] = enc(e::add_imm(sc, base, delta, 1));
     buf[3] = access(rt, sc);
-    buf[4] = e::ldr_sp(sc, PAIR_SLOT).unwrap();
-    buf[5] = e::add_imm(31, 31, FRAME as i32, 1).unwrap();
+    buf[4] = enc(e::ldr_sp(sc, PAIR_SLOT));
+    buf[5] = enc(e::add_imm(31, 31, FRAME as i32, 1));
     Ok(Some(Lowering::from_slice(
         rule, "FEAT_LRCPC2", LoweringKind::Island, "stack_scratch", FRAME, &buf[..6],
     )))
@@ -185,22 +206,22 @@ fn lower_jscvt(word: u32) -> Result<Option<Lowering>, RejectReason> {
     let mut w = [0u32; MAX_BODY_WORDS];
     let mut n = 0usize;
     let push = |w: &mut [u32; MAX_BODY_WORDS], n: &mut usize, insn: u32| {
-        w[*n] = insn;
+        set_at(w, *n, insn);
         *n += 1;
     };
 
-    push(&mut w, &mut n, e::add_imm(31, 31, -(FRAME as i32), 1).unwrap());
-    push(&mut w, &mut n, e::stp_sp(a, b, PAIR_SLOT).unwrap());
+    push(&mut w, &mut n, enc(e::add_imm(31, 31, -(FRAME as i32), 1)));
+    push(&mut w, &mut n, enc(e::stp_sp(a, b, PAIR_SLOT)));
     if rd == 31 {
-        push(&mut w, &mut n, e::str_sp(d, VECTOR_SLOT).unwrap());
+        push(&mut w, &mut n, enc(e::str_sp(d, VECTOR_SLOT)));
     }
-    push(&mut w, &mut n, e::mrs(a, SysReg::Fpsr).unwrap());
-    push(&mut w, &mut n, e::msr(SysReg::Fpsr, 31).unwrap());
-    push(&mut w, &mut n, e::fcvtzs_w_d(d, rn).unwrap());
-    push(&mut w, &mut n, e::mrs(b, SysReg::Fpsr).unwrap());
-    push(&mut w, &mut n, e::orr_reg(a, a, b, 1).unwrap());
-    push(&mut w, &mut n, e::msr(SysReg::Fpsr, a).unwrap());
-    push(&mut w, &mut n, e::fmov_x_d(a, rn).unwrap());
+    push(&mut w, &mut n, enc(e::mrs(a, SysReg::Fpsr)));
+    push(&mut w, &mut n, enc(e::msr(SysReg::Fpsr, 31)));
+    push(&mut w, &mut n, enc(e::fcvtzs_w_d(d, rn)));
+    push(&mut w, &mut n, enc(e::mrs(b, SysReg::Fpsr)));
+    push(&mut w, &mut n, enc(e::orr_reg(a, a, b, 1)));
+    push(&mut w, &mut n, enc(e::msr(SysReg::Fpsr, a)));
+    push(&mut w, &mut n, enc(e::fmov_x_d(a, rn)));
 
     let idx_mod = n; n += 1;
     let idx_inx1 = n; n += 1;
@@ -208,71 +229,71 @@ fn lower_jscvt(word: u32) -> Result<Option<Lowering>, RejectReason> {
     let idx_inx2 = n; n += 1;
 
     let lbl_exact = n;
-    push(&mut w, &mut n, e::adds_reg(31, 31, 31, 1).unwrap());
+    push(&mut w, &mut n, enc(e::adds_reg(31, 31, 31, 1)));
     let idx_done1 = n; n += 1;
 
     let lbl_mod = n;
-    push(&mut w, &mut n, e::ubfx(b, a, 52, 11, 1).unwrap());
-    push(&mut w, &mut n, e::add_imm(b, b, -1075, 1).unwrap());
-    push(&mut w, &mut n, e::cmp_imm(b, 31, 1).unwrap());
+    push(&mut w, &mut n, enc(e::ubfx(b, a, 52, 11, 1)));
+    push(&mut w, &mut n, enc(e::add_imm(b, b, -1075, 1)));
+    push(&mut w, &mut n, enc(e::cmp_imm(b, 31, 1)));
     let idx_zero = n; n += 1;
-    push(&mut w, &mut n, e::and_imm(d, a, (1u64 << 52) - 1, 1).unwrap());
-    push(&mut w, &mut n, e::orr_imm(d, d, 1u64 << 52, 1).unwrap());
+    push(&mut w, &mut n, enc(e::and_imm(d, a, (1u64 << 52) - 1, 1)));
+    push(&mut w, &mut n, enc(e::orr_imm(d, d, 1u64 << 52, 1)));
     let idx_right = n; n += 1;
-    push(&mut w, &mut n, e::shift_variable(d, d, b, false, 1).unwrap());
+    push(&mut w, &mut n, enc(e::shift_variable(d, d, b, false, 1)));
     let idx_sign1 = n; n += 1;
 
     let lbl_right = n;
-    push(&mut w, &mut n, e::neg(b, b, 1).unwrap());
-    push(&mut w, &mut n, e::shift_variable(d, d, b, true, 1).unwrap());
+    push(&mut w, &mut n, enc(e::neg(b, b, 1)));
+    push(&mut w, &mut n, enc(e::shift_variable(d, d, b, true, 1)));
 
     let lbl_sign = n;
-    push(&mut w, &mut n, e::cmp_imm(a, 0, 1).unwrap());
-    push(&mut w, &mut n, e::csneg(d, d, d, e::CC_GE, 1).unwrap());
-    push(&mut w, &mut n, e::mov_reg(d, d, 0).unwrap());
+    push(&mut w, &mut n, enc(e::cmp_imm(a, 0, 1)));
+    push(&mut w, &mut n, enc(e::csneg(d, d, d, e::CC_GE, 1)));
+    push(&mut w, &mut n, enc(e::mov_reg(d, d, 0)));
     let idx_inx3 = n; n += 1;
 
     let lbl_zero = n;
-    push(&mut w, &mut n, e::mov_reg(d, 31, 0).unwrap());
+    push(&mut w, &mut n, enc(e::mov_reg(d, 31, 0)));
 
     let lbl_inx = n;
-    push(&mut w, &mut n, e::msr(SysReg::Nzcv, 31).unwrap());
+    push(&mut w, &mut n, enc(e::msr(SysReg::Nzcv, 31)));
 
     let lbl_done = n;
     if rd == 31 {
-        push(&mut w, &mut n, e::ldr_sp(d, VECTOR_SLOT).unwrap());
+        push(&mut w, &mut n, enc(e::ldr_sp(d, VECTOR_SLOT)));
     }
-    push(&mut w, &mut n, e::ldp_sp(a, b, PAIR_SLOT).unwrap());
-    push(&mut w, &mut n, e::add_imm(31, 31, FRAME as i32, 1).unwrap());
+    push(&mut w, &mut n, enc(e::ldp_sp(a, b, PAIR_SLOT)));
+    push(&mut w, &mut n, enc(e::add_imm(31, 31, FRAME as i32, 1)));
 
-    w[idx_mod] = e::tbz(b, 0, (lbl_mod - idx_mod) as i32, true).unwrap();
-    w[idx_inx1] = e::tbz(b, 4, (lbl_inx - idx_inx1) as i32, true).unwrap();
-    w[idx_ex1] = e::cbz(0, d, (lbl_exact - idx_ex1) as i32, true).unwrap();
-    w[idx_inx2] = e::cbz(1, a, (lbl_inx - idx_inx2) as i32, true).unwrap();
-    w[idx_done1] = e::b_rel((lbl_done - idx_done1) as i32).unwrap();
-    w[idx_zero] = e::b_cond(e::CC_GT, (lbl_zero - idx_zero) as i32).unwrap();
-    w[idx_right] = e::tbz(b, 63, (lbl_right - idx_right) as i32, true).unwrap();
-    w[idx_sign1] = e::b_rel((lbl_sign - idx_sign1) as i32).unwrap();
-    w[idx_inx3] = e::b_rel((lbl_inx - idx_inx3) as i32).unwrap();
+    set_at(&mut w, idx_mod, enc(e::tbz(b, 0, (lbl_mod - idx_mod) as i32, true)));
+    set_at(&mut w, idx_inx1, enc(e::tbz(b, 4, (lbl_inx - idx_inx1) as i32, true)));
+    set_at(&mut w, idx_ex1, enc(e::cbz(0, d, (lbl_exact - idx_ex1) as i32, true)));
+    set_at(&mut w, idx_inx2, enc(e::cbz(1, a, (lbl_inx - idx_inx2) as i32, true)));
+    set_at(&mut w, idx_done1, enc(e::b_rel((lbl_done - idx_done1) as i32)));
+    set_at(&mut w, idx_zero, enc(e::b_cond(e::CC_GT, (lbl_zero - idx_zero) as i32)));
+    set_at(&mut w, idx_right, enc(e::tbz(b, 63, (lbl_right - idx_right) as i32, true)));
+    set_at(&mut w, idx_sign1, enc(e::b_rel((lbl_sign - idx_sign1) as i32)));
+    set_at(&mut w, idx_inx3, enc(e::b_rel((lbl_inx - idx_inx3) as i32)));
 
     Ok(Some(Lowering::from_slice(
-        "fjcvtzs", "FEAT_JSCVT", LoweringKind::Island, "stack_scratch", FRAME, &w[..n],
+        "fjcvtzs", "FEAT_JSCVT", LoweringKind::Island, "stack_scratch", FRAME, w.get(..n).unwrap_or(&[]),
     )))
 }
 
 fn lower_flagm2(word: u32) -> Option<Lowering> {
     if word == 0xD500_403F {
         let w = [
-            e::b_cond(e::CC_EQ, 6).unwrap(),
-            e::b_cond(e::CC_CS, 3).unwrap(),
-            e::ccmp_reg(31, 31, 8, e::CC_EQ, 1).unwrap(),
-            e::b_rel(7).unwrap(),
-            e::ccmp_reg(31, 31, 2, e::CC_EQ, 1).unwrap(),
-            e::b_rel(5).unwrap(),
-            e::b_cond(e::CC_CS, 3).unwrap(),
-            e::ccmp_reg(31, 31, 3, e::CC_NE, 1).unwrap(),
-            e::b_rel(2).unwrap(),
-            e::subs_reg(31, 31, 31, 1).unwrap(),
+            enc(e::b_cond(e::CC_EQ, 6)),
+            enc(e::b_cond(e::CC_CS, 3)),
+            enc(e::ccmp_reg(31, 31, 8, e::CC_EQ, 1)),
+            enc(e::b_rel(7)),
+            enc(e::ccmp_reg(31, 31, 2, e::CC_EQ, 1)),
+            enc(e::b_rel(5)),
+            enc(e::b_cond(e::CC_CS, 3)),
+            enc(e::ccmp_reg(31, 31, 3, e::CC_NE, 1)),
+            enc(e::b_rel(2)),
+            enc(e::subs_reg(31, 31, 31, 1)),
         ];
         return Some(Lowering::from_slice(
             "xaflag", "FEAT_FlagM2", LoweringKind::Island, "flag_branch_tree", 0, &w,
@@ -280,19 +301,19 @@ fn lower_flagm2(word: u32) -> Option<Lowering> {
     }
     if word == 0xD500_405F {
         let w = [
-            e::b_cond(e::CC_VS, 12).unwrap(),
-            e::b_cond(e::CC_EQ, 6).unwrap(),
-            e::b_cond(e::CC_CS, 3).unwrap(),
-            e::ccmp_reg(31, 31, 0, e::CC_EQ, 1).unwrap(),
-            e::b_rel(9).unwrap(),
-            e::ccmp_reg(31, 31, 2, e::CC_EQ, 1).unwrap(),
-            e::b_rel(7).unwrap(),
-            e::b_cond(e::CC_CS, 3).unwrap(),
-            e::ccmp_reg(31, 31, 4, e::CC_NE, 1).unwrap(),
-            e::b_rel(4).unwrap(),
-            e::subs_reg(31, 31, 31, 1).unwrap(),
-            e::b_rel(2).unwrap(),
-            e::ccmp_reg(31, 31, 4, e::CC_VC, 1).unwrap(),
+            enc(e::b_cond(e::CC_VS, 12)),
+            enc(e::b_cond(e::CC_EQ, 6)),
+            enc(e::b_cond(e::CC_CS, 3)),
+            enc(e::ccmp_reg(31, 31, 0, e::CC_EQ, 1)),
+            enc(e::b_rel(9)),
+            enc(e::ccmp_reg(31, 31, 2, e::CC_EQ, 1)),
+            enc(e::b_rel(7)),
+            enc(e::b_cond(e::CC_CS, 3)),
+            enc(e::ccmp_reg(31, 31, 4, e::CC_NE, 1)),
+            enc(e::b_rel(4)),
+            enc(e::subs_reg(31, 31, 31, 1)),
+            enc(e::b_rel(2)),
+            enc(e::ccmp_reg(31, 31, 4, e::CC_VC, 1)),
         ];
         return Some(Lowering::from_slice(
             "axflag", "FEAT_FlagM2", LoweringKind::Island, "flag_branch_tree", 0, &w,
@@ -305,13 +326,13 @@ fn lower_flagm(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if word == 0xD500_401F {
         let a = GPR_SCRATCH[0];
         let w = [
-            e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(),
-            e::str_sp(a, PAIR_SLOT).unwrap(),
-            e::mrs(a, SysReg::Nzcv).unwrap(),
-            e::eor_imm(a, a, 1u64 << 29, 1).unwrap(),
-            e::msr(SysReg::Nzcv, a).unwrap(),
-            e::ldr_sp(a, PAIR_SLOT).unwrap(),
-            e::add_imm(31, 31, FRAME as i32, 1).unwrap(),
+            enc(e::add_imm(31, 31, -(FRAME as i32), 1)),
+            enc(e::str_sp(a, PAIR_SLOT)),
+            enc(e::mrs(a, SysReg::Nzcv)),
+            enc(e::eor_imm(a, a, 1u64 << 29, 1)),
+            enc(e::msr(SysReg::Nzcv, a)),
+            enc(e::ldr_sp(a, PAIR_SLOT)),
+            enc(e::add_imm(31, 31, FRAME as i32, 1)),
         ];
         return Ok(Some(Lowering::from_slice(
             "cfinv", "FEAT_FlagM", LoweringKind::Island, "stack_scratch", FRAME, &w,
@@ -330,9 +351,9 @@ fn lower_flagm(word: u32) -> Result<Option<Lowering>, RejectReason> {
         let [a, b] = pick_scratch::<2>(&GPR_SCRATCH, used)?;
         let mut w = [0u32; 16];
         let mut n = 0usize;
-        w[n] = e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(); n += 1;
-        w[n] = e::stp_sp(a, b, PAIR_SLOT).unwrap(); n += 1;
-        w[n] = e::mrs(a, SysReg::Nzcv).unwrap(); n += 1;
+        set_at(&mut w, n, enc(e::add_imm(31, 31, -(FRAME as i32), 1))); n += 1;
+        set_at(&mut w, n, enc(e::stp_sp(a, b, PAIR_SLOT))); n += 1;
+        set_at(&mut w, n, enc(e::mrs(a, SysReg::Nzcv))); n += 1;
         let mut low = 0u8;
         while low < 4 {
             if ((mask >> low) & 1) == 0 {
@@ -343,15 +364,15 @@ fn lower_flagm(word: u32) -> Result<Option<Lowering>, RejectReason> {
             while low + width < 4 && ((mask >> (low + width)) & 1) != 0 {
                 width += 1;
             }
-            w[n] = e::extr(b, rn, rn, (shift + low) % 64, 1).unwrap(); n += 1;
-            w[n] = e::bfi(a, b, 28 + low, width, 1).unwrap(); n += 1;
+            set_at(&mut w, n, enc(e::extr(b, rn, rn, (shift + low) % 64, 1))); n += 1;
+            set_at(&mut w, n, enc(e::bfi(a, b, 28 + low, width, 1))); n += 1;
             low += width;
         }
-        w[n] = e::msr(SysReg::Nzcv, a).unwrap(); n += 1;
-        w[n] = e::ldp_sp(a, b, PAIR_SLOT).unwrap(); n += 1;
-        w[n] = e::add_imm(31, 31, FRAME as i32, 1).unwrap(); n += 1;
+        set_at(&mut w, n, enc(e::msr(SysReg::Nzcv, a))); n += 1;
+        set_at(&mut w, n, enc(e::ldp_sp(a, b, PAIR_SLOT))); n += 1;
+        set_at(&mut w, n, enc(e::add_imm(31, 31, FRAME as i32, 1))); n += 1;
         return Ok(Some(Lowering::from_slice(
-            "rmif", "FEAT_FlagM", LoweringKind::Island, "stack_scratch", FRAME, &w[..n],
+            "rmif", "FEAT_FlagM", LoweringKind::Island, "stack_scratch", FRAME, w.get(..n).unwrap_or(&[]),
         )));
     }
     if (word & 0xFFFF_BC1F) == 0x3A00_080D {
@@ -360,17 +381,17 @@ fn lower_flagm(word: u32) -> Result<Option<Lowering>, RejectReason> {
         let used = if rn < 31 { 1u32 << rn } else { 0 };
         let [a, b] = pick_scratch::<2>(&GPR_SCRATCH, used)?;
         let w = [
-            e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(),
-            e::stp_sp(a, b, PAIR_SLOT).unwrap(),
-            e::mrs(a, SysReg::Nzcv).unwrap(),
-            e::lsl_imm(b, rn, if wide { 15 } else { 23 }, 0).unwrap(),
-            e::adds_reg(b, b, b, 0).unwrap(),
-            e::mrs(b, SysReg::Nzcv).unwrap(),
-            e::ubfx(a, a, 29, 1, 1).unwrap(),
-            e::bfi(b, a, 29, 1, 1).unwrap(),
-            e::msr(SysReg::Nzcv, b).unwrap(),
-            e::ldp_sp(a, b, PAIR_SLOT).unwrap(),
-            e::add_imm(31, 31, FRAME as i32, 1).unwrap(),
+            enc(e::add_imm(31, 31, -(FRAME as i32), 1)),
+            enc(e::stp_sp(a, b, PAIR_SLOT)),
+            enc(e::mrs(a, SysReg::Nzcv)),
+            enc(e::lsl_imm(b, rn, if wide { 15 } else { 23 }, 0)),
+            enc(e::adds_reg(b, b, b, 0)),
+            enc(e::mrs(b, SysReg::Nzcv)),
+            enc(e::ubfx(a, a, 29, 1, 1)),
+            enc(e::bfi(b, a, 29, 1, 1)),
+            enc(e::msr(SysReg::Nzcv, b)),
+            enc(e::ldp_sp(a, b, PAIR_SLOT)),
+            enc(e::add_imm(31, 31, FRAME as i32, 1)),
         ];
         return Ok(Some(Lowering::from_slice(
             if wide { "setf16" } else { "setf8" }, "FEAT_FlagM", LoweringKind::Island, "stack_scratch", FRAME, &w,
@@ -393,7 +414,7 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
             if last != rd {
                 return Ok(Some(Lowering::from_slice(
                     "eor3", "FEAT_SHA3", LoweringKind::Island, "two_step", 0,
-                    &[e::eor_v(rd, first, second).unwrap(), e::eor_v(rd, rd, last).unwrap()],
+                    &[enc(e::eor_v(rd, first, second)), enc(e::eor_v(rd, rd, last))],
                 )));
             }
         }
@@ -406,17 +427,17 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
         if rd != rn {
             return Ok(Some(Lowering::from_slice(
                 "bcax", "FEAT_SHA3", LoweringKind::Island, "two_step", 0,
-                &[e::bic_v(rd, rm, ra).unwrap(), e::eor_v(rd, rd, rn).unwrap()],
+                &[enc(e::bic_v(rd, rm, ra)), enc(e::eor_v(rd, rd, rn))],
             )));
         }
         let [s] = pick_scratch::<1>(&VEC_SCRATCH, (1u32 << rd) | (1u32 << rn) | (1u32 << rm) | (1u32 << ra))?;
         let w = [
-            e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(),
-            e::str_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::bic_v(s, rm, ra).unwrap(),
-            e::eor_v(rd, rn, s).unwrap(),
-            e::ldr_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::add_imm(31, 31, FRAME as i32, 1).unwrap(),
+            enc(e::add_imm(31, 31, -(FRAME as i32), 1)),
+            enc(e::str_q_sp(s, VECTOR_SLOT)),
+            enc(e::bic_v(s, rm, ra)),
+            enc(e::eor_v(rd, rn, s)),
+            enc(e::ldr_q_sp(s, VECTOR_SLOT)),
+            enc(e::add_imm(31, 31, FRAME as i32, 1)),
         ];
         return Ok(Some(Lowering::from_slice(
             "bcax", "FEAT_SHA3", LoweringKind::Island, "stack_scratch", FRAME, &w,
@@ -425,9 +446,9 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if (word & 0xFFE0_FC00) == 0xCE60_8C00 {
         if rd != rn && rd != rm {
             let w = [
-                e::shl_2d(rd, rm, 1).unwrap(),
-                e::sri_2d(rd, rm, 63).unwrap(),
-                e::eor_v(rd, rd, rn).unwrap(),
+                enc(e::shl_2d(rd, rm, 1)),
+                enc(e::sri_2d(rd, rm, 63)),
+                enc(e::eor_v(rd, rd, rn)),
             ];
             return Ok(Some(Lowering::from_slice(
                 "rax1", "FEAT_SHA3", LoweringKind::Island, "destination_as_temporary", 0, &w,
@@ -435,13 +456,13 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
         }
         let [s] = pick_scratch::<1>(&VEC_SCRATCH, (1u32 << rd) | (1u32 << rn) | (1u32 << rm))?;
         let w = [
-            e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(),
-            e::str_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::shl_2d(s, rm, 1).unwrap(),
-            e::sri_2d(s, rm, 63).unwrap(),
-            e::eor_v(rd, rn, s).unwrap(),
-            e::ldr_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::add_imm(31, 31, FRAME as i32, 1).unwrap(),
+            enc(e::add_imm(31, 31, -(FRAME as i32), 1)),
+            enc(e::str_q_sp(s, VECTOR_SLOT)),
+            enc(e::shl_2d(s, rm, 1)),
+            enc(e::sri_2d(s, rm, 63)),
+            enc(e::eor_v(rd, rn, s)),
+            enc(e::ldr_q_sp(s, VECTOR_SLOT)),
+            enc(e::add_imm(31, 31, FRAME as i32, 1)),
         ];
         return Ok(Some(Lowering::from_slice(
             "rax1", "FEAT_SHA3", LoweringKind::Island, "stack_scratch", FRAME, &w,
@@ -452,15 +473,15 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
         if rot == 0 || rn == rm {
             return Ok(Some(Lowering::from_slice(
                 "xar", "FEAT_SHA3", LoweringKind::Inline, "no_rotation", 0,
-                &[e::eor_v(rd, rn, rm).unwrap()],
+                &[enc(e::eor_v(rd, rn, rm))],
             )));
         }
         if rd != rn && rd != rm {
             let w = [
-                e::eor_v(rn, rn, rm).unwrap(),
-                e::shl_2d(rd, rn, 64 - rot).unwrap(),
-                e::sri_2d(rd, rn, rot).unwrap(),
-                e::eor_v(rn, rn, rm).unwrap(),
+                enc(e::eor_v(rn, rn, rm)),
+                enc(e::shl_2d(rd, rn, 64 - rot)),
+                enc(e::sri_2d(rd, rn, rot)),
+                enc(e::eor_v(rn, rn, rm)),
             ];
             return Ok(Some(Lowering::from_slice(
                 "xar", "FEAT_SHA3", LoweringKind::Island, "reversible_source", 0, &w,
@@ -468,13 +489,13 @@ fn lower_sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
         }
         let [s] = pick_scratch::<1>(&VEC_SCRATCH, (1u32 << rd) | (1u32 << rn) | (1u32 << rm))?;
         let w = [
-            e::add_imm(31, 31, -(FRAME as i32), 1).unwrap(),
-            e::str_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::eor_v(s, rn, rm).unwrap(),
-            e::shl_2d(rd, s, 64 - rot).unwrap(),
-            e::sri_2d(rd, s, rot).unwrap(),
-            e::ldr_q_sp(s, VECTOR_SLOT).unwrap(),
-            e::add_imm(31, 31, FRAME as i32, 1).unwrap(),
+            enc(e::add_imm(31, 31, -(FRAME as i32), 1)),
+            enc(e::str_q_sp(s, VECTOR_SLOT)),
+            enc(e::eor_v(s, rn, rm)),
+            enc(e::shl_2d(rd, s, 64 - rot)),
+            enc(e::sri_2d(rd, s, rot)),
+            enc(e::ldr_q_sp(s, VECTOR_SLOT)),
+            enc(e::add_imm(31, 31, FRAME as i32, 1)),
         ];
         return Ok(Some(Lowering::from_slice(
             "xar", "FEAT_SHA3", LoweringKind::Island, "stack_scratch", FRAME, &w,
@@ -497,14 +518,14 @@ fn lower_ecv(word: u32) -> Option<Lowering> {
         let rt = (word & 31) as u8;
         return Some(Lowering::from_slice(
             "cntvctss", "FEAT_ECV", LoweringKind::Island, "isb_mrs_cntvct", 0,
-            &[e::ISB, e::mrs(rt, SysReg::Cntvct).unwrap()],
+            &[e::ISB, enc(e::mrs(rt, SysReg::Cntvct))],
         ));
     }
     if (word & 0xFFFF_FFE0) == 0xD53B_E0A0 {
         let rt = (word & 31) as u8;
         return Some(Lowering::from_slice(
             "cntpctss", "FEAT_ECV", LoweringKind::Island, "isb_mrs_cntpct", 0,
-            &[e::ISB, e::mrs(rt, SysReg::Cntpct).unwrap()],
+            &[e::ISB, enc(e::mrs(rt, SysReg::Cntpct))],
         ));
     }
     None
@@ -524,7 +545,7 @@ fn lower_cssc(word: u32) -> Option<Lowering> {
     }
     Some(Lowering::from_slice(
         "ctz", "FEAT_CSSC", LoweringKind::Island, "rbit_clz", 0,
-        &[e::rbit(rd, rn, sf).unwrap(), e::clz(rd, rd, sf).unwrap()],
+        &[enc(e::rbit(rd, rn, sf)), enc(e::clz(rd, rd, sf))],
     ))
 }
 
@@ -535,14 +556,14 @@ pub fn shared_helper_slice(word: u32, lowering: &Lowering) -> Option<&[u32]> {
     if lowering.kind != LoweringKind::Island || words.len() <= 5 {
         return None;
     }
-    let sub_sp = e::add_imm(31, 31, -(FRAME as i32), 1).unwrap();
-    let add_sp = e::add_imm(31, 31, FRAME as i32, 1).unwrap();
+    let sub_sp = enc(e::add_imm(31, 31, -(FRAME as i32), 1));
+    let add_sp = enc(e::add_imm(31, 31, FRAME as i32, 1));
     match lowering.rule {
         "fjcvtzs" => {
             let rd = (word & 31) as u8;
             if rd == 30 || rd == 31 { return None; }
-            if words[0] == sub_sp && *words.last().unwrap() == add_sp {
-                Some(&words[1..words.len() - 1])
+            if words[0] == sub_sp && words.last() == Some(&add_sp) {
+                words.get(1..words.len().saturating_sub(1))
             } else {
                 None
             }
@@ -550,8 +571,8 @@ pub fn shared_helper_slice(word: u32, lowering: &Lowering) -> Option<&[u32]> {
         "cfinv" | "rmif" | "setf8" | "setf16" => {
             let rn = ((word >> 5) & 31) as u8;
             if lowering.rule != "cfinv" && rn == 30 { return None; }
-            if words[0] == sub_sp && *words.last().unwrap() == add_sp {
-                Some(&words[1..words.len() - 1])
+            if words[0] == sub_sp && words.last() == Some(&add_sp) {
+                words.get(1..words.len().saturating_sub(1))
             } else {
                 None
             }
