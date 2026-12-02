@@ -20,8 +20,8 @@
     },
     "macho_archive_builder": {
       "path": "scripts/sosetta_runtime/build_macho_rt.py",
-      "bytes": 10735,
-      "sha256": "372de1ac9399f8b9b03c950f19a0ff9ece9a9a10979af0d60f59665ac5083054"
+      "bytes": 11663,
+      "sha256": "103ddcad27721276293b73bd43029b924ec2ff651e70b18e81746da1dca538bf"
     }
   },
   "macho_archive": {

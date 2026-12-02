@@ -185,15 +185,36 @@ def build_and_verify(output_dir: Path, jobs: int = 2) -> dict:
         "--release",
         "--target",
         "aarch64-apple-ios",
+        "--message-format=json",
     ]
-    subprocess.run([*common, "-p", "sosetta-core", "--no-default-features", "--", "--emit=obj,link"], env=env, check=True)
-    subprocess.run([*common, "-p", "sosetta-rt", "--features", "require-mem-ops", "--", "--emit=obj"], env=env, check=True)
 
-    deps = target_dir / "aarch64-apple-ios/release/deps"
-    rt_candidates = sorted(glob.glob(str(deps / "sosetta_rt-*.o")), key=lambda p: os.path.getmtime(p))
-    core_candidates = sorted(glob.glob(str(deps / "sosetta_core-*.o")), key=lambda p: os.path.getmtime(p))
-    if not rt_candidates or not core_candidates:
-        raise RuntimeError("expected sosetta_rt-*.o and sosetta_core-*.o in deps/")
+    def compile_crate_obj(extra_args: list[str], crate_name: str) -> Path:
+        proc = subprocess.run([*common, *extra_args], env=env, capture_output=True, text=True)
+        if proc.returncode != 0:
+            sys.stderr.write(proc.stderr)
+            raise RuntimeError(f"cargo rustc failed for {crate_name} ({proc.returncode})")
+        found: list[Path] = []
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            msg = json.loads(line)
+            if msg.get("reason") == "compiler-artifact" and msg.get("target", {}).get("name") in (crate_name, crate_name.replace("-", "_")):
+                for fn in msg.get("filenames", []):
+                    if fn.endswith(".o") and Path(fn).is_file():
+                        found.append(Path(fn))
+        if not found:
+            rel_root = target_dir / "aarch64-apple-ios/release"
+            stem = crate_name.replace("-", "_")
+            found = sorted(rel_root.rglob(f"*{stem}*.o"), key=lambda p: p.stat().st_mtime)
+        if not found:
+            raise RuntimeError(f"no Mach-O .o artifact produced for {crate_name}")
+        return found[-1]
+
+    core_obj_path = compile_crate_obj(["-p", "sosetta-core", "--no-default-features", "--", "--emit=obj,link"], "sosetta-core")
+    rt_obj_path = compile_crate_obj(["-p", "sosetta-rt", "--features", "require-mem-ops", "--", "--emit=obj"], "sosetta-rt")
+    rt_candidates = [str(rt_obj_path)]
+    core_candidates = [str(core_obj_path)]
 
     rt_raw = Path(rt_candidates[-1]).read_bytes()
     core_raw = Path(core_candidates[-1]).read_bytes()

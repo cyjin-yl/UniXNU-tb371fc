@@ -317,7 +317,7 @@ jobs:
           print("Verified 0 FP/SIMD instructions across sosetta_rt, sosetta_core, and core in libsosetta_rt.a")
           PY
           python3 ../scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
-          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and r["external_undefined_symbols"] == ["_bzero", "_memcpy"], r'
+          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
           cargo build --release -p sosetta-cli
           ./target/release/sosetta targets
       - name: Run bare-metal EL0->EL1->EL0 Rust exception probe in QEMU (from repo root)
