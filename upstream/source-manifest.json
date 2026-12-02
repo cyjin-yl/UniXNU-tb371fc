@@ -4139,13 +4139,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 35289,
-      "sha256": "1053ab72ab10b9882d9dee4586150ed5203b5a54356673a6bb0eab06923275b1"
+      "bytes": 38832,
+      "sha256": "d3ce6c3ace78372ccc41d9549f8ab38f9b6b10dcbdc37afdaa9a6fe9afb1d059"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
-      "bytes": 5587,
-      "sha256": "ebad5e29ee0968627d2e84b0d0be527440a3fc1eb00c191a06106568552207da"
+      "bytes": 6975,
+      "sha256": "738c3a0ed748e22b95171c0e3a7dba9ffb354f09c3b239248abc62115ee8be28"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",

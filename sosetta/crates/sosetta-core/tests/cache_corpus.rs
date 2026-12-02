@@ -70,8 +70,25 @@ fn audit(files: &BTreeMap<String, Vec<u8>>, images: Option<&[String]>, share_hel
     Ok(report)
 }
 
+/// The same audit with the files written to disk and opened (memory-mapped) by `Cache::open`.
+fn audit_from_disk(files: &BTreeMap<String, Vec<u8>>, images: Option<&[String]>, share_helpers: bool,
+                   directory: &Path) -> Result<Json, CacheError> {
+    let _ = fs::remove_dir_all(directory);
+    fs::create_dir_all(directory).unwrap();
+    for (suffix, data) in files {
+        fs::write(directory.join(format!("{NAME}{suffix}")), data).unwrap();
+    }
+    let mut report = audit_cache(&Cache::open(&directory.join(NAME))?, images, share_helpers)?;
+    if let Json::Object(map) = &mut report {
+        map.remove("decoder");
+    }
+    Ok(report)
+}
+
 #[test]
 fn cache_audit_matches_the_python_reference() {
+    let disk = std::env::temp_dir().join(format!("sosetta-cache-corpus-{}", std::process::id()));
+    let mut from_disk = 0;
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
     let mut corpora: Vec<_> = fs::read_dir(&directory).unwrap().map(|entry| entry.unwrap().path())
         .filter(|path| path.file_name().unwrap().to_string_lossy().starts_with("cache-")
@@ -103,6 +120,13 @@ fn cache_audit_matches_the_python_reference() {
         };
         let share_helpers = case.get("share_helpers") == Some(&Json::Bool(true));
         let result = audit(&files, images.as_deref(), share_helpers);
+        if list(case.get("patches")).is_empty() {
+            // Base cases also go through the file-backed reader the CLI uses.
+            let mapped = audit_from_disk(&files, images.as_deref(), share_helpers, &disk);
+            assert_eq!(mapped.as_ref().ok(), result.as_ref().ok(), "{name}: mapped and in-memory audits differ");
+            assert_eq!(mapped.is_err(), result.is_err(), "{name}: mapped and in-memory audits differ");
+            from_disk += 1;
+        }
         let agrees = match (case.get("expected"), case.get("report_sha256"), &result) {
             (Some(Json::Null), None, Err(_)) => {
                 refused += 1;
@@ -125,6 +149,8 @@ fn cache_audit_matches_the_python_reference() {
             }));
         }
     }
+    let _ = fs::remove_dir_all(&disk);
+    assert!(from_disk >= 20, "only {from_disk} base cases were audited from disk");
     assert!(failures.is_empty(), "{} of {} cases differ from the reference:\n{}", failures.len(), cases.len(),
             failures.join("\n"));
     assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
