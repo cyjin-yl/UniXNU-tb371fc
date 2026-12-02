@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::dyld_cache::{self, Cache, CacheError, FileResolver, Image};
 use crate::image::Section;
-use crate::islands::{self, Allocator, CallGraphExclusive, LiveExclusive, Pool};
+use crate::islands::{self, Allocator, ConsumerClosure, LiveExclusive, Pool};
 use crate::json::{hex, Json};
 use crate::pauth;
 use crate::proof::{self, Grade, Insns, Proof, Roots};
@@ -50,21 +50,21 @@ pub fn subcache_pool(cache: &Cache, file: usize) -> Option<Pool> {
     Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size })
 }
 
-/// Multi-section & inter-image RX zero-slack pool harvester for a subcache file.
+/// Multi-span zero-slack pool harvester for a subcache file.
 ///
 /// Scans the single non-writable `VM_PROT_EXECUTE` mapping of `cache.files[file]`
 /// (strictly below `CodeDirectory` `signature.0`) and harvests:
 /// 1. The primary mapping-tail pool (`subcache_pool`, placed first), plus
-/// 2. Proven-unreachable aligned trailing zero slack inside regular executable code sections
-///    (`S_REGULAR` + `INSTRUCTIONS`, excluding `__unwind_info`, `__eh_frame`, stubs, selector
-///    pools, data sections, and `__fips_hmacs`-sealed `__text` sections) and all-zero page-alignment
-///    gaps between images/sections in the RX mapping after excluding every cache header, load command,
-///    and non-code section across all images in `cache.images`.
-pub fn subcache_multi_pools(
-    cache: &Cache,
-    file: usize,
-    proofs_in_file: &HashMap<String, Proof<'_>>,
-) -> Checked<Vec<(Pool, Option<String>)>> {
+/// 2. All-zero padding between the end of a regular executable code section (`S_REGULAR` +
+///    `INSTRUCTIONS`, excluding stubs, selector pools and `__fips_hmacs`-sealed `__text`) and the
+///    next section of its segment, inside that image's own segment.
+///
+/// Only bytes inside an image's segment that no section owns are taken. Zero
+/// bytes inside a section are its contents. Zero bytes outside every image
+/// segment are not padding either: a cache keeps headers, string pools and
+/// hash tables of its own in this mapping, whose empty slots are zero, and
+/// nothing here parses them.
+pub fn subcache_multi_pools(cache: &Cache, file: usize) -> Checked<Vec<(Pool, Option<String>)>> {
     let mut out: Vec<(Pool, Option<String>)> = Vec::new();
     let cache_file = &cache.files[file];
     let executable: Vec<_> = cache_file
@@ -102,6 +102,8 @@ pub fn subcache_multi_pools(
 
     // Occupied fileoff intervals inside `[mapping.fileoff, mapping.fileoff + mapping.size)`.
     let mut occupied: Vec<(u64, u64)> = Vec::new();
+    // What image segments cover; everything else in the mapping is the cache's own.
+    let mut owned: Vec<(u64, u64)> = Vec::new();
     // Candidate regular executable sections `(sec_foff_lo, sec_foff_hi, label)` whose trailing zero slack can be harvested.
     let mut exec_candidates: Vec<(u64, u64, String)> = Vec::new();
 
@@ -120,11 +122,9 @@ pub fn subcache_multi_pools(
             min_img_foff_in_file = Some(min_img_foff_in_file.map_or(h0, |cur| cur.min(h0)));
         }
         let has_fips = parsed.sections.iter().any(|s| s.name == "__fips_hmacs");
-        let maybe_proof = proofs_in_file.get(img_path.as_str());
 
-        // Collect harvestable unreachable zero-tails + inter-section RX alignment zero gaps
-        // `[used_end, window_end)` immediately following regular executable code sections of this image,
-        // while protecting headers/load-commands, non-code/unwind/stub sections, jump tables, and nonzero bytes!
+        // The gaps `[used_end, window_end)` that follow this image's regular executable
+        // code sections; its header, load commands and every section stay occupied.
         let mut all_secs: Vec<&dyld_cache::Section> = parsed.sections.iter().chain(&parsed.selector_sections).collect();
         all_secs.sort_by_key(|sc| sc.addr);
         let mut open_exec_tails: Vec<(u64, u64)> = Vec::new();
@@ -150,27 +150,11 @@ pub fn subcache_multi_pools(
                 .max(sec.addr.saturating_add(sec.size));
             let w1 = in_rx(sec.addr, next_va.saturating_sub(sec.addr)).map_or(s1, |(_, hi)| hi);
 
-            let mut used_end = s0;
+            // The section owns all of its bytes; only the gap after it is a candidate.
+            let mut used_end = s1.min(w1);
             let data_slice = &cache_file.data[s0 as usize..w1 as usize];
             if let Some(last_nz) = data_slice.iter().rposition(|&b| b != 0) {
                 used_end = used_end.max(s0 + last_nz as u64 + 1);
-            }
-            if let Some(pr) = maybe_proof {
-                let win_va_hi = sec.addr.saturating_add(w1 - s0);
-                for (idx, va) in pr.insns.iter() {
-                    if va >= sec.addr && va < win_va_hi && pr.code[idx].is_some() {
-                        let f_end = s0 + (va - sec.addr) + 4;
-                        used_end = used_end.max(f_end.min(w1));
-                    }
-                }
-                for t in &pr.tables {
-                    let tbytes = (t.targets.len() as u64).saturating_mul(4);
-                    let thi = t.table.saturating_add(tbytes);
-                    if t.table < win_va_hi && thi > sec.addr {
-                        let f_end = s0 + (thi.min(win_va_hi) - sec.addr);
-                        used_end = used_end.max(f_end.min(w1));
-                    }
-                }
             }
             if used_end < w1 {
                 open_exec_tails.push((used_end, w1));
@@ -182,6 +166,7 @@ pub fn subcache_multi_pools(
         open_exec_tails.sort_unstable();
         for (_, seg) in &parsed.segments {
             let Some((g0, g1)) = in_rx(seg.vmaddr, seg.vmsize) else { continue };
+            owned.push((g0, g1));
             let mut cur = g0;
             for &(t0, t1) in &open_exec_tails {
                 if t1 <= cur || t0 >= g1 {
@@ -200,9 +185,22 @@ pub fn subcache_multi_pools(
         }
     }
 
-    if file == 0 && mapping.fileoff == 0 {
+    // The cache header and its tables sit before the first image of a file.
+    if mapping.fileoff == 0 {
         let hdr_guard_end = min_img_foff_in_file.unwrap_or(mapping.fileoff + mapping.size);
         occupied.push((0, hdr_guard_end));
+    }
+    // Nothing outside the image segments is a candidate.
+    owned.sort_unstable();
+    let mut outside = mapping.fileoff;
+    for &(low, high) in &owned {
+        if outside < low {
+            occupied.push((outside, low));
+        }
+        outside = outside.max(high);
+    }
+    if outside < mapping.fileoff + mapping.size {
+        occupied.push((outside, mapping.fileoff + mapping.size));
     }
 
     // Merge occupied intervals so we can find all-zero unoccupied gaps inside `[mapping.fileoff, map_end_limit)`.
@@ -311,6 +309,8 @@ fn build_image_proof<'c>(
             pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0));
         }
     }
+    // Code other proofs own: here the image's own sections (`Coverage`), so a
+    // transfer into the middle of a word ends its path instead of failing it.
     let mut external: Vec<(u64, u64)> = sections.iter()
         .map(|code| (code.section.addr, code.section.addr.saturating_add(code.section.size))).collect();
     external.sort_unstable();
@@ -322,10 +322,13 @@ fn build_image_proof<'c>(
 /// `audit_image` in `ReferenceV1` mode.
 pub fn audit_image(cache: &Cache, image_path: &str, share_helpers: bool, slide_targets: Option<&[u64]>,
                    allocator: Option<&mut Allocator>) -> Checked<Json> {
-    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, allocator, PlanMode::ReferenceV1, None)
+    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, allocator, PlanMode::ReferenceV1, false)
 }
 
-/// `audit_image_with_mode`: prove (or reuse precomputed proof), classify and plan lowerings for one cached image.
+/// `audit_image_with_mode`: prove, classify and plan lowerings for one cached image.
+///
+/// `block_islands` plans a `PostRiir` image without islands, for a cache whose
+/// reservation domain does not admit them.
 pub fn audit_image_with_mode(
     cache: &Cache,
     image_path: &str,
@@ -333,31 +336,23 @@ pub fn audit_image_with_mode(
     slide_targets: Option<&[u64]>,
     allocator: Option<&mut Allocator>,
     mode: PlanMode,
-    precomputed: Option<(usize, &[dyld_cache::CodeSection], &Proof<'_>)>,
+    block_islands: bool,
 ) -> Checked<Json> {
-    let owned_proof;
-    let (file, sections, proof) = match precomputed {
-        Some((f, secs, pr)) => (f, secs, pr),
-        None => match build_image_proof(cache, image_path, slide_targets)? {
-            None => {
-                let mut empty = Json::object()
-                    .with("path", image_path).with("subcache", Json::Null).with("proven_instructions", 0)
-                    .with("equal_width_edits", 0).with("census", Json::object()).with("native_requires", Json::object())
-                    .with("lowerable", Json::object()).with("retained", Json::List(vec![]))
-                    .with("island_pool_used_bytes", 0).with("island_pool_unshared_bytes", 0)
-                    .with("shared_helpers", 0).with("native_on_target", true);
-                if mode == PlanMode::PostRiir {
-                    let tiers: BTreeMap<String, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str().to_owned(), 0)).collect();
-                    empty.set("retained_runtime_tiers", Json::from(tiers));
-                }
-                return Ok(empty);
-            }
-            Some(built) => {
-                owned_proof = built;
-                (owned_proof.0, owned_proof.1.as_slice(), &owned_proof.2)
-            }
-        },
+    let Some((file, sections, proof)) = build_image_proof(cache, image_path, slide_targets)? else {
+        let mut empty = Json::object()
+            .with("path", image_path).with("subcache", Json::Null).with("proven_instructions", 0)
+            .with("equal_width_edits", 0).with("census", Json::object()).with("native_requires", Json::object())
+            .with("lowerable", Json::object()).with("retained", Json::List(vec![]))
+            .with("island_pool_used_bytes", 0).with("island_pool_unshared_bytes", 0)
+            .with("shared_helpers", 0).with("native_on_target", true);
+        if mode == PlanMode::PostRiir {
+            let tiers: BTreeMap<String, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str().to_owned(), 0)).collect();
+            empty.set("retained_runtime_tiers", Json::from(tiers));
+            empty.set("exclusive_state", exclusive_state(0, &ConsumerClosure::default()));
+        }
+        return Ok(empty);
     };
+    let (sections, proof) = (sections.as_slice(), &proof);
 
     let (mut sites, mut section_words, mut equal_width) = (Vec::new(), 0i128, 0usize);
     for code in sections {
@@ -394,7 +389,7 @@ pub fn audit_image_with_mode(
         None => {
             own = match mode {
                 PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)),
-                PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, file, &HashMap::new())?),
+                PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, file)?),
             };
             &mut own
         }
@@ -409,8 +404,10 @@ pub fn audit_image_with_mode(
     let mut tier_totals: BTreeMap<&'static str, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str(), 0)).collect();
     let mut emitted: BTreeSet<u32> = BTreeSet::new();
     let mut unshared_bytes = 0u64;
-    let mut live_v1: Option<LiveExclusive> = None;
-    let mut live_cg: Option<CallGraphExclusive> = None;
+    // The reference reads the reservation state only when a site needs it; the
+    // cache-wide domain of a `PostRiir` report needs it from every image.
+    let mut live: Option<LiveExclusive> = (mode == PlanMode::PostRiir).then(|| islands::exclusive_live(proof));
+    let mut closure: Option<ConsumerClosure> = (mode == PlanMode::PostRiir).then(|| islands::proof_consumer_closure(proof));
     let mut max_branch_distance = 0u64;
     let mut unique_lowered_words: BTreeMap<&str, BTreeSet<u32>> = BTreeMap::new();
 
@@ -435,16 +432,21 @@ pub fn audit_image_with_mode(
         if let Some(found) = lowering.as_ref().filter(|lowering| lowering.kind == LoweringKind::Island) {
             let blocked: Option<&'static str> = match mode {
                 PlanMode::ReferenceV1 => {
-                    let exclusive = live_v1.get_or_insert_with(|| islands::exclusive_live(proof));
+                    let exclusive = live.get_or_insert_with(|| islands::exclusive_live(proof));
                     if !exclusive.escapes.is_empty() || exclusive.live.contains(&site.va) {
                         Some("inside_exclusive_sequence")
                     } else {
                         None
                     }
                 }
+                // The image's own store-exclusives decide here; whether another
+                // image of the cache could consume an escaped reservation is the
+                // cache-wide `exclusive_domain` of the report.
                 PlanMode::PostRiir => {
-                    let cg = live_cg.get_or_insert_with(|| islands::exclusive_callgraph(proof));
-                    cg.site_block(site.va).map(|b| b.reason_str())
+                    let exclusive = live.get_or_insert_with(|| islands::exclusive_live(proof));
+                    let closure = closure.get_or_insert_with(|| islands::proof_consumer_closure(proof));
+                    islands::island_block(&exclusive.live, !exclusive.escapes.is_empty(), closure, site.va)
+                        .or(block_islands.then_some("unresolved_exclusive_state_escape"))
                 }
             };
             if let Some(why) = blocked {
@@ -539,8 +541,23 @@ pub fn audit_image_with_mode(
         .with("native_on_target", native);
     if mode == PlanMode::PostRiir {
         rec.set("retained_runtime_tiers", Json::from(tier_totals.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()));
+        if let (Some(live), Some(closure)) = (&live, &closure) {
+            rec.set("exclusive_state", exclusive_state(live.escapes.len(), closure));
+        }
     }
     Ok(rec)
+}
+
+/// What one image contributes to the cache-wide reservation domain. The
+/// first open store-exclusives are named so a report can be followed up.
+fn exclusive_state(escapes: usize, closure: &ConsumerClosure) -> Json {
+    Json::object()
+        .with("escapes", escapes)
+        .with("store_exclusives", closure.consumers)
+        .with("open_store_exclusives", closure.open.len())
+        .with("open_store_exclusive_records", Json::List(closure.open.iter().take(16).map(|open| Json::object()
+            .with("va", hex(open.va)).with("at", hex(open.at)).with("reason", open.reason)).collect()))
+        .with("store_exclusives_closed", closure.closed())
 }
 
 /// `audit_cache` in `ReferenceV1` mode (preserving exact frozen `cache_corpus.rs` parity).
@@ -549,11 +566,27 @@ pub fn audit_cache(cache: &Cache, image_paths: Option<&[String]>, share_helpers:
 }
 
 /// `audit_cache_with_mode`: audit selected (or all) images of a split dyld shared cache.
+///
+/// A `PostRiir` plan whose islands the cache-wide reservation domain does not
+/// admit is planned again without islands, so the report never counts islands
+/// that could not be written.
 pub fn audit_cache_with_mode(
     cache: &Cache,
     image_paths: Option<&[String]>,
     share_helpers: bool,
     mode: PlanMode,
+) -> Checked<Json> {
+    let report = audit_cache_pass(cache, image_paths, share_helpers, mode, false)?;
+    let refused = report.get("exclusive_domain").and_then(|domain| domain.get("islands_admitted")) == Some(&Json::Bool(false));
+    if refused { audit_cache_pass(cache, image_paths, share_helpers, mode, true) } else { Ok(report) }
+}
+
+fn audit_cache_pass(
+    cache: &Cache,
+    image_paths: Option<&[String]>,
+    share_helpers: bool,
+    mode: PlanMode,
+    block_islands: bool,
 ) -> Checked<Json> {
     let selected: Vec<String> = match image_paths {
         Some(paths) => paths.to_vec(),
@@ -571,7 +604,7 @@ pub fn audit_cache_with_mode(
         let sections = Image::parse(cache, address, path)?.instruction_sections()?;
         match sections.first() {
             None => {
-                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), None, mode, None)?);
+                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), None, mode, block_islands)?);
             }
             Some(code) => match groups.iter_mut().find(|(file, _)| *file == code.file) {
                 Some((_, paths)) => paths.push(path),
@@ -584,10 +617,7 @@ pub fn audit_cache_with_mode(
     for (file, cache_file) in cache.files.iter().enumerate() {
         let bytes = match mode {
             PlanMode::ReferenceV1 => subcache_pool(cache, file).map_or(0, |pool| pool.size),
-            PlanMode::PostRiir => subcache_multi_pools(cache, file, &HashMap::new())?
-                .into_iter()
-                .map(|(p, _)| p.size)
-                .sum(),
+            PlanMode::PostRiir => subcache_multi_pools(cache, file)?.into_iter().map(|(pool, _)| pool.size).sum(),
         };
         inventory.insert(&cache_file.name, bytes);
     }
@@ -598,62 +628,41 @@ pub fn audit_cache_with_mode(
     for (file, paths) in &groups {
         let mut allocator = match mode {
             PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)),
-            PlanMode::PostRiir => {
-                let mut pre_proofs: HashMap<String, Proof<'_>> = HashMap::new();
-                let mut secs_map: HashMap<String, Vec<dyld_cache::CodeSection>> = HashMap::new();
-                for &p in paths {
-                    if !pre_proofs.contains_key(p) {
-                        if let Some((_, secs, pr)) = build_image_proof(cache, p, Some(&slide_targets))? {
-                            secs_map.insert(p.to_owned(), secs);
-                            pre_proofs.insert(p.to_owned(), pr);
-                        }
-                    }
-                }
-                let spans = subcache_multi_pools(cache, *file, &pre_proofs)?;
-                let mut alloc = Allocator::with_spans(spans);
-                inventory.insert(&cache.files[*file].name, alloc.total_pool_bytes());
-                for &p in paths {
-                    let pre = pre_proofs.get(p).and_then(|pr| secs_map.get(p).map(|sc| (*file, sc.as_slice(), pr)));
-                    let img_json = audit_image_with_mode(cache, p, share_helpers, Some(&slide_targets), Some(&mut alloc), mode, pre)?;
-                    if let Some(Json::Object(tm)) = img_json.get("retained_runtime_tiers") {
-                        for (k, v) in tm {
-                            if let Json::Int(n) = v {
-                                *aggregate_tiers.entry(k.clone()).or_insert(0) += *n as usize;
-                            }
-                        }
-                    }
-                    records.insert(p, img_json);
-                }
-                let pool_total = alloc.total_pool_bytes();
-                let spans_json = Json::List(alloc.spans.iter().map(|s| Json::object()
-                    .with("section", s.section.clone())
-                    .with("va", hex(s.pool.vmaddr))
-                    .with("fileoff", s.pool.fileoff)
-                    .with("bytes", s.pool.size)
-                    .with("used_bytes", s.used)).collect());
-                touched.insert(cache.files[*file].name.clone(), Json::object()
-                    .with("pool_bytes", pool_total)
-                    .with("used_bytes", alloc.used)
-                    .with("remaining_bytes", pool_total.saturating_sub(alloc.used))
-                    .with("span_count", alloc.spans.len())
-                    .with("spans", spans_json)
-                    .with("shared_helpers", alloc.all_helpers.len())
-                    .with("islands", alloc.islands));
-                continue;
-            }
+            PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, *file)?),
         };
-
-        // ReferenceV1 branch:
-        let pool_size = allocator.pool.as_ref().map_or(0, |pool| pool.size);
+        let pool_size = match mode {
+            PlanMode::ReferenceV1 => allocator.pool.as_ref().map_or(0, |pool| pool.size),
+            PlanMode::PostRiir => allocator.total_pool_bytes(),
+        };
         for path in paths {
-            records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), Some(&mut allocator), mode, None)?);
+            let record = audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), Some(&mut allocator), mode, block_islands)?;
+            if let Some(Json::Object(tiers)) = record.get("retained_runtime_tiers") {
+                for (tier, count) in tiers {
+                    if let Json::Int(count) = count {
+                        *aggregate_tiers.entry(tier.clone()).or_insert(0) += *count as usize;
+                    }
+                }
+            }
+            records.insert(path, record);
         }
-        touched.insert(cache.files[*file].name.clone(), Json::object()
+        let mut entry = Json::object()
             .with("pool_bytes", pool_size)
             .with("used_bytes", allocator.used)
-            .with("remaining_bytes", pool_size - allocator.used)
-            .with("shared_helpers", allocator.helpers.len())
-            .with("islands", allocator.islands));
+            .with("remaining_bytes", pool_size - allocator.used);
+        if mode == PlanMode::PostRiir {
+            entry.set("span_count", allocator.spans.len());
+            entry.set("spans", Json::List(allocator.spans.iter().map(|span| Json::object()
+                .with("section", span.section.clone())
+                .with("va", hex(span.pool.vmaddr))
+                .with("fileoff", span.pool.fileoff)
+                .with("bytes", span.pool.size)
+                .with("used_bytes", span.used)).collect()));
+        }
+        let helpers = match mode {
+            PlanMode::ReferenceV1 => allocator.helpers.len(),
+            PlanMode::PostRiir => allocator.all_helpers.len(),
+        };
+        touched.insert(cache.files[*file].name.clone(), entry.with("shared_helpers", helpers).with("islands", allocator.islands));
     }
 
     let images: Vec<Json> = selected.iter().map(|path| records[path.as_str()].clone()).collect();
@@ -673,8 +682,23 @@ pub fn audit_cache_with_mode(
         .with("image_written", false)
         .with("os_boot_verified", false);
     if mode == PlanMode::PostRiir {
-        root.set("analysis_mode", "post-riir-callgraph-multislack-v1");
+        root.set("analysis_mode", "post-riir-closed-consumers-multispan-v1");
         root.set("retained_runtime_tiers", Json::from(aggregate_tiers));
+        // Images of a cache share one address space and call each other. Each
+        // image's plan lets its own escapes through once its own
+        // store-exclusives are closed; that only holds for the cache when no
+        // audited image has an open store-exclusive to consume them.
+        let count = |wanted: fn(&Json) -> bool| selected.iter()
+            .filter(|path| records[path.as_str()].get("exclusive_state").is_some_and(wanted)).count();
+        let escaping = count(|state| !matches!(state.get("escapes"), Some(Json::Int(0))));
+        let open = count(|state| state.get("store_exclusives_closed") != Some(&Json::Bool(true)));
+        root.set("exclusive_domain", Json::object()
+            .with("scope", "audited-images")
+            .with("images_with_escapes", escaping)
+            .with("images_with_open_store_exclusives", open)
+            .with("islands_admitted", escaping == 0 || open == 0)
+            .with("islands_planned", !block_islands)
+            .with("unaudited_images_qualified", false));
     }
     Ok(root)
 }

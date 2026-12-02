@@ -229,25 +229,35 @@ def rewrite_selected(data, options):
 
 
 def sosetta_domain_admission(results):
-    """Do not combine a live reservation escape with another owner's island.
+    """Do not combine an escaped reservation, an island, and a store-exclusive that may consume it.
 
-    The per-image guard cannot see a separately converted callee. Its entry
-    state is not proven by a CFG root, so any unresolved escape in the supplied
-    images blocks a batch containing islands. Equal-width-only batches retain
-    their existing behavior; omitted images are never qualified.
+    The per-image guard cannot see a separately converted image. A reservation
+    that leaves one image's proven edges is only harmful where some
+    store-exclusive can consume it, and Sosetta reports whether every
+    store-exclusive of an image is closed: reachable only from its own
+    load-exclusive, with no entry and no call return on the way
+    (islands::consumer_closure). An escape therefore blocks a batch containing
+    islands only while a supplied image has an open store-exclusive. A report
+    without that result, as --legacy-v1 writes it, counts as open, which is the
+    reference rule. Equal-width-only batches retain their existing behavior;
+    omitted images are never qualified.
     """
-    islands, escapes = [], []
+    islands, escapes, open_owners = [], [], []
     for row in results:
         if row["status"] != "staged":
             continue
         section = row["sosetta"]
+        state = section["exclusive_state"]
         islands.extend(dict(owner=row["name"], va=address) for address in section["island_addresses"])
-        escapes.extend(dict(escape, owner=row["name"])
-                       for escape in section["exclusive_state"]["escapes"])
+        escapes.extend(dict(escape, owner=row["name"]) for escape in state["escapes"])
+        if state.get("store_exclusives_closed") is not True:
+            open_owners.append(dict(owner=row["name"], closure_reported="store_exclusives_closed" in state,
+                                    open_store_exclusives=state.get("open_store_exclusives", [])))
     blocked = [dict(escape, reason="conversion-domain introduces islands; " + escape["reason"])
-               for escape in escapes] if islands else []
+               for escape in escapes] if islands and open_owners else []
     return dict(scope="supplied-images-without-inter-image-exclusive-assumptions",
                 admitted=not blocked, introduced_islands=islands, live_state_escapes=escapes,
+                open_store_exclusive_owners=open_owners,
                 blocked=blocked, omitted_external_owners_qualified=False,
                 inter_image_entry_state_proven=False)
 

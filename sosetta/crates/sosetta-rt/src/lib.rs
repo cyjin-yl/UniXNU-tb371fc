@@ -304,7 +304,7 @@ mod tests {
             (0xCE00_0000, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
             (0xD503_30FF, "no_island_pool", RuntimeTier::Tier2JitEligible),
             (0x1E7E_0000, "inside_exclusive_sequence", RuntimeTier::ExclusiveBlocked),
-            (0xD503_30FF, "reachable_under_live_exclusive", RuntimeTier::ExclusiveBlocked),
+            (0xD503_30FF, "unresolved_exclusive_state_escape", RuntimeTier::ExclusiveBlocked),
             (0xCEC0_8004, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
             (0x1E68_4020, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),
             (0xD503_415F, "no_lowering_rule", RuntimeTier::Tier1EmulateOnly),

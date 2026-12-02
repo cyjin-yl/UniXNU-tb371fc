@@ -283,11 +283,15 @@ mod tests {
     }
 
     /// Build a multi-function, multi-section signed arm64e Mach-O with LC_FUNCTION_STARTS
-    /// and __unwind_info so PostRiir Call-Graph SCC & Multi-Section Zero-Slack Pool paths
-    /// execute end-to-end through `stage2::translate_with_mode(..., PlanMode::PostRiir)`.
+    /// and __unwind_info, so the `PostRiir` reservation closure and multi-span pools run
+    /// end to end through `stage2::translate_with_mode(..., PlanMode::PostRiir)`.
+    ///
+    /// `__text` is exactly `text_words` at 0x400; `__text_cold` starts at `cold_off`,
+    /// which leaves a gap no section owns, and is `cold_sec_size` long, zero after
+    /// `cold_words`. `__unwind_info` follows it.
     fn signed_multifunc_fixture(
         text_words: &[u32],
-        text_sec_size: usize,
+        cold_off: usize,
         cold_words: &[u32],
         cold_sec_size: usize,
         fn_offsets_from_base: &[u64],
@@ -295,7 +299,8 @@ mod tests {
     ) -> Vec<u8> {
         let base: u64 = 0x1_0000_0000;
         let text_off: usize = 0x400;
-        let cold_off: usize = (text_off + text_sec_size + 15) & !15;
+        let text_sec_size = 4 * text_words.len();
+        assert!(cold_off >= text_off + text_sec_size && cold_off % 4 == 0);
         let uw_off: usize = (cold_off + cold_sec_size + 15) & !15;
 
         // Build compact __unwind_info covering every declared function with frameless encoding 0x02000000
@@ -489,125 +494,114 @@ mod tests {
         data
     }
 
-    #[test]
-    fn post_riir_unblocks_dyld_style_early_return_and_harvests_multi_section_slack_with_runtime_tiers() {
+    const SB: u32 = 0xD503_30FF;
+    const CNTVCTSS_X8: u32 = 0xD53B_E0C8;
+    const SHA512H: u32 = 0xCE60_8020;
+    const IRG: u32 = 0x9AC0_1020;
+    const CTZ_X0_X1: u32 = 0xDAC0_1820;
+    const EOR3: u32 = 0xCE03_1041;
+    const FJCVTZS: u32 = 0x1E7E_00A3;
+    const RET: u32 = 0xD65F_03C0;
+    const LDXR_X0_X1: u32 = 0xC85F_7C20;
+    const STXR_W2_X0_X1: u32 = 0xC802_7C20;
+    const CBNZ_W0_PLUS8: u32 = 0x3500_0040;
+
+    /// fn0 at 0x400 holds the sites; fn1 at 0x418 is libsyscall's `__getpid`
+    /// shape with a lowerable site inside its window; `tail` follows at 0x42c.
+    /// The cold function at 0x480 is all the image has after a 0x54..0x80 gap.
+    fn reservation_fixture(tail: &[u32], starts: &[u64]) -> Vec<u8> {
+        let mut text = vec![
+            SB,                                                         // 0x400
+            CNTVCTSS_X8,                                                // 0x404
+            encode::branch_link(0x1_0000_0408, 0x1_0000_0418).unwrap(), // 0x408: bl fn1
+            SHA512H,                                                    // 0x40c
+            IRG,                                                        // 0x410
+            RET,                                                        // 0x414
+            LDXR_X0_X1,                                                 // 0x418 fn1
+            CTZ_X0_X1,                                                  // 0x41c: inside the window
+            CBNZ_W0_PLUS8,                                              // 0x420: early exit to 0x428
+            STXR_W2_X0_X1,                                              // 0x424
+            RET,                                                        // 0x428: the reservation may be set here
+        ];
+        text.extend_from_slice(tail);
+        // `__text_cold` is 0x480..0xf88, zero after its three words, and
+        // `__unwind_info` ends within 16 bytes of the segment end, so the
+        // segment has no tail pool and the only bytes no section owns are the
+        // gap before 0x480.
+        signed_multifunc_fixture(&text, 0x480, &[EOR3, FJCVTZS, RET], 0xF88 - 0x480, starts, 0)
+    }
+
+    fn post_riir(image: &[u8]) -> (Vec<u8>, Json) {
         use crate::stage2::{translate_with_mode, PlanMode};
+        let (output, report) = translate_with_mode(image, RetainedPolicy::Report, true, false, &Default::default(),
+                                                   PlanMode::PostRiir).unwrap();
+        let signature = image::parse(&output).unwrap().code_signature.unwrap();
+        let verified = verify_code_pages(&output, CodeSigRange { offset: signature.offset, size: signature.size }).unwrap();
+        assert_eq!(&Json::Str(verified.cdhash), field(&report, &["cdhash"]));
+        (output, report)
+    }
 
-        // Layout in __text (fileoff 0x400, size 0x180 -> 0x400..0x580, with large unreachable zero tail!):
-        //   fn0 (main, +0x400): sb (0xD50330FF); mrs x8, cntvctss_el0 (0xD53BE0C8);
-        //                       bl fn2_live_callee_caller (+0x420);
-        //                       sha512h (0xCE608020 -> tier1_emulate_only);
-        //                       irg x0, x1 (0x9AC01020 -> architectural_unlowerable);
-        //                       ret (0xD65F03C0)
-        //   fn1 (dyld 0xcd40-style helper, +0x420):
-        //                       ldxr x0, [x1]; cbnz w0, +8; stxr w2, x0, [x1]; ret
-        //   fn2 (ldxr -> bl fn3 -> stxr, +0x430):
-        //                       ldxr x0, [x1]; bl fn3 (+0x444); stxr w2, x0, [x1]; ret
-        //   fn3 (callee under live exclusive, +0x440):
-        //                       ctz x0, x1 (0xDAC01820 -> MUST stay blocked: exclusive_blocked!); ret
-        // Layout in __text_cold (fileoff 0x580, size 0x80 -> 0x580..0x600):
-        //   fn4 (+0x580): eor3 v1.16b, v2.16b, v3.16b, v4.16b (0xCE031041); fjcvtzs w3, d5 (0x1E7E00A3); ret
-        // Force segment tail after __unwind_info to have ZERO slack (`uw_off + uw.len() == 0x1000` -> seg_tail = 0!),
-        // so ALL islands MUST be harvested from `__text` and `__text_cold` unreachable trailing zero slack!
-        let bl_fn2 = encode::branch_link(0x1_0000_0408, 0x1_0000_0430).unwrap();
-        let bl_fn3 = encode::branch_link(0x1_0000_0434, 0x1_0000_0440).unwrap();
-        let mut text_words = vec![
-            0xD503_30FF, // 0x400: sb (lowered via island!)
-            0xD53B_E0C8, // 0x404: mrs x8, cntvctss_el0 (lowered via island!)
-            bl_fn2,      // 0x408: bl 0x430
-            0xCE60_8020, // 0x40c: sha512h -> tier1_emulate_only
-            0x9AC0_1020, // 0x410: irg -> architectural_unlowerable
-            0xD65F_03C0, // 0x414: ret
-            0, 0,        // 0x418, 0x41c padding
-            // fn1 (+0x420): dyld-style early-return helper
-            0xC85F_7C20, // 0x420: ldxr x0, [x1]
-            0x3500_0040, // 0x424: cbnz w0, 0x42c
-            0xC802_7C20, // 0x428: stxr w2, x0, [x1]
-            0xD65F_03C0, // 0x42c: ret
-            // fn2 (+0x430): ldxr -> bl fn3 -> stxr
-            0xC85F_7C20, // 0x430: ldxr x0, [x1]
-            bl_fn3,      // 0x434: bl 0x440
-            0xC802_7C20, // 0x438: stxr w2, x0, [x1]
-            0xD65F_03C0, // 0x43c: ret
-            // fn3 (+0x440): callee under live exclusive
-            0xDAC0_1820, // 0x440: ctz x0, x1 (MUST BE BLOCKED -> exclusive_blocked!)
-            0xD65F_03C0, // 0x444: ret
-        ];
-        let cold_words = vec![
-            0xCE03_1041, // 0x580: eor3 (lowered via island!)
-            0x1E7E_00A3, // 0x584: fjcvtzs (overflows remaining tiny multi-section slack -> tier2_jit_eligible!)
-            0xD65F_03C0, // 0x588: ret
-        ];
-        // Size __text = 0x90 (0x400..0x490 -> used up to 0x448 -> guard+align = 0x460..0x490 = 48 bytes slack!)
-        // Size __text_cold = 0x20 (0x490..0x4b0 -> used up to 0x49c -> guard+align = 0x4b0 -> 0 slack)
-        // And fill segment tail after __unwind_info by sizing __text_cold/uw near page boundary:
-        // Actually even simpler: 48 bytes of slack in __text holds sb (12B) + cntvctss (12B) + eor3 (12B) = 36B,
-        // leaving only 12B < 140B needed for fjcvtzs, AND 0 segment-tail slack!
-        // Let's pad __text_cold gap so uw ends right at 0x1000 - 8 (less than GUARD_BYTES=16 so segment-tail pool is None!):
-        let text_sec_size = 0x90; // 0x400..0x490 -> 48 B slack at 0x460..0x490!
-        // uw has 5 functions -> uw len = 28 + 24 + 8 + 40 = 100 bytes (0x64).
-        // To put uw_off + 0x64 == 0xFF8 (8 bytes before 0x1000, so find_pool == None!), uw_off = 0xF94 -> aligned 16 = 0xF90:
-        // cold_off = 0x490 -> cold_sec_size = 0xF90 - 0x490 = 0xB00, and put a non-zero sentinel at end of __text_cold?
-        // Even cleaner: cold_words has data/instructions or we size text_sec_size = 0x90 and cold_sec_size = 0x10,
-        // and check BOTH multi-section slack harvesting AND overflow when pool fills!
-        let _ = &mut text_words;
-        let bin = signed_multifunc_fixture(
-            &text_words,
-            text_sec_size,
-            &cold_words,
-            0xB00 - 8, // cold_off=0x490, cold ends at 0xF88 -> uw_off=0xF90 -> uw ends at 0xFF4 (12 B < GUARD_BYTES=16 before 0x1000 -> segment-tail pool is None!)
-            &[0x400, 0x420, 0x430, 0x440, 0x490],
-            0,
-        );
-        // Put non-zero guard byte near end of __text_cold so __text_cold itself has 0 slack, leaving ONLY __text's 48 B section slack!
-        let mut bin_tight = bin.clone();
-        bin_tight[0xF80..0xF84].copy_from_slice(&0xD503_201Fu32.to_le_bytes()); // unreachable nop word so __text_cold has no trailing zero slack
-        // Re-sign bin_tight cleanly
-        let parsed0 = image::parse(&bin_tight).unwrap();
-        let sig0 = parsed0.code_signature.unwrap();
-        let cd0 = crate::macho::validated_code_directory(&bin_tight, CodeSigRange { offset: sig0.offset, size: sig0.size }, true).unwrap();
-        crate::macho::resign_code_pages(&mut bin_tight, &cd0).unwrap();
+    fn tiers(report: &Json) -> [i128; 4] {
+        ["tier2_jit_eligible", "tier1_emulate_only", "exclusive_blocked", "architectural_unlowerable"].map(|tier| {
+            match field(report, &["sosetta", "retained_runtime_tiers", tier]) {
+                Json::Int(count) => *count,
+                other => panic!("{tier}: {other:?}"),
+            }
+        })
+    }
 
-        // 1. In ReferenceV1 mode: whole-image escape from fn1 (0x42c) + no segment-tail pool -> 0 islands lowered!
-        let (_, rep_v1) = translate(&bin_tight, RetainedPolicy::Report, true, false, &Default::default()).unwrap();
-        assert_eq!(field(&rep_v1, &["sosetta", "island_pool"]), &Json::Null);
-        assert!(matches!(field(&rep_v1, &["sosetta", "lowered", "islands"]), Json::List(v) if v.is_empty()));
+    #[test]
+    fn post_riir_lets_a_closed_image_keep_its_islands_and_pools_only_unowned_bytes() {
+        let image = reservation_fixture(&[], &[0x400, 0x418, 0x480]);
 
-        // 2. In PostRiir mode:
-        //    - fn1's early-exit ldxr/cbnz/stxr/ret is isolated to fn1 (`may_return_live_exclusive = ["0x100000420"]`, `whole_image_fallback = false`)!
-        //    - Multi-section harvester finds the 48-byte unreachable zero slack inside `__TEXT,__text` (`0x100000460`, 48 B)!
-        //    - `sb` (12 B), `cntvctss` (12 B), and `eor3` (12 B) ALL lower into `__TEXT,__text`'s harvested slack (36 / 48 B used), verified across all code pages!
-        //    - `ctz` inside `fn3` (called by `fn2` between `ldxr` and `stxr`) is STILL 100% blocked (`reachable_under_live_exclusive` -> `exclusive_blocked`: 1)!
-        //    - `fjcvtzs` (needs 140 B > remaining 12 B) overflows cleanly -> `tier2_jit_eligible`: 1!
-        //    - `sha512h` -> `tier1_emulate_only`: 1!
-        //    - `irg` -> `architectural_unlowerable`: 1!
-        let (out_post, rep_post) = translate_with_mode(
-            &bin_tight,
-            RetainedPolicy::Report,
-            true,
-            false,
-            &Default::default(),
-            PlanMode::PostRiir,
-        )
-        .unwrap();
+        // The reference: the early exit's escape blocks every island, and there is no segment-tail pool.
+        let (_, reference) = translate(&image, RetainedPolicy::Report, true, false, &Default::default()).unwrap();
+        assert_eq!(field(&reference, &["sosetta", "island_pool"]), &Json::Null);
+        assert!(matches!(field(&reference, &["sosetta", "lowered", "islands"]), Json::List(islands) if islands.is_empty()));
+        assert_eq!(field(&reference, &["sosetta", "exclusive_state", "unresolved_escape_blocks_islands"]), &Json::Bool(true));
 
-        let parsed_out = image::parse(&out_post).unwrap();
-        let sig_out = parsed_out.code_signature.unwrap();
-        let verified = verify_code_pages(&out_post, CodeSigRange { offset: sig_out.offset, size: sig_out.size }).unwrap();
-        assert_eq!(&Json::Str(verified.cdhash), field(&rep_post, &["cdhash"]));
+        let (_, report) = post_riir(&image);
+        let state = field(&report, &["sosetta", "exclusive_state"]);
+        assert_eq!(state.get("mode"), Some(&Json::Str("closed-consumers-v1".into())));
+        // The escape is still reported; it no longer blocks, because the one store-exclusive is closed.
+        let Some(Json::List(escapes)) = state.get("escapes") else { panic!("no escapes") };
+        assert_eq!(escapes.len(), 1);
+        assert_eq!(escapes[0].get("va"), Some(&Json::Str("0x100000428".into())));
+        assert_eq!(state.get("store_exclusives"), Some(&Json::Int(1)));
+        assert_eq!(state.get("store_exclusives_closed"), Some(&Json::Bool(true)));
+        assert_eq!(state.get("unresolved_escape_blocks_islands"), Some(&Json::Bool(false)));
 
-        assert_eq!(field(&rep_post, &["sosetta", "exclusive_state", "whole_image_fallback"]), &Json::Bool(false));
-        assert_eq!(field(&rep_post, &["sosetta", "island_pool", "bytes"]), &Json::Int(48));
-        assert_eq!(field(&rep_post, &["sosetta", "island_pool", "used_bytes"]), &Json::Int(36));
-        let by_rule = field(&rep_post, &["sosetta", "lowered", "by_rule"]);
-        assert_eq!(by_rule.get("sb"), Some(&Json::Int(1)));
-        assert_eq!(by_rule.get("cntvctss"), Some(&Json::Int(1)));
-        assert_eq!(by_rule.get("eor3"), Some(&Json::Int(1)));
+        // The pool is the gap after `__text` (0x42c + 16 guard, aligned: 0x440..0x480) and
+        // nothing of `__text_cold`'s own zero bytes.
+        let pool = field(&report, &["sosetta", "island_pool"]);
+        assert_eq!(pool.get("va"), Some(&Json::Str("0x100000440".into())));
+        assert_eq!((pool.get("bytes"), pool.get("used_bytes"), pool.get("span_count")),
+                   (Some(&Json::Int(64)), Some(&Json::Int(36)), Some(&Json::Int(1))));
+        assert_eq!(field(&report, &["sosetta", "island_pool", "spans"]).compact().matches("__text").count(), 1);
+        let Json::List(islands) = field(&report, &["sosetta", "lowered", "islands"]) else { panic!("no islands") };
+        for island in islands {
+            let Some(Json::Int(at)) = island.get("island_fileoff") else { panic!("no island offset") };
+            assert!((0x440..0x480).contains(at), "island at {at:#x}");
+        }
+        let by_rule = field(&report, &["sosetta", "lowered", "by_rule"]);
+        assert_eq!(by_rule.compact(), r#"{"cntvctss": 1, "eor3": 1, "sb": 1}"#);
+        // fjcvtzs no longer fits; sha512h has no rule; ctz sits inside the window; irg is MTE.
+        assert_eq!(tiers(&report), [1, 1, 1, 1]);
+    }
 
-        let tiers = field(&rep_post, &["sosetta", "retained_runtime_tiers"]);
-        assert_eq!(tiers.get("tier2_jit_eligible"), Some(&Json::Int(1)));
-        assert_eq!(tiers.get("tier1_emulate_only"), Some(&Json::Int(1)));
-        assert_eq!(tiers.get("exclusive_blocked"), Some(&Json::Int(1)));
-        assert_eq!(tiers.get("architectural_unlowerable"), Some(&Json::Int(1)));
+    #[test]
+    fn post_riir_blocks_every_island_while_a_store_exclusive_is_open() {
+        // fn2 at 0x42c consumes whatever fn1's early exit left: bl fn1; stxr; ret.
+        let tail = [encode::branch_link(0x1_0000_042C, 0x1_0000_0418).unwrap(), STXR_W2_X0_X1, RET];
+        let (_, report) = post_riir(&reservation_fixture(&tail, &[0x400, 0x418, 0x42C, 0x480]));
+        let state = field(&report, &["sosetta", "exclusive_state"]);
+        assert_eq!(state.get("store_exclusives"), Some(&Json::Int(2)));
+        assert_eq!(state.get("store_exclusives_closed"), Some(&Json::Bool(false)));
+        assert_eq!(state.get("unresolved_escape_blocks_islands"), Some(&Json::Bool(true)));
+        assert_eq!(field(state, &["open_store_exclusives"]).compact(),
+                   r#"[{"at": "0x100000430", "reason": "reachable from a call return without a load-exclusive", "va": "0x100000430"}]"#);
+        assert!(matches!(field(&report, &["sosetta", "lowered", "islands"]), Json::List(islands) if islands.is_empty()));
+        // sb, cntvctss, ctz, eor3 and fjcvtzs all wait on the reservation.
+        assert_eq!(tiers(&report), [0, 1, 5, 1]);
     }
 }

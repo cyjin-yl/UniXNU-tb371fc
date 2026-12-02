@@ -1,0 +1,365 @@
+{
+ "schema": "sosetta-reservation-closure-review-v1",
+ "date_utc": "2026-12-02",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "reviewed_main_commit": "b97491ffc9f8",
+ "reviewed_change": "PR #70 (c63a45ca8668): call-graph exclusive analysis and multi-section zero-slack pools, the CLI default since that merge",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "physical_tb371fc_verified": false,
+ "scope": "host analysis and translation of authored shapes and four real standalone inputs; no guest executed; no shared cache was available",
+ "finding_exclusive_analysis": {
+  "summary": "The call-graph analysis left islands between a load-exclusive and the store-exclusive that consumes its reservation in four shapes the reference blocks. Each was run against exclusive_analysis_callgraph at b97491f; site_block returned None for the site named.",
+  "invariant": "No island may execute between a load-exclusive and a store-exclusive that consumes the reservation it set.",
+  "shapes": [
+   {
+    "shape": "indirect caller consumes a helper's reservation",
+    "code": "helper: ldxr; ret    user: blr x8; SITE; stxr; ret",
+    "call_graph_analysis_at_b97491f": {
+     "whole_image_fallback": false,
+     "escapes": [
+      "return with live reservation at the helper's ret"
+     ],
+     "site_blocked": false
+    },
+    "closed_consumer_rule": {
+     "open_store_exclusive": "the user's stxr: reachable from a call return without a load-exclusive",
+     "site_blocked": true
+    }
+   },
+   {
+    "shape": "reservation returned through two frames",
+    "code": "h: ldxr; cbnz +8; stxr; ret    g: bl h; SITE; ret    k: bl g; stxr; ret",
+    "call_graph_analysis_at_b97491f": {
+     "whole_image_fallback": false,
+     "escapes": [],
+     "abandoned_early_exit_returns": [
+      "h's ret"
+     ],
+     "site_blocked": false
+    },
+    "closed_consumer_rule": {
+     "open_store_exclusive": "k's stxr: reachable from a call return without a load-exclusive",
+     "site_blocked": true
+    }
+   },
+   {
+    "shape": "reservation returned through a tail call",
+    "code": "h: ldxr; cbnz +8; stxr; ret    wrapper: b h    k: bl wrapper; SITE; stxr; ret",
+    "call_graph_analysis_at_b97491f": {
+     "whole_image_fallback": false,
+     "escapes": [],
+     "abandoned_early_exit_returns": [
+      "h's ret"
+     ],
+     "site_blocked": false
+    },
+    "closed_consumer_rule": {
+     "open_store_exclusive": "k's stxr: reachable from a call return without a load-exclusive",
+     "site_blocked": true
+    }
+   },
+   {
+    "shape": "indirect caller consumes an early-exit helper's reservation",
+    "code": "h: ldxr; cbnz +8; stxr; ret    user: blr x8; SITE; stxr; ret",
+    "call_graph_analysis_at_b97491f": {
+     "whole_image_fallback": false,
+     "escapes": [],
+     "abandoned_early_exit_returns": [
+      "h's ret"
+     ],
+     "site_blocked": false
+    },
+    "closed_consumer_rule": {
+     "open_store_exclusive": "the user's stxr: reachable from a call return without a load-exclusive",
+     "site_blocked": true
+    }
+   }
+  ],
+  "cause": "The analysis classified a return with a live reservation by whether a direct caller's own continuation reached a store-exclusive. It did not follow the reservation through a second return, a tail call or an indirect caller, and a return it could not classify did not block the image.",
+  "replacement": {
+   "rule": "closed store-exclusive consumers (islands::consumer_closure), mode closed-consumers-v1",
+   "forward": "unchanged reference analysis: the live set and every escape (exclusive_live)",
+   "backward": "from every store-exclusive over proven predecessor edges, stopping at load-exclusives, store-exclusives and monitor clears",
+   "closed_unless_the_walk_visits": [
+    "an entry: a declared root of any grade, a root a walk was tried from, an address proven code forms with ADR or ADRP+ADD, or a direct call target",
+    "the instruction after a direct or indirect call",
+    "a declared function atom that holds an indirect branch the proof did not resolve",
+    "more than 65536 instructions"
+   ],
+   "decision": "a site is blocked inside the live set or a walked region; escapes block the rest of the image only while some store-exclusive is open",
+   "not_proven": "store-exclusives outside the supplied proven code; a batch checks the images it was given and counts a report without the closure as open",
+   "removed": "run_callgraph_exclusive, the Tarjan SCC counts, reachable_under_live_exclusive, abandoned_early_exit_returns and their report fields"
+  },
+  "cache_paths": {
+   "cache_audit": "each image by its own closure; the report adds exclusive_domain over the audited images and plans again without islands when an escape meets an open store-exclusive",
+   "cache_translate": "back to the reference rule: an escape blocks every island of its image. The translator writes and never sees the store-exclusives of images it was not given."
+  }
+ },
+ "finding_pools": {
+  "summary": "The multi-section harvester took trailing zero bytes inside code sections, and in a shared cache zero bytes outside every image segment, as island pools.",
+  "why_not": [
+   "Zero bytes inside a section are its contents. A zero-valued literal or table tail reads the same as padding, and nothing tracks what code reads.",
+   "A shared cache keeps headers, string pools and hash tables of its own in the executable mapping, outside every image. Their empty slots are zero and nothing here parses them.",
+   "No real shared cache was audited with these pools: the PR #70 record holds standalone inputs only."
+  ],
+  "now": {
+   "standalone": "the segment-tail pool of the reference, then all-zero gaps between the end of a regular code section and the next section of the same segment",
+   "cache_audit": "the mapping-tail pool of the reference, then the same gaps inside an image's own segment; nothing outside image segments; the header area guarded in every file",
+   "cache_translate": "the mapping-tail pool of the reference only"
+  },
+  "real_standalone_inputs_span_count": "1 on all four inputs before and after the change: only the segment-tail pool exists there"
+ },
+ "standalone_real_inputs": {
+  "ipados_27_0_1_dyld": {
+   "input": "iPadOS 27.0.1 (24A446, iPad17,3) /usr/lib/dyld",
+   "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+   "options": [],
+   "legacy_v1": {
+    "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+    "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 1346,
+    "island_pool": {
+     "bytes": 2224,
+     "used_bytes": 0,
+     "span_count": null
+    },
+    "exclusive_state": {
+     "escapes": [
+      {
+       "reason": "unsupported exclusive-state escape: return with live reservation",
+       "va": "0xcd4c"
+      }
+     ],
+     "live_instruction_count": 3,
+     "unresolved_escape_blocks_islands": true
+    }
+   },
+   "post_riir_default": {
+    "cdhash": "3bad115c5b5351401605bc831e657c42c68979e5",
+    "output_sha256": "93babf023e9321c0e149198ed397027386b250770ba70803dc9c38b2bcb039d6",
+    "verified": true,
+    "islands": 3,
+    "lowered_by_rule": {
+     "cntvctss": 2,
+     "sb": 1
+    },
+    "retained_sites_total": 1343,
+    "island_pool": {
+     "bytes": 2224,
+     "used_bytes": 36,
+     "span_count": 1
+    },
+    "exclusive_state": {
+     "escapes": [
+      {
+       "reason": "unsupported exclusive-state escape: return with live reservation",
+       "va": "0xcd4c"
+      }
+     ],
+     "live_instruction_count": 3,
+     "unresolved_escape_blocks_islands": false,
+     "mode": "closed-consumers-v1",
+     "store_exclusives": 1,
+     "store_exclusives_closed": true,
+     "open_store_exclusives": [],
+     "store_exclusive_window_instructions": 2
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1196,
+     "exclusive_blocked": 0,
+     "tier1_emulate_only": 147,
+     "tier2_jit_eligible": 0
+    }
+   }
+  },
+  "ipados_27_0_1_launchd": {
+   "input": "iPadOS 27.0.1 (24A446, iPad17,3) /sbin/launchd",
+   "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+   "options": [],
+   "legacy_v1": {
+    "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+    "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 0,
+    "island_pool": {
+     "bytes": 3824,
+     "used_bytes": 0,
+     "span_count": null
+    },
+    "exclusive_state": {
+     "escapes": [],
+     "live_instruction_count": 0,
+     "unresolved_escape_blocks_islands": false
+    }
+   },
+   "post_riir_default": {
+    "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+    "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 0,
+    "island_pool": {
+     "bytes": 3824,
+     "used_bytes": 0,
+     "span_count": 1
+    },
+    "exclusive_state": {
+     "escapes": [],
+     "live_instruction_count": 0,
+     "unresolved_escape_blocks_islands": false,
+     "mode": "closed-consumers-v1",
+     "store_exclusives": 0,
+     "store_exclusives_closed": true,
+     "open_store_exclusives": [],
+     "store_exclusive_window_instructions": 0
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 0,
+     "exclusive_blocked": 0,
+     "tier1_emulate_only": 0,
+     "tier2_jit_eligible": 0
+    }
+   }
+  },
+  "macos_27_dyld_arm64e": {
+   "input": "macOS 27.3 (26C5035r, Mac17,11) /usr/lib/dyld, arm64e slice",
+   "input_sha256": "e3e7bd2d6f7f2930bc09581b4b58f86c9556e26e5266eac5a11ceb4f9075fa06",
+   "options": [
+    "--strip-cms-to-adhoc"
+   ],
+   "legacy_v1": {
+    "cdhash": "91af5a40d919a6fc3439764e335ca0de5d84b5ec",
+    "output_sha256": "1de6ed0df15a111b0dfade766be4f72207f69324a7e1930c6def396378150941",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 1321,
+    "island_pool": {
+     "bytes": 15264,
+     "used_bytes": 0,
+     "span_count": null
+    },
+    "exclusive_state": {
+     "escapes": [
+      {
+       "reason": "unsupported exclusive-state escape: return with live reservation",
+       "va": "0x51c0"
+      }
+     ],
+     "live_instruction_count": 3,
+     "unresolved_escape_blocks_islands": true
+    }
+   },
+   "post_riir_default": {
+    "cdhash": "5cde6f65e44ceac812b0c06c736f1391c9440fdb",
+    "output_sha256": "eb24db2fb185928ef2253db98a97da6417ca64fd2ebd4fec19b93a9d37733b5e",
+    "verified": true,
+    "islands": 3,
+    "lowered_by_rule": {
+     "cntvctss": 2,
+     "sb": 1
+    },
+    "retained_sites_total": 1318,
+    "island_pool": {
+     "bytes": 15264,
+     "used_bytes": 36,
+     "span_count": 1
+    },
+    "exclusive_state": {
+     "escapes": [
+      {
+       "reason": "unsupported exclusive-state escape: return with live reservation",
+       "va": "0x51c0"
+      }
+     ],
+     "live_instruction_count": 3,
+     "unresolved_escape_blocks_islands": false,
+     "mode": "closed-consumers-v1",
+     "store_exclusives": 1,
+     "store_exclusives_closed": true,
+     "open_store_exclusives": [],
+     "store_exclusive_window_instructions": 2
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1171,
+     "exclusive_blocked": 0,
+     "tier1_emulate_only": 147,
+     "tier2_jit_eligible": 0
+    }
+   }
+  },
+  "macos_27_launchd_arm64e": {
+   "input": "macOS 27.3 (26C5035r, Mac17,11) /sbin/launchd, arm64e slice",
+   "input_sha256": "d35f01f9669f314a1058e17acca27d3141ba8be1b0ca0d9e9d5edbb787607243",
+   "options": [
+    "--strip-cms-to-adhoc"
+   ],
+   "legacy_v1": {
+    "cdhash": "2c05141d3e583e4706c5dea6ce6c5a4594543d25",
+    "output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 0,
+    "island_pool": {
+     "bytes": 12224,
+     "used_bytes": 0,
+     "span_count": null
+    },
+    "exclusive_state": {
+     "escapes": [],
+     "live_instruction_count": 0,
+     "unresolved_escape_blocks_islands": false
+    }
+   },
+   "post_riir_default": {
+    "cdhash": "2c05141d3e583e4706c5dea6ce6c5a4594543d25",
+    "output_sha256": "c99197fd6fee46a90e0d8611f366d882b44cbec44b7e904cd57a64a4d4a5f0e7",
+    "verified": true,
+    "islands": 0,
+    "lowered_by_rule": {},
+    "retained_sites_total": 0,
+    "island_pool": {
+     "bytes": 12224,
+     "used_bytes": 0,
+     "span_count": 1
+    },
+    "exclusive_state": {
+     "escapes": [],
+     "live_instruction_count": 0,
+     "unresolved_escape_blocks_islands": false,
+     "mode": "closed-consumers-v1",
+     "store_exclusives": 0,
+     "store_exclusives_closed": true,
+     "open_store_exclusives": [],
+     "store_exclusive_window_instructions": 0
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 0,
+     "exclusive_blocked": 0,
+     "tier1_emulate_only": 0,
+     "tier2_jit_eligible": 0
+    }
+   }
+  }
+ },
+ "real_input_result": "Both dyld images keep the three islands PR #70 reported, with identical cdhash and output: the store-exclusive of libsyscall's __getpid is closed, so its early-exit return stays listed as an escape and blocks nothing. launchd has no load-exclusive and is unchanged.",
+ "checks": {
+  "cargo_test_workspace": "17 CLI + 43 sosetta-core unit (1 ignored) + 3 cache corpus + 1 pipeline parity + 1 translation cases + 7 sosetta-rt, all passed",
+  "frozen_python_parity": "unchanged: ReferenceV1 is not touched by the closure, the pools or the tiers",
+  "python": "tests/test_route_a_sosetta.py 13, test_route_a_batch.py, test_route_a_sosetta_replay.py, test_route_a_pipeline.py, test_route_a_pacga.py passed",
+  "new_tests": [
+   "sosetta-core islands::reservation_and_span_tests: the four shapes, entry and call-target entries, unresolved branches, jump tables, monitor clears, store-exclusive encodings",
+   "sosetta-core tests::post_riir_*: a signed multi-section Mach-O with the __getpid shape, closed and open",
+   "cache_corpus: spans inside image segments and outside every section; an escape meeting an open store-exclusive plans no island",
+   "tests/test_route_a_sosetta.py: CLI translate and verify in both modes, a padded section yields no pool, batch admission with closed, open and unreported closures"
+  ]
+ }
+}

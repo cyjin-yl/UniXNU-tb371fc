@@ -16,10 +16,11 @@
 //!    softfloat, `FEAT_DIT`, `FEAT_SSBS`, non-`CTZ` `FEAT_CSSC`, and red-zone
 //!    `LDAPUR`/`STLUR`).
 //! 3. `exclusive_blocked` — has a static island lowering rule, but lies inside
-//!    an active `LDXR..STXR/CLREX` reservation, a function reachable under a
-//!    live reservation, or a conservative indirect-call exclusive fallback;
-//!    must never be patched with branches/stack spills and routes to single-insn
-//!    Tier 1 emulation only when architecturally safe.
+//!    a load-exclusive/store-exclusive window, or in an image whose live
+//!    reservation escapes while one of its store-exclusives is open
+//!    (`islands::consumer_closure`); must never be patched with branches/stack
+//!    spills and routes to single-insn Tier 1 emulation only when
+//!    architecturally safe.
 //! 4. `architectural_unlowerable` — neither static lowering nor the zero-FP EL1
 //!    `libsosetta_rt.a` emulator implements this instruction (`FEAT_MTE`,
 //!    `FEAT_S1POE2`, `IMPLEMENTATION_DEFINED` sysregs, `FEAT_SVE_OR_SME`,
@@ -143,12 +144,7 @@ pub fn is_el1_tier1_emulatable(word: u32) -> bool {
 /// Classify a retained instruction word together with the static planner's retention `reason`.
 #[inline]
 pub fn classify_retained(word: u32, reason: &str) -> RuntimeTier {
-    if matches!(
-        reason,
-        "inside_exclusive_sequence"
-            | "reachable_under_live_exclusive"
-            | "unresolved_exclusive_state_escape"
-    ) {
+    if matches!(reason, "inside_exclusive_sequence" | "unresolved_exclusive_state_escape") {
         return RuntimeTier::ExclusiveBlocked;
     }
     if matches!(
@@ -184,13 +180,9 @@ mod tests {
             RuntimeTier::Tier2JitEligible
         );
 
-        // Exclusive reservation / callgraph live exclusive -> exclusive_blocked
+        // Inside a window, or an escape with an open store-exclusive -> exclusive_blocked
         assert_eq!(
             classify_retained(0x1E7E_00A3, "inside_exclusive_sequence"),
-            RuntimeTier::ExclusiveBlocked
-        );
-        assert_eq!(
-            classify_retained(0xD503_30FF, "reachable_under_live_exclusive"),
             RuntimeTier::ExclusiveBlocked
         );
         assert_eq!(

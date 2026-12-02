@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Sosetta proper: translate one thin arm64e userland Mach-O for `sm8250-kryo585`.
 //!
-//! Ported from the retired Python `scripts/sosetta/translate.py`, and upgraded post-RIIR
-//! with Call-Graph SCC / Reachability `exclusive_analysis`, Multi-Section Zero-Slack Pool
-//! harvesting, and exact four-way `RuntimeTier` overflow classification.
+//! Ported from the retired Python `scripts/sosetta/translate.py`. Stage 1 is the equal-width
+//! PAuth lowering with all of its Mach-O, code-proof and signature gates.
+//! Stage 2 classifies every instruction the proof reached, as stage 1 leaves
+//! it, lowers the foreign ones it has a rule for and records the rest. Its
+//! output differs from the stage 1 output only in bytes it accounts for.
+//!
+//! `PlanMode::ReferenceV1` is that port, held to the frozen Python results.
+//! `PlanMode::PostRiir` adds what Python never had: escapes of a live
+//! reservation stop blocking islands once every store-exclusive is closed
+//! (`islands::consumer_closure`), island pools may span several zero gaps, and
+//! every retained site is given a runtime tier.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::commpage;
 use crate::image::{self, Image};
-use crate::islands::{self, Allocator, CallGraphExclusive, LiveExclusive, Pool, PoolSpan};
+use crate::islands::{self, Allocator, ConsumerClosure, LiveExclusive, Pool, PoolSpan};
 use crate::json::{hex, Json};
 use crate::macho::{resign_code_pages, stage_adhoc_signature, validated_code_directory, verify_code_pages, CodeSigRange};
 use crate::pacga::Policy;
@@ -25,10 +33,12 @@ use crate::verdict::{self, Status, Verdict};
 pub const SCHEMA: &str = "sosetta-translation-v1";
 /// Per-feature site records kept in a report.
 const SITE_LIMIT: usize = 4096;
+/// Open store-exclusives listed in a report; the total is always given.
+const OPEN_LIMIT: usize = 256;
 
-/// Analysis & pool-harvesting mode:
-/// - `ReferenceV1`: exact Python-oracle parity mode (used by frozen parity test suites).
-/// - `PostRiir`: Call-Graph SCC exclusive analysis + Multi-Section Zero-Slack Pools + 4-way `RuntimeTier` reporting.
+/// Analysis and pool mode:
+/// - `ReferenceV1`: exact Python-oracle parity (the frozen parity suites).
+/// - `PostRiir`: closed store-exclusive consumers, multi-span zero-gap pools and runtime tiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PlanMode {
     #[default]
@@ -107,7 +117,8 @@ pub struct Plan {
     total_pool_bytes: u64,
     used: u64,
     exclusive: LiveExclusive,
-    callgraph_exclusive: Option<CallGraphExclusive>,
+    /// The store-exclusive closure, in `PostRiir` mode.
+    closure: Option<ConsumerClosure>,
     proof: Json,
 }
 
@@ -191,6 +202,9 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
 }
 
 /// `plan_with_mode`: classify proven code as stage 1 leaves it and decide every site.
+///
+/// Without `stage1` this is an audit: nothing is written and no signature is
+/// needed, so it also covers images the stage-1 signer cannot yet handle.
 pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, policy: Policy, mode: PlanMode)
                       -> Checked<(Plan, Image)> {
     crate::target::load(TARGET).map_err(error)?;
@@ -199,25 +213,12 @@ pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers
     require(image.is_arm64e(), || "Sosetta expects a thin arm64e userland image".into())?;
     let sections = proof::instruction_sections(&image).map_err(error)?;
     if sections.is_empty() {
-        let cg = (mode == PlanMode::PostRiir).then(|| CallGraphExclusive {
-            live: Default::default(),
-            calls_under_live_exclusive: Default::default(),
-            reachable_under_live_exclusive: Default::default(),
-            may_return_live_exclusive: Default::default(),
-            abandoned_early_exit_returns: Default::default(),
-            escapes: vec![],
-            whole_image_fallback: false,
-            fallback_reason: None,
-            functions: vec![],
-            scc_count: 0,
-            recursive_scc_count: 0,
-        });
         let plan = Plan {
             mode, census: BTreeMap::new(), native_requires: BTreeMap::new(), inline: vec![], islands: vec![],
             helpers: vec![], retained: vec![], functions: BTreeMap::new(), pool: None, spans: vec![],
             total_pool_bytes: 0, used: 0,
             exclusive: LiveExclusive { live: Default::default(), escapes: vec![] },
-            callgraph_exclusive: cg,
+            closure: (mode == PlanMode::PostRiir).then(ConsumerClosure::default),
             proof: Json::object().with("proven_instructions", 0).with("audited_instructions", 0)
                 .with("unproven_words", 0).with("equal_width_edits", 0),
         };
@@ -244,11 +245,13 @@ pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers
 
     let mut allocator = match mode {
         PlanMode::ReferenceV1 => Allocator::new(islands::find_pool(&image, data)),
-        PlanMode::PostRiir => Allocator::with_spans(islands::find_multi_section_pools(&image, &proof, data)),
+        PlanMode::PostRiir => Allocator::with_spans(islands::find_multi_section_pools(&image, data)),
     };
 
+    // Record live escapes even when this image needs no islands: another image
+    // in a conversion domain may contain a callee that would otherwise move.
     let exclusive = islands::exclusive_live(&proof);
-    let cg_exclusive = (mode == PlanMode::PostRiir).then(|| islands::exclusive_callgraph(&proof));
+    let closure = (mode == PlanMode::PostRiir).then(|| islands::proof_consumer_closure(&proof));
 
     for site in &sites {
         let verdict = &verdicts[&site.word];
@@ -272,8 +275,8 @@ pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers
         };
         let mut island = None;
         if let Some(found) = lowering.as_ref().filter(|lowering| lowering.kind == LoweringKind::Island) {
-            let blocked_reason: Option<&'static str> = match &cg_exclusive {
-                Some(cg) => cg.site_block(site.va).map(|b| b.reason_str()),
+            let blocked_reason: Option<&'static str> = match &closure {
+                Some(closure) => islands::island_block(&exclusive.live, !exclusive.escapes.is_empty(), closure, site.va),
                 None => {
                     if exclusive.live.contains(&site.va) {
                         Some("inside_exclusive_sequence")
@@ -357,7 +360,7 @@ pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers
     let plan = Plan {
         mode, census, native_requires: requires, inline, islands: placed, helpers, retained, functions,
         pool: allocator.pool.clone(), spans: allocator.spans, total_pool_bytes, used: allocator.used,
-        exclusive, callgraph_exclusive: cg_exclusive, proof: proof_report,
+        exclusive, closure, proof: proof_report,
     };
     Ok((plan, image))
 }
@@ -497,13 +500,15 @@ pub(crate) fn decoder_identity() -> Json {
 }
 
 pub fn target_summary() -> Json {
+    // plan() has already loaded the target, so this cannot fail here.
     crate::target::load(TARGET).map_or(Json::Null, |target| target.summary())
 }
 
 /// The one target whose decision tables this build carries.
 pub const TARGET: &str = "sm8250-kryo585";
 
-/// `describe`: the Sosetta section of a report.
+/// `describe`: the Sosetta section of a report. It holds no instruction bytes
+/// of the input beyond individual retained or lowered words.
 pub fn describe(plan: &Plan) -> Json {
     let retained = retained_report(plan);
     let inline = Json::List(plan.inline.iter().map(|edit| edit_base(&edit.record, edit.rule, &edit.strategy)
@@ -530,65 +535,38 @@ pub fn describe(plan: &Plan) -> Json {
             .with("words", Json::List(helper.words.iter().map(|&word| word_text(word).into()).collect()))).collect()));
     }
 
-    let exclusive_json = match &plan.callgraph_exclusive {
-        None => {
-            let escapes = Json::List(plan.exclusive.escapes.iter().map(|escape| {
-                let mut entry = Json::object().with("va", hex(escape.va))
-                    .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
-                if let Some(target) = escape.target {
-                    entry.set("target", hex(target));
-                }
-                entry
-            }).collect());
-            Json::object()
-                .with("scope", "local-load-exclusive-origins-in-supplied-proven-code")
-                .with("live_instruction_count", plan.exclusive.live.len())
-                .with("escapes", escapes)
-                .with("unresolved_escape_blocks_islands", !plan.exclusive.escapes.is_empty())
-                .with("external_entry_state_proven", false)
+    let escapes = Json::List(plan.exclusive.escapes.iter().map(|escape| {
+        let mut entry = Json::object().with("va", hex(escape.va))
+            .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
+        if let Some(target) = escape.target {
+            entry.set("target", hex(target));
         }
-        Some(cg) => {
-            // In CallGraph mode, `escapes` carries image-escaping unresolved transfers (when whole_image_fallback
-            // is active, e.g. BLR/BR under live exclusive, preserving cross-image batch domain admission),
-            // while isolated intra-image `may_return_live_exclusive` returns are tracked under `callgraph`.
-            let blocking_escapes = Json::List(
-                cg.escapes
-                    .iter()
-                    .map(|escape| {
-                        let mut entry = Json::object()
-                            .with("va", hex(escape.va))
-                            .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
-                        if let Some(target) = escape.target {
-                            entry.set("target", hex(target));
-                        }
-                        entry
-                    })
-                    .collect(),
-            );
-            let isolated_returns = Json::List(
-                cg.escapes
-                    .iter()
-                    .filter(|e| !cg.whole_image_fallback && e.reason == "return with live reservation")
-                    .map(|e| Json::object().with("va", hex(e.va)).with("reason", e.reason))
-                    .collect(),
-            );
-            Json::object()
-                .with("scope", "callgraph-scc-reachability-in-supplied-proven-code")
-                .with("mode", "callgraph-scc-v1")
-                .with("live_instruction_count", cg.live.len())
-                .with("escapes", blocking_escapes)
-                .with("isolated_live_returns", isolated_returns)
-                .with("abandoned_early_exit_returns", Json::List(cg.abandoned_early_exit_returns.iter().map(|&va| hex(va).into()).collect()))
-                .with("unresolved_escape_blocks_islands", cg.whole_image_fallback)
-                .with("whole_image_fallback", cg.whole_image_fallback)
-                .with("fallback_reason", cg.fallback_reason)
-                .with("scc_count", cg.scc_count)
-                .with("recursive_scc_count", cg.recursive_scc_count)
-                .with("calls_under_live_exclusive_functions", Json::List(cg.calls_under_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
-                .with("reachable_under_live_exclusive_functions", Json::List(cg.reachable_under_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
-                .with("may_return_live_exclusive_functions", Json::List(cg.may_return_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
-                .with("external_entry_state_proven", false)
-        }
+        entry
+    }).collect());
+    let escaped = !plan.exclusive.escapes.is_empty();
+    let exclusive_json = match &plan.closure {
+        None => Json::object()
+            .with("scope", "local-load-exclusive-origins-in-supplied-proven-code")
+            .with("live_instruction_count", plan.exclusive.live.len())
+            .with("escapes", escapes)
+            .with("unresolved_escape_blocks_islands", escaped)
+            .with("external_entry_state_proven", false),
+        // Escapes are always listed: a batch needs them from every image, and
+        // they only block this image's islands while a store-exclusive is open.
+        Some(closure) => Json::object()
+            .with("scope", "local-load-exclusive-origins-and-store-exclusive-closure-in-supplied-proven-code")
+            .with("mode", "closed-consumers-v1")
+            .with("live_instruction_count", plan.exclusive.live.len())
+            .with("escapes", escapes)
+            .with("store_exclusives", closure.consumers)
+            .with("store_exclusives_closed", closure.closed())
+            .with("open_store_exclusives", Json::List(closure.open.iter().take(OPEN_LIMIT).map(|open| Json::object()
+                .with("va", hex(open.va)).with("at", hex(open.at)).with("reason", open.reason)).collect()))
+            .with("open_store_exclusives_total", closure.open.len())
+            .with("store_exclusive_window_instructions", closure.interior.len())
+            .with("unresolved_escape_blocks_islands", escaped && !closure.closed())
+            .with("external_entry_state_proven", false)
+            .with("external_store_exclusives_proven", false),
     };
 
     let island_pool_json = match plan.mode {
@@ -672,7 +650,12 @@ pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, str
     translate_with_mode(data, retained, share_helpers, strip_cms_to_adhoc, options, PlanMode::ReferenceV1)
 }
 
-/// `translate_with_mode`: stage 1 followed by Sosetta in `ReferenceV1` or `PostRiir` mode.
+/// `translate_with_mode`: stage 1 followed by Sosetta; returns (image, report).
+///
+/// `Reject` refuses an image that keeps any instruction the target cannot
+/// execute; `Report` records them and leaves them unchanged. With
+/// `strip_cms_to_adhoc` a CMS-signed Mach-O is first staged as an
+/// equal-length ad-hoc image.
 pub fn translate_with_mode(data: &[u8], retained: RetainedPolicy, share_helpers: bool, strip_cms_to_adhoc: bool,
                            options: &stage1::Options, mode: PlanMode)
                            -> Checked<(Vec<u8>, Json)> {

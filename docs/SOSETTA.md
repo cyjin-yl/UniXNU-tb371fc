@@ -414,17 +414,26 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 
 删除的是 `scripts/sosetta/`、`scripts/sosetta.py` 与两份冻结脚本。路线 A 共用的 Python 等长流水线 `scripts/arm64_lowering/` 不属于 Sosetta，仍由 zeta、批处理、PACGA 与内核工具使用，保留。历史证据 JSON 中的 Python 命令与摘要保持原字节。
 
-### RIIR 后核心能力升级：调用图独占分析、多节零空隙池与四级运行时分流（2026-12-02）
+### RIIR 后核心能力升级：闭合消费者独占判据、多跨度零填充池与四级运行时分流（2026-12-02）
 
-在完成 Python 转译器退役（[PR #69](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/69)）后，纯 Rust 工作区 [`sosetta/`](../sosetta/) 默认启用 `PlanMode::PostRiir`（可通过 `--legacy-v1` 切换回与历史冻结语料逐字节一致的 `PlanMode::ReferenceV1`），落地四项核心升级（公开摘要见 [sosetta-post-riir-20261202.json](evidence/sosetta-post-riir-20261202.json)）：
+在完成 Python 转译器退役（[PR #69](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/69)）后，纯 Rust 工作区 [`sosetta/`](../sosetta/) 默认启用 `PlanMode::PostRiir`（可通过 `--legacy-v1` 切换回与历史冻结语料逐字节一致的 `PlanMode::ReferenceV1`）。这一模式由 [PR #70](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/70) 引入（当时的公开摘要见 [sosetta-post-riir-20261202.json](evidence/sosetta-post-riir-20261202.json)，绑定该提交）；其中第 1、2 项在同日审查后改为下面的实现，原因与对照见 [sosetta-reservation-closure-20261202.json](evidence/sosetta-reservation-closure-20261202.json)。
 
-1. **按调用图 Tarjan SCC 与逆向未配对 `STXR` 可达性的细粒度 `exclusive_analysis`**（[`islands.rs`](../sosetta/crates/sosetta-core/src/islands.rs) `exclusive_callgraph` / `exclusive_analysis_callgraph`）：
-   - 按函数边界构建直接调用图并计算 Tarjan 强连通分量（`scc_count` / `recursive_scc_count`），严格区分真正消费独占保留的存储指令（`STXR*`/`STLXR*`/`STXP`/`STLXP`）与仅终止本地监视器的异常/清除指令（`CLREX`/`SVC`/`HVC`/`SMC`/`BRK`/`HLT`/`UDF`）。
-   - 对调用点处于活跃独占保留下的被调函数（`LDXR -> BL callee -> STXR`）及其递归 SCC 闭包精确标记 `reachable_under_live_exclusive`；遇到活跃保留下的间接调用/跳转（`BLR`/未知 `BR`）或跳出已证明函数域时自动退回整映像保守拦截（`whole_image_fallback=true`）。
-   - 对函数内部已与本地 `STXR` 配对、仅在早期中止分支直接 `RET` 且无任何调用方后续执行未配对 `STXR` 的自包含原子辅助块，归入 `abandoned_early_exit_returns`；而真正未配对的 `LDXR -> RET` 继续写入 `exclusive_state.escapes` 以保持跨映像 `route_a_batch.py` 域准入安全。
-   - **真实 iPadOS 27.0.1 `dyld` 实测**：精确识别 `_getpid`（`0xcd00`，`3,237` 个 SCC / `18` 个递归 SCC）中 `0xcd40..0xcd4c` 的早期放弃返回（`abandoned_early_exit_returns: ["0xcd4c"]`，活跃指令仅 3 条，`escapes: []`），解除整映像误杀，成功静态下沉全部 **3 处真实跳岛**（2 处 `CNTVCTSS_EL0` `0x5ae4`/`0xe1bc` + 1 处 `SB` `0x42e8c`，占用 `36 / 2,224 B`，新 `cdhash: 3bad115c5b5351401605bc831e657c42c68979e5`，347 页复核 `verified=true`），保留指令由 `1,346`（7 类）降至 **`1,343` 处（5 类）**。
-2. **多节与跨映像 RX 零空隙跳岛池回收**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_multi_pools`、`find_subcache_multi_pools`）：
-   - 优先使用原有可执行段/子缓存映射尾部零填充（保证未溢出映像布局完全不变），溢出或超出 `±128 MiB` 分支距离时按序溢出至常规可执行代码节不可达尾部全零区与签名 RX 映射内跨节对齐全零区（强制 `16 B` 前置警戒与 `16 B` 对齐，严格排除 `__unwind_info`、`__eh_frame`、stub 表、`LC_DATA_IN_CODE`、已解码跳转表及含 `__fips_hmacs` 的 `__text` 节），并支持跨 `>128 MiB` 多跨度自动按需复制共享 helper（`all_helpers`）。
+1. **闭合消费者（closed store-exclusive）独占判据**（[`islands.rs`](../sosetta/crates/sosetta-core/src/islands.rs) `consumer_closure`，报告 `exclusive_state.mode = closed-consumers-v1`）：
+   - **要守住的不变量**：跳岛会多执行指令，栈暂存型跳岛还会写内存；它落在“`LDXR` 建立保留 → `STXR` 消费这份保留”之间，可能让 `STXR` 永远失败。所以凡是某条 store-exclusive 之后还能消费的保留可能处于活跃状态的位置，都不放跳岛。
+   - **前向分析不变**：`exclusive_live` 从每条 load-exclusive 出发沿已证明的边前进，得到活跃集合；保留离开这些边的地方（带着保留返回、未解析的调用或跳转、进入未证明代码）记为逃逸。参照规则下，只要有逃逸，整个映像都不放跳岛，因为保留可能出现在任何地方。
+   - **新增反向闭包**：只有 store-exclusive（`STXR*`/`STLXR*`/`STXP`/`STLXP`，按固定位判定，不看应为 1 的 `Rt2`）会消费保留；`CLREX` 和产生异常的指令只会清掉它。对每条 store-exclusive 沿已证明的前驱边向后走，遇到 load-exclusive、另一条 store-exclusive 或清除指令就停。走过的区域不含以下任何一种位置时，这条 store-exclusive 是**闭合**的：
+     - 入口：任何等级的声明根、试探过的根、已证明代码用 `ADR` 或 `ADRP+ADD` 形成的地址（`Proof::entries`），以及直接调用的目标；
+     - 调用指令的下一条（被调者返回到这里）；
+     - 所在函数里有证明未能解析的间接跳转（可能是进入该区域的跳转表）。
+   - **为什么够用**：以上就是控制流不经已证明前驱而到达一条指令的全部途径。因此一条闭合的 store-exclusive 在监视器置位时执行，从置位它的那条 load-exclusive 起执行过的每条指令都在走过的区域里（从 store-exclusive 向后归纳：每条被执行的指令都是下一条的已证明前驱）。逃逸出去的保留不可能被闭合的 store-exclusive 消费。一个映像的 store-exclusive 全部闭合时，逃逸不再拦截活跃集合与这些区域之外的跳岛；只要有一条不闭合，就退回参照规则整映像拦截。
+   - **真实 `dyld`**：iPadOS 27.0.1 与 macOS 27.3 的 `dyld` 各只有一条 store-exclusive，位于 libsyscall 的 `__getpid`（`ldxr; cbnz; stxr; ret`，缓存 pid 时不关心是否写成功）。它是闭合的，窗口内 2 条指令。提前返回处（iPadOS `0xcd4c`）仍作为逃逸列在报告里，但不再拦截：两份 `dyld` 各下沉 3 处跳岛（2 处 `CNTVCTSS_EL0`、1 处 `SB`，`36 B`），保留由 1,346 降到 **1,343 处**（iPadOS）、1,321 降到 **1,318 处**（macOS），`cdhash` 分别为 `3bad115c5b5351401605bc831e657c42c68979e5` 和 `5cde6f65e44ceac812b0c06c736f1391c9440fdb`，与 PR #70 的输出逐字节相同，`verify` 通过。
+   - **为什么替换 PR #70 的调用图分析**：那套分析按“直接调用者的后续代码能否到达 `STXR`”来判断带保留的返回是否无害。它在四种形状下把跳岛放进了建立保留和消费保留之间，而参照规则都会拦住：辅助函数经间接调用返回保留；保留连续经过两层返回；经尾调用包装返回；提前返回的辅助函数经间接调用。四种形状都已写成单元测试，新判据下对应的 store-exclusive 均判为不闭合。调用图 SCC 计数、`reachable_under_live_exclusive`、`abandoned_early_exit_returns` 及其报告字段随之删除。
+   - **跨映像**：单个映像的结论只覆盖提供的已证明代码（`external_store_exclusives_proven=false`）。[`route_a_batch.py`](../scripts/route_a_batch.py) 的域准入改为：批次里有跳岛、有逃逸、且有任一提供的映像存在不闭合的 store-exclusive 时拒绝；没有闭包结果的报告（`--legacy-v1`）按不闭合处理，即参照规则。未提供的映像始终不算合格。
+   - **共享缓存**：`cache-audit` 对每个映像用它自己的闭包，并在报告根部给出覆盖全部受审映像的 `exclusive_domain`；逃逸与不闭合的 store-exclusive 同时存在时，整份规划改为不放跳岛后重做（`islands_planned=false`）。写入端 `cache-translate` 看不到未提供映像的 store-exclusive，继续使用参照规则：有逃逸的映像不放跳岛。
+2. **多跨度零填充跳岛池**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_multi_pools`）：
+   - 优先使用原有可执行段或子缓存映射尾部的零填充（未溢出时布局与参照完全相同），溢出或超出 `±128 MiB` 分支距离时再用其他跨度，并在跨度相距超过 128 MiB 时按需复制共享 helper（`all_helpers`）。所有跨度都有 16 B 前置警戒和 16 B 对齐。
+   - **只取不属于任何节的字节**。独立映像：常规可执行代码节结束处到同一段下一节之间的全零间隙。共享缓存审计：同样的间隙，并且必须位于映像自己的段内。`cache-translate` 只用参照的映射尾部池。
+   - **为什么收紧**：PR #70 还会取代码节内部结尾的零字节，以及共享缓存可执行映射里不属于任何映像段的零字节。节内的零字节是节的内容，值为零的字面量或表尾与填充无法区分，这里也没有跟踪代码读取了什么。共享缓存的可执行映射里另有缓存自己的头、字符串池和哈希表，空槽就是零，这里没有解析它们。PR #70 的记录里没有任何真实共享缓存的结果；四个真实独立输入在修改前后都只有 1 个跨度（段尾池）。
 3. **编译期与零浮点 EL1 运行时的四级 `RuntimeTier` 严密分流契约**（[`runtime_tier.rs`](../sosetta/crates/sosetta-core/src/runtime_tier.rs)）：
    - 将每个保留站点按编码与保留原因精确归入 `tier2_jit_eligible`（池满/超分支距离溢出）、`tier1_emulate_only`（由零浮点 `libsosetta_rt.a` EL1 陷阱仿真器逐位实现，如 `dyld` 的 144 处 `SHA512` + 3 处 `DIT` 共 **147 处**）、`exclusive_blocked`（独占区间内阻断跳岛）与 `architectural_unlowerable`（硬件安全/专有指令，如 `dyld` 的 26 处 `MTE` + 540 处 `S1POE2` + 630 处 `IMPLEMENTATION_DEFINED` 共 **1,196 处**），并通过单测逐编码对照 `sosetta_rt::emulate`（`FEAT_ALL & !FEAT_FCMA`）。
 4. **XNU 12377 `struct machine_thread` 目标布局零偏移核验**：
@@ -435,5 +444,6 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 1. **共享缓存完整落盘（`--apply-pauth --output-dir`）与池容量扩展**：当前 Rust `cache-translate` 已在内存完成 6 个子缓存写回、FIPS 重封与 47,882 页验证，后续需完成带 `--apply-pauth` 的全 78 子缓存落盘、与 Python `verify_code_pages` 交叉校验，并解决 `.07`（93 处 `FJCVTZS`）与 `.73`（1 处 `SHA3`）尾部零填充耗尽后的备用岛池策略（或与 Tier 2 运行时配合）。
 2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
-4. ~~**单文件 `dyld` 独占序列细粒度分析与多节零空隙池扩展**~~：已完成调用图 Tarjan SCC + 逆向未配对 `STXR` 可达性分析、多节零空隙池回收与四级 `RuntimeTier` 分流，真实 iPadOS 27.0.1 `dyld` 全部 3 处 `SB`/`ECV` 跳岛已安全静态下沉（保留降至 1,343 处），见上节。
+4. ~~**单文件 `dyld` 独占序列细粒度分析**~~：已完成，判据为闭合消费者（见上节）；真实 iPadOS 27.0.1 与 macOS 27.3 `dyld` 的 3 处 `SB`/`ECV` 跳岛已静态下沉（保留降至 1,343 / 1,318 处）。
+6. **共享缓存写入端的缓存级闭包与池归属**：`cache-translate` 仍按参照规则处理逃逸、只用映射尾部池。要放开，需要先对整份缓存做一遍 store-exclusive 闭包（`cache-audit` 的 `exclusive_domain` 已给出审计侧的结论），并用真实缓存核对映像段尾部填充和缓存自有表的布局；本环境没有真实共享缓存，这两项都没有做。
 5. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。

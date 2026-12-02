@@ -336,129 +336,126 @@ class PostRiirUpgradeContractTests(unittest.TestCase):
         data[real_sig_off:real_sig_off + sb_len] = struct.pack(">5I", 0xFADE0CC0, sb_len, 1, 0, 20) + cd
         return bytes(data)
 
-    def test_cli_post_riir_vs_legacy_v1_callgraph_multislack_and_runtime_tiers(self):
-        # Place __const at 0xFF0..0x1000 so segment-tail slack after __const is 0 bytes (find_pool == None!),
-        # while __text spans 0x400..0x480 (used up to 0x44c -> 16B guard -> 0x460..0x480 = 32 B section slack!).
-        bl_fn1 = 0x94000000 | ((0x424 - 0x404) >> 2)
-        bl_fn2 = 0x94000000 | ((0x434 - 0x408) >> 2)
-        bl_fn3 = 0x94000000 | ((0x444 - 0x438) >> 2)
-        words = [
-            0xD4001001,  # 0x400: svc #0x80 (monitor clear, NOT unpaired STXR)
-            bl_fn1,      # 0x404: bl fn1
-            bl_fn2,      # 0x408: bl fn2
-            SB,          # 0x40c: sb -> 12 B island in harvested __text slack
-            CNTVCTSS_X8, # 0x410: mrs x8, cntvctss_el0 -> 12 B island in harvested __text slack
-            SHA512H,     # 0x414: sha512h -> tier1_emulate_only
-            0x9AC01020,  # 0x418: irg x0, x1 -> architectural_unlowerable
-            FJCVTZS,     # 0x41c: fjcvtzs -> needs 140 B > remaining 8 B slack -> tier2_jit_eligible
-            0xD65F03C0,  # 0x420: ret
-            # fn1 (+0x424): dyld-style early-abort helper
-            0x885F7D2A,  # 0x424: ldxr w10, [x9]
-            0x3500004A,  # 0x428: cbnz w10, 0x430
-            0x881F7D20,  # 0x42c: stxr wzr, w0, [x9]
-            0xD65F03C0,  # 0x430: ret
-            # fn2 (+0x434): caller holding live reservation across bl fn3
-            0xC85F7C20,  # 0x434: ldxr x0, [x1]
-            bl_fn3,      # 0x438: bl fn3
-            0xC8027C20,  # 0x43c: stxr w2, x0, [x1]
-            0xD65F03C0,  # 0x440: ret
-            # fn3 (+0x444): callee under live exclusive
-            CTZ_X0_X1,   # 0x444: ctz x0, x1 -> blocked by reachable_under_live_exclusive -> exclusive_blocked
-            0xD65F03C0,  # 0x448: ret
-        ]
-        macho_bytes = self._build_multifunc_signed_macho(
-            words, [0x400, 0x424, 0x434, 0x444], text_size=0x80, const_offset=0xFF0, const_size=16
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            tdir = Path(tmp)
-            src = tdir / "in.macho"
-            src.write_bytes(macho_bytes)
+    # fn0 holds the sites; fn1 at 0x41c is libsyscall's __getpid shape, with a
+    # lowerable ctz inside its window. Its early exit returns with the
+    # reservation set, which the reference treats as an escape.
+    GETPID_STYLE = [
+        SB,          # 0x400: 12 B island
+        CNTVCTSS_X8, # 0x404: 12 B island
+        0x94000005,  # 0x408: bl 0x41c
+        SHA512H,     # 0x40c: no rule -> tier1_emulate_only
+        0x9AC01020,  # 0x410: irg -> architectural_unlowerable
+        FJCVTZS,     # 0x414: 140 B island
+        0xD65F03C0,  # 0x418: ret
+        0x885F7D2A,  # 0x41c: ldxr w10, [x9]
+        CTZ_X0_X1,   # 0x420: inside the window -> exclusive_blocked
+        0x3500004A,  # 0x424: cbnz w10, 0x42c
+        0x881F7D20,  # 0x428: stxr wzr, w0, [x9]
+        0xD65F03C0,  # 0x42c: ret
+    ]
 
-            # 1. Legacy v1 (--legacy-v1): no segment-tail pool AND whole-image escape -> 0 islands lowered
-            sosetta_cli.run(
-                "translate", "--target", TARGET, "--plain-pointer-abi", "--retained", "report", "--legacy-v1",
-                "--input", src, "--output", tdir / "leg.out", "--report", tdir / "leg.json",
-            )
-            leg_ver = json.loads(sosetta_cli.run(
-                "verify", "--target", TARGET, "--plain-pointer-abi", "--retained", "report", "--legacy-v1",
-                "--original", src, "--translated", tdir / "leg.out", "--report", tdir / "leg.json",
-            ))
-            self.assertTrue(leg_ver["verified"])
-            leg_rep = json.loads((tdir / "leg.json").read_text(encoding="utf-8"))["sosetta"]
-            self.assertIsNone(leg_rep["island_pool"])
-            self.assertEqual(leg_rep["lowered"]["islands"], [])
-            self.assertTrue(leg_rep["exclusive_state"]["unresolved_escape_blocks_islands"])
+    def _translate(self, folder, name, image, *flags):
+        """Translate and verify through the CLI; the Sosetta section of the report."""
+        source = folder / f"{name}.macho"
+        source.write_bytes(image)
+        common = ["--target", TARGET, "--plain-pointer-abi", "--retained", "report", *flags]
+        sosetta_cli.run("translate", *common, "--input", source,
+                        "--output", folder / f"{name}.out", "--report", folder / f"{name}.json")
+        verified = json.loads(sosetta_cli.run("verify", *common, "--original", source,
+                                              "--translated", folder / f"{name}.out", "--report", folder / f"{name}.json"))
+        self.assertTrue(verified["verified"])
+        return json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))["sosetta"]
 
-            # 2. Default PostRiir: harvests 0x460..0xFF0 (or __text slack), isolates 0x430 as abandoned_early_exit_returns,
-            #    lowers sb + cntvctss while capping pool at text_size=0x80..const_offset=0x480 so fjcvtzs overflows!
-            #    Wait: let's set const_offset=0x480 and const_size=0xB78 (0x480..0xFF8, leaving 8 B < 16 B at segment tail)
-            #    so ONLY the 32 B of __text slack (0x460..0x480) is harvestable!
-            src_tight = tdir / "tight.macho"
-            src_tight.write_bytes(self._build_multifunc_signed_macho(
-                words, [0x400, 0x424, 0x434, 0x444], text_size=0x80, const_offset=0x480, const_size=0xB78
-            ))
-            sosetta_cli.run(
-                "translate", "--target", TARGET, "--plain-pointer-abi", "--retained", "report",
-                "--input", src_tight, "--output", tdir / "post.out", "--report", tdir / "post.json",
-            )
-            post_ver = json.loads(sosetta_cli.run(
-                "verify", "--target", TARGET, "--plain-pointer-abi", "--retained", "report",
-                "--original", src_tight, "--translated", tdir / "post.out", "--report", tdir / "post.json",
-            ))
-            self.assertTrue(post_ver["verified"])
-            post_rep = json.loads((tdir / "post.json").read_text(encoding="utf-8"))["sosetta"]
-            es = post_rep["exclusive_state"]
-            self.assertEqual(es["mode"], "callgraph-scc-v1")
-            self.assertFalse(es["whole_image_fallback"])
-            self.assertEqual(es["abandoned_early_exit_returns"], ["0x100000430"])
-            self.assertEqual(es["escapes"], [])
-            self.assertEqual(es["reachable_under_live_exclusive_functions"], ["0x100000444"])
-            self.assertEqual(post_rep["island_pool"]["bytes"], 32)
-            self.assertEqual(post_rep["island_pool"]["used_bytes"], 24)
-            self.assertEqual(post_rep["island_pool"]["spans"][0]["section"], "__text")
-            self.assertEqual(post_rep["lowered"]["by_rule"], {"cntvctss": 1, "sb": 1})
-            self.assertEqual(
-                post_rep["retained_runtime_tiers"],
-                {
-                    "tier2_jit_eligible": 1,
-                    "tier1_emulate_only": 1,
-                    "exclusive_blocked": 1,
-                    "architectural_unlowerable": 1,
-                },
-            )
+    def test_cli_closed_store_exclusive_keeps_islands_that_the_reference_blocks(self):
+        # __text is exactly the code (0x400..0x430) and __const is 0x480..0xff8,
+        # so the segment has no tail pool and the only bytes no section owns
+        # are 0x430..0x480: 64 B after the 16 B guard.
+        image = self._build_multifunc_signed_macho(self.GETPID_STYLE, [0x400, 0x41C], const_offset=0x480, const_size=0xB78)
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            reference = self._translate(folder, "reference", image, "--legacy-v1")
+            self.assertIsNone(reference["island_pool"])
+            self.assertEqual(reference["lowered"]["islands"], [])
+            self.assertTrue(reference["exclusive_state"]["unresolved_escape_blocks_islands"])
+            self.assertNotIn("store_exclusives_closed", reference["exclusive_state"])
 
-    def test_unpaired_live_return_unblocks_intra_image_siblings_but_blocks_cross_image_batch(self):
+            report = self._translate(folder, "post", image)
+            state = report["exclusive_state"]
+            self.assertEqual(state["mode"], "closed-consumers-v1")
+            # The escape is still listed; it blocks nothing because the store-exclusive is closed.
+            self.assertEqual([escape["va"] for escape in state["escapes"]], ["0x10000042c"])
+            self.assertEqual((state["store_exclusives"], state["store_exclusives_closed"], state["open_store_exclusives"]),
+                             (1, True, []))
+            self.assertFalse(state["unresolved_escape_blocks_islands"])
+            pool = report["island_pool"]
+            self.assertEqual((pool["va"], pool["bytes"], pool["used_bytes"], pool["span_count"]), ("0x100000440", 64, 24, 1))
+            self.assertEqual(pool["spans"][0]["section"], "__text")
+            self.assertEqual(report["lowered"]["by_rule"], {"cntvctss": 1, "sb": 1})
+            self.assertEqual(report["retained_runtime_tiers"],
+                             {"tier2_jit_eligible": 1, "tier1_emulate_only": 1,
+                              "exclusive_blocked": 1, "architectural_unlowerable": 1})
+
+            # The same code in a __text declared up to 0x480: the zeros after the
+            # code now belong to the section, and no pool is taken from them.
+            padded = self._build_multifunc_signed_macho(self.GETPID_STYLE, [0x400, 0x41C], text_size=0x80,
+                                                        const_offset=0x480, const_size=0xB78)
+            report = self._translate(folder, "padded", padded)
+            self.assertIsNone(report["island_pool"])
+            self.assertEqual(report["lowered"]["islands"], [])
+            self.assertEqual(report["retained_runtime_tiers"]["tier2_jit_eligible"], 3)
+
+    def test_cli_open_store_exclusive_blocks_every_island(self):
+        # fn2 at 0x430 consumes whatever fn1's early exit left: bl 0x41c; stxr w2, x0, [x1]; ret.
+        words = self.GETPID_STYLE + [0x97FFFFFB, 0xC8027C20, 0xD65F03C0]
+        image = self._build_multifunc_signed_macho(words, [0x400, 0x41C, 0x430], const_offset=0x480, const_size=0xB78)
+        with tempfile.TemporaryDirectory() as directory:
+            report = self._translate(Path(directory), "open", image)
+        state = report["exclusive_state"]
+        self.assertEqual((state["store_exclusives"], state["store_exclusives_closed"]), (2, False))
+        self.assertEqual(state["open_store_exclusives"],
+                         [dict(va="0x100000434", at="0x100000434",
+                               reason="reachable from a call return without a load-exclusive")])
+        self.assertTrue(state["unresolved_escape_blocks_islands"])
+        self.assertEqual(report["lowered"]["islands"], [])
+        self.assertEqual(report["retained_runtime_tiers"]["exclusive_blocked"], 4)
+
+    def test_batch_admits_an_escape_only_while_no_supplied_store_exclusive_is_open(self):
         import route_a_batch as batch
-        bl_fn1 = 0x94000000 | ((0x40c - 0x400) >> 2)
-        # fn0 (+0x400): sb; ret (unrelated to fn1; fn1 is reachable via a conditional branch that never executes or separate root)
-        # Wait: LC_FUNCTION_STARTS is only a start hint unless proven reachable, OR unwind/pointer root!
-        # Let's make fn0 call fn1 AFTER sb (`sb; cbnz x0, +8; ret; bl fn1; ret`) so fn1 is CFG-proven reachable!
-        bl_to_fn1 = 0x94000000 | ((0x414 - 0x40c) >> 2)
+        # img_a: sb; cbnz x0, 0x40c; ret; bl 0x414; ret;  fn1: ldxr x0, [x1]; ret
+        # fn1 returns with the reservation set and nothing in img_a consumes it.
         img_a = self._build_multifunc_signed_macho(
-            [
-                SB,          # 0x400: sb (executes BEFORE bl fn1 -> NOT under live reservation -> lowers!)
-                0xB5000040,  # 0x404: cbnz x0, 0x40c
-                0xD65F03C0,  # 0x408: ret
-                bl_to_fn1,   # 0x40c: bl 0x414
-                0xD65F03C0,  # 0x410: ret (receives live reservation from fn1 -> recorded in escapes!)
-                0xC85F7C20,  # 0x414 (fn1): genuinely unpaired ldxr x0, [x1]
-                0xD65F03C0,  # 0x418: ret (recorded in escapes!)
-            ],
-            [0x400, 0x414],
-        )
+            [SB, 0xB5000040, 0xD65F03C0, 0x94000002, 0xD65F03C0, 0xC85F7C20, 0xD65F03C0], [0x400, 0x414])
         img_b = self._build_multifunc_signed_macho([CNTVCTSS_X8, 0xD65F03C0], [0x400])
-        _, rep_a = sosetta_cli.translate(img_a, target=TARGET, retained="report")
-        _, rep_b = sosetta_cli.translate(img_b, target=TARGET, retained="report")
-        rep_a["owner_trust_entry_ready"] = False
-        rep_b["owner_trust_entry_ready"] = False
-        self.assertEqual(rep_a["sosetta"]["lowered"]["by_rule"], {"sb": 1})
-        self.assertGreaterEqual(len(rep_a["sosetta"]["exclusive_state"]["escapes"]), 1)
-        domain = batch.sosetta_domain_admission([
-            batch.result_summary("img_a", rep_a),
-            batch.result_summary("img_b", rep_b),
-        ])
-        self.assertFalse(domain["admitted"])
-        self.assertEqual(domain["live_state_escapes"][0]["owner"], "img_a")
+        # img_c: a store-exclusive at its entry takes whatever reservation its caller holds.
+        img_c = self._build_multifunc_signed_macho([0xC8027C20, 0xD65F03C0], [0x400])
+        rows = {}
+        for name, image in (("img_a", img_a), ("img_b", img_b), ("img_c", img_c)):
+            _, report = sosetta_cli.translate(image, target=TARGET, retained="report")
+            report["owner_trust_entry_ready"] = False
+            rows[name] = batch.result_summary(name, report)
+        state_a = rows["img_a"]["sosetta"]["exclusive_state"]
+        self.assertEqual(rows["img_a"]["sosetta"]["lowered_by_rule"], {"sb": 1})
+        self.assertEqual((len(state_a["escapes"]), state_a["store_exclusives_closed"]), (1, True))
+        self.assertFalse(rows["img_c"]["sosetta"]["exclusive_state"]["store_exclusives_closed"])
+
+        closed = batch.sosetta_domain_admission([rows["img_a"], rows["img_b"]])
+        self.assertTrue(closed["admitted"])
+        self.assertEqual(closed["live_state_escapes"][0]["owner"], "img_a")
+        self.assertEqual((closed["open_store_exclusive_owners"], closed["blocked"]), ([], []))
+
+        refused = batch.sosetta_domain_admission(list(rows.values()))
+        self.assertFalse(refused["admitted"])
+        self.assertEqual([owner["owner"] for owner in refused["open_store_exclusive_owners"]], ["img_c"])
+        self.assertEqual(refused["blocked"][0]["owner"], "img_a")
+
+        # A report without the closure, as --legacy-v1 writes it, counts as open.
+        legacy = json.loads(json.dumps(rows["img_b"]))
+        for key in ("store_exclusives_closed", "open_store_exclusives"):
+            del legacy["sosetta"]["exclusive_state"][key]
+        unknown = batch.sosetta_domain_admission([rows["img_a"], legacy])
+        self.assertFalse(unknown["admitted"])
+        self.assertEqual(unknown["open_store_exclusive_owners"],
+                         [dict(owner="img_b", closure_reported=False, open_store_exclusives=[])])
 
     def test_post_riir_evidence_and_source_manifest_guardrails(self):
         raw_text = (ROOT / "docs/evidence/sosetta-post-riir-20261202.json").read_text(encoding="utf-8")

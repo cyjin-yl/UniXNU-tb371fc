@@ -382,6 +382,30 @@ fn materialized(insns: &Insns, members: impl Iterator<Item = usize>, contains: i
     Ok(found)
 }
 
+/// Instruction addresses the finished proof's code forms with ADR, or ADRP
+/// followed by ADD. Unlike `materialized` this never fails and reads every
+/// ADR, labelled by the decoder or not: it only widens `Proof::entries`.
+fn formed_by_proven_code(insns: &Insns, code: &[Option<Grade>]) -> Vec<u64> {
+    let mut found = Vec::new();
+    for (index, pc) in insns.iter() {
+        if code[index].is_none() {
+            continue;
+        }
+        let (word, seen) = (insns.word(index), insns.seen(index));
+        let formed = match seen.form() {
+            Form::Adr | Form::AdrWithoutLabel => Some(u128::from(a64::adr_target(word, pc))),
+            Form::Adrp => pc.checked_add(4).and_then(|next| insns.index(next)).filter(|&next| code[next].is_some())
+                .filter(|&next| insns.seen(next).form() == Form::AddSameImmediate && a64::rd(insns.word(next)) == a64::rd(word))
+                .map(|next| u128::from(a64::adrp_page(word, pc)) + u128::from(a64::shifted_immediate(insns.word(next)))),
+            _ => None,
+        };
+        if let Some(address) = formed.and_then(|address| u64::try_from(address).ok()).filter(|&address| insns.index(address).is_some()) {
+            found.push(address);
+        }
+    }
+    found
+}
+
 /// The conservative entry superset that vetoes jump-table guards.
 struct TableContext {
     candidates: HashMap<u64, JumpTable>,
@@ -569,6 +593,11 @@ pub struct Proof<'a> {
     pub roots: RootCounts,
     /// The declared function starts (`LC_FUNCTION_STARTS`), which bound atoms.
     pub starts: BTreeSet<u64>,
+    /// Instruction addresses that something other than a proven predecessor may
+    /// transfer to: every declared root of any grade, every root a walk was
+    /// tried from, and every address proven code forms with ADR or ADRP+ADD.
+    /// A superset is harmless to its one user, the store-exclusive closure.
+    pub entries: HashSet<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -618,6 +647,8 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
         .chain(&roots.guard_entries).chain(roots.ordered.iter().flat_map(|(_, extra)| extra))
         .map(|&address| i128::from(address)).collect();
     let context = table_entry_context(&insns, image, &potential)?;
+    let mut entries: HashSet<u64> = potential.iter().filter_map(|&pc| u64::try_from(pc).ok())
+        .filter(|&pc| insns.index(pc).is_some()).collect();
     drop(potential);
     let walker = Walker { insns: &insns, external: &roots.external, starts: &roots.starts, section_ends: insns.section_ends(), context };
     let mut code: Vec<Option<Grade>> = vec![None; insns.len()];
@@ -765,7 +796,9 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
     };
     let tables = tables.iter().map(|pc| walker.context.candidates[pc].clone()).collect();
     drop(walker);
-    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts, starts: roots.starts.clone() })
+    entries.extend(tried.iter().filter_map(|&pc| u64::try_from(pc).ok()).filter(|&pc| insns.index(pc).is_some()));
+    entries.extend(formed_by_proven_code(&insns, &code));
+    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts, starts: roots.starts.clone(), entries })
 }
 
 /// The image's instruction sections, checked as the rewriter checks them.
