@@ -81,13 +81,13 @@ def generate(target, seed, count, oracle):
         start = len(records)
         rejected, exceptions, forms = Counter(), Counter(), Counter()
         generated = skipped = substituted = 0
-        for word, case in generator(rng, count):
+        cases = list(generator(rng, count))
+        for (word, case), row in zip(cases, probe.lowerings([word for word, _ in cases], target.name)):
             generated += 1
-            try:
-                lowering = probe.rules.lower(word, target)
-            except probe.rules.Reject as error:
-                rejected[error.reason] += 1
+            if "reject" in row:
+                rejected[row["reject"]] += 1
                 continue
+            lowering = row["lowering"]
             require(lowering is not None, f"missing lowering for {word:#010x}")
             reference, why = probe.reference(feature, word, case, oracle)
             if why:
@@ -99,19 +99,13 @@ def generate(target, seed, count, oracle):
             # records. A large base count expands across all instruction forms.
             require(len(records) < MAX_CASES, "generated case count exceeds guest limit")
             substituted += reference != word
-            if lowering.kind == "inline":
-                site, island = [lowering.words[0], probe.BRK], ()
-            else:
-                pool = probe.islands.Pool("probe", probe.CODE_VA + probe.ISLAND_OFF,
-                                          0, 4 * probe.ISLAND_WORDS)
-                placed = probe.islands.Allocator(pool).place(probe.CODE_VA, lowering.words)
-                site, island = [placed["site_word"], probe.BRK], placed["words"]
+            site, island = probe.placed(row)
             originals.append(probe.pack(case, [word, probe.BRK]))
             references.append(probe.pack(case, [reference, probe.BRK]))
             lowered.append(probe.pack(case, site, island))
-            records.append(dict(feature=feature, word=f"{word:#010x}", rule=lowering.rule,
+            records.append(dict(feature=feature, word=f"{word:#010x}", rule=lowering["rule"],
                                 reference_is_original=reference == word))
-            forms[f"{lowering.rule}:{lowering.kind}:{lowering.strategy}"] += 1
+            forms[f"{lowering['rule']}:{lowering['kind']}:{lowering['strategy']}"] += 1
         families.append(dict(feature=feature, start=start, cases=len(records) - start,
                              generated=generated, rejected=dict(rejected),
                              source_model_exceptions=dict(exceptions), skipped=skipped,
@@ -124,7 +118,7 @@ def prepare(args):
     require(not output.is_relative_to(ROOT), "output must be outside the source repository")
     require(0 < args.cases <= MAX_CASES, "--cases must be positive and bounded")
     output.mkdir(parents=True)
-    target = probe.targets.load(args.target)
+    target = probe.sosetta_cli.load(args.target)
     clang, qemu = probe.tool(args.clang), probe.tool(args.qemu)
     guest, command = probe.build(output, clang)
     oracle = probe.oracle_checks(qemu["invocation"], guest)
@@ -138,7 +132,7 @@ def prepare(args):
             ("lowered.cases", probe.CASE, lowered),
             ("expected.outcomes", probe.OUTCOME, [probe.OUTCOME.pack(*item) for item in expected])):
         (output / name).write_bytes(encode_records(layout, values))
-    manifest = dict(schema="sosetta-replay-bundle-v1", target=target.summary(),
+    manifest = dict(schema="sosetta-replay-bundle-v1", target=target.summary, sosetta_cli=probe.sosetta_cli.binding(),
                     seed=args.seed, base_cases=args.cases, total_cases=len(records),
                     source_model=probe.SOURCE_MODEL, source_model_checks=oracle,
                     source_model_sound=all(oracle.values()), tools=dict(clang=clang, qemu=qemu),
