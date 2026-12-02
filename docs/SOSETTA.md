@@ -264,7 +264,7 @@ python3 scripts/sosetta_probe/replay.py verify \
 - **FEAT_LSE2 是行为差异，静态审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`LDAPR`、`CAS` 这类指令访问未对齐地址会产生对齐异常（已在 TB371FC 实机 3 簇实测触发 `SIGBUS`），Apple 芯片上不会。指令本身是原生的，不会出现在静态保留清单里；运行时由 `sosetta_rt_emulate_align`（EL0 `SIGBUS` 与 XNU `sleh.c` `handle_alignment_fault_from_user`）兜底仿真。
 - **只审计 CFG 证明到的指令。** 未证明的字不分类，数量记在 `unproven_words_not_audited`。
 - **硬件安全与专有指令无软件等价语义。** `FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED` 与 `APPLE_AMX` 继续保留，需依赖内核能力位与非 TPRO 分支，不静默改写为 NOP。
-- **XNU 12377 已完成零浮点 Rust `libsosetta_rt.a` 整核链接，尚未做 Apple 用户态与真机启动。** 新增 [`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 将零浮点 Mach-O `libsosetta_rt.a`（`sosetta_rt.o` + `sosetta_core.o`，7,835 条指令、0 条 FP/SIMD、仅依赖 `_bzero`/`_memcpy`）接入 `sleh.c` 的 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`) 与 `handle_alignment_fault_from_user` (`0x21`，采用睡眠安全 `LCK_MTX_DECLARE` 互斥锁），并通过 XNU 12377.121.6 `clang-24` 编译 `sleh.o`（0 FP/SIMD）与完整 Mach-O 内核候选链接（0 未定义符号、与 `libcc_kext.a` 0 冲突），但尚未代表完整 XNU 启动或 Apple 用户空间验证（`os_boot_verified=false`、`apple_userspace_verified=false`）。
+- **XNU 12377 已完成零浮点 Rust `libsosetta_rt.a` 整核链接，尚未做 Apple 用户态与真机启动。** 新增 [`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 将零浮点 Mach-O `libsosetta_rt.a`（`sosetta_rt.o` + `sosetta_core.o`，7,835 条指令、0 条 FP/SIMD、仅依赖 `_bzero`/`_memcpy`）接入 `sleh.c` 的 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`) 与 `handle_alignment_fault_from_user` (`0x21`，采用睡眠安全 `LCK_MTX_DECLARE` 互斥锁），并通过 XNU 12377.121.6 `clang-24` 编译 `sleh.o`（0 FP/SIMD）与完整 Mach-O 内核候选链接（0 未定义符号、与 `libcc_kext.a` 0 冲突），但尚未代表完整 XNU 启动或 Apple 用户空间验证（`os_boot_verified=false`、`apple_userspace_verified=false`）。 这份历史记录绑定旧全局线程状态表；下述线程生命周期修订需要重新完成全量构建，不能沿用该链接结果。
 - **岛区容量有限。** 启用 `--share-helpers` 可通过 4 字跳板共用重复长体（已使 `JavaScriptCore`、`WebCore` 全部装入现有零填充），代价是岛内引入一次叶函数级 `BL`/`RET`。
 - **没有应用级性能基准数据。**
 
@@ -294,6 +294,68 @@ python3 scripts/sosetta_probe/replay.py verify \
 | `EOR3` | 5,832.4 ns / 6.72 ns (**868×**) | 1,157.2 ns / 2.14 ns (**542×**) | 941.9 ns / 1.76 ns (**535×**) |
 | `CTZ` | 5,777.9 ns / 8.14 ns (**710×**) | 1,170.4 ns / 2.14 ns (**548×**) | 955.2 ns / 1.76 ns (**543×**) |
 | `FJCVTZS`（共享体） | 5,604.3 ns / 18.52 ns (**303×**) | 1,127.9 ns / 19.80 ns (**57×**) | 2,467.4 ns / 23.94 ns (**103×**) |
+
+
+### XNU 线程自身持有 DIT/SSBS 状态
+
+Rust FFI 补丁的线程状态修订移除了原来的全局 64 槽表。该表用裸
+`thread_t` 地址作 key，填满后会覆盖另一个仍存活线程的条目；线程地址复用时
+也可能读到旧对象的状态。每条成功仿真的指令都会保存状态，因此普通指令的
+处理也能占满表。现有单上下文 EL1 probe 的 DIT/SSBS roundtrip 不覆盖这些条件。
+
+新补丁把 `sosetta_virt_pstate` 放在 `struct machine_thread` 中，无条件保留
+存储和生命周期维护；真正的 EL0 仿真仍由
+`CONFIG_ROUTE_A_SOSETTA_RUST_FFI` 控制。
+`machine_thread_state_initialize()` 在用户 context 判断之外归零，所以新线程、
+`exec` 重置及对象地址复用都不会继承旧值。`machine_thread_dup()` 按值复制
+两位状态，之后源和目标各自独立。普通新建/spawn 不额外继承父线程状态。
+内嵌值随线程对象释放，没有全局表项需要清理。
+
+getter、setter 和 dup 共用 `ARM_THREAD_SOSETTA_PSTATE_MASK`；接入处静态断言
+它等于现有 FFI 的 DIT bit 24 与 SSBS bit 12。字段仅由当前线程的同步 EL0
+仿真路径，以及现有初始化/停止目标后的复制路径访问；这没有新增任意跨线程
+无锁访问接口。CAS mutex 与 Rust 的 800 字节 FFI 状态 ABI 保持原有合同。
+
+[`test_route_a_sosetta_thread_state.py`](../tests/test_route_a_sosetta_thread_state.py)
+从生产补丁原样提取 getter/setter、完整 initialize/dup、load/store C 函数，
+用 host 类型替身编译启用/禁用 FFI 两种配置。用例覆盖 130 个实际对象的同哈希
+碰撞、初始化与地址复用、dup 独立性、保留位掩码、普通指令状态保存及完整寄存器
+往返。另直接提取旧 C 补丁的表实现作负对照，要求确实观察到容量覆盖及地址复用
+缺陷。旧 C 路径 `route-a-sosetta-undef-12377.patch` 本身仍未修复。
+
+测试只需 Python、host C 编译器和 Git；不运行 guest，不读取系统二进制，不做签名。
+给出官方 XNU commit `ac9718fb1af618d5ce8678d0dc6e8a58f252216f` 的
+`osfmk/arm/thread.h`、`osfmk/arm64/status.c`、`sleh.c`、`locore.s`、
+`exception_asm.h` 五份原文件时，还会先检查固定长度/SHA-256，再实际验证
+补丁单独及叠加 PACGA 的 apply/reverse/reapply，并将提取的 C 函数逐字节
+对照完整应用后的源文件。未提供目录时，此项明确跳过，不自动联网。
+
+```sh
+SOSETTA_THREAD_STATE_XNU_DIR=/absolute/path/to/pinned-xnu-files \
+SOSETTA_THREAD_STATE_TEST_OUTPUT=/absolute/path/to/new-test-output \
+  python3 -B -m unittest discover -s tests \
+    -p test_route_a_sosetta_thread_state.py -v
+```
+
+2026-12-02 的独立 CT102 host 回归第二轮实际通过 11/11 项、0 跳过；27 个有界子命令全部退出 0 并回收，其中包括 3 次 C 编译、10 次程序执行及 14 次 Git 补丁命令。首轮只因旧实现负对照的锁变量替身名称不匹配而编译失败，原始失败产物保留，修正该测试声明后使用新输出目录重跑。生产补丁在两轮之间未变。
+
+[source-check 工作流](../.github/workflows/source-check.yml) 的 kernel-preparation job 复用已经取得的固定 XNU bare repository，通过 `git show` 抽取上述五份原文件，再运行同一测试入口。原始日志、提取的 C 和补丁工作树随该 job 的 preparation artifact 保留；此步骤不构建或启动内核。
+
+输出目录必须是新目录；省略输出变量时使用仓库外的临时目录。C 源、二进制、
+原始 stdout/stderr、命令及补丁工作树均保留，便于复核。测试输出只证明这些
+host C 行为和源补丁兼容性；目标类型布局、完整内核构建和实际 XNU 异常路径
+分别验证。
+
+`machine_thread` 嵌在 `struct thread` 中部，尾追加字段可能利用已有 padding，
+但不能未经目标编译就声明大小或偏移不变。完整重建必须刷新导出 headers、
+重新生成 `genassym/assym.s`，并重编受影响的 C/汇编；只重链 `sleh.o` 不足以
+包含新的 initialize/dup 行为。目标配置应分别比较前后结构大小、对齐及现存
+字段/汇编偏移，不能用 host 替身测量代替。
+
+历史 [#67 链接与 15 项 probe 证据](evidence/xnu12377-sosetta-rt-roundtrip-20261202.json)
+绑定的是旧全局表版本，保留原样，不为本修订提供新的内核构建或启动资格。
+`xnu_kernel_boot_verified`、`os_boot_verified` 与 `apple_userspace_verified`
+不会因这些 host 回归而改变。
 
 ## 下一步与待交接项
 
