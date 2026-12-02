@@ -187,6 +187,33 @@ jobs:
           git -C "$RUNNER_TEMP/route-a-sources/xnu.git" fetch --depth 1 \
             https://github.com/apple-oss-distributions/xnu.git \
             ac9718fb1af618d5ce8678d0dc6e8a58f252216f
+      - name: Verify Sosetta thread state and pinned XNU patch lifecycle
+        shell: bash
+        run: |
+          python3 -B - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd() / "tests"))
+          from test_route_a_sosetta_thread_state import XNU_COMMIT, XNU_SOURCES
+          work = Path(os.environ["RUNNER_TEMP"]) / "sosetta-thread-state"
+          source = work / "xnu-original"
+          source.mkdir(parents=True)
+          repository = Path(os.environ["RUNNER_TEMP"]) / "route-a-sources/xnu.git"
+          for relative in XNU_SOURCES:
+              raw = subprocess.run(
+                  ["git", "-C", str(repository), "show", f"{XNU_COMMIT}:{relative}"],
+                  check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                  timeout=30).stdout
+              target = source / relative
+              target.parent.mkdir(parents=True, exist_ok=True)
+              with target.open("xb") as stream:
+                  stream.write(raw)
+          PY
+          SOSETTA_THREAD_STATE_XNU_DIR="$RUNNER_TEMP/sosetta-thread-state/xnu-original" \
+          SOSETTA_THREAD_STATE_TEST_OUTPUT="$RUNNER_TEMP/sosetta-thread-state/contracts" \
+            python3 -B -m unittest discover -s tests \
+              -p test_route_a_sosetta_thread_state.py -v \
+            2>&1 | tee "$RUNNER_TEMP/sosetta-thread-state/unittest.log"
       - name: Apply the selected source subset and compile the arm64 configuration probe
         run: |
           python3 scripts/prepare_route_a_kernel.py \
@@ -253,6 +280,7 @@ jobs:
             ${{ runner.temp }}/route-a-kernel-build/.route-a/staged-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/pre-build-fix-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/build-fixes/
+            ${{ runner.temp }}/sosetta-thread-state/
   sosetta-rust:
     name: Build and verify pure-Rust Sosetta workspace and EL1 probe
     runs-on: ubuntu-24.04
