@@ -155,3 +155,50 @@ fn cache_audit_matches_the_python_reference() {
             failures.join("\n"));
     assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
 }
+
+#[test]
+fn post_riir_cache_audit_harvests_multi_section_pools_and_classifies_runtime_tiers() {
+    use sosetta_core::cache_audit::audit_cache_with_mode;
+    use sosetta_core::stage2::PlanMode;
+
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/cache-fixtures.json");
+    let corpus = Json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
+    let sets = match corpus.get("sets") {
+        Some(Json::Object(found)) => found,
+        _ => panic!("missing sets"),
+    };
+    let rich_files = file_set(&sets["rich"]);
+    let cache = Cache::load(NAME, |suffix| {
+        rich_files
+            .get(suffix)
+            .cloned()
+            .ok_or_else(|| CacheError(format!("{NAME}{suffix}: no such file")))
+    })
+    .unwrap();
+
+    let v1 = audit_cache(&cache, None, true).unwrap();
+    let post = audit_cache_with_mode(&cache, None, true, PlanMode::PostRiir).unwrap();
+
+    // Post-RIIR multi-section RX zero-slack harvester must find >= the v1 mapping-tail pool bytes:
+    let v1_pool = int(v1.get("total_subcache_pool_bytes").unwrap());
+    let post_pool = int(post.get("total_subcache_pool_bytes").unwrap());
+    assert!(
+        post_pool > v1_pool,
+        "expected PostRiir multi-section subcache pool ({post_pool} B) > ReferenceV1 tail-only pool ({v1_pool} B)"
+    );
+
+    // Every retained site across all 5 images in `rich` must be accounted for in `retained_runtime_tiers`:
+    let tiers = post.get("retained_runtime_tiers").expect("missing retained_runtime_tiers");
+    let t2 = int(tiers.get("tier2_jit_eligible").unwrap());
+    let t1 = int(tiers.get("tier1_emulate_only").unwrap());
+    let ex = int(tiers.get("exclusive_blocked").unwrap());
+    let un = int(tiers.get("architectural_unlowerable").unwrap());
+    // In `rich`:
+    // - liblower retains: red-zone stlur (1 -> tier1_emulate_only) + MTE irg (1) + PACGA (1) + SVE index (1) + HVC (1) = 4 architectural_unlowerable
+    // - libexclusive + libescape retain exclusive-guarded sites -> exclusive_blocked >= 2
+    assert_eq!(t2, 0);
+    assert_eq!(t1, 1);
+    assert!(ex >= 2, "expected exclusive_blocked >= 2, got {ex}");
+    assert_eq!(un, 4);
+    assert_eq!(t2 + t1 + ex + un, 1 + ex + 4);
+}

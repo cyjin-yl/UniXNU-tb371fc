@@ -1,0 +1,720 @@
+{
+  "schema": "sosetta-post-riir-upgrade-v1",
+  "date_utc": "2026-12-02",
+  "repository": "https://github.com/cyjin-yl/UniXNU-tb371fc",
+  "base_main_commit": "1f72801e8126b93613c33aa7ae960be1edbf7a76",
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "xnu_kernel_boot_verified": false,
+  "physical_tb371fc_verified": false,
+  "physical_device_note": "TB371FC (localhost-0a22) was offline during this verification run; user-mode runtime benchmarks ran under qemu-aarch64 (-cpu cortex-a55) and bare-metal EL1 trap probes ran under qemu-system-aarch64 10.0.13 (-M virt -cpu cortex-a55 / cortex-a76).",
+  "sosetta_cli_binding": {
+    "binary": {
+      "bytes": 4600144,
+      "sha256": "2a990929c779d20092de7e136b9e06365838a5c10b85f99978ed03cbc898f76e"
+    },
+    "sources_sha256": {
+      "configs/sosetta-targets.json": "1a24d0302d9dbada7e8e097f1ac34c84907901eb762ebf519d9b40b78556631b",
+      "scripts/sosetta_cli.py": "569ce6a67819227e066af09e475aa11a59f5e3d864fdfd81986019db1c01f679",
+      "sosetta/.cargo/config.toml": "9b3829336759834fe61425a8cb52c708f7fd078ee6c3c91d224621464ff56ec5",
+      "sosetta/Cargo.lock": "d95cf80f343e9897d40cf2c2c9b8ddd51ccd9be4c4b84c29094e94258548d7e0",
+      "sosetta/Cargo.toml": "30e42e3be0cd7a67f4d4985e889f1695536de99ef2eb842001fa7e6722bcfa76",
+      "sosetta/crates/sosetta-cli/Cargo.toml": "2ce19d0edd4c829c31cc91dc298e52fa36da1af5883ad66f50255aec825fc72e",
+      "sosetta/crates/sosetta-cli/src/json.rs": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243",
+      "sosetta/crates/sosetta-cli/src/main.rs": "16c7287160bd08f6795b18936058625e4eae729d8c78c2ecd8f67ffc6e9034a0",
+      "sosetta/crates/sosetta-cli/src/publication.rs": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
+      "sosetta/crates/sosetta-cli/src/rt_bench.rs": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492",
+      "sosetta/crates/sosetta-core/Cargo.toml": "9b8831fae0eb1b7a6d478b8b6a17c95964d4cd82a1b38d68a39ad7e37a73fe82",
+      "sosetta/crates/sosetta-core/examples/prove.rs": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298",
+      "sosetta/crates/sosetta-core/examples/translate.rs": "cde0019456f57917f714b9a6b4376c05cb9f8f8dc454f65e98889ffac3ba5de3",
+      "sosetta/crates/sosetta-core/src/a64.rs": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2",
+      "sosetta/crates/sosetta-core/src/cache.rs": "605ace1935d4d8246f09e0c578faad0b19cabcc67659c6e0a4035003065ca963",
+      "sosetta/crates/sosetta-core/src/cache_audit.rs": "d71c902b1445df58f3d6fb9e113b7b847181322ed74048d7789dbe0132fa1f94",
+      "sosetta/crates/sosetta-core/src/commpage.rs": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78",
+      "sosetta/crates/sosetta-core/src/decode.rs": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c",
+      "sosetta/crates/sosetta-core/src/dyld_cache.rs": "d3ce6c3ace78372ccc41d9549f8ab38f9b6b10dcbdc37afdaa9a6fe9afb1d059",
+      "sosetta/crates/sosetta-core/src/encode.rs": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb",
+      "sosetta/crates/sosetta-core/src/entries.rs": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1",
+      "sosetta/crates/sosetta-core/src/image.rs": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7",
+      "sosetta/crates/sosetta-core/src/islands.rs": "d31b7d173f1e61a212629e16e028f192d3efeb2d8932317030c55103fdb87d81",
+      "sosetta/crates/sosetta-core/src/json.rs": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e",
+      "sosetta/crates/sosetta-core/src/lib.rs": "0c81078b4a99a4ba1d5356991c1f4d1bfe3b884932420a3fadfdbad7e5171d45",
+      "sosetta/crates/sosetta-core/src/macho.rs": "8c68e3bd29b8f310b8af8ce9918bbfb0f7b5384977b741904119feb966770b45",
+      "sosetta/crates/sosetta-core/src/pacga.rs": "4e668c5025f72a4d6ff4b439677cb5b5246918c25eef5d8f368e3aeffdcd1318",
+      "sosetta/crates/sosetta-core/src/pauth.rs": "da0b6810b4ef1636a476d93ef414e5998106b1b2445544f1532048447cd64f1c",
+      "sosetta/crates/sosetta-core/src/proof.rs": "0a486f76460735be589041ebbe234e59618dce4493da7ba9a7556692822f39d5",
+      "sosetta/crates/sosetta-core/src/roots.rs": "622593c5464597adc648855856e9b5990d6c6c0e110f7ead69ffacc4f08ac8c4",
+      "sosetta/crates/sosetta-core/src/rules.rs": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83",
+      "sosetta/crates/sosetta-core/src/runtime_tier.rs": "6b17a593ce78543e8b1cafa63cf68233a487ffd8bc2fc9ffeb7c4b63636251b0",
+      "sosetta/crates/sosetta-core/src/sha256.rs": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45",
+      "sosetta/crates/sosetta-core/src/stage1.rs": "b0e726683c98490ef442a7cd6462489cf3f1d83f0786b8a4f8705a2de5d3cc8c",
+      "sosetta/crates/sosetta-core/src/stage2.rs": "225f244279b10bdf3cfcafa4d31708a9bfd6bfd78abebd65a9ff9b8e969bec80",
+      "sosetta/crates/sosetta-core/src/system.rs": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986",
+      "sosetta/crates/sosetta-core/src/tables.rs": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808",
+      "sosetta/crates/sosetta-core/src/target.rs": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662",
+      "sosetta/crates/sosetta-core/src/trust.rs": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702",
+      "sosetta/crates/sosetta-core/src/verdict.rs": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad",
+      "sosetta/crates/sosetta-core/tables/sm8250-kryo585.names.table": "7f6087c6320d1cabd07dbb5983799ff397a4c52b4efc048b0acd2e6c1e0ecce9",
+      "sosetta/crates/sosetta-core/tables/sm8250-kryo585.table": "e27d8ff2c0b19e1122e01bb8a353559c15ab6d30a7d70b83c73d0c8e86f9e9a7",
+      "sosetta/crates/sosetta-core/tables/walk.table": "ef7eade014f2388e825efbf73c5a6b34d3a34e21dfe2055a2f4e126c8d583612",
+      "sosetta/crates/sosetta-core/tables/writes.table": "c533522aa842c8d0278573e89d90620f45af2001ad66b13de3e945885a16f67a",
+      "sosetta/crates/sosetta-core/tests/cache_corpus.rs": "508a326017ca3c22e3f0ecbc58f223a32fba85cc449849fda5078a3e26570a32",
+      "sosetta/crates/sosetta-core/tests/corpus/cache-fixtures.json": "f913b8da2703da975057c2eb603257af710d8cf9538524c1cfc565a8529dde32",
+      "sosetta/crates/sosetta-core/tests/corpus/cache-mutants-1.json": "e9f6e7919b68538d60af8be99359a779bdc280ee1aa2b67f85569955a696bc24",
+      "sosetta/crates/sosetta-core/tests/corpus/cache-mutants-2.json": "511c7808b29f3ef86066030c84c902f12b5fd140e7b637ca000fc02b5845bc0e",
+      "sosetta/crates/sosetta-core/tests/pipeline_parity.rs": "9264c7c0b3783e9980eaa2a63481f438f7533a65a532a5e7c4e55fc0a7fe0abf",
+      "sosetta/crates/sosetta-core/tests/translation_cases.rs": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
+      "sosetta/crates/sosetta-el1-probe/.cargo/config.toml": "abd4a5e135cef5b0b5b07f24752c3aff71901a5919511125fea955b59070cfd3",
+      "sosetta/crates/sosetta-el1-probe/Cargo.lock": "be426dd9f9aa66bb9f5e1d913305e5b4956cbc8a20c82b7170af6b4efdc9171a",
+      "sosetta/crates/sosetta-el1-probe/Cargo.toml": "261f1f6c6def71b636b4106e11affd126097293c1df4139047310bdf354643b7",
+      "sosetta/crates/sosetta-el1-probe/build.rs": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
+      "sosetta/crates/sosetta-el1-probe/link.ld": "4dbf55ef93e8864c6e9d7046f4488de9bbb84c7b8b5c95bb881582f66a3aa203",
+      "sosetta/crates/sosetta-el1-probe/src/boot.S": "5e1d0b29b3174ef614a2d714bb4eb1f6a1733e77579ae307778f2d10f253cf15",
+      "sosetta/crates/sosetta-el1-probe/src/main.rs": "c74eb6842d8099bab2d08b00a1be2795d62ac19cd558b2041072abe4159aa5f4",
+      "sosetta/crates/sosetta-rt/Cargo.toml": "0b0f258c6d69c56cf8ba107d94afbada6ca59e206ba47c492bcab105c5d3b44a",
+      "sosetta/crates/sosetta-rt/src/emulate.rs": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767",
+      "sosetta/crates/sosetta-rt/src/ffi.rs": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303",
+      "sosetta/crates/sosetta-rt/src/jit.rs": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc",
+      "sosetta/crates/sosetta-rt/src/lib.rs": "ccda3a5b86958fee57d942265d0d12f7856f2e2a9cbc47ec64d812540ed4972f"
+    }
+  },
+  "upgrades": [
+    "Call-Graph Tarjan SCC + backward unpaired-STXR reachability exclusive_analysis (distinguishing true STXR/STLXR/STXP/STLXP reservation consumers from SVC/BRK/CLREX monitor clears, isolating locally-paired early-abort returns while preserving BLR/BR whole-image fallback and cross-image unpaired-return escape reporting)",
+    "Multi-section & inter-image RX zero-slack pool harvesting (Allocator::with_spans, find_multi_section_pools, subcache_multi_pools, find_subcache_multi_pools) with 16-byte guards, 16-byte alignment, strict exclusion of non-code/unwind/stub/LC_DATA_IN_CODE/jump-table/FIPS-sealed sections, and \u00b1128 MiB range-replicated shared helpers",
+    "Exact four-way #![no_std] RuntimeTier classifier (tier2_jit_eligible, tier1_emulate_only, exclusive_blocked, architectural_unlowerable) verified against zero-FP libsosetta_rt.a EL1 dispatcher",
+    "Target XNU 12377 struct machine_thread size/alignment/offset invariance verification across release, xnupost, and sched_hygiene_xnupost ordinary arm64 configurations"
+  ],
+  "standalone_real_inputs": {
+    "ipados_27_0_1_dyld": {
+      "system": "iPadOS 27.0.1 (24A446__iPad17,3)",
+      "path": "/usr/lib/dyld",
+      "input_bytes": 1447088,
+      "input_sha256": "ab9887ed96c9c08ad68d4c6a5c27e8289fb0c9e55ec3e134547292a1ec579608",
+      "post_riir_default": {
+        "output_sha256": "93babf023e9321c0e149198ed397027386b250770ba70803dc9c38b2bcb039d6",
+        "cdhash": "3bad115c5b5351401605bc831e657c42c68979e5",
+        "equal_width_stage": {
+          "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+          "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c"
+        },
+        "code_pages_verified": 347,
+        "proven_instructions": 162106,
+        "equal_width_edits": 5385,
+        "exclusive_state": {
+          "abandoned_early_exit_returns": [
+            "0xcd4c"
+          ],
+          "calls_under_live_exclusive_functions": [],
+          "escapes": [],
+          "external_entry_state_proven": false,
+          "fallback_reason": null,
+          "isolated_live_returns": [],
+          "live_instruction_count": 3,
+          "may_return_live_exclusive_functions": [
+            "0xcd00"
+          ],
+          "mode": "callgraph-scc-v1",
+          "reachable_under_live_exclusive_functions": [],
+          "recursive_scc_count": 18,
+          "scc_count": 3237,
+          "scope": "callgraph-scc-reachability-in-supplied-proven-code",
+          "unresolved_escape_blocks_islands": false,
+          "whole_image_fallback": false
+        },
+        "island_pool": {
+          "bytes": 2224,
+          "fileoff": 751440,
+          "segment": "__TEXT",
+          "span_count": 1,
+          "spans": [
+            {
+              "bytes": 2224,
+              "fileoff": 751440,
+              "section": null,
+              "segment": "__TEXT",
+              "used_bytes": 36,
+              "va": "0xb7750"
+            }
+          ],
+          "used_bytes": 36,
+          "va": "0xb7750"
+        },
+        "lowered": {
+          "by_rule": {
+            "cntvctss": 2,
+            "sb": 1
+          },
+          "inline": [],
+          "islands": [
+            {
+              "feature": "FEAT_ECV",
+              "fileoff": 23268,
+              "island_fileoff": 751440,
+              "island_va": "0xb7750",
+              "name": "mrs CNTVCTSS_EL0",
+              "original": "0xd53be0c8",
+              "rule": "cntvctss",
+              "site_word": "0x1402c71b",
+              "stack_bytes": 0,
+              "strategy": "isb_mrs_cntvct",
+              "va": "0x5ae4",
+              "words": [
+                "0xd5033fdf",
+                "0xd53be048",
+                "0x17fd38e4"
+              ]
+            },
+            {
+              "feature": "FEAT_ECV",
+              "fileoff": 57788,
+              "island_fileoff": 751452,
+              "island_va": "0xb775c",
+              "name": "mrs CNTVCTSS_EL0",
+              "original": "0xd53be0c0",
+              "rule": "cntvctss",
+              "site_word": "0x1402a568",
+              "stack_bytes": 0,
+              "strategy": "isb_mrs_cntvct",
+              "va": "0xe1bc",
+              "words": [
+                "0xd5033fdf",
+                "0xd53be040",
+                "0x17fd5a97"
+              ]
+            },
+            {
+              "feature": "FEAT_SB",
+              "fileoff": 274060,
+              "island_fileoff": 751464,
+              "island_va": "0xb7768",
+              "name": "sb",
+              "original": "0xd50330ff",
+              "rule": "sb",
+              "site_word": "0x1401d237",
+              "stack_bytes": 0,
+              "strategy": "barrier_pair",
+              "va": "0x42e8c",
+              "words": [
+                "0xd5033f9f",
+                "0xd5033fdf",
+                "0x17fe2dc8"
+              ]
+            }
+          ]
+        },
+        "retained_sites_total": 1343,
+        "retained_by_feature": {
+          "FEAT_DIT": {
+            "sites": 3,
+            "reasons": {
+              "no_lowering_rule": 3
+            },
+            "runtime_tiers": {
+              "tier1_emulate_only": 3
+            }
+          },
+          "FEAT_MTE": {
+            "sites": 26,
+            "reasons": {
+              "no_lowering_rule": 26
+            },
+            "runtime_tiers": {
+              "architectural_unlowerable": 26
+            }
+          },
+          "FEAT_S1POE2": {
+            "sites": 540,
+            "reasons": {
+              "no_lowering_rule": 540
+            },
+            "runtime_tiers": {
+              "architectural_unlowerable": 540
+            }
+          },
+          "FEAT_SHA512": {
+            "sites": 144,
+            "reasons": {
+              "no_lowering_rule": 144
+            },
+            "runtime_tiers": {
+              "tier1_emulate_only": 144
+            }
+          },
+          "IMPLEMENTATION_DEFINED": {
+            "sites": 630,
+            "reasons": {
+              "no_lowering_rule": 630
+            },
+            "runtime_tiers": {
+              "architectural_unlowerable": 630
+            }
+          }
+        },
+        "retained_runtime_tiers": {
+          "architectural_unlowerable": 1196,
+          "exclusive_blocked": 0,
+          "tier1_emulate_only": 147,
+          "tier2_jit_eligible": 0
+        },
+        "verify": {
+          "checks": {
+            "cdhash": true,
+            "image_identical": true,
+            "output_sha256": true,
+            "sosetta": true
+          },
+          "output_sha256": "93babf023e9321c0e149198ed397027386b250770ba70803dc9c38b2bcb039d6",
+          "verified": true
+        }
+      },
+      "legacy_v1_mode": {
+        "flag": "--legacy-v1",
+        "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+        "cdhash": "ba62a408cfa8b123e95038f5e31d955019546e06",
+        "retained_sites_total": 1346,
+        "exclusive_state": {
+          "escapes": [
+            {
+              "reason": "unsupported exclusive-state escape: return with live reservation",
+              "va": "0xcd4c"
+            }
+          ],
+          "external_entry_state_proven": false,
+          "live_instruction_count": 3,
+          "scope": "local-load-exclusive-origins-in-supplied-proven-code",
+          "unresolved_escape_blocks_islands": true
+        },
+        "verify": {
+          "checks": {
+            "cdhash": true,
+            "image_identical": true,
+            "output_sha256": true,
+            "sosetta": true
+          },
+          "output_sha256": "bbd9143c6cf8dd0c55efd1df6e17d7da31aa0001412c5b378ff0035cbdb56d4c",
+          "verified": true
+        }
+      }
+    },
+    "ipados_27_0_1_launchd": {
+      "system": "iPadOS 27.0.1 (24A446__iPad17,3)",
+      "path": "/sbin/launchd",
+      "input_bytes": 639376,
+      "input_sha256": "c640246d38aaeb2d2372aff1e5aa0de59dec267f53c0dfc155f7837e717af68b",
+      "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+      "cdhash": "66046a8149547198b0e269952c20bad26cb3484b",
+      "code_pages_verified": 150,
+      "proven_instructions": 95991,
+      "equal_width_edits": 2409,
+      "native_on_target": true,
+      "exclusive_state": {
+        "abandoned_early_exit_returns": [],
+        "calls_under_live_exclusive_functions": [],
+        "escapes": [],
+        "external_entry_state_proven": false,
+        "fallback_reason": null,
+        "isolated_live_returns": [],
+        "live_instruction_count": 0,
+        "may_return_live_exclusive_functions": [],
+        "mode": "callgraph-scc-v1",
+        "reachable_under_live_exclusive_functions": [],
+        "recursive_scc_count": 26,
+        "scc_count": 1457,
+        "scope": "callgraph-scc-reachability-in-supplied-proven-code",
+        "unresolved_escape_blocks_islands": false,
+        "whole_image_fallback": false
+      },
+      "island_pool": {
+        "bytes": 3824,
+        "fileoff": 504080,
+        "segment": "__TEXT",
+        "span_count": 1,
+        "spans": [
+          {
+            "bytes": 3824,
+            "fileoff": 504080,
+            "section": null,
+            "segment": "__TEXT",
+            "used_bytes": 0,
+            "va": "0x10007b110"
+          }
+        ],
+        "used_bytes": 0,
+        "va": "0x10007b110"
+      },
+      "retained_runtime_tiers": {
+        "architectural_unlowerable": 0,
+        "exclusive_blocked": 0,
+        "tier1_emulate_only": 0,
+        "tier2_jit_eligible": 0
+      },
+      "verify": {
+        "checks": {
+          "cdhash": true,
+          "image_identical": true,
+          "output_sha256": true,
+          "sosetta": true
+        },
+        "output_sha256": "72d6252046efdb2a775d108eb518b7d9f089c92d656674f9a63b2a808831864d",
+        "verified": true
+      }
+    }
+  },
+  "xnu_12377_machine_thread_layout": {
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "patch": {
+      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
+      "bytes": 16598,
+      "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e"
+    },
+    "scope": "Target AArch64 struct machine_thread sizeof/alignof/offsetof verification across all three Route A ordinary arm64 XNU 12377 configurations; sosetta_virt_pstate packs into existing trailing 4-byte padding after uint32_t arm_machine_thread_flags with zero size or field-offset shift. Full XNU rebuild and boot remain separate gates.",
+    "configurations": {
+      "route_a_ordinary_arm64_release": {
+        "mt_sizeof_before": 256,
+        "mt_sizeof_after": 256,
+        "mt_alignof": 8,
+        "mt_off_upcb": 24,
+        "mt_off_uneon": 32,
+        "mt_off_kstackptr": 88,
+        "mt_off_cpudatap": 184,
+        "mt_off_preempt": 192,
+        "mt_off_reserved14": 240,
+        "mt_off_reserved15": 248,
+        "mt_off_sosetta_virt_pstate": 252
+      },
+      "route_a_ordinary_arm64_xnupost": {
+        "mt_sizeof_before": 280,
+        "mt_sizeof_after": 280,
+        "mt_alignof": 8,
+        "mt_off_upcb": 24,
+        "mt_off_uneon": 32,
+        "mt_off_kstackptr": 88,
+        "mt_off_cpudatap": 208,
+        "mt_off_preempt": 216,
+        "mt_off_reserved14": 264,
+        "mt_off_reserved15": 272,
+        "mt_off_sosetta_virt_pstate": 276
+      },
+      "route_a_ordinary_arm64_sched_hygiene_xnupost": {
+        "mt_sizeof_before": 320,
+        "mt_sizeof_after": 320,
+        "mt_alignof": 8,
+        "mt_off_upcb": 24,
+        "mt_off_uneon": 32,
+        "mt_off_kstackptr": 88,
+        "mt_off_cpudatap": 248,
+        "mt_off_preempt": 256,
+        "mt_off_reserved14": 304,
+        "mt_off_reserved15": 312,
+        "mt_off_sosetta_virt_pstate": 316
+      }
+    }
+  },
+  "macho_rt_archive": {
+    "schema": "sosetta-macho-rt-archive-v1",
+    "target": "aarch64-apple-ios",
+    "archive": {
+      "name": "libsosetta_rt.a",
+      "bytes": 74304,
+      "sha256": "9ab24e532e6f8407c277e2b999ffb113e2b40b5b6dd592ded4f11676aa0defcf"
+    },
+    "members": [
+      {
+        "name": "sosetta_rt.o",
+        "bytes": 10632,
+        "sha256": "1b02eefb11b2b61904d65e232215071386cd70bba0cf4a4adc43c087477d4506",
+        "instruction_count": 2125,
+        "fp_simd_instruction_count": 0,
+        "fp_simd_leaks": [],
+        "defined_external": [
+          "__RNvNtCsd4ArM13b5Gn_10sosetta_rt3jit13handle_sigbus",
+          "__RNvNtCsd4ArM13b5Gn_10sosetta_rt3jit13handle_sigill",
+          "__RNvNtCsd4ArM13b5Gn_10sosetta_rt7emulate13emulate_align",
+          "__RNvNtCsd4ArM13b5Gn_10sosetta_rt7emulate7emulate",
+          "_sosetta_jit_handle_sigbus_rs",
+          "_sosetta_jit_handle_sigill_rs",
+          "_sosetta_jit_init_rs",
+          "_sosetta_rt_emulate_align_rs",
+          "_sosetta_rt_emulate_rs"
+        ],
+        "undefined_external": [
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core5rules12lower_sm8250",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core5rules19shared_helper_slice",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode10str_sp_pre",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode11ldr_sp_post",
+          "_bzero",
+          "_memcpy"
+        ]
+      },
+      {
+        "name": "sosetta_core.o",
+        "bytes": 61144,
+        "sha256": "a11853cfeef3834cc140f31ddcc2738827ba7132b6b1d77dc1a98c62717ff323",
+        "instruction_count": 6810,
+        "fp_simd_instruction_count": 0,
+        "fp_simd_leaks": [],
+        "defined_external": [
+          "__RNvMNtCsjgeRPbfxzkM_12sosetta_core6sha256NtB2_6Sha2566update",
+          "__RNvMNtCsjgeRPbfxzkM_12sosetta_core6sha256NtB2_6Sha2568finalize",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core5rules12lower_sm8250",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core5rules19shared_helper_slice",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6decode11decode_flow",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6decode15classify_sm8250",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6decode15classify_system",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6decode17lower_pauth_plain",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode10str_sp_pre",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode11ldr_sp_post",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode11sign_extend",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode17logical_immediate",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode3bfi",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode3bfm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode3mrs",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode3msr",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode4ubfm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode4ubfx",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode6ldp_sp",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode6ldr_sp",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7add_imm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7and_imm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7eor_imm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7lsl_imm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7mov_reg",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode7orr_imm",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6encode8ldr_q_sp",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6sha25611hmac_sha256",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6sha25613hex_encode_32",
+          "__RNvNtCsjgeRPbfxzkM_12sosetta_core6sha2566sha256"
+        ],
+        "undefined_external": [
+          "_bzero",
+          "_memcpy"
+        ]
+      }
+    ],
+    "total_instruction_count": 8935,
+    "total_fp_simd_instruction_count": 0,
+    "exported_ffi_symbols": [
+      "_sosetta_jit_handle_sigbus_rs",
+      "_sosetta_jit_handle_sigill_rs",
+      "_sosetta_jit_init_rs",
+      "_sosetta_rt_emulate_align_rs",
+      "_sosetta_rt_emulate_rs"
+    ],
+    "external_undefined_symbols": [
+      "_bzero",
+      "_memcpy"
+    ],
+    "zero_fp_verified": true,
+    "zero_core_fmt_verified": true,
+    "zero_libcc_kext_collision_verified": true
+  },
+  "el1_roundtrip_probe": {
+    "emulator": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "machine": "virt",
+    "target_arch": "aarch64-unknown-none-softfloat",
+    "el1_hw_fp_disabled": true,
+    "stage1_mmu_enabled": true,
+    "el1_secret_intact": true,
+    "runs": [
+      {
+        "cpu": "cortex-a55",
+        "midr_el1": "0x412fd050",
+        "traps_esr_ec_0x00_uncat": 36,
+        "traps_esr_ec_0x18_sysreg": 2,
+        "traps_esr_ec_0x24_dabt_align_0x21": 5,
+        "traps_total": 43,
+        "stage1_efault_caught": 4,
+        "cas_mtx_final_depth": 0,
+        "checks_passed": 15,
+        "checks_failed": 0
+      },
+      {
+        "cpu": "cortex-a76",
+        "midr_el1": "0x414fd0b1",
+        "traps_esr_ec_0x00_uncat": 36,
+        "traps_esr_ec_0x18_sysreg": 2,
+        "traps_esr_ec_0x24_dabt_align_0x21": 5,
+        "traps_total": 43,
+        "stage1_efault_caught": 4,
+        "cas_mtx_final_depth": 0,
+        "checks_passed": 15,
+        "checks_failed": 0
+      }
+    ],
+    "checks": [
+      {
+        "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+        "passed": true
+      },
+      {
+        "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+        "passed": true
+      },
+      {
+        "name": "FEAT_FlagM_cfinv_rmif_setf8_setf16",
+        "passed": true
+      },
+      {
+        "name": "FEAT_FlagM2_xaflag_axflag",
+        "passed": true
+      },
+      {
+        "name": "FEAT_SHA3_eor3_bcax_rax1_xar",
+        "passed": true
+      },
+      {
+        "name": "FEAT_SHA512_h_h2_su0_su1",
+        "passed": true
+      },
+      {
+        "name": "FEAT_FRINTTS_scalar_and_vector",
+        "passed": true
+      },
+      {
+        "name": "FEAT_SB_barrier",
+        "passed": true
+      },
+      {
+        "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+        "passed": true
+      },
+      {
+        "name": "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+        "passed": true
+      },
+      {
+        "name": "FEAT_SSBS_imm_and_reg_roundtrip",
+        "passed": true
+      },
+      {
+        "name": "FEAT_CSSC_ctz_cnt_abs_smax_umin",
+        "passed": true
+      },
+      {
+        "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+        "passed": true
+      },
+      {
+        "name": "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+        "passed": true
+      },
+      {
+        "name": "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault",
+        "passed": true
+      }
+    ]
+  },
+  "qemu_user_musl_rt_bench": {
+    "execution_environment": "qemu-aarch64 user-mode (-cpu cortex-a55); NOT physical TB371FC hardware",
+    "binary_target": "aarch64-unknown-linux-musl",
+    "hw_fp_enabled": true,
+    "checks_passed": 14,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "name": "FEAT_LRCPC2_stlur_ldapur_unaligned",
+        "passed": true,
+        "traps_cold": 2,
+        "traps_warm": 0,
+        "detail": "v1=0x1122334455667788 v2=0x99aabbccddeeff01"
+      },
+      {
+        "name": "FEAT_JSCVT_fjcvtzs_shared_helpers",
+        "passed": true,
+        "traps_cold": 4,
+        "traps_warm": 0,
+        "detail": "helpers=1 shared=4 r1=123 r2=0xffffffd6"
+      },
+      {
+        "name": "FEAT_FlagM_FlagM2_cfinv_xaflag_axflag",
+        "passed": true,
+        "traps_cold": 3,
+        "traps_warm": 0,
+        "detail": "nzcv_cold=0x60000000 nzcv_warm=0x60000000"
+      },
+      {
+        "name": "FEAT_SHA3_eor3_tier2",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 0,
+        "detail": "out=[0xf0f00f0f55aaaa55,0xddddeeeeffff0000]"
+      },
+      {
+        "name": "FEAT_SHA512_su0_tier1",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 1,
+        "detail": "out=[0x6f907deb1d5cb34d,0x4b985d0ff62129fe]"
+      },
+      {
+        "name": "FEAT_FRINTTS_frint32z_tier1",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 1,
+        "detail": "got=-3"
+      },
+      {
+        "name": "FEAT_FCMA_fcadd_2s_hwfp_tier1",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 1,
+        "detail": "re=-3 im=5"
+      },
+      {
+        "name": "FEAT_FCMA_fcadd_fcmla_4h_hwfp16_tier1",
+        "passed": true,
+        "traps_cold": 2,
+        "traps_warm": 2,
+        "detail": "h0=0x0000 h1=0x4880"
+      },
+      {
+        "name": "FEAT_SB_ECV_tier2",
+        "passed": true,
+        "traps_cold": 2,
+        "traps_warm": 0,
+        "detail": "t0=112263838503126875 r1=112263838503149437 r2=112263838503151187"
+      },
+      {
+        "name": "FEAT_DIT_virt_pstate_tier1",
+        "passed": true,
+        "traps_cold": 3,
+        "traps_warm": 3,
+        "detail": "got=0x1000000 exp=0x1000000"
+      },
+      {
+        "name": "FEAT_SSBS_native_or_tier1",
+        "passed": true,
+        "traps_cold": 0,
+        "traps_warm": 0,
+        "detail": "got=0x1000 exp=0x1000 mode=native"
+      },
+      {
+        "name": "FEAT_CSSC_ctz_tier2",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 0,
+        "detail": "r1=23 r2=32"
+      },
+      {
+        "name": "FEAT_LSE2_unaligned_stlr_ldar_sigbus",
+        "passed": true,
+        "traps_cold": 2,
+        "traps_warm": 2,
+        "detail": "got=0xcafebabedeadbeef sigbus_traps=2"
+      },
+      {
+        "name": "exclusive_sequence_guard_no_patch",
+        "passed": true,
+        "traps_cold": 1,
+        "traps_warm": 1,
+        "detail": "got=77 rej_excl=1 untouched=true"
+      }
+    ]
+  },
+  "verification_summary": {
+    "rust_workspace_default_tests_passed": 66,
+    "rust_full_pauth_ignored_tests_passed": 1,
+    "frozen_python_parity_cases_replayed": 501,
+    "compiler_warnings": 0
+  }
+}

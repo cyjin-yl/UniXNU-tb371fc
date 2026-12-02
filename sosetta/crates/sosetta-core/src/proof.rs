@@ -137,6 +137,14 @@ impl<'a> Insns<'a> {
         self.words.is_empty()
     }
 
+    /// Sorted `(addr, addr + size)` ranges of the instruction sections backing `self`.
+    pub fn section_ranges(&self) -> Vec<(u64, u64)> {
+        self.by_address
+            .iter()
+            .map(|&idx| (self.spans[idx].addr, self.spans[idx].addr.saturating_add(self.spans[idx].size)))
+            .collect()
+    }
+
     /// Index of the word at `pc`, if `pc` is the address of a word of an instruction section.
     pub fn index(&self, pc: u64) -> Option<usize> {
         let position = self.by_address.partition_point(|&index| self.spans[index].addr <= pc);

@@ -1,6 +1,6 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-更新：2026-12-01。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
+更新：2026-12-02。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它接在现有的 PAuth 等长转换之后运行，不改动那一段的任何解析、CFG、proof 和签名检查。
 
@@ -414,10 +414,26 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 
 删除的是 `scripts/sosetta/`、`scripts/sosetta.py` 与两份冻结脚本。路线 A 共用的 Python 等长流水线 `scripts/arm64_lowering/` 不属于 Sosetta，仍由 zeta、批处理、PACGA 与内核工具使用，保留。历史证据 JSON 中的 Python 命令与摘要保持原字节。
 
+### RIIR 后核心能力升级：调用图独占分析、多节零空隙池与四级运行时分流（2026-12-02）
+
+在完成 Python 转译器退役（[PR #69](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/69)）后，纯 Rust 工作区 [`sosetta/`](../sosetta/) 默认启用 `PlanMode::PostRiir`（可通过 `--legacy-v1` 切换回与历史冻结语料逐字节一致的 `PlanMode::ReferenceV1`），落地四项核心升级（公开摘要见 [sosetta-post-riir-20261202.json](evidence/sosetta-post-riir-20261202.json)）：
+
+1. **按调用图 Tarjan SCC 与逆向未配对 `STXR` 可达性的细粒度 `exclusive_analysis`**（[`islands.rs`](../sosetta/crates/sosetta-core/src/islands.rs) `exclusive_callgraph` / `exclusive_analysis_callgraph`）：
+   - 按函数边界构建直接调用图并计算 Tarjan 强连通分量（`scc_count` / `recursive_scc_count`），严格区分真正消费独占保留的存储指令（`STXR*`/`STLXR*`/`STXP`/`STLXP`）与仅终止本地监视器的异常/清除指令（`CLREX`/`SVC`/`HVC`/`SMC`/`BRK`/`HLT`/`UDF`）。
+   - 对调用点处于活跃独占保留下的被调函数（`LDXR -> BL callee -> STXR`）及其递归 SCC 闭包精确标记 `reachable_under_live_exclusive`；遇到活跃保留下的间接调用/跳转（`BLR`/未知 `BR`）或跳出已证明函数域时自动退回整映像保守拦截（`whole_image_fallback=true`）。
+   - 对函数内部已与本地 `STXR` 配对、仅在早期中止分支直接 `RET` 且无任何调用方后续执行未配对 `STXR` 的自包含原子辅助块，归入 `abandoned_early_exit_returns`；而真正未配对的 `LDXR -> RET` 继续写入 `exclusive_state.escapes` 以保持跨映像 `route_a_batch.py` 域准入安全。
+   - **真实 iPadOS 27.0.1 `dyld` 实测**：精确识别 `_getpid`（`0xcd00`，`3,237` 个 SCC / `18` 个递归 SCC）中 `0xcd40..0xcd4c` 的早期放弃返回（`abandoned_early_exit_returns: ["0xcd4c"]`，活跃指令仅 3 条，`escapes: []`），解除整映像误杀，成功静态下沉全部 **3 处真实跳岛**（2 处 `CNTVCTSS_EL0` `0x5ae4`/`0xe1bc` + 1 处 `SB` `0x42e8c`，占用 `36 / 2,224 B`，新 `cdhash: 3bad115c5b5351401605bc831e657c42c68979e5`，347 页复核 `verified=true`），保留指令由 `1,346`（7 类）降至 **`1,343` 处（5 类）**。
+2. **多节与跨映像 RX 零空隙跳岛池回收**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_multi_pools`、`find_subcache_multi_pools`）：
+   - 优先使用原有可执行段/子缓存映射尾部零填充（保证未溢出映像布局完全不变），溢出或超出 `±128 MiB` 分支距离时按序溢出至常规可执行代码节不可达尾部全零区与签名 RX 映射内跨节对齐全零区（强制 `16 B` 前置警戒与 `16 B` 对齐，严格排除 `__unwind_info`、`__eh_frame`、stub 表、`LC_DATA_IN_CODE`、已解码跳转表及含 `__fips_hmacs` 的 `__text` 节），并支持跨 `>128 MiB` 多跨度自动按需复制共享 helper（`all_helpers`）。
+3. **编译期与零浮点 EL1 运行时的四级 `RuntimeTier` 严密分流契约**（[`runtime_tier.rs`](../sosetta/crates/sosetta-core/src/runtime_tier.rs)）：
+   - 将每个保留站点按编码与保留原因精确归入 `tier2_jit_eligible`（池满/超分支距离溢出）、`tier1_emulate_only`（由零浮点 `libsosetta_rt.a` EL1 陷阱仿真器逐位实现，如 `dyld` 的 144 处 `SHA512` + 3 处 `DIT` 共 **147 处**）、`exclusive_blocked`（独占区间内阻断跳岛）与 `architectural_unlowerable`（硬件安全/专有指令，如 `dyld` 的 26 处 `MTE` + 540 处 `S1POE2` + 630 处 `IMPLEMENTATION_DEFINED` 共 **1,196 处**），并通过单测逐编码对照 `sosetta_rt::emulate`（`FEAT_ALL & !FEAT_FCMA`）。
+4. **XNU 12377 `struct machine_thread` 目标布局零偏移核验**：
+   - 针对普通 arm64 的 `release`（`256 B`）、`xnupost`（`280 B`）与 `sched_hygiene_xnupost`（`320 B`）三套配置核验 `sosetta_virt_pstate` 恰好落入 `arm_machine_thread_flags` 后的既有 4 字节尾填充（偏移 `252` / `276` / `316`），结构体总大小、8 字节对齐及 `upcb`/`uneon`/`kstackptr`/`CpuDatap`/`preemption_count`/`reserved14`/`reserved15` 偏移 100% 不变；零浮点 Mach-O `libsosetta_rt.a`（`8,935` 条指令、`0` 条 FP/SIMD）与裸机 `sosetta-el1-probe`（QEMU `10.0.13` `cortex-a55`/`cortex-a76` **15/15 通过**）同步复核通过。本轮物理 `TB371FC` 处于离线状态，未执行新的真机运行或完整 XNU 重建启动（`physical_tb371fc_verified=false`、`xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`）。
+
 ## 下一步与待交接项
 
 1. **共享缓存完整落盘（`--apply-pauth --output-dir`）与池容量扩展**：当前 Rust `cache-translate` 已在内存完成 6 个子缓存写回、FIPS 重封与 47,882 页验证，后续需完成带 `--apply-pauth` 的全 78 子缓存落盘、与 Python `verify_code_pages` 交叉校验，并解决 `.07`（93 处 `FJCVTZS`）与 `.73`（1 处 `SHA3`）尾部零填充耗尽后的备用岛池策略（或与 Tier 2 运行时配合）。
 2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
-4. **单文件 `dyld` 独占序列细粒度分析**：评估 PR #62 的全镜像逃逸拦截规则是否可升级为按调用图/函数边界证明，以安全解除 `dyld` `0xcd40..0xcd4c` 提前返回路径对无关函数 3 处 `SB`/`ECV` 跳岛的全局阻断。
+4. ~~**单文件 `dyld` 独占序列细粒度分析与多节零空隙池扩展**~~：已完成调用图 Tarjan SCC + 逆向未配对 `STXR` 可达性分析、多节零空隙池回收与四级 `RuntimeTier` 分流，真实 iPadOS 27.0.1 `dyld` 全部 3 处 `SB`/`ECV` 跳岛已安全静态下沉（保留降至 1,343 处），见上节。
 5. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。

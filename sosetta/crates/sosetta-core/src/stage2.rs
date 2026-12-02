@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Sosetta proper: translate one thin arm64e userland Mach-O for `sm8250-kryo585`.
 //!
-//! Ported from the retired Python `scripts/sosetta/translate.py`. Stage 1 is the equal-width
-//! PAuth lowering with all of its Mach-O, code-proof and signature gates.
-//! Stage 2 classifies every instruction the proof reached, as stage 1 leaves
-//! it, lowers the foreign ones it has a rule for and records the rest. Its
-//! output differs from the stage 1 output only in bytes it accounts for.
+//! Ported from the retired Python `scripts/sosetta/translate.py`, and upgraded post-RIIR
+//! with Call-Graph SCC / Reachability `exclusive_analysis`, Multi-Section Zero-Slack Pool
+//! harvesting, and exact four-way `RuntimeTier` overflow classification.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::commpage;
 use crate::image::{self, Image};
-use crate::islands::{self, Allocator, LiveExclusive, Pool};
+use crate::islands::{self, Allocator, CallGraphExclusive, LiveExclusive, Pool, PoolSpan};
 use crate::json::{hex, Json};
 use crate::macho::{resign_code_pages, stage_adhoc_signature, validated_code_directory, verify_code_pages, CodeSigRange};
 use crate::pacga::Policy;
 use crate::pauth;
 use crate::proof::{self, Proof};
 use crate::rules::{self, LoweringKind, FRAME};
+use crate::runtime_tier::{self, RuntimeTier};
 use crate::sha256::{sha256, sha256_hex};
 use crate::stage1::{self, Stage1Error};
 use crate::tables;
@@ -26,6 +25,16 @@ use crate::verdict::{self, Status, Verdict};
 pub const SCHEMA: &str = "sosetta-translation-v1";
 /// Per-feature site records kept in a report.
 const SITE_LIMIT: usize = 4096;
+
+/// Analysis & pool-harvesting mode:
+/// - `ReferenceV1`: exact Python-oracle parity mode (used by frozen parity test suites).
+/// - `PostRiir`: Call-Graph SCC exclusive analysis + Multi-Section Zero-Slack Pools + 4-way `RuntimeTier` reporting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlanMode {
+    #[default]
+    ReferenceV1,
+    PostRiir,
+}
 
 type Checked<T> = Result<T, Stage1Error>;
 
@@ -79,11 +88,13 @@ struct Placed {
 struct Retained {
     record: Record,
     reason: String,
+    runtime_tier: RuntimeTier,
     function: Option<u64>,
 }
 
 /// Every decision for one image.
 pub struct Plan {
+    mode: PlanMode,
     census: BTreeMap<&'static str, usize>,
     native_requires: BTreeMap<&'static str, usize>,
     inline: Vec<Inline>,
@@ -92,8 +103,11 @@ pub struct Plan {
     retained: Vec<Retained>,
     functions: BTreeMap<u64, Json>,
     pool: Option<Pool>,
+    spans: Vec<PoolSpan>,
+    total_pool_bytes: u64,
     used: u64,
     exclusive: LiveExclusive,
+    callgraph_exclusive: Option<CallGraphExclusive>,
     proof: Json,
 }
 
@@ -170,22 +184,40 @@ fn function_context(proof: &Proof, addresses: &[u64]) -> (HashMap<u64, u64>, BTr
     (wanted.into_iter().map(|(address, (start, _))| (address, start)).collect(), details)
 }
 
-/// `plan`: classify proven code as stage 1 leaves it and decide every site.
-///
-/// Without `stage1` this is an audit: nothing is written and no signature is
-/// needed, so it also covers images the stage-1 signer cannot yet handle.
+/// `plan` in `ReferenceV1` mode.
 pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, policy: Policy)
             -> Checked<(Plan, Image)> {
+    plan_with_mode(data, stage1, share_helpers, policy, PlanMode::ReferenceV1)
+}
+
+/// `plan_with_mode`: classify proven code as stage 1 leaves it and decide every site.
+pub fn plan_with_mode(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, policy: Policy, mode: PlanMode)
+                      -> Checked<(Plan, Image)> {
     crate::target::load(TARGET).map_err(error)?;
     let image = image::parse(data).map_err(error)?;
     require(image.blockers.is_empty(), || format!("blocked input: {}", image.blockers.join("; ")))?;
     require(image.is_arm64e(), || "Sosetta expects a thin arm64e userland image".into())?;
     let sections = proof::instruction_sections(&image).map_err(error)?;
     if sections.is_empty() {
+        let cg = (mode == PlanMode::PostRiir).then(|| CallGraphExclusive {
+            live: Default::default(),
+            calls_under_live_exclusive: Default::default(),
+            reachable_under_live_exclusive: Default::default(),
+            may_return_live_exclusive: Default::default(),
+            abandoned_early_exit_returns: Default::default(),
+            escapes: vec![],
+            whole_image_fallback: false,
+            fallback_reason: None,
+            functions: vec![],
+            scc_count: 0,
+            recursive_scc_count: 0,
+        });
         let plan = Plan {
-            census: BTreeMap::new(), native_requires: BTreeMap::new(), inline: vec![], islands: vec![],
-            helpers: vec![], retained: vec![], functions: BTreeMap::new(), pool: None, used: 0,
+            mode, census: BTreeMap::new(), native_requires: BTreeMap::new(), inline: vec![], islands: vec![],
+            helpers: vec![], retained: vec![], functions: BTreeMap::new(), pool: None, spans: vec![],
+            total_pool_bytes: 0, used: 0,
             exclusive: LiveExclusive { live: Default::default(), escapes: vec![] },
+            callgraph_exclusive: cg,
             proof: Json::object().with("proven_instructions", 0).with("audited_instructions", 0)
                 .with("unproven_words", 0).with("equal_width_edits", 0),
         };
@@ -209,10 +241,15 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
     let mut census: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut requires: BTreeMap<&'static str, usize> = BTreeMap::new();
     let (mut inline, mut placed, mut retained) = (Vec::new(), Vec::new(), Vec::new());
-    let mut allocator = Allocator::new(islands::find_pool(&image, data));
-    // Record live escapes even when this image needs no islands: another image
-    // in a conversion domain may contain a callee that would otherwise move.
+
+    let mut allocator = match mode {
+        PlanMode::ReferenceV1 => Allocator::new(islands::find_pool(&image, data)),
+        PlanMode::PostRiir => Allocator::with_spans(islands::find_multi_section_pools(&image, &proof, data)),
+    };
+
     let exclusive = islands::exclusive_live(&proof);
+    let cg_exclusive = (mode == PlanMode::PostRiir).then(|| islands::exclusive_callgraph(&proof));
+
     for site in &sites {
         let verdict = &verdicts[&site.word];
         *census.entry(verdict.status.name()).or_insert(0) += 1;
@@ -235,10 +272,20 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
         };
         let mut island = None;
         if let Some(found) = lowering.as_ref().filter(|lowering| lowering.kind == LoweringKind::Island) {
-            if exclusive.live.contains(&site.va) {
-                (lowering, reason) = (None, "inside_exclusive_sequence".into());
-            } else if !exclusive.escapes.is_empty() {
-                (lowering, reason) = (None, "unresolved_exclusive_state_escape".into());
+            let blocked_reason: Option<&'static str> = match &cg_exclusive {
+                Some(cg) => cg.site_block(site.va).map(|b| b.reason_str()),
+                None => {
+                    if exclusive.live.contains(&site.va) {
+                        Some("inside_exclusive_sequence")
+                    } else if !exclusive.escapes.is_empty() {
+                        Some("unresolved_exclusive_state_escape")
+                    } else {
+                        None
+                    }
+                }
+            };
+            if let Some(why) = blocked_reason {
+                (lowering, reason) = (None, why.into());
             } else {
                 let helper = if share_helpers && word_counts.get(&site.word).copied().unwrap_or(0) >= 2 {
                     rules::shared_helper_slice(site.word, found).map_err(|why| error(why.as_str()))?.map(<[u32]>::to_vec)
@@ -256,7 +303,8 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
             }
         }
         let Some(lowering) = lowering else {
-            retained.push(Retained { record, reason, function: None });
+            let runtime_tier = runtime_tier::classify_retained(record.word, &reason);
+            retained.push(Retained { record, reason, runtime_tier, function: None });
             continue;
         };
         match island {
@@ -273,8 +321,7 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
             }),
         }
     }
-    let mut helpers: Vec<islands::SharedHelper> = allocator.helpers.values().cloned().collect();
-    helpers.sort_by_key(|helper| helper.helper_va);     // the reference lists them in order of creation
+    let helpers: Vec<islands::SharedHelper> = allocator.all_helpers.clone();
     let mut emitted: BTreeSet<u32> = inline.iter().map(|edit| edit.replacement).collect();
     for edit in &placed {
         emitted.insert(edit.site_word);
@@ -306,9 +353,11 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool, po
         .with("audited_instructions", sites.len())
         .with("unproven_words", section_words - proof.proven())
         .with("equal_width_edits", equal_width);
+    let total_pool_bytes = allocator.total_pool_bytes();
     let plan = Plan {
-        census, native_requires: requires, inline, islands: placed, helpers, retained, functions,
-        pool: allocator.pool.clone(), used: allocator.used, exclusive, proof: proof_report,
+        mode, census, native_requires: requires, inline, islands: placed, helpers, retained, functions,
+        pool: allocator.pool.clone(), spans: allocator.spans, total_pool_bytes, used: allocator.used,
+        exclusive, callgraph_exclusive: cg_exclusive, proof: proof_report,
     };
     Ok((plan, image))
 }
@@ -362,43 +411,69 @@ pub fn apply(stage1: &[u8], plan: &Plan, image: &Image) -> Checked<Option<(Vec<u
     Ok(Some((out, verified)))
 }
 
+fn retained_tiers_json(sites: impl Iterator<Item = RuntimeTier>) -> Json {
+    let mut counts: BTreeMap<&'static str, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str(), 0)).collect();
+    for tier in sites {
+        *counts.entry(tier.as_str()).or_insert(0) += 1;
+    }
+    Json::from(counts.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>())
+}
+
 fn retained_report(plan: &Plan) -> Json {
+    let post_riir = plan.mode == PlanMode::PostRiir;
     struct Group<'a> {
         sites: usize,
         instructions: BTreeMap<&'a str, usize>,
         reasons: BTreeMap<&'a str, usize>,
+        runtime_tiers: BTreeMap<&'static str, usize>,
         functions: BTreeSet<u64>,
         records: Vec<Json>,
     }
     let mut groups: BTreeMap<&str, Group> = BTreeMap::new();
     for site in &plan.retained {
         let group = groups.entry(site.record.feature.as_str()).or_insert_with(|| Group {
-            sites: 0, instructions: BTreeMap::new(), reasons: BTreeMap::new(), functions: BTreeSet::new(), records: vec![],
+            sites: 0,
+            instructions: BTreeMap::new(),
+            reasons: BTreeMap::new(),
+            runtime_tiers: BTreeMap::new(),
+            functions: BTreeSet::new(),
+            records: vec![],
         });
         group.sites += 1;
         *group.instructions.entry(site.record.name.as_str()).or_insert(0) += 1;
         *group.reasons.entry(site.reason.as_str()).or_insert(0) += 1;
+        *group.runtime_tiers.entry(site.runtime_tier.as_str()).or_insert(0) += 1;
         if let Some(function) = site.function {
             group.functions.insert(function);
         }
         if group.records.len() < SITE_LIMIT {
-            group.records.push(Json::object()
+            let mut rec = Json::object()
                 .with("va", hex(site.record.va)).with("fileoff", site.record.fileoff)
                 .with("word", word_text(site.record.word)).with("name", site.record.name.clone())
-                .with("reason", site.reason.clone()).with("function", site.function.map(hex)));
+                .with("reason", site.reason.clone()).with("function", site.function.map(hex));
+            if post_riir {
+                rec.set("runtime_tier", site.runtime_tier.as_str());
+            }
+            group.records.push(rec);
         }
     }
-    Json::List(groups.into_iter().map(|(feature, group)| Json::object()
-        .with("feature", feature)
-        .with("sites", group.sites)
-        .with("instructions", Json::from(group.instructions.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()))
-        .with("reasons", Json::from(group.reasons.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()))
-        .with("functions", Json::List(group.functions.iter().map(|start| plan.functions[start].clone()).collect()))
-        .with("records_truncated", group.sites > group.records.len())
-        .with("records", Json::List(group.records))
-        .with("instructions_unchanged", true)
-        .with("executes_on_target", false)
-        .with("runtime_dispatch_verified", false)).collect())
+    Json::List(groups.into_iter().map(|(feature, group)| {
+        let mut entry = Json::object()
+            .with("feature", feature)
+            .with("sites", group.sites)
+            .with("instructions", Json::from(group.instructions.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()))
+            .with("reasons", Json::from(group.reasons.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()))
+            .with("functions", Json::List(group.functions.iter().map(|start| plan.functions[start].clone()).collect()))
+            .with("records_truncated", group.sites > group.records.len())
+            .with("records", Json::List(group.records))
+            .with("instructions_unchanged", true)
+            .with("executes_on_target", false)
+            .with("runtime_dispatch_verified", false);
+        if post_riir {
+            entry.set("runtime_tiers", Json::from(group.runtime_tiers.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()));
+        }
+        entry
+    }).collect())
 }
 
 fn edit_base(record: &Record, rule: &str, strategy: &str) -> Json {
@@ -422,15 +497,13 @@ pub(crate) fn decoder_identity() -> Json {
 }
 
 pub fn target_summary() -> Json {
-    // plan() has already loaded the target, so this cannot fail here.
     crate::target::load(TARGET).map_or(Json::Null, |target| target.summary())
 }
 
 /// The one target whose decision tables this build carries.
 pub const TARGET: &str = "sm8250-kryo585";
 
-/// `describe`: the Sosetta section of a report. It holds no instruction bytes
-/// of the input beyond individual retained or lowered words.
+/// `describe`: the Sosetta section of a report.
 pub fn describe(plan: &Plan) -> Json {
     let retained = retained_report(plan);
     let inline = Json::List(plan.inline.iter().map(|edit| edit_base(&edit.record, edit.rule, &edit.strategy)
@@ -456,17 +529,95 @@ pub fn describe(plan: &Plan) -> Json {
             .with("helper_fileoff", helper.helper_fileoff)
             .with("words", Json::List(helper.words.iter().map(|&word| word_text(word).into()).collect()))).collect()));
     }
-    let escapes = Json::List(plan.exclusive.escapes.iter().map(|escape| {
-        let mut entry = Json::object().with("va", hex(escape.va))
-            .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
-        if let Some(target) = escape.target {
-            entry.set("target", hex(target));
+
+    let exclusive_json = match &plan.callgraph_exclusive {
+        None => {
+            let escapes = Json::List(plan.exclusive.escapes.iter().map(|escape| {
+                let mut entry = Json::object().with("va", hex(escape.va))
+                    .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
+                if let Some(target) = escape.target {
+                    entry.set("target", hex(target));
+                }
+                entry
+            }).collect());
+            Json::object()
+                .with("scope", "local-load-exclusive-origins-in-supplied-proven-code")
+                .with("live_instruction_count", plan.exclusive.live.len())
+                .with("escapes", escapes)
+                .with("unresolved_escape_blocks_islands", !plan.exclusive.escapes.is_empty())
+                .with("external_entry_state_proven", false)
         }
-        entry
-    }).collect());
+        Some(cg) => {
+            // In CallGraph mode, `escapes` carries image-escaping unresolved transfers (when whole_image_fallback
+            // is active, e.g. BLR/BR under live exclusive, preserving cross-image batch domain admission),
+            // while isolated intra-image `may_return_live_exclusive` returns are tracked under `callgraph`.
+            let blocking_escapes = Json::List(
+                cg.escapes
+                    .iter()
+                    .map(|escape| {
+                        let mut entry = Json::object()
+                            .with("va", hex(escape.va))
+                            .with("reason", format!("unsupported exclusive-state escape: {}", escape.reason));
+                        if let Some(target) = escape.target {
+                            entry.set("target", hex(target));
+                        }
+                        entry
+                    })
+                    .collect(),
+            );
+            let isolated_returns = Json::List(
+                cg.escapes
+                    .iter()
+                    .filter(|e| !cg.whole_image_fallback && e.reason == "return with live reservation")
+                    .map(|e| Json::object().with("va", hex(e.va)).with("reason", e.reason))
+                    .collect(),
+            );
+            Json::object()
+                .with("scope", "callgraph-scc-reachability-in-supplied-proven-code")
+                .with("mode", "callgraph-scc-v1")
+                .with("live_instruction_count", cg.live.len())
+                .with("escapes", blocking_escapes)
+                .with("isolated_live_returns", isolated_returns)
+                .with("abandoned_early_exit_returns", Json::List(cg.abandoned_early_exit_returns.iter().map(|&va| hex(va).into()).collect()))
+                .with("unresolved_escape_blocks_islands", cg.whole_image_fallback)
+                .with("whole_image_fallback", cg.whole_image_fallback)
+                .with("fallback_reason", cg.fallback_reason)
+                .with("scc_count", cg.scc_count)
+                .with("recursive_scc_count", cg.recursive_scc_count)
+                .with("calls_under_live_exclusive_functions", Json::List(cg.calls_under_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
+                .with("reachable_under_live_exclusive_functions", Json::List(cg.reachable_under_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
+                .with("may_return_live_exclusive_functions", Json::List(cg.may_return_live_exclusive.iter().map(|&f| hex(f).into()).collect()))
+                .with("external_entry_state_proven", false)
+        }
+    };
+
+    let island_pool_json = match plan.mode {
+        PlanMode::ReferenceV1 => plan.pool.as_ref().map(|pool| Json::object()
+            .with("segment", pool.segment.clone()).with("va", hex(pool.vmaddr))
+            .with("fileoff", pool.fileoff).with("bytes", pool.size).with("used_bytes", plan.used))
+            .unwrap_or(Json::Null),
+        PlanMode::PostRiir => match plan.spans.first() {
+            None => Json::Null,
+            Some(first) => Json::object()
+                .with("segment", first.pool.segment.clone())
+                .with("va", hex(first.pool.vmaddr))
+                .with("fileoff", first.pool.fileoff)
+                .with("bytes", plan.total_pool_bytes)
+                .with("used_bytes", plan.used)
+                .with("span_count", plan.spans.len())
+                .with("spans", Json::List(plan.spans.iter().map(|s| Json::object()
+                    .with("segment", s.pool.segment.clone())
+                    .with("section", s.section.clone())
+                    .with("va", hex(s.pool.vmaddr))
+                    .with("fileoff", s.pool.fileoff)
+                    .with("bytes", s.pool.size)
+                    .with("used_bytes", s.used)).collect())),
+        },
+    };
+
     let unproven = plan.proof.get("unproven_words").cloned().unwrap_or(Json::Int(0));
     let to_map = |map: &BTreeMap<&'static str, usize>| Json::from(map.iter().map(|(k, v)| (k.to_string(), *v)).collect::<BTreeMap<_, _>>());
-    Json::object()
+    let mut obj = Json::object()
         .with("schema", SCHEMA)
         .with("target", target_summary())
         .with("decoder", decoder_identity())
@@ -474,28 +625,30 @@ pub fn describe(plan: &Plan) -> Json {
         .with("census", to_map(&plan.census))
         .with("native_requires", to_map(&plan.native_requires))
         .with("lowered", lowered)
-        .with("exclusive_state", Json::object()
-            .with("scope", "local-load-exclusive-origins-in-supplied-proven-code")
-            .with("live_instruction_count", plan.exclusive.live.len())
-            .with("escapes", escapes)
-            .with("unresolved_escape_blocks_islands", !plan.exclusive.escapes.is_empty())
-            .with("external_entry_state_proven", false))
+        .with("exclusive_state", exclusive_json)
         .with("native_on_target", plan.retained.is_empty())
         .with("retained", retained)
-        .with("island_pool", plan.pool.as_ref().map(|pool| Json::object()
-            .with("segment", pool.segment.clone()).with("va", hex(pool.vmaddr))
-            .with("fileoff", pool.fileoff).with("bytes", pool.size).with("used_bytes", plan.used)))
+        .with("island_pool", island_pool_json)
         .with("capability_source", Json::object()
             .with("repository", commpage::SOURCE_REPOSITORY).with("commit", commpage::SOURCE_COMMIT)
             .with("path", commpage::SOURCE_PATH).with("sha256", commpage::SOURCE_SHA256))
         .with("every_proven_instruction_classified", true)
         .with("unproven_words_not_audited", unproven)
-        .with("physical_execution_verified", false)
+        .with("physical_execution_verified", false);
+    if plan.mode == PlanMode::PostRiir {
+        obj.set("retained_runtime_tiers", retained_tiers_json(plan.retained.iter().map(|s| s.runtime_tier)));
+    }
+    obj
 }
 
-/// `audit_userland`: classify an image as translation would leave it, without writing anything.
+/// `audit_userland` (`ReferenceV1` mode).
 pub fn audit(data: &[u8], share_helpers: bool, policy: Policy) -> Checked<Json> {
-    let (plan, _) = plan(data, None, share_helpers, policy)?;
+    audit_with_mode(data, share_helpers, policy, PlanMode::ReferenceV1)
+}
+
+/// `audit_with_mode`: classify an image as translation would leave it, without writing anything.
+pub fn audit_with_mode(data: &[u8], share_helpers: bool, policy: Policy, mode: PlanMode) -> Checked<Json> {
+    let (plan, _) = plan_with_mode(data, None, share_helpers, policy, mode)?;
     Ok(Json::object()
         .with("schema", "sosetta-audit-v1")
         .with("input_sha256", sha256_hex(data))
@@ -512,19 +665,20 @@ pub enum RetainedPolicy {
     Reject,
 }
 
-/// `translate_userland`: stage 1 followed by Sosetta; returns (image, report).
-///
-/// `Reject` refuses an image that keeps any instruction the target cannot
-/// execute; `Report` records them and leaves them unchanged. With
-/// `strip_cms_to_adhoc` a CMS-signed Mach-O is first staged as an
-/// equal-length ad-hoc image.
+/// `translate_userland` (`ReferenceV1` mode, preserving exact frozen Python parity).
 pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, strip_cms_to_adhoc: bool,
                  options: &stage1::Options)
                  -> Checked<(Vec<u8>, Json)> {
+    translate_with_mode(data, retained, share_helpers, strip_cms_to_adhoc, options, PlanMode::ReferenceV1)
+}
+
+/// `translate_with_mode`: stage 1 followed by Sosetta in `ReferenceV1` or `PostRiir` mode.
+pub fn translate_with_mode(data: &[u8], retained: RetainedPolicy, share_helpers: bool, strip_cms_to_adhoc: bool,
+                           options: &stage1::Options, mode: PlanMode)
+                           -> Checked<(Vec<u8>, Json)> {
     let original_sha256 = sha256_hex(data);
     let (working, staging) = if strip_cms_to_adhoc {
         let (staged, stripped) = stage_adhoc_signature(data).map_err(error)?;
-        // stage_adhoc_signature has validated the signature; read its flags for the record.
         let original_flags = image::parse(data).ok().and_then(|parsed| parsed.code_signature)
             .and_then(|region| validated_code_directory(data, CodeSigRange { offset: region.offset, size: region.size }, false).ok())
             .map(|directory| directory.flags)
@@ -541,7 +695,7 @@ pub fn translate(data: &[u8], retained: RetainedPolicy, share_helpers: bool, str
     };
     let stage = stage1::rewrite_userland(&working, options)?;
     let proven = stage.lowered.proof.as_ref().map_or(0, Proof::proven);
-    let (plan, image) = plan(&working, Some((&stage.output, proven)), share_helpers, options.policy())?;
+    let (plan, image) = plan_with_mode(&working, Some((&stage.output, proven)), share_helpers, options.policy(), mode)?;
     let edits = stage.report.get("instruction_edits").cloned();
     require(plan.proof.get("equal_width_edits") == edits.as_ref(),
             || "Sosetta and the equal-width stage count different edits".into())?;
