@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sosetta-core",
+    "crates/sosetta-rt",
+    "crates/sosetta-cli",
+]
+exclude = [
+    "crates/sosetta-el1-probe",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "BSD-2-Clause-Patent"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = false

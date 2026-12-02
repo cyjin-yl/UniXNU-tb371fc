@@ -268,9 +268,36 @@ python3 scripts/sosetta_probe/replay.py verify \
 - **岛区容量有限。** 启用 `--share-helpers` 可通过 4 字跳板共用重复长体（已使 `JavaScriptCore`、`WebCore` 全部装入现有零填充），代价是岛内引入一次叶函数级 `BL`/`RET`。
 - **没有应用级性能基准数据。**
 
-## 下一步
+## 纯 Rust 重写工作区（RIIR：`sosetta/`）
 
-1. 共享缓存离线落盘与重签：将 `sosetta cache-audit` 的子缓存岛区规划接入 `rewrite-zeta-dyld-cache.py` 写回与 FIPS HMAC 重封（ROADMAP A03）。
-2. 将 `patches/route-a-sosetta-undef-12377.patch` 接入 Route A XNU 12377 完整内核构建与 `qemu-tb371fc` 异常往返验收。
-3. 使用已支持的 16 KiB CodeDirectory、`--universal-slice` 与 `--strip-cms-to-adhoc` 对完整 macOS 27 输入做离线转译与 EL0 实时运行时联调。
-4. 在已通过的平板原生重放与实时转译矩阵基础上，把新增静态规则（`SB`/`ECV`/`CSSC CTZ`）纳入同一重放矩阵并验证真实转换程序。
+为替代多文件 Python 脚本栈、提供单一静态原生可执行文件与可直接链接至裸机 EL1/XNU 的 `#![no_std]` 静态库，项目在 [`sosetta/`](../sosetta/) 建立了**零外部第三方 crate** 的纯 Rust 工作区：
+
+- [`sosetta-core`](../sosetta/crates/sosetta-core/)：`#![no_std]` 友好的 A64 编码器、整集解码/分类器、Stage 1 plain-pointer PAuth 降级、Sosetta 全部 8 族静态规则（含 4 字共享 helper 切片）、SHA-256 / HMAC-SHA256，以及 `std` 下的 Mach-O / Fat 通用二进制解析、4 KiB & 16 KiB CodeDirectory 重签校验与 78 子缓存 `dyld_shared_cache` 写回/FIPS 重封引擎。
+- [`sosetta-rt`](../sosetta/crates/sosetta-rt/)：`#![no_std]` 两级实时转译运行时（Tier 1 覆盖 14 类缺失特性 + `FEAT_LSE2` 对齐兜底；Tier 2 懒自修补 JIT 直接复用 `sosetta-core::rules`，零重复规则实现），暴露与 C 头文件 ABI 兼容的 `extern "C"` FFI，并可离线编出面向 `aarch64-unknown-none-softfloat` 的零硬件 FP/SIMD、零依赖 `libsosetta_rt.a`。
+- [`sosetta-cli`](../sosetta/crates/sosetta-cli/)：单文件静态 `sosetta` 二进制（支持 `x86_64-unknown-linux-musl` 与 `aarch64-unknown-linux-musl`，strip 后约 629 KiB），集成 `targets`、`audit`、`translate`、`verify`、`cache-translate` 与原生 AArch64 `rt-bench`。
+- [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/)：独立 `#![no_std]` 裸机 AArch64 EL1→EL0t→EL1 异常往返内核，用于在 `qemu-tb371fc` 与上游 QEMU 上脱离用户态信号直接验证真实硬件 `VBAR_EL1` + `ESR_EL1` + `ERET` 路径。
+
+### 纯 Rust 实测证据（2026-12-01）
+
+1. **真实共享缓存写回、FIPS 重封与 47,882 页签名校验**（[sosetta-rust-cache-translate-20261201.json](evidence/sosetta-rust-cache-translate-20261201.json)）：
+   - 单文件（接入 `__unwind_info` 强根筛选、原子边界阻断与 arm64e 硬化跳表解析后）：iPadOS 27.0.1 `launchd` 耗时 **122 ms**（95,991 条证明指令、2,409 处 PAuth、0 保留、150 页复核通过，`cdhash: 66046a8149547198b0e269952c20bad26cb3484b` 与 Python 参照产物逐字节一致）；`dyld` 耗时 **146 ms**（5,385 处 PAuth、1,346 处保留指令 7 类计数逐项一致、347 页复核通过，并保守复现 PR #62 对 `__TEXT,__text+0xcd40..0xcd4c` 活保留返回的拦截）。
+   - 共享缓存：处理完整 78 子缓存 / 4,654 映像中的 8 个目标框架，在 6 个子缓存中实际写回 **1,347 处真实跳岛**（30 个共享 helper，总占用 28,480 B），重封 `libcorecrypto.dylib` `__fips_hmacs` 1 处，重哈希并独立验证全部 **47,882 个 16 KiB 代码页**（0 失败）。同时如实记录 `.07` 子缓存尾部零填充写至 `15,972 / 15,984 B` 后保留 93 处 `FJCVTZS`、`.73` 写至 `5,388 / 5,392 B` 后保留 1 处 `SHA3`（交由运行时兜底或后续多段池扩展）。
+2. **裸机 EL0t→EL1→EL0t 硬件异常往返**（[sosetta-el1-roundtrip-20261201.json](evidence/sosetta-el1-roundtrip-20261201.json)）：
+   - 在 `cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`（`MIDR 0x411fd0d0`）及 QEMU 10.2.2 `cortex-a55`/`cortex-a76` 上均通过 **13/13 项**检查，每个模型实测 **32 次真实硬件同步异常**（28 次 `ESR_EC=0x00` + 4 次 `ESR_EC=0x24 / DFSC=0x21` 未对齐原子访问）。
+3. **TB371FC 真机三簇 Rust 静态二进制验证与延迟基准**（[sosetta-rust-tb371fc-20261201.json](evidence/sosetta-rust-tb371fc-20261201.json)）：
+   - 全部 3 个物理核心簇（Silver `cpu0` 1.71 GHz、Gold `cpu4` 2.34 GHz、Prime `cpu7` 2.84 GHz）均 **14/14 通过**（实测 `FEAT_SSBS` 在 3 个物理簇全部触发 `SIGILL` 并由 Tier 1 仿真通过）。
+
+| 指令 | Silver Tier 1 / Tier 2 热态（加速） | Gold Tier 1 / Tier 2 热态（加速） | Prime Tier 1 / Tier 2 热态（加速） |
+| --- | ---: | ---: | ---: |
+| `LDAPUR_inline` | 5,844.4 ns / 2.93 ns (**1,995×**) | 1,138.1 ns / 1.28 ns (**888×**) | 931.9 ns / 1.06 ns (**882×**) |
+| `EOR3` | 5,832.4 ns / 6.72 ns (**868×**) | 1,157.2 ns / 2.14 ns (**542×**) | 941.9 ns / 1.76 ns (**535×**) |
+| `CTZ` | 5,777.9 ns / 8.14 ns (**710×**) | 1,170.4 ns / 2.14 ns (**548×**) | 955.2 ns / 1.76 ns (**543×**) |
+| `FJCVTZS`（共享体） | 5,604.3 ns / 18.52 ns (**303×**) | 1,127.9 ns / 19.80 ns (**57×**) | 2,467.4 ns / 23.94 ns (**103×**) |
+
+## 下一步与待交接项
+
+1. **共享缓存完整落盘（`--apply-pauth --output-dir`）与池容量扩展**：当前 Rust `cache-translate` 已在内存完成 6 个子缓存写回、FIPS 重封与 47,882 页验证，后续需完成带 `--apply-pauth` 的全 78 子缓存落盘、与 Python `verify_code_pages` 交叉校验，并解决 `.07`（93 处 `FJCVTZS`）与 `.73`（1 处 `SHA3`）尾部零填充耗尽后的备用岛池策略（或与 Tier 2 运行时配合）。
+2. **XNU 12377 完整内核链接与启动**：将 `libsosetta_rt.a`（或 `patches/route-a-sosetta-undef-12377.patch`）接入 Route A XNU 12377 完整内核构建，并在 `qemu-tb371fc` 与真机上完成真实 XNU `sleh.c` 异常路径验收（当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`）。
+3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
+4. **单文件 `dyld` 独占序列细粒度分析**：评估 PR #62 的全镜像逃逸拦截规则是否可升级为按调用图/函数边界证明，以安全解除 `dyld` `0xcd40..0xcd4c` 提前返回路径对无关函数 3 处 `SB`/`ECV` 跳岛的全局阻断。
+5. **逐步退役旧 Python 路径**：待上述 1–3 项全部通过并与 Rust CLI 完成回归等价核对后，可将 `scripts/sosetta*` 切换为薄包装或归档。

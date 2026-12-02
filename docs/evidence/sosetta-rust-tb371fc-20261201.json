@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-01",
+  "engine": "sosetta-rust",
+  "version": "0.2.0",
+  "binary_target": "aarch64-unknown-linux-musl",
+  "hw_fp_enabled": true,
+  "device": {
+    "model": "Qualcomm Technologies, Inc. kona QRD (Lenovo TB371FC / SM8250-AC)",
+    "kernel": "4.19.157-perf+",
+    "boot_slot": "_a",
+    "cntfrq_hz": 19200000,
+    "execution_level": "EL0 Linux userland with root sysfs MIDR/REVIDR/cpufreq telemetry"
+  },
+  "os_boot_verified": false,
+  "xnu_kernel_boot_verified": false,
+  "clusters": [
+    {
+      "cluster": "silver",
+      "cpu": 0,
+      "midr_el1": "0x51df805e",
+      "revidr_el1": "0x0000001f",
+      "scaling_max_khz": 1708800,
+      "checks_passed": 14,
+      "checks_failed": 0,
+      "ssbs_mode_observed": "tier1",
+      "benchmarks": [
+        {"name": "FJCVTZS", "tier1_iters": 1500, "tier1_ns_per_op": 5604.31, "tier2_iters": 200000, "tier2_warm_ns_per_op": 18.52, "speedup": 302.6, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "EOR3", "tier1_iters": 1500, "tier1_ns_per_op": 5832.36, "tier2_iters": 200000, "tier2_warm_ns_per_op": 6.72, "speedup": 868.1, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "LDAPUR_inline", "tier1_iters": 1500, "tier1_ns_per_op": 5844.37, "tier2_iters": 200000, "tier2_warm_ns_per_op": 2.93, "speedup": 1995.1, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "CTZ", "tier1_iters": 1500, "tier1_ns_per_op": 5777.85, "tier2_iters": 200000, "tier2_warm_ns_per_op": 8.14, "speedup": 709.5, "tier2_cold_traps": 1, "tier2_warm_traps": 0}
+      ]
+    },
+    {
+      "cluster": "gold",
+      "cpu": 4,
+      "midr_el1": "0x411fd0d0",
+      "revidr_el1": "0x00000003",
+      "scaling_max_khz": 2342400,
+      "checks_passed": 14,
+      "checks_failed": 0,
+      "ssbs_mode_observed": "tier1",
+      "benchmarks": [
+        {"name": "FJCVTZS", "tier1_iters": 1500, "tier1_ns_per_op": 1127.88, "tier2_iters": 200000, "tier2_warm_ns_per_op": 19.80, "speedup": 57.0, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "EOR3", "tier1_iters": 1500, "tier1_ns_per_op": 1157.19, "tier2_iters": 200000, "tier2_warm_ns_per_op": 2.14, "speedup": 541.8, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "LDAPUR_inline", "tier1_iters": 1500, "tier1_ns_per_op": 1138.12, "tier2_iters": 200000, "tier2_warm_ns_per_op": 1.28, "speedup": 887.8, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "CTZ", "tier1_iters": 1500, "tier1_ns_per_op": 1170.38, "tier2_iters": 200000, "tier2_warm_ns_per_op": 2.14, "speedup": 548.0, "tier2_cold_traps": 1, "tier2_warm_traps": 0}
+      ]
+    },
+    {
+      "cluster": "prime",
+      "cpu": 7,
+      "midr_el1": "0x411fd0d0",
+      "revidr_el1": "0x00000003",
+      "scaling_max_khz": 2841600,
+      "checks_passed": 14,
+      "checks_failed": 0,
+      "ssbs_mode_observed": "tier1",
+      "benchmarks": [
+        {"name": "FJCVTZS", "tier1_iters": 1500, "tier1_ns_per_op": 2467.36, "tier2_iters": 200000, "tier2_warm_ns_per_op": 23.94, "speedup": 103.1, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "EOR3", "tier1_iters": 1500, "tier1_ns_per_op": 941.94, "tier2_iters": 200000, "tier2_warm_ns_per_op": 1.76, "speedup": 535.0, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "LDAPUR_inline", "tier1_iters": 1500, "tier1_ns_per_op": 931.87, "tier2_iters": 200000, "tier2_warm_ns_per_op": 1.06, "speedup": 881.8, "tier2_cold_traps": 1, "tier2_warm_traps": 0},
+        {"name": "CTZ", "tier1_iters": 1500, "tier1_ns_per_op": 955.17, "tier2_iters": 200000, "tier2_warm_ns_per_op": 1.76, "speedup": 542.5, "tier2_cold_traps": 1, "tier2_warm_traps": 0}
+      ]
+    }
+  ],
+  "checks_verified_per_cluster": [
+    "FEAT_LRCPC2_stlur_ldapur_unaligned",
+    "FEAT_JSCVT_fjcvtzs_shared_helpers",
+    "FEAT_FlagM_FlagM2_cfinv_xaflag_axflag",
+    "FEAT_SHA3_eor3_tier2",
+    "FEAT_SHA512_su0_tier1",
+    "FEAT_FRINTTS_frint32z_tier1",
+    "FEAT_FCMA_fcadd_2s_hwfp_tier1",
+    "FEAT_FCMA_fcadd_fcmla_4h_hwfp16_tier1",
+    "FEAT_SB_ECV_tier2",
+    "FEAT_DIT_virt_pstate_tier1",
+    "FEAT_SSBS_native_or_tier1",
+    "FEAT_CSSC_ctz_tier2",
+    "FEAT_LSE2_unaligned_stlr_ldar_sigbus",
+    "exclusive_sequence_guard_no_patch"
+  ]
+}
