@@ -307,7 +307,9 @@ PR #65 的 Rust `translate` 与 Python 版本**并不等价**。它只从所有�
 
 在这个证明之上，第一阶段（`stage1.rs`，移植 `rewrite-zeta-userland.py` 的降级闸门与 `pipeline.rewrite_userland`）与 Sosetta 第二阶段（`stage2.rs`，移植 `translate.py` 的分类、规则、跳岛池、独占序列分析与写回）也已换成忠实移植：系统指令白名单 `system.rs` 对全部 2²² 个系统类指令字与 Python 逐项相同，外来指令的助记符来自约简后的名称表，报告由 `json.rs` 按 Python `json.dumps(indent=2, sort_keys=True)` 的格式写出。在 4 个真实输入 × 是否共享 helper 的 8 次转译里（iPadOS 27.0.1 与 macOS 27 的 `launchd`/`dyld`，macOS 两个经 CMS→ad-hoc 暂存），**Rust 输出与 Python 输出逐字节相同**，报告除 `sosetta.decoder` 外逐字段相同（Rust 在这里写出它读取的判定表及其来源，而不是 llvm-mc 的身份）。`sosetta translate/audit/verify` 的参数、拒绝覆盖已有文件和退出码也与 Python CLI 一致；`verify` 用真正的 JSON 比较。PR #65 的旧 `translate.rs`（直接分支证明 + 黑名单分类）已删除。
 
-仍待完成：PAuth 降级、逐字规则与签名代码的穷举等价核对（进行中），由 Python 测试夹具冻结成的等价语料与 Rust 回归测试（进行中），共享缓存审计/写回路径（`cache.rs` 仍是旧实现，尚未与 Python `cache.py` 等价），以及删除 Python 版 Sosetta 及其调用方（`route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py`、相关测试与 CI）的迁移。
+逐字函数的穷举核对已经完成：PAuth 降级（`pauth.rs`）在全部 2³² 个字中可能是 PAuth 的 4,249,747 个字上与 Python 相同；逐字规则与编码器（`rules.rs`/`encode.rs`）在 `rules.py` 分派的 11 族全部 25,201,764 个字上逐字段相同，编码器 2,247 万例相同。这次核对发现 PR #65 的 Rust 多了一条 Python 没有的 `CNTPCTSS_EL0` 规则，并且有三处编码边界错误（位域宽度在 u8 中回绕、分支距离按回绕差计算），均已按 Python 改正。目标描述（`target.rs`）按 `target.py` 校验 `AT_HWCAP` 与两种核心 ID 寄存器交集，判定表只与生成它们的那份目标记录（同一摘要）一起使用，`sosetta targets` 的输出与 Python 逐字节相同。`sosetta lower` 按行给出每个字的降级、跳岛与共享 helper，供 QEMU 与真机差分探针使用。
+
+仍待完成：由 Python 测试夹具冻结成的等价语料与 Rust 回归测试（进行中），签名代码的穷举核对（进行中），共享缓存审计路径（`cache.rs` 仍是旧实现，尚未与 Python `cache.py` 等价；移植进行中，只能用合成缓存核对），把调用方（`route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py`、相关测试与 CI）迁到 Rust CLI（进行中），最后删除 Python 版 Sosetta。
 
 ## 下一步与待交接项
 
