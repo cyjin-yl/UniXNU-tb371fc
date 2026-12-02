@@ -41,6 +41,8 @@ pub mod verdict;
 #[cfg(feature = "std")]
 pub mod tables;
 #[cfg(feature = "std")]
+pub mod target;
+#[cfg(feature = "std")]
 pub mod trust;
 
 #[cfg(all(test, feature = "std"))]

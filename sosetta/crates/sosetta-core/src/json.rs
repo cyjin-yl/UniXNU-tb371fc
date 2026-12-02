@@ -60,6 +60,33 @@ impl Json {
         out
     }
 
+    /// `json.dumps(value, sort_keys=True, separators=(",", ":"))`, the form digests are taken over.
+    pub fn canonical(&self) -> String {
+        self.compact_with(",", ":")
+    }
+
+    fn compact_with(&self, item: &str, key: &str) -> String {
+        match self {
+            Json::List(items) if !items.is_empty() => {
+                format!("[{}]", items.iter().map(|value| value.compact_with(item, key)).collect::<Vec<_>>().join(item))
+            }
+            Json::Object(map) if !map.is_empty() => {
+                let mut out = String::from("{");
+                for (position, (name, value)) in map.iter().enumerate() {
+                    if position > 0 {
+                        out.push_str(item);
+                    }
+                    escape(&mut out, name);
+                    out.push_str(key);
+                    out.push_str(&value.compact_with(item, key));
+                }
+                out.push('}');
+                out
+            }
+            other => other.compact(),
+        }
+    }
+
     fn write(&self, out: &mut String, depth: usize, indent: bool) {
         let newline = |out: &mut String, depth: usize| {
             out.push('\n');

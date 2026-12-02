@@ -107,8 +107,9 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
         i += 1;
     }
     match options.target.as_deref() {
-        Some("sm8250-kryo585") => {}
-        Some(other) => return Err(format!("unknown Sosetta target '{other}'; known: sm8250-kryo585")),
+        Some(name) => {
+            sosetta_core::target::load(name)?;
+        }
         None => return Err(format!("{command} requires --target")),
     }
     if command != "audit" && !options.plain_pointer_abi {
@@ -159,9 +160,11 @@ fn summary(section: &Json) -> Json {
         .with("native_on_target", field(&["native_on_target"]))
 }
 
-fn cmd_targets() {
-    let section = Json::object().with("sm8250-kryo585", stage2::target_summary());
+fn cmd_targets() -> Result<i32, String> {
+    let catalog = sosetta_core::target::catalog_from(sosetta_core::target::CATALOG)?;
+    let section = Json::Object(catalog.iter().map(|(name, target)| (name.clone(), target.summary())).collect());
     println!("{}", section.pretty());
+    Ok(0)
 }
 
 fn cmd_audit(args: &[String]) -> Result<i32, String> {
@@ -461,10 +464,7 @@ fn main() {
         usage();
     }
     let res = match args[1].as_str() {
-        "targets" => {
-            cmd_targets();
-            Ok(0)
-        }
+        "targets" => cmd_targets(),
         "audit" => cmd_audit(&args[2..]),
         "translate" => cmd_translate(&args[2..]),
         "verify" => cmd_verify(&args[2..]),

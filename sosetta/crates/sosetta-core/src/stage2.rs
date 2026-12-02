@@ -173,6 +173,7 @@ fn function_context(proof: &Proof, addresses: &[u64]) -> (HashMap<u64, u64>, BTr
 /// Without `stage1` this is an audit: nothing is written and no signature is
 /// needed, so it also covers images the stage-1 signer cannot yet handle.
 pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool) -> Checked<(Plan, Image)> {
+    crate::target::load(TARGET).map_err(error)?;
     let image = image::parse(data).map_err(error)?;
     require(image.blockers.is_empty(), || format!("blocked input: {}", image.blockers.join("; ")))?;
     require(image.is_arm64e(), || "Sosetta expects a thin arm64e userland image".into())?;
@@ -417,17 +418,12 @@ fn decoder_identity() -> Json {
 }
 
 pub fn target_summary() -> Json {
-    let table = tables::sm8250_table();
-    Json::object()
-        .with("name", table.header("target").next())
-        .with("sha256", table.header("target-sha256").next())
-        .with("architecture", table.header("target-architecture").next())
-        .with("features", Json::List(table.header("target-feature").map(Json::from).collect()))
-        .with("llvm_mattr", table.header("target-features").next())
-        .with("observed_grade", table.header("target-observed-grade").next())
-        .with("described_grade", table.header("target-described-grade").next())
-        .with("physical_execution_verified", false)
+    // plan() has already loaded the target, so this cannot fail here.
+    crate::target::load(TARGET).map_or(Json::Null, |target| target.summary())
 }
+
+/// The one target whose decision tables this build carries.
+pub const TARGET: &str = "sm8250-kryo585";
 
 /// `describe`: the Sosetta section of a report. It holds no instruction bytes
 /// of the input beyond individual retained or lowered words.
