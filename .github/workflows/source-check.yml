@@ -287,11 +287,19 @@ jobs:
               sz = int(hdr[48:58].decode("latin1").strip())
               body = data[pos+60:pos+60+sz]
               pos += 60 + sz + (sz & 1)
-              if raw == "//": gnu_names = body; continue
-              if raw == "/": continue
-              name = gnu_names[int(raw[1:]):gnu_names.find(b"/
-", int(raw[1:]))].decode("latin1") if raw.startswith("/") and raw[1:].isdigit() else raw.rstrip("/")
-              if body[:4] != b"ELF" or not any(k in name for k in ("sosetta_rt", "sosetta_core", "core-", "mem-")): continue
+              if raw == "//":
+                  gnu_names = body
+                  continue
+              if raw == "/":
+                  continue
+              if raw.startswith("/") and raw[1:].isdigit():
+                  off = int(raw[1:])
+                  end = gnu_names.find(b"/\n", off)
+                  name = gnu_names[off:end].decode("latin1")
+              else:
+                  name = raw.rstrip("/")
+              if body[:4] != b"\x7fELF" or not any(k in name for k in ("sosetta_rt", "sosetta_core", "core-", "mem-")):
+                  continue
               e_shoff = struct.unpack_from("<Q", body, 40)[0]
               entsz, shnum, _ = struct.unpack_from("<HHH", body, 58)
               for idx in range(shnum):
