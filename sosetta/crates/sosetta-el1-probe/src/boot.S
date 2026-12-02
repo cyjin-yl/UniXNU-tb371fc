@@ -19,13 +19,15 @@ _start:
     str xzr, [x1], #8
     b 1b
 2:
-    // Enable FP/SIMD for EL1 and EL0 (CPACR_EL1.FPEN = 0b11)
+    // Enable FP/SIMD for EL1 and EL0 during boot/restore (CPACR_EL1.FPEN = 0b11)
     mov x0, #(3 << 20)
     msr cpacr_el1, x0
     isb
 
-    // Enable EL0 virtual + physical counter access (CNTKCTL_EL1 EL0PCTEN+EL0VCTEN)
-    mov x0, #3
+    // Match XNU ARM64 CNTKCTL_EL1 policy: EL0VCTEN=1 (bit 1), EL0PCTEN=0 (bit 0)
+    // so EL0 virtual counter is readable directly while EL0 physical counter
+    // (CNTPCT_EL0 / CNTPCTSS_EL0) traps into EL1 with ESR_EC_MSR_TRAP (0x18).
+    mov x0, #2
     msr cntkctl_el1, x0
     isb
 
@@ -41,15 +43,15 @@ _start:
 psci_system_off:
     ldr x0, =0x84000008
     hvc #0
-    // Fallback if HVC returns
     wfi
     b psci_system_off
 
-// enter_el0(entry: u64, sp_el0: u64) -> !
+// enter_el0(entry: u64, sp_el0: u64, arg0_arena: u64) -> !
 .global enter_el0
 enter_el0:
     msr sp_el0, x1
     msr elr_el1, x0
+    mov x0, x2
     msr spsr_el1, xzr       // EL0t, AArch64, DAIF=0, NZCV=0
     isb
     eret
@@ -106,17 +108,6 @@ el1_unexpected:
     b psci_system_off
 
 // Save full EL0t architectural frame directly into #[repr(C)] SosettaRtState (800 B)
-// Frame layout (832 bytes):
-//   [sp +   0..240] : x0..x29
-//   [sp + 240]      : x30
-//   [sp + 248]      : sp (SP_EL0)
-//   [sp + 256]      : pc (ELR_EL1)
-//   [sp + 264]      : nzcv (u32)
-//   [sp + 268]      : fpcr (u32)
-//   [sp + 272]      : fpsr (u32)
-//   [sp + 276]      : virt_pstate (u32)
-//   [sp + 288..800] : q0..q31 (32 * 16 bytes)
-//   [sp + 800]      : saved spsr_el1 (u64)
 el0_sync_entry:
     sub sp, sp, #832
     stp x0,  x1,  [sp, #0]
@@ -168,6 +159,11 @@ el0_sync_entry:
     stp q28, q29, [sp, #736]
     stp q30, q31, [sp, #768]
 
+    // Hardware-disable EL1 & EL0 FP/SIMD (CPACR_EL1.FPEN = 0b00) during Rust EL1 handler
+    // so any accidental SIMD/FP instruction in EL1 immediately traps to el1_unexpected!
+    msr cpacr_el1, xzr
+    isb
+
     // Call Rust EL1 handler: el1_handle_el0_sync(st, esr, far, spsr) -> new_spsr
     mov x0, sp
     mrs x1, esr_el1
@@ -175,7 +171,11 @@ el0_sync_entry:
     ldr x3, [sp, #800]
     bl el1_handle_el0_sync
 
-    // x0 holds updated SPSR_EL1
+    // Re-enable FP/SIMD (CPACR_EL1.FPEN = 0b11) solely to restore EL0t Q0..Q31 & FPCR/FPSR
+    mov x9, #(3 << 20)
+    msr cpacr_el1, x9
+    isb
+
     msr spsr_el1, x0
 
     ldp q0,  q1,  [sp, #288]

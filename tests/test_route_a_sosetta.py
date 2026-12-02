@@ -599,5 +599,64 @@ class RealtimeRuntimeTests(unittest.TestCase):
             self.assertEqual(el1.returncode, 0, el1.stderr)
 
 
+    def test_xnu_rust_ffi_patch_and_roundtrip_evidence_guardrails(self):
+        patch = (ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch").read_text(encoding="utf-8")
+        for marker in (
+            "diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c",
+            "CONFIG_ROUTE_A_SOSETTA_RUST_FFI",
+            "#include <arm64/sosetta_rt_ffi.h>",
+            "LCK_MTX_DECLARE(route_a_sosetta_cas_mtx, &route_a_sosetta_lck_grp)",
+            "lck_mtx_lock(&route_a_sosetta_cas_mtx);",
+            "lck_mtx_unlock(&route_a_sosetta_cas_mtx);",
+            "case ESR_EC_MSR_TRAP:",
+            "handle_uncategorized(&context->ss);",
+            "handle_alignment_fault_from_user",
+            "sosetta_rt_emulate_rs(",
+            "sosetta_rt_emulate_align_rs(",
+            "os_boot_verified=false",
+            "apple_userspace_verified=false",
+        ):
+            self.assertIn(marker, patch)
+
+        # Ensure CAS lock/unlock never acquires lck_spin_lock across copyin/copyout
+        cas_block = patch.split("route_a_sosetta_cas_lock", 1)[1].split("static const struct sosetta_rt_ops", 1)[0]
+        self.assertNotIn("lck_spin_lock", cas_block)
+
+        ev = json.loads((ROOT / "docs/evidence/xnu12377-sosetta-rt-roundtrip-20261202.json").read_text(encoding="utf-8"))
+        self.assertFalse(ev["os_boot_verified"])
+        self.assertFalse(ev["apple_userspace_verified"])
+        self.assertFalse(ev["xnu_kernel_boot_verified"])
+        self.assertTrue(ev["macho_archive"]["zero_fp_verified"])
+        self.assertEqual(ev["macho_archive"]["total_fp_simd_instruction_count"], 0)
+        self.assertEqual(ev["macho_archive"]["external_undefined_symbols"], ["_bzero", "_memcpy"])
+        self.assertEqual(ev["xnu_12377_kernel_link"]["sleh_object"]["fp_simd_instruction_count"], 0)
+        self.assertEqual(ev["xnu_12377_kernel_link"]["linked_kernel_candidate"]["undefined_symbol_count"], 0)
+        self.assertEqual(ev["el1_roundtrip_verification"]["runs"][0]["cpu"], "cortex-a77")
+        self.assertEqual(ev["el1_roundtrip_verification"]["runs"][0]["checks_passed"], 15)
+        self.assertEqual(ev["el1_roundtrip_verification"]["runs"][0]["checks_failed"], 0)
+
+    @unittest.skipUnless(shutil.which("clang"), "clang is required for C11 FFI ABI static assertions")
+    def test_sosetta_rt_ffi_header_passes_c11_abi_static_assertions(self):
+        rt_dir = ROOT / "scripts/sosetta_runtime"
+        clang = shutil.which("clang")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            probe_c = root / "ffi_abi_check.c"
+            probe_c.write_text(
+                '#include "sosetta_rt_ffi.h"\n'
+                "int check_ffi_entry(struct sosetta_rt_state *st, uint32_t w, const struct sosetta_rt_ops *ops) {\n"
+                "    return sosetta_rt_emulate_rs(st, w, ops, SOSETTA_RT_FEAT_ALL & ~SOSETTA_RT_FEAT_FCMA) |\n"
+                "           sosetta_rt_emulate_align_rs(st, w, ops, SOSETTA_RT_FEAT_ALL & ~SOSETTA_RT_FEAT_FCMA);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            res = subprocess.run([
+                clang, "--target=aarch64-linux-gnu", "-std=c11", "-O2", "-ffreestanding",
+                "-mgeneral-regs-only", "-I", str(rt_dir), "-Wall", "-Wextra", "-Werror",
+                "-c", "-o", str(root / "ffi_abi_check.o"), str(probe_c),
+            ], capture_output=True, text=True, timeout=60)
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

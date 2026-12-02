@@ -140,7 +140,8 @@ impl Json {
 }
 
 impl Json {
-    /// Parse JSON text with integer numbers (reports hold no other numbers).
+    /// Parse the integer JSON subset used by reports, with Unicode scalar strings.
+    /// Floating-point numbers and unpaired UTF-16 surrogates are rejected.
     pub fn parse(text: &str) -> Result<Json, String> {
         let mut parser = Parser { bytes: text.as_bytes(), at: 0 };
         let value = parser.value()?;
@@ -159,7 +160,7 @@ struct Parser<'a> {
 
 impl Parser<'_> {
     fn space(&mut self) {
-        while self.bytes.get(self.at).is_some_and(|byte| byte.is_ascii_whitespace()) {
+        while self.bytes.get(self.at).is_some_and(|&byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) {
             self.at += 1;
         }
     }
@@ -223,9 +224,23 @@ impl Parser<'_> {
             }
             Some(byte) if *byte == b'-' || byte.is_ascii_digit() => {
                 let start = self.at;
-                self.at += 1;
-                while self.bytes.get(self.at).is_some_and(u8::is_ascii_digit) {
+                if self.bytes[self.at] == b'-' {
                     self.at += 1;
+                }
+                match self.bytes.get(self.at) {
+                    Some(b'0') => {
+                        self.at += 1;
+                        if self.bytes.get(self.at).is_some_and(u8::is_ascii_digit) {
+                            return Err(format!("leading zero in number at byte {start}"));
+                        }
+                    }
+                    Some(b'1'..=b'9') => {
+                        self.at += 1;
+                        while self.bytes.get(self.at).is_some_and(u8::is_ascii_digit) {
+                            self.at += 1;
+                        }
+                    }
+                    _ => return Err(format!("expected integer at byte {start}")),
                 }
                 std::str::from_utf8(&self.bytes[start..self.at]).unwrap().parse::<i128>()
                     .map(Json::Int).map_err(|_| format!("unsupported number at byte {start}"))
@@ -258,6 +273,9 @@ impl Parser<'_> {
                             let unit = |parser: &mut Self| -> Result<u32, String> {
                                 let digits = parser.bytes.get(parser.at..parser.at + 4).ok_or("short \\u escape")?;
                                 parser.at += 4;
+                                if !digits.iter().all(u8::is_ascii_hexdigit) {
+                                    return Err("bad \\u escape".into());
+                                }
                                 u32::from_str_radix(std::str::from_utf8(digits).map_err(|_| "bad \\u escape")?, 16)
                                     .map_err(|_| "bad \\u escape".to_owned())
                             };
@@ -265,7 +283,10 @@ impl Parser<'_> {
                             let code = if (0xD800..0xDC00).contains(&first) {
                                 self.expect("\\u")?;
                                 let second = unit(self)?;
-                                0x10000 + ((first - 0xD800) << 10) + (second.wrapping_sub(0xDC00) & 0x3FF)
+                                if !(0xDC00..=0xDFFF).contains(&second) {
+                                    return Err("high surrogate must be followed by a low surrogate".into());
+                                }
+                                0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00)
                             } else {
                                 first
                             };
@@ -274,6 +295,7 @@ impl Parser<'_> {
                         _ => return Err(format!("bad escape at byte {}", self.at)),
                     }
                 }
+                0..=0x1F => return Err(format!("unescaped control character at byte {}", self.at - 1)),
                 _ => {
                     // Copy one whole UTF-8 sequence.
                     let start = self.at - 1;
@@ -376,5 +398,71 @@ mod tests {
         assert_eq!(hex(-16), "-0x10");
         assert_eq!(Json::parse(&value.pretty()).unwrap(), value);
         assert_eq!(Json::parse("[\"\\ud83d\\ude00\", -3]").unwrap(), Json::List(vec!["\u{1F600}".into(), Json::Int(-3)]));
+    }
+
+    #[test]
+    fn accepts_unicode_scalars_and_escaped_controls() {
+        for (text, expected) in [
+            (r#""\ud800\udc00""#, "\u{10000}"),
+            (r#""\udbff\udfff""#, "\u{10ffff}"),
+            (r#""\ud83d\udc41""#, "\u{1f441}"),
+            (r#""\u00e9""#, "é"),
+            ("\"é目👁\"", "é目👁"),
+            (r#""\u0000\b\f\n\r\t\/\\\"""#, "\0\u{8}\u{c}\n\r\t/\\\""),
+        ] {
+            assert_eq!(Json::parse(text).unwrap(), Json::Str(expected.into()), "{text}");
+        }
+    }
+
+    #[test]
+    fn rejects_unpaired_or_mismatched_surrogates() {
+        for text in [
+            r#""\ud800""#, r#""\udbffx""#, r#""\udc00""#, r#""\udfff""#,
+            r#""\ud83d\u0041""#, r#""\ud800\ud800""#, r#""\ud800\udbff""#,
+            r#""\ud800\ue000""#, r#""\ud800\uffff""#, r#""\ud800\u0000""#,
+            r#""\ud800\u""#, r#""\ud800\uGGGG""#, r#""\u+123""#, r#""\u 123""#,
+        ] {
+            assert!(Json::parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn rejects_every_unescaped_control_character() {
+        for control in 0u8..=0x1F {
+            let text = format!("\"before{}after\"", char::from(control));
+            assert!(Json::parse(&text).is_err(), "{control:#x}");
+        }
+    }
+
+    #[test]
+    fn integer_grammar_and_i128_bounds_are_checked() {
+        for (text, expected) in [
+            ("0".to_owned(), 0), ("-0".to_owned(), 0), ("123".to_owned(), 123),
+            ("-123".to_owned(), -123), (i128::MIN.to_string(), i128::MIN),
+            (i128::MAX.to_string(), i128::MAX),
+        ] {
+            assert_eq!(Json::parse(&text).unwrap(), Json::Int(expected));
+        }
+        for text in [
+            "01", "-01", "00", "-00", "[01]", r#"{"n":-01}"#, "-", "+1",
+            "1.0", "1e0", "1E+1", ".1", "1.", "--1",
+            "170141183460469231731687303715884105728",
+            "-170141183460469231731687303715884105729",
+        ] {
+            assert!(Json::parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_the_four_json_whitespace_characters_are_accepted() {
+        assert_eq!(Json::parse(" \t\r\n[ \t0\r\n] \t\r\n").unwrap(), Json::List(vec![0.into()]));
+        for whitespace in ['\u{b}', '\u{c}', '\u{85}', '\u{a0}'] {
+            for text in [
+                format!("{whitespace}0"), format!("0{whitespace}"),
+                format!("[{whitespace}0]"), format!("[0{whitespace}]"),
+            ] {
+                assert!(Json::parse(&text).is_err(), "{text:?}");
+            }
+        }
     }
 }

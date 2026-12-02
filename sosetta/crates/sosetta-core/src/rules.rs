@@ -39,6 +39,10 @@ impl LoweringKind {
 pub enum RejectReason {
     SpRelativeAccessBelowRedZone,
     NoScratchRegister,
+    InvalidBodyLength,
+    BodyCapacity,
+    InvalidLabel,
+    Encoding,
 }
 
 impl RejectReason {
@@ -46,6 +50,10 @@ impl RejectReason {
         match self {
             RejectReason::SpRelativeAccessBelowRedZone => "sp_relative_access_below_red_zone",
             RejectReason::NoScratchRegister => "no_scratch_register",
+            RejectReason::InvalidBodyLength => "invalid_lowering_body_length",
+            RejectReason::BodyCapacity => "lowering_body_capacity_exceeded",
+            RejectReason::InvalidLabel => "invalid_lowering_label",
+            RejectReason::Encoding => "instruction_encoding_failed",
         }
     }
 }
@@ -64,11 +72,15 @@ pub struct Lowering {
 }
 
 impl Lowering {
-    pub fn words(&self) -> &[u32] {
-        &self.words[..self.len as usize]
+    /// Validate public metadata before exposing bytes; never clamp a bad length.
+    pub fn words(&self) -> Result<&[u32], RejectReason> {
+        let len = self.len as usize;
+        if len == 0 || (self.kind == LoweringKind::Inline && len != 1) {
+            return Err(RejectReason::InvalidBodyLength);
+        }
+        self.words.get(..len).ok_or(RejectReason::InvalidBodyLength)
     }
 
-    // Argument order follows the Python dataclass.
     fn new(
         rule: &'static str,
         feature: &'static str,
@@ -77,17 +89,26 @@ impl Lowering {
         strategy: &'static str,
         stack_bytes: u32,
         needs: &'static [&'static str],
-    ) -> Self {
+    ) -> Result<Self, RejectReason> {
+        if src.is_empty() || src.len() > MAX_BODY_WORDS ||
+            (kind == LoweringKind::Inline && src.len() != 1) {
+            return Err(RejectReason::InvalidBodyLength);
+        }
         let mut words = [0u32; MAX_BODY_WORDS];
-        words[..src.len()].copy_from_slice(src);
-        Self { rule, feature, kind, strategy, stack_bytes, needs, len: src.len() as u8, words }
+        for (slot, &word) in words.iter_mut().zip(src) { *slot = word; }
+        Ok(Self { rule, feature, kind, strategy, stack_bytes, needs, len: src.len() as u8, words })
     }
 }
 
-// Every encoder call below has operands that are in range for every word a
-// rule accepts (checked exhaustively), as Python never raises EncodeError here.
-fn ok(word: Result<u32, EncodeError>) -> u32 {
-    word.unwrap()
+fn encoded(word: Result<u32, EncodeError>) -> Result<u32, RejectReason> {
+    word.map_err(|_| RejectReason::Encoding)
+}
+fn prefix(words: &[u32], len: usize) -> Result<&[u32], RejectReason> {
+    words.get(..len).ok_or(RejectReason::InvalidBodyLength)
+}
+fn put(words: &mut [u32], index: usize, value: u32) -> Result<(), RejectReason> {
+    *words.get_mut(index).ok_or(RejectReason::BodyCapacity)? = value;
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -113,50 +134,64 @@ const LABELS: usize = 8;
 struct Body {
     items: [Item; MAX_BODY_WORDS],
     len: usize,
-    labels: [usize; LABELS],
+    labels: [Option<usize>; LABELS],
+    error: Option<RejectReason>,
 }
 
 impl Body {
     fn new() -> Self {
-        Self { items: [Item::Word(0); MAX_BODY_WORDS], len: 0, labels: [usize::MAX; LABELS] }
+        Self { items: [Item::Word(0); MAX_BODY_WORDS], len: 0, labels: [None; LABELS], error: None }
     }
-
+    // Preserve the first construction error. No partial body leaves words().
+    fn append(&mut self, item: Item) {
+        if self.error.is_some() { return; }
+        match self.items.get_mut(self.len) {
+            Some(slot) => { *slot = item; self.len += 1; }
+            None => self.error = Some(RejectReason::BodyCapacity),
+        }
+    }
     fn add(&mut self, words: &[u32]) -> &mut Self {
-        for &w in words {
-            self.items[self.len] = Item::Word(w);
-            self.len += 1;
+        for &word in words { self.append(Item::Word(word)); }
+        self
+    }
+    fn label(&mut self, name: usize) -> &mut Self {
+        if self.error.is_none() {
+            match self.labels.get_mut(name) {
+                Some(slot @ None) => *slot = Some(self.len),
+                _ => self.error = Some(RejectReason::InvalidLabel),
+            }
         }
         self
     }
-
-    fn label(&mut self, name: usize) -> &mut Self {
-        self.labels[name] = self.len;
-        self
-    }
-
     fn jump(&mut self, make: Jump, name: usize) -> &mut Self {
-        self.items[self.len] = Item::Jump(make, name);
-        self.len += 1;
+        if self.error.is_none() && name >= LABELS {
+            self.error = Some(RejectReason::InvalidLabel);
+        }
+        self.append(Item::Jump(make, name));
         self
     }
-
-    fn words(&self) -> ([u32; MAX_BODY_WORDS], usize) {
+    fn words(&self) -> Result<([u32; MAX_BODY_WORDS], usize), RejectReason> {
+        if let Some(error) = self.error { return Err(error); }
+        if self.len == 0 { return Err(RejectReason::InvalidBodyLength); }
+        let items = self.items.get(..self.len).ok_or(RejectReason::BodyCapacity)?;
         let mut out = [0u32; MAX_BODY_WORDS];
-        for (index, item) in self.items[..self.len].iter().enumerate() {
-            out[index] = match *item {
-                Item::Word(w) => w,
+        for (index, (slot, item)) in out.iter_mut().zip(items).enumerate() {
+            *slot = match *item {
+                Item::Word(word) => word,
                 Item::Jump(make, name) => {
-                    let n = self.labels[name] as i32 - index as i32;
-                    ok(match make {
+                    let label = self.labels.get(name).copied().flatten()
+                        .filter(|&at| at <= self.len).ok_or(RejectReason::InvalidLabel)?;
+                    let n = label as i32 - index as i32;
+                    encoded(match make {
                         Jump::B => e::b_rel(n),
                         Jump::BCond(cond) => e::b_cond(cond, n),
                         Jump::Tbnz(rt, bit) => e::tbz(rt, bit, n, true),
                         Jump::Cbnz(sf, rt) => e::cbz(sf, rt, n, true),
-                    })
+                    })?
                 }
             };
         }
-        (out, self.len)
+        Ok((out, self.len))
     }
 }
 
@@ -164,9 +199,10 @@ impl Body {
 fn pick_scratch<const N: usize>(pool: &[u8; 4], used: u32) -> Result<[u8; N], RejectReason> {
     let mut out = [0u8; N];
     let mut got = 0usize;
+    if N == 0 { return Ok(out); }
     for &r in pool {
         if used & (1u32 << r) == 0 {
-            out[got] = r;
+            *out.get_mut(got).ok_or(RejectReason::NoScratchRegister)? = r;
             got += 1;
             if got == N {
                 return Ok(out);
@@ -192,7 +228,7 @@ pub fn lower_sm8250(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if let Some(l) = jscvt(word)? {
         return Ok(Some(l));
     }
-    if let Some(l) = flag_conversion(word) {
+    if let Some(l) = flag_conversion(word)? {
         return Ok(Some(l));
     }
     if let Some(l) = flag_manipulation(word)? {
@@ -201,13 +237,13 @@ pub fn lower_sm8250(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if let Some(l) = sha3(word)? {
         return Ok(Some(l));
     }
-    if let Some(l) = sb(word) {
+    if let Some(l) = sb(word)? {
         return Ok(Some(l));
     }
-    if let Some(l) = ecv(word) {
+    if let Some(l) = ecv(word)? {
         return Ok(Some(l));
     }
-    Ok(cssc(word))
+    cssc(word)
 }
 
 // Python builds the name as ("stlur", "ldapur", "ldapurs", "ldapurs")[opc] + "bhwx"[size].
@@ -237,30 +273,30 @@ fn lrcpc2(word: u32) -> Result<Option<Lowering>, RejectReason> {
         Lowering::new(rule, "FEAT_LRCPC2", LoweringKind::Island, words, strategy, stack, needs)
     };
 
-    let extend = if is_signed && rt != 31 { Some(ok(e::sign_extend(rt, rt, 8 << size, opc == 2))) } else { None };
+    let extend = if is_signed && rt != 31 { Some(encoded(e::sign_extend(rt, rt, 8 << size, opc == 2))?) } else { None };
     if offset == 0 && extend.is_none() {
-        let words = [ok(access(size, rt, rn))];
-        return Ok(Some(Lowering::new(rule, "FEAT_LRCPC2", LoweringKind::Inline, &words, "same_address", 0, needs)));
+        let words = [encoded(access(size, rt, rn))?];
+        return Ok(Some(Lowering::new(rule, "FEAT_LRCPC2", LoweringKind::Inline, &words, "same_address", 0, needs)?));
     }
     if !store && rt != 31 {
         // The destination is dead before the load, so it can hold the address.
         let mut words = [0u32; 3];
         let mut n = 0;
         if offset != 0 {
-            words[n] = ok(e::add_imm(rt, rn, offset, 1));
+            put(&mut words, n, encoded(e::add_imm(rt, rn, offset, 1))?)?;
             n += 1;
         }
-        words[n] = ok(e::ldapr(size, rt, if offset != 0 { rt } else { rn }));
+        put(&mut words, n, encoded(e::ldapr(size, rt, if offset != 0 { rt } else { rn }))?)?;
         n += 1;
         if let Some(x) = extend {
-            words[n] = x;
+            put(&mut words, n, x)?;
             n += 1;
         }
-        return Ok(Some(island(&words[..n], "destination_as_address", 0)));
+        return Ok(Some(island(prefix(&words, n)?, "destination_as_address", 0)?));
     }
     if rn != 31 && (rt != rn || rt == 31) {
-        let words = [ok(e::add_imm(rn, rn, offset, 1)), ok(access(size, rt, rn)), ok(e::add_imm(rn, rn, -offset, 1))];
-        return Ok(Some(island(&words, "base_adjust", 0)));
+        let words = [encoded(e::add_imm(rn, rn, offset, 1))?, encoded(access(size, rt, rn))?, encoded(e::add_imm(rn, rn, -offset, 1))?];
+        return Ok(Some(island(&words, "base_adjust", 0)?));
     }
     if rn == 31 && offset < -RED_ZONE {
         // The access would land in the frame this body is about to use.
@@ -269,14 +305,14 @@ fn lrcpc2(word: u32) -> Result<Option<Lowering>, RejectReason> {
     let [scratch] = pick_scratch::<1>(&GPR_SCRATCH, 1 << rt | 1 << rn)?;
     let (base, delta) = if rn == 31 { (31, FRAME as i32 + offset) } else { (rn, offset) };
     let words = [
-        ok(e::add_imm(31, 31, -(FRAME as i32), 1)),
-        ok(e::str_sp(scratch, PAIR_SLOT)),
-        ok(e::add_imm(scratch, base, delta, 1)),
-        ok(access(size, rt, scratch)),
-        ok(e::ldr_sp(scratch, PAIR_SLOT)),
-        ok(e::add_imm(31, 31, FRAME as i32, 1)),
+        encoded(e::add_imm(31, 31, -(FRAME as i32), 1))?,
+        encoded(e::str_sp(scratch, PAIR_SLOT))?,
+        encoded(e::add_imm(scratch, base, delta, 1))?,
+        encoded(access(size, rt, scratch))?,
+        encoded(e::ldr_sp(scratch, PAIR_SLOT))?,
+        encoded(e::add_imm(31, 31, FRAME as i32, 1))?,
     ];
-    Ok(Some(island(&words, "stack_scratch", FRAME)))
+    Ok(Some(island(&words, "stack_scratch", FRAME)?))
 }
 
 /// Port of `rules._jscvt` (FEAT_JSCVT: FJCVTZS).
@@ -295,125 +331,124 @@ fn jscvt(word: u32) -> Result<Option<Lowering>, RejectReason> {
     let [a, b, spare] = pick_scratch::<3>(&GPR_SCRATCH, 1 << rd)?;
     let d = if rd == 31 { spare } else { rd };
     let mut body = Body::new();
-    body.add(&[ok(e::add_imm(31, 31, -(FRAME as i32), 1)), ok(e::stp_sp(a, b, PAIR_SLOT))]);
+    body.add(&[encoded(e::add_imm(31, 31, -(FRAME as i32), 1))?, encoded(e::stp_sp(a, b, PAIR_SLOT))?]);
     if rd == 31 {
-        body.add(&[ok(e::str_sp(d, VECTOR_SLOT))]);
+        body.add(&[encoded(e::str_sp(d, VECTOR_SLOT))?]);
     }
     // Run the saturating conversion with a cleared FPSR: its new flags are
     // exactly FJCVTZS's (IOC for NaN or out of range, IXC for an inexact value
     // in range), and they also tell the cases apart. FPSR ends as old | new.
     body.add(&[
-        ok(e::mrs(a, SysReg::Fpsr)),
-        ok(e::msr(SysReg::Fpsr, 31)),
-        ok(e::fcvtzs_w_d(d, rn)),
-        ok(e::mrs(b, SysReg::Fpsr)),
-        ok(e::orr_reg(a, a, b, 1)),
-        ok(e::msr(SysReg::Fpsr, a)),
-        ok(e::fmov_x_d(a, rn)),
+        encoded(e::mrs(a, SysReg::Fpsr))?,
+        encoded(e::msr(SysReg::Fpsr, 31))?,
+        encoded(e::fcvtzs_w_d(d, rn))?,
+        encoded(e::mrs(b, SysReg::Fpsr))?,
+        encoded(e::orr_reg(a, a, b, 1))?,
+        encoded(e::msr(SysReg::Fpsr, a))?,
+        encoded(e::fmov_x_d(a, rn))?,
     ]);
     body.jump(Jump::Tbnz(b, 0), MODULAR);
     body.jump(Jump::Tbnz(b, 4), INEXACT);
     body.jump(Jump::Cbnz(0, d), EXACT);
     // A zero result is exact only for +0.0; -0.0 and a flushed denormal clear Z.
     body.jump(Jump::Cbnz(1, a), INEXACT);
-    body.label(EXACT).add(&[ok(e::adds_reg(31, 31, 31, 1))]).jump(Jump::B, DONE);
+    body.label(EXACT).add(&[encoded(e::adds_reg(31, 31, 31, 1))?]).jump(Jump::B, DONE);
     // Out of int32 range: the low 32 bits of the truncated integer, taken from
     // the bit pattern. They are zero from 2^84 up, and for infinities and NaNs.
     body.label(MODULAR);
-    body.add(&[ok(e::ubfx(b, a, 52, 11, 1)), ok(e::add_imm(b, b, -1075, 1)), ok(e::cmp_imm(b, 31, 1))]);
+    body.add(&[encoded(e::ubfx(b, a, 52, 11, 1))?, encoded(e::add_imm(b, b, -1075, 1))?, encoded(e::cmp_imm(b, 31, 1))?]);
     body.jump(Jump::BCond(e::CC_GT), ZERO);
-    body.add(&[ok(e::and_imm(d, a, (1 << 52) - 1, 1)), ok(e::orr_imm(d, d, 1 << 52, 1))]);
+    body.add(&[encoded(e::and_imm(d, a, (1 << 52) - 1, 1))?, encoded(e::orr_imm(d, d, 1 << 52, 1))?]);
     body.jump(Jump::Tbnz(b, 63), RIGHT);
-    body.add(&[ok(e::shift_variable(d, d, b, false, 1))]).jump(Jump::B, SIGN);
-    body.label(RIGHT).add(&[ok(e::neg(b, b, 1)), ok(e::shift_variable(d, d, b, true, 1))]);
-    body.label(SIGN).add(&[ok(e::cmp_imm(a, 0, 1)), ok(e::csneg(d, d, d, e::CC_GE, 1)), ok(e::mov_reg(d, d, 0))]);
+    body.add(&[encoded(e::shift_variable(d, d, b, false, 1))?]).jump(Jump::B, SIGN);
+    body.label(RIGHT).add(&[encoded(e::neg(b, b, 1))?, encoded(e::shift_variable(d, d, b, true, 1))?]);
+    body.label(SIGN).add(&[encoded(e::cmp_imm(a, 0, 1))?, encoded(e::csneg(d, d, d, e::CC_GE, 1))?, encoded(e::mov_reg(d, d, 0))?]);
     body.jump(Jump::B, INEXACT);
-    body.label(ZERO).add(&[ok(e::mov_reg(d, 31, 0))]);
-    body.label(INEXACT).add(&[ok(e::msr(SysReg::Nzcv, 31))]);
+    body.label(ZERO).add(&[encoded(e::mov_reg(d, 31, 0))?]);
+    body.label(INEXACT).add(&[encoded(e::msr(SysReg::Nzcv, 31))?]);
     body.label(DONE);
     if rd == 31 {
-        body.add(&[ok(e::ldr_sp(d, VECTOR_SLOT))]);
+        body.add(&[encoded(e::ldr_sp(d, VECTOR_SLOT))?]);
     }
-    body.add(&[ok(e::ldp_sp(a, b, PAIR_SLOT)), ok(e::add_imm(31, 31, FRAME as i32, 1))]);
-    let (words, n) = body.words();
+    body.add(&[encoded(e::ldp_sp(a, b, PAIR_SLOT))?, encoded(e::add_imm(31, 31, FRAME as i32, 1))?]);
+    let (words, n) = body.words()?;
     Ok(Some(Lowering::new(
-        "fjcvtzs", "FEAT_JSCVT", LoweringKind::Island, &words[..n], "stack_scratch", FRAME, &["FEAT_FP"],
-    )))
+        "fjcvtzs", "FEAT_JSCVT", LoweringKind::Island, prefix(&words, n)?, "stack_scratch", FRAME, &["FEAT_FP"],
+    )?))
 }
 
 /// Port of `rules._flag_conversion`: AXFLAG / XAFLAG as a branch tree; NZCV is
 /// the only state involved. `ccmp xzr, xzr, #flags, cond` with a condition
 /// known to be false on that path writes `flags`; `cmp xzr, xzr` writes 0110.
-fn flag_conversion(word: u32) -> Option<Lowering> {
+fn flag_conversion(word: u32) -> Result<Option<Lowering>, RejectReason> {
     const Z: usize = 0;
     const C: usize = 1;
     const ZC: usize = 2;
     const V: usize = 3;
     const DONE: usize = 4;
-    let put = |flags: u8, false_condition: u8| ok(e::ccmp_reg(31, 31, flags, false_condition, 1));
+    let flags_word = |flags: u8, false_condition: u8| encoded(e::ccmp_reg(31, 31, flags, false_condition, 1));
     let mut body = Body::new();
     let rule = if word == 0xD500_403F {
         // XAFLAG: (Z,C) 00->1000 01->0010 10->0011 11->0110
         body.jump(Jump::BCond(e::CC_EQ), Z).jump(Jump::BCond(e::CC_CS), C);
-        body.add(&[put(0b1000, e::CC_EQ)]).jump(Jump::B, DONE);
-        body.label(C).add(&[put(0b0010, e::CC_EQ)]).jump(Jump::B, DONE);
+        body.add(&[flags_word(0b1000, e::CC_EQ)?]).jump(Jump::B, DONE);
+        body.label(C).add(&[flags_word(0b0010, e::CC_EQ)?]).jump(Jump::B, DONE);
         body.label(Z).jump(Jump::BCond(e::CC_CS), ZC);
-        body.add(&[put(0b0011, e::CC_NE)]).jump(Jump::B, DONE);
-        body.label(ZC).add(&[ok(e::subs_reg(31, 31, 31, 1))]);
+        body.add(&[flags_word(0b0011, e::CC_NE)?]).jump(Jump::B, DONE);
+        body.label(ZC).add(&[encoded(e::subs_reg(31, 31, 31, 1))?]);
         "xaflag"
     } else if word == 0xD500_405F {
         // AXFLAG: N=0, Z=Z|V, C=C&~V, V=0
         body.jump(Jump::BCond(e::CC_VS), V).jump(Jump::BCond(e::CC_EQ), Z);
         body.jump(Jump::BCond(e::CC_CS), C);
-        body.add(&[put(0b0000, e::CC_EQ)]).jump(Jump::B, DONE);
-        body.label(C).add(&[put(0b0010, e::CC_EQ)]).jump(Jump::B, DONE);
+        body.add(&[flags_word(0b0000, e::CC_EQ)?]).jump(Jump::B, DONE);
+        body.label(C).add(&[flags_word(0b0010, e::CC_EQ)?]).jump(Jump::B, DONE);
         body.label(Z).jump(Jump::BCond(e::CC_CS), ZC);
-        body.add(&[put(0b0100, e::CC_NE)]).jump(Jump::B, DONE);
-        body.label(ZC).add(&[ok(e::subs_reg(31, 31, 31, 1))]).jump(Jump::B, DONE);
-        body.label(V).add(&[put(0b0100, e::CC_VC)]);
+        body.add(&[flags_word(0b0100, e::CC_NE)?]).jump(Jump::B, DONE);
+        body.label(ZC).add(&[encoded(e::subs_reg(31, 31, 31, 1))?]).jump(Jump::B, DONE);
+        body.label(V).add(&[flags_word(0b0100, e::CC_VC)?]);
         "axflag"
     } else {
-        return None;
+        return Ok(None);
     };
     body.label(DONE);
-    let (words, n) = body.words();
-    Some(Lowering::new(rule, "FEAT_FlagM2", LoweringKind::Island, &words[..n], "flag_branch_tree", 0, &[]))
+    let (words, n) = body.words()?;
+    Ok(Some(Lowering::new(rule, "FEAT_FlagM2", LoweringKind::Island, prefix(&words, n)?, "flag_branch_tree", 0, &[])?))
 }
 
 /// Port of `rules._flag_manipulation` (FEAT_FlagM: CFINV, RMIF, SETF8, SETF16).
 fn flag_manipulation(word: u32) -> Result<Option<Lowering>, RejectReason> {
     // Python's `framed`: spill the scratch registers below the moved SP.
-    let framed = |rule: &'static str, scratch: &[u8], words: &[u32]| {
-        let (save, restore) = if scratch.len() == 1 {
-            (ok(e::str_sp(scratch[0], PAIR_SLOT)), ok(e::ldr_sp(scratch[0], PAIR_SLOT)))
-        } else {
-            (ok(e::stp_sp(scratch[0], scratch[1], PAIR_SLOT)), ok(e::ldp_sp(scratch[0], scratch[1], PAIR_SLOT)))
+    let framed = |rule: &'static str, scratch: &[u8], words: &[u32]| -> Result<Lowering, RejectReason> {
+        let (save, restore) = match scratch {
+            [a] => (encoded(e::str_sp(*a, PAIR_SLOT))?, encoded(e::ldr_sp(*a, PAIR_SLOT))?),
+            [a, b] => (encoded(e::stp_sp(*a, *b, PAIR_SLOT))?, encoded(e::ldp_sp(*a, *b, PAIR_SLOT))?),
+            _ => return Err(RejectReason::NoScratchRegister),
         };
-        let mut out = [0u32; 16];
-        out[0] = ok(e::add_imm(31, 31, -(FRAME as i32), 1));
-        out[1] = save;
-        out[2..2 + words.len()].copy_from_slice(words);
-        out[2 + words.len()] = restore;
-        out[3 + words.len()] = ok(e::add_imm(31, 31, FRAME as i32, 1));
-        Lowering::new(rule, "FEAT_FlagM", LoweringKind::Island, &out[..4 + words.len()], "stack_scratch", FRAME, &[])
+        let mut body = Body::new();
+        body.add(&[encoded(e::add_imm(31, 31, -(FRAME as i32), 1))?, save])
+            .add(words)
+            .add(&[restore, encoded(e::add_imm(31, 31, FRAME as i32, 1))?]);
+        let (out, n) = body.words()?;
+        Lowering::new(rule, "FEAT_FlagM", LoweringKind::Island, prefix(&out, n)?, "stack_scratch", FRAME, &[])
     };
 
     if word == 0xD500_401F {
         // CFINV
         let [a] = pick_scratch::<1>(&GPR_SCRATCH, 0)?;
-        let words = [ok(e::mrs(a, SysReg::Nzcv)), ok(e::eor_imm(a, a, 1 << 29, 1)), ok(e::msr(SysReg::Nzcv, a))];
-        return Ok(Some(framed("cfinv", &[a], &words)));
+        let words = [encoded(e::mrs(a, SysReg::Nzcv))?, encoded(e::eor_imm(a, a, 1 << 29, 1))?, encoded(e::msr(SysReg::Nzcv, a))?];
+        return Ok(Some(framed("cfinv", &[a], &words)?));
     }
     if word & 0xFFE0_7C10 == 0xBA00_0400 {
         // RMIF Xn, #shift, #mask
         let (shift, rn, mask) = ((word >> 15 & 63) as u8, (word >> 5 & 31) as u8, (word & 15) as u8);
         if mask == 0 {
-            let nop = Lowering::new("rmif", "FEAT_FlagM", LoweringKind::Inline, &[e::NOP], "empty_mask", 0, &[]);
+            let nop = Lowering::new("rmif", "FEAT_FlagM", LoweringKind::Inline, &[e::NOP], "empty_mask", 0, &[])?;
             return Ok(Some(nop));
         }
         let [a, b] = pick_scratch::<2>(&GPR_SCRATCH, 1 << rn)?;
         let mut words = [0u32; 6];
-        words[0] = ok(e::mrs(a, SysReg::Nzcv));
+        words[0] = encoded(e::mrs(a, SysReg::Nzcv))?;
         let (mut n, mut low) = (1usize, 0u8);
         while low < 4 {
             // one insertion per run of mask bits
@@ -425,13 +460,13 @@ fn flag_manipulation(word: u32) -> Result<Option<Lowering>, RejectReason> {
             while low + width < 4 && mask >> (low + width) & 1 != 0 {
                 width += 1;
             }
-            words[n] = ok(e::extr(b, rn, rn, (shift + low) % 64, 1));
-            words[n + 1] = ok(e::bfi(a, b, 28 + low, width, 1));
+            put(&mut words, n, encoded(e::extr(b, rn, rn, (shift + low) % 64, 1))?)?;
+            put(&mut words, n + 1, encoded(e::bfi(a, b, 28 + low, width, 1))?)?;
             n += 2;
             low += width;
         }
-        words[n] = ok(e::msr(SysReg::Nzcv, a));
-        return Ok(Some(framed("rmif", &[a, b], &words[..n + 1])));
+        put(&mut words, n, encoded(e::msr(SysReg::Nzcv, a))?)?;
+        return Ok(Some(framed("rmif", &[a, b], prefix(&words, n + 1)?)?));
     }
     if word & 0xFFFF_BC1F == 0x3A00_080D {
         // SETF8 / SETF16 Wn
@@ -439,15 +474,15 @@ fn flag_manipulation(word: u32) -> Result<Option<Lowering>, RejectReason> {
         let [a, b] = pick_scratch::<2>(&GPR_SCRATCH, 1 << rn)?;
         // x = Wn << (31 - msb - 1); x + x sets N, Z and V as specified. C is restored.
         let words = [
-            ok(e::mrs(a, SysReg::Nzcv)),
-            ok(e::lsl_imm(b, rn, if wide { 15 } else { 23 }, 0)),
-            ok(e::adds_reg(b, b, b, 0)),
-            ok(e::mrs(b, SysReg::Nzcv)),
-            ok(e::ubfx(a, a, 29, 1, 1)),
-            ok(e::bfi(b, a, 29, 1, 1)),
-            ok(e::msr(SysReg::Nzcv, b)),
+            encoded(e::mrs(a, SysReg::Nzcv))?,
+            encoded(e::lsl_imm(b, rn, if wide { 15 } else { 23 }, 0))?,
+            encoded(e::adds_reg(b, b, b, 0))?,
+            encoded(e::mrs(b, SysReg::Nzcv))?,
+            encoded(e::ubfx(a, a, 29, 1, 1))?,
+            encoded(e::bfi(b, a, 29, 1, 1))?,
+            encoded(e::msr(SysReg::Nzcv, b))?,
         ];
-        return Ok(Some(framed(if wide { "setf16" } else { "setf8" }, &[a, b], &words)));
+        return Ok(Some(framed(if wide { "setf16" } else { "setf8" }, &[a, b], &words)?));
     }
     Ok(None)
 }
@@ -463,14 +498,13 @@ fn sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
     };
     // Python's `spilled`, after its `_scratch(VECTOR_SCRATCH, used)` picked `s`:
     // `s` is saved below the moved SP around `body`.
-    let spilled = |rule, s: u8, body: &[u32]| {
-        let mut words = [0u32; 7];
-        words[0] = ok(e::add_imm(31, 31, -(FRAME as i32), 1));
-        words[1] = ok(e::str_q_sp(s, VECTOR_SLOT));
-        words[2..2 + body.len()].copy_from_slice(body);
-        words[2 + body.len()] = ok(e::ldr_q_sp(s, VECTOR_SLOT));
-        words[3 + body.len()] = ok(e::add_imm(31, 31, FRAME as i32, 1));
-        result(rule, LoweringKind::Island, &words[..4 + body.len()], "stack_scratch", FRAME)
+    let spilled = |rule, s: u8, words: &[u32]| -> Result<Lowering, RejectReason> {
+        let mut body = Body::new();
+        body.add(&[encoded(e::add_imm(31, 31, -(FRAME as i32), 1))?, encoded(e::str_q_sp(s, VECTOR_SLOT))?])
+            .add(words)
+            .add(&[encoded(e::ldr_q_sp(s, VECTOR_SLOT))?, encoded(e::add_imm(31, 31, FRAME as i32, 1))?]);
+        let (out, n) = body.words()?;
+        result(rule, LoweringKind::Island, prefix(&out, n)?, "stack_scratch", FRAME)
     };
 
     if word & 0xFFE0_8000 == 0xCE00_0000 {
@@ -478,121 +512,117 @@ fn sha3(word: u32) -> Result<Option<Lowering>, RejectReason> {
         let ra = (word >> 10 & 31) as u8;
         for (last, first, second) in [(ra, rn, rm), (rm, rn, ra), (rn, rm, ra)] {
             if last != rd {
-                let words = [ok(e::eor_v(rd, first, second)), ok(e::eor_v(rd, rd, last))];
-                return Ok(Some(result("eor3", LoweringKind::Island, &words, "two_step", 0)));
+                let words = [encoded(e::eor_v(rd, first, second))?, encoded(e::eor_v(rd, rd, last))?];
+                return Ok(Some(result("eor3", LoweringKind::Island, &words, "two_step", 0)?));
             }
         }
-        return Ok(Some(result("eor3", LoweringKind::Inline, &[e::NOP], "identity", 0)));
+        return Ok(Some(result("eor3", LoweringKind::Inline, &[e::NOP], "identity", 0)?));
     }
     if word & 0xFFE0_8000 == 0xCE20_0000 {
         // BCAX Vd = Vn ^ (Vm & ~Va)
         let ra = (word >> 10 & 31) as u8;
         if rd != rn {
-            let words = [ok(e::bic_v(rd, rm, ra)), ok(e::eor_v(rd, rd, rn))];
-            return Ok(Some(result("bcax", LoweringKind::Island, &words, "two_step", 0)));
+            let words = [encoded(e::bic_v(rd, rm, ra))?, encoded(e::eor_v(rd, rd, rn))?];
+            return Ok(Some(result("bcax", LoweringKind::Island, &words, "two_step", 0)?));
         }
         let [s] = pick_scratch::<1>(&VECTOR_SCRATCH, 1 << rd | 1 << rn | 1 << rm | 1 << ra)?;
-        return Ok(Some(spilled("bcax", s, &[ok(e::bic_v(s, rm, ra)), ok(e::eor_v(rd, rn, s))])));
+        return Ok(Some(spilled("bcax", s, &[encoded(e::bic_v(s, rm, ra))?, encoded(e::eor_v(rd, rn, s))?])?));
     }
     if word & 0xFFE0_FC00 == 0xCE60_8C00 {
         // RAX1 Vd = Vn ^ ROL64(Vm, 1)
         if rd != rn && rd != rm {
-            let words = [ok(e::shl_2d(rd, rm, 1)), ok(e::sri_2d(rd, rm, 63)), ok(e::eor_v(rd, rd, rn))];
-            return Ok(Some(result("rax1", LoweringKind::Island, &words, "destination_as_temporary", 0)));
+            let words = [encoded(e::shl_2d(rd, rm, 1))?, encoded(e::sri_2d(rd, rm, 63))?, encoded(e::eor_v(rd, rd, rn))?];
+            return Ok(Some(result("rax1", LoweringKind::Island, &words, "destination_as_temporary", 0)?));
         }
         let [s] = pick_scratch::<1>(&VECTOR_SCRATCH, 1 << rd | 1 << rn | 1 << rm)?;
-        let body = [ok(e::shl_2d(s, rm, 1)), ok(e::sri_2d(s, rm, 63)), ok(e::eor_v(rd, rn, s))];
-        return Ok(Some(spilled("rax1", s, &body)));
+        let body = [encoded(e::shl_2d(s, rm, 1))?, encoded(e::sri_2d(s, rm, 63))?, encoded(e::eor_v(rd, rn, s))?];
+        return Ok(Some(spilled("rax1", s, &body)?));
     }
     if word & 0xFFE0_0000 == 0xCE80_0000 {
         // XAR Vd = ROR64(Vn ^ Vm, #imm6)
         let rotate = (word >> 10 & 63) as u8;
         if rotate == 0 || rn == rm {
-            return Ok(Some(result("xar", LoweringKind::Inline, &[ok(e::eor_v(rd, rn, rm))], "no_rotation", 0)));
+            return Ok(Some(result("xar", LoweringKind::Inline, &[encoded(e::eor_v(rd, rn, rm))?], "no_rotation", 0)?));
         }
         if rd != rn && rd != rm {
             // Vn holds Vn ^ Vm for two instructions and is then restored exactly.
             let words = [
-                ok(e::eor_v(rn, rn, rm)),
-                ok(e::shl_2d(rd, rn, 64 - rotate)),
-                ok(e::sri_2d(rd, rn, rotate)),
-                ok(e::eor_v(rn, rn, rm)),
+                encoded(e::eor_v(rn, rn, rm))?,
+                encoded(e::shl_2d(rd, rn, 64 - rotate))?,
+                encoded(e::sri_2d(rd, rn, rotate))?,
+                encoded(e::eor_v(rn, rn, rm))?,
             ];
-            return Ok(Some(result("xar", LoweringKind::Island, &words, "reversible_source", 0)));
+            return Ok(Some(result("xar", LoweringKind::Island, &words, "reversible_source", 0)?));
         }
         let [s] = pick_scratch::<1>(&VECTOR_SCRATCH, 1 << rd | 1 << rn | 1 << rm)?;
-        let body = [ok(e::eor_v(s, rn, rm)), ok(e::shl_2d(rd, s, 64 - rotate)), ok(e::sri_2d(rd, s, rotate))];
-        return Ok(Some(spilled("xar", s, &body)));
+        let body = [encoded(e::eor_v(s, rn, rm))?, encoded(e::shl_2d(rd, s, 64 - rotate))?, encoded(e::sri_2d(rd, s, rotate))?];
+        return Ok(Some(spilled("xar", s, &body)?));
     }
     Ok(None)
 }
 
 /// Port of `rules._sb` (FEAT_SB): the speculation-barrier fallback for pre-Armv8.5 cores.
-fn sb(word: u32) -> Option<Lowering> {
+fn sb(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if word != 0xD503_30FF {
-        return None;
+        return Ok(None);
     }
-    Some(Lowering::new("sb", "FEAT_SB", LoweringKind::Island, &[e::DSB_SY, e::ISB], "barrier_pair", 0, &[]))
+    Ok(Some(Lowering::new("sb", "FEAT_SB", LoweringKind::Island, &[e::DSB_SY, e::ISB], "barrier_pair", 0, &[])?))
 }
 
 /// Port of `rules._ecv` (FEAT_ECV): MRS Xt, CNTVCTSS_EL0 only. Python has no
 /// rule for CNTPCTSS_EL0, so it is not lowered here either.
-fn ecv(word: u32) -> Option<Lowering> {
+fn ecv(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if word & 0xFFFF_FFE0 != 0xD53B_E0C0 {
-        return None;
+        return Ok(None);
     }
     let rt = (word & 31) as u8;
     // Self-synchronized view of CNTVCT_EL0 is ISB followed by MRS Xt, CNTVCT_EL0.
-    let words = [e::ISB, ok(e::mrs(rt, SysReg::Cntvct))];
-    Some(Lowering::new("cntvctss", "FEAT_ECV", LoweringKind::Island, &words, "isb_mrs_cntvct", 0, &[]))
+    let words = [e::ISB, encoded(e::mrs(rt, SysReg::Cntvct))?];
+    Ok(Some(Lowering::new("cntvctss", "FEAT_ECV", LoweringKind::Island, &words, "isb_mrs_cntvct", 0, &[])?))
 }
 
 /// Port of `rules._cssc` (FEAT_CSSC): CTZ Rd, Rn.
-fn cssc(word: u32) -> Option<Lowering> {
+fn cssc(word: u32) -> Result<Option<Lowering>, RejectReason> {
     if word & 0x7FFF_FC00 != 0x5AC0_1800 {
-        return None;
+        return Ok(None);
     }
     let (sf, rn, rd) = ((word >> 31) as u8, (word >> 5 & 31) as u8, (word & 31) as u8);
     if rd == 31 {
-        return Some(Lowering::new("ctz", "FEAT_CSSC", LoweringKind::Inline, &[e::NOP], "zero_destination", 0, &[]));
+        return Ok(Some(Lowering::new("ctz", "FEAT_CSSC", LoweringKind::Inline, &[e::NOP], "zero_destination", 0, &[])?));
     }
-    let words = [ok(e::rbit(rd, rn, sf)), ok(e::clz(rd, rd, sf))];
-    Some(Lowering::new("ctz", "FEAT_CSSC", LoweringKind::Island, &words, "rbit_clz", 0, &[]))
+    let words = [encoded(e::rbit(rd, rn, sf))?, encoded(e::clz(rd, rd, sf))?];
+    Ok(Some(Lowering::new("ctz", "FEAT_CSSC", LoweringKind::Island, &words, "rbit_clz", 0, &[])?))
 }
 
 /// Port of `rules.shared_helper_body`: the callee body (without trailing RET)
 /// for a shared X30-saving trampoline, or `None`. Only islands longer than 5
 /// words that never touch X30 and never use stack slots below PAIR_SLOT are
 /// eligible, so [SP, #0..#7] can hold the saved X30 above the red zone.
-pub fn shared_helper_slice(word: u32, lowering: &Lowering) -> Option<&[u32]> {
-    let words = lowering.words();
-    if lowering.kind != LoweringKind::Island || words.len() <= 5 {
-        return None;
-    }
-    let framed = || {
-        let (first, last) = (words[0], words[words.len() - 1]);
-        if first != ok(e::add_imm(31, 31, -(FRAME as i32), 1)) || last != ok(e::add_imm(31, 31, FRAME as i32, 1)) {
-            return None;
+pub fn shared_helper_slice(word: u32, lowering: &Lowering) -> Result<Option<&[u32]>, RejectReason> {
+    let words = lowering.words()?;
+    if lowering.kind != LoweringKind::Island || words.len() <= 5 { return Ok(None); }
+    let framed = || -> Result<Option<&[u32]>, RejectReason> {
+        let first = words.first().copied().ok_or(RejectReason::InvalidBodyLength)?;
+        let last = words.last().copied().ok_or(RejectReason::InvalidBodyLength)?;
+        if first != encoded(e::add_imm(31, 31, -(FRAME as i32), 1))? ||
+            last != encoded(e::add_imm(31, 31, FRAME as i32, 1))? {
+            return Ok(None);
         }
-        Some(&words[1..words.len() - 1])
+        Ok(Some(words.get(1..words.len() - 1).ok_or(RejectReason::InvalidBodyLength)?))
     };
     match lowering.rule {
         "fjcvtzs" => {
             let rd = word & 31;
-            if rd == 30 || rd == 31 {
-                return None;
-            }
+            if rd == 30 || rd == 31 { return Ok(None); }
             framed()
         }
         "cfinv" | "rmif" | "setf8" | "setf16" => {
             let rn = word >> 5 & 31;
-            if lowering.rule != "cfinv" && rn == 30 {
-                return None;
-            }
+            if lowering.rule != "cfinv" && rn == 30 { return Ok(None); }
             framed()
         }
-        "axflag" | "xaflag" => Some(words),
-        _ => None,
+        "axflag" | "xaflag" => Ok(Some(words)),
+        _ => Ok(None),
     }
 }
 
@@ -632,9 +662,9 @@ mod tests {
                 let needs = if l.needs.is_empty() { "-".into() } else { l.needs.join("+") };
                 let (kind, stack) = (l.kind.as_str(), l.stack_bytes);
                 write!(out, "{word:08x} {kind} {} {} {} {stack} {needs} ", l.rule, l.feature, l.strategy).unwrap();
-                hex_list(out, l.words());
+                hex_list(out, l.words().unwrap());
                 out.push(b' ');
-                match shared_helper_slice(word, &l) {
+                match shared_helper_slice(word, &l).unwrap() {
                     Some(body) => hex_list(out, body),
                     None => out.push(b'-'),
                 }
@@ -721,5 +751,35 @@ mod tests {
         assert_eq!(e::bfi(0, 1, 250, 10, 1), Err(EncodeError::FieldOutOfRange));
         assert_eq!(e::bfi(0, 1, 0, 64, 1), Ok(0xB340_FC20));
         assert_eq!(e::branch(0, u64::MAX - 3), Err(EncodeError::BranchOutOfRange));
+    }
+    #[test]
+    fn invalid_public_body_metadata_is_rejected() {
+        let mut lowering = lower_sm8250(0xD503_30FF).unwrap().unwrap();
+        for len in [0, 49, 255] {
+            lowering.len = len;
+            assert_eq!(lowering.words(), Err(RejectReason::InvalidBodyLength));
+            assert_eq!(shared_helper_slice(0xD503_30FF, &lowering), Err(RejectReason::InvalidBodyLength));
+        }
+        lowering.len = 2;
+        lowering.kind = LoweringKind::Inline;
+        assert_eq!(lowering.words(), Err(RejectReason::InvalidBodyLength));
+        assert!(matches!(Lowering::new("test", "test", LoweringKind::Island,
+            &[e::NOP; MAX_BODY_WORDS + 1], "test", 0, &[]), Err(RejectReason::InvalidBodyLength)));
+    }
+
+    #[test]
+    fn body_failures_never_return_a_partial_lowering() {
+        let mut body = Body::new();
+        body.add(&[e::NOP; MAX_BODY_WORDS]).add(&[e::RET]).add(&[e::NOP]);
+        assert!(matches!(body.words(), Err(RejectReason::BodyCapacity)));
+        let mut body = Body::new(); body.jump(Jump::B, 0);
+        assert!(matches!(body.words(), Err(RejectReason::InvalidLabel)));
+        let mut body = Body::new(); body.label(0).label(0).add(&[e::NOP]);
+        assert!(matches!(body.words(), Err(RejectReason::InvalidLabel)));
+        let mut body = Body::new(); body.jump(Jump::B, LABELS).add(&[e::NOP]);
+        assert!(matches!(body.words(), Err(RejectReason::InvalidLabel)));
+        let mut body = Body::new(); body.jump(Jump::BCond(255), 0).label(0);
+        assert!(matches!(body.words(), Err(RejectReason::Encoding)));
+        assert_eq!(encoded(Err(EncodeError::RegisterOutOfRange)), Err(RejectReason::Encoding));
     }
 }

@@ -264,7 +264,7 @@ python3 scripts/sosetta_probe/replay.py verify \
 - **FEAT_LSE2 是行为差异，静态审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`LDAPR`、`CAS` 这类指令访问未对齐地址会产生对齐异常（已在 TB371FC 实机 3 簇实测触发 `SIGBUS`），Apple 芯片上不会。指令本身是原生的，不会出现在静态保留清单里；运行时由 `sosetta_rt_emulate_align`（EL0 `SIGBUS` 与 XNU `sleh.c` `handle_alignment_fault_from_user`）兜底仿真。
 - **只审计 CFG 证明到的指令。** 未证明的字不分类，数量记在 `unproven_words_not_audited`。
 - **硬件安全与专有指令无软件等价语义。** `FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED` 与 `APPLE_AMX` 继续保留，需依赖内核能力位与非 TPRO 分支，不静默改写为 NOP。
-- **XNU 内核补丁尚未走完完整内核构建与真机启动。** `patches/route-a-sosetta-undef-12377.patch` 已完成 XNU 12377.121.6 零模糊应用校验与 EL1 纯整数编译检查，但尚未做整核链接与实机启动（`xnu_kernel_boot_verified=false`）。
+- **XNU 12377 已完成零浮点 Rust `libsosetta_rt.a` 整核链接，尚未做 Apple 用户态与真机启动。** 新增 [`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 将零浮点 Mach-O `libsosetta_rt.a`（`sosetta_rt.o` + `sosetta_core.o`，7,835 条指令、0 条 FP/SIMD、仅依赖 `_bzero`/`_memcpy`）接入 `sleh.c` 的 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`) 与 `handle_alignment_fault_from_user` (`0x21`，采用睡眠安全 `LCK_MTX_DECLARE` 互斥锁），并通过 XNU 12377.121.6 `clang-24` 编译 `sleh.o`（0 FP/SIMD）与完整 Mach-O 内核候选链接（0 未定义符号、与 `libcc_kext.a` 0 冲突），但尚未代表完整 XNU 启动或 Apple 用户空间验证（`os_boot_verified=false`、`apple_userspace_verified=false`）。 这份历史记录绑定旧全局线程状态表；下述线程生命周期修订需要重新完成全量构建，不能沿用该链接结果。
 - **岛区容量有限。** 启用 `--share-helpers` 可通过 4 字跳板共用重复长体（已使 `JavaScriptCore`、`WebCore` 全部装入现有零填充），代价是岛内引入一次叶函数级 `BL`/`RET`。
 - **没有应用级性能基准数据。**
 
@@ -273,17 +273,18 @@ python3 scripts/sosetta_probe/replay.py verify \
 为替代多文件 Python 脚本栈、提供单一静态原生可执行文件与可直接链接至裸机 EL1/XNU 的 `#![no_std]` 静态库，项目在 [`sosetta/`](../sosetta/) 建立了**零外部第三方 crate** 的纯 Rust 工作区：
 
 - [`sosetta-core`](../sosetta/crates/sosetta-core/)：`#![no_std]` 友好的 A64 编码器、整集解码/分类器、Stage 1 plain-pointer PAuth 降级、Sosetta 全部 8 族静态规则（含 4 字共享 helper 切片）、SHA-256 / HMAC-SHA256，以及 `std` 下的 Mach-O / Fat 通用二进制解析、4 KiB & 16 KiB CodeDirectory 重签校验与 78 子缓存 `dyld_shared_cache` 写回/FIPS 重封引擎。
-- [`sosetta-rt`](../sosetta/crates/sosetta-rt/)：`#![no_std]` 两级实时转译运行时（Tier 1 覆盖 14 类缺失特性 + `FEAT_LSE2` 对齐兜底；Tier 2 懒自修补 JIT 直接复用 `sosetta-core::rules`，零重复规则实现），暴露与 C 头文件 ABI 兼容的 `extern "C"` FFI，并可离线编出面向 `aarch64-unknown-none` 的零依赖 `libsosetta_rt.a`。
+- [`sosetta-rt`](../sosetta/crates/sosetta-rt/)：`#![no_std]` 两级实时转译运行时（Tier 1 覆盖 14 类缺失特性 + `FEAT_LSE2` 对齐兜底；Tier 2 懒自修补 JIT 直接复用 `sosetta-core::rules`，零重复规则实现），暴露与 C 头文件 ABI 兼容的 `extern "C"` FFI，并可离线编出面向 `aarch64-unknown-none-softfloat` 的零硬件 FP/SIMD、零依赖 `libsosetta_rt.a`。
 - [`sosetta-cli`](../sosetta/crates/sosetta-cli/)：单文件静态 `sosetta` 二进制（支持 `x86_64-unknown-linux-musl` 与 `aarch64-unknown-linux-musl`，strip 后约 629 KiB），集成 `targets`、`audit`、`translate`、`verify`、`cache-translate` 与原生 AArch64 `rt-bench`。
 - [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/)：独立 `#![no_std]` 裸机 AArch64 EL1→EL0t→EL1 异常往返内核，用于在 `qemu-tb371fc` 与上游 QEMU 上脱离用户态信号直接验证真实硬件 `VBAR_EL1` + `ESR_EL1` + `ERET` 路径。
 
 ### 纯 Rust 实测证据（2026-12-01）
 
 1. **真实共享缓存写回、FIPS 重封与 47,882 页签名校验**（[sosetta-rust-cache-translate-20261201.json](evidence/sosetta-rust-cache-translate-20261201.json)）：
-   - 单文件：iPadOS 27.0.1 `launchd` 耗时 **72 ms**（2,394 处 PAuth、0 保留、150 页复核通过）；`dyld` 耗时 **111 ms**（5,365 处 PAuth、347 页复核通过，并保守复现 PR #62 对 `__TEXT,__text+0xcd40..0xcd4c` 活保留返回的拦截）。
+   - 单文件（接入 `__unwind_info` 强根筛选、原子边界阻断与 arm64e 硬化跳表解析后）：iPadOS 27.0.1 `launchd` 耗时 **122 ms**（95,991 条证明指令、2,409 处 PAuth、0 保留、150 页复核通过，`cdhash: 66046a8149547198b0e269952c20bad26cb3484b` 与 Python 参照产物逐字节一致）；`dyld` 耗时 **146 ms**（5,385 处 PAuth、1,346 处保留指令 7 类计数逐项一致、347 页复核通过，并保守复现 PR #62 对 `__TEXT,__text+0xcd40..0xcd4c` 活保留返回的拦截）。
    - 共享缓存：处理完整 78 子缓存 / 4,654 映像中的 8 个目标框架，在 6 个子缓存中实际写回 **1,347 处真实跳岛**（30 个共享 helper，总占用 28,480 B），重封 `libcorecrypto.dylib` `__fips_hmacs` 1 处，重哈希并独立验证全部 **47,882 个 16 KiB 代码页**（0 失败）。同时如实记录 `.07` 子缓存尾部零填充写至 `15,972 / 15,984 B` 后保留 93 处 `FJCVTZS`、`.73` 写至 `5,388 / 5,392 B` 后保留 1 处 `SHA3`（交由运行时兜底或后续多段池扩展）。
 2. **裸机 EL0t→EL1→EL0t 硬件异常往返**（[sosetta-el1-roundtrip-20261201.json](evidence/sosetta-el1-roundtrip-20261201.json)）：
    - 在 `cyjin-yl/qemu-tb371fc` 11.1.3 `-cpu cortex-a77`（`MIDR 0x411fd0d0`）及 QEMU 10.2.2 `cortex-a55`/`cortex-a76` 上均通过 **13/13 项**检查，每个模型实测 **32 次真实硬件同步异常**（28 次 `ESR_EC=0x00` + 4 次 `ESR_EC=0x24 / DFSC=0x21` 未对齐原子访问）。
+   - **阶段 2 XNU 12377 整核链接与 Stage-1 页表隔离往返**（[xnu12377-sosetta-rt-roundtrip-20261202.json](evidence/xnu12377-sosetta-rt-roundtrip-20261202.json)）：通过 [`scripts/sosetta_runtime/build_macho_rt.py`](../scripts/sosetta_runtime/build_macho_rt.py) 构建零浮点 Mach-O `libsosetta_rt.a` 并完成 XNU 12377.121.6 真实 Mach-O 内核候选链接（0 未定义符号）；`sosetta-el1-probe` 开启 4 KiB VMSAv8-64 Stage-1 页表（`SCTLR_EL1.M=1`、硬件 `AT S1E0R`/`AT S1E0W` `copyin`/`copyout` 权限校验），在 `qemu-tb371fc` 11.1.3 `-M virt,gic-version=3 -cpu cortex-a77` 及 `cortex-a55`/`cortex-a76` 上通过 **15/15 项**检查（**43 次真实硬件陷阱**：36 次 `EC=0x00`、2 次 XNU `CNTKCTL_EL1` 策略下的 `EC=0x18` 系统寄存器陷阱、5 次 `EC=0x24/0x21` 未对齐原子访问，并拦截 4 次跨 EL1/RO/未映射页的 `EFAULT` 访问且 `CAS` 互斥锁深度归零）。
 3. **TB371FC 真机三簇 Rust 静态二进制验证与延迟基准**（[sosetta-rust-tb371fc-20261201.json](evidence/sosetta-rust-tb371fc-20261201.json)）：
    - 全部 3 个物理核心簇（Silver `cpu0` 1.71 GHz、Gold `cpu4` 2.34 GHz、Prime `cpu7` 2.84 GHz）均 **14/14 通过**（实测 `FEAT_SSBS` 在 3 个物理簇全部触发 `SIGILL` 并由 Tier 1 仿真通过）。
 
@@ -294,27 +295,110 @@ python3 scripts/sosetta_probe/replay.py verify \
 | `CTZ` | 5,777.9 ns / 8.14 ns (**710×**) | 1,170.4 ns / 2.14 ns (**548×**) | 955.2 ns / 1.76 ns (**543×**) |
 | `FJCVTZS`（共享体） | 5,604.3 ns / 18.52 ns (**303×**) | 1,127.9 ns / 19.80 ns (**57×**) | 2,467.4 ns / 23.94 ns (**103×**) |
 
+
+### XNU 线程自身持有 DIT/SSBS 状态
+
+Rust FFI 补丁的线程状态修订移除了原来的全局 64 槽表。该表用裸
+`thread_t` 地址作 key，填满后会覆盖另一个仍存活线程的条目；线程地址复用时
+也可能读到旧对象的状态。每条成功仿真的指令都会保存状态，因此普通指令的
+处理也能占满表。现有单上下文 EL1 probe 的 DIT/SSBS roundtrip 不覆盖这些条件。
+
+新补丁把 `sosetta_virt_pstate` 放在 `struct machine_thread` 中，无条件保留
+存储和生命周期维护；真正的 EL0 仿真仍由
+`CONFIG_ROUTE_A_SOSETTA_RUST_FFI` 控制。
+`machine_thread_state_initialize()` 在用户 context 判断之外归零，所以新线程、
+`exec` 重置及对象地址复用都不会继承旧值。`machine_thread_dup()` 按值复制
+两位状态，之后源和目标各自独立。普通新建/spawn 不额外继承父线程状态。
+内嵌值随线程对象释放，没有全局表项需要清理。
+
+getter、setter 和 dup 共用 `ARM_THREAD_SOSETTA_PSTATE_MASK`；接入处静态断言
+它等于现有 FFI 的 DIT bit 24 与 SSBS bit 12。字段仅由当前线程的同步 EL0
+仿真路径，以及现有初始化/停止目标后的复制路径访问；这没有新增任意跨线程
+无锁访问接口。CAS mutex 与 Rust 的 800 字节 FFI 状态 ABI 保持原有合同。
+
+[`test_route_a_sosetta_thread_state.py`](../tests/test_route_a_sosetta_thread_state.py)
+从生产补丁原样提取 getter/setter、完整 initialize/dup、load/store C 函数，
+用 host 类型替身编译启用/禁用 FFI 两种配置。用例覆盖 130 个实际对象的同哈希
+碰撞、初始化与地址复用、dup 独立性、保留位掩码、普通指令状态保存及完整寄存器
+往返。另直接提取旧 C 补丁的表实现作负对照，要求确实观察到容量覆盖及地址复用
+缺陷。旧 C 路径 `route-a-sosetta-undef-12377.patch` 本身仍未修复。
+
+测试只需 Python、host C 编译器和 Git；不运行 guest，不读取系统二进制，不做签名。
+给出官方 XNU commit `ac9718fb1af618d5ce8678d0dc6e8a58f252216f` 的
+`osfmk/arm/thread.h`、`osfmk/arm64/status.c`、`sleh.c`、`locore.s`、
+`exception_asm.h` 五份原文件时，还会先检查固定长度/SHA-256，再实际验证
+补丁单独及叠加 PACGA 的 apply/reverse/reapply，并将提取的 C 函数逐字节
+对照完整应用后的源文件。未提供目录时，此项明确跳过，不自动联网。
+
+```sh
+SOSETTA_THREAD_STATE_XNU_DIR=/absolute/path/to/pinned-xnu-files \
+SOSETTA_THREAD_STATE_TEST_OUTPUT=/absolute/path/to/new-test-output \
+  python3 -B -m unittest discover -s tests \
+    -p test_route_a_sosetta_thread_state.py -v
+```
+
+2026-12-02 的独立 CT102 host 回归第二轮实际通过 11/11 项、0 跳过；27 个有界子命令全部退出 0 并回收，其中包括 3 次 C 编译、10 次程序执行及 14 次 Git 补丁命令。首轮只因旧实现负对照的锁变量替身名称不匹配而编译失败，原始失败产物保留，修正该测试声明后使用新输出目录重跑。生产补丁在两轮之间未变。
+
+[source-check 工作流](../.github/workflows/source-check.yml) 的 kernel-preparation job 复用已经取得的固定 XNU bare repository，通过 `git show` 抽取上述五份原文件，再运行同一测试入口。原始日志、提取的 C 和补丁工作树随该 job 的 preparation artifact 保留；此步骤不构建或启动内核。
+
+输出目录必须是新目录；省略输出变量时使用仓库外的临时目录。C 源、二进制、
+原始 stdout/stderr、命令及补丁工作树均保留，便于复核。测试输出只证明这些
+host C 行为和源补丁兼容性；目标类型布局、完整内核构建和实际 XNU 异常路径
+分别验证。
+
+`machine_thread` 嵌在 `struct thread` 中部，尾追加字段可能利用已有 padding，
+但不能未经目标编译就声明大小或偏移不变。完整重建必须刷新导出 headers、
+重新生成 `genassym/assym.s`，并重编受影响的 C/汇编；只重链 `sleh.o` 不足以
+包含新的 initialize/dup 行为。目标配置应分别比较前后结构大小、对齐及现存
+字段/汇编偏移，不能用 host 替身测量代替。
+
+历史 [#67 链接与 15 项 probe 证据](evidence/xnu12377-sosetta-rt-roundtrip-20261202.json)
+绑定的是旧全局表版本，保留原样，不为本修订提供新的内核构建或启动资格。
+`xnu_kernel_boot_verified`、`os_boot_verified` 与 `apple_userspace_verified`
+不会因这些 host 回归而改变。
+
 ### Rust 与 Python 的等价性（2026-12-02）
 
-PR #65 的 Rust `translate` 与 Python 版本**并不等价**。它只从所有函数起点和节起点顺着直接分支找代码，没有跳转表解码、没有严格的试探性遍历，也没有“未证明的 PAC 形字一律拒绝”这道闸门；分类器还是以“否则即原生”结尾的黑名单。在真实的 iPadOS 27.0.1 输入上，它在 `launchd` 里留下 15 条、在 `dyld` 里留下 20 条 Python 证明可达却未降级的 PAuth 指令，同时报告 0 处保留，输出也和 Python 不同（`launchd` `b20787a8103f…` 对 `72d6252046ef…`，`dyld` `081b11e3dd33…` 对 `bbd9143c6cf8…`）。上面“2,394 / 5,365 处 PAuth”的数字来自这条路径，Python 的对应数字是 2,409 / 5,385。
+PR #66 的历史对照从 `178e5c5f6f5ebaeeaf1c48b927d055a75737e7cf` 分叉基线出发：该快照的 Rust `translate` 只从函数和节起点沿直接分支证明代码，缺少跳转表、严格试探遍历和未证明 PAC 的拒绝门禁；其分类器也采用黑名单。原记录中，iPadOS 27.0.1 `launchd` 和 `dyld` 分别遗留了 Python 能证明可达的 15 条和 20 条 PAuth 指令，并报告 0 处保留，输出与 Python 不同。这个历史发现不能概括为最终合并的 PR #65：之后的 `0c54417c955118b0bd21f34b6e79c9495d187dfa` 已加入 CFG、指令边界和 EL1 无浮点等修复，PR #67 又加入 XNU 12377 接口及 15 项异常往返门禁。本次整合以包含这些修复的 `b6c39fa4ea88124a2573a743f982a56046ba0756` 为基线，保留上述主线实现与历史证据，原 PR #66 对照 JSON 也保持原字节。 随后并入包含 PR #68 的主线 `49a564facd4ed5abdd25d62a0408c0425d009442`，其线程补丁、host 生命周期测试和 CI 原样保留；这次源码整合没有为新线程布局补充完整内核构建或启动资格。
 
 修正方法是不再手写解码器：
 
-- **穷举判定表**（[`scripts/sosetta_tables/`](../scripts/sosetta_tables/)）：`scan.c` 用 Python 流水线所用的同一套解码器（Capstone 5.0.6 + LLVM 18.1.3）对全部 2³² 个指令字求出遍历类别、跳转表与地址构造所认的精确操作数形式、独占序列角色、PAuth 助记符、寄存器写集合和 `sm8250-kryo585` 判定，`build.py` 把它们压成约简决策图（[`sosetta-core/tables/`](../sosetta/crates/sosetta-core/tables/)，合计约 0.7 MiB 文本）。凡是 Rust 从编码里直接读的字段（分支目标、ADR/ADRP 地址、立即数、寄存器号、`mov` 常量），扫描时都把按编码渲染的文本与解码器实际输出逐字比对，全部 2³² 个字的不一致计数均为 0，表头记录这些检查和解码器版本。
+- **原 PR 的判定表与扫描记录**（[`scripts/sosetta_tables/`](../scripts/sosetta_tables/)）：所提交的表头记录 Capstone 5.0.6、LLVM 18.1.3、扫描器及表体摘要，并记录其历史全 2³² 指令字扫描的类别、操作数形式、独占序列角色、PAuth 助记符、寄存器写集合和目标判定，以及字段渲染不一致计数为 0。[`sosetta-core/tables/`](../sosetta/crates/sosetta-core/tables/) 是该 PR 保留的约简决策图，合计约 0.7 MiB 文本。**本轮未重跑 2³² 扫描，也未重生成这些表**；本轮核对固定来源、表内一致性及选定夹具。历史表头不能代替重新执行生成器，当前提交的扫描器与生成时的完整构建选项、输入和执行细节也未在本轮逐项复现。
 - **忠实移植**：`image.rs`（`arm64_lowering/macho.py`）、`entries.rs`（`zeta_macho_entries.py`）、`roots.rs` 与 `proof.rs`（`zeta_userland_code.py` 的根、unwind/LSDA、链式修复目标、跳转表钳位、遍历顺序与各级根）。遍历用与 Python 相同的后进先出顺序，因为严格遍历在函数边界处的判定与访问顺序有关。
 
 结果（[sosetta-riir-equivalence-20261202.json](evidence/sosetta-riir-equivalence-20261202.json)）：在 6 个真实输入（iPadOS 27.0.1 `launchd`/`dyld`、macOS 27 两个通用切片里的 `launchd`/`dyld`）上，Rust 证明与 Python 证明**逐项相同**：每个已证明指令的地址和证据等级、每个跳转表数据字、各级根的接受数与被拒绝根列表、异常计数，耗时约 0.01–0.06 s，对 Python 的 0.5–1.2 s。
 
-在这个证明之上，第一阶段（`stage1.rs`，移植 `rewrite-zeta-userland.py` 的降级闸门与 `pipeline.rewrite_userland`）与 Sosetta 第二阶段（`stage2.rs`，移植 `translate.py` 的分类、规则、跳岛池、独占序列分析与写回）也已换成忠实移植：系统指令白名单 `system.rs` 对全部 2²² 个系统类指令字与 Python 逐项相同，外来指令的助记符来自约简后的名称表，报告由 `json.rs` 按 Python `json.dumps(indent=2, sort_keys=True)` 的格式写出。在 4 个真实输入 × 是否共享 helper 的 8 次转译里（iPadOS 27.0.1 与 macOS 27 的 `launchd`/`dyld`，macOS 两个经 CMS→ad-hoc 暂存），**Rust 输出与 Python 输出逐字节相同**，报告除 `sosetta.decoder` 外逐字段相同（Rust 在这里写出它读取的判定表及其来源，而不是 llvm-mc 的身份）。`sosetta translate/audit/verify` 的参数、拒绝覆盖已有文件和退出码也与 Python CLI 一致；`verify` 用真正的 JSON 比较。PR #65 的旧 `translate.rs`（直接分支证明 + 黑名单分类）已删除。
+在这个证明之上，第一阶段（`stage1.rs`，移植 `rewrite-zeta-userland.py` 的门禁与 `pipeline.rewrite_userland`）与第二阶段（`stage2.rs`，移植 `translate.py` 的分类、规则、跳岛池、独占序列分析与写回）使用对应的 Rust 实现。原 PR #66 记录的 4 个真实输入 × 是否共享 helper 的 8 次转译，输出与 Python 逐字节相同，报告的差异限定在 `/sosetta/decoder` 来源元数据。**这 8 份报告的 `lowered` 全部为空**，因此它们证明的是这些输入上的代码证明、第一阶段和完整输出一致性，不能单独证明第二阶段实际发射跳岛或共享 helper。新 CLI 使用 `stage1`/`stage2`；旧 `translate.rs` 已从构建路径退役。CLI 的可用选项及单文件发布合同应分别检查，不把此证据扩展为所有 Python 子命令、选项和退出行为完全等价。
 
-逐字函数的穷举核对已经完成：PAuth 降级（`pauth.rs`）在全部 2³² 个字中可能是 PAuth 的 4,249,747 个字上与 Python 相同；逐字规则与编码器（`rules.rs`/`encode.rs`）在 `rules.py` 分派的 11 族全部 25,201,764 个字上逐字段相同，编码器 2,247 万例相同。这次核对发现 PR #65 的 Rust 多了一条 Python 没有的 `CNTPCTSS_EL0` 规则，并且有三处编码边界错误（位域宽度在 u8 中回绕、分支距离按回绕差计算），均已按 Python 改正。目标描述（`target.rs`）按 `target.py` 校验 `AT_HWCAP` 与两种核心 ID 寄存器交集，判定表只与生成它们的那份目标记录（同一摘要）一起使用，`sosetta targets` 的输出与 Python 逐字节相同。`sosetta lower` 按行给出每个字的降级、跳岛与共享 helper，供 QEMU 与真机差分探针使用。
+原 PR #66 的逐字参考核对覆盖 PAuth 候选与 HINT 合计 4,249,747 个字、`rules.py` 分派的 11 族共 25,201,764 个字，以及系统指令类的全部 2²² 个字；固定摘要继续作为回归 oracle。规则按 Python 拒绝额外的 `CNTPCTSS_EL0` 下沉，编码器拒绝位域宽度回绕及超范围分支。目标描述（`target.rs`）按 `target.py` 校验 `AT_HWCAP` 与两种核心 ID 寄存器交集，判定表只与生成它们的同一目标摘要使用。`sosetta lower` 逐行输出每个字的下沉、跳岛和共享 helper，供调用方比较。
 
-仍待完成：由 Python 测试夹具冻结成的等价语料与 Rust 回归测试（进行中），签名代码的穷举核对（进行中），共享缓存审计路径（`cache.rs` 仍是旧实现，尚未与 Python `cache.py` 等价；移植进行中，只能用合成缓存核对），把调用方（`route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py`、相关测试与 CI）迁到 Rust CLI（进行中），最后删除 Python 版 Sosetta。
+### PR #66 整合后的回归合同
+
+本次主机验证分为两个源码绑定的轮次，见 [整合验证摘要](evidence/sosetta-pr66-integration-20261202.json)：validation04 的默认工作区 47 项及独立全量 PAuth 1 项均通过；随后独立审查发现旧 CLI 清理目录替换竞态，修复后的 validation05 单独通过 **17 个 CLI 测试**。两轮间仅 CLI 的两个文件改变，其余 core、runtime、pipeline 测试和构建输入逐字节未变，因此最终源码组合覆盖 **52 个默认测试方法，加上独立全量 PAuth 1 项**；这不是声称重跑了一次 52 项工作区测试。softfloat 静态库的相关成员未发现 FP/SIMD 指令，Mach-O 产物的 8,935 条指令同样为 0 条 FP/SIMD，外部未定义符号仅为既有允许的 `_bzero` 和 `_memcpy`。原增量摘要失败、原报告来源差异失败及修复前通过的 47 项记录均保留，各自绑定原源码，不被改写成修复后资格。
+
+[`pipeline_parity.rs`](../sosetta/crates/sosetta-core/tests/pipeline_parity.rs) 读取 [6 个冻结的合成 Mach-O 夹具](../tests/fixtures/sosetta_riir_stage2_parity.json)。这些输入由仓库现有 `signed_fixture` 构造，包含实际 inline、独立跳岛、30 处 `FJCVTZS` 共用一个 helper、跨直接调用的独占状态、未解析返回导致的全局跳岛阻断，以及跳过数据字、可达未知字和越界分支。四个接受用例比较全部输出字节及报告，两个拒绝用例要求 Rust 同样拒绝；含保留指令的用例还必须在 `retained=reject` 时拒绝。
+
+冻结 oracle 使用未修改的 `b6c39fa4` Python 流水线、Capstone 5.0.6 和实际 LLVM 19.1.7；Rust 判定表的历史生成器为 Capstone 5.0.6 / LLVM 18.1.3。测试分别固定完整 Python decoder 对象（含 LLVM 二进制摘要）和 Rust decoder 对象（含 scanner、walk 与 target 表摘要），只在**预期报告**中替换这一个来源字段，然后比较其余完整报告；输出字节、证明摘要及任何算法字段均不忽略。这是 6 个固定输入的等价检查，没有宣称两个 LLVM 版本在全指令空间中等价。[`freeze_stage2_parity.py`](../scripts/sosetta_checks/freeze_stage2_parity.py) 是显式重生成入口，校验参考源与固定提交一致并拒绝覆盖已有夹具。
+
+共享的 `Lowering::words`、`Body` 和编码结果通过 `Result` 传播错误。无效公开长度、容量溢出、未定义或重复标签、编码失败均拒绝，不能夹短后继续，也不能把编码错误改成 `NOP`。静态流水线、CLI 和运行时调用方均先验证；JIT 的拒绝测试要求真实 code、pool 及 helper 表不被发布或消耗。Python 规则本来定义的空操作仍保持原语义。保留主线的零硬件 FP/SIMD、无新增运行时未定义符号门禁，并分别执行 softfloat 静态库与 Mach-O 构建检查。
+
+JSON 仍是该工具所需的整数 JSON 子集：字符串接受合法代理对，拒绝孤立代理、原始控制字符和错误十六进制转义；数值拒绝前导零及不完整整数。CLI 的 `translate` 要求 output/report 为两个不同且尚不存在的目标，翻译前检查双方路径，分别在同一文件系统的私有暂存目录完成写入、权限设置与同步，再用不可覆盖的发布操作提交。**只有这项双文件发布后端要求 Linux 和已挂载的 `/proc/self/fd`**，其他 CLI 功能和 Rust 库未因此整体限定 Linux。发布、回滚认领和清理绑定仍持有的目标父目录与暂存目录描述符，成功声明前复核可见的父目录名称。普通失败撤回本次已发布文件，外部替换或恢复内容保留并报告位置；权限错误向上传播。程序不再按可替换的外部目录名执行 `rmdir`，所以正常成功和普通失败都可能保留原空 `0700` 暂存目录，有恢复内容时继续保留。五个确定性回归覆盖清理前、写入失败、link 源、回滚认领和目标父目录的替换。这是普通执行成功/失败的成对发布合同，不是跨进程崩溃的双路径原子事务。 本合同不覆盖同UID主体恶意修改私有暂存目录内部条目的情况；外部目录名称替换是本轮回归明确覆盖的情形。
+
+SHA-256 分块更新保留尚未凑满 64 字节的缓冲前缀。新增的分块回归使用独立 Python `hashlib` 的 12 个固定输入摘要，覆盖全部两段切点、连续小片段、边界长度和空更新；PAuth、系统分类及规则的原有参考摘要不变。
+
+PAuth 快速与全量门禁明确分开：默认工作区测试仍枚举全部候选并核候选摘要，但逐字结果使用固定步长抽样；全量结果检查为显式 ignored 测试，由 CI 单独执行。不能把默认测试通过写成全量 PAuth 结果已通过：
+
+```sh
+cargo test --manifest-path sosetta/Cargo.toml --workspace
+cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
+```
+
+这些是主机测试与交叉构建门禁，不构成新 guest、XNU 内核、Darwin 用户空间或 TB371FC 物理机的运行验收。仍待完成的工作包括更广的 Python 夹具语料、签名代码等价核对、共享缓存路径的等价移植，以及将 `route_a_batch.py`、`sosetta_probe`、`sosetta_runtime/verify_rt.py` 等调用方迁到 Rust CLI。**`cache.rs` 保留旧主线引擎，尚未与 Python `cache.py` 等价**；本轮的 standalone 夹具不能用于宣称缓存路径已完成，Python 实现目前仍保留。
 
 ## 下一步与待交接项
 
 1. **共享缓存完整落盘（`--apply-pauth --output-dir`）与池容量扩展**：当前 Rust `cache-translate` 已在内存完成 6 个子缓存写回、FIPS 重封与 47,882 页验证，后续需完成带 `--apply-pauth` 的全 78 子缓存落盘、与 Python `verify_code_pages` 交叉校验，并解决 `.07`（93 处 `FJCVTZS`）与 `.73`（1 处 `SHA3`）尾部零填充耗尽后的备用岛池策略（或与 Tier 2 运行时配合）。
-2. **XNU 12377 完整内核链接与启动**：将 `libsosetta_rt.a`（或 `patches/route-a-sosetta-undef-12377.patch`）接入 Route A XNU 12377 完整内核构建，并在 `qemu-tb371fc` 与真机上完成真实 XNU `sleh.c` 异常路径验收（当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`）。
+2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
 4. **单文件 `dyld` 独占序列细粒度分析**：评估 PR #62 的全镜像逃逸拦截规则是否可升级为按调用图/函数边界证明，以安全解除 `dyld` `0xcd40..0xcd4c` 提前返回路径对无关函数 3 处 `SB`/`ECV` 跳岛的全局阻断。
 5. **退役 Python 版 Sosetta**：Rust 输出与 Python 逐字节相同（见上节“Rust 与 Python 的等价性”的剩余项）并完成回归核对后，删除 `scripts/sosetta*`，不保留薄包装（用户 2026-12-02 的决定）。

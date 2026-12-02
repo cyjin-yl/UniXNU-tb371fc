@@ -4,6 +4,7 @@
 //! benchmarking.
 
 mod json;
+mod publication;
 mod rt_bench;
 
 use sosetta_core::cache;
@@ -200,10 +201,9 @@ fn cmd_translate(args: &[String]) -> Result<i32, String> {
     let input = options.input.clone().ok_or("translate requires --input")?;
     let output = options.output.clone().ok_or("translate requires --output")?;
     let report_path = options.report.clone().ok_or("translate requires --report")?;
-    let same = |a: &str, b: &str| fs::canonicalize(a).ok().zip(fs::canonicalize(b).ok()).is_some_and(|(a, b)| a == b);
-    if Path::new(&output).exists() || same(&output, &input) || same(&output, &report_path) {
-        return Err("translate needs a new output separate from input and report".into());
-    }
+    let publication = publication::OutputPair::prepare(
+        Path::new(&input), Path::new(&output), Path::new(&report_path),
+    )?;
     let (image, mut report, fat) = translated(&options, &input)?;
     let caches: Vec<(String, Vec<u8>)> = options.caches.iter()
         .map(|path| read(path).map(|bytes| (file_name(path), bytes))).collect::<Result<_, _>>()?;
@@ -211,13 +211,7 @@ fn cmd_translate(args: &[String]) -> Result<i32, String> {
     report.set("input_name", file_name(&input));
     report.set("output_name", file_name(&output));
     report.set("universal_slice", fat);
-    write_new(&output, &image)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&output, fs::Permissions::from_mode(0o755));
-    }
-    write_new(&report_path, (report.pretty() + "\n").as_bytes())?;
+    publication.finish(&image, (report.pretty() + "\n").as_bytes())?;
     let section = report.get("sosetta").cloned().unwrap_or(Json::Null);
     let mut line = summary(&section);
     for key in ["instruction_edits", "output_sha256", "cdhash", "os_boot_verified"] {
@@ -295,15 +289,16 @@ fn cmd_lower(args: &[String]) -> Result<i32, String> {
             }
             Ok(Some(lowering)) => {
                 let kind = if lowering.kind == LoweringKind::Inline { "inline" } else { "island" };
+                let body = lowering.words().map_err(|error| error.as_str().to_owned())?;
                 entry.set("lowering", Json::object().with("rule", lowering.rule).with("feature", lowering.feature)
                     .with("kind", kind).with("strategy", lowering.strategy)
-                    .with("stack_bytes", lowering.stack_bytes).with("words", words(lowering.words())));
+                    .with("stack_bytes", lowering.stack_bytes).with("words", words(body)));
                 if lowering.kind == LoweringKind::Island && pool_bytes != 0 {
-                    let placed = Allocator::new(Some(pool())).place(site, lowering.words()).map_err(|e| e.as_str().to_owned())?;
+                    let placed = Allocator::new(Some(pool())).place(site, body).map_err(|e| e.as_str().to_owned())?;
                     entry.set("island", Json::object().with("island_va", hex(placed.island_va))
                         .with("site_word", format!("{:#010x}", placed.site_word)).with("words", words(&placed.words)));
                 }
-                if let Some(body) = shared_helper_slice(word, &lowering).filter(|_| pool_bytes != 0) {
+                if let Some(body) = shared_helper_slice(word, &lowering).map_err(|error| error.as_str().to_owned())?.filter(|_| pool_bytes != 0) {
                     let mut allocator = Allocator::new(Some(pool()));
                     let placed = allocator.place_shared(site, word, body, FRAME).map_err(|e| e.as_str().to_owned())?;
                     let helper = &allocator.helpers[&word];
@@ -480,5 +475,51 @@ fn main() {
             eprintln!("sosetta: {}", err);
             process::exit(2);
         }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod publication_cli_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    fn fixture() -> (PathBuf, PathBuf) {
+        let base = env::var_os("SOSETTA_TEST_OUTPUT_DIR").map(PathBuf::from).unwrap_or_else(env::temp_dir);
+        let root = base.join(format!("sosetta-cli-preflight-{}-{}", process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir(&root).unwrap();
+        let input = root.join("input");
+        fs::write(&input, b"not a Mach-O; destination checks must precede translation").unwrap();
+        (root, input)
+    }
+
+    fn args(input: &Path, output: &Path, report: &Path) -> Vec<String> {
+        ["--target".into(), "sm8250-kryo585".into(),
+         "--input".into(), input.to_string_lossy().into_owned(),
+         "--output".into(), output.to_string_lossy().into_owned(),
+         "--report".into(), report.to_string_lossy().into_owned(),
+         "--plain-pointer-abi".into()].into()
+    }
+
+    #[test]
+    fn same_new_output_and_report_fail_before_parsing_the_input() {
+        let (root, input) = fixture();
+        let output = root.join("new");
+        let error = cmd_translate(&args(&input, &output, &output)).unwrap_err();
+        assert!(error.contains("prepare output/report") && error.contains("separate"), "{error}");
+        assert!(!output.exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn bad_report_parent_fails_before_parsing_the_input() {
+        let (root, input) = fixture();
+        let output = root.join("new");
+        let error = cmd_translate(&args(&input, &output, &root.join("missing/report"))).unwrap_err();
+        assert!(error.contains("prepare output/report"), "{error}");
+        assert!(!output.exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
     }
 }

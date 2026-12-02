@@ -1130,10 +1130,12 @@ fn emul_system(st: &mut SosettaRtState, word: u32, ops: Option<&SosettaRtOps>, p
         return RT_HANDLED;
     }
 
-    if (word & 0xFFFF_FFE0) == 0xD53B_E0C0 && (policy & FEAT_ECV) != 0 {
+    if ((word & 0xFFFF_FFE0) == 0xD53B_E0C0 || (word & 0xFFFF_FFE0) == 0xD53B_E040)
+        && (policy & FEAT_ECV) != 0
+    {
         let mut v = 0u64;
-        if let Some(f) = ops.and_then(|o| o.read_cntvct) {
-            v = unsafe { f(ops.unwrap().ctx) };
+        if let Some((ctx, f)) = ops.and_then(|o| o.read_cntvct.map(|f| (o.ctx, f))) {
+            v = unsafe { f(ctx) };
         } else {
             #[cfg(target_arch = "aarch64")]
             unsafe {
@@ -1145,10 +1147,12 @@ fn emul_system(st: &mut SosettaRtState, word: u32, ops: Option<&SosettaRtOps>, p
         return RT_HANDLED;
     }
 
-    if (word & 0xFFFF_FFE0) == 0xD53B_E0A0 && (policy & FEAT_ECV) != 0 {
+    if ((word & 0xFFFF_FFE0) == 0xD53B_E0A0 || (word & 0xFFFF_FFE0) == 0xD53B_E020)
+        && (policy & FEAT_ECV) != 0
+    {
         let mut v = 0u64;
-        if let Some(f) = ops.and_then(|o| o.read_cntpct) {
-            v = unsafe { f(ops.unwrap().ctx) };
+        if let Some((ctx, f)) = ops.and_then(|o| o.read_cntpct.map(|f| (o.ctx, f))) {
+            v = unsafe { f(ctx) };
         } else {
             #[cfg(target_arch = "aarch64")]
             unsafe {
@@ -1235,7 +1239,7 @@ fn emul_cssc(st: &mut SosettaRtState, word: u32) -> i32 {
     }
     if (word & 0x7FFF_FC00) == 0x5AC0_1C00 {
         let v = st.get_x_zr(rn);
-        let r = if sf { v.count_ones() as u64 } else { (v as u32).count_ones() as u64 };
+        let r = if sf { sosetta_core::encode::popcnt64(v) as u64 } else { sosetta_core::encode::popcnt64(v & 0xFFFF_FFFF) as u64 };
         st.set_x_zr(rd, r);
         st.pc = st.pc.wrapping_add(4);
         return RT_HANDLED;

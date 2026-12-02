@@ -238,13 +238,13 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool) ->
                 (lowering, reason) = (None, "unresolved_exclusive_state_escape".into());
             } else {
                 let helper = if share_helpers && word_counts.get(&site.word).copied().unwrap_or(0) >= 2 {
-                    rules::shared_helper_slice(site.word, found).map(<[u32]>::to_vec)
+                    rules::shared_helper_slice(site.word, found).map_err(|why| error(why.as_str()))?.map(<[u32]>::to_vec)
                 } else {
                     None
                 };
                 let result = match &helper {
                     Some(body) => allocator.place_shared(site.va, site.word, body, FRAME).map(|placed| (placed, true)),
-                    None => allocator.place(site.va, found.words()).map(|placed| (placed, false)),
+                    None => allocator.place(site.va, found.words().map_err(|why| error(why.as_str()))?).map(|placed| (placed, false)),
                 };
                 match result {
                     Ok(done) => island = Some(done),
@@ -258,7 +258,8 @@ pub fn plan(data: &[u8], stage1: Option<(&[u8], usize)>, share_helpers: bool) ->
         };
         match island {
             None => inline.push(Inline {
-                replacement: lowering.words()[0], rule: lowering.rule, strategy: lowering.strategy.to_owned(), record,
+                replacement: *lowering.words().map_err(|why| error(why.as_str()))?.first()
+                    .ok_or_else(|| error("empty inline lowering"))?, rule: lowering.rule, strategy: lowering.strategy.to_owned(), record,
             }),
             Some((island, shared)) => placed.push(Placed {
                 rule: lowering.rule,

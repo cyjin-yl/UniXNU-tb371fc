@@ -6,11 +6,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::decode::{classify_sm8250, decode_flow, lower_pauth_plain, Flow, VerdictKind};
+use crate::decode::{classify_sm8250, lower_pauth_plain, VerdictKind};
 use crate::islands::{exclusive_analysis, find_trailing_zero_pool, Allocator, Pool};
 use crate::macho::{
-    read_u32_le, read_u64_le, resign_code_pages, validated_code_directory,
-    verify_code_pages, CodeSigRange, MachOError,
+    parse_unwind_roots, prove_cfg, read_u32_le, read_u64_le, resign_code_pages,
+    validated_code_directory, verify_code_pages, CodeSigRange, MachOError,
+    OBJC_STUB_STRIDE, S_SYMBOL_STUBS,
 };
 use crate::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
 use crate::sha256::{hmac_sha256, sha256_hex};
@@ -233,9 +234,11 @@ struct ImageSection {
     size: u64,
     _fileoff: u64,
     flags: u32,
+    reserved2: u32,
 }
 
 struct ParsedCacheImage {
+    text_vmaddr: u64,
     sections: Vec<ImageSection>,
     fn_starts: Vec<u64>,
     dice: Vec<(u64, u64)>,
@@ -255,6 +258,8 @@ fn parse_embedded_image(
     }
     let ncmds = read_u32_le(data, base + 16)? as usize;
     let sizeofcmds = read_u32_le(data, base + 20)? as usize;
+    let mut text_vmaddr = hdr_va;
+    let mut text_fileoff = 0u64;
     let mut sections = Vec::new();
     let mut fn_starts_linkedit: Option<(u32, u32)> = None;
     let mut dice_linkedit: Option<(u32, u32)> = None;
@@ -273,7 +278,10 @@ fn parse_embedded_image(
                 let vmaddr = read_u64_le(data, cur + 24)?;
                 let fileoff = read_u64_le(data, cur + 40)?;
                 let nsects = read_u32_le(data, cur + 64)? as usize;
-                if segname == "__LINKEDIT" {
+                if segname == "__TEXT" {
+                    text_vmaddr = vmaddr;
+                    text_fileoff = fileoff;
+                } else if segname == "__LINKEDIT" {
                     linkedit_seg = Some((vmaddr, fileoff));
                 }
                 for i in 0..nsects {
@@ -288,7 +296,8 @@ fn parse_embedded_image(
                     let size = read_u64_le(data, sb + 40)?;
                     let foff = read_u32_le(data, sb + 48)? as u64;
                     let flags = read_u32_le(data, sb + 64)?;
-                    sections.push(ImageSection { name: sname, segment: gname, addr, size, _fileoff: foff, flags });
+                    let reserved2 = read_u32_le(data, sb + 72)?;
+                    sections.push(ImageSection { name: sname, segment: gname, addr, size, _fileoff: foff, flags, reserved2 });
                 }
             }
             LC_FUNCTION_STARTS => {
@@ -311,7 +320,7 @@ fn parse_embedded_image(
                 let start = foff as usize;
                 let limit = start + (datasize as usize).min(room as usize);
                 let mut pos = start;
-                let mut addr = hdr_va;
+                let mut addr = text_vmaddr;
                 while pos < limit && pos < fbuf.len() {
                     let mut val = 0u64;
                     let mut shift = 0u32;
@@ -343,14 +352,14 @@ fn parse_embedded_image(
                 while pos + 8 <= limit && pos + 8 <= fbuf.len() {
                     let off_rel = read_u32_le(fbuf, pos)? as u64;
                     let len = u16::from_le_bytes([fbuf[pos + 4], fbuf[pos + 5]]) as u64;
-                    dice.push((hdr_va + off_rel, len));
+                    dice.push((text_vmaddr.wrapping_add(off_rel.wrapping_sub(text_fileoff)), len));
                     pos += 8;
                 }
             }
         }
     }
 
-    Ok(ParsedCacheImage { sections, fn_starts, dice })
+    Ok(ParsedCacheImage { text_vmaddr, sections, fn_starts, dice })
 }
 
 /// Find the trailing zero slack inside a subcache's executable mapping (after its last nonzero word).
@@ -507,6 +516,13 @@ pub fn translate_cache_subcaches(
         let mut proven_per_img = Vec::new();
         let mut global_word_counts: HashMap<u32, usize> = HashMap::new();
 
+        let cache_exec_ranges: Vec<(u64, u64)> = cache
+            .regions
+            .iter()
+            .filter(|r| (r.4 & VM_PROT_EXECUTE) != 0)
+            .map(|r| (r.0, r.0.wrapping_add(r.1)))
+            .collect();
+
         for &(img, ref parsed) in &parsed_imgs {
             let mut excluded_va: BTreeSet<u64> = BTreeSet::new();
             for &(dva, dlen) in &parsed.dice {
@@ -520,7 +536,7 @@ pub fn translate_cache_subcaches(
             let inst_secs: Vec<(u64, u64, u64)> = parsed
                 .sections
                 .iter()
-                .filter(|s| (s.flags & S_ATTR_INSTRUCTIONS) != 0 && s.size >= 4)
+                .filter(|s| (s.flags & S_ATTR_INSTRUCTIONS) != 0 && s.size >= 4 && (s.addr & 3) == 0)
                 .filter_map(|s| {
                     let (i, foff, room) = cache.locate(s.addr)?;
                     if i == sc_idx && room >= s.size {
@@ -530,40 +546,100 @@ pub fn translate_cache_subcaches(
                     }
                 })
                 .collect();
+            let sec_ranges: Vec<(u64, u64)> = inst_secs.iter().map(|&(a, sz, _)| (a, sz)).collect();
 
-            let lookup = |va: u64| -> Option<u64> {
+            let read_cache_va = |va: u64, len: usize| -> Option<Vec<u8>> {
+                let (fi, foff, room) = cache.locate(va)?;
+                if (room as usize) < len {
+                    return None;
+                }
+                let fbuf = file_bytes.get(&fi)?;
+                let st = foff as usize;
+                fbuf.get(st..st.checked_add(len)?).map(|s| s.to_vec())
+            };
+
+            let mut strong_set: std::collections::HashSet<u64> = std::collections::HashSet::new();
+            let mut ordered: Vec<u64> = Vec::new();
+            if let Some(uw) = parsed.sections.iter().find(|s| s.name == "__unwind_info" && s.size >= 28) {
+                if let Some(blob) = read_cache_va(uw.addr, uw.size as usize) {
+                    let (uw_starts, pads) = parse_unwind_roots(&blob, parsed.text_vmaddr, read_cache_va);
+                    for &st in &parsed.fn_starts {
+                        if uw_starts.contains(&st) {
+                            strong_set.insert(st);
+                        }
+                    }
+                    ordered.extend(pads);
+                }
+            }
+            for s in &parsed.sections {
+                if (s.flags & S_ATTR_INSTRUCTIONS) == 0 || s.size < 4 {
+                    continue;
+                }
+                if (s.flags & 0xFF) == S_SYMBOL_STUBS && s.reserved2 >= 4 && (s.reserved2 & 3) == 0 {
+                    let step = s.reserved2 as u64;
+                    let mut a = s.addr;
+                    while a + step <= s.addr + s.size {
+                        ordered.push(a);
+                        a += step;
+                    }
+                } else if s.name == "__objc_stubs" && (s.size % OBJC_STUB_STRIDE) == 0 {
+                    let mut a = s.addr;
+                    while a + OBJC_STUB_STRIDE <= s.addr + s.size {
+                        ordered.push(a);
+                        a += OBJC_STUB_STRIDE;
+                    }
+                }
+            }
+
+            let strong_roots: Vec<u64> = strong_set.iter().copied().collect();
+            let weak_roots: Vec<u64> = parsed
+                .fn_starts
+                .iter()
+                .copied()
+                .filter(|a| !strong_set.contains(a))
+                .collect();
+
+            let read_word = |va: u64| -> Option<(u64, u32)> {
                 if (va & 3) != 0 || excluded_va.contains(&va) {
                     return None;
                 }
                 for &(addr, sz, foff) in &inst_secs {
                     if va >= addr && va + 4 <= addr + sz {
-                        return Some(foff + (va - addr));
+                        let off = foff + (va - addr);
+                        let w = read_u32_le(orig_bytes, off as usize).ok()?;
+                        return Some((off, w));
                     }
                 }
                 None
             };
 
-            let mut seeds: Vec<u64> = parsed.fn_starts.clone();
-            for &(addr, _, _) in &inst_secs {
-                seeds.push(addr);
-            }
-            let mut proven: HashMap<u64, (u64, u32)> = HashMap::new();
-            let mut work = seeds;
-            while let Some(pc) = work.pop() {
-                if proven.contains_key(&pc) { continue; }
-                let Some(foff) = lookup(pc) else { continue };
-                let word = read_u32_le(orig_bytes, foff as usize)?;
-                proven.insert(pc, (foff, word));
-                match decode_flow(word, pc) {
-                    Flow::DirectBranch(t) => work.push(t),
-                    Flow::CondBranch(t) | Flow::DirectCall(t) => {
-                        work.push(t);
-                        work.push(pc.wrapping_add(4));
-                    }
-                    Flow::Fallthrough | Flow::IndirectCall => work.push(pc.wrapping_add(4)),
-                    Flow::ReturnOrStop | Flow::IndirectBranch => {}
+            let read_i32s = |va: u64, count: usize| -> Option<Vec<i32>> {
+                let bytes = read_cache_va(va, count.checked_mul(4)?)?;
+                let mut out = Vec::with_capacity(count);
+                for i in 0..count {
+                    let b: [u8; 4] = bytes[4 * i..4 * i + 4].try_into().ok()?;
+                    out.push(i32::from_le_bytes(b));
                 }
-            }
+                Some(out)
+            };
+
+            let is_ext_exec = |va: u64| -> bool {
+                (va & 3) == 0
+                    && !sec_ranges.iter().any(|&(a, sz)| va >= a && va + 4 <= a + sz)
+                    && cache_exec_ranges.iter().any(|&(lo, hi)| va >= lo && va < hi)
+            };
+
+            let proven = prove_cfg(
+                &sec_ranges,
+                &strong_roots,
+                &ordered,
+                &weak_roots,
+                &parsed.fn_starts,
+                &[],
+                read_word,
+                read_i32s,
+                is_ext_exec,
+            );
             if share_helpers {
                 for &(_, w) in proven.values() {
                     let post = if apply_pauth {
@@ -621,8 +697,9 @@ pub fn translate_cache_subcaches(
                 }
                 match lower_sm8250(word) {
                     Ok(Some(lowering)) => {
+                        let body = lowering.words().map_err(|why| MachOError(why.as_str().to_owned()))?;
                         if lowering.kind == LoweringKind::Inline {
-                            let repl = lowering.words()[0];
+                            let repl = *body.first().ok_or_else(|| MachOError("empty inline lowering".into()))?;
                             out_bytes[off as usize..off as usize + 4].copy_from_slice(&repl.to_le_bytes());
                             img_inline += 1;
                             *by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
@@ -630,14 +707,14 @@ pub fn translate_cache_subcaches(
                             *retained.entry(feat.to_owned()).or_insert(0) += 1;
                         } else {
                             let helper_opt = if share_helpers && global_word_counts.get(&word).copied().unwrap_or(0) >= 2 {
-                                shared_helper_slice(word, &lowering)
+                                shared_helper_slice(word, &lowering).map_err(|why| MachOError(why.as_str().to_owned()))?
                             } else {
                                 None
                             };
                             let placed_res = if let Some(hbody) = helper_opt {
                                 allocator.place_shared(va, word, hbody, FRAME)
                             } else {
-                                allocator.place(va, lowering.words())
+                                allocator.place(va, body)
                             };
                             match placed_res {
                                 Ok(placed) => {

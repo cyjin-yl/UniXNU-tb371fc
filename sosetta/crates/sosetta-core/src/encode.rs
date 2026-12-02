@@ -178,6 +178,15 @@ pub fn sign_extend(rd: u8, rn: u8, bits: u8, to64: bool) -> Result<u32, EncodeEr
     sbfm(to64 as u8, rd, rn, 0, bits - 1)
 }
 
+#[inline]
+pub const fn popcnt64(mut x: u64) -> u32 {
+    x = x.wrapping_sub((x >> 1) & 0x5555_5555_5555_5555);
+    x = (x & 0x3333_3333_3333_3333).wrapping_add((x >> 2) & 0x3333_3333_3333_3333);
+    x = (x.wrapping_add(x >> 4)) & 0x0F0F_0F0F_0F0F_0F0F;
+    (x.wrapping_mul(0x0101_0101_0101_0101) >> 56) as u32
+}
+
+
 // ubfx and bfi add in u32: Python's `lsb + width` cannot wrap, and a wrapped u8
 // sum let an out-of-range bitfield through.
 pub fn ubfx(rd: u8, rn: u8, lsb: u8, width: u8, sf: u8) -> Result<u32, EncodeError> {
@@ -237,7 +246,7 @@ pub fn logical_immediate(value: u64, sf: u8) -> Result<u32, EncodeError> {
         if !uniform {
             continue;
         }
-        let ones = pattern.count_ones();
+        let ones = popcnt64(pattern);
         if ones == 0 || ones == element {
             continue;
         }

@@ -504,9 +504,8 @@ mod tests {
     /// (1 << (word & 31)), each the effect or "E:mnemonic:reason". The Python
     /// digests hash those lines from python3.13 at commit d707251, for every
     /// union word and for union[::61]. The full rendering is 1.4 GB, so debug
-    /// builds (CI's plain `cargo test`) check the 1-in-61 subset; release all.
-    #[test]
-    fn pauth_matches_python_exhaustively() {
+    /// tests keep a named fast subset and an explicit full CI gate, independent of profile.
+    fn compare_pauth_with_python(stride: usize, expected: &str) {
         let blocks = (0..=0xFFFFu32).filter(|&h| {
             PAC_MASKS.iter().any(|&(mask, value)| h & (mask >> 16) == value >> 16)
                 || PAUTH_LR_AUTH_FORMS.iter().any(|&(w, _)| w >> 16 == h)
@@ -528,15 +527,20 @@ mod tests {
         union.sort_unstable();
         union.dedup();
         assert_eq!(union.len(), 4_249_747);
-        let (stride, expected) = if cfg!(debug_assertions) {
-            (61, "58cf9d7910b137dc6e74db131871558875db91cf8bba499778ac548d3766bfa9")
-        } else {
-            (1, "12a654a8a089c68ad2fbaa5f9c9b50294ed047f817b3222146614520cb236b42")
-        };
         let mut rendered = Sha256::new();
         for &word in union.iter().step_by(stride) {
             rendered.update(render(word).as_bytes());
         }
         assert_eq!(hex_digest(rendered), expected);
+    }
+    #[test]
+    fn pauth_candidates_and_sample_match_python() {
+        compare_pauth_with_python(61, "58cf9d7910b137dc6e74db131871558875db91cf8bba499778ac548d3766bfa9");
+    }
+
+    #[test]
+    #[ignore = "full 4,249,747-word semantics; required separately in CI"]
+    fn pauth_lowering_matches_python_full() {
+        compare_pauth_with_python(1, "12a654a8a089c68ad2fbaa5f9c9b50294ed047f817b3222146614520cb236b42");
     }
 }

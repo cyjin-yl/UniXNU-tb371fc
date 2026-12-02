@@ -187,6 +187,33 @@ jobs:
           git -C "$RUNNER_TEMP/route-a-sources/xnu.git" fetch --depth 1 \
             https://github.com/apple-oss-distributions/xnu.git \
             ac9718fb1af618d5ce8678d0dc6e8a58f252216f
+      - name: Verify Sosetta thread state and pinned XNU patch lifecycle
+        shell: bash
+        run: |
+          python3 -B - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd() / "tests"))
+          from test_route_a_sosetta_thread_state import XNU_COMMIT, XNU_SOURCES
+          work = Path(os.environ["RUNNER_TEMP"]) / "sosetta-thread-state"
+          source = work / "xnu-original"
+          source.mkdir(parents=True)
+          repository = Path(os.environ["RUNNER_TEMP"]) / "route-a-sources/xnu.git"
+          for relative in XNU_SOURCES:
+              raw = subprocess.run(
+                  ["git", "-C", str(repository), "show", f"{XNU_COMMIT}:{relative}"],
+                  check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                  timeout=30).stdout
+              target = source / relative
+              target.parent.mkdir(parents=True, exist_ok=True)
+              with target.open("xb") as stream:
+                  stream.write(raw)
+          PY
+          SOSETTA_THREAD_STATE_XNU_DIR="$RUNNER_TEMP/sosetta-thread-state/xnu-original" \
+          SOSETTA_THREAD_STATE_TEST_OUTPUT="$RUNNER_TEMP/sosetta-thread-state/contracts" \
+            python3 -B -m unittest discover -s tests \
+              -p test_route_a_sosetta_thread_state.py -v \
+            2>&1 | tee "$RUNNER_TEMP/sosetta-thread-state/unittest.log"
       - name: Apply the selected source subset and compile the arm64 configuration probe
         run: |
           python3 scripts/prepare_route_a_kernel.py \
@@ -253,6 +280,7 @@ jobs:
             ${{ runner.temp }}/route-a-kernel-build/.route-a/staged-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/pre-build-fix-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/build-fixes/
+            ${{ runner.temp }}/sosetta-thread-state/
   sosetta-rust:
     name: Build and verify pure-Rust Sosetta workspace and EL1 probe
     runs-on: ubuntu-24.04
@@ -264,26 +292,67 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Install bare-metal AArch64 target and QEMU system emulator
+      - name: Install bare-metal AArch64 softfloat target and QEMU system emulator
         run: |
           rustc --version
           cargo --version
-          rustup target add aarch64-unknown-none
+          rustup target add aarch64-unknown-none-softfloat aarch64-unknown-none aarch64-apple-ios
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes qemu-system-arm
-      - name: Test pure-Rust workspace (sosetta-core, sosetta-rt, sosetta-cli)
+      - name: Test pure-Rust workspace and verify zero FP/SIMD in libsosetta_rt.a
         working-directory: sosetta
         run: |
           cargo test --workspace -- --nocapture
-          cargo check -p sosetta-rt --target aarch64-unknown-none --features require-mem-ops
-          cargo rustc --release -p sosetta-rt --target aarch64-unknown-none --features require-mem-ops,c-staticlib --crate-type staticlib
+          cargo test --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
+          cargo check -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops
+          cargo rustc --release -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib --crate-type staticlib
+          python3 - <<'PY'
+          import pathlib, struct
+          data = pathlib.Path("target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a").read_bytes()
+          pos, gnu_names, bad = 8, b"", []
+          while pos + 60 <= len(data):
+              hdr = data[pos:pos+60]
+              raw = hdr[:16].decode("latin1").strip()
+              sz = int(hdr[48:58].decode("latin1").strip())
+              body = data[pos+60:pos+60+sz]
+              pos += 60 + sz + (sz & 1)
+              if raw == "//":
+                  gnu_names = body
+                  continue
+              if raw == "/":
+                  continue
+              if raw.startswith("/") and raw[1:].isdigit():
+                  off = int(raw[1:])
+                  end = gnu_names.find(b"/\n", off)
+                  name = gnu_names[off:end].decode("latin1")
+              else:
+                  name = raw.rstrip("/")
+              if body[:4] != b"\x7fELF" or not any(k in name for k in ("sosetta_rt", "sosetta_core", "core-", "mem-")):
+                  continue
+              e_shoff = struct.unpack_from("<Q", body, 40)[0]
+              entsz, shnum, _ = struct.unpack_from("<HHH", body, 58)
+              for idx in range(shnum):
+                  sh = body[e_shoff + idx * entsz : e_shoff + (idx + 1) * entsz]
+                  _, stype, sflags, _, soff, ssz = struct.unpack_from("<IIQQQQ", sh, 0)
+                  if (sflags & 4) and stype == 1:
+                      for off in range(0, ssz - 3, 4):
+                          w = struct.unpack_from("<I", body, soff + off)[0]
+                          fp_dp = ((w >> 25) & 0xF) in (0x7, 0xF)
+                          fp_ls = (((w & 0x0A000000) == 0x08000000) or ((w & 0x3B000000) == 0x18000000)) and (((w >> 26) & 1) == 1)
+                          fp_sys = (w & 0xFFDFFF00) == 0xD51B4400
+                          if fp_dp or fp_ls or fp_sys:
+                              bad.append((name, off, hex(w)))
+          assert not bad, f"FP/SIMD instructions leaked into softfloat kernel runtime: {bad[:5]}"
+          print("Verified 0 FP/SIMD instructions across sosetta_rt, sosetta_core, and core in libsosetta_rt.a")
+          PY
+          python3 ../scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
+          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
           cargo build --release -p sosetta-cli
           ./target/release/sosetta targets
-      - name: Run bare-metal EL0->EL1->EL0 Rust exception probe in QEMU
-        working-directory: sosetta/crates/sosetta-el1-probe
+      - name: Run bare-metal EL0->EL1->EL0 Rust exception probe in QEMU (from repo root)
         run: |
-          cargo build --release
+          cargo build --manifest-path sosetta/crates/sosetta-el1-probe/Cargo.toml --target aarch64-unknown-none-softfloat --release
           timeout 20 qemu-system-aarch64 -M virt -cpu cortex-a55 -m 64M -nic none \
-            -display none -monitor none -serial file:/dev/stdout \
-            -kernel target/aarch64-unknown-none/release/sosetta-el1-probe | tee "$RUNNER_TEMP/el1-probe.json"
-          python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["checks_failed"] == 0 and d["checks_passed"] == 13 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 4, d'
+            -display none -monitor none -serial stdio \
+            -kernel sosetta/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe | tee "$RUNNER_TEMP/el1-probe.json"
+          python3 -c 'import json, os; d = json.load(open(os.environ["RUNNER_TEMP"] + "/el1-probe.json")); assert d["el1_hw_fp_disabled"] is True and d["stage1_mmu_enabled"] is True and d["el1_secret_intact"] is True and d["target_arch"] == "aarch64-unknown-none-softfloat" and d["checks_failed"] == 0 and d["checks_passed"] == 15 and d["traps_esr_ec_0x18_sysreg"] == 2 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 5 and d["stage1_efault_caught"] == 4 and d["cas_mtx_final_depth"] == 0, d'

@@ -49,6 +49,7 @@ pub mod trust;
 mod tests {
     use super::*;
     use crate::json::Json;
+    use crate::decode::{classify_sm8250, VerdictKind};
     use crate::macho::{thin_arm64e, verify_code_pages, CodeSigRange};
     use crate::rules::{lower_sm8250, LoweringKind, RejectReason};
     use crate::sha256::sha256;
@@ -195,8 +196,8 @@ mod tests {
         assert_eq!(classify(0x9AC0_1020).feature, Some("FEAT_MTE"));
         assert_eq!(classify(0xD400_0002).status, Status::Privileged);
         assert_eq!(lower_sm8250(0xD940_0041).unwrap().unwrap().kind, LoweringKind::Inline);
-        assert_eq!(lower_sm8250(0x1E7E_00A3).unwrap().unwrap().words().len(), 34);
-        assert_eq!(lower_sm8250(0xD503_30FF).unwrap().unwrap().words(), &[encode::DSB_SY, encode::ISB]);
+        assert_eq!(lower_sm8250(0x1E7E_00A3).unwrap().unwrap().words().unwrap().len(), 34);
+        assert_eq!(lower_sm8250(0xD503_30FF).unwrap().unwrap().words().unwrap(), &[encode::DSB_SY, encode::ISB]);
         assert_eq!(lower_sm8250(0xD913_83E0).unwrap_err(), RejectReason::SpRelativeAccessBelowRedZone);
     }
 
@@ -249,5 +250,28 @@ mod tests {
         let Json::List(groups) = retained else { panic!("retained is not a list") };
         assert_eq!(groups.len(), 1);
         assert_eq!(field(&groups[0], &["reasons", "inside_exclusive_sequence"]), &Json::Int(1));
+    }
+
+    #[test]
+    fn encoder_overflow_and_extended_classifier_guards() {
+        assert_eq!(encode::ubfx(0, 0, 200, 100, 1), Err(encode::EncodeError::FieldOutOfRange));
+        assert_eq!(encode::bfi(0, 0, 200, 100, 1), Err(encode::EncodeError::FieldOutOfRange));
+        assert_eq!(encode::popcnt64(0xFFFF_FFFF_FFFF_FFFF), 64);
+
+        assert_eq!(classify_sm8250(0x5400_0050).feature, Some("FEAT_HBC"));
+        assert_eq!(classify_sm8250(0xCEC0_8420).feature, Some("FEAT_SM4"));
+        assert_eq!(classify_sm8250(0xCE62_C820).feature, Some("FEAT_SM4"));
+        assert_eq!(classify_sm8250(0xD460_00A0).feature, Some("FEAT_TME"));
+        assert_eq!(classify_sm8250(0x4E22_EC20).feature, Some("FEAT_FHM"));
+        assert_eq!(classify_sm8250(0x6E42_FC20).feature, Some("FEAT_BF16"));
+        assert_eq!(classify_sm8250(0x4E82_A420).feature, Some("FEAT_I8MM"));
+        assert_eq!(classify_sm8250(0xF83F_D100).feature, Some("FEAT_LS64"));
+        assert_eq!(classify_sm8250(0x1901_0440).feature, Some("FEAT_MOPS"));
+        assert_eq!(classify_sm8250(0x0200_1234).status, VerdictKind::Unknown);
+
+        assert!(decode::is_exclusive_access_word(0xC87F_0020));
+        assert!(decode::is_exclusive_access_word(0xC822_0020));
+        assert!(decode::is_exclusive_access_word(0xD503_3F5F));
+        assert!(!decode::is_exclusive_access_word(0xD400_0001));
     }
 }
