@@ -12,16 +12,18 @@
 
 use crate::encode::{NOP, RET};
 
-/// `instructions.PAUTH_LR_AUTH_FORMS`: FEAT_PAuth_LR AUTIA171615/AUTIB171615,
-/// whose encodings fix every operand (X17 authenticated with X16 and X15).
-pub const PAUTH_LR_AUTH_FORMS: [(u32, &str); 2] =
-    [(0xDAC1_BBFE, "AUTIA171615"), (0xDAC1_BFFE, "AUTIB171615")];
-
 // (encoding, Python mnemonic, `mnemonic.lower()` as zeta returns it)
 type Form = (u32, &'static str, &'static str);
 
 const PAUTH_LR_FORMS: [Form; 2] =
     [(0xDAC1_BBFE, "AUTIA171615", "autia171615"), (0xDAC1_BFFE, "AUTIB171615", "autib171615")];
+
+/// `instructions.PAUTH_LR_AUTH_FORMS`: FEAT_PAuth_LR AUTIA171615/AUTIB171615,
+/// whose encodings fix every operand (X17 authenticated with X16 and X15).
+pub const PAUTH_LR_AUTH_FORMS: [(u32, &str); 2] = [
+    (PAUTH_LR_FORMS[0].0, PAUTH_LR_FORMS[0].1),
+    (PAUTH_LR_FORMS[1].0, PAUTH_LR_FORMS[1].1),
+];
 const REGISTER_FORMS: [Form; 8] = [
     (0xDAC1_0000, "PACIA", "pacia"), (0xDAC1_0400, "PACIB", "pacib"),
     (0xDAC1_0800, "PACDA", "pacda"), (0xDAC1_0C00, "PACDB", "pacdb"),
@@ -90,6 +92,7 @@ const NO_OPERANDS: Operands = Operands {
 
 /// `instructions._record`. `supported`, `requires_plain_pointers` and
 /// `authentication_preserved` are derived or constant, so they are not stored.
+/// The private lower-case mnemonic is what zeta's `lower` returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Described {
     pub word: u32,
@@ -478,13 +481,17 @@ mod tests {
 
     /// Pins the Rust port to the Python over every word that can be PAuth.
     ///
-    /// Candidates: every u32 (all 2^32) for which `is_candidate` holds, rendered
-    /// as "%08x\n" in ascending order. Python: `candidate_indices(words,
-    /// pacga_policy="reject")` over np.arange(0, 2**32) in 2^24-word chunks.
+    /// Candidates: the ascending words where `is_candidate` holds, hashed as
+    /// little-endian u32. Python: `candidate_indices(words, pacga_policy="reject")`
+    /// over np.arange(0, 2**32) in 2^24-word chunks, written with
+    /// `.astype("<u4").tofile()` and hashed with sha256sum. A word can match
+    /// `mask/value` only if its top halfword h has h & (mask >> 16) == value >> 16,
+    /// so scanning those 64 Ki-word blocks covers all 2^32 words (a full 2^32
+    /// Rust scan gave the same file).
     ///
     /// Union: candidates plus the 13 `_HINT_FORMS` words, ascending; `describe`
-    /// is None outside it (each of its branches tests a sub-space of a
-    /// PAC_MASKS entry or an exact hint). Each word renders as
+    /// is None elsewhere (each of its branches tests a sub-space of a PAC_MASKS
+    /// entry or an exact hint). Each word renders as
     /// "{word:08x} {D} | {L} | {Z} | {M1} | {M2} | {M3}\n" where D is "-" or
     /// "MNEMONIC family action {replacement:08x|-} {reason|-} {supported:0|1}
     /// {requires_plain_pointers:0|1} {authentication_preserved:0|1}
@@ -495,31 +502,41 @@ mod tests {
     /// M1/M2/M3 are monitor_effect(word, r, plain_pointers=True) for r = L's
     /// replacement ("-" without one), NOP, and (L's replacement or word) ^
     /// (1 << (word & 31)), each the effect or "E:mnemonic:reason". The Python
-    /// digests came from rendering every union word with those calls under
-    /// python3.13 at commit d707251 and hashing the concatenated lines.
+    /// digests hash those lines from python3.13 at commit d707251, for every
+    /// union word and for union[::61]. The full rendering is 1.4 GB, so debug
+    /// builds (CI's plain `cargo test`) check the 1-in-61 subset; release all.
     #[test]
     fn pauth_matches_python_exhaustively() {
+        let blocks = (0..=0xFFFFu32).filter(|&h| {
+            PAC_MASKS.iter().any(|&(mask, value)| h & (mask >> 16) == value >> 16)
+                || PAUTH_LR_AUTH_FORMS.iter().any(|&(w, _)| w >> 16 == h)
+        });
         let mut cands = Sha256::new();
         let mut union: Vec<u32> = Vec::with_capacity(4_250_000);
-        let mut count = 0u32;
-        for word in 0..=u32::MAX {
-            if is_candidate(word) {
-                cands.update(format!("{word:08x}\n").as_bytes());
-                count += 1;
-                union.push(word);
+        for h in blocks {
+            for word in (h << 16)..=(h << 16 | 0xFFFF) {
+                if is_candidate(word) {
+                    cands.update(&word.to_le_bytes());
+                    union.push(word);
+                }
             }
         }
-        assert_eq!(count, 4_249_734);
-        assert_eq!(hex_digest(cands), "d4f9a6e50be0526cb390bb5f31a4c294d304af5dd4117d26fab8f7afe669d01d");
+        assert_eq!(union.len(), 4_249_734);
+        assert_eq!(hex_digest(cands), "490d68df01a8420ef9bf4629481c5b718fc7108b9361b946a255e1da4b05d507");
 
         union.extend(HINT_FORMS.iter().map(|f| f.0));
         union.sort_unstable();
         union.dedup();
         assert_eq!(union.len(), 4_249_747);
+        let (stride, expected) = if cfg!(debug_assertions) {
+            (61, "58cf9d7910b137dc6e74db131871558875db91cf8bba499778ac548d3766bfa9")
+        } else {
+            (1, "12a654a8a089c68ad2fbaa5f9c9b50294ed047f817b3222146614520cb236b42")
+        };
         let mut rendered = Sha256::new();
-        for &word in &union {
+        for &word in union.iter().step_by(stride) {
             rendered.update(render(word).as_bytes());
         }
-        assert_eq!(hex_digest(rendered), "12a654a8a089c68ad2fbaa5f9c9b50294ed047f817b3222146614520cb236b42");
+        assert_eq!(hex_digest(rendered), expected);
     }
 }
