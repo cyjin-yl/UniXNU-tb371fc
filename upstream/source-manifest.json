@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 18559,
-      "sha256": "307ef94db20867ed2ce07df01c901ba4933ea0ba01b3182d11b54465b97f259a"
+      "bytes": 22764,
+      "sha256": "425640219e9a39b3c68af5d538f348ca1f4457835cc27d0b72a25130c29e1246"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",

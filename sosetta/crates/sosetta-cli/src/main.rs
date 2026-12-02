@@ -35,6 +35,7 @@ fn usage() -> ! {
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
+           sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
          \n\
          --pacga-policy accepts only reject (the default); the QARMA5 SVC ABI is not ported.",
@@ -245,6 +246,75 @@ fn cmd_verify(args: &[String]) -> Result<i32, String> {
     Ok(if verified { 0 } else { 2 })
 }
 
+/// `sosetta lower`: the lowering of each word read from standard input (one
+/// hexadecimal or decimal word per line), with its island placed for a site at
+/// `--site-va` in a pool at `--pool-va` of `--pool-bytes`, as JSON lines. The
+/// probe harnesses execute these sequences against the original instructions.
+fn cmd_lower(args: &[String]) -> Result<i32, String> {
+    use sosetta_core::islands::{Allocator, Pool};
+    use sosetta_core::json::hex;
+    use sosetta_core::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
+    let (mut target, mut site, mut pool_va, mut pool_bytes) = (None, 0u64, 0u64, 0u64);
+    let number = |text: &str| -> Result<u64, String> {
+        let parsed = match text.strip_prefix("0x") {
+            Some(digits) => u64::from_str_radix(digits, 16),
+            None => text.parse(),
+        };
+        parsed.map_err(|_| format!("not a number: {text}"))
+    };
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => target = Some(next_arg(args, &mut i, "--target")),
+            "--site-va" => site = number(&next_arg(args, &mut i, "--site-va"))?,
+            "--pool-va" => pool_va = number(&next_arg(args, &mut i, "--pool-va"))?,
+            "--pool-bytes" => pool_bytes = number(&next_arg(args, &mut i, "--pool-bytes"))?,
+            other => return Err(format!("unknown lower argument: {other}")),
+        }
+        i += 1;
+    }
+    if target.as_deref() != Some("sm8250-kryo585") {
+        return Err("lower requires --target sm8250-kryo585".into());
+    }
+    let pool = || Pool { segment: "probe".into(), vmaddr: pool_va, fileoff: 0, size: pool_bytes };
+    let words = |list: &[u32]| Json::List(list.iter().map(|&word| Json::from(format!("{word:#010x}"))).collect());
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|error| error.to_string())?;
+    for line in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let word = u32::try_from(number(line)?).map_err(|_| format!("not a 32-bit word: {line}"))?;
+        let mut entry = Json::object().with("word", format!("{word:#010x}"));
+        match lower_sm8250(word) {
+            Err(reason) => {
+                entry.set("reject", reason.as_str());
+            }
+            Ok(None) => {
+                entry.set("lowering", Json::Null);
+            }
+            Ok(Some(lowering)) => {
+                let kind = if lowering.kind == LoweringKind::Inline { "inline" } else { "island" };
+                entry.set("lowering", Json::object().with("rule", lowering.rule).with("feature", lowering.feature)
+                    .with("kind", kind).with("strategy", lowering.strategy)
+                    .with("stack_bytes", lowering.stack_bytes).with("words", words(lowering.words())));
+                if lowering.kind == LoweringKind::Island && pool_bytes != 0 {
+                    let placed = Allocator::new(Some(pool())).place(site, lowering.words()).map_err(|e| e.as_str().to_owned())?;
+                    entry.set("island", Json::object().with("island_va", hex(placed.island_va))
+                        .with("site_word", format!("{:#010x}", placed.site_word)).with("words", words(&placed.words)));
+                }
+                if let Some(body) = shared_helper_slice(word, &lowering).filter(|_| pool_bytes != 0) {
+                    let mut allocator = Allocator::new(Some(pool()));
+                    let placed = allocator.place_shared(site, word, body, FRAME).map_err(|e| e.as_str().to_owned())?;
+                    let helper = &allocator.helpers[&word];
+                    entry.set("shared", Json::object().with("helper_va", hex(helper.helper_va))
+                        .with("helper_words", words(&helper.words)).with("trampoline_va", hex(placed.island_va))
+                        .with("site_word", format!("{:#010x}", placed.site_word)).with("trampoline_words", words(&placed.words)));
+                }
+            }
+        }
+        println!("{}", entry.compact());
+    }
+    Ok(0)
+}
+
 fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut cache_path: Option<String> = None;
     let mut output_dir: Option<String> = None;
@@ -399,6 +469,7 @@ fn main() {
         "translate" => cmd_translate(&args[2..]),
         "verify" => cmd_verify(&args[2..]),
         "cache-translate" => cmd_cache_translate(&args[2..]).map(|()| 0),
+        "lower" => cmd_lower(&args[2..]),
         "rt-bench" => cmd_rt_bench(&args[2..]).map(|()| 0),
         "-h" | "--help" => usage(),
         other => Err(format!("unknown subcommand: {}", other)),
