@@ -50,3 +50,24 @@ sosetta cache-translate --cache "$CACHE_MAIN" \
 自写缓存测试分别覆盖默认拒绝、两种精确名字的显式保留、主库仍重封、名字或 `LC_ID_DYLIB` 不符、损坏及重叠的节、未选映像的所有权、非预期 offset/HMAC 形式，以及输出消费者的再次检查。最后一例把将来转换后消费者字节的 HMAC 放进原 seal，确认写入器拒绝把原来的失败变成成功。
 
 CLI 回归实际运行完整目录发布，验证默认不发布、显式策略才发布、报告和 manifest 如实计数、seal 不变、文本确实转换，以及输出代码页签名有效。上述合成测试与真实缓存重放分别记录；本文件不把合成输入通过记作真实缓存或设备运行通过。
+
+真实目录可用[独立 Python 验收器](evidence/sosetta-unsealed-fips-20261204-verify.py)检查。它重新哈希全部原文件，按固定历史输入 manifest 的序列化方法核对摘要，再独立验证全部输出文件、CodeDirectory 页、映像全集与三份库的 HMAC 状态。验收器顺序释放整文件映射，避免在验证时同时驻留原缓存和输出缓存。
+
+## 2026-12-04 完整文件目录实跑
+
+[本轮公开回执](evidence/sosetta-cache-fips-preservation-20261204.json)绑定实现 `d34fa44aadeccdffe401ab7a4c067af79fc5d638`。输入为 **iPadOS 27.0.1 / 24A446** 的原始 78 文件、4,654 映像共享缓存；macOS 27 缓存仍需单独取样和验证。本轮转换包含全部映像，完整目录成功发布，并由独立 Python 验收重新读取原输入和输出。
+
+| 项目 | 实测 |
+| --- | ---: |
+| 输出文件／字节 | 78 / 5,945,524,224 B |
+| 转译文件／原样保留文件 | 68 / 10 |
+| 独立验证的 CodeDirectory 代码页 | 362,125 |
+| 映像内 PAuth 改写／stub island 改写 | 32,403,094 / 10,044 |
+| 实际跳岛／pool 占用 | 1,432 / 30,408 B |
+| 主库 HMAC 重封／显式保留未重封变体 | 1 / 2 |
+| 转换进程退出码／墙钟／峰值 RSS | 0 / 1,083.599 s / 4,555,632 KiB |
+| 独立验收退出码／墙钟 | 0 / 298.795 s |
+
+两份变体的 header/load commands 与原 32 字节 seal 均保持不变，真实指令节经过转换；按原消费者 offset 重新计算 HMAC，输入和输出均不匹配原 seal。主库的输入与输出 HMAC 合同均有效，只有主库被重封。原始输入的全部 SHA-256 重新生成的 manifest 摘要与固定历史记录相同。
+
+输入代码证明的 3,631,841 条跨映像边和 539,245 个直接 stub 均闭合。输出仍保留 **1,509,280** 处：`architectural_unlowerable` 1,507,323、`tier1_emulate_only` 1,685、`tier2_jit_eligible` 267、`exclusive_blocked` 5。另有原 `libsystem_m.dylib` 中 1 个未证明的 LDRAB 形状字，按显式 `--leave-unproven-pac` 原样保留并记录。因此本轮资格是完整离线文件目录与逐页校验；运行时、FIPS 自检、Apple 信任、macOS 用户空间及物理平板启动仍未验证。
