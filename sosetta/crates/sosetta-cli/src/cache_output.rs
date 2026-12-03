@@ -92,9 +92,13 @@ mod linux {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    const RENAME_NOREPLACE: u32 = 1;
+    const RENAME_NOREPLACE: core::ffi::c_uint = 1;
+    #[cfg(target_arch = "x86_64")]
+    const SYS_RENAMEAT2: core::ffi::c_long = 316;
+    #[cfg(target_arch = "aarch64")]
+    const SYS_RENAMEAT2: core::ffi::c_long = 276;
     unsafe extern "C" {
-        fn renameat2(oldfd: i32, old: *const core::ffi::c_char, newfd: i32, new: *const core::ffi::c_char, flags: u32) -> i32;
+        fn syscall(number: core::ffi::c_long, ...) -> core::ffi::c_long;
     }
 
     fn identity(metadata: &fs::Metadata) -> (u64, u64) { (metadata.dev(), metadata.ino()) }
@@ -161,8 +165,17 @@ mod linux {
             let old = CString::new(self.stage_name.as_bytes()).map_err(|error| error.to_string())?;
             let new = CString::new(self.destination.as_bytes()).map_err(|error| error.to_string())?;
             // SAFETY: both C strings and the held parent descriptor live across
-            // the call. RENAME_NOREPLACE atomically refuses a concurrent target.
-            let result = unsafe { renameat2(self.parent.as_raw_fd(), old.as_ptr(), self.parent.as_raw_fd(), new.as_ptr(), RENAME_NOREPLACE) };
+            // the raw syscall; musl does not export a libc renameat2 wrapper.
+            let result = unsafe {
+                syscall(
+                    SYS_RENAMEAT2,
+                    self.parent.as_raw_fd(),
+                    old.as_ptr(),
+                    self.parent.as_raw_fd(),
+                    new.as_ptr(),
+                    RENAME_NOREPLACE,
+                )
+            };
             if result != 0 { return Err(format!("publish cache directory: {}", io::Error::last_os_error())); }
             self.published = true;
             self.stage.set_permissions(fs::Permissions::from_mode(0o755))

@@ -12,8 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from sosetta_probe import real_words, run as probe
 
-PLAN = ROOT / "docs/evidence/sosetta-real-words-plan-20261203.json"
-RESULT = ROOT / "docs/evidence/sosetta-real-words-tb371fc-20261203.json"
+PLAN_128 = ROOT / "docs/evidence/sosetta-real-words-plan-20261203.json"
+RESULT_128 = ROOT / "docs/evidence/sosetta-real-words-tb371fc-20261203.json"
+PLAN_133 = ROOT / "docs/evidence/sosetta-real-words-133-plan-20261203.json"
+RESULT_133 = ROOT / "docs/evidence/sosetta-real-words-133-tb371fc-20261203.json"
+COVERAGE = ROOT / "docs/evidence/sosetta-real-cache-coverage-20261203.json"
+RT_BENCH_20261203 = ROOT / "docs/evidence/sosetta-rust-tb371fc-20261203.json"
 
 
 def outcome(**fields):
@@ -25,15 +29,58 @@ def outcome(**fields):
 
 class PlanTests(unittest.TestCase):
     def test_published_plan_regenerates_its_case_streams_and_matches_the_record(self):
-        plan, plan_sha = real_words.load_plan(PLAN)
-        lowered, original, _reference = real_words.materialize(plan)
-        self.assertEqual(real_words.digest(real_words.stream(lowered)), plan["lowered_cases_sha256"])
-        self.assertEqual(real_words.digest(real_words.stream(original)), plan["original_cases_sha256"])
-        result = json.loads(RESULT.read_text())
-        self.assertEqual((result["plan_sha256"], result["cases"], result["unique_words"]),
-                         (plan_sha, plan["cases"], 128))
-        self.assertTrue(all(cluster["projection_sha256"] == plan["expected_projection_sha256"]
-                            for cluster in result["clusters"]))
+        for plan_path, result_path, expected_words in (
+            (PLAN_128, RESULT_128, 128),
+            (PLAN_133, RESULT_133, 133),
+        ):
+            with self.subTest(words=expected_words):
+                plan, plan_sha = real_words.load_plan(plan_path)
+                lowered, original, _reference = real_words.materialize(plan)
+                self.assertEqual(real_words.digest(real_words.stream(lowered)), plan["lowered_cases_sha256"])
+                self.assertEqual(real_words.digest(real_words.stream(original)), plan["original_cases_sha256"])
+                result = json.loads(result_path.read_text())
+                self.assertEqual(
+                    (result["plan_sha256"], result["cases"], result["unique_words"]),
+                    (plan_sha, plan["cases"], expected_words),
+                )
+                self.assertIs(result["passed"], True)
+                self.assertIs(result["physical_execution_verified"], True)
+                self.assertIs(result["native_original_semantics_verified"], True)
+                self.assertIs(result["os_boot_verified"], False)
+                self.assertIs(result["apple_userspace_verified"], False)
+                self.assertEqual([cluster["cpu"] for cluster in result["clusters"]], [0, 4, 7])
+                self.assertTrue(
+                    all(
+                        cluster["projection_sha256"] == plan["expected_projection_sha256"]
+                        and cluster["rows_different"] == 0
+                        and cluster["original_raises_sigill"] == plan["cases"]
+                        and cluster["counter_order_violations"] == 0
+                        for cluster in result["clusters"]
+                    )
+                )
+
+    def test_133_word_plan_covers_whole_cache_closure_additions_and_current_sources(self):
+        plan_128, _ = real_words.load_plan(PLAN_128)
+        plan_133, _ = real_words.load_plan(PLAN_133)
+        coverage = json.loads(COVERAGE.read_text())
+        words_128 = {row["word"] for row in plan_128["rows"]}
+        words_133 = {row["word"] for row in plan_133["rows"]}
+        added = set(coverage["lowered_unique_words"]["added"]["FEAT_JSCVT"])
+        self.assertEqual(len(added), 5)
+        self.assertEqual(words_133 - words_128, added)
+        self.assertEqual(words_128 - words_133, set())
+        self.assertEqual(
+            plan_133["sosetta_cli"]["sources_sha256"],
+            probe.sosetta_cli.binding()["sources_sha256"],
+        )
+        rt_bench = json.loads(RT_BENCH_20261203.read_text())
+        self.assertIs(rt_bench["physical_tb371fc_verified"], True)
+        self.assertIs(rt_bench["os_boot_verified"], False)
+        self.assertIs(rt_bench["xnu_kernel_boot_verified"], False)
+        self.assertIs(rt_bench["apple_userspace_verified"], False)
+        self.assertEqual(rt_bench["sources_sha256"], plan_133["sosetta_cli"]["sources_sha256"])
+        self.assertEqual([c["cpu"] for c in rt_bench["clusters"]], [0, 4, 7])
+        self.assertTrue(all(c["checks_passed"] == 14 and c["checks_failed"] == 0 for c in rt_bench["clusters"]))
 
     def test_counter_rows_bracket_the_read_and_leave_its_registers_out_of_the_digest(self):
         # mrs x9, cntvctss_el0 must not use x9 as its own scratch; mrs xzr has no value to order.
@@ -56,7 +103,7 @@ class PlanTests(unittest.TestCase):
             real_words.plan_rows({"FEAT_LRCPC2": ["0x19400000"]}, "sm8250-kryo585")
 
     def test_verify_binds_the_record_and_fails_on_any_shortfall(self):
-        plan, plan_sha = real_words.load_plan(PLAN)
+        plan, plan_sha = real_words.load_plan(PLAN_133)
         reads = sum(len(row["ordered"]) for row in plan["rows"]) * plan["states"]
 
         def check(kind="native", **changes):
@@ -72,7 +119,7 @@ class PlanTests(unittest.TestCase):
                 path = Path(temp)
                 (path / "execution.json").write_text(json.dumps(record))
                 with contextlib.redirect_stdout(io.StringIO()):
-                    status = real_words.verify(Namespace(plan=PLAN, execution=path / "execution.json",
+                    status = real_words.verify(Namespace(plan=PLAN_133, execution=path / "execution.json",
                                                          report=path / "report.json"))
                 return status, json.loads((path / "report.json").read_text())
 
