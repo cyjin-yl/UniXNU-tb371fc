@@ -474,11 +474,21 @@ pub fn audit_image_with_mode(
         .with("equal_width_edits", equal_width)
         .with("census", Json::from(census))
         .with("native_requires", Json::from(requires))
-        .with("lowered", Json::object()
-            .with("by_rule", Json::from(lowered_by_rule))
-            .with("strategies", Json::from(strategies))
-            .with("unique_words_by_feature", Json::from(unique_lowered_words.into_iter()
-                .map(|(feature, words)| (feature, words.len())).collect::<BTreeMap<_, _>>())))
+        .with("lowered", {
+            let mut lowered = Json::object()
+                .with("by_rule", Json::from(lowered_by_rule))
+                .with("strategies", Json::from(strategies))
+                .with("unique_words_by_feature", Json::from(unique_lowered_words.iter()
+                    .map(|(feature, words)| (*feature, words.len())).collect::<BTreeMap<_, _>>()));
+            if mode == PlanMode::PostRiir {
+                // The words themselves, so that exactly the encodings a real
+                // cache uses can be executed on the target (replay.py --words).
+                lowered.set("unique_words", Json::from(unique_lowered_words.into_iter()
+                    .map(|(feature, words)| (feature, Json::List(words.into_iter().map(|word| Json::from(format!("{word:#010x}"))).collect())))
+                    .collect::<BTreeMap<_, _>>()));
+            }
+            lowered
+        })
         .with("retained", retained)
         .with("island_pool_used_bytes", allocator.used - used_before)
         .with("island_pool_unshared_bytes", unshared_bytes)
@@ -665,6 +675,21 @@ fn audit_cache_pass(
             }
         }).sum();
         root.set("unproven_pac_candidates", unproven);
+        let mut unique: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for path in &selected {
+            if let Some(Json::Object(by_feature)) = records[path.as_str()].get("lowered").and_then(|lowered| lowered.get("unique_words")) {
+                for (feature, words) in by_feature {
+                    if let Json::List(words) = words {
+                        unique.entry(feature.clone()).or_default().extend(words.iter().filter_map(|word| match word {
+                            Json::Str(word) => Some(word.clone()),
+                            _ => None,
+                        }));
+                    }
+                }
+            }
+        }
+        root.set("lowered_unique_words", Json::from(unique.into_iter()
+            .map(|(feature, words)| (feature, Json::List(words.into_iter().map(Json::from).collect()))).collect::<BTreeMap<_, _>>()));
         root.set("exclusive_domain", Json::object()
             .with("scope", "audited-images")
             .with("images_with_escapes", escaping)

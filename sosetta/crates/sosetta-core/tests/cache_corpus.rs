@@ -222,6 +222,18 @@ fn post_riir_cache_audit_pools_no_byte_a_section_owns() {
         .find(|image| text(image.get("path")) == "/usr/lib/libescape.dylib").unwrap().clone();
     assert_eq!(member(&escape(&v1), &["lowered", "by_rule"]).compact(), "{}");
     assert_eq!(member(&escape(&post), &["lowered", "by_rule"]).compact(), r#"{"ctz": 1, "fjcvtzs": 1}"#);
+    // The default mode names the words it lowers, per image and for the cache;
+    // the reference report keeps the layout of the Python record.
+    assert!(member(&escape(&v1), &["lowered"]).get("unique_words").is_none() && v1.get("lowered_unique_words").is_none());
+    let escape_post = escape(&post);
+    let words = member(&escape_post, &["lowered", "unique_words"]);
+    assert_eq!(list(words.get("FEAT_JSCVT")).len(), 1, "{}", words.compact());
+    let cache_words = member(&post, &["lowered_unique_words"]);
+    for (feature, image_words) in match words { Json::Object(map) => map, _ => panic!() } {
+        for word in list(Some(image_words)) {
+            assert!(list(cache_words.get(feature)).contains(word), "{feature} {}", word.compact());
+        }
+    }
 
     // liblower: red-zone stlur (tier 1), MTE irg, PACGA, an SVE word and hvc (unlowerable);
     // libexclusive: two sites inside its window; libescape: one.
