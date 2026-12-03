@@ -20,12 +20,20 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use crate::proof::ProofError;
 use crate::roots::{self, Bytes};
 
+// Preserve the cache reader's public input type while sharing its stable
+// backing with the offline writer.
+pub use crate::input::FileData;
+#[cfg(unix)]
+pub use crate::input::FileMap;
+
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_FUNCTION_STARTS: u32 = 0x26;
+const LC_DATA_IN_CODE: u32 = 0x29;
 const LC_ID_DYLIB: u32 = 0xD;
 pub const INSTRUCTIONS: u32 = 0x8000_0400;
 pub const S_SYMBOL_STUBS: u32 = 8;
@@ -126,110 +134,6 @@ pub struct SlidMapping {
     pub flags: u64,
 }
 
-/// The bytes of one cache file: a read-only private file mapping when opened
-/// from disk, as the reference's `mmap` is, so a split cache larger than
-/// memory is not read into the heap; owned bytes for in-memory callers.
-pub enum FileData {
-    Owned(Vec<u8>),
-    #[cfg(unix)]
-    Mapped(FileMap),
-}
-
-impl From<Vec<u8>> for FileData {
-    fn from(data: Vec<u8>) -> FileData {
-        FileData::Owned(data)
-    }
-}
-
-impl std::ops::Deref for FileData {
-    type Target = [u8];
-    fn deref(&self) -> &[u8] {
-        match self {
-            FileData::Owned(data) => data,
-            #[cfg(unix)]
-            FileData::Mapped(mapping) => mapping.bytes(),
-        }
-    }
-}
-
-impl FileData {
-    /// Map `path` read-only. Like the reference's `mmap`, a file truncated by
-    /// another process while mapped faults on access instead of reading stale bytes.
-    pub fn open(path: &Path) -> Checked<FileData> {
-        let error = |cause: String| CacheError(format!("{}: {cause}", path.display()));
-        #[cfg(unix)]
-        {
-            let file = std::fs::File::open(path).map_err(|e| error(e.to_string()))?;
-            let length = file.metadata().map_err(|e| error(e.to_string()))?.len();
-            let length = usize::try_from(length).map_err(|_| error("file too large to map".into()))?;
-            if length == 0 {
-                return Ok(FileData::Owned(Vec::new()));
-            }
-            FileMap::new(&file, length).map(FileData::Mapped).map_err(|e| error(e.to_string()))
-        }
-        #[cfg(not(unix))]
-        {
-            std::fs::read(path).map(FileData::Owned).map_err(|e| error(e.to_string()))
-        }
-    }
-}
-
-/// A read-only `MAP_PRIVATE` mapping of a whole file, unmapped on drop.
-#[cfg(unix)]
-pub struct FileMap {
-    address: *mut core::ffi::c_void,
-    length: usize,
-}
-
-#[cfg(unix)]
-mod sys {
-    use core::ffi::{c_int, c_void};
-    // PROT_READ and MAP_PRIVATE have these values on Linux and on Darwin.
-    pub const PROT_READ: c_int = 1;
-    pub const MAP_PRIVATE: c_int = 2;
-    pub const MAP_FAILED: *mut c_void = !0usize as *mut c_void;
-    unsafe extern "C" {
-        pub fn mmap(address: *mut c_void, length: usize, prot: c_int, flags: c_int, fd: c_int, offset: i64) -> *mut c_void;
-        pub fn munmap(address: *mut c_void, length: usize) -> c_int;
-    }
-}
-
-#[cfg(unix)]
-impl FileMap {
-    fn new(file: &std::fs::File, length: usize) -> std::io::Result<FileMap> {
-        use std::os::fd::AsRawFd;
-        // SAFETY: a fresh read-only private mapping of `length` bytes of an open
-        // file; the descriptor may close afterwards, the mapping stays valid.
-        let address = unsafe {
-            sys::mmap(core::ptr::null_mut(), length, sys::PROT_READ, sys::MAP_PRIVATE, file.as_raw_fd(), 0)
-        };
-        if address == sys::MAP_FAILED {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(FileMap { address, length })
-    }
-
-    fn bytes(&self) -> &[u8] {
-        // SAFETY: the mapping is readable, `length` bytes long and lives as long as `self`.
-        unsafe { core::slice::from_raw_parts(self.address.cast::<u8>(), self.length) }
-    }
-}
-
-#[cfg(unix)]
-impl Drop for FileMap {
-    fn drop(&mut self) {
-        // SAFETY: unmapping exactly the region `new` mapped, once.
-        unsafe { sys::munmap(self.address, self.length) };
-    }
-}
-
-// SAFETY: the mapping is read-only and never remapped, so shared references
-// from several threads only read immutable memory.
-#[cfg(unix)]
-unsafe impl Send for FileMap {}
-#[cfg(unix)]
-unsafe impl Sync for FileMap {}
-
 /// One file of a split cache.
 pub struct CacheFile {
     /// The file name (`path.name` in the reference).
@@ -323,16 +227,28 @@ pub struct Cache {
     pub images: Vec<(u64, String)>,
     /// Images the ObjC optimization header lists as message-send selector pools.
     pub objc_msgsend_images: BTreeSet<u64>,
+    /// Image ownership and the cache metadata already parsed from this snapshot.
+    /// Shared pool planning must also protect unselected images' zero bytes.
+    pool_protection: OnceLock<Checked<PoolProtection>>,
+}
+
+/// Small pool-planning index; no image contents or proofs are retained.
+pub(crate) struct PoolProtection {
+    /// Highest protected file offset in each entry of `Cache::regions`.
+    pub region_ends: Vec<u64>,
+    /// Cache-owned file ranges, separate from image-owned virtual ranges.
+    pub metadata: Vec<Vec<(u64, u64)>>,
 }
 
 impl Cache {
-    /// Open the main cache file at `main` and the subcaches its header names.
+    /// Snapshot the main file at `main` and the subcaches its header names.
+    /// Each header and its later code reads use the same independent backing.
     pub fn open(main: &Path) -> Checked<Cache> {
         let name = main.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         Cache::load(&name, |suffix| {
             let mut path = main.as_os_str().to_owned();
             path.push(suffix);
-            FileData::open(Path::new(&path))
+            FileData::open(Path::new(&path)).map_err(|error| CacheError(error.to_string()))
         })
     }
 
@@ -368,7 +284,10 @@ impl Cache {
         regions.sort_unstable();
         require(regions.windows(2).all(|pair| pair[0].end() <= u128::from(pair[1].address)),
                 || "overlapping virtual cache mappings".into())?;
-        let mut cache = Cache { files, regions, images: Vec::new(), objc_msgsend_images: BTreeSet::new() };
+        let mut cache = Cache {
+            files, regions, images: Vec::new(), objc_msgsend_images: BTreeSet::new(),
+            pool_protection: OnceLock::new(),
+        };
         let header = &cache.files[0].data;
         let le = Le(header);
         let (offset, count) = (u128::from(le.u32(HEADER_IMAGES)?), u128::from(le.u32(HEADER_IMAGES + 4)?));
@@ -462,6 +381,98 @@ impl Cache {
         Ok(&self.files[file].data[offset as usize..(u128::from(offset) + length) as usize])
     }
 
+    /// Protect every image's declared ranges, even when all their bytes are
+    /// zero or the caller selected another image. Intersect each range with
+    /// every mapping it reaches; segments need not start in the mapping whose
+    /// tail they own. The known cache tables are protected independently.
+    pub(crate) fn pool_protection(&self) -> Checked<&PoolProtection> {
+        self.pool_protection.get_or_init(|| {
+            fn file_range(cache: &Cache, ranges: &mut [Vec<(u64, u64)>], file: usize,
+                          offset: u128, size: u128) -> Checked<()> {
+                bounded(&cache.files[file].data, offset, size, "pool metadata")?;
+                if size != 0 {
+                    ranges[file].push((offset as u64, (offset + size) as u64));
+                }
+                Ok(())
+            }
+            fn virtual_range(cache: &Cache, ranges: &mut [Vec<(u64, u64)>], address: u128,
+                             size: u128) -> Checked<()> {
+                let (file, offset, room) = cache.locate(address as i128)?;
+                require(size <= u128::from(room), || "pool metadata crosses a mapping".into())?;
+                file_range(cache, ranges, file, offset.into(), size)
+            }
+
+            let mut metadata = vec![Vec::new(); self.files.len()];
+            for (file, cache_file) in self.files.iter().enumerate() {
+                let le = Le(&cache_file.data);
+                let mapping = u128::from(le.u32(HEADER_MAPPINGS)?);
+                file_range(self, &mut metadata, file, 0, mapping)?;
+                file_range(self, &mut metadata, file, mapping, 32 * u128::from(le.u32(HEADER_MAPPINGS + 4)?))?;
+                file_range(self, &mut metadata, file, le.u32(HEADER_MAPPING_SLIDE)?.into(),
+                           56 * u128::from(le.u32(HEADER_MAPPING_SLIDE + 4)?))?;
+                for slid in &cache_file.slid {
+                    file_range(self, &mut metadata, file, slid.info_offset.into(), slid.info_size.into())?;
+                }
+            }
+            let le = Le(&self.files[0].data);
+            file_range(self, &mut metadata, 0, le.u32(HEADER_SUBCACHES)?.into(),
+                       SUBCACHE_ENTRY * u128::from(le.u32(HEADER_SUBCACHES + 4)?))?;
+            let (images, count) = (u128::from(le.u32(HEADER_IMAGES)?), u128::from(le.u32(HEADER_IMAGES + 4)?));
+            file_range(self, &mut metadata, 0, images, 32 * count)?;
+            for index in 0..count {
+                let offset = le.u32(images + 32 * index + 24)? as usize;
+                let length = self.files[0].data[offset..].iter().position(|&byte| byte == 0)
+                    .ok_or_else(|| CacheError("unterminated image path in pool metadata".into()))? + 1;
+                file_range(self, &mut metadata, 0, offset as u128, length as u128)?;
+            }
+            if u128::from(le.u32(HEADER_MAPPINGS)?) >= HEADER_OBJC_OPTS + 16 {
+                let (offset, size) = (u128::from(le.u64(HEADER_OBJC_OPTS)?), u128::from(le.u64(HEADER_OBJC_OPTS + 8)?));
+                if size != 0 {
+                    let base = u128::from(self.files[0].mappings[0].address);
+                    virtual_range(self, &mut metadata, base + offset, size)?;
+                    let header = Le(self.read((base + offset) as i128, size)?);
+                    if header.u32(0)? == 4 {
+                        let table_address = base + u128::from(header.u64(0x80)?);
+                        virtual_range(self, &mut metadata, table_address, 16)?;
+                        let table = Le(self.read(table_address as i128, 16)?);
+                        virtual_range(self, &mut metadata, base + u128::from(table.u64(8)?),
+                                      8 * u128::from(table.u64(0)?))?;
+                    }
+                }
+            }
+
+            let mut region_ends = vec![0; self.regions.len()];
+            for (index, region) in self.regions.iter().enumerate() {
+                let end = region.fileoff + region.size;
+                for &(low, high) in &metadata[region.file] {
+                    if low < end && region.fileoff < high {
+                        region_ends[index] = region_ends[index].max(high.min(end));
+                    }
+                }
+            }
+            let mut protect = |address: u64, size: u64| {
+                let (low, high) = (u128::from(address), u128::from(address) + u128::from(size));
+                let first = self.regions.partition_point(|region| region.end() <= low);
+                for (index, region) in self.regions.iter().enumerate().skip(first)
+                    .take_while(|(_, region)| u128::from(region.address) < high) {
+                    let end = high.min(region.end());
+                    if low.max(u128::from(region.address)) < end {
+                        region_ends[index] = region_ends[index].max(region.fileoff + (end - u128::from(region.address)) as u64);
+                    }
+                }
+            };
+            for (address, path) in &self.images {
+                let image = Image::parse(self, *address, path)?;
+                let commands = Le(self.read(i128::from(*address) + 20, 4)?).u32(0)?;
+                protect(*address, 32 + u64::from(commands));
+                for (_, segment) in &image.segments { protect(segment.vmaddr, segment.vmsize); }
+                for section in image.all_sections() { protect(section.addr, section.size); }
+                for entry in image.data_in_code { protect(entry.addr, entry.size); }
+            }
+            Ok(PoolProtection { region_ends, metadata })
+        }).as_ref().map_err(Clone::clone)
+    }
+
     /// Sorted unique rebase targets of every slid mapping (slide info version 5).
     pub fn slide_targets(&self) -> Checked<Vec<u64>> {
         let mut targets = Vec::new();
@@ -514,6 +525,7 @@ pub struct Segment {
     pub vmaddr: u64,
     pub vmsize: u64,
     pub fileoff: u64,
+    pub filesize: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -536,6 +548,15 @@ pub struct CodeSection {
     pub file: usize,
 }
 
+/// A declared non-instruction range, resolved from its Mach-O header-relative
+/// offset to an unslid address. Cache-file offsets are obtained via `Cache`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DataInCode {
+    pub addr: u64,
+    pub size: u64,
+    pub kind: u16,
+}
+
 pub struct Image<'c> {
     pub cache: &'c Cache,
     pub address: u64,
@@ -545,6 +566,7 @@ pub struct Image<'c> {
     pub sections: Vec<Section>,
     function_starts_command: Option<(u32, u32)>,
     pub selector_sections: Vec<Section>,
+    pub data_in_code: Vec<DataInCode>,
 }
 
 impl<'c> Image<'c> {
@@ -561,8 +583,9 @@ impl<'c> Image<'c> {
         let length = commands.len() as u128;
         let mut image = Image {
             cache, address, path: path.to_owned(), segments: Vec::new(), sections: Vec::new(),
-            function_starts_command: None, selector_sections: Vec::new(),
+            function_starts_command: None, selector_sections: Vec::new(), data_in_code: Vec::new(),
         };
+        let mut data_in_code_command = None;
         let objc_pool = cache.objc_msgsend_images.contains(&address);
         let mut install_name: Option<String> = None;
         let mut at = 0u128;
@@ -574,7 +597,10 @@ impl<'c> Image<'c> {
             if command == LC_SEGMENT_64 {
                 require(size >= 72, || format!("{path}: truncated segment"))?;
                 let name = utf8(before_nul(&body[8..24]), "segment name")?;
-                let segment = Segment { vmaddr: le.u64(at + 24)?, vmsize: le.u64(at + 32)?, fileoff: le.u64(at + 40)? };
+                let segment = Segment {
+                    vmaddr: le.u64(at + 24)?, vmsize: le.u64(at + 32)?,
+                    fileoff: le.u64(at + 40)?, filesize: le.u64(at + 48)?,
+                };
                 let end = u128::from(segment.vmaddr) + u128::from(segment.vmsize);
                 require(image.segment(&name).is_none() && end <= U64_LIMIT, || format!("{path}: invalid segment range"))?;
                 image.segments.push((name.clone(), segment));
@@ -597,6 +623,10 @@ impl<'c> Image<'c> {
                 require(size == 16 && image.function_starts_command.is_none(),
                         || format!("{path}: invalid function starts command"))?;
                 image.function_starts_command = Some((le.u32(at + 8)?, le.u32(at + 12)?));
+            } else if command == LC_DATA_IN_CODE {
+                require(size == 16 && data_in_code_command.is_none(),
+                        || format!("{path}: invalid or duplicate data-in-code command"))?;
+                data_in_code_command = Some((le.u32(at + 8)?, le.u32(at + 12)?));
             } else if command == LC_ID_DYLIB && objc_pool {
                 require(size >= 24 && install_name.is_none(), || format!("{path}: invalid pool dylib identity"))?;
                 let start = u128::from(le.u32(at + 8)?);
@@ -614,7 +644,68 @@ impl<'c> Image<'c> {
             let section = image.selector_stub_section()?;
             image.selector_sections.push(section);
         }
+        if let Some((offset, size)) = data_in_code_command {
+            image.data_in_code = image.parse_data_in_code(offset, size, sizeofcmds)?;
+        }
         Ok(image)
+    }
+
+    fn parse_data_in_code(&self, offset: u32, size: u32, sizeofcmds: u32) -> Checked<Vec<DataInCode>> {
+        let path = &self.path;
+        require(size % 8 == 0, || format!("{path}: data-in-code table has a partial entry"))?;
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        let linkedit = self.segment("__LINKEDIT")
+            .ok_or_else(|| CacheError(format!("{path}: data-in-code table has no __LINKEDIT segment")))?;
+        let (offset, size) = (u128::from(offset), u128::from(size));
+        let (fileoff, filesize) = (u128::from(linkedit.fileoff), u128::from(linkedit.filesize));
+        require(linkedit.filesize <= linkedit.vmsize && fileoff + filesize <= U64_LIMIT
+                && fileoff <= offset && offset + size <= fileoff + filesize,
+                || format!("{path}: data-in-code table leaves file-backed __LINKEDIT"))?;
+        let address = u128::from(linkedit.vmaddr) + offset - fileoff;
+        let end = address + size;
+        require(end <= U64_LIMIT, || format!("{path}: data-in-code table address overflows"))?;
+        let header_end = u128::from(self.address) + 32 + u128::from(sizeofcmds);
+        require(end <= u128::from(self.address) || header_end <= address,
+                || format!("{path}: data-in-code table overlaps Mach-O load commands"))?;
+        let sections = self.instruction_sections()?;
+        require(!sections.iter().any(|code| address < u128::from(code.section.addr) + u128::from(code.section.size)
+                                    && u128::from(code.section.addr) < end),
+                || format!("{path}: data-in-code table overlaps an instruction section"))?;
+        let data = Le(self.cache.read(address as i128, size)?);
+        let mut entries = Vec::new();
+        for at in (0..size).step_by(8) {
+            let (offset, length, kind) = (data.u32(at)?, data.u16(at + 4)?, data.u16(at + 6)?);
+            let width = match kind {
+                1 | 2 => 1,
+                3 => 2,
+                4 | 5 => 4,
+                _ => return fail(format!("{path}: unknown data-in-code kind {kind}")),
+            };
+            require(length > 0 && length % width == 0,
+                    || format!("{path}: invalid data-in-code entry length"))?;
+            // loader.h and mach_o/DataInCode.h define the entry offset from
+            // mach_header, unlike the LINKEDIT command's file offset above.
+            let start = u128::from(self.address) + u128::from(offset);
+            let end = start + u128::from(length);
+            require(end <= U64_LIMIT, || format!("{path}: data-in-code entry address overflows"))?;
+            let owners: Vec<_> = self.sections.iter().filter(|section| section.flags & INSTRUCTIONS != 0
+                && u128::from(section.addr) <= start && end <= u128::from(section.addr) + u128::from(section.size)).collect();
+            let [owner] = owners[..] else {
+                return fail(format!("{path}: data-in-code entry is not contained in one instruction section"));
+            };
+            let segment = self.segment(&owner.segment).unwrap();
+            require(segment.filesize <= segment.vmsize
+                    && u128::from(segment.vmaddr) <= start && end <= u128::from(segment.vmaddr) + u128::from(segment.filesize),
+                    || format!("{path}: data-in-code entry is not file-backed"))?;
+            self.cache.read(start as i128, u128::from(length))?;
+            entries.push(DataInCode { addr: start as u64, size: length.into(), kind });
+        }
+        entries.sort_unstable_by_key(|entry| entry.addr);
+        require(entries.windows(2).all(|pair| u128::from(pair[0].addr) + u128::from(pair[0].size) <= u128::from(pair[1].addr)),
+                || format!("{path}: overlapping data-in-code entries"))?;
+        Ok(entries)
     }
 
     pub fn segment(&self, name: &str) -> Option<&Segment> {

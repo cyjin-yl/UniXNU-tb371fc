@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Whole-ISA Sosetta audit and subcache island-pool planning for dyld shared caches.
 //!
-//! Supports both `PlanMode::ReferenceV1` (exact byte-for-byte parity with the
-//! retired Python `cache-audit` corpus) and `PlanMode::PostRiir` (Call-Graph SCC
-//! `exclusive_analysis`, Multi-Section / Inter-Image RX Zero-Slack Pool harvesting,
-//! and four-way `RuntimeTier` overflow classification).
+//! Supports both `PlanMode::ReferenceV1` (the retired Python planner with
+//! stricter shared pool ownership) and `PlanMode::PostRiir` (Call-Graph SCC
+//! `exclusive_analysis`, multiple owned RX zero-slack spans, and four-way
+//! `RuntimeTier` overflow classification).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -29,59 +29,66 @@ const MAPPING_TEXT_STUBS: u64 = 1 << 3;
 type Checked<T> = Result<T, CacheError>;
 
 /// Trailing zero slack at the end of a subcache file's executable mapping (primary span).
-pub fn subcache_pool(cache: &Cache, file: usize) -> Option<Pool> {
+pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     let cache_file = &cache.files[file];
     let executable: Vec<_> = cache_file.mappings.iter()
-        .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0 && mapping.initprot & VM_PROT_WRITE == 0)
+        .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0)
         .collect();
-    let [mapping] = executable[..] else { return None };
+    let [mapping] = executable[..] else { return Ok(None) };
+    if (mapping.initprot | mapping.maxprot) & VM_PROT_WRITE != 0 {
+        return Ok(None);
+    }
     let (signature, signature_size) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
     let (offset, size) = (u128::from(mapping.fileoff), u128::from(mapping.size));
     if signature < offset + size && offset < signature + signature_size {
-        return None;
+        return Ok(None);
     }
     let view = &cache_file.data[mapping.fileoff as usize..(offset + size) as usize];
-    let used = view.iter().rposition(|&byte| byte != 0).map_or(0, |last| last as u64 + 1);
-    let start = (used + islands::GUARD_BYTES + islands::ALIGN - 1) / islands::ALIGN * islands::ALIGN;
-    if start >= mapping.size {
-        return None;
+    let nonzero_end = view.iter().rposition(|&byte| byte != 0).map_or(0, |last| last as u64 + 1);
+    // Zero bytes are owned just as nonzero bytes are. This includes segments,
+    // sections, headers and known cache metadata, not only declared DICE, and
+    // includes images outside the caller's selection.
+    let region = cache.regions.binary_search_by_key(&mapping.address, |region| region.address)
+        .expect("a cache mapping has a region");
+    let protected_end = cache.pool_protection()?.region_ends[region].saturating_sub(mapping.fileoff);
+    let used = u128::from(nonzero_end.max(protected_end));
+    let start = (used + u128::from(islands::GUARD_BYTES)).div_ceil(u128::from(islands::ALIGN)) * u128::from(islands::ALIGN);
+    if start >= u128::from(mapping.size) {
+        return Ok(None);
     }
+    let start = start as u64;
     let pool_size = (mapping.size - start) / 4 * 4;
     if pool_size == 0 {
-        return None;
+        return Ok(None);
     }
-    Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size })
+    Ok(Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size }))
 }
 
 /// The island pools of every cache file, in one pass over the images.
 ///
 /// For each file with exactly one non-writable executable mapping below its
 /// code signature, in this order:
-/// 1. the primary mapping-tail pool (`subcache_pool`), clipped to start after
-///    the last image-owned byte, so a plan that fits in it is laid out as the
-///    reference lays it out wherever the reference took only padding;
+/// 1. the primary mapping-tail pool (`subcache_pool`), after every image-owned
+///    byte and every known cache metadata range;
 /// 2. all-zero gaps between the end of a regular executable code section and
-///    the next section of its segment;
-/// 3. all-zero gaps between image-owned ranges: the padding a cache builder
-///    leaves between one image's segment and the next image's.
+///    the next section of its segment, provided no other image, any section,
+///    header or known cache metadata owns the gap.
 ///
 /// What makes a byte padding is who owns it. A section owns its bytes, zero or
 /// not: a zero-valued literal or table tail reads the same as padding and
 /// nothing here tracks what code reads. A segment owns its bytes outside its
-/// sections, of which only (2) is taken. Outside the images a cache keeps
-/// its own header, tables and stub islands, and nothing here parses them (in
-/// the iPadOS 27.0.1 cache they all come before the first image of a file).
-/// So a gap counts only when image-owned ranges bound it on both sides and
-/// every byte of it is zero; the range before the first image and any gap
-/// holding a non-zero byte are left alone.
+/// sections, of which only (2) is taken. Outside images a cache has tables and
+/// stub islands of its own, some with zero-valued entries. Being zero and
+/// bounded by two images does not establish ownership, so inter-image gaps
+/// are left alone. The distinct tail policy is shared with the writer.
 pub fn subcache_pools(cache: &Cache) -> Checked<Vec<Vec<(Pool, Option<String>)>>> {
     // The one executable mapping of each file that may hold pools.
     let mappings: Vec<Option<&dyld_cache::Mapping>> = cache.files.iter().map(|cache_file| {
         let executable: Vec<_> = cache_file.mappings.iter()
-            .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0 && mapping.initprot & VM_PROT_WRITE == 0
-                    && mapping.maxprot & VM_PROT_WRITE == 0)
+            .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0)
             .collect();
         let [mapping] = executable[..] else { return None };
+        if (mapping.initprot | mapping.maxprot) & VM_PROT_WRITE != 0 { return None; }
         let (signature, signature_size) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
         let (offset, size) = (u128::from(mapping.fileoff), u128::from(mapping.size));
         (!(signature < offset + size && offset < signature + signature_size)).then_some(mapping)
@@ -89,23 +96,33 @@ pub fn subcache_pools(cache: &Cache) -> Checked<Vec<Vec<(Pool, Option<String>)>>
     let mut by_address: Vec<(u64, usize)> = mappings.iter().enumerate()
         .filter_map(|(file, mapping)| mapping.map(|mapping| (mapping.address, file))).collect();
     by_address.sort_unstable();
-    // The file-offset range of `[address, address + size)` inside the mapping that holds `address`.
-    let place = |address: u64, size: u64| -> Option<(usize, u64, u64)> {
-        let (_, file) = *by_address.get(by_address.partition_point(|&(start, _)| start <= address).checked_sub(1)?)?;
-        let mapping = mappings[file]?;
-        let offset = address - mapping.address;
-        (offset < mapping.size && size != 0)
-            .then(|| (file, mapping.fileoff + offset, mapping.fileoff + offset.saturating_add(size).min(mapping.size)))
+    // Every mapping intersection, including when a segment starts before a
+    // mapping or reaches another file. Looking only at its start loses owners.
+    let place = |address: u64, size: u64| -> Vec<(usize, u64, u64)> {
+        let (low, high) = (u128::from(address), u128::from(address) + u128::from(size));
+        by_address.iter().filter_map(|&(_, file)| {
+            let mapping = mappings[file]?;
+            let start = low.max(u128::from(mapping.address));
+            let end = high.min(u128::from(mapping.address) + u128::from(mapping.size));
+            (start < end).then(|| (file,
+                mapping.fileoff + (start - u128::from(mapping.address)) as u64,
+                mapping.fileoff + (end - u128::from(mapping.address)) as u64))
+        }).collect()
     };
 
     // Per file: what images own, and the gaps after their regular code sections.
-    let mut owned: Vec<Vec<(u64, u64, &str)>> = vec![Vec::new(); cache.files.len()];
-    let mut after_code: Vec<Vec<(u64, u64, String)>> = vec![Vec::new(); cache.files.len()];
-    for (address, path) in &cache.images {
+    let mut owned: Vec<Vec<(u64, u64, usize, usize)>> = vec![Vec::new(); cache.files.len()];
+    let mut protected = cache.pool_protection()?.metadata.clone();
+    let mut after_code: Vec<Vec<(u64, u64, usize, usize, String)>> = vec![Vec::new(); cache.files.len()];
+    for (owner, (address, path)) in cache.images.iter().enumerate() {
         let image = Image::parse(cache, *address, path)?;
-        for (_, segment) in &image.segments {
-            if let Some((file, low, high)) = place(segment.vmaddr, segment.vmsize) {
-                owned[file].push((low, high, path));
+        let commands = u32::from_le_bytes(cache.read(i128::from(*address) + 20, 4)?.try_into().unwrap());
+        for (file, low, high) in place(*address, 32 + u64::from(commands)) {
+            protected[file].push((low, high));
+        }
+        for (segment_index, (_, segment)) in image.segments.iter().enumerate() {
+            for (file, low, high) in place(segment.vmaddr, segment.vmsize) {
+                owned[file].push((low, high, owner, segment_index));
             }
         }
         let fips = image.sections.iter().any(|section| section.name == "__fips_hmacs");
@@ -113,19 +130,21 @@ pub fn subcache_pools(cache: &Cache) -> Checked<Vec<Vec<(Pool, Option<String>)>>
         sections.sort_by_key(|section| section.addr);
         for (index, section) in sections.iter().enumerate() {
             // A section the builder moved out of its segment is still the image's.
-            let Some((file, low, high)) = place(section.addr, section.size) else { continue };
-            owned[file].push((low, high, path));
+            for (file, low, high) in place(section.addr, section.size) {
+                protected[file].push((low, high));
+            }
             let regular_code = section.flags & dyld_cache::INSTRUCTIONS != 0
                 && section.flags & 0xFF == 0
                 && !islands::is_excluded_slack_section_name(&section.name)
                 && !(fips && section.name == "__text");
-            let Some(segment) = image.segment(&section.segment).filter(|_| regular_code) else { continue };
-            let segment_end = segment.vmaddr.saturating_add(segment.vmsize);
-            let section_end = section.addr.saturating_add(section.size);
-            let next = sections.get(index + 1).map_or(segment_end, |next| next.addr.min(segment_end));
+            let Some((segment_index, (_, segment))) = image.segments.iter().enumerate()
+                .find(|(_, (name, _))| regular_code && *name == section.segment) else { continue };
+            let segment_end = u128::from(segment.vmaddr) + u128::from(segment.vmsize);
+            let section_end = u128::from(section.addr) + u128::from(section.size);
+            let next = sections.get(index + 1).map_or(segment_end, |next| u128::from(next.addr).min(segment_end));
             if section_end < next {
-                if let Some((_, _, gap_end)) = place(section.addr, next - section.addr) {
-                    after_code[file].push((high, gap_end, format!("{path}:{}", section.name)));
+                for (file, low, high) in place(section_end as u64, (next - section_end) as u64) {
+                    after_code[file].push((low, high, owner, segment_index, format!("{path}:{}", section.name)));
                 }
             }
         }
@@ -138,40 +157,19 @@ pub fn subcache_pools(cache: &Cache) -> Checked<Vec<Vec<(Pool, Option<String>)>>
             pools.push(out);
             continue;
         };
-        // The reference pool starts after the last non-zero byte of the mapping,
-        // which can be inside the last image's last section. Here it starts
-        // after everything an image owns.
-        let owned_end = owned[file].iter().map(|&(_, high, _)| high).max();
-        let primary = subcache_pool(cache, file).and_then(|pool| {
-            let Some(owned_end) = owned_end else { return Some(pool) };
-            let start = pool.fileoff.max((owned_end + islands::GUARD_BYTES).div_ceil(islands::ALIGN) * islands::ALIGN);
-            let end = pool.fileoff + pool.size;
-            (start < end).then(|| Pool { vmaddr: pool.vmaddr + (start - pool.fileoff), fileoff: start, size: end - start, ..pool })
-        });
+        let primary = subcache_pool(cache, file)?;
         let limit = primary.as_ref().map_or(mapping.fileoff + mapping.size, |pool| pool.fileoff)
             .min(cache_file.signature.0);
         out.extend(primary.map(|pool| (pool, None)));
 
-        // Slide info is the cache's own; it bounds no gap and none may hold it.
-        let slide: Vec<(u64, u64)> = cache_file.slid.iter().filter(|slid| slid.info_size != 0)
-            .map(|slid| (slid.info_offset, slid.info_offset.saturating_add(slid.info_size))).collect();
-        let mut candidates: Vec<(u64, u64, String)> = std::mem::take(&mut after_code[file]);
-        let ranges = &mut owned[file];
-        ranges.sort_unstable();
-        let mut reach: Option<(u64, &str)> = None;
-        for &(low, high, path) in ranges.iter() {
-            if let Some((end, left)) = reach.filter(|&(end, _)| end < low) {
-                candidates.push((end, low, format!("after {left}")));
-            }
-            if reach.is_none_or(|(end, _)| high > end) {
-                reach = Some((high, path));
-            }
-        }
+        let mut candidates = std::mem::take(&mut after_code[file]);
         candidates.sort_unstable();
         let mut taken = 0u64;
-        for (low, high, label) in candidates {
+        for (low, high, owner, segment, label) in candidates {
             let (low, high) = (low.max(taken), high.min(limit));
-            if low >= high || slide.iter().any(|&(start, end)| start < high && low < end) {
+            if low >= high || protected[file].iter().any(|&(start, end)| start < high && low < end)
+                || owned[file].iter().any(|&(start, end, other, other_segment)|
+                    (other != owner || other_segment != segment) && start < high && low < end) {
                 continue;
             }
             if cache_file.data[low as usize..high as usize].iter().any(|&byte| byte != 0) {
@@ -216,16 +214,64 @@ struct Group {
     runtime_tiers: BTreeMap<&'static str, usize>,
 }
 
-/// Code that some proof of the cache owns: the instruction sections of every
-/// image and the stub islands (`instruction_geometry` and the island list of
-/// `prove-zeta-dyld-cache.py`). Images of a cache call each other and the
-/// islands directly, so a walk that reaches one of these ranges has left its
-/// image for other code, not for nowhere.
+/// Word-aligned intervals excluded by `LC_DATA_IN_CODE` (`[low, high)`).
+///
+/// Any byte declared as data excludes its whole A64 word before decoders,
+/// jump-table recognition, root derivation or cross-image coverage see it.
+fn excluded_data_ranges(image: &Image) -> Vec<(u128, u128)> {
+    let mut excluded: Vec<(u128, u128)> = Vec::new();
+    for entry in &image.data_in_code {
+        let low = u128::from(entry.addr) & !3;
+        let high = (u128::from(entry.addr) + u128::from(entry.size) + 3) & !3;
+        match excluded.last_mut() {
+            Some(previous) if low <= previous.1 => previous.1 = previous.1.max(high),
+            _ => excluded.push((low, high)),
+        }
+    }
+    excluded
+}
+
+/// Candidate instruction spans of `sections` after carving out `excluded` DICE words.
+fn candidate_code_spans(sections: &[dyld_cache::CodeSection], excluded: &[(u128, u128)]) -> Vec<Section> {
+    let mut spans = Vec::new();
+    for code in sections {
+        let (low, high) = (u128::from(code.section.addr), u128::from(code.section.addr) + u128::from(code.section.size));
+        let mut cursor = low;
+        let mut push = |start: u128, end: u128| {
+            if start < end {
+                spans.push(Section {
+                    name: code.section.name.clone(), segment: code.section.segment.clone(), addr: start as u64,
+                    size: (end - start) as u64, offset: code.offset + (start - low) as u64,
+                    flags: code.section.flags, align: 0, reloff: 0, nreloc: 0,
+                });
+            }
+        };
+        for &(start, end) in excluded {
+            if end <= cursor || start >= high {
+                continue;
+            }
+            push(cursor, start.max(low));
+            cursor = cursor.max(end.min(high));
+        }
+        push(cursor, high);
+    }
+    spans
+}
+
+/// Code that some proof of the cache owns: the DICE-excluded instruction spans
+/// of every image and the stub islands (`instruction_geometry` and the island
+/// list of `prove-zeta-dyld-cache.py`). Images of a cache call each other and
+/// the islands directly, so a walk that reaches one of these ranges has left
+/// its image for other code, not for nowhere, while a `LC_DATA_IN_CODE` hole
+/// is never mistaken for code owned by another proof.
 pub fn cache_code_ranges(cache: &Cache) -> Checked<Vec<(u64, u64)>> {
     let mut ranges = Vec::new();
     for (address, path) in &cache.images {
-        for code in Image::parse(cache, *address, path)?.instruction_sections()? {
-            ranges.push((code.section.addr, code.section.addr.saturating_add(code.section.size)));
+        let image = Image::parse(cache, *address, path)?;
+        let sections = image.instruction_sections()?;
+        let excluded = excluded_data_ranges(&image);
+        for span in candidate_code_spans(&sections, &excluded) {
+            ranges.push((span.addr, span.addr.saturating_add(span.size)));
         }
     }
     for cache_file in &cache.files {
@@ -233,7 +279,17 @@ pub fn cache_code_ranges(cache: &Cache) -> Checked<Vec<(u64, u64)>> {
             .map(|slid| (slid.mapping.address, slid.mapping.address.saturating_add(slid.mapping.size))));
     }
     ranges.sort_unstable();
-    Ok(ranges)
+    let mut merged: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
+    for (low, high) in ranges {
+        if low >= high {
+            continue;
+        }
+        match merged.last_mut() {
+            Some((_, prev_high)) if low <= *prev_high => *prev_high = (*prev_high).max(high),
+            _ => merged.push((low, high)),
+        }
+    }
+    Ok(merged)
 }
 
 /// One 16-byte entry of a stub island, by what it is.
@@ -390,7 +446,17 @@ impl Links {
     }
 }
 
-fn build_image_proof<'c>(
+/// The common per-image code-admission path for cache writing (`coverage = None`).
+pub(crate) fn build_image_proof<'c>(
+    cache: &'c Cache,
+    image_path: &str,
+    slide_targets: Option<&[u64]>,
+) -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
+    Ok(build_image_proof_with_coverage(cache, image_path, slide_targets, None)?
+        .map(|(file, sections, proof, _)| (file, sections, proof)))
+}
+
+fn build_image_proof_with_coverage<'c>(
     cache: &'c Cache,
     image_path: &str,
     slide_targets: Option<&[u64]>,
@@ -408,29 +474,37 @@ fn build_image_proof<'c>(
     let data = &cache.files[file].data;
     let (strong, weak, starts) = image.roots()?;
     let ordered = vec![(Grade::Landing, image.landing_pads()?), (Grade::Stub, image.stub_entries()?)];
-    let spans: Vec<Section> = sections.iter().map(|code| Section {
-        name: code.section.name.clone(), segment: code.section.segment.clone(), addr: code.section.addr,
-        size: code.section.size, offset: code.offset, flags: code.section.flags, align: 0, reloff: 0, nreloc: 0,
-    }).collect();
-    let insns = Insns::new(data, &spans.iter().collect::<Vec<_>>());
+    let excluded = excluded_data_ranges(&image);
+    let is_data = |address: u64| {
+        let address = u128::from(address);
+        let position = excluded.partition_point(|&(low, _)| low <= address);
+        position > 0 && address < excluded[position - 1].1
+    };
+    if let Some(&address) = strong.iter().chain(&weak).chain(&starts)
+        .chain(ordered.iter().flat_map(|(_, entries)| entries)).find(|&&address| is_data(address))
+    {
+        return Err(CacheError(format!("{image_path}: declared code root {address:#x} overlaps data-in-code")));
+    }
+    let spans = candidate_code_spans(&sections, &excluded);
+    let insns = Insns::new(data, &spans.iter().collect::<Vec<_>>()).with_section_ends(sections.iter()
+        .map(|code| u128::from(code.section.addr) + u128::from(code.section.size)));
     let mut pointers = BTreeSet::new();
     if let Some(targets) = slide_targets.filter(|targets| !targets.is_empty()) {
         for code in &sections {
             let (low, high) = (code.section.addr, u128::from(code.section.addr) + u128::from(code.section.size));
             let first = targets.partition_point(|&target| target < low);
             let last = targets.partition_point(|&target| u128::from(target) < high);
-            pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0));
+            pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0 && !is_data(target)));
         }
     }
-    // Code other proofs own (`Coverage`). The reference audit names only the
-    // image's own sections, so that a transfer into the middle of a word ends
-    // its path instead of failing it; with the cache's ranges a call into
-    // another image or a stub island ends its path the same way.
+    // Code other proofs own (`Coverage`). Both per-image candidate spans and
+    // cache-wide ranges exclude `LC_DATA_IN_CODE` holes so declared data is
+    // never mistaken for code owned by another proof.
     let external: Vec<(u64, u64)> = match coverage {
         Some(ranges) => ranges.to_vec(),
         None => {
-            let mut own: Vec<(u64, u64)> = sections.iter()
-                .map(|code| (code.section.addr, code.section.addr.saturating_add(code.section.size))).collect();
+            let mut own: Vec<(u64, u64)> = spans.iter()
+                .map(|span| (span.addr, span.addr.saturating_add(span.size))).collect();
             own.sort_unstable();
             own
         }
@@ -467,7 +541,7 @@ pub fn audit_image_with_mode(
     policy: Policy,
 ) -> Checked<Json> {
     let coverage = links.as_ref().map(|links| links.coverage.as_slice());
-    let Some((file, sections, proof, declared)) = build_image_proof(cache, image_path, slide_targets, coverage)? else {
+    let Some((file, sections, proof, declared)) = build_image_proof_with_coverage(cache, image_path, slide_targets, coverage)? else {
         let mut empty = Json::object()
             .with("path", image_path).with("subcache", Json::Null).with("proven_instructions", 0)
             .with("equal_width_edits", 0).with("census", Json::object()).with("native_requires", Json::object())
@@ -554,7 +628,7 @@ pub fn audit_image_with_mode(
         Some(allocator) => allocator,
         None => {
             own = match mode {
-                PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)),
+                PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)?),
                 PlanMode::PostRiir => Allocator::with_spans(subcache_pools(cache)?.swap_remove(file)),
             };
             &mut own
@@ -765,7 +839,7 @@ fn exclusive_state(escapes: &[islands::LiveEscape], closure: &ConsumerClosure) -
         .with("store_exclusives_closed", closure.closed())
 }
 
-/// `audit_cache` in `ReferenceV1` mode (preserving exact frozen `cache_corpus.rs` parity).
+/// `audit_cache` in `ReferenceV1` mode, with the writer's conservative pool ownership.
 pub fn audit_cache(cache: &Cache, image_paths: Option<&[String]>, share_helpers: bool) -> Checked<Json> {
     audit_cache_with_mode(cache, image_paths, share_helpers, PlanMode::ReferenceV1, Policy::Reject)
 }
@@ -835,7 +909,7 @@ fn audit_cache_pass(
     let mut inventory: BTreeMap<&str, u64> = BTreeMap::new();
     for (file, cache_file) in cache.files.iter().enumerate() {
         let bytes = match mode {
-            PlanMode::ReferenceV1 => subcache_pool(cache, file).map_or(0, |pool| pool.size),
+            PlanMode::ReferenceV1 => subcache_pool(cache, file)?.map_or(0, |pool| pool.size),
             PlanMode::PostRiir => spans[file].iter().map(|(pool, _)| pool.size).sum(),
         };
         inventory.insert(&cache_file.name, bytes);
@@ -846,7 +920,7 @@ fn audit_cache_pass(
 
     for (file, paths) in &groups {
         let mut allocator = match mode {
-            PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)),
+            PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)?),
             PlanMode::PostRiir => Allocator::with_spans(std::mem::take(&mut spans[*file])),
         };
         let pool_size = match mode {

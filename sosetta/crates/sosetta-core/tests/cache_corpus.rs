@@ -7,9 +7,16 @@
 //! `python3 scripts/sosetta.py cache-audit` reported for each: the whole
 //! report for every base case, its SHA-256 for every mutant, and null where
 //! the reference refused the input. Reports are compared without `decoder`,
-//! which names the Rust decision tables instead of llvm-mc. No Apple bytes.
+//! which names the Rust decision tables instead of llvm-mc. Four frozen
+//! mutants have explicit, byte-bound stricter-admission exceptions below:
+//! malformed DICE and malformed unselected-image metadata needed to establish
+//! shared tail-pool ownership. Protecting whole owned segments also changes
+//! 151 accepted reports: 124 geometry-only and 27 capacity/retention changes.
+//! A separate byte-bound fixture records exact reversible leaf/shape deltas;
+//! every current value is checked before restoring the entire historical hash.
+//! The historical corpus is unchanged. No Apple bytes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -85,11 +92,106 @@ fn audit_from_disk(files: &BTreeMap<String, Vec<u8>>, images: Option<&[String]>,
     Ok(report)
 }
 
+fn child_pointer(parent: &str, key: &str) -> String {
+    format!("{parent}/{}", key.replace('~', "~0").replace('/', "~1"))
+}
+
+/// Scalar values and container shapes are separate nodes. A newly added object
+/// cannot conceal unchecked children: its exact keys and every leaf are checked.
+/// A missing node differs from a present JSON null scalar.
+fn flatten_report(value: &Json, path: &str, nodes: &mut BTreeMap<String, Json>) {
+    let (kind, key, detail) = match value {
+        Json::Object(map) => ("object", "keys", Json::List(map.keys().cloned().map(Json::Str).collect())),
+        Json::List(items) => ("list", "length", Json::Int(items.len() as i128)),
+        scalar => ("value", "value", scalar.clone()),
+    };
+    let shape = Json::Object(BTreeMap::from([
+        ("kind".to_owned(), Json::Str(kind.to_owned())), (key.to_owned(), detail),
+    ]));
+    assert!(nodes.insert(path.to_owned(), shape).is_none(), "duplicate report path {path}");
+    match value {
+        Json::Object(map) => for (key, value) in map {
+            flatten_report(value, &child_pointer(path, key), nodes);
+        },
+        Json::List(items) => for (index, value) in items.iter().enumerate() {
+            flatten_report(value, &child_pointer(path, &index.to_string()), nodes);
+        },
+        _ => {},
+    }
+}
+
+fn rebuild_report(nodes: &mut BTreeMap<String, Json>, path: &str) -> Json {
+    let shape = nodes.remove(path).unwrap_or_else(|| panic!("missing restored node {path}"));
+    let Json::Object(fields) = &shape else { panic!("invalid restored shape {path}") };
+    assert_eq!(fields.len(), 2, "unexpected restored shape fields at {path}");
+    match text(shape.get("kind")) {
+        "object" => {
+            let mut result = BTreeMap::new();
+            for key in list(shape.get("keys")) {
+                let key = text(Some(key));
+                let value = rebuild_report(nodes, &child_pointer(path, key));
+                assert!(result.insert(key.to_owned(), value).is_none(), "duplicate restored key {path}/{key}");
+            }
+            Json::Object(result)
+        },
+        "list" => Json::List((0..int(shape.get("length").unwrap()))
+            .map(|index| rebuild_report(nodes, &child_pointer(path, &index.to_string()))).collect()),
+        "value" => {
+            let value = shape.get("value").unwrap();
+            assert!(!matches!(value, Json::Object(_) | Json::List(_)), "subtree replacement at {path}");
+            value.clone()
+        },
+        other => panic!("invalid restored node kind {other} at {path}"),
+    }
+}
+
+fn reverse_pool_delta(report: &Json, delta: &Json, name: &str) -> Json {
+    let mut nodes = BTreeMap::new();
+    flatten_report(report, "", &mut nodes);
+    let changes = list(delta.get("changes"));
+    assert!(!changes.is_empty(), "{name}: empty pool delta");
+    let mut paths = BTreeSet::new();
+    // Check ALL current values and exact presence before altering any node.
+    for change in changes {
+        let path = text(change.get("path"));
+        assert!(paths.insert(path), "{name}: duplicate delta path {path}");
+        let before = change.get("before").expect("delta before state");
+        let after = change.get("after").expect("delta after state");
+        assert_ne!(before, after, "{name}: unchanged delta path {path}");
+        let expected = if after == &Json::Null { None } else { Some(after) };
+        assert_eq!(nodes.get(path), expected, "{name}: current pool delta does not match at {path}");
+    }
+    for change in changes {
+        let path = text(change.get("path"));
+        let before = change.get("before").unwrap();
+        if before == &Json::Null {
+            nodes.remove(path);
+        } else {
+            nodes.insert(path.to_owned(), before.clone());
+        }
+    }
+    let restored = rebuild_report(&mut nodes, "");
+    assert!(nodes.is_empty(), "{name}: orphan restored report nodes: {:?}", nodes.keys());
+    restored
+}
+
 #[test]
 fn cache_audit_matches_the_python_reference() {
     let disk = std::env::temp_dir().join(format!("sosetta-cache-corpus-{}", std::process::id()));
     let mut from_disk = 0;
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
+    let pool_policy = Json::parse(&fs::read_to_string(directory.join("pool-ownership-tightening-v1.json")).unwrap()).unwrap();
+    assert_eq!(text(pool_policy.get("schema")), "sosetta-pool-ownership-tightening-v1");
+    let Some(Json::Object(deltas)) = pool_policy.get("deltas") else { panic!("missing pool deltas") };
+    let mut pool_cases = BTreeMap::new();
+    for case in list(pool_policy.get("cases")) {
+        let name = text(case.get("name"));
+        assert!(pool_cases.insert(name, case).is_none(), "duplicate pool case {name}");
+    }
+    assert_eq!(pool_cases.len(), 151);
+    assert_eq!(deltas.len(), 27);
+    let mut used_deltas = BTreeSet::new();
+    let (mut geometry_changes, mut capacity_changes) = (0, 0);
     let mut corpora: Vec<_> = fs::read_dir(&directory).unwrap().map(|entry| entry.unwrap().path())
         .filter(|path| path.file_name().unwrap().to_string_lossy().starts_with("cache-")
             && path.extension().is_some_and(|extension| extension == "json"))
@@ -97,7 +199,11 @@ fn cache_audit_matches_the_python_reference() {
     corpora.sort();
     let (mut sets, mut cases) = (BTreeMap::new(), Vec::new());
     for path in &corpora {
-        let corpus = Json::parse(&fs::read_to_string(path).unwrap()).unwrap();
+        let raw = fs::read_to_string(path).unwrap();
+        let filename = path.file_name().unwrap().to_str().unwrap();
+        assert_eq!(sha256_hex(raw.as_bytes()), text(pool_policy.get("frozen_corpus_sha256").unwrap().get(filename)),
+                   "the frozen corpus changed: {filename}");
+        let corpus = Json::parse(&raw).unwrap();
         if let Some(Json::Object(found)) = corpus.get("sets") {
             for (name, spec) in found {
                 sets.insert(name.clone(), file_set(spec));
@@ -105,7 +211,7 @@ fn cache_audit_matches_the_python_reference() {
         }
         cases.extend(list(corpus.get("cases")).iter().cloned());
     }
-    let (mut accepted, mut refused, mut failures) = (0, 0, Vec::new());
+    let (mut accepted, mut refused, mut tightened, mut failures) = (0, 0, 0, Vec::new());
     for case in &cases {
         let name = text(case.get("name"));
         let mut files = sets[text(case.get("set"))].clone();
@@ -127,7 +233,76 @@ fn cache_audit_matches_the_python_reference() {
             assert_eq!(mapped.is_err(), result.is_err(), "{name}: mapped and in-memory audits differ");
             from_disk += 1;
         }
-        let agrees = match (case.get("expected"), case.get("report_sha256"), &result) {
+        // Explicit security tightenings, never regenerated reference answers.
+        // Pool ownership now examines unselected images too: their malformed
+        // metadata cannot establish the absence of declared data in zero tails.
+        let stricter = match name {
+            "rich-selected~2" => Some(("rich", true,
+                r#"["/usr/lib/libtable.dylib", "/usr/lib/liblower.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[["", 8533, "d5"], ["", 15648, "00100000"]]"#,
+                "8d0c43b8014ab841fc7773521f8d9e57bd836b1011cdbb731de79994b1d2105e",
+                "/usr/lib/libexclusive.dylib: bad command size")),
+            "split-unshared~2" => Some(("split", false,
+                r#"["/usr/lib/libescape.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[[".01", 4424, "00100000"], [".01", 12744, "2b757372"], ["", 9209, "67"]]"#,
+                "dfffdd3676612018bb772bcadf377d1cc9fbdf0f786ec2c585e04a9fd077ed4a",
+                "/usr/lib/libexclusive.dylib: bad section table")),
+            "split-unshared~3" => Some(("split", false,
+                r#"["/usr/lib/libescape.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[[".01", 4320, "ffffffff"], ["", 5124, "08000000"], [".01", 8556, "f403cabd"]]"#,
+                "e6df0ac290d896d4b224e4af41d337afd5f05d992b9e6588d793cb8cdee560c9",
+                "/usr/lib/libexclusive.dylib: section leaves its segment")),
+            "no-pool~9" => Some(("no-pool", true, "null",
+                r#"[["", 12320, "29000000"], ["", 15664, "5c"], ["", 4151, "20"]]"#,
+                "413e38e70e9da12cb8180bc71022be5efbbd1b69f60c59a011c9047424482f69",
+                "/usr/lib/libescape.dylib: invalid or duplicate data-in-code command")),
+            _ => None,
+        };
+        let agrees = if let Some((set, share, image_spec, patches, old_digest, reason)) = stricter {
+            assert!(!pool_cases.contains_key(name), "{name}: rejection also has a pool delta");
+            assert_eq!(text(case.get("set")), set);
+            assert_eq!(share_helpers, share);
+            assert_eq!(case.get("images"), Some(&Json::parse(image_spec).unwrap()));
+            assert_eq!(case.get("patches"), Some(&Json::parse(patches).unwrap()));
+            assert_eq!(text(case.get("report_sha256")), old_digest);
+            assert!(case.get("expected").is_none());
+            if name == "no-pool~9" {
+                // LC_SEGMENT_64 became LC_DATA_IN_CODE but kept size 232.
+                assert_eq!(&files[""][0x3020..0x3028], &[0x29, 0, 0, 0, 0xE8, 0, 0, 0]);
+            }
+            let correct_rejection = matches!(&result, Err(error) if error.0 == reason);
+            refused += usize::from(correct_rejection);
+            tightened += usize::from(correct_rejection);
+            correct_rejection
+        } else if let Some(change) = pool_cases.remove(name) {
+            for key in ["name", "set", "images", "share_helpers", "patches"] {
+                assert_eq!(change.get(key), case.get(key), "{name}: pool exception changed input {key}");
+            }
+            let Some(Json::Object(input_hashes)) = change.get("input_sha256") else { panic!("{name}: input hashes") };
+            assert_eq!(input_hashes.len(), files.len(), "{name}: pool exception file count");
+            for (suffix, data) in &files {
+                assert_eq!(sha256_hex(data), text(input_hashes.get(suffix)), "{name}: pool exception bytes {suffix}");
+            }
+            let old_digest = match (case.get("expected"), case.get("report_sha256")) {
+                (Some(expected @ Json::Object(_)), None) => sha256_hex(expected.pretty().as_bytes()),
+                (None, Some(Json::Str(digest))) => digest.clone(),
+                _ => panic!("{name}: a pool delta may only bind a historically accepted report"),
+            };
+            assert_eq!(text(change.get("old_report_sha256")), old_digest, "{name}: historical report binding");
+            let delta_name = text(change.get("delta"));
+            let delta = deltas.get(delta_name).unwrap_or_else(|| panic!("{name}: unknown delta {delta_name}"));
+            used_deltas.insert(delta_name);
+            match text(delta.get("category")) {
+                "geometry_only" => geometry_changes += 1,
+                "capacity_and_retention" => capacity_changes += 1,
+                other => panic!("{name}: unknown pool delta category {other}"),
+            }
+            if let Ok(report) = &result {
+                let restored = reverse_pool_delta(report, delta, name);
+                accepted += 1;
+                sha256_hex(restored.pretty().as_bytes()) == old_digest
+            } else { false }
+        } else { match (case.get("expected"), case.get("report_sha256"), &result) {
             (Some(Json::Null), None, Err(_)) => {
                 refused += 1;
                 true
@@ -141,7 +316,7 @@ fn cache_audit_matches_the_python_reference() {
                 &sha256_hex(report.pretty().as_bytes()) == digest
             }
             _ => false,
-        };
+        }};
         if !agrees {
             failures.push(format!("{name}: {}", match &result {
                 Ok(report) => report.compact().chars().take(400).collect::<String>(),
@@ -153,7 +328,11 @@ fn cache_audit_matches_the_python_reference() {
     assert!(from_disk >= 20, "only {from_disk} base cases were audited from disk");
     assert!(failures.is_empty(), "{} of {} cases differ from the reference:\n{}", failures.len(), cases.len(),
             failures.join("\n"));
-    assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
+    assert_eq!(tightened, 4, "the byte-bound stricter-admission cases lost coverage");
+    assert!(pool_cases.is_empty(), "unused pool exceptions: {:?}", pool_cases.keys());
+    assert_eq!(used_deltas.len(), deltas.len(), "unused pool delta profiles");
+    assert_eq!((geometry_changes, capacity_changes), (124, 27));
+    assert_eq!((cases.len(), accepted, refused), (462, 211, 251), "the corpus lost its coverage");
 }
 
 fn corpus_files(set: &str) -> BTreeMap<String, Vec<u8>> {
@@ -288,6 +467,39 @@ fn post_riir_cache_audit_accounts_for_every_edge_out_of_an_image() {
                r#"[{"from": "/usr/lib/test0.dylib", "kind": "not_proven_by_its_image", "owner": "/usr/lib/test1.dylib", "target": "0x180001100"}]"#);
 }
 
+
+#[test]
+fn post_riir_cache_code_ranges_exclude_declared_data_in_code() {
+    use sosetta_core::cache_audit::{audit_cache_with_mode, cache_code_ranges};
+    use sosetta_core::stage2::PlanMode;
+
+    let mut files = corpus_files("rich");
+    let main = files.get_mut("").unwrap();
+    let command = 0x1020 + u32::from_le_bytes(main[0x1014..0x1018].try_into().unwrap()) as usize;
+    assert_eq!(command, 0x1230);
+    main[0x1010..0x1014].copy_from_slice(&5u32.to_le_bytes());
+    main[0x1014..0x1018].copy_from_slice(&((command + 16 - 0x1020) as u32).to_le_bytes());
+    main[command..command + 4].copy_from_slice(&0x29u32.to_le_bytes()); // LC_DATA_IN_CODE
+    main[command + 4..command + 8].copy_from_slice(&16u32.to_le_bytes());
+    main[command + 8..command + 12].copy_from_slice(&0xF00u32.to_le_bytes());
+    main[command + 12..command + 16].copy_from_slice(&8u32.to_le_bytes());
+    // Entry offset 0x404 relative to Mach-O header at 0x1000 -> VA 0x180000404.
+    main[0x8F00..0x8F04].copy_from_slice(&0x404u32.to_le_bytes());
+    main[0x8F04..0x8F06].copy_from_slice(&4u16.to_le_bytes());
+    main[0x8F06..0x8F08].copy_from_slice(&1u16.to_le_bytes());
+
+    let cache = cache_of(&files);
+    let ranges = cache_code_ranges(&cache).unwrap();
+    assert!(!ranges.iter().any(|&(low, high)| low <= 0x1_8000_0404 && 0x1_8000_0404 < high),
+            "DICE word remained inside cache_code_ranges: {ranges:?}");
+    let v1 = audit_cache(&cache, Some(&["/usr/lib/liblower.dylib".into()]), true).unwrap();
+    let post = audit_cache_with_mode(&cache, Some(&["/usr/lib/liblower.dylib".into()]), true,
+                                     PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
+    assert_eq!(member(&list(post.get("images"))[0], &["proven_instructions"]),
+               member(&list(v1.get("images"))[0], &["proven_instructions"]),
+               "PostRiir coverage admitted a tentative root falling into DICE data");
+}
+
 /// All spans of a cache's files, as `subcache_pools` returns them.
 fn spans(cache: &Cache) -> Vec<(String, u64, u64)> {
     sosetta_core::cache_audit::subcache_pools(cache).unwrap().into_iter().flatten()
@@ -295,7 +507,98 @@ fn spans(cache: &Cache) -> Vec<(String, u64, u64)> {
 }
 
 #[test]
-fn padding_between_image_segments_is_a_pool_only_when_images_bound_it_and_it_is_zero() {
+fn a_zero_filled_image_segment_tail_is_not_a_primary_pool() {
+    for (address, size) in [(0x1_8000_4000u64, 0x3000u64), (0x1_7FFF_F000, 0x9000)] {
+        let mut files = corpus_files("rich");
+        assert!(sosetta_core::cache_audit::subcache_pool(&cache_of(&files), 0).unwrap().is_some());
+        // No DICE or non-zero bytes mark this extent. The unselected last
+        // image's segment still owns it, even if it starts before this RX
+        // mapping or ends beyond it. Its existing sections remain contained.
+        let main = files.get_mut("").unwrap();
+        main[0x5020 + 24..0x5020 + 32].copy_from_slice(&address.to_le_bytes());
+        for field in [32, 48] {
+            main[0x5020 + field..0x5020 + field + 8].copy_from_slice(&size.to_le_bytes());
+        }
+        assert!(main[0x6000..0x8000].iter().all(|&byte| byte == 0));
+        let cache = cache_of(&files);
+        assert!(sosetta_core::cache_audit::subcache_pool(&cache, 0).unwrap().is_none(),
+                "a zero-filled segment was mistaken for writable tail padding");
+    }
+}
+
+#[test]
+fn a_code_gap_cannot_borrow_bytes_of_another_images_segment() {
+    let mut files = corpus_files("rich");
+    // liblower has zero padding after __text. Make the already-declared
+    // libtable segment also own that padding, without adding any nonzero
+    // bytes there. Its existing sections remain inside its enlarged segment.
+    let main = files.get_mut("").unwrap();
+    main[0x5020 + 24..0x5020 + 32].copy_from_slice(&0x1_8000_0500u64.to_le_bytes());
+    main[0x5020 + 32..0x5020 + 40].copy_from_slice(&0x4B00u64.to_le_bytes());
+    let pools = spans(&cache_of(&files));
+    assert!(!pools.iter().any(|(_, start, size)| *start < 0x1_8000_0C00 && 0x1_8000_0500 < start + size),
+            "an after-code pool overlaps another image's zero-valued ownership: {pools:?}");
+}
+
+#[test]
+fn a_code_gap_cannot_borrow_its_own_images_other_segment() {
+    let mut files = corpus_files("rich");
+    let main = files.get_mut("").unwrap();
+    // A section-free metadata segment of liblower owns part of its __TEXT
+    // gap. Only that exact __TEXT segment may lend its padding to the pool;
+    // sharing an image identity does not make another segment disposable.
+    main[0x1010..0x1014].copy_from_slice(&5u32.to_le_bytes());
+    main[0x1014..0x1018].copy_from_slice(&0x258u32.to_le_bytes());
+    let command = 0x1230;
+    main[command..command + 72].fill(0);
+    main[command..command + 4].copy_from_slice(&0x19u32.to_le_bytes());
+    main[command + 4..command + 8].copy_from_slice(&72u32.to_le_bytes());
+    main[command + 8..command + 19].copy_from_slice(b"__ZERO_META");
+    for (field, value) in [(24, 0x1_8000_0600u64), (32, 0x100), (40, 0x1600), (48, 0x100)] {
+        main[command + field..command + field + 8].copy_from_slice(&value.to_le_bytes());
+    }
+    let pools = spans(&cache_of(&files));
+    assert!(!pools.iter().any(|(_, start, size)| *start < 0x1_8000_0700 && 0x1_8000_0600 < start + size),
+            "an after-code pool overlaps another segment of its own image: {pools:?}");
+}
+
+#[test]
+fn zero_valued_slide_metadata_is_neither_tail_nor_after_code_padding() {
+    let original = corpus_files("rich");
+    let targets = cache_of(&original).slide_targets().unwrap();
+    for (offset, size) in [(0x1300usize, 0x900u64), (0x7F00, 0x100)] {
+        let mut files = original.clone();
+        let main = files.get_mut("").unwrap();
+        // Keep the valid v5 header/page starts and reserve its declared full
+        // extent. In the first case its zero tail enters an after-code gap;
+        // in the second it reaches the RX mapping's last byte.
+        main.copy_within(0xA100..0xA200, offset);
+        main[0x618..0x620].copy_from_slice(&(offset as u64).to_le_bytes());
+        main[0x620..0x628].copy_from_slice(&size.to_le_bytes());
+        let cache = cache_of(&files);
+        assert_eq!(cache.slide_targets().unwrap(), targets, "the metadata must remain valid");
+        if offset == 0x1300 {
+            assert!(!spans(&cache).iter().any(|(_, start, size)| *start < 0x1_8000_0C00 && 0x1_8000_0470 < start + size),
+                    "an after-code pool borrowed declared slide-info bytes");
+        }
+        if offset == 0x7F00 {
+            assert!(sosetta_core::cache_audit::subcache_pool(&cache, 0).unwrap().is_none(),
+                    "the slide-info range's zero tail was mistaken for padding");
+        }
+    }
+}
+
+#[test]
+fn a_potentially_writable_rx_mapping_is_not_an_island_pool() {
+    let mut files = corpus_files("rich");
+    files.get_mut("").unwrap()[0x218..0x21C].copy_from_slice(&7u32.to_le_bytes());
+    let cache = cache_of(&files);
+    assert!(sosetta_core::cache_audit::subcache_pool(&cache, 0).unwrap().is_none());
+    assert!(sosetta_core::cache_audit::subcache_pools(&cache).unwrap().iter().all(Vec::is_empty));
+}
+
+#[test]
+fn zero_bytes_between_image_segments_do_not_establish_padding_ownership() {
     // liblower's __TEXT is 0x180000000+0x1000 and its last section ends at 0xd64.
     // A real cache ends a segment with its last section and pads to the next
     // image; shrink the segment to 0xe00 to leave such padding before libexclusive.
@@ -307,10 +610,9 @@ fn padding_between_image_segments_is_a_pool_only_when_images_bound_it_and_it_is_
     assert_eq!(main.windows(command.len()).filter(|window| *window == command).count(), 1);
     main[at + 24..at + 32].copy_from_slice(&0xE00u64.to_le_bytes());
     let padded = spans(&cache_of(&files));
-    let added: Vec<_> = padded.iter().filter(|span| !before.contains(span)).collect();
-    // 16 guard bytes after the segment, then up to the next image.
-    assert_eq!(added, [&("after /usr/lib/liblower.dylib".to_owned(), 0x1_8000_0E10, 0x1F0)]);
-    assert_eq!(padded.len(), before.len() + 1);
+    // Two images bound these all-zero bytes but do not own them. Unparsed
+    // cache tables can have zero entries too, so no extra pool is admitted.
+    assert_eq!(padded, before);
 
     // One non-zero byte in the padding: it may be something of the cache's own, so none of it is taken.
     let (file, offset, _) = cache_of(&files).locate(0x1_8000_0F00).unwrap();
