@@ -1,0 +1,748 @@
+{
+ "schema": "sosetta-real-cache-audit-v1",
+ "date_utc": "2026-12-03",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "image_written": false,
+ "physical_tb371fc_verified": false,
+ "scope": "host audit of the complete iPadOS 27.0.1 arm64e dyld shared cache: proof, classification and island planning; nothing is written and nothing is executed",
+ "cache": {
+  "os": "iPadOS 27.0.1 (24A446)",
+  "board": "j820ap",
+  "component": "043-69086-713.dmg.aea (SystemOS cryptex)",
+  "source": "the official Apple CDN IPSW recorded in docs/evidence/route-a-extraction-20261123.json",
+  "extraction": {
+   "tool": "scripts/route_a_extraction/main.go on the pins of docs/ROUTE_A_EXTRACTION.md",
+   "dmg": "sys",
+   "extractor_sha256": "7f29b59a97e529ae548bb4b6e2a0651c8637630cf50644335ac96d9d3d9dd6ce",
+   "ranged_http_requests": 5192,
+   "ranged_bytes_downloaded": 2066800573,
+   "ipsw_bytes": 11654176243,
+   "started_utc": "2026-12-02T23:44:55Z",
+   "finished_utc": "2026-12-02T23:48:11Z",
+   "complete": true
+  },
+  "files": 78,
+  "bytes": 5945524224,
+  "images": 4654,
+  "file_list_sha256": "5a5781dc90bcdacc9a817f48882a1b3c62cf800ed318f7855bdf968196ba7670",
+  "file_records": [
+   {
+    "name": "dyld_shared_cache_arm64e",
+    "bytes": 786432,
+    "sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.01",
+    "bytes": 131547136,
+    "sha256": "6333aab2afec45e47dd2bda796b65d7047c72e835f4af75c223a2666120ce004"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.02",
+    "bytes": 229376,
+    "sha256": "fb778aa78b85fe87d84284dcd61899bdb028b3e59b12531d7b3cd60acaeb9183"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.03",
+    "bytes": 131072000,
+    "sha256": "c61d1a052c68f0bcfa8593e02f3ebe727168a0f5f7b09228cd9957606eb2152e"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.04",
+    "bytes": 294912,
+    "sha256": "673ad1605e3e4a3c43c112fa6c4bd4d8352d7db5c05b2a6aab80281fb0260fc3"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.05",
+    "bytes": 131317760,
+    "sha256": "eb04da4465b4f09de7763c4fbea3cb546495f2508b5307f9ff4a249cbfcb542b"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.06",
+    "bytes": 212992,
+    "sha256": "a3ed8fbd5fda964ec2873a0f0c60f86213c586af864ca8be69cd763d67fe974f"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.07",
+    "bytes": 131268608,
+    "sha256": "b7cb0a68ba9f3a35a20e7f1051655bd84aac311bb6748b4f0272762dd1d77280"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.08",
+    "bytes": 262144,
+    "sha256": "6d43ffe3a89d881605b4aa929809307bad5e293b7216d90ad5443f68dd8c2cfd"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.09",
+    "bytes": 131137536,
+    "sha256": "c100ed97e39a48b40160726216252d00405431db0328a6920e39225515bd9e85"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.10",
+    "bytes": 212992,
+    "sha256": "78bdd83711613a6010a110c85946fcf4bdfbcbb5b970b53b3175b984dd2201c5"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.11",
+    "bytes": 131481600,
+    "sha256": "04a4d3ade99c60552596d72481bac0213916effb966798170ae5e910ec6056c6"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.12",
+    "bytes": 278528,
+    "sha256": "406e627b7eddbba27f9ba773dec74b623f4d3f7ac2c8144bcb5b797a752f37c3"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.13",
+    "bytes": 131432448,
+    "sha256": "03f4b8f05fe5e97c16949028d43a535feec869bf47a86c00e17d70eff2fb7da4"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.14",
+    "bytes": 229376,
+    "sha256": "e0f2024abf14347182e1d084c9e06b65c8b8125c2a127bcd24548d87ac27d5e9"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.15",
+    "bytes": 131399680,
+    "sha256": "62547a6d60ebd549b85a989f527990ba1d4a2b97777e8225042991362a4b0e77"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.16",
+    "bytes": 245760,
+    "sha256": "ccd46b9706d30206535f1d68bbc088ba9c1e471db42465da383869bc733142d7"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.17",
+    "bytes": 131334144,
+    "sha256": "1e36fe9b3f10afb79914c15cb317863640de935330b751e0fbb632f584098b87"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.18",
+    "bytes": 294912,
+    "sha256": "e022b6f1053bca7cc4c3e1faaa062f0a16dbc84f31583c022b0375f9a10d24eb"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.19",
+    "bytes": 131563520,
+    "sha256": "22afef16d623a12217166a2327cc8b9f485d4242b01c5bb29d820497191c8b63"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.20",
+    "bytes": 344064,
+    "sha256": "97c105c4f476435ab6dd100c47e37c72610f4f892bb9371870485c4755e2090f"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.21",
+    "bytes": 130859008,
+    "sha256": "0de911ae099b4ea24eede7e941fc8aa70560841febe6170a6e093292a7fcda58"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.22",
+    "bytes": 262144,
+    "sha256": "22e55a3cfd8cb278eb7efe29da6b8bb4f397792f23da90a4a7d115ac59cedd41"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.23",
+    "bytes": 130891776,
+    "sha256": "561a45ddfe899f78af7a4548341ea10e197b535bb59eae2e0785f1cb439bafa2"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.24",
+    "bytes": 311296,
+    "sha256": "b23708e68db7b9b9fda82ce8b9d5e9aca89be483c90302c64267be5d90ebaef3"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.25.dylddata",
+    "bytes": 231178240,
+    "sha256": "0e0019613a243760625141c9e2bbdc19d659a6e621f53b04ac8be98012336839"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.26.dyldreadonly",
+    "bytes": 189530112,
+    "sha256": "53579416fae416cc8e279bb2f407dcea5c51dec7f31c2b2e37efaab9d5d51c34"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.27",
+    "bytes": 32768,
+    "sha256": "59710622ddab4d6f7594e6f52364fe47ad19577240736c3a49cefed913b7f19b"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.28",
+    "bytes": 131252224,
+    "sha256": "feb346ecc25f84764aa6ef2e90cd32cfc81e3e831d01034cdf6dd509163a104e"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.29",
+    "bytes": 344064,
+    "sha256": "f4fc3380c7ea8e4e864e10074688fe481c7b3827454e5b92d84c1a3a154b6fec"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.30",
+    "bytes": 130793472,
+    "sha256": "283c784e8b1af2f3aa40e9b41fe12ec1da79e83ee5b1f1d8e9ab78094fd82afe"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.31",
+    "bytes": 393216,
+    "sha256": "11e31ea79505e52bae962639128a98ee856a9c2c9ddc1d8136da025775468c26"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.32",
+    "bytes": 131006464,
+    "sha256": "7b23351b0833c882fceddcddf33375f24672cf823d6eae71e401a4b41c61ecb5"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.33",
+    "bytes": 393216,
+    "sha256": "52da34e8b236c0150719cff5ed05713a3dcb508cdf115117a45f5d2cbb651467"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.34",
+    "bytes": 130367488,
+    "sha256": "ac2b63d995b371b5514abe87f6b2275ab93fd900899570de88ca911a3b85371c"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.35",
+    "bytes": 196608,
+    "sha256": "4496a7b59b6e356a0ab732dcc8ac887fc9e67c43a32f1cede692e58bc7927d57"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.36",
+    "bytes": 131547136,
+    "sha256": "f17157dc3d2ee1227b711e73cff3eaecbe7df5c1a4d2e23d72524782b3497054"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.37",
+    "bytes": 425984,
+    "sha256": "92ab654ca1c91b78d173734b8dd5349b805c007a6367da68b27ef79c17870511"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.38",
+    "bytes": 131072000,
+    "sha256": "52ad09956033cbe05c5b5e0d24230d69dd63a697c2c2dac3128defe7a6e9a9a3"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.39",
+    "bytes": 475136,
+    "sha256": "e40517de0f0f17f87fb9f51f8031f37274b0b7c10cfaee6390b501c19138c025"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.40",
+    "bytes": 131153920,
+    "sha256": "13a54dfa4c0b4814708d4a87ccc00d549f99c71530763a7d29ce8d892d2af5c3"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.41",
+    "bytes": 507904,
+    "sha256": "bfc76acdabda11ef5aec84efc55c81abd0e2440e0bbb428dd6efb4872c2bbcd6"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.42",
+    "bytes": 131268608,
+    "sha256": "6fc249cd7dc27c1ef00dc8dfc661e396e8035d15adc1fd7bc84ef2b5c2df088d"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.43",
+    "bytes": 262144,
+    "sha256": "5b098544787e174c9fd837ef40329be8787cedb9c986942189b41a8cf8c617eb"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.44",
+    "bytes": 130859008,
+    "sha256": "be20b1ba6fd374f369b64fa5be8a7370e8362afcf0d7dd4b5d13d2ef656dc76b"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.45",
+    "bytes": 212992,
+    "sha256": "7a17a362828df6632c13abb89a7f9dca0d0d77b66d497cb0d64e55a3d3986107"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.46",
+    "bytes": 130875392,
+    "sha256": "343064f9bde53873b0125ca2bce7e2b05a13050e757b2d1a66f618f51e98d0eb"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.47",
+    "bytes": 442368,
+    "sha256": "af6fda7f2e5352dd930bdad6af5c61f8905658bae9f782296c4270c2812f1bff"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.48",
+    "bytes": 131268608,
+    "sha256": "94edfabb008f013fcf8f2841e051d12495e9260c184baf22220b6b01a8100227"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.49",
+    "bytes": 360448,
+    "sha256": "4b0d8dbe989febd1d40eeef707016ebe998b62be1769bf7a496639d22389df82"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.50",
+    "bytes": 131039232,
+    "sha256": "f95aa259e09346e00a680264923c9e0074f8c98c88ec2b165d0d615f48c8c9c5"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.51",
+    "bytes": 294912,
+    "sha256": "a700dab29c93b3782097c05a8e9c5b01345b4818a0ef243b8679fee016fe552d"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.52",
+    "bytes": 130760704,
+    "sha256": "5df188a6e6d7a0282cffad2a8925bf7761716818a1a96f77a878622f557f26e4"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.53",
+    "bytes": 294912,
+    "sha256": "3de234cef0b76444f4092f2fb0f58cbfd401b82c31874a633b9c0c8cf569b641"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.54.dylddata",
+    "bytes": 225607680,
+    "sha256": "afc4bbba5b665af562504c220e93841cc4f40bfb6cc334d3aa6c00196b807847"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.55.dyldreadonly",
+    "bytes": 3686400,
+    "sha256": "d37118fdd8d59aba39a3894c3a9d64084592c89ed484d4884a2b2aa6314c6354"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.56",
+    "bytes": 32768,
+    "sha256": "cf880782e2dbe460cb631930747dc2754e1968ae2e7f313a09352e32099fa7d2"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.57",
+    "bytes": 131137536,
+    "sha256": "437b4a10aee45c7a2c5da4643246887477e66b2d8b265912475b02ead0f1708e"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.58",
+    "bytes": 327680,
+    "sha256": "45d2c741a9a165135ff216faad488fd45481e2387bbdfcb983642206853ab2ff"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.59",
+    "bytes": 130711552,
+    "sha256": "52ea5a0e719f0b71a28191c9adfa73b20caa63f8490041e0fc598f97cf2eb7ba"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.60",
+    "bytes": 196608,
+    "sha256": "7e35b8987406beb04defc501fde81040d5236506367900f41d6e2a75654f4aaa"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.61",
+    "bytes": 131104768,
+    "sha256": "a1c07abb14cad0a2f7ac615711b010071e7443bef6c51c776eef16e6fc6e7ece"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.62",
+    "bytes": 278528,
+    "sha256": "4df9c7f2a75729a7766794c9e84bc68fad90bfe749a428b50896ea42aa064220"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.63",
+    "bytes": 130727936,
+    "sha256": "7ca20ed668ac5e782700005fa67e65e075a17d1d66c3f29fa466a3fdc73e25ff"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.64",
+    "bytes": 196608,
+    "sha256": "c4e4193d38eb113936e92106b8a7123b97e6f5f0ffc0809a40f8fbb2624b4486"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.65",
+    "bytes": 130891776,
+    "sha256": "f8f252c5daf0fefb9614b0c1d1a6af6f2c3c672db5a55c10fb0fdf70367e3b00"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.66",
+    "bytes": 311296,
+    "sha256": "07024d820635c49e9e01acf872dd1f0fa524db910f6d28373f62d1c30abb364e"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.67",
+    "bytes": 131088384,
+    "sha256": "a212c8f16c05b803628b3422f83c78639c346c063effe59652d7dd87ce63fa3b"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.68",
+    "bytes": 327680,
+    "sha256": "4525e08e4a4a56071f2aeee18b7f652b6256c296fcede8ffe3ed6456fb31dc05"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.69",
+    "bytes": 130908160,
+    "sha256": "982824ada8219e9a9165de31589837236636282091a603d0af5ef93481ffb470"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.70",
+    "bytes": 262144,
+    "sha256": "a80ca1a9910069ae09834137c6b9acd131928ebfa5e3090911e152be9f71b14e"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.71",
+    "bytes": 131153920,
+    "sha256": "d5e8c500f3483c72226cb38768adeedc63d3481e7189e079601f8c523e8bbbc4"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.72",
+    "bytes": 245760,
+    "sha256": "dd10905490dfaf5e7b0bd6a920d5848af6d69ee8cc78fd7d64abdf5a5e82e3b9"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.73",
+    "bytes": 130416640,
+    "sha256": "18969a212925a2fb674ec70655e85c2b01295134a7c69811e48977894a0a9e33"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.74",
+    "bytes": 278528,
+    "sha256": "dcf9df718f5a054b6fa86c41eb4e772dc9f923495fa3c712266ba82c1eee83f5"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.75.dylddata",
+    "bytes": 152616960,
+    "sha256": "6356d96c30ceae6cc862445d092a5790ae7d4773792a4893de3614418b859729"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.76.dyldreadonly",
+    "bytes": 65536,
+    "sha256": "513aabc8124d8f130f625e4f92816d7f808073f6c7c7d7754231cbeed779c8de"
+   },
+   {
+    "name": "dyld_shared_cache_arm64e.77.dyldlinkedit",
+    "bytes": 675069952,
+    "sha256": "091b9726443c57a745a8d7cfeadd38d77fff7f44e0024aa7baef64bf453c56df"
+   }
+  ],
+  "files_committed": false
+ },
+ "sosetta_cli_sha256": "e366f9cbe470ce348cccb352b7f31c3470a7c1838be60b0d7947db9b5b8ded7a",
+ "python_evidence_reproduced": {
+  "evidence": "docs/evidence/sosetta-shared-cache-20261201.json",
+  "evidence_sha256": "a3f78883d2f5ccb9f81af8bdc87ab8f5633b054d208f578e4a00fa97c68a891b",
+  "command": "sosetta cache-audit --legacy-v1 --pacga-policy qarma5-svc-v1 --share-helpers --image <the 8 images of the evidence>",
+  "proven_instructions": 16095126,
+  "python_proven_instructions": 16095126,
+  "images_identical": [
+   "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore",
+   "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+   "/System/Library/PrivateFrameworks/MobileAssetDaemon.framework/MobileAssetDaemon",
+   "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib"
+  ],
+  "images_differing": [
+   "/usr/lib/system/libcorecrypto.dylib",
+   "/usr/lib/system/libcorecrypto_noasm.dylib",
+   "/usr/lib/system/libcorecrypto_trace.dylib",
+   "/usr/lib/libMobileGestalt.dylib"
+  ],
+  "difference": "every differing field follows from the sb rule (FEAT_SB, a 12-byte island), which was added after the evidence was recorded: one more island in each of the four images and what that displaces in the pool of .73",
+  "check": {
+   "method": "the same audit from a scratch build whose sb rule declines when an environment variable is set; that build was not committed",
+   "report_identical_to_evidence_apart_from_decoder": true
+  },
+  "rust_report_sha256_without_decoder": "4602d67daaf635ed77639c5bd1d133f4599b38362386507558ab8f8e451c4a6a",
+  "seconds": 17
+ },
+ "full_cache": {
+  "command": "sosetta cache-audit --target sm8250-kryo585 --cache <main file> --share-helpers [--legacy-v1]",
+  "reference_mode": {
+   "seconds": 409,
+   "report_sha256_without_decoder": "45f8115b10c319897670b54828a88526b6f2c9f9793962b7f1ea245301f4b7e7",
+   "audited_images": 4654,
+   "images_with_code": 4519,
+   "proven_instructions": 873674332,
+   "unproven_words": 35468945,
+   "equal_width_edits": 31797694,
+   "census": {
+    "foreign": 1502819,
+    "native": 872171512,
+    "privileged": 1
+   },
+   "images_native_on_target": 4606,
+   "lowered_by_rule": {
+    "bcax": 199,
+    "cntvctss": 6,
+    "eor3": 115,
+    "fjcvtzs": 685,
+    "rax1": 40,
+    "sb": 5,
+    "xar": 192
+   },
+   "lowered_sites": 1242,
+   "retained_by_feature": {
+    "APPLE_AMX": 775590,
+    "FEAT_BF16": 1599,
+    "FEAT_CSSC": 713,
+    "FEAT_DIT": 195,
+    "FEAT_ECV": 4,
+    "FEAT_FCMA": 25273,
+    "FEAT_FHM": 221,
+    "FEAT_I8MM": 485,
+    "FEAT_MTE": 5789,
+    "FEAT_PAuth": 728,
+    "FEAT_S1POE2": 573,
+    "FEAT_SB": 1,
+    "FEAT_SHA3": 1,
+    "FEAT_SHA512": 864,
+    "FEAT_SME": 8764,
+    "FEAT_SVE_OR_SME": 639997,
+    "IMPLEMENTATION_DEFINED": 713,
+    "PRIVILEGED": 1,
+    "UNATTRIBUTED": 40067
+   },
+   "retained_sites": 1501578,
+   "retained_by_reason": {
+    "generic_signature_requires_a_separate_abi": 728,
+    "inside_exclusive_sequence": 5,
+    "island_pool_exhausted": 1,
+    "no_lowering_rule": 1500843,
+    "privileged": 1
+   },
+   "total_subcache_pool_bytes": 785152,
+   "subcaches_with_audited_code": 34,
+   "islands": 1242,
+   "pool_used_bytes": 26972,
+   "shared_helpers": 30
+  },
+  "post_riir_mode": {
+   "seconds": 704,
+   "report_sha256_without_decoder": "d10ac928914d944d9552b1b8c0b64165ec66114d6b5a1900db1cefe129dcff2c",
+   "audited_images": 4654,
+   "images_with_code": 4519,
+   "proven_instructions": 873674332,
+   "unproven_words": 35468945,
+   "equal_width_edits": 31797694,
+   "census": {
+    "foreign": 1502819,
+    "native": 872171512,
+    "privileged": 1
+   },
+   "images_native_on_target": 4606,
+   "lowered_by_rule": {
+    "bcax": 200,
+    "cntvctss": 10,
+    "eor3": 115,
+    "fjcvtzs": 685,
+    "rax1": 40,
+    "sb": 6,
+    "xar": 192
+   },
+   "lowered_sites": 1248,
+   "retained_by_feature": {
+    "APPLE_AMX": 775590,
+    "FEAT_BF16": 1599,
+    "FEAT_CSSC": 713,
+    "FEAT_DIT": 195,
+    "FEAT_FCMA": 25273,
+    "FEAT_FHM": 221,
+    "FEAT_I8MM": 485,
+    "FEAT_MTE": 5789,
+    "FEAT_PAuth": 728,
+    "FEAT_S1POE2": 573,
+    "FEAT_SHA512": 864,
+    "FEAT_SME": 8764,
+    "FEAT_SVE_OR_SME": 639997,
+    "IMPLEMENTATION_DEFINED": 713,
+    "PRIVILEGED": 1,
+    "UNATTRIBUTED": 40067
+   },
+   "retained_sites": 1501572,
+   "retained_by_reason": {
+    "generic_signature_requires_a_separate_abi": 728,
+    "no_lowering_rule": 1500843,
+    "privileged": 1
+   },
+   "total_subcache_pool_bytes": 29650672,
+   "subcaches_with_audited_code": 34,
+   "islands": 1248,
+   "pool_used_bytes": 27060,
+   "shared_helpers": 30,
+   "exclusive_domain": {
+    "images_with_escapes": 9,
+    "images_with_open_store_exclusives": 0,
+    "islands_admitted": true,
+    "islands_planned": true,
+    "scope": "audited-images",
+    "unaudited_images_qualified": false
+   },
+   "retained_runtime_tiers": {
+    "architectural_unlowerable": 1499887,
+    "exclusive_blocked": 0,
+    "tier1_emulate_only": 1685,
+    "tier2_jit_eligible": 0
+   },
+   "pool_spans": 4632,
+   "unproven_pac_candidates": 605401,
+   "jump_table_pac_candidates": 0,
+   "store_exclusives": {
+    "images": 6,
+    "total": 28,
+    "open": 0,
+    "by_image": {
+     "/usr/lib/dyld": 1,
+     "/usr/lib/system/libsystem_platform.dylib": 3,
+     "/System/Library/Frameworks/WebKit.framework/WebKit": 15,
+     "/usr/lib/system/libsystem_kernel.dylib": 3,
+     "/System/Library/PrivateFrameworks/MIL.framework/MIL": 4,
+     "/System/Library/PrivateFrameworks/TuriCore.framework/TuriCore": 2
+    }
+   },
+   "escapes_by_image": {
+    "/usr/lib/dyld": [
+     {
+      "reason": "return with live reservation",
+      "va": "0x18048ed4c"
+     }
+    ],
+    "/System/Library/Frameworks/WebKit.framework/WebKit": [
+     {
+      "reason": "return with live reservation",
+      "va": "0x19cd30110"
+     }
+    ],
+    "/usr/lib/system/libdispatch.dylib": [
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x1b01512f0",
+      "va": "0x1aeb0cf7c"
+     },
+     {
+      "reason": "return with live reservation",
+      "va": "0x1aeb0cf98"
+     }
+    ],
+    "/usr/lib/system/libsystem_kernel.dylib": [
+     {
+      "reason": "return with live reservation",
+      "va": "0x237f241a8"
+     }
+    ],
+    "/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libBNNS.dylib": [
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x2480b0910",
+      "va": "0x2453f21e4"
+     },
+     {
+      "reason": "unresolved call with live reservation",
+      "va": "0x2453f2248"
+     },
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x2480925a0",
+      "va": "0x2453f2250"
+     },
+     {
+      "reason": "return with live reservation",
+      "va": "0x2453f22c8"
+     }
+    ],
+    "/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libSparse.dylib": [
+     {
+      "reason": "return with live reservation",
+      "va": "0x246ede610"
+     },
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x2480b0910",
+      "va": "0x246ede6f4"
+     }
+    ],
+    "/System/Library/Frameworks/Accelerate.framework/Frameworks/vecLib.framework/libSparseBLAS.dylib": [
+     {
+      "reason": "return with live reservation",
+      "va": "0x2470623d8"
+     },
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x2480b0910",
+      "va": "0x2470624bc"
+     }
+    ],
+    "/System/Library/PrivateFrameworks/MIL.framework/MIL": [
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x290074910",
+      "va": "0x2895adde0"
+     },
+     {
+      "reason": "unresolved call with live reservation",
+      "va": "0x2895ade08"
+     },
+     {
+      "reason": "return with live reservation",
+      "va": "0x2895ade1c"
+     }
+    ],
+    "/System/Library/PrivateFrameworks/TuriCore.framework/TuriCore": [
+     {
+      "reason": "leaves proven instruction domain",
+      "target": "0x2b80ab840",
+      "va": "0x2b1a25c60"
+     },
+     {
+      "reason": "unresolved call with live reservation",
+      "va": "0x2b1a25c88"
+     },
+     {
+      "reason": "return with live reservation",
+      "va": "0x2b1a25c9c"
+     }
+    ]
+   }
+  },
+  "timing_note": "single-threaded on a 4-core x86-64 cloud container; the two passes ran in separate container lifetimes, the default-mode pass right after a restart with a cold page cache, so the two times are not comparable"
+ },
+ "python_cache_prover": {
+  "script": "scripts/route_a_zeta/prove-zeta-dyld-cache.py",
+  "result": "refused before proving any image",
+  "error": "ValueError: Mach-O declared executable entries exceed cache address budget",
+  "budget": 4000000,
+  "declared_entries_in_executable_ranges": 9537863,
+  "stub_islands": 34,
+  "counted_by": "the prover's own collection loop, run without its budget check",
+  "consequence": "no Python whole-cache proof exists for this cache; the 8-image audit record is the Python reference available"
+ },
+ "layout": {
+  "method": "every image parsed with scripts/route_a_zeta/zeta_dyld_cache.py; each executable mapping split into image segments, image sections and the rest",
+  "files_with_images": 34,
+  "stub_island_files": 34,
+  "other_files": 10,
+  "stub_island_mapping_bytes": 9650176,
+  "main_file_bytes_before_any_image": 770048,
+  "image_file_bytes_before_first_image": 16384,
+  "image_segments": 4654,
+  "segment_bytes": 4391422013,
+  "section_bytes": 4365067736,
+  "header_and_load_command_bytes": 24760360,
+  "gaps_between_sections_inside_segments": {
+   "zero_bytes": 1357277,
+   "nonzero_bytes": 0
+  },
+  "segment_tail_after_last_section": {
+   "zero_bytes": 5496,
+   "images_with_64_bytes_or_more": 19,
+   "images_with_a_nonzero_tail": 1
+  },
+  "unowned_after_first_image": {
+   "intervals": 4647,
+   "bytes": 29252211,
+   "nonzero_bytes": 0
+  },
+  "unowned_before_first_image": {
+   "intervals": 78,
+   "bytes": 11124736,
+   "nonzero_bytes": 8246365
+  }
+ },
+ "reservation_idioms": {
+  "getpid": "libsyscall __getpid in dyld and libsystem_kernel.dylib: ldxr; cbnz done; stxr; done: ret. The early exit returns with the monitor set.",
+  "wfe_wait": "libdispatch, libBNNS, libSparse, libSparseBLAS, MIL, TuriCore: ldxr or ldxp arms the monitor, wfe waits for a write by another core, the loop leaves with the monitor still set; several of these images have no store-exclusive at all.",
+  "wfe_note": "WFE may return at any time, so an island cannot lose a wake-up; sites inside such loops are in the live set and get no island."
+ }
+}
