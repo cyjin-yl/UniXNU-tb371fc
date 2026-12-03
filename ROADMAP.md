@@ -27,7 +27,7 @@
 - [x] 通用与 CoreCrypto 两个真实 XNU 入口共用 virt／TB371FC profile；同一源码快照完成通用两机器入口、board CoreCrypto 正负例和 virt 默认正例五条路径。范围限于模拟板 CPU0，完整驱动／SMP／OS 资格仍未通过。
 - [x] 同一 QEMU 启动输入下取得完整有限 debugger 入口快照，实际 caller 与参数指向 preemption timeout panic；计时行为另验。
 - [x] 真实 iPadOS 27 完整共享缓存的离线文件集合转换、全输入 hash 与全输出签名页复核；[范围与显式策略](docs/SOSETTA_FIPS_POLICY.md)。
-- [x] [当前线程状态重建](docs/sosetta-xnu-thread-refresh-20261204.md)：刷新 headers、assym 与受影响对象，修复 Rust archive 索引，重新链接通用和板级候选；新 fileset 与 owned PID1 回放分别记录。
+- [x] [当前线程状态重建](docs/sosetta-xnu-thread-refresh-20261204.md)：刷新 headers、assym 与受影响对象，修复 Rust archive 索引；[后续身份修复](docs/sosetta-pacga-runtime-identity-fix-20261204.md)实际拒绝旧候选、严格接纳新板级候选，并重建 fileset/loader，记录新 37 条 owned PID1 心跳。诊断 adapter 的失败单独保留。
 - [x] [macOS 独立 bootstrap 候选](docs/ROUTE_A_MACOS_KERNEL.md)：130 项准备补丁、真实 1,107 个对象、22,559,808 B 普通 ARM64 候选、0 未定义符号；PFZ 和可选 owner/trace hook 编译链接缺口已修复。
 - [x] [macOS PACGA/Rust FFI 独立补链](docs/evidence/route-a-macos-runtime-link-20261204.json)：同一 bootstrap 逐字节复链、3 个实际 macOS TU 重编、149 项 assym 不变、22,646,008 B 候选、严格 ABI 复合身份验收通过。source-CoreCrypto/PRNG 和运行验收另列。
 - [ ] macOS 完整共享缓存的独立输入、转换和 retained/FIPS 运行路径验收。

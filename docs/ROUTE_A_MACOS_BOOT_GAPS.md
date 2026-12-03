@@ -16,7 +16,7 @@ macOS 独立配置已经完成真实源码编译、bootstrap 链接，以及 PAC
 | macOS PACGA / Rust FFI 补链 | 原 bootstrap 逐字节复链通过，再从自己的 recipes 重编 status/sleh/locore，149 项 assym 不变；22,646,008 B 新候选、0 未定义符号，正常 archive 查找和严格复合 ABI 身份检查通过 | 该独立后续候选尚未选择 source-CoreCrypto/PRNG 和完整板级 providers；没有运行该 macOS 候选或 Apple 用户空间 |
 | macOS PFZ | 修复基础 Armv8-A 不支持的两条 `CASA`；PFZ 内只尝试一次 `LDAXR/STXR`，失败交回已有公开重试路径；实际原函数/替换各 2,620 检查、强制 reservation 丢失 2,635 检查通过 | QEMU 函数执行，不包含真实调度、WFE/backoff 等待分支、多核压力或 macOS 进程 |
 | macOS 可选 owner/exit hooks | 修复三个真实缺失符号；共享授权状态保持 `0 / NODEV`，原验签和授权写入不变；可选 trace 显式启用才要求真实 provider | host consumer 测试未执行实际 APFS 验签或 XNU 进程退出；没有默认授权或成功 provider |
-| 当前 Sosetta 线程状态 | 刷新目标 headers，重新生成 assym 并对照全部 149 项定义；重编受影响 C/汇编、修复 Rust archive 跨成员排序并重新链接；板级候选 22,979,360 B、0 未定义符号 | owned PID1 回放不能覆盖全部 Rust trap、DIT/SSBS 线程切换或 Apple 用户空间 |
+| 当前 Sosetta 线程状态 | 刷新目标 headers，重新生成 assym 并对照全部 149 项定义；修复 archive 跨成员排序和 PACGA 复合身份；板级候选 22,979,360 B、0 未定义符号，新集合回放有 54-case 完成行和 37 条 PID1 心跳 | 旧身份错误实际被拒绝并保留记录；新 owned PID1 回放不能覆盖全部 Rust trap、DIT/SSBS 线程切换或 Apple 用户空间 |
 | iPadOS 完整缓存离线产物 | 全部 4,654 映像和 78 文件；32,403,094 处 PAuth、10,044 处 stub、1,432 处跳岛；全部输入 hash 和 362,125 个输出代码页独立验收 | 输入是 iPadOS 24A446；未替 macOS 完整缓存取证；保留指令、两个原 FIPS 失败和一个未证明 PAC 形字仍显式记录 |
 | Stub 所有权与重复处理 | RX、对齐、全部映像/元数据范围保护；34 文件、10,044 改写的字节重建通过；第二次转换新增改写为 0 | 不因此推定其他映像或执行路径已原生可用 |
 | 平板状态 | 在线 TB371FC 的 Android 报告 `flash.locked=1`、`vbmeta.device_state=locked`、verified boot 为 green | 只是只读属性观察；没有 fastboot 查询、解锁、刷写或当前 XNU 实机入口 |
@@ -67,7 +67,7 @@ K1/K2 与 U1 可以并行；U2 必须使用彼此匹配的内核和用户空间�
 
 现有板级模型经过真实 IOStorageFamily 和 APFS，能加载 owner 签名根盘、执行自写静态程序、输出 `getpid=1` 和心跳。这是有用的内核/根盘/用户态基础。路径 `/sbin/launchd` 在该夹具中对应自写 init，不能据其名称记作 Apple launchd，更不能作为 macOS 桌面证据。[owned root 范围](route-a-tb371fc-owned-ufs-root.md)。
 
-本轮新内核回放的通用诊断 adapter 实际返回 **exit 1 / failed**，原因是预设 panic debugger 入口等待超时，没有取得所需 snapshot。串口同时实际观察到 54-case 完成行和 40 条 PID1 心跳；QEMU 退出、回收及输入不变检查单独记录。这个有限的 owned 程序执行观察与 adapter 失败均保留，不能把串口心跳替换为一个全局“启动成功”字段。
+初次内核回放观察到 54-case 完成行和 40 条 PID1 心跳，但其描述符后来未通过严格 PACGA 身份准入。修正身份后重新构建、加载和运行，实际观察到同一完成行和 **37 条心跳**；[新旧结果分别保存](sosetta-pacga-runtime-identity-fix-20261204.md)。新通用诊断 adapter 仍返回 **exit 1 / failed**：外层为 debugger snapshot 不完整，内层为预设入口等待超时，没有观察到该 debugger 入口或取得寄存器快照。QEMU 窗口结束后的退出、回收及 413 个输入不变检查单独成立。有限的 owned 程序观察和诊断失败同时保留，不能用心跳替换一个全局“启动成功”字段。
 
 ### 当前物理状态需要单独处理
 

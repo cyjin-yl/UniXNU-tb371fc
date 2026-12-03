@@ -22,11 +22,19 @@
 
 后续的[macOS runtime 独立补链](route-a-macos-runtime-link-20261204.json)先按真实 make 配方恢复相同源码版本环境及输出 basename，要求原 bootstrap 全文件 SHA 完全一致；没有屏蔽或手工改写 UUID。此前缺失 source-version 环境和不同输出文件名导致的两次真实拒绝保留。随后从 macOS 自己的 recipes 重编 `status`/`sleh`/`locore`，实际启用两项 runtime 宏，149 项 assym 不变，普通 archive 索引载入两份 Rust member；新候选 **22,646,008 B、0 未定义符号**，严格 `pacga.runtime_kernel()` 验收通过。该候选仍未选择 source-CoreCrypto/PRNG，boot key 前置、完整板级 providers、实际 macOS 异常路径和启动均未获资格。
 
-## 当前线程状态的 XNU 重建与板级回放：2026-12-04
+## PACGA 复合身份修复与重新回放：2026-12-04
+
+[新身份修复回执](sosetta-pacga-runtime-identity-fix-20261204.json)实际调用冻结源码的 `runtime_kernel()`，确认初次 generic 和 board 候选均因描述符使用单个 header 摘要而被拒绝。执行器改为从指定 Git commit 的合同模块、XNU commit 和三份实现来源计算复合身份，编译后严格验收实际 Mach-O；集合生成前再次执行同一检查。新板级候选 SHA-256 为 `db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb`，**22,979,360 B、0 未定义符号**，严格身份通过，149 项 assym 不变。新旧三个可执行候选区域共 **9,158,744 B** 逐字节相同。
+
+新的集合/加载映像重新生成并验收；新回放实际记录 **54-case 完成行和 37 条 PID1 心跳**，413 个冻结输入不变，QEMU 运行及清理 **301.511218 秒**、exit 0、已回收且无所属余留进程。通用 adapter 保留 **exit 1 / failed**，外层为 snapshot 不完整，内层为 debugger 入口等待超时，入口和寄存器捕获均为 false。严格身份返回仍不宣称 runtime boot；新 Rust trap 覆盖、完整寄存器链、Apple 用户空间和物理启动未获资格。[错误原因、实际正负例与新回放](../sosetta-pacga-runtime-identity-fix-20261204.md)。
+
+## 当前线程字段的初次 XNU 重建与板级回放：2026-12-04
 
 [构建回执](sosetta-xnu-thread-refresh-20261204.json)及[解释](../sosetta-xnu-thread-refresh-20261204.md)记录实际刷新 headers、重新生成并比较 **149 项 assym 定义**、重编受影响 C/汇编，以及修复跨 archive member 的全局符号排序。普通 archive 查找提取真实 Rust 库，不用 force-load 掩盖索引问题；通用与板级候选均无未定义符号，板级候选 **22,979,360 B**。新 fileset、loader 和自写 PID1 回放分别绑定自己的输入，不把 Apple launchd、新 Rust trap 全覆盖或物理启动标为通过。
 
 新 fileset 的 **23 项 provider 闭包检查**、9 项 imports、190 个 vtable slots、两份最终 FIPS HMAC 与实际 DarwinBoot copy-loop 均通过。使用新加载映像运行签名的自写 PID1，串口有 **54-case 完成行及 40 条 PID1 心跳**；413 个冻结输入事后不变，QEMU 运行及清理共 301.233 秒，子进程已回收。通用诊断 adapter 仍为 **exit 1 / failed**：预设 panic debugger 入口等待超时，没有取得要求的 snapshot。这个失败和有限的实际程序输出同时保留；专用 PACGA 完整寄存器观察器也未为新链接重新授予资格。
+
+这是身份修正前的实际链接和回放事实。后续严格 PACGA 准入拒绝这些初次内核，不能因上述符号存在或串口输出就记为 ABI 身份通过；修正后的新候选及 37 条心跳见前节。原 JSON 的 16,935 字节和 SHA-256 `3fccfcc77ac20d7108dcecc8c6191ab6d2e433c403e497e48ab93fd15bc3b53e` 均保留，未把旧输出改记为新候选。
 
 ## 平板只读引导状态：2026-12-04
 

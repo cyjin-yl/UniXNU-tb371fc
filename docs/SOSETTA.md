@@ -586,6 +586,8 @@ host C 行为和源补丁兼容性；目标类型布局、完整内核构建和�
 
 2026-12-04 的[新重建回执](sosetta-xnu-thread-refresh-20261204.md)另外从当前每线程实现刷新导出 header、重新生成 assym，核对全部 149 项定义不变并重编受影响的 C/汇编对象；同时修复 `__.SYMDEF SORTED` 必须跨所有 archive member 全局排序的错误。通用和保留真实板级 providers 的两个普通 ARM64 候选都完成实际链接，未定义符号为 0。新 fileset、加载和自写 PID1 的回放单独记录；这些结果仍不能为新 Rust trap 的全部异常往返、Apple 用户空间或物理启动授予资格。
 
+之后严格 `pacga.runtime_kernel()` 复核发现这两个初次候选使用了单个 QARMA5 头文件摘要，而非 ABI contract、固定 XNU 和三来源构成的复合身份，均被实际拒绝。[修复后独立回执](sosetta-pacga-runtime-identity-fix-20261204.md)从冻结源码生成正确身份，对新板级候选严格验收，再重新生成集合、加载并运行自写 PID1，观察到 54-case 完成行和 37 条心跳。初次 JSON 与其 40 条心跳不改身份；新通用 adapter 的 debugger snapshot 失败也原样保留。
+
 ### Rust 与 Python 的等价性（2026-12-02）
 
 PR #66 的历史对照从 `178e5c5f6f5ebaeeaf1c48b927d055a75737e7cf` 分叉基线出发：该快照的 Rust `translate` 只从函数和节起点沿直接分支证明代码，缺少跳转表、严格试探遍历和未证明 PAC 的拒绝门禁；其分类器也采用黑名单。原记录中，iPadOS 27.0.1 `launchd` 和 `dyld` 分别遗留了 Python 能证明可达的 15 条和 20 条 PAuth 指令，并报告 0 处保留，输出与 Python 不同。这个历史发现不能概括为最终合并的 PR #65：之后的 `0c54417c955118b0bd21f34b6e79c9495d187dfa` 已加入 CFG、指令边界和 EL1 无浮点等修复，PR #67 又加入 XNU 12377 接口及 15 项异常往返门禁。本次整合以包含这些修复的 `b6c39fa4ea88124a2573a743f982a56046ba0756` 为基线，保留上述主线实现与历史证据，原 PR #66 对照 JSON 也保持原字节。 随后并入包含 PR #68 的主线 `49a564facd4ed5abdd25d62a0408c0425d009442`，其线程补丁、host 生命周期测试和 CI 原样保留；这次源码整合没有为新线程布局补充完整内核构建或启动资格。
@@ -664,7 +666,7 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 ## 下一步与待交接项（2026-12-04）
 
 1. **完整缓存已经离线生成，真实消费者仍待运行。** 全部 78 文件、4,654 映像、362,125 页已由新回执独立验收。两份变体保留原有 FIPS 失败，不能记成自检通过；需要确定真实启动选择和调用的库、有效输入及消费者行为。1,509,280 处 retained 也必须依据实际能力分支或已验证的 runtime 处理，不能由目录完整推定可执行。
-2. **当前线程状态已完成实际重建，异常路径另验。** headers、149 项 assym 定义、受影响 C/汇编对象和普通 archive 索引已刷新，两份内核实际重链完成。接下来要用新产物对完整 XNU 的 `sleh.c`、线程 DIT/SSBS 保存恢复和 Rust FFI 异常往返取证；自写静态 PID1 的启动不覆盖这些全部路径。历史旧全局表的 15 项 probe 不迁移资格。
+2. **当前线程状态与严格构建身份已完成修复，异常路径另验。** headers、149 项 assym 定义、受影响 C/汇编和 archive 索引已刷新；初次错误 PACGA 身份被严格拒绝，修正后的板级候选通过实际准入并完成新集合/PID1 回放。接下来要对完整 XNU 的 `sleh.c`、线程 DIT/SSBS 保存恢复和 Rust FFI 异常往返取证；静态 PID1 输出不覆盖这些全部路径，历史旧全局表的 15 项 probe 不迁移资格。
 3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接；后续另从自己的编译配方重编 3 个对象、链接真实 PACGA/Rust FFI，并通过严格复合 ABI 身份检查，见 [补链回执](evidence/route-a-macos-runtime-link-20261204.json)。source-CoreCrypto POST/PRNG、平台 providers、新异常路径和完整 shared cache/root 仍须接续。macOS standalone `launchd`/`dyld` 的离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
 4. **stub 写入与重复处理缺口已关闭，严格代码资格继续保留。** 34 个 stub 文件的 10,044 个认证入口已改为普通入口，并由独立验收器重建全部字节；第二次转换成功且新增改写为零。RX、16 字节对齐、全部映像和元数据所有权仍是硬约束。一个未证明的 `LDRAB` 形字按显式选项保持原样；无该选项的严格拒绝不能被改成“零未证明 PAC”。
 5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
