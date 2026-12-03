@@ -156,13 +156,20 @@ fn cache_audit_matches_the_python_reference() {
     assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
 }
 
-fn corpus_cache(set: &str) -> Cache {
+fn corpus_files(set: &str) -> BTreeMap<String, Vec<u8>> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/cache-fixtures.json");
     let corpus = Json::parse(&fs::read_to_string(&path).unwrap()).unwrap();
     let Some(Json::Object(sets)) = corpus.get("sets") else { panic!("missing sets") };
-    let files = file_set(&sets[set]);
+    file_set(&sets[set])
+}
+
+fn cache_of(files: &BTreeMap<String, Vec<u8>>) -> Cache {
     Cache::load(NAME, |suffix| files.get(suffix).cloned()
         .ok_or_else(|| CacheError(format!("{NAME}{suffix}: no such file")))).unwrap()
+}
+
+fn corpus_cache(set: &str) -> Cache {
+    cache_of(&corpus_files(set))
 }
 
 fn member<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
@@ -170,17 +177,18 @@ fn member<'a>(value: &'a Json, path: &[&str]) -> &'a Json {
 }
 
 #[test]
-fn post_riir_cache_audit_pools_only_bytes_an_image_segment_owns_and_no_section_does() {
+fn post_riir_cache_audit_pools_no_byte_a_section_owns() {
     use sosetta_core::cache_audit::audit_cache_with_mode;
     use sosetta_core::dyld_cache::Image;
     use sosetta_core::stage2::PlanMode;
 
     let cache = corpus_cache("rich");
     let v1 = audit_cache(&cache, None, true).unwrap();
-    let post = audit_cache_with_mode(&cache, None, true, PlanMode::PostRiir).unwrap();
+    let post = audit_cache_with_mode(&cache, None, true, PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
     assert!(int(member(&post, &["total_subcache_pool_bytes"])) > int(member(&v1, &["total_subcache_pool_bytes"])));
 
-    // Every extra span lies in one image's segment and touches none of any image's sections.
+    // Every extra span lies in one image's segment and touches none of any image's sections:
+    // in this set the image segments follow each other without padding.
     let images: Vec<Image> = cache.images.iter().map(|(address, path)| Image::parse(&cache, *address, path).unwrap()).collect();
     let (mut spans, mut extra) = (0, 0);
     let Json::Object(subcaches) = member(&post, &["subcaches"]) else { panic!("no subcaches") };
@@ -228,7 +236,7 @@ fn post_riir_cache_audit_plans_no_island_when_an_escape_meets_an_open_store_excl
 
     // In this set a declared root names libexclusive's store-exclusive, so it
     // may be entered with a reservation that libescape let go.
-    let post = audit_cache_with_mode(&corpus_cache("exhausted"), None, true, PlanMode::PostRiir).unwrap();
+    let post = audit_cache_with_mode(&corpus_cache("exhausted"), None, true, PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
     let domain = member(&post, &["exclusive_domain"]);
     assert_eq!((domain.get("images_with_escapes"), domain.get("images_with_open_store_exclusives")),
                (Some(&Json::Int(1)), Some(&Json::Int(1))));
@@ -239,4 +247,55 @@ fn post_riir_cache_audit_plans_no_island_when_an_escape_meets_an_open_store_excl
         .find(|image| text(image.get("path")) == "/usr/lib/libexclusive.dylib").unwrap();
     assert_eq!(member(open, &["exclusive_state", "open_store_exclusive_records"]).compact(),
                r#"[{"at": "0x18000140c", "reason": "reachable from an entry without a load-exclusive", "va": "0x18000140c"}]"#);
+}
+
+/// All spans of a cache's files, as `subcache_pools` returns them.
+fn spans(cache: &Cache) -> Vec<(String, u64, u64)> {
+    sosetta_core::cache_audit::subcache_pools(cache).unwrap().into_iter().flatten()
+        .filter_map(|(pool, label)| label.map(|label| (label, pool.vmaddr, pool.size))).collect()
+}
+
+#[test]
+fn padding_between_image_segments_is_a_pool_only_when_images_bound_it_and_it_is_zero() {
+    // liblower's __TEXT is 0x180000000+0x1000 and its last section ends at 0xd64.
+    // A real cache ends a segment with its last section and pads to the next
+    // image; shrink the segment to 0xe00 to leave such padding before libexclusive.
+    let mut files = corpus_files("rich");
+    let before = spans(&cache_of(&files));
+    let command: Vec<u8> = [b"__TEXT\0\0\0\0\0\0\0\0\0\0".as_slice(), &0x1_8000_0000u64.to_le_bytes(), &0x1000u64.to_le_bytes()].concat();
+    let main = files.get_mut("").unwrap();
+    let at = main.windows(command.len()).position(|window| window == command).expect("liblower's segment command");
+    assert_eq!(main.windows(command.len()).filter(|window| *window == command).count(), 1);
+    main[at + 24..at + 32].copy_from_slice(&0xE00u64.to_le_bytes());
+    let padded = spans(&cache_of(&files));
+    let added: Vec<_> = padded.iter().filter(|span| !before.contains(span)).collect();
+    // 16 guard bytes after the segment, then up to the next image.
+    assert_eq!(added, [&("after /usr/lib/liblower.dylib".to_owned(), 0x1_8000_0E10, 0x1F0)]);
+    assert_eq!(padded.len(), before.len() + 1);
+
+    // One non-zero byte in the padding: it may be something of the cache's own, so none of it is taken.
+    let (file, offset, _) = cache_of(&files).locate(0x1_8000_0F00).unwrap();
+    assert_eq!(file, 0);
+    files.get_mut("").unwrap()[offset as usize] = 1;
+    assert_eq!(spans(&cache_of(&files)), before);
+}
+
+#[test]
+fn cache_audit_counts_pacga_as_lowered_under_the_qarma5_policy() {
+    use sosetta_core::cache_audit::audit_cache_with_mode;
+    use sosetta_core::pacga::Policy;
+    use sosetta_core::stage2::PlanMode;
+
+    let cache = corpus_cache("rich");
+    let image = |report: &Json| list(report.get("images")).iter()
+        .find(|image| text(image.get("path")) == "/usr/lib/liblower.dylib").unwrap().clone();
+    let reject = audit_cache_with_mode(&cache, None, true, PlanMode::ReferenceV1, Policy::Reject).unwrap();
+    let qarma = audit_cache_with_mode(&cache, None, true, PlanMode::ReferenceV1, Policy::Qarma5Svc).unwrap();
+    assert_eq!(reject, audit_cache(&cache, None, true).unwrap());
+    assert_eq!((text(reject.get("pacga_policy")), text(qarma.get("pacga_policy"))), ("reject", "qarma5-svc-v1"));
+    // liblower's one PACGA is retained under reject and becomes its SVC, an equal-width edit, under the ABI.
+    let (before, after) = (image(&reject), image(&qarma));
+    assert_eq!(int(member(&after, &["equal_width_edits"])), int(member(&before, &["equal_width_edits"])) + 1);
+    let pauth = |image: &Json| list(image.get("retained")).iter().any(|group| text(group.get("feature")) == "FEAT_PAuth");
+    assert!(pauth(&before) && !pauth(&after));
 }

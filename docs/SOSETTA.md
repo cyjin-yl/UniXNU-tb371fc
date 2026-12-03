@@ -430,10 +430,10 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
    - **为什么替换 PR #70 的调用图分析**：那套分析按“直接调用者的后续代码能否到达 `STXR`”来判断带保留的返回是否无害。它在四种形状下把跳岛放进了建立保留和消费保留之间，而参照规则都会拦住：辅助函数经间接调用返回保留；保留连续经过两层返回；经尾调用包装返回；提前返回的辅助函数经间接调用。四种形状都已写成单元测试，新判据下对应的 store-exclusive 均判为不闭合。调用图 SCC 计数、`reachable_under_live_exclusive`、`abandoned_early_exit_returns` 及其报告字段随之删除。
    - **跨映像**：单个映像的结论只覆盖提供的已证明代码（`external_store_exclusives_proven=false`）。[`route_a_batch.py`](../scripts/route_a_batch.py) 的域准入改为：批次里有跳岛、有逃逸、且有任一提供的映像存在不闭合的 store-exclusive 时拒绝；没有闭包结果的报告（`--legacy-v1`）按不闭合处理，即参照规则。未提供的映像始终不算合格。
    - **共享缓存**：`cache-audit` 对每个映像用它自己的闭包，并在报告根部给出覆盖全部受审映像的 `exclusive_domain`；逃逸与不闭合的 store-exclusive 同时存在时，整份规划改为不放跳岛后重做（`islands_planned=false`）。写入端 `cache-translate` 看不到未提供映像的 store-exclusive，继续使用参照规则：有逃逸的映像不放跳岛。
-2. **多跨度零填充跳岛池**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_multi_pools`）：
+2. **多跨度零填充跳岛池**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_pools`）：
    - 优先使用原有可执行段或子缓存映射尾部的零填充（未溢出时布局与参照完全相同），溢出或超出 `±128 MiB` 分支距离时再用其他跨度，并在跨度相距超过 128 MiB 时按需复制共享 helper（`all_helpers`）。所有跨度都有 16 B 前置警戒和 16 B 对齐。
-   - **只取不属于任何节的字节**。独立映像：常规可执行代码节结束处到同一段下一节之间的全零间隙。共享缓存审计：同样的间隙，并且必须位于映像自己的段内。`cache-translate` 只用参照的映射尾部池。
-   - **为什么收紧**：PR #70 还会取代码节内部结尾的零字节，以及共享缓存可执行映射里不属于任何映像段的零字节。节内的零字节是节的内容，值为零的字面量或表尾与填充无法区分，这里也没有跟踪代码读取了什么。共享缓存的可执行映射里另有缓存自己的头、字符串池和哈希表，空槽就是零，这里没有解析它们。PR #70 的记录里没有任何真实共享缓存的结果；四个真实独立输入在修改前后都只有 1 个跨度（段尾池）。
+   - **只取不属于任何节的字节**。独立映像：常规可执行代码节结束处到同一段下一节之间的全零间隙。共享缓存审计：同样的间隙（必须位于映像自己的段内），加上两侧都以映像自有范围为界的全零间隙（映像之间的对齐填充，2026-12-03 用真实缓存核对布局后加入，见“Rust 复算与全量审计”）；映射尾部池裁到最后一个映像自有字节之后。`cache-translate` 只用参照的映射尾部池。
+   - **为什么收紧**：PR #70 还会取代码节内部结尾的零字节，以及共享缓存可执行映射里不属于任何映像段的零字节。节内的零字节是节的内容，值为零的字面量或表尾与填充无法区分，这里也没有跟踪代码读取了什么。共享缓存的可执行映射里另有缓存自己的头、字符串池和哈希表，空槽就是零，这里没有解析它们。PR #70 的记录里没有任何真实共享缓存的结果；四个真实独立输入在修改前后都只有 1 个跨度（段尾池）。真实缓存的布局证实了这个顾虑：34 个 stub 子缓存的可执行映射整个是缓存自己的代码，主文件的映射是头和表，第一个映像之前的范围里有 8,246,365 个非零字节。
 3. **编译期与零浮点 EL1 运行时的四级 `RuntimeTier` 严密分流契约**（[`runtime_tier.rs`](../sosetta/crates/sosetta-core/src/runtime_tier.rs)）：
    - 将每个保留站点按编码与保留原因精确归入 `tier2_jit_eligible`（池满/超分支距离溢出）、`tier1_emulate_only`（由零浮点 `libsosetta_rt.a` EL1 陷阱仿真器逐位实现，如 `dyld` 的 144 处 `SHA512` + 3 处 `DIT` 共 **147 处**）、`exclusive_blocked`（独占区间内阻断跳岛）与 `architectural_unlowerable`（硬件安全/专有指令，如 `dyld` 的 26 处 `MTE` + 540 处 `S1POE2` + 630 处 `IMPLEMENTATION_DEFINED` 共 **1,196 处**），并通过单测逐编码对照 `sosetta_rt::emulate`（`FEAT_ALL & !FEAT_FCMA`）。
 4. **XNU 12377 `struct machine_thread` 目标布局零偏移核验**：
@@ -445,5 +445,5 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
 4. ~~**单文件 `dyld` 独占序列细粒度分析**~~：已完成，判据为闭合消费者（见上节）；真实 iPadOS 27.0.1 与 macOS 27.3 `dyld` 的 3 处 `SB`/`ECV` 跳岛已静态下沉（保留降至 1,343 / 1,318 处）。
-6. **共享缓存写入端的缓存级闭包与池归属**：`cache-translate` 仍按参照规则处理逃逸、只用映射尾部池。要放开，需要先对整份缓存做一遍 store-exclusive 闭包（`cache-audit` 的 `exclusive_domain` 已给出审计侧的结论），并用真实缓存核对映像段尾部填充和缓存自有表的布局；本环境没有真实共享缓存，这两项都没有做。
+6. **共享缓存写入端接到已核对的引擎上**：`cache-translate` 仍按参照规则处理逃逸、只用映射尾部池，而且它的等长阶段没有与 Python 整包改写核对过。2026-12-03 已取得真实缓存并做完审计侧的两项前提：整份缓存的 store-exclusive 闭包（28 条全部闭合，`exclusive_domain.islands_admitted=true`）和池的归属核对（映像之间的全零填充）。剩下的是写入端本身：stub 子缓存的改写、等长阶段的整包规则（真实缓存里有形似 PAC 指令的未证明字，按现行规则会拒绝），以及固定版本的 Python 整包证明器在真实缓存上超出自身预算而无法作为参照。
 5. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。
