@@ -59,7 +59,7 @@ class PlanTests(unittest.TestCase):
                     )
                 )
 
-    def test_133_word_plan_covers_whole_cache_closure_additions_and_current_sources(self):
+    def test_133_word_plan_covers_whole_cache_closure_additions_and_preserves_its_source_binding(self):
         plan_128, _ = real_words.load_plan(PLAN_128)
         plan_133, _ = real_words.load_plan(PLAN_133)
         coverage = json.loads(COVERAGE.read_text())
@@ -69,10 +69,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(len(added), 5)
         self.assertEqual(words_133 - words_128, added)
         self.assertEqual(words_128 - words_133, set())
-        self.assertEqual(
-            plan_133["sosetta_cli"]["sources_sha256"],
-            probe.sosetta_cli.binding()["sources_sha256"],
-        )
+        # These are immutable observations of the source that ran on the
+        # tablet. Later cache-writer changes must not relabel those old
+        # observations as a physical execution of the current checkout.
         rt_bench = json.loads(RT_BENCH_20261203.read_text())
         self.assertIs(rt_bench["physical_tb371fc_verified"], True)
         self.assertIs(rt_bench["os_boot_verified"], False)
@@ -81,6 +80,19 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(rt_bench["sources_sha256"], plan_133["sosetta_cli"]["sources_sha256"])
         self.assertEqual([c["cpu"] for c in rt_bench["clusters"]], [0, 4, 7])
         self.assertTrue(all(c["checks_passed"] == 14 and c["checks_failed"] == 0 for c in rt_bench["clusters"]))
+
+    def test_current_translator_reproduces_the_physically_verified_lowering_sequences(self):
+        plan, _ = real_words.load_plan(PLAN_133)
+        words = {}
+        for row in plan["rows"]:
+            words.setdefault(row["feature"], set()).add(row["word"])
+        current = real_words.plan_rows(words, "sm8250-kryo585")
+        recorded = [{key: value for key, value in row.items() if key != "expected"}
+                    for row in plan["rows"]]
+        # Compare every generated site, helper, register projection and
+        # reference sequence, rather than requiring unrelated source files
+        # to retain their historical hashes. A changed lowering still fails.
+        self.assertEqual(current, recorded)
 
     def test_counter_rows_bracket_the_read_and_leave_its_registers_out_of_the_digest(self):
         # mrs x9, cntvctss_el0 must not use x9 as its own scratch; mrs xzr has no value to order.

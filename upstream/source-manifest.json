@@ -4262,9 +4262,9 @@
     {
       "path": "tests/test_route_a_sosetta_real_words.py",
       "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 8148,
-      "sha256": "4bc62accb98892bc7985d5d0de0d81f011b05d2e0652f03398a8b5340c4879b4"
+      "source": "Adapted from eee55666dfebdc4815e4dfd82bebf268f16a419e (prior SHA256 4bc62accb98892bc7985d5d0de0d81f011b05d2e0652f03398a8b5340c4879b4): preserve immutable physical-run source identities and compare all current 133-word lowering sequences against the recorded plan; no historical evidence rewritten.",
+      "bytes": 8953,
+      "sha256": "beed0b2be24b370b68737836631b35b658c31582eef69fb726ec93e379126f7f"
     },
     {
       "path": "docs/evidence/sosetta-real-cache-coverage-20261203.json",
