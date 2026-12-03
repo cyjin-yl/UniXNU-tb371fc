@@ -17,10 +17,12 @@
 | 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT） | **已实现并经 QEMU + 物理 TB371FC 3 簇验证**（[`sosetta-rt`](../sosetta/crates/sosetta-rt/) 与 [`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/)）：Tier 1 覆盖全部 14 类 macOS 缺失特性与 `FEAT_LSE2` 未对齐 `SIGBUS` 回退（每簇 2,413/2,413 位级一致，真机实测拦截 `FEAT_SSBS` 16/16 `SIGILL` 与 `FEAT_LSE2` 315/315 `SIGBUS`）；Tier 2 懒自修补 JIT 覆盖可下沉指令族（每簇 802 对冷/热执行：冷态 1 次陷阱自修补、热态 0 陷阱原生速度、共享 helper 复用与独占序列保护 100% 通过）；RIIR 与缓存级闭合合并后的纯 Rust 静态 `musl` `sosetta rt-bench` 在 TB371FC 三簇复测 **14/14 全部通过** |
 | 保留指令台账与 XNU 内核补丁 | 真实 iPadOS `dyld` 保留由 1,346 降至 **1,343 处**（5 类），macOS `dyld` 预计由 1,321 降至 **1,318 处**；已准备面向 XNU 12377.121.6 `osfmk/arm64/sleh.c` 的 Tier 1 未定义指令与对齐异常补丁 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch)（零模糊应用，EL1 纯整数 + PAN 安全 `copyin`/`copyout`） |
 | standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码、独占逃逸检查和配置纳入恢复身份 |
-| 共享缓存 | `cache-audit` 与 `cache-translate` 已共用严格解析、DICE 排除、proof 和独立磁盘快照；只读 `cache-audit` 默认模式进一步按整份缓存代码范围证明全部 4,654 个映像并核对 **3,631,841 条跨映像边与 539,245 个直接跳转 stub 全部闭合**（规划后 4,605 个映像无保留，保留 1,509,008 处）。严格整包写入实跑因原始 FIPS offset 不匹配返回 2，未发布目录；显式排除两份不合格 CoreCrypto 变体后的 4,652 映像限定翻译成功，34 个输出文件 / 271,472 个代码页通过独立 Python 验收，仍不具备完整缓存或启动资格 |
+| 共享缓存 | 2026-12-04 的完整离线运行覆盖 **4,654 映像、78 文件、362,125 个代码页**，全输入 hash 和全输出签名页独立验收通过；不可变输入的代码证明中，**3,631,841 条跨映像边、539,245 个直接 stub** 全部闭合。实际写入 **32,403,094 处 PAuth、10,044 处 stub、1,432 处跳岛**。使用明确选择的原有 FIPS 失败保留策略；仍有 **1,509,280 处 retained** 及 1 个未证明 PAC 形字。默认严格策略、FIPS 自检和真实用户空间运行资格分别记录 |
 | Apple 用户空间或系统启动 | **未验证**（`os_boot_verified=false`） |
 
 真实缓存的三份记录分别绑定各自执行版本：[初版全量审计](evidence/sosetta-real-cache-audit-20261203.json)绑定 CLI SHA-256 `e366f9cbe470ce348cccb352b7f31c3470a7c1838be60b0d7947db9b5b8ded7a`；[缓存级代码覆盖与闭合审计](evidence/sosetta-real-cache-coverage-20261203.json)绑定提交 `8ad3420`（CLI SHA-256 `48cf46d156f34c69b43db3a2901d1fa15dc500b7506d926399057aa98b7f2b34`）；[严格写入验收](evidence/sosetta-cache-snapshot-20261203.json)绑定实际代码提交 [`586224e9`](https://github.com/cyjin-yl/UniXNU-tb371fc/commit/586224e9c2d23cafe33674acd6ff1c5681ece9ca)，证据文档收录于 [`b7c5ab6`](https://github.com/cyjin-yl/UniXNU-tb371fc/commit/b7c5ab6d133fcaeb2fb55bd847ad416c3208536e)。各份记录不能互相替代，也不自动为合并版本取得新的真实输入写入资格。
+
+新的[完整离线回执](evidence/sosetta-cache-fips-preservation-20261204.json)绑定 `d34fa44` 及 CLI SHA-256 `9d45d88d0000ed2a297f086911c60198b1a1688bf3f5bef0895354b47edda387`，重新处理全部映像和文件，没有把上述限定写入改名为完整缓存。它使用 `--complete-cache --apply-pauth --leave-unproven-pac --preserve-unsealed-fips`；两份原始变体继续保留消费者 HMAC 失败，主库正常重封。[策略](SOSETTA_FIPS_POLICY.md)和[独立验收器](evidence/sosetta-unsealed-fips-20261204-verify.py)给出原始来源、判断合同和具体资格边界。完整文件集合仍是离线产物，没有执行 Apple 用户空间。
 
 `target_isa_audited` 现在由 Sosetta 置为 `true`，含义限定为：CFG 证明到达的每一条指令都已分类。它不表示程序能运行，`native_on_target` 才说明有没有保留指令。
 
@@ -351,7 +353,9 @@ printf '0x1e7e00a3\n' | $S lower --target sm8250-kryo585
 
 [`cache.rs`](../sosetta/crates/sosetta-core/src/cache.rs) 从快照借用原字节，逐子缓存分配一个可写 `Vec`，每次只保留一个映像的完整 proof；不会再为整份缓存持有一套输入 `Vec` 和一套输出 `Vec`。磁盘快照、当前子缓存输出、证明结构、统计及内核页缓存仍会消耗空间或内存，不能将这个结构视为恒定 RSS 保证。修改前校验原代码页签名，修改后重算并独立校验 CodeDirectory 代码页。
 
-映像声明 `__fips_hmacs` 时还必须满足 FIPS 消费者合同：唯一的 32 字节 seal 与唯一 `__text` 需位于可处理的同一指令子缓存，范围完整且不相交；`mach_header + __text.section.offset` 必须等于 `__text.addr`，确保消费者与写入器读取同一段文本。原 seal 必须已经匹配原文本的零 32 字节密钥 HMAC-SHA256，之后才允许改写、重封 seal 和重签页面。原 HMAC 即使匹配，消费者 offset 错误也必须拒绝；不会通过修正原 offset 或忽略不匹配的 seal 取得成功结果。
+默认严格策略下，映像声明 `__fips_hmacs` 时还必须满足 FIPS 消费者合同：唯一的 32 字节 seal 与唯一 `__text` 需位于可处理的同一指令子缓存，范围完整且不相交；`mach_header + __text.section.offset` 必须等于 `__text.addr`，确保消费者与写入器读取同一段文本。原 seal 必须已经匹配原文本的零 32 字节密钥 HMAC-SHA256，之后才允许改写、重封 seal 和重签页面。原 HMAC 即使匹配，消费者 offset 错误也必须拒绝；不会通过修正原 offset 或忽略不匹配的 seal 取得 FIPS 通过结果。
+
+2026-12-04 新增的显式 `--preserve-unsealed-fips` 只接纳两份精确身份的已知 CoreCrypto 变体，并校验 install name、唯一节、同文件消费者范围和全部映像所有权。它保留原 seal、整个 Mach-O header/load commands 及实际消费者失败；代码转换后再次计算消费者 HMAC，意外由失败变为通过也会拒绝。主 `libcorecrypto.dylib` 仍必须通过原严格合同并正确重封。该策略不修改自检、不给变体授予 FIPS 资格；源码依据和真实输入/输出比较见 [FIPS 策略](SOSETTA_FIPS_POLICY.md)。
 
 写入前先检查全部**选中映像**的独占状态：域内同时出现逃逸和任一不闭合的 store-exclusive 消费者时，整个选中域禁止跳岛；两者可以来自不同映像。即使域检查允许跳岛，写入器仍保守禁止有自身逃逸的映像中的全部跳岛，明确 live 的位置另记 `inside_exclusive_sequence`。`exclusive_domain` 记录这些计数及准入结果，未提供的映像始终不获资格。写入端只使用可执行映射尾部的既有零填充池（tail-only），没有启用审计侧的其他跨度；池满或距离不够仍保留原指令。
 
@@ -580,6 +584,8 @@ host C 行为和源补丁兼容性；目标类型布局、完整内核构建和�
 `xnu_kernel_boot_verified`、`os_boot_verified` 与 `apple_userspace_verified`
 不会因这些 host 回归而改变。
 
+2026-12-04 的[新重建回执](sosetta-xnu-thread-refresh-20261204.md)另外从当前每线程实现刷新导出 header、重新生成 assym，核对全部 149 项定义不变并重编受影响的 C/汇编对象；同时修复 `__.SYMDEF SORTED` 必须跨所有 archive member 全局排序的错误。通用和保留真实板级 providers 的两个普通 ARM64 候选都完成实际链接，未定义符号为 0。新 fileset、加载和自写 PID1 的回放单独记录；这些结果仍不能为新 Rust trap 的全部异常往返、Apple 用户空间或物理启动授予资格。
+
 ### Rust 与 Python 的等价性（2026-12-02）
 
 PR #66 的历史对照从 `178e5c5f6f5ebaeeaf1c48b927d055a75737e7cf` 分叉基线出发：该快照的 Rust `translate` 只从函数和节起点沿直接分支证明代码，缺少跳转表、严格试探遍历和未证明 PAC 的拒绝门禁；其分类器也采用黑名单。原记录中，iPadOS 27.0.1 `launchd` 和 `dyld` 分别遗留了 Python 能证明可达的 15 条和 20 条 PAuth 指令，并报告 0 处保留，输出与 Python 不同。这个历史发现不能概括为最终合并的 PR #65：之后的 `0c54417c955118b0bd21f34b6e79c9495d187dfa` 已加入 CFG、指令边界和 EL1 无浮点等修复，PR #67 又加入 XNU 12377 接口及 15 项异常往返门禁。本次整合以包含这些修复的 `b6c39fa4ea88124a2573a743f982a56046ba0756` 为基线，保留上述主线实现与历史证据，原 PR #66 对照 JSON 也保持原字节。 随后并入包含 PR #68 的主线 `49a564facd4ed5abdd25d62a0408c0425d009442`，其线程补丁、host 生命周期测试和 CI 原样保留；这次源码整合没有为新线程布局补充完整内核构建或启动资格。
@@ -655,11 +661,11 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 4. **XNU 12377 `struct machine_thread` 目标布局零偏移核验**：
    - 针对普通 arm64 的 `release`（`256 B`）、`xnupost`（`280 B`）与 `sched_hygiene_xnupost`（`320 B`）三套配置核验 `sosetta_virt_pstate` 恰好落入 `arm_machine_thread_flags` 后的既有 4 字节尾填充（偏移 `252` / `276` / `316`），结构体总大小、8 字节对齐及 `upcb`/`uneon`/`kstackptr`/`CpuDatap`/`preemption_count`/`reserved14`/`reserved15` 偏移 100% 不变；零浮点 Mach-O `libsosetta_rt.a`（`8,935` 条指令、`0` 条 FP/SIMD）与裸机 `sosetta-el1-probe`（QEMU `10.0.13` `cortex-a55`/`cortex-a76` **15/15 通过**）同步复核通过。本轮物理 `TB371FC` 处于离线状态，未执行新的真机运行或完整 XNU 重建启动（`physical_tb371fc_verified=false`、`xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`）。
 
-## 下一步与待交接项
+## 下一步与待交接项（2026-12-04）
 
-1. **共享缓存真实输入的 FIPS 阻塞**：完整目录模式、共享解析与 DICE 证明门、不可变快照、全文件校验和不覆盖发布均已实现，6 项快照、16 项写入器及 4 项 CLI 回归通过。78 个原文件的 SHA-256 已独立重算；严格整包实跑因原始 `libcorecrypto_noasm.dylib` 的 FIPS offset 不匹配返回 2，未发布最终目录。显式排除它及同样不合格的 `libcorecrypto_trace.dylib` 后，4,652 个映像的限定翻译与 34 个输出文件 / 271,472 页独立验收已通过。后续完整资格仍需满足两份原始库的 FIPS 消费者合同，并重新执行全文件验收；不能靠排除映像、放宽门禁或沿用旧结果提升资格。
-2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
-3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
-4. ~~**单文件 `dyld` 独占序列细粒度分析**~~：已完成，判据为闭合消费者（见上节）；真实 iPadOS 27.0.1 与 macOS 27.3 `dyld` 的 3 处 `SB`/`ECV` 跳岛已静态下沉（保留降至 1,343 / 1,318 处）。
-5. **共享缓存独占域、池归属、stub 改写与完整证明的后续验证**：写入端的 selected-domain 逃逸/不闭合消费者预检查已接通，且继续保守阻断每个有逃逸的映像；未覆盖外部代码的关系仍不获资格。审计侧已完成整份缓存 28 条 store-exclusive 全部闭合的核查，并按整份缓存代码范围证明每个映像、核对 3,631,841 条跨映像边与 539,245 个直接跳转 stub 全部闭合（未证明的 PAC 形字由 605,401 降至 1 个 `libsystem_m` 浮点常量；新增 456 处 `FJCVTZS` 跳岛引入的 5 种指令字已连同其余 128 种共 133 种全部在物理 TB371FC 三簇验证通过）。写入池保持严格所有权保护下的 tail-only；扩大写入池、34 个 stub 子缓存中 10,044 个带 `braa` 入口的改写、路线 A 对未证明非 hint PAC 候选为零的整包规则，以及固定 Python prover 的 4,000,000 入口预算仍是独立缺口，不能用本轮 4,652 映像的选择性写入解决。旧写入器 `.07` 的 93 处 `FJCVTZS` 与 `.73` 的 1 处 `SHA3` 池满记录保留为历史容量线索，备用池或 Tier 2 配合另行验证。
-6. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。
+1. **完整缓存已经离线生成，真实消费者仍待运行。** 全部 78 文件、4,654 映像、362,125 页已由新回执独立验收。两份变体保留原有 FIPS 失败，不能记成自检通过；需要确定真实启动选择和调用的库、有效输入及消费者行为。1,509,280 处 retained 也必须依据实际能力分支或已验证的 runtime 处理，不能由目录完整推定可执行。
+2. **当前线程状态已完成实际重建，异常路径另验。** headers、149 项 assym 定义、受影响 C/汇编对象和普通 archive 索引已刷新，两份内核实际重链完成。接下来要用新产物对完整 XNU 的 `sleh.c`、线程 DIT/SSBS 保存恢复和 Rust FFI 异常往返取证；自写静态 PID1 的启动不覆盖这些全部路径。历史旧全局表的 15 项 probe 不迁移资格。
+3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接，仍需显式接通真实 runtime 和平台 providers，使用自己的完整 shared cache/root。已完成的 macOS standalone `launchd`/`dyld` 离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
+4. **stub 写入与重复处理缺口已关闭，严格代码资格继续保留。** 34 个 stub 文件的 10,044 个认证入口已改为普通入口，并由独立验收器重建全部字节；第二次转换成功且新增改写为零。RX、16 字节对齐、全部映像和元数据所有权仍是硬约束。一个未证明的 `LDRAB` 形字按显式选项保持原样；无该选项的严格拒绝不能被改成“零未证明 PAC”。
+5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
+6. **系统启动验收从实际 Apple 程序开始。** 单文件 `SB`/`ECV` 下沉和 Python 版退役已完成；现在需要匹配的 loader、信任条目、pager、shared region 和普通指针 ABI，实际进入 Apple dyld/launchd 并定位首个失败点。物理设备、桌面和整机硬件仍各有独立关口，见 [macOS 启动缺口](ROUTE_A_MACOS_BOOT_GAPS.md)。

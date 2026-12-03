@@ -18,9 +18,12 @@
 | 真实 27.0.1 `launchd` 改写 | 2,409 处；150 个签名代码页通过独立校验 | 离线单文件暂存产物 |
 | 真实 27.0.1 `dyld` 改写 | 5,385 处；347 个签名代码页通过独立校验 | 仍保留 236 条 FEAT_S1POE2 指令；非 TPRO 路径待完整验证 |
 | Sosetta 全指令集审计与静态转译 | 真实 `launchd` 95,991 条已证明指令在 PAuth 转换后全部是骁龙 870 原生指令；`dyld` 162,106 条中 3 处经跳岛改写、**1,343 处保留**、分 5 类（`--legacy-v1` 参照模式不放这 3 处跳岛，保留 1,346 处、7 类）；5 个特性族的转译规则经 8,320 例差分执行与原指令一致，同一批用例在 TB371FC 三个核心簇的 Android 用户态原生重放一致；真实共享缓存缓存级覆盖规划用到的全部 **133 种指令字**（每簇 2,704 例，三簇共 8,112 例）及 RIIR 后静态 `musl` `sosetta rt-bench`（三簇各 14/14）均在物理 TB371FC 实机验证一致 | [实现与证据](docs/SOSETTA.md)；转译器为纯 Rust（Python 版已退役）；差分执行在 QEMU CPU 模型与 Android 用户态完成，Apple 用户空间和系统启动未验证 |
-| Sosetta 真实共享缓存审计与限定写入 | 只读审计覆盖 **4,654 个映像**，按整份缓存代码范围证明 **906,503,130 条指令**、跨映像边全部闭合，规划 **1,704 处跳岛**（全部 133 种唯一指令字均已上 TB371FC 三簇验证；单映像范围旧默认规划为 1,248 处、128 种）；写入端现按整份缓存证明并核对闭合：同样 **4,652 个选中映像**写出 **32,396,073 处 PAuth 改写、10,044 处 stub 岛区 `braa` 改写、1,175 处跳岛、68 个输出文件**，**272,061 页**通过独立验证（`586224e9` 逐映像证明时为 985 处跳岛、34 个文件） | [缓存级覆盖审计](docs/evidence/sosetta-real-cache-coverage-20261203.json)、[133 字真机验证](docs/evidence/sosetta-real-words-133-tb371fc-20261203.json)、[初版审计](docs/evidence/sosetta-real-cache-audit-20261203.json)与[写入验收](docs/evidence/sosetta-cache-snapshot-20261203.json)、[整缓存证明写入](docs/evidence/sosetta-cache-writer-closure-20261203.json)分别绑定各自版本。两份原始 FIPS 库被明确排除，严格整包尝试被拒绝；完整缓存写入、全部目标原生、Apple 用户空间和系统启动未验证 |
+| Sosetta 真实共享缓存完整离线产物 | iPadOS 24A446 的 **4,654 个映像、78 个文件、5,945,524,224 B** 全部处理；68 个文件转换、10 个原样补齐，**362,125 个代码页**通过独立 Python 验收。实际 **32,403,094 处 PAuth 改写、10,044 处 stub 改写、1,432 处跳岛**；不可变输入的跨映像边和直接 stub 代码证明全部闭合 | [完整回执](docs/evidence/sosetta-cache-fips-preservation-20261204.json)使用显式保留策略：主库重封，两份变体的原 FIPS 失败保持不变，另有 1 个未证明 PAC 形字原样保留。仍有 **1,509,280 处 retained**；文件完整不代表全部目标原生、FIPS 自检通过、macOS 缓存或 Apple 用户空间可运行。默认严格拒绝策略不变 |
+| 全局 stub 重复处理 | 34 个 stub 文件的 **10,044 处改写、589 页**由独立验收器逐字节重建；第二次转换成功且新增改写为 0 | [真实重复处理回执](docs/evidence/sosetta-cache-stub-replay-20261204.json)；要求 RX、对齐及全部映像和元数据所有权保护 |
 | 普通 arm64 / XNU 12377 源码准备 | **71 项所选补丁**应用成功，6,119 个源码条目有摘要；配置探针编译通过 | 通用源码子集，1 项板级进度／看门狗补丁明确延后；完整 TB371FC profile 尚未接入 |
-| macOS 27 独立源码与构建目标 | **130 项补丁、3 个当前运行时头文件、6,123 个源码条目**；实际普通 ARM64 与 XNU builtin 探针通过，独立 `macosx` / `XNU_TARGET_OS_OSX` 配置和 native GIC staging | [构建入口与范围](docs/ROUTE_A_MACOS_KERNEL.md)；不复用 iPadOS 的启动结论，完整 macOS 运行时仍需验收 |
+| macOS 27 独立源码与 bootstrap 候选 | **130 项准备补丁、3 个当前运行时头文件、6,123 个源码条目**；真实 macOS 配置完成 **1,107 个对象文件**和链接，普通 ARM64 subtype 0 候选 **22,559,808 B、0 未定义符号** | [构建入口与两次实际失败修复](docs/ROUTE_A_MACOS_KERNEL.md)；PFZ 单次 LL/SC 与授权状态修复保持原有边界。bootstrap 尚未启用 PACGA/Rust FFI archive；完整平台、Apple 用户空间和启动另验 |
+| macOS PFZ 普通 Armv8-A 实际执行 | 原始 CASA、替换后的 FIFO 各 **2,620 项检查**通过；强制 exclusive reservation 丢失时 **2,635 项检查**通过，替换版在无 LSE 的 Cortex-A57 模型执行 | [执行回执](docs/evidence/route-a-macos-pfz-20261204.json)；检验失败返回、外层重试、FIFO、NZCV/x15，不包含真实调度、并发压力或 WFE/backoff 等待分支 |
+| 当前 Sosetta 线程状态的 XNU 重建 | 刷新 headers、重新生成并对照 **149 项 assym 定义**，重编受影响的 C/汇编并实际重链；修复 Rust archive 全局排序索引，板级候选 **22,979,360 B、0 未定义符号** | [构建与回放范围](docs/sosetta-xnu-thread-refresh-20261204.md)；不复用旧全局状态表的内核证明，不把 owned PID1 当作 Apple launchd |
 | TB371FC 模型的 UFS → APFS → owned PID1 | 冷 UFS 经真实 IOStorageFamily、APFS 和 owner 签名 root，进入自写静态 Darwin PID1 并持续输出心跳 | [实际启动范围](docs/route-a-tb371fc-owned-ufs-root.md)；运行于 QEMU，路径名 `/sbin/launchd` 对应自写 init，尚未执行 Apple launchd 或物理设备 XNU 启动 |
 | 首次内核构建输入 | 7 份固定公开源码；21 个已适配 header 保留，补齐 5 个 TrustCache header | CI 与开发容器的 staged source 摘要一致；[实际报告](docs/evidence/route-a-kernel-staging-20261123.json) |
 | 定制 Clang 与组合工具链 | 固定 Clang 24 构建完成，**19 个类型语义断言通过**；host-tools finalization 完成 | [实际报告](docs/evidence/route-a-toolchain-success-20261124.json)；完整指令集资格单独验证 |
@@ -39,7 +42,7 @@
 | fileset 修复轮次的主机回归 | **210 项通过，0 跳过**，包含 9 项提取真实 pager C 的测试 | 该轮 fileset、构建修复与 CPU 约定检查；[历史 CI](https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/45221437252)，后续新增检查以对应报告为准 |
 | 独立汇编器复核 | 54/54 原始编码，45/45 替换编码 | 编码与基础 `armv8-a` 输出核对 |
 
-普通 arm64 通用候选已经完成源码编译与链接，TB371FC QEMU 已推进到自写静态 Darwin PID1。Apple dyld/launchd、完整 27 用户空间、SMP、物理设备入口和驱动仍需各自的实际验证，不能由指令测试或模型启动推定通过。macOS 27 已增加独立源码准备和真实编译器探针，没有对应 Apple 用户空间实测。历史主核探针与驱动边界见[迁移审计](docs/ROUTE_A_TB371FC_QEMU.md)，较新的 root/PID1 证据见上表。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
+普通 arm64 通用候选已经完成源码编译与链接，TB371FC QEMU 已推进到自写静态 Darwin PID1；macOS 独立配置也已生成 bootstrap 候选。Apple dyld/launchd、完整 27 用户空间、SMP、物理设备入口和驱动仍需各自的实际验证。2026-12-04 的[只读设备状态](docs/evidence/tb371fc-boot-state-observation-20261204.json)由 Android 报告 bootloader locked，尚未执行 fastboot 查询、解锁或刷写。当前阶段、下一道可验收关口和实机条件见[macOS 启动缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md)。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
 
 ## 继续开发的入口
 
@@ -59,6 +62,7 @@ TB371FC 的 native GICv3 / architectural timer 使用显式 `--native-gicv3` 源
 | [TPRO 审计入口](docs/ROUTE_A_TPRO.md) | 固定真实 dyld 来源的指令清单、静态引用与两类启动能力键检查 |
 | [普通 arm64 内核准备](docs/ROUTE_A_KERNEL_BUILD.md) | XNU 12377 补丁顺序、干净源码树与编译器配置探针 |
 | [macOS 27 独立内核准备](docs/ROUTE_A_MACOS_KERNEL.md) | 独立 OS/KPI 配置、130 项补丁、当前运行时头文件与 macOS native GIC staging |
+| [macOS 距离平板启动的缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md) | 独立内核、Apple 用户空间、实机入口与桌面的当前证据和验收条件 |
 | [定制 Clang 与主机工具](docs/ROUTE_A_TOOLCHAIN.md) | 固定编译器、19 项语义断言、主机组件和实际验收 |
 | [第一次完整内核编译入口](docs/ROUTE_A_FIRST_KERNEL_BUILD.md) | 固定 source/header staging、真实 builder、失败与产物记录 |
 | [通用内核编译／链接结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md) | 第二轮成功候选、实际 helper 代码、有限编码核对和剩余资格 |

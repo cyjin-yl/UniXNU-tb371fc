@@ -1,0 +1,64 @@
+# macOS 距离在 TB371FC 启动还有哪些关口
+
+更新：2026-12-04，Asia/Shanghai。目标设备为 Lenovo TB371FC / Snapdragon 870 / Adreno 650。
+
+## 当前结论
+
+macOS 独立配置已经完成真实源码编译和 bootstrap 链接；当前线程状态的板级 XNU 也能在 QEMU 中经过 UFS、APFS 和签名根盘运行自写 Darwin PID1。**尚未实际启动 Apple macOS 用户空间，没有 macOS 桌面或物理平板 XNU 启动结果。**
+
+当前最需要推进的是独立 macOS 内核的 runtime/provider 集成，以及同版本 Apple dyld、launchd、shared cache 和根卷之间的实际运行合同。代码转换、内核链接、模型 PID1、Apple 用户空间、物理设备和桌面分别验收。现有证据无法给出可信的剩余百分比或天数；首次 Apple 用户空间执行尚未定位到一个有界的最终错误，不能用已改写指令数量换算系统完成度。
+
+## 这轮补齐的内容
+
+| 工作 | 真实完成的结果 | 仍需独立证明的范围 |
+| --- | --- | --- |
+| macOS 源码与 OS 配置 | 130 项准备补丁、3 个当前 runtime header、6,123 个源码条目；独立 `macosx` / `XNU_TARGET_OS_OSX`，真实构建到 1,107 个对象，22,559,808 B 的普通 ARM64 subtype 0 候选，未定义符号为 0 | 这是 bootstrap 候选；真实 runtime、全部平台 providers、fileset 和 Apple 用户空间不是链接自动获得的结果 |
+| macOS PFZ | 修复基础 Armv8-A 不支持的两条 `CASA`；PFZ 内只尝试一次 `LDAXR/STXR`，失败交回已有公开重试路径；实际原函数/替换各 2,620 检查、强制 reservation 丢失 2,635 检查通过 | QEMU 函数执行，不包含真实调度、WFE/backoff 等待分支、多核压力或 macOS 进程 |
+| macOS 可选 owner/exit hooks | 修复三个真实缺失符号；共享授权状态保持 `0 / NODEV`，原验签和授权写入不变；可选 trace 显式启用才要求真实 provider | host consumer 测试未执行实际 APFS 验签或 XNU 进程退出；没有默认授权或成功 provider |
+| 当前 Sosetta 线程状态 | 刷新目标 headers，重新生成 assym 并对照全部 149 项定义；重编受影响 C/汇编、修复 Rust archive 跨成员排序并重新链接；板级候选 22,979,360 B、0 未定义符号 | owned PID1 回放不能覆盖全部 Rust trap、DIT/SSBS 线程切换或 Apple 用户空间 |
+| iPadOS 完整缓存离线产物 | 全部 4,654 映像和 78 文件；32,403,094 处 PAuth、10,044 处 stub、1,432 处跳岛；全部输入 hash 和 362,125 个输出代码页独立验收 | 输入是 iPadOS 24A446；未替 macOS 完整缓存取证；保留指令、两个原 FIPS 失败和一个未证明 PAC 形字仍显式记录 |
+| Stub 所有权与重复处理 | RX、对齐、全部映像/元数据范围保护；34 文件、10,044 改写的字节重建通过；第二次转换新增改写为 0 | 不因此推定其他映像或执行路径已原生可用 |
+| 平板状态 | 在线 TB371FC 的 Android 报告 `flash.locked=1`、`vbmeta.device_state=locked`、verified boot 为 green | 只是只读属性观察；没有 fastboot 查询、解锁、刷写或当前 XNU 实机入口 |
+
+对应证据：[macOS 构建说明](ROUTE_A_MACOS_KERNEL.md)、[PFZ 执行](evidence/route-a-macos-pfz-20261204.json)、[线程重建与回放](sosetta-xnu-thread-refresh-20261204.md)、[完整缓存](evidence/sosetta-cache-fips-preservation-20261204.json)、[stub 重复处理](evidence/sosetta-cache-stub-replay-20261204.json)、[平板只读状态](evidence/tb371fc-boot-state-observation-20261204.json)。
+
+## 下一道可验收关口
+
+| 关口 | 目前已有基础 | 完成条件 |
+| --- | --- | --- |
+| K1：macOS runtime 与内核一致 | 独立 bootstrap 对象、当前每线程字段、PACGA/FFI 源码；普通 ARM64 的 Rust 库已有独立索引和无 FP 审计 | 用实际 macOS 编译参数重编受影响对象并链接真实 runtime；核对 platform、headers/assym、符号和 retained provider；实际执行新异常往返 |
+| K2：macOS 系统集合与加载 | iPadOS 兼容候选已有真实 providers、fileset、DarwinBoot 和板级模型经验 | 为 macOS 建立自己的符号映射、KPI/vtable、provider 闭包、重定位与加载回执；不能复用旧内核地址或将缺失函数补成成功桩 |
+| U1：macOS 完整用户空间输入 | standalone macOS launchd/dyld 已有离线审计与转换；iPadOS 完整缓存转换器已实跑 | 锁定 macOS 自己的主/子缓存、版本、UUID 和根卷布局，完整输出并独立验签；为实际选择的 retained 和 FIPS 消费者路径取得证据 |
+| U2：真实 Apple 首批进程 | QEMU 已运行自写静态 Darwin PID1；共享区、pager、普通指针和 TPRO 已有局部实现/观察 | 通过匹配信任条目执行 Apple dyld/launchd，记录第一个真实失败点；验证 shared region、fixups、能力键、异常处理和所需系统调用，然后启动基础服务 |
+| D1：物理 TB371FC 内核入口 | 原厂 Android 可运行指令级测试；旧 V135 有历史移植材料；当前设备报告引导锁定 | 准备可重现的目标启动镜像、根卷及具体恢复方案，再核实可用入口；实际取得 XNU 早期、存储、根卷和 PID1 日志；模型设备状态不能代替实机 |
+| G1：图形桌面与输入 | 已有设备驱动来源和模型组件 | 真正启动图形服务/桌面，验证 Adreno 提交与完成、显示模式、触控和键盘；后续继续完成电源、休眠、网络、音频等整机矩阵 |
+
+K1/K2 与 U1 可以并行；U2 必须使用彼此匹配的内核和用户空间。D1 需要具体可恢复的产物和实际引导条件。G1 依赖真实系统服务与驱动，不由串口上的 PID1 心跳授予资格。完整验收定义见 [ROADMAP](../ROADMAP.md)。
+
+## 影响“还能差多少”的几个关键事实
+
+### 内核基线与目标系统版本不同
+
+本路线公开源码基线是固定 XNU 12377.121.6 / Darwin 25.5，加所选 Darwin 26/macOS 兼容补丁；macOS profile 名称为 27.3 / 26C5035r。目标用户空间名称不意味着已经使用或重建了该系统原厂内核。KPI、系统调用、IOKit 布局、shared region 和 root 布局必须依实际输入逐层验证。[固定输入与配置](ROUTE_A_MACOS_KERNEL.md)。
+
+上游 kernel 构建刻意保留 `arm64-apple-ios27.0` 平台三元组，通过 `UNIXNU_XNU_TARGET=macosx` 选择 macOS KPI。运行时 archive 的目标必须与实际 link 命令和 Mach-O 平台一致；不能仅按“macOS”名称把所有对象改成另一个平台。
+
+### 文件完整与指令可执行是两个不同条件
+
+本轮完整 iPadOS 缓存仍有 1,509,280 处 retained：架构类 1,507,323，Tier 1 1,685，Tier 2 267，独占序列阻断 5。部分代码可能属于启动时不选用的优化路径，但目前不能据此一概判为不可达；实际选择路径要么由正确能力发布绕开，要么有经验证的实现。不能用批量 NOP、人工根或改写报告消除这些台账。[完整原始分类回执](evidence/sosetta-cache-fips-preservation-20261204.json)。
+
+两个非主 CoreCrypto 变体原有的 seal/header 与消费者 HMAC 失败均保留，主库正常重封。显式保留策略允许研究用离线文件集合完成，不授予 FIPS 自检或 Apple 信任资格。真实启动使用哪份库以及相应消费者合同，需要进一步取证。[FIPS 策略与固定 Apple 源码依据](SOSETTA_FIPS_POLICY.md)。
+
+### 自写 PID1 证明的是有限的 Darwin 执行链
+
+现有板级模型经过真实 IOStorageFamily 和 APFS，能加载 owner 签名根盘、执行自写静态程序、输出 `getpid=1` 和心跳。这是有用的内核/根盘/用户态基础。路径 `/sbin/launchd` 在该夹具中对应自写 init，不能据其名称记作 Apple launchd，更不能作为 macOS 桌面证据。[owned root 范围](route-a-tb371fc-owned-ufs-root.md)。
+
+本轮新内核回放的通用诊断 adapter 实际返回 **exit 1 / failed**，原因是预设 panic debugger 入口等待超时，没有取得所需 snapshot。串口同时实际观察到 54-case 完成行和 40 条 PID1 心跳；QEMU 退出、回收及输入不变检查单独记录。这个有限的 owned 程序执行观察与 adapter 失败均保留，不能把串口心跳替换为一个全局“启动成功”字段。
+
+### 当前物理状态需要单独处理
+
+2026-12-04 的 Android 属性报告引导锁定。既有 Android 用户态指令测试不要求 XNU 引导入口，历史 V135 成功也没有替当前设备完成 27 的引导验收。实机接续要先具备匹配产物和恢复方案，再按实际设备工作区约定处理引导状态；此次没有修改设备引导状态。[本次只读证据](evidence/tb371fc-boot-state-observation-20261204.json)。
+
+## 接续工作记录的要求
+
+每次重建、转换或运行绑定实际源码提交、编译参数、输入/输出摘要和退出状态。原始失败日志和旧候选保留；新测试使用新目录。Apple 系统文件和生成镜像保留在源码仓库外，公开可重跑的脚本和摘要。下一次进展应报告新的实际终点，例如“macOS fileset 经生产 loader 通过”或“Apple dyld 首条指令已执行并定位某系统调用”，不从局部成功推断后续系统资格。

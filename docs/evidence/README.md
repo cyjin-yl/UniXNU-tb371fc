@@ -2,6 +2,34 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 完整缓存离线产物与原 FIPS 失败保留：2026-12-04
+
+[真实全量回执](sosetta-cache-fips-preservation-20261204.json)绑定 `d34fa44` 和实际 CLI：完整 iPadOS 24A446 输入的 **4,654 映像、78 文件、5,945,524,224 B** 全部处理，68 文件转换、10 文件原样补齐。转换 **exit 0 / 1,083.599 秒**；独立 Python 验收 **exit 0 / 298.795 秒**，重新计算全部输入 hash、全部输出摘要与 **362,125 个代码页**。实际有 **32,403,094 处 PAuth、10,044 处 stub、1,432 处跳岛**，不可变输入的跨映像边和直接 stub 代码证明全部闭合。
+
+此轮显式选择 `--preserve-unsealed-fips` 和 `--leave-unproven-pac`。主 CoreCrypto 的有效合同正常重封；两个精确身份的变体保留原 seal/header 和实际消费者 HMAC 失败，未关闭或伪造自检。另有 **1,509,280 处 retained** 和一个未证明 PAC 形字原样保留。完整文件集合、FIPS 自检、native runtime 和 OS boot 是不同资格；本次没有执行 Apple 程序，也没有处理 macOS 完整缓存。[策略与来源](../SOSETTA_FIPS_POLICY.md)、[独立验收器](sosetta-unsealed-fips-20261204-verify.py)可复查全部合同。转换最初使用有界后台进程，之后独立验收在真正的 tmux 前台执行；回执如实区分，没有用观察窗口代替执行证明。
+
+## macOS PFZ 的原始／Armv8-A／reservation 丢失执行：2026-12-04
+
+[执行回执](route-a-macos-pfz-20261204.json)使用同一固定公开 XNU 源码的完整 FIFO private/public 函数。原始 `CASA` 在 Cortex-A76、单次 `LDAXR/STXR` 修复在无 LSE 的 Cortex-A57 各完成 **2,620 项检查**；第三组在真实 `STXR` 前有界注入 `CLREX`，完成 **2,635 项检查**。覆盖 FIFO、空队列、已占锁、NZCV/x15、reservation 清理、公开外层重试及延迟抢占路径。PFZ 内不新增后向分支。
+
+适配器只转换 ELF/Mach-O 包装和栈宏，并以可计数的测试替身代替 `pfz_exit` trap；第三组强制失败不进入生产补丁。该场景走锁可用时的外层短重试，没有执行 WFE/backoff 等待分支，不证明真实调度、并发压力、EL0 权限或 macOS 启动。第一轮 QEMU 因默认 NIC 缺少 ROM 未执行 guest，修复为 `-nic none` 后在新目录完成；首次失败保留。[可复现入口](../../scripts/route_a_macos_pfz_probe/README.md)。
+
+## macOS 独立 bootstrap 实际构建：2026-12-04
+
+[三轮真实回执](route-a-macos-bootstrap-20261204.json)固定执行源 `ad32ba5` 加两份有 SHA-256 的修复。第一轮独立生成 **993 个对象**，在两条 PFZ `CASA` 因基础 Armv8-A 无 LSE 而失败；第二轮修复 PFZ 后生成 **1,107 个对象**和 link filelist，实际链接只剩三个可选 owner/trace 符号未解析；第三轮保持授权默认拒绝和显式 trace 选择后 **exit 0**。两份候选字节相同：**22,559,808 B**，SHA-256 `03ea7d003a9e272afc10b9fc3719b3c82d5df168f702ec29be170d194ddc6b37`，普通 ARM64 subtype 0、`MH_EXECUTE`，实际 `nm -u` 均为空且 exit 0。
+
+所有对象来自本轮独立 macOS 源码与真实 `XNU_TARGET_OS_OSX` 参数，未混入旧 iOS 内核对象；macOS KPI 与上游 iOS-platform kernel 三元组分别核验。前两次失败及其日志摘要原样保留。该 bootstrap 尚未选择 PACGA/Rust FFI、source-CoreCrypto/PRNG 和完整板级 providers，尚未执行候选或 Apple 用户空间。[配置、修复语义与测试边界](../ROUTE_A_MACOS_KERNEL.md)。
+
+## 当前线程状态的 XNU 重建与板级回放：2026-12-04
+
+[构建回执](sosetta-xnu-thread-refresh-20261204.json)及[解释](../sosetta-xnu-thread-refresh-20261204.md)记录实际刷新 headers、重新生成并比较 **149 项 assym 定义**、重编受影响 C/汇编，以及修复跨 archive member 的全局符号排序。普通 archive 查找提取真实 Rust 库，不用 force-load 掩盖索引问题；通用与板级候选均无未定义符号，板级候选 **22,979,360 B**。新 fileset、loader 和自写 PID1 回放分别绑定自己的输入，不把 Apple launchd、新 Rust trap 全覆盖或物理启动标为通过。
+
+新 fileset 的 **23 项 provider 闭包检查**、9 项 imports、190 个 vtable slots、两份最终 FIPS HMAC 与实际 DarwinBoot copy-loop 均通过。使用新加载映像运行签名的自写 PID1，串口有 **54-case 完成行及 40 条 PID1 心跳**；413 个冻结输入事后不变，QEMU 运行及清理共 301.233 秒，子进程已回收。通用诊断 adapter 仍为 **exit 1 / failed**：预设 panic debugger 入口等待超时，没有取得要求的 snapshot。这个失败和有限的实际程序输出同时保留；专用 PACGA 完整寄存器观察器也未为新链接重新授予资格。
+
+## 平板只读引导状态：2026-12-04
+
+[状态记录](tb371fc-boot-state-observation-20261204.json)来自在线 TB371FC 的 Android 属性：`flash.locked=1`、`vbmeta.device_state=locked`、verified boot 为 green。没有读取设备序列号，也没有执行 fastboot 查询、重启、解锁或刷写；这里只说明 Android 报告的状态，不据此推断一条可用的 XNU 实机入口。
+
 ## Stub 所有权与重复处理：2026-12-04
 
 [新增真实回执](sosetta-cache-stub-replay-20261204.json)绑定 `ad32ba5` 的 CLI，使用原始 24A446 缓存，只选择 `libSystem.B.dylib` 并处理全部全局 stub 岛区。首次转换返回 **exit 0，34 个 stub 文件、10,044 处改写**；[独立 Python 验收器](sosetta-cache-stub-replay-20261204-verify.py)从原文件重建所有预期指令和 CodeDirectory 哈希，确认输出逐字节一致并复核 **589 个代码页**。将输出覆盖到只读输入视图后再次运行同一选择，返回 **exit 0、0 处 stub 改写**，报告中的原认证入口全部变为已识别的普通 `br` 入口。
