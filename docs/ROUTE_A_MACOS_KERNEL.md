@@ -58,11 +58,19 @@ python3 scripts/run_route_a_kernel_build.py run \
   --jobs 2
 ```
 
-`--native-gicv3` 可省略；选用时仍采用现有 Group 0 architectural timer 修复，但按 `upstream/route-a-macos-build-fixes.json` 核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的 PFZ try-lock 修复。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
 
 `stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。不复用旧 iOS 或 PR #68 以前的对象。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。
 
 首轮没有启用 `CONFIG_ROUTE_A_PACGA_SVC` 或 `CONFIG_ROUTE_A_SOSETTA_RUST_FFI`，也不会注入外部 runtime/provider archive。后续完整链接必须显式启用匹配的 PACGA QARMA5 与 Rust FFI，构建普通 arm64、zero-FP 的 `libsosetta_rt.a`，绑定 QARMA5 实现摘要并审核所有 retained provider。头文件与每线程字段已经进入源码，只解决一致重建所需的输入，不证明 runtime closure 已完成。
+
+## macOS PFZ 的普通 Armv8-A 修复
+
+首次真实 macOS 构建在 993 个编译对象文件后停在 `osfmk/arm/commpage/commpage_asm.s` 的两条 `CASA`：汇编器报告 `instruction requires: lse`。macOS 机器配置启用了 `CONFIG_ARM_PFZ`，因此编译到了此前 iPadOS 候选没有启用的 commpage FIFO 代码。
+
+`patches/route-a-macos-pfz-armv8-trylock.patch` 把两个内部 try-lock 改为**单次** `LDAXR` / `STXR` 尝试。读取到已占锁或 exclusive store 失败时清除 reservation，并返回原有失败路径；公开 enqueue/dequeue 函数在 PFZ 外处理延迟抢占、retry 和 backoff。PFZ 内没有新循环，原有 release `STLR`、NZCV 和内核使用的 `x15` 保持不变，公开跳表入口位置也保持不变。
+
+这项修复针对内部 try-lock 的完整调用关系，不是一般 strong-CAS 指令替换：把 STXR 重试循环放进 PFZ 会违反该区域不能有后向分支的约束；强行启用更高 `-march` 则不能满足本候选的普通 Armv8-A 编译合同。修复作为独立 build-fix 记录，原 130 补丁的 prepared 库存以及首次失败证据均保留。
 
 ## 可复现验证范围
 

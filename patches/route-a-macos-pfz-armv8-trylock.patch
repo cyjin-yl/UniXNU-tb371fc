@@ -1,0 +1,70 @@
+macOS enables CONFIG_ARM_PFZ, whose two commpage FIFO try-lock helpers used
+LSE CASA despite this route compiling for generic Armv8-A. Use a single
+LDAXR/STXR attempt; failed reservations return to the unchanged outer
+preemptible retry/backoff path. Never add a backwards branch inside PFZ.
+The acquire load, release unlock, public entry table, x15 and NZCV are
+preserved. This is a private try-lock adaptation, not general strong-CAS
+instruction lowering.
+
+--- a/osfmk/arm/commpage/commpage_asm.s
++++ b/osfmk/arm/commpage/commpage_asm.s
+@@ -274,10 +274,17 @@
+ 	mov		w10, wzr		 // unlock value = w10 = 0
+ 	mov		w11, #1			 // locked value = w11 = 1
+ 
+ 	// Try to grab the lock
+-	casa	w10, w11, [x3]	 // Atomic CAS with acquire barrier
++	// One bounded Armv8-A attempt: PFZ code must not retry backwards.
++	// A lost reservation returns to the existing preemptible retry path.
++	ldaxr	w10, [x3]		 // Acquire load of the lock
++	cbnz	w10, Ltrylock_enqueue_failed
++	stxr	w10, w11, [x3]	 // w10 = store-exclusive status
+ 	cbz		w10, Ltrylock_enqueue_success
++
++Ltrylock_enqueue_failed:
++	clrex					 // Also clear a reservation after observing a held lock
+ 
+ 	mov		x0, #-1			// Failed
+ 	b Ltrylock_enqueue_exit
+ 
+@@ -294,9 +301,9 @@
+ 
+ Lset_new_tail:
+ 	str		x1, [x0, #8]		// Set tail = new elem
+ 
+-	// Drop spin lock with release barrier (pairs with acquire in casa)
++	// Drop spin lock with release barrier (pairs with acquire in ldaxr)
+ 	stlr	wzr, [x3]
+ 
+ 	mov		x0, xzr				// Mark success
+ 
+@@ -324,10 +331,17 @@
+ 	// Try to grab the lock
+ 	mov		w10, wzr		 // unlock value = w10 = 0
+ 	mov		w11, #1			 // locked value = w11 = 1
+ 
+-	casa	w10, w11, [x2]	 // Atomic CAS with acquire barrier
++	// One bounded Armv8-A attempt: PFZ code must not retry backwards.
++	// A lost reservation returns to the existing preemptible retry path.
++	ldaxr	w10, [x2]		 // Acquire load of the lock
++	cbnz	w10, Ltrylock_dequeue_failed
++	stxr	w10, w11, [x2]	 // w10 = store-exclusive status
+ 	cbz		w10, Ltrylock_dequeue_success
++
++Ltrylock_dequeue_failed:
++	clrex					 // Also clear a reservation after observing a held lock
+ 
+ 	mov		x0, #-1			// Failed
+ 	b Ltrylock_dequeue_exit
+ 
+@@ -347,9 +361,9 @@
+ 	str		x11, [x0]		// Set up a new head
+ 
+ Lreturn_head:
+ 	mov		x0, x10			// Move head to x0
+-	stlr	wzr, [x2]		// Drop spin lock with release barrier (pairs with acquire in casa)
++	stlr	wzr, [x2]		// Drop spin lock with release barrier (pairs with acquire in ldaxr)
+ 
+ Ltrylock_dequeue_exit:
+ 	POP_FRAME
+ 	ARM64_STACK_EPILOG _pfz_trylock_and_dequeue

@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -132,9 +133,10 @@ class MacOSRecipeTests(unittest.TestCase):
         _, default, _ = build.build_fix_plan(ROOT, kernel_profile="macos27")
         _, native, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         _, old_native, _ = build.build_fix_plan(ROOT, native_gicv3=True)
-        self.assertEqual(default, [])  # fileset intrinsic repair is already in the prepared sources
-        self.assertEqual([entry["id"] for entry in native], ["native-gicv3-timer"])
-        new_sleh = next(item for item in native[0]["files"] if item["path"] == "osfmk/arm64/sleh.c")
+        self.assertEqual([entry["id"] for entry in default], ["macos-pfz-armv8-trylock"])
+        self.assertEqual([entry["id"] for entry in native],
+                         ["macos-pfz-armv8-trylock", "native-gicv3-timer"])
+        new_sleh = next(item for item in native[-1]["files"] if item["path"] == "osfmk/arm64/sleh.c")
         old_sleh = next(item for item in old_native[-1]["files"] if item["path"] == new_sleh["path"])
         self.assertNotEqual(new_sleh["before_sha256"], old_sleh["before_sha256"])
         self.assertNotEqual(new_sleh["after_sha256"], old_sleh["after_sha256"])
@@ -182,6 +184,31 @@ class ActualPinnedSourceTests(unittest.TestCase):
             self.assertIn("0x00007FFFFE000000ULL", (tree / "osfmk/mach/arm/vm_param.h").read_text())
             self.assertIn("0x200000000ULL", (tree / "osfmk/mach/shared_region.h").read_text())
             self.assertIn("sosetta_virt_pstate", (tree / "osfmk/arm/thread.h").read_text())
+            commpage = (tree / "osfmk/arm/commpage/commpage_asm.s").read_text()
+            original = prepare.git_blob(xnu, config["sources"]["xnu"]["commit"],
+                                        "osfmk/arm/commpage/commpage_asm.s").decode()
+            # Keep the public jump slots and all retry/preemption code unchanged.
+            self.assertEqual(commpage.split("_jump_table:", 1)[1].split("/*", 1)[0],
+                             original.split("_jump_table:", 1)[1].split("/*", 1)[0])
+            marker = "_commpage_text_preemptible_functions:"
+            self.assertEqual(commpage.split(marker, 1)[1], original.split(marker, 1)[1])
+            for operation, address in (("enqueue", "x3"), ("dequeue", "x2")):
+                body = commpage.split("_pfz_trylock_and_" + operation + ":", 1)[1]
+                body = body.split("ARM64_STACK_EPILOG", 1)[0]
+                lines = [line.split("//", 1)[0].strip() for line in body.splitlines()]
+                labels = {line[:-1]: index for index, line in enumerate(lines) if line.endswith(":")}
+                for index, line in enumerate(lines):
+                    # A PFZ helper must stay bounded under exclusive-store failure.
+                    if re.match(r"(?:b|cbnz|cbz)\s", line):
+                        destination = re.split(r"[\s,]+", line)[-1]
+                        self.assertIn(destination, labels)
+                        self.assertGreater(labels[destination], index)
+                    self.assertNotRegex(line, r"^(?:casa|cas|cmp|cmn|tst|ccmp|adds|subs|ands)\b")
+                    self.assertNotRegex(line, r"^\w+\s+[wx]15\b")
+                self.assertRegex(body, rf"ldaxr\s+w10, \[{address}\]")
+                self.assertRegex(body, rf"stxr\s+w10, w11, \[{address}\]")
+                self.assertRegex(body, rf"stlr\s+wzr, \[{address}\]")
+                self.assertIn("clrex", body)
 
 
 if __name__ == "__main__":

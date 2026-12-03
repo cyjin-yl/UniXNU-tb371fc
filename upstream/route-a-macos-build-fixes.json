@@ -2,8 +2,21 @@
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
   "base_source_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
-  "scope": "Optional native GICv3 repair after the independent 130-patch macOS preparation and three current PACGA/Sosetta header overlays. The fileset build repair is already included during preparation.",
+  "scope": "Source-bound repairs after the independent 130-patch macOS preparation and three current PACGA/Sosetta header overlays. The first real macOS build requires a bounded Armv8-A PFZ try-lock adaptation; native GICv3 remains optional. The fileset build repair is already included during preparation.",
   "fixes": [
+    {
+      "id": "macos-pfz-armv8-trylock",
+      "patch": "patches/route-a-macos-pfz-armv8-trylock.patch",
+      "patch_sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188",
+      "reason": "The first real macOS build failed at both PFZ CASA instructions under generic Armv8-A. Single-attempt LL/SC preserves the non-looping PFZ bound and delegates reservation failure to the existing public preemptible retry path.",
+      "files": [
+        {
+          "path": "osfmk/arm/commpage/commpage_asm.s",
+          "before_sha256": "25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860",
+          "after_sha256": "21292c0aae63042e7569af8ee951bbfe4338b9b7709b18af0501fa1b0ca4ac8e"
+        }
+      ]
+    },
     {
       "id": "native-gicv3-timer",
       "feature": "native-gicv3",
