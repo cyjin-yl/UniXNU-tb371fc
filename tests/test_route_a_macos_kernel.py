@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -133,9 +135,10 @@ class MacOSRecipeTests(unittest.TestCase):
         _, default, _ = build.build_fix_plan(ROOT, kernel_profile="macos27")
         _, native, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         _, old_native, _ = build.build_fix_plan(ROOT, native_gicv3=True)
-        self.assertEqual([entry["id"] for entry in default], ["macos-pfz-armv8-trylock"])
+        self.assertEqual([entry["id"] for entry in default],
+                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
         self.assertEqual([entry["id"] for entry in native],
-                         ["macos-pfz-armv8-trylock", "native-gicv3-timer"])
+                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks", "native-gicv3-timer"])
         new_sleh = next(item for item in native[-1]["files"] if item["path"] == "osfmk/arm64/sleh.c")
         old_sleh = next(item for item in old_native[-1]["files"] if item["path"] == new_sleh["path"])
         self.assertNotEqual(new_sleh["before_sha256"], old_sleh["before_sha256"])
@@ -156,6 +159,121 @@ class MacOSRecipeTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("ROUTE_A_UNIXNU_REPOSITORY") and os.environ.get("ROUTE_A_XNU_REPOSITORY"),
                      "fixed upstream object stores not selected; source integration not exercised")
 class ActualPinnedSourceTests(unittest.TestCase):
+    def check_optional_owner_hooks(self, original_init, tree, output):
+        init = (tree / "bsd/kern/bsd_init.c").read_text()
+        # All actual mount/authentication logic and its configuration guards
+        # remain byte-identical; only the following state definitions move.
+        end = original_init.index('bsd_init_kprintf("done\\n");')
+        self.assertEqual(init[:end], original_init[:end])
+        assignments = r"(?m)^\s*native_owner_root_(?:accepted|mount_device)\s*=.*;"
+        self.assertEqual(re.findall(assignments, init), re.findall(assignments, original_init))
+        self.assertEqual(len(re.findall(assignments, init)), 2)
+        start = init.index("volatile int native_owner_root_accepted = 0;")
+        state = init[start:init.index("\nvoid\n", start)]
+        self.assertIn("volatile dev_t native_owner_root_mount_device = NODEV;", state)
+        vfs = (tree / "bsd/vfs/vfs_syscalls.c").read_text()
+        start = vfs.index("volatile int native_owner_root_authenticated_opens = 0;")
+        end = vfs.index("\nint\nopen_dprotected_np", start)
+        # Include both the original complete fallback and the public wrapper.
+        functions = vfs[start:end]
+        functions = "#if XNU_TARGET_OS_OSX\n" + functions
+        cc = shutil.which("cc")
+        self.assertIsNotNone(cc, "real source integration requires a host C compiler for authorization checks")
+        harness = r'''
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+typedef int dev_t;
+typedef void *proc_t;
+#define NODEV (-1)
+#define XNU_TARGET_OS_OSX 1
+#define __unused __attribute__((unused))
+#define EAUTH 80
+#define EINVAL 22
+#define O_DP_AUTHENTICATE 4
+#define O_CREAT 8
+#define MNT_RDONLY 1
+#define UIO_USERSPACE 1
+struct node { int device; };
+struct mount { int flags; struct node *device; };
+typedef struct node *vnode_t;
+typedef struct mount *mount_t;
+#define NULLVP ((vnode_t)0)
+struct openat_dprotected_np_args { const char *path; int flags, mode, class, dpflags, fd, authfd; };
+static struct node opened = {0}, device = {7};
+static struct mount mounted = {MNT_RDONLY, &device};
+static int opens, closes;
+static void *vfs_context_current(void) { return NULL; }
+static int openat_dprotected_internal(void *c, const char *p, int f, int m, int cl, int dp, int fd, int af, int s, int *out) {
+    (void)c;(void)p;(void)f;(void)m;(void)cl;(void)fd;(void)af;(void)s;
+    opens++;
+    if (dp & O_DP_AUTHENTICATE) return EAUTH;
+    *out = 42;
+    return 0;
+}
+static int file_vnode(int fd, vnode_t *p) { (void)fd; *p=&opened; return 0; }
+static mount_t vnode_mount(vnode_t p) { (void)p; return &mounted; }
+static vnode_t vfs_devvp(mount_t p) { return p->device; }
+static int vfs_flags(mount_t p) { return p->flags; }
+static int vnode_specrdev(vnode_t p) { return p->device; }
+static void vnode_put(vnode_t p) { (void)p; }
+static void file_drop(int fd) { (void)fd; }
+static proc_t current_proc(void) { return NULL; }
+static void *kauth_cred_get(void) { return NULL; }
+static void close_nocancel(proc_t p, void *c, int fd) { (void)p;(void)c;(void)fd; closes++; }
+'''
+        checks = r'''
+int main(void) {
+    struct openat_dprotected_np_args a = {"/owner-file",0,0,0,O_DP_AUTHENTICATE,0,0};
+    int32_t fd = 1234;
+    if (native_owner_root_accepted != 0 || native_owner_root_mount_device != NODEV) return 1;
+    if (openat_dprotected_np(NULL,&a,&fd) != EAUTH || fd != 1234 || opens != 1 || closes) return 2;
+    native_owner_root_accepted = 1;
+    if (openat_dprotected_np(NULL,&a,&fd) != EAUTH || opens != 2) return 3;
+    native_owner_root_accepted = 0; native_owner_root_mount_device = 7;
+    if (openat_dprotected_np(NULL,&a,&fd) != EAUTH || opens != 3) return 4;
+    native_owner_root_accepted = 1;
+    if (openat_dprotected_np(NULL,&a,&fd) != 0 || fd != 42 || opens != 5 || native_owner_root_authenticated_opens != 1) return 5;
+    mounted.flags = 0; fd = 1234;
+    if (openat_dprotected_np(NULL,&a,&fd) != EAUTH || fd != 1234 || closes != 1) return 6;
+    mounted.flags = MNT_RDONLY; device.device = 8;
+    if (openat_dprotected_np(NULL,&a,&fd) != EAUTH || closes != 2) return 7;
+    a.flags = O_CREAT;
+    if (openat_dprotected_np(NULL,&a,&fd) != EINVAL) return 8;
+    return 0;
+}
+'''
+        source = output / "owner-authentication.c"
+        source.write_text(harness + state + functions + checks)
+        for audit, trust in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            executable = output / f"owner-authentication-{audit}-{trust}"
+            result = subprocess.run([cc, "-std=gnu11", "-Werror", f"-DXNU_OWNER_ROOT_AUDIT={audit}",
+                                     f"-DXNU_OWNER_ROOT_TRUST={trust}", str(source), "-o", str(executable)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(subprocess.run([str(executable)]).returncode, 0)
+        exit_source = (tree / "bsd/kern/kern_exit.c").read_text()
+        start = exit_source.index("#if defined(XNU_NATIVE_EXIT_TRACE)")
+        block = exit_source[start:exit_source.index("#endif", start) + len("#endif")]
+        self.assertNotIn("weak_import", block)
+        trace = output / "exit-trace.c"
+        base = ("struct proc {char *p_comm;}; struct args {int rval;};\n"
+                "static int seen; static int proc_getpid(struct proc *p) {(void)p; return 37;}\n")
+        provider = "void native_exit_trace(int p, const char *n, int s) { if(p==37 && n[0]=='x' && s==9) seen++; }\n"
+        tail = ("void trace(struct proc *p, struct args *uap) {\n" + block + "\n}\n"
+                "int main(void) {struct proc p={\"x\"}; struct args a={9}; trace(&p,&a); return seen != EXPECTED;}\n")
+        for enabled, present, expected_success in ((0, False, True), (1, False, False), (1, True, True)):
+            trace.write_text(base + (provider if present else "") + tail)
+            executable = output / f"exit-trace-{enabled}-{int(present)}"
+            result = subprocess.run([cc, "-std=gnu11", f"-DXNU_NATIVE_EXIT_TRACE={enabled}",
+                                     f"-DEXPECTED={enabled}", str(trace), "-o", str(executable)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, expected_success, result.stderr)
+            if expected_success:
+                self.assertEqual(subprocess.run([str(executable)]).returncode, 0)
+            else:
+                self.assertIn("native_exit_trace", result.stderr)
+
     def test_actual_complete_preparation_and_native_gic_application(self):
         config = json.loads(prepare.MACOS_CONFIG.read_text())
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
@@ -173,10 +291,12 @@ class ActualPinnedSourceTests(unittest.TestCase):
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
             self.assertEqual(len(report["applied_patches"]), 130)
+            original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
             metadata.mkdir()
             receipt = build.apply_build_fixes(tree, metadata, kernel_profile="macos27", native_gicv3=True)
             build.verify_build_fixes(tree, metadata, receipt, kernel_profile="macos27", native_gicv3=True)
+            self.check_optional_owner_hooks(original_init, tree, output)
             # The real selected series supplies macOS memory and machine semantics.
             machine = (tree / "config/MASTER.arm64.bcm2837").read_text()
             for option in ("sysv_sem", "config_firmlinks", "config_arm_pfz", "second_static_trust_cache"):

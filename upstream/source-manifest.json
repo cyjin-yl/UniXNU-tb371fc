@@ -4309,6 +4309,13 @@
       "source": "Repository-authored FIFO behavior and reservation-loss execution checks; extracted Apple source is supplied separately and not vendored by this fixture.",
       "bytes": 6061,
       "sha256": "8edfbf4c1761b069c8ad2d2520683cf5f3bfc900673e521784cfde574df08e2c"
+    },
+    {
+      "path": "patches/route-a-macos-optional-owner-hooks.patch",
+      "component": "route-a-macos27-optional-owner-hooks",
+      "source": "Repository-authored repair on pinned UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac macOS patches plus Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f; shared authorization state keeps denied defaults and all original guarded writes; optional exit observer requires a real definition when selected",
+      "bytes": 2598,
+      "sha256": "a577862e4f9f5066e296ae49a82a83b45c113739da5919d1a9ab4e6e074c765d"
     }
   ]
 }

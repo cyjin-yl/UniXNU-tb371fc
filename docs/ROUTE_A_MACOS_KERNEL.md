@@ -58,7 +58,7 @@ python3 scripts/run_route_a_kernel_build.py run \
   --jobs 2
 ```
 
-macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的 PFZ try-lock 修复。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的 PFZ try-lock 与可选 owner/trace hook 修复。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
 
 `stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。不复用旧 iOS 或 PR #68 以前的对象。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。
 
@@ -71,6 +71,14 @@ macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定�
 `patches/route-a-macos-pfz-armv8-trylock.patch` 把两个内部 try-lock 改为**单次** `LDAXR` / `STXR` 尝试。读取到已占锁或 exclusive store 失败时清除 reservation，并返回原有失败路径；公开 enqueue/dequeue 函数在 PFZ 外处理延迟抢占、retry 和 backoff。PFZ 内没有新循环，原有 release `STLR`、NZCV 和内核使用的 `x15` 保持不变，公开跳表入口位置也保持不变。
 
 这项修复针对内部 try-lock 的完整调用关系，不是一般 strong-CAS 指令替换：把 STXR 重试循环放进 PFZ 会违反该区域不能有后向分支的约束；强行启用更高 `-march` 则不能满足本候选的普通 Armv8-A 编译合同。修复作为独立 build-fix 记录，原 130 补丁的 prepared 库存以及首次失败证据均保留。
+
+## 未选择 provider 时的授权与观测边界
+
+PFZ 修复后的真实构建生成了 1,107 个编译对象文件和 `link.filelist`，随后链接报告 `_native_owner_root_accepted`、`_native_owner_root_mount_device` 与 `_native_exit_trace` 三个缺失符号。VFS 对 owner-root 状态的读取是 macOS 通用代码，但上游只给 `bsd_init.o` 传递 AUDIT/TRUST 选项；两项状态的定义又被 AUDIT 条件包住。另一个符号是尚未选择的板级 exit 观测函数。
+
+`patches/route-a-macos-optional-owner-hooks.patch` 把两项真实授权状态的定义移到 AUDIT 条件外，保持初值为 **0 / NODEV**。原挂载验签、状态写入、AUDIT/TRUST 条件和 VFS 函数都保持原样。无 owner verifier 时，authenticated-open 仍返回 `EAUTH`；有真实 provider 时，原授权路径仍能更新这些状态。没有加入接受根卷的桩函数或默认成功值。
+
+可选观测调用由 `XNU_NATIVE_EXIT_TRACE=1` 显式选择；默认没有该调用，选用时必须链接真实函数定义。回归从实际准备源码抽取完整 VFS fallback 和公开 open wrapper，在 AUDIT/TRUST 的四种组合下执行初始拒绝、只读根设备匹配、NODEV、错误设备和可写卷等情况；同时检查 exit 观测默认关闭、缺失 provider 时链接失败、真实测试 provider 被调用。该 host C 检查不替代 APFS、块验签或 XNU 实际进程启动。
 
 ## 可复现验证范围
 
