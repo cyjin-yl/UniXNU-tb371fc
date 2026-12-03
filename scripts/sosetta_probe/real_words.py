@@ -212,10 +212,13 @@ def prepare(args):
     plan.update(
         cases=len(lowered), expected_projection_sha256=whole,
         lowered_cases_sha256=digest(stream(lowered)), original_cases_sha256=digest(stream(original)),
-        guest=dict(bytes=guest.stat().st_size, sha256=probe.sha256(guest)), build_command=command,
+        guest=dict(bytes=guest.stat().st_size, sha256=probe.sha256(guest)),
+        build_command=["clang"] + [Path(item).name if "/" in item else item for item in command[1:]],
         target=target.summary, sosetta_cli=probe.sosetta_cli.binding(),
         source_model=probe.SOURCE_MODEL, source_model_checks=oracle, source_model_sound=all(oracle.values()),
-        tools=dict(clang=clang, qemu=qemu),
+        # A plan is meant to be published: tool identities without the paths of this host.
+        tools={name: dict(sha256=item["sha256"], version=item["version"])
+               for name, item in dict(clang=clang, qemu=qemu).items()},
         words=dict(sha256=digest(json.dumps(words, sort_keys=True).encode()),
                    by_feature={feature: len(set(items)) for feature, items in sorted(words.items())}),
         sources={str(path.relative_to(ROOT)): probe.sha256(path)
