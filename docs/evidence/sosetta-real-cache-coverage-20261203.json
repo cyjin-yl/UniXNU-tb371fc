@@ -1,0 +1,447 @@
+{
+ "schema": "sosetta-real-cache-coverage-v1",
+ "date_utc": "2026-12-03",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "image_written": false,
+ "physical_tb371fc_verified": false,
+ "scope": "host audit of the complete iPadOS 27.0.1 arm64e dyld shared cache with every image proven against the code of the whole cache; nothing is written and nothing is executed",
+ "cache": {
+  "os": "iPadOS 27.0.1 (24A446)",
+  "files": 78,
+  "bytes": 5945524224,
+  "images": 4654,
+  "file_list_sha256": "5a5781dc90bcdacc9a817f48882a1b3c62cf800ed318f7855bdf968196ba7670",
+  "described_in": "docs/evidence/sosetta-real-cache-audit-20261203.json",
+  "described_in_sha256": "3684ccaee78c0260d5e49cfe653f868c00eac52f9dcef1c4c0a5c48a730b80d1",
+  "files_committed": false
+ },
+ "sosetta_cli_sha256": "48cf46d156f34c69b43db3a2901d1fa15dc500b7506d926399057aa98b7f2b34",
+ "sources": {
+  "cache_audit_rs_sha256": "a5bf382cf7a1c5b90000d5fccaa44f84e691344ae1c82395376d297fdbb3d2eb",
+  "proof_rs_sha256": "5c74527cebc90340896942ec5ca6ae0a16cf3b18bd627da1e28911b9973ff3a0",
+  "source_commit": "8ad3420",
+  "note": "the run used a build made before the test module was appended to cache_audit.rs; a release build of the commit in the same container has the same SHA-256"
+ },
+ "command": "sosetta cache-audit --target sm8250-kryo585 --cache <main file> --share-helpers",
+ "seconds": 460,
+ "timing_note": "single-threaded on a 4-core x86-64 cloud container, with the reference-mode pass running beside it for most of the time",
+ "change": "the default mode names the instruction sections of every image and the stub islands as code other proofs own; before, a root below unwind grade that called out of its image failed its strict walk",
+ "before": {
+  "record": "docs/evidence/sosetta-real-cache-audit-20261203.json (full_cache.post_riir_mode)",
+  "report_sha256_without_decoder": "d10ac928914d944d9552b1b8c0b64165ec66114d6b5a1900db1cefe129dcff2c",
+  "audited_images": 4654,
+  "images_with_code": 4519,
+  "proven_instructions": 873674332,
+  "unproven_words": 35468945,
+  "equal_width_edits": 31797694,
+  "census": {
+   "foreign": 1502819,
+   "native": 872171512,
+   "privileged": 1
+  },
+  "images_native_on_target": 4606,
+  "lowered_by_rule": {
+   "bcax": 200,
+   "cntvctss": 10,
+   "eor3": 115,
+   "fjcvtzs": 685,
+   "rax1": 40,
+   "sb": 6,
+   "xar": 192
+  },
+  "lowered_sites": 1248,
+  "lowered_unique_words": {
+   "FEAT_ECV": 7,
+   "FEAT_JSCVT": 31,
+   "FEAT_SB": 1,
+   "FEAT_SHA3": 89
+  },
+  "retained_by_feature": {
+   "APPLE_AMX": 775590,
+   "FEAT_BF16": 1599,
+   "FEAT_CSSC": 713,
+   "FEAT_DIT": 195,
+   "FEAT_FCMA": 25273,
+   "FEAT_FHM": 221,
+   "FEAT_I8MM": 485,
+   "FEAT_MTE": 5789,
+   "FEAT_PAuth": 728,
+   "FEAT_S1POE2": 573,
+   "FEAT_SHA512": 864,
+   "FEAT_SME": 8764,
+   "FEAT_SVE_OR_SME": 639997,
+   "IMPLEMENTATION_DEFINED": 713,
+   "PRIVILEGED": 1,
+   "UNATTRIBUTED": 40067
+  },
+  "retained_sites": 1501572,
+  "retained_runtime_tiers": {
+   "architectural_unlowerable": 1499887,
+   "exclusive_blocked": 0,
+   "tier1_emulate_only": 1685,
+   "tier2_jit_eligible": 0
+  },
+  "total_subcache_pool_bytes": 29650672,
+  "islands": 1248,
+  "pool_used_bytes": 27060,
+  "shared_helpers": 30,
+  "exclusive_domain": {
+   "images_with_escapes": 9,
+   "images_with_open_store_exclusives": 0,
+   "islands_admitted": true,
+   "islands_planned": true,
+   "scope": "audited-images",
+   "unaudited_images_qualified": false
+  },
+  "unproven_pac_candidates": 605401,
+  "jump_table_pac_candidates": 0
+ },
+ "after": {
+  "report_sha256_without_decoder": "b368cbf47bb0e4afd18e16d4b5077cec7521b70809f2eae1d752425d0eb003ae",
+  "audited_images": 4654,
+  "images_with_code": 4524,
+  "proven_instructions": 906503130,
+  "unproven_words": 2640147,
+  "equal_width_edits": 32403094,
+  "census": {
+   "foreign": 1510711,
+   "native": 904992418,
+   "privileged": 1
+  },
+  "images_native_on_target": 4605,
+  "lowered_by_rule": {
+   "bcax": 200,
+   "cntvctss": 10,
+   "eor3": 115,
+   "fjcvtzs": 1141,
+   "rax1": 40,
+   "sb": 6,
+   "xar": 192
+  },
+  "lowered_sites": 1704,
+  "lowered_unique_words": {
+   "FEAT_ECV": 7,
+   "FEAT_JSCVT": 36,
+   "FEAT_SB": 1,
+   "FEAT_SHA3": 89
+  },
+  "retained_by_feature": {
+   "APPLE_AMX": 775590,
+   "FEAT_BF16": 1599,
+   "FEAT_CSSC": 713,
+   "FEAT_DIT": 195,
+   "FEAT_FCMA": 25273,
+   "FEAT_FHM": 221,
+   "FEAT_I8MM": 485,
+   "FEAT_MTE": 12999,
+   "FEAT_PAuth": 728,
+   "FEAT_S1POE2": 681,
+   "FEAT_SHA512": 864,
+   "FEAT_SME": 8764,
+   "FEAT_SVE_OR_SME": 639997,
+   "IMPLEMENTATION_DEFINED": 831,
+   "PRIVILEGED": 1,
+   "UNATTRIBUTED": 40067
+  },
+  "retained_sites": 1509008,
+  "retained_runtime_tiers": {
+   "architectural_unlowerable": 1507323,
+   "exclusive_blocked": 0,
+   "tier1_emulate_only": 1685,
+   "tier2_jit_eligible": 0
+  },
+  "total_subcache_pool_bytes": 29650672,
+  "islands": 1704,
+  "pool_used_bytes": 35256,
+  "shared_helpers": 34,
+  "exclusive_domain": {
+   "images_with_escapes": 9,
+   "images_with_open_store_exclusives": 0,
+   "islands_admitted": true,
+   "islands_planned": true,
+   "scope": "audited-images",
+   "unaudited_images_qualified": false
+  },
+  "unproven_pac_candidates": 1,
+  "jump_table_pac_candidates": 0,
+  "proof": {
+   "declared_roots": {
+    "function_starts": 16667689,
+    "landing_pads": 3960831,
+    "slide_pointers": 3019693,
+    "stubs": 1660518,
+    "uncovered_starts_and_symbols": 476704,
+    "unwind_covered_starts": 16190985
+   },
+   "proven_words_by_grade": {
+    "gap": 1908140,
+    "landing": 13512900,
+    "pointer": 35749026,
+    "start": 1667185,
+    "stub": 4981125,
+    "unwind": 848684754
+   },
+   "rejected_roots_by_grade": {
+    "gap": 87039,
+    "pointer": 218,
+    "start": 431
+   },
+   "anomalies": {
+    "reaches_undecodable_word": 276
+   },
+   "unproven_pac_candidates_by_form": {
+    "LDRAB": 1
+   }
+  }
+ },
+ "code_closure": {
+  "closed": true,
+  "distinct_targets": 2209665,
+  "edges": 3631841,
+  "edges_by_target": {
+   "island_stub": 1442317,
+   "proven_code": 2189524
+  },
+  "open_edge_records": [],
+  "open_edges": 0,
+  "scope": "audited-images",
+  "stub_islands": {
+   "bytes": 9650176,
+   "direct_stubs_by_target": {
+    "proven_code": 539245
+   },
+   "entries_by_form": {
+    "adr_mov_add_br": 3862,
+    "adr_mov_sub_br": 48019,
+    "adrp_add_br": 487364,
+    "adrp_add_ldr_braa": 10044,
+    "zero": 19031
+   },
+   "mappings": 34,
+   "open_direct_stub_records": [],
+   "open_direct_stubs": 0
+  }
+ },
+ "reference_mode_unchanged": {
+  "command": "the same with --legacy-v1",
+  "seconds": 445,
+  "report_sha256_without_decoder": "45f8115b10c319897670b54828a88526b6f2c9f9793962b7f1ea245301f4b7e7",
+  "identical_to_recorded_reference_report": true
+ },
+ "largest_gains": [
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+   "proven_instructions_gained": 5620385,
+   "code_words": 14522404,
+   "unproven_words_before": 5656241,
+   "unproven_words_after": 35856
+  },
+  {
+   "path": "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore",
+   "proven_instructions_gained": 4692036,
+   "code_words": 9498720,
+   "unproven_words_before": 4767779,
+   "unproven_words_after": 75743
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/CoreRE.framework/CoreRE",
+   "proven_instructions_gained": 3698654,
+   "code_words": 5900588,
+   "unproven_words_before": 3703031,
+   "unproven_words_after": 4377
+  },
+  {
+   "path": "/System/Library/Frameworks/WebKit.framework/WebKit",
+   "proven_instructions_gained": 1632569,
+   "code_words": 5402333,
+   "unproven_words_before": 1638101,
+   "unproven_words_after": 5532
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libwebrtc.dylib",
+   "proven_instructions_gained": 1457372,
+   "code_words": 2801336,
+   "unproven_words_before": 1459852,
+   "unproven_words_after": 2480
+  },
+  {
+   "path": "/usr/lib/libfire9.dylib",
+   "proven_instructions_gained": 736636,
+   "code_words": 789178,
+   "unproven_words_before": 739167,
+   "unproven_words_after": 2531
+  },
+  {
+   "path": "/usr/lib/usd/libusd_ms.dylib",
+   "proven_instructions_gained": 570273,
+   "code_words": 10309101,
+   "unproven_words_before": 576201,
+   "unproven_words_after": 5928
+  },
+  {
+   "path": "/usr/lib/libicucore.A.dylib",
+   "proven_instructions_gained": 518370,
+   "code_words": 633542,
+   "unproven_words_before": 519913,
+   "unproven_words_after": 1543
+  },
+  {
+   "path": "/System/Library/Frameworks/Matter.framework/Matter",
+   "proven_instructions_gained": 457097,
+   "code_words": 2186930,
+   "unproven_words_before": 463032,
+   "unproven_words_after": 5935
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libANGLE-shared.dylib",
+   "proven_instructions_gained": 375930,
+   "code_words": 615633,
+   "unproven_words_before": 380256,
+   "unproven_words_after": 4326
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/AppleCV3D.framework/AppleCV3D",
+   "proven_instructions_gained": 367103,
+   "code_words": 8084544,
+   "unproven_words_before": 375376,
+   "unproven_words_after": 8273
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/Espresso.framework/Espresso",
+   "proven_instructions_gained": 357650,
+   "code_words": 3439142,
+   "unproven_words_before": 359619,
+   "unproven_words_after": 1969
+  }
+ ],
+ "examples": [
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+   "code_words": 14522404,
+   "unproven_words_before": 5656241,
+   "unproven_words_after": 35856
+  },
+  {
+   "path": "/usr/lib/libicucore.A.dylib",
+   "code_words": 633542,
+   "unproven_words_before": 519913,
+   "unproven_words_after": 1543
+  },
+  {
+   "path": "/usr/lib/libfire9.dylib",
+   "code_words": 789178,
+   "unproven_words_before": 739167,
+   "unproven_words_after": 2531
+  }
+ ],
+ "most_unproven_words_left": [
+  {
+   "path": "/System/Library/PrivateFrameworks/GeoServices.framework/GeoServices",
+   "unproven_words": 432266
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/GPUCompiler.framework/Versions/32023/Libraries/libLLVM.dylib",
+   "unproven_words": 217532
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/GPUCompiler.framework/Versions/32023/Libraries/libGPUCompilerImplLazy.dylib",
+   "unproven_words": 99156
+  },
+  {
+   "path": "/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore",
+   "unproven_words": 75743
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/MapsUI.framework/MapsUI",
+   "unproven_words": 45510
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/MLIR_ML.framework/MLIR_ML",
+   "unproven_words": 43606
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/GPUCompiler.framework/Versions/32023/Libraries/libGPUCompilerImpl.dylib",
+   "unproven_words": 40271
+  },
+  {
+   "path": "/System/Library/Frameworks/CoreML.framework/CoreML",
+   "unproven_words": 38513
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/WebCore",
+   "unproven_words": 35856
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/GLToolsCore.framework/GLToolsCore",
+   "unproven_words": 33829
+  },
+  {
+   "path": "/System/Library/Extensions/AGXMetalG17G.bundle/AGXMetalG17G",
+   "unproven_words": 26828
+  },
+  {
+   "path": "/System/Library/PrivateFrameworks/TextToSpeechKonaSupport.framework/Frameworks/eng.dylib",
+   "unproven_words": 25591
+  }
+ ],
+ "images_no_longer_native_on_target": [
+  {
+   "path": "/System/Library/PrivateFrameworks/WebCore.framework/Frameworks/libANGLE-shared.dylib",
+   "retained": [
+    {
+     "feature": "FEAT_MTE",
+     "sites": 8,
+     "instructions": {
+      "irg": 2,
+      "ldg": 2,
+      "st2g": 2,
+      "stg": 2
+     }
+    }
+   ]
+  }
+ ],
+ "unproven_pac_candidate_records": [
+  {
+   "image": "/usr/lib/system/libsystem_m.dylib",
+   "form": "LDRAB",
+   "va": "0x2c28fe578",
+   "word": "0xf8e397b6"
+  }
+ ],
+ "unproven_pac_candidate_identified": {
+  "image": "/usr/lib/system/libsystem_m.dylib",
+  "va": "0x2c28fe578",
+  "word": "0xf8e397b6",
+  "finding": "data: the low half of the double 0x3efa0005f8e397b6 (about 1/8!) in a table of polynomial coefficients between two functions; the next two doubles are about 1/6! and 1/4!",
+  "referenced_by": "adr x0, 0x2c28fe570 at 0x2c28fe4ec, the only ADR or literal load within 1 MiB that names the table",
+  "method": "read from the cache file by hand; the audit does not classify the word, it only counts it"
+ },
+ "lowered_unique_words": {
+  "before": {
+   "FEAT_ECV": 7,
+   "FEAT_JSCVT": 31,
+   "FEAT_SB": 1,
+   "FEAT_SHA3": 89
+  },
+  "after": {
+   "FEAT_ECV": 7,
+   "FEAT_JSCVT": 36,
+   "FEAT_SB": 1,
+   "FEAT_SHA3": 89
+  },
+  "added": {
+   "FEAT_JSCVT": [
+    "0x1e7e0011",
+    "0x1e7e001b",
+    "0x1e7e004a",
+    "0x1e7e0057",
+    "0x1e7e0068"
+   ]
+  },
+  "removed": {},
+  "hardware_note": "docs/evidence/sosetta-real-words-tb371fc-20261203.json executed the 128 words of the earlier plan on the TB371FC; the words added here have not been executed on the device by this record"
+ }
+}
