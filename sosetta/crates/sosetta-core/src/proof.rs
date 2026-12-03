@@ -464,6 +464,8 @@ struct Walked {
     found: Vec<usize>,
     tables: Vec<u64>,
     anomalies: Vec<(Anomaly, i128)>,
+    /// Addresses in code other proofs own where a path ended.
+    reached: Vec<u64>,
 }
 
 struct Walker<'a, 'b> {
@@ -496,6 +498,7 @@ impl Walker<'_, '_> {
         }
         let mut found_set: HashSet<usize> = HashSet::new();
         let (mut found, mut tables, mut anomalies, mut work) = (Vec::new(), Vec::new(), Vec::new(), roots.to_vec());
+        let mut reached = Vec::new();
         while let Some(mut pc) = work.pop() {
             let mut after_call = false;
             loop {
@@ -508,6 +511,7 @@ impl Walker<'_, '_> {
                     let position = self.external.partition_point(|&(begin, _)| begin <= pc);
                     position > 0 && pc < self.external[position - 1].1
                 }) {
+                    reached.push(pc as u64);
                     break;      // another proof owns this code
                 }
                 if strict && after_call && seen.is_some_and(|seen| seen.flow() == Flow::Udf) {
@@ -577,7 +581,7 @@ impl Walker<'_, '_> {
                 }
             }
         }
-        Ok(Some(Walked { found, tables, anomalies }))
+        Ok(Some(Walked { found, tables, anomalies, reached }))
     }
 }
 
@@ -598,6 +602,11 @@ pub struct Proof<'a> {
     /// tried from, and every address proven code forms with ADR or ADRP+ADD.
     /// A superset is harmless to its one user, the store-exclusive closure.
     pub entries: HashSet<u64>,
+    /// Addresses in code other proofs own (`Roots::external`) where an accepted
+    /// walk ended: calls and branches into other images or stub islands of a
+    /// cache, and transfers into the middle of a word. This proof says nothing
+    /// about what is there.
+    pub reached: BTreeSet<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -659,6 +668,7 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
     }
     let mut tables: Vec<u64> = first.tables;
     let anomalies = first.anomalies;
+    let reached = std::cell::RefCell::new(first.reached.into_iter().collect::<BTreeSet<u64>>());
     let table_words = |dispatches: &[u64]| -> Vec<u64> {
         dispatches.iter().flat_map(|pc| walker.context.candidates[pc].words()).collect()
     };
@@ -684,6 +694,7 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
         for &index in &walked.found {
             code[index] = Some(grade);
         }
+        reached.borrow_mut().extend(walked.reached.iter().copied());
         data_words.extend(table_words(&walked.tables));
         tables.extend(walked.tables);
         Ok(true)
@@ -798,7 +809,8 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
     drop(walker);
     entries.extend(tried.iter().filter_map(|&pc| u64::try_from(pc).ok()).filter(|&pc| insns.index(pc).is_some()));
     entries.extend(formed_by_proven_code(&insns, &code));
-    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts, starts: roots.starts.clone(), entries })
+    let reached = reached.into_inner();
+    Ok(Proof { insns, code, data_words, tables, anomalies, roots: counts, starts: roots.starts.clone(), entries, reached })
 }
 
 /// The image's instruction sections, checked as the rewriter checks them.

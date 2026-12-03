@@ -23,6 +23,8 @@ use crate::verdict::{self, Status, Verdict};
 pub const SCHEMA: &str = "sosetta-cache-audit-v1";
 const VM_PROT_WRITE: u32 = 2;
 const VM_PROT_EXECUTE: u32 = 4;
+/// `DYLD_CACHE_MAPPING_TEXT_STUBS`: the mapping holds the cache's stub island.
+const MAPPING_TEXT_STUBS: u64 = 1 << 3;
 
 type Checked<T> = Result<T, CacheError>;
 
@@ -214,11 +216,186 @@ struct Group {
     runtime_tiers: BTreeMap<&'static str, usize>,
 }
 
+/// Code that some proof of the cache owns: the instruction sections of every
+/// image and the stub islands (`instruction_geometry` and the island list of
+/// `prove-zeta-dyld-cache.py`). Images of a cache call each other and the
+/// islands directly, so a walk that reaches one of these ranges has left its
+/// image for other code, not for nowhere.
+pub fn cache_code_ranges(cache: &Cache) -> Checked<Vec<(u64, u64)>> {
+    let mut ranges = Vec::new();
+    for (address, path) in &cache.images {
+        for code in Image::parse(cache, *address, path)?.instruction_sections()? {
+            ranges.push((code.section.addr, code.section.addr.saturating_add(code.section.size)));
+        }
+    }
+    for cache_file in &cache.files {
+        ranges.extend(cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0)
+            .map(|slid| (slid.mapping.address, slid.mapping.address.saturating_add(slid.mapping.size))));
+    }
+    ranges.sort_unstable();
+    Ok(ranges)
+}
+
+/// One 16-byte entry of a stub island, by what it is.
+///
+/// The islands of a cache hold only these: three ways to reach an address in
+/// an image (`adrp`+`add`, or `adr` and a multiple of 2 MiB added or
+/// subtracted, for targets `adrp` cannot name from there) and the
+/// authenticated stub that loads its target from a pointer.
+fn stub_form(words: [u32; 4], at: u64) -> (&'static str, Option<u64>) {
+    let page = |word: u32| ((i64::from(word) << 40 >> 45 << 2) | i64::from(word >> 29 & 3)) as u64;
+    match words {
+        [0, 0, 0, 0] => ("zero", None),
+        [adrp, add, 0xd61f_0200, 0xd420_0020] if adrp & 0x9f00_001f == 0x9000_0010 && add & 0xff80_03ff == 0x9100_0210 => {
+            let offset = u64::from(add >> 10 & 0xfff) << if add & 1 << 22 == 0 { 0 } else { 12 };
+            ("adrp_add_br", Some((at & !0xfff).wrapping_add(page(adrp) << 12).wrapping_add(offset)))
+        }
+        [adr, mov, far, 0xd61f_0200] if adr & 0x9f00_001f == 0x1000_0010 && mov & 0xffe0_001f == 0xd280_0011
+            && far & !0x4000_0000 == 0x8b11_5610 => {
+            let (near, far_bytes) = (at.wrapping_add(page(adr)), u64::from(mov >> 5 & 0xffff) << 21);
+            if far == 0x8b11_5610 {
+                ("adr_mov_add_br", Some(near.wrapping_add(far_bytes)))
+            } else {
+                ("adr_mov_sub_br", Some(near.wrapping_sub(far_bytes)))
+            }
+        }
+        [adrp, add, 0xf940_0230, 0xd71f_0a11] if adrp & 0x9f00_001f == 0x9000_0011 && add & 0xff80_03ff == 0x9100_0231 =>
+            ("adrp_add_ldr_braa", None),
+        _ => ("other", None),
+    }
+}
+
+/// What a cache pass keeps of each image's proof, so that it can check
+/// afterwards that every address a walk left its image for is code another
+/// proof established (`zeta_closure.close` of the whole-cache prover).
+///
+/// An accepted walk that ends in another image's instruction section has only
+/// shown that the address lies in that section. Whether an instruction starts
+/// there is the other image's proof to say.
+pub struct Links {
+    coverage: Vec<(u64, u64)>,
+    images: Vec<String>,
+    /// Audited instruction sections: begin, end, image and one bit per word,
+    /// set where the image's proof holds an instruction.
+    sections: Vec<(u64, u64, usize, Vec<u64>)>,
+    /// The addresses each image's accepted walks ended at.
+    reached: Vec<(usize, Vec<u64>)>,
+}
+
+impl Links {
+    pub fn new(cache: &Cache) -> Checked<Links> {
+        Ok(Links { coverage: cache_code_ranges(cache)?, images: Vec::new(), sections: Vec::new(), reached: Vec::new() })
+    }
+
+    /// The stub island entry holding `address`: its form and where it goes.
+    fn stub(cache: &Cache, address: u64) -> Option<(&'static str, Option<u64>)> {
+        let slid = cache.files.iter().flat_map(|file| &file.slid)
+            .find(|slid| slid.flags & MAPPING_TEXT_STUBS != 0 && (address.wrapping_sub(slid.mapping.address)) < slid.mapping.size)?;
+        let offset = address - slid.mapping.address;
+        // The first page of an island is the header of its file.
+        if offset < 0x4000 || offset % 16 != 0 {
+            return Some(("not_an_entry", None));
+        }
+        let bytes = cache.read(i128::from(address), 16).ok()?;
+        let words: [u32; 4] = std::array::from_fn(|i| u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().expect("four bytes")));
+        Some(stub_form(words, address))
+    }
+
+    /// What the proofs of this pass say about `target`.
+    fn kind(&self, cache: &Cache, target: u64) -> (&'static str, Option<usize>) {
+        if target & 3 != 0 {
+            return ("misaligned", None);
+        }
+        let position = self.sections.partition_point(|section| section.0 <= target);
+        if let Some((begin, _, image, bits)) = position.checked_sub(1).map(|at| &self.sections[at]).filter(|section| target < section.1) {
+            let word = ((target - begin) / 4) as usize;
+            let proven = bits[word / 64] >> (word % 64) & 1 == 1;
+            return (if proven { "proven_code" } else { "not_proven_by_its_image" }, Some(*image));
+        }
+        match Links::stub(cache, target) {
+            Some(("zero" | "other" | "not_an_entry", _)) => ("island_not_a_stub", None),
+            Some(_) => ("island_stub", None),
+            None => {
+                let position = self.coverage.partition_point(|&(begin, _)| begin <= target);
+                if position > 0 && target < self.coverage[position - 1].1 { ("unaudited_image", None) } else { ("outside_cache_code", None) }
+            }
+        }
+    }
+
+    /// The cache-level account: every edge out of an image and every direct
+    /// island stub, by what stands at its target.
+    fn report(mut self, cache: &Cache) -> Checked<Json> {
+        self.sections.sort_unstable_by_key(|section| section.0);
+        let closes = |kind: &str| matches!(kind, "proven_code" | "island_stub");
+        let (mut edges, mut by_kind, mut open, mut records) = (0usize, BTreeMap::new(), 0usize, Vec::new());
+        let mut targets = BTreeSet::new();
+        for (image, reached) in &self.reached {
+            for &target in reached {
+                let (kind, owner) = self.kind(cache, target);
+                edges += 1;
+                targets.insert(target);
+                *by_kind.entry(kind).or_insert(0usize) += 1;
+                if !closes(kind) {
+                    open += 1;
+                    if records.len() < 16 {
+                        let mut record = Json::object().with("from", self.images[*image].clone()).with("target", hex(target)).with("kind", kind);
+                        if let Some(owner) = owner {
+                            record.set("owner", self.images[owner].clone());
+                        }
+                        records.push(record);
+                    }
+                }
+            }
+        }
+        let (mut forms, mut stub_targets, mut open_stubs, mut stub_records) = (BTreeMap::new(), BTreeMap::new(), 0usize, Vec::new());
+        let (mut islands, mut island_bytes) = (0usize, 0u64);
+        for slid in cache.files.iter().flat_map(|file| &file.slid).filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
+            islands += 1;
+            island_bytes += slid.mapping.size;
+            for address in (slid.mapping.address + 0x4000..slid.mapping.address + slid.mapping.size).step_by(16) {
+                let Some((form, target)) = Links::stub(cache, address) else {
+                    return Err(CacheError(format!("stub island entry {address:#x} is not readable")));
+                };
+                *forms.entry(form).or_insert(0usize) += 1;
+                let Some(target) = target else { continue };
+                let (kind, owner) = self.kind(cache, target);
+                *stub_targets.entry(kind).or_insert(0usize) += 1;
+                if !closes(kind) {
+                    open_stubs += 1;
+                    if stub_records.len() < 16 {
+                        let mut record = Json::object().with("stub", hex(address)).with("target", hex(target)).with("kind", kind);
+                        if let Some(owner) = owner {
+                            record.set("owner", self.images[owner].clone());
+                        }
+                        stub_records.push(record);
+                    }
+                }
+            }
+        }
+        Ok(Json::object()
+            .with("scope", "audited-images")
+            .with("edges", edges)
+            .with("distinct_targets", targets.len())
+            .with("edges_by_target", Json::from(by_kind))
+            .with("open_edges", open)
+            .with("open_edge_records", Json::List(records))
+            .with("stub_islands", Json::object()
+                .with("mappings", islands)
+                .with("bytes", island_bytes)
+                .with("entries_by_form", Json::from(forms))
+                .with("direct_stubs_by_target", Json::from(stub_targets))
+                .with("open_direct_stubs", open_stubs)
+                .with("open_direct_stub_records", Json::List(stub_records)))
+            .with("closed", open == 0 && open_stubs == 0))
+    }
+}
+
 fn build_image_proof<'c>(
     cache: &'c Cache,
     image_path: &str,
     slide_targets: Option<&[u64]>,
-) -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
+    coverage: Option<&[(u64, u64)]>,
+) -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>, BTreeMap<&'static str, usize>)>> {
     let Some(&(address, _)) = cache.images.iter().find(|(_, path)| path == image_path) else {
         return Err(CacheError(format!("image not found in shared cache: {image_path}")));
     };
@@ -245,20 +422,33 @@ fn build_image_proof<'c>(
             pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0));
         }
     }
-    // Code other proofs own: here the image's own sections (`Coverage`), so a
-    // transfer into the middle of a word ends its path instead of failing it.
-    let mut external: Vec<(u64, u64)> = sections.iter()
-        .map(|code| (code.section.addr, code.section.addr.saturating_add(code.section.size))).collect();
-    external.sort_unstable();
+    // Code other proofs own (`Coverage`). The reference audit names only the
+    // image's own sections, so that a transfer into the middle of a word ends
+    // its path instead of failing it; with the cache's ranges a call into
+    // another image or a stub island ends its path the same way.
+    let external: Vec<(u64, u64)> = match coverage {
+        Some(ranges) => ranges.to_vec(),
+        None => {
+            let mut own: Vec<(u64, u64)> = sections.iter()
+                .map(|code| (code.section.addr, code.section.addr.saturating_add(code.section.size))).collect();
+            own.sort_unstable();
+            own
+        }
+    };
+    let declared = BTreeMap::from([
+        ("unwind_covered_starts", strong.len()), ("uncovered_starts_and_symbols", weak.len()),
+        ("function_starts", starts.len()), ("slide_pointers", pointers.len()),
+        ("landing_pads", ordered[0].1.len()), ("stubs", ordered[1].1.len()),
+    ]);
     let roots = Roots { strong, weak, starts, pointers, ordered, guard_entries: BTreeSet::new(), external };
     let proof = proof::prove_roots(insns, &FileResolver { cache, file }, &roots, true)?;
-    Ok(Some((file, sections, proof)))
+    Ok(Some((file, sections, proof, declared)))
 }
 
 /// `audit_image` in `ReferenceV1` mode.
 pub fn audit_image(cache: &Cache, image_path: &str, share_helpers: bool, slide_targets: Option<&[u64]>,
                    allocator: Option<&mut Allocator>) -> Checked<Json> {
-    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, allocator, PlanMode::ReferenceV1, false, Policy::Reject)
+    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, None, allocator, PlanMode::ReferenceV1, false, Policy::Reject)
 }
 
 /// `audit_image_with_mode`: prove, classify and plan lowerings for one cached image.
@@ -270,12 +460,14 @@ pub fn audit_image_with_mode(
     image_path: &str,
     share_helpers: bool,
     slide_targets: Option<&[u64]>,
+    mut links: Option<&mut Links>,
     allocator: Option<&mut Allocator>,
     mode: PlanMode,
     block_islands: bool,
     policy: Policy,
 ) -> Checked<Json> {
-    let Some((file, sections, proof)) = build_image_proof(cache, image_path, slide_targets)? else {
+    let coverage = links.as_ref().map(|links| links.coverage.as_slice());
+    let Some((file, sections, proof, declared)) = build_image_proof(cache, image_path, slide_targets, coverage)? else {
         let mut empty = Json::object()
             .with("path", image_path).with("subcache", Json::Null).with("proven_instructions", 0)
             .with("equal_width_edits", 0).with("census", Json::object()).with("native_requires", Json::object())
@@ -296,14 +488,29 @@ pub fn audit_image_with_mode(
     // decoded jump tables, which are data, and words no proof reached, which
     // are data or code and so stand between this image and a full rewrite.
     let (mut table_candidates, mut unproven_candidates) = (0usize, 0usize);
+    // What the unproven ones would be if they were instructions. RETAB or
+    // BLRAA can hardly be an accident of data; the looser LDRAA pattern can.
+    let mut unproven_forms: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut unproven_records = Vec::new();
+    let mut proven_bits: Vec<Vec<u64>> = Vec::new();
     for code in sections {
         let base = u128::from(code.section.addr);
+        let mut bits = vec![0u64; if links.is_some() { (code.section.size as usize / 4).div_ceil(64) } else { 0 }];
         for va in (base..base + u128::from(code.section.size)).step_by(4) {
             section_words += 1;
             let va = va as u64;
             let Some(index) = proof.insns.index(va).filter(|&index| proof.code[index].is_some()) else {
-                if proof.insns.index(va).is_some_and(|index| pauth::is_candidate(proof.insns.word(index))) {
-                    *(if proof.data_words.contains(&va) { &mut table_candidates } else { &mut unproven_candidates }) += 1;
+                if let Some(word) = proof.insns.index(va).map(|index| proof.insns.word(index)).filter(|&word| pauth::is_candidate(word)) {
+                    if proof.data_words.contains(&va) {
+                        table_candidates += 1;
+                    } else {
+                        unproven_candidates += 1;
+                        let form = pauth::describe(word).map_or("UNALLOCATED", |form| form.mnemonic);
+                        *unproven_forms.entry(form).or_insert(0) += 1;
+                        if unproven_records.len() < 16 {
+                            unproven_records.push(Json::object().with("va", hex(va)).with("word", format!("{word:#010x}")).with("form", form));
+                        }
+                    }
                 }
                 continue;
             };
@@ -317,7 +524,20 @@ pub fn audit_image_with_mode(
                 Err(failure) => blocker = Some(failure.reason.to_owned()),
             }
             sites.push(Site { va, word, blocker });
+            if !bits.is_empty() {
+                let word = ((va - code.section.addr) / 4) as usize;
+                bits[word / 64] |= 1 << (word % 64);
+            }
         }
+        proven_bits.push(bits);
+    }
+    if let Some(links) = links.as_deref_mut() {
+        let image = links.images.len();
+        links.images.push(image_path.to_owned());
+        for (code, bits) in sections.iter().zip(proven_bits) {
+            links.sections.push((code.section.addr, code.section.addr.saturating_add(code.section.size), image, bits));
+        }
+        links.reached.push((image, proof.reached.iter().copied().collect()));
     }
     let mut verdicts: HashMap<u32, Verdict> = HashMap::new();
     for site in &sites {
@@ -502,7 +722,26 @@ pub fn audit_image_with_mode(
         }
         rec.set("pac_candidates_not_proven_code", Json::object()
             .with("jump_table_entries", table_candidates)
-            .with("unproven", unproven_candidates));
+            .with("unproven", unproven_candidates)
+            .with("unproven_by_form", Json::from(unproven_forms))
+            .with("unproven_records", Json::List(unproven_records)));
+        // Where the walk started and where it was turned back: a root below
+        // unwind grade is accepted only if nothing it reaches is in doubt.
+        let count = |items: &mut dyn Iterator<Item = &'static str>| {
+            let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
+            items.for_each(|name| *counts.entry(name).or_insert(0) += 1);
+            Json::from(counts)
+        };
+        let mut proven_by_grade: BTreeMap<&'static str, usize> = BTreeMap::new();
+        proof.code.iter().flatten().for_each(|found| *proven_by_grade.entry(found.name()).or_insert(0) += 1);
+        rec.set("proof", Json::object()
+            .with("declared_roots", Json::from(declared))
+            .with("proven_words_by_grade", Json::from(proven_by_grade))
+            .with("rejected_roots_by_grade", count(&mut proof.roots.rejected.iter().map(|(_, found)| found.name())))
+            .with("anomalies", count(&mut proof.anomalies.iter().map(|&(kind, _)| kind.name())))
+            // Addresses outside this image's proof where its walks ended;
+            // the cache's `code_closure` says what stands there.
+            .with("targets_outside_image", proof.reached.len()));
     }
     Ok(rec)
 }
@@ -565,6 +804,10 @@ fn audit_cache_pass(
         None => cache.images.iter().map(|(_, path)| path.clone()).collect(),
     };
     let slide_targets = cache.slide_targets()?;
+    let mut links = match mode {
+        PlanMode::ReferenceV1 => None,
+        PlanMode::PostRiir => Some(Links::new(cache)?),
+    };
 
     let by_path: HashMap<&str, u64> = cache.images.iter().map(|(address, path)| (path.as_str(), *address)).collect();
     let mut groups: Vec<(usize, Vec<&str>)> = Vec::new();
@@ -576,7 +819,7 @@ fn audit_cache_pass(
         let sections = Image::parse(cache, address, path)?.instruction_sections()?;
         match sections.first() {
             None => {
-                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), None, mode, block_islands, policy)?);
+                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), links.as_mut(), None, mode, block_islands, policy)?);
             }
             Some(code) => match groups.iter_mut().find(|(file, _)| *file == code.file) {
                 Some((_, paths)) => paths.push(path),
@@ -611,7 +854,7 @@ fn audit_cache_pass(
             PlanMode::PostRiir => allocator.total_pool_bytes(),
         };
         for path in paths {
-            let record = audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), Some(&mut allocator), mode, block_islands, policy)?;
+            let record = audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), links.as_mut(), Some(&mut allocator), mode, block_islands, policy)?;
             if let Some(Json::Object(tiers)) = record.get("retained_runtime_tiers") {
                 for (tier, count) in tiers {
                     if let Json::Int(count) = count {
@@ -697,6 +940,31 @@ fn audit_cache_pass(
             .with("islands_admitted", escaping == 0 || open == 0)
             .with("islands_planned", !block_islands)
             .with("unaudited_images_qualified", false));
+        if let Some(links) = links {
+            root.set("code_closure", links.report(cache)?);
+        }
     }
     Ok(root)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stub_form;
+
+    #[test]
+    fn stub_island_entries_are_told_apart_and_their_direct_targets_computed() {
+        // adrp x16, .+0x1234000; add x16, x16, #0x5a8; br x16; brk #1
+        assert_eq!(stub_form([0x9000_91b0, 0x9116_a210, 0xd61f_0200, 0xd420_0020], 0x1_8813_8010),
+                   ("adrp_add_br", Some(0x1_8936_c5a8)));
+        // adr x16, .+0x97168; mov x17, #0x83a; sub x16, x16, x17, lsl #21; br x16
+        assert_eq!(stub_form([0x104b_8b50, 0xd281_0751, 0xcb11_5610, 0xd61f_0200], 0x2_880d_4180),
+                   ("adr_mov_sub_br", Some(0x1_80d6_b2e8)));
+        assert_eq!(stub_form([0x104b_8b50, 0xd281_0751, 0x8b11_5610, 0xd61f_0200], 0x1_8000_0000),
+                   ("adr_mov_add_br", Some(0x2_8749_7168)));
+        // adrp x17; add x17, x17, #imm; ldr x16, [x17]; braa x16, x17: the target is a pointer's.
+        assert_eq!(stub_form([0x9000_0011, 0x9100_0231, 0xf940_0230, 0xd71f_0a11], 0x1_8813_8020), ("adrp_add_ldr_braa", None));
+        assert_eq!(stub_form([0; 4], 0x1_8813_8030), ("zero", None));
+        // The same ADRP/ADD ending in anything but BRK #1 is not an entry this audit knows.
+        assert_eq!(stub_form([0x9000_91b0, 0x9116_a210, 0xd61f_0200, 0xd503_201f], 0x1_8813_8010), ("other", None));
+    }
 }

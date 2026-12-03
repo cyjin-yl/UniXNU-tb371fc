@@ -261,6 +261,33 @@ fn post_riir_cache_audit_plans_no_island_when_an_escape_meets_an_open_store_excl
                r#"[{"at": "0x18000140c", "reason": "reachable from an entry without a load-exclusive", "va": "0x18000140c"}]"#);
 }
 
+#[test]
+fn post_riir_cache_audit_accounts_for_every_edge_out_of_an_image() {
+    use sosetta_core::cache_audit::audit_cache_with_mode;
+    use sosetta_core::stage2::PlanMode;
+    let post = |set: &str| audit_cache_with_mode(&corpus_cache(set), None, true, PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
+    let proven = |report: &Json| list(report.get("images")).iter().map(|image| int(member(image, &["proven_instructions"]))).collect::<Vec<_>>();
+
+    // test1 calls a function of test0 that test0's own proof holds: the edge closes.
+    let closed = post("objc-cross-owner");
+    assert_eq!(member(&closed, &["code_closure"]).get("edges_by_target").unwrap().compact(), r#"{"proven_code": 1}"#);
+    assert_eq!(member(&closed, &["code_closure", "closed"]), &Json::Bool(true));
+
+    // test0's only root branches into test1, which has no root there. The
+    // reference audit, which knows no code outside the image, rejects the
+    // root; with the cache's code ranges it is accepted, and the report says
+    // that the address it relies on is proven by nobody.
+    let reference = audit_cache(&corpus_cache("driver-chain"), None, true).unwrap();
+    assert!(reference.get("code_closure").is_none());
+    assert_eq!(proven(&reference), [0, 0, 0]);
+    let open = post("driver-chain");
+    assert_eq!(proven(&open), [1, 0, 0]);
+    let closure = member(&open, &["code_closure"]);
+    assert_eq!((closure.get("open_edges"), closure.get("closed")), (Some(&Json::Int(1)), Some(&Json::Bool(false))));
+    assert_eq!(member(closure, &["open_edge_records"]).compact(),
+               r#"[{"from": "/usr/lib/test0.dylib", "kind": "not_proven_by_its_image", "owner": "/usr/lib/test1.dylib", "target": "0x180001100"}]"#);
+}
+
 /// All spans of a cache's files, as `subcache_pools` returns them.
 fn spans(cache: &Cache) -> Vec<(String, u64, u64)> {
     sosetta_core::cache_audit::subcache_pools(cache).unwrap().into_iter().flatten()
