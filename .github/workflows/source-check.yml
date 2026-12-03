@@ -86,6 +86,24 @@ jobs:
             --output "$RUNNER_TEMP/route-a-pacga-ci/probe" \
             --clang clang-18 --lld ld.lld-18 --qemu qemu-system-aarch64 --timeout 60 \
             2>&1 | tee "$RUNNER_TEMP/route-a-pacga-ci/probe.log"
+      - name: Execute the macOS commpage FIFO repair on an Armv8-A CPU
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.request import urlopen
+          path = Path(os.environ["RUNNER_TEMP"]) / "route-a-pacga-ci/commpage_asm.s"
+          url = ("https://raw.githubusercontent.com/apple-oss-distributions/xnu/"
+                 "ac9718fb1af618d5ce8678d0dc6e8a58f252216f/osfmk/arm/commpage/commpage_asm.s")
+          with urlopen(url, timeout=30) as response:
+              path.write_bytes(response.read())
+          PY
+          python3 -u scripts/route_a_macos_pfz_probe/run.py \
+            --source "$RUNNER_TEMP/route-a-pacga-ci/commpage_asm.s" \
+            --patch patches/route-a-macos-pfz-armv8-trylock.patch \
+            --output "$RUNNER_TEMP/route-a-pacga-ci/macos-pfz" \
+            --clang clang-18 --lld ld.lld-18 --qemu qemu-system-aarch64 \
+            2>&1 | tee "$RUNNER_TEMP/route-a-pacga-ci/macos-pfz.log"
       - name: Report fixture scope and observed guest results
         if: always()
         run: |
