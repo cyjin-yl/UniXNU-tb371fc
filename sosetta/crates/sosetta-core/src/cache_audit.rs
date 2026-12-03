@@ -321,6 +321,53 @@ fn stub_form(words: [u32; 4], at: u64) -> (&'static str, Option<u64>) {
     }
 }
 
+/// A stub island mapped from the start of its file begins with the page that
+/// holds the file's cache header; its entries follow. That is how the islands
+/// of a real cache lie, one to a file. An island mapped from anywhere else has
+/// no header in it.
+fn island_header_bytes(mapping: &dyld_cache::Mapping) -> u64 {
+    if mapping.fileoff == 0 { 0x4000 } else { 0 }
+}
+
+/// One 16-byte entry of a stub island: where it is in its file, its address,
+/// its form and, for a direct stub, where it goes.
+pub(crate) struct IslandEntry {
+    pub offset: u64,
+    pub address: u64,
+    pub form: &'static str,
+    pub target: Option<u64>,
+}
+
+/// Every entry of the stub islands that `file` holds.
+///
+/// An island is 16-byte entries from its header page, if it has one, to its
+/// end. A header page with a stub in it is refused: entries are read from the
+/// page after it, and a stub before that would be passed over without a word.
+pub(crate) fn island_entries(cache: &Cache, file: usize) -> Checked<Vec<IslandEntry>> {
+    let cache_file = &cache.files[file];
+    let mut entries = Vec::new();
+    for slid in cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
+        let (address, size, header) = (slid.mapping.address, slid.mapping.size, island_header_bytes(&slid.mapping));
+        let bytes = usize::try_from(slid.mapping.fileoff).ok().zip(usize::try_from(size).ok())
+            .and_then(|(start, size)| cache_file.data.get(start..start.checked_add(size)?))
+            .filter(|_| size >= header && size % 16 == 0)
+            .ok_or_else(|| CacheError(format!(
+                "{}: stub island {address:#x} is not a whole number of 16-byte entries after its header page", cache_file.name)))?;
+        for (slot, entry) in bytes.chunks_exact(16).enumerate() {
+            let offset = 16 * slot as u64;
+            let words: [u32; 4] = std::array::from_fn(|i| u32::from_le_bytes(entry[4 * i..4 * i + 4].try_into().expect("four bytes")));
+            let (form, target) = stub_form(words, address + offset);
+            if offset >= header {
+                entries.push(IslandEntry { offset: slid.mapping.fileoff + offset, address: address + offset, form, target });
+            } else if !matches!(form, "zero" | "other") {
+                return Err(CacheError(format!(
+                    "{}: stub island {address:#x} has a stub at {:#x}, inside its header page", cache_file.name, address + offset)));
+            }
+        }
+    }
+    Ok(entries)
+}
+
 /// What a cache pass keeps of each image's proof, so that it can check
 /// afterwards that every address a walk left its image for is code another
 /// proof established (`zeta_closure.close` of the whole-cache prover).
@@ -374,8 +421,7 @@ impl Links {
         let slid = cache.files.iter().flat_map(|file| &file.slid)
             .find(|slid| slid.flags & MAPPING_TEXT_STUBS != 0 && (address.wrapping_sub(slid.mapping.address)) < slid.mapping.size)?;
         let offset = address - slid.mapping.address;
-        // The first page of an island is the header of its file.
-        if offset < 0x4000 || offset % 16 != 0 {
+        if offset < island_header_bytes(&slid.mapping) || offset % 16 != 0 {
             return Some(("not_an_entry", None));
         }
         let bytes = cache.read(i128::from(address), 16).ok()?;
@@ -431,21 +477,20 @@ impl Links {
         }
         let (mut forms, mut stub_targets, mut open_stubs, mut stub_records) = (BTreeMap::new(), BTreeMap::new(), 0usize, Vec::new());
         let (mut islands, mut island_bytes) = (0usize, 0u64);
-        for slid in cache.files.iter().flat_map(|file| &file.slid).filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
-            islands += 1;
-            island_bytes += slid.mapping.size;
-            for address in (slid.mapping.address + 0x4000..slid.mapping.address + slid.mapping.size).step_by(16) {
-                let Some((form, target)) = Links::stub(cache, address) else {
-                    return Err(CacheError(format!("stub island entry {address:#x} is not readable")));
-                };
-                *forms.entry(form).or_insert(0usize) += 1;
-                let Some(target) = target else { continue };
+        for (file, cache_file) in cache.files.iter().enumerate() {
+            for slid in cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
+                islands += 1;
+                island_bytes += slid.mapping.size;
+            }
+            for entry in island_entries(cache, file)? {
+                *forms.entry(entry.form).or_insert(0usize) += 1;
+                let Some(target) = entry.target else { continue };
                 let (kind, owner) = self.kind(cache, target);
                 *stub_targets.entry(kind).or_insert(0usize) += 1;
                 if !closes(kind) {
                     open_stubs += 1;
                     if stub_records.len() < 16 {
-                        let mut record = Json::object().with("stub", hex(address)).with("target", hex(target)).with("kind", kind);
+                        let mut record = Json::object().with("stub", hex(entry.address)).with("target", hex(target)).with("kind", kind);
                         if let Some(owner) = owner {
                             record.set("owner", self.images[owner].clone());
                         }

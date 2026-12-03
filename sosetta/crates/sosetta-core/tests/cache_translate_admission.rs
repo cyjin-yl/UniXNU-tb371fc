@@ -601,6 +601,45 @@ fn the_writer_proves_against_the_whole_cache_and_refuses_an_edge_nobody_proved()
 }
 
 #[test]
+fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_refused() {
+    // The island of this cache is the mapping at file offset 0x3000. No image
+    // owns it and no proof walks it; the writer knows its entries by form.
+    // adrp x17, .; add x17, x17, #0; ldr x16, [x17]; braa x16, x17
+    const STUB: [u32; 4] = [0x9000_0011, 0x9100_0231, 0xF940_0230, 0xD71F_0A11];
+    let mut files = fixture("proof-island");
+    let main = files.get_mut("").unwrap();
+    for entry in [0x3000, 0x3020] {
+        for (index, word) in STUB.into_iter().enumerate() {
+            put32(main, entry + 4 * index, word);
+        }
+    }
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    // Selecting one image does not leave the island out: every image calls through it.
+    let report = translate_leaving(&disk.main(), Some(&output), &["/usr/lib/test0.dylib".into()]);
+    let translated = fs::read(output.join(NAME)).unwrap();
+    let signature = CodeSigRange { offset: u64le(&translated, 0x28), size: u64le(&translated, 0x30) };
+    let changed: Vec<_> = (0..signature.offset as usize).step_by(4)
+        .filter(|&at| u32le(&translated, at) != u32le(&files[""], at)).collect();
+    assert_eq!(changed, [0x300C, 0x302C], "only the two authenticated branches may change");
+    assert_eq!((u32le(&translated, 0x300C), u32le(&translated, 0x302C)), (0xD61F_0200, 0xD61F_0200)); // br x16
+    assert_eq!((report.total_stub_island_edits, report.total_pauth_edits), (2, 0));
+    assert_eq!(report.modified_subcaches[0].stub_island_edits, 2);
+    verify_code_pages(&translated, signature).unwrap();
+
+    // The fixture as it comes has a lone RETAB where an entry should be.
+    let mut files = fixture("proof-island");
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let refused = disk.0.join("refused");
+    let error = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&refused), &[], true, true, UnprovenPac::Leave)
+        .map(|_| ()).unwrap_err();
+    assert!(error.0.contains("stub island entry 0x180002000 has no known form"), "{}", error.0);
+    assert!(!refused.exists(), "a refused cache left output behind");
+}
+
+#[test]
 fn an_unselected_images_ordinary_zero_tail_is_preserved_without_dice() {
     for named_section in [false, true] {
         let mut files = fixture("rich");

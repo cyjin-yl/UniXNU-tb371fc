@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 34651,
-      "sha256": "a12d3662ca47cd481691fa0252bfa84b0fc1193d3643d96afce33a5d55000263"
+      "bytes": 34804,
+      "sha256": "76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3946,8 +3946,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 26421,
-      "sha256": "da0c862b5d691dd2f6312b45bd8551553c261b0479f8851445b5950ed6cafff2"
+      "bytes": 29140,
+      "sha256": "f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
@@ -4134,8 +4134,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 54895,
-      "sha256": "ae1570a11c4dc0e30a48060de300dadbf0e4ce8de6ab233ee2ceed259e923d83"
+      "bytes": 57177,
+      "sha256": "4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
@@ -4186,8 +4186,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 32827,
-      "sha256": "1562fbfefaae7321dd639b2153e032612e5f6060dc87a117ac97c4cabe4811e3"
+      "bytes": 35048,
+      "sha256": "07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",

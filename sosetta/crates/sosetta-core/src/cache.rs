@@ -10,7 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use crate::cache_audit::{subcache_pool, Links};
+use crate::cache_audit::{island_entries, subcache_pool, Links};
 use crate::dyld_cache::{Cache, CacheError, Image};
 use crate::json::Json;
 use crate::islands::{exclusive_live, proof_consumer_closure, Allocator};
@@ -48,6 +48,8 @@ pub struct SubcacheTranslateSummary {
     pub sosetta_islands: usize,
     pub shared_helpers: usize,
     pub fips_seals_updated: usize,
+    /// Authenticated stubs of a stub island in this file whose branch was rewritten.
+    pub stub_island_edits: usize,
     pub pages_verified: usize,
     pub page_shift: u8,
     pub original_cdhash: String,
@@ -66,6 +68,8 @@ pub struct CacheTranslateReport {
     pub total_sosetta_islands: usize,
     pub total_sosetta_inline: usize,
     pub total_pauth_edits: usize,
+    /// PAuth edits in the stub islands, which no image owns; not part of `total_pauth_edits`.
+    pub total_stub_island_edits: usize,
     pub total_pool_used_bytes: u64,
     pub total_fips_seals: usize,
     pub retained_runtime_tiers: BTreeMap<String, usize>,
@@ -134,6 +138,11 @@ fn record_retained(summary: &mut ImagePlanSummary, feature: &str, word: u32, rea
     *summary.retained_by_reason.entry(reason.to_owned()).or_insert(0) += 1;
     *summary.retained_runtime_tiers.entry(classify_retained(word, reason).as_str().to_owned()).or_insert(0) += 1;
 }
+
+/// The form of a stub island entry that authenticates the pointer it loads:
+/// `adrp x17; add x17, x17, #lo; ldr x16, [x17]; braa x16, x17`.
+const AUTHENTICATED_STUB: &str = "adrp_add_ldr_braa";
+const BRAA_X16_X17: u32 = 0xD71F_0A11;
 
 fn post_pauth(word: u32, apply: bool) -> (u32, Option<&'static str>) {
     if !apply {
@@ -263,6 +272,12 @@ pub fn translate_cache(
 /// then accepted on the strength of code nobody established. Edges into
 /// images that were not selected cannot be checked; they are counted, and
 /// `code_closure.closed` stays false for such a run.
+///
+/// With `apply_pauth` the stub islands are written too, whatever the
+/// selection: they belong to no image and every image calls through them.
+/// Their authenticated stubs get the same branch rewrite as an image's own,
+/// counted apart from the images' edits, and a cache with an island entry of
+/// no known form is refused.
 pub fn translate_cache_with(
     cache: &Cache,
     output_dir: Option<&Path>,
@@ -366,9 +381,29 @@ pub fn translate_cache_with(
             unproven_pac.count)));
     }
 
+    // The stub islands belong to no image, so no proof reaches into them and
+    // no selection leaves them out: every image calls through them. Each entry
+    // is one of a few exact forms; the one that authenticates its target is
+    // rewritten below. An entry of no known form could hold anything.
+    let mut island_stubs: BTreeMap<usize, usize> = BTreeMap::new();
+    if apply_pauth {
+        for file in 0..cache.files.len() {
+            for entry in island_entries(cache, file).map_err(cache_error)? {
+                match entry.form {
+                    AUTHENTICATED_STUB => *island_stubs.entry(file).or_insert(0) += 1,
+                    "other" => return Err(MachOError(format!(
+                        "{}: stub island entry {:#x} has no known form and would stay unconverted",
+                        cache.files[file].name, entry.address))),
+                    _ => {}
+                }
+            }
+        }
+    }
+    let files: BTreeSet<usize> = by_subcache.keys().chain(island_stubs.keys()).copied().collect();
+
     if let Some(dir) = output_dir {
         // Refuse all known collisions before the first subcache is written.
-        for &file in by_subcache.keys() {
+        for &file in &files {
             let dest = dir.join(&cache.files[file].name);
             if dest.exists() {
                 return Err(MachOError(format!("refusing to overwrite {}", dest.display())));
@@ -379,8 +414,10 @@ pub fn translate_cache_with(
 
     let mut modified_subcaches = Vec::new();
     let (mut total_islands, mut total_inline, mut total_pauth, mut total_pool_used, mut total_fips) = (0, 0, 0, 0, 0);
+    let mut total_stubs = 0;
     let mut total_tiers = empty_tiers();
-    for (&file, paths) in &by_subcache {
+    for file in files {
+        let paths = by_subcache.get(&file).map_or(&[][..], Vec::as_slice);
         let cache_file = &cache.files[file];
         let original: &[u8] = &cache_file.data;
         let signature = CodeSigRange { offset: cache_file.signature.0, size: cache_file.signature.1 };
@@ -394,7 +431,7 @@ pub fn translate_cache_with(
         let mut output = original.to_vec();
         let (mut sc_pauth, mut sc_inline, mut sc_islands, mut sc_fips) = (0, 0, 0, 0);
 
-        for path in paths {
+        for &path in paths {
             let Some((proven_file, _, proof)) = links.prove(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
                 return Err(MachOError(format!("{path}: instruction sections changed in cache snapshot")));
             };
@@ -498,6 +535,17 @@ pub fn translate_cache_with(
         for helper in &allocator.all_helpers {
             write_native_words(&mut output, helper.helper_fileoff, &helper.words)?;
         }
+        let mut sc_stubs = 0;
+        if island_stubs.contains_key(&file) {
+            let (branch, blocker) = post_pauth(BRAA_X16_X17, true);
+            if blocker.is_some() || branch == BRAA_X16_X17 || verdict::classify(branch).status != Status::Native {
+                return Err(MachOError(format!("no native replacement for the stub island branch {BRAA_X16_X17:#010x}")));
+            }
+            for entry in island_entries(cache, file).map_err(cache_error)?.iter().filter(|entry| entry.form == AUTHENTICATED_STUB) {
+                write_word(&mut output, entry.offset + 12, branch)?;
+                sc_stubs += 1;
+            }
+        }
         if let Some(file_seals) = seals.get(&file) {
             for seal in file_seals {
                 let mac = hmac_sha256(&[0u8; 32], &output[seal.text_off..seal.text_off + seal.text_size]);
@@ -524,11 +572,12 @@ pub fn translate_cache_with(
         total_pauth += sc_pauth;
         total_pool_used += allocator.used;
         total_fips += sc_fips;
+        total_stubs += sc_stubs;
         modified_subcaches.push(SubcacheTranslateSummary {
             index: file, filename: cache_file.name.clone(), pool_bytes: pool_total,
             pool_used_bytes: allocator.used, pool_span_count, pauth_edits: sc_pauth,
             sosetta_inline: sc_inline, sosetta_islands: sc_islands,
-            shared_helpers: allocator.all_helpers.len(), fips_seals_updated: sc_fips,
+            shared_helpers: allocator.all_helpers.len(), fips_seals_updated: sc_fips, stub_island_edits: sc_stubs,
             pages_verified: new_signature.code_pages_verified, page_shift: new_signature.code_page_shift,
             original_cdhash: original_signature.cdhash, new_cdhash: new_signature.cdhash,
             output_sha256, verified: true,
@@ -537,7 +586,8 @@ pub fn translate_cache_with(
     Ok(CacheTranslateReport {
         subcache_count: cache.files.len(), total_images: cache.images.len(), selected_images: selected.len(),
         modified_subcaches, image_summaries, total_sosetta_islands: total_islands,
-        total_sosetta_inline: total_inline, total_pauth_edits: total_pauth, total_pool_used_bytes: total_pool_used,
+        total_sosetta_inline: total_inline, total_pauth_edits: total_pauth, total_stub_island_edits: total_stubs,
+        total_pool_used_bytes: total_pool_used,
         total_fips_seals: total_fips, retained_runtime_tiers: total_tiers,
         share_helpers, apply_pauth, exclusive_domain, code_closure, unproven_pac, os_boot_verified: false,
     })

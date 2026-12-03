@@ -514,6 +514,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"share_helpers\": {},", r.share_helpers);
     let _ = writeln!(out, "  \"apply_pauth\": {},", r.apply_pauth);
     let _ = writeln!(out, "  \"total_pauth_edits\": {},", r.total_pauth_edits);
+    let _ = writeln!(out, "  \"total_stub_island_edits\": {},", r.total_stub_island_edits);
     let _ = writeln!(out, "  \"total_sosetta_inline\": {},", r.total_sosetta_inline);
     let _ = writeln!(out, "  \"total_sosetta_islands\": {},", r.total_sosetta_islands);
     let _ = writeln!(out, "  \"total_pool_used_bytes\": {},", r.total_pool_used_bytes);
@@ -559,7 +560,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         let comma = if idx + 1 < r.modified_subcaches.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
+            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"stub_island_edits\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
             sc.index,
             json::escape(&sc.filename),
             sc.pool_bytes,
@@ -570,6 +571,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             sc.sosetta_islands,
             sc.shared_helpers,
             sc.fips_seals_updated,
+            sc.stub_island_edits,
             sc.pages_verified,
             1usize << sc.page_shift,
             json::escape(&sc.original_cdhash),
