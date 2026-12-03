@@ -17,7 +17,7 @@
 | 单文件 CFG 分析、改写和签名页面重算 | 已实现；真实 27.0.1 `launchd` / `dyld` 分别改写 2,409 / 5,385 处，150 / 347 个签名代码页独立校验通过 |
 | 共享缓存完整性和改写检查 | 已实现；绑定所有子缓存、结果数组、规则和分析器版本 |
 | TB371FC 原生合成函数测试 | **23/23 组通过，46 次独立子进程执行** |
-| 骁龙 870 全指令集审计与实时转译 | [Sosetta](SOSETTA.md) 已完成独立 `launchd`/`dyld` 审计、macOS 16 KiB/通用/CMS 暂存与 `SB`/`ECV`/`CSSC CTZ` 静态下沉、共享缓存 8 框架 1,232 处真实跳岛规划、两级实时转译运行时（Tier 1 14 类指令族仿真 + Tier 2 懒自修补 JIT）、XNU 12377 `sleh.c` 补丁准备，以及 TB371FC 实机 3 簇 34,515 次静态规则 + 12,072 次实时转译 EL0 差分执行；整包缓存写回与 XNU/OS boot 未覆盖 |
+| 骁龙 870 全指令集审计与实时转译 | [Sosetta](SOSETTA.md) 已完成独立 `launchd`/`dyld` 审计、macOS 16 KiB/通用/CMS 暂存与 `SB`/`ECV`/`CSSC CTZ` 静态下沉、共享缓存 8 框架 1,232 处真实跳岛规划（Rust 已复算一致）及整份缓存 4,654 个映像的审计与规划、两级实时转译运行时（Tier 1 14 类指令族仿真 + Tier 2 懒自修补 JIT）、XNU 12377 `sleh.c` 补丁准备，以及 TB371FC 实机 3 簇 34,515 次静态规则 + 12,072 次实时转译 EL0 差分执行；整包缓存写回与 XNU/OS boot 未覆盖 |
 | iPadOS 27 完整共享缓存和用户空间 | 尚未完成整包转换与运行验证 |
 | 27 的 dyld／内核 pager／普通指针 ABI | pager 补丁已验证应用／反向恢复及关键 C 函数；尚未完成内核集成 |
 | iPadOS 27 / macOS 27 启动 | **未验证** |
@@ -176,8 +176,8 @@ python3 scripts/route_a_native_probe.py --run --timeout 2 \
 
 持续更新的任务和验收条件见 [ROADMAP.md](../ROADMAP.md)。
 
-1. 已取得并完成真实 27 的 `launchd`、`dyld` 及对应信任条目处理；继续取得完整共享缓存集合，保留镜像和提取工具来源，审计整包覆盖。
-2. 建立完整共享缓存 proof，处理实际遇到的不可等长形式，并验证非 PAuth 的 Cortex-A77 ISA 要求及 CPU feature dispatch。
+1. 已取得并完成真实 27 的 `launchd`、`dyld` 及对应信任条目处理；2026-12-02 已用固定版本的提取工具取得完整 arm64e 共享缓存（78 个文件，[命令与来源](ROUTE_A_EXTRACTION.md)），Sosetta 已审计全部 4,654 个映像（[结果](SOSETTA.md)）。
+2. 建立完整共享缓存 proof，处理实际遇到的不可等长形式，并验证非 PAuth 的 Cortex-A77 ISA 要求及 CPU feature dispatch。固定版本的 `prove-zeta-dyld-cache.py` 在真实缓存上拒绝：声明入口 9,537,863 条，超过它 4,000,000 条的预算；真实缓存里还有形似非 hint PAC 指令的未证明字，现行整包规则要求为零。这两点要先解决。
 3. 对齐 XNU、dyld fixups、共享区和 dyld pager、4K／16K 页面处理以及代码签名／信任目录，让普通指针约定覆盖所有生产者和消费者。
 4. 在可复现、可恢复的 TB371FC 启动链上取得内核 → `launchd` → 图形用户空间证据，再验证 Adreno 650 的 Metal 前端、显示和触摸。
 5. 验收目标包括正确分辨率和刷新率、GPU、笔、键盘、Wi-Fi、音频、相机、USB、存储、充电、电池及休眠唤醒。进入桌面只算中间里程碑。

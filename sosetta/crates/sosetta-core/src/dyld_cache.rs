@@ -227,9 +227,17 @@ pub struct Cache {
     pub images: Vec<(u64, String)>,
     /// Images the ObjC optimization header lists as message-send selector pools.
     pub objc_msgsend_images: BTreeSet<u64>,
-    /// One high-water mark per snapshot file; pool planning must also protect
-    /// declared zero data belonging to images outside a selected subset.
-    data_in_code_file_ends: OnceLock<Checked<Vec<u64>>>,
+    /// Image ownership and the cache metadata already parsed from this snapshot.
+    /// Shared pool planning must also protect unselected images' zero bytes.
+    pool_protection: OnceLock<Checked<PoolProtection>>,
+}
+
+/// Small pool-planning index; no image contents or proofs are retained.
+pub(crate) struct PoolProtection {
+    /// Highest protected file offset in each entry of `Cache::regions`.
+    pub region_ends: Vec<u64>,
+    /// Cache-owned file ranges, separate from image-owned virtual ranges.
+    pub metadata: Vec<Vec<(u64, u64)>>,
 }
 
 impl Cache {
@@ -278,7 +286,7 @@ impl Cache {
                 || "overlapping virtual cache mappings".into())?;
         let mut cache = Cache {
             files, regions, images: Vec::new(), objc_msgsend_images: BTreeSet::new(),
-            data_in_code_file_ends: OnceLock::new(),
+            pool_protection: OnceLock::new(),
         };
         let header = &cache.files[0].data;
         let le = Le(header);
@@ -373,19 +381,96 @@ impl Cache {
         Ok(&self.files[file].data[offset as usize..(u128::from(offset) + length) as usize])
     }
 
-    /// Highest file offset a DICE entry owns, computed once across all images
-    /// in this immutable snapshot. This is small even for thousands of images.
-    pub(crate) fn data_in_code_file_ends(&self) -> Checked<&[u64]> {
-        self.data_in_code_file_ends.get_or_init(|| {
-            let mut ends = vec![0; self.files.len()];
-            for (address, path) in &self.images {
-                for entry in Image::parse(self, *address, path)?.data_in_code {
-                    let (file, offset, _) = self.locate(entry.addr.into())?;
-                    ends[file] = ends[file].max(offset + entry.size);
+    /// Protect every image's declared ranges, even when all their bytes are
+    /// zero or the caller selected another image. Intersect each range with
+    /// every mapping it reaches; segments need not start in the mapping whose
+    /// tail they own. The known cache tables are protected independently.
+    pub(crate) fn pool_protection(&self) -> Checked<&PoolProtection> {
+        self.pool_protection.get_or_init(|| {
+            fn file_range(cache: &Cache, ranges: &mut [Vec<(u64, u64)>], file: usize,
+                          offset: u128, size: u128) -> Checked<()> {
+                bounded(&cache.files[file].data, offset, size, "pool metadata")?;
+                if size != 0 {
+                    ranges[file].push((offset as u64, (offset + size) as u64));
+                }
+                Ok(())
+            }
+            fn virtual_range(cache: &Cache, ranges: &mut [Vec<(u64, u64)>], address: u128,
+                             size: u128) -> Checked<()> {
+                let (file, offset, room) = cache.locate(address as i128)?;
+                require(size <= u128::from(room), || "pool metadata crosses a mapping".into())?;
+                file_range(cache, ranges, file, offset.into(), size)
+            }
+
+            let mut metadata = vec![Vec::new(); self.files.len()];
+            for (file, cache_file) in self.files.iter().enumerate() {
+                let le = Le(&cache_file.data);
+                let mapping = u128::from(le.u32(HEADER_MAPPINGS)?);
+                file_range(self, &mut metadata, file, 0, mapping)?;
+                file_range(self, &mut metadata, file, mapping, 32 * u128::from(le.u32(HEADER_MAPPINGS + 4)?))?;
+                file_range(self, &mut metadata, file, le.u32(HEADER_MAPPING_SLIDE)?.into(),
+                           56 * u128::from(le.u32(HEADER_MAPPING_SLIDE + 4)?))?;
+                for slid in &cache_file.slid {
+                    file_range(self, &mut metadata, file, slid.info_offset.into(), slid.info_size.into())?;
                 }
             }
-            Ok(ends)
-        }).as_ref().map(Vec::as_slice).map_err(Clone::clone)
+            let le = Le(&self.files[0].data);
+            file_range(self, &mut metadata, 0, le.u32(HEADER_SUBCACHES)?.into(),
+                       SUBCACHE_ENTRY * u128::from(le.u32(HEADER_SUBCACHES + 4)?))?;
+            let (images, count) = (u128::from(le.u32(HEADER_IMAGES)?), u128::from(le.u32(HEADER_IMAGES + 4)?));
+            file_range(self, &mut metadata, 0, images, 32 * count)?;
+            for index in 0..count {
+                let offset = le.u32(images + 32 * index + 24)? as usize;
+                let length = self.files[0].data[offset..].iter().position(|&byte| byte == 0)
+                    .ok_or_else(|| CacheError("unterminated image path in pool metadata".into()))? + 1;
+                file_range(self, &mut metadata, 0, offset as u128, length as u128)?;
+            }
+            if u128::from(le.u32(HEADER_MAPPINGS)?) >= HEADER_OBJC_OPTS + 16 {
+                let (offset, size) = (u128::from(le.u64(HEADER_OBJC_OPTS)?), u128::from(le.u64(HEADER_OBJC_OPTS + 8)?));
+                if size != 0 {
+                    let base = u128::from(self.files[0].mappings[0].address);
+                    virtual_range(self, &mut metadata, base + offset, size)?;
+                    let header = Le(self.read((base + offset) as i128, size)?);
+                    if header.u32(0)? == 4 {
+                        let table_address = base + u128::from(header.u64(0x80)?);
+                        virtual_range(self, &mut metadata, table_address, 16)?;
+                        let table = Le(self.read(table_address as i128, 16)?);
+                        virtual_range(self, &mut metadata, base + u128::from(table.u64(8)?),
+                                      8 * u128::from(table.u64(0)?))?;
+                    }
+                }
+            }
+
+            let mut region_ends = vec![0; self.regions.len()];
+            for (index, region) in self.regions.iter().enumerate() {
+                let end = region.fileoff + region.size;
+                for &(low, high) in &metadata[region.file] {
+                    if low < end && region.fileoff < high {
+                        region_ends[index] = region_ends[index].max(high.min(end));
+                    }
+                }
+            }
+            let mut protect = |address: u64, size: u64| {
+                let (low, high) = (u128::from(address), u128::from(address) + u128::from(size));
+                let first = self.regions.partition_point(|region| region.end() <= low);
+                for (index, region) in self.regions.iter().enumerate().skip(first)
+                    .take_while(|(_, region)| u128::from(region.address) < high) {
+                    let end = high.min(region.end());
+                    if low.max(u128::from(region.address)) < end {
+                        region_ends[index] = region_ends[index].max(region.fileoff + (end - u128::from(region.address)) as u64);
+                    }
+                }
+            };
+            for (address, path) in &self.images {
+                let image = Image::parse(self, *address, path)?;
+                let commands = Le(self.read(i128::from(*address) + 20, 4)?).u32(0)?;
+                protect(*address, 32 + u64::from(commands));
+                for (_, segment) in &image.segments { protect(segment.vmaddr, segment.vmsize); }
+                for section in image.all_sections() { protect(section.addr, section.size); }
+                for entry in image.data_in_code { protect(entry.addr, entry.size); }
+            }
+            Ok(PoolProtection { region_ends, metadata })
+        }).as_ref().map_err(Clone::clone)
     }
 
     /// Sorted unique rebase targets of every slid mapping (slide info version 5).

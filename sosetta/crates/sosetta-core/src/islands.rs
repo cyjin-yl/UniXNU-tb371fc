@@ -689,6 +689,12 @@ pub fn exclusive_live(proof: &crate::proof::Proof) -> LiveExclusive {
  * is closed, its escapes stop blocking islands outside the live set and the
  * walked regions.
  *
+ * A load-exclusive need not have a store-exclusive at all. Wait loops use one
+ * to arm the monitor so that WFE wakes when another core writes the address,
+ * and leave with it armed. WFE may return at any time, so nothing an island
+ * does can lose a wake-up; such a loop is in the live set while its
+ * reservation stays on proven edges, and what escapes from it has no consumer.
+ *
  * Not proven here: store-exclusives outside the supplied proven code. A batch
  * of images checks the others it was given (scripts/route_a_batch.py).
  */

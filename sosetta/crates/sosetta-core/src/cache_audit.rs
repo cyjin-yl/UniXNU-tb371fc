@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Whole-ISA Sosetta audit and subcache island-pool planning for dyld shared caches.
 //!
-//! Supports both `PlanMode::ReferenceV1` (exact byte-for-byte parity with the
-//! retired Python `cache-audit` corpus) and `PlanMode::PostRiir` (Call-Graph SCC
-//! `exclusive_analysis`, Multi-Section / Inter-Image RX Zero-Slack Pool harvesting,
-//! and four-way `RuntimeTier` overflow classification).
+//! Supports both `PlanMode::ReferenceV1` (the retired Python planner with
+//! stricter shared pool ownership) and `PlanMode::PostRiir` (Call-Graph SCC
+//! `exclusive_analysis`, multiple owned RX zero-slack spans, and four-way
+//! `RuntimeTier` overflow classification).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -16,6 +16,7 @@ use crate::pauth;
 use crate::proof::{self, Grade, Insns, Proof, Roots};
 use crate::rules::{self, LoweringKind, FRAME};
 use crate::runtime_tier::{self, RuntimeTier};
+use crate::pacga::Policy;
 use crate::stage2::{self, PlanMode};
 use crate::verdict::{self, Status, Verdict};
 
@@ -29,9 +30,12 @@ type Checked<T> = Result<T, CacheError>;
 pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     let cache_file = &cache.files[file];
     let executable: Vec<_> = cache_file.mappings.iter()
-        .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0 && mapping.initprot & VM_PROT_WRITE == 0)
+        .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0)
         .collect();
     let [mapping] = executable[..] else { return Ok(None) };
+    if (mapping.initprot | mapping.maxprot) & VM_PROT_WRITE != 0 {
+        return Ok(None);
+    }
     let (signature, signature_size) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
     let (offset, size) = (u128::from(mapping.fileoff), u128::from(mapping.size));
     if signature < offset + size && offset < signature + signature_size {
@@ -39,14 +43,18 @@ pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     }
     let view = &cache_file.data[mapping.fileoff as usize..(offset + size) as usize];
     let nonzero_end = view.iter().rposition(|&byte| byte != 0).map_or(0, |last| last as u64 + 1);
-    // An all-zero declared data range is still owned data, including when it
-    // belongs to an unselected image sharing this executable mapping.
-    let data_end = cache.data_in_code_file_ends()?[file].saturating_sub(mapping.fileoff);
-    let used = nonzero_end.max(data_end);
-    let start = (used + islands::GUARD_BYTES + islands::ALIGN - 1) / islands::ALIGN * islands::ALIGN;
-    if start >= mapping.size {
+    // Zero bytes are owned just as nonzero bytes are. This includes segments,
+    // sections, headers and known cache metadata, not only declared DICE, and
+    // includes images outside the caller's selection.
+    let region = cache.regions.binary_search_by_key(&mapping.address, |region| region.address)
+        .expect("a cache mapping has a region");
+    let protected_end = cache.pool_protection()?.region_ends[region].saturating_sub(mapping.fileoff);
+    let used = u128::from(nonzero_end.max(protected_end));
+    let start = (used + u128::from(islands::GUARD_BYTES)).div_ceil(u128::from(islands::ALIGN)) * u128::from(islands::ALIGN);
+    if start >= u128::from(mapping.size) {
         return Ok(None);
     }
+    let start = start as u64;
     let pool_size = (mapping.size - start) / 4 * 4;
     if pool_size == 0 {
         return Ok(None);
@@ -54,211 +62,133 @@ pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     Ok(Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size }))
 }
 
-/// Multi-span zero-slack pool harvester for a subcache file.
+/// The island pools of every cache file, in one pass over the images.
 ///
-/// Scans the single non-writable `VM_PROT_EXECUTE` mapping of `cache.files[file]`
-/// (strictly below `CodeDirectory` `signature.0`) and harvests:
-/// 1. The primary mapping-tail pool (`subcache_pool`, placed first), plus
-/// 2. All-zero padding between the end of a regular executable code section (`S_REGULAR` +
-///    `INSTRUCTIONS`, excluding stubs, selector pools and `__fips_hmacs`-sealed `__text`) and the
-///    next section of its segment, inside that image's own segment.
+/// For each file with exactly one non-writable executable mapping below its
+/// code signature, in this order:
+/// 1. the primary mapping-tail pool (`subcache_pool`), after every image-owned
+///    byte and every known cache metadata range;
+/// 2. all-zero gaps between the end of a regular executable code section and
+///    the next section of its segment, provided no other image, any section,
+///    header or known cache metadata owns the gap.
 ///
-/// Only bytes inside an image's segment that no section owns are taken. Zero
-/// bytes inside a section are its contents. Zero bytes outside every image
-/// segment are not padding either: a cache keeps headers, string pools and
-/// hash tables of its own in this mapping, whose empty slots are zero, and
-/// nothing here parses them.
-pub fn subcache_multi_pools(cache: &Cache, file: usize) -> Checked<Vec<(Pool, Option<String>)>> {
-    let mut out: Vec<(Pool, Option<String>)> = Vec::new();
-    let cache_file = &cache.files[file];
-    let executable: Vec<_> = cache_file
-        .mappings
-        .iter()
-        .filter(|m| m.initprot & VM_PROT_EXECUTE != 0 && m.initprot & VM_PROT_WRITE == 0 && m.maxprot & VM_PROT_WRITE == 0)
-        .collect();
-    let [mapping] = executable[..] else { return Ok(out) };
-
-    let (sig_off, sig_sz) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
-    let (map_off, map_sz) = (u128::from(mapping.fileoff), u128::from(mapping.size));
-    if sig_off < map_off + map_sz && map_off < sig_off + sig_sz {
-        return Ok(out);
-    }
-    let map_va_lo = mapping.address;
-    let map_va_hi = mapping.address.saturating_add(mapping.size);
-
-    let primary = subcache_pool(cache, file)?;
-    let primary_foff = primary.as_ref().map(|p| p.fileoff);
-    if let Some(p) = primary {
-        out.push((p, None));
-    }
-
-    let in_rx = |va: u64, sz: u64| -> Option<(u64, u64)> {
-        let hi = va.saturating_add(sz);
-        if hi <= map_va_lo || va >= map_va_hi {
-            return None;
-        }
-        let clo = va.max(map_va_lo);
-        let chi = hi.min(map_va_hi);
-        let f0 = mapping.fileoff + (clo - map_va_lo);
-        let f1 = mapping.fileoff + (chi - map_va_lo);
-        (f0 < f1).then_some((f0, f1))
+/// What makes a byte padding is who owns it. A section owns its bytes, zero or
+/// not: a zero-valued literal or table tail reads the same as padding and
+/// nothing here tracks what code reads. A segment owns its bytes outside its
+/// sections, of which only (2) is taken. Outside images a cache has tables and
+/// stub islands of its own, some with zero-valued entries. Being zero and
+/// bounded by two images does not establish ownership, so inter-image gaps
+/// are left alone. The distinct tail policy is shared with the writer.
+pub fn subcache_pools(cache: &Cache) -> Checked<Vec<Vec<(Pool, Option<String>)>>> {
+    // The one executable mapping of each file that may hold pools.
+    let mappings: Vec<Option<&dyld_cache::Mapping>> = cache.files.iter().map(|cache_file| {
+        let executable: Vec<_> = cache_file.mappings.iter()
+            .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0)
+            .collect();
+        let [mapping] = executable[..] else { return None };
+        if (mapping.initprot | mapping.maxprot) & VM_PROT_WRITE != 0 { return None; }
+        let (signature, signature_size) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
+        let (offset, size) = (u128::from(mapping.fileoff), u128::from(mapping.size));
+        (!(signature < offset + size && offset < signature + signature_size)).then_some(mapping)
+    }).collect();
+    let mut by_address: Vec<(u64, usize)> = mappings.iter().enumerate()
+        .filter_map(|(file, mapping)| mapping.map(|mapping| (mapping.address, file))).collect();
+    by_address.sort_unstable();
+    // Every mapping intersection, including when a segment starts before a
+    // mapping or reaches another file. Looking only at its start loses owners.
+    let place = |address: u64, size: u64| -> Vec<(usize, u64, u64)> {
+        let (low, high) = (u128::from(address), u128::from(address) + u128::from(size));
+        by_address.iter().filter_map(|&(_, file)| {
+            let mapping = mappings[file]?;
+            let start = low.max(u128::from(mapping.address));
+            let end = high.min(u128::from(mapping.address) + u128::from(mapping.size));
+            (start < end).then(|| (file,
+                mapping.fileoff + (start - u128::from(mapping.address)) as u64,
+                mapping.fileoff + (end - u128::from(mapping.address)) as u64))
+        }).collect()
     };
 
-    // Occupied fileoff intervals inside `[mapping.fileoff, mapping.fileoff + mapping.size)`.
-    let mut occupied: Vec<(u64, u64)> = Vec::new();
-    // What image segments cover; everything else in the mapping is the cache's own.
-    let mut owned: Vec<(u64, u64)> = Vec::new();
-    // Candidate regular executable sections `(sec_foff_lo, sec_foff_hi, label)` whose trailing zero slack can be harvested.
-    let mut exec_candidates: Vec<(u64, u64, String)> = Vec::new();
-
-    // Protect any slide-info ranges in this file.
-    for slid in &cache_file.slid {
-        if slid.info_size > 0 {
-            occupied.push((slid.info_offset, slid.info_offset.saturating_add(slid.info_size)));
+    // Per file: what images own, and the gaps after their regular code sections.
+    let mut owned: Vec<Vec<(u64, u64, usize, usize)>> = vec![Vec::new(); cache.files.len()];
+    let mut protected = cache.pool_protection()?.metadata.clone();
+    let mut after_code: Vec<Vec<(u64, u64, usize, usize, String)>> = vec![Vec::new(); cache.files.len()];
+    for (owner, (address, path)) in cache.images.iter().enumerate() {
+        let image = Image::parse(cache, *address, path)?;
+        let commands = u32::from_le_bytes(cache.read(i128::from(*address) + 20, 4)?.try_into().unwrap());
+        for (file, low, high) in place(*address, 32 + u64::from(commands)) {
+            protected[file].push((low, high));
+        }
+        for (segment_index, (_, segment)) in image.segments.iter().enumerate() {
+            for (file, low, high) in place(segment.vmaddr, segment.vmsize) {
+                owned[file].push((low, high, owner, segment_index));
+            }
+        }
+        let fips = image.sections.iter().any(|section| section.name == "__fips_hmacs");
+        let mut sections: Vec<&dyld_cache::Section> = image.sections.iter().chain(&image.selector_sections).collect();
+        sections.sort_by_key(|section| section.addr);
+        for (index, section) in sections.iter().enumerate() {
+            // A section the builder moved out of its segment is still the image's.
+            for (file, low, high) in place(section.addr, section.size) {
+                protected[file].push((low, high));
+            }
+            let regular_code = section.flags & dyld_cache::INSTRUCTIONS != 0
+                && section.flags & 0xFF == 0
+                && !islands::is_excluded_slack_section_name(&section.name)
+                && !(fips && section.name == "__text");
+            let Some((segment_index, (_, segment))) = image.segments.iter().enumerate()
+                .find(|(_, (name, _))| regular_code && *name == section.segment) else { continue };
+            let segment_end = u128::from(segment.vmaddr) + u128::from(segment.vmsize);
+            let section_end = u128::from(section.addr) + u128::from(section.size);
+            let next = sections.get(index + 1).map_or(segment_end, |next| u128::from(next.addr).min(segment_end));
+            if section_end < next {
+                for (file, low, high) in place(section_end as u64, (next - section_end) as u64) {
+                    after_code[file].push((low, high, owner, segment_index, format!("{path}:{}", section.name)));
+                }
+            }
         }
     }
 
-    let mut min_img_foff_in_file: Option<u64> = None;
+    let mut pools = Vec::with_capacity(cache.files.len());
+    for (file, cache_file) in cache.files.iter().enumerate() {
+        let mut out: Vec<(Pool, Option<String>)> = Vec::new();
+        let Some(mapping) = mappings[file] else {
+            pools.push(out);
+            continue;
+        };
+        let primary = subcache_pool(cache, file)?;
+        let limit = primary.as_ref().map_or(mapping.fileoff + mapping.size, |pool| pool.fileoff)
+            .min(cache_file.signature.0);
+        out.extend(primary.map(|pool| (pool, None)));
 
-    for &(img_addr, ref img_path) in &cache.images {
-        let parsed = Image::parse(cache, img_addr, img_path)?;
-        if let Some((h0, _)) = in_rx(img_addr, 32) {
-            min_img_foff_in_file = Some(min_img_foff_in_file.map_or(h0, |cur| cur.min(h0)));
-        }
-        let has_fips = parsed.sections.iter().any(|s| s.name == "__fips_hmacs");
-
-        // The gaps `[used_end, window_end)` that follow this image's regular executable
-        // code sections; its header, load commands and every section stay occupied.
-        let mut all_secs: Vec<&dyld_cache::Section> = parsed.sections.iter().chain(&parsed.selector_sections).collect();
-        all_secs.sort_by_key(|sc| sc.addr);
-        let mut open_exec_tails: Vec<(u64, u64)> = Vec::new();
-        for (s_idx, sec) in all_secs.iter().enumerate() {
-            let Some((s0, s1)) = in_rx(sec.addr, sec.size) else { continue };
-            let is_regular_exec = (sec.flags & dyld_cache::INSTRUCTIONS) != 0
-                && (sec.flags & 0xFF) == 0
-                && !islands::is_excluded_slack_section_name(&sec.name)
-                && !(has_fips && sec.name == "__text")
-                && (sec.addr & 3) == 0
-                && (s0 & 3) == 0;
-            if !is_regular_exec {
-                occupied.push((s0, s1));
+        let mut candidates = std::mem::take(&mut after_code[file]);
+        candidates.sort_unstable();
+        let mut taken = 0u64;
+        for (low, high, owner, segment, label) in candidates {
+            let (low, high) = (low.max(taken), high.min(limit));
+            if low >= high || protected[file].iter().any(|&(start, end)| start < high && low < end)
+                || owned[file].iter().any(|&(start, end, other, other_segment)|
+                    (other != owner || other_segment != segment) && start < high && low < end) {
                 continue;
             }
-            // Bound window at the start of the next section in the same segment (or segment end).
-            let seg_hi_va = parsed
-                .segment(&sec.segment)
-                .map_or(sec.addr.saturating_add(sec.size), |g| g.vmaddr.saturating_add(g.vmsize));
-            let next_va = all_secs
-                .get(s_idx + 1)
-                .map_or(seg_hi_va, |nxt| nxt.addr.min(seg_hi_va))
-                .max(sec.addr.saturating_add(sec.size));
-            let w1 = in_rx(sec.addr, next_va.saturating_sub(sec.addr)).map_or(s1, |(_, hi)| hi);
-
-            // The section owns all of its bytes; only the gap after it is a candidate.
-            let mut used_end = s1.min(w1);
-            let data_slice = &cache_file.data[s0 as usize..w1 as usize];
-            if let Some(last_nz) = data_slice.iter().rposition(|&b| b != 0) {
-                used_end = used_end.max(s0 + last_nz as u64 + 1);
+            if cache_file.data[low as usize..high as usize].iter().any(|&byte| byte != 0) {
+                continue;
             }
-            if used_end < w1 {
-                open_exec_tails.push((used_end, w1));
+            let start = (low + islands::GUARD_BYTES).div_ceil(islands::ALIGN) * islands::ALIGN;
+            let end = high & !3;
+            if start >= end {
+                continue;
             }
-            exec_candidates.push((s0, w1, format!("{}:{}", img_path, sec.name)));
+            taken = high;
+            out.push((Pool {
+                segment: cache_file.name.clone(),
+                vmaddr: mapping.address + (start - mapping.fileoff),
+                fileoff: start,
+                size: end - start,
+            }, Some(label)));
         }
-
-        // Protect each segment `[seg.vmaddr, seg.vmaddr + seg.vmsize)` minus the proven `open_exec_tails`!
-        open_exec_tails.sort_unstable();
-        for (_, seg) in &parsed.segments {
-            let Some((g0, g1)) = in_rx(seg.vmaddr, seg.vmsize) else { continue };
-            owned.push((g0, g1));
-            let mut cur = g0;
-            for &(t0, t1) in &open_exec_tails {
-                if t1 <= cur || t0 >= g1 {
-                    continue;
-                }
-                let hole_lo = t0.max(cur);
-                let hole_hi = t1.min(g1);
-                if cur < hole_lo {
-                    occupied.push((cur, hole_lo));
-                }
-                cur = hole_hi;
-            }
-            if cur < g1 {
-                occupied.push((cur, g1));
-            }
-        }
+        pools.push(out);
     }
-
-    // The cache header and its tables sit before the first image of a file.
-    if mapping.fileoff == 0 {
-        let hdr_guard_end = min_img_foff_in_file.unwrap_or(mapping.fileoff + mapping.size);
-        occupied.push((0, hdr_guard_end));
-    }
-    // Nothing outside the image segments is a candidate.
-    owned.sort_unstable();
-    let mut outside = mapping.fileoff;
-    for &(low, high) in &owned {
-        if outside < low {
-            occupied.push((outside, low));
-        }
-        outside = outside.max(high);
-    }
-    if outside < mapping.fileoff + mapping.size {
-        occupied.push((outside, mapping.fileoff + mapping.size));
-    }
-
-    // Merge occupied intervals so we can find all-zero unoccupied gaps inside `[mapping.fileoff, map_end_limit)`.
-    let map_end_limit = primary_foff
-        .unwrap_or(mapping.fileoff + mapping.size)
-        .min(mapping.fileoff + mapping.size)
-        .min(cache_file.signature.0);
-    occupied.sort_unstable();
-    let mut merged: Vec<(u64, u64)> = Vec::new();
-    for (lo, hi) in occupied {
-        let lo = lo.max(mapping.fileoff);
-        let hi = hi.min(map_end_limit);
-        if lo >= hi {
-            continue;
-        }
-        match merged.last_mut() {
-            Some(prev) if lo <= prev.1 => prev.1 = prev.1.max(hi),
-            _ => merged.push((lo, hi)),
-        }
-    }
-
-    let mut cursor = mapping.fileoff;
-    for (occ_lo, occ_hi) in merged.into_iter().chain(std::iter::once((map_end_limit, map_end_limit))) {
-        if cursor < occ_lo {
-            // Unoccupied interval `[cursor, occ_lo)` inside the signed RX mapping!
-            // Verify all non-zero bytes in `[cursor, occ_lo)` are also excluded (belt-and-suspenders!).
-            let raw = &cache_file.data[cursor as usize..occ_lo as usize];
-            let nz_prefix = raw.iter().rposition(|&b| b != 0).map_or(0, |i| i as u64 + 1);
-            let start = ((cursor + nz_prefix + islands::GUARD_BYTES) + islands::ALIGN - 1) & !(islands::ALIGN - 1);
-            let end = occ_lo & !3;
-            if start < end && (end - start) >= 4 && cache_file.data[start as usize..end as usize].iter().all(|&b| b == 0) {
-                let vmaddr = mapping.address + (start - mapping.fileoff);
-                if (vmaddr & 3) == 0 {
-                    let label = exec_candidates
-                        .iter()
-                        .find(|&&(c0, c1, _)| start >= c0 && start < c1)
-                        .map(|(_, _, name)| name.clone())
-                        .unwrap_or_else(|| "rx_inter_section_slack".to_owned());
-                    out.push((
-                        Pool {
-                            segment: cache_file.name.clone(),
-                            vmaddr,
-                            fileoff: start,
-                            size: end - start,
-                        },
-                        Some(label),
-                    ));
-                }
-            }
-        }
-        cursor = cursor.max(occ_hi);
-    }
-
-    Ok(out)
+    Ok(pools)
 }
 
 fn kind_name(kind: LoweringKind) -> &'static str {
@@ -369,7 +299,7 @@ pub(crate) fn build_image_proof<'c>(
 /// `audit_image` in `ReferenceV1` mode.
 pub fn audit_image(cache: &Cache, image_path: &str, share_helpers: bool, slide_targets: Option<&[u64]>,
                    allocator: Option<&mut Allocator>) -> Checked<Json> {
-    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, allocator, PlanMode::ReferenceV1, false)
+    audit_image_with_mode(cache, image_path, share_helpers, slide_targets, allocator, PlanMode::ReferenceV1, false, Policy::Reject)
 }
 
 /// `audit_image_with_mode`: prove, classify and plan lowerings for one cached image.
@@ -384,6 +314,7 @@ pub fn audit_image_with_mode(
     allocator: Option<&mut Allocator>,
     mode: PlanMode,
     block_islands: bool,
+    policy: Policy,
 ) -> Checked<Json> {
     let Some((file, sections, proof)) = build_image_proof(cache, image_path, slide_targets)? else {
         let mut empty = Json::object()
@@ -395,21 +326,30 @@ pub fn audit_image_with_mode(
         if mode == PlanMode::PostRiir {
             let tiers: BTreeMap<String, usize> = RuntimeTier::ALL.iter().map(|t| (t.as_str().to_owned(), 0)).collect();
             empty.set("retained_runtime_tiers", Json::from(tiers));
-            empty.set("exclusive_state", exclusive_state(0, &ConsumerClosure::default()));
+            empty.set("exclusive_state", exclusive_state(&[], &ConsumerClosure::default()));
         }
         return Ok(empty);
     };
     let (sections, proof) = (sections.as_slice(), &proof);
 
     let (mut sites, mut section_words, mut equal_width) = (Vec::new(), 0i128, 0usize);
+    // PAC-shaped words the equal-width stage would leave alone: entries of
+    // decoded jump tables, which are data, and words no proof reached, which
+    // are data or code and so stand between this image and a full rewrite.
+    let (mut table_candidates, mut unproven_candidates) = (0usize, 0usize);
     for code in sections {
         let base = u128::from(code.section.addr);
         for va in (base..base + u128::from(code.section.size)).step_by(4) {
             section_words += 1;
             let va = va as u64;
-            let Some(index) = proof.insns.index(va).filter(|&index| proof.code[index].is_some()) else { continue };
+            let Some(index) = proof.insns.index(va).filter(|&index| proof.code[index].is_some()) else {
+                if proof.insns.index(va).is_some_and(|index| pauth::is_candidate(proof.insns.word(index))) {
+                    *(if proof.data_words.contains(&va) { &mut table_candidates } else { &mut unproven_candidates }) += 1;
+                }
+                continue;
+            };
             let (mut word, mut blocker) = (proof.insns.word(index), None);
-            match pauth::lower(word) {
+            match pauth::lower_with(word, policy) {
                 Ok(Some((_, replacement))) => {
                     word = replacement;
                     equal_width += 1;
@@ -436,7 +376,7 @@ pub fn audit_image_with_mode(
         None => {
             own = match mode {
                 PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)?),
-                PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, file)?),
+                PlanMode::PostRiir => Allocator::with_spans(subcache_pools(cache)?.swap_remove(file)),
             };
             &mut own
         }
@@ -575,11 +515,21 @@ pub fn audit_image_with_mode(
         .with("equal_width_edits", equal_width)
         .with("census", Json::from(census))
         .with("native_requires", Json::from(requires))
-        .with("lowered", Json::object()
-            .with("by_rule", Json::from(lowered_by_rule))
-            .with("strategies", Json::from(strategies))
-            .with("unique_words_by_feature", Json::from(unique_lowered_words.into_iter()
-                .map(|(feature, words)| (feature, words.len())).collect::<BTreeMap<_, _>>())))
+        .with("lowered", {
+            let mut lowered = Json::object()
+                .with("by_rule", Json::from(lowered_by_rule))
+                .with("strategies", Json::from(strategies))
+                .with("unique_words_by_feature", Json::from(unique_lowered_words.iter()
+                    .map(|(feature, words)| (*feature, words.len())).collect::<BTreeMap<_, _>>()));
+            if mode == PlanMode::PostRiir {
+                // The words themselves, so that exactly the encodings a real
+                // cache uses can be executed on the target (replay.py --words).
+                lowered.set("unique_words", Json::from(unique_lowered_words.into_iter()
+                    .map(|(feature, words)| (feature, Json::List(words.into_iter().map(|word| Json::from(format!("{word:#010x}"))).collect())))
+                    .collect::<BTreeMap<_, _>>()));
+            }
+            lowered
+        })
         .with("retained", retained)
         .with("island_pool_used_bytes", allocator.used - used_before)
         .with("island_pool_unshared_bytes", unshared_bytes)
@@ -589,17 +539,27 @@ pub fn audit_image_with_mode(
     if mode == PlanMode::PostRiir {
         rec.set("retained_runtime_tiers", Json::from(tier_totals.into_iter().map(|(k, v)| (k.to_owned(), v)).collect::<BTreeMap<_, _>>()));
         if let (Some(live), Some(closure)) = (&live, &closure) {
-            rec.set("exclusive_state", exclusive_state(live.escapes.len(), closure));
+            rec.set("exclusive_state", exclusive_state(&live.escapes, closure));
         }
+        rec.set("pac_candidates_not_proven_code", Json::object()
+            .with("jump_table_entries", table_candidates)
+            .with("unproven", unproven_candidates));
     }
     Ok(rec)
 }
 
 /// What one image contributes to the cache-wide reservation domain. The
-/// first open store-exclusives are named so a report can be followed up.
-fn exclusive_state(escapes: usize, closure: &ConsumerClosure) -> Json {
+/// first escapes and open store-exclusives are named so a report can be followed up.
+fn exclusive_state(escapes: &[islands::LiveEscape], closure: &ConsumerClosure) -> Json {
     Json::object()
-        .with("escapes", escapes)
+        .with("escapes", escapes.len())
+        .with("escape_records", Json::List(escapes.iter().take(16).map(|escape| {
+            let mut record = Json::object().with("va", hex(escape.va)).with("reason", escape.reason);
+            if let Some(target) = escape.target {
+                record.set("target", hex(target));
+            }
+            record
+        }).collect()))
         .with("store_exclusives", closure.consumers)
         .with("open_store_exclusives", closure.open.len())
         .with("open_store_exclusive_records", Json::List(closure.open.iter().take(16).map(|open| Json::object()
@@ -607,9 +567,9 @@ fn exclusive_state(escapes: usize, closure: &ConsumerClosure) -> Json {
         .with("store_exclusives_closed", closure.closed())
 }
 
-/// `audit_cache` in `ReferenceV1` mode (preserving exact frozen `cache_corpus.rs` parity).
+/// `audit_cache` in `ReferenceV1` mode, with the writer's conservative pool ownership.
 pub fn audit_cache(cache: &Cache, image_paths: Option<&[String]>, share_helpers: bool) -> Checked<Json> {
-    audit_cache_with_mode(cache, image_paths, share_helpers, PlanMode::ReferenceV1)
+    audit_cache_with_mode(cache, image_paths, share_helpers, PlanMode::ReferenceV1, Policy::Reject)
 }
 
 /// `audit_cache_with_mode`: audit selected (or all) images of a split dyld shared cache.
@@ -617,15 +577,20 @@ pub fn audit_cache(cache: &Cache, image_paths: Option<&[String]>, share_helpers:
 /// A `PostRiir` plan whose islands the cache-wide reservation domain does not
 /// admit is planned again without islands, so the report never counts islands
 /// that could not be written.
+///
+/// `policy` is the PACGA policy of the equal-width stage, as the reference
+/// audit takes it: `qarma5-svc-v1` counts PACGA as lowered to its SVC. The
+/// audit binds no runtime kernel; that is the translator's admission.
 pub fn audit_cache_with_mode(
     cache: &Cache,
     image_paths: Option<&[String]>,
     share_helpers: bool,
     mode: PlanMode,
+    policy: Policy,
 ) -> Checked<Json> {
-    let report = audit_cache_pass(cache, image_paths, share_helpers, mode, false)?;
+    let report = audit_cache_pass(cache, image_paths, share_helpers, mode, false, policy)?;
     let refused = report.get("exclusive_domain").and_then(|domain| domain.get("islands_admitted")) == Some(&Json::Bool(false));
-    if refused { audit_cache_pass(cache, image_paths, share_helpers, mode, true) } else { Ok(report) }
+    if refused { audit_cache_pass(cache, image_paths, share_helpers, mode, true, policy) } else { Ok(report) }
 }
 
 fn audit_cache_pass(
@@ -634,6 +599,7 @@ fn audit_cache_pass(
     share_helpers: bool,
     mode: PlanMode,
     block_islands: bool,
+    policy: Policy,
 ) -> Checked<Json> {
     let selected: Vec<String> = match image_paths {
         Some(paths) => paths.to_vec(),
@@ -651,7 +617,7 @@ fn audit_cache_pass(
         let sections = Image::parse(cache, address, path)?.instruction_sections()?;
         match sections.first() {
             None => {
-                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), None, mode, block_islands)?);
+                records.insert(path, audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), None, mode, block_islands, policy)?);
             }
             Some(code) => match groups.iter_mut().find(|(file, _)| *file == code.file) {
                 Some((_, paths)) => paths.push(path),
@@ -660,11 +626,15 @@ fn audit_cache_pass(
         }
     }
 
+    let mut spans = match mode {
+        PlanMode::ReferenceV1 => Vec::new(),
+        PlanMode::PostRiir => subcache_pools(cache)?,
+    };
     let mut inventory: BTreeMap<&str, u64> = BTreeMap::new();
     for (file, cache_file) in cache.files.iter().enumerate() {
         let bytes = match mode {
             PlanMode::ReferenceV1 => subcache_pool(cache, file)?.map_or(0, |pool| pool.size),
-            PlanMode::PostRiir => subcache_multi_pools(cache, file)?.into_iter().map(|(pool, _)| pool.size).sum(),
+            PlanMode::PostRiir => spans[file].iter().map(|(pool, _)| pool.size).sum(),
         };
         inventory.insert(&cache_file.name, bytes);
     }
@@ -675,14 +645,14 @@ fn audit_cache_pass(
     for (file, paths) in &groups {
         let mut allocator = match mode {
             PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)?),
-            PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, *file)?),
+            PlanMode::PostRiir => Allocator::with_spans(std::mem::take(&mut spans[*file])),
         };
         let pool_size = match mode {
             PlanMode::ReferenceV1 => allocator.pool.as_ref().map_or(0, |pool| pool.size),
             PlanMode::PostRiir => allocator.total_pool_bytes(),
         };
         for path in paths {
-            let record = audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), Some(&mut allocator), mode, block_islands)?;
+            let record = audit_image_with_mode(cache, path, share_helpers, Some(&slide_targets), Some(&mut allocator), mode, block_islands, policy)?;
             if let Some(Json::Object(tiers)) = record.get("retained_runtime_tiers") {
                 for (tier, count) in tiers {
                     if let Json::Int(count) = count {
@@ -718,7 +688,7 @@ fn audit_cache_pass(
         .with("sosetta_schema", stage2::SCHEMA)
         .with("target", stage2::target_summary())
         .with("decoder", stage2::decoder_identity())
-        .with("pacga_policy", "reject")
+        .with("pacga_policy", policy.name())
         .with("share_helpers", share_helpers)
         .with("cache_files", cache.files.len())
         .with("cache_total_images", cache.images.len())
@@ -739,6 +709,28 @@ fn audit_cache_pass(
             .filter(|path| records[path.as_str()].get("exclusive_state").is_some_and(wanted)).count();
         let escaping = count(|state| !matches!(state.get("escapes"), Some(Json::Int(0))));
         let open = count(|state| state.get("store_exclusives_closed") != Some(&Json::Bool(true)));
+        let unproven: i128 = selected.iter().filter_map(|path| {
+            match records[path.as_str()].get("pac_candidates_not_proven_code").and_then(|counts| counts.get("unproven")) {
+                Some(Json::Int(count)) => Some(*count),
+                _ => None,
+            }
+        }).sum();
+        root.set("unproven_pac_candidates", unproven);
+        let mut unique: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for path in &selected {
+            if let Some(Json::Object(by_feature)) = records[path.as_str()].get("lowered").and_then(|lowered| lowered.get("unique_words")) {
+                for (feature, words) in by_feature {
+                    if let Json::List(words) = words {
+                        unique.entry(feature.clone()).or_default().extend(words.iter().filter_map(|word| match word {
+                            Json::Str(word) => Some(word.clone()),
+                            _ => None,
+                        }));
+                    }
+                }
+            }
+        }
+        root.set("lowered_unique_words", Json::from(unique.into_iter()
+            .map(|(feature, words)| (feature, Json::List(words.into_iter().map(Json::from).collect()))).collect::<BTreeMap<_, _>>()));
         root.set("exclusive_domain", Json::object()
             .with("scope", "audited-images")
             .with("images_with_escapes", escaping)

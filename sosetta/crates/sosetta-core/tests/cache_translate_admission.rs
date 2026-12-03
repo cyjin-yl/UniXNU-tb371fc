@@ -567,6 +567,46 @@ fn a_data_hole_does_not_turn_call_fallthrough_into_a_section_end() {
 }
 
 #[test]
+fn an_unselected_images_ordinary_zero_tail_is_preserved_without_dice() {
+    for named_section in [false, true] {
+        let mut files = fixture("rich");
+        let main = files.get_mut("").unwrap();
+        let header = 0x5000;
+        let text_command = header + 32;
+        put64(main, text_command + 32, 0x3000);
+        put64(main, text_command + 48, 0x3000);
+        if named_section {
+            let old_size = u32le(main, text_command + 4) as usize;
+            let commands_size = u32le(main, header + 20) as usize;
+            let section = text_command + old_size;
+            main.copy_within(section..text_command + commands_size, section + 80);
+            main[section..section + 80].fill(0);
+            put32(main, text_command + 4, (old_size + 80) as u32);
+            put32(main, text_command + 64, 4);
+            put32(main, header + 20, (commands_size + 80) as u32);
+            main[section..section + 11].copy_from_slice(b"__zero_data");
+            main[section + 16..section + 22].copy_from_slice(b"__TEXT");
+            put64(main, section + 32, BASE + 0x5000);
+            put64(main, section + 40, 0x2000);
+            put32(main, section + 48, 0x6000);
+        }
+        assert!(main[0x6000..0x8000].iter().all(|&byte| byte == 0));
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("translated");
+        let report = translate_cache_subcaches(
+            &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+        ).unwrap();
+        let translated = fs::read(output.join(NAME)).unwrap();
+        assert_eq!(&translated[0x6000..0x8000], &files[""][0x6000..0x8000],
+                   "islands overwrote an unselected image's zero-valued ownership");
+        assert_eq!((report.total_sosetta_islands, report.total_pool_used_bytes), (0, 0));
+        assert!(report.total_sosetta_inline > 0);
+        verify_code_pages(&translated, CodeSigRange { offset: u64le(&translated, 0x28), size: u64le(&translated, 0x30) }).unwrap();
+    }
+}
+
+#[test]
 fn an_unselected_images_zero_data_tail_is_not_an_island_pool() {
     let mut files = fixture("rich");
     let main = files.get_mut("").unwrap();

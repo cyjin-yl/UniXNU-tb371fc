@@ -1,0 +1,1254 @@
+{
+ "apple_userspace_verified": false,
+ "cases": 2544,
+ "cluster_executions": 7632,
+ "clusters": [
+  {
+   "affinity": [
+    0
+   ],
+   "counter_order_violations": 0,
+   "counter_reads": 224,
+   "cpu": 0,
+   "different_rows": [],
+   "identical": 2544,
+   "lowered_output_sha256": "d83445d7d6dad35ed430b9b5d614a6fbe5472c404d008dfc9ead0889cdb5a1b2",
+   "max_freq_khz": "1804800",
+   "midr_el1": "0x0000000051df805e",
+   "original_output_sha256": "f34d31d6a3b2cdeb0736d9ef85977898df23c5366710428cb1446ff777762f81",
+   "original_raises_sigill": 2544,
+   "passed": true,
+   "projection_sha256": "ab3d3ba6e897aed32e651c926203ded5008ba2e369052afc8359f864f0bfaa1a",
+   "rows_different": 0
+  },
+  {
+   "affinity": [
+    4
+   ],
+   "counter_order_violations": 0,
+   "counter_reads": 224,
+   "cpu": 4,
+   "different_rows": [],
+   "identical": 2544,
+   "lowered_output_sha256": "278ac5314cac5ea72bd5575c9379e54bb83bca1b64d05a4fa99773fb550fb5ef",
+   "max_freq_khz": "2419200",
+   "midr_el1": "0x00000000411fd0d0",
+   "original_output_sha256": "f34d31d6a3b2cdeb0736d9ef85977898df23c5366710428cb1446ff777762f81",
+   "original_raises_sigill": 2544,
+   "passed": true,
+   "projection_sha256": "ab3d3ba6e897aed32e651c926203ded5008ba2e369052afc8359f864f0bfaa1a",
+   "rows_different": 0
+  },
+  {
+   "affinity": [
+    7
+   ],
+   "counter_order_violations": 0,
+   "counter_reads": 224,
+   "cpu": 7,
+   "different_rows": [],
+   "identical": 2544,
+   "lowered_output_sha256": "c512e452582e064ec2f4b39ff4a08bb8478d0c6b37be4883362e68e99d7253fd",
+   "max_freq_khz": "3187200",
+   "midr_el1": "0x00000000411fd0d0",
+   "original_output_sha256": "f34d31d6a3b2cdeb0736d9ef85977898df23c5366710428cb1446ff777762f81",
+   "original_raises_sigill": 2544,
+   "passed": true,
+   "projection_sha256": "ab3d3ba6e897aed32e651c926203ded5008ba2e369052afc8359f864f0bfaa1a",
+   "rows_different": 0
+  }
+ ],
+ "compared_fields": [
+  "x0",
+  "x1",
+  "x2",
+  "x3",
+  "x4",
+  "x5",
+  "x6",
+  "x7",
+  "x8",
+  "x9",
+  "x10",
+  "x11",
+  "x12",
+  "x13",
+  "x14",
+  "x15",
+  "x16",
+  "x17",
+  "x18",
+  "x19",
+  "x20",
+  "x21",
+  "x22",
+  "x23",
+  "x24",
+  "x25",
+  "x26",
+  "x27",
+  "x28",
+  "x29",
+  "x30",
+  "sp",
+  "pc",
+  "nzcv",
+  "arena",
+  "fpcr",
+  "fpsr",
+  "signal",
+  "v"
+ ],
+ "comparison": "on the executing device, by SHA-256 of the compared fields against the plan's digests of the source-model outcomes; the outcome files stayed there and only their digests are recorded",
+ "complete": true,
+ "counter_order": "scratch read <= lowered read <= scratch read of the next case; the last case has no upper bound",
+ "execution": {
+  "cases": 2544,
+  "execution_kind": "native",
+  "guest_sha256": "490733ce2774711ce303d70ccb053052e1b36adf51723fd2a5c51e035824ece8",
+  "kernel": "4.19.157-perf+",
+  "label": "Lenovo TB371FC (SM8250 / Snapdragon 870), Android 14, Linux 4.19.157-perf+, Termux; one CPU of each cluster",
+  "lowered_cases_sha256": "4a6bd25ff71cb508f1b9afc69d9d324c193c03086c90980ec0ead14f8b8aaa3f",
+  "machine": "aarch64",
+  "original_cases_sha256": "55304c716ef363e3df380cbd440db6f0d49997a796312f2328a4db17b506e3cc",
+  "plan_sha256": "15c89d8f97866c7a6d7e3cc53f6c125d6acb4050969d4d81e81a9c5c73d48e47",
+  "python": "3.12.11",
+  "runner": [],
+  "schema": "sosetta-real-words-execution-v1",
+  "script_sha256": "957524844ff3ffe45e6bfaa8036e75d86f0b0ba6189df05dabeb672f0a1d518f"
+ },
+ "expected_projection_sha256": "ab3d3ba6e897aed32e651c926203ded5008ba2e369052afc8359f864f0bfaa1a",
+ "features": {
+  "FEAT_ECV": {
+   "cases": 112,
+   "forms": {
+    "cntvctss:island:isb_mrs_cntvct": 7
+   },
+   "rows": 7,
+   "words": 7
+  },
+  "FEAT_JSCVT": {
+   "cases": 992,
+   "forms": {
+    "fjcvtzs:island:stack_scratch": 31,
+    "fjcvtzs:shared:stack_scratch": 31
+   },
+   "rows": 62,
+   "words": 31
+  },
+  "FEAT_SB": {
+   "cases": 16,
+   "forms": {
+    "sb:island:barrier_pair": 1
+   },
+   "rows": 1,
+   "words": 1
+  },
+  "FEAT_SHA3": {
+   "cases": 1424,
+   "forms": {
+    "bcax:island:stack_scratch": 14,
+    "bcax:island:two_step": 11,
+    "eor3:island:two_step": 35,
+    "rax1:island:destination_as_temporary": 2,
+    "rax1:island:stack_scratch": 3,
+    "xar:island:reversible_source": 16,
+    "xar:island:stack_scratch": 8
+   },
+   "rows": 89,
+   "words": 89
+  }
+ },
+ "guest": {
+  "bytes": 4136,
+  "sha256": "490733ce2774711ce303d70ccb053052e1b36adf51723fd2a5c51e035824ece8"
+ },
+ "ignored_fields": {
+  "code": "OS-specific si_code",
+  "counter registers": "a counter read and the scratch read before it; checked by order",
+  "fault": "OS-specific signal address"
+ },
+ "native_original_semantics_verified": true,
+ "os_boot_verified": false,
+ "passed": true,
+ "physical_execution_verified": true,
+ "plan_sha256": "15c89d8f97866c7a6d7e3cc53f6c125d6acb4050969d4d81e81a9c5c73d48e47",
+ "provenance": "Device and affinity are observations in the execution record; not remote attestation.",
+ "rows": 159,
+ "schema": "sosetta-real-words-result-v1",
+ "scope": "single-instruction state and arena equivalence; no concurrency or OS boot",
+ "seed": 20261203,
+ "sosetta_cli": {
+  "binary": {
+   "bytes": 4683288,
+   "sha256": "99992282797d3e33bf775306ff3a969187c34d562dc8462dcf6ba4b3fbe7cf02"
+  },
+  "sources_sha256": {
+   "configs/sosetta-targets.json": "1a24d0302d9dbada7e8e097f1ac34c84907901eb762ebf519d9b40b78556631b",
+   "scripts/sosetta_cli.py": "569ce6a67819227e066af09e475aa11a59f5e3d864fdfd81986019db1c01f679",
+   "sosetta/.cargo/config.toml": "9b3829336759834fe61425a8cb52c708f7fd078ee6c3c91d224621464ff56ec5",
+   "sosetta/Cargo.lock": "d95cf80f343e9897d40cf2c2c9b8ddd51ccd9be4c4b84c29094e94258548d7e0",
+   "sosetta/Cargo.toml": "30e42e3be0cd7a67f4d4985e889f1695536de99ef2eb842001fa7e6722bcfa76",
+   "sosetta/crates/sosetta-cli/Cargo.toml": "2ce19d0edd4c829c31cc91dc298e52fa36da1af5883ad66f50255aec825fc72e",
+   "sosetta/crates/sosetta-cli/src/json.rs": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243",
+   "sosetta/crates/sosetta-cli/src/main.rs": "98be9cc661bcd028ab8ddda20ce50c9f2991163414a342f2a1f426ada68924c1",
+   "sosetta/crates/sosetta-cli/src/publication.rs": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
+   "sosetta/crates/sosetta-cli/src/rt_bench.rs": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492",
+   "sosetta/crates/sosetta-core/Cargo.toml": "9b8831fae0eb1b7a6d478b8b6a17c95964d4cd82a1b38d68a39ad7e37a73fe82",
+   "sosetta/crates/sosetta-core/examples/prove.rs": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298",
+   "sosetta/crates/sosetta-core/examples/translate.rs": "cde0019456f57917f714b9a6b4376c05cb9f8f8dc454f65e98889ffac3ba5de3",
+   "sosetta/crates/sosetta-core/src/a64.rs": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2",
+   "sosetta/crates/sosetta-core/src/cache.rs": "556cf1b6ca225f7754d9aa8e1fefc6a8609b9ad9bce1c534d335d736f1210bf7",
+   "sosetta/crates/sosetta-core/src/cache_audit.rs": "a1cafa3ea20168727264dfc6980a87f4fdae2170866dbb0dec28956b14643157",
+   "sosetta/crates/sosetta-core/src/commpage.rs": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78",
+   "sosetta/crates/sosetta-core/src/decode.rs": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c",
+   "sosetta/crates/sosetta-core/src/dyld_cache.rs": "d3ce6c3ace78372ccc41d9549f8ab38f9b6b10dcbdc37afdaa9a6fe9afb1d059",
+   "sosetta/crates/sosetta-core/src/encode.rs": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb",
+   "sosetta/crates/sosetta-core/src/entries.rs": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1",
+   "sosetta/crates/sosetta-core/src/image.rs": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7",
+   "sosetta/crates/sosetta-core/src/islands.rs": "2da150b1aa8d11ac7e8c2bbfce12e7ca3dc6280112e15c18ced62acc1754ec2a",
+   "sosetta/crates/sosetta-core/src/json.rs": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e",
+   "sosetta/crates/sosetta-core/src/lib.rs": "84db8320b34592eec09d3e4062f8efee15accfcacac4648ea3d34cadde62af54",
+   "sosetta/crates/sosetta-core/src/macho.rs": "8c68e3bd29b8f310b8af8ce9918bbfb0f7b5384977b741904119feb966770b45",
+   "sosetta/crates/sosetta-core/src/pacga.rs": "4e668c5025f72a4d6ff4b439677cb5b5246918c25eef5d8f368e3aeffdcd1318",
+   "sosetta/crates/sosetta-core/src/pauth.rs": "da0b6810b4ef1636a476d93ef414e5998106b1b2445544f1532048447cd64f1c",
+   "sosetta/crates/sosetta-core/src/proof.rs": "1d3e0f25649de42ff855a82a358128568400776cb52ee28671b8078d39da23cd",
+   "sosetta/crates/sosetta-core/src/roots.rs": "622593c5464597adc648855856e9b5990d6c6c0e110f7ead69ffacc4f08ac8c4",
+   "sosetta/crates/sosetta-core/src/rules.rs": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83",
+   "sosetta/crates/sosetta-core/src/runtime_tier.rs": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+   "sosetta/crates/sosetta-core/src/sha256.rs": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45",
+   "sosetta/crates/sosetta-core/src/stage1.rs": "b0e726683c98490ef442a7cd6462489cf3f1d83f0786b8a4f8705a2de5d3cc8c",
+   "sosetta/crates/sosetta-core/src/stage2.rs": "8d8e59e40b42744a9a5fd8ecee8bbde1e9b82c862a0cef199cfe582f987f2d1a",
+   "sosetta/crates/sosetta-core/src/system.rs": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986",
+   "sosetta/crates/sosetta-core/src/tables.rs": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808",
+   "sosetta/crates/sosetta-core/src/target.rs": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662",
+   "sosetta/crates/sosetta-core/src/trust.rs": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702",
+   "sosetta/crates/sosetta-core/src/verdict.rs": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad",
+   "sosetta/crates/sosetta-core/tables/sm8250-kryo585.names.table": "7f6087c6320d1cabd07dbb5983799ff397a4c52b4efc048b0acd2e6c1e0ecce9",
+   "sosetta/crates/sosetta-core/tables/sm8250-kryo585.table": "e27d8ff2c0b19e1122e01bb8a353559c15ab6d30a7d70b83c73d0c8e86f9e9a7",
+   "sosetta/crates/sosetta-core/tables/walk.table": "ef7eade014f2388e825efbf73c5a6b34d3a34e21dfe2055a2f4e126c8d583612",
+   "sosetta/crates/sosetta-core/tables/writes.table": "c533522aa842c8d0278573e89d90620f45af2001ad66b13de3e945885a16f67a",
+   "sosetta/crates/sosetta-core/tests/cache_corpus.rs": "5fbf44d1b144fb4cc7d847150b1717d37bef538cd52c7bc5baccab84101d2814",
+   "sosetta/crates/sosetta-core/tests/corpus/cache-fixtures.json": "f913b8da2703da975057c2eb603257af710d8cf9538524c1cfc565a8529dde32",
+   "sosetta/crates/sosetta-core/tests/corpus/cache-mutants-1.json": "e9f6e7919b68538d60af8be99359a779bdc280ee1aa2b67f85569955a696bc24",
+   "sosetta/crates/sosetta-core/tests/corpus/cache-mutants-2.json": "511c7808b29f3ef86066030c84c902f12b5fd140e7b637ca000fc02b5845bc0e",
+   "sosetta/crates/sosetta-core/tests/pipeline_parity.rs": "9264c7c0b3783e9980eaa2a63481f438f7533a65a532a5e7c4e55fc0a7fe0abf",
+   "sosetta/crates/sosetta-core/tests/translation_cases.rs": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
+   "sosetta/crates/sosetta-el1-probe/.cargo/config.toml": "abd4a5e135cef5b0b5b07f24752c3aff71901a5919511125fea955b59070cfd3",
+   "sosetta/crates/sosetta-el1-probe/Cargo.lock": "be426dd9f9aa66bb9f5e1d913305e5b4956cbc8a20c82b7170af6b4efdc9171a",
+   "sosetta/crates/sosetta-el1-probe/Cargo.toml": "261f1f6c6def71b636b4106e11affd126097293c1df4139047310bdf354643b7",
+   "sosetta/crates/sosetta-el1-probe/build.rs": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
+   "sosetta/crates/sosetta-el1-probe/link.ld": "4dbf55ef93e8864c6e9d7046f4488de9bbb84c7b8b5c95bb881582f66a3aa203",
+   "sosetta/crates/sosetta-el1-probe/src/boot.S": "5e1d0b29b3174ef614a2d714bb4eb1f6a1733e77579ae307778f2d10f253cf15",
+   "sosetta/crates/sosetta-el1-probe/src/main.rs": "c74eb6842d8099bab2d08b00a1be2795d62ac19cd558b2041072abe4159aa5f4",
+   "sosetta/crates/sosetta-rt/Cargo.toml": "0b0f258c6d69c56cf8ba107d94afbada6ca59e206ba47c492bcab105c5d3b44a",
+   "sosetta/crates/sosetta-rt/src/emulate.rs": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767",
+   "sosetta/crates/sosetta-rt/src/ffi.rs": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303",
+   "sosetta/crates/sosetta-rt/src/jit.rs": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc",
+   "sosetta/crates/sosetta-rt/src/lib.rs": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
+  }
+ },
+ "source_model": "max,sve=off,sme=off",
+ "source_model_checks": {
+  "fjcvtzs_flushed_denormal_clears_z": true,
+  "ldapur_signed_offset": true
+ },
+ "source_model_sound": true,
+ "sources": {
+  "scripts/sosetta_probe/guest.c": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96",
+  "scripts/sosetta_probe/real_words.py": "957524844ff3ffe45e6bfaa8036e75d86f0b0ba6189df05dabeb672f0a1d518f",
+  "scripts/sosetta_probe/run.py": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
+ },
+ "states_per_row": 16,
+ "target": {
+  "architecture": "Armv8.2-A",
+  "described_grade": "source-described",
+  "features": [
+   "FEAT_AES",
+   "FEAT_AdvSIMD",
+   "FEAT_CRC32",
+   "FEAT_DPB",
+   "FEAT_DotProd",
+   "FEAT_FP",
+   "FEAT_FP16",
+   "FEAT_LRCPC",
+   "FEAT_LSE",
+   "FEAT_PMULL",
+   "FEAT_RDM",
+   "FEAT_SHA1",
+   "FEAT_SHA256"
+  ],
+  "llvm_mattr": "+v8.2a,+fp-armv8,+neon,+crc,+lse,+rdm,+fullfp16,+dotprod,+rcpc,+aes,+sha2,+ccpp",
+  "name": "sm8250-kryo585",
+  "observed_grade": "android-observed",
+  "physical_execution_verified": false,
+  "sha256": "9399079033858f163c8a7d64a12b8636de5624be408a7cc69ec9d950d1bed4f7"
+ },
+ "tools": {
+  "clang": {
+   "sha256": "8ef402d453d1ba4902e4ee0f0f847f6cfa01400c95aa43c24e97818b9c0e3f45",
+   "version": "Ubuntu clang version 18.1.3 (1ubuntu1)"
+  },
+  "qemu": {
+   "sha256": "c2c5212bb8500b289fb67aa98fb5d1d5530dbaa5b535fdba382bc0660dd17972",
+   "version": "qemu-aarch64 version 11.1.3"
+  }
+ },
+ "unique_words": 128,
+ "words": [
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0c0"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0c8"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0c9"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0d3"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0d7"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0d8"
+  },
+  {
+   "feature": "FEAT_ECV",
+   "form": "island",
+   "rule": "cntvctss",
+   "word": "0xd53be0d9"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0000"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0000"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0001"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0001"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0002"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0002"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0003"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0003"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0008"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0008"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0009"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0009"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000b"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000b"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000c"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000c"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000d"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000d"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000e"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000e"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000f"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e000f"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0010"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0010"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0013"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0013"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0014"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0014"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0015"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0015"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0016"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0016"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0017"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0017"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0018"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0018"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0019"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0019"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e001a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e001a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0028"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0028"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0029"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0029"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e002a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e002a"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e004b"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e004b"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0054"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0054"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0100"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0100"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0101"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0101"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0108"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0108"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0115"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0115"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "island",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0128"
+  },
+  {
+   "feature": "FEAT_JSCVT",
+   "form": "shared",
+   "rule": "fjcvtzs",
+   "word": "0x1e7e0128"
+  },
+  {
+   "feature": "FEAT_SB",
+   "form": "island",
+   "rule": "sb",
+   "word": "0xd50330ff"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce006c80"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce016ca1"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce026cc2"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce036ce3"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce041529"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce04214a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce04254a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce04296b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce052819"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce061d4a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce06254a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce062c3a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce07254a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce07305b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce08156b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce08296b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce08347c"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce09296b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce092d4a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce09389d"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce0b512b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce0f5339"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce10575a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce115b7b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce125f9c"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1363bd"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce14254a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce16516b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce165d29"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce165d4a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1c1529"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1e0084"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1e04a5"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1e08c6"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "eor3",
+   "word": "0xce1e0ce7"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce207243"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce210384"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce220400"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce266d29"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2765ce"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce285358"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce297ba7"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2a2e10"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2b41ef"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2c1f2a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2d30eb"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2e358c"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce2f4d52"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce303e73"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce320821"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce332971"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce346af7"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce362294"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce375915"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3939ad"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3a5ed6"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3b27c8"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3c4842"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3d1b65"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "bcax",
+   "word": "0xce3e74c6"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "rax1",
+   "word": "0xce798f9c"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "rax1",
+   "word": "0xce7a8fbd"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "rax1",
+   "word": "0xce7b8f3e"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "rax1",
+   "word": "0xce7c8f5f"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "rax1",
+   "word": "0xce7d8f7b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9b22f3"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9b2508"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9b907b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9b9dac"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9bae52"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9c65d6"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9c948f"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9cb126"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9ccb1c"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9ce26d"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9d5df7"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9d70b0"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9dba8e"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9df55d"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9e4e1e"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9e50c1"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9ed96b"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9efaba"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9efc39"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9f0854"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9f0ec9"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9f5582"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9fc62a"
+  },
+  {
+   "feature": "FEAT_SHA3",
+   "form": "island",
+   "rule": "xar",
+   "word": "0xce9fe8e7"
+  }
+ ]
+}

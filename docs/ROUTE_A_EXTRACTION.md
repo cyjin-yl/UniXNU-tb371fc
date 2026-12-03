@@ -110,3 +110,34 @@ extraction; the subsequent Mach-O audit and transformation have their own
 reports.
 
 No Apple executable or disk image is included in this source bundle.
+
+## Shared cache extraction on 2026-12-02
+
+The same pinned extractor reads the SystemOS cryptex when given `--dmg sys`.
+For iPadOS 27.0.1 build `24A446` and board `j820ap` that component is
+`043-69086-713.dmg.aea`. The arm64e dyld shared cache is the main file and
+its numbered subcaches; the pattern leaves out the symbols file.
+
+```sh
+./ipsw-route-a-extract \
+  --url "$ROUTE_A_IPSW_URL" \
+  --device j820ap --dmg sys \
+  --pattern '^/?System/Library/Caches/com[.]apple[.]dyld/dyld_shared_cache_arm64e([.][0-9]{2}[a-z.]*)?$' \
+  --output cache
+```
+
+The run returned exit code 0 and `complete: true` in 3 minutes 16 seconds
+(23:44:55 to 23:48:11 UTC). It wrote 78 files, 5,945,524,224 bytes in all:
+`dyld_shared_cache_arm64e` and `.01` to `.77`. The range reader logged 5,192
+HTTP requests and 2,066,800,573 downloaded bytes against the same
+11,654,176,243-byte IPSW; the counter has the limits stated above. The
+extractor binary of this rebuild has SHA-256
+`7f29b59a97e529ae548bb4b6e2a0651c8637630cf50644335ac96d9d3d9dd6ce`. It was
+built from the same pins and patch on 2026-12-01 in another container, and its
+hash differs from the 2026-11-23 build; the two binaries were not compared.
+
+Every file's size and SHA-256 are in
+`docs/evidence/sosetta-real-cache-audit-20261203.json`. The cache agrees with
+the one the 2026-12-01 audit record describes: 78 files, 4,654 images, and
+785,152 bytes of executable-mapping tail padding. The files stay outside the
+repository.

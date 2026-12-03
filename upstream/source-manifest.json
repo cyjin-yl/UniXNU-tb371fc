@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 33796,
-      "sha256": "0c35a6fb7217aacbe0bcd949f0b8651b92da86192bc42c7fc6b561bb0660f309"
+      "bytes": 33787,
+      "sha256": "df1b70d403cb7c9c2066287e57d98b36f992b5aba61dda7da15cfe7336a86ae9"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3961,8 +3961,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/islands.rs",
-      "bytes": 53564,
-      "sha256": "360015d3cce735f100ba82ffda621f3a11b1f4436328f3a1a8878e672ab5554b"
+      "bytes": 53950,
+      "sha256": "2da150b1aa8d11ac7e8c2bbfce12e7ca3dc6280112e15c18ced62acc1754ec2a"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/lib.rs",
@@ -4134,18 +4134,18 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 36482,
-      "sha256": "b9c525176c466caab0b2b2acb7023f62e5059732f949ccd535db6502386c9b40"
+      "bytes": 38164,
+      "sha256": "ca6cdd0d0700cf8c9aeea5e72eb1cae19536a9914347da072b34c451bafa7e4e"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 41431,
-      "sha256": "b1b732eeb640f11d2ed56b668bc2baa156fe0f51c78148493edbaa440805039d"
+      "bytes": 46639,
+      "sha256": "5e9dee10f57c2db2d7edbe1762638c74ec2cd1c2d9ae40a189adbbd5c255658d"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
-      "bytes": 15176,
-      "sha256": "67accf92c10c2e4d5f38835053f6dec042b57b5e3f58d7550540bee6cebc0762"
+      "bytes": 31421,
+      "sha256": "ae2533ca7b17201b4d536472b368fe3f33fc2d473d1aefef7a332ca408ddabe8"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
@@ -4186,8 +4186,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 28003,
-      "sha256": "a1d8c1c6ab6340531a9243075931308e64b2e801060ad1618e08bed8b941588f"
+      "bytes": 30055,
+      "sha256": "13783f5e149cf65d98c10a83d695c02ffd1bee424b898c6c13c59c798800900a"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
@@ -4202,6 +4202,69 @@
       "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
       "bytes": 28374,
       "sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7"
+    },
+    {
+      "path": "docs/evidence/sosetta-pool-geometry-20261203.py",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored read-only ownership geometry probe; scoped to original 586224e cache inputs and recorded pool placements",
+      "bytes": 16438,
+      "sha256": "95cd534fefd509ef60461b976dfb140b82a453a6a0d97aac42fd1452ed74104c"
+    },
+    {
+      "path": "docs/evidence/sosetta-pool-geometry-20261203.json",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored sanitized geometry receipt; no translation, output revalidation, merge-head execution or repeated full input hashes",
+      "bytes": 16473,
+      "sha256": "cb03c401924e5c6f6ff4d0dee8c5f2cf0da66ebd51f397ca880058bed1526c45"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/corpus/pool-ownership-tightening-v1.json",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored exact reversible 151-case ownership deltas; all historical fixture bytes and reports remain pinned",
+      "bytes": 314572,
+      "sha256": "688198d1a976896eea19361ee46268d1c2c4487ce4f0561d89d42600b9729b38"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-cache-audit-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 24074,
+      "sha256": "3684ccaee78c0260d5e49cfe653f868c00eac52f9dcef1c4c0a5c48a730b80d1"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-plan-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 83134,
+      "sha256": "15c89d8f97866c7a6d7e3cc53f6c125d6acb4050969d4d81e81a9c5c73d48e47"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-tb371fc-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 30028,
+      "sha256": "ed31ea2b2a16b825be3996864ab560cfe1ff65a5cbe4a71bdfad4f82f29b5ac7"
+    },
+    {
+      "path": "scripts/sosetta_probe/real_words.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 21273,
+      "sha256": "957524844ff3ffe45e6bfaa8036e75d86f0b0ba6189df05dabeb672f0a1d518f"
+    },
+    {
+      "path": "scripts/sosetta_probe/run.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 17914,
+      "sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
+    },
+    {
+      "path": "tests/test_route_a_sosetta_real_words.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 5417,
+      "sha256": "3d914430883765ee57185d158644e98a2f48de18c4af68c08d5d3009425bd005"
     }
   ]
 }
