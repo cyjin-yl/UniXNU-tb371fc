@@ -59,7 +59,7 @@ class PlanTests(unittest.TestCase):
                     )
                 )
 
-    def test_133_word_plan_covers_whole_cache_closure_additions_and_current_sources(self):
+    def test_133_word_plan_covers_whole_cache_closure_additions_and_current_lowerings(self):
         plan_128, _ = real_words.load_plan(PLAN_128)
         plan_133, _ = real_words.load_plan(PLAN_133)
         coverage = json.loads(COVERAGE.read_text())
@@ -69,10 +69,18 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(len(added), 5)
         self.assertEqual(words_133 - words_128, added)
         self.assertEqual(words_128 - words_133, set())
-        self.assertEqual(
-            plan_133["sosetta_cli"]["sources_sha256"],
-            probe.sosetta_cli.binding()["sources_sha256"],
-        )
+        # The device ran the plan's rows: the site and island words the CLI
+        # emitted. Any later Sosetta source change must still emit exactly
+        # those words for each of the 133 instructions, or this record no
+        # longer speaks for the current lowering. (The plan's source digests
+        # bind it to the version that generated it, not to every later one.)
+        by_feature = {}
+        for row in plan_133["rows"]:
+            by_feature.setdefault(row["feature"], set()).add(row["word"])
+        current = real_words.plan_rows({feature: sorted(words) for feature, words in by_feature.items()},
+                                       plan_133["target"]["name"])
+        emitted = [{key: value for key, value in row.items() if key != "expected"} for row in plan_133["rows"]]
+        self.assertEqual(current, emitted)
         rt_bench = json.loads(RT_BENCH_20261203.read_text())
         self.assertIs(rt_bench["physical_tb371fc_verified"], True)
         self.assertIs(rt_bench["os_boot_verified"], False)

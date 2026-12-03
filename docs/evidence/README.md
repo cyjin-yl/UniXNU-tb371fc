@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## Sosetta 写入端的整缓存证明、闭合门禁与 stub 岛区改写：2026-12-03
+
+[本轮记录](sosetta-cache-writer-closure-20261203.json)绑定源码提交 `249fc3a`（整缓存证明与两道门禁）和 `e24d1ff`（stub 岛区改写）及各自 CLI 的 SHA-256。同样的 4,652 个映像：默认策略因 `libsystem_m.dylib` 的一个数据字返回 **exit 2** 且不产生输出；`--leave-unproven-pac` 返回 **exit 0**，**906,221,872 条已证明指令、32,396,073 处映像内 PAuth 改写、10,044 处 stub 岛区 `braa` 改写、1,175 处跳岛（25,020 B）**，跨映像边全部闭合。68 个输出文件 / 272,061 个代码页由[公开 Python 验收器](sosetta-cache-snapshot-20261203-verify.py)独立复核，岛区改写由只用标准库的[岛区验收器](sosetta-cache-islands-20261203-verify.py)逐入口复核，输入清单由[生成脚本](sosetta-cache-input-manifest-20261203.py)从原文件重算。没有执行任何 guest，也没有完整缓存。
+
 ## Sosetta 共享缓存快照、DICE 与严格完整目录发布：2026-12-03
 
 [本轮摘要](sosetta-cache-snapshot-20261203.json)记录共享缓存审计／写入共用严格解析与 proof、独立磁盘快照、逐子缓存输出，以及 `--complete-cache` 的全部文件校验和不覆盖目录发布。DICE 在证明前排除数据字，保留真实 section ends，并保护未选映像的全零尾部；FIPS 除原 HMAC 外还核对消费者的 header-relative `__text.offset`。

@@ -7,10 +7,10 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sosetta_core::cache::translate_cache_subcaches;
+use sosetta_core::cache::{translate_cache_subcaches, translate_cache_with, CacheTranslateReport, UnprovenPac};
 use sosetta_core::cache_audit::audit_cache;
 use sosetta_core::dyld_cache::{Cache, CacheError};
 use sosetta_core::json::Json;
@@ -135,6 +135,12 @@ fn audit(files: &Files) -> Result<Json, CacheError> {
     audit_cache(&cache, None, true)
 }
 
+/// The writer on a fixture that keeps a PAC-shaped word outside every proof on
+/// purpose (a function the proof must reject, or data): leave it and say so.
+fn translate_leaving(main: &Path, output: Option<&Path>, images: &[String]) -> CacheTranslateReport {
+    translate_cache_with(&Cache::open(main).unwrap(), output, images, true, true, UnprovenPac::Leave).unwrap()
+}
+
 fn reject_in_both(mut files: Files, label: &str) {
     sign_all(&mut files);
     assert!(audit(&files).is_err(), "auditor admitted {label}");
@@ -157,7 +163,7 @@ fn image_paths_outside_the_old_header_window_are_bounded_and_readable() {
     sign_all(&mut files);
     assert!(audit(&files).is_ok());
     let disk = Disk::new(&files);
-    let report = translate_cache_subcaches(&disk.main(), None, &[], true, true).unwrap();
+    let report = translate_leaving(&disk.main(), None, &[]);
     assert_eq!(report.selected_images, 1);
     assert_eq!(report.image_summaries[0].path, "/usr/lib/test0.dylib");
 
@@ -234,7 +240,7 @@ fn writer_proof_matches_audited_roots_selectors_unwind_and_split_cache_reads() {
         let expected = counts(&audit(&files).unwrap());
         let disk = Disk::new(&files);
         let output = disk.0.join("translated");
-        let report = translate_cache_subcaches(&disk.main(), Some(&output), &[], true, true).unwrap();
+        let report = translate_leaving(&disk.main(), Some(&output), &[]);
         let actual: BTreeMap<_, _> = report.image_summaries.iter()
             .map(|image| (image.path.clone(), image.proven_instructions)).collect();
         assert_eq!(actual, expected, "{name}: writer proof differs from audit");
@@ -426,9 +432,7 @@ fn declared_data_inside_translated_code_preserves_its_exact_original_bytes() {
     sign_all(&mut files);
     let disk = Disk::new(&files);
     let output = disk.0.join("translated");
-    let report = translate_cache_subcaches(
-        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
-    ).unwrap();
+    let report = translate_leaving(&disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()]);
     let translated = fs::read(output.join(NAME)).unwrap();
     assert_eq!(&translated[0x1404..0x1408], &files[""][0x1404..0x1408], "declared data became an island branch");
     assert_eq!(u32le(&translated, 0x1400), 0xD503237F,
@@ -449,9 +453,7 @@ fn all_declared_data_kinds_and_partial_words_are_excluded_from_translation() {
         sign_all(&mut files);
         let disk = Disk::new(&files);
         let output = disk.0.join("translated");
-        translate_cache_subcaches(
-            &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
-        ).unwrap();
+        translate_leaving(&disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()]);
         let translated = fs::read(output.join(NAME)).unwrap();
         assert_eq!(u32le(&translated, 0x1404), 0xD9408041,
                    "kind {kind}, delta {relative:#x}, length {length} became code");
@@ -466,9 +468,7 @@ fn all_declared_data_kinds_and_partial_words_are_excluded_from_translation() {
     sign_all(&mut files);
     let disk = Disk::new(&files);
     let output = disk.0.join("translated");
-    translate_cache_subcaches(
-        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
-    ).unwrap();
+    translate_leaving(&disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()]);
     let translated = fs::read(output.join(NAME)).unwrap();
     assert_eq!(u32le(&translated, 0x1404), 0xD9408041);
     assert_eq!(u32le(&translated, 0x1408), 0xF8BFC041);
@@ -484,9 +484,7 @@ fn all_declared_data_kinds_and_partial_words_are_excluded_from_translation() {
     sign_all(&mut files);
     let disk = Disk::new(&files);
     let output = disk.0.join("translated");
-    let report = translate_cache_subcaches(
-        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
-    ).unwrap();
+    let report = translate_leaving(&disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()]);
     let translated = fs::read(output.join(NAME)).unwrap();
     assert_eq!(u32le(&translated, 0x1404), 0xD9408041);
     assert_eq!(u32le(&translated, 0x1424) & 0xFC000000, 0x14000000);
@@ -497,9 +495,7 @@ fn all_declared_data_kinds_and_partial_words_are_excluded_from_translation() {
     put32(files.get_mut("").unwrap(), 0x1230 + 8, 0);
     sign_all(&mut files);
     let disk = Disk::new(&files);
-    let report = translate_cache_subcaches(
-        &disk.main(), None, &["/usr/lib/liblower.dylib".into()], true, true,
-    ).unwrap();
+    let report = translate_leaving(&disk.main(), None, &["/usr/lib/liblower.dylib".into()]);
     assert_eq!(report.image_summaries[0].proven_instructions, 52);
 }
 
@@ -556,14 +552,91 @@ fn a_data_hole_does_not_turn_call_fallthrough_into_a_section_end() {
     sign_all(&mut files);
     let disk = Disk::new(&files);
     let output = disk.0.join("translated");
-    let report = translate_cache_subcaches(
-        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
-    ).unwrap();
+    let report = translate_leaving(&disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()]);
     let translated = fs::read(output.join(NAME)).unwrap();
     assert_eq!(u32le(&translated, 0x1400), 0xD503237F,
                "a fake section end admitted the tentative PACIBSP function");
     assert_eq!(&translated[0x1408..0x140C], &files[""][0x1408..0x140C]);
     assert!(report.total_sosetta_islands > 0, "other proven functions were not translated");
+    // The rejected function's RETAB is neither proven nor declared data: the
+    // writer says so, and by default writes nothing at all.
+    assert_eq!((report.unproven_pac.count, report.unproven_pac.left_unchanged), (1, true));
+    assert_eq!(report.unproven_pac.records, [("/usr/lib/liblower.dylib".to_owned(), 0x180000420, 0xD65F0FFF, "RETAB")]);
+    assert_eq!(u32le(&translated, 0x1420), 0xD65F0FFF);
+    let refused = disk.0.join("refused");
+    let error = translate_cache_subcaches(&disk.main(), Some(&refused), &["/usr/lib/liblower.dylib".into()], true, true)
+        .unwrap_err();
+    assert!(error.0.contains("1 word(s) shaped like non-hint PAC instructions are not proven code")
+            && error.0.contains("0x180000420 0xd65f0fff RETAB"), "{}", error.0);
+    assert!(!refused.exists(), "a refused cache left output behind");
+}
+
+#[test]
+fn the_writer_proves_against_the_whole_cache_and_refuses_an_edge_nobody_proved() {
+    // test1 calls a function of test0. Alone, the reference proof rejects
+    // test1's root for leaving the image; against the cache's code it is
+    // proven, and test0's own proof holds the address it relied on.
+    let mut files = fixture("objc-cross-owner");
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let report = translate_cache_subcaches(&disk.main(), None, &[], true, true).unwrap();
+    assert_eq!(report.code_closure.get("edges_by_target").unwrap().compact(), r#"{"proven_code": 1}"#);
+    assert_eq!(report.code_closure.get("closed"), Some(&Json::Bool(true)));
+    let proven: BTreeMap<_, _> = report.image_summaries.iter()
+        .map(|image| (image.path.as_str(), image.proven_instructions)).collect();
+    assert_eq!(proven, BTreeMap::from([("/usr/lib/test0.dylib", 9), ("/usr/lib/test1.dylib", 2)]));
+    // Without test0 the edge cannot be checked: counted, and not called closed.
+    let alone = translate_cache_subcaches(&disk.main(), None, &["/usr/lib/test1.dylib".into()], true, true).unwrap();
+    assert_eq!(alone.code_closure.get("edges_by_target").unwrap().compact(), r#"{"unaudited_image": 1}"#);
+    assert_eq!(alone.code_closure.get("closed"), Some(&Json::Bool(false)));
+
+    // test0's only root branches to an address in test1 that test1 never proves.
+    let mut files = fixture("driver-chain");
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let error = translate_cache_subcaches(&disk.main(), Some(&output), &[], true, true).unwrap_err();
+    assert!(error.0.contains("cache code closure is open") && error.0.contains(r#"{"not_proven_by_its_image": 1}"#), "{}", error.0);
+    assert!(!output.exists());
+}
+
+#[test]
+fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_refused() {
+    // The island of this cache is the mapping at file offset 0x3000. No image
+    // owns it and no proof walks it; the writer knows its entries by form.
+    // adrp x17, .; add x17, x17, #0; ldr x16, [x17]; braa x16, x17
+    const STUB: [u32; 4] = [0x9000_0011, 0x9100_0231, 0xF940_0230, 0xD71F_0A11];
+    let mut files = fixture("proof-island");
+    let main = files.get_mut("").unwrap();
+    for entry in [0x3000, 0x3020] {
+        for (index, word) in STUB.into_iter().enumerate() {
+            put32(main, entry + 4 * index, word);
+        }
+    }
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    // Selecting one image does not leave the island out: every image calls through it.
+    let report = translate_leaving(&disk.main(), Some(&output), &["/usr/lib/test0.dylib".into()]);
+    let translated = fs::read(output.join(NAME)).unwrap();
+    let signature = CodeSigRange { offset: u64le(&translated, 0x28), size: u64le(&translated, 0x30) };
+    let changed: Vec<_> = (0..signature.offset as usize).step_by(4)
+        .filter(|&at| u32le(&translated, at) != u32le(&files[""], at)).collect();
+    assert_eq!(changed, [0x300C, 0x302C], "only the two authenticated branches may change");
+    assert_eq!((u32le(&translated, 0x300C), u32le(&translated, 0x302C)), (0xD61F_0200, 0xD61F_0200)); // br x16
+    assert_eq!((report.total_stub_island_edits, report.total_pauth_edits), (2, 0));
+    assert_eq!(report.modified_subcaches[0].stub_island_edits, 2);
+    verify_code_pages(&translated, signature).unwrap();
+
+    // The fixture as it comes has a lone RETAB where an entry should be.
+    let mut files = fixture("proof-island");
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let refused = disk.0.join("refused");
+    let error = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&refused), &[], true, true, UnprovenPac::Leave)
+        .map(|_| ()).unwrap_err();
+    assert!(error.0.contains("stub island entry 0x180002000 has no known form"), "{}", error.0);
+    assert!(!refused.exists(), "a refused cache left output behind");
 }
 
 #[test]

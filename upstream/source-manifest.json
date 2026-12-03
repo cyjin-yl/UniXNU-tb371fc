@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 33787,
-      "sha256": "df1b70d403cb7c9c2066287e57d98b36f992b5aba61dda7da15cfe7336a86ae9"
+      "bytes": 34804,
+      "sha256": "76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3946,8 +3946,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 21769,
-      "sha256": "0eb2358454877b1bda3c578a6df11aeb5933a8233df28670ddbbb88eb21c1185"
+      "bytes": 29140,
+      "sha256": "f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
@@ -3971,8 +3971,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
-      "bytes": 45697,
-      "sha256": "8c68e3bd29b8f310b8af8ce9918bbfb0f7b5384977b741904119feb966770b45"
+      "bytes": 22389,
+      "sha256": "5b1eb2c44ece76abfe49354700e92e6bd7b0caedfc9b01c6c94bc933673d296b"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
@@ -4134,8 +4134,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 53785,
-      "sha256": "7b658f2493fbda161388e5aba892d6c0bf47c0ff24cc312ca1e63ecf22c8e07f"
+      "bytes": 57177,
+      "sha256": "4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
@@ -4186,8 +4186,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 30055,
-      "sha256": "13783f5e149cf65d98c10a83d695c02ffd1bee424b898c6c13c59c798800900a"
+      "bytes": 35048,
+      "sha256": "07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
@@ -4263,8 +4263,8 @@
       "path": "tests/test_route_a_sosetta_real_words.py",
       "component": "sosetta-main-integration-20261203",
       "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 8148,
-      "sha256": "4bc62accb98892bc7985d5d0de0d81f011b05d2e0652f03398a8b5340c4879b4"
+      "bytes": 8842,
+      "sha256": "87b570683e0c3393f976186b85e0b58bb54d5faf21e4db94944123da56a46d52"
     },
     {
       "path": "docs/evidence/sosetta-real-cache-coverage-20261203.json",

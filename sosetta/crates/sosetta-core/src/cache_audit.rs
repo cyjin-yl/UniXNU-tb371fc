@@ -321,6 +321,53 @@ fn stub_form(words: [u32; 4], at: u64) -> (&'static str, Option<u64>) {
     }
 }
 
+/// A stub island mapped from the start of its file begins with the page that
+/// holds the file's cache header; its entries follow. That is how the islands
+/// of a real cache lie, one to a file. An island mapped from anywhere else has
+/// no header in it.
+fn island_header_bytes(mapping: &dyld_cache::Mapping) -> u64 {
+    if mapping.fileoff == 0 { 0x4000 } else { 0 }
+}
+
+/// One 16-byte entry of a stub island: where it is in its file, its address,
+/// its form and, for a direct stub, where it goes.
+pub(crate) struct IslandEntry {
+    pub offset: u64,
+    pub address: u64,
+    pub form: &'static str,
+    pub target: Option<u64>,
+}
+
+/// Every entry of the stub islands that `file` holds.
+///
+/// An island is 16-byte entries from its header page, if it has one, to its
+/// end. A header page with a stub in it is refused: entries are read from the
+/// page after it, and a stub before that would be passed over without a word.
+pub(crate) fn island_entries(cache: &Cache, file: usize) -> Checked<Vec<IslandEntry>> {
+    let cache_file = &cache.files[file];
+    let mut entries = Vec::new();
+    for slid in cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
+        let (address, size, header) = (slid.mapping.address, slid.mapping.size, island_header_bytes(&slid.mapping));
+        let bytes = usize::try_from(slid.mapping.fileoff).ok().zip(usize::try_from(size).ok())
+            .and_then(|(start, size)| cache_file.data.get(start..start.checked_add(size)?))
+            .filter(|_| size >= header && size % 16 == 0)
+            .ok_or_else(|| CacheError(format!(
+                "{}: stub island {address:#x} is not a whole number of 16-byte entries after its header page", cache_file.name)))?;
+        for (slot, entry) in bytes.chunks_exact(16).enumerate() {
+            let offset = 16 * slot as u64;
+            let words: [u32; 4] = std::array::from_fn(|i| u32::from_le_bytes(entry[4 * i..4 * i + 4].try_into().expect("four bytes")));
+            let (form, target) = stub_form(words, address + offset);
+            if offset >= header {
+                entries.push(IslandEntry { offset: slid.mapping.fileoff + offset, address: address + offset, form, target });
+            } else if !matches!(form, "zero" | "other") {
+                return Err(CacheError(format!(
+                    "{}: stub island {address:#x} has a stub at {:#x}, inside its header page", cache_file.name, address + offset)));
+            }
+        }
+    }
+    Ok(entries)
+}
+
 /// What a cache pass keeps of each image's proof, so that it can check
 /// afterwards that every address a walk left its image for is code another
 /// proof established (`zeta_closure.close` of the whole-cache prover).
@@ -343,13 +390,38 @@ impl Links {
         Ok(Links { coverage: cache_code_ranges(cache)?, images: Vec::new(), sections: Vec::new(), reached: Vec::new() })
     }
 
+    /// The image's proof against the code of the whole cache, as the default
+    /// audit builds it, for the cache writer.
+    pub(crate) fn prove<'c>(&self, cache: &'c Cache, image_path: &str, slide_targets: Option<&[u64]>)
+        -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
+        Ok(build_image_proof_with_coverage(cache, image_path, slide_targets, Some(&self.coverage))?
+            .map(|(file, sections, proof, _)| (file, sections, proof)))
+    }
+
+    /// Keep what `report` needs of one image's proof.
+    pub(crate) fn record(&mut self, image_path: &str, sections: &[dyld_cache::CodeSection], proof: &Proof) {
+        let image = self.images.len();
+        self.images.push(image_path.to_owned());
+        let first = self.sections.len();
+        for code in sections {
+            let bits = vec![0u64; (code.section.size as usize / 4).div_ceil(64)];
+            self.sections.push((code.section.addr, code.section.addr.saturating_add(code.section.size), image, bits));
+        }
+        for (_, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
+            let section = self.sections[first..].iter_mut().find(|section| section.0 <= va && va < section.1)
+                .expect("a proven word lies in one of its image's instruction sections");
+            let word = ((va - section.0) / 4) as usize;
+            section.3[word / 64] |= 1 << (word % 64);
+        }
+        self.reached.push((image, proof.reached.iter().copied().collect()));
+    }
+
     /// The stub island entry holding `address`: its form and where it goes.
     fn stub(cache: &Cache, address: u64) -> Option<(&'static str, Option<u64>)> {
         let slid = cache.files.iter().flat_map(|file| &file.slid)
             .find(|slid| slid.flags & MAPPING_TEXT_STUBS != 0 && (address.wrapping_sub(slid.mapping.address)) < slid.mapping.size)?;
         let offset = address - slid.mapping.address;
-        // The first page of an island is the header of its file.
-        if offset < 0x4000 || offset % 16 != 0 {
+        if offset < island_header_bytes(&slid.mapping) || offset % 16 != 0 {
             return Some(("not_an_entry", None));
         }
         let bytes = cache.read(i128::from(address), 16).ok()?;
@@ -380,7 +452,7 @@ impl Links {
 
     /// The cache-level account: every edge out of an image and every direct
     /// island stub, by what stands at its target.
-    fn report(mut self, cache: &Cache) -> Checked<Json> {
+    pub(crate) fn report(&mut self, cache: &Cache) -> Checked<Json> {
         self.sections.sort_unstable_by_key(|section| section.0);
         let closes = |kind: &str| matches!(kind, "proven_code" | "island_stub");
         let (mut edges, mut by_kind, mut open, mut records) = (0usize, BTreeMap::new(), 0usize, Vec::new());
@@ -405,21 +477,20 @@ impl Links {
         }
         let (mut forms, mut stub_targets, mut open_stubs, mut stub_records) = (BTreeMap::new(), BTreeMap::new(), 0usize, Vec::new());
         let (mut islands, mut island_bytes) = (0usize, 0u64);
-        for slid in cache.files.iter().flat_map(|file| &file.slid).filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
-            islands += 1;
-            island_bytes += slid.mapping.size;
-            for address in (slid.mapping.address + 0x4000..slid.mapping.address + slid.mapping.size).step_by(16) {
-                let Some((form, target)) = Links::stub(cache, address) else {
-                    return Err(CacheError(format!("stub island entry {address:#x} is not readable")));
-                };
-                *forms.entry(form).or_insert(0usize) += 1;
-                let Some(target) = target else { continue };
+        for (file, cache_file) in cache.files.iter().enumerate() {
+            for slid in cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
+                islands += 1;
+                island_bytes += slid.mapping.size;
+            }
+            for entry in island_entries(cache, file)? {
+                *forms.entry(entry.form).or_insert(0usize) += 1;
+                let Some(target) = entry.target else { continue };
                 let (kind, owner) = self.kind(cache, target);
                 *stub_targets.entry(kind).or_insert(0usize) += 1;
                 if !closes(kind) {
                     open_stubs += 1;
                     if stub_records.len() < 16 {
-                        let mut record = Json::object().with("stub", hex(address)).with("target", hex(target)).with("kind", kind);
+                        let mut record = Json::object().with("stub", hex(entry.address)).with("target", hex(target)).with("kind", kind);
                         if let Some(owner) = owner {
                             record.set("owner", self.images[owner].clone());
                         }
@@ -444,16 +515,6 @@ impl Links {
                 .with("open_direct_stub_records", Json::List(stub_records)))
             .with("closed", open == 0 && open_stubs == 0))
     }
-}
-
-/// The common per-image code-admission path for cache writing (`coverage = None`).
-pub(crate) fn build_image_proof<'c>(
-    cache: &'c Cache,
-    image_path: &str,
-    slide_targets: Option<&[u64]>,
-) -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
-    Ok(build_image_proof_with_coverage(cache, image_path, slide_targets, None)?
-        .map(|(file, sections, proof, _)| (file, sections, proof)))
 }
 
 fn build_image_proof_with_coverage<'c>(
@@ -1014,7 +1075,7 @@ fn audit_cache_pass(
             .with("islands_admitted", escaping == 0 || open == 0)
             .with("islands_planned", !block_islands)
             .with("unaudited_images_qualified", false));
-        if let Some(links) = links {
+        if let Some(mut links) = links {
             root.set("code_closure", links.report(cache)?);
         }
     }

@@ -45,6 +45,7 @@ fn usage() -> ! {
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>] [--complete-cache]\n\
+                                   [--leave-unproven-pac]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
@@ -437,9 +438,11 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut share_helpers = true;
     let mut apply_pauth = false;
     let mut complete_cache = false;
+    let mut unproven_pac = cache::UnprovenPac::Refuse;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--leave-unproven-pac" => unproven_pac = cache::UnprovenPac::Leave,
             "--cache" => cache_path = Some(next_arg(args, &mut i, "--cache")),
             "--output-dir" => output_dir = Some(next_arg(args, &mut i, "--output-dir")),
             "--report" => report = Some(next_arg(args, &mut i, "--report")),
@@ -470,12 +473,13 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     } else { None };
     let t0 = Instant::now();
     let snapshot = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
-    let r = cache::translate_cache(
+    let r = cache::translate_cache_with(
         &snapshot,
         stage.as_ref().map(|stage| stage.path()).or_else(|| output_dir.as_deref().map(Path::new)),
         &images,
         share_helpers,
         apply_pauth,
+        unproven_pac,
     )
     .map_err(|e| e.to_string())?;
     let complete = if let Some(stage) = &stage {
@@ -510,6 +514,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"share_helpers\": {},", r.share_helpers);
     let _ = writeln!(out, "  \"apply_pauth\": {},", r.apply_pauth);
     let _ = writeln!(out, "  \"total_pauth_edits\": {},", r.total_pauth_edits);
+    let _ = writeln!(out, "  \"total_stub_island_edits\": {},", r.total_stub_island_edits);
     let _ = writeln!(out, "  \"total_sosetta_inline\": {},", r.total_sosetta_inline);
     let _ = writeln!(out, "  \"total_sosetta_islands\": {},", r.total_sosetta_islands);
     let _ = writeln!(out, "  \"total_pool_used_bytes\": {},", r.total_pool_used_bytes);
@@ -521,6 +526,14 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"exclusive_domain\": {{\"scope\": \"selected-images\", \"images_with_escapes\": {}, \"images_with_open_store_exclusives\": {}, \"islands_admitted\": {}, \"unaudited_images_qualified\": {}}},",
         r.exclusive_domain.images_with_escapes, r.exclusive_domain.images_with_open_store_exclusives,
         r.exclusive_domain.islands_admitted, r.exclusive_domain.unaudited_images_qualified);
+    let _ = writeln!(out, "  \"code_closure\": {},", r.code_closure.compact());
+    let _ = writeln!(out, "  \"unproven_pac_candidates\": {},", Json::object()
+        .with("count", r.unproven_pac.count)
+        .with("jump_table_entries", r.unproven_pac.jump_table_entries)
+        .with("left_unchanged", r.unproven_pac.left_unchanged && r.unproven_pac.count != 0)
+        .with("records", Json::List(r.unproven_pac.records.iter().map(|(path, va, word, form)| Json::object()
+            .with("image", path.clone()).with("va", format!("{va:#x}")).with("word", format!("{word:#010x}")).with("form", *form)).collect()))
+        .compact());
     let _ = writeln!(out, "  \"images\": [");
     for (idx, img) in r.image_summaries.iter().enumerate() {
         let comma = if idx + 1 < r.image_summaries.len() { "," } else { "" };
@@ -547,7 +560,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         let comma = if idx + 1 < r.modified_subcaches.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
+            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"stub_island_edits\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
             sc.index,
             json::escape(&sc.filename),
             sc.pool_bytes,
@@ -558,6 +571,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             sc.sosetta_islands,
             sc.shared_helpers,
             sc.fips_seals_updated,
+            sc.stub_island_edits,
             sc.pages_verified,
             1usize << sc.page_shift,
             json::escape(&sc.original_cdhash),
