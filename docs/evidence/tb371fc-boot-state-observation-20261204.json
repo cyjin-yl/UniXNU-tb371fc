@@ -1,0 +1,26 @@
+{
+  "schema": "tb371fc-android-boot-state-observation-v1",
+  "date": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "scope": "Read-only Android system properties on the currently connected TB371FC; no fastboot session or bootloader command was executed.",
+  "model": "TB371FC",
+  "product_device": "TB371FC",
+  "hardware": "qcom",
+  "board_platform": "kona",
+  "android_reported_boot_state": {
+    "ro.boot.flash.locked": "1",
+    "ro.boot.vbmeta.device_state": "locked",
+    "ro.boot.verifiedbootstate": "green",
+    "ro.boot.veritymode": "enforcing",
+    "ro.boot.slot_suffix": "_a"
+  },
+  "interpretation": "Android reports a locked bootloader. This is a readiness observation, not authoritative fastboot verification or evidence of a custom kernel boot.",
+  "fastboot_state_verified": false,
+  "bootloader_changed": false,
+  "partitions_written": false,
+  "device_rebooted": false,
+  "serial_collected": false,
+  "xnu_kernel_boot_verified": false,
+  "apple_userspace_verified": false,
+  "macos_boot_verified": false
+}
