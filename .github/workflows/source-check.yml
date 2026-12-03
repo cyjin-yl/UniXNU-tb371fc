@@ -233,6 +233,23 @@ jobs:
             --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
             --prepared-kernel "$RUNNER_TEMP/route-a-kernel-prepared" \
             --work-dir "$RUNNER_TEMP/route-a-kernel-build"
+      - name: Prepare and stage the independent macOS target from pinned sources
+        run: |
+          ROUTE_A_UNIXNU_REPOSITORY="$RUNNER_TEMP/route-a-sources/unixnu.git" \
+          ROUTE_A_XNU_REPOSITORY="$RUNNER_TEMP/route-a-sources/xnu.git" \
+            python3 -m unittest discover -s tests -p test_route_a_macos_kernel.py -v
+          python3 scripts/prepare_route_a_kernel.py \
+            --config configs/kernel-route-a-macos27.json \
+            --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
+            --xnu-repository "$RUNNER_TEMP/route-a-sources/xnu.git" \
+            --output "$RUNNER_TEMP/route-a-macos-prepared" \
+            --clang clang
+          python3 scripts/run_route_a_kernel_build.py stage \
+            --profile macos27 \
+            --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
+            --prepared-kernel "$RUNNER_TEMP/route-a-macos-prepared" \
+            --work-dir "$RUNNER_TEMP/route-a-macos-build" \
+            --native-gicv3
       - name: Record source preparation scope and remaining build blockers
         if: always()
         run: |
@@ -287,6 +304,12 @@ jobs:
             ${{ runner.temp }}/route-a-kernel-build/.route-a/pre-build-fix-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/build-fixes/
             ${{ runner.temp }}/sosetta-thread-state/
+            ${{ runner.temp }}/route-a-macos-prepared/preparation-report.json
+            ${{ runner.temp }}/route-a-macos-prepared/selected-patches.json
+            ${{ runner.temp }}/route-a-macos-prepared/source-inventory.json
+            ${{ runner.temp }}/route-a-macos-prepared/build-environment.json
+            ${{ runner.temp }}/route-a-macos-prepared/compiler-probes/
+            ${{ runner.temp }}/route-a-macos-build/.route-a/
   sosetta-rust:
     name: Build and verify pure-Rust Sosetta workspace and EL1 probe
     runs-on: ubuntu-24.04
