@@ -1,6 +1,20 @@
-# macOS 27 独立内核源码准备
+# macOS 27 独立内核准备与 bootstrap 链接
 
 `configs/kernel-route-a-macos27.json` 为 macOS 27.3 / 26C5035r 选择独立源码和内核 OS 目标。它复用普通 arm64 路线的源码准备与构建入口，**不把 iPadOS 的编译、测试 PID1 或 QEMU 证据算作 macOS 启动**。完整 TB371FC 平台闭包、Apple dyld/launchd、图形界面和实机仍需分别验证。
+
+2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。PACGA/Rust FFI 运行时、source-corecrypto 初始化和完整板级 provider 尚未接通；没有运行该内核或 Apple userspace。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。
+
+## 实际构建结果
+
+执行基线为仓库 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，后续只追加下面两项精确摘要的源码修复。准备时的 130 补丁库存保持不变，后续集成 HEAD 不会替换这次实跑的来源。
+
+| 实际尝试 | 结果 | 处理 |
+| --- | --- | --- |
+| 初次全新 macOS 编译 | 993 个对象后，两处 `CASA` 报 `instruction requires: lse` | PFZ 内改用有界的单次 LL/SC try-lock |
+| PFZ 修复后续构 | 1,107 个对象和完整 `link.filelist`；链接缺少两个 owner-root 状态与可选 exit 观测符号 | 状态默认拒绝，观测改为显式编译选择 |
+| owner/trace 修复后续构 | builder 退出 0；两个候选均为 subtype 0 的 `MH_EXECUTE`，两次 `nm -u` 均退出 0 且输出为空 | 仅 `bsd_init.o`、`kern_exit.o` 改变，前两次失败日志和报告摘要不变 |
+
+`mach.development.bcm2837.unstripped` 与 `.unstripped.noctf` 在这次构建中字节相同，SHA-256 均为 `03ea7d003a9e272afc10b9fc3719b3c82d5df168f702ec29be170d194ddc6b37`。整个续构链保持相同的 OS、编译器和构建环境，`XNU_BOOTSTRAP=1`、`XNU_BOOT_PROGRESS=0`，使用 1 个编译 job。编译探针验证了普通 arm64、实际 OS 宏、自定义 XNU builtin 和 generic CPU 的 return-address 代码生成；这些局部探针不构成完整链接内核的 ISA 审核。
 
 ## 固定输入和内核目标
 
@@ -55,7 +69,7 @@ python3 scripts/run_route_a_kernel_build.py stage \
 python3 scripts/run_route_a_kernel_build.py run \
   --work-dir "$MACOS_BUILD" \
   --toolchain-work "$ROUTE_A_TOOLCHAIN_WORK" \
-  --jobs 2
+  --jobs 1
 ```
 
 macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的 PFZ try-lock 与可选 owner/trace hook 修复。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
@@ -72,13 +86,15 @@ macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定�
 
 这项修复针对内部 try-lock 的完整调用关系，不是一般 strong-CAS 指令替换：把 STXR 重试循环放进 PFZ 会违反该区域不能有后向分支的约束；强行启用更高 `-march` 则不能满足本候选的普通 Armv8-A 编译合同。修复作为独立 build-fix 记录，原 130 补丁的 prepared 库存以及首次失败证据均保留。
 
+独立的 [`PFZ 实际执行证据`](evidence/route-a-macos-pfz-20261204.json) 在 QEMU 中运行完整 commpage 函数：原 CASA 版 / Cortex-A76 与修复版 / 无 LSE 的 Cortex-A57 各通过 2,620 项检查；强制丢失 exclusive reservation 并注入 delayed-preemption 标记的 A57 版本通过 2,635 项检查。覆盖 FIFO 顺序、非零 link offset、已占锁、失败路径、NZCV、`x15` 和 reservation 清理。测试以计数器代替 preemption syscall，因此不声称验证了 XNU 调度器或并发内核执行。
+
 ## 未选择 provider 时的授权与观测边界
 
 PFZ 修复后的真实构建生成了 1,107 个编译对象文件和 `link.filelist`，随后链接报告 `_native_owner_root_accepted`、`_native_owner_root_mount_device` 与 `_native_exit_trace` 三个缺失符号。VFS 对 owner-root 状态的读取是 macOS 通用代码，但上游只给 `bsd_init.o` 传递 AUDIT/TRUST 选项；两项状态的定义又被 AUDIT 条件包住。另一个符号是尚未选择的板级 exit 观测函数。
 
 `patches/route-a-macos-optional-owner-hooks.patch` 把两项真实授权状态的定义移到 AUDIT 条件外，保持初值为 **0 / NODEV**。原挂载验签、状态写入、AUDIT/TRUST 条件和 VFS 函数都保持原样。无 owner verifier 时，authenticated-open 仍返回 `EAUTH`；有真实 provider 时，原授权路径仍能更新这些状态。没有加入接受根卷的桩函数或默认成功值。
 
-可选观测调用由 `XNU_NATIVE_EXIT_TRACE=1` 显式选择；默认没有该调用，选用时必须链接真实函数定义。回归从实际准备源码抽取完整 VFS fallback 和公开 open wrapper，在 AUDIT/TRUST 的四种组合下执行初始拒绝、只读根设备匹配、NODEV、错误设备和可写卷等情况；同时检查 exit 观测默认关闭、缺失 provider 时链接失败、真实测试 provider 被调用。该 host C 检查不替代 APFS、块验签或 XNU 实际进程启动。
+可选观测调用由传给 `kern_exit.c` 的 C 编译参数 `-DXNU_NATIVE_EXIT_TRACE=1` 显式选择；同名 shell 变量不会自动启用它。默认没有该调用，选用时必须链接真实函数定义。回归从实际准备源码抽取完整 VFS fallback 和公开 open wrapper，在 AUDIT/TRUST 的四种组合下执行初始拒绝、只读根设备匹配、NODEV、错误设备和可写卷等情况；同时检查 exit 观测默认关闭、缺失 provider 时链接失败、真实测试 provider 被调用。四种组合只覆盖抽取后的状态定义和 VFS consumer，**不是四种配置的整核构建**；上游构建器本身拒绝 TRUST=1 / AUDIT=0。该 host C 检查不替代 APFS、块验签或 XNU 实际进程启动。
 
 ## 可复现验证范围
 
@@ -90,4 +106,4 @@ ROUTE_A_XNU_REPOSITORY="$XNU_REPOSITORY" \
   python3 -m unittest discover -s tests -p 'test_route_a_macos_kernel.py' -v
 ```
 
-未提供对象仓库时，真实源码集成项明确跳过。该测试不调用编译器、不运行内核，也不使用 Apple 系统文件。准备入口另行记录普通 arm64 编译探针与自定义 XNU builtin 能力；完整首轮构建和后续平台、root、真实 dyld/launchd、物理设备证据必须单独保存。
+未提供对象仓库时，真实源码集成项明确跳过。完整集成项会调用 host C 编译器并执行上述授权与观测回归，但不运行内核，也不使用 Apple 系统文件。本轮连同既有 prepare/build/native-GIC/build-fix 测试共 63 项通过、0 跳过。准备入口另行记录普通 arm64 编译探针与自定义 XNU builtin 能力；实际 bootstrap 链接及后续平台、root、真实 dyld/launchd、物理设备证据分别保存。
