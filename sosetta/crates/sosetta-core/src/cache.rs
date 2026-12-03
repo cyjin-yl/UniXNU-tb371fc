@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::cache_audit::{island_entries, subcache_pool, Links};
-use crate::dyld_cache::{Cache, CacheError, Image};
+use crate::dyld_cache::{Cache, CacheError, Image, INSTRUCTIONS};
 use crate::json::Json;
 use crate::islands::{exclusive_live, proof_consumer_closure, Allocator};
 use crate::macho::{read_u32_le, resign_code_pages, validated_code_directory, verify_code_pages, CodeSigRange, MachOError};
@@ -34,6 +34,7 @@ pub struct ImagePlanSummary {
     pub retained_by_reason: BTreeMap<String, usize>,
     pub retained_runtime_tiers: BTreeMap<String, usize>,
     pub fips_hmac_resealed: bool,
+    pub fips_treatment: FipsTreatment,
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +73,10 @@ pub struct CacheTranslateReport {
     pub total_stub_island_edits: usize,
     pub total_pool_used_bytes: u64,
     pub total_fips_seals: usize,
+    /// Known Apple-unsealed variants whose existing integrity failure was preserved.
+    /// These are never included in `total_fips_seals`.
+    pub preserved_unsealed_fips: usize,
+    pub unsealed_fips_policy: UnsealedFips,
     pub retained_runtime_tiers: BTreeMap<String, usize>,
     pub share_helpers: bool,
     pub apply_pauth: bool,
@@ -105,6 +110,58 @@ pub enum UnprovenPac {
     Leave,
 }
 
+/// An opt-in source-preservation policy, not permission to repair or bypass an
+/// invalid integrity check. Every other malformed or mismatched seal is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnsealedFips {
+    Refuse,
+    PreserveKnownVariants,
+}
+
+impl UnsealedFips {
+    pub fn as_str(self) -> &'static str {
+        match self { Self::Refuse => "refuse", Self::PreserveKnownVariants => "preserve_known_apple_variants" }
+    }
+}
+
+/// Describes only this writer's HMAC treatment, never FIPS qualification or
+/// execution of the module's self-tests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FipsTreatment {
+    NotDeclared,
+    ValidatedUnchanged,
+    Resealed,
+    PreservedUnsealed,
+}
+
+impl FipsTreatment {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotDeclared => "not_declared", Self::ValidatedUnchanged => "validated_unchanged",
+            Self::Resealed => "resealed", Self::PreservedUnsealed => "preserved_unsealed",
+        }
+    }
+
+    pub fn integrity_status(self) -> &'static str {
+        match self {
+            Self::NotDeclared => "not_declared",
+            Self::ValidatedUnchanged | Self::Resealed => "hmac_matches",
+            Self::PreservedUnsealed => "hmac_mismatch_preserved",
+        }
+    }
+}
+
+/// Apple dyld's CacheDylib::fipsSign returns for every install name except the
+/// main libcorecrypto.dylib. The two diagnostic variants below therefore keep
+/// their pre-cache seals, even when cache relocation changes their text/offsets.
+/// This is source provenance for the narrow preservation policy, not a claim
+/// that the closed cache was built from this exact public dyld revision.
+pub const UNSEALED_FIPS_SOURCE: &str = "https://github.com/apple-oss-distributions/dyld/blob/fd8d0c4d52320ebf64db34f3cb280310d905c5ae/cache_builder/CacheDylib.cpp";
+pub const UNSEALED_FIPS_SOURCE_SHA256: &str = "242740c6a6a42c5363789e35f97fd1d29806160d2998550eb91fdaa211996b76";
+const UNSEALED_FIPS_VARIANTS: [&str; 2] = [
+    "/usr/lib/system/libcorecrypto_noasm.dylib", "/usr/lib/system/libcorecrypto_trace.dylib",
+];
+
 /// Reservation closure of the selected images only. Unselected images have
 /// not been qualified, even when the selected domain admits islands.
 #[derive(Debug, Clone, Default)]
@@ -129,7 +186,7 @@ fn image_summary(path: &str, file: usize) -> ImagePlanSummary {
         pauth_edits: 0, inline_lowered: 0, islands_lowered: 0,
         by_rule: BTreeMap::new(), retained_by_feature: BTreeMap::new(),
         retained_by_reason: BTreeMap::new(), retained_runtime_tiers: empty_tiers(),
-        fips_hmac_resealed: false,
+        fips_hmac_resealed: false, fips_treatment: FipsTreatment::NotDeclared,
     }
 }
 
@@ -157,15 +214,59 @@ fn post_pauth(word: u32, apply: bool) -> (u32, Option<&'static str>) {
 
 struct FipsSeal {
     path: String,
+    field_addr: u64,
     field_off: usize,
+    text_addr: u64,
     text_off: usize,
     text_size: usize,
+    preserved: Option<PreservedFips>,
+}
+
+struct PreservedFips {
+    /// The actual !CC_KERNEL consumer hashes mach_header + section.offset.
+    /// Admission restricts this range to the same file as text and seal so its
+    /// post-write integrity result can be checked before that file is emitted.
+    consumer_off: usize,
+    header_off: usize,
+    header_size: usize,
+    original: [u8; 32],
+}
+
+fn overlap(a: u64, size_a: u64, b: u64, size_b: u64) -> bool {
+    size_a != 0 && size_b != 0 && u128::from(a) < u128::from(b) + u128::from(size_b)
+        && u128::from(b) < u128::from(a) + u128::from(size_a)
+}
+
+fn unsealed_fips_identity(image: &Image<'_>) -> Result<(), MachOError> {
+    let fail = || MachOError(format!("{}: unsealed FIPS variant lacks its exact LC_ID_DYLIB identity", image.path));
+    let header = image.cache.read(image.address.into(), 32).map_err(cache_error)?;
+    if read_u32_le(header, 12)? != 6 { return Err(fail()); }
+    let size = read_u32_le(header, 20)?;
+    let commands = image.cache.read(i128::from(image.address) + 32, size.into()).map_err(cache_error)?;
+    let (mut at, mut found) = (0, false);
+    // Image::parse already validated every command's size and the complete
+    // table. Check this identity independently of the cache's path list.
+    while at < commands.len() {
+        let size = read_u32_le(commands, at + 4)? as usize;
+        if read_u32_le(commands, at)? == 0xD {
+            if found || size < 24 { return Err(fail()); }
+            let start = read_u32_le(commands, at + 8)? as usize;
+            if !(24..size).contains(&start) { return Err(fail()); }
+            let name = &commands[at + start..at + size];
+            let Some(end) = name.iter().position(|byte| *byte == 0) else { return Err(fail()) };
+            if &name[..end] != image.path.as_bytes() { return Err(fail()); }
+            found = true;
+        }
+        at += size;
+    }
+    if !found { return Err(fail()); }
+    Ok(())
 }
 
 /// A declared seal must describe the bytes this writer can reseal. In
 /// particular, a truncated, mismatched or cross-file seal is not silently
 /// ignored while its text is rewritten.
-fn fips_seal(image: &Image<'_>, file: usize) -> Result<Option<FipsSeal>, MachOError> {
+fn fips_seal(image: &Image<'_>, file: usize, policy: UnsealedFips) -> Result<Option<FipsSeal>, MachOError> {
     let fields: Vec<_> = image.sections.iter().filter(|section| section.name == "__fips_hmacs").collect();
     if fields.is_empty() {
         return Ok(None);
@@ -179,12 +280,26 @@ fn fips_seal(image: &Image<'_>, file: usize) -> Result<Option<FipsSeal>, MachOEr
         section.name == "__text" && matches!(section.segment.as_str(), "__TEXT" | "__TEXT_EXEC")
     }).collect();
     let [text] = texts[..] else { return Err(fail("FIPS seal lacks a unique __text section")) };
+    if text.size == 0 || text.flags & INSTRUCTIONS == 0 || text.flags & 0xFF != 0
+        || field.flags != 0 || field.segment != "__TEXT"
+    {
+        return Err(fail("FIPS text and seal are not regular instruction/data sections"));
+    }
+    let header = image.cache.read(image.address.into(), 32).map_err(cache_error)?;
+    let header_size = 32 + u64::from(read_u32_le(header, 20)?);
+    for checked in [text, field] {
+        if overlap(checked.addr, checked.size, image.address, header_size)
+            || image.sections.iter().chain(&image.selector_sections).any(|other| {
+                !std::ptr::eq(checked, other) && overlap(checked.addr, checked.size, other.addr, other.size)
+            })
+        {
+            return Err(fail("FIPS text or seal overlaps another section or Mach-O header"));
+        }
+    }
     // fipspost_get_hmac hashes mach_header + section.offset. The cache's
     // virtual-address mapping must identify those same bytes before we can
     // claim that resealing __text preserves the consumer's HMAC contract.
-    if image.address.checked_add(text.fileoff) != Some(text.addr) {
-        return Err(fail("FIPS __text offset does not match its Mach-O header-relative address"));
-    }
+    let consumer_matches_text = image.address.checked_add(text.fileoff) == Some(text.addr);
     let (text_file, text_off, text_room) = image.cache.locate(text.addr.into()).map_err(cache_error)?;
     let (field_file, field_off, field_room) = image.cache.locate(field.addr.into()).map_err(cache_error)?;
     if text_file != file || field_file != file {
@@ -193,19 +308,46 @@ fn fips_seal(image: &Image<'_>, file: usize) -> Result<Option<FipsSeal>, MachOEr
     if text_room < text.size || field_room < field.size {
         return Err(fail("FIPS text or seal crosses a cache mapping"));
     }
-    if u128::from(text.addr) < u128::from(field.addr) + 32
-        && u128::from(field.addr) < u128::from(text.addr) + u128::from(text.size)
-    {
-        return Err(fail("FIPS seal overlaps its __text"));
-    }
     let text_bytes = image.cache.read(text.addr.into(), text.size.into()).map_err(cache_error)?;
     let field_bytes = image.cache.read(field.addr.into(), field.size.into()).map_err(cache_error)?;
-    if field_bytes != hmac_sha256(&[0u8; 32], text_bytes) {
-        return Err(fail("original __fips_hmacs does not match __text"));
-    }
+    let hmac_matches_text = field_bytes == hmac_sha256(&[0u8; 32], text_bytes);
+    let preserved = if consumer_matches_text && hmac_matches_text { None } else {
+        let reason = if !consumer_matches_text {
+            "FIPS __text offset does not match its Mach-O header-relative address"
+        } else { "original __fips_hmacs does not match __text" };
+        if policy != UnsealedFips::PreserveKnownVariants || !UNSEALED_FIPS_VARIANTS.contains(&image.path.as_str()) {
+            return Err(fail(reason));
+        }
+        unsealed_fips_identity(image)?;
+        // Admit only the observed cache-relocated form, not a general HMAC
+        // mismatch. Neither an already-valid seal nor an unrelated malformed
+        // offset may use this exception.
+        if consumer_matches_text || hmac_matches_text || text.segment != "__TEXT"
+            || text.fileoff != text_off || field.fileoff != field_off
+        {
+            return Err(fail("unsealed FIPS variant does not have the known cache-relative offset/seal form"));
+        }
+        let consumer = image.address.checked_add(text.fileoff).ok_or_else(|| fail("FIPS consumer address overflow"))?;
+        let (consumer_file, consumer_off, room) = image.cache.locate(consumer.into()).map_err(cache_error)?;
+        if consumer_file != file || room < text.size || overlap(consumer, text.size, field.addr, field.size) {
+            return Err(fail("unsealed FIPS consumer must be a bounded, disjoint range in the instruction subcache"));
+        }
+        let bytes = image.cache.read(consumer.into(), text.size.into()).map_err(cache_error)?;
+        if field_bytes == hmac_sha256(&[0u8; 32], bytes) {
+            return Err(fail("unsealed FIPS consumer unexpectedly has a valid original seal"));
+        }
+        let (header_file, header_off, header_room) = image.cache.locate(image.address.into()).map_err(cache_error)?;
+        if header_file != file || header_room < header_size {
+            return Err(fail("unsealed FIPS header must share the instruction subcache"));
+        }
+        Some(PreservedFips {
+            consumer_off: consumer_off as usize, original: field_bytes.try_into().unwrap(),
+            header_off: header_off as usize, header_size: header_size as usize,
+        })
+    };
     Ok(Some(FipsSeal {
-        path: image.path.clone(), field_off: field_off as usize,
-        text_off: text_off as usize, text_size: text.size as usize,
+        path: image.path.clone(), field_addr: field.addr, field_off: field_off as usize,
+        text_addr: text.addr, text_off: text_off as usize, text_size: text.size as usize, preserved,
     }))
 }
 
@@ -286,6 +428,22 @@ pub fn translate_cache_with(
     apply_pauth: bool,
     unproven_pac_policy: UnprovenPac,
 ) -> Result<CacheTranslateReport, MachOError> {
+    translate_cache_with_policies(cache, output_dir, image_filters, share_helpers, apply_pauth,
+        unproven_pac_policy, UnsealedFips::Refuse)
+}
+
+/// The same strict writer with an explicit policy for the two known Apple-
+/// unsealed CoreCrypto variants. Preserving them never reseals their HMAC,
+/// fixes their original offsets, or disables a runtime integrity check.
+pub fn translate_cache_with_policies(
+    cache: &Cache,
+    output_dir: Option<&Path>,
+    image_filters: &[String],
+    share_helpers: bool,
+    apply_pauth: bool,
+    unproven_pac_policy: UnprovenPac,
+    unsealed_fips_policy: UnsealedFips,
+) -> Result<CacheTranslateReport, MachOError> {
     let wanted: BTreeSet<&str> = image_filters.iter().map(String::as_str).collect();
     let known: BTreeSet<&str> = cache.images.iter().map(|(_, path)| path.as_str()).collect();
     if let Some(path) = wanted.difference(&known).next() {
@@ -311,6 +469,9 @@ pub fn translate_cache_with(
     for &&(address, ref path) in &selected {
         let image = Image::parse(cache, address, path).map_err(cache_error)?;
         let Some((file, sections, proof)) = links.prove(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
+            if image.sections.iter().any(|section| section.name == "__fips_hmacs") {
+                return Err(MachOError(format!("{path}: FIPS seal lacks instruction sections")));
+            }
             let (file, _, _) = cache.locate(address.into()).map_err(cache_error)?;
             image_summaries.push(image_summary(path, file));
             continue;
@@ -334,7 +495,7 @@ pub fn translate_cache_with(
             }
         }
         by_subcache.entry(file).or_default().push(path.as_str());
-        if let Some(seal) = fips_seal(&image, file)? {
+        if let Some(seal) = fips_seal(&image, file, unsealed_fips_policy)? {
             seals.entry(file).or_default().push(seal);
         }
         if !exclusive_live(&proof).escapes.is_empty() {
@@ -357,6 +518,24 @@ pub fn translate_cache_with(
     }
     exclusive_domain.islands_admitted = exclusive_domain.images_with_escapes == 0
         || exclusive_domain.images_with_open_store_exclusives == 0;
+
+    // A preserved field/text must belong solely to its declared image, even
+    // when another image was not selected for conversion. Validate before
+    // creating output; the final byte comparison is an additional write guard.
+    let preserved: Vec<_> = seals.values().flatten().filter(|seal| seal.preserved.is_some()).collect();
+    for &(address, ref path) in &cache.images {
+        if preserved.is_empty() { break; }
+        let image = Image::parse(cache, address, path).map_err(cache_error)?;
+        for &seal in &preserved {
+            if *path == seal.path { continue; }
+            if image.segments.iter().any(|(_, segment)| overlap(seal.text_addr, seal.text_size as u64, segment.vmaddr, segment.vmsize)
+                || overlap(seal.field_addr, 32, segment.vmaddr, segment.vmsize))
+            {
+                return Err(MachOError(format!("{}: preserved FIPS text or seal overlaps another image: {path}", seal.path)));
+            }
+        }
+    }
+    let preserved_unsealed_fips = preserved.len();
 
     let code_closure = links.report(cache).map_err(cache_error)?;
     let targets = |path: &[&str]| path.iter().try_fold(&code_closure, |value, key| value.get(key));
@@ -441,6 +620,10 @@ pub fn translate_cache_with(
             let exclusive = exclusive_live(&proof);
             let mut summary = image_summary(path, file);
             summary.proven_instructions = proof.proven();
+            if let Some(seal) = seals.get(&file).and_then(|seals| seals.iter().find(|seal| seal.path == path)) {
+                summary.fips_treatment = if seal.preserved.is_some() { FipsTreatment::PreservedUnsealed }
+                    else { FipsTreatment::ValidatedUnchanged };
+            }
             // Proof iteration owns the exact offsets/words admitted by the
             // audit; unproven literals and padding are never edit candidates.
             for (index, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
@@ -548,13 +731,28 @@ pub fn translate_cache_with(
         }
         if let Some(file_seals) = seals.get(&file) {
             for seal in file_seals {
+                if seal.preserved.is_some() { continue; }
                 let mac = hmac_sha256(&[0u8; 32], &output[seal.text_off..seal.text_off + seal.text_size]);
                 if output[seal.field_off..seal.field_off + 32] != mac {
                     output[seal.field_off..seal.field_off + 32].copy_from_slice(&mac);
                     sc_fips += 1;
                     for summary in image_summaries.iter_mut().filter(|summary| summary.path == seal.path) {
                         summary.fips_hmac_resealed = true;
+                        summary.fips_treatment = FipsTreatment::Resealed;
                     }
+                }
+            }
+            // Check after every reseal in this file, so an earlier preserved
+            // consumer cannot accidentally read a later-updated HMAC field.
+            for seal in file_seals {
+                let Some(preserved) = &seal.preserved else { continue };
+                let field = &output[seal.field_off..seal.field_off + 32];
+                let consumer = &output[preserved.consumer_off..preserved.consumer_off + seal.text_size];
+                let header_range = preserved.header_off..preserved.header_off + preserved.header_size;
+                if field != preserved.original || output[header_range.clone()] != original[header_range]
+                    || field == hmac_sha256(&[0u8; 32], consumer)
+                {
+                    return Err(MachOError(format!("{}: unsealed FIPS field or original integrity-failure result changed", seal.path)));
                 }
             }
         }
@@ -588,7 +786,7 @@ pub fn translate_cache_with(
         modified_subcaches, image_summaries, total_sosetta_islands: total_islands,
         total_sosetta_inline: total_inline, total_pauth_edits: total_pauth, total_stub_island_edits: total_stubs,
         total_pool_used_bytes: total_pool_used,
-        total_fips_seals: total_fips, retained_runtime_tiers: total_tiers,
+        total_fips_seals: total_fips, preserved_unsealed_fips, unsealed_fips_policy, retained_runtime_tiers: total_tiers,
         share_helpers, apply_pauth, exclusive_domain, code_closure, unproven_pac, os_boot_verified: false,
     })
 }

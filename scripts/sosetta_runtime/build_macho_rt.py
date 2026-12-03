@@ -127,8 +127,12 @@ def build_darwin_archive(members: list[tuple[str, bytes, list[str]]]) -> bytes:
     encoded_members = [_bsd_member(name, raw) for name, raw, _ in members]
     sym_entries = []
     for member_idx, (_, _, defs) in enumerate(members):
-        for sym in sorted(defs):
+        for sym in defs:
             sym_entries.append((sym, member_idx))
+    # __.SYMDEF SORTED promises one strcmp-ordered index across the entire
+    # archive. Sorting each member separately leaves the core's symbols after
+    # the runtime's symbols, so a linker's binary search can miss either one.
+    sym_entries.sort(key=lambda entry: entry[0].encode("utf-8"))
 
     strtab = bytearray()
     sym_str_offsets = []

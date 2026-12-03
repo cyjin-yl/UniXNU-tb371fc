@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sosetta_core::json::Json;
 use sosetta_core::macho::{verify_code_pages, CodeSigRange};
-use sosetta_core::sha256::{sha256, sha256_hex};
+use sosetta_core::sha256::{hmac_sha256, sha256, sha256_hex};
 
 const NAME: &str = "dyld_shared_cache_arm64e";
 type Files = BTreeMap<String, Vec<u8>>;
@@ -203,6 +203,69 @@ fn complete_cache_publishes_every_file_with_bound_hashes_signatures_and_reports(
     assert_eq!(number(manifest.get("code_pages_verified").unwrap()), page_total);
     assert_eq!(number(manifest.get("output_bytes").unwrap()), byte_total);
     assert_eq!(fs::read_dir(&destination).unwrap().count(), files.len() + 2);
+}
+
+#[test]
+fn complete_cache_requires_explicit_unsealed_policy_and_publishes_its_limitations() {
+    let path = "/usr/lib/system/libcorecrypto_noasm.dylib";
+    let mut files = split_files();
+    let main = files.get_mut("").unwrap();
+    // Add an authored, stale seal to the first image without altering its
+    // bounded executable section or the other images' code.
+    let command = 0x1020;
+    let old_size = read32(main, command + 4) as usize;
+    let commands_size = read32(main, 0x1014) as usize;
+    let section = command + old_size;
+    main.copy_within(section..command + commands_size, section + 80);
+    main[section..section + 80].fill(0);
+    put32(main, command + 4, (old_size + 80) as u32);
+    put32(main, command + 64, 5);
+    main[section..section + 12].copy_from_slice(b"__fips_hmacs");
+    main[section + 16..section + 22].copy_from_slice(b"__TEXT");
+    put64(main, section + 32, 0x180000E00);
+    put64(main, section + 40, 32);
+    put32(main, section + 48, 0x1E00);
+    main[0x1E00..0x1E20].fill(0x5A);
+    let identity = 0x1250;
+    assert_eq!(read32(main, identity), 0xD);
+    let old_identity_size = read32(main, identity + 4) as usize;
+    let identity_size = (24 + path.len() + 1).div_ceil(8) * 8;
+    main[identity..identity + identity_size].fill(0);
+    put32(main, identity, 0xD);
+    put32(main, identity + 4, identity_size as u32);
+    put32(main, identity + 8, 24);
+    main[identity + 24..identity + 24 + path.len()].copy_from_slice(path.as_bytes());
+    put32(main, 0x1014, (commands_size + 80 + identity_size - old_identity_size) as u32);
+    let name_offset = main.len();
+    main.extend_from_slice(path.as_bytes());
+    main.push(0);
+    put32(main, 0x800 + 24, name_offset as u32);
+    sign(main);
+
+    let work = Work::new(&files);
+    let strict = work.0.join("strict");
+    assert!(error(&work.command(&strict).output().unwrap()).contains("FIPS __text offset"));
+    assert!(!strict.exists());
+    let destination = work.0.join("preserved");
+    let result = work.command(&destination).arg("--preserve-unsealed-fips").output().unwrap();
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let report = report_json(&fs::read_to_string(destination.join("sosetta-translation-report.json")).unwrap());
+    let manifest = Json::parse(&fs::read_to_string(destination.join("sosetta-cache-manifest.json")).unwrap()).unwrap();
+    for value in [&report, &manifest] {
+        assert_eq!(value.get("preserved_unsealed_fips"), Some(&Json::Int(1)));
+        assert_eq!(value.get("unsealed_fips_policy"), Some(&Json::Str("preserve_known_apple_variants".into())));
+        assert_eq!(value.get("os_boot_verified"), Some(&Json::Bool(false)));
+    }
+    assert_eq!(report.get("total_fips_seals"), Some(&Json::Int(0)));
+    let image = list(report.get("images").unwrap()).iter().find(|image| text(image.get("path").unwrap()) == path).unwrap();
+    assert_eq!(image.get("fips_treatment"), Some(&Json::Str("preserved_unsealed".into())));
+    assert_eq!(image.get("fips_integrity"), Some(&Json::Str("hmac_mismatch_preserved".into())));
+    assert_eq!(image.get("fips_hmac_resealed"), Some(&Json::Bool(false)));
+    let output = fs::read(destination.join(NAME)).unwrap();
+    assert_ne!(output[0x1400..0x1470], files[""][0x1400..0x1470]);
+    assert_eq!(output[0x1E00..0x1E20], files[""][0x1E00..0x1E20]);
+    assert_ne!(output[0x1E00..0x1E20], hmac_sha256(&[0; 32], &output[0x2400..0x2470]));
+    verify_code_pages(&output, CodeSigRange { offset: read64(&output, 0x28), size: read64(&output, 0x30) }).unwrap();
 }
 
 #[test]

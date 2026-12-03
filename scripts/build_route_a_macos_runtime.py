@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""Link PACGA and Sosetta into an independently built macOS bootstrap candidate.
+
+This consumes the current macOS source tree and its own compiler/link records.
+It writes only a new output directory. A byte-identical bootstrap relink is
+required before changing three translation units and adding the real runtime.
+It does not select a crypto/PRNG or board provider, or claim a kernel boot.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import time
+
+
+SOURCE_HASHES = {
+    "osfmk/arm/thread.h": "32937da9ecf3d6a2db7f1c57c9228030a9b3eb8a57d69896a25fbec82c819cad",
+    "osfmk/arm64/status.c": "a1fbfd5c885666acf14d12c328090371dbd4941b8b858e4df7150923d60c7a36",
+    "osfmk/arm64/sleh.c": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9",
+    "osfmk/arm64/locore.s": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
+    "osfmk/arm64/exception_asm.h": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6",
+    "osfmk/arm64/route_a_pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+    "osfmk/arm64/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
+    "osfmk/arm64/sosetta_rt_ffi.h": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576",
+}
+REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
+                    "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs",
+                    "_sosetta_jit_handle_sigbus_rs"}
+PREPARED_INVENTORY = "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def identity(path):
+    path = Path(path).resolve()
+    return dict(path=str(path), bytes=path.stat().st_size, sha256=digest(path))
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+def archive_members(raw):
+    require(raw.startswith(b"!<arch>\n"), "runtime is not a BSD archive")
+    result = {}
+    offset = 8
+    while offset < len(raw):
+        header = raw[offset:offset + 60]
+        require(len(header) == 60 and header[58:] == b"`\n", "invalid archive member")
+        size = int(header[48:58].decode("ascii").strip())
+        payload = raw[offset + 60:offset + 60 + size]
+        require(len(payload) == size, "truncated archive member")
+        name = header[:16].decode("ascii").strip()
+        if name.startswith("#1/"):
+            length = int(name[3:])
+            require(length <= len(payload), "truncated BSD member name")
+            name = payload[:length].rstrip(b"\0").decode("ascii")
+            payload = payload[length:]
+        require(name not in result, "duplicate archive member")
+        result[name] = payload
+        offset += 60 + size + (size & 1)
+    require(offset == len(raw), "archive trailing bytes")
+    require(set(result) == {"__.SYMDEF SORTED", "sosetta_rt.o", "sosetta_core.o"},
+            "runtime archive contains unexpected members")
+    return result
+
+
+def ios_platform(raw):
+    _, _, _, _, count, _, _, _ = struct.unpack_from("<8I", raw)
+    cursor, versions = 32, []
+    for _ in range(count):
+        command, size = struct.unpack_from("<2I", raw, cursor)
+        require(size >= 8 and cursor + size <= len(raw), "invalid Mach-O load command")
+        if command == 0x25:  # LC_VERSION_MIN_IPHONEOS
+            version, sdk = struct.unpack_from("<2I", raw, cursor + 8)
+            versions.append(dict(command="LC_VERSION_MIN_IPHONEOS", platform=2,
+                                 minimum_version=version, sdk_version=sdk))
+        elif command == 0x32:  # LC_BUILD_VERSION
+            platform, version, sdk = struct.unpack_from("<3I", raw, cursor + 8)
+            versions.append(dict(command="LC_BUILD_VERSION", platform=platform,
+                                 minimum_version=version, sdk_version=sdk))
+        cursor += size
+    require(len(versions) == 1 and versions[0]["platform"] == 2,
+            "runtime member does not target the kernel's iOS platform")
+    require(versions[0]["minimum_version"] <= (27 << 16), "runtime requires a newer platform")
+    return versions[0]
+
+
+def source_version(raw):
+    count = struct.unpack_from("<I", raw, 16)[0]
+    cursor, versions = 32, []
+    for _ in range(count):
+        command, size = struct.unpack_from("<2I", raw, cursor)
+        require(size >= 8 and cursor + size <= len(raw), "invalid Mach-O load command")
+        if command == 0x2A:
+            require(size == 16, "invalid LC_SOURCE_VERSION")
+            versions.append(struct.unpack_from("<Q", raw, cursor + 8)[0])
+        cursor += size
+    require(len(versions) == 1, "missing or duplicated LC_SOURCE_VERSION")
+    return versions[0]
+
+
+def verify_runtime(archive, receipt, inspect_object):
+    expected = json.loads(receipt.read_text())
+    require(expected["target"] == "aarch64-apple-ios" and expected["zero_fp_verified"],
+            "expected a verified ordinary-arm64 iOS-platform Rust runtime")
+    require(digest(archive) == expected["archive"]["sha256"], "runtime receipt hash differs")
+    members = archive_members(archive.read_bytes())
+    verified, definitions, undefined = [], set(), set()
+    for name in ("sosetta_rt.o", "sosetta_core.o"):
+        record = inspect_object(name, members[name])
+        declared = next(item for item in expected["members"] if item["name"] == name)
+        require(record == declared and record["fp_simd_instruction_count"] == 0,
+                "runtime member differs from its zero-FP receipt")
+        require(not definitions.intersection(record["defined_external"]), "duplicate runtime symbol")
+        definitions.update(record["defined_external"])
+        undefined.update(record["undefined_external"])
+        verified.append(dict(name=name, sha256=record["sha256"],
+                             instructions=record["instruction_count"],
+                             fp_simd_instructions=0, platform=ios_platform(members[name])))
+    require(REQUIRED_EXPORTS <= definitions, "runtime lacks an FFI export")
+    undefined -= definitions
+    require(undefined <= {"_bzero", "_memcpy", "_memset"}, "runtime has unexpected dependencies")
+    return dict(archive=identity(archive), receipt=identity(receipt), members=verified,
+                exported_ffi_symbols=sorted(REQUIRED_EXPORTS), external_undefined_symbols=sorted(undefined))
+
+
+def assym_definitions(text):
+    rows = re.findall(r'^\s*DEFINITION__define__([^:\n]+):\s*\.ascii\s+"[$#]*([-0-9#]+)"', text, re.M)
+    require(rows and len(dict(rows)) == len(rows), "invalid generated assym definitions")
+    return "".join("#define " + key + " " + value + "\n#define " + key + "_NUM " +
+                   value.replace("#", "") + "\n" for key, value in rows), dict(rows)
+
+
+def run(args):
+    build, out = args.build_root.resolve(), args.output.resolve()
+    require(not out.exists() and not out.is_relative_to(build), "output must be new and outside the retained build")
+    source = build / ".cache/xnu-work"
+    obj = build / "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837"
+    osfmk = obj / "osfmk/DEVELOPMENT"
+    out.mkdir(parents=True)
+    for name in ("objects", "inputs", "tmp"):
+        (out / name).mkdir()
+    report = dict(schema="route-a-macos-runtime-link-v1", status="preparing",
+                  scope="macOS bootstrap with real PACGA and Rust FFI hooks linked",
+                  runner=identity(Path(__file__)), commands=[],
+                  crypto_provider_post_verified=False, prng_provider_initialized=False,
+                  complete_board_archive_closure=False, full_kernel_isa_audited=False,
+                  kernel_boot_verified=False, apple_userspace_verified=False, physical_device_boot_verified=False)
+    frozen = {}
+
+    def freeze(path):
+        record = identity(path)
+        previous = frozen.setdefault(record["path"], record)
+        require(previous == record, "input changed during capture: " + str(path))
+        return record
+
+    def execute(label, argv, cwd, env):
+        argv = [str(v) for v in argv]
+        command = dict(label=label, argv=argv, cwd=str(cwd))
+        write_json(out / (label + ".command.json"), command)
+        print("RUN", label, flush=True)
+        started = time.monotonic()
+        with (out / (label + ".log")).open("w") as log:
+            process = subprocess.run(argv, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=300)
+        command.update(exit_code=process.returncode, seconds=time.monotonic() - started,
+                       log_sha256=digest(out / (label + ".log")))
+        report["commands"].append(command)
+        write_json(out / "report.json", report)
+        print("DONE", label, process.returncode, flush=True)
+        if process.returncode:
+            raise RuntimeError(label + " failed: " + (out / (label + ".log")).read_text(errors="replace")[-4000:])
+
+    try:
+        # The runner can live in a newer checkout. Import the contract and
+        # verifiers from the explicitly selected, immutable bootstrap checkout.
+        contract_root = args.contract_source_root.resolve()
+        sys.path.insert(0, str(contract_root / "scripts"))
+        from arm64_lowering import pacga
+        from route_a_pacga_probe.run import dependency_paths
+        from sosetta_runtime.build_macho_rt import inspect_macho_object
+        module_files = {Path(pacga.__file__).resolve(): "scripts/arm64_lowering/pacga.py",
+            Path(dependency_paths.__code__.co_filename).resolve(): "scripts/route_a_pacga_probe/run.py",
+            Path(inspect_macho_object.__code__.co_filename).resolve(): "scripts/sosetta_runtime/build_macho_rt.py"}
+        require(all(path == contract_root / relative for path, relative in module_files.items()),
+                "imported contract/verifier came from another source directory")
+        report["contract_source_root"] = str(contract_root)
+        bootstrap = json.loads(args.bootstrap_report.read_text())
+        report["bootstrap_report"] = freeze(args.bootstrap_report)
+        require(bootstrap["status"] == "builder_completed" and bootstrap["exit_code"] == 0
+                and bootstrap["linked_candidates_have_no_undefined_symbols"], "bootstrap link is not qualified")
+        report["repository_base_commit"] = bootstrap["repository_base_commit"]
+        runtime_source_commit = subprocess.check_output(
+            ["git", "-C", str(pacga.ROOT), "rev-parse", "HEAD"], text=True).strip()
+        require(runtime_source_commit == bootstrap["repository_base_commit"],
+                "runtime contract must come from the bootstrap's fixed repository commit")
+        contract_sources = [pacga.HEADER, pacga.PATCH, pacga.ABI_HEADER,
+                            "scripts/arm64_lowering/pacga.py", "scripts/arm64_lowering/macho.py",
+                            "scripts/sosetta_runtime/build_macho_rt.py", "scripts/route_a_pacga_probe/run.py"]
+        report["contract_sources"] = {}
+        for relative in contract_sources:
+            raw = subprocess.check_output(["git", "-C", str(pacga.ROOT), "show", runtime_source_commit + ":" + relative])
+            require((pacga.ROOT / relative).read_bytes() == raw, "contract source differs from its commit: " + relative)
+            report["contract_sources"][relative] = freeze(pacga.ROOT / relative)
+        candidate = next(a for a in bootstrap["artifacts"] if a["path"].endswith(".unstripped.noctf"))
+        require(freeze(build / candidate["path"])["sha256"] == candidate["sha256"], "bootstrap candidate changed")
+        prep = json.loads((build / ".route-a/preparation-report.json").read_text())
+        require(prep["source_inventory_sha256"] == PREPARED_INVENTORY, "not the independent macOS preparation")
+        report["prepared_inventory_sha256"] = PREPARED_INVENTORY
+        report["source_files"] = {name: freeze(source / name) for name in SOURCE_HASHES}
+        for name, expected in SOURCE_HASHES.items():
+            require(report["source_files"][name]["sha256"] == expected, "prepared source changed: " + name)
+        report["runtime"] = verify_runtime(args.runtime_archive, args.runtime_report, inspect_macho_object)
+        freeze(args.runtime_archive)
+        freeze(args.runtime_report)
+        shutil.copy2(args.runtime_archive, out / "libsosetta_rt.a")
+        environment = {**os.environ, **bootstrap["environment"]}
+        # The upstream builder passes these on the make command line; make
+        # exports them to ld even though .LDFLAGS does not record them.
+        environment["RC_ProjectSourceVersion"] = environment["UNIXNU_XNU_VERSION"]
+        environment["RC_DARWIN_KERNEL_VERSION"] = environment["UNIXNU_XNU_DARWIN"]
+        version = [int(v) for v in environment["RC_ProjectSourceVersion"].split(".")]
+        require(len(version) == 3, "unexpected XNU source-version format")
+        encoded_version = (version[0] << 40) | (version[1] << 30) | (version[2] << 20)
+        require(source_version((build / candidate["path"]).read_bytes()) == encoded_version,
+                "original LC_SOURCE_VERSION differs from the pinned builder's make argument")
+        report["original_load_commands"] = dict(source_version=encoded_version,
+            platform=ios_platform((build / candidate["path"]).read_bytes()))
+        for key in ("TMPDIR", "TEMP", "TMP", "CLANG_MODULE_CACHE_PATH", "XDG_CACHE_HOME"):
+            environment[key] = str(out / "tmp")
+        require(environment["UNIXNU_XNU_TARGET"] == "macosx" and environment["DARWIN_TRIPLE"] == "arm64-apple-ios27.0",
+                "wrong kernel OS or compiler platform")
+        report["environment"] = {**bootstrap["environment"], "temporary_files": str(out / "tmp"),
+            "RC_ProjectSourceVersion": environment["RC_ProjectSourceVersion"],
+            "RC_DARWIN_KERNEL_VERSION": environment["RC_DARWIN_KERNEL_VERSION"]}
+        implementation = pacga.implementation()
+        require(implementation["sources"][pacga.HEADER] == SOURCE_HASHES["osfmk/arm64/route_a_pacga_qarma5.h"]
+                and implementation["sources"][pacga.ABI_HEADER] == SOURCE_HASHES["osfmk/arm64/route_a_pacga_abi.h"],
+                "runtime implementation differs from prepared helpers")
+        for relative in implementation["sources"]:
+            freeze(pacga.ROOT / relative)
+        report["pacga_implementation"] = implementation
+        flags_path, archive_path = obj / ".LDFLAGS", obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
+        flags = shlex.split(flags_path.read_text().rstrip("\0\n"))
+        archives = shlex.split(archive_path.read_text())
+        require("-DXNU_TARGET_OS_OSX" in flags and "-DXNU_TARGET_OS_IOS" not in flags
+                and "-miphoneos-version-min=27.0" in flags, "link flags do not select the recorded macOS kernel")
+        library = flags.pop()
+        require(library == str(build / ".cache/fakeroot/usr/local/lib/kernel/libcc_kext.a"), "unexpected kernel support library")
+        require(archives == ["-L" + str(build / ".cache/fakeroot/usr/local/lib/kernel"),
+                             "-L" + str(build / ".cache/fakeroot/usr/local/lib/kernel/platform"), "-lfirehose_kernel"],
+                "bootstrap archives changed; review provider selection before linking")
+        report["link_inputs"] = {"ldflags": freeze(flags_path), "archive_arguments": freeze(archive_path),
+                                  "make_rule": freeze(source / "makedefs/MakeInc.kernel")}
+        for path in (Path(library), build / ".cache/fakeroot/usr/local/lib/kernel/libfirehose_kernel.a",
+                     obj / "all-alias.exp", obj / "symbolsets.plist"):
+            freeze(path)
+        rows = (obj / "link.filelist").read_text().splitlines()
+        require(rows and len(rows) == len(set(rows)), "empty or duplicate object list")
+        require(all(Path(path).is_absolute() and Path(path).resolve().is_relative_to(build) for path in rows),
+                "link list includes objects outside this macOS build")
+        extras = [obj / name for name in ("lastkerneldataconst.o", "lastkernelconstructor.o", "nonlto.o", "version.o")]
+        for path in [Path(p) for p in rows] + extras:
+            freeze(path)
+        report["retained_object_count"] = len(rows)
+        report["retained_filelist"] = freeze(obj / "link.filelist")
+        report["linker_wrapper"] = freeze(Path(flags[0]).resolve())
+
+        def link_command(filelist, output):
+            return flags + ["-filelist", str(filelist), *map(str, extras), "-o", str(output), library, *archives]
+
+        # Pinned ld64 computeContentUUID hashes the output basename as a salt.
+        # Preserve that basename in this new directory; do not mask the UUID.
+        baseline = out / Path(candidate["path"]).name
+        execute("baseline-relink", link_command(obj / "link.filelist", baseline), obj, environment)
+        report["baseline_relink"] = identity(baseline)
+        require(digest(baseline) == candidate["sha256"], "reconstructed link differs from the recorded bootstrap bytes")
+        report["bootstrap_relink_byte_identical"] = True
+
+        def compile_arguments(unit, input_path, output_path):
+            recipe_path = osfmk / (unit + ".o.json")
+            freeze(recipe_path)
+            recipe = json.loads(recipe_path.read_text().rstrip().removesuffix(","))
+            argv = list(recipe["arguments"])
+            expected_source = source / "osfmk/arm64" / (unit + (".s" if unit == "locore" else ".c"))
+            require(Path(recipe["file"]).resolve() == expected_source and Path(recipe["directory"]).resolve() == osfmk,
+                    "compiler recipe is from another source/build")
+            require(argv.count(recipe["file"]) == 1 and argv.count("-o") == 1 and argv.count("-c") == 1,
+                    "ambiguous compiler recipe")
+            require(not any(a.startswith(("@", "-MJ", "-MF")) or a in ("-MD", "-MMD", "-S", "-E") for a in argv),
+                    "compiler recipe has unexpected outputs")
+            require("XNU_TARGET_OS_OSX" in argv or "-DXNU_TARGET_OS_OSX" in argv, "recipe is not a macOS TU")
+            require(not any("CONFIG_ROUTE_A_" in a for a in argv), "recipe already enables a Route A runtime")
+            argv[argv.index(recipe["file"])] = str(input_path)
+            argv[argv.index("-o") + 1] = str(output_path)
+            argv[1:1] = ["-I", str(out / "objects")]
+            argv += ["-march=armv8-a", "-DCONFIG_ROUTE_A_PACGA_SVC=1", "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+                     '-DROUTE_A_PACGA_IMPLEMENTATION_SHA256="' + implementation["sha256"] + '"']
+            if unit != "locore":
+                argv.append("-mgeneral-regs-only")
+            return argv
+
+        assym = out / "genassym.s"
+        argv = compile_arguments("sleh", source / "osfmk/arm64/genassym.c", assym)
+        argv.remove("-c")
+        execute("genassym", argv + ["-S", "-fno-integrated-as"], osfmk, environment)
+        generated, definitions = assym_definitions(assym.read_text())
+        require(generated == (osfmk / "assym.s").read_text(), "runtime flags change assembly-visible layout")
+        (out / "objects/assym.s").write_text(generated)
+        freeze(osfmk / "assym.s")
+        report["assym"] = dict(definitions=len(definitions), regenerated_matches_retained=True,
+                               sha256=digest(out / "objects/assym.s"))
+        report["objects"], report["configurations"] = {}, {}
+        for unit in ("status", "sleh", "locore"):
+            input_path = source / "osfmk/arm64" / (unit + (".s" if unit == "locore" else ".c"))
+            output = out / "objects" / (unit + ".o")
+            argv = compile_arguments(unit, input_path, output)
+            macros_path = out / (unit + ".macros")
+            cpp = list(argv)
+            cpp.remove("-c")
+            cpp[cpp.index("-o") + 1] = str(macros_path)
+            execute("config-" + unit, cpp + ["-E", "-dM"], osfmk, environment)
+            macros = dict(re.findall(r"^#define\s+([A-Za-z_]\w*)\s+(.*)$", macros_path.read_text(), re.M))
+            require(macros.get("CONFIG_ROUTE_A_PACGA_SVC") == "1" and macros.get("CONFIG_ROUTE_A_SOSETTA_RUST_FFI") == "1",
+                    "CPP did not enable both runtime hooks")
+            require("XNU_TARGET_OS_OSX" in macros and "XNU_TARGET_OS_IOS" not in macros and "__arm64e__" not in macros
+                    and macros.get("__ARM_KERNEL_PROTECT__", "0") == "0", "unexpected kernel runtime ABI")
+            report["configurations"][unit] = dict(macros_sha256=digest(macros_path),
+                kernel_os="XNU_TARGET_OS_OSX", pacga_svc=1, sosetta_rust_ffi=1,
+                arm_kernel_protect=0, ordinary_arm64=True, source_crypto_provider=macros.get("XNU_SOURCE_CORECRYPTO14", "0"))
+            execute("compile-" + unit, argv + ["-MD", "-MF", str(output.with_suffix(".d"))], osfmk, environment)
+            dependencies = dependency_paths(output.with_suffix(".d"), osfmk)
+            required = {source / "osfmk/arm64/exception_asm.h", out / "objects/assym.s"} if unit == "locore" else {source / "osfmk/arm/thread.h"}
+            if unit == "sleh":
+                required |= {source / name for name in SOURCE_HASHES if name.endswith(".h") and "/arm64/" in name and "exception_asm" not in name}
+            require(required <= dependencies, "runtime compile omitted a required current header")
+            for path in dependencies:
+                freeze(path)
+            require(struct.unpack_from("<4I", output.read_bytes()) == (0xFEEDFACF, 0x100000C, 0, 1), "runtime object is not ordinary arm64")
+            report["objects"][unit] = dict(**identity(output), dependency_count=len(dependencies))
+            matches = [i for i, path in enumerate(rows) if Path(path).name == unit + ".o"]
+            require(len(matches) == 1, "retained object replacement is ambiguous")
+            rows[matches[0]] = str(output)
+        filelist = out / "inputs/link.filelist"
+        filelist.write_text("\n".join(rows) + "\n")
+        kernel = out / "kernel.macos27.pacga-sosetta.macho"
+        execute("runtime-link", link_command(filelist, kernel) + [str(out / "libsosetta_rt.a"), "-Wl,-map," + str(out / "kernel.map")], obj, environment)
+        nm = shutil.which(args.nm)
+        require(nm, "requested Mach-O nm is unavailable")
+        execute("undefined", [nm, "-u", kernel], out, environment)
+        require(not (out / "undefined.log").read_text().strip(), "runtime kernel has undefined symbols")
+        execute("symbols", [nm, kernel], out, environment)
+        symbols = (out / "symbols.log").read_text().splitlines()
+        required = REQUIRED_EXPORTS | {"_route_a_pacga_abi_v1", "_route_a_pacga_ready"}
+        report["linked_runtime_symbols"] = {name: [line for line in symbols if line.endswith(" " + name)] for name in sorted(required)}
+        require(all(len(lines) == 1 for lines in report["linked_runtime_symbols"].values()), "runtime symbol missing or duplicate")
+        require(not any("_route_a_sosetta_vstate" in line for line in symbols), "legacy shared state table remains")
+        members = [line for line in (out / "kernel.map").read_text(errors="surrogateescape").splitlines() if str(out / "libsosetta_rt.a") + "(" in line]
+        require(any("sosetta_rt.o" in line for line in members) and any("sosetta_core.o" in line for line in members), "ordinary archive lookup did not load both Rust members")
+        require(struct.unpack_from("<4I", kernel.read_bytes()) == (0xFEEDFACF, 0x100000C, 0, 2), "runtime kernel is not ordinary arm64 MH_EXECUTE")
+        report["pacga_descriptor_verification"] = pacga.runtime_kernel(kernel)
+        for path, before in frozen.items():
+            require(identity(path) == before, "retained input changed: " + path)
+        write_json(out / "inputs/frozen-inputs.json", frozen)
+        report.update(status="linked-and-validated", kernel=identity(kernel), undefined_symbol_count=0,
+                      runtime_linked_members=members, retained_inputs_unchanged=True,
+                      frozen_inputs=identity(out / "inputs/frozen-inputs.json"))
+    except Exception as error:
+        report.update(status="failed", error=f"{type(error).__name__}: {error}")
+        raise
+    finally:
+        write_json(out / "report.json", report)
+        print(json.dumps({k:report[k] for k in ("status", "scope", "kernel", "error") if k in report}, indent=2), flush=True)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-root", type=Path, required=True)
+    parser.add_argument("--bootstrap-report", type=Path, required=True)
+    parser.add_argument("--contract-source-root", type=Path, required=True,
+                        help="clean checkout at the bootstrap report's repository_base_commit")
+    parser.add_argument("--runtime-archive", type=Path, required=True)
+    parser.add_argument("--runtime-report", type=Path, required=True)
+    parser.add_argument("--nm", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    run(parser.parse_args())
+
+
+if __name__ == "__main__":
+    main()

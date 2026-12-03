@@ -10,7 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sosetta_core::cache::{translate_cache_subcaches, translate_cache_with, CacheTranslateReport, UnprovenPac};
+use sosetta_core::cache::{translate_cache_subcaches, translate_cache_with, translate_cache_with_policies,
+    CacheTranslateReport, FipsTreatment, UnprovenPac, UnsealedFips};
 use sosetta_core::cache_audit::audit_cache;
 use sosetta_core::dyld_cache::{Cache, CacheError};
 use sosetta_core::json::Json;
@@ -398,6 +399,171 @@ fn a_matching_fips_hmac_cannot_hide_the_wrong_consumer_text_offset() {
     assert!(!output.exists());
 }
 
+/// Give the authored sealed image both a cache path and an LC_ID_DYLIB. The
+/// optional stale form models the real variants' cache-file-relative offsets
+/// and a seal that no longer matches either __text or the consumer's bytes.
+fn named_fips_fixture(path: &str, stale: bool) -> Files {
+    let mut files = fips_fixture();
+    let main = files.get_mut("").unwrap();
+    let old_commands_size = u32le(main, 0x1014) as usize;
+    let mut command = 0x1020;
+    while u32le(main, command) != 0xD { command += u32le(main, command + 4) as usize; }
+    let old_size = u32le(main, command + 4) as usize;
+    assert_eq!(command + old_size, 0x1020 + old_commands_size);
+    let size = (24 + path.len() + 1).div_ceil(8) * 8;
+    assert!(command + size < 0x1400);
+    main[command..command + size].fill(0);
+    put32(main, command, 0xD);
+    put32(main, command + 4, size as u32);
+    put32(main, command + 8, 24);
+    main[command + 24..command + 24 + path.len()].copy_from_slice(path.as_bytes());
+    put32(main, 0x1014, (old_commands_size + size - old_size) as u32);
+    let name_offset = main.len();
+    main.extend_from_slice(path.as_bytes());
+    main.push(0);
+    put32(main, 0x800 + 24, name_offset as u32);
+    if stale {
+        put32(main, 0x1068 + 48, 0x1400);
+        main[0x1E00..0x1E20].fill(0x5A);
+    }
+    files
+}
+
+const NOASM: &str = "/usr/lib/system/libcorecrypto_noasm.dylib";
+const TRACE: &str = "/usr/lib/system/libcorecrypto_trace.dylib";
+
+#[test]
+fn known_unsealed_fips_variants_require_explicit_preservation_and_keep_their_failure() {
+    for path in [NOASM, TRACE] {
+        let mut files = named_fips_fixture(path, true);
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let snapshot = Cache::open(&disk.main()).unwrap();
+        let rejected = disk.0.join("strict");
+        let error = translate_cache_with(&snapshot, Some(&rejected), &[path.into()],
+            true, true, UnprovenPac::Refuse).unwrap_err();
+        assert!(error.to_string().contains("FIPS __text offset"), "{error}");
+        assert!(!rejected.exists());
+
+        let output = disk.0.join("preserved");
+        let report = translate_cache_with_policies(&snapshot, Some(&output), &[path.into()],
+            true, true, UnprovenPac::Refuse, UnsealedFips::PreserveKnownVariants).unwrap();
+        assert_eq!(report.preserved_unsealed_fips, 1);
+        assert_eq!(report.total_fips_seals, 0);
+        assert_eq!(report.image_summaries[0].fips_treatment, FipsTreatment::PreservedUnsealed);
+        assert_eq!(report.image_summaries[0].fips_treatment.integrity_status(), "hmac_mismatch_preserved");
+        assert!(!report.image_summaries[0].fips_hmac_resealed);
+        let result = fs::read(output.join(NAME)).unwrap();
+        let header_end = 0x1020 + u32le(&files[""], 0x1014) as usize;
+        assert_eq!(result[0x1000..header_end], files[""][0x1000..header_end], "load commands were repaired");
+        assert_ne!(result[0x1400..0x1470], files[""][0x1400..0x1470], "text was silently excluded");
+        assert_eq!(result[0x1E00..0x1E20], files[""][0x1E00..0x1E20], "invalid seal was replaced");
+        // Header is at fileoff 0x1000; its stale section.offset is 0x1400.
+        for bytes in [&files[""], &result] {
+            assert_ne!(bytes[0x1E00..0x1E20], hmac_sha256(&[0; 32], &bytes[0x2400..0x2470]));
+        }
+        verify_code_pages(&result, CodeSigRange { offset: u64le(&result, 0x28), size: u64le(&result, 0x30) }).unwrap();
+    }
+}
+
+#[test]
+fn opting_in_does_not_change_the_valid_main_corecrypto_reseal_contract() {
+    let path = "/usr/lib/system/libcorecrypto.dylib";
+    let mut files = named_fips_fixture(path, false);
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("resealed");
+    let report = translate_cache_with_policies(&Cache::open(&disk.main()).unwrap(), Some(&output),
+        &[path.into()], true, true, UnprovenPac::Refuse, UnsealedFips::PreserveKnownVariants).unwrap();
+    assert_eq!(report.total_fips_seals, 1);
+    assert_eq!(report.preserved_unsealed_fips, 0);
+    assert_eq!(report.image_summaries[0].fips_treatment, FipsTreatment::Resealed);
+    let result = fs::read(output.join(NAME)).unwrap();
+    assert_ne!(result[0x1E00..0x1E20], files[""][0x1E00..0x1E20]);
+    assert_eq!(result[0x1E00..0x1E20], hmac_sha256(&[0; 32], &result[0x1400..0x1470]));
+}
+
+#[test]
+fn preservation_rejects_other_names_and_mismatched_install_identity() {
+    for path in ["/usr/lib/system/libcorecrypto.dylib", "/usr/lib/system/libcorecrypto_noasm2.dylib", NOASM] {
+        let mut files = named_fips_fixture(path, true);
+        if path == NOASM {
+            let main = files.get_mut("").unwrap();
+            let end = 0x1020 + u32le(main, 0x1014) as usize;
+            let name = main[0x1020..end].windows(path.len()).position(|window| window == path.as_bytes()).unwrap() + 0x1020;
+            main[name] = b'!'; // The cache path alone cannot confer an identity.
+        }
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("rejected");
+        let error = translate_cache_with_policies(&Cache::open(&disk.main()).unwrap(), Some(&output),
+            &[path.into()], true, true, UnprovenPac::Refuse, UnsealedFips::PreserveKnownVariants).unwrap_err();
+        assert!(error.to_string().contains("FIPS"), "{error}");
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn preservation_does_not_admit_malformed_sections_or_unrecognized_integrity_contracts() {
+    for case in ["short-seal", "code-seal", "overlap", "bad-field-offset", "header-relative",
+        "valid-text-hmac", "valid-consumer-hmac", "other-image-owner"]
+    {
+        let mut files = named_fips_fixture(NOASM, true);
+        let main = files.get_mut("").unwrap();
+        let seal_section = 0x1020 + 72 + 4 * 80;
+        match case {
+            "short-seal" => put64(main, seal_section + 40, 31),
+            "code-seal" => put32(main, seal_section + 64, 0x80000400),
+            "overlap" => put64(main, seal_section + 32, BASE + 0x400),
+            "bad-field-offset" => put32(main, seal_section + 48, 0xE00),
+            "header-relative" => put32(main, 0x1068 + 48, 0x400),
+            "valid-text-hmac" | "valid-consumer-hmac" => {
+                let at = if case == "valid-text-hmac" { 0x1400 } else { 0x2400 };
+                let seal = hmac_sha256(&[0; 32], &main[at..at + 0x70]);
+                main[0x1E00..0x1E20].copy_from_slice(&seal);
+            }
+            "other-image-owner" => {
+                // The second image still contains its sections but its segment
+                // now claims the preceding seal as data. It is not selected.
+                put64(main, 0x2020 + 24, BASE + 0xE00);
+                put64(main, 0x2020 + 32, 0x1200);
+            }
+            _ => unreachable!(),
+        }
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("rejected");
+        let result = translate_cache_with_policies(&Cache::open(&disk.main()).unwrap(), Some(&output),
+            &[NOASM.into()], true, true, UnprovenPac::Refuse, UnsealedFips::PreserveKnownVariants);
+        assert!(result.is_err(), "admitted {case}");
+        assert!(!output.exists(), "{case} was refused after creating output");
+    }
+}
+
+#[test]
+fn preservation_checks_the_consumers_post_rewrite_result_before_writing() {
+    // The stale consumer points into another selected image. Give its seal the
+    // HMAC of that image's *translated* bytes, so input mismatch alone would
+    // incorrectly turn into a successful integrity comparison after conversion.
+    let mut reference = fixture("rich");
+    sign_all(&mut reference);
+    let baseline = Disk::new(&reference);
+    let converted = baseline.0.join("converted");
+    translate_leaving(&baseline.main(), Some(&converted), &[]);
+    let bytes = fs::read(converted.join(NAME)).unwrap();
+    let forged_future_seal = hmac_sha256(&[0; 32], &bytes[0x2400..0x2470]);
+    assert_ne!(forged_future_seal, hmac_sha256(&[0; 32], &reference[""][0x2400..0x2470]));
+    let mut files = named_fips_fixture(NOASM, true);
+    files.get_mut("").unwrap()[0x1E00..0x1E20].copy_from_slice(&forged_future_seal);
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("rejected");
+    let error = translate_cache_with_policies(&Cache::open(&disk.main()).unwrap(), Some(&output),
+        &[], true, true, UnprovenPac::Leave, UnsealedFips::PreserveKnownVariants).unwrap_err();
+    assert!(error.to_string().contains("integrity-failure result changed"), "{error}");
+    assert!(!output.join(NAME).exists(), "failure-changing bytes were written");
+}
+
 fn data_in_code_fixture(entries: &[(u32, u16, u16)]) -> Files {
     let mut files = fixture("rich");
     let main = files.get_mut("").unwrap();
@@ -628,6 +794,19 @@ fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_re
     assert_eq!(report.modified_subcaches[0].stub_island_edits, 2);
     verify_code_pages(&translated, signature).unwrap();
 
+    // The output's native BR form remains an owned island entry. Reopening
+    // the written cache must not turn a valid indirect call into an unknown
+    // entry, nor rewrite any further bytes on a second pass.
+    let mut lowered = files.clone();
+    lowered.insert("".into(), translated.clone());
+    let again = Disk::new(&lowered);
+    let second_output = again.0.join("translated-again");
+    let second = translate_leaving(&again.main(), Some(&second_output), &["/usr/lib/test0.dylib".into()]);
+    assert_eq!(second.total_stub_island_edits, 0);
+    assert_eq!(fs::read(second_output.join(NAME)).unwrap(), translated);
+    let closure = second.code_closure.get("stub_islands").unwrap();
+    assert_eq!(closure.get("entries_by_form").unwrap().get("adrp_add_ldr_br"), Some(&Json::Int(2)));
+
     // The fixture as it comes has a lone RETAB where an entry should be.
     let mut files = fixture("proof-island");
     sign_all(&mut files);
@@ -637,6 +816,52 @@ fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_re
         .map(|_| ()).unwrap_err();
     assert!(error.0.contains("stub island entry 0x180002000 has no known form"), "{}", error.0);
     assert!(!refused.exists(), "a refused cache left output behind");
+}
+
+fn authored_stub_island() -> Files {
+    let mut files = fixture("proof-island");
+    let main = files.get_mut("").unwrap();
+    for (index, word) in [0x9000_0011, 0x9100_0231, 0xF940_0230, 0xD71F_0A11].into_iter().enumerate() {
+        put32(main, 0x3000 + 4 * index, word);
+    }
+    files
+}
+
+#[test]
+fn stub_flags_do_not_authorize_rewriting_non_executable_or_writable_data() {
+    for protection in [1, 3, 7] {
+        let mut files = authored_stub_island();
+        let main = files.get_mut("").unwrap();
+        // Both mapping tables agree, so this reaches stub admission instead
+        // of failing on contradictory mapping metadata.
+        for offset in [0x220 + 24, 0x220 + 28, 0x240 + 48, 0x240 + 52] {
+            put32(main, offset, protection);
+        }
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("rejected");
+        let result = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&output),
+            &["/usr/lib/test0.dylib".into()], true, true, UnprovenPac::Leave);
+        assert!(result.is_err(), "mapping protection {protection} allowed stub-shaped data to be rewritten");
+        assert!(!output.exists(), "stub admission failed after writing output");
+    }
+}
+
+#[test]
+fn stub_flags_cannot_override_image_data_ownership() {
+    let mut files = authored_stub_island();
+    let main = files.get_mut("").unwrap();
+    // The second, unselected image owns the stub-shaped bytes as the tail
+    // of its segment, without declaring them as instructions. This is valid
+    // image geometry; a flag on the mapping cannot overrule that ownership.
+    put64(main, 0x2000 + 32 + 32, 0x2000); // __TEXT vmsize
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("rejected");
+    let result = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&output),
+        &["/usr/lib/test0.dylib".into()], true, true, UnprovenPac::Leave);
+    assert!(result.is_err(), "an unselected image's segment data was rewritten as a shared stub");
+    assert!(!output.exists(), "overlap rejection left output behind");
 }
 
 #[test]

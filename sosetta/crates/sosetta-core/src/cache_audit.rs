@@ -317,6 +317,10 @@ fn stub_form(words: [u32; 4], at: u64) -> (&'static str, Option<u64>) {
         }
         [adrp, add, 0xf940_0230, 0xd71f_0a11] if adrp & 0x9f00_001f == 0x9000_0011 && add & 0xff80_03ff == 0x9100_0231 =>
             ("adrp_add_ldr_braa", None),
+        // The writer's equal-width plain-pointer form. It remains an owned
+        // indirect stub when the signed output is reopened for verification.
+        [adrp, add, 0xf940_0230, 0xd61f_0200] if adrp & 0x9f00_001f == 0x9000_0011 && add & 0xff80_03ff == 0x9100_0231 =>
+            ("adrp_add_ldr_br", None),
         _ => ("other", None),
     }
 }
@@ -348,11 +352,27 @@ pub(crate) fn island_entries(cache: &Cache, file: usize) -> Checked<Vec<IslandEn
     let mut entries = Vec::new();
     for slid in cache_file.slid.iter().filter(|slid| slid.flags & MAPPING_TEXT_STUBS != 0) {
         let (address, size, header) = (slid.mapping.address, slid.mapping.size, island_header_bytes(&slid.mapping));
+        if slid.mapping.initprot != 5 || slid.mapping.maxprot != 5
+            || address % 16 != 0 || slid.mapping.fileoff % 16 != 0
+        {
+            return Err(CacheError(format!(
+                "{}: stub island {address:#x} must be an aligned read/execute-only mapping", cache_file.name)));
+        }
         let bytes = usize::try_from(slid.mapping.fileoff).ok().zip(usize::try_from(size).ok())
             .and_then(|(start, size)| cache_file.data.get(start..start.checked_add(size)?))
             .filter(|_| size >= header && size % 16 == 0)
             .ok_or_else(|| CacheError(format!(
                 "{}: stub island {address:#x} is not a whole number of 16-byte entries after its header page", cache_file.name)))?;
+        // The mapping flag cannot turn an image's data, a section, or cache
+        // metadata into instructions. Reuse the ownership index that also
+        // keeps island/helper allocation out of those bytes. It includes
+        // unselected images and protects zero-valued ownership as well.
+        let region = cache.regions.binary_search_by_key(&address, |region| region.address)
+            .expect("a cache mapping has a region");
+        if cache.pool_protection()?.region_ends[region] > slid.mapping.fileoff + header {
+            return Err(CacheError(format!(
+                "{}: stub island {address:#x} entries overlap image-owned bytes or cache metadata", cache_file.name)));
+        }
         for (slot, entry) in bytes.chunks_exact(16).enumerate() {
             let offset = 16 * slot as u64;
             let words: [u32; 4] = std::array::from_fn(|i| u32::from_le_bytes(entry[4 * i..4 * i + 4].try_into().expect("four bytes")));

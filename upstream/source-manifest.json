@@ -3936,8 +3936,9 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 34804,
-      "sha256": "76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d"
+      "bytes": 35580,
+      "sha256": "34c230663e09d4329a4787a10d02cea94cf1ac5b485d798318e3de9cbed91bfb",
+      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3946,8 +3947,9 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 29140,
-      "sha256": "f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf"
+      "bytes": 39601,
+      "sha256": "58c93ebe4fcfd71d2e0aa32fc8543bb8681ce517af6f6aecb6b5b67a0ec87be1",
+      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
@@ -4134,8 +4136,9 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 57177,
-      "sha256": "4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5"
+      "bytes": 58508,
+      "sha256": "303c2dca9dabed190cbfb5bb92a5f5f9f362ef1b1c90a2673d2ef68feb92d2e1",
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
@@ -4164,16 +4167,16 @@
     {
       "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
       "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 13620,
-      "sha256": "ce9d88f8cf47f09b310180dbf2f84160555eac904fb5becba72d7d04d1651e59"
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 ce9d88f8cf47f09b310180dbf2f84160555eac904fb5becba72d7d04d1651e59).",
+      "bytes": 13842,
+      "sha256": "d3bea18e4b71b4741c0f235d1120e6f1382d00ba28db9fa5088465f52296d073"
     },
     {
       "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
       "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 11799,
-      "sha256": "5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623"
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623).",
+      "bytes": 15386,
+      "sha256": "57c2a288b64ec587d490de2d8db6f80328d5fe56ea83832c5f5459c30141fef7"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/input.rs",
@@ -4185,9 +4188,9 @@
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 35048,
-      "sha256": "07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7"
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
+      "bytes": 46716,
+      "sha256": "eb38b444cfed8fedbd275ca58786f2e4c955656ddaeda7fd8a93281ddc9c88ef"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
@@ -4285,6 +4288,34 @@
       "path": "docs/evidence/sosetta-rust-tb371fc-20261203.json",
       "bytes": 23097,
       "sha256": "129501b5f59e8f522807ec3b02285572e7078b8321e58a246f9ae874e7c5504e"
+    },
+    {
+      "path": "patches/route-a-macos-boot-progress-12377.patch",
+      "component": "route-a-macos27-source-preparation",
+      "source": "UniXNU/UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac patches/xnu-12377/zzz-boot-progress.patch; derivative omits only the absent sheng_pmgr_run observation hunk, verified byte-for-byte by the preparer; original source SHA-256 2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
+      "bytes": 13132,
+      "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd"
+    },
+    {
+      "path": "patches/route-a-macos-pfz-armv8-trylock.patch",
+      "component": "route-a-macos27-pfz-armv8",
+      "source": "Repository-authored bounded LL/SC adaptation of Apple xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/arm/commpage/commpage_asm.s; original source SHA-256 25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860; original Apple/OSReference notice remains in the patched source",
+      "bytes": 2521,
+      "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
+    },
+    {
+      "path": "scripts/route_a_macos_pfz_probe/guest.c",
+      "component": "route-a-macos-pfz-probe",
+      "source": "Repository-authored FIFO behavior and reservation-loss execution checks; extracted Apple source is supplied separately and not vendored by this fixture.",
+      "bytes": 6061,
+      "sha256": "8edfbf4c1761b069c8ad2d2520683cf5f3bfc900673e521784cfde574df08e2c"
+    },
+    {
+      "path": "patches/route-a-macos-optional-owner-hooks.patch",
+      "component": "route-a-macos27-optional-owner-hooks",
+      "source": "Repository-authored repair on pinned UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac macOS patches plus Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f; shared authorization state keeps denied defaults and all original guarded writes; optional exit observer requires a real definition when selected",
+      "bytes": 2598,
+      "sha256": "a577862e4f9f5066e296ae49a82a83b45c113739da5919d1a9ab4e6e074c765d"
     }
   ]
 }

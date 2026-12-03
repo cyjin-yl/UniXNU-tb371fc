@@ -86,6 +86,24 @@ jobs:
             --output "$RUNNER_TEMP/route-a-pacga-ci/probe" \
             --clang clang-18 --lld ld.lld-18 --qemu qemu-system-aarch64 --timeout 60 \
             2>&1 | tee "$RUNNER_TEMP/route-a-pacga-ci/probe.log"
+      - name: Execute the macOS commpage FIFO repair on an Armv8-A CPU
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.request import urlopen
+          path = Path(os.environ["RUNNER_TEMP"]) / "route-a-pacga-ci/commpage_asm.s"
+          url = ("https://raw.githubusercontent.com/apple-oss-distributions/xnu/"
+                 "ac9718fb1af618d5ce8678d0dc6e8a58f252216f/osfmk/arm/commpage/commpage_asm.s")
+          with urlopen(url, timeout=30) as response:
+              path.write_bytes(response.read())
+          PY
+          python3 -u scripts/route_a_macos_pfz_probe/run.py \
+            --source "$RUNNER_TEMP/route-a-pacga-ci/commpage_asm.s" \
+            --patch patches/route-a-macos-pfz-armv8-trylock.patch \
+            --output "$RUNNER_TEMP/route-a-pacga-ci/macos-pfz" \
+            --clang clang-18 --lld ld.lld-18 --qemu qemu-system-aarch64 \
+            2>&1 | tee "$RUNNER_TEMP/route-a-pacga-ci/macos-pfz.log"
       - name: Report fixture scope and observed guest results
         if: always()
         run: |
@@ -233,6 +251,23 @@ jobs:
             --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
             --prepared-kernel "$RUNNER_TEMP/route-a-kernel-prepared" \
             --work-dir "$RUNNER_TEMP/route-a-kernel-build"
+      - name: Prepare and stage the independent macOS target from pinned sources
+        run: |
+          ROUTE_A_UNIXNU_REPOSITORY="$RUNNER_TEMP/route-a-sources/unixnu.git" \
+          ROUTE_A_XNU_REPOSITORY="$RUNNER_TEMP/route-a-sources/xnu.git" \
+            python3 -m unittest discover -s tests -p test_route_a_macos_kernel.py -v
+          python3 scripts/prepare_route_a_kernel.py \
+            --config configs/kernel-route-a-macos27.json \
+            --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
+            --xnu-repository "$RUNNER_TEMP/route-a-sources/xnu.git" \
+            --output "$RUNNER_TEMP/route-a-macos-prepared" \
+            --clang clang
+          python3 scripts/run_route_a_kernel_build.py stage \
+            --profile macos27 \
+            --unixnu-repository "$RUNNER_TEMP/route-a-sources/unixnu.git" \
+            --prepared-kernel "$RUNNER_TEMP/route-a-macos-prepared" \
+            --work-dir "$RUNNER_TEMP/route-a-macos-build" \
+            --native-gicv3
       - name: Record source preparation scope and remaining build blockers
         if: always()
         run: |
@@ -287,6 +322,12 @@ jobs:
             ${{ runner.temp }}/route-a-kernel-build/.route-a/pre-build-fix-source-inventory.json
             ${{ runner.temp }}/route-a-kernel-build/.route-a/build-fixes/
             ${{ runner.temp }}/sosetta-thread-state/
+            ${{ runner.temp }}/route-a-macos-prepared/preparation-report.json
+            ${{ runner.temp }}/route-a-macos-prepared/selected-patches.json
+            ${{ runner.temp }}/route-a-macos-prepared/source-inventory.json
+            ${{ runner.temp }}/route-a-macos-prepared/build-environment.json
+            ${{ runner.temp }}/route-a-macos-prepared/compiler-probes/
+            ${{ runner.temp }}/route-a-macos-build/.route-a/
   sosetta-rust:
     name: Build and verify pure-Rust Sosetta workspace and EL1 probe
     runs-on: ubuntu-24.04

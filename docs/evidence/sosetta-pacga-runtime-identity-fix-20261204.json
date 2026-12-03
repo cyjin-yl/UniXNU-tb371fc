@@ -1,0 +1,714 @@
+{
+  "schema": "sosetta-pacga-runtime-identity-fix-evidence-v1",
+  "recorded_utc": "2026-12-03T21:32:47.999640+00:00",
+  "scope": "Correct the PACGA runtime descriptor to the composite identity from the frozen source commit, independently reject both old candidates, admit the new real board kernel, rebuild/load its provider collection and execute the unchanged signed owned static PID 1. Prior candidate/collection/guest records remain unchanged.",
+  "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+  "runner_fix_commit": "654fb48f01871d9a7df105eda40fb306a290be7a",
+  "full_clean_kernel_build": false,
+  "macos_kernel_verified": false,
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "physical_device_tested": false,
+  "root_cause": "The retained-object refresh runner compiled ROUTE_A_PACGA_IMPLEMENTATION_SHA256 as the QARMA5 header SHA-256. The existing contract requires the canonical JSON digest of contract(), the fixed XNU commit, and the QARMA5 header, PACGA patch and ABI header source hashes.",
+  "repair": "Export the validator modules and all three implementation sources with git show at source_commit; calculate and validate in an isolated Python process using that snapshot. Link with the composite digest, then require runtime_kernel() on the actual linked bytes. The collection runner independently revalidates the same binding before mapping.",
+  "implementation": {
+    "contract": {
+      "abi": "qarma5-svc-v1",
+      "algorithm": "QARMA-64-5/Arm-S-box",
+      "input_bits": [
+        64,
+        64
+      ],
+      "key_bits": 128,
+      "result_mask": "0xffffffff00000000",
+      "register_31": {
+        "destination": "discard",
+        "source": "zero",
+        "modifier": "sp"
+      },
+      "svc_mask": "0xfff0001f",
+      "svc_word": "0xd4100001",
+      "key_scope": "one random kernel boot key shared by tasks and threads",
+      "key_source": "read_random after provider POST and register_and_init_prng",
+      "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+      "exception_return": {
+        "marker": "arm_saved_state64.reserved",
+        "entry_reset": "every SPILL_REGISTERS",
+        "consume": "once on final AArch64 EL0t return",
+        "x18": "restore completed saved value",
+        "arm_kernel_protect": false
+      },
+      "pointer_authentication_preserved": false,
+      "apple_signature_values_preserved": false,
+      "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+      "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+    },
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "sources": {
+      "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+      "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+      "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+    },
+    "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+  },
+  "identity_sources": {
+    "scripts/arm64_lowering/pacga.py": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df",
+    "scripts/arm64_lowering/macho.py": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb",
+    "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+    "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+    "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+  },
+  "actual_candidate_audit": {
+    "generic_before": {
+      "bytes": 21975696,
+      "sha256": "49cb18c7eaab7e87ccfd97d0b7ff0ead07799b0af072d98fdd786550cc6928e6",
+      "actual_descriptors": [
+        "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000"
+      ],
+      "expected_descriptor": "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000",
+      "accepted": false,
+      "error": "ValueError: PACGA runtime implementation identity differs"
+    },
+    "board_before": {
+      "bytes": 22979360,
+      "sha256": "caa8b00167c69fc539869afb39e9e504a662cab463aba976e63d8853431ce4d0",
+      "actual_descriptors": [
+        "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000"
+      ],
+      "expected_descriptor": "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000",
+      "accepted": false,
+      "error": "ValueError: PACGA runtime implementation identity differs"
+    },
+    "board_after": {
+      "bytes": 22979360,
+      "sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb",
+      "actual_descriptors": [
+        "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000"
+      ],
+      "expected_descriptor": "UNIXNU-PACGA-SVC-QARMA5-V1\nimpl-sha256:bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\nkey:boot/read_random\nresult:hi32/zero32\nreturn:handled-marker/x18/non-protect\n\u0000",
+      "accepted": true,
+      "validation": {
+        "schema": "route-a-pacga-runtime-v1",
+        "abi": "qarma5-svc-v1",
+        "kernel": {
+          "bytes": 22979360,
+          "sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb"
+        },
+        "implementation": {
+          "contract": {
+            "abi": "qarma5-svc-v1",
+            "algorithm": "QARMA-64-5/Arm-S-box",
+            "input_bits": [
+              64,
+              64
+            ],
+            "key_bits": 128,
+            "result_mask": "0xffffffff00000000",
+            "register_31": {
+              "destination": "discard",
+              "source": "zero",
+              "modifier": "sp"
+            },
+            "svc_mask": "0xfff0001f",
+            "svc_word": "0xd4100001",
+            "key_scope": "one random kernel boot key shared by tasks and threads",
+            "key_source": "read_random after provider POST and register_and_init_prng",
+            "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+            "exception_return": {
+              "marker": "arm_saved_state64.reserved",
+              "entry_reset": "every SPILL_REGISTERS",
+              "consume": "once on final AArch64 EL0t return",
+              "x18": "restore completed saved value",
+              "arm_kernel_protect": false
+            },
+            "pointer_authentication_preserved": false,
+            "apple_signature_values_preserved": false,
+            "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+            "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+          },
+          "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+          "sources": {
+            "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+            "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+            "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+          },
+          "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+        },
+        "runtime_boot_verified": false
+      }
+    }
+  },
+  "independent_audit_report": {
+    "bytes": 7303,
+    "sha256": "ec4c5a46f1d42d64aa828c3e498e6db241438ead5b9bf57ab7bdadb9cad41f77"
+  },
+  "board_executable_bytes_comparison": {
+    "same_geometry": true,
+    "ranges": 3,
+    "compared_bytes": 9158744,
+    "identical": true
+  },
+  "prior_evidence": {
+    "path": "docs/evidence/sosetta-xnu-thread-refresh-20261204.json",
+    "bytes_unchanged": true,
+    "old_owned_pid1_heartbeat_count": 40,
+    "old_kernel_sha256": "caa8b00167c69fc539869afb39e9e504a662cab463aba976e63d8853431ce4d0",
+    "old_descriptors_pass_current_contract": false,
+    "old_guest_observation_preserved": true,
+    "new_kernel_guest_evidence_must_be_recorded_separately": true
+  },
+  "new_board_link": {
+    "kernel": {
+      "bytes": 22979360,
+      "sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb"
+    },
+    "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "runner": {
+      "bytes": 16640,
+      "sha256": "b8cd838f6fb97faa33dccc09189ad8be645c44dd9b77f7663736adf01f9fe391"
+    },
+    "runtime_archive": {
+      "bytes": 74304,
+      "sha256": "8e9471915346bbfbd2e0b98d88d412e4e9cd1742cff4616ad2931231a2c05b22"
+    },
+    "assym": {
+      "definitions": 149,
+      "fresh_matches_baseline": true,
+      "sha256": "b29e64676013a588acc16d0d0829701fac15ff93b1bd2accb2c6157724854636"
+    },
+    "objects": {
+      "status": {
+        "bytes": 141640,
+        "sha256": "53d41cffe5f5d5a4facbf9f61fa0f79c5dacbfc199b6a2b7bb66613fb86af468"
+      },
+      "sleh": {
+        "bytes": 209976,
+        "sha256": "1f97c430787a8874fcab96344b54410e35fdafe1cf160c5eaefff872abcbd206"
+      },
+      "locore": {
+        "bytes": 12296,
+        "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+      }
+    },
+    "retained_objects": {
+      "count": 1077,
+      "manifest": {
+        "bytes": 264724,
+        "sha256": "9431daf0cc27fa03f2b26f5058748a546c7f0cb8ec7157875f4d2a6fcb70fbf5"
+      }
+    },
+    "retained_filelist": {
+      "bytes": 129819,
+      "sha256": "bd7ea0d73864d73b878f66ffce430bd1f36a1fd0435cfb480d42d7ddcdd3cbeb"
+    },
+    "ffi_symbols": {
+      "_sosetta_rt_emulate_rs": [
+        "fffffff007b5b110 S _sosetta_rt_emulate_rs"
+      ],
+      "_sosetta_rt_emulate_align_rs": [
+        "fffffff007b5b104 S _sosetta_rt_emulate_align_rs"
+      ],
+      "_route_a_pacga_abi_v1": [
+        "fffffff0072bb560 S _route_a_pacga_abi_v1"
+      ]
+    },
+    "pacga_implementation": {
+      "contract": {
+        "abi": "qarma5-svc-v1",
+        "algorithm": "QARMA-64-5/Arm-S-box",
+        "input_bits": [
+          64,
+          64
+        ],
+        "key_bits": 128,
+        "result_mask": "0xffffffff00000000",
+        "register_31": {
+          "destination": "discard",
+          "source": "zero",
+          "modifier": "sp"
+        },
+        "svc_mask": "0xfff0001f",
+        "svc_word": "0xd4100001",
+        "key_scope": "one random kernel boot key shared by tasks and threads",
+        "key_source": "read_random after provider POST and register_and_init_prng",
+        "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+        "exception_return": {
+          "marker": "arm_saved_state64.reserved",
+          "entry_reset": "every SPILL_REGISTERS",
+          "consume": "once on final AArch64 EL0t return",
+          "x18": "restore completed saved value",
+          "arm_kernel_protect": false
+        },
+        "pointer_authentication_preserved": false,
+        "apple_signature_values_preserved": false,
+        "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+        "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+      },
+      "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+      "sources": {
+        "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+        "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+        "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+      },
+      "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+    },
+    "pacga_runtime_binding": {
+      "schema": "route-a-pacga-runtime-v1",
+      "abi": "qarma5-svc-v1",
+      "kernel": {
+        "bytes": 22979360,
+        "sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb"
+      },
+      "implementation": {
+        "contract": {
+          "abi": "qarma5-svc-v1",
+          "algorithm": "QARMA-64-5/Arm-S-box",
+          "input_bits": [
+            64,
+            64
+          ],
+          "key_bits": 128,
+          "result_mask": "0xffffffff00000000",
+          "register_31": {
+            "destination": "discard",
+            "source": "zero",
+            "modifier": "sp"
+          },
+          "svc_mask": "0xfff0001f",
+          "svc_word": "0xd4100001",
+          "key_scope": "one random kernel boot key shared by tasks and threads",
+          "key_source": "read_random after provider POST and register_and_init_prng",
+          "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+          "exception_return": {
+            "marker": "arm_saved_state64.reserved",
+            "entry_reset": "every SPILL_REGISTERS",
+            "consume": "once on final AArch64 EL0t return",
+            "x18": "restore completed saved value",
+            "arm_kernel_protect": false
+          },
+          "pointer_authentication_preserved": false,
+          "apple_signature_values_preserved": false,
+          "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+          "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+        },
+        "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+        "sources": {
+          "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+          "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+          "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+      },
+      "runtime_boot_verified": false
+    },
+    "pacga_identity_sources": {
+      "scripts/arm64_lowering/__init__.py": {
+        "bytes": 156,
+        "sha256": "a036da27b4860b73c7ae4ef8d2d775a1748beb817cc58729a1fb87d8b1eab07f"
+      },
+      "scripts/arm64_lowering/pacga.py": {
+        "bytes": 16616,
+        "sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df"
+      },
+      "scripts/arm64_lowering/macho.py": {
+        "bytes": 20193,
+        "sha256": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb"
+      },
+      "scripts/arm64_lowering/runtime/pacga_qarma5.h": {
+        "bytes": 5982,
+        "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695"
+      },
+      "patches/route-a-pacga-svc-12377.patch": {
+        "bytes": 7054,
+        "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834"
+      },
+      "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": {
+        "bytes": 642,
+        "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+      }
+    },
+    "undefined_symbols": 0,
+    "legacy_thread_state_table_present": false,
+    "status": "linked-and-validated",
+    "native_gicv3": true,
+    "full_clean_build": false,
+    "report": {
+      "bytes": 92129,
+      "sha256": "d7fbbb12ce42413c5586253714d786754822196e1e60b1157e48900fceeac79d"
+    },
+    "rust_archive_force_load": false,
+    "rust_archive_members": [
+      "sosetta_rt.o",
+      "sosetta_core.o"
+    ],
+    "commands": [
+      {
+        "step": "check-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.131321
+      },
+      {
+        "step": "apply-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.004296
+      },
+      {
+        "step": "check-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.003314
+      },
+      {
+        "step": "apply-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.004425
+      },
+      {
+        "step": "check-route-a-native-gicv3-timer-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.003171
+      },
+      {
+        "step": "apply-route-a-native-gicv3-timer-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.004284
+      },
+      {
+        "step": "baseline-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.734456
+      },
+      {
+        "step": "current-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.591468
+      },
+      {
+        "step": "compile-status",
+        "exit_code": 0,
+        "elapsed_seconds": 0.798664
+      },
+      {
+        "step": "compile-sleh",
+        "exit_code": 0,
+        "elapsed_seconds": 1.583653
+      },
+      {
+        "step": "compile-locore",
+        "exit_code": 0,
+        "elapsed_seconds": 0.093565
+      },
+      {
+        "step": "link",
+        "exit_code": 0,
+        "elapsed_seconds": 2.853153
+      },
+      {
+        "step": "undefined",
+        "exit_code": 0,
+        "elapsed_seconds": 6.158307
+      },
+      {
+        "step": "symbols",
+        "exit_code": 0,
+        "elapsed_seconds": 1.267952
+      }
+    ]
+  },
+  "validation": {
+    "focused_regressions": 5,
+    "new_identity_regressions": 2,
+    "focused_regressions_passed": true,
+    "scope": [
+      "A parser fixture with the header-only identity is rejected; the exact composite identity is admitted without a boot claim.",
+      "Changing the frozen PACGA patch changes the composite identity while the current checkout and QARMA5 header remain unchanged.",
+      "Prior three genassym inline/split/missing/duplicate regression methods remain passing."
+    ],
+    "repository_source_license_files": 690,
+    "catalog_areas": 13,
+    "repository_check_passed": true,
+    "catalog_check_passed": true
+  },
+  "new_fileset": {
+    "status": "emitted-and-loaded",
+    "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "runner": {
+      "bytes": 8080,
+      "sha256": "ceab01d5dd730b1e2cdf6990b14ce1344bbf11609825e86aed7cb125a842b58f"
+    },
+    "collection": {
+      "bytes": 95059968,
+      "sha256": "d2c5fde2d995fd3baa0f1adcf377d3032442efd50956950a93253c0898fae205"
+    },
+    "loaded_image": {
+      "bytes": 95059968,
+      "sha256": "af03e8a62a6c7f54f113f9e3cdca0c98d43e33e91b35e4dc3af89a04e2924b9c"
+    },
+    "mapping_stats": {
+      "functions_original": 21792,
+      "functions_native": 28913,
+      "functions_matched": 15498,
+      "functions_by_method": {
+        "reviewed": 176,
+        "reference-symbol": 3046,
+        "reference-vtable": 1122,
+        "reference-order": 10234,
+        "string": 667,
+        "pac-checked-shape": 11,
+        "calls": 224,
+        "call-sites": 13,
+        "data-users": 5
+      },
+      "data_matched": 427,
+      "data_by_method": {
+        "reviewed": 33,
+        "reference-data": 235,
+        "refs": 159
+      },
+      "conflicts": {
+        "reference-identity-conflict": 1,
+        "double-bind": 52
+      },
+      "kext_targets": 3046,
+      "kext_targets_named": 2886,
+      "data_votes_split": 0
+    },
+    "pacga_runtime_binding": {
+      "schema": "route-a-pacga-runtime-v1",
+      "abi": "qarma5-svc-v1",
+      "kernel": {
+        "bytes": 22979360,
+        "sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb"
+      },
+      "implementation": {
+        "contract": {
+          "abi": "qarma5-svc-v1",
+          "algorithm": "QARMA-64-5/Arm-S-box",
+          "input_bits": [
+            64,
+            64
+          ],
+          "key_bits": 128,
+          "result_mask": "0xffffffff00000000",
+          "register_31": {
+            "destination": "discard",
+            "source": "zero",
+            "modifier": "sp"
+          },
+          "svc_mask": "0xfff0001f",
+          "svc_word": "0xd4100001",
+          "key_scope": "one random kernel boot key shared by tasks and threads",
+          "key_source": "read_random after provider POST and register_and_init_prng",
+          "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+          "exception_return": {
+            "marker": "arm_saved_state64.reserved",
+            "entry_reset": "every SPILL_REGISTERS",
+            "consume": "once on final AArch64 EL0t return",
+            "x18": "restore completed saved value",
+            "arm_kernel_protect": false
+          },
+          "pointer_authentication_preserved": false,
+          "apple_signature_values_preserved": false,
+          "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+          "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+        },
+        "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+        "sources": {
+          "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+          "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+          "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+      },
+      "runtime_boot_verified": false
+    },
+    "peak_rss_bytes": 1640108032,
+    "memory_limit_mib": 6144,
+    "elapsed_seconds": 219.760474,
+    "report": {
+      "bytes": 29261,
+      "sha256": "accf470263e898d7089b0400b7a9a73912343dbad93de4e7b50dc3debdaca544"
+    },
+    "emission_report": {
+      "bytes": 22990,
+      "sha256": "aa014141fb45e5ed6484ba6473e559654e085e6a487b39d3819354b5980ec04f"
+    },
+    "strict_emission": {
+      "status": "emitted_plain_fileset",
+      "closure": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleARMWatchdogTimer",
+        "com.apple.driver.AppleEffaceableStorage",
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "com.apple.driver.ApplePMGR",
+        "com.apple.filesystems.apfs",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.iokit.IOReportFamily",
+        "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+        "com.apple.iokit.IOStorageFamily",
+        "com.apple.kec.corecrypto",
+        "com.apple.kec.pthread",
+        "com.apple.kext.CoreTrust",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.dsep",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.private",
+        "com.apple.kpi.unsupported",
+        "com.apple.security.AppleImage4",
+        "com.apple.security.Image4"
+      ],
+      "mapping_complete": true,
+      "chains": {
+        "sites": 137576,
+        "authenticated_sites_removed": 27647,
+        "output_authenticated_sites": 0,
+        "pointer_format": 8
+      },
+      "final_hmac_verified": true,
+      "candidate_bytes": 95059968,
+      "candidate_sha256": "d2c5fde2d995fd3baa0f1adcf377d3032442efd50956950a93253c0898fae205",
+      "final_hmacs": {
+        "com.apple.kernel": {
+          "sha256": "e22aa6310a824e780a35e0a509327ac99d9bbaf07b62ef1576dd402f60b36e79",
+          "code_bytes": 9151140,
+          "code_fileoff": 63438848,
+          "field_fileoff": 3254570
+        },
+        "com.apple.kec.corecrypto": {
+          "sha256": "12efd9fd973908c2ba36e644fad1d8f63d4d2f5dc78c225cb8dcf71d4cb11953",
+          "code_bytes": 453808,
+          "code_fileoff": 62974976,
+          "field_fileoff": 14516496
+        }
+      },
+      "native_provider_imports": {
+        "provider": "com.apple.iokit.IOStorageFamily",
+        "branch_sites": 3,
+        "pointer_sites": 6,
+        "address_instruction_sites": 4,
+        "address_passthrough_sites": 1,
+        "provider_vtable_slots_verified": 190,
+        "all_imports_bound": true,
+        "unresolved_import_cells": 0,
+        "conversion_roots_added": false,
+        "diagnostic_stubs_emitted": false,
+        "provider_runtime_qualified": false
+      },
+      "unresolved_reference_count": 0,
+      "provider_conversion_complete": true,
+      "native_provider_binding_count": 9
+    }
+  },
+  "owned_pid1_replay": {
+    "status": "completed-observation",
+    "native_kernel_sha256": "db834cee9a89f224c037a1a951ee5a64ea0833685a3bf4139c23025a647c7ecb",
+    "collection_sha256": "d2c5fde2d995fd3baa0f1adcf377d3032442efd50956950a93253c0898fae205",
+    "loaded_image_sha256": "af03e8a62a6c7f54f113f9e3cdca0c98d43e33e91b35e4dc3af89a04e2924b9c",
+    "strict_binding_checked_again_before_guest": true,
+    "started_utc": "2026-12-03T21:15:26.579839+00:00",
+    "finished_utc": "2026-12-03T21:20:46.687711+00:00",
+    "outer_elapsed_seconds": 320.107872,
+    "qemu": {
+      "cpu": "cortex-a55",
+      "gic_version": 3,
+      "timeout_seconds": 300.0,
+      "machine": "tb371fc",
+      "modeled_cpus": 8,
+      "boot_cpus": 1,
+      "clock_mode": "instruction-4ns",
+      "icount": "shift=2,align=off,sleep=on",
+      "stop_reason": "debugger-snapshot-incomplete",
+      "termination": "SIGTERM",
+      "exit_code": 0,
+      "reaped": true,
+      "elapsed_seconds": 301.511218
+    },
+    "ram_mib": 896,
+    "kernel_entry_executed": true,
+    "pid_values": [
+      1
+    ],
+    "pacga_completion_counts": [
+      54
+    ],
+    "heartbeat_count": 37,
+    "all_heartbeats_pid1": true,
+    "serial": {
+      "bytes": 11922,
+      "sha256": "87c1b67fc09cd152aced5da877e8a83f4a9a01f24664aa52d581788a3e77dc75"
+    },
+    "serial_independently_recounted_by_parent": true,
+    "adapter_status": "failed",
+    "adapter_exit_code": 1,
+    "adapter_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "debugger_snapshot": {
+      "status": "failed",
+      "error": "EntryError: entry observation timed out",
+      "debugger_entry_observed": false,
+      "registers_captured": false,
+      "breakpoint_installed": true,
+      "breakpoint_removed": false,
+      "lifecycle_breakpoints_removed": true,
+      "verified": false
+    },
+    "adapter_report": {
+      "bytes": 34860,
+      "sha256": "4175109560c05adb491d36e8223f4819098e11007d7dd2bc60c5e50f0ce1e422"
+    },
+    "driver_job_report": {
+      "bytes": 8668,
+      "sha256": "6ca669d7492e8568fb72a58da056243f382dfcf25caa07c8ea17f5d5c54f4ba8"
+    },
+    "preflight": {
+      "bytes": 119533,
+      "sha256": "c1db161871c0fa462212d6a55146e114e4e87dc617d3ded40a5660580a0962be",
+      "files": 413
+    },
+    "unchanged_signed_probe_inputs": {
+      "owned_init": {
+        "bytes": 33161,
+        "sha256": "3c502b9af364479025ccbe8fbc9ef8cc0000d6016c61e67dd3aef2a6c1633909"
+      },
+      "root_image": {
+        "bytes": 67108864,
+        "sha256": "ccbee315477c674f6fe29820b1087490f3197712d5e76c6f26dc4a2bb9e41eb5"
+      },
+      "trust_cache": {
+        "bytes": 85214,
+        "sha256": "5771ac86a53b27016f69236e0de6b56a501d3a48ee4c9d389e2701da03b30db1"
+      },
+      "owner_manifest": {
+        "bytes": 524832,
+        "sha256": "b5e703c95a8792c960c77a338083dfb47caeac40fe7242905ca3cd4fc238d2db"
+      },
+      "qemu": {
+        "bytes": 69383936,
+        "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+      },
+      "driver": {
+        "bytes": 8402,
+        "sha256": "b89b4f65b5c3187b9c2d2b23622935dc7bb3d3faeecc77e044d9cc51ebc07419"
+      }
+    },
+    "remaining_owned_processes": [],
+    "driver_inputs_unchanged": true,
+    "adapter_inputs_unchanged": true,
+    "owned_static_pid1_output_observed": true,
+    "specialized_pacga_register_chain_proof": false,
+    "rust_ffi_trap_execution_verified": false,
+    "per_thread_dit_ssbs_lifecycle_runtime_verified": false,
+    "original_apple_launchd": false,
+    "apple_userspace_verified": false,
+    "os_boot_verified": false,
+    "physical_device_tested": false
+  },
+  "corrected_incremental_xnu_reached_owned_static_pid1_in_qemu": true,
+  "remaining": [
+    "Actual Rust FFI EL0 trap instruction coverage and per-thread DIT/SSBS lifecycle",
+    "Original Apple dyld, launchd and shared-cache process execution",
+    "Independent macOS provider closure and kernel execution",
+    "Physical TB371FC boot and hardware acceptance"
+  ]
+}

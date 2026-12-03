@@ -45,7 +45,7 @@ fn usage() -> ! {
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>] [--complete-cache]\n\
-                                   [--leave-unproven-pac]\n\
+                                   [--leave-unproven-pac] [--preserve-unsealed-fips]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
@@ -439,10 +439,12 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut apply_pauth = false;
     let mut complete_cache = false;
     let mut unproven_pac = cache::UnprovenPac::Refuse;
+    let mut unsealed_fips = cache::UnsealedFips::Refuse;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--leave-unproven-pac" => unproven_pac = cache::UnprovenPac::Leave,
+            "--preserve-unsealed-fips" => unsealed_fips = cache::UnsealedFips::PreserveKnownVariants,
             "--cache" => cache_path = Some(next_arg(args, &mut i, "--cache")),
             "--output-dir" => output_dir = Some(next_arg(args, &mut i, "--output-dir")),
             "--report" => report = Some(next_arg(args, &mut i, "--report")),
@@ -473,13 +475,14 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     } else { None };
     let t0 = Instant::now();
     let snapshot = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
-    let r = cache::translate_cache_with(
+    let r = cache::translate_cache_with_policies(
         &snapshot,
         stage.as_ref().map(|stage| stage.path()).or_else(|| output_dir.as_deref().map(Path::new)),
         &images,
         share_helpers,
         apply_pauth,
         unproven_pac,
+        unsealed_fips,
     )
     .map_err(|e| e.to_string())?;
     let complete = if let Some(stage) = &stage {
@@ -519,6 +522,10 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"total_sosetta_islands\": {},", r.total_sosetta_islands);
     let _ = writeln!(out, "  \"total_pool_used_bytes\": {},", r.total_pool_used_bytes);
     let _ = writeln!(out, "  \"total_fips_seals\": {},", r.total_fips_seals);
+    let _ = writeln!(out, "  \"preserved_unsealed_fips\": {},", r.preserved_unsealed_fips);
+    let _ = writeln!(out, "  \"unsealed_fips_policy\": {},", json::escape(r.unsealed_fips_policy.as_str()));
+    let _ = writeln!(out, "  \"unsealed_fips_source\": {},", Json::object()
+        .with("url", cache::UNSEALED_FIPS_SOURCE).with("sha256", cache::UNSEALED_FIPS_SOURCE_SHA256).compact());
     let _ = writeln!(out, "  \"os_boot_verified\": {},", r.os_boot_verified);
     let _ = writeln!(out, "  \"by_rule\": {},", json::fmt_u64_map(&by_rule));
     let _ = writeln!(out, "  \"retained_by_feature\": {},", json::fmt_u64_map(&retained_by_feature));
@@ -539,7 +546,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         let comma = if idx + 1 < r.image_summaries.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"by_rule\": {}, \"retained_by_feature\": {}, \"retained_by_reason\": {}, \"retained_runtime_tiers\": {}}}{}",
+            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"fips_treatment\": {}, \"fips_integrity\": {}, \"by_rule\": {}, \"retained_by_feature\": {}, \"retained_by_reason\": {}, \"retained_runtime_tiers\": {}}}{}",
             json::escape(&img.path),
             img.subcache_index,
             img.proven_instructions,
@@ -547,6 +554,8 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             img.inline_lowered,
             img.islands_lowered,
             img.fips_hmac_resealed,
+            json::escape(img.fips_treatment.as_str()),
+            json::escape(img.fips_treatment.integrity_status()),
             json::fmt_u64_map(&img.by_rule),
             json::fmt_u64_map(&img.retained_by_feature),
             json::fmt_u64_map(&img.retained_by_reason),
