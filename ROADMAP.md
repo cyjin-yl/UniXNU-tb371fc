@@ -1,6 +1,6 @@
 # 路线图与验收
 
-更新：2026-11-29。目标是 **TB371FC 上可稳定使用、硬件功能完整的 iPadOS 27 原生执行方案**；macOS 27 作为后续独立目标。CPU 采用路线 A 的离线转换与普通 arm64 指针约定。本文记录任务和验收条件，已取得的证据见 [索引](docs/evidence/README.md)。
+更新：2026-12-03（本次更新 Sosetta 共享缓存证据）。目标是 **TB371FC 上可稳定使用、硬件功能完整的 iPadOS 27 原生执行方案**；macOS 27 作为后续独立目标。CPU 采用路线 A 的离线转换与普通 arm64 指针约定。本文记录任务和验收条件，已取得的证据见 [索引](docs/evidence/README.md)。
 
 主线 Linux 的长期设备支持与本路线并行推进；板级描述、固件协议和边界测试在 [跨仓库硬件资料](docs/CROSS_PROJECT_HARDWARE.md) 中约定复用方式。Linux 驱动、QEMU 模型和 XNU provider 各自适配接口并完成运行验收；QEMU 主核入口的本轮验收只更新对应检查项，不改变整机硬件状态。
 
@@ -13,7 +13,7 @@
 - [x] 原始 trust cache 条目属性提取；新 cdhash 条目信息准备。
 - [x] v3/v5/分块 v5 与 dyld pager 普通指针补丁、错误返回修正及局部 C 验证。
 - [x] 共享缓存完整 proof 门禁实现与合成回归检查。
-- [x] [Sosetta](docs/SOSETTA.md)：骁龙 870 目标档案、独立文件的全指令集分类、等长／跳岛转译与差分执行；真实 `launchd`、`dyld` 的剩余指令清单已生成。共享缓存、JIT 和保留指令运行时未覆盖。
+- [x] [Sosetta](docs/SOSETTA.md)：目标 CPU 档案、独立文件分类／转译，以及共享缓存的严格证明、快照和写回已接通。真实缓存中明确选择的 4,652 个映像已写回 34 个文件，并通过 271,472 页独立验签；另两份原始 FIPS 库阻断完整缓存资格。JIT 和保留指令运行时已有指令级探针，完整 Apple 用户空间与系统启动仍未验收。
 - [x] 普通 arm64 / XNU 12377 通用源码准备：71 项补丁、源码摘要和配置编译探针通过。
 - [x] 首次构建的公开输入 staging：7 份固定源码，保留 21 个已适配 header，补齐 5 个缺失 header。
 - [x] 主机组件构建及自写样本：普通 ARM64 静态链接、MIGCOM 生成、LZFSE 往返通过。
@@ -49,7 +49,7 @@ A02 的[第二轮结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md)保存 21,905,888
 
 2026-11-26 的[独立 QEMU 诊断](docs/ROUTE_A_QEMU_ENTRY.md)已实际观察 `__start` → `_start_first_cpu`，随后在 `0xfffffff0072f5fe4` 捕获 Undefined Instruction。run004 复用同一 ADT／boot buffer／trampoline，取得完整有限 debugger 快照，实际 caller 及参数指向 preemption timeout panic，计数差值对应 1.984688 ms。run005 仅改变 QEMU 计时选项，首异常变为 `_crypto_random_kmem_ctx_size` 的 Data Abort；保留的 34 个 core 寄存器不代表完整快照，原窗口拒绝与格式串截断使本轮严格失败。后续需故障前的动态状态核对 provider 调度前置条件；这些合成 ADT／标准 `virt` 结果不填写设备 M3 或整机硬件验收状态。
 
-2026-12-01 的 [Sosetta 审计](docs/SOSETTA.md#真实输入)把 `dyld` 的剩余指令从 236 条 TCHANGE 扩展为 1,346 处、7 类：另有 304 处读 `TINDEX_EL0`、630 处 Apple 实现定义寄存器访问、144 条 SHA-512、26 处 MTE，以及 DIT、ECV、SB 共 6 处。A01 的“全部闭合”需按这份清单计数；M1 所要求的剩余 ISA 清单对这两个独立文件已具备，共享缓存仍缺。
+2026-12-01 的 [Sosetta 审计](docs/SOSETTA.md#真实输入)把 `dyld` 的剩余指令从 236 条 TCHANGE 扩展为 1,346 处、7 类：另有 304 处读 `TINDEX_EL0`、630 处 Apple 实现定义寄存器访问、144 条 SHA-512、26 处 MTE，以及 DIT、ECV、SB 共 6 处。A01 的“全部闭合”需按这份清单计数；M1 所要求的剩余 ISA 清单对这两个独立文件已具备。2026-12-03 的[共享缓存实测](docs/evidence/sosetta-cache-snapshot-20261203.json)补齐了 4,652 个选中映像的分类与写回记录：873,393,074 条已证明指令中仍有 1,501,165 处保留；另外两份原始 FIPS 库被明确排除，完整缓存范围及 A01 的全部闭合仍未通过。
 
 A01 不能通过“把 `dyld_hw_tpro` 设为 0”关闭硬件路径，已有二进制检查只看键是否存在。还需分别核对 DATA_CONST pager 的 TPRO 策略和早期能力发布。不得用批量 NOP 掩盖未证明的指令路径。
 

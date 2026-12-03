@@ -1,0 +1,1151 @@
+{
+  "schema": "sosetta-cache-snapshot-validation-v1",
+  "date": "2026-12-03",
+  "status": "partial-output-verified; complete-cache-refused",
+  "scope": "UniXNU Sosetta offline cache translation, immutable snapshots, declared-data protection and complete-directory publication gates",
+  "pull_request": "https://github.com/cyjin-yl/UniXNU-tb371fc/pull/72",
+  "tested_commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+  "source_pins": {
+    "tested_commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+    "tree": "ca13fa3f25adaaafa0fe5743904a27dbf8553f1f",
+    "files": [
+      {
+        "path": "sosetta/crates/sosetta-core/src/input.rs",
+        "bytes": 19338,
+        "sha256": "55892d9e7675f8242865bc7c9194d09726bd5182366a6c00a37bd42c73756ac7"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/src/cache.rs",
+        "bytes": 21769,
+        "sha256": "0eb2358454877b1bda3c578a6df11aeb5933a8233df28670ddbbb88eb21c1185"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
+        "bytes": 36482,
+        "sha256": "b9c525176c466caab0b2b2acb7023f62e5059732f949ccd535db6502386c9b40"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
+        "bytes": 41431,
+        "sha256": "b1b732eeb640f11d2ed56b668bc2baa156fe0f51c78148493edbaa440805039d"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/src/proof.rs",
+        "bytes": 37735,
+        "sha256": "32c57110e70fed4e12076805241f53826ee17a6fc4b78ec71c64e9ee3029c261"
+      },
+      {
+        "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
+        "bytes": 13312,
+        "sha256": "9b4c6a300980f3303db05329211b4522cce9a2995db81b5b6aecb90e5209ad8d"
+      },
+      {
+        "path": "sosetta/crates/sosetta-cli/src/main.rs",
+        "bytes": 33796,
+        "sha256": "0c35a6fb7217aacbe0bcd949f0b8651b92da86192bc42c7fc6b561bb0660f309"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
+        "bytes": 28003,
+        "sha256": "a1d8c1c6ab6340531a9243075931308e64b2e801060ad1618e08bed8b941588f"
+      },
+      {
+        "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
+        "bytes": 15176,
+        "sha256": "67accf92c10c2e4d5f38835053f6dec042b57b5e3f58d7550540bee6cebc0762"
+      },
+      {
+        "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
+        "bytes": 11799,
+        "sha256": "5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623"
+      },
+      {
+        "path": "scripts/arm64_lowering/pipeline.py",
+        "bytes": 15625,
+        "sha256": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22"
+      },
+      {
+        "path": "upstream/source-manifest.json",
+        "bytes": 182034,
+        "sha256": "212de10417d2a7e46f80ffdedb5ece6575c6b6fa609f566814e9da453e25cb16"
+      }
+    ]
+  },
+  "baseline_commit": "06f12a258e1f1ac93bcb134f9c9385835f395171",
+  "review_regression_commit": "e2fd21b689cc498c3b4b553a2796c73c24a731a0",
+  "local_validation": {
+    "rust_workspace": {
+      "passed": 101,
+      "failed": 0,
+      "ignored": 1,
+      "ignored_test": "pauth::tests::pauth_lowering_matches_python_full; independently executed by CI",
+      "log_sha256": "78807e7dd6a0ccb35f0103afbf4c55b97644d3b932c1f736052fac6ce0bf332a"
+    },
+    "focused_counts_included_in_workspace": {
+      "snapshot_tests": 6,
+      "cache_writer_tests": 16,
+      "complete_cache_cli_integration_tests": 4
+    },
+    "no_default_features_check": true,
+    "source_inventory_files": 675,
+    "official_catalog_areas": 13,
+    "frozen_cache_cases": {
+      "total": 462,
+      "historically_identical": 458,
+      "intentional_stricter_rejections": 4,
+      "historical_json_modified": false,
+      "stricter_cases": {
+        "no-pool~9": "LC_DATA_IN_CODE with residual 232-byte segment command size",
+        "rich-selected~2": "unselected shared-pool owner has bad command size",
+        "split-unshared~2": "unselected shared-pool owner has bad section table",
+        "split-unshared~3": "unselected shared-pool owner section leaves its segment"
+      }
+    },
+    "baseline_reproductions": {
+      "first_writer_regressions_failed_on_baseline": 6,
+      "initial_dice_regressions_failed_on_prior_pr_head": 5,
+      "unselected_zero_data_tail_overwrite_reproduced": true,
+      "data_word_before": "0xd9408041",
+      "incorrect_prior_branch": "0x140012c7",
+      "dice_entry_header_delta": "0x404",
+      "actual_cache_file_offset": "0x1404"
+    }
+  },
+  "ci": {
+    "tested_commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+    "run_id": 47062729506,
+    "url": "https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/47062729506",
+    "jobs": [
+      {
+        "id": 144101967472,
+        "name": "Prepare ordinary arm64 kernel sources",
+        "conclusion": "success"
+      },
+      {
+        "id": 144101967903,
+        "name": "check",
+        "conclusion": "success",
+        "python_tests_run": 1390,
+        "python_tests_skipped": 3
+      },
+      {
+        "id": 144101967987,
+        "name": "Execute Sosetta lowerings against the original instructions",
+        "conclusion": "success"
+      },
+      {
+        "id": 144101967993,
+        "name": "Verify ordinary arm64 PACGA fixture",
+        "conclusion": "success"
+      },
+      {
+        "id": 144101967995,
+        "name": "Build and verify pure-Rust Sosetta workspace and EL1 probe",
+        "conclusion": "success",
+        "exhaustive_pauth_test_passed": true,
+        "zero_fp_simd_runtime_archive_check_passed": true
+      }
+    ],
+    "differential": {
+      "complete": true,
+      "families": [
+        {
+          "cases": 2080,
+          "compared_with_original": 1184,
+          "feature": "FEAT_LRCPC2",
+          "passed": true,
+          "source_model_exceptions": {
+            "unordered_form_for_negative_offset": 896
+          }
+        },
+        {
+          "cases": 1910,
+          "compared_with_original": 1910,
+          "feature": "FEAT_JSCVT",
+          "passed": true,
+          "source_model_exceptions": {
+            "flushed_denormal_input": 10
+          }
+        },
+        {
+          "cases": 1760,
+          "compared_with_original": 1760,
+          "feature": "FEAT_FlagM",
+          "passed": true,
+          "source_model_exceptions": {}
+        },
+        {
+          "cases": 2560,
+          "compared_with_original": 2560,
+          "feature": "FEAT_SHA3",
+          "passed": true,
+          "source_model_exceptions": {}
+        }
+      ],
+      "passed": true,
+      "physical_execution_verified": false,
+      "source_model_checks": {
+        "fjcvtzs_flushed_denormal_clears_z": false,
+        "ldapur_signed_offset": false
+      },
+      "source_model_sound": false,
+      "target_model_stand_ins": {
+        "cortex-a77": "cortex-a76"
+      },
+      "target_models": [
+        "cortex-a55",
+        "cortex-a76"
+      ],
+      "total_cases": 8310
+    }
+  },
+  "input": {
+    "identity": "iPadOS 27.0.1 / 24A446 arm64e split dyld shared cache",
+    "files": 78,
+    "images": 4654,
+    "bytes": 5945524224,
+    "main_sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4",
+    "main_uuid": "ce33b2ba2ebb3b58a04e1953e12112ae",
+    "historical_manifest_sha256": "1304cbb861f3e43c79c650b68fc99019d27fb465497573246b3f1edaee53d827",
+    "initial_file_sizes_and_sha256_recomputed_and_matched": 78,
+    "final_independent_file_sizes_and_sha256_recomputed_and_matched": 78
+  },
+  "host": {
+    "architecture": "x86_64 Linux",
+    "execution": "native host under isolated systemd scope; human-observable tmux; offline conversion only",
+    "rust_version": "1.100.0",
+    "memory_limit_bytes": 6442450944,
+    "swap_limit_bytes": 0,
+    "cpu_quota_percent": 200,
+    "snapshot_storage": "Disk-backed ZFS; private unlinked snapshots with FICLONE attempted and a fixed 64 KiB copy fallback",
+    "release_cli_bytes": 4528336,
+    "release_cli_sha256": "6dec0df8aae4257532050e7e3296bd07e58279e56f333e69e9634024c050c9b1"
+  },
+  "original_fips_preflight": {
+    "images_scanned": 4654,
+    "files_opened": 78,
+    "fips_declarations": 3,
+    "seals": [
+      {
+        "path": "/usr/lib/system/libcorecrypto.dylib",
+        "header_address": "0x1d2b7c000",
+        "fields": [
+          {
+            "segment": "__TEXT",
+            "name": "__fips_hmacs",
+            "address": 7830955880,
+            "size": 32,
+            "offset": 730984
+          }
+        ],
+        "texts": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": 7830227968,
+            "size": 572792,
+            "offset": 3072
+          }
+        ],
+        "stored": "0475e2a8bfc11989fb0d8fe3230ad55bd8d00acaebf427275d8d574192e2e626",
+        "vm_hmac": "0475e2a8bfc11989fb0d8fe3230ad55bd8d00acaebf427275d8d574192e2e626",
+        "vm_hmac_matches": true,
+        "header_relative_matches": true,
+        "runtime_hmac": "0475e2a8bfc11989fb0d8fe3230ad55bd8d00acaebf427275d8d574192e2e626",
+        "runtime_hmac_matches": true,
+        "input_file": "dyld_shared_cache_arm64e.21",
+        "image_header_flags": "0x82100085",
+        "blocks_strict_translation": false
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_noasm.dylib",
+        "header_address": "0x2c2769000",
+        "fields": [
+          {
+            "segment": "__TEXT",
+            "name": "__fips_hmacs",
+            "address": 11853193496,
+            "size": 32,
+            "offset": 37839128
+          }
+        ],
+        "texts": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": 11852487456,
+            "size": 551600,
+            "offset": 37133088
+          }
+        ],
+        "stored": "223268a917d9c0b89a873daa30bb31a37f4d6558b3fb8f26d88c6efc3dad990d",
+        "vm_hmac": "78044f3d76dbe82e86aedc67699fbcb936e85ec3503e934745ee2041a40c289b",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "runtime_hmac": "3bd720e6b2ae011e61f1e7081cc8259c2a41b550cd0277b70bef57d2aaeb7a02",
+        "runtime_hmac_matches": false,
+        "input_file": "dyld_shared_cache_arm64e.73",
+        "image_header_flags": "0x82100085",
+        "blocks_strict_translation": true
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_trace.dylib",
+        "header_address": "0x2c2819000",
+        "fields": [
+          {
+            "segment": "__TEXT",
+            "name": "__fips_hmacs",
+            "address": 11853938920,
+            "size": 32,
+            "offset": 38584552
+          }
+        ],
+        "texts": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": 11853208320,
+            "size": 574836,
+            "offset": 37853952
+          }
+        ],
+        "stored": "e4b7495cc7c7758dedfbbe0a7d5e65e41225b57e8f9579b99e93b311a393c743",
+        "vm_hmac": "ad36b3ddc4e55b5a85ee0f523c65c24423faaad7ae89d3ba3a5932920a33fa03",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "runtime_hmac": "1c0b275b9b6f466f4950ec98eee2f9c34907d454102c2a2d22cfe0b07e309ecd",
+        "runtime_hmac_matches": false,
+        "input_file": "dyld_shared_cache_arm64e.73",
+        "image_header_flags": "0x82100085",
+        "blocks_strict_translation": true
+      }
+    ],
+    "consumer_source": "https://github.com/apple/corecrypto/blob/9612a959abb6eac0aac3ee6a7245c46365c9d81b/cc_fips/src/fipspost_get_hmac.c",
+    "consumer_source_sha256": "d8606cf40439811b1ce5d91b21223ab0823d18f2f1f106900f0a345984e07ea2",
+    "consumer_scope": "!CC_KERNEL: cc_dylib_in_cache=0; hash first __text of __TEXT/__TEXT_EXEC via mach_header+section.offset",
+    "scope": "read-only geometry and HMAC preflight; no full input SHA or CodeDirectory verification in this pass",
+    "schema": "sosetta-original-fips-preflight-v1",
+    "date": "2026-12-03",
+    "input_identity": {
+      "source": "historical initial-input.json recorded by arm64_lowering.proof.source_manifest; source file digests were not recomputed in this metadata/HMAC-only pass",
+      "schema": "route-a-cache-input-v1",
+      "manifest_sha256": "1304cbb861f3e43c79c650b68fc99019d27fb465497573246b3f1edaee53d827",
+      "files": [
+        {
+          "index": 21,
+          "name": "dyld_shared_cache_arm64e.21",
+          "sha256": "0de911ae099b4ea24eede7e941fc8aa70560841febe6170a6e093292a7fcda58",
+          "size": 130859008,
+          "uuid": "6044b2b942483e24a762aefb7e32a43b"
+        },
+        {
+          "index": 73,
+          "name": "dyld_shared_cache_arm64e.73",
+          "sha256": "18969a212925a2fb674ec70655e85c2b01295134a7c69811e48977894a0a9e33",
+          "size": 130416640,
+          "uuid": "dbad0e32684630b1975af2333de7d105"
+        }
+      ]
+    },
+    "blocked_images": [
+      "/usr/lib/system/libcorecrypto_noasm.dylib",
+      "/usr/lib/system/libcorecrypto_trace.dylib"
+    ],
+    "os_boot_verified": false,
+    "apple_userspace_verified": false
+  },
+  "aborted_prior_head_attempt": {
+    "commit": "e2fd21b689cc498c3b4b553a2796c73c24a731a0",
+    "exit_code": -15,
+    "reason": "Stopped after the declared-data rewrite was reproduced; never accepted as a valid output",
+    "elapsed_seconds": 124.13399902799574,
+    "max_rss_kib": 1405028,
+    "final_directory_published": false
+  },
+  "strict_complete_attempt": {
+    "commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+    "options": [
+      "--complete-cache",
+      "--apply-pauth",
+      "--share-helpers"
+    ],
+    "images_requested": 4654,
+    "started_utc": "2026-12-03T08:01:49Z",
+    "finished_utc": "2026-12-03T08:08:46Z",
+    "exit_code": 2,
+    "error": "/usr/lib/system/libcorecrypto_noasm.dylib: FIPS __text offset does not match its Mach-O header-relative address",
+    "elapsed_seconds": 417.60520953800005,
+    "user_seconds": 316.901986,
+    "system_seconds": 63.324827,
+    "max_rss_kib": 4416220,
+    "major_faults": 1018279,
+    "final_directory_published": false,
+    "external_report_created": false,
+    "retained_stage_mode": "0700",
+    "retained_stage_file_count": 0,
+    "raw_log_sha256": "d64194c959a5a23d4669664c0be6d27341731970152491ea079592258f15870e"
+  },
+  "selected_attempt": {
+    "status": "verified",
+    "verification_receipt_sha256": "6d6dd2b1877da0bbe5c51a66d6998ae264cd8e1ba4f3e9c40914102f905bd6ed",
+    "verification_receipt_bytes": 31163,
+    "schema": "sosetta-subset-cache-verification-v1",
+    "date": "2026-12-03",
+    "tested_commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+    "scope": "partial offline conversion of 4652 selected images; two original FIPS blockers excluded; no complete-cache publication",
+    "complete_cache_verified": false,
+    "mode": "subset",
+    "cache_files_verified": 34,
+    "input_files_sha256_verified": 78,
+    "images_processed": 4652,
+    "excluded_images": [
+      "/usr/lib/system/libcorecrypto_noasm.dylib",
+      "/usr/lib/system/libcorecrypto_trace.dylib"
+    ],
+    "proven_instructions": 873393074,
+    "total_input_bytes": 5945524224,
+    "total_output_bytes": 4456710144,
+    "code_pages_verified": 271472,
+    "python_verification_seconds": 128.69100870899274,
+    "input_main_sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4",
+    "history_manifest_sha256": "1304cbb861f3e43c79c650b68fc99019d27fb465497573246b3f1edaee53d827",
+    "translation_report_sha256": "ac4f1058da4b6940d08cab24116db6dce42364a5ebbd50fbc8a5793e3e39e6e8",
+    "verifier_sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+    "code_page_verifier_sha256": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22",
+    "input_bytes_rehashed_by_this_verifier": true,
+    "fips_consumer_source": "https://github.com/apple/corecrypto/blob/9612a959abb6eac0aac3ee6a7245c46365c9d81b/cc_fips/src/fipspost_get_hmac.c",
+    "fips_consumer_source_sha256": "d8606cf40439811b1ce5d91b21223ab0823d18f2f1f106900f0a345984e07ea2",
+    "translation": {
+      "elapsed_ms": 877699.14,
+      "subcaches_modified": 34,
+      "total_pauth_edits": 31790673,
+      "total_sosetta_inline": 0,
+      "total_sosetta_islands": 985,
+      "total_pool_used_bytes": 21584,
+      "total_fips_seals": 1,
+      "by_rule": {
+        "bcax": 100,
+        "cntvctss": 6,
+        "eor3": 75,
+        "fjcvtzs": 685,
+        "rax1": 20,
+        "sb": 3,
+        "xar": 96
+      },
+      "retained_by_feature": {
+        "APPLE_AMX": 775590,
+        "FEAT_BF16": 1599,
+        "FEAT_CSSC": 713,
+        "FEAT_DIT": 71,
+        "FEAT_ECV": 4,
+        "FEAT_FCMA": 25273,
+        "FEAT_FHM": 221,
+        "FEAT_I8MM": 485,
+        "FEAT_MTE": 5789,
+        "FEAT_PAuth": 728,
+        "FEAT_S1POE2": 573,
+        "FEAT_SB": 1,
+        "FEAT_SHA512": 576,
+        "FEAT_SME": 8764,
+        "FEAT_SVE_OR_SME": 639997,
+        "IMPLEMENTATION_DEFINED": 713,
+        "PRIVILEGED": 1,
+        "UNATTRIBUTED": 40067
+      },
+      "retained_runtime_tiers": {
+        "architectural_unlowerable": 1499887,
+        "exclusive_blocked": 5,
+        "tier1_emulate_only": 1273,
+        "tier2_jit_eligible": 0
+      },
+      "exclusive_domain": {
+        "scope": "selected-images",
+        "images_with_escapes": 9,
+        "images_with_open_store_exclusives": 0,
+        "islands_admitted": true,
+        "unaudited_images_qualified": false
+      }
+    },
+    "retained_by_reason": {
+      "generic_signature_requires_a_separate_abi": 728,
+      "no_lowering_rule": 1500431,
+      "unresolved_exclusive_state_escape": 5,
+      "privileged": 1
+    },
+    "metrics": {
+      "elapsed_seconds": 878.9638589940005,
+      "user_seconds": 710.407126,
+      "system_seconds": 85.406478,
+      "max_rss_kib": 5543192,
+      "major_faults": 1235442,
+      "exit_code": 0
+    },
+    "fips_resealed": [
+      {
+        "path": "/usr/lib/system/libcorecrypto.dylib",
+        "file": "dyld_shared_cache_arm64e.21",
+        "header_address": "0x1d2b7c000",
+        "text_address": "0x1d2b7cc00",
+        "text_section_offset": 3072,
+        "text_file_offset": 41405440,
+        "text_size": 572792,
+        "field_offset": 42133352,
+        "field_address": "0x1d2c2e768",
+        "field_size": 32,
+        "stored_hmac": "08e009363017eb0adf9538891f637f5a7751e18aee2afcf8bf8db63da46af55c",
+        "vm_hmac": "08e009363017eb0adf9538891f637f5a7751e18aee2afcf8bf8db63da46af55c",
+        "vm_hmac_matches": true,
+        "header_relative_matches": true,
+        "header_sha256": "d9d735a85e7f1aced288bf25fefaef9d33e664b67f69b5886784185a30fa5a37",
+        "instruction_sections": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": "0x1d2b7cc00",
+            "size": 572792,
+            "sha256": "34bf220ff19b4cb94d52e1cfda4e0ffbea31de82fddb55e5565237562c907f2d"
+          }
+        ],
+        "consumer_hmac": "08e009363017eb0adf9538891f637f5a7751e18aee2afcf8bf8db63da46af55c",
+        "consumer_hmac_matches": true
+      }
+    ],
+    "original_fips_blockers": [
+      {
+        "path": "/usr/lib/system/libcorecrypto_noasm.dylib",
+        "file": "dyld_shared_cache_arm64e.73",
+        "header_address": "0x2c2769000",
+        "text_address": "0x2c2769b20",
+        "text_section_offset": 37133088,
+        "text_file_offset": 37133088,
+        "text_size": 551600,
+        "field_offset": 37839128,
+        "field_address": "0x2c2816118",
+        "field_size": 32,
+        "stored_hmac": "223268a917d9c0b89a873daa30bb31a37f4d6558b3fb8f26d88c6efc3dad990d",
+        "vm_hmac": "78044f3d76dbe82e86aedc67699fbcb936e85ec3503e934745ee2041a40c289b",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "header_sha256": "2f01591a108e51587aa50b947d09ff074c8469be8a2e90ecb4f8d00a9f06f590",
+        "instruction_sections": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": "0x2c2769b20",
+            "size": 551600,
+            "sha256": "b619f5ac13d09cfabbc1595bb2c79398d592724d1060d0fc6e11768801e61187"
+          }
+        ],
+        "consumer_hmac": "3bd720e6b2ae011e61f1e7081cc8259c2a41b550cd0277b70bef57d2aaeb7a02",
+        "consumer_hmac_matches": false
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_trace.dylib",
+        "file": "dyld_shared_cache_arm64e.73",
+        "header_address": "0x2c2819000",
+        "text_address": "0x2c2819b00",
+        "text_section_offset": 37853952,
+        "text_file_offset": 37853952,
+        "text_size": 574836,
+        "field_offset": 38584552,
+        "field_address": "0x2c28cc0e8",
+        "field_size": 32,
+        "stored_hmac": "e4b7495cc7c7758dedfbbe0a7d5e65e41225b57e8f9579b99e93b311a393c743",
+        "vm_hmac": "ad36b3ddc4e55b5a85ee0f523c65c24423faaad7ae89d3ba3a5932920a33fa03",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "header_sha256": "ef33d9ecbe038f6df685f89b76f6aa553948f854f16b8e2048840cd9f4335806",
+        "instruction_sections": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": "0x2c2819b00",
+            "size": 574836,
+            "sha256": "0d363c8ecd091fe1b69090d17ead78191123e9ca1c063f1dd921a694c2bb938d"
+          }
+        ],
+        "consumer_hmac": "1c0b275b9b6f466f4950ec98eee2f9c34907d454102c2a2d22cfe0b07e309ecd",
+        "consumer_hmac_matches": false
+      }
+    ],
+    "fips_declarations_observed": 3,
+    "output_view_fips_blockers": [
+      {
+        "path": "/usr/lib/system/libcorecrypto_noasm.dylib",
+        "file": "dyld_shared_cache_arm64e.73",
+        "header_address": "0x2c2769000",
+        "text_address": "0x2c2769b20",
+        "text_section_offset": 37133088,
+        "text_file_offset": 37133088,
+        "text_size": 551600,
+        "field_offset": 37839128,
+        "field_address": "0x2c2816118",
+        "field_size": 32,
+        "stored_hmac": "223268a917d9c0b89a873daa30bb31a37f4d6558b3fb8f26d88c6efc3dad990d",
+        "vm_hmac": "78044f3d76dbe82e86aedc67699fbcb936e85ec3503e934745ee2041a40c289b",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "header_sha256": "2f01591a108e51587aa50b947d09ff074c8469be8a2e90ecb4f8d00a9f06f590",
+        "instruction_sections": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": "0x2c2769b20",
+            "size": 551600,
+            "sha256": "b619f5ac13d09cfabbc1595bb2c79398d592724d1060d0fc6e11768801e61187"
+          }
+        ],
+        "consumer_hmac": "f717312c2801029e6fbe7789cf205986200f6d932db55aa1f178b08cd6a0a101",
+        "consumer_hmac_matches": false
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto_trace.dylib",
+        "file": "dyld_shared_cache_arm64e.73",
+        "header_address": "0x2c2819000",
+        "text_address": "0x2c2819b00",
+        "text_section_offset": 37853952,
+        "text_file_offset": 37853952,
+        "text_size": 574836,
+        "field_offset": 38584552,
+        "field_address": "0x2c28cc0e8",
+        "field_size": 32,
+        "stored_hmac": "e4b7495cc7c7758dedfbbe0a7d5e65e41225b57e8f9579b99e93b311a393c743",
+        "vm_hmac": "ad36b3ddc4e55b5a85ee0f523c65c24423faaad7ae89d3ba3a5932920a33fa03",
+        "vm_hmac_matches": false,
+        "header_relative_matches": false,
+        "header_sha256": "ef33d9ecbe038f6df685f89b76f6aa553948f854f16b8e2048840cd9f4335806",
+        "instruction_sections": [
+          {
+            "segment": "__TEXT",
+            "name": "__text",
+            "address": "0x2c2819b00",
+            "size": 574836,
+            "sha256": "0d363c8ecd091fe1b69090d17ead78191123e9ca1c063f1dd921a694c2bb938d"
+          }
+        ],
+        "consumer_hmac": "9b7dc713aabc809e2153bd715312c81b07acd59bc54bd2d0a25d4fa61fe33846",
+        "consumer_hmac_matches": false
+      }
+    ],
+    "excluded_fips_owned_fields_compared": [
+      "path",
+      "file",
+      "header_address",
+      "header_sha256",
+      "instruction_sections",
+      "text_address",
+      "text_section_offset",
+      "text_file_offset",
+      "text_size",
+      "field_address",
+      "field_offset",
+      "field_size",
+      "stored_hmac",
+      "vm_hmac",
+      "vm_hmac_matches"
+    ],
+    "excluded_consumer_hmac_scope": "observed only; the erroneous header-relative range may belong to another image",
+    "excluded_fips_headers_instruction_sections_and_fields_unchanged": true,
+    "files": [
+      {
+        "index": 1,
+        "name": "dyld_shared_cache_arm64e.01",
+        "bytes": 131547136,
+        "input_sha256": "6333aab2afec45e47dd2bda796b65d7047c72e835f4af75c223a2666120ce004",
+        "output_sha256": "83d47dbc4957ebaad040c548514dbd9cd609aedcfb34427c6abc3036c1a3b073",
+        "cdhash": "1f6b0745ae63a1495a81cc2dd6b4a4a6916431f1",
+        "code_pages_verified": 8013,
+        "translated": true,
+        "python_code_pages_verified": 8013,
+        "python_cdhash": "1f6b0745ae63a1495a81cc2dd6b4a4a6916431f1",
+        "python_sha256": "83d47dbc4957ebaad040c548514dbd9cd609aedcfb34427c6abc3036c1a3b073",
+        "python_page_shift": 14
+      },
+      {
+        "index": 3,
+        "name": "dyld_shared_cache_arm64e.03",
+        "bytes": 131072000,
+        "input_sha256": "c61d1a052c68f0bcfa8593e02f3ebe727168a0f5f7b09228cd9957606eb2152e",
+        "output_sha256": "2003b111898f0eff5e1843bb9371caf5e45a5dd08fd9e6e975fee50f03bf339a",
+        "cdhash": "c60d166de8020f92e102b863cd612fa7363d80cf",
+        "code_pages_verified": 7984,
+        "translated": true,
+        "python_code_pages_verified": 7984,
+        "python_cdhash": "c60d166de8020f92e102b863cd612fa7363d80cf",
+        "python_sha256": "2003b111898f0eff5e1843bb9371caf5e45a5dd08fd9e6e975fee50f03bf339a",
+        "python_page_shift": 14
+      },
+      {
+        "index": 5,
+        "name": "dyld_shared_cache_arm64e.05",
+        "bytes": 131317760,
+        "input_sha256": "eb04da4465b4f09de7763c4fbea3cb546495f2508b5307f9ff4a249cbfcb542b",
+        "output_sha256": "3f07e33e9379db854014047a950ffe7c05702d52b62d2e74bb5d8392e219243a",
+        "cdhash": "ce67e0c3047eaa43e7c8a01f2d7ba05fa50cd86b",
+        "code_pages_verified": 7999,
+        "translated": true,
+        "python_code_pages_verified": 7999,
+        "python_cdhash": "ce67e0c3047eaa43e7c8a01f2d7ba05fa50cd86b",
+        "python_sha256": "3f07e33e9379db854014047a950ffe7c05702d52b62d2e74bb5d8392e219243a",
+        "python_page_shift": 14
+      },
+      {
+        "index": 7,
+        "name": "dyld_shared_cache_arm64e.07",
+        "bytes": 131268608,
+        "input_sha256": "b7cb0a68ba9f3a35a20e7f1051655bd84aac311bb6748b4f0272762dd1d77280",
+        "output_sha256": "cb1d5536781cbdba63faa0ed4beabc8c4f7962af6ddd2a305999752f73b7a904",
+        "cdhash": "28a8c6d9688f8e58505e6a8b71435b97cb81b007",
+        "code_pages_verified": 7996,
+        "translated": true,
+        "python_code_pages_verified": 7996,
+        "python_cdhash": "28a8c6d9688f8e58505e6a8b71435b97cb81b007",
+        "python_sha256": "cb1d5536781cbdba63faa0ed4beabc8c4f7962af6ddd2a305999752f73b7a904",
+        "python_page_shift": 14
+      },
+      {
+        "index": 9,
+        "name": "dyld_shared_cache_arm64e.09",
+        "bytes": 131137536,
+        "input_sha256": "c100ed97e39a48b40160726216252d00405431db0328a6920e39225515bd9e85",
+        "output_sha256": "4a1110d11c32a5e3d7c50ec078d6da6aafe82ebc7050b134197fb3edfe2b730d",
+        "cdhash": "4c5389a569efd8361ac68003050c244c95f2b2c0",
+        "code_pages_verified": 7988,
+        "translated": true,
+        "python_code_pages_verified": 7988,
+        "python_cdhash": "4c5389a569efd8361ac68003050c244c95f2b2c0",
+        "python_sha256": "4a1110d11c32a5e3d7c50ec078d6da6aafe82ebc7050b134197fb3edfe2b730d",
+        "python_page_shift": 14
+      },
+      {
+        "index": 11,
+        "name": "dyld_shared_cache_arm64e.11",
+        "bytes": 131481600,
+        "input_sha256": "04a4d3ade99c60552596d72481bac0213916effb966798170ae5e910ec6056c6",
+        "output_sha256": "4c034f16e8c8ba3ac7e800d5de5cf91c0143c5f431f1a1ce99e7892c78f61ae6",
+        "cdhash": "04ad942fc96c346b897ad547f809a5588ef88596",
+        "code_pages_verified": 8009,
+        "translated": true,
+        "python_code_pages_verified": 8009,
+        "python_cdhash": "04ad942fc96c346b897ad547f809a5588ef88596",
+        "python_sha256": "4c034f16e8c8ba3ac7e800d5de5cf91c0143c5f431f1a1ce99e7892c78f61ae6",
+        "python_page_shift": 14
+      },
+      {
+        "index": 13,
+        "name": "dyld_shared_cache_arm64e.13",
+        "bytes": 131432448,
+        "input_sha256": "03f4b8f05fe5e97c16949028d43a535feec869bf47a86c00e17d70eff2fb7da4",
+        "output_sha256": "a1ba10df0fbd727be0eff8bb5ed9702feda7f949459d4544fb510333657ab6c5",
+        "cdhash": "ecdda0944c4f3490c5fac980f77f31a42a748f69",
+        "code_pages_verified": 8006,
+        "translated": true,
+        "python_code_pages_verified": 8006,
+        "python_cdhash": "ecdda0944c4f3490c5fac980f77f31a42a748f69",
+        "python_sha256": "a1ba10df0fbd727be0eff8bb5ed9702feda7f949459d4544fb510333657ab6c5",
+        "python_page_shift": 14
+      },
+      {
+        "index": 15,
+        "name": "dyld_shared_cache_arm64e.15",
+        "bytes": 131399680,
+        "input_sha256": "62547a6d60ebd549b85a989f527990ba1d4a2b97777e8225042991362a4b0e77",
+        "output_sha256": "3ba98f1f0dc94ef6739458411d35637f54de9797f7b8097b5476b5b960582c63",
+        "cdhash": "78e585d05cd6a17c86408e20671ff1eff6a1abde",
+        "code_pages_verified": 8004,
+        "translated": true,
+        "python_code_pages_verified": 8004,
+        "python_cdhash": "78e585d05cd6a17c86408e20671ff1eff6a1abde",
+        "python_sha256": "3ba98f1f0dc94ef6739458411d35637f54de9797f7b8097b5476b5b960582c63",
+        "python_page_shift": 14
+      },
+      {
+        "index": 17,
+        "name": "dyld_shared_cache_arm64e.17",
+        "bytes": 131334144,
+        "input_sha256": "1e36fe9b3f10afb79914c15cb317863640de935330b751e0fbb632f584098b87",
+        "output_sha256": "34eee659dd759101f56bf94dac2994f416a570b634c0ec23acbcbc8cc0b6cb61",
+        "cdhash": "4cd1e06bbef357ae88dcf684f8cf4e055c2f1f70",
+        "code_pages_verified": 8000,
+        "translated": true,
+        "python_code_pages_verified": 8000,
+        "python_cdhash": "4cd1e06bbef357ae88dcf684f8cf4e055c2f1f70",
+        "python_sha256": "34eee659dd759101f56bf94dac2994f416a570b634c0ec23acbcbc8cc0b6cb61",
+        "python_page_shift": 14
+      },
+      {
+        "index": 19,
+        "name": "dyld_shared_cache_arm64e.19",
+        "bytes": 131563520,
+        "input_sha256": "22afef16d623a12217166a2327cc8b9f485d4242b01c5bb29d820497191c8b63",
+        "output_sha256": "7efe88980c7a78828fe52173108e119f6122736e1f17d9e5e7702918484a282e",
+        "cdhash": "83ac5344ce4668ae057089c1161619cc44766ad8",
+        "code_pages_verified": 8014,
+        "translated": true,
+        "python_code_pages_verified": 8014,
+        "python_cdhash": "83ac5344ce4668ae057089c1161619cc44766ad8",
+        "python_sha256": "7efe88980c7a78828fe52173108e119f6122736e1f17d9e5e7702918484a282e",
+        "python_page_shift": 14
+      },
+      {
+        "index": 21,
+        "name": "dyld_shared_cache_arm64e.21",
+        "bytes": 130859008,
+        "input_sha256": "0de911ae099b4ea24eede7e941fc8aa70560841febe6170a6e093292a7fcda58",
+        "output_sha256": "4f3f2e9a7832092b276347bc89bc7cbf5bfecae115268817ef3fb0f80cc90ba4",
+        "cdhash": "384937fe7514fe09c75755f8276f5649b3a28621",
+        "code_pages_verified": 7971,
+        "translated": true,
+        "python_code_pages_verified": 7971,
+        "python_cdhash": "384937fe7514fe09c75755f8276f5649b3a28621",
+        "python_sha256": "4f3f2e9a7832092b276347bc89bc7cbf5bfecae115268817ef3fb0f80cc90ba4",
+        "python_page_shift": 14
+      },
+      {
+        "index": 23,
+        "name": "dyld_shared_cache_arm64e.23",
+        "bytes": 130891776,
+        "input_sha256": "561a45ddfe899f78af7a4548341ea10e197b535bb59eae2e0785f1cb439bafa2",
+        "output_sha256": "e5afc224194d99145e69bc12c03c16effe0bded61a1b86e8b89288f529e29548",
+        "cdhash": "0f7820d60ba456ea5ca6984c9f1d34a39017b7b2",
+        "code_pages_verified": 7973,
+        "translated": true,
+        "python_code_pages_verified": 7973,
+        "python_cdhash": "0f7820d60ba456ea5ca6984c9f1d34a39017b7b2",
+        "python_sha256": "e5afc224194d99145e69bc12c03c16effe0bded61a1b86e8b89288f529e29548",
+        "python_page_shift": 14
+      },
+      {
+        "index": 28,
+        "name": "dyld_shared_cache_arm64e.28",
+        "bytes": 131252224,
+        "input_sha256": "feb346ecc25f84764aa6ef2e90cd32cfc81e3e831d01034cdf6dd509163a104e",
+        "output_sha256": "d9f20857e4cbcf0d863b275d270aca76be9eb0cb619b5887a989eaa6547d5cfc",
+        "cdhash": "823b3d65a519cc2995dba36ce48a47fbc84a344f",
+        "code_pages_verified": 7995,
+        "translated": true,
+        "python_code_pages_verified": 7995,
+        "python_cdhash": "823b3d65a519cc2995dba36ce48a47fbc84a344f",
+        "python_sha256": "d9f20857e4cbcf0d863b275d270aca76be9eb0cb619b5887a989eaa6547d5cfc",
+        "python_page_shift": 14
+      },
+      {
+        "index": 30,
+        "name": "dyld_shared_cache_arm64e.30",
+        "bytes": 130793472,
+        "input_sha256": "283c784e8b1af2f3aa40e9b41fe12ec1da79e83ee5b1f1d8e9ab78094fd82afe",
+        "output_sha256": "454149e024bb792a12ca2cd993b9b0ea387ff585af915639cb4c5be2f25f2b6b",
+        "cdhash": "dca1138c437ccd5f6e7bb80739ad98c4b38a50a5",
+        "code_pages_verified": 7967,
+        "translated": true,
+        "python_code_pages_verified": 7967,
+        "python_cdhash": "dca1138c437ccd5f6e7bb80739ad98c4b38a50a5",
+        "python_sha256": "454149e024bb792a12ca2cd993b9b0ea387ff585af915639cb4c5be2f25f2b6b",
+        "python_page_shift": 14
+      },
+      {
+        "index": 32,
+        "name": "dyld_shared_cache_arm64e.32",
+        "bytes": 131006464,
+        "input_sha256": "7b23351b0833c882fceddcddf33375f24672cf823d6eae71e401a4b41c61ecb5",
+        "output_sha256": "7eaef992a3971682ec18c73981398e82c6b610fad38f0e635fba7e2f8ba553e6",
+        "cdhash": "4ceb7bfe693314dbdfe67afe97ab86bb13f60643",
+        "code_pages_verified": 7980,
+        "translated": true,
+        "python_code_pages_verified": 7980,
+        "python_cdhash": "4ceb7bfe693314dbdfe67afe97ab86bb13f60643",
+        "python_sha256": "7eaef992a3971682ec18c73981398e82c6b610fad38f0e635fba7e2f8ba553e6",
+        "python_page_shift": 14
+      },
+      {
+        "index": 34,
+        "name": "dyld_shared_cache_arm64e.34",
+        "bytes": 130367488,
+        "input_sha256": "ac2b63d995b371b5514abe87f6b2275ab93fd900899570de88ca911a3b85371c",
+        "output_sha256": "076797ea94e774767d26ddafbefede965c41e7dbe4ef660bc40ddf7303da143f",
+        "cdhash": "98f41a7166fd99b4c60cf8ff308aa9d473e38c11",
+        "code_pages_verified": 7941,
+        "translated": true,
+        "python_code_pages_verified": 7941,
+        "python_cdhash": "98f41a7166fd99b4c60cf8ff308aa9d473e38c11",
+        "python_sha256": "076797ea94e774767d26ddafbefede965c41e7dbe4ef660bc40ddf7303da143f",
+        "python_page_shift": 14
+      },
+      {
+        "index": 36,
+        "name": "dyld_shared_cache_arm64e.36",
+        "bytes": 131547136,
+        "input_sha256": "f17157dc3d2ee1227b711e73cff3eaecbe7df5c1a4d2e23d72524782b3497054",
+        "output_sha256": "1e09ab7d8d58d54dcb48cd9e7fb129b3e8384d68b2c488f6795ae2668a1f26b0",
+        "cdhash": "8544c3747bc43637b6ae4a5bcd30454f9eb15040",
+        "code_pages_verified": 8013,
+        "translated": true,
+        "python_code_pages_verified": 8013,
+        "python_cdhash": "8544c3747bc43637b6ae4a5bcd30454f9eb15040",
+        "python_sha256": "1e09ab7d8d58d54dcb48cd9e7fb129b3e8384d68b2c488f6795ae2668a1f26b0",
+        "python_page_shift": 14
+      },
+      {
+        "index": 38,
+        "name": "dyld_shared_cache_arm64e.38",
+        "bytes": 131072000,
+        "input_sha256": "52ad09956033cbe05c5b5e0d24230d69dd63a697c2c2dac3128defe7a6e9a9a3",
+        "output_sha256": "d398fc060a4752aae24467277c4422574af82fb30f6b698ea687b22034449141",
+        "cdhash": "ed393a5f745f39d8cc8d7a2ca21f61d42d5cc739",
+        "code_pages_verified": 7984,
+        "translated": true,
+        "python_code_pages_verified": 7984,
+        "python_cdhash": "ed393a5f745f39d8cc8d7a2ca21f61d42d5cc739",
+        "python_sha256": "d398fc060a4752aae24467277c4422574af82fb30f6b698ea687b22034449141",
+        "python_page_shift": 14
+      },
+      {
+        "index": 40,
+        "name": "dyld_shared_cache_arm64e.40",
+        "bytes": 131153920,
+        "input_sha256": "13a54dfa4c0b4814708d4a87ccc00d549f99c71530763a7d29ce8d892d2af5c3",
+        "output_sha256": "4bd0d1d21504408ed3a04c3aaca741c5e1ff5d522de642bce8bbafc74275a5f7",
+        "cdhash": "a94f2ebc5547de1cded107f1072311a95c4b3436",
+        "code_pages_verified": 7989,
+        "translated": true,
+        "python_code_pages_verified": 7989,
+        "python_cdhash": "a94f2ebc5547de1cded107f1072311a95c4b3436",
+        "python_sha256": "4bd0d1d21504408ed3a04c3aaca741c5e1ff5d522de642bce8bbafc74275a5f7",
+        "python_page_shift": 14
+      },
+      {
+        "index": 42,
+        "name": "dyld_shared_cache_arm64e.42",
+        "bytes": 131268608,
+        "input_sha256": "6fc249cd7dc27c1ef00dc8dfc661e396e8035d15adc1fd7bc84ef2b5c2df088d",
+        "output_sha256": "401d0aef5ad8cfd48a3d9675ff7919d2d0ad8cada417cb7feb8de61fa1fed8bb",
+        "cdhash": "b5c8967b1802f4396f344b7dc35dc00c4339785b",
+        "code_pages_verified": 7996,
+        "translated": true,
+        "python_code_pages_verified": 7996,
+        "python_cdhash": "b5c8967b1802f4396f344b7dc35dc00c4339785b",
+        "python_sha256": "401d0aef5ad8cfd48a3d9675ff7919d2d0ad8cada417cb7feb8de61fa1fed8bb",
+        "python_page_shift": 14
+      },
+      {
+        "index": 44,
+        "name": "dyld_shared_cache_arm64e.44",
+        "bytes": 130859008,
+        "input_sha256": "be20b1ba6fd374f369b64fa5be8a7370e8362afcf0d7dd4b5d13d2ef656dc76b",
+        "output_sha256": "f1fe76d58dfa702de36228e40151fcfb930354e10394aef02d5cd26e23300d96",
+        "cdhash": "4ca95f774746e3828853560b4979b95506872867",
+        "code_pages_verified": 7971,
+        "translated": true,
+        "python_code_pages_verified": 7971,
+        "python_cdhash": "4ca95f774746e3828853560b4979b95506872867",
+        "python_sha256": "f1fe76d58dfa702de36228e40151fcfb930354e10394aef02d5cd26e23300d96",
+        "python_page_shift": 14
+      },
+      {
+        "index": 46,
+        "name": "dyld_shared_cache_arm64e.46",
+        "bytes": 130875392,
+        "input_sha256": "343064f9bde53873b0125ca2bce7e2b05a13050e757b2d1a66f618f51e98d0eb",
+        "output_sha256": "a731056e66450543b2bcca3c88bb263312c7c0ccad1ae4c7160a9d30a56ac088",
+        "cdhash": "eca28ebb7fce50d8e955e3cf13b61553179a5eaf",
+        "code_pages_verified": 7972,
+        "translated": true,
+        "python_code_pages_verified": 7972,
+        "python_cdhash": "eca28ebb7fce50d8e955e3cf13b61553179a5eaf",
+        "python_sha256": "a731056e66450543b2bcca3c88bb263312c7c0ccad1ae4c7160a9d30a56ac088",
+        "python_page_shift": 14
+      },
+      {
+        "index": 48,
+        "name": "dyld_shared_cache_arm64e.48",
+        "bytes": 131268608,
+        "input_sha256": "94edfabb008f013fcf8f2841e051d12495e9260c184baf22220b6b01a8100227",
+        "output_sha256": "7262a87ed3981d1459ec53707a982bdf63094dd261aa07e099ba5e95e4eed330",
+        "cdhash": "99893f6f13fe406b0f0d39be189ed797d67d9864",
+        "code_pages_verified": 7996,
+        "translated": true,
+        "python_code_pages_verified": 7996,
+        "python_cdhash": "99893f6f13fe406b0f0d39be189ed797d67d9864",
+        "python_sha256": "7262a87ed3981d1459ec53707a982bdf63094dd261aa07e099ba5e95e4eed330",
+        "python_page_shift": 14
+      },
+      {
+        "index": 50,
+        "name": "dyld_shared_cache_arm64e.50",
+        "bytes": 131039232,
+        "input_sha256": "f95aa259e09346e00a680264923c9e0074f8c98c88ec2b165d0d615f48c8c9c5",
+        "output_sha256": "a51e543964c52760ea37f4ac93c7eb613aabca3db9601fa5477a22818fe21e90",
+        "cdhash": "39392fe440a233bce1a93e136c018fdc48c4c5af",
+        "code_pages_verified": 7982,
+        "translated": true,
+        "python_code_pages_verified": 7982,
+        "python_cdhash": "39392fe440a233bce1a93e136c018fdc48c4c5af",
+        "python_sha256": "a51e543964c52760ea37f4ac93c7eb613aabca3db9601fa5477a22818fe21e90",
+        "python_page_shift": 14
+      },
+      {
+        "index": 52,
+        "name": "dyld_shared_cache_arm64e.52",
+        "bytes": 130760704,
+        "input_sha256": "5df188a6e6d7a0282cffad2a8925bf7761716818a1a96f77a878622f557f26e4",
+        "output_sha256": "b4c8faf398bd8d9fb6065550d33c71609f038862348a82799e0c035f225fe222",
+        "cdhash": "4060ef312fb3c41e1b60d086b8533e69f35ab8aa",
+        "code_pages_verified": 7965,
+        "translated": true,
+        "python_code_pages_verified": 7965,
+        "python_cdhash": "4060ef312fb3c41e1b60d086b8533e69f35ab8aa",
+        "python_sha256": "b4c8faf398bd8d9fb6065550d33c71609f038862348a82799e0c035f225fe222",
+        "python_page_shift": 14
+      },
+      {
+        "index": 57,
+        "name": "dyld_shared_cache_arm64e.57",
+        "bytes": 131137536,
+        "input_sha256": "437b4a10aee45c7a2c5da4643246887477e66b2d8b265912475b02ead0f1708e",
+        "output_sha256": "e9fc9a317c5b26e4344c8b9f817b5bed97ad397948f5684658138c772abe60fb",
+        "cdhash": "d9f08e6038c5e1e6ffe5273e1abae794ccce53cf",
+        "code_pages_verified": 7988,
+        "translated": true,
+        "python_code_pages_verified": 7988,
+        "python_cdhash": "d9f08e6038c5e1e6ffe5273e1abae794ccce53cf",
+        "python_sha256": "e9fc9a317c5b26e4344c8b9f817b5bed97ad397948f5684658138c772abe60fb",
+        "python_page_shift": 14
+      },
+      {
+        "index": 59,
+        "name": "dyld_shared_cache_arm64e.59",
+        "bytes": 130711552,
+        "input_sha256": "52ea5a0e719f0b71a28191c9adfa73b20caa63f8490041e0fc598f97cf2eb7ba",
+        "output_sha256": "39f2dafda9fe632e237e7a78a51548b93096f94ea1575201abd786c3d459843f",
+        "cdhash": "d423f3d8e8003764480101fed9bcd31ab5dd4dcd",
+        "code_pages_verified": 7962,
+        "translated": true,
+        "python_code_pages_verified": 7962,
+        "python_cdhash": "d423f3d8e8003764480101fed9bcd31ab5dd4dcd",
+        "python_sha256": "39f2dafda9fe632e237e7a78a51548b93096f94ea1575201abd786c3d459843f",
+        "python_page_shift": 14
+      },
+      {
+        "index": 61,
+        "name": "dyld_shared_cache_arm64e.61",
+        "bytes": 131104768,
+        "input_sha256": "a1c07abb14cad0a2f7ac615711b010071e7443bef6c51c776eef16e6fc6e7ece",
+        "output_sha256": "fa9fc6826cdd4c61d947f76b985bc2e5fcbb6b0e485f5aad8ba0746bb808b43a",
+        "cdhash": "345e120c9eb9c43b906d6ead2d75897d6a71994d",
+        "code_pages_verified": 7986,
+        "translated": true,
+        "python_code_pages_verified": 7986,
+        "python_cdhash": "345e120c9eb9c43b906d6ead2d75897d6a71994d",
+        "python_sha256": "fa9fc6826cdd4c61d947f76b985bc2e5fcbb6b0e485f5aad8ba0746bb808b43a",
+        "python_page_shift": 14
+      },
+      {
+        "index": 63,
+        "name": "dyld_shared_cache_arm64e.63",
+        "bytes": 130727936,
+        "input_sha256": "7ca20ed668ac5e782700005fa67e65e075a17d1d66c3f29fa466a3fdc73e25ff",
+        "output_sha256": "bafe3d630ac1d2064f1fec82d317689b6ffac457da7326fefbd5ea0e5a217ca2",
+        "cdhash": "c589e9af77a6350441624501214316cc0a19a744",
+        "code_pages_verified": 7963,
+        "translated": true,
+        "python_code_pages_verified": 7963,
+        "python_cdhash": "c589e9af77a6350441624501214316cc0a19a744",
+        "python_sha256": "bafe3d630ac1d2064f1fec82d317689b6ffac457da7326fefbd5ea0e5a217ca2",
+        "python_page_shift": 14
+      },
+      {
+        "index": 65,
+        "name": "dyld_shared_cache_arm64e.65",
+        "bytes": 130891776,
+        "input_sha256": "f8f252c5daf0fefb9614b0c1d1a6af6f2c3c672db5a55c10fb0fdf70367e3b00",
+        "output_sha256": "7ecd9c262eaaf836b5b4551847132a9e9b0000ecfd4106e53f36024fa74f77a0",
+        "cdhash": "b7b3cf467afbe3859ba5d5170bbfcbafcc72b285",
+        "code_pages_verified": 7973,
+        "translated": true,
+        "python_code_pages_verified": 7973,
+        "python_cdhash": "b7b3cf467afbe3859ba5d5170bbfcbafcc72b285",
+        "python_sha256": "7ecd9c262eaaf836b5b4551847132a9e9b0000ecfd4106e53f36024fa74f77a0",
+        "python_page_shift": 14
+      },
+      {
+        "index": 67,
+        "name": "dyld_shared_cache_arm64e.67",
+        "bytes": 131088384,
+        "input_sha256": "a212c8f16c05b803628b3422f83c78639c346c063effe59652d7dd87ce63fa3b",
+        "output_sha256": "7f68985925d451f10cdf31a98a10c58ea1170b6e300d2752415391e819fbd708",
+        "cdhash": "56af48e5df17bc50312a638fc2bfea176231272c",
+        "code_pages_verified": 7985,
+        "translated": true,
+        "python_code_pages_verified": 7985,
+        "python_cdhash": "56af48e5df17bc50312a638fc2bfea176231272c",
+        "python_sha256": "7f68985925d451f10cdf31a98a10c58ea1170b6e300d2752415391e819fbd708",
+        "python_page_shift": 14
+      },
+      {
+        "index": 69,
+        "name": "dyld_shared_cache_arm64e.69",
+        "bytes": 130908160,
+        "input_sha256": "982824ada8219e9a9165de31589837236636282091a603d0af5ef93481ffb470",
+        "output_sha256": "a6e359401a003557cd65a90e9a69447632f4df6aea1171856f1667735fc5a4c8",
+        "cdhash": "e8970d45d8ba4891327bfd746084986f94aa61d4",
+        "code_pages_verified": 7974,
+        "translated": true,
+        "python_code_pages_verified": 7974,
+        "python_cdhash": "e8970d45d8ba4891327bfd746084986f94aa61d4",
+        "python_sha256": "a6e359401a003557cd65a90e9a69447632f4df6aea1171856f1667735fc5a4c8",
+        "python_page_shift": 14
+      },
+      {
+        "index": 71,
+        "name": "dyld_shared_cache_arm64e.71",
+        "bytes": 131153920,
+        "input_sha256": "d5e8c500f3483c72226cb38768adeedc63d3481e7189e079601f8c523e8bbbc4",
+        "output_sha256": "f1353a613b5ac54ea467f3c3d43697a5260eb1408f6bfce6c7f484526919c6b4",
+        "cdhash": "4388899ae56377b25200f0365916801edf3ef9b7",
+        "code_pages_verified": 7989,
+        "translated": true,
+        "python_code_pages_verified": 7989,
+        "python_cdhash": "4388899ae56377b25200f0365916801edf3ef9b7",
+        "python_sha256": "f1353a613b5ac54ea467f3c3d43697a5260eb1408f6bfce6c7f484526919c6b4",
+        "python_page_shift": 14
+      },
+      {
+        "index": 73,
+        "name": "dyld_shared_cache_arm64e.73",
+        "bytes": 130416640,
+        "input_sha256": "18969a212925a2fb674ec70655e85c2b01295134a7c69811e48977894a0a9e33",
+        "output_sha256": "381e26ed6b7466d41bca042aeb60293e020d05400a5f8b0719d9a25dc8f14fb3",
+        "cdhash": "9b06335c90b40b1e5e48229021ac0aa7e3ecd676",
+        "code_pages_verified": 7944,
+        "translated": true,
+        "python_code_pages_verified": 7944,
+        "python_cdhash": "9b06335c90b40b1e5e48229021ac0aa7e3ecd676",
+        "python_sha256": "381e26ed6b7466d41bca042aeb60293e020d05400a5f8b0719d9a25dc8f14fb3",
+        "python_page_shift": 14
+      }
+    ],
+    "os_boot_verified": false,
+    "cms_or_apple_trust_verified": false,
+    "physical_device_executed": false,
+    "total_retained_instructions": 1501165
+  },
+  "independent_verifier": {
+    "path": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+    "sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+    "implementation": "Python stdlib plus the independently retained arm64_lowering.pipeline CodeDirectory verifier; no Rust parser or signer",
+    "execution_passed": true
+  },
+  "complete_cache_real_publication_verified": false,
+  "complete_cache_synthetic_publication_verified": true,
+  "os_boot_verified": false,
+  "xnu_kernel_boot_verified": false,
+  "apple_userspace_verified": false,
+  "physical_device_execution_in_this_record": false,
+  "cms_or_apple_trust_verified": false,
+  "review": {
+    "finding_url": "https://github.com/cyjin-yl/UniXNU-tb371fc/pull/72#discussion_r4781372958",
+    "issue": "P1 declared data could enter shared proof and be rewritten",
+    "fixed_by_commit": "586224e9c2d23cafe33674acd6ff1c5681ece9ca",
+    "resolved_after_regressions_and_independent_review": true
+  }
+}
