@@ -440,6 +440,66 @@ fn post_riir_cache_audit_plans_no_island_when_an_escape_meets_an_open_store_excl
                r#"[{"at": "0x18000140c", "reason": "reachable from an entry without a load-exclusive", "va": "0x18000140c"}]"#);
 }
 
+#[test]
+fn post_riir_cache_audit_accounts_for_every_edge_out_of_an_image() {
+    use sosetta_core::cache_audit::audit_cache_with_mode;
+    use sosetta_core::stage2::PlanMode;
+    let post = |set: &str| audit_cache_with_mode(&corpus_cache(set), None, true, PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
+    let proven = |report: &Json| list(report.get("images")).iter().map(|image| int(member(image, &["proven_instructions"]))).collect::<Vec<_>>();
+
+    // test1 calls a function of test0 that test0's own proof holds: the edge closes.
+    let closed = post("objc-cross-owner");
+    assert_eq!(member(&closed, &["code_closure"]).get("edges_by_target").unwrap().compact(), r#"{"proven_code": 1}"#);
+    assert_eq!(member(&closed, &["code_closure", "closed"]), &Json::Bool(true));
+
+    // test0's only root branches into test1, which has no root there. The
+    // reference audit, which knows no code outside the image, rejects the
+    // root; with the cache's code ranges it is accepted, and the report says
+    // that the address it relies on is proven by nobody.
+    let reference = audit_cache(&corpus_cache("driver-chain"), None, true).unwrap();
+    assert!(reference.get("code_closure").is_none());
+    assert_eq!(proven(&reference), [0, 0, 0]);
+    let open = post("driver-chain");
+    assert_eq!(proven(&open), [1, 0, 0]);
+    let closure = member(&open, &["code_closure"]);
+    assert_eq!((closure.get("open_edges"), closure.get("closed")), (Some(&Json::Int(1)), Some(&Json::Bool(false))));
+    assert_eq!(member(closure, &["open_edge_records"]).compact(),
+               r#"[{"from": "/usr/lib/test0.dylib", "kind": "not_proven_by_its_image", "owner": "/usr/lib/test1.dylib", "target": "0x180001100"}]"#);
+}
+
+
+#[test]
+fn post_riir_cache_code_ranges_exclude_declared_data_in_code() {
+    use sosetta_core::cache_audit::{audit_cache_with_mode, cache_code_ranges};
+    use sosetta_core::stage2::PlanMode;
+
+    let mut files = corpus_files("rich");
+    let main = files.get_mut("").unwrap();
+    let command = 0x1020 + u32::from_le_bytes(main[0x1014..0x1018].try_into().unwrap()) as usize;
+    assert_eq!(command, 0x1230);
+    main[0x1010..0x1014].copy_from_slice(&5u32.to_le_bytes());
+    main[0x1014..0x1018].copy_from_slice(&((command + 16 - 0x1020) as u32).to_le_bytes());
+    main[command..command + 4].copy_from_slice(&0x29u32.to_le_bytes()); // LC_DATA_IN_CODE
+    main[command + 4..command + 8].copy_from_slice(&16u32.to_le_bytes());
+    main[command + 8..command + 12].copy_from_slice(&0xF00u32.to_le_bytes());
+    main[command + 12..command + 16].copy_from_slice(&8u32.to_le_bytes());
+    // Entry offset 0x404 relative to Mach-O header at 0x1000 -> VA 0x180000404.
+    main[0x8F00..0x8F04].copy_from_slice(&0x404u32.to_le_bytes());
+    main[0x8F04..0x8F06].copy_from_slice(&4u16.to_le_bytes());
+    main[0x8F06..0x8F08].copy_from_slice(&1u16.to_le_bytes());
+
+    let cache = cache_of(&files);
+    let ranges = cache_code_ranges(&cache).unwrap();
+    assert!(!ranges.iter().any(|&(low, high)| low <= 0x1_8000_0404 && 0x1_8000_0404 < high),
+            "DICE word remained inside cache_code_ranges: {ranges:?}");
+    let v1 = audit_cache(&cache, Some(&["/usr/lib/liblower.dylib".into()]), true).unwrap();
+    let post = audit_cache_with_mode(&cache, Some(&["/usr/lib/liblower.dylib".into()]), true,
+                                     PlanMode::PostRiir, sosetta_core::pacga::Policy::Reject).unwrap();
+    assert_eq!(member(&list(post.get("images"))[0], &["proven_instructions"]),
+               member(&list(v1.get("images"))[0], &["proven_instructions"]),
+               "PostRiir coverage admitted a tentative root falling into DICE data");
+}
+
 /// All spans of a cache's files, as `subcache_pools` returns them.
 fn spans(cache: &Cache) -> Vec<(String, u64, u64)> {
     sosetta_core::cache_audit::subcache_pools(cache).unwrap().into_iter().flatten()
