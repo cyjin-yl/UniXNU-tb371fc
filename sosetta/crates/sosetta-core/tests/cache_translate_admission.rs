@@ -628,6 +628,19 @@ fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_re
     assert_eq!(report.modified_subcaches[0].stub_island_edits, 2);
     verify_code_pages(&translated, signature).unwrap();
 
+    // The output's native BR form remains an owned island entry. Reopening
+    // the written cache must not turn a valid indirect call into an unknown
+    // entry, nor rewrite any further bytes on a second pass.
+    let mut lowered = files.clone();
+    lowered.insert("".into(), translated.clone());
+    let again = Disk::new(&lowered);
+    let second_output = again.0.join("translated-again");
+    let second = translate_leaving(&again.main(), Some(&second_output), &["/usr/lib/test0.dylib".into()]);
+    assert_eq!(second.total_stub_island_edits, 0);
+    assert_eq!(fs::read(second_output.join(NAME)).unwrap(), translated);
+    let closure = second.code_closure.get("stub_islands").unwrap();
+    assert_eq!(closure.get("entries_by_form").unwrap().get("adrp_add_ldr_br"), Some(&Json::Int(2)));
+
     // The fixture as it comes has a lone RETAB where an entry should be.
     let mut files = fixture("proof-island");
     sign_all(&mut files);
@@ -637,6 +650,52 @@ fn authenticated_stubs_of_a_stub_island_are_rewritten_and_an_unknown_entry_is_re
         .map(|_| ()).unwrap_err();
     assert!(error.0.contains("stub island entry 0x180002000 has no known form"), "{}", error.0);
     assert!(!refused.exists(), "a refused cache left output behind");
+}
+
+fn authored_stub_island() -> Files {
+    let mut files = fixture("proof-island");
+    let main = files.get_mut("").unwrap();
+    for (index, word) in [0x9000_0011, 0x9100_0231, 0xF940_0230, 0xD71F_0A11].into_iter().enumerate() {
+        put32(main, 0x3000 + 4 * index, word);
+    }
+    files
+}
+
+#[test]
+fn stub_flags_do_not_authorize_rewriting_non_executable_or_writable_data() {
+    for protection in [1, 3, 7] {
+        let mut files = authored_stub_island();
+        let main = files.get_mut("").unwrap();
+        // Both mapping tables agree, so this reaches stub admission instead
+        // of failing on contradictory mapping metadata.
+        for offset in [0x220 + 24, 0x220 + 28, 0x240 + 48, 0x240 + 52] {
+            put32(main, offset, protection);
+        }
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("rejected");
+        let result = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&output),
+            &["/usr/lib/test0.dylib".into()], true, true, UnprovenPac::Leave);
+        assert!(result.is_err(), "mapping protection {protection} allowed stub-shaped data to be rewritten");
+        assert!(!output.exists(), "stub admission failed after writing output");
+    }
+}
+
+#[test]
+fn stub_flags_cannot_override_image_data_ownership() {
+    let mut files = authored_stub_island();
+    let main = files.get_mut("").unwrap();
+    // The second, unselected image owns the stub-shaped bytes as the tail
+    // of its segment, without declaring them as instructions. This is valid
+    // image geometry; a flag on the mapping cannot overrule that ownership.
+    put64(main, 0x2000 + 32 + 32, 0x2000); // __TEXT vmsize
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("rejected");
+    let result = translate_cache_with(&Cache::open(&disk.main()).unwrap(), Some(&output),
+        &["/usr/lib/test0.dylib".into()], true, true, UnprovenPac::Leave);
+    assert!(result.is_err(), "an unselected image's segment data was rewritten as a shared stub");
+    assert!(!output.exists(), "overlap rejection left output behind");
 }
 
 #[test]
