@@ -13,7 +13,7 @@
 | 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）及可选 4 字共享跳板（`--share-helpers`）；真实 27.0.1 共享缓存 8 个框架命中 **1,232 处真实跳岛**（26,868 B / 未共享 107,104 B，0 溢出），整份缓存默认模式规划 1,248 处（27,060 B，无一因池满或独占保留而保留），真实 `dyld` 亦直接下沉 3 处真实跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，占用 36 B） |
 | macOS 静态转译适配 | 已支持 4 KiB 与 16 KiB CodeDirectory 重算与独立校验、`--universal-slice` 通用二进制切片提取，以及 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存（不改动固定的 `rewrite-zeta-userland.py`） |
 | QEMU 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
-| 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败 |
+| 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败；真实共享缓存的跳岛实际用到的 128 种指令字另在 3 簇各执行 2,544 例，全部一致 |
 | 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT） | **已实现并经 QEMU + 物理 TB371FC 3 簇验证**（[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/)）：Tier 1 覆盖全部 14 类 macOS 缺失特性与 `FEAT_LSE2` 未对齐 `SIGBUS` 回退（每簇 2,413/2,413 位级一致，真机实测拦截 `FEAT_SSBS` 16/16 `SIGILL` 与 `FEAT_LSE2` 315/315 `SIGBUS`）；Tier 2 懒自修补 JIT 覆盖可下沉指令族（每簇 802 对冷/热执行：冷态 1 次陷阱自修补、热态 0 陷阱原生速度、共享 helper 复用与独占序列保护 100% 通过） |
 | 保留指令台账与 XNU 内核补丁 | 真实 iPadOS `dyld` 保留由 1,346 降至 **1,343 处**（5 类），macOS `dyld` 预计由 1,321 降至 **1,318 处**；已准备面向 XNU 12377.121.6 `osfmk/arm64/sleh.c` 的 Tier 1 未定义指令与对齐异常补丁 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch)（零模糊应用，EL1 纯整数 + PAN 安全 `copyin`/`copyout`） |
 | standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码、独占逃逸检查和配置纳入恢复身份 |
@@ -160,7 +160,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | `MobileAssetDaemon` | `.42` | 622,545 | 64 `SHA3` | 1,348 B（1,348 B） | 8,192 B | **0（完全原生）** |
 | `libwebrtc.dylib` | `.69` | 1,341,484 | 35 `EOR3` | 420 B（420 B） | 5,216 B | SHA512 144 |
 
-全部 **1,232 处真实跳岛** 均落入所在子缓存既有零填充（总占用 26,868 B，较未共享 107,104 B 压缩 4.0×，0 溢出、0 独占序列冲突、最大分支跨度 126.5 MiB < 128 MiB），`libsystem_m` 与 `AudioCodecs` 的原始位型命中经 CFG 证明均为字面量池数据（0 条代码指令）。这 8 个框架的全部 120 种唯一真实指令编码（31 种 `FJCVTZS`、89 种 `SHA3`）也已在平板 3 个物理核心簇上实机差分通过。
+全部 **1,232 处真实跳岛** 均落入所在子缓存既有零填充（总占用 26,868 B，较未共享 107,104 B 压缩 4.0×，0 溢出、0 独占序列冲突、最大分支跨度 126.5 MiB < 128 MiB），`libsystem_m` 与 `AudioCodecs` 的原始位型命中经 CFG 证明均为字面量池数据（0 条代码指令）。这 8 个框架用到 120 种不同的指令字（31 种 `FJCVTZS`、89 种 `SHA3`）；逐字列出并在平板 3 个核心簇上执行的记录是 2026-12-03 的那一份，见下面“全缓存 128 种真实编码的平板实机执行”。
 
 #### Rust 复算与全量审计（2026-12-03）
 
@@ -194,6 +194,24 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 **等长阶段的缺口。** 未证明的字里有 605,401 个编码形似非 hint 的 PAC 指令。它们要么是数据，要么是证明没有到达的代码；路线 A 的整包改写规则要求这个数为零，所以真实缓存目前还不能按该规则整包改写。另外，固定版本的 `prove-zeta-dyld-cache.py` 在这份缓存上直接拒绝：它为声明入口设了 4,000,000 条的预算，真实缓存超出（`Mach-O declared executable entries exceed cache address budget`）。也就是说，真实缓存上没有可用的 Python 整包参照，目前只有上面 8 个映像的 Python 证据可供对照。
 
 这些都是主机上的审计与规划：没有写出任何映像，没有执行任何 guest。
+
+#### 全缓存 128 种真实编码的平板实机执行（2026-12-03）
+
+此前的实机差分用的是每个规则族里随机生成的编码。默认模式的审计报告现在列出它实际下沉的指令字（每个映像的 `lowered.unique_words` 和根部的 `lowered_unique_words`）：整份 27.0.1 缓存的 1,248 处跳岛只用到 **128 种不同的指令字**，31 种 `FJCVTZS`、89 种 `SHA3`（`EOR3` 35、`BCAX` 25、`XAR` 24、`RAX1` 5）、7 种 `MRS Xt, CNTVCTSS_EL0`、1 种 `SB`。其中 `FJCVTZS` 和 `SHA3` 的 120 种与 8 个框架用到的相同，另外 8 种是 7 种 `CNTVCTSS_EL0`（出现在 `dyld`、`libsystem_kernel.dylib`、`VFX`、`SensorAccess`）和 1 种 `SB`（`dyld`、`libsystem_platform.dylib`、`libMobileGestalt.dylib` 和三个 `libcorecrypto`）。
+
+[`real_words.py`](../scripts/sosetta_probe/real_words.py) 把这 128 种指令字逐一拿到平板上执行，每种都覆盖规划器会用的全部形式（自己的跳岛；`FJCVTZS` 另有共享跳板），共 159 行，每行 16 组随机寄存器状态，2,544 例。原指令的参照结果来自 QEMU 11.1.3 `max`（两项参照模型自检通过）。[计划](evidence/sosetta-real-words-plan-20261203.json)和[结果](evidence/sosetta-real-words-tb371fc-20261203.json)都在仓库里：
+
+| 核心簇 | MIDR | 转译序列与参照一致 | 原指令 `SIGILL` | 计数器顺序违例 |
+| --- | --- | ---: | ---: | ---: |
+| Silver `cpu0` | `0x51df805e` | 2,544 / 2,544 | 2,544 / 2,544 | 0 / 224 |
+| Gold `cpu4` | `0x411fd0d0` | 2,544 / 2,544 | 2,544 / 2,544 | 0 / 224 |
+| Prime `cpu7` | `0x411fd0d0` | 2,544 / 2,544 | 2,544 / 2,544 | 0 / 224 |
+
+三点说明：
+
+- **比较在设备上做。** 用例流完全由计划决定（种子、每行的代码），所以只把计划、4 KiB 的 guest 和三个脚本送到平板；平板重新生成用例流，核对它们的 SHA-256 与计划一致，再把每个结果里参与比较的字段做 SHA-256，与计划里参照结果的摘要比对。结果文件留在设备上，记录里只有它们的摘要。因此这份记录是设备上这段脚本的观察，不是远程证明。
+- **计数器读取不能比值。** `CNTVCTSS_EL0` 的用例先用普通的 `CNTVCT_EL0` 读一次到暂存寄存器，检查的是顺序：暂存读取不晚于转译后的读取（转译序列以 `ISB` 开头），转译后的读取不晚于下一例的暂存读取（两例之间隔着一次异常返回）。最后一例只有下界。这两个寄存器不参与摘要，其余状态照常比较。
+- **范围。** 单条指令、完整寄存器状态、Android 用户态。不涉及并发与内存顺序，不是 Darwin 或 XNU 上的执行（`os_boot_verified=false`、`apple_userspace_verified=false`）。
 
 ### 真实输入
 
@@ -270,6 +288,14 @@ python3 scripts/sosetta_probe/run.py --output /work/sosetta-probe \
 # 物理 TB371FC / 骁龙 870 实机 EL0 静态规则验证（无 root 要求）：
 python3 scripts/sosetta_probe/hardware.py --serial "$TB371FC_SERIAL" \
   --output /work/sosetta-hardware
+
+# 审计报告点名的真实指令字：主机出计划，设备上执行并比对，主机核对记录：
+python3 scripts/sosetta_probe/real_words.py prepare --words /work/cache-audit.json \
+  --output /work/real-words --qemu /absolute/path/to/qemu-aarch64
+python3 scripts/sosetta_probe/real_words.py execute --plan plan.json --guest sosetta-guest \
+  --cpus 0,4,7 --kind native --label 'TB371FC' --output execution.json     # 在设备上
+python3 scripts/sosetta_probe/real_words.py verify --plan /work/real-words/plan.json \
+  --execution execution.json --report /work/real-words-report.json
 
 # 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT）QEMU + 实机验证：
 python3 scripts/sosetta_runtime/verify_rt.py --output /work/sosetta-realtime \
