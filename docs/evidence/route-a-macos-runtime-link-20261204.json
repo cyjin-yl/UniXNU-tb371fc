@@ -1,0 +1,1036 @@
+{
+  "schema_version": 1,
+  "scope": "independent-macos27-bootstrap-plus-pacga-sosetta-runtime-link",
+  "observed_local_date": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+  "attempts": [
+    {
+      "status": "failed",
+      "scope": "macOS bootstrap with real PACGA and Rust FFI hooks linked",
+      "runner": {
+        "path": "$RUNNER/runtime-inputs/build_route_a_macos_runtime.py",
+        "bytes": 20904,
+        "sha256": "e71e0cae2be9189d20cb8c02f8eeb894c8b45aa637b5c8e22cb8764f226e022c"
+      },
+      "bootstrap_report": {
+        "path": "$RUNNER/owner-repair002/report.json",
+        "bytes": 7236,
+        "sha256": "5abd6349f7a01ed7111306fbdd47d025c751397e0237d2dfbbf40d3f9d016946"
+      },
+      "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+      "prepared_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
+      "baseline_relink": {
+        "path": "$RUNNER/runtime-link001/kernel.bootstrap-relink.macho",
+        "bytes": 22559808,
+        "sha256": "59ebdf27f48856a863c7dde2a51f1a1fb54c7525e0cb7833d06d6869cfee75e1"
+      },
+      "error": "ValueError: reconstructed link differs from the recorded bootstrap bytes",
+      "attempt": 1,
+      "report_sha256": "30f242a580a8778957c908fea3bcef9ee7db69f1ece38678d49fc7151ecc6f3c",
+      "commands": [
+        {
+          "label": "baseline-relink",
+          "exit_code": 0,
+          "seconds": 6.216596263999236,
+          "command_record_sha256": "43020a5d9a0af4bdcda679e02f940b82e534f1dedd98487349461cd85d0559be",
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+        }
+      ],
+      "pacga_descriptor_verification_passed": false
+    },
+    {
+      "status": "failed",
+      "scope": "macOS bootstrap with real PACGA and Rust FFI hooks linked",
+      "runner": {
+        "path": "$RUNNER/runtime-inputs002/build_route_a_macos_runtime.py",
+        "bytes": 23119,
+        "sha256": "741c8e59c2ffafa6aca366f5ec07dc3db971e950ec409ba1119f5f5546d6957b"
+      },
+      "bootstrap_report": {
+        "path": "$RUNNER/owner-repair002/report.json",
+        "bytes": 7236,
+        "sha256": "5abd6349f7a01ed7111306fbdd47d025c751397e0237d2dfbbf40d3f9d016946"
+      },
+      "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+      "prepared_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
+      "baseline_relink": {
+        "path": "$RUNNER/runtime-link002/kernel.bootstrap-relink.macho",
+        "bytes": 22559808,
+        "sha256": "0ac3253a8a9665aa6540d9dbf40b46d4c731b5cea0d0732b9da834a6a61d5a4a"
+      },
+      "error": "ValueError: reconstructed link differs from the recorded bootstrap bytes",
+      "attempt": 2,
+      "report_sha256": "98f47a5901b32c2dfc35ba2f3de0e921d1a14ce035caedc6ff690cebb1640d67",
+      "commands": [
+        {
+          "label": "baseline-relink",
+          "exit_code": 0,
+          "seconds": 3.8060165729984874,
+          "command_record_sha256": "d9218441f9d93269453a13fb21a7c6da6890848d63a1dc8b6a1914983d9f6c78",
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+        }
+      ],
+      "pacga_descriptor_verification_passed": false
+    },
+    {
+      "status": "linked-and-validated",
+      "scope": "macOS bootstrap with real PACGA and Rust FFI hooks linked",
+      "runner": {
+        "path": "$RUNNER/runtime-inputs003/build_route_a_macos_runtime.py",
+        "bytes": 24271,
+        "sha256": "310dd51cc73ff611f05154456cf521a0c76cfa65dea597f95a392dbcff710d71"
+      },
+      "bootstrap_report": {
+        "path": "$RUNNER/owner-repair002/report.json",
+        "bytes": 7236,
+        "sha256": "5abd6349f7a01ed7111306fbdd47d025c751397e0237d2dfbbf40d3f9d016946"
+      },
+      "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+      "prepared_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
+      "baseline_relink": {
+        "path": "$RUNNER/runtime-link003/mach.development.bcm2837.unstripped.noctf",
+        "bytes": 22559808,
+        "sha256": "03ea7d003a9e272afc10b9fc3719b3c82d5df168f702ec29be170d194ddc6b37"
+      },
+      "bootstrap_relink_byte_identical": true,
+      "assym": {
+        "definitions": 149,
+        "regenerated_matches_retained": true,
+        "sha256": "1eef18afcad48be32493f9f1f2ba3d89c0ce7a39b65f697432dc5bf376d9c451"
+      },
+      "kernel": {
+        "path": "$RUNNER/runtime-link003/kernel.macos27.pacga-sosetta.macho",
+        "bytes": 22646008,
+        "sha256": "4adb7658251050b1129d582afa76116277e57daafe0e8b132134dcf336e4fffa"
+      },
+      "undefined_symbol_count": 0,
+      "retained_inputs_unchanged": true,
+      "attempt": 3,
+      "report_sha256": "fec1f68a40a82f3f6a1483b695481820e3c0adc2ad468d9f538d9a0d9a358982",
+      "commands": [
+        {
+          "label": "baseline-relink",
+          "exit_code": 0,
+          "seconds": 4.514578388014343,
+          "command_record_sha256": "b40b6fce93ac7365281bd7ac0555e6345a8ffb2afafcd084991ae52cf08201e0",
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+        },
+        {
+          "label": "genassym",
+          "exit_code": 0,
+          "seconds": 1.7730050699901767,
+          "command_record_sha256": "6cb8338982475c2ddeaf5bb7528b810012e753c480204bbc449830429cbdc093",
+          "log_sha256": "9cfbfa97db1b4e5548ce1abf9408550c1b71edd3db2fae3063565230cbebb80a"
+        },
+        {
+          "label": "config-status",
+          "exit_code": 0,
+          "seconds": 0.21822246999363415,
+          "command_record_sha256": "62f7ab9e685b7318c24080f33ca2802d75c0d8f9b21a95275208b78e1360fc19",
+          "log_sha256": "33bdb62e0bceeef785c148b9e5cd8253d7e01e372ba67767ffa6e177dae901f0"
+        },
+        {
+          "label": "compile-status",
+          "exit_code": 0,
+          "seconds": 1.1893476620025467,
+          "command_record_sha256": "c995f0292e0a3a9b5950ddd749069af5333a43968d9de9a731a1a71f3d3e5950",
+          "log_sha256": "e3238d7c5c50673e5213e409171d405b22beab35df1c50956cd698ea34c25652"
+        },
+        {
+          "label": "config-sleh",
+          "exit_code": 0,
+          "seconds": 0.3148392679868266,
+          "command_record_sha256": "2f3ab0648f7943a18c520f48b80e498c62a40d369816cd33a2bffe057ecadade",
+          "log_sha256": "ef194b8747a29d0e1972da6f2775ffb67bc9cfaf5ba38dcb20d575a7bd02f7ea"
+        },
+        {
+          "label": "compile-sleh",
+          "exit_code": 0,
+          "seconds": 1.7193052649963647,
+          "command_record_sha256": "a26034dd437f64e58090c9e0144b73234341a15f58e71e2703ccdeeceb4701d4",
+          "log_sha256": "5d6a46c797ae032248c0cf2103ef0bb0e11151f525ab4df22b0113bd4877514e"
+        },
+        {
+          "label": "config-locore",
+          "exit_code": 0,
+          "seconds": 0.1644040890096221,
+          "command_record_sha256": "dd036a6b20e059fa184c689226ca5d8f396588c5c21a108f06a2932c2e78d19f",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "label": "compile-locore",
+          "exit_code": 0,
+          "seconds": 0.1145561080193147,
+          "command_record_sha256": "64208a0bfbb9a47426f666aed46ecb2dae6120c2dd198ecc38d6789a3f23f433",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "label": "runtime-link",
+          "exit_code": 0,
+          "seconds": 0.9213669269811362,
+          "command_record_sha256": "312529b6e1d8040c9b7ead82d1674b9c0918d4db20762175ceec1f018a1c137c",
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+        },
+        {
+          "label": "undefined",
+          "exit_code": 0,
+          "seconds": 0.05862106499262154,
+          "command_record_sha256": "9020f5afc10a20064af3753d90a54d36c71c1bc99250e29a80c6954d09c14f6a",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "label": "symbols",
+          "exit_code": 0,
+          "seconds": 0.06509787798859179,
+          "command_record_sha256": "eaa0b699c8646656086f684e15299d73a8d7afb0863b9e843c5f94fefeebb98c",
+          "log_sha256": "80aa4d89f860c5f0ff43c8b95f4d6ffffcb0bd03151f232f33faec621c9c6b77"
+        }
+      ],
+      "pacga_descriptor_verification_passed": true
+    },
+    {
+      "schema": "route-a-macos-runtime-link-v1",
+      "status": "linked-and-validated",
+      "scope": "macOS bootstrap with real PACGA and Rust FFI hooks linked",
+      "runner": {
+        "path": "$RUNNER/runtime-inputs004/build_route_a_macos_runtime.py",
+        "bytes": 25334,
+        "sha256": "575076a34f967ad74641975d0629a8c23ecea80499c0e2dc97468e9b5f54787b"
+      },
+      "crypto_provider_post_verified": false,
+      "prng_provider_initialized": false,
+      "complete_board_archive_closure": false,
+      "full_kernel_isa_audited": false,
+      "kernel_boot_verified": false,
+      "apple_userspace_verified": false,
+      "physical_device_boot_verified": false,
+      "contract_source_root": "$CONTRACT_REPOSITORY",
+      "bootstrap_report": {
+        "path": "$RUNNER/owner-repair002/report.json",
+        "bytes": 7236,
+        "sha256": "5abd6349f7a01ed7111306fbdd47d025c751397e0237d2dfbbf40d3f9d016946"
+      },
+      "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+      "contract_sources": {
+        "scripts/arm64_lowering/runtime/pacga_qarma5.h": {
+          "path": "$CONTRACT_REPOSITORY/scripts/arm64_lowering/runtime/pacga_qarma5.h",
+          "bytes": 5982,
+          "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695"
+        },
+        "patches/route-a-pacga-svc-12377.patch": {
+          "path": "$CONTRACT_REPOSITORY/patches/route-a-pacga-svc-12377.patch",
+          "bytes": 7054,
+          "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834"
+        },
+        "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": {
+          "path": "$CONTRACT_REPOSITORY/scripts/arm64_lowering/runtime/route_a_pacga_abi.h",
+          "bytes": 642,
+          "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "scripts/arm64_lowering/pacga.py": {
+          "path": "$CONTRACT_REPOSITORY/scripts/arm64_lowering/pacga.py",
+          "bytes": 16616,
+          "sha256": "7962cbbd9b968b9b13c7ecf573072aad24079c810c7792b2b3f35ad7c42446df"
+        },
+        "scripts/arm64_lowering/macho.py": {
+          "path": "$CONTRACT_REPOSITORY/scripts/arm64_lowering/macho.py",
+          "bytes": 20193,
+          "sha256": "50539d0e8c9aac8c324adcd1cbb55ceae7049ac1dcaa41864120607bf78124cb"
+        },
+        "scripts/sosetta_runtime/build_macho_rt.py": {
+          "path": "$CONTRACT_REPOSITORY/scripts/sosetta_runtime/build_macho_rt.py",
+          "bytes": 11951,
+          "sha256": "ff17985b384f483eee538f5a96c4e7e16f7e74c07665a13029937b59978df264"
+        },
+        "scripts/route_a_pacga_probe/run.py": {
+          "path": "$CONTRACT_REPOSITORY/scripts/route_a_pacga_probe/run.py",
+          "bytes": 21536,
+          "sha256": "20848591b62d63274a7bfd09014e9c7f3be001d6bd067385668b825f2fc953ad"
+        }
+      },
+      "prepared_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
+      "source_files": {
+        "osfmk/arm/thread.h": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm/thread.h",
+          "bytes": 9592,
+          "sha256": "32937da9ecf3d6a2db7f1c57c9228030a9b3eb8a57d69896a25fbec82c819cad"
+        },
+        "osfmk/arm64/status.c": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/status.c",
+          "bytes": 75523,
+          "sha256": "a1fbfd5c885666acf14d12c328090371dbd4941b8b858e4df7150923d60c7a36"
+        },
+        "osfmk/arm64/sleh.c": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/sleh.c",
+          "bytes": 117978,
+          "sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9"
+        },
+        "osfmk/arm64/locore.s": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/locore.s",
+          "bytes": 85458,
+          "sha256": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228"
+        },
+        "osfmk/arm64/exception_asm.h": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/exception_asm.h",
+          "bytes": 11281,
+          "sha256": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6"
+        },
+        "osfmk/arm64/route_a_pacga_qarma5.h": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/route_a_pacga_qarma5.h",
+          "bytes": 5982,
+          "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695"
+        },
+        "osfmk/arm64/route_a_pacga_abi.h": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/route_a_pacga_abi.h",
+          "bytes": 642,
+          "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "osfmk/arm64/sosetta_rt_ffi.h": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/osfmk/arm64/sosetta_rt_ffi.h",
+          "bytes": 3033,
+          "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+        }
+      },
+      "runtime": {
+        "archive": {
+          "path": "$RUNNER/runtime-inputs/libsosetta_rt.a",
+          "bytes": 74304,
+          "sha256": "8e9471915346bbfbd2e0b98d88d412e4e9cd1742cff4616ad2931231a2c05b22"
+        },
+        "receipt": {
+          "path": "$RUNNER/runtime-inputs/macho-archive-report.json",
+          "bytes": 4085,
+          "sha256": "fe0341f25a269ee780116e4c5d8dd5b7f0185534149b496f6ad66a98aaf0833d"
+        },
+        "members": [
+          {
+            "name": "sosetta_rt.o",
+            "sha256": "b2accaa46285110b2590b2a1b10c336658d9e31cf39248f560e3423198e29edd",
+            "instructions": 2125,
+            "fp_simd_instructions": 0,
+            "platform": {
+              "command": "LC_VERSION_MIN_IPHONEOS",
+              "platform": 2,
+              "minimum_version": 655360,
+              "sdk_version": 0
+            }
+          },
+          {
+            "name": "sosetta_core.o",
+            "sha256": "0b74851a26090cf7a466cdf659404309e6606736f9a3d7cc4aa7539f8f0e2abe",
+            "instructions": 6810,
+            "fp_simd_instructions": 0,
+            "platform": {
+              "command": "LC_VERSION_MIN_IPHONEOS",
+              "platform": 2,
+              "minimum_version": 655360,
+              "sdk_version": 0
+            }
+          }
+        ],
+        "exported_ffi_symbols": [
+          "_sosetta_jit_handle_sigbus_rs",
+          "_sosetta_jit_handle_sigill_rs",
+          "_sosetta_jit_init_rs",
+          "_sosetta_rt_emulate_align_rs",
+          "_sosetta_rt_emulate_rs"
+        ],
+        "external_undefined_symbols": [
+          "_bzero",
+          "_memcpy"
+        ]
+      },
+      "original_load_commands": {
+        "source_version": 13608785346035712,
+        "platform": {
+          "command": "LC_BUILD_VERSION",
+          "platform": 2,
+          "minimum_version": 1769472,
+          "sdk_version": 1769472
+        }
+      },
+      "pacga_implementation": {
+        "contract": {
+          "abi": "qarma5-svc-v1",
+          "algorithm": "QARMA-64-5/Arm-S-box",
+          "input_bits": [
+            64,
+            64
+          ],
+          "key_bits": 128,
+          "result_mask": "0xffffffff00000000",
+          "register_31": {
+            "destination": "discard",
+            "source": "zero",
+            "modifier": "sp"
+          },
+          "svc_mask": "0xfff0001f",
+          "svc_word": "0xd4100001",
+          "key_scope": "one random kernel boot key shared by tasks and threads",
+          "key_source": "read_random after provider POST and register_and_init_prng",
+          "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+          "exception_return": {
+            "marker": "arm_saved_state64.reserved",
+            "entry_reset": "every SPILL_REGISTERS",
+            "consume": "once on final AArch64 EL0t return",
+            "x18": "restore completed saved value",
+            "arm_kernel_protect": false
+          },
+          "pointer_authentication_preserved": false,
+          "apple_signature_values_preserved": false,
+          "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+          "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+        },
+        "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+        "sources": {
+          "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+          "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+          "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+        },
+        "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+      },
+      "link_inputs": {
+        "ldflags": {
+          "path": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/.LDFLAGS",
+          "bytes": 2936,
+          "sha256": "eec21914ed89e5d15f7565d7ea16f0b60c6ea467ef61da78afe49c00229d42dd"
+        },
+        "archive_arguments": {
+          "path": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.link/mach.development.bcm2837.linkarchives",
+          "bytes": 149,
+          "sha256": "e4cfa0794f753ad8c66fdbbbee60a5a39d7193c49a34c5c9eec2bb02c2dd94bc"
+        },
+        "make_rule": {
+          "path": "$MACOS_BUILD/.cache/xnu-work/makedefs/MakeInc.kernel",
+          "bytes": 25138,
+          "sha256": "baed9a0526bae3e475c38fbdd12444f5e6d0496adaf60d5270c7ed871d4ff5f8"
+        }
+      },
+      "retained_object_count": 1088,
+      "retained_filelist": {
+        "path": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/link.filelist",
+        "bytes": 106585,
+        "sha256": "78e0a9dc220d76d6bcfff1a77e41d489be20347e09798de22adf58b79b6aa28d"
+      },
+      "linker_wrapper": {
+        "path": "$TOOLCHAIN/CommandLineTools/usr/bin/clang++",
+        "bytes": 179,
+        "sha256": "1bd96563baa554c95cf87afd8ff9c26c64c6c6bca22be562e2a600000057faa4"
+      },
+      "baseline_relink": {
+        "path": "$RUNNER/runtime-link004/mach.development.bcm2837.unstripped.noctf",
+        "bytes": 22559808,
+        "sha256": "03ea7d003a9e272afc10b9fc3719b3c82d5df168f702ec29be170d194ddc6b37"
+      },
+      "bootstrap_relink_byte_identical": true,
+      "assym": {
+        "definitions": 149,
+        "regenerated_matches_retained": true,
+        "sha256": "1eef18afcad48be32493f9f1f2ba3d89c0ce7a39b65f697432dc5bf376d9c451"
+      },
+      "objects": {
+        "status": {
+          "path": "$RUNNER/runtime-link004/objects/status.o",
+          "bytes": 141592,
+          "sha256": "58d8f573e43be413f7244c571844ff92996469878c0d6c809a38b428cf210fc7",
+          "dependency_count": 360
+        },
+        "sleh": {
+          "path": "$RUNNER/runtime-link004/objects/sleh.o",
+          "bytes": 212416,
+          "sha256": "84178335df52c67650aeaec618663cbdc93d438e2e15c4e0e2156c082e0b09b8",
+          "dependency_count": 486
+        },
+        "locore": {
+          "path": "$RUNNER/runtime-link004/objects/locore.o",
+          "bytes": 12296,
+          "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e",
+          "dependency_count": 52
+        }
+      },
+      "configurations": {
+        "status": {
+          "macros_sha256": "8f4dc369318dfc7ce3f335f20112217ae313c575e065913cbad66db3e60cec96",
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "pacga_svc": 1,
+          "sosetta_rust_ffi": 1,
+          "arm_kernel_protect": 0,
+          "ordinary_arm64": true,
+          "source_crypto_provider": "0"
+        },
+        "sleh": {
+          "macros_sha256": "62dad467a1e7d77b1f5eaaeac5cad0af9b10fe0de6b4b2ffa9f77a3088374fc2",
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "pacga_svc": 1,
+          "sosetta_rust_ffi": 1,
+          "arm_kernel_protect": 0,
+          "ordinary_arm64": true,
+          "source_crypto_provider": "0"
+        },
+        "locore": {
+          "macros_sha256": "e374f69f2ce372f4b3350000d72e8d711ea44aa059b5bd3f1ab0ac64f7044b4c",
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "pacga_svc": 1,
+          "sosetta_rust_ffi": 1,
+          "arm_kernel_protect": 0,
+          "ordinary_arm64": true,
+          "source_crypto_provider": "0"
+        }
+      },
+      "linked_runtime_symbols": {
+        "_route_a_pacga_abi_v1": [
+          "fffffff0072c8e70 S _route_a_pacga_abi_v1"
+        ],
+        "_route_a_pacga_ready": [
+          "fffffff0071bb180 S _route_a_pacga_ready"
+        ],
+        "_sosetta_jit_handle_sigbus_rs": [
+          "fffffff007b648d0 S _sosetta_jit_handle_sigbus_rs"
+        ],
+        "_sosetta_jit_handle_sigill_rs": [
+          "fffffff007b64988 S _sosetta_jit_handle_sigill_rs"
+        ],
+        "_sosetta_jit_init_rs": [
+          "fffffff007b64998 S _sosetta_jit_init_rs"
+        ],
+        "_sosetta_rt_emulate_align_rs": [
+          "fffffff007b649c8 S _sosetta_rt_emulate_align_rs"
+        ],
+        "_sosetta_rt_emulate_rs": [
+          "fffffff007b649d4 S _sosetta_rt_emulate_rs"
+        ]
+      },
+      "pacga_descriptor_verification": {
+        "schema": "route-a-pacga-runtime-v1",
+        "abi": "qarma5-svc-v1",
+        "kernel": {
+          "bytes": 22646008,
+          "sha256": "f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c"
+        },
+        "implementation": {
+          "contract": {
+            "abi": "qarma5-svc-v1",
+            "algorithm": "QARMA-64-5/Arm-S-box",
+            "input_bits": [
+              64,
+              64
+            ],
+            "key_bits": 128,
+            "result_mask": "0xffffffff00000000",
+            "register_31": {
+              "destination": "discard",
+              "source": "zero",
+              "modifier": "sp"
+            },
+            "svc_mask": "0xfff0001f",
+            "svc_word": "0xd4100001",
+            "key_scope": "one random kernel boot key shared by tasks and threads",
+            "key_source": "read_random after provider POST and register_and_init_prng",
+            "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+            "exception_return": {
+              "marker": "arm_saved_state64.reserved",
+              "entry_reset": "every SPILL_REGISTERS",
+              "consume": "once on final AArch64 EL0t return",
+              "x18": "restore completed saved value",
+              "arm_kernel_protect": false
+            },
+            "pointer_authentication_preserved": false,
+            "apple_signature_values_preserved": false,
+            "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+            "requires": "all signature producers and consumers use this ABI; no imported old-key tags"
+          },
+          "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+          "sources": {
+            "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+            "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+            "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+          },
+          "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d"
+        },
+        "runtime_boot_verified": false
+      },
+      "kernel": {
+        "path": "$RUNNER/runtime-link004/kernel.macos27.pacga-sosetta.macho",
+        "bytes": 22646008,
+        "sha256": "f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c"
+      },
+      "undefined_symbol_count": 0,
+      "runtime_linked_members": [
+        "[1101] $RUNNER/runtime-link004/libsosetta_rt.a(sosetta_rt.o)",
+        "[1102] $RUNNER/runtime-link004/libsosetta_rt.a(sosetta_core.o)"
+      ],
+      "retained_inputs_unchanged": true,
+      "frozen_inputs": {
+        "path": "$RUNNER/runtime-link004/inputs/frozen-inputs.json",
+        "bytes": 496005,
+        "sha256": "44d432de02dffb1147ef532cd9bed9783199c12d9c5ee869a47afd34012f276b"
+      },
+      "attempt": 4,
+      "report_sha256": "48a8504b1c1348de4d5b7f5cb850be0d1a9bf1931afdd245ef1c16d45b7ee9e6",
+      "commands": [
+        {
+          "label": "baseline-relink",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837",
+          "exit_code": 0,
+          "seconds": 7.227873457013629,
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793",
+          "command_record_sha256": "51e70e1e546f7159db70c4b2964e617169b8af52761b041d2a1cfab75e430c61",
+          "argument_count": 76,
+          "argv": [
+            "$TOOLCHAIN/CommandLineTools/usr/bin/clang++",
+            "-nostdlib",
+            "-nostdlib",
+            "-fapple-kext",
+            "-Wl,-e,__start",
+            "-Wl,-sectalign,__TEXT,__text,0x1000",
+            "-Wl,-sectalign,__DATA,__common,0x1000",
+            "-Wl,-sectalign,__DATA,__bss,0x1000",
+            "-Wl,-sectcreate,__PRELINK_TEXT,__text,/dev/null",
+            "-Wl,-segprot,__PRELINK_TEXT,r-x,r-x",
+            "-Wl,-sectcreate,__PRELINK_INFO,__info,/dev/null",
+            "-Wl,-pagezero_size,0x0",
+            "-Wl,-version_load_command",
+            "-Wl,-function_starts",
+            "-Wl,-headerpad,152",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/platform",
+            "-arch",
+            "arm64",
+            "-Wl,-pie",
+            "-Wl,-static",
+            "-Wl,-segaddr,__PRELINK_TEXT,0xfffffff004004000",
+            "-Wl,-image_base,0xfffffff007004000",
+            "-Wl,-rename_section,__HIB,__text,__TEXT_EXEC,__hib_text",
+            "-Wl,-rename_section,__HIB,__const,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__cstring,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__literal8,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__literal16,__DATA_CONST,__hib_const",
+            "-Wl,-rename_segment,__HIB,__HIBDATA",
+            "-Wl,-sectalign,__DATA,__const,0x4000",
+            "-Wl,-sectalign,__DATA,__percpu,0x4000",
+            "-Wl,-sectalign,__DATA,__data,0x4000",
+            "-Wl,-rename_section,__DATA,__mod_init_func,__DATA_CONST,__mod_init_func",
+            "-Wl,-rename_section,__DATA,__mod_term_func,__DATA_CONST,__mod_term_func",
+            "-Wl,-rename_section,__DATA,__auth_ptr,__DATA_CONST,__auth_ptr",
+            "-Wl,-rename_section,__DATA,__auth_got,__DATA_CONST,__auth_got",
+            "-Wl,-rename_section,__DATA,__const,__DATA_CONST,__const",
+            "-Wl,-segprot,__DATA_CONST,r--,r--",
+            "-Wl,-rename_section,__KLD,__const,__KLDDATA,__const",
+            "-Wl,-rename_section,__KLD,__cstring,__KLDDATA,__cstring",
+            "-Wl,-segprot,__KLDDATA,rw-,rw-",
+            "-Wl,-segprot,__KLD,r-x,r-x",
+            "-Wl,-rename_section,__TEXT,__text,__TEXT_EXEC,__text",
+            "-Wl,-rename_section,__TEXT,__stubs,__TEXT_EXEC,__stubs",
+            "-Wl,-sectcreate,__PLK_TEXT_EXEC,__text,/dev/null",
+            "-Wl,-sectcreate,__PRELINK_DATA,__data,/dev/null",
+            "-Wl,-sectcreate,__PLK_DATA_CONST,__data,/dev/null",
+            "-Wl,-sectcreate,__PLK_LLVM_COV,__llvm_covmap,/dev/null",
+            "-Wl,-sectcreate,__PLK_LINKEDIT,__data,/dev/null",
+            "-Wl,-rename_section,__PPLDATA,__const,__PPLDATA_CONST,__const",
+            "-Wl,-segment_order,__TEXT:__DATA_CONST:__DATA_SPTM:__LINKEDIT:__TEXT_EXEC:__TEXT_BOOT_EXEC:__KLD:__PPLTEXT:__PPLTRAMP:__PPLDATA_CONST:__LASTDATA_CONST:__LAST:__PPLDATA:__KLDDATA:__DATA:__HIBDATA:__BOOTDATA",
+            "-Wl,-segprot,__TEXT,r--,r--",
+            "-Wl,-segprot,__TEXT_EXEC,r-x,r-x",
+            "-Wl,-segprot,__TEXT_BOOT_EXEC,r-x,r-x",
+            "-Wl,-segprot,__PPLTEXT,r-x,r-x",
+            "-Wl,-segprot,__PPLTRAMP,r-x,r-x",
+            "-Wl,-segprot,__PPLDATA_CONST,r--,r--",
+            "-Wl,-segprot,__LASTDATA_CONST,r--,r--",
+            "-Wl,-segprot,__LAST,r-x,r-x",
+            "-miphoneos-version-min=27.0",
+            "-DXNU_TARGET_OS_OSX",
+            "-Wl,-alias_list,$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837//all-alias.exp",
+            "-Wl,-sectcreate,__LINKINFO,__symbolsets,$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837//symbolsets.plist",
+            "-Wl,-segprot,__LINKINFO,r--,r--",
+            "-filelist",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/link.filelist",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/lastkerneldataconst.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/lastkernelconstructor.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/nonlto.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.o",
+            "-o",
+            "$RUNNER/runtime-link004/mach.development.bcm2837.unstripped.noctf",
+            "$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/platform",
+            "-lfirehose_kernel"
+          ]
+        },
+        {
+          "label": "genassym",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 1.6188879760156851,
+          "log_sha256": "9cfbfa97db1b4e5548ce1abf9408550c1b71edd3db2fae3063565230cbebb80a",
+          "command_record_sha256": "678a701058fb5a12409d7688e67329f1bd9a0dfd76ab02841c3ea943f4ac6546",
+          "argument_count": 559,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\"",
+            "-mgeneral-regs-only"
+          ]
+        },
+        {
+          "label": "config-status",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 0.6175836450129282,
+          "log_sha256": "33bdb62e0bceeef785c148b9e5cd8253d7e01e372ba67767ffa6e177dae901f0",
+          "command_record_sha256": "ddc06fc8aeafdd2d7d7be4337313627cef1edefad9fe01a53f01af7f124cb014",
+          "argument_count": 560,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\"",
+            "-mgeneral-regs-only"
+          ]
+        },
+        {
+          "label": "compile-status",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 1.0675098380015697,
+          "log_sha256": "e3238d7c5c50673e5213e409171d405b22beab35df1c50956cd698ea34c25652",
+          "command_record_sha256": "3a4ba01504682edfd3d808466f05bfde9d268ddc43ba2d14ef18f904bd19b974",
+          "argument_count": 562,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\"",
+            "-mgeneral-regs-only"
+          ]
+        },
+        {
+          "label": "config-sleh",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 0.374694949015975,
+          "log_sha256": "ef194b8747a29d0e1972da6f2775ffb67bc9cfaf5ba38dcb20d575a7bd02f7ea",
+          "command_record_sha256": "4a5aaa21dc3ca80bc934e74648ce1de30cb093e60adc716abcb9e42f59de306e",
+          "argument_count": 559,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\"",
+            "-mgeneral-regs-only"
+          ]
+        },
+        {
+          "label": "compile-sleh",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 1.769025788991712,
+          "log_sha256": "5d6a46c797ae032248c0cf2103ef0bb0e11151f525ab4df22b0113bd4877514e",
+          "command_record_sha256": "b3538d90e45750346a7923a36da1eb3aeee8dcff019a367cb7a63d24fd5926c4",
+          "argument_count": 561,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\"",
+            "-mgeneral-regs-only"
+          ]
+        },
+        {
+          "label": "config-locore",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 0.03214176298934035,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "command_record_sha256": "2d0e45a0ac1b5dfe9a57bd9b7d8a599d28a13f302aef4a335a34de00af335067",
+          "argument_count": 464,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\""
+          ]
+        },
+        {
+          "label": "compile-locore",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "exit_code": 0,
+          "seconds": 0.11424052200163715,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "command_record_sha256": "3e6179ebf439ca43f40cd2527326e024e8879e685366dfca3141517854ec393d",
+          "argument_count": 466,
+          "selected_flags": [
+            "--target=arm64-apple-ios27.0",
+            "-mcpu=generic",
+            "--target=arm64-apple-ios27.0.0",
+            "-march=armv8-a",
+            "-DCONFIG_ROUTE_A_PACGA_SVC=1",
+            "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
+            "-DROUTE_A_PACGA_IMPLEMENTATION_SHA256=\"bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d\""
+          ]
+        },
+        {
+          "label": "runtime-link",
+          "cwd": "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837",
+          "exit_code": 0,
+          "seconds": 0.8178419529867824,
+          "log_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793",
+          "command_record_sha256": "c34b0a3bb70843c5507db15e5476325e9d596ac4c5c2ea5aa55207d4026122df",
+          "argument_count": 78,
+          "argv": [
+            "$TOOLCHAIN/CommandLineTools/usr/bin/clang++",
+            "-nostdlib",
+            "-nostdlib",
+            "-fapple-kext",
+            "-Wl,-e,__start",
+            "-Wl,-sectalign,__TEXT,__text,0x1000",
+            "-Wl,-sectalign,__DATA,__common,0x1000",
+            "-Wl,-sectalign,__DATA,__bss,0x1000",
+            "-Wl,-sectcreate,__PRELINK_TEXT,__text,/dev/null",
+            "-Wl,-segprot,__PRELINK_TEXT,r-x,r-x",
+            "-Wl,-sectcreate,__PRELINK_INFO,__info,/dev/null",
+            "-Wl,-pagezero_size,0x0",
+            "-Wl,-version_load_command",
+            "-Wl,-function_starts",
+            "-Wl,-headerpad,152",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/platform",
+            "-arch",
+            "arm64",
+            "-Wl,-pie",
+            "-Wl,-static",
+            "-Wl,-segaddr,__PRELINK_TEXT,0xfffffff004004000",
+            "-Wl,-image_base,0xfffffff007004000",
+            "-Wl,-rename_section,__HIB,__text,__TEXT_EXEC,__hib_text",
+            "-Wl,-rename_section,__HIB,__const,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__cstring,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__literal8,__DATA_CONST,__hib_const",
+            "-Wl,-rename_section,__HIB,__literal16,__DATA_CONST,__hib_const",
+            "-Wl,-rename_segment,__HIB,__HIBDATA",
+            "-Wl,-sectalign,__DATA,__const,0x4000",
+            "-Wl,-sectalign,__DATA,__percpu,0x4000",
+            "-Wl,-sectalign,__DATA,__data,0x4000",
+            "-Wl,-rename_section,__DATA,__mod_init_func,__DATA_CONST,__mod_init_func",
+            "-Wl,-rename_section,__DATA,__mod_term_func,__DATA_CONST,__mod_term_func",
+            "-Wl,-rename_section,__DATA,__auth_ptr,__DATA_CONST,__auth_ptr",
+            "-Wl,-rename_section,__DATA,__auth_got,__DATA_CONST,__auth_got",
+            "-Wl,-rename_section,__DATA,__const,__DATA_CONST,__const",
+            "-Wl,-segprot,__DATA_CONST,r--,r--",
+            "-Wl,-rename_section,__KLD,__const,__KLDDATA,__const",
+            "-Wl,-rename_section,__KLD,__cstring,__KLDDATA,__cstring",
+            "-Wl,-segprot,__KLDDATA,rw-,rw-",
+            "-Wl,-segprot,__KLD,r-x,r-x",
+            "-Wl,-rename_section,__TEXT,__text,__TEXT_EXEC,__text",
+            "-Wl,-rename_section,__TEXT,__stubs,__TEXT_EXEC,__stubs",
+            "-Wl,-sectcreate,__PLK_TEXT_EXEC,__text,/dev/null",
+            "-Wl,-sectcreate,__PRELINK_DATA,__data,/dev/null",
+            "-Wl,-sectcreate,__PLK_DATA_CONST,__data,/dev/null",
+            "-Wl,-sectcreate,__PLK_LLVM_COV,__llvm_covmap,/dev/null",
+            "-Wl,-sectcreate,__PLK_LINKEDIT,__data,/dev/null",
+            "-Wl,-rename_section,__PPLDATA,__const,__PPLDATA_CONST,__const",
+            "-Wl,-segment_order,__TEXT:__DATA_CONST:__DATA_SPTM:__LINKEDIT:__TEXT_EXEC:__TEXT_BOOT_EXEC:__KLD:__PPLTEXT:__PPLTRAMP:__PPLDATA_CONST:__LASTDATA_CONST:__LAST:__PPLDATA:__KLDDATA:__DATA:__HIBDATA:__BOOTDATA",
+            "-Wl,-segprot,__TEXT,r--,r--",
+            "-Wl,-segprot,__TEXT_EXEC,r-x,r-x",
+            "-Wl,-segprot,__TEXT_BOOT_EXEC,r-x,r-x",
+            "-Wl,-segprot,__PPLTEXT,r-x,r-x",
+            "-Wl,-segprot,__PPLTRAMP,r-x,r-x",
+            "-Wl,-segprot,__PPLDATA_CONST,r--,r--",
+            "-Wl,-segprot,__LASTDATA_CONST,r--,r--",
+            "-Wl,-segprot,__LAST,r-x,r-x",
+            "-miphoneos-version-min=27.0",
+            "-DXNU_TARGET_OS_OSX",
+            "-Wl,-alias_list,$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837//all-alias.exp",
+            "-Wl,-sectcreate,__LINKINFO,__symbolsets,$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837//symbolsets.plist",
+            "-Wl,-segprot,__LINKINFO,r--,r--",
+            "-filelist",
+            "$RUNNER/runtime-link004/inputs/link.filelist",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/lastkerneldataconst.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/lastkernelconstructor.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/nonlto.o",
+            "$MACOS_BUILD/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.o",
+            "-o",
+            "$RUNNER/runtime-link004/kernel.macos27.pacga-sosetta.macho",
+            "$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel",
+            "-L$MACOS_BUILD/.cache/fakeroot/usr/local/lib/kernel/platform",
+            "-lfirehose_kernel",
+            "$RUNNER/runtime-link004/libsosetta_rt.a",
+            "-Wl,-map,$RUNNER/runtime-link004/kernel.map"
+          ]
+        },
+        {
+          "label": "undefined",
+          "cwd": "$RUNNER/runtime-link004",
+          "exit_code": 0,
+          "seconds": 0.2361465989961289,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "command_record_sha256": "1c27f6224ccec6aaa341cb438af46b38c6f408ebe1c8efea5589e8bf9fd109db",
+          "argument_count": 3,
+          "selected_flags": []
+        },
+        {
+          "label": "symbols",
+          "cwd": "$RUNNER/runtime-link004",
+          "exit_code": 0,
+          "seconds": 0.06411244699847884,
+          "log_sha256": "80aa4d89f860c5f0ff43c8b95f4d6ffffcb0bd03151f232f33faec621c9c6b77",
+          "command_record_sha256": "892cd4382c914a350c8d65467dba0590d09a1e65becdcc40ce30944d64f0108b",
+          "argument_count": 2,
+          "selected_flags": []
+        }
+      ],
+      "environment": {
+        "CCC_OVERRIDE_OPTIONS": "# +-Wno-missing-designated-field-initializers +-Wno-unused-but-set-global",
+        "CLT_PREFIX": "$TOOLCHAIN/CommandLineTools/usr",
+        "CROSS_CLANG": "$TOOLCHAIN/llvm/bin/clang",
+        "CROSS_EXTRA_FLAGS": "-mcpu=generic -mllvm -disable-atexit-based-global-dtor-lowering",
+        "DARWIN_TRIPLE": "arm64-apple-ios27.0",
+        "JOBS": "1",
+        "LC_ALL": "C",
+        "PATH": "$TOOLCHAIN/CommandLineTools/usr/bin:$TOOLCHAIN/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "UNIXNU_AVAILABILITYVERSIONS_COMMIT": "149b1777f3e8c2133042d8e188f72e3adf6a7110",
+        "UNIXNU_AVAILABILITYVERSIONS_TAG": "AvailabilityVersions-157.2",
+        "UNIXNU_DRIVERKIT_TAG": "xnu-12377.121.6",
+        "UNIXNU_IOS_VERSION": "27.0",
+        "UNIXNU_LIBDISPATCH_COMMIT": "701f4d1a24ae9c6863901bbbb22624b7d1b87321",
+        "UNIXNU_LIBDISPATCH_TAG": "libdispatch-1542.100.32",
+        "UNIXNU_LIBPLATFORM_COMMIT": "b7ed7cf5cf7dd12b98672435db2225a860f199d8",
+        "UNIXNU_LIBPLATFORM_TAG": "libplatform-375.120.2",
+        "UNIXNU_PATCH_LIST": "$MACOS_BUILD/.route-a/selected-patches.txt",
+        "UNIXNU_PLATFORM_PATH": "$MACOS_BUILD/.cache/fakeroot/Platforms/iPhoneOS.platform",
+        "UNIXNU_SDKROOT": "$MACOS_BUILD/.cache/fakeroot",
+        "UNIXNU_SDK_BUILD": "24A446",
+        "UNIXNU_SDK_VERSION": "27.0",
+        "UNIXNU_TOOLCHAIN": "$TOOLCHAIN",
+        "UNIXNU_TRUSTCACHE_TAG": "xnu-8796.101.5",
+        "UNIXNU_XNU_ARCH": "arm64",
+        "UNIXNU_XNU_COMMIT": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+        "UNIXNU_XNU_DARWIN": "25.5.0",
+        "UNIXNU_XNU_TAG": "xnu-12377.121.6",
+        "UNIXNU_XNU_TARGET": "macosx",
+        "UNIXNU_XNU_VERSION": "12377.121.6",
+        "XCTOOLCHAIN_PREFIX": "$TOOLCHAIN/XcodeDefault.xctoolchain/usr",
+        "XNU_BOOTSTRAP": "1",
+        "XNU_BOOT_PROGRESS": "0",
+        "XNU_BUILD_TARGET": "build",
+        "XNU_EXTRA_CFLAGS": "-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers -Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override -Wno-ms-bitfield-padding -DXNU_NATIVE_GICV3=1",
+        "XNU_TOOLCHAIN_BIN": "$TOOLCHAIN/CommandLineTools/usr/bin $TOOLCHAIN/XcodeDefault.xctoolchain/usr/bin",
+        "ZERO_AR_DATE": "1",
+        "temporary_files": "$RUNNER/runtime-link004/tmp",
+        "RC_ProjectSourceVersion": "12377.121.6",
+        "RC_DARWIN_KERNEL_VERSION": "25.5.0"
+      },
+      "pacga_descriptor_verification_passed": true
+    }
+  ],
+  "path_policy": "Machine paths replaced by named roles; hashes refer to original retained bytes.",
+  "runner_source": "scripts/build_route_a_macos_runtime.py",
+  "baseline_evidence": "route-a-macos-bootstrap-20261204.json",
+  "runtime_archive_provenance": {
+    "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "identical_source_trees_at_archive_and_bootstrap_commits": {
+      "sosetta": "bbddf37fa8ca8a2bf9c72b95427ea2b8e54a1f1a",
+      "scripts/sosetta_runtime": "484b3ca94119a029a3243fd6cbdb4ecd0d6a15c7"
+    },
+    "pacga_contract_and_three_implementation_sources_unchanged_between_commits": true,
+    "archive_sha256": "8e9471915346bbfbd2e0b98d88d412e4e9cd1742cff4616ad2931231a2c05b22",
+    "build_receipt_sha256": "fe0341f25a269ee780116e4c5d8dd5b7f0185534149b496f6ad66a98aaf0833d",
+    "scope": "Real ordinary-arm64 iOS-platform Rust archive; five C-ABI exports, 8,935 instructions, zero FP/SIMD, external dependencies only bzero and memcpy. The kernel OS is macOS, while the pinned upstream kernel compiler/linker platform remains iOS 27."
+  },
+  "baseline_relink_contract": {
+    "expected_sha256": "03ea7d003a9e272afc10b9fc3719b3c82d5df168f702ec29be170d194ddc6b37",
+    "expected_bytes": 22559808,
+    "output_basename": "mach.development.bcm2837.unstripped.noctf",
+    "RC_ProjectSourceVersion": "12377.121.6",
+    "RC_DARWIN_KERNEL_VERSION": "25.5.0",
+    "uuid_masked_or_manually_rewritten": false,
+    "ld64_source": {
+      "url": "https://github.com/tpoechtrager/cctools-port/blob/3e694ee7393af2a4ce8bd6e7dae28fe37450aa87/cctools/ld64/src/ld/OutputFile.cpp",
+      "function": "OutputFile::computeContentUUID",
+      "behavior": "Adds the output leaf filename to the content UUID hash."
+    },
+    "first_failure": {
+      "differing_bytes": 21,
+      "ranges": [
+        {
+          "offset": 5600,
+          "bytes": 16,
+          "field": "LC_UUID"
+        },
+        {
+          "offset": 5658,
+          "bytes": 5,
+          "field": "LC_SOURCE_VERSION"
+        }
+      ],
+      "cause": "The command reconstructed from .LDFLAGS omitted the make-exported source version; the output basename also differed.",
+      "runtime_compilation_reached": false
+    },
+    "second_failure": {
+      "differing_bytes": 16,
+      "ranges": [
+        {
+          "offset": 5600,
+          "bytes": 16,
+          "field": "LC_UUID"
+        }
+      ],
+      "cause": "Source version restored, but output basename still differed.",
+      "runtime_compilation_reached": false
+    }
+  },
+  "executed_public_runner_argv": [
+    "env",
+    "PYTHONDONTWRITEBYTECODE=1",
+    "python3",
+    "$RUNNER/runtime-inputs004/build_route_a_macos_runtime.py",
+    "--build-root",
+    "$MACOS_BUILD",
+    "--bootstrap-report",
+    "$RUNNER/owner-repair002/report.json",
+    "--runtime-archive",
+    "$RUNNER/runtime-inputs/libsosetta_rt.a",
+    "--runtime-report",
+    "$RUNNER/runtime-inputs/macho-archive-report.json",
+    "--nm",
+    "$TOOLCHAIN/CommandLineTools/usr/bin/nm",
+    "--output",
+    "$RUNNER/runtime-link004",
+    "--contract-source-root",
+    "$CONTRACT_REPOSITORY"
+  ],
+  "qualification": {
+    "macos_target": "XNU_TARGET_OS_OSX",
+    "compiler_platform": "arm64-apple-ios27.0",
+    "kernel_candidate_ordinary_arm64": true,
+    "runtime_hooks_compiled_and_linked": true,
+    "strict_pacga_descriptor_verified": true,
+    "descriptor_implementation_sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d",
+    "header_sha256_is_not_implementation_sha256": true,
+    "source_crypto_provider_selected": false,
+    "crypto_post_and_prng_initialization_verified": false,
+    "complete_board_archive_closure": false,
+    "full_kernel_isa_audited": false,
+    "kernel_executed": false,
+    "apple_userspace_executed": false,
+    "physical_tablet_boot_verified": false
+  }
+}

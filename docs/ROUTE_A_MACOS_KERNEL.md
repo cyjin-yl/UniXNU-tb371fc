@@ -2,7 +2,7 @@
 
 `configs/kernel-route-a-macos27.json` 为 macOS 27.3 / 26C5035r 选择独立源码和内核 OS 目标。它复用普通 arm64 路线的源码准备与构建入口，**不把 iPadOS 的编译、测试 PID1 或 QEMU 证据算作 macOS 启动**。完整 TB371FC 平台闭包、Apple dyld/launchd、图形界面和实机仍需分别验证。
 
-2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。PACGA/Rust FFI 运行时、source-corecrypto 初始化和完整板级 provider 尚未接通；没有运行该内核或 Apple userspace。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。
+2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。随后又独立重编并链接了 PACGA/Rust FFI，最终候选为 **22,646,008 字节**，通过严格 PACGA 描述符和零未定义符号验证，详见下文及 [`运行时补链证据`](evidence/route-a-macos-runtime-link-20261204.json)。source-corecrypto POST、PRNG 初始化和完整板级 provider 仍未验证；没有运行这些 macOS 内核或 Apple userspace。
 
 ## 实际构建结果
 
@@ -76,7 +76,41 @@ macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定�
 
 `stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。不复用旧 iOS 或 PR #68 以前的对象。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。
 
-首轮没有启用 `CONFIG_ROUTE_A_PACGA_SVC` 或 `CONFIG_ROUTE_A_SOSETTA_RUST_FFI`，也不会注入外部 runtime/provider archive。后续完整链接必须显式启用匹配的 PACGA QARMA5 与 Rust FFI，构建普通 arm64、zero-FP 的 `libsosetta_rt.a`，绑定 QARMA5 实现摘要并审核所有 retained provider。头文件与每线程字段已经进入源码，只解决一致重建所需的输入，不证明 runtime closure 已完成。
+首轮没有启用 `CONFIG_ROUTE_A_PACGA_SVC` 或 `CONFIG_ROUTE_A_SOSETTA_RUST_FFI`，也不会注入外部 runtime/provider archive。下面的独立补链显式启用了匹配的 PACGA QARMA5 与 Rust FFI，使用普通 arm64、zero-FP 的 `libsosetta_rt.a` 并验证完整实现身份。真实 source-corecrypto、PRNG 和板级 provider 的选择与运行验收仍是后续工作。
+
+## PACGA 与 Rust FFI 的独立补链
+
+`scripts/build_route_a_macos_runtime.py` 读取本次 macOS 构建自己的 compiler recipes、`.LDFLAGS`、`.linkarchives` 和 `link.filelist`，只向新目录写入。基线目录共生成 1,107 个 `.o` 文件；实际链接清单含 1,088 项，另有 4 个直接链接对象。补链先使用完全相同输入复链 bootstrap，并要求整个文件的 SHA-256 仍为 `03ea7d00…`，随后才重编 `status.c`、`sleh.c` 和 `locore.s`。原 bootstrap 与全部失败记录保留。
+
+前两次复链分别发现遗漏 make 导出的 `RC_ProjectSourceVersion`，以及输出 basename 不同导致的内容 UUID 变化。固定 ld64 源码的 `OutputFile::computeContentUUID` 会把输出文件名加入摘要。修复恢复 `RC_ProjectSourceVersion=12377.121.6`、`RC_DARWIN_KERNEL_VERSION=25.5.0`，并在新目录使用原 basename；没有屏蔽、补写 UUID 或放宽整文件比较。这两次均在 runtime 编译之前拒绝，第三次和新公开入口的第四次执行都通过原 SHA 验证。
+
+运行时编译实际启用 `CONFIG_ROUTE_A_PACGA_SVC=1`、`CONFIG_ROUTE_A_SOSETTA_RUST_FFI=1` 和 `-march=armv8-a`；两个 C 单元另用 `-mgeneral-regs-only`。三次 CPP 输出均确认 `XNU_TARGET_OS_OSX`、普通 arm64 和非 kernel-protect 路径。重新生成的 149 项 assym 定义与本次 macOS 基线逐字节一致，实际依赖包含当前 thread 字段、异常入口和相应 runtime 头文件。
+
+Rust 归档绑定仓库 `212aab580c1f8f50c62fce6bbf7daf63c1b64d8d` 的真实构建：74,304 字节、8,935 条指令、零 FP/SIMD，五个 C ABI 导出齐全，归档外部依赖仅 `_bzero`、`_memcpy`。其两个普通 arm64 成员声明 iOS 10.0 最低平台版本，与本内核刻意保留的 iOS 27 链接平台相容；macOS OS 选择仍由 `XNU_TARGET_OS_OSX` 完成。链接 map 证明普通 archive 查找实际载入 `sosetta_rt.o` 与 `sosetta_core.o`。
+
+PACGA 描述符使用 `pacga.implementation()` 的复合摘要 **`bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d`**，绑定 ABI 合同、XNU commit 和三个实现来源；QARMA5 头文件本身的 `402aabd6…` 摘要不能替代它。最终调用 `pacga.runtime_kernel()` 对唯一、不可执行、file-backed 的 `__DATA_CONST,__unixnu_pacga` 节做完整字节验证。
+
+| 独立运行 | Runner SHA-256 | 候选 SHA-256 |
+| --- | --- | --- |
+| 003：修复后的首次完整补链 | `310dd51cc73ff611f05154456cf521a0c76cfa65dea597f95a392dbcff710d71` | `4adb7658251050b1129d582afa76116277e57daafe0e8b132134dcf336e4fffa` |
+| 004：显式冻结来源的公开入口回放 | `575076a34f967ad74641975d0629a8c23ecea80499c0e2dc97468e9b5f54787b` | `f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c` |
+
+两次候选均为 22,646,008 字节，`nm -u` 为空；五个 Rust 导出及 PACGA 描述符、ready 状态各有唯一符号，严格描述符检查通过。它们使用不同输出目录，分别绑定各自产物与报告摘要，不合并身份。全部 retained 输入在执行前后保持相同。
+
+公开入口用于回放上述已经核对的 bootstrap 工作目录和链接报告。`BOOTSTRAP_CONTRACT_REPOSITORY` 必须是报告中 `repository_base_commit` 对应的独立 checkout；本轮为 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`。工具从该目录加载并逐字节核对固定 commit 的合同和验证器，允许 runner 本身位于新 main。`MACOS_BOOTSTRAP_LINK_REPORT` 对应本轮 `owner-repair002/report.json`，`SOSETTA_RUNTIME_REPORT` 必须与实际归档匹配；输入不是任意旧 iPadOS build。
+
+```sh
+python3 scripts/build_route_a_macos_runtime.py \
+  --build-root "$MACOS_BUILD" \
+  --bootstrap-report "$MACOS_BOOTSTRAP_LINK_REPORT" \
+  --contract-source-root "$BOOTSTRAP_CONTRACT_REPOSITORY" \
+  --runtime-archive "$SOSETTA_RUNTIME_ARCHIVE" \
+  --runtime-report "$SOSETTA_RUNTIME_REPORT" \
+  --nm "$ROUTE_A_NM" \
+  --output "$MACOS_RUNTIME_OUTPUT"
+```
+
+这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。下一步需要匹配 macOS 的真实 provider 闭包、完整内核 ISA 审核和执行证据，再进入 Apple dyld/launchd 与设备启动链。
 
 ## macOS PFZ 的普通 Armv8-A 修复
 
