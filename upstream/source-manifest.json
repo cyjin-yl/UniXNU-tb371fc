@@ -4134,8 +4134,9 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 57177,
-      "sha256": "4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5"
+      "bytes": 58508,
+      "sha256": "303c2dca9dabed190cbfb5bb92a5f5f9f362ef1b1c90a2673d2ef68feb92d2e1",
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
@@ -4185,9 +4186,9 @@
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 35048,
-      "sha256": "07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7"
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.",
+      "bytes": 37984,
+      "sha256": "174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
