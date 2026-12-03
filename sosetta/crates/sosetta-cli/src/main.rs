@@ -39,7 +39,8 @@ fn usage() -> ! {
                           --report <json> [--retained report|reject] [--universal-slice]\n\
                           [--strip-cms-to-adhoc] [--share-helpers] [--legacy-v1]\n\
            sosetta cache-audit --target sm8250-kryo585 --cache <main-cache>\n\
-                               [--image <install-name>]... [--share-helpers] [--legacy-v1] [--report <json>]\n\
+                               [--image <install-name>]... [--share-helpers|--no-share-helpers]\n\
+                               [--pacga-policy reject|qarma5-svc-v1] [--legacy-v1] [--report <json>]\n\
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>]\n\
@@ -380,6 +381,7 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
     let mut images: Option<Vec<String>> = None;
     let mut share_helpers = true;
     let mut legacy_v1 = false;
+    let mut policy = sosetta_core::pacga::Policy::Reject;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -394,12 +396,7 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
                 let value = next_arg(args, &mut i, "--jobs");
                 value.parse::<i64>().map_err(|_| format!("invalid --jobs value: {value}"))?;
             }
-            "--pacga-policy" => {
-                let value = next_arg(args, &mut i, "--pacga-policy");
-                if value != "reject" {
-                    return Err(format!("--pacga-policy {value} is not supported by this build (only reject)"));
-                }
-            }
+            "--pacga-policy" => policy = sosetta_core::pacga::Policy::parse(&next_arg(args, &mut i, "--pacga-policy"))?,
             other => return Err(format!("unknown cache-audit argument: {other}")),
         }
         i += 1;
@@ -412,7 +409,7 @@ fn cmd_cache_audit(args: &[String]) -> Result<i32, String> {
     let cache_path = cache_path.ok_or("cache-audit requires --cache")?;
     let cache = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
     let mode = if legacy_v1 { PlanMode::ReferenceV1 } else { PlanMode::PostRiir };
-    let audit = cache_audit::audit_cache_with_mode(&cache, images.as_deref(), share_helpers, mode).map_err(|error| error.to_string())?;
+    let audit = cache_audit::audit_cache_with_mode(&cache, images.as_deref(), share_helpers, mode, policy).map_err(|error| error.to_string())?;
     match &report {
         Some(path) => {
             write_new(path, (audit.pretty() + "\n").as_bytes())?;

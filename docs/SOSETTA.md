@@ -9,15 +9,15 @@
 | 项目 | 状态 |
 | --- | --- |
 | 目标 CPU 档案 `sm8250-kryo585` | 已实现并经实机 8 核 CPUID 校验；声明的特性同时等于实机 `AT_HWCAP`、实机 EL0 可见 ID 寄存器（58/58 字段一致）与 Arm 文档里两种核心的交集，否则拒绝加载 |
-| 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条及共享缓存中 8 个关键框架 16,095,126 条已证明指令全部得到结论 |
-| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）及可选 4 字共享跳板（`--share-helpers`）；真实 27.0.1 共享缓存 8 个框架命中 **1,232 处真实跳岛**（26,868 B / 未共享 107,104 B，0 溢出），真实 `dyld` 亦直接下沉 3 处真实跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，占用 36 B） |
+| 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条，以及完整共享缓存 4,654 个映像的 873,674,332 条已证明指令全部得到结论（其中 8 个关键框架的 16,095,126 条与此前的 Python 结果一致） |
+| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）及可选 4 字共享跳板（`--share-helpers`）；真实 27.0.1 共享缓存 8 个框架命中 **1,232 处真实跳岛**（26,868 B / 未共享 107,104 B，0 溢出），整份缓存默认模式规划 1,248 处（27,060 B，无一因池满或独占保留而保留），真实 `dyld` 亦直接下沉 3 处真实跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，占用 36 B） |
 | macOS 静态转译适配 | 已支持 4 KiB 与 16 KiB CodeDirectory 重算与独立校验、`--universal-slice` 通用二进制切片提取，以及 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存（不改动固定的 `rewrite-zeta-userland.py`） |
 | QEMU 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
 | 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败 |
 | 实时转译运行时（Tier 1 仿真 + Tier 2 懒自修补 JIT） | **已实现并经 QEMU + 物理 TB371FC 3 簇验证**（[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/)）：Tier 1 覆盖全部 14 类 macOS 缺失特性与 `FEAT_LSE2` 未对齐 `SIGBUS` 回退（每簇 2,413/2,413 位级一致，真机实测拦截 `FEAT_SSBS` 16/16 `SIGILL` 与 `FEAT_LSE2` 315/315 `SIGBUS`）；Tier 2 懒自修补 JIT 覆盖可下沉指令族（每簇 802 对冷/热执行：冷态 1 次陷阱自修补、热态 0 陷阱原生速度、共享 helper 复用与独占序列保护 100% 通过） |
 | 保留指令台账与 XNU 内核补丁 | 真实 iPadOS `dyld` 保留由 1,346 降至 **1,343 处**（5 类），macOS `dyld` 预计由 1,321 降至 **1,318 处**；已准备面向 XNU 12377.121.6 `osfmk/arm64/sleh.c` 的 Tier 1 未定义指令与对齐异常补丁 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch)（零模糊应用，EL1 纯整数 + PAN 安全 `copyin`/`copyout`） |
 | standalone 可恢复批处理 | 已接入 `route_a_batch.py`；目标、保留策略、转换代码、独占逃逸检查和配置纳入恢复身份 |
-| 共享缓存 | 已实现 `sosetta cache-audit` 审计与子缓存跳岛规划；整包离线改写与重签尚未接通 |
+| 共享缓存 | 已实现 `sosetta cache-audit` 审计与子缓存跳岛规划，并已在完整的真实 27.0.1 缓存上跑通（4,654 个映像；改写后 4,606 个完全原生，保留 1,501,572 处，绝大部分是 AMX 与 SVE/SME）；整包离线改写与重签尚未接通 |
 | Apple 用户空间或系统启动 | **未验证**（`os_boot_verified=false`） |
 
 `target_isa_audited` 现在由 Sosetta 置为 `true`，含义限定为：CFG 证明到达的每一条指令都已分类。它不表示程序能运行，`native_on_target` 才说明有没有保留指令。
@@ -161,6 +161,39 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | `libwebrtc.dylib` | `.69` | 1,341,484 | 35 `EOR3` | 420 B（420 B） | 5,216 B | SHA512 144 |
 
 全部 **1,232 处真实跳岛** 均落入所在子缓存既有零填充（总占用 26,868 B，较未共享 107,104 B 压缩 4.0×，0 溢出、0 独占序列冲突、最大分支跨度 126.5 MiB < 128 MiB），`libsystem_m` 与 `AudioCodecs` 的原始位型命中经 CFG 证明均为字面量池数据（0 条代码指令）。这 8 个框架的全部 120 种唯一真实指令编码（31 种 `FJCVTZS`、89 种 `SHA3`）也已在平板 3 个物理核心簇上实机差分通过。
+
+#### Rust 复算与全量审计（2026-12-03）
+
+此前本环境只有 `launchd` 和 `dyld`。2026-12-02 用同一个固定版本的分段提取工具，从官方 IPSW 的 SystemOS cryptex 取得完整的 arm64e 共享缓存：78 个文件、5,945,524,224 字节（命令与来源见[提取文档](ROUTE_A_EXTRACTION.md)，文件不入库）。完整记录见 [sosetta-real-cache-audit-20261203.json](evidence/sosetta-real-cache-audit-20261203.json)。
+
+**与 Python 证据一致。** 对上表 8 个映像用 Rust `sosetta cache-audit --legacy-v1 --pacga-policy qarma5-svc-v1 --share-helpers` 重做，17 秒完成：16,095,126 条已证明指令、分类计数和等长改写数全部相同，`JavaScriptCore`、`WebCore`、`MobileAssetDaemon`、`libwebrtc.dylib` 四个映像的记录逐字段相同。另外四个映像的差异都来自 12 月 1 日之后才加入的 `sb` 规则：各多 1 处 12 B 的 `SB` 跳岛，`.73` 的池因此少放 1 处 `BCAX`。用一份让 `sb` 规则不生效的临时构建（与提交的源码只差这一处开关，未提交）重跑，整份报告除 `decoder` 字段外与 Python 证据完全相同。
+
+**全量结果。** 整份缓存 4,654 个映像（4,519 个有代码），单线程，参照模式 409 秒，默认模式 704 秒（后者在容器重启后的冷页缓存下运行，两个时间不可比）：
+
+| | 参照模式（`--legacy-v1`） | 默认模式 |
+| --- | ---: | ---: |
+| 已证明指令 | 873,674,332 | 相同 |
+| 未证明的字 | 35,468,945 | 相同 |
+| PAuth 等长改写 | 31,797,694 | 相同 |
+| 目标原生 / 非原生 / 特权 | 872,171,512 / 1,502,819 / 1 | 相同 |
+| 跳岛 | 1,242 | 1,248 |
+| 岛区占用 / 可用 | 26,972 B / 785,152 B | 27,060 B / 29,650,672 B |
+| 因独占保留而不放跳岛 | 5 | 0 |
+| 因池满而不放跳岛 | 1 | 0 |
+| 保留指令 | 1,501,578 | 1,501,572 |
+| 改写后完全原生的映像 | 4,606 | 4,606 |
+
+保留的 1,501,572 处里，Apple AMX 775,590、SVE/SME 639,997、未归类 40,067（均为 SVE 谓词与计数指令，如 `whilelt`、`ptrue`、`addvl`）、FCMA 25,273、SME 8,764、MTE 5,789、BF16 1,599、SHA512 864，其余各类合计 3,629。按运行时分层：`architectural_unlowerable` 1,499,887、`tier1_emulate_only` 1,685、其余两层为 0。AMX 与 SVE/SME 集中在 `libBLAS`、`libLAPACK`、`libBNNS` 和几个视觉框架里；这些代码是否会在目标上执行取决于能力位的分支，审计不回答。
+
+**独占保留的缓存级结论。** 整份缓存只有 6 个映像含 store-exclusive，共 28 条（`dyld` 1、`libsystem_platform.dylib` 3、`WebKit` 15、`libsystem_kernel.dylib` 3、`MIL` 4、`TuriCore` 2），全部闭合。9 个映像有保留逃逸（`dyld`、`WebKit`、`libdispatch.dylib`、`libsystem_kernel.dylib`、`libBNNS.dylib`、`libSparse.dylib`、`libSparseBLAS.dylib`、`MIL`、`TuriCore`），没有任何映像存在不闭合的 store-exclusive，所以 `exclusive_domain.islands_admitted` 为真。参照规则下被逃逸拦住的 5 处跳岛（`dyld` 3 处、`libsystem_kernel.dylib` 2 处；这两个映像各只有一处逃逸，即 libsyscall `__getpid` 的提前返回）在默认模式下可以放。其余有逃逸的映像本来就没有需要跳岛的站点。
+
+逃逸有两个来源。一是 `__getpid` 提前返回时不清保留。二是只有 load-exclusive 而没有 store-exclusive 的等待循环：`libdispatch`、`libBNNS`、`libSparse` 等用 `LDXR`/`LDXP` 给监视器上标记，再执行 `WFE`，别的核写这个地址时被唤醒；循环转若干次后带着标记去调用内核等待。这类保留没有消费者。`WFE` 本身随时可能返回，跳岛改变不了它的正确性；而且循环内的站点本来就在活跃集合里，不会放跳岛。
+
+**池。** 真实缓存的 78 个文件各有一个可执行映射：34 个放映像的 `__TEXT`，34 个是 stub 子缓存（整个映射都是缓存自己的 stub 代码，合计 9,650,176 字节），其余 10 个是主文件（头、映像表和路径，770,048 字节）和只有一页头的文件。映像的 `__TEXT` 段在最后一节结束处就结束，段内几乎没有尾部填充（全缓存合计 5,496 字节）；段内节与节之间的间隙合计 1,357,277 字节，全是零。映像与映像之间以及最后一个映像之后、不属于任何段和节的间隙共 4,647 处、29,252,211 字节，也全是零（`.73` 里 `libobjcMsgSend33.dylib` 之前有一段 12 MB 的对齐填充）。放映像的文件里，第一个映像之前只有 16 KiB 的头页。默认模式因此新增一类池：两侧都以映像自有范围为界、且全部为零的间隙；第一个映像之前的范围和含非零字节的间隙一律不取。参照的映射尾部池仍排第一，并且裁到最后一个映像自有字节之后（参照规则从最后一个非零字节之后算起，可能落进最后一节内部）。可用池由 785,152 B 增至 29,650,672 B，共 4,632 个跨度；此前 `.73` 放不下的那处 `BCAX` 有了位置，不再有因池满而保留的站点。
+
+**等长阶段的缺口。** 未证明的字里有 605,401 个编码形似非 hint 的 PAC 指令。它们要么是数据，要么是证明没有到达的代码；路线 A 的整包改写规则要求这个数为零，所以真实缓存目前还不能按该规则整包改写。另外，固定版本的 `prove-zeta-dyld-cache.py` 在这份缓存上直接拒绝：它为声明入口设了 4,000,000 条的预算，真实缓存超出（`Mach-O declared executable entries exceed cache address budget`）。也就是说，真实缓存上没有可用的 Python 整包参照，目前只有上面 8 个映像的 Python 证据可供对照。
+
+这些都是主机上的审计与规划：没有写出任何映像，没有执行任何 guest。
 
 ### 真实输入
 
@@ -430,10 +463,10 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
    - **为什么替换 PR #70 的调用图分析**：那套分析按“直接调用者的后续代码能否到达 `STXR`”来判断带保留的返回是否无害。它在四种形状下把跳岛放进了建立保留和消费保留之间，而参照规则都会拦住：辅助函数经间接调用返回保留；保留连续经过两层返回；经尾调用包装返回；提前返回的辅助函数经间接调用。四种形状都已写成单元测试，新判据下对应的 store-exclusive 均判为不闭合。调用图 SCC 计数、`reachable_under_live_exclusive`、`abandoned_early_exit_returns` 及其报告字段随之删除。
    - **跨映像**：单个映像的结论只覆盖提供的已证明代码（`external_store_exclusives_proven=false`）。[`route_a_batch.py`](../scripts/route_a_batch.py) 的域准入改为：批次里有跳岛、有逃逸、且有任一提供的映像存在不闭合的 store-exclusive 时拒绝；没有闭包结果的报告（`--legacy-v1`）按不闭合处理，即参照规则。未提供的映像始终不算合格。
    - **共享缓存**：`cache-audit` 对每个映像用它自己的闭包，并在报告根部给出覆盖全部受审映像的 `exclusive_domain`；逃逸与不闭合的 store-exclusive 同时存在时，整份规划改为不放跳岛后重做（`islands_planned=false`）。写入端 `cache-translate` 看不到未提供映像的 store-exclusive，继续使用参照规则：有逃逸的映像不放跳岛。
-2. **多跨度零填充跳岛池**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_multi_pools`）：
+2. **多跨度零填充跳岛池**（`Allocator::with_spans`、`find_multi_section_pools`、`subcache_pools`）：
    - 优先使用原有可执行段或子缓存映射尾部的零填充（未溢出时布局与参照完全相同），溢出或超出 `±128 MiB` 分支距离时再用其他跨度，并在跨度相距超过 128 MiB 时按需复制共享 helper（`all_helpers`）。所有跨度都有 16 B 前置警戒和 16 B 对齐。
-   - **只取不属于任何节的字节**。独立映像：常规可执行代码节结束处到同一段下一节之间的全零间隙。共享缓存审计：同样的间隙，并且必须位于映像自己的段内。`cache-translate` 只用参照的映射尾部池。
-   - **为什么收紧**：PR #70 还会取代码节内部结尾的零字节，以及共享缓存可执行映射里不属于任何映像段的零字节。节内的零字节是节的内容，值为零的字面量或表尾与填充无法区分，这里也没有跟踪代码读取了什么。共享缓存的可执行映射里另有缓存自己的头、字符串池和哈希表，空槽就是零，这里没有解析它们。PR #70 的记录里没有任何真实共享缓存的结果；四个真实独立输入在修改前后都只有 1 个跨度（段尾池）。
+   - **只取不属于任何节的字节**。独立映像：常规可执行代码节结束处到同一段下一节之间的全零间隙。共享缓存审计：同样的间隙（必须位于映像自己的段内），加上两侧都以映像自有范围为界的全零间隙（映像之间的对齐填充，2026-12-03 用真实缓存核对布局后加入，见“Rust 复算与全量审计”）；映射尾部池裁到最后一个映像自有字节之后。`cache-translate` 只用参照的映射尾部池。
+   - **为什么收紧**：PR #70 还会取代码节内部结尾的零字节，以及共享缓存可执行映射里不属于任何映像段的零字节。节内的零字节是节的内容，值为零的字面量或表尾与填充无法区分，这里也没有跟踪代码读取了什么。共享缓存的可执行映射里另有缓存自己的头、字符串池和哈希表，空槽就是零，这里没有解析它们。PR #70 的记录里没有任何真实共享缓存的结果；四个真实独立输入在修改前后都只有 1 个跨度（段尾池）。真实缓存的布局证实了这个顾虑：34 个 stub 子缓存的可执行映射整个是缓存自己的代码，主文件的映射是头和表，第一个映像之前的范围里有 8,246,365 个非零字节。
 3. **编译期与零浮点 EL1 运行时的四级 `RuntimeTier` 严密分流契约**（[`runtime_tier.rs`](../sosetta/crates/sosetta-core/src/runtime_tier.rs)）：
    - 将每个保留站点按编码与保留原因精确归入 `tier2_jit_eligible`（池满/超分支距离溢出）、`tier1_emulate_only`（由零浮点 `libsosetta_rt.a` EL1 陷阱仿真器逐位实现，如 `dyld` 的 144 处 `SHA512` + 3 处 `DIT` 共 **147 处**）、`exclusive_blocked`（独占区间内阻断跳岛）与 `architectural_unlowerable`（硬件安全/专有指令，如 `dyld` 的 26 处 `MTE` + 540 处 `S1POE2` + 630 处 `IMPLEMENTATION_DEFINED` 共 **1,196 处**），并通过单测逐编码对照 `sosetta_rt::emulate`（`FEAT_ALL & !FEAT_FCMA`）。
 4. **XNU 12377 `struct machine_thread` 目标布局零偏移核验**：
@@ -445,5 +478,5 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 2. **XNU 12377 线程布局、完整重建与启动验收**：历史 PR #67 的整核候选链接与 15 项探针绑定旧全局线程状态表。PR #68 加入 `machine_thread` 字段后，必须用目标配置核对结构大小、对齐和已有字段/汇编偏移，刷新导出 headers，重新生成 `genassym/assym.s`，重编受影响的 C/汇编对象并完成完整内核链接；只重链 `sleh.o` 或复用本轮 Rust 库审计均不充分。随后分别验证完整 XNU 的 `sleh.c` 异常路径、QEMU 与物理机启动。当前 `xnu_kernel_boot_verified=false`、`os_boot_verified=false`、`apple_userspace_verified=false`。
 3. **macOS 27 通用二进制离线实测**：使用 `sosetta translate --universal-slice --strip-cms-to-adhoc --share-helpers` 对完整 macOS 27 真实恢复镜像输入（`launchd`/`dyld` 及共享缓存）跑完端到端离线转译与回归对比。
 4. ~~**单文件 `dyld` 独占序列细粒度分析**~~：已完成，判据为闭合消费者（见上节）；真实 iPadOS 27.0.1 与 macOS 27.3 `dyld` 的 3 处 `SB`/`ECV` 跳岛已静态下沉（保留降至 1,343 / 1,318 处）。
-6. **共享缓存写入端的缓存级闭包与池归属**：`cache-translate` 仍按参照规则处理逃逸、只用映射尾部池。要放开，需要先对整份缓存做一遍 store-exclusive 闭包（`cache-audit` 的 `exclusive_domain` 已给出审计侧的结论），并用真实缓存核对映像段尾部填充和缓存自有表的布局；本环境没有真实共享缓存，这两项都没有做。
+6. **共享缓存写入端接到已核对的引擎上**：`cache-translate` 仍按参照规则处理逃逸、只用映射尾部池，而且它的等长阶段没有与 Python 整包改写核对过。2026-12-03 已取得真实缓存并做完审计侧的两项前提：整份缓存的 store-exclusive 闭包（28 条全部闭合，`exclusive_domain.islands_admitted=true`）和池的归属核对（映像之间的全零填充）。剩下的是写入端本身：stub 子缓存的改写、等长阶段的整包规则（真实缓存里有形似 PAC 指令的未证明字，按现行规则会拒绝），以及固定版本的 Python 整包证明器在真实缓存上超出自身预算而无法作为参照。
 5. ~~**退役 Python 版 Sosetta**~~：已完成，见“Python 版退役（2026-12-02）”。
