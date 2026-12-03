@@ -432,9 +432,9 @@ printf '0x1e7e00a3\n' | $S lower --target sm8250-kryo585
 - 跨映像边 3,631,771 条（目标为已证明指令 2,189,524、stub 入口 1,442,247），直接 stub 539,245 个全部落在已证明指令上，`closed` 为 `true`；两份被排除的 CoreCrypto 变体没有被任何选中映像的边指向。
 - [公开 Python 验收器](evidence/sosetta-cache-snapshot-20261203-verify.py)重读全部 78 个原文件并逐文件核对 68 个输出的 SHA-256、cdhash 和 272,061 个 16 KiB 代码页，FIPS 重封按消费者寻址复核通过。新的 [stub 岛区验收器](evidence/sosetta-cache-islands-20261203-verify.py)只用标准库、自己按位判定入口形态：34 个岛区共 568,320 个入口，全部 10,044 个认证 stub 都变成了 `br x16`，34 个只含岛区的文件在签名以下恰好只变了这 10,044 个字。它比对用的输入清单由 [sosetta-cache-input-manifest-20261203.py](evidence/sosetta-cache-input-manifest-20261203.py) 从原文件生成。
 - 引入岛区改写前后两个版本写出的 34 个映像代码文件逐字节相同。
-- 新证明到的代码在 `JavaScriptCore` 有 266 处 `FJCVTZS`，它所在的 `dyld_shared_cache_arm64e.07` 尾池（15,984 B）已用满，这 266 处以 `island_pool_exhausted` 保留（Tier 2 可 JIT）。审计还会用同一 segment 内的节间零间隙规划跳岛，写入端尚未使用，这也是审计规划 1,704 处而写入 1,175 处的原因。
+- 新证明到的代码在 `JavaScriptCore` 有 266 处 `FJCVTZS`，它所在的 `dyld_shared_cache_arm64e.07` 尾池（15,984 B）已用满，这 266 处以 `island_pool_exhausted` 保留（Tier 2 可 JIT）。按主分支现行的池所有权规则，`.07` 另外只允许 `JavaScriptCore:__text` 节后 112 B 的段内间隙，所以写入端改用多跨度池也只能多放几处；这是池容量问题。上一节审计规划的 1,704 处出自主分支收紧池所有权（不再接纳映像之间的零间隙）之前的 `8ad3420`，与本次写入的 1,175 处不可直接相减。
 
-剩下的：`libsystem_m` 那一个数据字没有规则能自动认定，只能用 `--leave-unproven-pac` 显式放过；写入端尚未使用节间间隙池；两份 FIPS 合同不成立的 CoreCrypto 变体仍被排除，所以仍没有完整缓存；以上都没有执行过。
+剩下的：`libsystem_m` 那一个数据字没有规则能自动认定，只能用 `--leave-unproven-pac` 显式放过；`.07` 的池容量不足以放下 `JavaScriptCore` 全部 `FJCVTZS` 跳岛；两份 FIPS 合同不成立的 CoreCrypto 变体仍被排除，所以仍没有完整缓存；以上都没有执行过。
 
 差分执行与实时转译验证是 Python 工具，经 [`sosetta_cli.py`](../scripts/sosetta_cli.py) 调用上面构建的 CLI（`SOSETTA_BIN` 可另指二进制）；还需要 Python 3.11+、[requirements-route-a.txt](../requirements-route-a.txt)、`clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
 
