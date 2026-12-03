@@ -1,0 +1,317 @@
+{
+  "schema": "sosetta-xnu-thread-refresh-evidence-v1",
+  "recorded_utc": "2026-12-03T20:21:45.033582+00:00",
+  "scope": "Current per-thread Sosetta storage and lifecycle compiled into ordinary-arm64 iOS XNU retained-object kernels. No full clean macOS build or original Apple userspace claim.",
+  "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+  "xnu_version": "12377.121.6",
+  "full_clean_kernel_build": false,
+  "macos_kernel_verified": false,
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "physical_device_tested": false,
+  "runtime_archive": {
+    "build_source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "bytes": 74304,
+    "sha256": "8e9471915346bbfbd2e0b98d88d412e4e9cd1742cff4616ad2931231a2c05b22",
+    "target": "aarch64-apple-ios",
+    "instruction_count": 8935,
+    "fp_simd_instruction_count": 0,
+    "external_undefined_symbols": [
+      "_bzero",
+      "_memcpy"
+    ],
+    "build_report": {
+      "bytes": 4085,
+      "sha256": "fe0341f25a269ee780116e4c5d8dd5b7f0185534149b496f6ad66a98aaf0833d"
+    }
+  },
+  "original_source_sha256": {
+    "osfmk/arm/thread.h": "577387330636febfb4618a0b6ae38bef0c6506ed7ac0ebb1137235336b77799b",
+    "osfmk/arm64/status.c": "770eb6df762274e6379e93aed10045f2464f64836df104d405c47a97076484a0",
+    "osfmk/arm64/sleh.c": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1",
+    "osfmk/arm64/locore.s": "e18b09d48981bdaec5dbdf43e47f223d953e5b65727e7ba199570b7a10cd6124",
+    "osfmk/arm64/exception_asm.h": "6175d244c81c112d05df65f0d4a1ee5f8f4a622ceb2f9e6fbcc5239e9e9a918e"
+  },
+  "patch_sha256": {
+    "route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+    "route-a-sosetta-rust-ffi-12377.patch": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e",
+    "route-a-native-gicv3-timer-12377.patch": "b9d2fba37bf47d76a9e5566385decd3c00d6f9acab46c64a2233873d863fdfd7"
+  },
+  "generic_refresh": {
+    "kernel": {
+      "bytes": 21975696,
+      "sha256": "49cb18c7eaab7e87ccfd97d0b7ff0ead07799b0af072d98fdd786550cc6928e6"
+    },
+    "cpu_subtype": "ARM64_ALL",
+    "assym": {
+      "fresh_matches_baseline": true,
+      "definitions": 149,
+      "sha256": "b29e64676013a588acc16d0d0829701fac15ff93b1bd2accb2c6157724854636"
+    },
+    "objects": {
+      "status": {
+        "bytes": 141640,
+        "sha256": "3adb9160d8386da6a9bf1f0f8b6b5cc4bd05502c5663ba146b594f9970beae14"
+      },
+      "sleh": {
+        "bytes": 209888,
+        "sha256": "a4ae2f1c041f9fd8805e58b2ba1a913cb5083f515ac00c8f51c49f052ff4142a"
+      },
+      "locore": {
+        "bytes": 12296,
+        "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+      }
+    },
+    "undefined_symbols": 0,
+    "ffi_symbols": [
+      "_sosetta_rt_emulate_rs",
+      "_sosetta_rt_emulate_align_rs",
+      "_route_a_pacga_abi_v1"
+    ],
+    "rust_archive_members_loaded": [
+      "sosetta_rt.o",
+      "sosetta_core.o"
+    ],
+    "rust_archive_force_load": false,
+    "legacy_thread_state_table_present": false,
+    "commands": [
+      {
+        "step": "check-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.0028
+      },
+      {
+        "step": "apply-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.002853
+      },
+      {
+        "step": "check-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.003066
+      },
+      {
+        "step": "apply-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.002828
+      },
+      {
+        "step": "baseline-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.50906
+      },
+      {
+        "step": "current-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.375485
+      },
+      {
+        "step": "compile-status",
+        "exit_code": 0,
+        "elapsed_seconds": 0.881552
+      },
+      {
+        "step": "compile-sleh",
+        "exit_code": 0,
+        "elapsed_seconds": 1.397988
+      },
+      {
+        "step": "compile-locore",
+        "exit_code": 0,
+        "elapsed_seconds": 0.069556
+      },
+      {
+        "step": "link",
+        "exit_code": 0,
+        "elapsed_seconds": 6.964857
+      }
+    ],
+    "build_report": {
+      "bytes": 2033,
+      "sha256": "c942f3f8c50b6c4bf4c723ed1aaf922990c0a021ab54e9e3fd20e8c49ae1611a"
+    },
+    "independent_validation_report": {
+      "bytes": 2546,
+      "sha256": "54eda8ab3af4b8905e3b6215ee79156f1acf88803a4dc5e4f6e07091cd79e6d7"
+    },
+    "validator_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "board_native_refresh": {
+    "kernel": {
+      "bytes": 22979360,
+      "sha256": "caa8b00167c69fc539869afb39e9e504a662cab463aba976e63d8853431ce4d0"
+    },
+    "cpu_subtype": "ARM64_ALL",
+    "assym": {
+      "definitions": 149,
+      "fresh_matches_baseline": true,
+      "sha256": "b29e64676013a588acc16d0d0829701fac15ff93b1bd2accb2c6157724854636"
+    },
+    "objects": {
+      "status": {
+        "bytes": 141640,
+        "sha256": "1ce43c3408a77d11c98820b2e06795746f338fa510a145246ccc277f39b24aec"
+      },
+      "sleh": {
+        "bytes": 209976,
+        "sha256": "59f67ec1ba848a703aa0075c8bfd8d02390e894702cbca08d677d53078468467"
+      },
+      "locore": {
+        "bytes": 12296,
+        "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+      }
+    },
+    "undefined_symbols": 0,
+    "ffi_symbols": [
+      "_sosetta_rt_emulate_rs",
+      "_sosetta_rt_emulate_align_rs",
+      "_route_a_pacga_abi_v1"
+    ],
+    "rust_archive_members_loaded": [
+      "sosetta_rt.o",
+      "sosetta_core.o"
+    ],
+    "rust_archive_force_load": false,
+    "legacy_thread_state_table_present": false,
+    "commands": [
+      {
+        "step": "check-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.008326
+      },
+      {
+        "step": "apply-route-a-pacga-svc-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.003123
+      },
+      {
+        "step": "check-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.002722
+      },
+      {
+        "step": "apply-route-a-sosetta-rust-ffi-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.003088
+      },
+      {
+        "step": "check-route-a-native-gicv3-timer-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.002771
+      },
+      {
+        "step": "apply-route-a-native-gicv3-timer-12377.patch",
+        "exit_code": 0,
+        "elapsed_seconds": 0.004226
+      },
+      {
+        "step": "baseline-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.787953
+      },
+      {
+        "step": "current-genassym",
+        "exit_code": 0,
+        "elapsed_seconds": 0.568945
+      },
+      {
+        "step": "compile-status",
+        "exit_code": 0,
+        "elapsed_seconds": 0.867077
+      },
+      {
+        "step": "compile-sleh",
+        "exit_code": 0,
+        "elapsed_seconds": 1.533214
+      },
+      {
+        "step": "compile-locore",
+        "exit_code": 0,
+        "elapsed_seconds": 0.31347
+      },
+      {
+        "step": "link",
+        "exit_code": 0,
+        "elapsed_seconds": 4.355233
+      },
+      {
+        "step": "undefined",
+        "exit_code": 0,
+        "elapsed_seconds": 4.565895
+      },
+      {
+        "step": "symbols",
+        "exit_code": 0,
+        "elapsed_seconds": 0.176157
+      }
+    ],
+    "retained_object_count": 1077,
+    "retained_filelist": {
+      "bytes": 129819,
+      "sha256": "bd7ea0d73864d73b878f66ffce430bd1f36a1fd0435cfb480d42d7ddcdd3cbeb"
+    },
+    "replaced_objects": {
+      "status": {
+        "bytes": 143784,
+        "sha256": "19f3c06a46ed517d4fabf71e7a51da1f2d4d41c121ac1f6440a0aa7037855218"
+      },
+      "sleh": {
+        "bytes": 195008,
+        "sha256": "58cf717967af03d3f8c1bc79beb5313707827a3c612dd7cf1444ed47fcc51a4b"
+      },
+      "locore": {
+        "bytes": 12296,
+        "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+      }
+    },
+    "runner": {
+      "bytes": 14529,
+      "sha256": "18c69e9540705f16e4f604d6ecd4fff37476e73495c2888dad9c407aa47098d0"
+    },
+    "report": {
+      "bytes": 86631,
+      "sha256": "c525276e5d59221d3e501a5226e2759a7539527d6f66702b00e87f8226ee14a0"
+    },
+    "native_gicv3": true,
+    "platform_iostorage_owner_root_objects_retained": true
+  },
+  "preserved_failures": [
+    {
+      "attempt": "generic attempt 001",
+      "stage": "genassym text parser",
+      "compiler_exit_code": 0,
+      "error": "ValueError('no actual genassym declarations')",
+      "report": {
+        "bytes": 962,
+        "sha256": "dd9441c1bbda057c5286927868a745243d452a67ea61ce0599e3e56c8bfd664d"
+      }
+    },
+    {
+      "attempt": "generic attempt 002",
+      "stage": "post-link llvm-nm path",
+      "link_exit_code": 0,
+      "error": "FileNotFoundError(2, 'No such file or directory')",
+      "recovered_by": "Separate validation of the existing linked bytes with installed llvm-nm; original failed report preserved."
+    }
+  ],
+  "tests": {
+    "genassym_regression_methods": 3,
+    "genassym_regressions_passed": true,
+    "scope": "Same-line and split-line clang .ascii records agree; missing and duplicate declarations fail."
+  },
+  "fileset_refresh": {
+    "status": "not-yet-executed"
+  },
+  "owned_pid1_replay": {
+    "status": "not-yet-executed"
+  },
+  "remaining": [
+    "Full clean macOS kernel build",
+    "Actual Rust FFI EL0 trap execution and per-thread DIT/SSBS lifecycle",
+    "Original Apple dyld, launchd and shared-cache process execution",
+    "Physical TB371FC boot and hardware acceptance"
+  ]
+}
