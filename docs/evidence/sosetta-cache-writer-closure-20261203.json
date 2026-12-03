@@ -1,0 +1,308 @@
+{
+ "schema": "sosetta-cache-writer-closure-v1",
+ "date_utc": "2026-12-03",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "pull_request": "https://github.com/cyjin-yl/UniXNU-tb371fc/pull/77",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "xnu_kernel_boot_verified": false,
+ "physical_device_execution_in_this_record": false,
+ "complete_cache_verified": false,
+ "cms_or_apple_trust_verified": false,
+ "scope": "limited offline write of the same 4,652 images as the 586224e9 record (the two CoreCrypto variants whose original FIPS contract fails are excluded), with the writer proving every image against the code of the whole cache",
+ "input": {
+  "identity": "iPadOS 27.0.1 / 24A446 arm64e split dyld shared cache",
+  "files": 78,
+  "images": 4654,
+  "bytes": 5945524224,
+  "main_sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4",
+  "described_in": "docs/evidence/sosetta-cache-snapshot-20261203.json",
+  "input_manifest_sha256": "acccaa38264907571f691acc1f29bec0dd11d93616313e57d37bc30c6cb4274c",
+  "input_manifest_generator": "docs/evidence/sosetta-cache-input-manifest-20261203.py",
+  "input_manifest_generator_sha256": "649853ea1a45db7541bcee962b3d4020b773344b24b0dca9899cfc337e4e0b50",
+  "input_manifest_committed": false,
+  "files_committed": false,
+  "all_78_input_files_rehashed_by_each_verification": true
+ },
+ "command": "SOSETTA_SNAPSHOT_DIR=<dir> sosetta cache-translate --cache <main file> --apply-pauth --share-helpers --image <each of the 4,652 paths> [--leave-unproven-pac] --output-dir <new dir> --report <json>",
+ "host": {
+  "architecture": "x86_64",
+  "execution": "4-core cloud container, two runs at a time"
+ },
+ "changes": {
+  "whole_cache_proof": "each selected image is proven with the instruction sections of every image and the stub islands as code other proofs own, the proof cache-audit already used; before, the writer proved each image alone",
+  "closure_gate": "after the validation pass every edge out of an image and every direct stub must end on code the owning image proved or on a stub entry; edges into unselected images are counted (unaudited_image), anything else refuses the write",
+  "unproven_pac_gate": "a word shaped like a non-hint PAC instruction that is neither proven code nor a hardened jump-table entry refuses the write by default; --leave-unproven-pac writes the cache and lists the words",
+  "stub_islands": "with --apply-pauth every stub island entry is read by its exact form; the braa of the authenticated stubs becomes br, an entry of no known form refuses the write, and the island files are re-signed whatever the image selection"
+ },
+ "runs": [
+  {
+   "name": "strict, whole-cache proof",
+   "source_commit": "249fc3aa19b6fb2ef5a04c3d283a6b324ad6736a",
+   "cli_sha256": "c0afd0243013f72c16645e8e737475b70981e61dab011ef5a2b7819ea07ecf8b",
+   "exit_code": 2,
+   "error": "sosetta: 1 word(s) shaped like non-hint PAC instructions are not proven code and would stay unconverted (first: /usr/lib/system/libsystem_m.dylib 0x2c28fe578 0xf8e397b6 LDRAB); pass --leave-unproven-pac to leave them and record them",
+   "output_directory_created": false,
+   "elapsed_seconds": 271.983,
+   "max_rss_kib": 4918496,
+   "note": "an earlier launch of the same run through a shell wrapper recorded rc=0 because the wrapper logged the status of a later command; the process had refused with the same message and written nothing, and this rerun records the real exit code"
+  },
+  {
+   "name": "leave unproven PAC words, whole-cache proof",
+   "source_commit": "249fc3aa19b6fb2ef5a04c3d283a6b324ad6736a",
+   "cli_sha256": "c0afd0243013f72c16645e8e737475b70981e61dab011ef5a2b7819ea07ecf8b",
+   "exit_code": 0,
+   "elapsed_seconds": 734.266,
+   "exit_code_note": "taken from the completed report and output; the wrapper of this run did not record its status",
+   "totals": {
+    "images_processed": 4652,
+    "subcaches_modified": 34,
+    "proven_instructions": 906221872,
+    "total_pauth_edits": 32396073,
+    "total_stub_island_edits": 0,
+    "total_sosetta_inline": 0,
+    "total_sosetta_islands": 1175,
+    "total_pool_used_bytes": 25020,
+    "total_fips_seals": 1,
+    "by_rule": {
+     "bcax": 100,
+     "cntvctss": 6,
+     "eor3": 75,
+     "fjcvtzs": 875,
+     "rax1": 20,
+     "sb": 3,
+     "xar": 96
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1507323,
+     "exclusive_blocked": 5,
+     "tier1_emulate_only": 1273,
+     "tier2_jit_eligible": 266
+    },
+    "retained_sites": 1508867,
+    "exclusive_domain": {
+     "scope": "selected-images",
+     "images_with_escapes": 9,
+     "images_with_open_store_exclusives": 0,
+     "islands_admitted": true,
+     "unaudited_images_qualified": false
+    },
+    "unproven_pac_candidates": {
+     "count": 1,
+     "jump_table_entries": 0,
+     "left_unchanged": true,
+     "records": [
+      {
+       "form": "LDRAB",
+       "image": "/usr/lib/system/libsystem_m.dylib",
+       "va": "0x2c28fe578",
+       "word": "0xf8e397b6"
+      }
+     ]
+    }
+   },
+   "independent_verification": {
+    "verifier": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+    "verifier_sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+    "mode": "subset",
+    "tested_commit": "249fc3aa19b6fb2ef5a04c3d283a6b324ad6736a",
+    "passed": true,
+    "cache_files_verified": 34,
+    "input_files_sha256_verified": 78,
+    "code_pages_verified": 271472,
+    "total_output_bytes": 4456710144,
+    "fips_resealed": [
+     "/usr/lib/system/libcorecrypto.dylib"
+    ],
+    "excluded_images": [
+     "/usr/lib/system/libcorecrypto_noasm.dylib",
+     "/usr/lib/system/libcorecrypto_trace.dylib"
+    ],
+    "translation_report_sha256": "4a789859fe8a273240645b85a5879f868226fd7a25fe8a66ac6b2b64f8edfda5",
+    "python_verification_seconds": 17.086
+   }
+  },
+  {
+   "name": "strict, stub islands",
+   "source_commit": "e24d1ff50b18ef33619964bd55baa854b81962b5",
+   "cli_sha256": "8a221f8bbbc75fcbf1c375471511dfe4059cddd598acd622458bdd38dee15c17",
+   "exit_code": 2,
+   "error": "sosetta: 1 word(s) shaped like non-hint PAC instructions are not proven code and would stay unconverted (first: /usr/lib/system/libsystem_m.dylib 0x2c28fe578 0xf8e397b6 LDRAB); pass --leave-unproven-pac to leave them and record them",
+   "output_directory_created": false,
+   "elapsed_seconds": 270.069,
+   "max_rss_kib": 4779488
+  },
+  {
+   "name": "leave unproven PAC words, stub islands",
+   "source_commit": "e24d1ff50b18ef33619964bd55baa854b81962b5",
+   "cli_sha256": "8a221f8bbbc75fcbf1c375471511dfe4059cddd598acd622458bdd38dee15c17",
+   "exit_code": 0,
+   "elapsed_seconds": 599.012,
+   "user_seconds": 550.385,
+   "max_rss_kib": 5313192,
+   "totals": {
+    "images_processed": 4652,
+    "subcaches_modified": 68,
+    "proven_instructions": 906221872,
+    "total_pauth_edits": 32396073,
+    "total_stub_island_edits": 10044,
+    "total_sosetta_inline": 0,
+    "total_sosetta_islands": 1175,
+    "total_pool_used_bytes": 25020,
+    "total_fips_seals": 1,
+    "by_rule": {
+     "bcax": 100,
+     "cntvctss": 6,
+     "eor3": 75,
+     "fjcvtzs": 875,
+     "rax1": 20,
+     "sb": 3,
+     "xar": 96
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1507323,
+     "exclusive_blocked": 5,
+     "tier1_emulate_only": 1273,
+     "tier2_jit_eligible": 266
+    },
+    "retained_sites": 1508867,
+    "exclusive_domain": {
+     "scope": "selected-images",
+     "images_with_escapes": 9,
+     "images_with_open_store_exclusives": 0,
+     "islands_admitted": true,
+     "unaudited_images_qualified": false
+    },
+    "unproven_pac_candidates": {
+     "count": 1,
+     "jump_table_entries": 0,
+     "left_unchanged": true,
+     "records": [
+      {
+       "form": "LDRAB",
+       "image": "/usr/lib/system/libsystem_m.dylib",
+       "va": "0x2c28fe578",
+       "word": "0xf8e397b6"
+      }
+     ]
+    }
+   },
+   "code_closure": {
+    "closed": true,
+    "distinct_targets": 2209658,
+    "edges": 3631771,
+    "edges_by_target": {
+     "island_stub": 1442247,
+     "proven_code": 2189524
+    },
+    "open_edges": 0,
+    "scope": "audited-images",
+    "stub_islands": {
+     "bytes": 9650176,
+     "direct_stubs_by_target": {
+      "proven_code": 539245
+     },
+     "entries_by_form": {
+      "adr_mov_add_br": 3862,
+      "adr_mov_sub_br": 48019,
+      "adrp_add_br": 487364,
+      "adrp_add_ldr_braa": 10044,
+      "zero": 19031
+     },
+     "mappings": 34,
+     "open_direct_stub_records": [],
+     "open_direct_stubs": 0
+    }
+   },
+   "independent_verification": {
+    "verifier": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+    "verifier_sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+    "mode": "subset",
+    "tested_commit": "7010320095ca958fdc15c3f46e074eb671d2d5ee",
+    "passed": true,
+    "cache_files_verified": 68,
+    "input_files_sha256_verified": 78,
+    "code_pages_verified": 272061,
+    "total_output_bytes": 4466917376,
+    "fips_resealed": [
+     "/usr/lib/system/libcorecrypto.dylib"
+    ],
+    "excluded_images": [
+     "/usr/lib/system/libcorecrypto_noasm.dylib",
+     "/usr/lib/system/libcorecrypto_trace.dylib"
+    ],
+    "translation_report_sha256": "60e7ec2715c6bf43e96d46f7a62bf1c0c4e06facbb46f74d6905011f7b47fb12",
+    "python_verification_seconds": 249.627,
+    "tested_commit_note": "7010320 has the source tree of e24d1ff minus a stray worktree link; sosetta/ is identical"
+   },
+   "stub_island_verification": {
+    "verifier": "docs/evidence/sosetta-cache-islands-20261203-verify.py",
+    "passed": true,
+    "island_files": 34,
+    "island_mappings": 34,
+    "entry_bytes": 9093120,
+    "entries_by_form": {
+     "adr_mov_add_br": 3862,
+     "adr_mov_sub_br": 48019,
+     "adrp_add_br": 487364,
+     "adrp_add_ldr_braa": 10044,
+     "zero": 19031
+    },
+    "authenticated_stubs_rewritten": 10044,
+    "words_changed_below_the_signature_in_island_only_files": 10044,
+    "verifier_sha256": "1017f6273ccd8650fdd0db55556267ecf9fa5f0d3adf2dc58096cab9430ed00f",
+    "translation_report_sha256": "60e7ec2715c6bf43e96d46f7a62bf1c0c4e06facbb46f74d6905011f7b47fb12"
+   },
+   "image_code_files_identical_to_previous_run": 34,
+   "image_code_files": 34,
+   "island_only_files": 34
+  }
+ ],
+ "compared_with_586224e9": {
+  "record": "docs/evidence/sosetta-cache-snapshot-20261203.json (selected_attempt)",
+  "proven_instructions": [
+   873393074,
+   906221872
+  ],
+  "total_pauth_edits": [
+   31790673,
+   32396073
+  ],
+  "total_sosetta_islands": [
+   985,
+   1175
+  ],
+  "total_pool_used_bytes": [
+   21584,
+   25020
+  ],
+  "retained_runtime_tiers": [
+   {
+    "architectural_unlowerable": 1499887,
+    "exclusive_blocked": 5,
+    "tier1_emulate_only": 1273,
+    "tier2_jit_eligible": 0
+   },
+   {
+    "architectural_unlowerable": 1507323,
+    "exclusive_blocked": 5,
+    "tier1_emulate_only": 1273,
+    "tier2_jit_eligible": 266
+   }
+  ],
+  "output_files": [
+   34,
+   68
+  ],
+  "code_pages_verified": [
+   271472,
+   272061
+  ]
+ },
+ "remaining": [
+  "one word stays unconverted with --leave-unproven-pac: libsystem_m.dylib 0x2c28fe578 = 0xf8e397b6, read by hand as the low half of a double in a coefficient table (docs/evidence/sosetta-real-cache-coverage-20261203.json); nothing classifies it automatically",
+  "the writer places islands only in the mapping-tail pools; the audit also plans in-segment gap pools, which is why it plans more islands than are written. The tail pool of dyld_shared_cache_arm64e.07 (15,984 B, 15,976 B used) is full, so 266 FJCVTZS sites of JavaScriptCore that the whole-cache proof newly reaches stay retained as island_pool_exhausted (tier2_jit_eligible)",
+  "the two CoreCrypto variants with a broken original FIPS contract are still excluded, so no complete cache is written",
+  "nothing here was executed: not on QEMU, not on the TB371FC, not as a booted system"
+ ]
+}

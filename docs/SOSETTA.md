@@ -408,6 +408,34 @@ printf '0x1e7e00a3\n' | $S lower --target sm8250-kryo585
 
 `--complete-cache` 本身禁止 `--image` 过滤；上述成功结果只覆盖限定翻译及其 34 个输出文件，**没有发布或验证完整缓存，也不表示所有指令均已转为目标原生代码**。旧 8 映像记录保持为历史结果；本轮没有取得 Apple/CMS 信任、Apple 用户空间、XNU 启动或物理设备执行资格。
 
+#### 写入端的整缓存证明、闭合门禁与 stub 岛区改写（2026-12-03）
+
+上面的限定写入仍是逐映像证明：低于 unwind 级、调用了别的映像的根被拒绝，它们后面的真实 PAuth 指令也就留在原样，而写入端对没有证明到的 PAC 形字不报一句话。[缓存级覆盖审计](evidence/sosetta-real-cache-coverage-20261203.json)已经为只读审计解决了这个问题，现在写入端用同一套做法（[PR #77](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/77)，记录见 [sosetta-cache-writer-closure-20261203.json](evidence/sosetta-cache-writer-closure-20261203.json)）：
+
+- **整缓存证明。** 每个选中映像都以整份缓存所有映像的指令节和 stub 岛区作为“别的证明拥有的代码”来证明，与 `cache-audit` 默认模式相同。
+- **闭合门禁。** 验证阶段结束后，每条走出映像的边和每个直接跳转 stub 的目标，必须是所属映像证明到的指令或形态已知的 stub 入口；目标落在未选中映像里的边无法核对，记为 `unaudited_image`，报告的 `closed` 为 `false`；其余情况整次写入拒绝，不产生任何输出。
+- **未证明 PAC 形字门禁。** 既不是证明到的代码、也不是加固跳表项的非 hint PAC 形字，默认拒绝写入并点名第一个；`--leave-unproven-pac` 照写，并在报告的 `unproven_pac_candidates` 里逐个列出。
+- **stub 岛区。** 岛区不属于任何映像，证明不会走进去，所以此前写入端从不改它们。现在加 `--apply-pauth` 时逐个按四字形态读取全部岛区入口：`adrp x17; add x17; ldr x16, [x17]; braa x16, x17` 的 `braa` 改为 PAuth 阶段自己的替换 `br x16`；直接跳转形态与全零入口不动；出现任何未知形态的入口就整次拒绝。岛区所在文件无论选了哪些映像都会写出并重签，改写数单独记为 `stub_island_edits`，不计入映像的 `pauth_edits`。从文件偏移 0 映射的岛区，第一页是该文件的缓存头，若在其中认出 stub 也拒绝。
+
+真实缓存上，选择与 `586224e9` 记录相同的 4,652 个映像：
+
+| | `586224e9`（逐映像证明） | 本次（`e24d1ff`） |
+| --- | ---: | ---: |
+| 已证明指令 | 873,393,074 | 906,221,872 |
+| 映像内 PAuth 改写 | 31,790,673 | 32,396,073 |
+| stub 岛区 `braa` 改写 | 0 | 10,044 |
+| 跳岛 / 池占用 | 985 / 21,584 B | 1,175 / 25,020 B |
+| 保留（architectural / Tier 1 / exclusive / Tier 2） | 1,499,887 / 1,273 / 5 / 0 | 1,507,323 / 1,273 / 5 / 266 |
+| 输出文件 / 独立通过的代码页 | 34 / 271,472 | 68 / 272,061 |
+
+- 默认策略返回 **exit 2**，未建输出目录，错误点名 `libsystem_m.dylib 0x2c28fe578 0xf8e397b6 LDRAB`——即上一节人工认定为系数表数据的那个字。加 `--leave-unproven-pac` 返回 **exit 0**，墙钟 599 秒、峰值 RSS 5,313,192 KiB。
+- 跨映像边 3,631,771 条（目标为已证明指令 2,189,524、stub 入口 1,442,247），直接 stub 539,245 个全部落在已证明指令上，`closed` 为 `true`；两份被排除的 CoreCrypto 变体没有被任何选中映像的边指向。
+- [公开 Python 验收器](evidence/sosetta-cache-snapshot-20261203-verify.py)重读全部 78 个原文件并逐文件核对 68 个输出的 SHA-256、cdhash 和 272,061 个 16 KiB 代码页，FIPS 重封按消费者寻址复核通过。新的 [stub 岛区验收器](evidence/sosetta-cache-islands-20261203-verify.py)只用标准库、自己按位判定入口形态：34 个岛区共 568,320 个入口，全部 10,044 个认证 stub 都变成了 `br x16`，34 个只含岛区的文件在签名以下恰好只变了这 10,044 个字。它比对用的输入清单由 [sosetta-cache-input-manifest-20261203.py](evidence/sosetta-cache-input-manifest-20261203.py) 从原文件生成。
+- 引入岛区改写前后两个版本写出的 34 个映像代码文件逐字节相同。
+- 新证明到的代码在 `JavaScriptCore` 有 266 处 `FJCVTZS`，它所在的 `dyld_shared_cache_arm64e.07` 尾池（15,984 B）已用满，这 266 处以 `island_pool_exhausted` 保留（Tier 2 可 JIT）。审计还会用同一 segment 内的节间零间隙规划跳岛，写入端尚未使用，这也是审计规划 1,704 处而写入 1,175 处的原因。
+
+剩下的：`libsystem_m` 那一个数据字没有规则能自动认定，只能用 `--leave-unproven-pac` 显式放过；写入端尚未使用节间间隙池；两份 FIPS 合同不成立的 CoreCrypto 变体仍被排除，所以仍没有完整缓存；以上都没有执行过。
+
 差分执行与实时转译验证是 Python 工具，经 [`sosetta_cli.py`](../scripts/sosetta_cli.py) 调用上面构建的 CLI（`SOSETTA_BIN` 可另指二进制）；还需要 Python 3.11+、[requirements-route-a.txt](../requirements-route-a.txt)、`clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
 
 ```sh
