@@ -43,6 +43,19 @@ K1/K2 与 U1 可以并行；U2 必须使用彼此匹配的内核和用户空间�
 
 上游 kernel 构建刻意保留 `arm64-apple-ios27.0` 平台三元组，通过 `UNIXNU_XNU_TARGET=macosx` 选择 macOS KPI。运行时 archive 的目标必须与实际 link 命令和 Mach-O 平台一致；不能仅按“macOS”名称把所有对象改成另一个平台。
 
+### macOS 输入已知身份与实际材料分别交接
+
+[目标配置](../configs/route-a-targets.json)与固定上游 [26C5035r profile](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/profiles/os/macos-27.3-26C5035r/profile.toml)已经给出官方恢复包、目标设备和图像身份，本任务不需要重新猜版本。但并非所有同版原始材料都已有可复用的提取回执：
+
+| 输入 | 已有证据 | 下一步需要的材料 |
+| --- | --- | --- |
+| 26C5035r standalone launchd/dyld | [原容器和 arm64e 切片摘要](evidence/sosetta-real-inputs-20261201.json)、[转换及 verify 结果](evidence/sosetta-reservation-closure-20261202.json)已记录；dyld 保留 1,318 处 | 定位与已有 hash 匹配的私有原件，随后用于真实执行；不同 subtype 切片不能混用 |
+| 26C5035r `kernelcache.release.mac17j` | 上游 profile 固定解压后 SHA-256 `d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9` | 本任务尚未定位到该同版原件的实际提取与验收回执；预期 pin 不等于原件已经验收 |
+| 既有 `mac16j` 符号参考 | [提取回执](evidence/route-a-multiple-kernel-references-20261129.json)明确来自 27.0.1 / 26A434 | 继续限于原参考用途；不能填入 26C5035r 同版输入完成项 |
+| 26C5035r 完整 shared cache/root | profile 提供 OS、SystemOS、AppOS 图像 hash 和 APFS volume UUID | 补齐实际 BuildManifest/component 选择、完整主/子缓存列表、cache UUID、逐文件 hash 与根卷布局；本轮 78 文件是 iPadOS 输入 |
+
+这里的“尚未定位”限定在本轮已有记录和已知工作目录的检查范围，不声称所有机器都不存在这些文件。
+
 ### 文件完整与指令可执行是两个不同条件
 
 本轮完整 iPadOS 缓存仍有 1,509,280 处 retained：架构类 1,507,323，Tier 1 1,685，Tier 2 267，独占序列阻断 5。部分代码可能属于启动时不选用的优化路径，但目前不能据此一概判为不可达；实际选择路径要么由正确能力发布绕开，要么有经验证的实现。不能用批量 NOP、人工根或改写报告消除这些台账。[完整原始分类回执](evidence/sosetta-cache-fips-preservation-20261204.json)。
