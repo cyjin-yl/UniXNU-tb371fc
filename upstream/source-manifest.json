@@ -3936,8 +3936,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 31364,
-      "sha256": "ebc0cf5783d11c1e177af7e7bce7af4e7db04e0073e937bfae97d549bfc55249"
+      "bytes": 33796,
+      "sha256": "0c35a6fb7217aacbe0bcd949f0b8651b92da86192bc42c7fc6b561bb0660f309"
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
@@ -3946,8 +3946,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 37791,
-      "sha256": "556cf1b6ca225f7754d9aa8e1fefc6a8609b9ad9bce1c534d335d736f1210bf7"
+      "bytes": 21350,
+      "sha256": "fd4e8fdbae6b7dbd2771f801a35f594d48c58454ba31ee8e53d2295d0c62a3da"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
@@ -3966,8 +3966,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 31366,
-      "sha256": "84db8320b34592eec09d3e4062f8efee15accfcacac4648ea3d34cadde62af54"
+      "bytes": 31405,
+      "sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
@@ -4134,13 +4134,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 34136,
-      "sha256": "4820242d2e517a851b02a616747355af767c948a2ece40de60dcb09464a36e13"
+      "bytes": 34307,
+      "sha256": "002feb347a0e7249793ba68d1711303804e223b2789d858866c34c723290189b"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 38832,
-      "sha256": "d3ce6c3ace78372ccc41d9549f8ab38f9b6b10dcbdc37afdaa9a6fe9afb1d059"
+      "bytes": 35590,
+      "sha256": "dde6b85772d91af1c1d140fd807d42044a7652bd474ef40ab694066176d2ba1d"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
@@ -4160,6 +4160,34 @@
       "sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
       "license": "BSD-2-Clause-Patent",
       "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
+      "bytes": 13312,
+      "sha256": "9b4c6a300980f3303db05329211b4522cce9a2995db81b5b6aecb90e5209ad8d"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
+      "bytes": 11799,
+      "sha256": "5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/input.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
+      "bytes": 19338,
+      "sha256": "55892d9e7675f8242865bc7c9194d09726bd5182366a6c00a37bd42c73756ac7"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
+      "bytes": 15848,
+      "sha256": "d13b29999a7481cf946b1bc99e48ccf12ab3979cac2d527667fc85cf7fb5361a"
     }
   ]
 }

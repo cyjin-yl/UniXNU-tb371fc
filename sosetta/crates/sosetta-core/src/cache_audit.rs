@@ -278,7 +278,9 @@ struct Group {
     runtime_tiers: BTreeMap<&'static str, usize>,
 }
 
-fn build_image_proof<'c>(
+/// The common code-admission path for cache auditing and writing. Both callers
+/// use the same cache snapshot, instruction sections, roots and slide targets.
+pub(crate) fn build_image_proof<'c>(
     cache: &'c Cache,
     image_path: &str,
     slide_targets: Option<&[u64]>,

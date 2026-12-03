@@ -24,6 +24,12 @@ use std::path::Path;
 use crate::proof::ProofError;
 use crate::roots::{self, Bytes};
 
+// Preserve the cache reader's public input type while sharing its stable
+// backing with the offline writer.
+pub use crate::input::FileData;
+#[cfg(unix)]
+pub use crate::input::FileMap;
+
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_FUNCTION_STARTS: u32 = 0x26;
 const LC_ID_DYLIB: u32 = 0xD;
@@ -126,110 +132,6 @@ pub struct SlidMapping {
     pub flags: u64,
 }
 
-/// The bytes of one cache file: a read-only private file mapping when opened
-/// from disk, as the reference's `mmap` is, so a split cache larger than
-/// memory is not read into the heap; owned bytes for in-memory callers.
-pub enum FileData {
-    Owned(Vec<u8>),
-    #[cfg(unix)]
-    Mapped(FileMap),
-}
-
-impl From<Vec<u8>> for FileData {
-    fn from(data: Vec<u8>) -> FileData {
-        FileData::Owned(data)
-    }
-}
-
-impl std::ops::Deref for FileData {
-    type Target = [u8];
-    fn deref(&self) -> &[u8] {
-        match self {
-            FileData::Owned(data) => data,
-            #[cfg(unix)]
-            FileData::Mapped(mapping) => mapping.bytes(),
-        }
-    }
-}
-
-impl FileData {
-    /// Map `path` read-only. Like the reference's `mmap`, a file truncated by
-    /// another process while mapped faults on access instead of reading stale bytes.
-    pub fn open(path: &Path) -> Checked<FileData> {
-        let error = |cause: String| CacheError(format!("{}: {cause}", path.display()));
-        #[cfg(unix)]
-        {
-            let file = std::fs::File::open(path).map_err(|e| error(e.to_string()))?;
-            let length = file.metadata().map_err(|e| error(e.to_string()))?.len();
-            let length = usize::try_from(length).map_err(|_| error("file too large to map".into()))?;
-            if length == 0 {
-                return Ok(FileData::Owned(Vec::new()));
-            }
-            FileMap::new(&file, length).map(FileData::Mapped).map_err(|e| error(e.to_string()))
-        }
-        #[cfg(not(unix))]
-        {
-            std::fs::read(path).map(FileData::Owned).map_err(|e| error(e.to_string()))
-        }
-    }
-}
-
-/// A read-only `MAP_PRIVATE` mapping of a whole file, unmapped on drop.
-#[cfg(unix)]
-pub struct FileMap {
-    address: *mut core::ffi::c_void,
-    length: usize,
-}
-
-#[cfg(unix)]
-mod sys {
-    use core::ffi::{c_int, c_void};
-    // PROT_READ and MAP_PRIVATE have these values on Linux and on Darwin.
-    pub const PROT_READ: c_int = 1;
-    pub const MAP_PRIVATE: c_int = 2;
-    pub const MAP_FAILED: *mut c_void = !0usize as *mut c_void;
-    unsafe extern "C" {
-        pub fn mmap(address: *mut c_void, length: usize, prot: c_int, flags: c_int, fd: c_int, offset: i64) -> *mut c_void;
-        pub fn munmap(address: *mut c_void, length: usize) -> c_int;
-    }
-}
-
-#[cfg(unix)]
-impl FileMap {
-    fn new(file: &std::fs::File, length: usize) -> std::io::Result<FileMap> {
-        use std::os::fd::AsRawFd;
-        // SAFETY: a fresh read-only private mapping of `length` bytes of an open
-        // file; the descriptor may close afterwards, the mapping stays valid.
-        let address = unsafe {
-            sys::mmap(core::ptr::null_mut(), length, sys::PROT_READ, sys::MAP_PRIVATE, file.as_raw_fd(), 0)
-        };
-        if address == sys::MAP_FAILED {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(FileMap { address, length })
-    }
-
-    fn bytes(&self) -> &[u8] {
-        // SAFETY: the mapping is readable, `length` bytes long and lives as long as `self`.
-        unsafe { core::slice::from_raw_parts(self.address.cast::<u8>(), self.length) }
-    }
-}
-
-#[cfg(unix)]
-impl Drop for FileMap {
-    fn drop(&mut self) {
-        // SAFETY: unmapping exactly the region `new` mapped, once.
-        unsafe { sys::munmap(self.address, self.length) };
-    }
-}
-
-// SAFETY: the mapping is read-only and never remapped, so shared references
-// from several threads only read immutable memory.
-#[cfg(unix)]
-unsafe impl Send for FileMap {}
-#[cfg(unix)]
-unsafe impl Sync for FileMap {}
-
 /// One file of a split cache.
 pub struct CacheFile {
     /// The file name (`path.name` in the reference).
@@ -326,13 +228,14 @@ pub struct Cache {
 }
 
 impl Cache {
-    /// Open the main cache file at `main` and the subcaches its header names.
+    /// Snapshot the main file at `main` and the subcaches its header names.
+    /// Each header and its later code reads use the same independent backing.
     pub fn open(main: &Path) -> Checked<Cache> {
         let name = main.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         Cache::load(&name, |suffix| {
             let mut path = main.as_os_str().to_owned();
             path.push(suffix);
-            FileData::open(Path::new(&path))
+            FileData::open(Path::new(&path)).map_err(|error| CacheError(error.to_string()))
         })
     }
 

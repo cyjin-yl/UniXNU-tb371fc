@@ -4,6 +4,7 @@
 //! benchmarking.
 
 mod json;
+mod cache_output;
 mod publication;
 mod rt_bench;
 
@@ -42,7 +43,7 @@ fn usage() -> ! {
                                [--image <install-name>]... [--share-helpers] [--legacy-v1] [--report <json>]\n\
            sosetta cache-translate --cache <main-cache> [--output-dir <dir>]\n\
                                    [--image <install-name>]... [--share-helpers]\n\
-                                   [--apply-pauth] [--report <json>]\n\
+                                   [--apply-pauth] [--report <json>] [--complete-cache]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
@@ -438,6 +439,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut images: Vec<String> = Vec::new();
     let mut share_helpers = true;
     let mut apply_pauth = false;
+    let mut complete_cache = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -448,20 +450,42 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             "--share-helpers" => share_helpers = true,
             "--no-share-helpers" => share_helpers = false,
             "--apply-pauth" => apply_pauth = true,
+            "--complete-cache" => complete_cache = true,
             other => return Err(format!("unknown cache-translate argument: {}", other)),
         }
         i += 1;
     }
     let cache_path = cache_path.ok_or("cache-translate requires --cache <path>")?;
+    if complete_cache && (output_dir.is_none() || !images.is_empty()) {
+        return Err("--complete-cache requires --output-dir and processes every image (no --image filters)".into());
+    }
+    if let Some(path) = &report {
+        match fs::symlink_metadata(path) {
+            Ok(_) => return Err(format!("refusing to replace report {path}")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+            Err(error) => return Err(format!("report {path}: {error}")),
+        }
+        let parent = Path::new(path).parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        if !parent.is_dir() { return Err(format!("report parent does not exist: {}", parent.display())); }
+    }
+    let stage = if complete_cache {
+        Some(cache_output::CompleteOutput::prepare(Path::new(output_dir.as_ref().unwrap()))?)
+    } else { None };
     let t0 = Instant::now();
-    let r = cache::translate_cache_subcaches(
-        Path::new(&cache_path),
-        output_dir.as_deref().map(Path::new),
+    let snapshot = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
+    let r = cache::translate_cache(
+        &snapshot,
+        stage.as_ref().map(|stage| stage.path()).or_else(|| output_dir.as_deref().map(Path::new)),
         &images,
         share_helpers,
         apply_pauth,
     )
     .map_err(|e| e.to_string())?;
+    let complete = if let Some(stage) = &stage {
+        let manifest = cache_output::complete_files(&snapshot, &r, stage.path())?;
+        stage.write("sosetta-cache-manifest.json", (manifest.pretty() + "\n").as_bytes())?;
+        manifest
+    } else { Json::Null };
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
 
     let mut by_rule: BTreeMap<String, usize> = BTreeMap::new();
@@ -478,6 +502,9 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut out = String::new();
     let _ = writeln!(out, "{{");
     let _ = writeln!(out, "  \"engine\": \"sosetta-rust\",");
+    let _ = writeln!(out, "  \"proof_engine\": \"shared-cache-audit-v1\",");
+    let _ = writeln!(out, "  \"complete_cache\": {},", complete_cache);
+    let _ = writeln!(out, "  \"complete_cache_manifest\": {},", complete.compact());
     let _ = writeln!(out, "  \"elapsed_ms\": {:.3},", ms);
     let _ = writeln!(out, "  \"subcache_count_total\": {},", r.subcache_count);
     let _ = writeln!(out, "  \"image_count_total\": {},", r.total_images);
@@ -494,12 +521,15 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"by_rule\": {},", json::fmt_u64_map(&by_rule));
     let _ = writeln!(out, "  \"retained_by_feature\": {},", json::fmt_u64_map(&retained_by_feature));
     let _ = writeln!(out, "  \"retained_runtime_tiers\": {},", json::fmt_u64_map(&r.retained_runtime_tiers));
+    let _ = writeln!(out, "  \"exclusive_domain\": {{\"scope\": \"selected-images\", \"images_with_escapes\": {}, \"images_with_open_store_exclusives\": {}, \"islands_admitted\": {}, \"unaudited_images_qualified\": {}}},",
+        r.exclusive_domain.images_with_escapes, r.exclusive_domain.images_with_open_store_exclusives,
+        r.exclusive_domain.islands_admitted, r.exclusive_domain.unaudited_images_qualified);
     let _ = writeln!(out, "  \"images\": [");
     for (idx, img) in r.image_summaries.iter().enumerate() {
         let comma = if idx + 1 < r.image_summaries.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"by_rule\": {}, \"retained_by_feature\": {}, \"retained_runtime_tiers\": {}}}{}",
+            "    {{\"path\": {}, \"subcache_index\": {}, \"proven_instructions\": {}, \"pauth_edits\": {}, \"inline_lowered\": {}, \"islands_lowered\": {}, \"fips_hmac_resealed\": {}, \"by_rule\": {}, \"retained_by_feature\": {}, \"retained_by_reason\": {}, \"retained_runtime_tiers\": {}}}{}",
             json::escape(&img.path),
             img.subcache_index,
             img.proven_instructions,
@@ -509,6 +539,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             img.fips_hmac_resealed,
             json::fmt_u64_map(&img.by_rule),
             json::fmt_u64_map(&img.retained_by_feature),
+            json::fmt_u64_map(&img.retained_by_reason),
             json::fmt_u64_map(&img.retained_runtime_tiers),
             comma
         );
@@ -542,8 +573,14 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  ]");
     let _ = write!(out, "}}");
 
+    if let Some(stage) = stage {
+        stage.write("sosetta-translation-report.json", (out.clone() + "\n").as_bytes())?;
+        stage.publish()?;
+    }
     if let Some(rp) = report {
-        fs::write(&rp, &out).map_err(|e| format!("write {}: {}", rp, e))?;
+        write_new(&rp, out.as_bytes()).map_err(|error| {
+            if complete_cache { format!("complete cache published; external report failed: {error}") } else { error }
+        })?;
     }
     println!("{}", out);
     Ok(())

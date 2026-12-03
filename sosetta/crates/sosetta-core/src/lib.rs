@@ -24,6 +24,8 @@ pub mod entries;
 #[cfg(feature = "std")]
 pub mod image;
 #[cfg(feature = "std")]
+pub mod input;
+#[cfg(feature = "std")]
 pub mod islands;
 #[cfg(feature = "std")]
 pub mod json;
