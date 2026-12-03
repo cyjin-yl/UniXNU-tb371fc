@@ -301,8 +301,15 @@
  },
  "remaining": [
   "one word stays unconverted with --leave-unproven-pac: libsystem_m.dylib 0x2c28fe578 = 0xf8e397b6, read by hand as the low half of a double in a coefficient table (docs/evidence/sosetta-real-cache-coverage-20261203.json); nothing classifies it automatically",
-  "the writer places islands only in the mapping-tail pools; the audit also plans in-segment gap pools, which is why it plans more islands than are written. The tail pool of dyld_shared_cache_arm64e.07 (15,984 B, 15,976 B used) is full, so 266 FJCVTZS sites of JavaScriptCore that the whole-cache proof newly reaches stay retained as island_pool_exhausted (tier2_jit_eligible)",
+  "the tail pool of dyld_shared_cache_arm64e.07 (15,984 B, 15,976 B used) is full, so 266 FJCVTZS sites of JavaScriptCore that the whole-cache proof newly reaches stay retained as island_pool_exhausted (tier2_jit_eligible). Under the pool-ownership rules on main, .07 admits only 112 more bytes (an in-segment gap after JavaScriptCore:__text), so this is a capacity limit, not a missing pool kind",
   "the two CoreCrypto variants with a broken original FIPS contract are still excluded, so no complete cache is written",
   "nothing here was executed: not on QEMU, not on the TB371FC, not as a booted system"
+ ],
+ "corrections": [
+  {
+   "date_utc": "2026-12-03",
+   "field": "remaining",
+   "note": "the first version of this record attributed the difference between 1,704 planned and 1,175 written islands to in-segment gap pools the writer does not use. The 1,704 came from an audit at 8ad3420, before main stopped admitting inter-image zero gaps; an audit of JavaScriptCore at 5553204 shows .07 admits 15,984 + 112 B, so the two numbers are not comparable and gap pools would not place the 266 sites. No measured value changed"
+  }
  ]
 }
