@@ -1,0 +1,292 @@
+{
+  "schema": "sosetta-stub-byte-and-replay-verification-v1",
+  "verified": true,
+  "stub_files": 34,
+  "stub_mappings": 34,
+  "stub_edits": 10044,
+  "code_pages": 589,
+  "all_output_bytes_match_independent_patch_and_signature": true,
+  "second_pass_stub_edits": 0,
+  "second_pass_native_stub_census_verified": true,
+  "all_original_cache_files_rehashed": false,
+  "full_cache_translation_verified": false,
+  "apple_userspace_verified": false,
+  "os_boot_verified": false,
+  "files": [
+    {
+      "filename": "dyld_shared_cache_arm64e.02",
+      "edits": 464,
+      "pages": 13,
+      "input_sha256": "fb778aa78b85fe87d84284dcd61899bdb028b3e59b12531d7b3cd60acaeb9183",
+      "output_sha256": "3b49d42a7c4bf8ff5d6f80258ab489153ba4582740560e9e2329293a3b030155"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.04",
+      "edits": 426,
+      "pages": 17,
+      "input_sha256": "673ad1605e3e4a3c43c112fa6c4bd4d8352d7db5c05b2a6aab80281fb0260fc3",
+      "output_sha256": "93cd5aee66ee2513a1778cc689c2c37062394435bf8a1fa9843f921fb7750105"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.06",
+      "edits": 241,
+      "pages": 12,
+      "input_sha256": "a3ed8fbd5fda964ec2873a0f0c60f86213c586af864ca8be69cd763d67fe974f",
+      "output_sha256": "8b9208981358cadafcf57ecc8b0d9634ed75aaf0bbc83f5218613ead8880f4d8"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.08",
+      "edits": 309,
+      "pages": 15,
+      "input_sha256": "6d43ffe3a89d881605b4aa929809307bad5e293b7216d90ad5443f68dd8c2cfd",
+      "output_sha256": "9d96008c8173b819bf3dcb722e2009f084d2994c8153d323231b80114436ce9a"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.10",
+      "edits": 223,
+      "pages": 12,
+      "input_sha256": "78bdd83711613a6010a110c85946fcf4bdfbcbb5b970b53b3175b984dd2201c5",
+      "output_sha256": "8b6c973516dabe4cd7457eea393946a2cb08dde845d2fc14b7d7a3a55d63d218"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.12",
+      "edits": 331,
+      "pages": 16,
+      "input_sha256": "406e627b7eddbba27f9ba773dec74b623f4d3f7ac2c8144bcb5b797a752f37c3",
+      "output_sha256": "32c5cc252491769a8d7c902dcf9419cbe1fef829b4c6bc834c9b9fac94307c3c"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.14",
+      "edits": 277,
+      "pages": 13,
+      "input_sha256": "e0f2024abf14347182e1d084c9e06b65c8b8125c2a127bcd24548d87ac27d5e9",
+      "output_sha256": "1c62c85a5f528b918fc1eb1357819867906546dfb7e186cecb25bf00dca78530"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.16",
+      "edits": 317,
+      "pages": 14,
+      "input_sha256": "ccd46b9706d30206535f1d68bbc088ba9c1e471db42465da383869bc733142d7",
+      "output_sha256": "ad2ed6ed8e53853c3e39fcb7467456d38a274f8fa83578a875e8de55c8f4c9a3"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.18",
+      "edits": 206,
+      "pages": 17,
+      "input_sha256": "e022b6f1053bca7cc4c3e1faaa062f0a16dbc84f31583c022b0375f9a10d24eb",
+      "output_sha256": "42070e7fac11c4d0c7f0631cb10537f3c3cffe3680216fcf02eeeb68e2369960"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.20",
+      "edits": 279,
+      "pages": 20,
+      "input_sha256": "97c105c4f476435ab6dd100c47e37c72610f4f892bb9371870485c4755e2090f",
+      "output_sha256": "5f3b5e75c68e852234d5c5fa6263233ae0a6b91d9aaae7554887d282a101faf4"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.22",
+      "edits": 289,
+      "pages": 15,
+      "input_sha256": "22e55a3cfd8cb278eb7efe29da6b8bb4f397792f23da90a4a7d115ac59cedd41",
+      "output_sha256": "c7e5fe78dd56cf54247c997513013df7589ecd6277cf81ee707dacf094bba875"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.24",
+      "edits": 160,
+      "pages": 18,
+      "input_sha256": "b23708e68db7b9b9fda82ce8b9d5e9aca89be483c90302c64267be5d90ebaef3",
+      "output_sha256": "5456424e75bdafe152678c6a6d3ae1b53a65d154d8473c5348df3766d038aae3"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.29",
+      "edits": 342,
+      "pages": 20,
+      "input_sha256": "f4fc3380c7ea8e4e864e10074688fe481c7b3827454e5b92d84c1a3a154b6fec",
+      "output_sha256": "4b26464d677670b7bbd545a37fc8424fa826130e66335cbff7c77f844bd48bc7"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.31",
+      "edits": 252,
+      "pages": 23,
+      "input_sha256": "11e31ea79505e52bae962639128a98ee856a9c2c9ddc1d8136da025775468c26",
+      "output_sha256": "5df83102a8ee7f37c6b447e985e93ed90fdd165ecb71eeb867a48b13a5cd0f2f"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.33",
+      "edits": 103,
+      "pages": 23,
+      "input_sha256": "52da34e8b236c0150719cff5ed05713a3dcb508cdf115117a45f5d2cbb651467",
+      "output_sha256": "b73e95c7bb8f967a44639301b02a979589d9dfe6e303d48e50f1be36d3de9337"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.35",
+      "edits": 101,
+      "pages": 11,
+      "input_sha256": "4496a7b59b6e356a0ab732dcc8ac887fc9e67c43a32f1cede692e58bc7927d57",
+      "output_sha256": "18bbb2cbf3ef86317e758799d1f7a56e5f8e81787ffef7b99444f84c1b4f1c38"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.37",
+      "edits": 238,
+      "pages": 25,
+      "input_sha256": "92ab654ca1c91b78d173734b8dd5349b805c007a6367da68b27ef79c17870511",
+      "output_sha256": "b2b1021a973a0f343e29a2d24ff8fdc12e54a0d684728fe5f6871ee0713919d8"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.39",
+      "edits": 259,
+      "pages": 28,
+      "input_sha256": "e40517de0f0f17f87fb9f51f8031f37274b0b7c10cfaee6390b501c19138c025",
+      "output_sha256": "52c219c1ade87803bda42d59fc711391df6ecd14982fa3d699f58d006e732e9f"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.41",
+      "edits": 193,
+      "pages": 30,
+      "input_sha256": "bfc76acdabda11ef5aec84efc55c81abd0e2440e0bbb428dd6efb4872c2bbcd6",
+      "output_sha256": "9af262c30c176a6d987617561adc29fe66999868b31fc69ea84f6a2136d97808"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.43",
+      "edits": 306,
+      "pages": 15,
+      "input_sha256": "5b098544787e174c9fd837ef40329be8787cedb9c986942189b41a8cf8c617eb",
+      "output_sha256": "1042fc542baec719bec71b99ddaedd61c0c9df38fef98fd208bb51cb4b687d72"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.45",
+      "edits": 343,
+      "pages": 12,
+      "input_sha256": "7a17a362828df6632c13abb89a7f9dca0d0d77b66d497cb0d64e55a3d3986107",
+      "output_sha256": "72b73db852eae5a0bc181de29262be25be1ebfcfea05f191158a19e3630a5374"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.47",
+      "edits": 349,
+      "pages": 26,
+      "input_sha256": "af6fda7f2e5352dd930bdad6af5c61f8905658bae9f782296c4270c2812f1bff",
+      "output_sha256": "48f44ef3ed958e00cd0da4214a23c64a34d4a0848b4a003ed1421ba1a2fb4950"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.49",
+      "edits": 410,
+      "pages": 21,
+      "input_sha256": "4b0d8dbe989febd1d40eeef707016ebe998b62be1769bf7a496639d22389df82",
+      "output_sha256": "4e16818f16047cecdc6b1fdfb48b14f96ac030bbcb82b69b1ed414fd84f766d0"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.51",
+      "edits": 295,
+      "pages": 17,
+      "input_sha256": "a700dab29c93b3782097c05a8e9c5b01345b4818a0ef243b8679fee016fe552d",
+      "output_sha256": "5cd7839345b880a9feb97a7659ce5de71f7c5e4542c6d37312eea49f7d1367eb"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.53",
+      "edits": 336,
+      "pages": 17,
+      "input_sha256": "3de234cef0b76444f4092f2fb0f58cbfd401b82c31874a633b9c0c8cf569b641",
+      "output_sha256": "105894eeae55e5645f4314c92ec36fc96028cbdd607eb2002c1d916e8056772d"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.58",
+      "edits": 249,
+      "pages": 19,
+      "input_sha256": "45d2c741a9a165135ff216faad488fd45481e2387bbdfcb983642206853ab2ff",
+      "output_sha256": "f7db4d4d5399cd914a59c3de3849805c485ed4150ed9b3cb36622decae1e1dd7"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.60",
+      "edits": 283,
+      "pages": 11,
+      "input_sha256": "7e35b8987406beb04defc501fde81040d5236506367900f41d6e2a75654f4aaa",
+      "output_sha256": "0c077c2ddfabb77b560046c956968349902b5e785debfa04623e30f3901c53d6"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.62",
+      "edits": 313,
+      "pages": 16,
+      "input_sha256": "4df9c7f2a75729a7766794c9e84bc68fad90bfe749a428b50896ea42aa064220",
+      "output_sha256": "608424ce1172475c9119313f94924bc9f2a7ed560a42646d813cb1c22890085f"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.64",
+      "edits": 284,
+      "pages": 11,
+      "input_sha256": "c4e4193d38eb113936e92106b8a7123b97e6f5f0ffc0809a40f8fbb2624b4486",
+      "output_sha256": "d67bb0c82f331cd68a6d53f3599549a29cb10b838ddba2a66a55b62c37002384"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.66",
+      "edits": 179,
+      "pages": 18,
+      "input_sha256": "07024d820635c49e9e01acf872dd1f0fa524db910f6d28373f62d1c30abb364e",
+      "output_sha256": "30e0a17fae73cf57c2895fe4ec72efac2cb34857945b3ca4255bc8f4c8eb362f"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.68",
+      "edits": 345,
+      "pages": 19,
+      "input_sha256": "4525e08e4a4a56071f2aeee18b7f652b6256c296fcede8ffe3ed6456fb31dc05",
+      "output_sha256": "9ba9dc41456f5bb58d0bfc5517cf41c2c0d0b20d9dae08cc6f1b8295b666e92b"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.70",
+      "edits": 297,
+      "pages": 15,
+      "input_sha256": "a80ca1a9910069ae09834137c6b9acd131928ebfa5e3090911e152be9f71b14e",
+      "output_sha256": "a55348d8f08974c0e05c3c9ccd82d6d6cc1f7d77ae43f862ebde846de06f3e9c"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.72",
+      "edits": 567,
+      "pages": 14,
+      "input_sha256": "dd10905490dfaf5e7b0bd6a920d5848af6d69ee8cc78fd7d64abdf5a5e82e3b9",
+      "output_sha256": "5d07136c2f3aa873ce8d5e6bacb7c49b9f615750429b4a6bef639b97309de79c"
+    },
+    {
+      "filename": "dyld_shared_cache_arm64e.74",
+      "edits": 478,
+      "pages": 16,
+      "input_sha256": "dcf9df718f5a054b6fa86c41eb4e772dc9f923495fa3c712266ba82c1eee83f5",
+      "output_sha256": "5614d6d8a043d0cee5e2c64484f66de6abfd410e18c8ee4368e9030c8a0001b9"
+    }
+  ],
+  "verifier_sha256": "c58175d530f1f617869572cb6160215ae194f4cb01ec80d1474c2726fafc5e5a",
+  "signature_verifier_sha256": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22",
+  "translation_report_sha256": "abe4a2622a881e85fb07709a09ed2bd53de8625f5b1547249a347c4a4acdd5b8",
+  "replay_report_sha256": "a8b08b56fbea8f5a30f16239906474fbcee34f47a82391ba3fba8fb2a4f78ff9",
+  "date": "2026-12-04",
+  "date_timezone": "Asia/Shanghai",
+  "started_utc": "2026-12-03T20:00:14.538878+00:00",
+  "tested_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+  "command_scope": "One selected image plus all global stub islands; repeat using the same image and a read-only overlay of the first output.",
+  "selected_images": [
+    "/usr/lib/libSystem.B.dylib"
+  ],
+  "original_cache_files": 78,
+  "original_cache_images": 4654,
+  "original_cache_identity": "iPadOS 27.0.1 / 24A446 arm64e; not macOS userspace",
+  "input_identity_reference": "sosetta-cache-writer-closure-20261203.json",
+  "cli_sha256": "e4bf8a9edde8f5c5355c420fdad13a0dec5c2aab10f846108a9c7d6ee8620535",
+  "steps": [
+    {
+      "name": "cache-build",
+      "seconds": 59.58959567199054,
+      "exit_code": 0
+    },
+    {
+      "name": "cache-stubs-001",
+      "seconds": 348.3821517739998,
+      "exit_code": 0
+    },
+    {
+      "name": "cache-stubs-second-pass",
+      "seconds": 288.18501236400334,
+      "exit_code": 0
+    }
+  ],
+  "verifier": "docs/evidence/sosetta-cache-stub-replay-20261204-verify.py",
+  "physical_device_execution": false,
+  "cms_or_apple_trust_verified": false
+}
