@@ -77,6 +77,9 @@ pub fn complete_files(cache: &Cache, translated: &CacheTranslateReport, director
         .with("cache_files", files.len()).with("images_considered", translated.selected_images)
         .with("files_preserved", preserved).with("code_pages_verified", pages)
         .with("output_bytes", bytes).with("apply_pauth", translated.apply_pauth)
+        .with("unsealed_fips_policy", translated.unsealed_fips_policy.as_str())
+        .with("preserved_unsealed_fips", translated.preserved_unsealed_fips)
+        .with("fips_seals_updated", translated.total_fips_seals)
         .with("os_boot_verified", false).with("files", Json::List(files)))
 }
 
