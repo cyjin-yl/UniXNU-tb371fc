@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Offline split-cache writing over the same immutable cache snapshot and
-//! instruction proof as `cache-audit`. Only one subcache is copied for writing
-//! and one image proof is retained at a time.
+//! instruction proof as the default `cache-audit`: every image is proven
+//! against the code of the whole cache, and what its walks relied on outside
+//! the image is checked before anything is written. Only one subcache is
+//! copied for writing and one image proof is retained at a time.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use crate::cache_audit::{build_image_proof, subcache_pool};
+use crate::cache_audit::{subcache_pool, Links};
 use crate::dyld_cache::{Cache, CacheError, Image};
+use crate::json::Json;
 use crate::islands::{exclusive_live, proof_consumer_closure, Allocator};
 use crate::macho::{read_u32_le, resign_code_pages, validated_code_directory, verify_code_pages, CodeSigRange, MachOError};
 use crate::pauth;
@@ -69,7 +72,33 @@ pub struct CacheTranslateReport {
     pub share_helpers: bool,
     pub apply_pauth: bool,
     pub exclusive_domain: ExclusiveDomainSummary,
+    /// `cache_audit`'s account of every edge out of a selected image.
+    pub code_closure: Json,
+    pub unproven_pac: UnprovenPacSummary,
     pub os_boot_verified: bool,
+}
+
+/// Words shaped like non-hint PAC instructions that no proof of a selected
+/// image reached. The equal-width stage only edits proven instructions, so
+/// such a word stays as it is: harmless if it is data, an undefined
+/// instruction on the target if it is code the proof missed.
+#[derive(Debug, Clone, Default)]
+pub struct UnprovenPacSummary {
+    pub count: usize,
+    /// PAC-shaped entries of decoded jump tables: data, and not counted above.
+    pub jump_table_entries: usize,
+    /// The first 16: image, address, word and what it would be as an instruction.
+    pub records: Vec<(String, u64, u32, &'static str)>,
+    pub left_unchanged: bool,
+}
+
+/// What the writer does when `UnprovenPacSummary::count` is not zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnprovenPac {
+    /// Write nothing and name the words.
+    Refuse,
+    /// Leave the words unchanged and record them in the report.
+    Leave,
 }
 
 /// Reservation closure of the selected images only. Unselected images have
@@ -207,20 +236,40 @@ pub fn translate_cache_subcaches(
     translate_cache(&cache, output_dir, image_filters, share_helpers, apply_pauth)
 }
 
-/// Write from an already-open cache snapshot. Unmodified cache files are not
-/// copied: `output_dir` receives the rewritten instruction subcaches only.
-/// The caller may use the same snapshot to publish a complete cache bundle.
-///
-/// A first pass proves each selected image, counts shared-helper candidates
-/// and checks the reservation domain. The second pass rebuilds one proof at a
-/// time while holding only the current subcache's writable copy. No cache-file
-/// rereads or per-subcache maps of every proven word are needed.
+/// `translate_cache_with`, refusing a cache that has unproven PAC-shaped words.
 pub fn translate_cache(
     cache: &Cache,
     output_dir: Option<&Path>,
     image_filters: &[String],
     share_helpers: bool,
     apply_pauth: bool,
+) -> Result<CacheTranslateReport, MachOError> {
+    translate_cache_with(cache, output_dir, image_filters, share_helpers, apply_pauth, UnprovenPac::Refuse)
+}
+
+/// Write from an already-open cache snapshot. Unmodified cache files are not
+/// copied: `output_dir` receives the rewritten instruction subcaches only.
+/// The caller may use the same snapshot to publish a complete cache bundle.
+///
+/// A first pass proves each selected image, counts shared-helper candidates
+/// and checks the reservation domain, the code closure and the unproven
+/// PAC-shaped words. The second pass rebuilds one proof at a time while
+/// holding only the current subcache's writable copy. No cache-file rereads
+/// or per-subcache maps of every proven word are needed.
+///
+/// Nothing is written when an edge out of a selected image, or a direct stub
+/// of an island, ends in a selected image at an address that image did not
+/// prove, or anywhere that is not an instruction or a stub entry: a root was
+/// then accepted on the strength of code nobody established. Edges into
+/// images that were not selected cannot be checked; they are counted, and
+/// `code_closure.closed` stays false for such a run.
+pub fn translate_cache_with(
+    cache: &Cache,
+    output_dir: Option<&Path>,
+    image_filters: &[String],
+    share_helpers: bool,
+    apply_pauth: bool,
+    unproven_pac_policy: UnprovenPac,
 ) -> Result<CacheTranslateReport, MachOError> {
     let wanted: BTreeSet<&str> = image_filters.iter().map(String::as_str).collect();
     let known: BTreeSet<&str> = cache.images.iter().map(|(_, path)| path.as_str()).collect();
@@ -238,17 +287,37 @@ pub fn translate_cache(
     let mut seals: BTreeMap<usize, Vec<FipsSeal>> = BTreeMap::new();
     let mut image_summaries = Vec::with_capacity(selected.len());
     let mut exclusive_domain = ExclusiveDomainSummary::default();
+    let mut links = Links::new(cache).map_err(cache_error)?;
+    let mut unproven_pac = UnprovenPacSummary { left_unchanged: unproven_pac_policy == UnprovenPac::Leave, ..Default::default() };
 
     // Validate every selected image before creating any output. Code may be
     // held by a different file from its Mach-O header; instruction_sections
     // supplies that file and refuses sections that cross mappings/files.
     for &&(address, ref path) in &selected {
         let image = Image::parse(cache, address, path).map_err(cache_error)?;
-        let Some((file, _, proof)) = build_image_proof(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
+        let Some((file, sections, proof)) = links.prove(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
             let (file, _, _) = cache.locate(address.into()).map_err(cache_error)?;
             image_summaries.push(image_summary(path, file));
             continue;
         };
+        links.record(path, &sections, &proof);
+        if apply_pauth {
+            for (index, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_none()) {
+                let word = proof.insns.word(index);
+                if !pauth::is_candidate(word) {
+                    continue;
+                }
+                if proof.data_words.contains(&va) {
+                    unproven_pac.jump_table_entries += 1;
+                    continue;
+                }
+                unproven_pac.count += 1;
+                if unproven_pac.records.len() < 16 {
+                    let form = pauth::describe(word).map_or("UNALLOCATED", |form| form.mnemonic);
+                    unproven_pac.records.push((path.clone(), va, word, form));
+                }
+            }
+        }
         by_subcache.entry(file).or_default().push(path.as_str());
         if let Some(seal) = fips_seal(&image, file)? {
             seals.entry(file).or_default().push(seal);
@@ -273,6 +342,29 @@ pub fn translate_cache(
     }
     exclusive_domain.islands_admitted = exclusive_domain.images_with_escapes == 0
         || exclusive_domain.images_with_open_store_exclusives == 0;
+
+    let code_closure = links.report(cache).map_err(cache_error)?;
+    let targets = |path: &[&str]| path.iter().try_fold(&code_closure, |value, key| value.get(key));
+    let unestablished = |counts: Option<&Json>| match counts {
+        Some(Json::Object(counts)) => counts.iter()
+            .filter(|(kind, _)| !matches!(kind.as_str(), "proven_code" | "island_stub" | "unaudited_image"))
+            .map(|(_, count)| if let Json::Int(count) = count { *count } else { 0 }).sum::<i128>(),
+        _ => 0,
+    };
+    let (edges, stubs) = (targets(&["edges_by_target"]), targets(&["stub_islands", "direct_stubs_by_target"]));
+    if unestablished(edges) != 0 || unestablished(stubs) != 0 {
+        return Err(MachOError(format!(
+            "cache code closure is open: an accepted walk or a direct stub ends where no instruction is proven \
+             (edges by target {}, direct stubs by target {})",
+            edges.map_or_else(String::new, Json::compact), stubs.map_or_else(String::new, Json::compact))));
+    }
+    if unproven_pac.count != 0 && unproven_pac_policy == UnprovenPac::Refuse {
+        let (path, va, word, form) = &unproven_pac.records[0];
+        return Err(MachOError(format!(
+            "{} word(s) shaped like non-hint PAC instructions are not proven code and would stay unconverted \
+             (first: {path} {va:#x} {word:#010x} {form}); pass --leave-unproven-pac to leave them and record them",
+            unproven_pac.count)));
+    }
 
     if let Some(dir) = output_dir {
         // Refuse all known collisions before the first subcache is written.
@@ -303,7 +395,7 @@ pub fn translate_cache(
         let (mut sc_pauth, mut sc_inline, mut sc_islands, mut sc_fips) = (0, 0, 0, 0);
 
         for path in paths {
-            let Some((proven_file, _, proof)) = build_image_proof(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
+            let Some((proven_file, _, proof)) = links.prove(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
                 return Err(MachOError(format!("{path}: instruction sections changed in cache snapshot")));
             };
             if proven_file != file {
@@ -447,6 +539,6 @@ pub fn translate_cache(
         modified_subcaches, image_summaries, total_sosetta_islands: total_islands,
         total_sosetta_inline: total_inline, total_pauth_edits: total_pauth, total_pool_used_bytes: total_pool_used,
         total_fips_seals: total_fips, retained_runtime_tiers: total_tiers,
-        share_helpers, apply_pauth, exclusive_domain, os_boot_verified: false,
+        share_helpers, apply_pauth, exclusive_domain, code_closure, unproven_pac, os_boot_verified: false,
     })
 }

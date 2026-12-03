@@ -343,6 +343,32 @@ impl Links {
         Ok(Links { coverage: cache_code_ranges(cache)?, images: Vec::new(), sections: Vec::new(), reached: Vec::new() })
     }
 
+    /// The image's proof against the code of the whole cache, as the default
+    /// audit builds it, for the cache writer.
+    pub(crate) fn prove<'c>(&self, cache: &'c Cache, image_path: &str, slide_targets: Option<&[u64]>)
+        -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
+        Ok(build_image_proof_with_coverage(cache, image_path, slide_targets, Some(&self.coverage))?
+            .map(|(file, sections, proof, _)| (file, sections, proof)))
+    }
+
+    /// Keep what `report` needs of one image's proof.
+    pub(crate) fn record(&mut self, image_path: &str, sections: &[dyld_cache::CodeSection], proof: &Proof) {
+        let image = self.images.len();
+        self.images.push(image_path.to_owned());
+        let first = self.sections.len();
+        for code in sections {
+            let bits = vec![0u64; (code.section.size as usize / 4).div_ceil(64)];
+            self.sections.push((code.section.addr, code.section.addr.saturating_add(code.section.size), image, bits));
+        }
+        for (_, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
+            let section = self.sections[first..].iter_mut().find(|section| section.0 <= va && va < section.1)
+                .expect("a proven word lies in one of its image's instruction sections");
+            let word = ((va - section.0) / 4) as usize;
+            section.3[word / 64] |= 1 << (word % 64);
+        }
+        self.reached.push((image, proof.reached.iter().copied().collect()));
+    }
+
     /// The stub island entry holding `address`: its form and where it goes.
     fn stub(cache: &Cache, address: u64) -> Option<(&'static str, Option<u64>)> {
         let slid = cache.files.iter().flat_map(|file| &file.slid)
@@ -380,7 +406,7 @@ impl Links {
 
     /// The cache-level account: every edge out of an image and every direct
     /// island stub, by what stands at its target.
-    fn report(mut self, cache: &Cache) -> Checked<Json> {
+    pub(crate) fn report(&mut self, cache: &Cache) -> Checked<Json> {
         self.sections.sort_unstable_by_key(|section| section.0);
         let closes = |kind: &str| matches!(kind, "proven_code" | "island_stub");
         let (mut edges, mut by_kind, mut open, mut records) = (0usize, BTreeMap::new(), 0usize, Vec::new());
@@ -444,16 +470,6 @@ impl Links {
                 .with("open_direct_stub_records", Json::List(stub_records)))
             .with("closed", open == 0 && open_stubs == 0))
     }
-}
-
-/// The common per-image code-admission path for cache writing (`coverage = None`).
-pub(crate) fn build_image_proof<'c>(
-    cache: &'c Cache,
-    image_path: &str,
-    slide_targets: Option<&[u64]>,
-) -> Checked<Option<(usize, Vec<dyld_cache::CodeSection>, Proof<'c>)>> {
-    Ok(build_image_proof_with_coverage(cache, image_path, slide_targets, None)?
-        .map(|(file, sections, proof, _)| (file, sections, proof)))
 }
 
 fn build_image_proof_with_coverage<'c>(
@@ -1014,7 +1030,7 @@ fn audit_cache_pass(
             .with("islands_admitted", escaping == 0 || open == 0)
             .with("islands_planned", !block_islands)
             .with("unaudited_images_qualified", false));
-        if let Some(links) = links {
+        if let Some(mut links) = links {
             root.set("code_closure", links.report(cache)?);
         }
     }
