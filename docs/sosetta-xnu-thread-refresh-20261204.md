@@ -4,6 +4,8 @@
 
 原始 Apple 文件、生成内核、完整编译日志和运行目录保存在仓库外。可公开结果见 [本轮证据摘要](evidence/sosetta-xnu-thread-refresh-20261204.json)。
 
+后续严格合同复核发现，本页首轮 generic/native 候选的 PACGA 描述符误用了单个头文件摘要，不能通过 `pacga.runtime_kernel()`。原链接与 40 条心跳记录保持原样；修复后的新内核、真实正负例和独立回放见 [PACGA 身份修复](sosetta-pacga-runtime-identity-fix-20261204.md)。不能把本页旧 SHA 的回放归入新候选。
+
 ## 已完成的构建
 
 | 产物 | 实际工作 | 结果 |
