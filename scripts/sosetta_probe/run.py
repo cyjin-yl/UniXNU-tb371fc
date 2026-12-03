@@ -127,25 +127,27 @@ DOUBLES = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, -1.5, 2147483647.0, 2147483648.
 NAN_BITS = [0x7FF8000000000000, 0xFFF8000000000001, 0x7FF0000000000001, 0xFFF4000000000000]
 
 
-def jscvt_cases(rng, count):
-    def bits():
-        choice = rng.random()
-        if choice < 0.15:
-            return struct.unpack("<Q", struct.pack("<d", rng.choice(DOUBLES)))[0]
-        if choice < 0.2:
-            return rng.choice(NAN_BITS)
-        if choice < 0.4:
-            return rng.getrandbits(64)
-        if choice < 0.6:    # an exact integer, often outside int32
-            value = float(rng.randrange(-(1 << rng.randrange(1, 70)), 1 << rng.randrange(1, 70)))
-            return struct.unpack("<Q", struct.pack("<d", value))[0]
-        exponent = rng.randrange(1023 - 6, 1023 + 92)
-        return rng.getrandbits(1) << 63 | exponent << 52 | rng.getrandbits(52)
+def jscvt_input(rng):
+    """Bits of a double for FJCVTZS: boundary values, NaNs, integers beyond int32 and random fractions."""
+    choice = rng.random()
+    if choice < 0.15:
+        return struct.unpack("<Q", struct.pack("<d", rng.choice(DOUBLES)))[0]
+    if choice < 0.2:
+        return rng.choice(NAN_BITS)
+    if choice < 0.4:
+        return rng.getrandbits(64)
+    if choice < 0.6:    # an exact integer, often outside int32
+        value = float(rng.randrange(-(1 << rng.randrange(1, 70)), 1 << rng.randrange(1, 70)))
+        return struct.unpack("<Q", struct.pack("<d", value))[0]
+    exponent = rng.randrange(1023 - 6, 1023 + 92)
+    return rng.getrandbits(1) << 63 | exponent << 52 | rng.getrandbits(52)
 
+
+def jscvt_cases(rng, count):
     for _ in range(count * 12):
         rd, rn = register(rng), rng.randrange(32)
         case = state(rng)
-        case["v"][16 * rn:16 * rn + 8] = struct.pack("<Q", bits())
+        case["v"][16 * rn:16 * rn + 8] = struct.pack("<Q", jscvt_input(rng))
         yield 0x1E7E0000 | rn << 5 | rd, case
 
 
