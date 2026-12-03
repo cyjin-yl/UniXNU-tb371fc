@@ -4188,6 +4188,20 @@
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
       "bytes": 28003,
       "sha256": "a1d8c1c6ab6340531a9243075931308e64b2e801060ad1618e08bed8b941588f"
+    },
+    {
+      "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
+      "component": "sosetta-cache-validation-20261203",
+      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
+      "bytes": 48028,
+      "sha256": "68ed8ddbbf2da14021e57bdfe4b4d477c3ec07cb8a044c2106b112683ef4c0c0"
+    },
+    {
+      "path": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+      "component": "sosetta-cache-validation-20261203",
+      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
+      "bytes": 28374,
+      "sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7"
     }
   ]
 }

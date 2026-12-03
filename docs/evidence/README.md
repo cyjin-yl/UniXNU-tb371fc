@@ -2,6 +2,18 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## Sosetta 共享缓存快照、DICE 与严格完整目录发布：2026-12-03
+
+[本轮摘要](sosetta-cache-snapshot-20261203.json)记录共享缓存审计／写入共用严格解析与 proof、独立磁盘快照、逐子缓存输出，以及 `--complete-cache` 的全部文件校验和不覆盖目录发布。DICE 在证明前排除数据字，保留真实 section ends，并保护未选映像的全零尾部；FIPS 除原 HMAC 外还核对消费者的 header-relative `__text.offset`。
+
+Rust workspace **101 passed、0 failed、1 ignored**，其中本轮相关回归为 **6 项快照、16 项写入器、4 项 CLI**。462 个冻结共享缓存 case 中 **458 个保持历史结果、4 个精确收紧为拒绝**；四项均在测试中绑定原 byte patches、历史报告摘要及具体 metadata 错误，历史 JSON 保持原样。实现、单项范围和拒绝原因见 [Sosetta 说明](../SOSETTA.md)。
+
+真实输入 **78 个文件 / 4,654 个映像 / 5,945,524,224 B** 的 SHA-256 已由独立验收全部重算通过。主 `libcorecrypto.dylib` 的原 FIPS 合同有效；独立预检确认原始 `libcorecrypto_noasm.dylib` 与 `libcorecrypto_trace.dylib` 的 offset／HMAC 均不满足消费者合同。严格整包实跑在 noasm 的消费者 offset 检查返回 **exit 2**，墙钟 **417.605 秒**、峰值 RSS **4,416,220 KiB**；最终目录和外部报告均未生成，仅保留权限 `0700` 的空暂存目录。
+
+显式排除两库后的 **4,652 映像限定翻译返回 exit 0**，报告 **873,393,074 条已证明指令、31,790,673 处 PAuth 改写、0 处 inline、985 处跳岛（21,584 B）及 1 处 FIPS 重封**。输出 **34 个文件 / 4,456,710,144 B** 的 SHA-256、cdhash 和 **271,472 个 16 KiB 代码页**由[公开 Python 验收器](sosetta-cache-snapshot-20261203-verify.py)独立复核通过；主 `libcorecrypto.dylib` 重封后的 FIPS seal 按消费者寻址复核也通过。翻译进程墙钟 **878.963859 秒**、峰值 RSS **5,543,192 KiB**，Python 验收 **128.691009 秒**。排除两库各自的 Mach-O header、指令节及 seal 字段保持不变。
+
+保留指令共 **1,501,165 条**（architectural **1,499,887**、Tier 1 **1,273**、exclusive blocked **5**、Tier 2 **0**）。选中域 **9 个映像有逃逸、0 个有不闭合 store-exclusive 消费者**，域级允许跳岛，但每映像保守门仍阻断 5 处。成功范围限于上述选择与输出文件，**完整缓存仍未通过，且不表示全部目标原生或 Apple 用户空间、XNU、设备启动已验证**。
+
 ## Owned syscall 停点的 commpage 观察：2026-12-01
 
 [本轮公开摘要](route-a-owned-commpage-observation-20261201.json)记录新的有界 guest
