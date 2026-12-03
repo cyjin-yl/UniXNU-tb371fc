@@ -17,6 +17,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import time
 
 
@@ -36,6 +37,12 @@ HEADERS = {
 GIC_PATCH = "route-a-native-gicv3-timer-12377.patch"
 GIC_SOURCES = ["pexpert/pexpert/arm64/BCM2837.h", "pexpert/pexpert/arm64/VMAPPLE.h",
                "pexpert/pexpert/arm64/Makefile", "pexpert/arm/pe_identify_machine.c"]
+PACGA_IDENTITY_FILES = [
+    "scripts/arm64_lowering/__init__.py", "scripts/arm64_lowering/pacga.py",
+    "scripts/arm64_lowering/macho.py", "scripts/arm64_lowering/runtime/pacga_qarma5.h",
+    "patches/route-a-pacga-svc-12377.patch",
+    "scripts/arm64_lowering/runtime/route_a_pacga_abi.h",
+]
 
 
 def digest(path):
@@ -65,6 +72,31 @@ def assym_definitions(assembly):
     text = "".join("#define " + key + " " + value + "\n#define " + key + "_NUM " +
                    value.replace("#", "") + "\n" for key, value in rows)
     return text, dict(rows)
+
+
+def frozen_pacga_identity(snapshot_root, kernel=None):
+    """Use the selected source snapshot, never the runner's checkout/module cache.
+
+    The build macro identifies the contract, XNU commit, QARMA5 implementation,
+    exception patch and ABI header together. A single header hash is not that
+    identity. Admission additionally checks the actual linked Mach-O section.
+    """
+    code = """import json, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(root / 'scripts'))
+from arm64_lowering import pacga
+assert Path(pacga.__file__).resolve() == root / 'scripts/arm64_lowering/pacga.py'
+assert pacga.ROOT == root
+value = pacga.runtime_kernel(sys.argv[2]) if len(sys.argv) == 3 else pacga.implementation()
+print(json.dumps(value))
+"""
+    argv = [sys.executable, "-I", "-B", "-c", code, str(Path(snapshot_root).resolve())]
+    if kernel is not None:
+        argv.append(str(Path(kernel).resolve()))
+    result = subprocess.run(argv, capture_output=True, text=True)
+    require(result.returncode == 0, "frozen PACGA identity validation failed: " + result.stderr.strip())
+    return json.loads(result.stdout)
 
 
 def run(args):
@@ -124,7 +156,7 @@ def run(args):
         includes += ["-iquote", str(source / "osfmk/arm64")]
         argv[1:1] = includes
         argv += ["-march=armv8-a", "-DCONFIG_ROUTE_A_PACGA_SVC=1", "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
-                 '-DROUTE_A_PACGA_IMPLEMENTATION_SHA256="' + digest(out / "source/osfmk/arm64/route_a_pacga_qarma5.h") + '"',
+                 '-DROUTE_A_PACGA_IMPLEMENTATION_SHA256="' + pacga_implementation["sha256"] + '"',
                  "-MD", "-MF", str(output_path.with_suffix(".d"))]
         if unit != "locore":
             argv.append("-mgeneral-regs-only")
@@ -155,6 +187,9 @@ def run(args):
             execute("apply-" + name, ["git", "apply", patch], out / "source")
         for relative, name in HEADERS.items():
             shutil.copy2(snapshot(relative), out / "source/osfmk/arm64" / name)
+        report["pacga_identity_sources"] = {name: identity(snapshot(name)) for name in PACGA_IDENTITY_FILES}
+        pacga_implementation = frozen_pacga_identity(out / "snapshot")
+        report["pacga_implementation"] = pacga_implementation
         shutil.copy2(args.runtime_archive, out / "libsosetta_rt.a")
         report["runtime_archive"] = identity(out / "libsosetta_rt.a")
         report["staged_sources"] = {str(p.relative_to(out / "source")): identity(p)
@@ -242,6 +277,11 @@ def run(args):
                    if str(out / "libsosetta_rt.a") + "(" in line]
         require(any("sosetta_rt.o" in line for line in members) and any("sosetta_core.o" in line for line in members),
                 "link map does not contain both runtime archive members")
+        report["pacga_runtime_binding"] = frozen_pacga_identity(out / "snapshot", kernel)
+        require(report["pacga_runtime_binding"]["implementation"] == pacga_implementation,
+                "linked PACGA identity differs from the compile-time contract")
+        require(all(identity(row["path"]) == row for row in report["pacga_identity_sources"].values()),
+                "frozen PACGA identity source changed during the build")
         report.update(status="linked-and-validated", kernel=identity(kernel), undefined_symbols=0,
                       runtime_linked_members=members, legacy_thread_state_table_present=False)
     except Exception as error:

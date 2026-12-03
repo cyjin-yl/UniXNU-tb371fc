@@ -77,6 +77,11 @@ def run(args):
         sys.path.insert(0, str(snapshot / "scripts"))
         import build_route_a_fileset as fileset
         from load_route_a_fileset import run as load
+        from arm64_lowering import pacga
+        require(pacga.ROOT == snapshot, "PACGA admission was not loaded from the frozen source commit")
+        report["pacga_runtime_binding"] = pacga.runtime_kernel(native_path)
+        require(report["pacga_runtime_binding"] == native_report.get("pacga_runtime_binding"),
+                "native build report lacks the same strict PACGA runtime binding")
         modules = fileset.load_upstream(args.xnuprelink)
         matching = modules["fileset_match"]
         original_match = matching.match_images
