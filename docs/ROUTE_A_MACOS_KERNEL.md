@@ -1,0 +1,77 @@
+# macOS 27 独立内核源码准备
+
+`configs/kernel-route-a-macos27.json` 为 macOS 27.3 / 26C5035r 选择独立源码和内核 OS 目标。它复用普通 arm64 路线的源码准备与构建入口，**不把 iPadOS 的编译、测试 PID1 或 QEMU 证据算作 macOS 启动**。完整 TB371FC 平台闭包、Apple dyld/launchd、图形界面和实机仍需分别验证。
+
+## 固定输入和内核目标
+
+| 项目 | 固定值 |
+| --- | --- |
+| UniXNU | [`8542980d02b4d2cc5c32ee3542de1760b2562aac`](https://github.com/UniXNU/UniXNU/tree/8542980d02b4d2cc5c32ee3542de1760b2562aac) |
+| 上游 OS 配置 | `profiles/os/macos-27.3-26C5035r/profile.toml` |
+| XNU | [`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`](https://github.com/apple-oss-distributions/xnu/tree/ac9718fb1af618d5ce8678d0dc6e8a58f252216f)，12377.121.6 / Darwin 25.5.0，加所选 Darwin 26/macOS 补丁 |
+| 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
+| 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
+| 准备结果 | 130 个补丁、3 个固定摘要头文件、6,123 个源码清单项 |
+| 源码清单 SHA-256 | `fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51` |
+
+平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
+
+独立 OS 补丁包含 macOS 机器配置、Darwin 26 KPI、用户地址空间、8 GiB shared region、Data/firmlinks、单卷 union 和 App cryptex 等路径。与上游系列对应的源码变化可在其 [`patches/xnu/series`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/profiles/os/macos-27.3-26C5035r/patches/xnu/series) 中逐项查看。这些代码是否满足实际 Apple 输入，仍需运行时证据。
+
+## 准备行为
+
+准备器读取固定 Git commit 的 blob，不采用源仓库未提交工作文件。它排除要求硬件 PAC 密钥的两项补丁，使用既有 context-only PAN 适配，并按固定顺序追加普通指针、fileset intrinsic 修复、PACGA SVC 和当前每线程 Sosetta FFI 补丁。
+
+macOS 的 root/exec 补丁依赖 `zzz-boot-progress.patch` 添加的声明和调用位置，因此不能照搬 iPadOS 的整项 deferral。新适配仅删除围绕不存在的板级 `sheng_pmgr_run()` 的一个观测 hunk，保留其他全部原始字节；准备器同时校验原件摘要、被省略 hunk 的摘要、派生文件摘要和精确差异。`XNU_BOOT_PROGRESS=0` 仍是强制值，没有补造或启用 PMGR/watchdog provider。
+
+准备器还复制下面三个已固定摘要的头文件，禁止覆盖已有目标。当前 `machine_thread` 的 `sosetta_virt_pstate` 字段也在本次完整准备的源码内。
+
+| 仓库源码 | 准备树目标 |
+| --- | --- |
+| `scripts/arm64_lowering/runtime/pacga_qarma5.h` | `osfmk/arm64/route_a_pacga_qarma5.h` |
+| `scripts/arm64_lowering/runtime/route_a_pacga_abi.h` | `osfmk/arm64/route_a_pacga_abi.h` |
+| `scripts/sosetta_runtime/sosetta_rt_ffi.h` | `osfmk/arm64/sosetta_rt_ffi.h` |
+
+## 执行
+
+固定上游对象仓库、所有生成目录、Apple 输入和生成镜像应保留在设备仓库外。下列变量都是绝对路径，`MACOS_PREPARED` 和 `MACOS_BUILD` 必须为全新目录；`LLVM_REPOSITORY` 是保留其对象库的固定 LLVM 工作仓库。完整编译需要 [`ROUTE_A_TOOLCHAIN.md`](ROUTE_A_TOOLCHAIN.md) 中已验证的自定义 Clang 和宿主工具。
+
+```sh
+python3 scripts/prepare_route_a_kernel.py \
+  --config configs/kernel-route-a-macos27.json \
+  --unixnu-repository "$UNIXNU_REPOSITORY" \
+  --xnu-repository "$XNU_REPOSITORY" \
+  --output "$MACOS_PREPARED" \
+  --clang "$ROUTE_A_CLANG"
+
+python3 scripts/run_route_a_kernel_build.py stage \
+  --profile macos27 \
+  --unixnu-repository "$UNIXNU_REPOSITORY" \
+  --prepared-kernel "$MACOS_PREPARED" \
+  --work-dir "$MACOS_BUILD" \
+  --llvm-repository "$LLVM_REPOSITORY" \
+  --native-gicv3
+
+python3 scripts/run_route_a_kernel_build.py run \
+  --work-dir "$MACOS_BUILD" \
+  --toolchain-work "$ROUTE_A_TOOLCHAIN_WORK" \
+  --jobs 2
+```
+
+`--native-gicv3` 可省略；选用时仍采用现有 Group 0 architectural timer 修复，但按 `upstream/route-a-macos-build-fixes.json` 核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+
+`stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。不复用旧 iOS 或 PR #68 以前的对象。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。
+
+首轮没有启用 `CONFIG_ROUTE_A_PACGA_SVC` 或 `CONFIG_ROUTE_A_SOSETTA_RUST_FFI`，也不会注入外部 runtime/provider archive。后续完整链接必须显式启用匹配的 PACGA QARMA5 与 Rust FFI，构建普通 arm64、zero-FP 的 `libsosetta_rt.a`，绑定 QARMA5 实现摘要并审核所有 retained provider。头文件与每线程字段已经进入源码，只解决一致重建所需的输入，不证明 runtime closure 已完成。
+
+## 可复现验证范围
+
+以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 130 个补丁和三个头文件，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、头文件摘要变更和重复覆盖的拒绝行为。
+
+```sh
+ROUTE_A_UNIXNU_REPOSITORY="$UNIXNU_REPOSITORY" \
+ROUTE_A_XNU_REPOSITORY="$XNU_REPOSITORY" \
+  python3 -m unittest discover -s tests -p 'test_route_a_macos_kernel.py' -v
+```
+
+未提供对象仓库时，真实源码集成项明确跳过。该测试不调用编译器、不运行内核，也不使用 Apple 系统文件。准备入口另行记录普通 arm64 编译探针与自定义 XNU builtin 能力；完整首轮构建和后续平台、root、真实 dyld/launchd、物理设备证据必须单独保存。

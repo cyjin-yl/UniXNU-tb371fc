@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "target": {
+    "id": "tb371fc-macos27-plain-arm64",
+    "device": "TB371FC",
+    "soc": "SM8250",
+    "userland_version": "27.3",
+    "userland_build": "26C5035r",
+    "kernel_arch": "arm64",
+    "compiler_target": "arm64-apple-ios27.0",
+    "compiler_march": "armv8-a",
+    "machine_config": "BCM2837",
+    "machine_config_is_generic": true,
+    "translation_granule": 4096,
+    "vm_page_size": 4096,
+    "plain_pointer_abi": true
+  },
+  "sources": {
+    "unixnu": {
+      "repository": "https://github.com/UniXNU/UniXNU.git",
+      "commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac"
+    },
+    "xnu": {
+      "repository": "https://github.com/apple-oss-distributions/xnu.git",
+      "commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+      "version": "12377.121.6",
+      "darwin": "25.5.0"
+    }
+  },
+  "upstream": {
+    "os_profile": "profiles/os/macos-27.3-26C5035r/profile.toml",
+    "arch_series": "profiles/arch/arm64e/patches/xnu/series",
+    "os_series": "profiles/os/macos-27.3-26C5035r/patches/xnu/series"
+  },
+  "exclude_patches": {
+    "patches/xnu-12377/native-pac-keys.patch": "Requires hardware PAC key registers absent on the target.",
+    "patches/xnu-12377/native-pac-arm64-user-jop.patch": "Changes PAC keys on user/kernel transitions; unavailable on this target."
+  },
+  "local_patches": [
+    {
+      "path": "patches/route-a-plain-auth-12377.patch",
+      "sha256": "96c06848c5fd38c73f8518ad811c91fc3c768ecb1a1bcd398dee6f07c7123f7b",
+      "after": "patches/xnu-12377/native-4k-shared-region-slide.patch"
+    },
+    {
+      "path": "patches/route-a-fileset-unmapped-ptrauth.patch",
+      "sha256": "d3bebb609f6f1b6d11018c9be3aec36e941625019845c442aea6cf9506e62abe",
+      "after": "patches/route-a-plain-auth-12377.patch"
+    },
+    {
+      "path": "patches/route-a-pacga-svc-12377.patch",
+      "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+      "after": "patches/route-a-fileset-unmapped-ptrauth.patch"
+    },
+    {
+      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
+      "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e",
+      "after": "patches/route-a-pacga-svc-12377.patch"
+    }
+  ],
+  "build_environment": {
+    "UNIXNU_XNU_ARCH": "arm64",
+    "UNIXNU_XNU_TAG": "xnu-12377.121.6",
+    "UNIXNU_XNU_COMMIT": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "UNIXNU_XNU_VERSION": "12377.121.6",
+    "UNIXNU_XNU_DARWIN": "25.5.0",
+    "UNIXNU_XNU_TARGET": "macosx",
+    "UNIXNU_IOS_VERSION": "27.0",
+    "XNU_BOOT_PROGRESS": "0"
+  },
+  "status": {
+    "kind": "source-preparation-candidate",
+    "kernel_compiled": false,
+    "kernel_linked": false,
+    "boot_verified": false,
+    "board_integration_complete": false,
+    "full_upstream_profile_applied": false
+  },
+  "remaining_gates": [
+    "Build with XNU_TARGET_OS_OSX; regenerate headers and assym from the current per-thread Sosetta layout. Do not reuse the pre-PR68 objects.",
+    "Build zero-FP libsosetta_rt.a; enable the prepared PACGA QARMA5 and Rust FFI hooks with the matching implementation digest and link the runtime archive. Header staging alone does not enable the runtime.",
+    "Enable and validate native GIC/PAN and the complete TB371FC platform, storage, serial and retained-provider dependency closure.",
+    "Audit macOS 27.3 own kernelcache, full shared-cache, root/SystemOS/App and trust inputs; iPadOS evidence is not macOS qualification.",
+    "Exercise the macOS VA, 8 GiB shared region, Data/firmlinks/cryptex and real dyld/launchd paths.",
+    "Validate physical firmware handoff, graphical desktop and hardware independently of source preparation."
+  ],
+  "component_closure": {
+    "scope": "upstream common source-build components; not a resolved TB371FC link closure",
+    "resolved": false,
+    "common_inputs": [
+      {
+        "name": "libfirehose_kernel.a",
+        "role": "kernel logging",
+        "qualified": false
+      },
+      {
+        "name": "libcc_kext.a",
+        "role": "Linux compiler runtime profile support",
+        "qualified": false
+      },
+      {
+        "name": "libcorecrypto_kernel_noasm-namespaced.a",
+        "role": "source crypto provider in upstream common.config; separate license/selection required",
+        "qualified": false,
+        "downloaded_by_preparer": false
+      },
+      {
+        "name": "libpthread_kernel.a",
+        "role": "kernel pthread support",
+        "qualified": false
+      },
+      {
+        "name": "source_pthread_bootstrap.o",
+        "role": "pthread provider bootstrap",
+        "qualified": false
+      },
+      {
+        "name": "libArmDTPlatform.a",
+        "role": "device-tree platform",
+        "qualified": false
+      },
+      {
+        "name": "libArmCpu.a",
+        "role": "generic ARM CPU/timer provider",
+        "qualified": false
+      }
+    ],
+    "tb371fc_storage_display_gpu_and_peripheral_inputs": "unresolved"
+  },
+  "patch_replacements": [
+    {
+      "upstream_path": "patches/xnu-12377/native-arm-pan.patch",
+      "upstream_sha256": "9d171dd00a8ac07c0ca6374258f4ee6ce6d02667abd0117415585d616b0e08e8",
+      "path": "patches/route-a-native-arm-pan-12377.patch",
+      "sha256": "902608946c2ba69692ceb08d234b041d2711fe65c6e36d6e1d4af596b4e90ca6",
+      "reason": "Retain every PAN addition; replace only trailing context from the excluded native PAC header block with the ordinary-arm64 ASSEMBLER guard."
+    }
+  ],
+  "preparation_scope": "architecture-darwin26-plain-pager",
+  "deferred_patches": [],
+  "boot_progress_patch": {
+    "upstream_path": "patches/xnu-12377/zzz-boot-progress.patch",
+    "upstream_sha256": "2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
+    "path": "patches/route-a-macos-boot-progress-12377.patch",
+    "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd",
+    "omitted_hunk_sha256": "97cc489aa2caef7b4bc57dee03450c58e97094f0aa6d44f8358108b02101f3b5",
+    "reason": "Preserve disabled progress declarations/call sites required by macOS root and exec patches; omit only instrumentation around the absent board-specific sheng_pmgr_run hook. XNU_BOOT_PROGRESS remains 0; no PMGR or watchdog provider is claimed."
+  },
+  "source_overlays": [
+    {
+      "path": "scripts/arm64_lowering/runtime/pacga_qarma5.h",
+      "destination": "osfmk/arm64/route_a_pacga_qarma5.h",
+      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695"
+    },
+    {
+      "path": "scripts/arm64_lowering/runtime/route_a_pacga_abi.h",
+      "destination": "osfmk/arm64/route_a_pacga_abi.h",
+      "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+      "destination": "osfmk/arm64/sosetta_rt_ffi.h",
+      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+    }
+  ]
+}

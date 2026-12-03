@@ -4286,6 +4286,13 @@
       "path": "docs/evidence/sosetta-rust-tb371fc-20261203.json",
       "bytes": 23097,
       "sha256": "129501b5f59e8f522807ec3b02285572e7078b8321e58a246f9ae874e7c5504e"
+    },
+    {
+      "path": "patches/route-a-macos-boot-progress-12377.patch",
+      "component": "route-a-macos27-source-preparation",
+      "source": "UniXNU/UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac patches/xnu-12377/zzz-boot-progress.patch; derivative omits only the absent sheng_pmgr_run observation hunk, verified byte-for-byte by the preparer; original source SHA-256 2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
+      "bytes": 13132,
+      "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd"
     }
   ]
 }

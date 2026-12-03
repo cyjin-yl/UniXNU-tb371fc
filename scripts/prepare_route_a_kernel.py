@@ -20,6 +20,25 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "configs/kernel-route-a-ipados27.json"
+MACOS_CONFIG = ROOT / "configs/kernel-route-a-macos27.json"
+MACOS_PROFILE = "profiles/os/macos-27.3-26C5035r"
+MACOS_REQUIRED_PATCHES = {
+    "macos-machine-config.patch", "macos-target-kernel.patch",
+    "macos-darwin26-kpi.patch", "macos-user-address-space.patch",
+    "macos-shared-region-size.patch", "macos-owner-data-firmlinks.patch",
+    "macos-union-one-volume.patch", "macos-app-cryptex.patch",
+}
+MACOS_LOCAL_PATCHES = (
+    "patches/route-a-plain-auth-12377.patch",
+    "patches/route-a-fileset-unmapped-ptrauth.patch",
+    "patches/route-a-pacga-svc-12377.patch",
+    "patches/route-a-sosetta-rust-ffi-12377.patch",
+)
+MACOS_SOURCE_OVERLAYS = {
+    "scripts/arm64_lowering/runtime/pacga_qarma5.h": "osfmk/arm64/route_a_pacga_qarma5.h",
+    "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "osfmk/arm64/route_a_pacga_abi.h",
+    "scripts/sosetta_runtime/sosetta_rt_ffi.h": "osfmk/arm64/sosetta_rt_ffi.h",
+}
 REQUIRED_PATCHES = {
     "bcm2837-machine-config.patch", "native-4k-user-abi.patch",
     "native-4k-shared-region-slide.patch", "darwin26-syscalls.patch",
@@ -94,12 +113,20 @@ def verify_commit(repository: Path, commit: str):
         raise PreparationError("pinned object is not a commit")
 
 
-def series_paths(text: str, kind: str) -> list[str]:
+def series_paths(text: str, kind: str, os_profile: str | None = None) -> list[str]:
     prefix = "../../../../../" if kind == "arch" else "arch:../../../"
     result = []
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
         if not line:
+            continue
+        if kind == "os" and os_profile == MACOS_PROFILE + "/profile.toml" and line.startswith("../xnu-12377/"):
+            # Only the fixed profile's sibling patch directory is admitted;
+            # arbitrary parent-relative paths remain invalid.
+            name = line.removeprefix("../xnu-12377/")
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.patch", name):
+                raise PreparationError(f"invalid macOS profile patch name: {line!r}")
+            result.append(f"{MACOS_PROFILE}/patches/xnu-12377/{name}")
             continue
         if not line.startswith(prefix):
             raise PreparationError(f"unexpected {kind} series entry: {line!r}")
@@ -110,8 +137,9 @@ def series_paths(text: str, kind: str) -> list[str]:
     return result
 
 
-def selected_paths(arch_text: str, os_text: str, exclusions: dict) -> list[str]:
-    original = series_paths(arch_text, "arch") + series_paths(os_text, "os")
+def selected_paths(arch_text: str, os_text: str, exclusions: dict,
+                   os_profile: str | None = None) -> list[str]:
+    original = series_paths(arch_text, "arch") + series_paths(os_text, "os", os_profile)
     if len(set(original)) != len(original):
         raise PreparationError("duplicate patch in upstream series")
     if set(exclusions) != {f"patches/xnu-12377/{p}" for p in FORBIDDEN_PATCHES}:
@@ -124,6 +152,8 @@ def selected_paths(arch_text: str, os_text: str, exclusions: dict) -> list[str]:
         raise PreparationError("required machine, page or Darwin 26 patch is missing")
     if basenames & FORBIDDEN_PATCHES:
         raise PreparationError("native-PAC patch is still selected")
+    if os_profile == MACOS_PROFILE + "/profile.toml" and not MACOS_REQUIRED_PATCHES.issubset(basenames):
+        raise PreparationError("macOS target, address-space or root-volume patch is missing")
     return selected
 
 
@@ -140,7 +170,12 @@ def validate_config(config: dict):
     if sources["xnu"]["version"] != "12377.121.6" or sources["xnu"]["darwin"] != "25.5.0":
         raise PreparationError("wrong XNU baseline")
     env = config["build_environment"]
-    if any(env.get(key) != value for key, value in EXPECTED_BUILD.items()):
+    os_profile = config["upstream"]["os_profile"]
+    macos = os_profile == MACOS_PROFILE + "/profile.toml"
+    if not macos and os_profile != "profiles/os/ipados-27.0.1-24A446/profile.toml":
+        raise PreparationError("unsupported OS profile")
+    expected_build = dict(EXPECTED_BUILD, UNIXNU_XNU_TARGET="macosx" if macos else "ios")
+    if any(env.get(key) != value for key, value in expected_build.items()):
         raise PreparationError("build environment does not match the reviewed candidate")
     if env.get("UNIXNU_XNU_COMMIT") != sources["xnu"]["commit"]:
         raise PreparationError("build environment/source revision mismatch")
@@ -158,12 +193,35 @@ def validate_config(config: dict):
         if not re.fullmatch(r"[0-9a-f]{64}", replacements[0].get(key, "")):
             raise PreparationError("patch replacement digests must be full SHA-256 values")
     deferred = config.get("deferred_patches", [])
-    if (len(deferred) != 1 or deferred[0].get("path") != DEFERRED_BOOT_PROGRESS or
-            not re.fullmatch(r"[0-9a-f]{64}", deferred[0].get("sha256", "")) or
-            not deferred[0].get("reason")):
+    if macos:
+        progress = config.get("boot_progress_patch", {})
+        if (deferred or progress.get("upstream_path") != DEFERRED_BOOT_PROGRESS or
+                progress.get("path") != "patches/route-a-macos-boot-progress-12377.patch" or
+                not all(re.fullmatch(r"[0-9a-f]{64}", progress.get(key, "")) for key in
+                        ("sha256", "upstream_sha256", "omitted_hunk_sha256"))):
+            raise PreparationError("macOS requires its fixed disabled boot-progress prerequisite")
+    elif (len(deferred) != 1 or deferred[0].get("path") != DEFERRED_BOOT_PROGRESS or
+          not re.fullmatch(r"[0-9a-f]{64}", deferred[0].get("sha256", "")) or
+          not deferred[0].get("reason")):
         raise PreparationError("only the explicit source-bound board boot-progress deferral is supported")
     if config.get("preparation_scope") != "architecture-darwin26-plain-pager":
         raise PreparationError("preparation scope must exclude the unresolved board profile")
+    if macos:
+        if (target["id"], target["userland_version"], target["userland_build"]) != (
+                "tb371fc-macos27-plain-arm64", "27.3", "26C5035r"):
+            raise PreparationError("macOS target identity differs from the fixed profile")
+        if tuple(item["path"] for item in config["local_patches"]) != MACOS_LOCAL_PATCHES:
+            raise PreparationError("macOS requires the ordered plain-auth, build-fix, PACGA and current Rust FFI patches")
+        if any(item.get("after") != MACOS_LOCAL_PATCHES[index - 1]
+               for index, item in enumerate(config["local_patches"]) if index):
+            raise PreparationError("macOS local-patch prerequisites differ from their required order")
+        overlays = config.get("source_overlays", [])
+        if (len(overlays) != len(MACOS_SOURCE_OVERLAYS) or
+                {item.get("path"): item.get("destination") for item in overlays} != MACOS_SOURCE_OVERLAYS or
+                not all(re.fullmatch(r"[0-9a-f]{64}", item.get("sha256", "")) for item in overlays)):
+            raise PreparationError("macOS requires the fixed PACGA and Rust FFI header overlays")
+    elif config.get("source_overlays"):
+        raise PreparationError("the frozen iPadOS preparation has no header overlays")
     status = config["status"]
     if status["kind"] != "source-preparation-candidate" or any(
         status.get(k) is not False for k in (
@@ -201,6 +259,29 @@ def context_replacement(original: bytes, spec: dict, repo_root: Path) -> dict:
     }
 
 
+def macos_progress_replacement(original: bytes, spec: dict, repo_root: Path) -> dict:
+    """Retain the original diagnostics except one absent board-PMGR context.
+
+    The macOS root/exec series depends on these declarations/call sites even
+    when XNU_BOOT_PROGRESS=0. No provider is synthesized or enabled.
+    """
+    if digest(original) != spec["upstream_sha256"]:
+        raise PreparationError("macOS progress prerequisite digest differs")
+    start = original.index(b"@@ -778,7 +780,9 @@")
+    end = original.index(b"\n@@ ", start) + 1
+    omitted = original[start:end]
+    if (digest(omitted) != spec["omitted_hunk_sha256"] or
+            b"sheng_pmgr_run();" not in omitted):
+        raise PreparationError("macOS progress adaptation does not identify the original PMGR hunk")
+    data = (repo_root / safe_path(spec["path"])).read_bytes()
+    if digest(data) != spec["sha256"] or data != original[:start] + original[end:]:
+        raise PreparationError("macOS progress adaptation changed more than the absent PMGR hunk")
+    return {"source": "device-repository-replacement", "path": spec["path"],
+            "sha256": digest(data), "data": data,
+            "upstream_path": spec["upstream_path"], "upstream_sha256": digest(original),
+            "replacement_reason": spec["reason"]}
+
+
 def defer_board_progress(paths: list[str], specs: list[dict], read_patch):
     if len(specs) != 1 or specs[0]["path"] != DEFERRED_BOOT_PROGRESS:
         raise PreparationError("only the reviewed board boot-progress patch may be deferred")
@@ -230,16 +311,21 @@ def make_plan(config: dict, unixnu: Path, repo_root=ROOT):
     profile = tomllib.loads(profile_bytes.decode())
     expected = config["sources"]["xnu"]
     if (profile["os"]["xnu_revision"], profile["os"]["xnu_version"],
-            profile["os"]["arch"]) != (expected["commit"], expected["version"], "arm64e"):
+            profile["os"]["arch"], profile["os"].get("target", "ios")) != (
+                expected["commit"], expected["version"], "arm64e", config["build_environment"]["UNIXNU_XNU_TARGET"]):
         raise PreparationError("upstream OS profile no longer matches the reviewed source contract")
     if (profile["ipsw"]["version"], profile["ipsw"]["build"]) != (
             config["target"]["userland_version"], config["target"]["userland_build"]):
         raise PreparationError("upstream userland identity differs")
     arch = git_blob(unixnu, commit, upstream["arch_series"])
     os_series = git_blob(unixnu, commit, upstream["os_series"])
-    paths = selected_paths(arch.decode(), os_series.decode(), config["exclude_patches"])
-    paths, deferred = defer_board_progress(
-        paths, config["deferred_patches"], lambda path: git_blob(unixnu, commit, path))
+    paths = selected_paths(arch.decode(), os_series.decode(), config["exclude_patches"], upstream["os_profile"])
+    macos = upstream["os_profile"] == MACOS_PROFILE + "/profile.toml"
+    if macos:
+        deferred = []
+    else:
+        paths, deferred = defer_board_progress(
+            paths, config["deferred_patches"], lambda path: git_blob(unixnu, commit, path))
     replacements = {spec["upstream_path"]: spec for spec in config["patch_replacements"]}
     if not set(replacements).issubset(paths):
         raise PreparationError("a replacement has no selected upstream patch")
@@ -250,20 +336,23 @@ def make_plan(config: dict, unixnu: Path, repo_root=ROOT):
                           if s.startswith("+") and not s.startswith("+++"))
         if re.search(r"(?m)^\s*#\s*define\s+(HAS_NATIVE_PAC|HAS_APPLE_PAC)\b", added):
             raise PreparationError(f"selected patch adds a PAC capability definition: {path}")
-        if path in replacements:
+        if macos and path == DEFERRED_BOOT_PROGRESS:
+            patches.append(macos_progress_replacement(data, config["boot_progress_patch"], repo_root))
+        elif path in replacements:
             patches.append(context_replacement(data, replacements[path], repo_root))
         else:
             patches.append({"source": "unixnu", "path": path, "sha256": digest(data), "data": data})
-    if len(config["local_patches"]) != 1:
+    if not macos and len(config["local_patches"]) != 1:
         raise PreparationError("exactly the reviewed plain-auth patch is required")
     local = config["local_patches"][0]
     if local["path"] != "patches/route-a-plain-auth-12377.patch" or local["after"] not in paths:
         raise PreparationError("plain-auth patch or its 4 KiB prerequisite is missing")
-    data = (repo_root / safe_path(local["path"])).read_bytes()
-    if digest(data) != local["sha256"]:
-        raise PreparationError("local plain-auth patch digest differs")
-    patches.append({"source": "device-repository", "path": local["path"],
-                    "sha256": digest(data), "data": data})
+    for local in config["local_patches"]:
+        data = (repo_root / safe_path(local["path"])).read_bytes()
+        if digest(data) != local["sha256"]:
+            raise PreparationError(f"local patch digest differs: {local['path']}")
+        patches.append({"source": "device-repository", "path": local["path"],
+                        "sha256": digest(data), "data": data})
     return patches, {
         "os_profile_sha256": digest(profile_bytes), "arch_series_sha256": digest(arch),
         "os_series_sha256": digest(os_series), "excluded_patches": config["exclude_patches"],
@@ -304,7 +393,24 @@ def apply_series(tree: Path, patches: list[dict], patch_dir: Path, report: dict)
         report["applied_patches"].append(record)
 
 
-def compiler_probes(tree: Path, output: Path, clang: str) -> dict:
+def install_source_overlays(tree: Path, config: dict, repo_root=ROOT) -> list[dict]:
+    records = []
+    for entry in config.get("source_overlays", []):
+        source = repo_root / safe_path(entry["path"])
+        target = tree / safe_path(entry["destination"])
+        if source.is_symlink() or not source.is_file() or os.path.lexists(target):
+            raise PreparationError("header overlay must be a regular source and a new destination")
+        data = source.read_bytes()
+        if digest(data) != entry["sha256"]:
+            raise PreparationError(f"header overlay digest differs: {entry['path']}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(0o644)
+        records.append(dict(entry, bytes=len(data)))
+    return records
+
+
+def compiler_probes(tree: Path, output: Path, clang: str, *, kernel_target="ios") -> dict:
     compiler = shutil.which(clang)
     if compiler is None:
         return {"status": "compiler_missing", "macro_contract_verified": False,
@@ -312,9 +418,15 @@ def compiler_probes(tree: Path, output: Path, clang: str) -> dict:
     probe_dir = output / "compiler-probes"
     probe_dir.mkdir()
     contract, builtin = probe_dir / "contract.c", probe_dir / "xnu-builtins.c"
-    contract.write_text(CONTRACT_PROBE)
+    if kernel_target not in ("ios", "macosx"):
+        raise PreparationError("unsupported compiler-probe kernel target")
+    target_define = "XNU_TARGET_OS_OSX" if kernel_target == "macosx" else "XNU_TARGET_OS_IOS"
+    # The pinned upstream macOS builder deliberately retains an iOS-platform
+    # Mach-O kernel while selecting the macOS KPI/vtable layout with this define.
+    contract.write_text(CONTRACT_PROBE + f"\n#ifndef {target_define}\n#error wrong kernel OS target\n#endif\n")
     builtin.write_text(BUILTIN_PROBE)
-    flags = ["-target", "arm64-apple-ios27.0", "-march=armv8-a", "-ffreestanding", "-Werror"]
+    flags = ["-target", "arm64-apple-ios27.0", "-march=armv8-a", "-ffreestanding", "-Werror",
+             f"-D{target_define}=1"]
     obj = probe_dir / "contract.o"
     native = run([compiler, *flags, "-I", tree, "-c", contract, "-o", obj], check=False)
     (probe_dir / "contract.stderr").write_bytes(native.stderr)
@@ -335,6 +447,7 @@ def compiler_probes(tree: Path, output: Path, clang: str) -> dict:
         "compiler": compiler,
         "compiler_version": run([compiler, "--version"]).stdout.decode().strip(),
         "target": "arm64-apple-ios27.0", "march": "armv8-a",
+        "kernel_target": kernel_target, "kernel_target_define": target_define,
         "macro_contract_verified": native.returncode == 0 and valid_object,
         "contract_probe_exit_code": native.returncode,
         "contract_probe_stderr": native.stderr.decode("utf-8", "replace")[-12000:],
@@ -370,6 +483,8 @@ def prepare(config: dict, unixnu: Path, xnu: Path, output: Path, clang="clang", 
         tree = output / "tree"
         snapshot(xnu, config["sources"]["xnu"]["commit"], tree)
         apply_series(tree, patches, output / "patches", report)
+        if config.get("source_overlays"):
+            report["source_overlays"] = install_source_overlays(tree, config, repo_root)
         inventory = []
         for directory, dirs, files in os.walk(tree, followlinks=False):
             if Path(directory) == tree:
@@ -390,7 +505,8 @@ def prepare(config: dict, unixnu: Path, xnu: Path, output: Path, clang="clang", 
         (output / "source-inventory.json").write_bytes(inventory_bytes)
         report["source_inventory_sha256"] = digest(inventory_bytes)
         report["source_file_count"] = len(inventory)
-        report["compiler_probes"] = compiler_probes(tree, output, clang)
+        report["compiler_probes"] = compiler_probes(
+            tree, output, clang, kernel_target=config["build_environment"]["UNIXNU_XNU_TARGET"])
         report["full_build_blockers"] = [
             "TB371FC board/archive closure is not qualified for this XNU revision",
             "complete Linux XNU toolchain and SDK headers have not been qualified",

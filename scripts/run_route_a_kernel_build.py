@@ -29,6 +29,8 @@ UNIXNU_COMMIT = toolchain.UNIXNU_COMMIT
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 SOURCE_INVENTORY_SHA256 = "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8"
 PROFILE_PATH = "profiles/os/ipados-27.0.1-24A446/profile.toml"
+MACOS_SOURCE_INVENTORY_SHA256 = "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51"
+MACOS_PROFILE_PATH = "profiles/os/macos-27.3-26C5035r/profile.toml"
 XNU_URL = "https://github.com/apple-oss-distributions/xnu.git"
 PUBLIC_REFERENCES = {
     "libplatform": ("libplatform-375.120.2", "b7ed7cf5cf7dd12b98672435db2225a860f199d8"),
@@ -99,7 +101,21 @@ def safe_child(root: Path, relative: str) -> Path:
     return path
 
 
-def verify_prepared(prepared: Path) -> dict:
+def profile_settings(kernel_profile: str = "ipados27") -> dict:
+    """Keep the historical preparation separate from the fresh macOS sources."""
+    if kernel_profile == "ipados27":
+        return {"path": PROFILE_PATH, "inventory_sha256": SOURCE_INVENTORY_SHA256,
+                "patch_count": 71, "environment": dict(BUILD_ENVIRONMENT),
+                "build_fixes": "upstream/route-a-build-fixes.json"}
+    if kernel_profile == "macos27":
+        return {"path": MACOS_PROFILE_PATH, "inventory_sha256": MACOS_SOURCE_INVENTORY_SHA256,
+                "patch_count": 130, "environment": dict(BUILD_ENVIRONMENT, UNIXNU_XNU_TARGET="macosx"),
+                "build_fixes": "upstream/route-a-macos-build-fixes.json"}
+    raise BuildError(f"unsupported kernel profile: {kernel_profile}")
+
+
+def verify_prepared(prepared: Path, *, kernel_profile: str = "ipados27") -> dict:
+    settings = profile_settings(kernel_profile)
     report = read_json(prepared / "preparation-report.json")
     if (report.get("status") != "sources_prepared" or
             report.get("preparation_scope") != PREPARATION_SCOPE or
@@ -108,8 +124,8 @@ def verify_prepared(prepared: Path) -> dict:
             report["sources"]["xnu"]["commit"] != XNU_COMMIT):
         raise BuildError("prepared kernel does not match the qualified source subset")
     data = (prepared / "source-inventory.json").read_bytes()
-    if digest(data) != SOURCE_INVENTORY_SHA256 or report["source_inventory_sha256"] != digest(data):
-        raise BuildError("source inventory differs from the 71-patch baseline")
+    if digest(data) != settings["inventory_sha256"] or report["source_inventory_sha256"] != digest(data):
+        raise BuildError(f"source inventory differs from the {kernel_profile} {settings['patch_count']}-patch baseline")
     tree = prepared / "tree"
     if not (tree / ".git").is_dir() or (tree / ".git/objects/info/alternates").exists():
         raise BuildError("prepared XNU must have its own Git object store")
@@ -118,13 +134,15 @@ def verify_prepared(prepared: Path) -> dict:
     if inventory(tree) != json.loads(data):
         raise BuildError("prepared XNU files changed after source preparation")
     selected = read_json(prepared / "selected-patches.json")
-    if len(selected) != 71 or selected != report["applied_patches"]:
+    if len(selected) != settings["patch_count"] or selected != report["applied_patches"]:
         raise BuildError("selected patch manifest is incomplete or differs from its report")
     for entry in selected:
         if toolchain.sha256_file(safe_child(prepared, entry["stored_file"])) != entry["sha256"]:
             raise BuildError(f"selected patch bytes changed: {entry['stored_file']}")
-    if read_json(prepared / "build-environment.json") != BUILD_ENVIRONMENT:
-        raise BuildError("prepared build environment differs from ordinary-arm64/27")
+    if read_json(prepared / "build-environment.json") != settings["environment"]:
+        raise BuildError(f"prepared build environment differs from ordinary-arm64/{kernel_profile}")
+    if kernel_profile == "macos27" and report.get("target", {}).get("id") != "tb371fc-macos27-plain-arm64":
+        raise BuildError("prepared target is not the independent macOS candidate")
     return report
 
 
@@ -207,8 +225,8 @@ def native_gicv3_option(value: bool) -> bool:
     return value
 
 
-def source_environment(work: Path, *, native_gicv3: bool = False) -> dict:
-    env = {**BUILD_ENVIRONMENT, "UNIXNU_DRIVERKIT_TAG": "xnu-12377.121.6",
+def source_environment(work: Path, *, native_gicv3: bool = False, kernel_profile: str = "ipados27") -> dict:
+    env = {**profile_settings(kernel_profile)["environment"], "UNIXNU_DRIVERKIT_TAG": "xnu-12377.121.6",
            "UNIXNU_TRUSTCACHE_TAG": "xnu-8796.101.5",
            "UNIXNU_PATCH_LIST": str(work / ".route-a/selected-patches.txt")}
     for name, (tag, commit) in PUBLIC_REFERENCES.items():
@@ -219,14 +237,15 @@ def source_environment(work: Path, *, native_gicv3: bool = False) -> dict:
     return env
 
 
-def build_fix_plan(source_root: Path, *, native_gicv3: bool = False):
+def build_fix_plan(source_root: Path, *, native_gicv3: bool = False, kernel_profile: str = "ipados27"):
     """Bind narrowly scoped build repairs to the unchanged prepared baseline."""
     native_gicv3_option(native_gicv3)
-    raw = (source_root / "upstream/route-a-build-fixes.json").read_bytes()
+    settings = profile_settings(kernel_profile)
+    raw = (source_root / settings["build_fixes"]).read_bytes()
     spec = json.loads(raw)
     version = spec.get("schema_version")
     if (type(version) is not int or version not in (1, 2) or spec.get("xnu_commit") != XNU_COMMIT or
-            spec.get("base_source_inventory_sha256") != SOURCE_INVENTORY_SHA256 or
+            spec.get("base_source_inventory_sha256") != settings["inventory_sha256"] or
             not isinstance(spec.get("fixes"), list) or not spec["fixes"]):
         raise BuildError("build-fix manifest does not match the prepared baseline")
     records, payloads, identifiers, features = [], [], set(), set()
@@ -278,8 +297,9 @@ def build_fix_plan(source_root: Path, *, native_gicv3: bool = False):
     return raw, records, payloads
 
 
-def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT, *, native_gicv3: bool = False) -> dict:
-    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3)
+def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT, *, native_gicv3: bool = False,
+                      kernel_profile: str = "ipados27") -> dict:
+    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3, kernel_profile=kernel_profile)
     (metadata / "build-fixes").mkdir(exist_ok=False)
     (metadata / "build-fixes/manifest.json").write_bytes(raw)
     for record, data in zip(records, payloads):
@@ -316,8 +336,8 @@ def apply_build_fixes(tree: Path, metadata: Path, source_root: Path = ROOT, *, n
 
 
 def verify_build_fixes(tree: Path, metadata: Path, receipt: dict, source_root: Path = ROOT, *,
-                       native_gicv3: bool = False):
-    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3)
+                       native_gicv3: bool = False, kernel_profile: str = "ipados27"):
+    raw, records, payloads = build_fix_plan(source_root, native_gicv3=native_gicv3, kernel_profile=kernel_profile)
     if receipt != {"manifest_sha256": digest(raw), "applied": records}:
         raise BuildError("staged build-fix receipt differs from the current fixed plan")
     if (metadata / "build-fixes/manifest.json").read_bytes() != raw:
@@ -338,8 +358,10 @@ def verify_build_fixes(tree: Path, metadata: Path, receipt: dict, source_root: P
 
 def stage_inputs(args):
     native_gicv3 = native_gicv3_option(getattr(args, "native_gicv3", False))
+    kernel_profile = getattr(args, "profile", "ipados27")
+    settings = profile_settings(kernel_profile)
     prepared = args.prepared_kernel.resolve()
-    preparation = verify_prepared(prepared)
+    preparation = verify_prepared(prepared, kernel_profile=kernel_profile)
     work = toolchain.require_external_work(args.work_dir)
     # The fixed UniXNU checkout is the work root, beside .cache and scripts.
     work.mkdir(parents=True, exist_ok=False)
@@ -347,7 +369,8 @@ def stage_inputs(args):
     metadata.mkdir()
     log = metadata / "stage.log"
     report = {"schema_version": 1, "status": "staging", "unixnu_commit": UNIXNU_COMMIT,
-              "xnu_commit": XNU_COMMIT, "prepared_source_inventory_sha256": SOURCE_INVENTORY_SHA256,
+              "xnu_commit": XNU_COMMIT, "prepared_source_inventory_sha256": settings["inventory_sha256"],
+              "kernel_profile": kernel_profile,
               "preparation_scope": PREPARATION_SCOPE, "full_upstream_profile_applied": False,
               "sources": [], "restored_headers": [], "kernel_compiled": False,
               "kernel_linked": False, "os_boot_verified": False,
@@ -361,7 +384,9 @@ def stage_inputs(args):
                      ["git", "-C", work, "checkout", "--quiet", "--detach", UNIXNU_COMMIT]):
             if logged(argv, log):
                 raise BuildError(f"pinned UniXNU checkout failed; see {log}")
-        profile = tomllib.loads((work / PROFILE_PATH).read_text())
+        profile = tomllib.loads((work / settings["path"]).read_text())
+        if profile["os"].get("target", "ios") != settings["environment"]["UNIXNU_XNU_TARGET"]:
+            raise BuildError("upstream profile target differs from the selected kernel target")
         entries = {entry["name"]: entry for entry in profile["source"]}
         for name, (tag, commit) in PUBLIC_REFERENCES.items():
             entry = entries[name]
@@ -402,10 +427,12 @@ def stage_inputs(args):
         toolchain.save_json(metadata / "pre-build-fix-source-inventory.json", inventory(xnu))
         report["pre_build_fix_source_inventory_sha256"] = toolchain.sha256_file(
             metadata / "pre-build-fix-source-inventory.json")
-        report["build_fixes"] = apply_build_fixes(xnu, metadata, native_gicv3=native_gicv3)
+        report["build_fixes"] = apply_build_fixes(xnu, metadata, native_gicv3=native_gicv3,
+                                                 kernel_profile=kernel_profile)
         toolchain.save_json(metadata / "staged-source-inventory.json", inventory(xnu))
         report["staged_source_inventory_sha256"] = toolchain.sha256_file(metadata / "staged-source-inventory.json")
-        report["source_environment"] = source_environment(work, native_gicv3=native_gicv3)
+        report["source_environment"] = source_environment(work, native_gicv3=native_gicv3,
+                                                          kernel_profile=kernel_profile)
         report.update(status="inputs_staged", crypto_provider_selected=False,
                       complete_board_archive_closure=False)
         toolchain.save_json(metadata / "stage-report.json", report)
@@ -417,7 +444,8 @@ def stage_inputs(args):
         raise
 
 
-def build_environment(work: Path, prefix: Path, jobs: int, *, native_gicv3: bool = False) -> dict:
+def build_environment(work: Path, prefix: Path, jobs: int, *, native_gicv3: bool = False,
+                      kernel_profile: str = "ipados27") -> dict:
     # A caller's other board configuration must not enable providers or supply
     # foreign archives in this explicit source-only first pass.
     reserved = {"CC", "CXX", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "MAKEFLAGS", "MFLAGS",
@@ -425,7 +453,7 @@ def build_environment(work: Path, prefix: Path, jobs: int, *, native_gicv3: bool
     env = {key: value for key, value in os.environ.items()
            if key not in reserved and not key.startswith(("XNU_", "UNIXNU_", "CROSS_"))}
     env.update(toolchain.toolchain_environment(prefix, work / ".cache/fakeroot"))
-    env.update(source_environment(work, native_gicv3=native_gicv3))
+    env.update(source_environment(work, native_gicv3=native_gicv3, kernel_profile=kernel_profile))
     env.update(XNU_BOOTSTRAP="1", XNU_BUILD_TARGET="build", JOBS=str(jobs))
     env["PATH"] = os.pathsep.join((str(prefix / "CommandLineTools/usr/bin"),
                                   str(prefix / "bin"), env.get("PATH", "/usr/bin:/bin")))
@@ -445,6 +473,8 @@ def kernel_header(path: Path) -> dict:
 def verify_staged_sources(work: Path, report: dict):
     metadata = work / ".route-a"
     native_gicv3 = native_gicv3_option(report.get("native_gicv3", False))
+    kernel_profile = report.get("kernel_profile", "ipados27")
+    settings = profile_settings(kernel_profile)
     for name, key in (
             ("source-inventory.json", "prepared_source_inventory_sha256"),
             ("pre-build-fix-source-inventory.json", "pre_build_fix_source_inventory_sha256"),
@@ -452,13 +482,14 @@ def verify_staged_sources(work: Path, report: dict):
         actual = toolchain.sha256_file(metadata / name)
         if actual != report.get(key):
             raise BuildError(f"staged inventory changed after its report: {name}")
-        if name == "source-inventory.json" and actual != SOURCE_INVENTORY_SHA256:
-            raise BuildError("staged original inventory differs from the 71-patch baseline")
+        if name == "source-inventory.json" and actual != settings["inventory_sha256"]:
+            raise BuildError(f"staged original inventory differs from the {kernel_profile} baseline")
     if inventory(work / ".cache/xnu-work") != read_json(metadata / "staged-source-inventory.json"):
         raise BuildError("staged XNU sources changed before the build")
     verify_build_fixes(work / ".cache/xnu-work", metadata, report.get("build_fixes"),
-                       native_gicv3=native_gicv3)
-    if report.get("source_environment") != source_environment(work, native_gicv3=native_gicv3):
+                       native_gicv3=native_gicv3, kernel_profile=kernel_profile)
+    if report.get("source_environment") != source_environment(work, native_gicv3=native_gicv3,
+                                                              kernel_profile=kernel_profile):
         raise BuildError("staged source environment differs from its selected build fixes")
     return native_gicv3
 
@@ -530,11 +561,13 @@ def run_build(args):
         for entry in host_state["outputs"]:
             if toolchain.sha256_file(Path(entry["path"])) != entry["sha256"]:
                 raise BuildError(f"host tool changed after verification: {entry['path']}")
-        env = build_environment(work, prefix, args.jobs, native_gicv3=native_gicv3)
+        kernel_profile = report.get("kernel_profile", "ipados27")
+        env = build_environment(work, prefix, args.jobs, native_gicv3=native_gicv3, kernel_profile=kernel_profile)
         public_env = {key: value for key, value in env.items() if
                       key.startswith(("XNU_", "UNIXNU_", "CROSS_")) or
                       key in ("PATH", "JOBS", "CLT_PREFIX", "XCTOOLCHAIN_PREFIX", "ZERO_AR_DATE", "LC_ALL", "CCC_OVERRIDE_OPTIONS", "DARWIN_TRIPLE")}
         result = {"schema_version": 1, "status": "checking_cpu", "scope": "generic-architecture-first-pass",
+                  "kernel_profile": kernel_profile,
                   "unixnu_commit": UNIXNU_COMMIT, "xnu_commit": XNU_COMMIT, "environment": public_env,
                   "driver_sha256": toolchain.sha256_file(Path(__file__)), "compiler": clang_state["verification"]["compiler"],
                   "toolchain_driver_sha256": toolchain.sha256_file(Path(toolchain.__file__)),
@@ -603,6 +636,8 @@ def main(argv=None):
     stage.add_argument("--unixnu-repository", type=Path, required=True)
     stage.add_argument("--prepared-kernel", type=Path, required=True)
     stage.add_argument("--work-dir", type=Path, required=True)
+    stage.add_argument("--profile", choices=("ipados27", "macos27"), default="ipados27",
+                       help="select an independent pinned source inventory and XNU kernel OS target")
     stage.add_argument("--native-gicv3", action="store_true",
                        help="stage the native BCM2837 GICv3/architectural-timer source fix and compiler flag")
     stage.add_argument("--llvm-repository", type=Path,
