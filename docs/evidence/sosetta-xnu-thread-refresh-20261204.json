@@ -1,7 +1,7 @@
 {
   "schema": "sosetta-xnu-thread-refresh-evidence-v1",
-  "recorded_utc": "2026-12-03T20:21:45.033582+00:00",
-  "scope": "Current per-thread Sosetta storage and lifecycle compiled into ordinary-arm64 iOS XNU retained-object kernels. No full clean macOS build or original Apple userspace claim.",
+  "recorded_utc": "2026-12-03T20:56:11.081598+00:00",
+  "scope": "Current per-thread Sosetta storage and lifecycle compiled into ordinary-arm64 iOS XNU retained-object kernels; the board collection executed the unchanged signed owned static PID 1 in TB371FC QEMU. No full clean macOS build, Rust trap coverage, original Apple userspace or physical-device claim.",
   "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
   "xnu_version": "12377.121.6",
   "full_clean_kernel_build": false,
@@ -303,15 +303,224 @@
     "scope": "Same-line and split-line clang .ascii records agree; missing and duplicate declarations fail."
   },
   "fileset_refresh": {
-    "status": "not-yet-executed"
+    "status": "emitted-and-loaded",
+    "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "runner": {
+      "bytes": 7681,
+      "sha256": "d8f56dfe4a02cb9146b0bc5fa1f69ec199ecf768ef8ed8711d6e49a4b84acdc0"
+    },
+    "report": {
+      "bytes": 27124,
+      "sha256": "362751984631dbf904d52212f23fdbd52b57885b381f9742cdc3a53dddf3f1fb"
+    },
+    "collection": {
+      "bytes": 95059968,
+      "sha256": "f510436e9e01b5732cf22ffe253b7df283aef78990d94ccb504c2091716bc3e3"
+    },
+    "loaded_image": {
+      "bytes": 95059968,
+      "sha256": "4974c65e77adfa417721f1cb760ddbd1a895188b93cdf65c0451820ccafb91aa"
+    },
+    "elapsed_seconds": 243.781708,
+    "peak_rss_bytes": 1643450368,
+    "memory_limit_mib": 6144,
+    "mapping_stats": {
+      "functions_original": 21792,
+      "functions_native": 28913,
+      "functions_matched": 15498,
+      "functions_by_method": {
+        "reviewed": 176,
+        "reference-symbol": 3046,
+        "reference-vtable": 1122,
+        "reference-order": 10234,
+        "string": 667,
+        "pac-checked-shape": 11,
+        "calls": 224,
+        "call-sites": 13,
+        "data-users": 5
+      },
+      "data_matched": 427,
+      "data_by_method": {
+        "reviewed": 33,
+        "reference-data": 235,
+        "refs": 159
+      },
+      "conflicts": {
+        "reference-identity-conflict": 1,
+        "double-bind": 52
+      },
+      "kext_targets": 3046,
+      "kext_targets_named": 2886,
+      "data_votes_split": 0
+    },
+    "strict_emission": {
+      "status": "emitted_plain_fileset",
+      "closure": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleARMWatchdogTimer",
+        "com.apple.driver.AppleEffaceableStorage",
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "com.apple.driver.ApplePMGR",
+        "com.apple.filesystems.apfs",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.iokit.IOReportFamily",
+        "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+        "com.apple.iokit.IOStorageFamily",
+        "com.apple.kec.corecrypto",
+        "com.apple.kec.pthread",
+        "com.apple.kext.CoreTrust",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.dsep",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.private",
+        "com.apple.kpi.unsupported",
+        "com.apple.security.AppleImage4",
+        "com.apple.security.Image4"
+      ],
+      "mapping_complete": true,
+      "chains": {
+        "sites": 137576,
+        "authenticated_sites_removed": 27647,
+        "output_authenticated_sites": 0,
+        "pointer_format": 8
+      },
+      "final_hmac_verified": true,
+      "candidate_bytes": 95059968,
+      "candidate_sha256": "f510436e9e01b5732cf22ffe253b7df283aef78990d94ccb504c2091716bc3e3",
+      "unresolved_reference_count": 0,
+      "provider_conversion_complete": true,
+      "final_hmacs": {
+        "com.apple.kernel": {
+          "sha256": "e22aa6310a824e780a35e0a509327ac99d9bbaf07b62ef1576dd402f60b36e79",
+          "code_bytes": 9151140
+        },
+        "com.apple.kec.corecrypto": {
+          "sha256": "12efd9fd973908c2ba36e644fad1d8f63d4d2f5dc78c225cb8dcf71d4cb11953",
+          "code_bytes": 453808
+        }
+      },
+      "native_provider_imports": {
+        "provider": "com.apple.iokit.IOStorageFamily",
+        "branch_sites": 3,
+        "pointer_sites": 6,
+        "address_instruction_sites": 4,
+        "address_passthrough_sites": 1,
+        "provider_vtable_slots_verified": 190,
+        "all_imports_bound": true,
+        "unresolved_import_cells": 0,
+        "conversion_roots_added": false,
+        "diagnostic_stubs_emitted": false,
+        "provider_runtime_qualified": false
+      },
+      "native_provider_binding_count": 9
+    },
+    "old_map_reused": false,
+    "ordinary_loader_status": "fileset_loaded",
+    "ordinary_loader_input_unchanged": true
   },
   "owned_pid1_replay": {
-    "status": "not-yet-executed"
+    "status": "completed-observation",
+    "source_commit": "212aab580c1f8f50c62fce6bbf7daf63c1b64d8d",
+    "started_utc": "2026-12-03T20:42:40.478356+00:00",
+    "finished_utc": "2026-12-03T20:48:30.685769+00:00",
+    "machine": "tb371fc",
+    "memory_mib": 896,
+    "modeled_cpus": 8,
+    "boot_cpus": 1,
+    "clock_mode": "instruction-4ns",
+    "guest_observation_budget_seconds": 300.0,
+    "qemu_elapsed_seconds_including_cleanup": 301.233042,
+    "driver_elapsed_seconds": 350.207412,
+    "qemu_exit_code": 0,
+    "qemu_reaped": true,
+    "qemu_termination": "SIGTERM",
+    "remaining_owned_processes": [],
+    "kernel_entry_executed": true,
+    "owned_static_pid1_output_observed": true,
+    "pid_values": [
+      1
+    ],
+    "pacga_completion_counts_from_owned_program": [
+      54
+    ],
+    "heartbeat_count": 39,
+    "heartbeat_pid_values": [
+      1
+    ],
+    "raw_serial_independently_recounted": true,
+    "serial": {
+      "bytes": 12032,
+      "sha256": "cb993a3571f77f7aad950084fe8573d4921bc8b1cdefdcee1163a3f76a53d8e8"
+    },
+    "adapter_report": {
+      "bytes": 34860,
+      "sha256": "522bc41a7e6e8b8d93f3ef611c19eb280938a828677c4864459185500a180ff8"
+    },
+    "driver_job_report": {
+      "bytes": 6568,
+      "sha256": "fc27a94dbc9aed4df9802ddff3bbea7137262be3147fdf41873cccfd253b2083"
+    },
+    "preflight": {
+      "bytes": 117382,
+      "sha256": "5cefe5a5764c2f010d5fb56bfb4dd186e77e7c5273f86c6af78a024c082a5eec",
+      "files": 413
+    },
+    "unchanged_signed_probe_inputs": {
+      "owned_init": {
+        "bytes": 33161,
+        "sha256": "3c502b9af364479025ccbe8fbc9ef8cc0000d6016c61e67dd3aef2a6c1633909"
+      },
+      "root_image": {
+        "bytes": 67108864,
+        "sha256": "ccbee315477c674f6fe29820b1087490f3197712d5e76c6f26dc4a2bb9e41eb5"
+      },
+      "trust_cache": {
+        "bytes": 85214,
+        "sha256": "5771ac86a53b27016f69236e0de6b56a501d3a48ee4c9d389e2701da03b30db1"
+      },
+      "owner_manifest": {
+        "bytes": 524832,
+        "sha256": "b5e703c95a8792c960c77a338083dfb47caeac40fe7242905ca3cd4fc238d2db"
+      },
+      "qemu": {
+        "bytes": 69383936,
+        "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+      }
+    },
+    "driver": {
+      "bytes": 8028,
+      "sha256": "22b6566e1f7d40dc75b0656186412b6808d3af7686f8644779d255c697746b56"
+    },
+    "driver_inputs_unchanged": true,
+    "adapter_inputs_unchanged": true,
+    "adapter_status": "failed",
+    "adapter_exit_code": 1,
+    "adapter_error": "EntryError: debugger snapshot was not complete; inspect partial evidence",
+    "debugger_snapshot": {
+      "status": "failed",
+      "error": "EntryError: entry observation timed out",
+      "debugger_entry_observed": false,
+      "registers_captured": false,
+      "breakpoint_installed": true,
+      "breakpoint_removed": false,
+      "verified": false
+    },
+    "specialized_pacga_register_chain_proof": false,
+    "rust_ffi_trap_execution_verified": false,
+    "per_thread_dit_ssbs_lifecycle_runtime_verified": false,
+    "original_apple_launchd": false,
+    "apple_userspace_verified": false,
+    "os_boot_verified": false,
+    "physical_device_tested": false
   },
   "remaining": [
     "Full clean macOS kernel build",
     "Actual Rust FFI EL0 trap execution and per-thread DIT/SSBS lifecycle",
     "Original Apple dyld, launchd and shared-cache process execution",
     "Physical TB371FC boot and hardware acceptance"
-  ]
+  ],
+  "current_incremental_xnu_reached_owned_static_pid1_in_qemu": true
 }
