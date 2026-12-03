@@ -20,6 +20,8 @@
 
 所有对象来自本轮独立 macOS 源码与真实 `XNU_TARGET_OS_OSX` 参数，未混入旧 iOS 内核对象；macOS KPI 与上游 iOS-platform kernel 三元组分别核验。前两次失败及其日志摘要原样保留。该 bootstrap 尚未选择 PACGA/Rust FFI、source-CoreCrypto/PRNG 和完整板级 providers，尚未执行候选或 Apple 用户空间。[配置、修复语义与测试边界](../ROUTE_A_MACOS_KERNEL.md)。
 
+后续的[macOS runtime 独立补链](route-a-macos-runtime-link-20261204.json)先按真实 make 配方恢复相同源码版本环境及输出 basename，要求原 bootstrap 全文件 SHA 完全一致；没有屏蔽或手工改写 UUID。此前缺失 source-version 环境和不同输出文件名导致的两次真实拒绝保留。随后从 macOS 自己的 recipes 重编 `status`/`sleh`/`locore`，实际启用两项 runtime 宏，149 项 assym 不变，普通 archive 索引载入两份 Rust member；新候选 **22,646,008 B、0 未定义符号**，严格 `pacga.runtime_kernel()` 验收通过。该候选仍未选择 source-CoreCrypto/PRNG，boot key 前置、完整板级 providers、实际 macOS 异常路径和启动均未获资格。
+
 ## 当前线程状态的 XNU 重建与板级回放：2026-12-04
 
 [构建回执](sosetta-xnu-thread-refresh-20261204.json)及[解释](../sosetta-xnu-thread-refresh-20261204.md)记录实际刷新 headers、重新生成并比较 **149 项 assym 定义**、重编受影响 C/汇编，以及修复跨 archive member 的全局符号排序。普通 archive 查找提取真实 Rust 库，不用 force-load 掩盖索引问题；通用与板级候选均无未定义符号，板级候选 **22,979,360 B**。新 fileset、loader 和自写 PID1 回放分别绑定自己的输入，不把 Apple launchd、新 Rust trap 全覆盖或物理启动标为通过。

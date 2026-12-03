@@ -29,6 +29,7 @@
 - [x] 真实 iPadOS 27 完整共享缓存的离线文件集合转换、全输入 hash 与全输出签名页复核；[范围与显式策略](docs/SOSETTA_FIPS_POLICY.md)。
 - [x] [当前线程状态重建](docs/sosetta-xnu-thread-refresh-20261204.md)：刷新 headers、assym 与受影响对象，修复 Rust archive 索引，重新链接通用和板级候选；新 fileset 与 owned PID1 回放分别记录。
 - [x] [macOS 独立 bootstrap 候选](docs/ROUTE_A_MACOS_KERNEL.md)：130 项准备补丁、真实 1,107 个对象、22,559,808 B 普通 ARM64 候选、0 未定义符号；PFZ 和可选 owner/trace hook 编译链接缺口已修复。
+- [x] [macOS PACGA/Rust FFI 独立补链](docs/evidence/route-a-macos-runtime-link-20261204.json)：同一 bootstrap 逐字节复链、3 个实际 macOS TU 重编、149 项 assym 不变、22,646,008 B 候选、严格 ABI 复合身份验收通过。source-CoreCrypto/PRNG 和运行验收另列。
 - [ ] macOS 完整共享缓存的独立输入、转换和 retained/FIPS 运行路径验收。
 - [ ] 完整 TB371FC profile、provider/archive 依赖的 XNU 构建和设备启动。
 - [ ] 27 的 Darwin 进程、桌面及整机硬件验收。
@@ -43,7 +44,7 @@
 | A02 | 普通 arm64、XNU 12377 构建 | 当前线程字段、headers/assym、C/汇编与 Rust 库完成重链；板级模型已有 UFS/APFS/自写 PID1；macOS bootstrap 单独链接成功 | 完成全部配置的 runtime/provider 闭包、完整 ISA 和物理设备加载／启动链 |
 | A03 | 真实完整 27 shared cache | iPadOS 24A446 的 78 文件 / 4,654 映像完成离线转换和独立校验；保留 1,509,280 处指令、1 个未证明 PAC 形字及两个原 FIPS 失败 | 完成实际所走 retained/消费者路径、Apple dyld 共享区映射和运行；macOS 使用自己的完整缓存重新验收 |
 | A04 | 加载与普通指针 ABI 闭合 | 用户文件新信任条目信息准备；尚未安装 | dyld fixups、共享区、pager、信任目录和所有指针生产者采用一致约定 |
-| A05 | macOS 独立构建与启动 | 独立 `macosx` 配置已从新对象生成 bootstrap 候选；原 CASA 与无 LSE 的 PFZ 替换及 reservation 丢失路径实际执行通过 | 接通真实 PACGA/Rust FFI 与平台 providers，生成 macOS fileset/root，再实际运行 Apple dyld/launchd；不沿用 iPadOS 或 owned PID1 的资格 |
+| A05 | macOS 独立构建与启动 | 独立 `macosx` 配置已生成 bootstrap 及含真实 PACGA/Rust FFI 的候选，严格 ABI 身份验收通过；PFZ 及 reservation 丢失路径实际执行通过 | 接通 source-CoreCrypto POST/PRNG、真实平台 providers，验证异常路径并生成 macOS fileset/root，再运行 Apple dyld/launchd；不沿用 iPadOS 或 owned PID1 的资格 |
 
 A01 的可重复入口见 [TPRO 审计](docs/ROUTE_A_TPRO.md) 与 [内核能力发布核对](docs/ROUTE_A_TPRO_KERNEL_PUBLICATION.md)；A02 依次使用 [内核准备](docs/ROUTE_A_KERNEL_BUILD.md)、[工具链](docs/ROUTE_A_TOOLCHAIN.md) 和 [首次 builder](docs/ROUTE_A_FIRST_KERNEL_BUILD.md)。每一步是否实际通过，以对应输入报告为准。
 

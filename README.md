@@ -22,6 +22,7 @@
 | 全局 stub 重复处理 | 34 个 stub 文件的 **10,044 处改写、589 页**由独立验收器逐字节重建；第二次转换成功且新增改写为 0 | [真实重复处理回执](docs/evidence/sosetta-cache-stub-replay-20261204.json)；要求 RX、对齐及全部映像和元数据所有权保护 |
 | 普通 arm64 / XNU 12377 源码准备 | **71 项所选补丁**应用成功，6,119 个源码条目有摘要；配置探针编译通过 | 通用源码子集，1 项板级进度／看门狗补丁明确延后；完整 TB371FC profile 尚未接入 |
 | macOS 27 独立源码与 bootstrap 候选 | **130 项准备补丁、3 个当前运行时头文件、6,123 个源码条目**；真实 macOS 配置完成 **1,107 个对象文件**和链接，普通 ARM64 subtype 0 候选 **22,559,808 B、0 未定义符号** | [构建入口与两次实际失败修复](docs/ROUTE_A_MACOS_KERNEL.md)；PFZ 单次 LL/SC 与授权状态修复保持原有边界。bootstrap 尚未启用 PACGA/Rust FFI archive；完整平台、Apple 用户空间和启动另验 |
+| macOS PACGA / Rust FFI 独立补链 | 原 bootstrap 按真实配方逐字节复链一致；macOS 自身的 3 个 TU 重新编译，**149 项 assym 不变**，正常 archive 查找加载 Rust 库；新候选 **22,646,008 B、0 未定义符号**，严格 PACGA 复合身份验收通过 | [真实补链回执](docs/evidence/route-a-macos-runtime-link-20261204.json)；source-CoreCrypto/PRNG、完整板级 providers、新异常路径运行和 macOS 启动仍未验收 |
 | macOS PFZ 普通 Armv8-A 实际执行 | 原始 CASA、替换后的 FIFO 各 **2,620 项检查**通过；强制 exclusive reservation 丢失时 **2,635 项检查**通过，替换版在无 LSE 的 Cortex-A57 模型执行 | [执行回执](docs/evidence/route-a-macos-pfz-20261204.json)；检验失败返回、外层重试、FIFO、NZCV/x15，不包含真实调度、并发压力或 WFE/backoff 等待分支 |
 | 当前 Sosetta 线程状态的 XNU 重建 | 刷新 headers、重新生成并对照 **149 项 assym 定义**，重编受影响的 C/汇编并实际重链；修复 Rust archive 全局排序索引，板级候选 **22,979,360 B、0 未定义符号** | [构建与回放范围](docs/sosetta-xnu-thread-refresh-20261204.md)；不复用旧全局状态表的内核证明，不把 owned PID1 当作 Apple launchd |
 | TB371FC 模型的 UFS → APFS → owned PID1 | 冷 UFS 经真实 IOStorageFamily、APFS 和 owner 签名 root，进入自写静态 Darwin PID1 并持续输出心跳 | [实际启动范围](docs/route-a-tb371fc-owned-ufs-root.md)；运行于 QEMU，路径名 `/sbin/launchd` 对应自写 init，尚未执行 Apple launchd 或物理设备 XNU 启动 |
@@ -42,7 +43,7 @@
 | fileset 修复轮次的主机回归 | **210 项通过，0 跳过**，包含 9 项提取真实 pager C 的测试 | 该轮 fileset、构建修复与 CPU 约定检查；[历史 CI](https://github.com/cyjin-yl/UniXNU-tb371fc/actions/runs/45221437252)，后续新增检查以对应报告为准 |
 | 独立汇编器复核 | 54/54 原始编码，45/45 替换编码 | 编码与基础 `armv8-a` 输出核对 |
 
-普通 arm64 通用候选已经完成源码编译与链接，TB371FC QEMU 已推进到自写静态 Darwin PID1；macOS 独立配置也已生成 bootstrap 候选。Apple dyld/launchd、完整 27 用户空间、SMP、物理设备入口和驱动仍需各自的实际验证。2026-12-04 的[只读设备状态](docs/evidence/tb371fc-boot-state-observation-20261204.json)由 Android 报告 bootloader locked，尚未执行 fastboot 查询、解锁或刷写。当前阶段、下一道可验收关口和实机条件见[macOS 启动缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md)。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
+普通 arm64 通用候选已经完成源码编译与链接，TB371FC QEMU 已推进到自写静态 Darwin PID1；macOS 独立配置也已生成包含 PACGA/Rust 入口的候选，并通过严格 ABI 身份验收。Apple dyld/launchd、完整 27 用户空间、SMP、物理设备入口和驱动仍需各自的实际验证。2026-12-04 的[只读设备状态](docs/evidence/tb371fc-boot-state-observation-20261204.json)由 Android 报告 bootloader locked，尚未执行 fastboot 查询、解锁或刷写。当前阶段、下一道可验收关口和实机条件见[macOS 启动缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md)。最终验收包括 GPU、显示与刷新率、触控笔、键盘、网络、音频、相机、USB、存储、充电与休眠唤醒；进入桌面是中间里程碑。
 
 ## 继续开发的入口
 

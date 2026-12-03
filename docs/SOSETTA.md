@@ -665,7 +665,7 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 
 1. **完整缓存已经离线生成，真实消费者仍待运行。** 全部 78 文件、4,654 映像、362,125 页已由新回执独立验收。两份变体保留原有 FIPS 失败，不能记成自检通过；需要确定真实启动选择和调用的库、有效输入及消费者行为。1,509,280 处 retained 也必须依据实际能力分支或已验证的 runtime 处理，不能由目录完整推定可执行。
 2. **当前线程状态已完成实际重建，异常路径另验。** headers、149 项 assym 定义、受影响 C/汇编对象和普通 archive 索引已刷新，两份内核实际重链完成。接下来要用新产物对完整 XNU 的 `sleh.c`、线程 DIT/SSBS 保存恢复和 Rust FFI 异常往返取证；自写静态 PID1 的启动不覆盖这些全部路径。历史旧全局表的 15 项 probe 不迁移资格。
-3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接，仍需显式接通真实 runtime 和平台 providers，使用自己的完整 shared cache/root。已完成的 macOS standalone `launchd`/`dyld` 离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
+3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接；后续另从自己的编译配方重编 3 个对象、链接真实 PACGA/Rust FFI，并通过严格复合 ABI 身份检查，见 [补链回执](evidence/route-a-macos-runtime-link-20261204.json)。source-CoreCrypto POST/PRNG、平台 providers、新异常路径和完整 shared cache/root 仍须接续。macOS standalone `launchd`/`dyld` 的离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
 4. **stub 写入与重复处理缺口已关闭，严格代码资格继续保留。** 34 个 stub 文件的 10,044 个认证入口已改为普通入口，并由独立验收器重建全部字节；第二次转换成功且新增改写为零。RX、16 字节对齐、全部映像和元数据所有权仍是硬约束。一个未证明的 `LDRAB` 形字按显式选项保持原样；无该选项的严格拒绝不能被改成“零未证明 PAC”。
 5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
 6. **系统启动验收从实际 Apple 程序开始。** 单文件 `SB`/`ECV` 下沉和 Python 版退役已完成；现在需要匹配的 loader、信任条目、pager、shared region 和普通指针 ABI，实际进入 Apple dyld/launchd 并定位首个失败点。物理设备、桌面和整机硬件仍各有独立关口，见 [macOS 启动缺口](ROUTE_A_MACOS_BOOT_GAPS.md)。
