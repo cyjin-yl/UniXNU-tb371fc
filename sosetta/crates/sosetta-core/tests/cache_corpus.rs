@@ -7,7 +7,10 @@
 //! `python3 scripts/sosetta.py cache-audit` reported for each: the whole
 //! report for every base case, its SHA-256 for every mutant, and null where
 //! the reference refused the input. Reports are compared without `decoder`,
-//! which names the Rust decision tables instead of llvm-mc. No Apple bytes.
+//! which names the Rust decision tables instead of llvm-mc. Four frozen
+//! mutants have explicit, byte-bound stricter-admission exceptions below:
+//! malformed DICE and malformed unselected-image metadata needed to establish
+//! shared tail-pool ownership. The historical corpus is unchanged. No Apple bytes.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -105,7 +108,7 @@ fn cache_audit_matches_the_python_reference() {
         }
         cases.extend(list(corpus.get("cases")).iter().cloned());
     }
-    let (mut accepted, mut refused, mut failures) = (0, 0, Vec::new());
+    let (mut accepted, mut refused, mut tightened, mut failures) = (0, 0, 0, Vec::new());
     for case in &cases {
         let name = text(case.get("name"));
         let mut files = sets[text(case.get("set"))].clone();
@@ -127,7 +130,47 @@ fn cache_audit_matches_the_python_reference() {
             assert_eq!(mapped.is_err(), result.is_err(), "{name}: mapped and in-memory audits differ");
             from_disk += 1;
         }
-        let agrees = match (case.get("expected"), case.get("report_sha256"), &result) {
+        // Explicit security tightenings, never regenerated reference answers.
+        // Pool ownership now examines unselected images too: their malformed
+        // metadata cannot establish the absence of declared data in zero tails.
+        let stricter = match name {
+            "rich-selected~2" => Some(("rich", true,
+                r#"["/usr/lib/libtable.dylib", "/usr/lib/liblower.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[["", 8533, "d5"], ["", 15648, "00100000"]]"#,
+                "8d0c43b8014ab841fc7773521f8d9e57bd836b1011cdbb731de79994b1d2105e",
+                "/usr/lib/libexclusive.dylib: bad command size")),
+            "split-unshared~2" => Some(("split", false,
+                r#"["/usr/lib/libescape.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[[".01", 4424, "00100000"], [".01", 12744, "2b757372"], ["", 9209, "67"]]"#,
+                "dfffdd3676612018bb772bcadf377d1cc9fbdf0f786ec2c585e04a9fd077ed4a",
+                "/usr/lib/libexclusive.dylib: bad section table")),
+            "split-unshared~3" => Some(("split", false,
+                r#"["/usr/lib/libescape.dylib", "/usr/lib/liblower.dylib"]"#,
+                r#"[[".01", 4320, "ffffffff"], ["", 5124, "08000000"], [".01", 8556, "f403cabd"]]"#,
+                "e6df0ac290d896d4b224e4af41d337afd5f05d992b9e6588d793cb8cdee560c9",
+                "/usr/lib/libexclusive.dylib: section leaves its segment")),
+            "no-pool~9" => Some(("no-pool", true, "null",
+                r#"[["", 12320, "29000000"], ["", 15664, "5c"], ["", 4151, "20"]]"#,
+                "413e38e70e9da12cb8180bc71022be5efbbd1b69f60c59a011c9047424482f69",
+                "/usr/lib/libescape.dylib: invalid or duplicate data-in-code command")),
+            _ => None,
+        };
+        let agrees = if let Some((set, share, image_spec, patches, old_digest, reason)) = stricter {
+            assert_eq!(text(case.get("set")), set);
+            assert_eq!(share_helpers, share);
+            assert_eq!(case.get("images"), Some(&Json::parse(image_spec).unwrap()));
+            assert_eq!(case.get("patches"), Some(&Json::parse(patches).unwrap()));
+            assert_eq!(text(case.get("report_sha256")), old_digest);
+            assert!(case.get("expected").is_none());
+            if name == "no-pool~9" {
+                // LC_SEGMENT_64 became LC_DATA_IN_CODE but kept size 232.
+                assert_eq!(&files[""][0x3020..0x3028], &[0x29, 0, 0, 0, 0xE8, 0, 0, 0]);
+            }
+            let correct_rejection = matches!(&result, Err(error) if error.0 == reason);
+            refused += usize::from(correct_rejection);
+            tightened += usize::from(correct_rejection);
+            correct_rejection
+        } else { match (case.get("expected"), case.get("report_sha256"), &result) {
             (Some(Json::Null), None, Err(_)) => {
                 refused += 1;
                 true
@@ -141,7 +184,7 @@ fn cache_audit_matches_the_python_reference() {
                 &sha256_hex(report.pretty().as_bytes()) == digest
             }
             _ => false,
-        };
+        }};
         if !agrees {
             failures.push(format!("{name}: {}", match &result {
                 Ok(report) => report.compact().chars().take(400).collect::<String>(),
@@ -153,6 +196,7 @@ fn cache_audit_matches_the_python_reference() {
     assert!(from_disk >= 20, "only {from_disk} base cases were audited from disk");
     assert!(failures.is_empty(), "{} of {} cases differ from the reference:\n{}", failures.len(), cases.len(),
             failures.join("\n"));
+    assert_eq!(tightened, 4, "the byte-bound stricter-admission cases lost coverage");
     assert!(accepted >= 100 && refused >= 100, "the corpus lost its coverage: {accepted} accepted, {refused} refused");
 }
 

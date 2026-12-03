@@ -3946,8 +3946,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 21350,
-      "sha256": "fd4e8fdbae6b7dbd2771f801a35f594d48c58454ba31ee8e53d2295d0c62a3da"
+      "bytes": 21769,
+      "sha256": "0eb2358454877b1bda3c578a6df11aeb5933a8233df28670ddbbb88eb21c1185"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/decode.rs",
@@ -4050,8 +4050,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/proof.rs",
-      "bytes": 37252,
-      "sha256": "1d3e0f25649de42ff855a82a358128568400776cb52ee28671b8078d39da23cd"
+      "bytes": 37735,
+      "sha256": "32c57110e70fed4e12076805241f53826ee17a6fc4b78ec71c64e9ee3029c261"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/roots.rs",
@@ -4134,18 +4134,18 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 34307,
-      "sha256": "002feb347a0e7249793ba68d1711303804e223b2789d858866c34c723290189b"
+      "bytes": 36482,
+      "sha256": "b9c525176c466caab0b2b2acb7023f62e5059732f949ccd535db6502386c9b40"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 35590,
-      "sha256": "dde6b85772d91af1c1d140fd807d42044a7652bd474ef40ab694066176d2ba1d"
+      "bytes": 41431,
+      "sha256": "b1b732eeb640f11d2ed56b668bc2baa156fe0f51c78148493edbaa440805039d"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
-      "bytes": 12130,
-      "sha256": "6979d07f306c6371dc7d788837749d59d21761217e3850f04e172e0e7319b268"
+      "bytes": 15176,
+      "sha256": "67accf92c10c2e4d5f38835053f6dec042b57b5e3f58d7550540bee6cebc0762"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
@@ -4186,8 +4186,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 15848,
-      "sha256": "d13b29999a7481cf946b1bc99e48ccf12ab3979cac2d527667fc85cf7fb5361a"
+      "bytes": 28003,
+      "sha256": "a1d8c1c6ab6340531a9243075931308e64b2e801060ad1618e08bed8b941588f"
     }
   ]
 }

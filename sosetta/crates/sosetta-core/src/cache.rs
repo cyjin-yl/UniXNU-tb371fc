@@ -141,6 +141,12 @@ fn fips_seal(image: &Image<'_>, file: usize) -> Result<Option<FipsSeal>, MachOEr
         section.name == "__text" && matches!(section.segment.as_str(), "__TEXT" | "__TEXT_EXEC")
     }).collect();
     let [text] = texts[..] else { return Err(fail("FIPS seal lacks a unique __text section")) };
+    // fipspost_get_hmac hashes mach_header + section.offset. The cache's
+    // virtual-address mapping must identify those same bytes before we can
+    // claim that resealing __text preserves the consumer's HMAC contract.
+    if image.address.checked_add(text.fileoff) != Some(text.addr) {
+        return Err(fail("FIPS __text offset does not match its Mach-O header-relative address"));
+    }
     let (text_file, text_off, text_room) = image.cache.locate(text.addr.into()).map_err(cache_error)?;
     let (field_file, field_off, field_room) = image.cache.locate(field.addr.into()).map_err(cache_error)?;
     if text_file != file || field_file != file {
@@ -290,7 +296,7 @@ pub fn translate_cache(
         let directory = validated_code_directory(original, signature, true)?;
         // Keep the reference mapping-tail pool. This change does not admit
         // extra gaps or relax cache-owned-data/slack ownership rules.
-        let mut allocator = Allocator::new(subcache_pool(cache, file));
+        let mut allocator = Allocator::new(subcache_pool(cache, file).map_err(cache_error)?);
         let pool_total = allocator.total_pool_bytes();
         let pool_span_count = allocator.spans.len();
         let mut output = original.to_vec();

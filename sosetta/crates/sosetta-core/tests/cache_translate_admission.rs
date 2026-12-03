@@ -334,6 +334,10 @@ fn fips_fixture() -> Files {
     put64(main, section + 32, BASE + 0xE00);
     put64(main, section + 40, 32);
     put32(main, section + 48, 0x1E00);
+    // The FIPS consumer reads __text from mach_header + section.offset.
+    // Its virtual bytes map to cache fileoff 0x1400, but this embedded
+    // Mach-O header itself is already at fileoff 0x1000.
+    put32(main, 0x1068 + 48, 0x400);
     let seal = hmac_sha256(&[0; 32], &main[0x1400..0x1470]);
     main[0x1E00..0x1E20].copy_from_slice(&seal);
     files
@@ -370,4 +374,242 @@ fn a_page_signed_but_invalid_fips_seal_is_rejected_before_output() {
     ).unwrap_err();
     assert!(error.to_string().contains("original __fips_hmacs does not match __text"), "{error}");
     assert!(!output.exists());
+}
+
+#[test]
+fn a_matching_fips_hmac_cannot_hide_the_wrong_consumer_text_offset() {
+    let mut files = fips_fixture();
+    let main = files.get_mut("").unwrap();
+    put32(main, 0x1068 + 48, 0x1400);
+    assert_eq!(&main[0x1E00..0x1E20], &hmac_sha256(&[0; 32], &main[0x1400..0x1470]));
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let error = translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap_err();
+    assert!(error.to_string().contains("FIPS") && error.to_string().contains("offset"), "{error}");
+    assert!(!output.exists());
+}
+
+fn data_in_code_fixture(entries: &[(u32, u16, u16)]) -> Files {
+    let mut files = fixture("rich");
+    let main = files.get_mut("").unwrap();
+    let command = 0x1020 + u32le(main, 0x1014) as usize;
+    assert_eq!(command, 0x1230);
+    assert!(main[command..command + 16].iter().all(|&byte| byte == 0));
+    put32(main, 0x1010, 5);
+    put32(main, 0x1014, (command + 16 - 0x1020) as u32);
+    put32(main, command, 0x29); // LC_DATA_IN_CODE
+    put32(main, command + 4, 16);
+    // This image's __LINKEDIT fileoff is zero; its VM base maps to cache
+    // fileoff 0x8000. The table therefore lives at 0x8f00, not 0x0f00.
+    put32(main, command + 8, 0xF00);
+    put32(main, command + 12, (entries.len() * 8) as u32);
+    for (index, &(offset, length, kind)) in entries.iter().enumerate() {
+        let at = 0x8F00 + index * 8;
+        put32(main, at, offset);
+        main[at + 4..at + 6].copy_from_slice(&length.to_le_bytes());
+        main[at + 6..at + 8].copy_from_slice(&kind.to_le_bytes());
+    }
+    files
+}
+
+#[test]
+fn declared_data_inside_translated_code_preserves_its_exact_original_bytes() {
+    // 0xd9408041 resembles an LDAPUR instruction and was previously replaced
+    // by an island branch despite its explicit DATA_IN_CODE declaration.
+    // The entry offset is relative to the embedded Mach-O header at fileoff
+    // 0x1000, so 0x404 designates this cache file's byte 0x1404.
+    let mut files = data_in_code_fixture(&[(0x404, 4, 1)]);
+    assert_eq!(u32le(&files[""], 0x1404), 0xD9408041);
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let report = translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    let translated = fs::read(output.join(NAME)).unwrap();
+    assert_eq!(&translated[0x1404..0x1408], &files[""][0x1404..0x1408], "declared data became an island branch");
+    assert_eq!(u32le(&translated, 0x1400), 0xD503237F,
+               "tentative function falling into declared data was incorrectly admitted");
+    assert_eq!(u32le(&translated, 0x1424) & 0xFC000000, 0x14000000, "independent proven FJCVTZS did not become an island branch");
+    assert!(report.total_pauth_edits > 0 && report.total_sosetta_islands > 0);
+    let signature = CodeSigRange { offset: u64le(&translated, 0x28), size: u64le(&translated, 0x30) };
+    verify_code_pages(&translated, signature).unwrap();
+}
+
+#[test]
+fn all_declared_data_kinds_and_partial_words_are_excluded_from_translation() {
+    for (relative, length, kind) in [
+        (0x404, 4, 1), (0x404, 4, 2), (0x404, 4, 3), (0x404, 4, 4), (0x404, 4, 5),
+        (0x405, 1, 1),
+    ] {
+        let mut files = data_in_code_fixture(&[(relative, length, kind)]);
+        sign_all(&mut files);
+        let disk = Disk::new(&files);
+        let output = disk.0.join("translated");
+        translate_cache_subcaches(
+            &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+        ).unwrap();
+        let translated = fs::read(output.join(NAME)).unwrap();
+        assert_eq!(u32le(&translated, 0x1404), 0xD9408041,
+                   "kind {kind}, delta {relative:#x}, length {length} became code");
+        assert_eq!(u32le(&translated, 0x1400), 0xD503237F);
+        assert_eq!(u32le(&translated, 0x1424) & 0xFC000000, 0x14000000);
+    }
+    // A branch around the declared word keeps the rest of that same function
+    // provable: the adjacent LDAPUR #0 at +0x408 still receives its inline
+    // lowering, while the data word between the branch and target is intact.
+    let mut files = data_in_code_fixture(&[(0x404, 4, 1)]);
+    put32(files.get_mut("").unwrap(), 0x1400, 0x14000002); // B +8
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    let translated = fs::read(output.join(NAME)).unwrap();
+    assert_eq!(u32le(&translated, 0x1404), 0xD9408041);
+    assert_eq!(u32le(&translated, 0x1408), 0xF8BFC041);
+
+    // LINKEDIT payload offsets and DICE entry offsets have different anchors:
+    // 0x2f00 - fileoff 0x2000 still reads the table at cache fileoff 0x8f00,
+    // while entry 0x404 remains relative to this Mach-O's own header.
+    let mut files = data_in_code_fixture(&[(0x404, 4, 1)]);
+    let main = files.get_mut("").unwrap();
+    put64(main, 0x11A8 + 40, 0x2000);
+    put32(main, 0x11F0 + 8, 0x2000); // LC_FUNCTION_STARTS payload
+    put32(main, 0x1230 + 8, 0x2F00); // LC_DATA_IN_CODE payload
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let report = translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    let translated = fs::read(output.join(NAME)).unwrap();
+    assert_eq!(u32le(&translated, 0x1404), 0xD9408041);
+    assert_eq!(u32le(&translated, 0x1424) & 0xFC000000, 0x14000000);
+    assert!(report.total_sosetta_islands > 0);
+
+    // An empty load command is common linker output and declares no data.
+    let mut files = data_in_code_fixture(&[]);
+    put32(files.get_mut("").unwrap(), 0x1230 + 8, 0);
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let report = translate_cache_subcaches(
+        &disk.main(), None, &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    assert_eq!(report.image_summaries[0].proven_instructions, 52);
+}
+
+#[test]
+fn malformed_data_in_code_commands_tables_and_entries_are_rejected() {
+    for (label, at, value) in [
+        ("partial data-in-code table entry", 0x1230 + 12, 7),
+        ("data-in-code table crosses LINKEDIT mapping", 0x1230 + 8, 0xFFC),
+        ("unknown data-in-code entry kind", 0x8F00 + 4, (6 << 16) | 4),
+        ("zero-length data-in-code entry", 0x8F00 + 4, 1 << 16),
+        ("data-in-code offset exceeds the owning image", 0x8F00, u32::MAX),
+        ("cache file offset used instead of header delta", 0x8F00, 0x1404),
+        ("data-in-code entry covers Mach-O header", 0x8F00, 0),
+        ("data-in-code entry crosses instruction section end", 0x8F00, 0x46F),
+        ("partial 16-bit jump-table element", 0x8F00 + 4, (3 << 16) | 1),
+        ("partial 32-bit jump-table element", 0x8F00 + 4, (4 << 16) | 2),
+        ("partial absolute jump-table element", 0x8F00 + 4, (5 << 16) | 3),
+    ] {
+        let mut files = data_in_code_fixture(&[(0x404, 4, 1)]);
+        put32(files.get_mut("").unwrap(), at, value);
+        reject_in_both(files, label);
+    }
+    for (label, field) in [("data-in-code table leaves LINKEDIT VM extent", 32),
+                           ("data-in-code table leaves LINKEDIT file extent", 48)] {
+        let mut files = data_in_code_fixture(&[(0x404, 4, 1)]);
+        put64(files.get_mut("").unwrap(), 0x11A8 + field, 0x800);
+        reject_in_both(files, label);
+    }
+    let mut duplicate = data_in_code_fixture(&[(0x404, 4, 1)]);
+    let main = duplicate.get_mut("").unwrap();
+    main.copy_within(0x1230..0x1240, 0x1240);
+    put32(main, 0x1010, 6);
+    put32(main, 0x1014, 0x230);
+    reject_in_both(duplicate, "duplicate LC_DATA_IN_CODE command");
+    reject_in_both(data_in_code_fixture(&[(0x404, 4, 1), (0x404, 4, 1)]), "duplicate data-in-code entry");
+    reject_in_both(data_in_code_fixture(&[(0x404, 4, 1), (0x406, 2, 1)]), "overlapping data-in-code entries");
+}
+
+#[test]
+fn a_declared_function_root_cannot_override_declared_data() {
+    reject_in_both(data_in_code_fixture(&[(0x400, 4, 1)]), "function root overlaps DATA_IN_CODE");
+}
+
+#[test]
+fn a_data_hole_does_not_turn_call_fallthrough_into_a_section_end() {
+    let mut files = data_in_code_fixture(&[(0x408, 4, 1)]);
+    let main = files.get_mut("").unwrap();
+    // Without unwind coverage the first declared function is a tentative
+    // root. Its PACIBSP; BL next_function; DATA path cannot be accepted by
+    // treating the exclusion at +0x408 as the physical section's end.
+    main[0x1158..0x1168].fill(0);
+    main[0x1158..0x1163].copy_from_slice(b"__no_unwind");
+    put32(main, 0x1404, 0x94000008); // BL from +0x404 to the function at +0x424
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let report = translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    let translated = fs::read(output.join(NAME)).unwrap();
+    assert_eq!(u32le(&translated, 0x1400), 0xD503237F,
+               "a fake section end admitted the tentative PACIBSP function");
+    assert_eq!(&translated[0x1408..0x140C], &files[""][0x1408..0x140C]);
+    assert!(report.total_sosetta_islands > 0, "other proven functions were not translated");
+}
+
+#[test]
+fn an_unselected_images_zero_data_tail_is_not_an_island_pool() {
+    let mut files = fixture("rich");
+    let main = files.get_mut("").unwrap();
+    // Extend libtable's TEXT and add an all-zero instruction section covering
+    // the cache's RX tail. The DICE record says that entire section is data.
+    let header = 0x5000;
+    let text_command = header + 32;
+    let old_size = u32le(main, text_command + 4) as usize;
+    let commands_size = u32le(main, header + 20) as usize;
+    let section = text_command + old_size;
+    main.copy_within(section..text_command + commands_size, section + 80);
+    main[section..section + 80].fill(0);
+    put32(main, text_command + 4, (old_size + 80) as u32);
+    put32(main, text_command + 64, 4);
+    put64(main, text_command + 32, 0x3000);
+    put64(main, text_command + 48, 0x3000);
+    main[section..section + 15].copy_from_slice(b"__declared_data");
+    main[section + 16..section + 22].copy_from_slice(b"__TEXT");
+    put64(main, section + 32, BASE + 0x5000);
+    put64(main, section + 40, 0x2000);
+    put32(main, section + 48, 0x6000);
+    put32(main, section + 64, 0x80000400);
+    assert!(main[0x6000..0x8000].iter().all(|&byte| byte == 0));
+    let dice = text_command + commands_size + 80;
+    put32(main, header + 16, 5);
+    put32(main, header + 20, (commands_size + 80 + 16) as u32);
+    put32(main, dice, 0x29);
+    put32(main, dice + 4, 16);
+    put32(main, dice + 8, 0xF00);
+    put32(main, dice + 12, 8);
+    put32(main, 0x8F00, 0x1000); // BASE+0x5000 minus this header at BASE+0x4000
+    main[0x8F04..0x8F06].copy_from_slice(&0x2000u16.to_le_bytes());
+    main[0x8F06..0x8F08].copy_from_slice(&1u16.to_le_bytes());
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("translated");
+    let report = translate_cache_subcaches(
+        &disk.main(), Some(&output), &["/usr/lib/liblower.dylib".into()], true, true,
+    ).unwrap();
+    let translated = fs::read(output.join(NAME)).unwrap();
+    let changed: Vec<_> = (0x6000..0x8000).filter(|&at| translated[at] != files[""][at]).take(4).collect();
+    assert!(changed.is_empty(), "islands overwrote a different image's declared zero data at {changed:x?}");
+    assert_eq!(report.total_sosetta_islands, 0);
+    assert_eq!(report.total_pool_used_bytes, 0);
+    assert!(report.total_sosetta_inline > 0, "safe inline translation should still run");
 }

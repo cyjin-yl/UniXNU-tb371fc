@@ -20,6 +20,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use crate::proof::ProofError;
 use crate::roots::{self, Bytes};
@@ -32,6 +33,7 @@ pub use crate::input::FileMap;
 
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_FUNCTION_STARTS: u32 = 0x26;
+const LC_DATA_IN_CODE: u32 = 0x29;
 const LC_ID_DYLIB: u32 = 0xD;
 pub const INSTRUCTIONS: u32 = 0x8000_0400;
 pub const S_SYMBOL_STUBS: u32 = 8;
@@ -225,6 +227,9 @@ pub struct Cache {
     pub images: Vec<(u64, String)>,
     /// Images the ObjC optimization header lists as message-send selector pools.
     pub objc_msgsend_images: BTreeSet<u64>,
+    /// One high-water mark per snapshot file; pool planning must also protect
+    /// declared zero data belonging to images outside a selected subset.
+    data_in_code_file_ends: OnceLock<Checked<Vec<u64>>>,
 }
 
 impl Cache {
@@ -271,7 +276,10 @@ impl Cache {
         regions.sort_unstable();
         require(regions.windows(2).all(|pair| pair[0].end() <= u128::from(pair[1].address)),
                 || "overlapping virtual cache mappings".into())?;
-        let mut cache = Cache { files, regions, images: Vec::new(), objc_msgsend_images: BTreeSet::new() };
+        let mut cache = Cache {
+            files, regions, images: Vec::new(), objc_msgsend_images: BTreeSet::new(),
+            data_in_code_file_ends: OnceLock::new(),
+        };
         let header = &cache.files[0].data;
         let le = Le(header);
         let (offset, count) = (u128::from(le.u32(HEADER_IMAGES)?), u128::from(le.u32(HEADER_IMAGES + 4)?));
@@ -365,6 +373,21 @@ impl Cache {
         Ok(&self.files[file].data[offset as usize..(u128::from(offset) + length) as usize])
     }
 
+    /// Highest file offset a DICE entry owns, computed once across all images
+    /// in this immutable snapshot. This is small even for thousands of images.
+    pub(crate) fn data_in_code_file_ends(&self) -> Checked<&[u64]> {
+        self.data_in_code_file_ends.get_or_init(|| {
+            let mut ends = vec![0; self.files.len()];
+            for (address, path) in &self.images {
+                for entry in Image::parse(self, *address, path)?.data_in_code {
+                    let (file, offset, _) = self.locate(entry.addr.into())?;
+                    ends[file] = ends[file].max(offset + entry.size);
+                }
+            }
+            Ok(ends)
+        }).as_ref().map(Vec::as_slice).map_err(Clone::clone)
+    }
+
     /// Sorted unique rebase targets of every slid mapping (slide info version 5).
     pub fn slide_targets(&self) -> Checked<Vec<u64>> {
         let mut targets = Vec::new();
@@ -417,6 +440,7 @@ pub struct Segment {
     pub vmaddr: u64,
     pub vmsize: u64,
     pub fileoff: u64,
+    pub filesize: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -439,6 +463,15 @@ pub struct CodeSection {
     pub file: usize,
 }
 
+/// A declared non-instruction range, resolved from its Mach-O header-relative
+/// offset to an unslid address. Cache-file offsets are obtained via `Cache`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DataInCode {
+    pub addr: u64,
+    pub size: u64,
+    pub kind: u16,
+}
+
 pub struct Image<'c> {
     pub cache: &'c Cache,
     pub address: u64,
@@ -448,6 +481,7 @@ pub struct Image<'c> {
     pub sections: Vec<Section>,
     function_starts_command: Option<(u32, u32)>,
     pub selector_sections: Vec<Section>,
+    pub data_in_code: Vec<DataInCode>,
 }
 
 impl<'c> Image<'c> {
@@ -464,8 +498,9 @@ impl<'c> Image<'c> {
         let length = commands.len() as u128;
         let mut image = Image {
             cache, address, path: path.to_owned(), segments: Vec::new(), sections: Vec::new(),
-            function_starts_command: None, selector_sections: Vec::new(),
+            function_starts_command: None, selector_sections: Vec::new(), data_in_code: Vec::new(),
         };
+        let mut data_in_code_command = None;
         let objc_pool = cache.objc_msgsend_images.contains(&address);
         let mut install_name: Option<String> = None;
         let mut at = 0u128;
@@ -477,7 +512,10 @@ impl<'c> Image<'c> {
             if command == LC_SEGMENT_64 {
                 require(size >= 72, || format!("{path}: truncated segment"))?;
                 let name = utf8(before_nul(&body[8..24]), "segment name")?;
-                let segment = Segment { vmaddr: le.u64(at + 24)?, vmsize: le.u64(at + 32)?, fileoff: le.u64(at + 40)? };
+                let segment = Segment {
+                    vmaddr: le.u64(at + 24)?, vmsize: le.u64(at + 32)?,
+                    fileoff: le.u64(at + 40)?, filesize: le.u64(at + 48)?,
+                };
                 let end = u128::from(segment.vmaddr) + u128::from(segment.vmsize);
                 require(image.segment(&name).is_none() && end <= U64_LIMIT, || format!("{path}: invalid segment range"))?;
                 image.segments.push((name.clone(), segment));
@@ -500,6 +538,10 @@ impl<'c> Image<'c> {
                 require(size == 16 && image.function_starts_command.is_none(),
                         || format!("{path}: invalid function starts command"))?;
                 image.function_starts_command = Some((le.u32(at + 8)?, le.u32(at + 12)?));
+            } else if command == LC_DATA_IN_CODE {
+                require(size == 16 && data_in_code_command.is_none(),
+                        || format!("{path}: invalid or duplicate data-in-code command"))?;
+                data_in_code_command = Some((le.u32(at + 8)?, le.u32(at + 12)?));
             } else if command == LC_ID_DYLIB && objc_pool {
                 require(size >= 24 && install_name.is_none(), || format!("{path}: invalid pool dylib identity"))?;
                 let start = u128::from(le.u32(at + 8)?);
@@ -517,7 +559,68 @@ impl<'c> Image<'c> {
             let section = image.selector_stub_section()?;
             image.selector_sections.push(section);
         }
+        if let Some((offset, size)) = data_in_code_command {
+            image.data_in_code = image.parse_data_in_code(offset, size, sizeofcmds)?;
+        }
         Ok(image)
+    }
+
+    fn parse_data_in_code(&self, offset: u32, size: u32, sizeofcmds: u32) -> Checked<Vec<DataInCode>> {
+        let path = &self.path;
+        require(size % 8 == 0, || format!("{path}: data-in-code table has a partial entry"))?;
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        let linkedit = self.segment("__LINKEDIT")
+            .ok_or_else(|| CacheError(format!("{path}: data-in-code table has no __LINKEDIT segment")))?;
+        let (offset, size) = (u128::from(offset), u128::from(size));
+        let (fileoff, filesize) = (u128::from(linkedit.fileoff), u128::from(linkedit.filesize));
+        require(linkedit.filesize <= linkedit.vmsize && fileoff + filesize <= U64_LIMIT
+                && fileoff <= offset && offset + size <= fileoff + filesize,
+                || format!("{path}: data-in-code table leaves file-backed __LINKEDIT"))?;
+        let address = u128::from(linkedit.vmaddr) + offset - fileoff;
+        let end = address + size;
+        require(end <= U64_LIMIT, || format!("{path}: data-in-code table address overflows"))?;
+        let header_end = u128::from(self.address) + 32 + u128::from(sizeofcmds);
+        require(end <= u128::from(self.address) || header_end <= address,
+                || format!("{path}: data-in-code table overlaps Mach-O load commands"))?;
+        let sections = self.instruction_sections()?;
+        require(!sections.iter().any(|code| address < u128::from(code.section.addr) + u128::from(code.section.size)
+                                    && u128::from(code.section.addr) < end),
+                || format!("{path}: data-in-code table overlaps an instruction section"))?;
+        let data = Le(self.cache.read(address as i128, size)?);
+        let mut entries = Vec::new();
+        for at in (0..size).step_by(8) {
+            let (offset, length, kind) = (data.u32(at)?, data.u16(at + 4)?, data.u16(at + 6)?);
+            let width = match kind {
+                1 | 2 => 1,
+                3 => 2,
+                4 | 5 => 4,
+                _ => return fail(format!("{path}: unknown data-in-code kind {kind}")),
+            };
+            require(length > 0 && length % width == 0,
+                    || format!("{path}: invalid data-in-code entry length"))?;
+            // loader.h and mach_o/DataInCode.h define the entry offset from
+            // mach_header, unlike the LINKEDIT command's file offset above.
+            let start = u128::from(self.address) + u128::from(offset);
+            let end = start + u128::from(length);
+            require(end <= U64_LIMIT, || format!("{path}: data-in-code entry address overflows"))?;
+            let owners: Vec<_> = self.sections.iter().filter(|section| section.flags & INSTRUCTIONS != 0
+                && u128::from(section.addr) <= start && end <= u128::from(section.addr) + u128::from(section.size)).collect();
+            let [owner] = owners[..] else {
+                return fail(format!("{path}: data-in-code entry is not contained in one instruction section"));
+            };
+            let segment = self.segment(&owner.segment).unwrap();
+            require(segment.filesize <= segment.vmsize
+                    && u128::from(segment.vmaddr) <= start && end <= u128::from(segment.vmaddr) + u128::from(segment.filesize),
+                    || format!("{path}: data-in-code entry is not file-backed"))?;
+            self.cache.read(start as i128, u128::from(length))?;
+            entries.push(DataInCode { addr: start as u64, size: length.into(), kind });
+        }
+        entries.sort_unstable_by_key(|entry| entry.addr);
+        require(entries.windows(2).all(|pair| u128::from(pair[0].addr) + u128::from(pair[0].size) <= u128::from(pair[1].addr)),
+                || format!("{path}: overlapping data-in-code entries"))?;
+        Ok(entries)
     }
 
     pub fn segment(&self, name: &str) -> Option<&Segment> {

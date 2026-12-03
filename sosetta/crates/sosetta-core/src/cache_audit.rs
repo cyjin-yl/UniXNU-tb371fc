@@ -26,28 +26,32 @@ const VM_PROT_EXECUTE: u32 = 4;
 type Checked<T> = Result<T, CacheError>;
 
 /// Trailing zero slack at the end of a subcache file's executable mapping (primary span).
-pub fn subcache_pool(cache: &Cache, file: usize) -> Option<Pool> {
+pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     let cache_file = &cache.files[file];
     let executable: Vec<_> = cache_file.mappings.iter()
         .filter(|mapping| mapping.initprot & VM_PROT_EXECUTE != 0 && mapping.initprot & VM_PROT_WRITE == 0)
         .collect();
-    let [mapping] = executable[..] else { return None };
+    let [mapping] = executable[..] else { return Ok(None) };
     let (signature, signature_size) = (u128::from(cache_file.signature.0), u128::from(cache_file.signature.1));
     let (offset, size) = (u128::from(mapping.fileoff), u128::from(mapping.size));
     if signature < offset + size && offset < signature + signature_size {
-        return None;
+        return Ok(None);
     }
     let view = &cache_file.data[mapping.fileoff as usize..(offset + size) as usize];
-    let used = view.iter().rposition(|&byte| byte != 0).map_or(0, |last| last as u64 + 1);
+    let nonzero_end = view.iter().rposition(|&byte| byte != 0).map_or(0, |last| last as u64 + 1);
+    // An all-zero declared data range is still owned data, including when it
+    // belongs to an unselected image sharing this executable mapping.
+    let data_end = cache.data_in_code_file_ends()?[file].saturating_sub(mapping.fileoff);
+    let used = nonzero_end.max(data_end);
     let start = (used + islands::GUARD_BYTES + islands::ALIGN - 1) / islands::ALIGN * islands::ALIGN;
     if start >= mapping.size {
-        return None;
+        return Ok(None);
     }
     let pool_size = (mapping.size - start) / 4 * 4;
     if pool_size == 0 {
-        return None;
+        return Ok(None);
     }
-    Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size })
+    Ok(Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size }))
 }
 
 /// Multi-span zero-slack pool harvester for a subcache file.
@@ -82,7 +86,7 @@ pub fn subcache_multi_pools(cache: &Cache, file: usize) -> Checked<Vec<(Pool, Op
     let map_va_lo = mapping.address;
     let map_va_hi = mapping.address.saturating_add(mapping.size);
 
-    let primary = subcache_pool(cache, file);
+    let primary = subcache_pool(cache, file)?;
     let primary_foff = primary.as_ref().map(|p| p.fileoff);
     if let Some(p) = primary {
         out.push((p, None));
@@ -297,24 +301,65 @@ pub(crate) fn build_image_proof<'c>(
     let data = &cache.files[file].data;
     let (strong, weak, starts) = image.roots()?;
     let ordered = vec![(Grade::Landing, image.landing_pads()?), (Grade::Stub, image.stub_entries()?)];
-    let spans: Vec<Section> = sections.iter().map(|code| Section {
-        name: code.section.name.clone(), segment: code.section.segment.clone(), addr: code.section.addr,
-        size: code.section.size, offset: code.offset, flags: code.section.flags, align: 0, reloff: 0, nreloc: 0,
-    }).collect();
-    let insns = Insns::new(data, &spans.iter().collect::<Vec<_>>());
+    // Any byte declared as data excludes its whole A64 word before decoders,
+    // jump-table recognition or root derivation see the instruction spans.
+    // Adjacent non-overlapping byte entries may round to the same word.
+    let mut excluded: Vec<(u128, u128)> = Vec::new();
+    for entry in &image.data_in_code {
+        let low = u128::from(entry.addr) & !3;
+        let high = (u128::from(entry.addr) + u128::from(entry.size) + 3) & !3;
+        match excluded.last_mut() {
+            Some(previous) if low <= previous.1 => previous.1 = previous.1.max(high),
+            _ => excluded.push((low, high)),
+        }
+    }
+    let is_data = |address: u64| {
+        let address = u128::from(address);
+        let position = excluded.partition_point(|&(low, _)| low <= address);
+        position > 0 && address < excluded[position - 1].1
+    };
+    if let Some(&address) = strong.iter().chain(&weak).chain(&starts)
+        .chain(ordered.iter().flat_map(|(_, entries)| entries)).find(|&&address| is_data(address))
+    {
+        return Err(CacheError(format!("{image_path}: declared code root {address:#x} overlaps data-in-code")));
+    }
+    let mut spans = Vec::new();
+    for code in &sections {
+        let (low, high) = (u128::from(code.section.addr), u128::from(code.section.addr) + u128::from(code.section.size));
+        let mut cursor = low;
+        let mut push = |start: u128, end: u128| {
+            if start < end {
+                spans.push(Section {
+                    name: code.section.name.clone(), segment: code.section.segment.clone(), addr: start as u64,
+                    size: (end - start) as u64, offset: code.offset + (start - low) as u64,
+                    flags: code.section.flags, align: 0, reloff: 0, nreloc: 0,
+                });
+            }
+        };
+        for &(start, end) in &excluded {
+            if end <= cursor || start >= high {
+                continue;
+            }
+            push(cursor, start.max(low));
+            cursor = cursor.max(end.min(high));
+        }
+        push(cursor, high);
+    }
+    let insns = Insns::new(data, &spans.iter().collect::<Vec<_>>()).with_section_ends(sections.iter()
+        .map(|code| u128::from(code.section.addr) + u128::from(code.section.size)));
     let mut pointers = BTreeSet::new();
     if let Some(targets) = slide_targets.filter(|targets| !targets.is_empty()) {
         for code in &sections {
             let (low, high) = (code.section.addr, u128::from(code.section.addr) + u128::from(code.section.size));
             let first = targets.partition_point(|&target| target < low);
             let last = targets.partition_point(|&target| u128::from(target) < high);
-            pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0));
+            pointers.extend(targets[first..last].iter().filter(|&&target| target & 3 == 0 && !is_data(target)));
         }
     }
-    // Code other proofs own: here the image's own sections (`Coverage`), so a
-    // transfer into the middle of a word ends its path instead of failing it.
-    let mut external: Vec<(u64, u64)> = sections.iter()
-        .map(|code| (code.section.addr, code.section.addr.saturating_add(code.section.size))).collect();
+    // Code other proofs own: the same candidate spans (`Coverage`). A DICE
+    // hole must not be mistaken for code owned by another proof.
+    let mut external: Vec<(u64, u64)> = spans.iter()
+        .map(|span| (span.addr, span.addr.saturating_add(span.size))).collect();
     external.sort_unstable();
     let roots = Roots { strong, weak, starts, pointers, ordered, guard_entries: BTreeSet::new(), external };
     let proof = proof::prove_roots(insns, &FileResolver { cache, file }, &roots, true)?;
@@ -390,7 +435,7 @@ pub fn audit_image_with_mode(
         Some(allocator) => allocator,
         None => {
             own = match mode {
-                PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)),
+                PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, file)?),
                 PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, file)?),
             };
             &mut own
@@ -618,7 +663,7 @@ fn audit_cache_pass(
     let mut inventory: BTreeMap<&str, u64> = BTreeMap::new();
     for (file, cache_file) in cache.files.iter().enumerate() {
         let bytes = match mode {
-            PlanMode::ReferenceV1 => subcache_pool(cache, file).map_or(0, |pool| pool.size),
+            PlanMode::ReferenceV1 => subcache_pool(cache, file)?.map_or(0, |pool| pool.size),
             PlanMode::PostRiir => subcache_multi_pools(cache, file)?.into_iter().map(|(pool, _)| pool.size).sum(),
         };
         inventory.insert(&cache_file.name, bytes);
@@ -629,7 +674,7 @@ fn audit_cache_pass(
 
     for (file, paths) in &groups {
         let mut allocator = match mode {
-            PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)),
+            PlanMode::ReferenceV1 => Allocator::new(subcache_pool(cache, *file)?),
             PlanMode::PostRiir => Allocator::with_spans(subcache_multi_pools(cache, *file)?),
         };
         let pool_size = match mode {

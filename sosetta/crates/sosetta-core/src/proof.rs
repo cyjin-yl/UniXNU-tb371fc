@@ -109,6 +109,9 @@ pub struct Insns<'a> {
     by_address: Vec<usize>,
     words: Vec<u32>,
     seen: Vec<Seen>,
+    /// Actual section boundaries when the candidate spans exclude declared
+    /// data. A cut before data is not a new noreturn-call section boundary.
+    original_section_ends: Option<HashSet<u128>>,
 }
 
 impl<'a> Insns<'a> {
@@ -126,7 +129,12 @@ impl<'a> Insns<'a> {
         }
         let mut by_address: Vec<usize> = (0..spans.len()).collect();
         by_address.sort_by_key(|&index| spans[index].addr);
-        Insns { data, spans, by_address, words, seen }
+        Insns { data, spans, by_address, words, seen, original_section_ends: None }
+    }
+
+    pub(crate) fn with_section_ends(mut self, ends: impl IntoIterator<Item = u128>) -> Self {
+        self.original_section_ends = Some(ends.into_iter().collect());
+        self
     }
 
     pub fn len(&self) -> usize {
@@ -192,7 +200,8 @@ impl<'a> Insns<'a> {
 
     /// The instruction-section ends, where a final noreturn call may stop.
     fn section_ends(&self) -> HashSet<u128> {
-        self.spans.iter().map(|span| u128::from(span.addr) + u128::from(span.size)).collect()
+        self.original_section_ends.clone().unwrap_or_else(||
+            self.spans.iter().map(|span| u128::from(span.addr) + u128::from(span.size)).collect())
     }
 
     /// Whether one actual word preserves the reaching values of `protected`
