@@ -481,7 +481,7 @@ def admit_build_report(built, journal):
                              Path(macros_record["path"]).read_text(), re.M)
     macros = dict(definitions)
     require(len(macros) == len(definitions), "macOS compiler macros contain duplicate definitions")
-    require("XNU_TARGET_OS_OSX" in macros and "XNU_TARGET_OS_IOS" not in macros
+    require(macros.get("XNU_TARGET_OS_OSX") == "1" and "XNU_TARGET_OS_IOS" not in macros
             and "__arm64__" in macros and "__arm64e__" not in macros
             and macros.get("XNU_SOURCE_CORECRYPTO14") == "1"
             and macros.get("__ARM_KERNEL_PROTECT__", "0") == "0",

@@ -82,6 +82,9 @@ class MacOSBuildAdmission(unittest.TestCase):
     def test_wrong_target_provider_and_pointer_abi_are_rejected_after_rehash(self):
         values = [
             self.MACROS.replace("XNU_TARGET_OS_OSX", "XNU_TARGET_OS_IOS"),
+            self.MACROS.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX 0"),
+            self.MACROS.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX 2"),
+            self.MACROS.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX"),
             self.MACROS + "#define XNU_TARGET_OS_IOS 1\n",
             self.MACROS.replace("XNU_SOURCE_CORECRYPTO14 1", "XNU_SOURCE_CORECRYPTO14 0"),
             self.MACROS.replace("__arm64__", "__arm64e__"),

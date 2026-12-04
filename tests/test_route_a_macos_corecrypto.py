@@ -30,6 +30,37 @@ class MacOSCoreCryptoRecipeTests(unittest.TestCase):
         self.assertNotIn(str(self.source), argv)
         self.assertEqual(self.record["arguments"][-1], "prng_random.o")
 
+    def test_macos_definition_accepts_compact_and_separate_implicit_or_explicit_one(self):
+        for flags in (("-DXNU_TARGET_OS_OSX",), ("-DXNU_TARGET_OS_OSX=1",),
+                      ("-D", "XNU_TARGET_OS_OSX"), ("-D", "XNU_TARGET_OS_OSX=1")):
+            with self.subTest(flags=flags):
+                record = deepcopy(self.record)
+                record["arguments"][2:3] = flags
+                argv = build.prng_recipe(record, self.root, Path("/new/glue/prng_random.c"), Path("/new/bootstrap"))
+                for flag in flags:
+                    self.assertIn(flag, argv)
+                self.assertIn("-DXNU_SOURCE_CORECRYPTO14=1", argv)
+                self.assertEqual(record["arguments"][2:2 + len(flags)], list(flags))
+
+    def test_macos_recipe_rejects_undefinition_and_conflicting_or_empty_values(self):
+        for flags in (("-UXNU_TARGET_OS_OSX",), ("-U", "XNU_TARGET_OS_OSX"),
+                      ("-DXNU_TARGET_OS_OSX=0",), ("-D", "XNU_TARGET_OS_OSX=0"),
+                      ("-DXNU_TARGET_OS_OSX=",), ("-D", "XNU_TARGET_OS_OSX="),
+                      ("-DXNU_TARGET_OS_OSX=2",),
+                      ("-UXNU_TARGET_OS_OSX", "-DXNU_TARGET_OS_OSX=1"),
+                      ("-DXNU_TARGET_OS_OSX=0", "-DXNU_TARGET_OS_OSX=1")):
+            record = deepcopy(self.record)
+            record["arguments"].extend(flags)
+            with self.subTest(flags=flags), self.assertRaisesRegex(build.crypto.BuildError, "undefines or overrides"):
+                build.prng_recipe(record, self.root, Path("/new/glue/prng_random.c"), Path("/new/bootstrap"))
+
+    def test_macos_recipe_requires_a_definition_argument(self):
+        for flags in ((), ("XNU_TARGET_OS_OSX",), ("-UXNU_TARGET_OS_OSX",)):
+            record = deepcopy(self.record)
+            record["arguments"][2:3] = flags
+            with self.subTest(flags=flags), self.assertRaises(build.crypto.BuildError):
+                build.prng_recipe(record, self.root, Path("/new/glue/prng_random.c"), Path("/new/bootstrap"))
+
     def test_rejects_foreign_target_or_build_even_with_valid_source_name(self):
         variants = []
         record = deepcopy(self.record)
@@ -58,6 +89,9 @@ class MacOSCoreCryptoRecipeTests(unittest.TestCase):
         self.assertEqual(build.macos_macros(raw, source_crypto=True)["source_crypto_provider"], 1)
         for changed in (raw.replace("XNU_SOURCE_CORECRYPTO14 1", "XNU_SOURCE_CORECRYPTO14 0"),
                         raw.replace("XNU_TARGET_OS_OSX", "XNU_TARGET_OS_IOS"),
+                        raw.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX 0"),
+                        raw.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX 2"),
+                        raw.replace("XNU_TARGET_OS_OSX 1", "XNU_TARGET_OS_OSX"),
                         raw + "#define __arm64e__ 1\n", raw + "#define XNU_TARGET_OS_IOS 0\n"):
             with self.subTest(raw=changed), self.assertRaises(build.crypto.BuildError):
                 build.macos_macros(changed, source_crypto=True)

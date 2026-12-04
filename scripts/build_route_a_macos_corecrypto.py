@@ -165,8 +165,26 @@ def prng_recipe(record, root, source, output):
     require(isinstance(argv, list) and all(isinstance(a, str) for a in argv)
             and argv.count(record["file"]) == argv.count("-c") == argv.count("-o") == 1,
             "ambiguous PRNG compiler recipe")
-    require("-DXNU_TARGET_OS_OSX" in argv or "-DXNU_TARGET_OS_OSX=1" in argv or "XNU_TARGET_OS_OSX" in argv,
-            "PRNG recipe is not macOS")
+    macos, index = False, 1
+    while index < len(argv):
+        flag = argv[index]
+        if flag in ("-D", "-U"):
+            require(index + 1 < len(argv), "PRNG recipe has a missing macro argument")
+            definition = argv[index + 1]
+            index += 1
+        elif flag.startswith(("-D", "-U")):
+            definition, flag = flag[2:], flag[:2]
+        else:
+            index += 1
+            continue
+        name, separator, value = definition.partition("=")
+        if name == "XNU_TARGET_OS_OSX":
+            # An empty explicit value is not the implicit 1 of bare -DNAME.
+            require(flag == "-D" and (value if separator else "1") == "1",
+                    "PRNG recipe undefines or overrides the macOS kernel OS")
+            macos = True
+        index += 1
+    require(macos, "PRNG recipe is not macOS")
     require(not any("XNU_TARGET_OS_IOS" in a or "__arm64e__" in a or "XNU_SOURCE_CORECRYPTO14" in a
                     or a.startswith(("@", "-MJ", "-MF", "-MT", "-MQ"))
                     or a in ("-MD", "-MMD", "-S", "-E") for a in argv),
@@ -210,7 +228,7 @@ def compile_command(journal, argv, label, *, cwd=None, **options):
 
 def macos_macros(raw, *, source_crypto):
     macros = dict(re.findall(r"^#define\s+([A-Za-z_]\w*)(?:[ \t]+(.*))?$", raw, re.M))
-    require("XNU_TARGET_OS_OSX" in macros and "XNU_TARGET_OS_IOS" not in macros
+    require(macros.get("XNU_TARGET_OS_OSX") == "1" and "XNU_TARGET_OS_IOS" not in macros
             and "__arm64e__" not in macros and macros.get("__aarch64__") == "1",
             "preprocessor did not select ordinary macOS ARM64")
     if source_crypto:
