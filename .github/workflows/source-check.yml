@@ -26,6 +26,21 @@ jobs:
           clang-21 --version
           python3 -m venv "$RUNNER_TEMP/route-a-venv"
           "$RUNNER_TEMP/route-a-venv/bin/python" -m pip install --requirement requirements-route-a.txt
+      - name: Build and independently verify the owned Sosetta PID1 input without guest execution
+        env:
+          ROUTE_A_SOSETTA_INIT_CLANG: /usr/bin/clang-21
+        run: |
+          python3 -B -m unittest discover -s tests -p test_route_a_sosetta_userspace.py -v
+          python3 -B scripts/route_a_sosetta_userspace/build.py \
+            --clang clang-21 --output "$RUNNER_TEMP/route-a-owned-sosetta-init"
+      - name: Preserve the owned Sosetta input and its static build report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: route-a-owned-sosetta-init
+          if-no-files-found: warn
+          retention-days: 30
+          path: ${{ runner.temp }}/route-a-owned-sosetta-init/
       - name: Verify pinned pager patch application and reversal
         run: python3 scripts/prepare_route_a_xnu.py --output "$RUNNER_TEMP/route-a-xnu"
       - name: Prepare pinned retained-provider bootstrap source

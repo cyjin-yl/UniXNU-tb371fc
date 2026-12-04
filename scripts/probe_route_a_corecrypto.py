@@ -239,6 +239,9 @@ class Observe:
         self.report.setdefault("events", []).append(event)
         require(self.paused and len(stop) <= 4096, "unexpected stop during provider observation")
         registers = self.remote.selected_registers(("pc", "cpsr"))
+        # Keep the already-read stop location even when admission fails. Unknown
+        # stops must not trigger additional register or memory observations.
+        event["registers"] = {name: hex(number) for name, number in registers.items()}
         require(registers["pc"] in self.installed and registers["cpsr"] & 31 in (4, 5), "unknown breakpoint or wrong EL")
         target = self.installed[registers["pc"]]
         expected = self.kernel[target["file_offset"]:target["file_offset"] + 4]
