@@ -121,4 +121,4 @@ env LD_LIBRARY_PATH="$QEMU_LIBRARY_DIR" PYTHONDONTWRITEBYTECODE=1 \
 
 专用 PACGA 返回观察器还绑定了旧链接中三个包含相对 BL 的字节摘要。本轮 `sleh` 新布局改变了调用位移；旧的完整寄存器链 proof 不能套用到新内核。使用通用 fileset adapter 的真实串口观察也不等于该专用 proof。
 
-仍需分别验证 Rust FFI 的实际异常路径、DIT/SSBS 的线程运行与生命周期、完整 Apple dyld/launchd/shared-cache 链、macOS 独立内核和真机启动。不能据增量链接结果更改这些阶段的 verified 状态。
+后续已由 [每线程 `machine_thread` + `status.c` / `sleh.c` Rust FFI 异常往返验证](sosetta-xnu-mthread-sleh-probe-20261204.md)（[回执](evidence/sosetta-xnu-mthread-sleh-probe-20261204.json)）从同一锁定 XNU `12377.121.6` 与当前补丁逐字提取 `status.c` / `sleh.c` 代码链接零浮点 `libsosetta_rt.a`，在 `cortex-a77` / `cortex-a76` / `cortex-a55` 上完成 22 / 22 项 EL0t↔EL1 异常往返与 65 碰撞线程生命周期验证；完整 XNU 调度器下的多进程异常触发、完整 Apple dyld/launchd/shared-cache 链、macOS 独立内核和真机启动仍需分别验证，不能混同更改这些阶段的 verified 状态。

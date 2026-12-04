@@ -1,0 +1,912 @@
+{
+  "schema": "route-a-sosetta-xnu-mthread-sleh-probe-v1",
+  "date": "2026-12-04",
+  "complete": true,
+  "passed": true,
+  "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "base_repository_commit": "f99280c659cca6e8ceff440482f626e84c1d13b8",
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "full_xnu_scheduler_boot_verified": false,
+  "physical_xnu_boot_verified": false,
+  "current_mthread_sleh_rust_ffi_probe_verified": true,
+  "current_mthread_dit_ssbs_lifecycle_verified": true,
+  "physical_tb371fc_el0_dit_ssbs_trap_verified": true,
+  "inputs": {
+    "xnu_sources": {
+      "osfmk/arm/thread.h": {
+        "bytes": 9314,
+        "sha256": "577387330636febfb4618a0b6ae38bef0c6506ed7ac0ebb1137235336b77799b"
+      },
+      "osfmk/arm64/status.c": {
+        "bytes": 75225,
+        "sha256": "770eb6df762274e6379e93aed10045f2464f64836df104d405c47a97076484a0"
+      },
+      "osfmk/arm64/sleh.c": {
+        "bytes": 105843,
+        "sha256": "4eeb208fb2510bfdc0338d1a1d7d2d702fe9eb65d332eea388720ef6574375d1"
+      },
+      "osfmk/arm64/locore.s": {
+        "bytes": 84690,
+        "sha256": "e18b09d48981bdaec5dbdf43e47f223d953e5b65727e7ba199570b7a10cd6124"
+      },
+      "osfmk/arm64/exception_asm.h": {
+        "bytes": 11010,
+        "sha256": "6175d244c81c112d05df65f0d4a1ee5f8f4a622ceb2f9e6fbcc5239e9e9a918e"
+      }
+    },
+    "pacga_patch": {
+      "bytes": 7054,
+      "sha256": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834"
+    },
+    "sosetta_patch": {
+      "bytes": 16598,
+      "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e"
+    },
+    "ffi_header": {
+      "bytes": 3033,
+      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+    },
+    "entry_asm": {
+      "bytes": 5705,
+      "sha256": "ffa9f926275d146800b43f4c9ae14fa4c33c33f4fcd40cd9c5a93c7d0e01c105"
+    },
+    "guest_c": {
+      "bytes": 43961,
+      "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
+    },
+    "linker_script": {
+      "bytes": 1214,
+      "sha256": "74c6b3324188a4c1766af07f6a6fdfbee4095225958336282ca8555261767388"
+    },
+    "runner": {
+      "bytes": 27451,
+      "sha256": "aa770add247d8912349f130f4a4405fd2253b20cff648c5f29d70798d50cd17a"
+    },
+    "el1_probe_rust_main": {
+      "bytes": 46309,
+      "sha256": "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"
+    },
+    "rust_archive": {
+      "bytes": 6384908,
+      "sha256": "2210de1cef093901b303e77ac3b1ba332e7b200bdf8a65c4d53a18c25ca42312"
+    }
+  },
+  "extracted_production_fragments": {
+    "mask_def_sha256": "ad2925b5e678d308bad0999120ef084bc20d41f9d3f3fd55848ab03ac3a1fbda",
+    "struct_machine_thread_sha256": "338c39e1858d4d9517c387383ca3556b87a0c6f076662225a57c2bef9d08121c",
+    "machine_thread_state_initialize_sha256": "0084ff459ac7acbc0c654623ed9a2703dc4b3707f4e2be73c5b33ac89ccb34a3",
+    "machine_thread_dup_sha256": "a2185fa5f863e69b51ffb3ba60dc5f82cfa48051681d5cbcfb3c3dd16b62b5d8",
+    "get_user_regs_sha256": "a65cd07991bc3a7e99cbec2f9f8eee31cbbf9040539072730aa941738d15f9da",
+    "sleh_ffi_block_sha256": "a0f86e2c23869679267b670f461e2dbeeff1c79c74d28d24d746b548da5fcd0f",
+    "handle_alignment_fault_from_user_sha256": "07cb2ec50cf881e116de5c957d4a5fb9d58b85a3a8849898320074fce5486dae",
+    "sleh_synchronous_cases_sha256": "78f204f3881f8f994a000d73e4f37b35075e0915901d9e081d4f08a8b54ef967"
+  },
+  "elf_audit": {
+    "el1_c_rust_instruction_count": 3444,
+    "el1_c_rust_fp_simd_instruction_count": 0,
+    "retired_global_vstate_symbol_count": 0,
+    "verified_symbols": [
+      "machine_thread_dup",
+      "machine_thread_state_initialize",
+      "route_a_sosetta_cas_lock",
+      "route_a_sosetta_cas_unlock",
+      "route_a_sosetta_copyin",
+      "route_a_sosetta_copyout",
+      "route_a_sosetta_handle_undef",
+      "route_a_sosetta_load_state",
+      "route_a_sosetta_ops",
+      "route_a_sosetta_read_cntvct",
+      "route_a_sosetta_store_state",
+      "sosetta_rt_emulate_align_rs",
+      "sosetta_rt_emulate_rs",
+      "xnu_sleh_alignment_el0",
+      "xnu_sleh_dispatch_el0"
+    ],
+    "elf": {
+      "bytes": 99200,
+      "sha256": "529290ea692d3e4e1340b6ffb98b1b38daed579b1a13101064914f4c6dd82449"
+    }
+  },
+  "xnu_mthread_sleh_runs": [
+    {
+      "probe": "route-a-sosetta-xnu-mthread-sleh-probe",
+      "xnu_functions_verbatim": true,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "thread_invariants_intact": true,
+      "midr_el1": "0x411fd0d0",
+      "cntfrq_hz": 1000000000,
+      "traps_esr_ec_0x00_uncat": 185,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "stage1_efault_caught": 4,
+      "unhandled_msr_fallbacks": 1,
+      "unhandled_udf_fallbacks": 1,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "tpidr_context_switches": 145,
+      "colliding_threads_verified": 65,
+      "checks_total": 22,
+      "checks_passed": 22,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_su0_h2",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_and_q0_preserved",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_sleh_align_mtx",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_and_unhandled_fallback",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_efault_and_unhandled_udf",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_state_initialize_fresh_zero",
+          "passed": true
+        },
+        {
+          "name": "tpidr_el1_three_thread_dit_ssbs_context_switch_isolation",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_dup_two_bit_mask_and_context_copy",
+          "passed": true
+        },
+        {
+          "name": "post_dup_parent_child_el0_dit_ssbs_independence",
+          "passed": true
+        },
+        {
+          "name": "status_c_exec_reinitialize_resets_only_target_thread",
+          "passed": true
+        },
+        {
+          "name": "sixty_five_colliding_threads_el0_trap_no_eviction",
+          "passed": true
+        },
+        {
+          "name": "assym_offsets_adjacent_canaries_and_zero_el1_fp",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a77",
+      "machine": "virt,gic-version=3",
+      "qemu_binary": "cyjin-yl/qemu-tb371fc 11.1.3 (ac864e30bc8227458b2771a4d336f3099d7832ea / runtime01)"
+    },
+    {
+      "probe": "route-a-sosetta-xnu-mthread-sleh-probe",
+      "xnu_functions_verbatim": true,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "thread_invariants_intact": true,
+      "midr_el1": "0x414fd0b1",
+      "cntfrq_hz": 62500000,
+      "traps_esr_ec_0x00_uncat": 185,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "stage1_efault_caught": 4,
+      "unhandled_msr_fallbacks": 1,
+      "unhandled_udf_fallbacks": 1,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "tpidr_context_switches": 145,
+      "colliding_threads_verified": 65,
+      "checks_total": 22,
+      "checks_passed": 22,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_su0_h2",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_and_q0_preserved",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_sleh_align_mtx",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_and_unhandled_fallback",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_efault_and_unhandled_udf",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_state_initialize_fresh_zero",
+          "passed": true
+        },
+        {
+          "name": "tpidr_el1_three_thread_dit_ssbs_context_switch_isolation",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_dup_two_bit_mask_and_context_copy",
+          "passed": true
+        },
+        {
+          "name": "post_dup_parent_child_el0_dit_ssbs_independence",
+          "passed": true
+        },
+        {
+          "name": "status_c_exec_reinitialize_resets_only_target_thread",
+          "passed": true
+        },
+        {
+          "name": "sixty_five_colliding_threads_el0_trap_no_eviction",
+          "passed": true
+        },
+        {
+          "name": "assym_offsets_adjacent_canaries_and_zero_el1_fp",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a76",
+      "machine": "virt",
+      "qemu_binary": "QEMU emulator version 10.0.2 (Debian)"
+    },
+    {
+      "probe": "route-a-sosetta-xnu-mthread-sleh-probe",
+      "xnu_functions_verbatim": true,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "thread_invariants_intact": true,
+      "midr_el1": "0x412fd050",
+      "cntfrq_hz": 62500000,
+      "traps_esr_ec_0x00_uncat": 185,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "stage1_efault_caught": 4,
+      "unhandled_msr_fallbacks": 1,
+      "unhandled_udf_fallbacks": 1,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "tpidr_context_switches": 145,
+      "colliding_threads_verified": 65,
+      "checks_total": 22,
+      "checks_passed": 22,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_su0_h2",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_sleh_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_and_q0_preserved",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_sleh_align_mtx",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_and_unhandled_fallback",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_efault_and_unhandled_udf",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_state_initialize_fresh_zero",
+          "passed": true
+        },
+        {
+          "name": "tpidr_el1_three_thread_dit_ssbs_context_switch_isolation",
+          "passed": true
+        },
+        {
+          "name": "status_c_machine_thread_dup_two_bit_mask_and_context_copy",
+          "passed": true
+        },
+        {
+          "name": "post_dup_parent_child_el0_dit_ssbs_independence",
+          "passed": true
+        },
+        {
+          "name": "status_c_exec_reinitialize_resets_only_target_thread",
+          "passed": true
+        },
+        {
+          "name": "sixty_five_colliding_threads_el0_trap_no_eviction",
+          "passed": true
+        },
+        {
+          "name": "assym_offsets_adjacent_canaries_and_zero_el1_fp",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a55",
+      "machine": "virt",
+      "qemu_binary": "QEMU emulator version 10.0.2 (Debian)"
+    }
+  ],
+  "rust_el1_probe_runs": [
+    {
+      "probe": "sosetta-el1-probe",
+      "engine": "sosetta-rt-rust-no_std-ffi",
+      "target_arch": "aarch64-unknown-none-softfloat",
+      "virt_pstate_storage": "tpidr_el1_machine_thread_offset_252",
+      "machine_thread_bytes": 256,
+      "machine_thread_vpstate_offset": 252,
+      "colliding_threads_verified": 65,
+      "tpidr_context_switches": 132,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "guest_el": "EL0t",
+      "guest_spsr_el1_mode": "0x0",
+      "midr_el1": "0x411fd0d0",
+      "revidr_el1": "0x00000000",
+      "cntfrq_hz": 1000000000,
+      "traps_esr_ec_0x00_uncat": 168,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "traps_total": 175,
+      "stage1_efault_caught": 4,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "checks_total": 15,
+      "checks_passed": 15,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8_setf16",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_bcax_rax1_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_h_h2_su0_su1",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_umin",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a77",
+      "machine": "virt,gic-version=3",
+      "qemu_binary": "cyjin-yl/qemu-tb371fc 11.1.3"
+    },
+    {
+      "probe": "sosetta-el1-probe",
+      "engine": "sosetta-rt-rust-no_std-ffi",
+      "target_arch": "aarch64-unknown-none-softfloat",
+      "virt_pstate_storage": "tpidr_el1_machine_thread_offset_252",
+      "machine_thread_bytes": 256,
+      "machine_thread_vpstate_offset": 252,
+      "colliding_threads_verified": 65,
+      "tpidr_context_switches": 132,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "guest_el": "EL0t",
+      "guest_spsr_el1_mode": "0x0",
+      "midr_el1": "0x414fd0b1",
+      "revidr_el1": "0x00000000",
+      "cntfrq_hz": 62500000,
+      "traps_esr_ec_0x00_uncat": 168,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "traps_total": 175,
+      "stage1_efault_caught": 4,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "checks_total": 15,
+      "checks_passed": 15,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8_setf16",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_bcax_rax1_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_h_h2_su0_su1",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_umin",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a76",
+      "machine": "virt",
+      "qemu_binary": "QEMU emulator version 10.0.2 (Debian)"
+    },
+    {
+      "probe": "sosetta-el1-probe",
+      "engine": "sosetta-rt-rust-no_std-ffi",
+      "target_arch": "aarch64-unknown-none-softfloat",
+      "virt_pstate_storage": "tpidr_el1_machine_thread_offset_252",
+      "machine_thread_bytes": 256,
+      "machine_thread_vpstate_offset": 252,
+      "colliding_threads_verified": 65,
+      "tpidr_context_switches": 132,
+      "el1_hw_fp_disabled": true,
+      "stage1_mmu_enabled": true,
+      "el1_secret_intact": true,
+      "guest_el": "EL0t",
+      "guest_spsr_el1_mode": "0x0",
+      "midr_el1": "0x412fd050",
+      "revidr_el1": "0x00000000",
+      "cntfrq_hz": 62500000,
+      "traps_esr_ec_0x00_uncat": 168,
+      "traps_esr_ec_0x18_sysreg": 2,
+      "traps_esr_ec_0x24_dabt_align_0x21": 5,
+      "traps_total": 175,
+      "stage1_efault_caught": 4,
+      "cas_mtx_acquires": 2,
+      "cas_mtx_releases": 2,
+      "cas_mtx_final_depth": 0,
+      "checks_total": 15,
+      "checks_passed": 15,
+      "checks_failed": 0,
+      "checks": [
+        {
+          "name": "FEAT_LRCPC2_stlur_ldapur_ldapursb_unaligned",
+          "passed": true
+        },
+        {
+          "name": "FEAT_JSCVT_fjcvtzs_exact_neg0_mod32_inexact",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM_cfinv_rmif_setf8_setf16",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FlagM2_xaflag_axflag",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA3_eor3_bcax_rax1_xar",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SHA512_h_h2_su0_su1",
+          "passed": true
+        },
+        {
+          "name": "FEAT_FRINTTS_scalar_and_vector",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SB_barrier",
+          "passed": true
+        },
+        {
+          "name": "FEAT_ECV_cntvctss_cntpctss_monotonic",
+          "passed": true
+        },
+        {
+          "name": "FEAT_DIT_imm_and_reg_virt_pstate_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_SSBS_imm_and_reg_roundtrip",
+          "passed": true
+        },
+        {
+          "name": "FEAT_CSSC_ctz_cnt_abs_smax_umin",
+          "passed": true
+        },
+        {
+          "name": "FEAT_LSE2_unaligned_stlr_ldar_casal_dabt_0x21",
+          "passed": true
+        },
+        {
+          "name": "ESR_EC_0x18_MSR_TRAP_cntpct_under_xnu_cntkctl",
+          "passed": true
+        },
+        {
+          "name": "XNU_Stage1_MMU_copyin_copyout_el0_isolation_efault",
+          "passed": true
+        }
+      ],
+      "cpu_requested": "cortex-a55",
+      "machine": "virt",
+      "qemu_binary": "QEMU emulator version 10.0.2 (Debian)"
+    }
+  ],
+  "physical_tb371fc_el0_trap_observation": {
+    "device": "Lenovo TB371FC (Snapdragon 870 / SM8250, owner Android Linux 4.19.157-perf+)",
+    "probe_source_sha256": "01a8003458960211a678424f051dd90c3069c5a5e64b9d7519b0da60702b97f3",
+    "probe_source_bytes": 3087,
+    "probe_binary_sha256": "34c7b12e9945ab2de0c1f21ea86eab0bdc3dfcd1c3be38c07945e7509fb985c8",
+    "probe_binary_bytes": 8824,
+    "total_probes": 18,
+    "total_trapped_sigill": 18,
+    "clusters": [
+      {
+        "cluster": "silver_cpu0",
+        "target_cpu": 0,
+        "actual_cpu": 0,
+        "affinity_rc": 0,
+        "midr_el1": "0x0000000051df805e",
+        "probes": [
+          {
+            "op": "mrs_dit",
+            "word": "0xd53b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_dit_imm1",
+            "word": "0xd503415f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_ssbs",
+            "word": "0xd53b42c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_imm1",
+            "word": "0xd50341df",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_cntvctss_el0",
+            "word": "0xd53be0c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "cfinv",
+            "word": "0xd500401f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          }
+        ]
+      },
+      {
+        "cluster": "gold_cpu4",
+        "target_cpu": 4,
+        "actual_cpu": 4,
+        "affinity_rc": 0,
+        "midr_el1": "0x00000000411fd0d0",
+        "probes": [
+          {
+            "op": "mrs_dit",
+            "word": "0xd53b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_dit_imm1",
+            "word": "0xd503415f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_ssbs",
+            "word": "0xd53b42c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_imm1",
+            "word": "0xd50341df",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_cntvctss_el0",
+            "word": "0xd53be0c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "cfinv",
+            "word": "0xd500401f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          }
+        ]
+      },
+      {
+        "cluster": "prime_cpu7",
+        "target_cpu": 7,
+        "actual_cpu": 7,
+        "affinity_rc": 0,
+        "midr_el1": "0x00000000411fd0d0",
+        "probes": [
+          {
+            "op": "mrs_dit",
+            "word": "0xd53b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_dit_imm1",
+            "word": "0xd503415f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_ssbs",
+            "word": "0xd53b42c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_imm1",
+            "word": "0xd50341df",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "mrs_cntvctss_el0",
+            "word": "0xd53be0c0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "cfinv",
+            "word": "0xd500401f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          }
+        ]
+      }
+    ]
+  }
+}
