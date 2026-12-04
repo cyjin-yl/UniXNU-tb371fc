@@ -429,14 +429,78 @@ def observe(remote, strict, kernel, defined, report, mode, callback_offset):
         observation.cleanup()
 
 
+def admit_build_report(built, journal):
+    """Accept macOS only with its own unchanged runtime and compiler records."""
+    schema = built.get("schema")
+    require(schema in ("route-a-corecrypto-build-v1", "route-a-macos-corecrypto-build-v1")
+            and built.get("build_verified") is True
+            and built.get("input_recheck", {}).get("unchanged") is True, "build was not verified")
+    if schema == "route-a-corecrypto-build-v1":
+        return None
+
+    def checked(record, label):
+        require(isinstance(record, dict) and "path" in record, "missing macOS " + label)
+        actual = journal.protect(build.regular(record["path"]))
+        require(actual == record, "macOS " + label + " changed")
+        return actual
+
+    runtime_record = checked(built.get("runtime_link_report"), "runtime link report")
+    runtime = json.loads(Path(runtime_record["path"]).read_bytes())
+    require(runtime.get("schema") == "route-a-macos-runtime-link-v1"
+            and runtime.get("status") == "linked-and-validated"
+            and runtime.get("retained_inputs_unchanged") is True
+            and runtime.get("undefined_symbol_count") == 0,
+            "macOS runtime baseline was not independently linked and validated")
+    configurations = runtime.get("configurations", {})
+    for unit in ("status", "sleh", "locore"):
+        configuration = configurations.get(unit, {})
+        require(configuration.get("kernel_os") == "XNU_TARGET_OS_OSX"
+                and configuration.get("ordinary_arm64") is True
+                and configuration.get("pacga_svc") == 1
+                and configuration.get("sosetta_rust_ffi") == 1,
+                "runtime baseline is not the macOS PACGA/Sosetta configuration: " + unit)
+
+    prior = runtime.get("kernel", {})
+    require(isinstance(prior, dict) and "path" in prior, "macOS runtime candidate is missing")
+    candidate = journal.protect(build.regular(prior["path"]))
+    require(candidate["sha256"] == prior.get("sha256") and candidate["size"] == prior.get("bytes"),
+            "macOS runtime candidate changed")
+    relink = built.get("baseline_relink", {})
+    replayed = checked(relink.get("candidate"), "baseline relink")
+    require(relink.get("matches_runtime_candidate") is True
+            and replayed["sha256"] == candidate["sha256"] and replayed["size"] == candidate["size"],
+            "macOS baseline relink differs from its own runtime candidate")
+
+    configuration = built.get("macos_configuration", {})
+    require(configuration.get("kernel_os") == "XNU_TARGET_OS_OSX"
+            and configuration.get("ordinary_arm64") is True
+            and configuration.get("source_crypto_provider") == 1,
+            "macOS source provider was not selected")
+    macros_record = checked(configuration.get("macros"), "PRNG compiler macros")
+    definitions = re.findall(r"^#define[ \t]+([A-Za-z_]\w*)(?:[ \t]+(.*))?$",
+                             Path(macros_record["path"]).read_text(), re.M)
+    macros = dict(definitions)
+    require(len(macros) == len(definitions), "macOS compiler macros contain duplicate definitions")
+    require("XNU_TARGET_OS_OSX" in macros and "XNU_TARGET_OS_IOS" not in macros
+            and "__arm64__" in macros and "__arm64e__" not in macros
+            and macros.get("XNU_SOURCE_CORECRYPTO14") == "1"
+            and macros.get("__ARM_KERNEL_PROTECT__", "0") == "0",
+            "actual PRNG compiler macros do not select the ordinary-arm64 macOS source provider")
+    return {"runtime_link_report": runtime_record, "runtime_candidate": candidate,
+            "baseline_relink": replayed, "compiler_macros": macros_record,
+            "kernel_os": "XNU_TARGET_OS_OSX", "source_crypto_provider": 1}
+
+
 def prepare(args, out, journal, report):
     platform = runtime_platform(getattr(args, "machine", "virt"),
                                 native_gicv3=getattr(args, "native_gicv3", False))
     command_line = platforms.boot_command_line(platform, getattr(args, "command_line", "-v serial=3 debug=0x14e"))
     receipt = build.regular(args.build_report); journal.protect(receipt)
     built = json.loads(receipt.read_text())
-    require(built.get("schema") == "route-a-corecrypto-build-v1" and built.get("build_verified") is True
-            and built.get("input_recheck", {}).get("unchanged") is True, "build was not verified")
+    macos_identity = admit_build_report(built, journal)
+    report["build_schema"] = built["schema"]
+    if macos_identity is not None:
+        report["macos_build_identity"] = macos_identity
     for key in ("kernel", "loaded_image", "loader_report"):
         path = build.regular(built[key]["path"])
         require(journal.protect(path) == built[key], f"build artifact changed: {key}")
@@ -684,7 +748,8 @@ def run(args):
     report = {"schema": "route-a-corecrypto-runtime-v1", "status": "failed", "mode": args.mode,
               **dict.fromkeys(FLAGS, False), "os_boot_verified": False, "tb371fc_kernel_qualified": False,
               "pacga_bootstrap_selected": False, "pacga_svc_roundtrip_verified": False,
-              "userland_execution_observed": False,
+              "userland_execution_observed": False, "apple_userspace_verified": False,
+              "macos_boot_verified": False, "physical_device_boot_verified": False,
               "machine": getattr(args, "machine", "virt"), "tb371fc_primary_entry_verified": False,
               "started_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     try:

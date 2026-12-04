@@ -110,7 +110,7 @@ python3 scripts/build_route_a_macos_runtime.py \
   --output "$MACOS_RUNTIME_OUTPUT"
 ```
 
-这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。下一步需要匹配 macOS 的真实 provider 闭包、完整内核 ISA 审核和执行证据，再进入 Apple dyld/launchd 与设备启动链。
+这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。独立的 [source CoreCrypto 与平台接续入口](ROUTE_A_MACOS_CORECRYPTO.md)从这个候选继续编译、链接和执行初始化验证。完整 provider 闭包、内核 ISA、Apple dyld/launchd 与设备启动仍分别取得实际证据。
 
 ## macOS PFZ 的普通 Armv8-A 修复
 
