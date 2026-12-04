@@ -60,8 +60,8 @@
       "sha256": "74c6b3324188a4c1766af07f6a6fdfbee4095225958336282ca8555261767388"
     },
     "runner": {
-      "bytes": 27451,
-      "sha256": "aa770add247d8912349f130f4a4405fd2253b20cff648c5f29d70798d50cd17a"
+      "bytes": 29079,
+      "sha256": "955ff484eae76bead26d21f272de3aa27f9ea7f721c70e70cb395fceda050b09"
     },
     "el1_probe_rust_main": {
       "bytes": 46309,
@@ -747,12 +747,12 @@
   ],
   "physical_tb371fc_el0_trap_observation": {
     "device": "Lenovo TB371FC (Snapdragon 870 / SM8250, owner Android Linux 4.19.157-perf+)",
-    "probe_source_sha256": "01a8003458960211a678424f051dd90c3069c5a5e64b9d7519b0da60702b97f3",
-    "probe_source_bytes": 3087,
-    "probe_binary_sha256": "34c7b12e9945ab2de0c1f21ea86eab0bdc3dfcd1c3be38c07945e7509fb985c8",
-    "probe_binary_bytes": 8824,
-    "total_probes": 18,
-    "total_trapped_sigill": 18,
+    "probe_source_sha256": "fae4ea02135b861b998c1b119442d2b36e106d09727cd65e5962ee63d5077e89",
+    "probe_source_bytes": 3563,
+    "probe_binary_sha256": "cd8b865f531a715435d63ae3f3d308e61bb50f6f620000d8a7028e5c10615f1b",
+    "probe_binary_bytes": 9088,
+    "total_probes": 24,
+    "total_trapped_sigill": 24,
     "clusters": [
       {
         "cluster": "silver_cpu0",
@@ -776,6 +776,13 @@
             "si_code": 1
           },
           {
+            "op": "msr_dit_reg",
+            "word": "0xd51b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
             "op": "mrs_ssbs",
             "word": "0xd53b42c0",
             "trapped": true,
@@ -784,7 +791,14 @@
           },
           {
             "op": "msr_ssbs_imm1",
-            "word": "0xd50341df",
+            "word": "0xd503413f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_reg",
+            "word": "0xd51b42c0",
             "trapped": true,
             "sig": 4,
             "si_code": 1
@@ -827,6 +841,13 @@
             "si_code": 1
           },
           {
+            "op": "msr_dit_reg",
+            "word": "0xd51b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
             "op": "mrs_ssbs",
             "word": "0xd53b42c0",
             "trapped": true,
@@ -835,7 +856,14 @@
           },
           {
             "op": "msr_ssbs_imm1",
-            "word": "0xd50341df",
+            "word": "0xd503413f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_reg",
+            "word": "0xd51b42c0",
             "trapped": true,
             "sig": 4,
             "si_code": 1
@@ -878,6 +906,13 @@
             "si_code": 1
           },
           {
+            "op": "msr_dit_reg",
+            "word": "0xd51b42a0",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
             "op": "mrs_ssbs",
             "word": "0xd53b42c0",
             "trapped": true,
@@ -886,7 +921,14 @@
           },
           {
             "op": "msr_ssbs_imm1",
-            "word": "0xd50341df",
+            "word": "0xd503413f",
+            "trapped": true,
+            "sig": 4,
+            "si_code": 1
+          },
+          {
+            "op": "msr_ssbs_reg",
+            "word": "0xd51b42c0",
             "trapped": true,
             "sig": 4,
             "si_code": 1

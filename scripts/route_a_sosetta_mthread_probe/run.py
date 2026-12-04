@@ -464,7 +464,7 @@ def audit_elf_zero_fp_and_symbols(elf_path: Path) -> dict:
         name = strtab[st_name:end].decode("latin1")
         if name:
             symbols[name] = (st_value, st_size, st_shndx, st_info)
-            if "route_a_sosetta_vstate" in name or name == "G_VIRT_PSTATE":
+            if "route_a_sosetta_vstate" in name or "G_VIRT_PSTATE" in name:
                 banned_hits.append(name)
     require(not banned_hits, f"banned global thread-state symbol(s) present: {banned_hits}")
     for req in ("machine_thread_state_initialize", "machine_thread_dup",
@@ -506,6 +506,13 @@ def audit_elf_zero_fp_and_symbols(elf_path: Path) -> dict:
     }
 
 
+
+def parse_cpu_list(raw_cpus: str) -> list[str]:
+    cpus = [c.strip() for c in raw_cpus.split(",") if c.strip()]
+    require(len(cpus) >= 1, "--cpus must specify at least one non-empty QEMU CPU model")
+    return cpus
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xnu-dir", type=Path, required=True,
@@ -517,7 +524,9 @@ def main() -> None:
     parser.add_argument("--lld", default="ld.lld")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     parser.add_argument("--cpus", default="cortex-a55,cortex-a76",
-                        help="Comma-separated QEMU -cpu models to execute")
+                        help="Non-empty comma-separated QEMU -cpu models to execute")
+    parser.add_argument("--build-only", action="store_true",
+                        help="Compile and statically audit ELF only without claiming runtime pass")
     parser.add_argument("--timeout", type=int, default=30)
     args = parser.parse_args()
 
@@ -585,9 +594,35 @@ def main() -> None:
 
     elf_audit = audit_elf_zero_fp_and_symbols(elf)
 
-    # 3. Execute across requested QEMU CPU models
+    if args.build_only:
+        build_only_report = {
+            "schema": "route-a-sosetta-xnu-mthread-sleh-build-audit-v1",
+            "complete": False,
+            "passed": False,
+            "runtime_executed": False,
+            "xnu_commit": XNU_COMMIT,
+            "inputs": {
+                "xnu_sources": xnu_identities,
+                "pacga_patch": identity(PACGA_PATCH),
+                "sosetta_patch": identity(SOSETTA_PATCH),
+                "ffi_header": identity(FFI_HEADER),
+                "entry_asm": identity(HERE / "entry.S"),
+                "guest_c": identity(HERE / "guest.c"),
+                "linker_script": identity(HERE / "link.ld"),
+                "runner": identity(Path(__file__).resolve()),
+                "rust_archive": identity(args.rust_archive),
+            },
+            "extracted_production_fragments": extracted_hashes,
+            "elf_audit": {**elf_audit, "elf": identity(elf)},
+        }
+        (out / "build-audit.json").write_text(json.dumps(build_only_report, indent=2) + "\n")
+        print("BUILD-ONLY AUDIT OK: runtime execution not performed")
+        return
+
+    # 3. Execute across requested QEMU CPU models (must be non-empty)
+    cpus = parse_cpu_list(args.cpus)
     runs = []
-    for cpu in [c.strip() for c in args.cpus.split(",") if c.strip()]:
+    for cpu in cpus:
         machine = "virt,gic-version=3" if cpu == "cortex-a77" else "virt"
         t0 = time.monotonic()
         proc = subprocess.run(
@@ -612,6 +647,7 @@ def main() -> None:
         payload["elapsed_seconds"] = elapsed
         runs.append(payload)
 
+    require(len(runs) == len(cpus) and len(runs) >= 1, "expected at least one completed QEMU CPU run")
     report = {
         "schema": "route-a-sosetta-xnu-mthread-sleh-probe-v1",
         "complete": True,

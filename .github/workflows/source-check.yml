@@ -400,6 +400,7 @@ jobs:
       - name: Run bare-metal EL0->EL1->EL0 per-thread TPIDR_EL1 Rust exception probe in QEMU
         run: |
           cargo build --manifest-path sosetta/crates/sosetta-el1-probe/Cargo.toml --target aarch64-unknown-none-softfloat --release
+          python3 -c 'import pathlib; raw = pathlib.Path("sosetta/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe").read_bytes(); assert b"G_VIRT_PSTATE" not in raw and b"route_a_sosetta_vstate" not in raw'
           for cpu in cortex-a55 cortex-a76; do
             timeout 20 qemu-system-aarch64 -M virt -cpu "$cpu" -m 64M -nic none \
               -display none -monitor none -serial stdio \

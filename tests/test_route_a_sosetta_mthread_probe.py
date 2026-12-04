@@ -179,13 +179,20 @@ class SosettaMthreadProbeTests(unittest.TestCase):
 
         # Physical TB371FC 3-cluster EL0 trap evidence
         hw = data["physical_tb371fc_el0_trap_observation"]
-        self.assertEqual(hw["total_probes"], 18)
-        self.assertEqual(hw["total_trapped_sigill"], 18)
+        self.assertEqual(hw["total_probes"], 24)
+        self.assertEqual(hw["total_trapped_sigill"], 24)
         self.assertEqual([c["cluster"] for c in hw["clusters"]], ["silver_cpu0", "gold_cpu4", "prime_cpu7"])
         for c in hw["clusters"]:
             self.assertEqual(c["affinity_rc"], 0)
             self.assertEqual(c["target_cpu"], c["actual_cpu"])
-            self.assertEqual(len(c["probes"]), 6)
+            self.assertEqual(len(c["probes"]), 8)
+            by_op = {p["op"]: p["word"] for p in c["probes"]}
+            self.assertEqual(by_op["msr_ssbs_imm1"], "0xd503413f")
+            self.assertEqual(by_op["msr_ssbs_reg"], "0xd51b42c0")
+            self.assertEqual(by_op["mrs_ssbs"], "0xd53b42c0")
+            self.assertEqual(by_op["msr_dit_imm1"], "0xd503415f")
+            self.assertEqual(by_op["msr_dit_reg"], "0xd51b42a0")
+            self.assertEqual(by_op["mrs_dit"], "0xd53b42a0")
             self.assertTrue(all(p["trapped"] and p["sig"] == 4 and p["si_code"] == 1 for p in c["probes"]))
 
     def test_elf_zero_fp_and_banned_symbol_rejection(self):
@@ -206,10 +213,22 @@ class SosettaMthreadProbeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "banned global thread-state symbol"):
                 self.runner.audit_elf_zero_fp_and_symbols(vstate_elf)
 
-            gpstate_elf = Path(tmp) / "gpstate.elf"
-            gpstate_elf.write_bytes(build_minimal_elf64_for_audit(extra_symbol="G_VIRT_PSTATE"))
-            with self.assertRaisesRegex(ValueError, "banned global thread-state symbol"):
-                self.runner.audit_elf_zero_fp_and_symbols(gpstate_elf)
+            for idx, sym in enumerate((
+                "G_VIRT_PSTATE",
+                "_ZN5probe13G_VIRT_PSTATE17hedfe81947c313135E",
+                "_RNvCs123_5probe13G_VIRT_PSTATE",
+                "_ZN7sosetta22route_a_sosetta_vstate17h0011223344556677E",
+            )):
+                gpstate_elf = Path(tmp) / f"gpstate_{idx}.elf"
+                gpstate_elf.write_bytes(build_minimal_elf64_for_audit(extra_symbol=sym))
+                with self.assertRaisesRegex(ValueError, "banned global thread-state symbol"):
+                    self.runner.audit_elf_zero_fp_and_symbols(gpstate_elf)
+
+    def test_empty_cpu_list_rejected(self):
+        for empty in ("", "   ", ",", " , , "):
+            with self.assertRaisesRegex(ValueError, "--cpus must specify at least one"):
+                self.runner.parse_cpu_list(empty)
+        self.assertEqual(self.runner.parse_cpu_list("cortex-a55, cortex-a76"), ["cortex-a55", "cortex-a76"])
 
     def test_tamper_rejection_on_extracted_sources(self):
         bad_sleh = "static uint32_t route_a_sosetta_vstate[64];\n"

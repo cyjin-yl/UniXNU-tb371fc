@@ -8,7 +8,7 @@
 
 1. **[增量重链回执](sosetta-xnu-thread-refresh-20261204.md)中的自写静态 PID 1** 只执行了普通 ARM64 指令与 54 例 PACGA `SVC` 心跳，未触发 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`)、`handle_alignment_fault_from_user` (`0x21`) 下的 Rust FFI 路径，也未执行跨线程 `DIT` / `SSBS` 保存恢复、`fork` (`machine_thread_dup`) 两位掩码复制或 `exec` (`machine_thread_state_initialize`) 清零。
 2. **早期 [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/) 的 15 项探针** 仍使用全局原子变量 `G_VIRT_PSTATE` 模拟虚拟 PSTATE，既没有走 `TPIDR_EL1` 每线程结构体偏移，也没有编译真实的 XNU `status.c` / `sleh.c` C 代码。
-3. **物理 `TB371FC` 三簇实机取证（18 / 18 `SIGILL`）**：在 `TB371FC` 原厂 Android Linux `4.19.157-perf+` 上绑定 Silver `cpu0`（`MIDR_EL1 = 0x51df805e`）、Gold `cpu4`（`0x411fd0d0`）、Prime `cpu7`（`0x411fd0d0`）实测 6 条 EL0 指令（`MRS DIT` `0xd53b42a0`、`MSR DIT, #1` `0xd503415f`、`MRS SSBS` `0xd53b42c0`、`MSR SSBS, #1` `0xd50341df`、`MRS CNTVCTSS_EL0` `0xd53be0c0`、`CFINV` `0xd500401f`），三簇共 **18 / 18 次全部同步触发 `SIGILL`（`si_code = ILL_ILLOPC`）**。这证明在真实骁龙 870 硅片上，EL0 读写 `DIT` 与 `SSBS` 均会陷入内核异常，无法依赖硬件原生 `SPSR_EL1` 位保存，必须由每线程 `machine_thread.sosetta_virt_pstate` 承载。
+3. **物理 `TB371FC` 三簇实机取证（24 / 24 `SIGILL`）**：在 `TB371FC` 原厂 Android Linux `4.19.157-perf+` 上绑定 Silver `cpu0`（`MIDR_EL1 = 0x51df805e`）、Gold `cpu4`（`0x411fd0d0`）、Prime `cpu7`（`0x411fd0d0`），使用 `clang` 原生汇编指令编码实测 8 条 EL0 指令（`MRS X0, DIT` `0xd53b42a0`、`MSR DIT, #1` `0xd503415f`、`MSR DIT, X0` `0xd51b42a0`、`MRS X0, SSBS` `0xd53b42c0`、`MSR SSBS, #1` `0xd503413f`、`MSR SSBS, X0` `0xd51b42c0`、`MRS X0, CNTVCTSS_EL0` `0xd53be0c0`、`CFINV` `0xd500401f`），三簇共 **24 / 24 次全部同步触发 `SIGILL`（`si_code = ILL_ILLOPC`）**。这证明在真实骁龙 870 硅片上，EL0 读写 `DIT` 与 `SSBS` 均会陷入内核异常，无法依赖硬件原生 `SPSR_EL1` 位保存，必须由每线程 `machine_thread.sosetta_virt_pstate` 承载。
 
 ## 2. 逐字提取的真实 XNU 代码与静态门禁
 

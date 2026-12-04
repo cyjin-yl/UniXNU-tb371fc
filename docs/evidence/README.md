@@ -323,7 +323,7 @@ TB371FC 全部 3 个物理核心簇（Silver `cpu0`、Gold `cpu4`、Prime `cpu7`
 
 ## Sosetta 每线程 `machine_thread` 与 `sleh.c` / `status.c` Rust FFI 异常往返
 
-[2026-12-04 每线程异常往返与生命周期摘要](sosetta-xnu-mthread-sleh-probe-20261204.json) 记录从 SHA-256 锁定的公开 XNU `12377.121.6` 与当前补丁逐字提取的 `struct machine_thread`、`status.c`、`sleh.c` 生产代码同零浮点 `libsosetta_rt.a` 静态链接后，在 `qemu-tb371fc` `11.1.3` `cortex-a77` 及上游 QEMU `cortex-a76`、`cortex-a55` 上开启 4 KiB Stage-1 MMU 实跑 22 / 22 项检查全部通过（EL1 C/Rust `.text` 0 条 FP/SIMD、0 个旧全局表符号、65 页对齐碰撞线程零驱逐），以及升级后的 65 线程 `sosetta-el1-probe`（15 / 15）和物理 `TB371FC` 三簇 EL0 `DIT`/`SSBS` 18 / 18 `SIGILL` 取证。完整 XNU 调度器启动、Apple 用户态与真机 XNU 启动保持 `false`。
+[2026-12-04 每线程异常往返与生命周期摘要](sosetta-xnu-mthread-sleh-probe-20261204.json) 记录从 SHA-256 锁定的公开 XNU `12377.121.6` 与当前补丁逐字提取的 `struct machine_thread`、`status.c`、`sleh.c` 生产代码同零浮点 `libsosetta_rt.a` 静态链接后，在 `qemu-tb371fc` `11.1.3` `cortex-a77` 及上游 QEMU `cortex-a76`、`cortex-a55` 上开启 4 KiB Stage-1 MMU 实跑 22 / 22 项检查全部通过（EL1 C/Rust `.text` 0 条 FP/SIMD、0 个旧全局表符号、65 页对齐碰撞线程零驱逐），以及升级后的 65 线程 `sosetta-el1-probe`（15 / 15）和物理 `TB371FC` 三簇 EL0 `DIT`/`SSBS` 24 / 24 `SIGILL` 取证。完整 XNU 调度器启动、Apple 用户态与真机 XNU 启动保持 `false`。
 
 ## Sosetta 实机指令重放
 
