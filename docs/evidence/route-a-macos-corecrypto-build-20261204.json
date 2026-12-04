@@ -1,0 +1,925 @@
+{
+  "schema": "route-a-macos-corecrypto-public-evidence-v1",
+  "producer_schema": "route-a-macos-corecrypto-build-v1",
+  "status": "provider_built_linked_loaded",
+  "build_verified": true,
+  "scope": "macOS source provider build/type/layout/load only; POST and PRNG require actual runtime observation",
+  "started_at_utc": "2026-12-04T08:59:13.528664+00:00",
+  "final_report_written_utc": "2026-12-04T09:10:49.287466+00:00",
+  "source_report": {
+    "sha256": "540b066e3cc23fd703a6a30ef813a9cb92aa00fd781c418474eea6b9ee028cdb",
+    "bytes": 11052743
+  },
+  "builder": {
+    "source": "scripts/build_route_a_macos_corecrypto.py",
+    "sha256": "34030a3f64004eb3f1d0598b6b9bc83eec4fead4a1b1eb1b80517aa66540e3ac",
+    "size": 28411
+  },
+  "repository_base_commit": "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+  "runtime_link_report": {
+    "sha256": "48a8504b1c1348de4d5b7f5cb850be0d1a9bf1931afdd245ef1c16d45b7ee9e6",
+    "size": 124674
+  },
+  "runtime_candidate": {
+    "sha256": "f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c",
+    "size": 22646008
+  },
+  "baseline_relink": {
+    "candidate": {
+      "sha256": "f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c",
+      "size": 22646008
+    },
+    "matches_runtime_candidate": true
+  },
+  "baseline_hash_and_size_match": true,
+  "provider_source_revision": "11fba65b12d8830630e248dfa8344caf8b065f26",
+  "provider_source_archive": {
+    "sha256": "fd04cb46cb733fdd8e6334702081a33b202ae7645140f59fa55b7d47de7e688f",
+    "size": 46842179
+  },
+  "compiled_c_sources": 529,
+  "unique_source_paths": 529,
+  "unique_object_paths": 529,
+  "source_and_object_manifest": {
+    "sha256": "9a0e23c8896cde0a6752ac17d2fa52520a174ea5f0eb3002b4762db38ff883f5",
+    "size": 304696
+  },
+  "provider_source_hashes_digest": "e41e6d225ee1d03a0e5c5baf7307198ac0456bee1ff6436119aaf16d863fa2d2",
+  "provider_source_hashes_digest_format": "SHA-256 of ordered source/source_sha256 records encoded as UTF-8 JSON with sorted keys and comma/colon separators",
+  "namespace": {
+    "renamed_symbols": 64,
+    "mapping_digest": "2a6bcbc3c825a25fed75a32ddcd24fe6cea26d5aca170c98ef86b64b03bbef13",
+    "digest_format": "SHA-256 of ordered pairs encoded as UTF-8 JSON with sorted keys and comma/colon separators",
+    "unprefixed_original_symbols_present": false
+  },
+  "macos_configuration": {
+    "compiler": {
+      "kind": "tool",
+      "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+      "size": 155202456
+    },
+    "kernel_os": "XNU_TARGET_OS_OSX",
+    "macros": {
+      "sha256": "390b95256821c18c8e82fc2083efef59874447c712bd16885fb82a977b272aca",
+      "size": 685081
+    },
+    "ordinary_arm64": true,
+    "recipe": {
+      "sha256": "0c196ffa1dc1696286500ee032928b2b70318b52c8a9c90e097920c43018e9da",
+      "size": 9824
+    },
+    "source_crypto_provider": 1
+  },
+  "provider_configuration": {
+    "kernel_os": "XNU_TARGET_OS_OSX",
+    "macros": {
+      "sha256": "4ee91bc693acdd8bf6621f7c00ee1d5d1f46c40e9dc3777a3f427795453a3ad4",
+      "size": 506910
+    },
+    "ordinary_arm64": true,
+    "source_crypto_provider": 0
+  },
+  "provider_abi_overlay": {
+    "added_field": "compress_parallel",
+    "consumer_header": {
+      "sha256": "729c8bbbd5c4e4cce2c05c72beb1a55e4bb48e114d2b1ef8b6d1a21092cc972f",
+      "size": 7272
+    },
+    "derived_header": {
+      "sha256": "19f73c4f98ba523315b53eac9412f8d82d60b33c4134a1b5da7d3cd1f41cb8ee",
+      "size": 6482
+    },
+    "method": "exact trailing-field append in the fresh extracted provider header; all provider translation units use this source",
+    "original_header": {
+      "sha256": "02b02dcdd0c9f6920cb86643b435c41f24a11719f391b96b9b5552c30dad4b48",
+      "size": 6285
+    },
+    "parallel_compression_supported": false,
+    "schema": "route-a-provider-digest-abi-overlay-v1"
+  },
+  "bridge": {
+    "added_fields": [
+      "ccdigest_final_fn",
+      "digest_ctx_size_fn",
+      "digest_init_fn",
+      "digest_update_fn",
+      "digest_final_fn",
+      "digest_fn",
+      "hmac_ctx_size_fn",
+      "hmac_init_fn",
+      "hmac_update_fn",
+      "hmac_final_generate_fn",
+      "hmac_final_verify_fn",
+      "hmac_generate_fn",
+      "hmac_verify_fn"
+    ],
+    "assignment_types_asserted": 56,
+    "original_provider_fields": [
+      "ccdigest_init_fn",
+      "ccdigest_update_fn",
+      "ccdigest_fn",
+      "ccmd5_di",
+      "ccsha1_di",
+      "ccsha256_di",
+      "ccsha384_di",
+      "ccsha512_di",
+      "cchmac_init_fn",
+      "cchmac_update_fn",
+      "cchmac_final_fn",
+      "cchmac_fn",
+      "ccaes_ecb_encrypt",
+      "ccaes_ecb_decrypt",
+      "ccaes_cbc_encrypt",
+      "ccaes_cbc_decrypt",
+      "ccaes_ctr_crypt",
+      "ccaes_gcm_encrypt",
+      "ccaes_gcm_decrypt",
+      "ccgcm_init_with_iv_fn",
+      "ccgcm_inc_iv_fn",
+      "ccchacha20poly1305_fns",
+      "ccaes_xts_encrypt",
+      "ccaes_xts_decrypt",
+      "ccdes_ecb_encrypt",
+      "ccdes_ecb_decrypt",
+      "ccdes_cbc_encrypt",
+      "ccdes_cbc_decrypt",
+      "cctdes_ecb_encrypt",
+      "cctdes_ecb_decrypt",
+      "cctdes_cbc_encrypt",
+      "cctdes_cbc_decrypt",
+      "ccdes_key_is_weak_fn",
+      "ccdes_key_set_odd_parity_fn",
+      "ccpad_cts3_encrypt_fn",
+      "ccpad_cts3_decrypt_fn",
+      "ccrng_fn",
+      "ccrsa_make_pub_fn",
+      "ccrsa_verify_pkcs1v15_fn",
+      "random_generate_fn",
+      "random_uniform_fn",
+      "random_kmem_ctx_size_fn",
+      "random_kmem_init_fn"
+    ],
+    "post_and_registration_order_preserved": true
+  },
+  "abi": {
+    "matches": true,
+    "mismatches": [],
+    "carrier_record_count": 16,
+    "carrier_records": [
+      "ccchacha20poly1305_fns",
+      "ccchacha20poly1305_info",
+      "ccdigest_ctx",
+      "ccdigest_info",
+      "cchmac_ctx",
+      "cckprng_funcs",
+      "ccmode_cbc",
+      "ccmode_ctr",
+      "ccmode_ecb",
+      "ccmode_gcm",
+      "ccmode_xts",
+      "ccrng_state",
+      "ccrsa_full_ctx",
+      "ccrsa_pub_ctx",
+      "crypto_functions",
+      "route_a_crypto_sizes"
+    ],
+    "normalization": "only the two cc14_ccsha{256,512}_di field-name aliases; no type/offset suppression",
+    "receipt": {
+      "sha256": "f967d40b5ef18d54adb8950769ed7efb77dd6ba53c5bf7c9522384da975c1580",
+      "size": 3391
+    }
+  },
+  "bootstrap_object": {
+    "sha256": "a3c6ef99e8725ca2f911507566a89e7d3ff06f6eba24bb1b609290695e03dd34",
+    "size": 87928
+  },
+  "archive": {
+    "sha256": "aeea80db10b6c6d0df4d23a956269485cf68cc6979902c534113b3a19c6fe980",
+    "size": 936824
+  },
+  "kernel": {
+    "sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c",
+    "size": 22984856
+  },
+  "loaded_image": {
+    "sha256": "dad2782a0961f9c1713945296f2d817ea5b77edd36f67238821b0d1620b35405",
+    "size": 24117248
+  },
+  "undefined_symbol_count": 0,
+  "platform_report": {
+    "sha256": "a4adbe77e8f4f919120af4722e200bafd7526fb954189b97c46f5771ddc7ddad",
+    "size": 160796
+  },
+  "platform_archives_linked": true,
+  "platform_link_verification": {
+    "components": [
+      {
+        "component": "ArmDTPlatform",
+        "allocated_symbol_count": 42,
+        "constructor_symbols": [
+          {
+            "address": "0xfffffff007ba969c",
+            "name": "__GLOBAL__sub_I_ArmDTPlatform.cpp",
+            "object_index": 1450,
+            "size": 60
+          }
+        ],
+        "metaclass_symbols": [
+          {
+            "address": "0xfffffff007cdfe08",
+            "name": "__ZN13ArmDTPlatform10gMetaClassE",
+            "object_index": 1450,
+            "size": 40
+          }
+        ],
+        "observation_symbol": "_armdt_platform_configured"
+      },
+      {
+        "component": "ArmCpu",
+        "allocated_symbol_count": 164,
+        "constructor_symbols": [
+          {
+            "address": "0xfffffff007badb4c",
+            "name": "__GLOBAL__sub_I_ArmCpu.cpp",
+            "object_index": 1451,
+            "size": 60
+          }
+        ],
+        "metaclass_symbols": [
+          {
+            "address": "0xfffffff007ce0088",
+            "name": "__ZN6ArmCpu10gMetaClassE",
+            "object_index": 1451,
+            "size": 40
+          }
+        ],
+        "observation_symbol": "_armcpu_registered"
+      }
+    ],
+    "constructor_pointer_count": 102,
+    "callback_definition": {
+      "section": {
+        "addr": "0xfffffff007c19000",
+        "flags": 1,
+        "index": 40,
+        "name": "__common",
+        "offset": 0,
+        "segment": "__DATA",
+        "size": 815312
+      },
+      "symbol": {
+        "n_desc": 0,
+        "n_sect": 40,
+        "n_type": 15,
+        "name": "_arm64_platform_sleep_hook",
+        "value": "0xfffffff007c8b6d0"
+      }
+    },
+    "runtime_driver_matching_verified": false
+  },
+  "seal": {
+    "code_bytes": 9333432,
+    "code_file_offset": "0x2d8000",
+    "hmac_file_offset": "0x19f91a",
+    "hmac_sha256": "b201d4cc6741f8ee648685015035b02837c9316bedbc2fc454143996ae9d24b0",
+    "input_sha256": "4c2e60c5ab03d8ca81152e8b7dde199d15ab65a9add0220bfad9a41412f5782d",
+    "kernel_sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c",
+    "runtime_post_executed": false,
+    "static_if_sites": [
+      {
+        "after": "0x14000002",
+        "before": "0xd503201f",
+        "file_offset": "0x3cd3f4",
+        "va": "0xfffffff0073d13f4"
+      },
+      {
+        "after": "0x14000002",
+        "before": "0xd503201f",
+        "file_offset": "0x3cd3fc",
+        "va": "0xfffffff0073d13fc"
+      },
+      {
+        "after": "0xd503201f",
+        "before": "0x14000017",
+        "file_offset": "0x3cd404",
+        "va": "0xfffffff0073d1404"
+      },
+      {
+        "after": "0x14000002",
+        "before": "0xd503201f",
+        "file_offset": "0x3cd434",
+        "va": "0xfffffff0073d1434"
+      },
+      {
+        "after": "0xd503201f",
+        "before": "0x14000002",
+        "file_offset": "0x3cd43c",
+        "va": "0xfffffff0073d143c"
+      },
+      {
+        "after": "0x14000011",
+        "before": "0xd503201f",
+        "file_offset": "0x3cd444",
+        "va": "0xfffffff0073d1444"
+      },
+      {
+        "after": "0xd503201f",
+        "before": "0x14000002",
+        "file_offset": "0x55a180",
+        "va": "0xfffffff00755e180"
+      },
+      {
+        "after": "0x14000002",
+        "before": "0xd503201f",
+        "file_offset": "0x55a18c",
+        "va": "0xfffffff00755e18c"
+      },
+      {
+        "after": "0x14000002",
+        "before": "0xd503201f",
+        "file_offset": "0x55a19c",
+        "va": "0xfffffff00755e19c"
+      },
+      {
+        "after": "0xd503201f",
+        "before": "0x14000002",
+        "file_offset": "0x55a1a8",
+        "va": "0xfffffff00755e1a8"
+      }
+    ]
+  },
+  "seal_receipt": {
+    "sha256": "d1c8abbc697f2a8c3894e464bacc6b946511c8cd7f3fc81a47f186e62e7cc0e8",
+    "size": 1795
+  },
+  "pacga_runtime": {
+    "abi": "qarma5-svc-v1",
+    "implementation": {
+      "contract": {
+        "abi": "qarma5-svc-v1",
+        "algorithm": "QARMA-64-5/Arm-S-box",
+        "apple_signature_values_preserved": false,
+        "exception_return": {
+          "arm_kernel_protect": false,
+          "consume": "once on final AArch64 EL0t return",
+          "entry_reset": "every SPILL_REGISTERS",
+          "marker": "arm_saved_state64.reserved",
+          "x18": "restore completed saved value"
+        },
+        "exclusive_reservation": "reject PACGA with a live reservation and any unsupported live-state escape",
+        "input_bits": [
+          64,
+          64
+        ],
+        "key_bits": 128,
+        "key_scope": "one random kernel boot key shared by tasks and threads",
+        "key_source": "read_random after provider POST and register_and_init_prng",
+        "key_startup": "EARLY_BOOT/FIRST after source-provider SYSCTL/LAST",
+        "pointer_authentication_preserved": false,
+        "register_31": {
+          "destination": "discard",
+          "modifier": "sp",
+          "source": "zero"
+        },
+        "requires": "all signature producers and consumers use this ABI; no imported old-key tags",
+        "result_mask": "0xffffffff00000000",
+        "svc_mask": "0xfff0001f",
+        "svc_word": "0xd4100001"
+      },
+      "sha256": "bed008530e4f96999ee8a9440011fe7c726a2cda6c15acdf8baf2e4e72bb680d",
+      "sources": {
+        "patches/route-a-pacga-svc-12377.patch": "90c443cfb873d0520385114a207d65d3ad90e0ba8d836817db5c22ced9944834",
+        "scripts/arm64_lowering/runtime/pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
+        "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
+      },
+      "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
+    },
+    "kernel": {
+      "bytes": 22984856,
+      "sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c"
+    },
+    "runtime_boot_verified": false,
+    "schema": "route-a-pacga-runtime-v1"
+  },
+  "assym": {
+    "sha256": "1eef18afcad48be32493f9f1f2ba3d89c0ce7a39b65f697432dc5bf376d9c451",
+    "size": 8422,
+    "definition_count": 149,
+    "matches_runtime_assym": true
+  },
+  "loader_report": {
+    "sha256": "996a3581035b24791a8f4b437ebb6e66cdbe564b5694ced6834fa1b3592dd898",
+    "size": 10739
+  },
+  "loader": {
+    "schema": "route-a-corecrypto-loader-v1",
+    "scope": "unchanged pinned DarwinBoot host extraction; no firmware or guest instruction execution",
+    "load_contract": {
+      "entry_offset": 5526664,
+      "memory_span": 24117248,
+      "required_physical_base_low_21_bits": 16384,
+      "virtual_base": "0xfffffff007004000"
+    },
+    "byte_load": {
+      "copied_segments": [
+        {
+          "destination_offset": 0,
+          "segment": "__TEXT",
+          "sha256": "777cc9df973b5026982c9223ec13f2025587f1bce4c344ced18c9efb2ca1c00f",
+          "size": 1703936,
+          "source_offset": 0
+        },
+        {
+          "destination_offset": 1703936,
+          "segment": "__DATA_CONST",
+          "sha256": "9d1532f9ef1b61fc810f4dbd64d1c4a22fbda1f9c29a679434b0e62da62d4a3c",
+          "size": 1277952,
+          "source_offset": 1703936
+        },
+        {
+          "destination_offset": 2981888,
+          "segment": "__TEXT_EXEC",
+          "sha256": "facfcdbce8643ac7f3a493430e9126819bce5ce33f48419ba962f61ee4595087",
+          "size": 9338880,
+          "source_offset": 2981888
+        },
+        {
+          "destination_offset": 12320768,
+          "segment": "__KLD",
+          "sha256": "2a78c1ea20c5c800425d4954117c1cf509814b47d2b68254689588631fd41073",
+          "size": 16384,
+          "source_offset": 12320768
+        },
+        {
+          "destination_offset": 12337152,
+          "segment": "__LASTDATA_CONST",
+          "sha256": "53867e9d6671df48a9bee44d238733c40147aa5cba96250e00837f34f63fb869",
+          "size": 16384,
+          "source_offset": 12337152
+        },
+        {
+          "destination_offset": 12353536,
+          "segment": "__KLDDATA",
+          "sha256": "ae8c30e7b13e959a5f23fad707c751ff501f48af2f8ee31ba94bcde1797cb9bb",
+          "size": 32768,
+          "source_offset": 12353536
+        },
+        {
+          "destination_offset": 12386304,
+          "segment": "__DATA",
+          "sha256": "479e16bf70aaa82ea8f45ad573075f7f982286ab2aad91ece8914aa9bfb6730a",
+          "size": 294912,
+          "source_offset": 12386304
+        },
+        {
+          "destination_offset": 13811712,
+          "segment": "__BOOTDATA",
+          "sha256": "bfecfa1cc89d300fe80da7eabbcd44964b175fed85b1e739cdd4abca19d93290",
+          "size": 868352,
+          "source_offset": 12681216
+        },
+        {
+          "destination_offset": 14680064,
+          "segment": "__LINKINFO",
+          "sha256": "9045040274816fc05ce192a614303c98b49f2dbf8a5a92fca2db64bfa3691b3e",
+          "size": 294912,
+          "source_offset": 13549568
+        },
+        {
+          "destination_offset": 14974976,
+          "segment": "__LINKEDIT",
+          "sha256": "be1150d958822647e3264927fbd42e262afc038e0e68324ace11490593a7e63d",
+          "size": 9140376,
+          "source_offset": 13844480
+        }
+      ],
+      "declared_zero_sections_checked": [
+        {
+          "section": "__bss",
+          "segment": "__KLDDATA",
+          "size": 1,
+          "vmaddr": "0xfffffff007bd0730"
+        },
+        {
+          "section": "__common",
+          "segment": "__DATA",
+          "size": 815312,
+          "vmaddr": "0xfffffff007c19000"
+        },
+        {
+          "section": "__bss",
+          "segment": "__DATA",
+          "size": 318504,
+          "vmaddr": "0xfffffff007ce1000"
+        }
+      ],
+      "destination_guards_unchanged": true,
+      "entry_destination_offset": 5526664,
+      "entry_first_16_bytes": "f5060014000000000000000000000000",
+      "heap_materialization_only": true,
+      "image": {
+        "sha256": "dad2782a0961f9c1713945296f2d817ea5b77edd36f67238821b0d1620b35405",
+        "size": 24117248
+      },
+      "independent_geometry_matches": true,
+      "kernel_bytes_executed": false,
+      "production_geometry": {
+        "base": "0xfffffff007004000",
+        "end": "0xfffffff008704000",
+        "entry": "0xfffffff007549488",
+        "segments": [
+          {
+            "fileoff": 0,
+            "filesize": 1703936,
+            "initprot": 1,
+            "vmaddr": "0xfffffff007004000",
+            "vmsize": 1703936
+          },
+          {
+            "fileoff": 1703936,
+            "filesize": 1277952,
+            "initprot": 1,
+            "vmaddr": "0xfffffff0071a4000",
+            "vmsize": 1277952
+          },
+          {
+            "fileoff": 2981888,
+            "filesize": 9338880,
+            "initprot": 5,
+            "vmaddr": "0xfffffff0072dc000",
+            "vmsize": 9338880
+          },
+          {
+            "fileoff": 12320768,
+            "filesize": 16384,
+            "initprot": 5,
+            "vmaddr": "0xfffffff007bc4000",
+            "vmsize": 16384
+          },
+          {
+            "fileoff": 12337152,
+            "filesize": 16384,
+            "initprot": 1,
+            "vmaddr": "0xfffffff007bc8000",
+            "vmsize": 16384
+          },
+          {
+            "fileoff": 12353536,
+            "filesize": 32768,
+            "initprot": 3,
+            "vmaddr": "0xfffffff007bcc000",
+            "vmsize": 32768
+          },
+          {
+            "fileoff": 12386304,
+            "filesize": 294912,
+            "initprot": 3,
+            "vmaddr": "0xfffffff007bd4000",
+            "vmsize": 1425408
+          },
+          {
+            "fileoff": 12681216,
+            "filesize": 868352,
+            "initprot": 3,
+            "vmaddr": "0xfffffff007d30000",
+            "vmsize": 868352
+          },
+          {
+            "fileoff": 13549568,
+            "filesize": 294912,
+            "initprot": 1,
+            "vmaddr": "0xfffffff007e04000",
+            "vmsize": 294912
+          },
+          {
+            "fileoff": 13844480,
+            "filesize": 9140376,
+            "initprot": 1,
+            "vmaddr": "0xfffffff007e4c000",
+            "vmsize": 9142272
+          }
+        ]
+      },
+      "production_parser_exit_code": 0,
+      "zero_fill_tails": [
+        {
+          "offset": 12681216,
+          "segment": "__DATA",
+          "size": 1130496
+        },
+        {
+          "offset": 24115352,
+          "segment": "__LINKEDIT",
+          "size": 1896
+        }
+      ],
+      "zeroed_gaps": []
+    },
+    "boot_args_abi": {
+      "actual_target_assym_checked": true,
+      "assym_offsets": {
+        "BA_BOOT_FLAGS": 1136,
+        "BA_BOOT_FLAGS_NUM": 1136,
+        "BA_MEM_SIZE": 24,
+        "BA_MEM_SIZE_NUM": 24,
+        "BA_PHYS_BASE": 16,
+        "BA_PHYS_BASE_NUM": 16,
+        "BA_TOP_OF_KERNEL_DATA": 32,
+        "BA_TOP_OF_KERNEL_DATA_NUM": 32,
+        "BA_VIRT_BASE": 8,
+        "BA_VIRT_BASE_NUM": 8
+      },
+      "boot_args_instance_generated": false,
+      "fields": [
+        {
+          "loader_field": "Revision",
+          "offset": 0,
+          "size": 2,
+          "xnu_field": "Revision"
+        },
+        {
+          "loader_field": "Version",
+          "offset": 2,
+          "size": 2,
+          "xnu_field": "Version"
+        },
+        {
+          "loader_field": "VirtualBase",
+          "offset": 8,
+          "size": 8,
+          "xnu_field": "virtBase"
+        },
+        {
+          "loader_field": "PhysicalBase",
+          "offset": 16,
+          "size": 8,
+          "xnu_field": "physBase"
+        },
+        {
+          "loader_field": "MemorySize",
+          "offset": 24,
+          "size": 8,
+          "xnu_field": "memSize"
+        },
+        {
+          "loader_field": "TopOfKernelData",
+          "offset": 32,
+          "size": 8,
+          "xnu_field": "topOfKernelData"
+        },
+        {
+          "loader_field": "Video",
+          "offset": 40,
+          "size": 48,
+          "xnu_field": "Video"
+        },
+        {
+          "loader_field": "MachineType",
+          "offset": 88,
+          "size": 4,
+          "xnu_field": "machineType"
+        },
+        {
+          "loader_field": "DeviceTree",
+          "offset": 96,
+          "size": 8,
+          "xnu_field": "deviceTreeP"
+        },
+        {
+          "loader_field": "DeviceTreeLength",
+          "offset": 104,
+          "size": 4,
+          "xnu_field": "deviceTreeLength"
+        },
+        {
+          "loader_field": "CommandLine",
+          "offset": 108,
+          "size": 1024,
+          "xnu_field": "CommandLine"
+        },
+        {
+          "loader_field": "BootFlags",
+          "offset": 1136,
+          "size": 8,
+          "xnu_field": "bootFlags"
+        },
+        {
+          "loader_field": "MemorySizeActual",
+          "offset": 1144,
+          "size": 8,
+          "xnu_field": "memSizeActual"
+        }
+      ],
+      "host_lp64_layout_matches": true,
+      "size": 1152,
+      "video_fields": [
+        {
+          "loader_field": "Video[0]",
+          "offset": 40,
+          "size": 8,
+          "xnu_field": "Video.v_baseAddr"
+        },
+        {
+          "loader_field": "Video[1]",
+          "offset": 48,
+          "size": 8,
+          "xnu_field": "Video.v_display"
+        },
+        {
+          "loader_field": "Video[2]",
+          "offset": 56,
+          "size": 8,
+          "xnu_field": "Video.v_rowBytes"
+        },
+        {
+          "loader_field": "Video[3]",
+          "offset": 64,
+          "size": 8,
+          "xnu_field": "Video.v_width"
+        },
+        {
+          "loader_field": "Video[4]",
+          "offset": 72,
+          "size": 8,
+          "xnu_field": "Video.v_height"
+        },
+        {
+          "loader_field": "Video[5]",
+          "offset": 80,
+          "size": 8,
+          "xnu_field": "Video.v_depth"
+        }
+      ]
+    }
+  },
+  "input_recheck": {
+    "changes": [],
+    "checked_file_count": 11194,
+    "unchanged": true
+  },
+  "commands": {
+    "count": 542,
+    "compile_command_count": 529,
+    "all_exited_zero": true,
+    "all_children_reaped": true,
+    "all_groups_absent": true,
+    "non_provider_compile_commands": [
+      {
+        "label": "baseline-relink",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+      },
+      {
+        "label": "compiler-resource-dir",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "94df7a40b120046527cbfede86cf962decfb322f9852b963c6315300014c44b4",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "bootstrap-original",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "584dc0e00b65096c426697b66c029fb0aefe1769e78905d0eafefeb8203a7153",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "bootstrap-macros",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "390b95256821c18c8e82fc2083efef59874447c712bd16885fb82a977b272aca",
+        "stderr_sha256": "555d5dac46548061fefe6cef80e619718d829d98a2198a7822969d867bc065bc"
+      },
+      {
+        "label": "provider-macros",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "4ee91bc693acdd8bf6621f7c00ee1d5d1f46c40e9dc3777a3f427795453a3ad4",
+        "stderr_sha256": "224ec7127a58ba65c0294f5e46be3af7636caac44ff92b887ea3f9b7cb876b3c"
+      },
+      {
+        "label": "abi-provider",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "b957c0149344012efdb3d900af0e7fd5bfbe5674565c8d2b475185100572400e",
+        "stderr_sha256": "224ec7127a58ba65c0294f5e46be3af7636caac44ff92b887ea3f9b7cb876b3c"
+      },
+      {
+        "label": "abi-consumer",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "77cfba25379a11fef0963dde736ee5eaaedcd41e892868b3f97de7e53425ac9f",
+        "stderr_sha256": "f13deea4e341bf792fc7f4609b9d0c638c07a5f9ca121cf6ae11c5661af5e3b8"
+      },
+      {
+        "label": "bootstrap",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "f13deea4e341bf792fc7f4609b9d0c638c07a5f9ca121cf6ae11c5661af5e3b8"
+      },
+      {
+        "label": "archive",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "archive-names",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "fca2b87735f1aee6d55620f2e284d29de47652090142e9772a74402ad217e8f3",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "link",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "936320a530987d38757a7c9dda330d40246cab9ada9801a1567dbe86c362e793"
+      },
+      {
+        "label": "undefined",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "label": "host-loader",
+        "exit_code": 0,
+        "reaped": true,
+        "group_absent_after_wait": true,
+        "cleanup_group_absent": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "qualification": {
+    "build_verified": true,
+    "runtime_provider_verified": false,
+    "kernel_boot_verified": false,
+    "os_boot_verified": false,
+    "apple_userspace_verified": false,
+    "tb371fc_kernel_qualified": false,
+    "physical_device_boot_verified": false,
+    "complete_board_archive_closure": false
+  },
+  "independent_summary_reads": {
+    "kernel_sha256_recomputed": true,
+    "loader_report_sha256_recomputed": true,
+    "object_manifest_sha256_recomputed": true
+  },
+  "path_policy": "Private paths and raw private logs omitted. Source names are public relative paths; hashes refer to retained original bytes.",
+  "earlier_attempts": [
+    {
+      "attempt": "platform001",
+      "status": "failed",
+      "report_sha256": "e131ebba97d4af2e2700940f1b3f7dfaded3dcd378759531b0d939f34c615e9e",
+      "error": "KeyError: compiler",
+      "repair": "Bind the actual compiler through the independent bootstrap evidence, environment and runtime command records."
+    },
+    {
+      "attempt": "corecrypto002",
+      "status": "failed",
+      "report_sha256": "b60adcbdb27de24efdf5d1642532f27416277a0eff50f4e5e275a4850c42e640",
+      "error": "Regular clang++ wrapper imported as data, then re-registered as a tool.",
+      "repair": "Register original runtime tools before the byte-only input inventory; preserve target and byte checks."
+    },
+    {
+      "attempt": "corecrypto003",
+      "status": "failed",
+      "report_sha256": "4893a3bcca350e6109ecce12da76afb85c48d0c15919859b36ebade583aa6f9c",
+      "error": "Relative meta_features.h dependency resolved against the controller directory.",
+      "repair": "Resolve dependency paths against the actual compiler cwd; still require prior registration and unchanged bytes."
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 
 `configs/kernel-route-a-macos27.json` 为 macOS 27.3 / 26C5035r 选择独立源码和内核 OS 目标。它复用普通 arm64 路线的源码准备与构建入口，**不把 iPadOS 的编译、测试 PID1 或 QEMU 证据算作 macOS 启动**。完整 TB371FC 平台闭包、Apple dyld/launchd、图形界面和实机仍需分别验证。
 
-2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。随后又独立重编并链接了 PACGA/Rust FFI，最终候选为 **22,646,008 字节**，通过严格 PACGA 描述符和零未定义符号验证，详见下文及 [`运行时补链证据`](evidence/route-a-macos-runtime-link-20261204.json)。source-corecrypto POST、PRNG 初始化和完整板级 provider 仍未验证；没有运行这些 macOS 内核或 Apple userspace。
+2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。随后又独立重编并链接了 PACGA/Rust FFI，候选为 **22,646,008 字节**，通过严格 PACGA 描述符和零未定义符号验证，详见下文及 [`运行时补链证据`](evidence/route-a-macos-runtime-link-20261204.json)。
+
+后续已完成 [source CoreCrypto 与平台接续](ROUTE_A_MACOS_CORECRYPTO.md)：**22,984,856 字节、0 未定义符号**的新候选在 TB371FC QEMU 中完成 POST、PRNG、PACGA boot key 初始化及五组真实消费者向量，错误 HMAC 负例也通过。当前实际停止在后续 `trust_cache_runtime_init` 的 `image4 interface not available`。完整板级 provider／fileset、Apple userspace 和物理启动仍未完成；此处的早期运行不授予完整 macOS 启动资格。
 
 ## 实际构建结果
 
@@ -110,7 +112,7 @@ python3 scripts/build_route_a_macos_runtime.py \
   --output "$MACOS_RUNTIME_OUTPUT"
 ```
 
-这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。下一步需要匹配 macOS 的真实 provider 闭包、完整内核 ISA 审核和执行证据，再进入 Apple dyld/launchd 与设备启动链。
+这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。独立的 [source CoreCrypto 与平台接续入口](ROUTE_A_MACOS_CORECRYPTO.md)从这个候选继续编译、链接和执行初始化验证。完整 provider 闭包、内核 ISA、Apple dyld/launchd 与设备启动仍分别取得实际证据。
 
 ## macOS PFZ 的普通 Armv8-A 修复
 

@@ -1,0 +1,831 @@
+{
+  "schema": "route-a-macos-corecrypto-runtime-public-v1",
+  "captured_at_utc": "2026-12-04T13:21:12.833755+00:00",
+  "scope": "TB371FC QEMU primary CPU; independent macOS source CoreCrypto/PACGA initialization and consumers only",
+  "runs": [
+    {
+      "run": "runtime002-positive",
+      "source_report": {
+        "sha256": "32f37f4cad647720442aacd2fa0d954083d12b2a83e919603dcaa793c87f2f08",
+        "bytes": 43692
+      },
+      "started_at_utc": "2026-12-04T09:11:29.684220+00:00",
+      "finished_at_utc": "2026-12-04T09:11:56.943128+00:00",
+      "status": "failed",
+      "error": "BuildError: panic before actual PACGA read_random call",
+      "kernel": {
+        "sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c",
+        "size": 22984856
+      },
+      "loaded_image": {
+        "sha256": "dad2782a0961f9c1713945296f2d817ea5b77edd36f67238821b0d1620b35405",
+        "size": 24117248
+      },
+      "command_line": "-v serial=3 debug=0x14e armcpu-skip-gic=1",
+      "video": {
+        "base": 0,
+        "display": 0,
+        "row_bytes": 0,
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "post_return_w0": 0,
+      "verification": {
+        "apple_userspace_verified": false,
+        "consumer_vectors_verified": false,
+        "macos_boot_verified": false,
+        "negative_post_rejection_verified": false,
+        "os_boot_verified": false,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "physical_device_boot_verified": false,
+        "post_consumer_return_verified": false,
+        "real_consumer_return_verified": false,
+        "runtime_post_verified": false,
+        "runtime_provider_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": false,
+        "userland_execution_observed": false
+      },
+      "later_initialization": null,
+      "input_recheck_unchanged": true,
+      "events": [
+        {
+          "label": "actual POST return",
+          "symbol": "_corecrypto_kext_start -> _fipspost_post return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x400003c4",
+            "pc": "0xfffffff007ba609c"
+          }
+        },
+        {
+          "label": "actual PACGA read_random call",
+          "symbol": "_DebuggerTrapWithState",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x604003c4",
+            "pc": "0xfffffff0073265bc"
+          }
+        }
+      ],
+      "qemu": {
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 876,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.111766,
+        "exit_before_termination": null,
+        "reaped": true,
+        "teardown_errors": []
+      },
+      "tools": {
+        "clang": {
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+          "size": 132352,
+          "version": "Debian clang version 19.1.7 (3+b1)"
+        },
+        "linker": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096,
+          "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000,
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        },
+        "qemu": {
+          "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+          "size": 69383936,
+          "version": "QEMU emulator version 11.1.3"
+        }
+      },
+      "runtime_script": {
+        "sha256": "10d6f3af7183d73419a29741cfaf72cf4ca5f16f59fd8d98ff2efda61bc93059",
+        "size": 46615,
+        "source": "scripts/probe_route_a_corecrypto.py"
+      },
+      "logs": {
+        "exceptions.log": {
+          "sha256": "54cf75e32813cc9311c1216eadc781b57699a0809369165529e11e5560d03358",
+          "bytes": 254
+        },
+        "serial.log": {
+          "sha256": "23eb6556691b24dcfc28fdccecd46dfa6f3633bf8acdb9f39001416beae342c4",
+          "bytes": 202
+        },
+        "commands.json": {
+          "sha256": "0b4b12ceb337bc6575f9d64ab487b03c107f504d549cb535b914dbd30d433d8a",
+          "bytes": 3751
+        }
+      },
+      "panic": {
+        "db_op": 3,
+        "caller": "0xfffffff007bbc7b8",
+        "message": "panic",
+        "format_scope": "Generic saved-state panic format; no runtime register values included. See headless_assert_diagnosis for the decoded candidate assertion."
+      }
+    },
+    {
+      "run": "runtime002-negative-post",
+      "source_report": {
+        "sha256": "8ae2387a546aa0b45d03e4f0b2f7963d1942f80bcf65d1b7468ecbacecdd5a6c",
+        "bytes": 49795
+      },
+      "started_at_utc": "2026-12-04T09:12:43.917089+00:00",
+      "finished_at_utc": "2026-12-04T09:12:57.266873+00:00",
+      "status": "negative_post_rejection_observed",
+      "error": null,
+      "kernel": {
+        "sha256": "21bbda40549a7f16d91b5bd96011f11fcd91f06c33c2f834db0552ac16c6eb03",
+        "size": 22984856
+      },
+      "loaded_image": {
+        "sha256": "e1e75c718ac7cce6a865e4f24749a530380c1995804002b9a9957191478292ed",
+        "size": 24117248
+      },
+      "command_line": "-v serial=3 debug=0x14e armcpu-skip-gic=1",
+      "video": {
+        "base": 0,
+        "display": 0,
+        "row_bytes": 0,
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "post_return_w0": 4294965222,
+      "verification": {
+        "apple_userspace_verified": false,
+        "consumer_vectors_verified": false,
+        "macos_boot_verified": false,
+        "negative_post_rejection_verified": true,
+        "os_boot_verified": false,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": true,
+        "pacga_svc_roundtrip_verified": false,
+        "physical_device_boot_verified": false,
+        "post_consumer_return_verified": false,
+        "real_consumer_return_verified": false,
+        "runtime_post_verified": false,
+        "runtime_provider_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "userland_execution_observed": false
+      },
+      "later_initialization": null,
+      "input_recheck_unchanged": true,
+      "events": [
+        {
+          "label": "actual POST return",
+          "symbol": "_corecrypto_kext_start -> _fipspost_post return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x400003c4",
+            "pc": "0xfffffff007ba609c"
+          }
+        },
+        {
+          "label": "actual POST rejection panic",
+          "symbol": "_DebuggerTrapWithState",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff0073265bc"
+          }
+        }
+      ],
+      "qemu": {
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 930,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.182325,
+        "exit_before_termination": null,
+        "reaped": true,
+        "teardown_errors": []
+      },
+      "tools": {
+        "clang": {
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+          "size": 132352,
+          "version": "Debian clang version 19.1.7 (3+b1)"
+        },
+        "linker": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096,
+          "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000,
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        },
+        "qemu": {
+          "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+          "size": 69383936,
+          "version": "QEMU emulator version 11.1.3"
+        }
+      },
+      "runtime_script": {
+        "sha256": "10d6f3af7183d73419a29741cfaf72cf4ca5f16f59fd8d98ff2efda61bc93059",
+        "size": 46615,
+        "source": "scripts/probe_route_a_corecrypto.py"
+      },
+      "logs": {
+        "exceptions.log": {
+          "sha256": "9233fb6cea0c13db0a32a973228997fa275caced2effed34c1419f5005e6653b",
+          "bytes": 63
+        },
+        "serial.log": {
+          "sha256": "23eb6556691b24dcfc28fdccecd46dfa6f3633bf8acdb9f39001416beae342c4",
+          "bytes": 202
+        },
+        "commands.json": {
+          "sha256": "998cae49bb41bf8c41ec9642ebe712cd17743948dee1bcade587f4a8842aec36",
+          "bytes": 3836
+        }
+      },
+      "negative_state_at_panic": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_state_at_post_return": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_mutation": {
+        "instructions_changed": false,
+        "kernel_offset": "0x19f91a",
+        "kind": "stored-post-hmac-one-bit",
+        "loaded_offset": "0x19f91a",
+        "xor": 1
+      },
+      "panic": {
+        "db_op": 3,
+        "caller": "0xfffffff007ba6bfc",
+        "message": "panic",
+        "format": "\"FIPS Kernel POST Failed (%d)!\" @%s:%d"
+      }
+    },
+    {
+      "run": "runtime003-positive-noprogress-8e4e",
+      "source_report": {
+        "sha256": "1e7d8aa5e44fc63b24136509f531a263bec51b9d38549318c951c009be250a94",
+        "bytes": 71327
+      },
+      "started_at_utc": "2026-12-04T13:15:05.758755+00:00",
+      "finished_at_utc": "2026-12-04T13:15:46.166744+00:00",
+      "status": "provider_and_consumer_observed",
+      "error": null,
+      "kernel": {
+        "sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c",
+        "size": 22984856
+      },
+      "loaded_image": {
+        "sha256": "dad2782a0961f9c1713945296f2d817ea5b77edd36f67238821b0d1620b35405",
+        "size": 24117248
+      },
+      "command_line": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1",
+      "video": {
+        "base": 0,
+        "display": 0,
+        "row_bytes": 0,
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "post_return_w0": 0,
+      "verification": {
+        "apple_userspace_verified": false,
+        "consumer_vectors_verified": true,
+        "macos_boot_verified": false,
+        "negative_post_rejection_verified": false,
+        "os_boot_verified": false,
+        "pacga_key_initialization_verified": true,
+        "pacga_negative_post_unpublished_verified": false,
+        "pacga_svc_roundtrip_verified": false,
+        "physical_device_boot_verified": false,
+        "post_consumer_return_verified": true,
+        "real_consumer_return_verified": true,
+        "runtime_post_verified": true,
+        "runtime_provider_verified": true,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "userland_execution_observed": false
+      },
+      "later_initialization": "next-panic-after-complete-crypto-consumer",
+      "input_recheck_unchanged": true,
+      "events": [
+        {
+          "label": "actual POST return",
+          "symbol": "_corecrypto_kext_start -> _fipspost_post return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x400003c4",
+            "pc": "0xfffffff007ba609c"
+          }
+        },
+        {
+          "label": "actual PACGA read_random call",
+          "symbol": "PACGA bootstrap read_random call",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff007bbc528"
+          }
+        },
+        {
+          "label": "actual PACGA read_random return",
+          "symbol": "_route_a_pacga_bootstrap -> _read_random return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff007bbc52c"
+          }
+        },
+        {
+          "label": "real XNU crypto consumer entry",
+          "symbol": "_vm_map_store_crypto_init",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff007bb8f24"
+          }
+        },
+        {
+          "label": "actual kmem ctx-size return",
+          "symbol": "_vm_map_store_crypto_init -> _crypto_random_kmem_ctx_size return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff007bb8f38"
+          }
+        },
+        {
+          "label": "return from complete vm_map_store_crypto_init",
+          "symbol": "return from _vm_map_store_crypto_init",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff007bb3754"
+          }
+        },
+        {
+          "label": "later XNU initialization or next panic",
+          "symbol": "_DebuggerTrapWithState",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff0073265bc"
+          }
+        }
+      ],
+      "qemu": {
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 1041,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.671211,
+        "exit_before_termination": null,
+        "reaped": true,
+        "teardown_errors": []
+      },
+      "tools": {
+        "clang": {
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+          "size": 132352,
+          "version": "Debian clang version 19.1.7 (3+b1)"
+        },
+        "linker": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096,
+          "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000,
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        },
+        "qemu": {
+          "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+          "size": 69383936,
+          "version": "QEMU emulator version 11.1.3"
+        }
+      },
+      "runtime_script": {
+        "sha256": "10d6f3af7183d73419a29741cfaf72cf4ca5f16f59fd8d98ff2efda61bc93059",
+        "size": 46615,
+        "source": "scripts/probe_route_a_corecrypto.py"
+      },
+      "logs": {
+        "exceptions.log": {
+          "sha256": "b39d8b5a94d383202586478e78bb529c16c665bcca384f66b7f1f692cdbf023b",
+          "bytes": 316
+        },
+        "serial.log": {
+          "sha256": "23eb6556691b24dcfc28fdccecd46dfa6f3633bf8acdb9f39001416beae342c4",
+          "bytes": 202
+        },
+        "commands.json": {
+          "sha256": "bc5cdae6bd272afba62560d93dc6813c0dd8fe2b8eac356eb91b9711c33a07f6",
+          "bytes": 4029
+        }
+      },
+      "positive_state": {
+        "_crypto_init": 1,
+        "_g_crypto_funcs": "0xfffffff007276fb0",
+        "_prng_ready": 1,
+        "_route_a_crypto_consumer_status": 1,
+        "_route_a_crypto_consumer_vectors": 5,
+        "_route_a_pacga_ready": 1,
+        "_source_corecrypto14_status": 0
+      },
+      "actual_kmem_context_size": 240,
+      "pacga_bootstrap": {
+        "bulk_register_packet_requested": false,
+        "key_storage_requested": false,
+        "random_call_observed": true,
+        "random_return_gprs_requested": false,
+        "random_return_observed": true,
+        "register_scope_at_return": [
+          "pc",
+          "cpsr"
+        ],
+        "state_at_random_call": {
+          "_crypto_init": 1,
+          "_g_crypto_funcs": "0xfffffff007276fb0",
+          "_prng_ready": 1,
+          "_route_a_crypto_consumer_status": 1,
+          "_route_a_crypto_consumer_vectors": 5,
+          "_route_a_pacga_ready": 0,
+          "_source_corecrypto14_status": 0
+        },
+        "state_at_random_return": {
+          "_crypto_init": 1,
+          "_g_crypto_funcs": "0xfffffff007276fb0",
+          "_prng_ready": 1,
+          "_route_a_crypto_consumer_status": 1,
+          "_route_a_crypto_consumer_vectors": 5,
+          "_route_a_pacga_ready": 0,
+          "_source_corecrypto14_status": 0
+        }
+      },
+      "panic": {
+        "db_op": 3,
+        "caller": "0xfffffff0078c9f4c",
+        "message": "panic",
+        "format": "image4 interface not available @%s:%d"
+      }
+    },
+    {
+      "run": "runtime004-negative-noprogress-8e4e",
+      "source_report": {
+        "sha256": "22ac939e95cd1f926cabcfb1b68553ee940be6a37a61ea96ef403f44a4282a98",
+        "bytes": 50420
+      },
+      "started_at_utc": "2026-12-04T13:19:27.108394+00:00",
+      "finished_at_utc": "2026-12-04T13:19:53.664330+00:00",
+      "status": "negative_post_rejection_observed",
+      "error": null,
+      "kernel": {
+        "sha256": "21bbda40549a7f16d91b5bd96011f11fcd91f06c33c2f834db0552ac16c6eb03",
+        "size": 22984856
+      },
+      "loaded_image": {
+        "sha256": "e1e75c718ac7cce6a865e4f24749a530380c1995804002b9a9957191478292ed",
+        "size": 24117248
+      },
+      "command_line": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1",
+      "video": {
+        "base": 0,
+        "display": 0,
+        "row_bytes": 0,
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "post_return_w0": 4294965222,
+      "verification": {
+        "apple_userspace_verified": false,
+        "consumer_vectors_verified": false,
+        "macos_boot_verified": false,
+        "negative_post_rejection_verified": true,
+        "os_boot_verified": false,
+        "pacga_key_initialization_verified": false,
+        "pacga_negative_post_unpublished_verified": true,
+        "pacga_svc_roundtrip_verified": false,
+        "physical_device_boot_verified": false,
+        "post_consumer_return_verified": false,
+        "real_consumer_return_verified": false,
+        "runtime_post_verified": false,
+        "runtime_provider_verified": false,
+        "tb371fc_kernel_qualified": false,
+        "tb371fc_primary_entry_verified": true,
+        "userland_execution_observed": false
+      },
+      "later_initialization": null,
+      "input_recheck_unchanged": true,
+      "events": [
+        {
+          "label": "actual POST return",
+          "symbol": "_corecrypto_kext_start -> _fipspost_post return",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x400003c4",
+            "pc": "0xfffffff007ba609c"
+          }
+        },
+        {
+          "label": "actual POST rejection panic",
+          "symbol": "_DebuggerTrapWithState",
+          "stop": "T05",
+          "registers": {
+            "cpsr": "0x600003c4",
+            "pc": "0xfffffff0073265bc"
+          }
+        }
+      ],
+      "qemu": {
+        "cleanup": {
+          "direct_child_reaped": true,
+          "direct_exit_code": 0,
+          "group": 1095,
+          "group_absent": true,
+          "reaped_descendants": [],
+          "signals": [
+            "SIGTERM"
+          ]
+        },
+        "clock_mode": "instruction-1ns",
+        "elapsed_seconds": 2.323825,
+        "exit_before_termination": null,
+        "reaped": true,
+        "teardown_errors": []
+      },
+      "tools": {
+        "clang": {
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a",
+          "size": 132352,
+          "version": "Debian clang version 19.1.7 (3+b1)"
+        },
+        "linker": {
+          "sha256": "7a2fd87d82662beac4371a1a21067b37cd4b7d43777aa61c089d85c45f772f6e",
+          "size": 5634096,
+          "version": "Debian LLD 19.1.7 (compatible with GNU linkers)"
+        },
+        "objcopy": {
+          "sha256": "8723d4539a1c621fbaa2f0bc9f6a5268ccb7cf93bac6b4fc8f1d6aed1b77201e",
+          "size": 212000,
+          "version": "llvm-objcopy, compatible with GNU objcopy"
+        },
+        "qemu": {
+          "sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb",
+          "size": 69383936,
+          "version": "QEMU emulator version 11.1.3"
+        }
+      },
+      "runtime_script": {
+        "sha256": "10d6f3af7183d73419a29741cfaf72cf4ca5f16f59fd8d98ff2efda61bc93059",
+        "size": 46615,
+        "source": "scripts/probe_route_a_corecrypto.py"
+      },
+      "logs": {
+        "exceptions.log": {
+          "sha256": "9233fb6cea0c13db0a32a973228997fa275caced2effed34c1419f5005e6653b",
+          "bytes": 63
+        },
+        "serial.log": {
+          "sha256": "23eb6556691b24dcfc28fdccecd46dfa6f3633bf8acdb9f39001416beae342c4",
+          "bytes": 202
+        },
+        "commands.json": {
+          "sha256": "f5a333c3d16cf781c2ff8b3599fd774e9b0fca81d9fce46bb3ee112cf786bd21",
+          "bytes": 4029
+        }
+      },
+      "negative_state_at_panic": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_state_at_post_return": {
+        "_crypto_init": 0,
+        "_g_crypto_funcs": 0,
+        "_prng_ready": 0,
+        "_route_a_crypto_consumer_status": 0,
+        "_route_a_crypto_consumer_vectors": 0,
+        "_route_a_pacga_ready": 0,
+        "_source_corecrypto14_status": 5
+      },
+      "negative_mutation": {
+        "instructions_changed": false,
+        "kernel_offset": "0x19f91a",
+        "kind": "stored-post-hmac-one-bit",
+        "loaded_offset": "0x19f91a",
+        "xor": 1
+      },
+      "panic": {
+        "db_op": 3,
+        "caller": "0xfffffff007ba6bfc",
+        "message": "panic",
+        "format": "\"FIPS Kernel POST Failed (%d)!\" @%s:%d"
+      }
+    }
+  ],
+  "seed_identity_unchanged_between_runs": true,
+  "seed_or_key_bytes_included": false,
+  "comparison": {
+    "normal_kernel_unchanged": true,
+    "normal_loaded_image_unchanged": true,
+    "runtime_script_unchanged": true,
+    "clock_unchanged": true,
+    "normal_change": "Add -noprogress to the explicitly supplied command line; keep the original assertions and success gates",
+    "matched_configuration_negative_post_rejected": true
+  },
+  "headless_assert_diagnosis": {
+    "sha256": "315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c",
+    "size": 22984856,
+    "fault_pc": "0xfffffff007b4ebf4",
+    "section": {
+      "segment": "__TEXT_EXEC",
+      "section": "__text"
+    },
+    "nearest_preceding_symbols": [
+      {
+        "name": "_PE_init_iokit",
+        "va": "0xfffffff007b4e9b4",
+        "offset": 576
+      }
+    ],
+    "next_symbol": {
+      "name": "_PE_lockdown_iokit",
+      "va": "0xfffffff007b4ede8"
+    },
+    "instructions": [
+      {
+        "va": "0xfffffff007b4ebb4",
+        "word": "0x54000228"
+      },
+      {
+        "va": "0xfffffff007b4ebb8",
+        "word": "0xb150149"
+      },
+      {
+        "va": "0xfffffff007b4ebbc",
+        "word": "0xb9000269"
+      },
+      {
+        "va": "0xfffffff007b4ebc0",
+        "word": "0x14000009"
+      },
+      {
+        "va": "0xfffffff007b4ebc4",
+        "word": "0xb9400269"
+      },
+      {
+        "va": "0xfffffff007b4ebc8",
+        "word": "0x17fffff7"
+      },
+      {
+        "va": "0xfffffff007b4ebcc",
+        "word": "0xf9000be8"
+      },
+      {
+        "va": "0xfffffff007b4ebd0",
+        "word": "0xb9000fe9"
+      },
+      {
+        "va": "0xfffffff007b4ebd4",
+        "word": "0x9401cfa5"
+      },
+      {
+        "va": "0xfffffff007b4ebd8",
+        "word": "0xb9400fe9"
+      },
+      {
+        "va": "0xfffffff007b4ebdc",
+        "word": "0xf9400be8"
+      },
+      {
+        "va": "0xfffffff007b4ebe0",
+        "word": "0x17fffff3"
+      },
+      {
+        "va": "0xfffffff007b4ebe4",
+        "word": "0xb9400269"
+      },
+      {
+        "va": "0xfffffff007b4ebe8",
+        "word": "0x36fffde9"
+      },
+      {
+        "va": "0xfffffff007b4ebec",
+        "word": "0xb0ffbac8"
+      },
+      {
+        "va": "0xfffffff007b4ebf0",
+        "word": "0x91142108"
+      },
+      {
+        "va": "0xfffffff007b4ebf4",
+        "word": "0xd437ff80"
+      },
+      {
+        "va": "0xfffffff007b4ebf8",
+        "word": "0x9b347d54"
+      },
+      {
+        "va": "0xfffffff007b4ebfc",
+        "word": "0xeb34c29f"
+      },
+      {
+        "va": "0xfffffff007b4ec00",
+        "word": "0x54000e61"
+      },
+      {
+        "va": "0xfffffff007b4ec04",
+        "word": "0xb9000274"
+      }
+    ],
+    "assert_descriptor": {
+      "status": "direct-static-x8",
+      "va": "0xfffffff0072a7508",
+      "type": 0,
+      "file": "pe_init.c",
+      "line": 362,
+      "expression": "*delta >= 0"
+    }
+  },
+  "build_evidence": "docs/evidence/route-a-macos-corecrypto-build-20261204.json",
+  "platform_evidence": "docs/evidence/route-a-macos-platform-20261204.json",
+  "remaining_gate": "Register the matching Image4/trust providers through an independently integrated macOS fileset; normal run still panics with image4 interface not available after complete crypto consumer return",
+  "runtime_source_commit": "c144ccb6f8c4a1980ca8e0196504d8d142194717",
+  "independent_read_only_artifact_rechecks": {
+    "build_report_digest_matches": true,
+    "positive_kernel_digest_matches_build": true,
+    "negative_kernel_digest_matches_receipt": true,
+    "both_frozen_driver_digests_match_recorded_execution_driver": true,
+    "loaded_image_digests_match_receipts": true,
+    "positive_table_slot_count": 56,
+    "negative_kernel_equal_length_to_positive": true,
+    "negative_kernel_byte_differences": [
+      {
+        "offset": "0x19f91a",
+        "xor": 1
+      }
+    ],
+    "negative_loaded_image_equal_length_to_positive": true,
+    "negative_loaded_image_byte_differences": [
+      {
+        "offset": "0x19f91a",
+        "xor": 1
+      }
+    ],
+    "source_kernel_and_instruction_bytes_were_not_patched": true
+  },
+  "headless_default_followup": {
+    "pull_request": 82,
+    "head_commit": "a191a418582d43e42df351b5236fbb0fcf506573",
+    "source_path": "scripts/probe_route_a_corecrypto.py",
+    "behavior": "CLI and programmatic defaults share the existing -noprogress boot option; explicit command-line overrides remain unchanged.",
+    "runtime_evidence_scope": "The recorded successful runs used an explicit -noprogress CLI option with their original recorded driver. The follow-up default-selection code is separately regression tested."
+  }
+}

@@ -4,16 +4,17 @@
 
 ## 当前结论
 
-macOS 独立配置已经完成真实源码编译、bootstrap 链接，以及 PACGA/Rust FFI 的独立补链和严格 ABI 身份验收；当前线程状态的板级 XNU 也能在 QEMU 中经过 UFS、APFS 和签名根盘运行自写 Darwin PID1。**尚未实际启动 Apple macOS 用户空间，没有 macOS 桌面或物理平板 XNU 启动结果。**
+macOS 独立配置已经完成真实源码编译、bootstrap 链接、PACGA/Rust FFI 补链，以及 source CoreCrypto、ArmDTPlatform／ArmCpu 和 CPU callback 集成。新的 macOS 候选已在 TB371FC QEMU 完成 POST、PRNG、PACGA boot key 和五组真实消费者向量，当前停止在后续 `trust_cache_runtime_init` 的 `image4 interface not available`。另一个当前线程状态的板级 XNU 能经过 UFS、APFS 和签名根盘运行自写 Darwin PID1。**尚未实际启动 Apple macOS 用户空间，没有 macOS 桌面或物理平板 XNU 启动结果。**
 
-当前最需要推进的是独立 macOS 内核的 runtime/provider 集成，以及同版本 Apple dyld、launchd、shared cache 和根卷之间的实际运行合同。代码转换、内核链接、模型 PID1、Apple 用户空间、物理设备和桌面分别验收。现有证据无法给出可信的剩余百分比或天数；首次 Apple 用户空间执行尚未定位到一个有界的最终错误，不能用已改写指令数量换算系统完成度。
+当前最需要推进的是 macOS 的 Image4/provider 注册与完整系统集合，以及同版本 Apple dyld、launchd、shared cache 和根卷之间的实际运行合同。代码转换、内核链接、模型 PID1、Apple 用户空间、物理设备和桌面分别验收。现有证据无法给出可信的剩余百分比或天数；首次 Apple 用户空间执行尚未开始，不能用已改写指令数量换算系统完成度。
 
 ## 这轮补齐的内容
 
 | 工作 | 真实完成的结果 | 仍需独立证明的范围 |
 | --- | --- | --- |
 | macOS 源码与 OS 配置 | 130 项准备补丁、3 个当前 runtime header、6,123 个源码条目；独立 `macosx` / `XNU_TARGET_OS_OSX`，真实构建到 1,107 个对象，22,559,808 B 的普通 ARM64 subtype 0 候选，未定义符号为 0 | 这是 bootstrap 候选；真实 runtime、全部平台 providers、fileset 和 Apple 用户空间不是链接自动获得的结果 |
-| macOS PACGA / Rust FFI 补链 | 原 bootstrap 逐字节复链通过，再从自己的 recipes 重编 status/sleh/locore，149 项 assym 不变；22,646,008 B 新候选、0 未定义符号，正常 archive 查找和严格复合 ABI 身份检查通过 | 该独立后续候选尚未选择 source-CoreCrypto/PRNG 和完整板级 providers；没有运行该 macOS 候选或 Apple 用户空间 |
+| macOS PACGA / Rust FFI 补链 | 原 bootstrap 逐字节复链通过，再从自己的 recipes 重编 status/sleh/locore，149 项 assym 不变；22,646,008 B 候选、0 未定义符号，正常 archive 查找和严格复合 ABI 身份检查通过 | 该阶段只证明补链；下行 source-CoreCrypto 候选另有实际早期执行，完整异常往返与线程生命周期仍需运行 |
+| macOS source CoreCrypto 与平台 | 529 C 单元、56 槽 ABI、两个真实平台 archive 和 CPU callback；22,984,856 B 候选、0 未定义符号；QEMU 正例完成 POST／PRNG／PACGA key／5 组消费者，坏 HMAC 负例在发布状态前拒绝 | 先前零尺寸显示进度条断言已用既有 `-noprogress` 修复；当前停止在 `image4 interface not available`，尚未到 BSD 或 Apple 用户空间 |
 | macOS PFZ | 修复基础 Armv8-A 不支持的两条 `CASA`；PFZ 内只尝试一次 `LDAXR/STXR`，失败交回已有公开重试路径；实际原函数/替换各 2,620 检查、强制 reservation 丢失 2,635 检查通过 | QEMU 函数执行，不包含真实调度、WFE/backoff 等待分支、多核压力或 macOS 进程 |
 | macOS 可选 owner/exit hooks | 修复三个真实缺失符号；共享授权状态保持 `0 / NODEV`，原验签和授权写入不变；可选 trace 显式启用才要求真实 provider | host consumer 测试未执行实际 APFS 验签或 XNU 进程退出；没有默认授权或成功 provider |
 | 当前 Sosetta 线程状态 | 刷新目标 headers，重新生成 assym 并对照全部 149 项定义；修复 archive 跨成员排序和 PACGA 复合身份；板级候选 22,979,360 B、0 未定义符号，新集合回放有 54-case 完成行和 37 条 PID1 心跳 | 旧身份错误实际被拒绝并保留记录；新 owned PID1 回放不能覆盖全部 Rust trap、DIT/SSBS 线程切换或 Apple 用户空间 |
@@ -21,14 +22,14 @@ macOS 独立配置已经完成真实源码编译、bootstrap 链接，以及 PAC
 | Stub 所有权与重复处理 | RX、对齐、全部映像/元数据范围保护；34 文件、10,044 改写的字节重建通过；第二次转换新增改写为 0 | 不因此推定其他映像或执行路径已原生可用 |
 | 平板状态 | 在线 TB371FC 的 Android 报告 `flash.locked=1`、`vbmeta.device_state=locked`、verified boot 为 green | 只是只读属性观察；没有 fastboot 查询、解锁、刷写或当前 XNU 实机入口 |
 
-对应证据：[macOS 构建说明](ROUTE_A_MACOS_KERNEL.md)、[macOS runtime 补链](evidence/route-a-macos-runtime-link-20261204.json)、[PFZ 执行](evidence/route-a-macos-pfz-20261204.json)、[线程重建与回放](sosetta-xnu-thread-refresh-20261204.md)、[完整缓存](evidence/sosetta-cache-fips-preservation-20261204.json)、[stub 重复处理](evidence/sosetta-cache-stub-replay-20261204.json)、[平板只读状态](evidence/tb371fc-boot-state-observation-20261204.json)。
+对应证据：[macOS 构建说明](ROUTE_A_MACOS_KERNEL.md)、[macOS runtime 补链](evidence/route-a-macos-runtime-link-20261204.json)、[macOS CoreCrypto 运行](evidence/route-a-macos-corecrypto-runtime-20261204.json)、[PFZ 执行](evidence/route-a-macos-pfz-20261204.json)、[线程重建与回放](sosetta-xnu-thread-refresh-20261204.md)、[完整缓存](evidence/sosetta-cache-fips-preservation-20261204.json)、[stub 重复处理](evidence/sosetta-cache-stub-replay-20261204.json)、[平板只读状态](evidence/tb371fc-boot-state-observation-20261204.json)。
 
 ## 下一道可验收关口
 
 | 关口 | 目前已有基础 | 完成条件 |
 | --- | --- | --- |
-| K1：macOS runtime 与内核一致 | 已从实际 macOS 参数重编 3 个对象并链接真实 runtime，核对 platform、149 项 assym、符号、正常 archive 查找和完整 ABI 身份 | 选择并验证 source-CoreCrypto POST、PRNG 和 boot key 初始化；实际执行新异常往返与线程生命周期 |
-| K2：macOS 系统集合与加载 | iPadOS 兼容候选已有真实 providers、fileset、DarwinBoot 和板级模型经验 | 为 macOS 建立自己的符号映射、KPI/vtable、provider 闭包、重定位与加载回执；不能复用旧内核地址或将缺失函数补成成功桩 |
+| K1：macOS runtime 与内核一致 | 独立 runtime ABI、149 项 assym、正常 archive 查找已核对；source-CoreCrypto POST、PRNG、PACGA key 和消费者已实际运行，负例保持拒绝 | 实际执行完整 XNU 中的新异常往返与线程生命周期；早期 key 初始化不替代 PACGA SVC 往返或调度器测试 |
+| K2：macOS 系统集合与加载 | macOS 自身两个平台及 source provider 已进入 flat kernel，并运行到 Image4 缺失的明确停止点；另有既有 fileset／DarwinBoot 经验 | 补齐匹配的 Image4/provider 闭包、符号与 KPI/vtable、重定位及注册生命周期；OSKext 从自己的 recipe 启用已有 CoreCrypto start-once 所有权 |
 | U1：macOS 完整用户空间输入 | standalone macOS launchd/dyld 已有离线审计与转换；iPadOS 完整缓存转换器已实跑 | 锁定 macOS 自己的主/子缓存、版本、UUID 和根卷布局，完整输出并独立验签；为实际选择的 retained 和 FIPS 消费者路径取得证据 |
 | U2：真实 Apple 首批进程 | QEMU 已运行自写静态 Darwin PID1；共享区、pager、普通指针和 TPRO 已有局部实现/观察 | 通过匹配信任条目执行 Apple dyld/launchd，记录第一个真实失败点；验证 shared region、fixups、能力键、异常处理和所需系统调用，然后启动基础服务 |
 | D1：物理 TB371FC 内核入口 | 原厂 Android 可运行指令级测试；旧 V135 有历史移植材料；当前设备报告引导锁定 | 准备可重现的目标启动镜像、根卷及具体恢复方案，再核实可用入口；实际取得 XNU 早期、存储、根卷和 PID1 日志；模型设备状态不能代替实机 |
