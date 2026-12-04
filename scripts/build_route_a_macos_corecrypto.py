@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import sys
 
@@ -32,11 +33,40 @@ def protect_record(journal, record):
     """Accept both established identity spellings, without accepting new bytes."""
     require(isinstance(record, dict) and isinstance(record.get("path"), str), "missing input identity")
     path = Path(record["path"])
-    actual = journal.protect(path, tool=record.get("kind") == "tool" or path.is_symlink())
+    prior = journal.records.get(str(path.absolute()), {})
+    actual = journal.protect(path, tool=record.get("kind") == "tool" or path.is_symlink()
+                             or prior.get("kind") == "tool")
     size = record.get("size", record.get("bytes"))
     require(type(size) is int and actual["size"] == size and actual["sha256"] == record.get("sha256"),
             "input identity changed: " + str(path))
     return actual
+
+
+def register_runtime_tools(journal, report):
+    """Assign executable roles before importing the runtime's byte-only inventory.
+
+    The original runtime receipt records regular wrappers with the same simple
+    identity as data files. Journal.execute additionally binds tool aliases.
+    Register the actual argv[0] paths and their targets first so a regular
+    clang++ wrapper has one identity type throughout this new build.
+    """
+    commands = report.get("commands")
+    require(isinstance(commands, list) and commands, "runtime has no recorded commands")
+    paths = set()
+    for command in commands:
+        argv = command.get("argv")
+        require(isinstance(argv, list) and argv and isinstance(argv[0], str)
+                and Path(argv[0]).is_absolute(), "runtime command has no absolute executable")
+        path = Path(argv[0]).absolute()
+        paths.update((path, path.resolve(strict=True)))
+    wrapper = report.get("linker_wrapper")
+    require(isinstance(wrapper, dict) and isinstance(wrapper.get("path"), str), "runtime linker wrapper identity is missing")
+    path = Path(wrapper["path"])
+    require(path.is_absolute(), "runtime linker wrapper must be absolute")
+    paths.update((path.absolute(), path.resolve(strict=True)))
+    for path in sorted(paths):
+        journal.protect(path, tool=True)
+    protect_record(journal, wrapper)
 
 
 def runtime_link_plan(report, root, journal):
@@ -57,6 +87,7 @@ def runtime_link_plan(report, root, journal):
                 "runtime object does not select the ordinary macOS ABI: " + unit)
     require(report.get("pacga_implementation") == pacga.implementation(),
             "macOS runtime uses a different PACGA implementation")
+    register_runtime_tools(journal, report)
     for name, expected in runtime.SOURCE_HASHES.items():
         record = report["source_files"][name]
         require(Path(record["path"]).resolve() == root / ".cache/xnu-work" / name
@@ -150,6 +181,31 @@ def macro_command(argv):
     at = command.index("-o")
     del command[at:at + 2]
     return command + ["-E", "-dM"]
+
+
+def compile_command(journal, argv, label, *, cwd=None, **options):
+    """Resolve compiler dependencies in the recorded invocation directory.
+
+    Clang can retain a relative forced include (such as meta_features.h) in
+    its depfile. The controller's own cwd is unrelated to that translation
+    unit. Inputs must still have been declared before compilation and retain
+    exactly those identities; no newly discovered dependency is admitted.
+    """
+    directory = Path(cwd or journal.out).resolve(strict=True)
+    dependency_file = journal.out / (label + ".d")
+    journal.execute([*argv, "-MD", "-MF", str(dependency_file)], label, cwd=directory, **options)
+    text = dependency_file.read_text().replace("\\\n", " ")
+    require(":" in text, "compiler did not record dependencies")
+    paths = []
+    for item in shlex.split(text.split(":", 1)[1]):
+        path = Path(item)
+        paths.append((path if path.is_absolute() else directory / path).resolve())
+    require(paths, "compiler dependency list is empty")
+    for path in paths:
+        require(str(path) in journal.records, "compiler consumed an undeclared input: " + str(path))
+        journal.protect(path, tool=journal.records[str(path)].get("kind") == "tool")
+    return dict(dependency_file=crypto.loader.identity(dependency_file), input_count=len(paths),
+                compilation_directory=str(directory))
 
 
 def macos_macros(raw, *, source_crypto):
@@ -297,7 +353,7 @@ def build(args):
         report["abi"] = crypto.abi_check(journal, provider_tu, bootstrap_argv, out)
         report["abi_receipt"] = journal.protect(out / "abi.json")
         report["abi_outputs"] = {side: crypto.loader.identity(out / ("abi-" + side + ".stdout")) for side in ("provider", "consumer")}
-        report["bootstrap_dependencies"] = journal.compile(bootstrap_argv, "bootstrap", cwd=Path(recipe["directory"]), env=environment, timeout=90)
+        report["bootstrap_dependencies"] = compile_command(journal, bootstrap_argv, "bootstrap", cwd=Path(recipe["directory"]), env=environment, timeout=90)
         crypto.loader.platform_link.macho((bootout / "prng_random.o").read_bytes(), 1)
         report["bootstrap"] = journal.protect(bootout / "prng_random.o")
         save(out / "report.json", report)
@@ -309,7 +365,7 @@ def build(args):
                 relative = str(path.relative_to(source))
                 obj = objects / (crypto.sha(relative.encode())[:16] + "-" + path.stem + ".o")
                 actual = glue / "corecrypto_kext.c" if relative == "corecrypto_kext/corecrypto_kext.c" else path
-                deps = journal.compile(provider_argv + ["-c", str(actual), "-o", str(obj)], "object-%03d" % index, env=environment, timeout=60)
+                deps = compile_command(journal, provider_argv + ["-c", str(actual), "-o", str(obj)], "object-%03d" % index, env=environment, timeout=60)
                 crypto.loader.platform_link.macho(obj.read_bytes(), 1)
                 entry = dict(source=relative, source_sha256=crypto.sha(actual.read_bytes()), object=crypto.loader.identity(obj), dependencies=deps)
                 entries.append(entry)

@@ -1,0 +1,303 @@
+{
+  "schema": "route-a-macos-platform-public-evidence-v1",
+  "scope": "Independent macOS provider archive and real CPU callback build; final combined kernel link is recorded separately",
+  "producer_schema": "route-a-macos-platform-build-v1",
+  "status": "archives-built",
+  "finished_utc": "2026-12-04T08:51:46Z",
+  "report_identity": {
+    "sha256": "a4adbe77e8f4f919120af4722e200bafd7526fb954189b97c46f5771ddc7ddad",
+    "bytes": 160796
+  },
+  "runtime_report": {
+    "sha256": "48a8504b1c1348de4d5b7f5cb850be0d1a9bf1931afdd245ef1c16d45b7ee9e6",
+    "size": 124674
+  },
+  "kernel": {
+    "sha256": "f61a9755120175ce57169923f105d3c9b1765fc02383604a734e0f724c35109c",
+    "size": 22646008
+  },
+  "runner": {
+    "sha256": "c57e7e2d682f3105651b6d7c04466c4f7a2b87e6ac58b48d37dc2d303eb62234",
+    "size": 21309
+  },
+  "compiler": {
+    "identity_basis": "recorded macOS bootstrap compiler evidence and CROSS_CLANG",
+    "runtime_compile_commands_verified": [
+      "compile-locore",
+      "compile-sleh",
+      "compile-status"
+    ],
+    "runtime_inventory_entries_verified": 0,
+    "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+    "size": 155202456
+  },
+  "retained_inputs_unchanged": true,
+  "components": [
+    {
+      "name": "ArmDTPlatform",
+      "status": "archive_built",
+      "source": {
+        "repository": "https://github.com/UniXNU/ArmDTPlatform.git",
+        "commit": "417ff95d6a6e8607ddea9309ec45c3bfd4a67c60",
+        "license": "BSD-2-Clause-Patent"
+      },
+      "source_files": [
+        {
+          "name": "ArmDTPlatform.cpp",
+          "sha256": "07f96a42bdd638022960f5fcaf9e3a07dd73a82c869a70815781cac6d4873b3b",
+          "size": 7742,
+          "git_blob": "fdafc430325eee5b6e8eb9d64341e604ac94744e"
+        },
+        {
+          "name": "LICENSE",
+          "sha256": "03a8ab50f4b3b4c65f070d07302a3522e7badbf54dde090cca59bb3e746bba3f",
+          "size": 2682,
+          "git_blob": "217b4df4b4037c3b6cd4522a3909d3223f1ec1ac"
+        }
+      ],
+      "object": {
+        "sha256": "ad7b1b2b385b9745e4aaba4c4eafda9ef51a0019aac2cf1f676ed976623a73cc",
+        "size": 235128
+      },
+      "archive": {
+        "sha256": "87f953f09bb03c0d0f111c7aad10813dbbc31dbb9a7a8d4b49b01dd2499be916",
+        "size": 236480
+      },
+      "configuration": {
+        "arm_kernel_protect": 0,
+        "compiler_platform": "arm64-apple-ios27.0",
+        "kernel_os": "XNU_TARGET_OS_OSX",
+        "native_gicv3": "0",
+        "ordinary_arm64": true
+      },
+      "macros": {
+        "sha256": "0dfe711b97a35c1911c254f881f18c8566963c44255912a9280837ebb9b47bc9",
+        "size": 666494
+      },
+      "compile_exit": 0,
+      "symbol_counts": {
+        "common_external": 0,
+        "defined_external": 30,
+        "strong_undefined": 369,
+        "unsupported_external": 0,
+        "weak_undefined": 0
+      }
+    },
+    {
+      "name": "ArmCpu",
+      "status": "archive_built",
+      "source": {
+        "repository": "https://github.com/UniXNU/ArmCpu.git",
+        "commit": "5f3702697ed80fd2e98594de1af7e32b4b77b08b",
+        "license": "BSD-2-Clause-Patent"
+      },
+      "source_files": [
+        {
+          "name": "ArmCpu.cpp",
+          "sha256": "2518e60ea9cffce9664a1761e9280d18e6a3d9d0e0beb7756ac7b71d1b14edfd",
+          "size": 72191,
+          "git_blob": "372a2a4e9c3c06b803dae2b0fc2030b5a9228189"
+        },
+        {
+          "name": "ArmCpuSleep.h",
+          "sha256": "b5194745e8414caccfc801e5e925f52fca4c712872696eeaecb49374139e3830",
+          "size": 6159,
+          "git_blob": "382621d7d62224c2547768021f6a4522ef8d95e8"
+        },
+        {
+          "name": "LICENSE",
+          "sha256": "9e18e2c43ae4e51da2d11fd777b5b11056476d6ba395e5e2270467dbf02d0adf",
+          "size": 2673,
+          "git_blob": "6110342d021ed71bc40e6ecbc098376de546cd9d"
+        }
+      ],
+      "object": {
+        "sha256": "dd081c4204eb73cfbeb33198536e1e868c8b7bb2f4c73c18d0ced949982623b3",
+        "size": 327104
+      },
+      "archive": {
+        "sha256": "715a557cb2ec3603be47da5b1bd0c91fc29449ac0d0bd6777f35a8a8b67682a7",
+        "size": 329888
+      },
+      "configuration": {
+        "arm_kernel_protect": 0,
+        "compiler_platform": "arm64-apple-ios27.0",
+        "kernel_os": "XNU_TARGET_OS_OSX",
+        "native_gicv3": "0",
+        "ordinary_arm64": true
+      },
+      "macros": {
+        "sha256": "3c17ecf57912cd470428288ca3ae0300c0bd40aa4ef651725391d90a757a3b75",
+        "size": 666689
+      },
+      "compile_exit": 0,
+      "symbol_counts": {
+        "common_external": 0,
+        "defined_external": 85,
+        "strong_undefined": 349,
+        "unsupported_external": 0,
+        "weak_undefined": 1
+      }
+    }
+  ],
+  "callback": {
+    "already_in_runtime": false,
+    "bounded_codegen": {
+      "passed": true,
+      "function": {
+        "address": "0xc68",
+        "boundary_basis": "defined-section symbol to next underscore symbol/section end",
+        "end": "0xdb0",
+        "file_offset": 5104,
+        "name": "_ml_arm_sleep",
+        "sha256": "916964422fab9ca833148bc3f022266c2fd3287015f9583d47cba5a365072fe9",
+        "size": 328
+      },
+      "dispatch_calls": [
+        {
+          "address": "0xcf0",
+          "argument_value": 1,
+          "instruction": "blr",
+          "control_flow_shape": "cbz-fallthrough",
+          "null_guard_address": "0xce8",
+          "pointer_symbol": "_arm64_platform_sleep_hook"
+        },
+        {
+          "address": "0xda4",
+          "argument_value": 0,
+          "instruction": "blr",
+          "control_flow_shape": "cbnz-taken-tail-block",
+          "null_guard_address": "0xd40",
+          "pointer_symbol": "_arm64_platform_sleep_hook"
+        }
+      ],
+      "resume_call": {
+        "symbol": "_arm_init_cpu",
+        "address": "0xcfc",
+        "after_boot_dispatch": true,
+        "second_argument": 0
+      },
+      "null_initial_value_verified": true,
+      "full_control_flow_proven": false,
+      "full_instruction_set_audited": false,
+      "runtime_path_execution_verified": false,
+      "sleep_resume_verified": false
+    },
+    "configuration": {
+      "arm_kernel_protect": 0,
+      "compiler_platform": "arm64-apple-ios27.0",
+      "kernel_os": "XNU_TARGET_OS_OSX",
+      "native_gicv3": "1",
+      "ordinary_arm64": true
+    },
+    "original_object": {
+      "sha256": "a1fce94fbb9e4ef4a983a55b68f3f736c04149c7d311184a285752635ab1c7ec",
+      "size": 118128
+    },
+    "replacement_object": {
+      "sha256": "33ce8f4786b9c171b82e4736a6b058b9f522fb77af51f3a1943ec8fa6799d99e",
+      "size": 116560
+    },
+    "source_before": {
+      "sha256": "6ea14e16fab1d5a16cf3483e630863b830e07190db35d1180850f29a27d9f968",
+      "size": 38492
+    },
+    "source_after": {
+      "sha256": "7b8eb68b50971168a7bc3d8ec05b8c76dbc9ee0b77e5f280b02d0c34a8c89bfc",
+      "size": 39238
+    },
+    "patch": {
+      "sha256": "e241b720a828d307daba0cd57fc956515641a19867e723a58d54295a98fdb760",
+      "size": 2159
+    },
+    "provenance": {
+      "commit": "c8f92b208068eeaa4cd2b0f592671f04ee70076e",
+      "git_blob": "8517a5278e7fa5446a569aa111344b0c40140ce5",
+      "path": "patches/xnu-12377/sheng-platform-sleep.patch",
+      "repository": "https://github.com/UniXNU/UniXNU-sheng",
+      "selected_hunks": [
+        "cpu.c:hook-definition",
+        "cpu.c:boot-cpu-dispatch-and-resume",
+        "cpu.c:secondary-cpu-dispatch"
+      ],
+      "whole_upstream_patch_applied": false
+    }
+  },
+  "qualification": {
+    "apple_userspace_verified": false,
+    "complete_board_archive_closure": false,
+    "kernel_boot_verified": false,
+    "physical_device_boot_verified": false,
+    "provider_kernel_link_verified": false
+  },
+  "command_exit_codes": {
+    "archiver-version": 0,
+    "ArmDTPlatform-macros": 0,
+    "ArmDTPlatform-compile": 0,
+    "ArmDTPlatform-archive": 0,
+    "ArmDTPlatform-archive-list": 0,
+    "ArmDTPlatform-archive-member": 0,
+    "ArmCpu-macros": 0,
+    "ArmCpu-compile": 0,
+    "ArmCpu-archive": 0,
+    "ArmCpu-archive-list": 0,
+    "ArmCpu-archive-member": 0,
+    "callback-macros": 0,
+    "callback-compile": 0
+  },
+  "object_count": 3,
+  "archive_count": 2,
+  "compile_recipes": {
+    "cpp": {
+      "source": "iokit/Kernel/IOPlatformExpert.cpp",
+      "sha256": "002a88875565b25cc6dc54eaafbe7301cc0815ef6e2f3997ea469b46a718af7e",
+      "size": 10435
+    },
+    "callback": {
+      "source": "osfmk/arm64/cpu.c",
+      "sha256": "dc74d0008135350ca90e9c95e339252d37c05dd4adf16b204de4914048ee9db8",
+      "size": 9826
+    }
+  },
+  "frozen_inputs": {
+    "sha256": "311cf7e466c91d3fcf04f29a2021084d786459533451dd40c5c678101bf2d9b8",
+    "size": 184258
+  },
+  "symbol_name_set_closure": {
+    "scope": "external-symbol-name-set comparison; no final link or runtime proof",
+    "baseline_kernel_undefined_counts": {
+      "strong_undefined": 0,
+      "weak_undefined": 0
+    },
+    "callback_defined_symbols_added": [
+      "_arm64_platform_sleep_hook"
+    ],
+    "callback_defined_symbols_removed": [],
+    "components": [
+      {
+        "name": "ArmDTPlatform",
+        "strong_undefined_resolved_count": 369,
+        "strong_undefined_remaining": [],
+        "weak_undefined_resolved_count": 0,
+        "weak_undefined_remaining": []
+      },
+      {
+        "name": "ArmCpu",
+        "strong_undefined_resolved_count": 349,
+        "strong_undefined_remaining": [],
+        "weak_undefined_resolved_count": 1,
+        "weak_undefined_remaining": []
+      }
+    ]
+  },
+  "qualifications_note": "platform002 produces 2 provider archives and a source-backed cpu.o. Symbol name-set closure does not replace the subsequent actual linker, constructor retention, QEMU execution, or Apple userspace validation.",
+  "path_policy": "Private paths and raw private logs omitted. Source paths are upstream relative paths; hashes identify retained original bytes.",
+  "native_gic_handoff_observation": {
+    "provider_macro_value": "0",
+    "cpu_callback_macro_value": "1",
+    "armcpu_source_references_to_XNU_NATIVE_GICV3": 0,
+    "armcpu_source_function": "ArmCpu::start",
+    "gic_owner_selection": "PE_parse_boot_argn reads armcpu-skip-gic; skipGic is set when its value is nonzero",
+    "runtime_gic_ownership_verified_by_this_build": false
+  }
+}

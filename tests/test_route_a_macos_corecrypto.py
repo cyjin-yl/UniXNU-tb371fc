@@ -2,6 +2,7 @@
 from copy import deepcopy
 import importlib.util
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -103,6 +104,75 @@ class MacOSCoreCryptoRecipeTests(unittest.TestCase):
             for changed in ({**declared, "bytes": declared["bytes"] + 1}, {**declared, "sha256": "0" * 64}):
                 with self.subTest(changed=changed), self.assertRaises(build.crypto.BuildError):
                     build.protect_record(journal, changed)
+
+    def test_regular_compiler_wrapper_keeps_tool_role_when_byte_inventory_is_reused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            wrapper = root / "clang++"
+            wrapper.write_text("#!/bin/sh\nprintf 'wrapper-ran\\n'\n")
+            wrapper.chmod(0o755)
+            self.assertFalse(wrapper.is_symlink())
+            byte_identity = dict(path=str(wrapper), bytes=wrapper.stat().st_size,
+                                 sha256=build.crypto.sha(wrapper.read_bytes()))
+            report = dict(commands=[dict(argv=[str(wrapper), "-o", "/unused/kernel"])],
+                          linker_wrapper=byte_identity)
+            journal = build.crypto.Journal(root)
+            build.register_runtime_tools(journal, report)
+            recorded = build.protect_record(journal, byte_identity)
+            self.assertEqual(recorded["kind"], "tool")
+            self.assertEqual(recorded["realpath"], str(wrapper))
+            self.assertIsNone(recorded["symlink_target"])
+            self.assertEqual(journal.execute([str(wrapper)], "regular-wrapper"), b"wrapper-ran\n")
+            self.assertEqual(build.protect_record(journal, byte_identity), recorded)
+            self.assertTrue(journal.recheck()["unchanged"])
+            wrapper.write_text("#!/bin/sh\nexit 1\n")
+            with self.assertRaises(build.crypto.BuildError):
+                build.protect_record(journal, byte_identity)
+
+    @unittest.skipUnless(shutil.which("cc"), "host C compiler is unavailable")
+    def test_relative_forced_include_is_bound_to_actual_compiler_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            compilation = root / "actual-cwd"
+            compilation.mkdir()
+            out = root / "output"
+            out.mkdir()
+            source, header = compilation / "source.c", compilation / "meta_features.h"
+            source.write_text("int answer(void) { return FEATURE_VALUE; }\n")
+            header.write_text("#define FEATURE_VALUE 37\n")
+            journal = build.crypto.Journal(out)
+            journal.protect(source)
+            journal.protect(header)
+            # Neither the controller's cwd nor journal.out contains this header.
+            argv = [shutil.which("cc"), "-ffreestanding", "-nostdinc", "-include", "meta_features.h",
+                    "-c", "source.c", "-o", str(out / "source.o")]
+            result = build.compile_command(journal, argv, "relative-header", cwd=compilation)
+            self.assertTrue((out / "source.o").is_file())
+            self.assertEqual(result["compilation_directory"], str(compilation))
+            self.assertEqual(result["input_count"], 2)
+            self.assertTrue(journal.recheck()["unchanged"])
+
+    @unittest.skipUnless(shutil.which("cc"), "host C compiler is unavailable")
+    def test_relative_dependency_must_be_declared_and_unchanged_before_compilation(self):
+        for declared in (False, True):
+            with self.subTest(declared=declared), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                compilation = root / "actual-cwd"
+                compilation.mkdir()
+                out = root / "output"
+                out.mkdir()
+                source, header = compilation / "source.c", compilation / "meta_features.h"
+                source.write_text("int answer(void) { return FEATURE_VALUE; }\n")
+                header.write_text("#define FEATURE_VALUE 37\n")
+                journal = build.crypto.Journal(out)
+                journal.protect(source)
+                if declared:
+                    journal.protect(header)
+                    header.write_text("#define FEATURE_VALUE 38\n")
+                argv = [shutil.which("cc"), "-ffreestanding", "-nostdinc", "-include", "meta_features.h",
+                        "-c", "source.c", "-o", str(out / "source.o")]
+                with self.assertRaisesRegex(build.crypto.BuildError, "changed before reuse" if declared else "undeclared input"):
+                    build.compile_command(journal, argv, "relative-header", cwd=compilation)
 
     def test_runtime_qualification_cannot_be_obtained_by_renaming_schema(self):
         with tempfile.TemporaryDirectory() as temporary:
