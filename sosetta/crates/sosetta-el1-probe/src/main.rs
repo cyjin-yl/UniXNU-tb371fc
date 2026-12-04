@@ -22,7 +22,7 @@ use core::arch::{asm, global_asm};
 use core::ffi::c_void;
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
-use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use sosetta_rt::emulate::{
     SosettaRtOps, SosettaRtState, FEAT_ALL, FEAT_FCMA, FPSR_IOC, FPSR_IXC, PSTATE_DIT_BIT,
     PSTATE_SSBS_BIT, RT_HANDLED, RT_MEM_FAULT,
@@ -68,7 +68,50 @@ static mut L1_TABLE: PageTable = PageTable([0; 512]);
 static mut L2_TABLE: PageTable = PageTable([0; 512]);
 static mut L3_TABLE: PageTable = PageTable([0; 512]);
 
-static G_VIRT_PSTATE: AtomicU32 = AtomicU32::new(0);
+const PSTATE_SHADOW_MASK: u32 = PSTATE_DIT_BIT | PSTATE_SSBS_BIT;
+const COLLIDING_THREAD_COUNT: usize = 65;
+
+#[repr(C, align(8))]
+#[derive(Copy, Clone)]
+struct MachineThread {
+    reserved_prefix: [u8; 252],
+    sosetta_virt_pstate: u32,
+}
+
+const _: [(); 256] = [(); core::mem::size_of::<MachineThread>()];
+const _: [(); 252] = [(); core::mem::offset_of!(MachineThread, sosetta_virt_pstate)];
+
+#[repr(C, align(4096))]
+#[derive(Copy, Clone)]
+struct ProbeThread {
+    upcb_cpsr: u64,
+    th_prefix: [u8; 240],
+    machine: MachineThread,
+    post_canary: u64,
+    _page_pad: [u8; 3584],
+}
+
+const _: [(); 4096] = [(); core::mem::size_of::<ProbeThread>()];
+const _: [(); 500] = [(); core::mem::offset_of!(ProbeThread, machine) + 252];
+
+static mut G_THREADS: [ProbeThread; COLLIDING_THREAD_COUNT] = [ProbeThread {
+    upcb_cpsr: 0,
+    th_prefix: [0; 240],
+    machine: MachineThread {
+        reserved_prefix: [0x5Au8; 252],
+        sosetta_virt_pstate: 0,
+    },
+    post_canary: 0xCA4A_2700_505E_77AA,
+    _page_pad: [0; 3584],
+}; COLLIDING_THREAD_COUNT];
+static G_TPIDR_SWITCHES: AtomicU64 = AtomicU64::new(0);
+
+#[inline]
+unsafe fn current_probe_thread() -> *mut ProbeThread {
+    let tp: u64;
+    asm!("mrs {}, tpidr_el1", out(reg) tp, options(nostack, preserves_flags));
+    tp as usize as *mut ProbeThread
+}
 static G_TRAPS_EC00: AtomicU64 = AtomicU64::new(0);
 static G_TRAPS_EC18: AtomicU64 = AtomicU64::new(0);
 static G_TRAPS_EC24_ALIGN: AtomicU64 = AtomicU64::new(0);
@@ -345,6 +388,8 @@ const CHECK_NAMES: [&str; 15] = [
 pub extern "C" fn el1_main() -> ! {
     unsafe {
         el1_init_stage1_mmu();
+        let t0 = core::ptr::addr_of_mut!(G_THREADS[0]) as u64;
+        asm!("msr tpidr_el1, {}", "isb", in(reg) t0, options(nostack));
         let entry = el0_guest_entry as *const () as u64;
         let sp_el0 = core::ptr::addr_of!(__el0_stack_top) as u64;
         let arena_va = core::ptr::addr_of!(__el0_arena_start) as u64;
@@ -371,6 +416,52 @@ pub extern "C" fn el1_handle_el0_sync(
     let st = unsafe { &mut *st_ptr };
     let ec = (esr >> 26) & 0x3F;
     let iss = esr & 0x01FF_FFFF;
+
+    // Per-thread TPIDR_EL1 switch / reset / masked-dup control for EL0t isolation checks
+    if ec == ESR_EC_SVC64 && (iss & 0xFFFF) == 0x505C {
+        let op = st.x[0];
+        let a = st.x[1] as usize;
+        let b = st.x[2] as usize;
+        if a >= COLLIDING_THREAD_COUNT || (op == 2 && b >= COLLIDING_THREAD_COUNT) {
+            st.x[0] = u64::MAX;
+            return spsr;
+        }
+        let mut new_spsr = spsr;
+        unsafe {
+            let cur = current_probe_thread();
+            (*cur).upcb_cpsr = spsr;
+            let base = core::ptr::addr_of_mut!(G_THREADS[0]);
+            match op {
+                0 => {
+                    let next_ptr = base.add(a);
+                    asm!("msr tpidr_el1, {}", "isb", in(reg) next_ptr as u64, options(nostack));
+                    G_TPIDR_SWITCHES.fetch_add(1, Ordering::Relaxed);
+                    new_spsr = (spsr & !(1u64 << 12)) | ((*next_ptr).upcb_cpsr & (1u64 << 12));
+                    st.x[0] = ((*next_ptr).machine.sosetta_virt_pstate & PSTATE_SHADOW_MASK) as u64;
+                }
+                1 => {
+                    (*base.add(a)).machine.sosetta_virt_pstate = 0;
+                    (*base.add(a)).upcb_cpsr = 0;
+                    if base.add(a) == cur {
+                        new_spsr = spsr & !(1u64 << 12);
+                    }
+                    st.x[0] = 0;
+                }
+                2 => {
+                    let dirty = st.x[3] as u32;
+                    (*base.add(a)).machine.sosetta_virt_pstate |= dirty;
+                    (*base.add(b)).machine.sosetta_virt_pstate =
+                        (*base.add(a)).machine.sosetta_virt_pstate & PSTATE_SHADOW_MASK;
+                    (*base.add(b)).upcb_cpsr = (*base.add(a)).upcb_cpsr;
+                    st.x[0] = (*base.add(b)).machine.sosetta_virt_pstate as u64;
+                }
+                _ => {
+                    st.x[0] = u64::MAX;
+                }
+            }
+        }
+        return new_spsr;
+    }
 
     // Toggle Stage-1 negative EFAULT test window and return EL1/RO/guard test VAs
     if ec == ESR_EC_SVC64 && (iss & 0xFFFF) == 0x505D {
@@ -411,9 +502,28 @@ pub extern "C" fn el1_handle_el0_sync(
         let ec18 = G_TRAPS_EC18.load(Ordering::Relaxed);
         let ec24 = G_TRAPS_EC24_ALIGN.load(Ordering::Relaxed);
 
+        let threads_intact = unsafe {
+            let base = core::ptr::addr_of!(G_THREADS[0]);
+            let mut ok = true;
+            let mut idx = 0usize;
+            while idx < COLLIDING_THREAD_COUNT {
+                let th = &*base.add(idx);
+                if th.post_canary != 0xCA4A_2700_505E_77AA
+                    || th.machine.reserved_prefix[248] != 0x5A
+                    || (((base.add(idx) as usize) >> 6) & 63) != (((base as usize) >> 6) & 63)
+                {
+                    ok = false;
+                    break;
+                }
+                idx += 1;
+            }
+            ok
+        };
+        let tpidr_switches = G_TPIDR_SWITCHES.load(Ordering::Relaxed);
         let extra_fail = u32::from(!hw_fp_disabled)
             + u32::from(!stage1_mmu_enabled)
             + u32::from(!secret_intact)
+            + u32::from(!threads_intact || tpidr_switches < 68)
             + u32::from(cas_depth != 0 || cas_acq != cas_rel || cas_acq < 2);
         let passed = sosetta_core_popcnt(passed_mask);
         let failed = sosetta_core_popcnt(failed_mask) + extra_fail;
@@ -422,6 +532,11 @@ pub extern "C" fn el1_handle_el0_sync(
         uprintln!("  \"probe\": \"sosetta-el1-probe\",");
         uprintln!("  \"engine\": \"sosetta-rt-rust-no_std-ffi\",");
         uprintln!("  \"target_arch\": \"aarch64-unknown-none-softfloat\",");
+        uprintln!("  \"virt_pstate_storage\": \"tpidr_el1_machine_thread_offset_252\",");
+        uprintln!("  \"machine_thread_bytes\": 256,");
+        uprintln!("  \"machine_thread_vpstate_offset\": 252,");
+        uprintln!("  \"colliding_threads_verified\": {},", COLLIDING_THREAD_COUNT);
+        uprintln!("  \"tpidr_context_switches\": {},", tpidr_switches);
         uprintln!("  \"el1_hw_fp_disabled\": {},", hw_fp_disabled);
         uprintln!("  \"stage1_mmu_enabled\": {},", stage1_mmu_enabled);
         uprintln!("  \"el1_secret_intact\": {},", secret_intact);
@@ -471,7 +586,8 @@ pub extern "C" fn el1_handle_el0_sync(
         unsafe { psci_system_off() }
     }
     let word = u32::from_le_bytes(wbuf);
-    st.virt_pstate = G_VIRT_PSTATE.load(Ordering::Relaxed);
+    let cur_thread = unsafe { current_probe_thread() };
+    st.virt_pstate = unsafe { (*cur_thread).machine.sosetta_virt_pstate & PSTATE_SHADOW_MASK };
 
     let rc = if ec == ESR_EC_UNCATEGORIZED || ec == ESR_EC_SYS64 {
         if ec == ESR_EC_UNCATEGORIZED {
@@ -506,7 +622,7 @@ pub extern "C" fn el1_handle_el0_sync(
         unsafe { psci_system_off() }
     }
 
-    G_VIRT_PSTATE.store(st.virt_pstate, Ordering::Relaxed);
+    unsafe { (*cur_thread).machine.sosetta_virt_pstate = st.virt_pstate & PSTATE_SHADOW_MASK; }
     (spsr & !0xF000_0000u64) | ((st.nzcv & 0xF000_0000) as u64)
 }
 
@@ -797,10 +913,10 @@ extern "C" fn el0_guest_entry(arena: usize) -> ! {
                 ".inst 0xD51B42A4", // msr dit, x4
                 ".inst 0xD53B42A3", // mrs x3, dit
                 dit_bit = in(reg) PSTATE_DIT_BIT as u64,
-                lateout("x0") got_imm1,
-                lateout("x1") got_imm0,
-                lateout("x2") got_reg1,
-                lateout("x3") got_reg0,
+                out("x0") got_imm1,
+                out("x1") got_imm0,
+                out("x2") got_reg1,
+                out("x3") got_reg0,
                 out("x4") _,
                 options(nostack, preserves_flags),
             );
@@ -835,20 +951,91 @@ extern "C" fn el0_guest_entry(arena: usize) -> ! {
                 ".inst 0xD51B42C4", // msr ssbs, x4
                 ".inst 0xD53B42C3", // mrs x3, ssbs
                 ssbs_bit = in(reg) PSTATE_SSBS_BIT as u64,
-                lateout("x0") got_imm1,
-                lateout("x1") got_imm0,
-                lateout("x2") got_reg1,
-                lateout("x3") got_reg0,
+                out("x0") got_imm1,
+                out("x1") got_imm0,
+                out("x2") got_reg1,
+                out("x3") got_reg0,
                 out("x4") _,
                 options(nostack, preserves_flags),
             );
+        }
+        // Verify 65 colliding TPIDR_EL1 threads (zero eviction), 2-bit dup masking, and exec reset
+        let mut mthread_ok = true;
+        let mut slot = 0usize;
+        while slot < COLLIDING_THREAD_COUNT {
+            let want_dit = (slot & 1) != 0;
+            let want_ssbs = (slot & 2) != 0;
+            unsafe {
+                asm!("svc #0x505C", inout("x0") 0u64 => _, in("x1") slot as u64, options(nostack));
+                if want_dit {
+                    asm!(".inst 0xD503415F", options(nostack, preserves_flags));
+                } else {
+                    asm!(".inst 0xD503405F", options(nostack, preserves_flags));
+                }
+                if want_ssbs {
+                    asm!(".inst 0xD503413F", options(nostack, preserves_flags));
+                } else {
+                    asm!(".inst 0xD503403F", options(nostack, preserves_flags));
+                }
+            }
+            slot += 1;
+        }
+        slot = 0;
+        while slot < COLLIDING_THREAD_COUNT {
+            let exp_dit = if (slot & 1) != 0 { PSTATE_DIT_BIT as u64 } else { 0 };
+            let exp_ssbs = if (slot & 2) != 0 { PSTATE_SSBS_BIT as u64 } else { 0 };
+            let rd_dit: u64;
+            let rd_ssbs: u64;
+            unsafe {
+                asm!("svc #0x505C", inout("x0") 0u64 => _, in("x1") slot as u64, options(nostack));
+                asm!(".inst 0xD53B42A0", lateout("x0") rd_dit, options(nostack, preserves_flags));
+                asm!(".inst 0xD53B42C1", lateout("x1") rd_ssbs, options(nostack, preserves_flags));
+            }
+            if rd_dit != exp_dit || rd_ssbs != exp_ssbs {
+                mthread_ok = false;
+            }
+            slot += 1;
+        }
+        // Test masked dup (slot 3 has DIT=1, SSBS=1 -> inject dirty 0xFEFF_EFFF into slot 3, dup to slot 0 -> slot 0 must equal DIT|SSBS only)
+        // and exec reset on slot 3 -> slot 3 becomes 0 while slot 0 keeps DIT|SSBS
+        let dup_ret: u64;
+        let s0_dit: u64;
+        let s0_ssbs: u64;
+        let s3_dit_after_reset: u64;
+        let s3_ssbs_after_reset: u64;
+        unsafe {
+            asm!(
+                "svc #0x505C",
+                inout("x0") 2u64 => dup_ret,
+                in("x1") 3u64,
+                in("x2") 0u64,
+                in("x3") 0xFEFF_EFFFu64,
+                options(nostack),
+            );
+            asm!("svc #0x505C", inout("x0") 1u64 => _, in("x1") 3u64, options(nostack));
+            asm!("svc #0x505C", inout("x0") 0u64 => _, in("x1") 3u64, options(nostack));
+            asm!(".inst 0xD53B42A0", out("x0") s3_dit_after_reset, options(nostack, preserves_flags));
+            asm!(".inst 0xD53B42C1", out("x1") s3_ssbs_after_reset, options(nostack, preserves_flags));
+            asm!("svc #0x505C", inout("x0") 0u64 => _, in("x1") 0u64, options(nostack));
+            asm!(".inst 0xD53B42A0", out("x0") s0_dit, options(nostack, preserves_flags));
+            asm!(".inst 0xD53B42C1", out("x1") s0_ssbs, options(nostack, preserves_flags));
+            asm!("svc #0x505C", inout("x0") 1u64 => _, in("x1") 0u64, options(nostack));
+        }
+        if (dup_ret & !(PSTATE_SHADOW_MASK as u64)) != 0 || (dup_ret & (PSTATE_DIT_BIT as u64)) == 0
+            || s3_dit_after_reset != 0
+            || s3_ssbs_after_reset != 0
+            || s0_dit != PSTATE_DIT_BIT as u64
+            || s0_ssbs != PSTATE_SSBS_BIT as u64
+        {
+            mthread_ok = false;
         }
         record(
             10,
             got_imm1 == PSTATE_SSBS_BIT as u64
                 && got_imm0 == 0
                 && got_reg1 == PSTATE_SSBS_BIT as u64
-                && got_reg0 == 0,
+                && got_reg0 == 0
+                && mthread_ok,
             &mut pass_mask,
             &mut fail_mask,
         );

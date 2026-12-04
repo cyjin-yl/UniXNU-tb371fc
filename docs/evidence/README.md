@@ -321,6 +321,10 @@ TB371FC 全部 3 个物理核心簇（Silver `cpu0`、Gold `cpu4`、Prime `cpu7`
 
 `launchd` 和 `dyld` 的原始 cdhash 均在匹配 trust cache 中找到；新条目的属性已准备，但 `owner_trust_bundle_installed=false`。签名代码页验证通过不表示 Apple 签名有效或内核已经接受产物。
 
+## Sosetta 每线程 `machine_thread` 与 `sleh.c` / `status.c` Rust FFI 异常往返
+
+[2026-12-04 每线程异常往返与生命周期摘要](sosetta-xnu-mthread-sleh-probe-20261204.json) 记录从 SHA-256 锁定的公开 XNU `12377.121.6` 与当前补丁逐字提取的 `struct machine_thread`、`status.c`、`sleh.c` 生产代码同零浮点 `libsosetta_rt.a` 静态链接后，在 `qemu-tb371fc` `11.1.3` `cortex-a77` 及上游 QEMU `cortex-a76`、`cortex-a55` 上开启 4 KiB Stage-1 MMU 实跑 22 / 22 项检查全部通过（EL1 C/Rust `.text` 0 条 FP/SIMD、0 个旧全局表符号、65 页对齐碰撞线程零驱逐），以及升级后的 65 线程 `sosetta-el1-probe`（15 / 15）和物理 `TB371FC` 三簇 EL0 `DIT`/`SSBS` 24 / 24 `SIGILL` 取证。完整 XNU 调度器启动、Apple 用户态与真机 XNU 启动保持 `false`。
+
 ## Sosetta 实机指令重放
 
 [2026-12-01 原生重放摘要](sosetta-native-replay-20261201.json) 记录 TB371FC CPU 0、4、7 各 8,320 个转换用例全部与源指令参考状态一致，原指令也全部在各目标核上产生预期 SIGILL。源 QEMU 10.2.2 自检通过，替代和跳过均为零；共有 24,960 次原生转换序列执行。摘要绑定 guest、用例流、参考输出、实际输出、工具与源码身份。内存比较包含完整 128 字节红区，并排除 32 字节临时 spill 区；真实 Apple 用户空间、完整共享缓存和系统启动不由这轮合成指令执行获得资格。

@@ -3988,8 +3988,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
-      "bytes": 38254,
-      "sha256": "c74eb6842d8099bab2d08b00a1be2795d62ac19cd558b2041072abe4159aa5f4"
+      "bytes": 46309,
+      "sha256": "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
@@ -4316,6 +4316,13 @@
       "source": "Repository-authored repair on pinned UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac macOS patches plus Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f; shared authorization state keeps denied defaults and all original guarded writes; optional exit observer requires a real definition when selected",
       "bytes": 2598,
       "sha256": "a577862e4f9f5066e296ae49a82a83b45c113739da5919d1a9ab4e6e074c765d"
+    },
+    {
+      "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
+      "component": "route-a-sosetta-mthread-probe",
+      "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
+      "bytes": 43961,
+      "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
     }
   ]
 }

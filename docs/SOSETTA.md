@@ -1,6 +1,6 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-更新：2026-12-03。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
+更新：2026-12-04。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。
 
@@ -666,7 +666,7 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 ## 下一步与待交接项（2026-12-04）
 
 1. **完整缓存已经离线生成，真实消费者仍待运行。** 全部 78 文件、4,654 映像、362,125 页已由新回执独立验收。两份变体保留原有 FIPS 失败，不能记成自检通过；需要确定真实启动选择和调用的库、有效输入及消费者行为。1,509,280 处 retained 也必须依据实际能力分支或已验证的 runtime 处理，不能由目录完整推定可执行。
-2. **当前线程状态与严格构建身份已完成修复，异常路径另验。** headers、149 项 assym 定义、受影响 C/汇编和 archive 索引已刷新；初次错误 PACGA 身份被严格拒绝，修正后的板级候选通过实际准入并完成新集合/PID1 回放。接下来要对完整 XNU 的 `sleh.c`、线程 DIT/SSBS 保存恢复和 Rust FFI 异常往返取证；静态 PID1 输出不覆盖这些全部路径，历史旧全局表的 15 项 probe 不迁移资格。
+2. **当前线程状态、严格构建身份及逐字提取的 `status.c` / `sleh.c` Rust FFI 异常往返已取证，完整 XNU 调度器下的用户态异常仍待联调。** headers、149 项 assym 定义、受影响 C/汇编和 archive 索引已刷新；修正后的板级候选通过实际准入并完成新集合/PID1 回放。新增 [`route_a_sosetta_mthread_probe`](../scripts/route_a_sosetta_mthread_probe/) 从锁定 XNU `12377.121.6` 与当前补丁逐字提取 `struct machine_thread`、`status.c`（`machine_thread_state_initialize` / `machine_thread_dup`）及 `sleh.c` FFI 异常/对齐分发代码，链接零浮点 `libsosetta_rt.a`（EL1 C/Rust `.text` 0 条 FP/SIMD、0 个旧全局表符号），在 `qemu-tb371fc` `11.1.3`（`cortex-a77`）与上游 QEMU（`cortex-a76`、`cortex-a55`）开启 4 KiB Stage-1 MMU 实跑 **22 / 22 全部通过**（含 `EC=0x00`/`0x18`/`0x21` 往返、4 类 Stage-1 `EFAULT`、145 次 `TPIDR_EL1` 切换与 65 个页对齐碰撞线程零驱逐），并同步升级 [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/) 为 65 线程 `TPIDR_EL1` 实现（三核 **15 / 15 通过**）及补充物理 `TB371FC` 三簇 EL0 `DIT`/`SSBS` **24 / 24 `SIGILL`** 实机取证，详见 [每线程 `sleh.c` / `status.c` 验证说明](sosetta-xnu-mthread-sleh-probe-20261204.md) 与 [证据回执](evidence/sosetta-xnu-mthread-sleh-probe-20261204.json)。完整 XNU 调度器下的多进程用户态异常执行仍未验证（`full_xnu_scheduler_boot_verified=false`）。
 3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接；后续另从自己的编译配方重编 3 个对象、链接真实 PACGA/Rust FFI，并通过严格复合 ABI 身份检查，见 [补链回执](evidence/route-a-macos-runtime-link-20261204.json)。source-CoreCrypto POST/PRNG、平台 providers、新异常路径和完整 shared cache/root 仍须接续。macOS standalone `launchd`/`dyld` 的离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
 4. **stub 写入与重复处理缺口已关闭，严格代码资格继续保留。** 34 个 stub 文件的 10,044 个认证入口已改为普通入口，并由独立验收器重建全部字节；第二次转换成功且新增改写为零。RX、16 字节对齐、全部映像和元数据所有权仍是硬约束。一个未证明的 `LDRAB` 形字按显式选项保持原样；无该选项的严格拒绝不能被改成“零未证明 PAC”。
 5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
