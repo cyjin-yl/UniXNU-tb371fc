@@ -32,6 +32,7 @@ from route_a_pacga_probe import run as execution
 
 require = build.require
 MODES = ("positive", "negative-post")
+DEFAULT_COMMAND_LINE = "-v serial=3 debug=0x14e -noprogress"
 FLAGS = ("runtime_post_verified", "negative_post_rejection_verified", "runtime_provider_verified",
          "consumer_vectors_verified", "real_consumer_return_verified", "post_consumer_return_verified",
          "pacga_key_initialization_verified", "pacga_negative_post_unpublished_verified")
@@ -239,6 +240,9 @@ class Observe:
         self.report.setdefault("events", []).append(event)
         require(self.paused and len(stop) <= 4096, "unexpected stop during provider observation")
         registers = self.remote.selected_registers(("pc", "cpsr"))
+        # Keep the already-read stop location even when admission fails. Unknown
+        # stops must not trigger additional register or memory observations.
+        event["registers"] = {name: hex(number) for name, number in registers.items()}
         require(registers["pc"] in self.installed and registers["cpsr"] & 31 in (4, 5), "unknown breakpoint or wrong EL")
         target = self.installed[registers["pc"]]
         expected = self.kernel[target["file_offset"]:target["file_offset"] + 4]
@@ -432,7 +436,7 @@ def observe(remote, strict, kernel, defined, report, mode, callback_offset):
 def prepare(args, out, journal, report):
     platform = runtime_platform(getattr(args, "machine", "virt"),
                                 native_gicv3=getattr(args, "native_gicv3", False))
-    command_line = platforms.boot_command_line(platform, getattr(args, "command_line", "-v serial=3 debug=0x14e"))
+    command_line = platforms.boot_command_line(platform, getattr(args, "command_line", DEFAULT_COMMAND_LINE))
     receipt = build.regular(args.build_report); journal.protect(receipt)
     built = json.loads(receipt.read_text())
     require(built.get("schema") == "route-a-corecrypto-build-v1" and built.get("build_verified") is True
@@ -731,7 +735,7 @@ def main():
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
     parser.add_argument("--native-gicv3", action="store_true",
                         help="TB371FC native Group 0 timer; select /gic and require armcpu-skip-gic=1")
-    parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
+    parser.add_argument("--command-line", default=DEFAULT_COMMAND_LINE)
     parser.add_argument("--timeout", type=float, default=50)
     for name, default in (("clang", "clang"), ("linker", "ld.lld"), ("objcopy", "llvm-objcopy"), ("qemu", "qemu-system-aarch64")):
         parser.add_argument("--" + name, default=default)

@@ -236,19 +236,28 @@ class NativeGICSelection(unittest.TestCase):
 
     def test_entry_and_corecrypto_cli_forward_explicit_native_mode(self):
         calls = ((entry, ["--kernel", "/k", "--loaded-image", "/i", "--loader-report", "/r",
-                          "--output", "/out"], {"status": "qemu_entry_observed"}),
+                          "--output", "/out"], {"status": "qemu_entry_observed"},
+                  "-v serial=3 debug=0x14e"),
                  (corecrypto, ["--build-report", "/b", "--seed-file", "/s", "--output", "/out"],
-                  {"status": "failed", **dict.fromkeys(corecrypto.FLAGS, False)}))
-        for module, arguments, report in calls:
-            with self.subTest(module=module.__name__), patch.object(module, "run", return_value=report) as run, \
-                    patch.object(sys, "argv", [module.__name__, *arguments, "--machine", "tb371fc", "--native-gicv3"]), \
-                    patch.object(corecrypto.signal, "signal"), redirect_stdout(io.StringIO()):
-                module.main()
-                args = run.call_args.args[0]
-                self.assertTrue(args.native_gicv3)
-                profile = platforms.select(args.machine, native_gicv3=args.native_gicv3)
-                self.assertEqual(platforms.boot_command_line(profile, args.command_line),
-                                 "-v serial=3 debug=0x14e armcpu-skip-gic=1")
+                  {"status": "failed", **dict.fromkeys(corecrypto.FLAGS, False)},
+                  "-v serial=3 debug=0x14e -noprogress"))
+        for module, arguments, report, default in calls:
+            for extra, expected in (([], default),
+                                    (["--command-line=-v serial=1 -noprogressonce"],
+                                     "-v serial=1 -noprogressonce")):
+                with self.subTest(module=module.__name__, explicit=bool(extra)), \
+                        patch.object(module, "run", return_value=report) as run, \
+                        patch.object(sys, "argv", [module.__name__, *arguments, "--machine", "tb371fc",
+                                                   "--native-gicv3", *extra]), \
+                        patch.object(corecrypto.signal, "signal"), redirect_stdout(io.StringIO()):
+                    module.main()
+                    args = run.call_args.args[0]
+                    self.assertEqual(args.machine, "tb371fc")
+                    self.assertIs(args.native_gicv3, True)
+                    self.assertEqual(args.command_line, expected)
+                    profile = platforms.select(args.machine, native_gicv3=args.native_gicv3)
+                    self.assertEqual(platforms.boot_command_line(profile, args.command_line),
+                                     expected + " armcpu-skip-gic=1")
 
 
 if __name__ == "__main__":

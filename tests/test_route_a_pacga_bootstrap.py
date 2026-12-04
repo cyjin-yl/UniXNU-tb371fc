@@ -199,8 +199,52 @@ class PacgaBootstrapContracts(unittest.TestCase):
         self.assertEqual(set(registers), {"pc", "cpsr"})
         self.assertEqual(calls, ["c", "p20", "p21", f'm{target["va"]:x},4'])
         self.assertEqual(report["events"][0]["stop"], "T05")
+        self.assertEqual(report["events"][0]["registers"],
+                         {"pc": hex(target["va"]), "cpsr": "0x5"})
         self.assertNotIn("unneeded-expedited", str(report))
         self.assertNotIn("raw_core_reply", str(report))
+
+    def test_unrecognized_random_return_stops_retain_only_pc_cpsr_and_fail(self):
+        strict, data, base = bootstrap_image()
+        target = P.pacga_bootstrap_targets(strict, data)["returned"]
+        # A native BRK in the candidate is not an installed observation point.
+        candidate = bytearray(data)
+        struct.pack_into("<I", candidate, 8, 0xd4200000 | (0xbffc << 5))
+        for failure, pc, cpsr in (("unknown-native-brk", base + 8, 5),
+                                  ("wrong-el0", target["va"], 0),
+                                  ("wrong-el2", target["va"], 9)):
+            with self.subTest(failure=failure):
+                remote = P.Remote.__new__(P.Remote)
+                remote.core_layout_validated = True
+                remote.deadline = time.monotonic() + 5
+                calls = []
+                replies = {"c": "T05thread:1;unneeded-expedited-registers;",
+                           "p20": pc.to_bytes(8, "little").hex(),
+                           "p21": cpsr.to_bytes(4, "little").hex()}
+
+                def request(command):
+                    calls.append(command)
+                    if command not in replies:
+                        raise AssertionError("unexpected or excess observation request: " + command)
+                    return replies[command]
+
+                remote.request = request
+                report = dict.fromkeys(P.FLAGS, False)
+                observer = P.Observe(remote, strict, bytes(candidate),
+                                     {"debugger": {"va": base + 96}}, report)
+                observer.installed[target["va"]] = target
+                with self.assertRaisesRegex(B.BuildError, "unknown breakpoint or wrong EL"):
+                    observer.continue_to("random return")
+                self.assertEqual(calls, ["c", "p20", "p21"])
+                self.assertTrue(observer.paused)
+                self.assertEqual(observer.installed, {target["va"]: target})
+                event = report["events"][0]
+                self.assertEqual(event["registers"], {"pc": hex(pc), "cpsr": hex(cpsr)})
+                self.assertNotIn("symbol", event)
+                self.assertNotIn("reads", report)
+                self.assertNotIn("unneeded-expedited", str(report))
+                self.assertNotIn("raw_core_reply", str(report))
+                self.assertTrue(all(report[name] is False for name in P.FLAGS))
 
     def test_key_initialization_requires_the_observed_call_return_then_ready(self):
         defined = definitions()
