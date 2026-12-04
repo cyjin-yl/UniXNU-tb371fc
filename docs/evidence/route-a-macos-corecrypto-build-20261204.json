@@ -898,5 +898,28 @@
     "loader_report_sha256_recomputed": true,
     "object_manifest_sha256_recomputed": true
   },
-  "path_policy": "Private paths and raw private logs omitted. Source names are public relative paths; hashes refer to retained original bytes."
+  "path_policy": "Private paths and raw private logs omitted. Source names are public relative paths; hashes refer to retained original bytes.",
+  "earlier_attempts": [
+    {
+      "attempt": "platform001",
+      "status": "failed",
+      "report_sha256": "e131ebba97d4af2e2700940f1b3f7dfaded3dcd378759531b0d939f34c615e9e",
+      "error": "KeyError: compiler",
+      "repair": "Bind the actual compiler through the independent bootstrap evidence, environment and runtime command records."
+    },
+    {
+      "attempt": "corecrypto002",
+      "status": "failed",
+      "report_sha256": "b60adcbdb27de24efdf5d1642532f27416277a0eff50f4e5e275a4850c42e640",
+      "error": "Regular clang++ wrapper imported as data, then re-registered as a tool.",
+      "repair": "Register original runtime tools before the byte-only input inventory; preserve target and byte checks."
+    },
+    {
+      "attempt": "corecrypto003",
+      "status": "failed",
+      "report_sha256": "4893a3bcca350e6109ecce12da76afb85c48d0c15919859b36ebade583aa6f9c",
+      "error": "Relative meta_features.h dependency resolved against the controller directory.",
+      "repair": "Resolve dependency paths against the actual compiler cwd; still require prior registration and unchanged bytes."
+    }
+  ]
 }

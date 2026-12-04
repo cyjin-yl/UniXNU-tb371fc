@@ -2,7 +2,9 @@
 
 `configs/kernel-route-a-macos27.json` 为 macOS 27.3 / 26C5035r 选择独立源码和内核 OS 目标。它复用普通 arm64 路线的源码准备与构建入口，**不把 iPadOS 的编译、测试 PID1 或 QEMU 证据算作 macOS 启动**。完整 TB371FC 平台闭包、Apple dyld/launchd、图形界面和实机仍需分别验证。
 
-2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。随后又独立重编并链接了 PACGA/Rust FFI，最终候选为 **22,646,008 字节**，通过严格 PACGA 描述符和零未定义符号验证，详见下文及 [`运行时补链证据`](evidence/route-a-macos-runtime-link-20261204.json)。source-corecrypto POST、PRNG 初始化和完整板级 provider 仍未验证；没有运行这些 macOS 内核或 Apple userspace。
+2026-12-04（Asia/Shanghai）已完成本配置的真实源码准备、全新对象编译和 bootstrap 候选链接：**1,107 个对象文件，22,559,808 字节的普通 arm64 Mach-O，实际 `nm -u` 无未定义符号**。这次构建使用 `XNU_TARGET_OS_OSX`，未复用 iPadOS 内核对象。固定输入、两个真实失败、修复后的实际结果都记录在 [`route-a-macos-bootstrap-20261204.json`](evidence/route-a-macos-bootstrap-20261204.json)。随后又独立重编并链接了 PACGA/Rust FFI，候选为 **22,646,008 字节**，通过严格 PACGA 描述符和零未定义符号验证，详见下文及 [`运行时补链证据`](evidence/route-a-macos-runtime-link-20261204.json)。
+
+后续已完成 [source CoreCrypto 与平台接续](ROUTE_A_MACOS_CORECRYPTO.md)：**22,984,856 字节、0 未定义符号**的新候选在 TB371FC QEMU 中完成 POST、PRNG、PACGA boot key 初始化及五组真实消费者向量，错误 HMAC 负例也通过。当前实际停止在后续 `trust_cache_runtime_init` 的 `image4 interface not available`。完整板级 provider／fileset、Apple userspace 和物理启动仍未完成；此处的早期运行不授予完整 macOS 启动资格。
 
 ## 实际构建结果
 

@@ -797,5 +797,35 @@
   "build_evidence": "docs/evidence/route-a-macos-corecrypto-build-20261204.json",
   "platform_evidence": "docs/evidence/route-a-macos-platform-20261204.json",
   "remaining_gate": "Register the matching Image4/trust providers through an independently integrated macOS fileset; normal run still panics with image4 interface not available after complete crypto consumer return",
-  "runtime_source_commit": "c144ccb6f8c4a1980ca8e0196504d8d142194717"
+  "runtime_source_commit": "c144ccb6f8c4a1980ca8e0196504d8d142194717",
+  "independent_read_only_artifact_rechecks": {
+    "build_report_digest_matches": true,
+    "positive_kernel_digest_matches_build": true,
+    "negative_kernel_digest_matches_receipt": true,
+    "both_frozen_driver_digests_match_recorded_execution_driver": true,
+    "loaded_image_digests_match_receipts": true,
+    "positive_table_slot_count": 56,
+    "negative_kernel_equal_length_to_positive": true,
+    "negative_kernel_byte_differences": [
+      {
+        "offset": "0x19f91a",
+        "xor": 1
+      }
+    ],
+    "negative_loaded_image_equal_length_to_positive": true,
+    "negative_loaded_image_byte_differences": [
+      {
+        "offset": "0x19f91a",
+        "xor": 1
+      }
+    ],
+    "source_kernel_and_instruction_bytes_were_not_patched": true
+  },
+  "headless_default_followup": {
+    "pull_request": 82,
+    "head_commit": "a191a418582d43e42df351b5236fbb0fcf506573",
+    "source_path": "scripts/probe_route_a_corecrypto.py",
+    "behavior": "CLI and programmatic defaults share the existing -noprogress boot option; explicit command-line overrides remain unchanged.",
+    "runtime_evidence_scope": "The recorded successful runs used an explicit -noprogress CLI option with their original recorded driver. The follow-up default-selection code is separately regression tested."
+  }
 }

@@ -20,6 +20,8 @@
 
 ## 已观察的正常路径与负例
 
+最终 macOS 候选为 **22,984,856 字节、0 未定义符号**，SHA-256 为 `315677c2c4f4e560caf34e55ff4e9f0a4ca3e443be468dd65db26ad18363b66c`。542 条构建／装载命令全部退出 0，11,194 个输入复核未变化；生产 DarwinBoot parser 装载了 10 段、24,117,248 字节。
+
 2026-12-04 的独立 macOS source-provider 候选已在 TB371FC QEMU 主核中完成正常 POST、provider／PRNG 发布、PACGA `read_random` 调用与返回、boot-key ready 发布、五组消费者向量、真实 kmem callback 及完整 `vm_map_store_crypto_init` 返回。实际 context size 为 240 字节。匹配配置的错误 HMAC 负例也已执行，真实 POST 拒绝且 provider／PRNG／PACGA ready 均未发布。见 [运行回执](evidence/route-a-macos-corecrypto-runtime-20261204.json)；529 个单元、56 槽 ABI、平台合链及生产 loader 的独立构建记录见 [构建回执](evidence/route-a-macos-corecrypto-build-20261204.json)。
 
 原正常运行的 `BRK #0xbffc` 位于 `_PE_init_iokit+576`（`0xfffffff007b4ebf4`）。同一候选的静态 `__assert` 描述符解码为 `pe_init.c:362`、`*delta >= 0`；这里的 delta 是启动进度图偏移。实际 `boot_args` 的 Video 六字段均为零，macOS 默认进度图与 headless 输入不匹配。新运行只显式加入源码已支持的 `-noprogress`，kernel、RAM image、seed、探针源码、instruction-1ns 时钟均未改变，也没有删除断言或放宽成功门槛。
@@ -57,6 +59,8 @@ python3 scripts/build_route_a_macos_corecrypto.py \
 OS 选择仍为 `XNU_TARGET_OS_OSX`，编译平台继续沿用已验证的 `arm64-apple-ios27.0`。入口同时检查实际 recipe 和预处理宏，不用平台 triple 推断内核 OS。
 
 `probe_route_a_corecrypto.py` 显式识别新的 `route-a-macos-corecrypto-build-v1` 报告，重新核对原 runtime 候选、基线复链和真实 PRNG 宏输出，再使用新内核自身的符号定位观察点。
+
+本探针没有帧缓冲，macOS 正常运行需要 XNU 已有的 `-noprogress`，native GIC 模式同时使用 `armcpu-skip-gic=1`。运行窗口最多 60 秒。下面保留显式选项以重放本次成功运行。[PR #82](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/82) 把无帧缓冲选项加入统一的 CLI／程序默认值，并保留显式命令行覆盖；本次不重复实现该逻辑。运行回执继续绑定实际使用显式 CLI 的旧驱动摘要。
 
 ```sh
 python3 scripts/probe_route_a_corecrypto.py \
