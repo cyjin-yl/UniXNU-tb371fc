@@ -951,3 +951,71 @@ fn an_unselected_images_zero_data_tail_is_not_an_island_pool() {
     assert_eq!(report.total_pool_used_bytes, 0);
     assert!(report.total_sosetta_inline > 0, "safe inline translation should still run");
 }
+
+/// Shrink the zero tail of a file's only executable mapping to about `keep`
+/// bytes by writing one nonzero word that no image owns.
+fn squeeze_tail(bytes: &mut [u8], keep: usize) {
+    let (table, _) = (u32le(bytes, 0x10) as usize, u32le(bytes, 0x14));
+    let (fileoff, size) = (u64le(bytes, table + 16) as usize, u64le(bytes, table + 8) as usize);
+    assert_eq!(u32le(bytes, table + 28) & 4, 4, "the first mapping is executable");
+    put32(bytes, fileoff + size - keep - 4, 0xd503201f);
+}
+
+fn branch_target(word: u32, at: u64) -> Option<u64> {
+    (word & 0xfc00_0000 == 0x1400_0000).then(|| at.wrapping_add((((word << 6) as i32) >> 4) as i64 as u64))
+}
+
+#[test]
+fn an_island_without_room_in_its_own_file_borrows_what_a_neighbour_has_left() {
+    let selection: Vec<String> = ["/usr/lib/liblower.dylib", "/usr/lib/libpads.dylib", "/usr/lib/libtable.dylib"]
+        .map(str::to_owned).into();
+    let mut roomy = fixture("split");
+    sign_all(&mut roomy);
+    let roomy_disk = Disk::new(&roomy);
+    let reference = translate_cache_subcaches(&roomy_disk.main(), None, &selection, true, true).unwrap();
+    let exhausted = |report: &CacheTranslateReport, path: &str| report.image_summaries.iter()
+        .find(|image| image.path == path).unwrap().retained_by_reason.get("island_pool_exhausted").copied().unwrap_or(0);
+
+    let mut files = fixture("split");
+    squeeze_tail(files.get_mut("").unwrap(), 200);
+    squeeze_tail(files.get_mut(".01").unwrap(), 400);
+    sign_all(&mut files);
+    let disk = Disk::new(&files);
+    let output = disk.0.join("out");
+    let report = translate_cache_subcaches(&disk.main(), Some(&output), &selection, true, true).unwrap();
+    let [main, lender] = &report.modified_subcaches[..] else { panic!("both files are written") };
+    assert_eq!(lender.filename, format!("{NAME}.01"));
+    // Each file's own sites come first: .01 lends only what libtable left.
+    assert!(selection.iter().all(|path| exhausted(&reference, path) == 0));
+    assert_eq!(exhausted(&report, "/usr/lib/libtable.dylib"), 0);
+    assert!(main.borrowed_islands > 0 && main.borrowed_islands == lender.lent_islands);
+    assert!(lender.lent_bytes > 0 && lender.pool_used_bytes <= lender.pool_bytes);
+    // Lending is bounded by the room that is left; what does not fit is retained.
+    let retained: usize = selection.iter().map(|path| exhausted(&report, path)).sum();
+    assert!(retained > 0);
+    assert_eq!(report.total_sosetta_islands + retained, reference.total_sosetta_islands);
+
+    // Every borrowed site branches into .01, and its island there returns to the next instruction.
+    let read = |suffix: &str| fs::read(output.join(format!("{NAME}{suffix}"))).unwrap();
+    let (main_out, lender_out) = (read(""), read(".01"));
+    let mapping = |bytes: &[u8]| {
+        let table = u32le(bytes, 0x10) as usize;
+        (u64le(bytes, table), u64le(bytes, table + 8), u64le(bytes, table + 16))
+    };
+    let ((main_va, main_size, main_off), (lend_va, lend_size, lend_off)) = (mapping(&main_out), mapping(&lender_out));
+    let mut borrowed = 0;
+    for at in (0..main_size).step_by(4) {
+        let site = main_va + at;
+        let Some(target) = branch_target(u32le(&main_out, (main_off + at) as usize), site) else { continue };
+        if !(lend_va..lend_va + lend_size).contains(&target) { continue; }
+        borrowed += 1;
+        let start = (lend_off + target - lend_va) as usize;
+        let returns = (0..40u64).any(|word| branch_target(u32le(&lender_out, start + 4 * word as usize), target + 4 * word)
+            == Some(site + 4));
+        assert!(returns, "the island for {site:#x} does not return to it");
+    }
+    assert_eq!(borrowed, main.borrowed_islands);
+    for bytes in [&main_out, &lender_out] {
+        verify_code_pages(bytes, CodeSigRange { offset: u64le(bytes, 0x28), size: u64le(bytes, 0x30) }).unwrap();
+    }
+}

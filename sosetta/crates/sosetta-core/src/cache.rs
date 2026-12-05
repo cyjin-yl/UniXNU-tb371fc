@@ -2,19 +2,20 @@
 //! Offline split-cache writing over the same immutable cache snapshot and
 //! instruction proof as the default `cache-audit`: every image is proven
 //! against the code of the whole cache, and what its walks relied on outside
-//! the image is checked before anything is written. Only one subcache is
-//! copied for writing and one image proof is retained at a time.
+//! the image is checked before anything is written. At most two text
+//! subcaches are held for writing — the current one and the last whose pool
+//! can still lend room to it — and one image proof is retained at a time.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use crate::cache_audit::{island_entries, subcache_pool, Links};
+use crate::cache_audit::{holds_stub_island, island_entries, subcache_pool, Links};
 use crate::dyld_cache::{Cache, CacheError, Image, INSTRUCTIONS};
 use crate::json::Json;
-use crate::islands::{exclusive_live, proof_consumer_closure, Allocator};
-use crate::macho::{read_u32_le, resign_code_pages, validated_code_directory, verify_code_pages, CodeSigRange, MachOError};
+use crate::islands::{exclusive_live, proof_consumer_closure, Allocator, IslandError, PlacedIsland};
+use crate::macho::{read_u32_le, resign_code_pages, validated_code_directory, verify_code_pages, CodeDirectory, CodeSigRange, MachOError, VerifiedSignature};
 use crate::pauth;
 use crate::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
 use crate::runtime_tier::{classify_retained, RuntimeTier};
@@ -47,6 +48,12 @@ pub struct SubcacheTranslateSummary {
     pub pauth_edits: usize,
     pub sosetta_inline: usize,
     pub sosetta_islands: usize,
+    /// Islands in this file's pool for sites of another file.
+    pub lent_islands: usize,
+    /// Bytes of this file's pool those islands and their helpers use.
+    pub lent_bytes: u64,
+    /// This file's sites whose island is in another file's pool.
+    pub borrowed_islands: usize,
     pub shared_helpers: usize,
     pub fips_seals_updated: usize,
     /// Authenticated stubs of a stub island in this file whose branch was rewritten.
@@ -188,6 +195,153 @@ fn image_summary(path: &str, file: usize) -> ImagePlanSummary {
         retained_by_reason: BTreeMap::new(), retained_runtime_tiers: empty_tiers(),
         fips_hmac_resealed: false, fips_treatment: FipsTreatment::NotDeclared,
     }
+}
+
+/// An island site of one file waiting for room, with what placing it needs.
+struct Overflow {
+    file: usize,
+    summary: usize,
+    va: u64,
+    offset: u64,
+    word: u32,
+    feature: String,
+    rule: String,
+    helper: Option<Vec<u32>>,
+    body: Vec<u32>,
+    /// Why its own file's pool did not take it.
+    reason: &'static str,
+}
+
+impl Overflow {
+    fn place_in(&self, allocator: &mut Allocator) -> Result<PlacedIsland, IslandError> {
+        match &self.helper {
+            Some(words) => allocator.place_shared(self.va, self.word, words, FRAME),
+            None => allocator.place(self.va, &self.body),
+        }
+    }
+}
+
+/// A file whose writable copy is held until no waiting site can use its pool.
+struct OpenFile {
+    output: Vec<u8>,
+    allocator: Allocator,
+    pool_total: u64,
+    pool_span_count: usize,
+    signature: CodeSigRange,
+    original_signature: VerifiedSignature,
+    directory: CodeDirectory,
+    pauth: usize,
+    inline: usize,
+    islands: usize,
+    lent_islands: usize,
+    lent_bytes: u64,
+    borrowed_islands: usize,
+}
+
+#[derive(Default)]
+struct Totals {
+    islands: usize,
+    inline: usize,
+    pauth: usize,
+    pool_used: u64,
+    fips: usize,
+    stubs: usize,
+}
+
+/// Retain the waiting sites of `file`, then finish and write it if it was
+/// selected or lent room: shared helpers, stub islands, FIPS seals and the
+/// code signature. A file with a pool that lent nothing is dropped unwritten.
+#[allow(clippy::too_many_arguments)]
+fn close_file(
+    cache: &Cache,
+    file: usize,
+    mut this: OpenFile,
+    pending: &mut Vec<Overflow>,
+    image_summaries: &mut [ImagePlanSummary],
+    files: &BTreeSet<usize>,
+    island_stubs: &BTreeMap<usize, usize>,
+    seals: &BTreeMap<usize, Vec<FipsSeal>>,
+    output_dir: Option<&Path>,
+    modified_subcaches: &mut Vec<SubcacheTranslateSummary>,
+    totals: &mut Totals,
+) -> Result<(), MachOError> {
+    for site in pending.extract_if(.., |site| site.file == file) {
+        record_retained(&mut image_summaries[site.summary], &site.feature, site.word, site.reason);
+    }
+    if !files.contains(&file) && this.lent_islands == 0 {
+        return Ok(());
+    }
+    let cache_file = &cache.files[file];
+    let original: &[u8] = &cache_file.data;
+    let output = &mut this.output;
+    for helper in &this.allocator.all_helpers {
+        write_native_words(output, helper.helper_fileoff, &helper.words)?;
+    }
+    let mut stub_edits = 0;
+    if island_stubs.contains_key(&file) {
+        let (branch, blocker) = post_pauth(BRAA_X16_X17, true);
+        if blocker.is_some() || branch == BRAA_X16_X17 || verdict::classify(branch).status != Status::Native {
+            return Err(MachOError(format!("no native replacement for the stub island branch {BRAA_X16_X17:#010x}")));
+        }
+        for entry in island_entries(cache, file).map_err(cache_error)?.iter().filter(|entry| entry.form == AUTHENTICATED_STUB) {
+            write_word(output, entry.offset + 12, branch)?;
+            stub_edits += 1;
+        }
+    }
+    let mut fips = 0;
+    if let Some(file_seals) = seals.get(&file) {
+        for seal in file_seals {
+            if seal.preserved.is_some() { continue; }
+            let mac = hmac_sha256(&[0u8; 32], &output[seal.text_off..seal.text_off + seal.text_size]);
+            if output[seal.field_off..seal.field_off + 32] != mac {
+                output[seal.field_off..seal.field_off + 32].copy_from_slice(&mac);
+                fips += 1;
+                for summary in image_summaries.iter_mut().filter(|summary| summary.path == seal.path) {
+                    summary.fips_hmac_resealed = true;
+                    summary.fips_treatment = FipsTreatment::Resealed;
+                }
+            }
+        }
+        // Check after every reseal in this file, so an earlier preserved
+        // consumer cannot accidentally read a later-updated HMAC field.
+        for seal in file_seals {
+            let Some(preserved) = &seal.preserved else { continue };
+            let field = &output[seal.field_off..seal.field_off + 32];
+            let consumer = &output[preserved.consumer_off..preserved.consumer_off + seal.text_size];
+            let header_range = preserved.header_off..preserved.header_off + preserved.header_size;
+            if field != preserved.original || output[header_range.clone()] != original[header_range]
+                || field == hmac_sha256(&[0u8; 32], consumer)
+            {
+                return Err(MachOError(format!("{}: unsealed FIPS field or original integrity-failure result changed", seal.path)));
+            }
+        }
+    }
+    resign_code_pages(output, &this.directory)?;
+    let new_signature = verify_code_pages(output, this.signature)?;
+    let output_sha256 = sha256_hex(output);
+    if let Some(dir) = output_dir {
+        let dest = dir.join(&cache_file.name);
+        let mut target = fs::OpenOptions::new().write(true).create_new(true).open(&dest)
+            .map_err(|error| MachOError(format!("create {}: {error}", dest.display())))?;
+        target.write_all(output).map_err(|error| MachOError(format!("write {}: {error}", dest.display())))?;
+    }
+    totals.islands += this.islands;
+    totals.inline += this.inline;
+    totals.pauth += this.pauth;
+    totals.pool_used += this.allocator.used;
+    totals.fips += fips;
+    totals.stubs += stub_edits;
+    modified_subcaches.push(SubcacheTranslateSummary {
+        index: file, filename: cache_file.name.clone(), pool_bytes: this.pool_total,
+        pool_used_bytes: this.allocator.used, pool_span_count: this.pool_span_count, pauth_edits: this.pauth,
+        sosetta_inline: this.inline, sosetta_islands: this.islands,
+        lent_islands: this.lent_islands, lent_bytes: this.lent_bytes, borrowed_islands: this.borrowed_islands,
+        shared_helpers: this.allocator.all_helpers.len(), fips_seals_updated: fips, stub_island_edits: stub_edits,
+        pages_verified: new_signature.code_pages_verified, page_shift: new_signature.code_page_shift,
+        original_cdhash: this.original_signature.cdhash, new_cdhash: new_signature.cdhash,
+        output_sha256, verified: true,
+    });
+    Ok(())
 }
 
 fn record_retained(summary: &mut ImagePlanSummary, feature: &str, word: u32, reason: &str) {
@@ -405,7 +559,13 @@ pub fn translate_cache(
 /// A first pass proves each selected image, counts shared-helper candidates
 /// and checks the reservation domain, the code closure and the unproven
 /// PAC-shaped words. The second pass rebuilds one proof at a time while
-/// holding only the current subcache's writable copy. No cache-file rereads
+/// holding the current subcache's writable copy and, at most, the copy of
+/// the last earlier text subcache with an island pool. A site whose own
+/// file's pool has no room for its island waits until that file's images
+/// are done, then borrows room in the other open file when every branch
+/// stays within ±128 MiB; a file is written once a later one opens, and
+/// sites still waiting for it are retained with their original reason.
+/// Stub-island files never lend. No cache-file rereads
 /// or per-subcache maps of every proven word are needed.
 ///
 /// Nothing is written when an edge out of a selected image, or a direct stub
@@ -580,9 +740,25 @@ pub fn translate_cache_with_policies(
     }
     let files: BTreeSet<usize> = by_subcache.keys().chain(island_stubs.keys()).copied().collect();
 
+    // A file's sites take its own mapping-tail pool first. A site that finds
+    // no room there may use what another text file's tail pool has left, if
+    // every branch of its island reaches: the pool is the same kind of slack,
+    // and lending never takes room a file's own sites need, because a file
+    // only lends after all of its own sites are placed. A stub island's tail
+    // is not lent, so a stub island holds nothing but stubs. Text subcaches
+    // are about 128 MiB apart, so only a neighbour can be in range; the writer
+    // keeps two text files with pools open at a time and closes the older one
+    // when a third opens. A site still without room keeps its original reason.
+    let mut pool_files = BTreeSet::new();
+    for file in 0..cache.files.len() {
+        if !holds_stub_island(cache, file) && subcache_pool(cache, file).map_err(cache_error)?.is_some() {
+            pool_files.insert(file);
+        }
+    }
     if let Some(dir) = output_dir {
         // Refuse all known collisions before the first subcache is written.
-        for &file in &files {
+        // A file with a pool is written if it lends room to another file.
+        for &file in files.iter().chain(&pool_files) {
             let dest = dir.join(&cache.files[file].name);
             if dest.exists() {
                 return Err(MachOError(format!("refusing to overwrite {}", dest.display())));
@@ -591,12 +767,21 @@ pub fn translate_cache_with_policies(
         fs::create_dir_all(dir).map_err(|error| MachOError(format!("create {}: {error}", dir.display())))?;
     }
 
+    let order: BTreeSet<usize> = files.iter().copied().chain(pool_files.iter().copied()).collect();
+
     let mut modified_subcaches = Vec::new();
-    let (mut total_islands, mut total_inline, mut total_pauth, mut total_pool_used, mut total_fips) = (0, 0, 0, 0, 0);
-    let mut total_stubs = 0;
-    let mut total_tiers = empty_tiers();
-    for file in files {
-        let paths = by_subcache.get(&file).map_or(&[][..], Vec::as_slice);
+    let mut totals = Totals::default();
+    let mut open: BTreeMap<usize, OpenFile> = BTreeMap::new();
+    let mut pending: Vec<Overflow> = Vec::new();
+    let mut last_pool_file: Option<usize> = None;
+    for file in order {
+        let closing: Vec<usize> = open.keys().copied().filter(|&other| Some(other) != last_pool_file).collect();
+        for other in closing {
+            let file_open = open.remove(&other).expect("an open file");
+            close_file(cache, other, file_open, &mut pending, &mut image_summaries, &files, &island_stubs, &seals,
+                output_dir, &mut modified_subcaches, &mut totals)?;
+        }
+
         let cache_file = &cache.files[file];
         let original: &[u8] = &cache_file.data;
         let signature = CodeSigRange { offset: cache_file.signature.0, size: cache_file.signature.1 };
@@ -604,11 +789,13 @@ pub fn translate_cache_with_policies(
         let directory = validated_code_directory(original, signature, true)?;
         // Keep the reference mapping-tail pool. This change does not admit
         // extra gaps or relax cache-owned-data/slack ownership rules.
-        let mut allocator = Allocator::new(subcache_pool(cache, file).map_err(cache_error)?);
-        let pool_total = allocator.total_pool_bytes();
-        let pool_span_count = allocator.spans.len();
-        let mut output = original.to_vec();
-        let (mut sc_pauth, mut sc_inline, mut sc_islands, mut sc_fips) = (0, 0, 0, 0);
+        let allocator = Allocator::new(subcache_pool(cache, file).map_err(cache_error)?);
+        let mut this = OpenFile {
+            pool_total: allocator.total_pool_bytes(), pool_span_count: allocator.spans.len(), allocator,
+            output: original.to_vec(), signature, original_signature, directory,
+            pauth: 0, inline: 0, islands: 0, lent_islands: 0, lent_bytes: 0, borrowed_islands: 0,
+        };
+        let paths = by_subcache.get(&file).map_or(&[][..], Vec::as_slice);
 
         for &path in paths {
             let Some((proven_file, _, proof)) = links.prove(cache, path, Some(&slide_targets)).map_err(cache_error)? else {
@@ -624,6 +811,7 @@ pub fn translate_cache_with_policies(
                 summary.fips_treatment = if seal.preserved.is_some() { FipsTreatment::PreservedUnsealed }
                     else { FipsTreatment::ValidatedUnchanged };
             }
+            let summary_index = image_summaries.len();
             // Proof iteration owns the exact offsets/words admitted by the
             // audit; unproven literals and padding are never edit candidates.
             for (index, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
@@ -631,7 +819,7 @@ pub fn translate_cache_with_policies(
                 let offset = proof.insns.offset(index);
                 let (word, blocker) = post_pauth(original_word, apply_pauth);
                 if word != original_word {
-                    write_word(&mut output, offset, word)?;
+                    write_word(&mut this.output, offset, word)?;
                     summary.pauth_edits += 1;
                 }
                 let decision = verdict::classify(word);
@@ -664,7 +852,7 @@ pub fn translate_cache_with_policies(
                     if verdict::classify(replacement).status != Status::Native {
                         return Err(MachOError(format!("cache lowering emitted non-native word {replacement:#010x}")));
                     }
-                    write_word(&mut output, offset, replacement)?;
+                    write_word(&mut this.output, offset, replacement)?;
                     summary.inline_lowered += 1;
                 } else {
                     let blocked = if exclusive.live.contains(&va) {
@@ -685,102 +873,79 @@ pub fn translate_cache_with_policies(
                         && helper_counts.get(&file).and_then(|counts| counts.get(&word)).copied().unwrap_or(0) >= 2
                     {
                         shared_helper_slice(word, &lowering).map_err(|reason| MachOError(reason.as_str().to_owned()))?
+                            .map(<[u32]>::to_vec)
                     } else {
                         None
                     };
-                    let placed = match helper {
-                        Some(words) => allocator.place_shared(va, word, words, FRAME),
-                        None => allocator.place(va, body),
+                    let site = Overflow {
+                        file, summary: summary_index, va, offset, word, feature, rule: lowering.rule.to_owned(),
+                        helper, body: body.to_vec(), reason: "",
                     };
-                    match placed {
+                    match site.place_in(&mut this.allocator) {
                         Ok(placed) => {
-                            write_word(&mut output, offset, placed.site_word)?;
-                            write_native_words(&mut output, placed.island_fileoff, &placed.words)?;
+                            write_word(&mut this.output, offset, placed.site_word)?;
+                            write_native_words(&mut this.output, placed.island_fileoff, &placed.words)?;
                             summary.islands_lowered += 1;
                         }
                         Err(reason) => {
-                            record_retained(&mut summary, &feature, word, reason.as_str());
+                            pending.push(Overflow { reason: reason.as_str(), ..site });
                             continue;
                         }
                     }
                 }
                 *summary.by_rule.entry(lowering.rule.to_owned()).or_insert(0) += 1;
             }
-            sc_pauth += summary.pauth_edits;
-            sc_inline += summary.inline_lowered;
-            sc_islands += summary.islands_lowered;
-            for (tier, &count) in &summary.retained_runtime_tiers {
-                *total_tiers.entry(tier.clone()).or_insert(0) += count;
-            }
+            this.pauth += summary.pauth_edits;
+            this.inline += summary.inline_lowered;
+            this.islands += summary.islands_lowered;
             image_summaries.push(summary);
         }
+        open.insert(file, this);
 
-        for helper in &allocator.all_helpers {
-            write_native_words(&mut output, helper.helper_fileoff, &helper.words)?;
-        }
-        let mut sc_stubs = 0;
-        if island_stubs.contains_key(&file) {
-            let (branch, blocker) = post_pauth(BRAA_X16_X17, true);
-            if blocker.is_some() || branch == BRAA_X16_X17 || verdict::classify(branch).status != Status::Native {
-                return Err(MachOError(format!("no native replacement for the stub island branch {BRAA_X16_X17:#010x}")));
-            }
-            for entry in island_entries(cache, file).map_err(cache_error)?.iter().filter(|entry| entry.form == AUTHENTICATED_STUB) {
-                write_word(&mut output, entry.offset + 12, branch)?;
-                sc_stubs += 1;
-            }
-        }
-        if let Some(file_seals) = seals.get(&file) {
-            for seal in file_seals {
-                if seal.preserved.is_some() { continue; }
-                let mac = hmac_sha256(&[0u8; 32], &output[seal.text_off..seal.text_off + seal.text_size]);
-                if output[seal.field_off..seal.field_off + 32] != mac {
-                    output[seal.field_off..seal.field_off + 32].copy_from_slice(&mac);
-                    sc_fips += 1;
-                    for summary in image_summaries.iter_mut().filter(|summary| summary.path == seal.path) {
-                        summary.fips_hmac_resealed = true;
-                        summary.fips_treatment = FipsTreatment::Resealed;
-                    }
+        // Every waiting site may now use the room left in any other open file.
+        let mut waiting = Vec::new();
+        for site in pending.drain(..) {
+            let mut placed = None;
+            for (&lender, lender_open) in open.iter_mut().filter(|(&lender, _)| lender != site.file) {
+                let before = lender_open.allocator.used;
+                if let Ok(island) = site.place_in(&mut lender_open.allocator) {
+                    write_native_words(&mut lender_open.output, island.island_fileoff, &island.words)?;
+                    lender_open.lent_islands += 1;
+                    lender_open.lent_bytes += lender_open.allocator.used - before;
+                    placed = Some((lender, island.site_word));
+                    break;
                 }
             }
-            // Check after every reseal in this file, so an earlier preserved
-            // consumer cannot accidentally read a later-updated HMAC field.
-            for seal in file_seals {
-                let Some(preserved) = &seal.preserved else { continue };
-                let field = &output[seal.field_off..seal.field_off + 32];
-                let consumer = &output[preserved.consumer_off..preserved.consumer_off + seal.text_size];
-                let header_range = preserved.header_off..preserved.header_off + preserved.header_size;
-                if field != preserved.original || output[header_range.clone()] != original[header_range]
-                    || field == hmac_sha256(&[0u8; 32], consumer)
-                {
-                    return Err(MachOError(format!("{}: unsealed FIPS field or original integrity-failure result changed", seal.path)));
-                }
-            }
+            let Some((_, site_word)) = placed else {
+                waiting.push(site);
+                continue;
+            };
+            let origin = open.get_mut(&site.file).expect("a waiting site's file is open");
+            write_word(&mut origin.output, site.offset, site_word)?;
+            origin.islands += 1;
+            origin.borrowed_islands += 1;
+            let summary = &mut image_summaries[site.summary];
+            summary.islands_lowered += 1;
+            *summary.by_rule.entry(site.rule).or_insert(0) += 1;
         }
-        resign_code_pages(&mut output, &directory)?;
-        let new_signature = verify_code_pages(&output, signature)?;
-        let output_sha256 = sha256_hex(&output);
-        if let Some(dir) = output_dir {
-            let dest = dir.join(&cache_file.name);
-            let mut target = fs::OpenOptions::new().write(true).create_new(true).open(&dest)
-                .map_err(|error| MachOError(format!("create {}: {error}", dest.display())))?;
-            target.write_all(&output).map_err(|error| MachOError(format!("write {}: {error}", dest.display())))?;
+        pending = waiting;
+        if pool_files.contains(&file) {
+            last_pool_file = Some(file);
         }
-        total_islands += sc_islands;
-        total_inline += sc_inline;
-        total_pauth += sc_pauth;
-        total_pool_used += allocator.used;
-        total_fips += sc_fips;
-        total_stubs += sc_stubs;
-        modified_subcaches.push(SubcacheTranslateSummary {
-            index: file, filename: cache_file.name.clone(), pool_bytes: pool_total,
-            pool_used_bytes: allocator.used, pool_span_count, pauth_edits: sc_pauth,
-            sosetta_inline: sc_inline, sosetta_islands: sc_islands,
-            shared_helpers: allocator.all_helpers.len(), fips_seals_updated: sc_fips, stub_island_edits: sc_stubs,
-            pages_verified: new_signature.code_pages_verified, page_shift: new_signature.code_page_shift,
-            original_cdhash: original_signature.cdhash, new_cdhash: new_signature.cdhash,
-            output_sha256, verified: true,
-        });
     }
+    for (file, file_open) in std::mem::take(&mut open) {
+        close_file(cache, file, file_open, &mut pending, &mut image_summaries, &files, &island_stubs, &seals,
+            output_dir, &mut modified_subcaches, &mut totals)?;
+    }
+    modified_subcaches.sort_by_key(|summary| summary.index);
+    let mut total_tiers = empty_tiers();
+    for summary in &image_summaries {
+        for (tier, &count) in &summary.retained_runtime_tiers {
+            *total_tiers.entry(tier.clone()).or_insert(0) += count;
+        }
+    }
+    let Totals { islands: total_islands, inline: total_inline, pauth: total_pauth, pool_used: total_pool_used,
+        fips: total_fips, stubs: total_stubs } = totals;
     Ok(CacheTranslateReport {
         subcache_count: cache.files.len(), total_images: cache.images.len(), selected_images: selected.len(),
         modified_subcaches, image_summaries, total_sosetta_islands: total_islands,
