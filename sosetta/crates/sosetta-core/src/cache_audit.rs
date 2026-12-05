@@ -64,6 +64,12 @@ pub fn subcache_pool(cache: &Cache, file: usize) -> Checked<Option<Pool>> {
     Ok(Some(Pool { segment: cache_file.name.clone(), vmaddr: mapping.address + start, fileoff: mapping.fileoff + start, size: pool_size }))
 }
 
+/// Whether a mapping of `file` holds the cache's stub island. Its zero tail
+/// is not lent: every entry of a stub island mapping is a stub or unused.
+pub(crate) fn holds_stub_island(cache: &Cache, file: usize) -> bool {
+    cache.files[file].slid.iter().any(|slid| slid.flags & MAPPING_TEXT_STUBS != 0)
+}
+
 /// The island pools of every cache file, in one pass over the images.
 ///
 /// For each file with exactly one non-writable executable mapping below its

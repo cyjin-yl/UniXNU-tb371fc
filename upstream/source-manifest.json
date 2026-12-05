@@ -3964,8 +3964,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 35580,
-      "sha256": "34c230663e09d4329a4787a10d02cea94cf1ac5b485d798318e3de9cbed91bfb",
+      "bytes": 35737,
+      "sha256": "90979e953403e1ffbbba3fdb15afa8d85d750516c46c9a3d700ff5c8dca6a6bc",
       "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
     },
     {
@@ -3975,8 +3975,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 39601,
-      "sha256": "58c93ebe4fcfd71d2e0aa32fc8543bb8681ce517af6f6aecb6b5b67a0ec87be1",
+      "bytes": 46568,
+      "sha256": "b56e8f241f38a004bc4f1d3e5a439dcfd043700041ee0b88bbe63abde75f25f4",
       "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
     },
     {
@@ -4164,8 +4164,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 58508,
-      "sha256": "303c2dca9dabed190cbfb5bb92a5f5f9f362ef1b1c90a2673d2ef68feb92d2e1",
+      "bytes": 58816,
+      "sha256": "1ae127a0a45fc173c00202dbf60e46fdc591e63bd7df0d10fab43c9d3d2d96df",
       "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
     },
     {
@@ -4217,8 +4217,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
-      "bytes": 46716,
-      "sha256": "eb38b444cfed8fedbd275ca58786f2e4c955656ddaeda7fd8a93281ddc9c88ef"
+      "bytes": 50581,
+      "sha256": "da3a534c437568b6ca1d2d2ec073d18cf5e6dee8916b37c2ce95ef466ea75089"
     },
     {
       "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",

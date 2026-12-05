@@ -440,6 +440,34 @@ printf '0x1e7e00a3\n' | $S lower --target sm8250-kryo585
 
 剩下的：`libsystem_m` 那一个数据字没有规则能自动认定，只能用 `--leave-unproven-pac` 显式放过；`.07` 的池容量不足以放下 `JavaScriptCore` 全部 `FJCVTZS` 跳岛；两份 FIPS 合同不成立的 CoreCrypto 变体仍被排除，所以仍没有完整缓存；以上都没有执行过。
 
+#### 相邻文本子缓存之间借用池空间（2026-12-05）
+
+上面 `.07` 的 266 处池满不是整份缓存没有地方：`.07` 尾池用满时，前一个文本子缓存 `.05`（可执行映射 `0x190400000+0x7cfc000`）的尾池还有 13,840 B，一个也没用。两者的映射起点相距 128 MiB，`.05` 的尾部到 `.07` 的 `JavaScriptCore` 站点大多在 `B` 的 ±128 MiB 之内。所以 `cache-translate` 现在允许一个文件把剩余池空间借给相邻文件（记录见 [sosetta-cache-lending-20261205.json](evidence/sosetta-cache-lending-20261205.json)）：
+
+- **先放自己，再借别人。** 每个文件先为自己映像的站点分配；自己的池放不下（任何 `IslandError`）的站点进入等待队列，在这个文件的映像全部处理完后，按顺序到另一个打开的文件里分配。分配器对借来的位置同样逐条检查跳板、共享 helper 和返回分支都在 ±128 MiB 内，超出就不放。
+- **两个文件的窗口。** 同时最多只持有当前文件和上一个带池的文本文件的可写副本；新文件打开时，最早的那个写出、重签后关闭。关闭时仍在等它的站点按原保留原因（如 `island_pool_exhausted`）保留，不会改写。
+- **stub 岛区文件不出借。** 第一版也把 `.06`（一个只含 stub 岛区的文件，`DYLD_CACHE_MAPPING_TEXT_STUBS`）当作出借方，266 个岛都放进了它的尾部。那次输出的 12-03 岛区验收器因此失败：`.06` 签名以下多了 1,949 个字，不再“只变认证 stub”。岛区映射整个是缓存自己的代码，尾部零字节是否真的无人使用不在现有所有权检查的覆盖里，所以出借方只限带映像的文本文件，记录保留了这次失败。
+- **报告。** 每个子缓存新增 `lent_islands`、`lent_bytes` 和 `borrowed_islands`；`pool_used_bytes` 包括借出的部分。
+- **只读审计不借。** `cache-audit` 的规划器仍逐文件规划，不模拟借用，所以它的池满计数会高于写入端实际保留的数量。
+
+真实缓存上，命令、选择和策略与上一节 `e24d1ff` 的 `--leave-unproven-pac` 运行相同（4,652 个映像，`--apply-pauth --share-helpers`）：
+
+| | `e24d1ff` | 本次（`cfdde50`） |
+| --- | ---: | ---: |
+| 跳岛 / 池占用 | 1,175 / 25,020 B | 1,441 / 32,816 B |
+| `.05` 借出 / `.07` 借入 | — | 266 岛、7,796 B / 266 岛 |
+| `island_pool_exhausted` 保留 | 266 | **0** |
+| 保留（architectural / Tier 1 / exclusive / Tier 2） | 1,507,323 / 1,273 / 5 / 266 | 1,507,323 / 1,273 / 5 / 0 |
+| 已证明指令 / 映像内 PAuth / stub 岛区改写 | 906,221,872 / 32,396,073 / 10,044 | 不变 |
+| 墙钟 / 峰值 RSS | 599 s / 5,313,192 KiB | 506 s / 6,252,228 KiB |
+
+- 峰值 RSS 比 `e24d1ff` 那次高 939,036 KiB；两次在不同时间、同一主机上各测一次，窗口多持有的一份可写副本只解释其中一部分，其余没有拆分测量。在同一提交上重跑一次的 68 个输出与第一次逐字节相同。
+- 68 个输出文件中只有 `.05` 和 `.07` 与 `e24d1ff` 的输出不同：`.05` 签名以下恰好多了尾部的 1,949 个字（7,796 B），`.07` 恰好变了 266 个站点字。
+- 新的[借用验收器](evidence/sosetta-cache-lending-20261205-verify.py)只用标准库：出借方尾部写入的字原来全为零、现在全非零，字数等于报告的池用量；借入方每个跳到出借方的 `B`，原位置的指令字都在平板执行过的 [133 字计划](evidence/sosetta-real-words-133-plan-20261203.json)里，并且到达的是与计划逐字相同的共享 helper（263 处，经 `str x30 / bl / ldr x30 / b site+4` 跳板）或私有岛（3 处，岛体后接 `b site+4`）。共 27 种 `FJCVTZS` 指令字。
+- [公开 Python 验收器](evidence/sosetta-cache-snapshot-20261203-verify.py)和 [stub 岛区验收器](evidence/sosetta-cache-islands-20261203-verify.py)原样重跑通过，结果见记录。
+
+剩下的：`libsystem_m` 的数据字、两份 CoreCrypto 变体和没有执行过这三点不变。
+
 差分执行与实时转译验证是 Python 工具，经 [`sosetta_cli.py`](../scripts/sosetta_cli.py) 调用上面构建的 CLI（`SOSETTA_BIN` 可另指二进制）；还需要 Python 3.11+、[requirements-route-a.txt](../requirements-route-a.txt)、`clang`、`lld` 和 `qemu-aarch64`，输出目录必须是仓库外的新目录：
 
 ```sh
@@ -669,5 +697,5 @@ cargo test --manifest-path sosetta/Cargo.toml --release -p sosetta-core --lib pa
 2. **当前线程状态、严格构建身份及逐字提取的 `status.c` / `sleh.c` Rust FFI 异常往返已取证，完整 XNU 调度器下的用户态异常仍待联调。** headers、149 项 assym 定义、受影响 C/汇编和 archive 索引已刷新；修正后的板级候选通过实际准入并完成新集合/PID1 回放。新增 [`route_a_sosetta_mthread_probe`](../scripts/route_a_sosetta_mthread_probe/) 从锁定 XNU `12377.121.6` 与当前补丁逐字提取 `struct machine_thread`、`status.c`（`machine_thread_state_initialize` / `machine_thread_dup`）及 `sleh.c` FFI 异常/对齐分发代码，链接零浮点 `libsosetta_rt.a`（EL1 C/Rust `.text` 0 条 FP/SIMD、0 个旧全局表符号），在 `qemu-tb371fc` `11.1.3`（`cortex-a77`）与上游 QEMU（`cortex-a76`、`cortex-a55`）开启 4 KiB Stage-1 MMU 实跑 **22 / 22 全部通过**（含 `EC=0x00`/`0x18`/`0x21` 往返、4 类 Stage-1 `EFAULT`、145 次 `TPIDR_EL1` 切换与 65 个页对齐碰撞线程零驱逐），并同步升级 [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/) 为 65 线程 `TPIDR_EL1` 实现（三核 **15 / 15 通过**）及补充物理 `TB371FC` 三簇 EL0 `DIT`/`SSBS` **24 / 24 `SIGILL`** 实机取证，详见 [每线程 `sleh.c` / `status.c` 验证说明](sosetta-xnu-mthread-sleh-probe-20261204.md) 与 [证据回执](evidence/sosetta-xnu-mthread-sleh-probe-20261204.json)。完整 XNU 调度器下的多进程用户态异常执行仍未验证（`full_xnu_scheduler_boot_verified=false`）。
 3. **macOS 使用自己的输入与内核。** 独立 `macosx` bootstrap 已链接；后续另从自己的编译配方重编 3 个对象、链接真实 PACGA/Rust FFI，并通过严格复合 ABI 身份检查，见 [补链回执](evidence/route-a-macos-runtime-link-20261204.json)。source-CoreCrypto POST/PRNG、平台 providers、新异常路径和完整 shared cache/root 仍须接续。macOS standalone `launchd`/`dyld` 的离线证据不等于完整缓存验证，也不能由本轮 iPadOS 全量产物替代。
 4. **stub 写入与重复处理缺口已关闭，严格代码资格继续保留。** 34 个 stub 文件的 10,044 个认证入口已改为普通入口，并由独立验收器重建全部字节；第二次转换成功且新增改写为零。RX、16 字节对齐、全部映像和元数据所有权仍是硬约束。一个未证明的 `LDRAB` 形字按显式选项保持原样；无该选项的严格拒绝不能被改成“零未证明 PAC”。
-5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
+5. **剩余 pool/独占路径按当前报告计数。** 当前 writer 仍是所有权受保护的 tail-only 池；全量结果有 1,432 个跳岛、30,408 B 用量、5 处 exclusive 阻断及 267 处 Tier 2 候选。旧 `.07` 和 `.73` 的池满记录保留为历史，当前未发射项应从新报告定位。2026-12-05 起写入端允许相邻文本子缓存借用剩余池空间：同样 4,652 个映像的写入中 `.05` 借给 `.07` 266 个岛，`island_pool_exhausted` 由 266 降为 0（见上文“相邻文本子缓存之间借用池空间”）；完整 4,654 映像运行尚未用这个版本重取。固定 Python prover 的旧入口预算不再是已退役写入路径的当前运行阻塞。
 6. **系统启动验收从实际 Apple 程序开始。** 单文件 `SB`/`ECV` 下沉和 Python 版退役已完成；现在需要匹配的 loader、信任条目、pager、shared region 和普通指针 ABI，实际进入 Apple dyld/launchd 并定位首个失败点。物理设备、桌面和整机硬件仍各有独立关口，见 [macOS 启动缺口](ROUTE_A_MACOS_BOOT_GAPS.md)。

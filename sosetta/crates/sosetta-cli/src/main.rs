@@ -569,7 +569,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         let comma = if idx + 1 < r.modified_subcaches.len() { "," } else { "" };
         let _ = writeln!(
             out,
-            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"stub_island_edits\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
+            "    {{\"index\": {}, \"filename\": {}, \"pool_bytes\": {}, \"pool_used_bytes\": {}, \"pool_span_count\": {}, \"pauth_edits\": {}, \"sosetta_inline\": {}, \"sosetta_islands\": {}, \"lent_islands\": {}, \"lent_bytes\": {}, \"borrowed_islands\": {}, \"shared_helpers\": {}, \"fips_seals_updated\": {}, \"stub_island_edits\": {}, \"pages_verified\": {}, \"page_size\": {}, \"original_cdhash\": {}, \"new_cdhash\": {}, \"output_sha256\": {}, \"verified\": {}}}{}",
             sc.index,
             json::escape(&sc.filename),
             sc.pool_bytes,
@@ -578,6 +578,9 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             sc.pauth_edits,
             sc.sosetta_inline,
             sc.sosetta_islands,
+            sc.lent_islands,
+            sc.lent_bytes,
+            sc.borrowed_islands,
             sc.shared_helpers,
             sc.fips_seals_updated,
             sc.stub_island_edits,
