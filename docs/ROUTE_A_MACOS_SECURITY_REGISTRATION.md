@@ -1,5 +1,7 @@
 # macOS 安全 provider 接入与注册验收
 
+> 后续实测（2026-12-05）：[新版 VM finalizer 返回并进入 BSD init 入口](ROUTE_A_MACOS_VM_HINT.md)。本页保留此前原始失败历史，不重写。完整 OS 和 Apple 用户空间尚未启动。
+
 本入口将目标 macOS 自己的 AppleImage4／AMFI provider 接到独立普通 arm64 内核。前置的 source CoreCrypto 正常路径见 [macOS CoreCrypto 接入](ROUTE_A_MACOS_CORECRYPTO.md)。本页记录真实构建阶段、原件验收、依赖闭包、原始 AMFI 入口审查及保留的失败尝试。collection004 发现的缺失 stack ABI 已完成真实源码补入、编译与重链：startup002、native002 均通过各自准入。collection005 已实际完成闭包转换、最终 HMAC 检查和 production loader 准入。runtime002、runtime003 均在主机工具版本查询阶段超时，未执行 guest。随后修正主机工具时间预算，runtime004 使用同一已准入候选，在真实 QEMU 中观察到 Image4、AMFI 注册及 trust-cache 初始化返回。下一停止点是 VM 页表 contiguous hint 断言，完整 macOS 未启动。
 
 ## 本次执行状态
