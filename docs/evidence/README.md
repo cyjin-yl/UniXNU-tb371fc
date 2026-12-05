@@ -46,6 +46,10 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## Sosetta 相邻文本子缓存借用跳岛池：2026-12-05
+
+[本轮记录](sosetta-cache-lending-20261205.json)绑定源码提交 `cfdde50` 及其 CLI 的 SHA-256，命令与选择同 `e24d1ff` 的 `--leave-unproven-pac` 运行。`.05` 的尾池借给 `.07` **266 个岛（7,796 B）**，跳岛由 1,175 增至 **1,441（32,816 B）**，`island_pool_exhausted` 由 266 降为 **0**；其余计数不变。借出与借入的每个字由只用标准库的[借用验收器](sosetta-cache-lending-20261205-verify.py)对照平板执行过的 133 字计划复核，12-03 的快照验收器与岛区验收器原样重跑通过。记录同时保留了被否决的第一版（stub 岛区文件出借，导致 12-03 岛区验收失败）。没有执行任何 guest，也没有完整缓存。
+
 ## Sosetta 写入端的整缓存证明、闭合门禁与 stub 岛区改写：2026-12-03
 
 [本轮记录](sosetta-cache-writer-closure-20261203.json)绑定源码提交 `249fc3a`（整缓存证明与两道门禁）和 `e24d1ff`（stub 岛区改写）及各自 CLI 的 SHA-256。同样的 4,652 个映像：默认策略因 `libsystem_m.dylib` 的一个数据字返回 **exit 2** 且不产生输出；`--leave-unproven-pac` 返回 **exit 0**，**906,221,872 条已证明指令、32,396,073 处映像内 PAuth 改写、10,044 处 stub 岛区 `braa` 改写、1,175 处跳岛（25,020 B）**，跨映像边全部闭合。68 个输出文件 / 272,061 个代码页由[公开 Python 验收器](sosetta-cache-snapshot-20261203-verify.py)独立复核，岛区改写由只用标准库的[岛区验收器](sosetta-cache-islands-20261203-verify.py)逐入口复核，输入清单由[生成脚本](sosetta-cache-input-manifest-20261203.py)从原文件重算。没有执行任何 guest，也没有完整缓存。

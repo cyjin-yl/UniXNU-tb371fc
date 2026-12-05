@@ -1,0 +1,301 @@
+{
+ "schema": "sosetta-cache-lending-v1",
+ "date_utc": "2026-12-05",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "xnu_kernel_boot_verified": false,
+ "physical_device_execution_in_this_record": false,
+ "complete_cache_verified": false,
+ "cms_or_apple_trust_verified": false,
+ "why": "In the e24d1ff writer run 266 FJCVTZS sites in JavaScriptCore (subcache .07) were retained as island_pool_exhausted because .07's tail pool (15,984 B) was full, while the tail pool of the previous text subcache .05 (13,840 B, 128 MiB lower) was unused and within branch range of them.",
+ "change": [
+  "cache-translate holds at most two text subcaches for writing: the current one and the last earlier one with an island pool",
+  "a site whose own file's pool has no room waits until that file's images are done, then is placed in the other open file when every branch is within +-128 MiB",
+  "a file is written and resigned when a later one opens; sites still waiting for it are retained with their original reason",
+  "stub-island files (DYLD_CACHE_MAPPING_TEXT_STUBS) never lend",
+  "subcache reports gain lent_islands, lent_bytes and borrowed_islands; pool_used_bytes includes lent bytes",
+  "cache-audit's planner does not lend; its pool-exhaustion counts stay per file"
+ ],
+ "input": {
+  "images_total": 4654,
+  "images_selected": 4652,
+  "files": 78,
+  "history_manifest_sha256": "acccaa38264907571f691acc1f29bec0dd11d93616313e57d37bc30c6cb4274c",
+  "main_sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4"
+ },
+ "command": "SOSETTA_SNAPSHOT_DIR=<dir> sosetta cache-translate --cache <main file> --apply-pauth --share-helpers --image <each of the 4,652 paths> --leave-unproven-pac --output-dir <new dir> --report <json>",
+ "runs": [
+  {
+   "name": "first design: stub-island files may lend",
+   "source": "uncommitted predecessor of cfdde50 (not retained)",
+   "exit_code": 0,
+   "totals": {
+    "images_processed": 4652,
+    "subcaches_modified": 68,
+    "total_pauth_edits": 32396073,
+    "total_stub_island_edits": 10044,
+    "total_sosetta_islands": 1441,
+    "total_pool_used_bytes": 32816,
+    "total_fips_seals": 1,
+    "by_rule": {
+     "bcax": 100,
+     "cntvctss": 6,
+     "eor3": 75,
+     "fjcvtzs": 1141,
+     "rax1": 20,
+     "sb": 3,
+     "xar": 96
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1507323,
+     "exclusive_blocked": 5,
+     "tier1_emulate_only": 1273,
+     "tier2_jit_eligible": 0
+    }
+   },
+   "subcaches": {
+    "dyld_shared_cache_arm64e.05": {
+     "pool_bytes": 13840,
+     "pool_used_bytes": 0,
+     "sosetta_islands": 0,
+     "lent_islands": 0,
+     "lent_bytes": 0,
+     "borrowed_islands": 0
+    },
+    "dyld_shared_cache_arm64e.06": {
+     "pool_bytes": 8256,
+     "pool_used_bytes": 7796,
+     "sosetta_islands": 0,
+     "lent_islands": 266,
+     "lent_bytes": 7796,
+     "borrowed_islands": 0
+    },
+    "dyld_shared_cache_arm64e.07": {
+     "pool_bytes": 15984,
+     "pool_used_bytes": 15976,
+     "sosetta_islands": 1002,
+     "lent_islands": 0,
+     "lent_bytes": 0,
+     "borrowed_islands": 266
+    }
+   },
+   "outcome": "rejected: all 266 islands went into the tail of .06, a stub-island-only file; the unchanged 2026-12-03 stub-island verifier then failed because .06 changed 1,949 words below its signature besides the authenticated stubs. A stub-island mapping is the cache's own code and the existing ownership checks do not establish that its tail zeros are unused, so lenders were limited to text files with images."
+  },
+  {
+   "name": "text files lend",
+   "source_commit": "cfdde503843617df5eb858c4cf42d76923adac78",
+   "cli_sha256": "aa43ba7bb23c5003205c72458098ecdd2d40014e0cd053519aa4d5202c65ac60",
+   "exit_code": 0,
+   "metrics": {
+    "elapsed_seconds": 506.1276696730001,
+    "user_seconds": 472.797922,
+    "system_seconds": 24.132679,
+    "max_rss_kib": 6252228,
+    "major_faults": 1157,
+    "exit_code": 0
+   },
+   "totals": {
+    "images_processed": 4652,
+    "subcaches_modified": 68,
+    "total_pauth_edits": 32396073,
+    "total_stub_island_edits": 10044,
+    "total_sosetta_islands": 1441,
+    "total_pool_used_bytes": 32816,
+    "total_fips_seals": 1,
+    "by_rule": {
+     "bcax": 100,
+     "cntvctss": 6,
+     "eor3": 75,
+     "fjcvtzs": 1141,
+     "rax1": 20,
+     "sb": 3,
+     "xar": 96
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1507323,
+     "exclusive_blocked": 5,
+     "tier1_emulate_only": 1273,
+     "tier2_jit_eligible": 0
+    }
+   },
+   "subcaches": {
+    "dyld_shared_cache_arm64e.05": {
+     "pool_bytes": 13840,
+     "pool_used_bytes": 7796,
+     "sosetta_islands": 0,
+     "lent_islands": 266,
+     "lent_bytes": 7796,
+     "borrowed_islands": 0
+    },
+    "dyld_shared_cache_arm64e.06": {
+     "pool_bytes": 8256,
+     "pool_used_bytes": 0,
+     "sosetta_islands": 0,
+     "lent_islands": 0,
+     "lent_bytes": 0,
+     "borrowed_islands": 0
+    },
+    "dyld_shared_cache_arm64e.07": {
+     "pool_bytes": 15984,
+     "pool_used_bytes": 15976,
+     "sosetta_islands": 1002,
+     "lent_islands": 0,
+     "lent_bytes": 0,
+     "borrowed_islands": 266
+    }
+   },
+   "island_pool_exhausted_retained": 0,
+   "translation_report_sha256": "52709c7e72fc4b4267d926cf391f804f142cb802f47a7ac81dacb6a197b844dc",
+   "repeat_note": "an earlier run of a build from the same source before its doc-comment-only edits produced 68 byte-identical outputs (same output_sha256 for every file)",
+   "independent_verification": {
+    "lending": {
+     "verifier": "docs/evidence/sosetta-cache-lending-20261205-verify.py",
+     "plan": "docs/evidence/sosetta-real-words-133-plan-20261203.json",
+     "passed": true,
+     "result": {
+      "schema": "sosetta-cache-lending-verification-v1",
+      "lenders": [
+       {
+        "name": "dyld_shared_cache_arm64e.05",
+        "tail_words_written": 1949,
+        "lent_bytes": 7796,
+        "lent_islands": 266,
+        "own_islands": 0,
+        "executable_mapping": "0x190400000+0x7cfc000"
+       }
+      ],
+      "borrowers": [
+       {
+        "name": "dyld_shared_cache_arm64e.07",
+        "borrowed_islands": 266
+       }
+      ],
+      "islands_lent": 266,
+      "islands_by_form": {
+       "island": 3,
+       "shared": 263
+      },
+      "original_words": {
+       "0x1e7e0000": 1,
+       "0x1e7e0001": 1,
+       "0x1e7e0002": 1,
+       "0x1e7e0003": 3,
+       "0x1e7e0008": 135,
+       "0x1e7e0009": 14,
+       "0x1e7e000a": 2,
+       "0x1e7e000b": 1,
+       "0x1e7e000c": 2,
+       "0x1e7e000f": 3,
+       "0x1e7e0010": 1,
+       "0x1e7e0013": 2,
+       "0x1e7e0014": 2,
+       "0x1e7e0015": 1,
+       "0x1e7e0016": 5,
+       "0x1e7e0017": 45,
+       "0x1e7e0018": 10,
+       "0x1e7e0019": 3,
+       "0x1e7e001a": 4,
+       "0x1e7e001b": 1,
+       "0x1e7e0028": 6,
+       "0x1e7e0029": 2,
+       "0x1e7e002a": 1,
+       "0x1e7e004a": 1,
+       "0x1e7e0068": 1,
+       "0x1e7e0100": 4,
+       "0x1e7e0108": 14
+      },
+      "plan_sha256": "baf88707dca2d22acd9bab0ca711eb3d763734f66225440eed9ae6a31b0bdbba",
+      "verifier_sha256": "c485c37612b21407e17059a4bf9775f2b8fec9b82120d542ff2339644470ba03",
+      "translation_report_sha256": "52709c7e72fc4b4267d926cf391f804f142cb802f47a7ac81dacb6a197b844dc"
+     }
+    },
+    "stub_islands": {
+     "verifier": "docs/evidence/sosetta-cache-islands-20261203-verify.py",
+     "passed": true,
+     "schema": "sosetta-stub-island-verification-v1",
+     "island_files": 34,
+     "island_mappings": 34,
+     "entry_bytes": 9093120,
+     "entries_by_form": {
+      "adr_mov_add_br": 3862,
+      "adr_mov_sub_br": 48019,
+      "adrp_add_br": 487364,
+      "adrp_add_ldr_braa": 10044,
+      "zero": 19031
+     },
+     "authenticated_stubs_rewritten": 10044,
+     "words_changed_below_the_signature_in_island_only_files": 10044,
+     "verifier_sha256": "1017f6273ccd8650fdd0db55556267ecf9fa5f0d3adf2dc58096cab9430ed00f",
+     "translation_report_sha256": "52709c7e72fc4b4267d926cf391f804f142cb802f47a7ac81dacb6a197b844dc"
+    },
+    "snapshot": {
+     "verifier": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+     "mode": "subset",
+     "passed": true,
+     "tested_commit": "cfdde503843617df5eb858c4cf42d76923adac78",
+     "cache_files_verified": 68,
+     "input_files_sha256_verified": 78,
+     "code_pages_verified": 272061,
+     "total_output_bytes": 4466917376,
+     "verifier_sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+     "code_page_verifier_sha256": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22",
+     "retained_by_reason": {
+      "generic_signature_requires_a_separate_abi": 728,
+      "no_lowering_rule": 1507867,
+      "unresolved_exclusive_state_escape": 5,
+      "privileged": 1
+     },
+     "fips_resealed": [
+      "/usr/lib/system/libcorecrypto.dylib"
+     ]
+    }
+   }
+  }
+ ],
+ "compared_with_e24d1ff": {
+  "e24d1ff": {
+   "totals": {
+    "images_processed": 4652,
+    "subcaches_modified": 68,
+    "total_pauth_edits": 32396073,
+    "total_stub_island_edits": 10044,
+    "total_sosetta_islands": 1175,
+    "total_pool_used_bytes": 25020,
+    "total_fips_seals": 1,
+    "by_rule": {
+     "bcax": 100,
+     "cntvctss": 6,
+     "eor3": 75,
+     "fjcvtzs": 875,
+     "rax1": 20,
+     "sb": 3,
+     "xar": 96
+    },
+    "retained_runtime_tiers": {
+     "architectural_unlowerable": 1507323,
+     "exclusive_blocked": 5,
+     "tier1_emulate_only": 1273,
+     "tier2_jit_eligible": 266
+    }
+   },
+   "elapsed_seconds": 599,
+   "max_rss_kib": 5313192
+  },
+  "files_differing": [
+   "dyld_shared_cache_arm64e.05",
+   "dyld_shared_cache_arm64e.07"
+  ],
+  "below_signature": {
+   "dyld_shared_cache_arm64e.05": "1,949 words, all in the zero tail of the executable mapping",
+   "dyld_shared_cache_arm64e.07": "266 words, the borrowing sites"
+  },
+  "rss_note": "peak RSS rose by 939,036 KiB; each run was measured once at a different time on the same host, and the extra writable copy the window holds explains only part of it; the rest was not broken down"
+ },
+ "remaining": [
+  "the libsystem_m data word is still left only with --leave-unproven-pac",
+  "the two CoreCrypto variants whose FIPS contract does not hold are still excluded",
+  "the complete 4,654-image run has not been repeated with this version",
+  "nothing here was executed on a device or booted"
+ ]
+}
