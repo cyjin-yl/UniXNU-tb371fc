@@ -1,0 +1,96 @@
+{
+  "schema": "route-a-macos-runtime004-public-evidence-v1",
+  "date": "2026-12-04",
+  "base_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+  "historical_source_summary": {
+    "path": "docs/evidence/route-a-macos-security-registration-20261204.json",
+    "size": 90077,
+    "sha256": "09f36187c6bff0c8f0422e97fc68567c73c637390be95909ff7c904a2331acff"
+  },
+  "runtime004": {
+    "status": "qemu_debugger_snapshot_observed",
+    "kernel_executed": true,
+    "image4_registration_observed": true,
+    "amfi_registration_return_observed": true,
+    "interfaces_available_at_trust_cache": true,
+    "trust_cache_runtime_init_return_observed": true,
+    "breakpoints_removed": true,
+    "report": {
+      "path": "/task-output/image4-runtime004/report.json",
+      "sha256": "1f051c7333aa97a58ee02a087d7e7fbe8dc786d1f0d6cb722bea0f88e380eead",
+      "size": 98887
+    },
+    "source_snapshot": {
+      "path": "/task-work/image4-source-overlay005.json",
+      "sha256": "a78f9ac26d8fb53c9e4b4e04cc590a8597a5459cc9f5f0e9364a91c41a76cd88",
+      "size": 4774,
+      "file_count": 23
+    },
+    "host_tool_timeout_seconds": 600,
+    "guest_observation_timeout_seconds": 55,
+    "image4_interface_address": "0xfffffff00813dee0",
+    "amfi_interface_address": "0xfffffff007e30f78",
+    "registration_event_count": 6,
+    "qemu_reaped": true,
+    "post_registration_exception": {
+      "symbol": "_arm_vm_page_granular_helper",
+      "offset": "0x360",
+      "pc": "0xfffffff00bb64758",
+      "instruction": "BRK #0xbffc",
+      "esr": "0xf200bffc",
+      "diagnostic": "active PTE contiguous hint differs from proposed PTE; exact update not yet identified",
+      "static_stop_report": {
+        "path": "/task-output/image4-stop004.json",
+        "size": 24018,
+        "sha256": "f9eaf687e9866ec79124380c4f22e1cd1b37124753d2d21be3640460ceac7545"
+      }
+    },
+    "scope": "real registration and initializer return; no signature/content validation, full OS boot, userspace, or real-device qualification"
+  },
+  "hostgate004": {
+    "status": "failed",
+    "tests_run": 1513,
+    "failures": 1,
+    "errors": 1,
+    "skipped": 3,
+    "complete_regression_passed": false,
+    "report": {
+      "path": "/task-output/image4-host-check004/report.json",
+      "sha256": "868f390e627439dce4b3fa6c77a2e551371f8835c9f55abcd26504e33aa87eb7",
+      "size": 332614
+    },
+    "failure_details": [
+      "Clang 19 arm64e ptrauth feature failure",
+      "IOService RPC C++ compiler exceeded test-internal 30-second timeout"
+    ],
+    "skip_reasons": [
+      "pinned XNU source tree not prepared",
+      "fixed upstream Git objects not selected",
+      "five pinned thread-state source files missing"
+    ]
+  },
+  "clang24_ptrauth_diagnostic": {
+    "status": "passed",
+    "tests_run": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "report": {
+      "path": "/task-output/image4-host-diagnostic002/report.json",
+      "sha256": "c8f236d55d67a10342305409f2f333dc2034870d61433d775fe278f65ef5639f",
+      "size": 16257
+    }
+  },
+  "qualification": {
+    "image4_registration_verified": true,
+    "amfi_registration_verified": true,
+    "trust_cache_initializer_return_observed": true,
+    "full_os_boot_verified": false,
+    "userspace_execution_verified": false,
+    "real_device_boot_verified": false,
+    "signature_validation_verified": false,
+    "trust_cache_content_verified": false,
+    "target_isa_audited": false
+  },
+  "scope": "Observed registration and return on QEMU TB371FC with synthetic inputs; retained original failure receipts, no host-gate pass claim."
+}

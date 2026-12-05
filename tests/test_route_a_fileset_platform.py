@@ -6,7 +6,9 @@ import io
 from types import SimpleNamespace
 import struct
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -136,6 +138,70 @@ class FilesetPlatforms(unittest.TestCase):
                     ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             adapter.parse_args(required + ["--userspace-window", "--heartbeat-window"])
+
+    def test_host_budget_parser_is_bounded_and_preserves_guest_defaults(self):
+        required = [f"--{name}=/unused/{name}" for name in
+                    ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
+        args = adapter.parse_args(required)
+        self.assertEqual((args.host_tool_timeout, args.timeout), (30, 55))
+        for value in ("0.5", "600"):
+            args = adapter.parse_args(required + ["--host-tool-timeout=" + value])
+            self.assertEqual(args.host_tool_timeout, float(value))
+            self.assertEqual(args.timeout, 55)
+            self.assertFalse(args.userspace_window or args.heartbeat_window)
+        for value in ("0", "0.499", "600.001", "nan", "inf", "-inf", "invalid"):
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                adapter.parse_args(required + ["--host-tool-timeout=" + value])
+
+    def test_fileset_main_forwards_host_budget_without_extending_guest_window(self):
+        import load_route_a_fileset as fileset_loader
+
+        # Only the adapter invocation is exercised. No collection validation,
+        # host command or guest is represented as having succeeded.
+        for selected in (None, 600):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                candidate = root / "authored-collection"
+                candidate.write_bytes(b"authored adapter invocation fixture")
+                output = root / "output"
+                output.mkdir()
+                arguments = ["--kernel", str(candidate), "--output", str(output),
+                             "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
+                             "--seed-file", "/unused/seed", "--timeout", "55"]
+                if selected is not None:
+                    arguments += ["--host-tool-timeout", str(selected)]
+                strict = {"metadata": {"load_contract": self.CONTRACT}}
+                report = dict(status="failed", qemu_kernel_entry_executed=False,
+                              input_recheck={"unchanged": True})
+                with patch.object(fileset_loader, "collection", return_value=(strict, [])), \
+                        patch.object(entry, "run", return_value=report) as run, \
+                        patch.object(entry, "validate_inputs"), patch.object(entry, "debugger_target"), \
+                        patch.object(entry, "observe_debugger"), patch.object(entry, "STRING_LIMIT", entry.STRING_LIMIT), \
+                        patch.object(sys, "argv", ["fileset-entry", *arguments]), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(adapter.main(), 1)
+                invoked = run.call_args.args[0]
+                self.assertEqual(invoked.host_tool_timeout, 30 if selected is None else selected)
+                self.assertEqual(invoked.timeout, 55)
+                self.assertEqual(run.call_args.kwargs["timeout_limit"], 60)
+
+    def test_direct_entry_cli_passes_host_budget_and_rejects_invalid_values_before_run(self):
+        required = ["--kernel", "/unused/kernel", "--loaded-image", "/unused/image",
+                    "--loader-report", "/unused/report", "--output", "/unused/output"]
+        for extra, expected in (([], 30), (["--host-tool-timeout", "600"], 600)):
+            with self.subTest(extra=extra), patch.object(entry, "run", return_value={"status": "qemu_entry_observed"}) as run, \
+                    patch.object(sys, "argv", ["entry", *required, *extra]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(entry.main(), 0)
+                args = run.call_args.args[0]
+                self.assertEqual((args.host_tool_timeout, args.timeout), (expected, 10))
+        for value in ("0", "600.001", "nan", "inf", "-inf", "invalid"):
+            with self.subTest(value=value), patch.object(entry, "run") as run, \
+                    patch.object(sys, "argv", ["entry", *required, "--host-tool-timeout=" + value]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                try:
+                    entry.main()
+                finally:
+                    run.assert_not_called()
 
     def test_native_device_flag_spellings_cannot_disagree_or_coerce_values(self):
         self.assertTrue(entry.native_device_option(SimpleNamespace(tb371fc_native_devices=True)))

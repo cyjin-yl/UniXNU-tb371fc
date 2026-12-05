@@ -2005,14 +2005,35 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-      "bytes": 21149
+      "sha256": "90ea6719547137b4af659b2aced9f3e4052678464fd2f135e8bd33ecc9f28cba",
+      "bytes": 23316,
+      "local_revision": {
+        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+        "previous_bytes": 22906,
+        "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+        "previous_revision": {
+          "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+          "previous_bytes": 21149,
+          "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+          "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+          "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+        }
+      }
     },
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 69772,
-      "sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056"
+      "bytes": 71115,
+      "sha256": "f0ef182107d54624fbe675eb3894b702817f1660299a427572f54ecf5f9b9908",
+      "local_revision": {
+        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+        "previous_bytes": 69772,
+        "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+      }
     },
     {
       "path": "scripts/route_a_android_probe/build.py",
@@ -3623,8 +3644,15 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 77777,
-      "sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e"
+      "bytes": 81480,
+      "sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
+      "local_revision": {
+        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+        "previous_bytes": 77777,
+        "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
+        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+      }
     },
     {
       "path": "tests/test_route_a_qemu_platform_recipe.py",
@@ -4323,6 +4351,20 @@
       "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
       "bytes": 43961,
       "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
+    },
+    {
+      "path": "patches/route-a-macos-kernel-stack-shift.patch",
+      "component": "route-a-macos27-stack-alignment",
+      "source": "Allocator/export adaptation from qusno1/UniXNU-vermeer 2b350fb0ed773978e59f5fceb595ca0edf93648a patches/xnu-kernel-stack-shift.patch; original SHA-256 64b94c8f529dd52d6a3aac2ea5aed763e0c55321a4bdb340a55f56ba4b9a86c1. This derivative corrects guard-alignment commentary while preserving both source changes. Apple XNU source retains its original APSL header.",
+      "bytes": 1912,
+      "sha256": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1"
+    },
+    {
+      "path": "tests/fixtures/route_a_macos_stack_source.c",
+      "component": "route-a-macos-stack-semantic-test",
+      "source": "Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/kern/stack.c; unchanged APSL 2.0 header and bytes, identical to the actual prepared macOS source. Host tests extract and execute the real allocator functions with modeled external VM dependencies.",
+      "bytes": 11225,
+      "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe"
     }
   ]
 }

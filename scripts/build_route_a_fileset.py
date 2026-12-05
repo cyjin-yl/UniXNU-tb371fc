@@ -46,20 +46,45 @@ AMFI_FUNCTIONS = (
     (0xfffffe00092549f4, 1452, "a94f195c9326d2e784598a52c3d3c35a15da486882e71c8fde886b715783afa6"),
 )
 
+# Independently read from the named 26C5035r kernelcache.release.mac17j.
+# These are the actual int wrapper, its complete void callee and the complete
+# interface-registration helper that callee invokes. No address is a new CFG
+# root: each must already be a linker-authored function in the selected member.
+MACOS_AMFI_INITIALIZER = 0xfffffe0009840dd4
+MACOS_AMFI_SOURCE_SHA256 = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+MACOS_AMFI_FUNCTIONS = (
+    (MACOS_AMFI_INITIALIZER, 32, "6fcf262e226627b6b5957dc1a5f3d99c9eb3a4016003f136e8ae986b87f98d23"),
+    (0xfffffe00098401a4, 1940, "308f81927ff09d093ac6eb2188357654c75f537fcbd1259a3e48a7a30c4dc5b8"),
+    (0xfffffe000983aebc, 232, "d7b09aef3c5360f7f7be6ab6929defbec7cf7fae1250dcfc7af3f8b5fcb0367c"),
+)
+MACOS_AMFI_SYMBOLS = (
+    "_amfi_register_mac_policy",
+    "__ZL35_initializeAppleMobileFileIntegrityv",
+    "_initializeCoreEntitlementsSupport",
+)
+
+
+def early_security_identity(early):
+    """Keep the two reviewed sources and original callback ABIs distinct."""
+    if early == {AMFI_PROVIDER: AMFI_INITIALIZER}:
+        return AMFI_SOURCE_SHA256, AMFI_FUNCTIONS
+    if early == {AMFI_PROVIDER: MACOS_AMFI_INITIALIZER}:
+        return MACOS_AMFI_SOURCE_SHA256, MACOS_AMFI_FUNCTIONS
+    raise ValueError("early security initializer has no reviewed ABI identity")
+
 
 def review_early_security(raw, root, closure, early):
     """Admit the reviewed original int wrapper, never its void callee or a guess."""
     if not early:
         return {}
-    require(early == {AMFI_PROVIDER: AMFI_INITIALIZER},
-            "early security initializer has no reviewed ABI identity")
-    require(hashlib.sha256(raw).hexdigest() == AMFI_SOURCE_SHA256,
+    source_sha256, functions = early_security_identity(early)
+    require(hashlib.sha256(raw).hexdigest() == source_sha256,
             "early security initializer source identity differs")
     require(AMFI_PROVIDER in closure, "early initializer is outside selected dependency closure")
     item = member(raw, root, AMFI_PROVIDER)
     starts = sorted(function_starts(raw, item))
     records = []
-    for address, size, digest in AMFI_FUNCTIONS:
+    for address, size, digest in functions:
         require(address in starts and starts.index(address) + 1 < len(starts),
                 "reviewed initializer is not a complete linker-authored function")
         require(starts[starts.index(address) + 1] - address == size,
@@ -68,8 +93,31 @@ def review_early_security(raw, root, closure, early):
         require(hashlib.sha256(raw[offset:offset + size]).hexdigest() == digest,
                 "reviewed initializer function bytes differ")
         records.append(dict(address=hex(address), size=size, sha256=digest))
-    return dict(provider=AMFI_PROVIDER, functions=records, conversion_roots_added=False,
-                contract="original int wrapper calls complete original void initializer; native OSKext security owner must invoke after successful kmod start before mac_late")
+    report = dict(provider=AMFI_PROVIDER, functions=records, conversion_roots_added=False,
+                  contract="original int wrapper calls complete original void initializer; native OSKext security owner must invoke after successful kmod start before mac_late")
+    if source_sha256 == MACOS_AMFI_SOURCE_SHA256:
+        names = provider_imports.symbols(raw, item)
+        for (address, _, _), name, record in zip(functions, MACOS_AMFI_SYMBOLS, records):
+            found = names.get(name, [])
+            require(len(found) == 1 and found[0]["kind"] & 0xe == 0xe and found[0]["value"] == address,
+                    "named macOS initializer identity differs")
+            record["symbol"] = name
+        wrapper = item.offset(MACOS_AMFI_INITIALIZER, 32)
+        call, result = struct.unpack_from("<2I", raw, wrapper + 16)
+        immediate = call & 0x3ffffff
+        if immediate & 0x2000000:
+            immediate -= 0x4000000
+        require(call & 0xfc000000 == 0x94000000 and
+                MACOS_AMFI_INITIALIZER + 16 + immediate * 4 == functions[1][0] and result == 0x52800000,
+                "macOS wrapper no longer calls the original initializer then returns int zero")
+        report.update(target_profile="macos-27.3-26C5035r", source_sha256=source_sha256,
+                      registration_path=dict(
+                          initializer_to_interfaces_call=hex(0xfffffe0009840494),
+                          amfi_interface_register_call=hex(0xfffffe000983af70),
+                          amfi_core_entitlements_register_call=hex(0xfffffe000983af7c),
+                          mac_policy_register_call=hex(0xfffffe00098408b0),
+                          original_once_lock_and_error_paths_retained=True))
+    return report
 
 
 def load_upstream(directory):

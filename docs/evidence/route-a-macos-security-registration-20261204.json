@@ -1,0 +1,2442 @@
+{
+  "schema": "route-a-macos-security-registration-v1",
+  "date": "2026-12-04",
+  "status": "collection-ready-runtime004-pending-after-probe-host-timeout",
+  "base_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+  "source_changes_committed": true,
+  "target": {
+    "version": "27.3",
+    "build": "26C5035r",
+    "product": "Mac17,11",
+    "device_class": "k114cap"
+  },
+  "inputs": {
+    "source_collection": {
+      "path": "/task-output/image4-input001/kernelcache.release.mac17j.raw",
+      "size": 124518400,
+      "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+    },
+    "build_manifest": {
+      "path": "/task-output/image4-input001/BuildManifest.plist",
+      "size": 36512180,
+      "sha256": "58f18ab4195aef17c4d398bc8d9275b64f245730f637cea935343b4dfc2dff4a"
+    },
+    "input_receipt": "route-a-macos-provider-input-20261204.json"
+  },
+  "completed_build_phases": {
+    "retained_startup_increment": {
+      "build_kind": "retained-startup-and-amfi-stack-increment",
+      "build_verified": true,
+      "compiled_c_sources": 529,
+      "compiled_translation_units": 2,
+      "incremental_source_report": {
+        "path": "/task-output/corecrypto004/report.json",
+        "sha256": "540b066e3cc23fd703a6a30ef813a9cb92aa00fd781c418474eea6b9ee028cdb",
+        "size": 11052743
+      },
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 11751,
+        "unchanged": true
+      },
+      "kernel": {
+        "path": "/task-output/image4-startup002/kernel.macos27.corecrypto.macho",
+        "sha256": "88b6602390e1e4e86645f224bbd106a0ba852d18d739f79b0a1cee8665d58963",
+        "size": 22984912
+      },
+      "loaded_image": {
+        "path": "/task-output/image4-startup002/loader/kernel.load.bin",
+        "sha256": "a603dea6665eac20dc1acc5f830582d8712221f9314a25dd276d658dda8276fa",
+        "size": 24117248
+      },
+      "loader_report": {
+        "path": "/task-output/image4-startup002/loader/report.json",
+        "sha256": "3d8e799d8e33fe119c952f98025828c02f1ae0d7e41824a3f05884cfa24e6db4",
+        "size": 10747
+      },
+      "provider_objects_reused": 529,
+      "retained_startup": {
+        "calls": {
+          "calls": [
+            {
+              "function_offset": 760,
+              "symbol": "_source_corecrypto14_start_once"
+            },
+            {
+              "function_offset": 600,
+              "symbol": "_source_corecrypto14_original"
+            }
+          ],
+          "function_bytes": 1396,
+          "function_sha256": "e05e5ff696da8eaff37aa2f878ae9370d026c4a4734a8937faee71a8a0504b53",
+          "owner": "__ZN6OSKext5startEb"
+        },
+        "compiler": {
+          "kind": "tool",
+          "path": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+          "realpath": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+          "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+          "size": 155202456,
+          "symlink_target": null
+        },
+        "configuration": {
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "macros": {
+            "path": "/task-output/image4-startup002/startup-macros.stdout",
+            "sha256": "938e574ec4ad593fbbee6dca4256b95ff601dd9fccc8c9f6564d34046362c297",
+            "size": 885038
+          },
+          "ordinary_arm64": true,
+          "source_crypto_provider": 1
+        },
+        "object": {
+          "path": "/task-output/image4-startup002/retained-startup/OSKext.cpo",
+          "sha256": "cb3eb88de124352e4c29ec9540c825cdc90249d0c65537eae01e7fcf982edf89",
+          "size": 1160000
+        },
+        "original_object": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo",
+          "sha256": "4758f74ce695bb984c4e0acded0ed1d45e2928cb458fb513074ff6d62b35cc15",
+          "size": 1159712
+        },
+        "recipe": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json",
+          "sha256": "b8cd7280778e882e0e84fe61d5946df6316a39e36e9affd27ec3fa4ec1295089",
+          "size": 10219
+        },
+        "source": {
+          "path": "/run-work/macos-build/.cache/xnu-work/libkern/c++/OSKext.cpp",
+          "sha256": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371",
+          "size": 520666
+        }
+      },
+      "retained_startup_kernel": {
+        "calls": [
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          },
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          }
+        ],
+        "owner": {
+          "file_offset": 10679156,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "11a75e1b303e81f0f86c2101f2d7b50b6493a309f1f5b3bc94078be3262a8dfb",
+          "size": 1396,
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374"
+        }
+      },
+      "schema": "route-a-macos-corecrypto-build-v1",
+      "startup_baseline_relink": {
+        "byte_identical": true,
+        "candidate": {
+          "path": "/task-output/image4-startup002/baseline/kernel.macos27.corecrypto.unsealed.macho",
+          "sha256": "4c2e60c5ab03d8ca81152e8b7dde199d15ab65a9add0220bfad9a41412f5782d",
+          "size": 22984856
+        },
+        "original": {
+          "path": "/task-output/corecrypto004/kernel.macos27.corecrypto.unsealed.macho",
+          "sha256": "4c2e60c5ab03d8ca81152e8b7dde199d15ab65a9add0220bfad9a41412f5782d",
+          "size": 22984856
+        }
+      },
+      "status": "provider_built_linked_loaded",
+      "undefined_symbol_count": 0,
+      "report": {
+        "path": "/task-output/image4-startup002/report.json",
+        "size": 3087904,
+        "sha256": "9e4c1aea263f6f762ff9be6ec2e008cd6bef08383babdd1fe7c3eba41ecdef07"
+      },
+      "commands_summary": {
+        "count": 8,
+        "exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "all_reaped": true,
+        "all_groups_absent": true
+      },
+      "amfi_stack": {
+        "behavior": "align the complete stack plus three guard pages; publish its actual 32-bit alignment shift",
+        "compiler": {
+          "kind": "tool",
+          "path": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+          "realpath": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+          "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+          "size": 155202456,
+          "symlink_target": null
+        },
+        "configuration": {
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "macros": {
+            "path": "/task-output/image4-startup002/stack-macros.stdout",
+            "sha256": "fd9da0628d193f70f73c0af30b5f4fdf1934b98462b5e6f22cf70285bde01404",
+            "size": 732720
+          },
+          "ordinary_arm64": true,
+          "source_crypto_provider": 0
+        },
+        "dependencies": {
+          "compilation_directory": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+          "dependency_file": {
+            "path": "/task-output/image4-startup002/amfi-stack.d",
+            "sha256": "a6bfe103778322802f935c66b34421df9bd622272305f24448223b8c782b8f96",
+            "size": 26366
+          },
+          "input_count": 390
+        },
+        "derived_source": {
+          "path": "/task-output/image4-startup002/amfi-stack/stack.c",
+          "sha256": "275f7a8978195edd40e231d94cfe9539dc9c5b43bc9e5578290952107e20c829",
+          "size": 11964
+        },
+        "object": {
+          "path": "/task-output/image4-startup002/amfi-stack/stack.o",
+          "sha256": "7e696193deb7804d79a8e7eae3c4a47837093bc8dba129d1d4bba5c3f8c16ea3",
+          "size": 103760
+        },
+        "original_object": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o",
+          "sha256": "0ea819caa90b41791f1607869b41d3886b3fd1918657ef8df0419a430ed869d5",
+          "size": 103592
+        },
+        "original_source": {
+          "path": "/run-work/macos-build/.cache/xnu-work/osfmk/kern/stack.c",
+          "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
+          "size": 11225
+        },
+        "patch": {
+          "path": "/task-work/image4-repo004/patches/route-a-macos-kernel-stack-shift.patch",
+          "sha256": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1",
+          "size": 1912
+        },
+        "recipe": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o.json",
+          "sha256": "cbbc1452afca06b2ff14f41e32f5ca0884a30ec10efa070876175903e4b97bbc",
+          "size": 9800
+        }
+      },
+      "amfi_stack_kernel": {
+        "allocator_globals": {
+          "_kernel_stack_mask": {
+            "file_offset": 1742848,
+            "section": "__const",
+            "segment": "__DATA_CONST",
+            "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+            "size": 8,
+            "symbol": "_kernel_stack_mask",
+            "va": "0xfffffff0071ad800"
+          },
+          "_kernel_stack_size": {
+            "file_offset": 1742832,
+            "section": "__const",
+            "segment": "__DATA_CONST",
+            "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+            "size": 8,
+            "symbol": "_kernel_stack_size",
+            "va": "0xfffffff0071ad7f0"
+          }
+        },
+        "initializer": {
+          "file_offset": 3612780,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "f044532d4178124e6bc3e76db9afd9506bc5a6c73c7734ba5901a7a686892d80",
+          "size": 416,
+          "symbol": "_stack_init",
+          "va": "0xfffffff00737606c"
+        },
+        "runtime_initialized_verified": false,
+        "value_source": "stack_init computes log2 of the actual allocation alignment after boot-argument sizing",
+        "variable": {
+          "file_offset": 1742856,
+          "section": "__const",
+          "segment": "__DATA_CONST",
+          "sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+          "size": 4,
+          "symbol": "_unixnu_kernel_stack_shift",
+          "va": "0xfffffff0071ad808"
+        }
+      },
+      "seal_receipt": {
+        "path": "/task-output/image4-startup002/seal.json",
+        "sha256": "c06df40c1562c35bb74c8a6d9a89079b2e2962a81dcd766a05f1115de3dae5f1",
+        "size": 1795
+      }
+    },
+    "native_fileset_metadata": {
+      "schema": "route-a-fileset-native-link-v1",
+      "status": "relinked_with_fileset_metadata",
+      "source_report": {
+        "path": "/task-output/image4-startup002/report.json",
+        "size": 3087904,
+        "sha256": "9e4c1aea263f6f762ff9be6ec2e008cd6bef08383babdd1fe7c3eba41ecdef07"
+      },
+      "source_kernel": {
+        "path": "/task-output/image4-startup002/kernel.macos27.corecrypto.macho",
+        "sha256": "88b6602390e1e4e86645f224bbd106a0ba852d18d739f79b0a1cee8665d58963",
+        "size": 22984912
+      },
+      "kernel_profile": "macos27",
+      "added_linker_flags": [
+        "-Wl,-kernel",
+        "-Wl,-add_split_seg_info",
+        "-Wl,-fixup_chains"
+      ],
+      "kernel_sealed": false,
+      "provider_conversion_complete": false,
+      "boot_verified": false,
+      "source_retained_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374",
+          "file_offset": 10679156,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "11a75e1b303e81f0f86c2101f2d7b50b6493a309f1f5b3bc94078be3262a8dfb"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "kernel": {
+        "path": "/task-output/image4-native002/kernel.fileset-input.macho",
+        "size": 23510184,
+        "sha256": "57711c89677e1be029108caac9f9974d2bce787b737949cfcc80c287063d1421"
+      },
+      "metadata": {
+        "cpu_subtype": 0,
+        "file_type": 2,
+        "split_segment": {
+          "offset": 13845864,
+          "size": 1463080,
+          "version": 2
+        },
+        "chained_fixups": {
+          "offset": 13844480,
+          "size": 1384,
+          "command_offset": 5648
+        },
+        "pointer_format": 6,
+        "rebase_sites": 117399,
+        "authenticated_sites": 0,
+        "provider_conversion_complete": false,
+        "boot_verified": false
+      },
+      "retained_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374",
+          "file_offset": 10679156,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "987abdd6ee9c9dbc8b27653cbb254261022912f46f6e29b26e3c5b76e7d3118d"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "input_recheck": {
+        "checked_file_count": 11755,
+        "unchanged": true,
+        "changes": []
+      },
+      "report": {
+        "path": "/task-output/image4-native002/report.json",
+        "size": 13220,
+        "sha256": "9f8e7dd16efc1ad09b21fdc3c553500efad76ef8bbba55710f154260e46b351f"
+      },
+      "commands_summary": {
+        "count": 1,
+        "exits": [
+          0
+        ],
+        "all_reaped": true,
+        "all_groups_absent": true
+      }
+    }
+  },
+  "collection_attempts": [
+    {
+      "schema": "route-a-macos-fileset-v1",
+      "status": "failed",
+      "error": "KeyError: 'functions'",
+      "candidate_written": false,
+      "kernel_executed": false,
+      "image4_registration_verified": false,
+      "provider_runtime_verified": false,
+      "os_boot_verified": false,
+      "apple_userspace_verified": false,
+      "physical_device_boot_verified": false,
+      "roots": [
+        "com.apple.security.AppleImage4"
+      ],
+      "peak_rss_bytes": 804126720,
+      "memory_limit_mib": 6144,
+      "input_recheck": {
+        "changed": [],
+        "unchanged": true
+      },
+      "report": {
+        "path": "/task-output/image4-collection001/report.json",
+        "size": 7008,
+        "sha256": "b2e3c338ff17b144d64daef0769bc194d9a16e354283d7579ddefda0d7a91350"
+      },
+      "retained_startup": {
+        "calls": [
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          },
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          }
+        ],
+        "owner": {
+          "file_offset": 10679156,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "8c961a2a46eab8ea1988e6c73abcc246b5c7267e120a136692f084132a5095e2",
+          "size": 1396,
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374"
+        },
+        "required": true
+      },
+      "run": "image4-collection001",
+      "stage": "collection-emission",
+      "analysis": {
+        "cause": "wrong matcher API for the named mac17j image",
+        "next_step": "Use fileset_names.symbol_bearing and match_by_names; preserve upstream matcher and fixture checks."
+      }
+    },
+    {
+      "run": "image4-collection002",
+      "stage": "module-import",
+      "status": "failed-before-input-admission",
+      "error": "AttributeError: module 'build_route_a_fileset' has no attribute 'MACOS_AMFI_SOURCE_SHA256'",
+      "receipt": {
+        "path": "/task-output/image4-collection002-import-failure.json",
+        "size": 543,
+        "sha256": "f3f8a9b01f33f1ecc1b85de62923186227c7722e481e38979af2e9e7b2c51a67"
+      },
+      "log": {
+        "path": "/task-output/image4-collection002.log",
+        "size": 368,
+        "sha256": "6a9a8cba2916c61943cca13db9f69749c7857b948c2d9f7d33629f2728a5f938"
+      },
+      "candidate_written": false,
+      "kernel_executed": false,
+      "report_created": false,
+      "analysis": {
+        "cause": "Partial overlay imported the older build_route_a_fileset after build_route_a_corecrypto prepended its own script directory.",
+        "next_step": "Use independent complete source snapshot image4-repo002; keep failed partial overlay and log unchanged."
+      }
+    },
+    {
+      "schema": "route-a-macos-fileset-v1",
+      "status": "failed",
+      "error": "ValueError: fileset member has dynamic imports/relocations",
+      "candidate_written": false,
+      "kernel_executed": false,
+      "image4_registration_verified": false,
+      "provider_runtime_verified": false,
+      "os_boot_verified": false,
+      "apple_userspace_verified": false,
+      "physical_device_boot_verified": false,
+      "mapping_source": "target collection's own named kernel and kexts; no external reference image",
+      "mapping_stats": {
+        "conflicts": {},
+        "data_matched": 287,
+        "functions_matched": 3430,
+        "kext_targets": 3856,
+        "missing": 139
+      },
+      "roots": [
+        "com.apple.security.AppleImage4",
+        "com.apple.driver.AppleMobileFileIntegrity"
+      ],
+      "peak_rss_bytes": 721379328,
+      "memory_limit_mib": 6144,
+      "input_recheck": {
+        "changed": [],
+        "unchanged": true
+      },
+      "report": {
+        "path": "/task-output/image4-collection003/report.json",
+        "size": 8859,
+        "sha256": "c848e82ca0bb9f4126144cdfbc27adc0fd6c42415ce79d1f4934b9900a1f6cae"
+      },
+      "mapping": {
+        "path": "/task-output/image4-collection003/map.json",
+        "sha256": "fec5201d5992342bbb6ebcb764a27367f450d9d613a06ae1848639ec981c7d6f",
+        "size": 666342
+      },
+      "retained_startup": {
+        "calls": [
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          },
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          }
+        ],
+        "owner": {
+          "file_offset": 10679156,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "8c961a2a46eab8ea1988e6c73abcc246b5c7267e120a136692f084132a5095e2",
+          "size": 1396,
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374"
+        },
+        "required": true
+      },
+      "run": "image4-collection003",
+      "stage": "collection-emission",
+      "analysis": {
+        "cause": "linked macOS members retain undefined-name metadata and the original parser rejected any nonzero nundef",
+        "next_step": "Review actual indirect names, root chains and the complete selected closure; add strict support for the observed linked import layout."
+      },
+      "mapping_stats_scope": "All referenced original kernel targets, including kexts outside the selected dependency closure; no complete emission claim."
+    },
+    {
+      "schema": "route-a-macos-fileset-v1",
+      "status": "failed",
+      "error": "ValueError: Reviewed site names a missing native symbol: _unixnu_kernel_stack_shift",
+      "candidate_written": false,
+      "kernel_executed": false,
+      "image4_registration_verified": false,
+      "provider_runtime_verified": false,
+      "os_boot_verified": false,
+      "apple_userspace_verified": false,
+      "physical_device_boot_verified": false,
+      "mapping_reused": true,
+      "mapping_source": "target collection's own named kernel and kexts; no external reference image",
+      "mapping_stats": {
+        "conflicts": {},
+        "data_matched": 287,
+        "functions_matched": 3430,
+        "kext_targets": 3856,
+        "missing": 139
+      },
+      "roots": [
+        "com.apple.security.AppleImage4",
+        "com.apple.driver.AppleMobileFileIntegrity"
+      ],
+      "peak_rss_bytes": 819351552,
+      "memory_limit_mib": 6144,
+      "input_recheck": {
+        "changed": [],
+        "unchanged": true
+      },
+      "report": {
+        "path": "/task-output/image4-collection004/report.json",
+        "size": 9273,
+        "sha256": "1727ef1ed14fdaf2d9db134ecde194dfdb3cc71cbf0499098069ac8631244d40"
+      },
+      "mapping": {
+        "path": "/task-output/image4-collection004/map.json",
+        "sha256": "fec5201d5992342bbb6ebcb764a27367f450d9d613a06ae1848639ec981c7d6f",
+        "size": 666342
+      },
+      "mapping_input": {
+        "path": "/task-output/image4-collection003/map.json",
+        "sha256": "fec5201d5992342bbb6ebcb764a27367f450d9d613a06ae1848639ec981c7d6f",
+        "size": 666342
+      },
+      "retained_startup": {
+        "calls": [
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          },
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          }
+        ],
+        "owner": {
+          "file_offset": 10679156,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "8c961a2a46eab8ea1988e6c73abcc246b5c7267e120a136692f084132a5095e2",
+          "size": 1396,
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374"
+        },
+        "required": true
+      },
+      "run": "image4-collection004",
+      "stage": "collection-emission",
+      "analysis": {
+        "cause": "reviewed-site fixture lookup requires _unixnu_kernel_stack_shift, which is absent from this macOS native kernel",
+        "next_step": "Reproduce the existing source-derived stack-alignment ABI using the current macOS retained recipe; preserve the reviewed-site fixture and original source pins. A changed native image requires a new name map."
+      },
+      "mapping_stats_scope": "All referenced original kernel targets, including kexts outside the selected dependency closure; no complete emission claim.",
+      "source_overlay_manifest": {
+        "path": "/task-work/image4-source-overlay003.json",
+        "sha256": "9f5b14b63c6991becb0529a342c502f9c6d7f810457c61365fab54edc46e774c"
+      }
+    },
+    {
+      "apple_userspace_verified": false,
+      "candidate_written": true,
+      "closure": [
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "com.apple.iokit.CoreAnalyticsFamily",
+        "com.apple.iokit.IOCryptoAcceleratorFamily",
+        "com.apple.kec.corecrypto",
+        "com.apple.kext.CoreTrust",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.dsep",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.private",
+        "com.apple.kpi.unsupported",
+        "com.apple.security.AppleImage4",
+        "com.apple.security.Image4"
+      ],
+      "collection": {
+        "path": "/task-output/image4-collection005/kernelcache.macos.plain.macho",
+        "sha256": "6b9304d637ed1a5c7521f3187d72c36ab18617521e824247c8e9aa8c871c139d",
+        "size": 141983744
+      },
+      "emission": {
+        "path": "/task-output/image4-collection005/emission.json",
+        "sha256": "b96bb0aa6b10d0fdfa8e8461c90f808dfe7ec00eee7a0d7327ba8ac595835c33",
+        "size": 18984
+      },
+      "image4_registration_verified": false,
+      "input_recheck": {
+        "changed": [],
+        "unchanged": true
+      },
+      "kernel_executed": false,
+      "loaded_image": {
+        "path": "/task-output/image4-collection005/ordinary-loader/kernel.load.bin",
+        "sha256": "2570da2d6c25e1b52ed2e827f0dbb27b9f6f544fed704e863ecc2872c4860b0d",
+        "size": 141983744
+      },
+      "loader_report": {
+        "path": "/task-output/image4-collection005/ordinary-loader/report.json",
+        "sha256": "8b5d08763edb889c77369c2af3c575d011cf9a8333203d72f7a8d4bc456e1f01",
+        "size": 17574
+      },
+      "mapping": {
+        "path": "/task-output/image4-collection005/map.json",
+        "sha256": "04186a9d71651339184705b9c5e3321da6633042e9f29394b2a7dab7cc28e904",
+        "size": 666342
+      },
+      "mapping_reused": false,
+      "mapping_source": "target collection's own named kernel and kexts; no external reference image",
+      "mapping_stats": {
+        "conflicts": {},
+        "data_matched": 287,
+        "functions_matched": 3430,
+        "kext_targets": 3856,
+        "missing": 139
+      },
+      "memory_limit_mib": 6144,
+      "native_kernel": {
+        "path": "/task-output/image4-native002/kernel.fileset-input.macho",
+        "sha256": "57711c89677e1be029108caac9f9974d2bce787b737949cfcc80c287063d1421",
+        "size": 23510184
+      },
+      "native_report": {
+        "path": "/task-output/image4-native002/report.json",
+        "sha256": "9f8e7dd16efc1ad09b21fdc3c553500efad76ef8bbba55710f154260e46b351f",
+        "size": 13220
+      },
+      "original_collection": {
+        "path": "/task-output/image4-input001/kernelcache.release.mac17j.raw",
+        "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+        "size": 124518400
+      },
+      "os_boot_verified": false,
+      "peak_rss_bytes": 1309958144,
+      "physical_device_boot_verified": false,
+      "provider_runtime_verified": false,
+      "roots": [
+        "com.apple.security.AppleImage4",
+        "com.apple.driver.AppleMobileFileIntegrity"
+      ],
+      "schema": "route-a-macos-fileset-v1",
+      "source_build_report": {
+        "path": "/task-output/image4-startup002/report.json",
+        "sha256": "9e4c1aea263f6f762ff9be6ec2e008cd6bef08383babdd1fe7c3eba41ecdef07",
+        "size": 3087904
+      },
+      "status": "emitted-and-loaded",
+      "run": "image4-collection005",
+      "stage": "collection-emission-and-production-loader",
+      "report": {
+        "path": "/task-output/image4-collection005/report.json",
+        "size": 10119,
+        "sha256": "f1304a618b746d60036456698a26ad3a1eaf432749baa63a5fd1d1f3fc66e8f5"
+      },
+      "input_count": 20,
+      "mapping_stats_scope": "All referenced original kernel targets; selected closure is complete separately according to emission.mapping_complete and emission.missing.",
+      "emission_summary": {
+        "authentication_preserved": false,
+        "boot_verified": false,
+        "chains": {
+          "authenticated_sites_removed": 8217,
+          "output_authenticated_sites": 0,
+          "pointer_format": 8,
+          "sites": 130763
+        },
+        "collection_base": "0xfffffff007004000",
+        "collection_slide": "0x1f000000000",
+        "early_security_init": {
+          "com.apple.driver.AppleMobileFileIntegrity": "0xfffffe0009840dd4"
+        },
+        "final_hmac_verified": true,
+        "final_hmacs": {
+          "com.apple.kec.corecrypto": {
+            "code_bytes": 454844,
+            "code_fileoff": 76065024,
+            "field_fileoff": 14178272,
+            "sha256": "40585eb8cfde52486fb0346cacdd4a8f606ad00a456f3f63cf8585d9847b295a"
+          },
+          "com.apple.kernel": {
+            "code_bytes": 9333464,
+            "code_fileoff": 76529664,
+            "field_fileoff": 1726746,
+            "sha256": "2eb4bef5854b061c00b9a723ffb1281e03c9f98097fd1891c215f4f06117b6d1"
+          }
+        },
+        "mapping_complete": true,
+        "missing": {},
+        "native_original_branches": [],
+        "personalities_dropped": [
+          "com.apple.iokit.CoreAnalyticsFamily",
+          "com.apple.security.Image4"
+        ],
+        "provider_conversion": {
+          "authentication_preserved": false,
+          "by_instruction": {
+            "autda": 1316,
+            "autdza": 8,
+            "autia": 63,
+            "autiza": 2,
+            "blraa": 2050,
+            "blraaz": 1,
+            "braa": 915,
+            "pacda": 447,
+            "pacia": 792,
+            "paciza": 4,
+            "retab": 2799,
+            "xpacd": 327,
+            "xpaci": 65
+          },
+          "by_owner": {
+            "com.apple.driver.AppleMobileFileIntegrity": 2574,
+            "com.apple.iokit.CoreAnalyticsFamily": 717,
+            "com.apple.iokit.IOCryptoAcceleratorFamily": 346,
+            "com.apple.kec.corecrypto": 3282,
+            "com.apple.kext.CoreTrust": 172,
+            "com.apple.security.AppleImage4": 1096,
+            "com.apple.security.Image4": 602
+          },
+          "by_proof_grade": {
+            "pointer": 7149,
+            "start": 1639,
+            "stub": 1
+          },
+          "conversion_complete": true,
+          "input_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+          "instruction_bytes": 1007132,
+          "known_pool_words": 128,
+          "linker_starts": 5233,
+          "members": [
+            "com.apple.driver.AppleMobileFileIntegrity",
+            "com.apple.iokit.CoreAnalyticsFamily",
+            "com.apple.iokit.IOCryptoAcceleratorFamily",
+            "com.apple.kec.corecrypto",
+            "com.apple.kext.CoreTrust",
+            "com.apple.security.AppleImage4",
+            "com.apple.security.Image4"
+          ],
+          "outgoing_kernel_edges": [],
+          "pacga_policy": "reject",
+          "plain_pointer_abi": true,
+          "preserved_data_candidates": 0,
+          "proven_instructions": 251271,
+          "rejected_candidates": [],
+          "rewritten_instructions": 8789,
+          "roots": {
+            "gap_accepted": 19,
+            "pointer_accepted": 1970,
+            "start_accepted": 880,
+            "stub_accepted": 1,
+            "unwind": 0,
+            "rejected_count": 27,
+            "rejected_by_grade": {
+              "gap": 12,
+              "pointer": 4,
+              "start": 11
+            },
+            "manual_conversion_roots_added": false
+          },
+          "runtime_verified": false,
+          "schema": "route-a-fileset-provider-proof-v1",
+          "table_data_words": 161,
+          "tables": 8,
+          "target_isa_audited": false,
+          "unsupported_instructions": [],
+          "decoder_summary": {
+            "kind": "dict",
+            "keys": [
+              "binary",
+              "dependencies",
+              "execution",
+              "invocation",
+              "loader",
+              "loader_inventory",
+              "schema",
+              "system_preload",
+              "version"
+            ],
+            "scalar_fields": {
+              "execution": "held-fd-library-directory-v1",
+              "invocation": "/usr/bin/llvm-mc",
+              "loader_inventory": "glibc-list-trace-one-v1",
+              "schema": "route-a-llvm-mc-v2",
+              "version": "Debian LLVM version 19.1.7"
+            },
+            "complete_inventory_in_original_emission_report": true
+          }
+        },
+        "reviewed_site_bindings": {
+          "0xfffffff0081d4630": "0xfffffff007dcd808",
+          "0xfffffff00846a860": "0xfffffff007dc518c",
+          "0xfffffff00846af20": "0xfffffff007dd6d8c"
+        },
+        "runtime_qualified": false,
+        "schema": "route-a-plain-fileset-v1",
+        "statistics": {
+          "component_hmacs": {
+            "com.apple.kec.corecrypto": "40585eb8cfde52486fb0346cacdd4a8f606ad00a456f3f63cf8585d9847b295a"
+          },
+          "corecrypto_hmac_sha256": "2eb4bef5854b061c00b9a723ffb1281e03c9f98097fd1891c215f4f06117b6d1",
+          "inline_data_bytes_preserved": 512,
+          "inline_data_pools_preserved": 2,
+          "kext_chain_sites_kept": 13364,
+          "kext_pointers_rebound": 5024,
+          "native_base": "0xfffffff00700c000",
+          "native_chain_sites": 117399,
+          "native_fileoff": "0x8000",
+          "native_original_branches_rebound": 0,
+          "native_split_relocations": {
+            "kind_3": 17230,
+            "kind_4": 53,
+            "kind_5": 151513,
+            "kind_6": 160922,
+            "kind_7": 2269,
+            "pointers": 117399
+          },
+          "old_kernel_sites_dropped": 71544,
+          "unselected_chain_sites_dropped": 932476,
+          "unselected_entries_dropped": 362,
+          "segment_layout_count": 18
+        },
+        "status": "emitted_plain_fileset",
+        "target_isa_audited": false,
+        "upstream_revision": "34c80648e10bb08c13c44502e165fab37342049f"
+      },
+      "reviewed_early_security": {
+        "contract": "original int wrapper calls complete original void initializer; native OSKext security owner must invoke after successful kmod start before mac_late",
+        "conversion_roots_added": false,
+        "provider": "com.apple.driver.AppleMobileFileIntegrity",
+        "registration_path": {
+          "amfi_core_entitlements_register_call": "0xfffffe000983af7c",
+          "amfi_interface_register_call": "0xfffffe000983af70",
+          "initializer_to_interfaces_call": "0xfffffe0009840494",
+          "mac_policy_register_call": "0xfffffe00098408b0",
+          "original_once_lock_and_error_paths_retained": true
+        },
+        "source_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+        "target_profile": "macos-27.3-26C5035r"
+      },
+      "loader_summary": {
+        "schema": "route-a-fileset-load-v1",
+        "status": "fileset_loaded",
+        "kernel_executed": false,
+        "provider_runtime_verified": false,
+        "os_boot_verified": false,
+        "input": {
+          "path": "/task-output/image4-collection005/kernelcache.macos.plain.macho",
+          "size": 141983744,
+          "sha256": "6b9304d637ed1a5c7521f3187d72c36ab18617521e824247c8e9aa8c871c139d"
+        },
+        "collection": {
+          "members": {
+            "com.apple.kernel": {
+              "header_fileoff": 32768,
+              "header_va": "0xfffffff00700c000",
+              "header_bytes": 6144,
+              "cpu_subtype": 0,
+              "filetype": 2,
+              "segment_count": 18
+            },
+            "com.apple.security.AppleImage4": {
+              "header_fileoff": 5084064,
+              "header_va": "0xfffffff0074dd3a0",
+              "header_bytes": 1832,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.driver.AppleMobileFileIntegrity": {
+              "header_fileoff": 6469552,
+              "header_va": "0xfffffff00762f7b0",
+              "header_bytes": 1912,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.iokit.CoreAnalyticsFamily": {
+              "header_fileoff": 8712976,
+              "header_va": "0xfffffff007853310",
+              "header_bytes": 1592,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.kext.CoreTrust": {
+              "header_fileoff": 8785376,
+              "header_va": "0xfffffff007864de0",
+              "header_bytes": 1272,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.iokit.IOCryptoAcceleratorFamily": {
+              "header_fileoff": 10787744,
+              "header_va": "0xfffffff007a4dba0",
+              "header_bytes": 1512,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.security.Image4": {
+              "header_fileoff": 13104464,
+              "header_va": "0xfffffff007c83550",
+              "header_bytes": 1592,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            },
+            "com.apple.kec.corecrypto": {
+              "header_fileoff": 14092944,
+              "header_va": "0xfffffff007d74a90",
+              "header_bytes": 1512,
+              "cpu_subtype": 0,
+              "filetype": 11,
+              "segment_count": 5
+            }
+          },
+          "ordinary_arm64": true,
+          "chained_pointer_count": 130763,
+          "authenticated_pointer_count": 0,
+          "virtual_slide": 0,
+          "fixups_applied_by_loader": false,
+          "fixups_owned_by": "XNU arm_init",
+          "kernel_entry_va": "0xfffffff00bb6d488",
+          "collection_base_va": "0xfffffff007004000",
+          "embedded_kernel_header_va": "0xfffffff00700c000"
+        },
+        "load_contract": {
+          "virtual_base": "0xfffffff007004000",
+          "memory_span": 141983744,
+          "entry_offset": 79074440
+        },
+        "input_unchanged": true,
+        "production_extractions": [
+          {
+            "label": "DarwinBoot SEGMENT/KERNEL declarations",
+            "first_line": 24,
+            "last_line": 39,
+            "size": 260,
+            "sha256": "fe0f06b226d9fc111e5e2aad9718c1856f3dd1ce451a0b99573fde1a4c0ed8a4",
+            "source_bytes_unchanged": true
+          },
+          {
+            "label": "DarwinBoot production parser",
+            "first_line": 112,
+            "last_line": 267,
+            "size": 6695,
+            "sha256": "e710a78bec5a61793b6b1f263d0a5386ecff7e64d51ff1f9b5b36724b516bc48",
+            "source_bytes_unchanged": true
+          },
+          {
+            "label": "XNU Boot_Video and boot_args declarations",
+            "first_line": 18,
+            "last_line": 65,
+            "size": 2218,
+            "sha256": "43b7285e82a768e11932c0b4bf641a76d6ff9e0994da14f72080b17c3121051f",
+            "source_bytes_unchanged": true
+          },
+          {
+            "label": "DarwinBoot production zero/copy block",
+            "first_line": 737,
+            "last_line": 741,
+            "size": 296,
+            "sha256": "815e77e7f25a70653f2638c88be4aecaa1f309cffcd56889bceed36b25d79ba1",
+            "source_bytes_unchanged": true
+          }
+        ],
+        "byte_load": {
+          "production_parser_exit_code": 0,
+          "independent_geometry_matches": true,
+          "destination_guards_unchanged": true,
+          "image": {
+            "path": "/task-output/image4-collection005/ordinary-loader/kernel.load.bin",
+            "size": 141983744,
+            "sha256": "2570da2d6c25e1b52ed2e827f0dbb27b9f6f544fed704e863ecc2872c4860b0d"
+          },
+          "entry_destination_offset": 79074440,
+          "entry_first_16_bytes": "f5060014000000000000000000000000",
+          "kernel_bytes_executed": false,
+          "heap_materialization_only": true,
+          "copied_segments": 10,
+          "zero_fill_tails": 0,
+          "zeroed_gaps": 1,
+          "declared_zero_sections_checked": 13
+        },
+        "boot_args_abi": {
+          "size": 1152,
+          "host_lp64_layout_matches": true,
+          "actual_target_assym_checked": false,
+          "boot_args_instance_generated": false
+        },
+        "source_files": {
+          "darwinboot/DarwinBootPkg/Driver/DarwinBoot.c": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/darwinboot/DarwinBootPkg/Driver/DarwinBoot.c",
+            "size": 36608,
+            "sha256": "f3815791ad63b87b11ee28118ad1f35a7d0c5258ea70b7b76eda68914fa2b8cf",
+            "git_blob": "3b6cafc015e19dc291a0bbfd7fe6af71103360db"
+          },
+          "darwinboot/DarwinBootPkg/Driver/BootArgs.h": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/darwinboot/DarwinBootPkg/Driver/BootArgs.h",
+            "size": 1012,
+            "sha256": "1d6b172a306bf5d3fc409d22bd7e674d166e5fde92652c4135de5c79f3eddd16",
+            "git_blob": "aefcd90dbe85248c1d5fd49d6e883645bd5fa381"
+          },
+          "darwinboot/DarwinBootPkg/Driver/Entry.S": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/darwinboot/DarwinBootPkg/Driver/Entry.S",
+            "size": 980,
+            "sha256": "44c05d16af1fbe51cfdcf074ff590ec214dbe3e8efdc4b83a9d06f7e49be44bd",
+            "git_blob": "a7a55c2bd768e5cc1f233ee483101f50fce998f8"
+          },
+          "darwinboot/LICENSE": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/darwinboot/LICENSE",
+            "size": 2677,
+            "sha256": "513308769e962347c3b987ddac32f5f5c9849acced235e5580ab2c7ebf067900",
+            "git_blob": "4a71558d51ed029463a356c0824417185c106455"
+          },
+          "xnu/pexpert/pexpert/arm64/boot.h": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/xnu/pexpert/pexpert/arm64/boot.h",
+            "size": 2805,
+            "sha256": "479a74f100116358a0e425d8deefc62c5bcbee72e49e69721c9e2d9c53465cd3",
+            "git_blob": "61cd9e7936c62b31f45e07b677c82c7fb76d89aa"
+          },
+          "xnu/APPLE_LICENSE": {
+            "path": "/work/route-a-loader-20261124/attempt-003/sources/xnu/APPLE_LICENSE",
+            "size": 19829,
+            "sha256": "e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b",
+            "git_blob": "fe81a60cae982c042a69f97623b427666c455093"
+          }
+        },
+        "host_compile": {
+          "exit_code": 0,
+          "source": {
+            "path": "/task-output/image4-collection005/ordinary-loader/loader-probe.c",
+            "size": 17396,
+            "sha256": "6f20d5b6c4860a78afd7c2712dd1c7040b5171f10f6c9068cd09ebd04399cfd3"
+          },
+          "library": {
+            "path": "/task-output/image4-collection005/ordinary-loader/loader-probe.so",
+            "size": 15776,
+            "sha256": "430a4f4f46683af439057e8c770d0b226c2a6082789d31b68171a415684a005a"
+          }
+        }
+      }
+    }
+  ],
+  "static_input_review": {
+    "status": "static-input-review-completed",
+    "dependency_closure": {
+      "roots": [
+        "com.apple.security.AppleImage4",
+        "com.apple.driver.AppleMobileFileIntegrity"
+      ],
+      "closure_identifiers": 14,
+      "actual_members": 7,
+      "members": [
+        {
+          "identifier": "com.apple.driver.AppleMobileFileIntegrity",
+          "member_present": true,
+          "header_offset": "0x62b7b0",
+          "base": "0xfffffe000762f7b0",
+          "nundef": 644,
+          "indirect_symbols": 610,
+          "symbol_count": 2169,
+          "undef_descriptions": {
+            "0xfe00": 643,
+            "0xfe40": 1
+          },
+          "undef_types": {
+            "0x1": 644
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 291,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 28,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe0009863468",
+              "bytes": 4656,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 291
+              },
+              "third_word_histogram": {
+                "0xf9400230": 291
+              },
+              "add_shift_histogram": {
+                "0": 291
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.iokit.CoreAnalyticsFamily",
+          "member_present": true,
+          "header_offset": "0x84f310",
+          "base": "0xfffffe0007853310",
+          "nundef": 417,
+          "indirect_symbols": 141,
+          "symbol_count": 887,
+          "undef_descriptions": {
+            "0xfe00": 417
+          },
+          "undef_types": {
+            "0x1": 417
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 63,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 15,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe000a0da348",
+              "bytes": 1008,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 63
+              },
+              "third_word_histogram": {
+                "0xf9400230": 63
+              },
+              "add_shift_histogram": {
+                "0": 63
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.iokit.IOCryptoAcceleratorFamily",
+          "member_present": true,
+          "header_offset": "0xa49ba0",
+          "base": "0xfffffe0007a4dba0",
+          "nundef": 386,
+          "indirect_symbols": 109,
+          "symbol_count": 524,
+          "undef_descriptions": {
+            "0xfe00": 386
+          },
+          "undef_types": {
+            "0x1": 386
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 50,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 9,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe000a9d7aa4",
+              "bytes": 800,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 50
+              },
+              "third_word_histogram": {
+                "0xf9400230": 50
+              },
+              "add_shift_histogram": {
+                "0": 50
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.kec.corecrypto",
+          "member_present": true,
+          "header_offset": "0xd70a90",
+          "base": "0xfffffe0007d74a90",
+          "nundef": 37,
+          "indirect_symbols": 72,
+          "symbol_count": 2276,
+          "undef_descriptions": {
+            "0xfe00": 37
+          },
+          "undef_types": {
+            "0x1": 37
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 35,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 2,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe000b8fd9bc",
+              "bytes": 560,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 35
+              },
+              "third_word_histogram": {
+                "0xf9400230": 35
+              },
+              "add_shift_histogram": {
+                "0": 35
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.kext.CoreTrust",
+          "member_present": true,
+          "header_offset": "0x860de0",
+          "base": "0xfffffe0007864de0",
+          "nundef": 36,
+          "indirect_symbols": 69,
+          "symbol_count": 567,
+          "undef_descriptions": {
+            "0xfe00": 36
+          },
+          "undef_types": {
+            "0x1": 36
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 34,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 1,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe000a198d20",
+              "bytes": 544,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 34
+              },
+              "third_word_histogram": {
+                "0xf9400230": 34
+              },
+              "add_shift_histogram": {
+                "0": 34
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.kpi.bsd",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.dsep",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.iokit",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.libkern",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.mach",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.private",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.kpi.unsupported",
+          "member_present": false
+        },
+        {
+          "identifier": "com.apple.security.AppleImage4",
+          "member_present": true,
+          "header_offset": "0x4d93a0",
+          "base": "0xfffffe00074dd3a0",
+          "nundef": 464,
+          "indirect_symbols": 268,
+          "symbol_count": 2890,
+          "undef_descriptions": {
+            "0xfe40": 7,
+            "0xfe00": 457
+          },
+          "undef_types": {
+            "0x1": 464
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 124,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 20,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe00095a80dc",
+              "bytes": 1984,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 124
+              },
+              "third_word_histogram": {
+                "0xf9400230": 124
+              },
+              "add_shift_histogram": {
+                "0": 124
+              }
+            }
+          ]
+        },
+        {
+          "identifier": "com.apple.security.Image4",
+          "member_present": true,
+          "header_offset": "0xc7f550",
+          "base": "0xfffffe0007c83550",
+          "nundef": 413,
+          "indirect_symbols": 171,
+          "symbol_count": 1112,
+          "undef_descriptions": {
+            "0xfe40": 7,
+            "0xfe00": 406
+          },
+          "undef_types": {
+            "0x1": 413
+          },
+          "undefined_nonzero_section_or_value": [],
+          "pointer_sections": [
+            {
+              "section": "__auth_got",
+              "type": 6,
+              "slots": 79,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            },
+            {
+              "section": "__got",
+              "type": 6,
+              "slots": 13,
+              "raw_zero_words": 0,
+              "raw_zero_word_addresses": []
+            }
+          ],
+          "stubs": [
+            {
+              "section": "__auth_stubs",
+              "segment": "__TEXT_EXEC",
+              "address": "0xfffffe000b510000",
+              "bytes": 1264,
+              "stride": 16,
+              "indirect_start": 0,
+              "shapes": {
+                "ADRP x17; ADD x17,x17,imm; LDR x16,[x17,imm]; 0xd71f0a11": 79
+              },
+              "third_word_histogram": {
+                "0xf9400230": 79
+              },
+              "add_shift_histogram": {
+                "0": 79
+              }
+            }
+          ]
+        }
+      ],
+      "reader_bytes": 4058744,
+      "maxrss_kib": 26748,
+      "source_function_sha256": {
+        "prelink_info": "681e95b6da00ff92681cb98aeb3dbc04604ce4c3da3ec3d2b9a6cea24b75a46b",
+        "dependency_closure": "2ee5b4fda0fd254f78c78f6e171750b774392e565256b7cb541439faafc3c244"
+      },
+      "upstream_revision": "34c80648e10bb08c13c44502e165fab37342049f",
+      "method": "Unmodified fixed prelink_info/dependency_closure function bodies executed with a bounded pread view of the original __PRELINK_INFO; selected member headers, symbol metadata and stubs then read by pread.",
+      "excluded_identifiers": []
+    },
+    "early_amfi": {
+      "provider": "com.apple.driver.AppleMobileFileIntegrity",
+      "functions": [
+        {
+          "symbol": "_amfi_register_mac_policy",
+          "address": "0xfffffe0009840dd4",
+          "size": 32,
+          "sha256": "6fcf262e226627b6b5957dc1a5f3d99c9eb3a4016003f136e8ae986b87f98d23"
+        },
+        {
+          "symbol": "__ZL35_initializeAppleMobileFileIntegrityv",
+          "address": "0xfffffe00098401a4",
+          "size": 1940,
+          "sha256": "308f81927ff09d093ac6eb2188357654c75f537fcbd1259a3e48a7a30c4dc5b8"
+        },
+        {
+          "symbol": "_initializeCoreEntitlementsSupport",
+          "address": "0xfffffe000983aebc",
+          "size": 232,
+          "sha256": "d7b09aef3c5360f7f7be6ab6929defbec7cf7fae1250dcfc7af3f8b5fcb0367c"
+        }
+      ],
+      "wrapper_abi": {
+        "kind": "original int-returning wrapper",
+        "call_site": "0xfffffe0009840de4",
+        "callee": "0xfffffe00098401a4",
+        "normal_return": "MOV W0,#0 after the original initializer returns; original frame restoration and RETAA",
+        "conversion_root_added": false
+      },
+      "registration_calls": [
+        {
+          "site": "0xfffffe0009840494",
+          "target_symbol": "_initializeCoreEntitlementsSupport",
+          "target": "0xfffffe000983aebc"
+        },
+        {
+          "site": "0xfffffe000983af70",
+          "target_symbol": "_amfi_interface_register",
+          "original_stub": "0xfffffe0009863958"
+        },
+        {
+          "site": "0xfffffe000983af7c",
+          "target_symbol": "_amfi_core_entitlements_register",
+          "original_stub": "0xfffffe0009863948"
+        },
+        {
+          "site": "0xfffffe00098408b0",
+          "target_symbol": "_mac_policy_register",
+          "original_stub": "0xfffffe00098640b8"
+        }
+      ],
+      "import_identity_source": "Actual AMFI LC_DYSYMTAB indirect-symbol indices and original symbol names",
+      "original_initializer_contains_once_lock_and_error_paths": true,
+      "original_once_paths": {
+        "lock_publish": "IOLockAlloc, IOLockLock and OSCompareAndSwapPtr",
+        "cas_result_branch": "0xfffffe00098401e4",
+        "losing_cas_path": "0xfffffe00098408e0",
+        "losing_cas_behavior": "Unlock and free the temporary lock, then lock the published original lock.",
+        "mac_policy_return_branch": "0xfffffe00098408b4",
+        "mac_policy_error_path": "0xfffffe0009840930",
+        "mac_policy_error_behavior": "Nonzero result enters the original cold error function."
+      },
+      "startup_owner": {
+        "symbol": "__ZN6OSKext5startEb",
+        "source": {
+          "path": "/run-work/macos-build/.cache/xnu-work/libkern/c++/OSKext.cpp",
+          "sha256": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371",
+          "size": 520666
+        },
+        "source_lines": {
+          "successful_kmod_start_gate": 8530,
+          "direct_call": 8561,
+          "returned_status": 8567,
+          "started_state_success_gate": 8582
+        },
+        "validation": "Requires a prelinked Apple security extension before mac_late; checks slide addition, alignment and file-backed executable non-writable member segment.",
+        "result_handling": "Direct BLR uses the checked target and declared AAPCS64 caller-saved clobbers; int x0 becomes the original result and started is set only for KERN_SUCCESS.",
+        "runtime_observed": false
+      }
+    },
+    "qualification": {
+      "scope": "Original input layout and original initialization ABI only",
+      "cfg_executed": false,
+      "map_recomputed": false,
+      "kernel_executed": false,
+      "image4_registration_verified": false,
+      "amfi_registration_verified": false,
+      "trust_cache_runtime_verified": false,
+      "os_boot_verified": false
+    },
+    "stack_alignment_abi": {
+      "status": "source-provenance-reviewed-and-startup002-built",
+      "current_original_stack_source": {
+        "path": "/run-work/macos-build/.cache/xnu-work/osfmk/kern/stack.c",
+        "size": 11225,
+        "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
+        "matches_source_and_staged_inventory": true
+      },
+      "original_provider_reader": {
+        "provider": "com.apple.driver.AppleMobileFileIntegrity",
+        "function": {
+          "function": "_CEElementIterate",
+          "address": "0xfffffe000985461c",
+          "size": 552,
+          "sha256": "539023cc6621e8c2beb5f8b483c88eb1952580d3d357b15f3714ce80635b611b"
+        },
+        "receipt": {
+          "path": "/task-output/image4-ce-static001.json",
+          "size": 15648,
+          "sha256": "577d199eeb191db46673f908c340bc793b410ce4810e60ba5084c9cb4fe643c0"
+        },
+        "fixture_instruction_site": "0xfffffe0009854668",
+        "fixture_site_is_function_start": false,
+        "got_slot": "0xfffffe00081d4630",
+        "shift_load_site": "0xfffffe000985466c",
+        "shift_load": "LDR W9, [X9]",
+        "shift_type": "uint32_t",
+        "mask_operations": "LSL W8, W8, W9; MVN W8, W8",
+        "stack_check": "MOV X9, SP; AND X8, X8, X9; CMP X8, #0x80; B.LO to original error exit",
+        "stack_check_uses_sp_copy": true,
+        "error_exit": "0xfffffe0009854800",
+        "error_return": 2
+      },
+      "historical_overlay": {
+        "upstream": "qusno1/UniXNU-vermeer@2b350fb0ed773978e59f5fceb595ca0edf93648a",
+        "provenance_report": {
+          "path": "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/native-stack002/report.json",
+          "size": 137071,
+          "sha256": "510185c4eefbbd60076a290a1289167b782f8d4956bb3384be04e3cb96f51cea"
+        },
+        "patch": {
+          "path": "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/repo/patches/xnu-kernel-stack-shift.patch",
+          "size": 1323,
+          "sha256": "64b94c8f529dd52d6a3aac2ea5aed763e0c55321a4bdb340a55f56ba4b9a86c1"
+        },
+        "derived_source": {
+          "path": "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/native-stack002/stack.c",
+          "size": 12050,
+          "sha256": "3bab46e19a7d00de225706d80f9f18e5fa87ceaa314a5e05efd775bb06928ddf"
+        },
+        "implementation": {
+          "path": "/work/continuation-20261127-triline-unixnu/fileset-bulk-20261129/repo/scripts/route_a_fileset_stack.py",
+          "size": 6363,
+          "sha256": "b81a71e04b563ef7726384f1b684788765dffe57581276304ad4bc1f72db48c4"
+        },
+        "changes": [
+          "Export SECURITY_READ_ONLY_LATE(uint32_t) unixnu_kernel_stack_shift.",
+          "Set stack_addr_mask to roundup_pow2(kernel_stack_size + ptoa(3)) - 1.",
+          "Keep kernel_stack_mask equal to the complement of stack_addr_mask.",
+          "Set unixnu_kernel_stack_shift to ctzl(stack_addr_mask + 1)."
+        ],
+        "same_original_source_as_current_macos": true,
+        "historical_build_is_current_macos_qualification": false
+      },
+      "guard_alignment_review": {
+        "source": {
+          "path": "/run-work/macos-build/.cache/xnu-work/osfmk/vm/vm_kern.c",
+          "size": 110344,
+          "sha256": "e65e8f031cdce765bb506515a62bf66e17ab1d12460e3aab551e1ffba01354b5"
+        },
+        "kernel_allocator_test_line": 3776,
+        "kernel_allocator_test": "(addr + PAGE_SIZE) % alignment == 0",
+        "stack_usable_base_source_line": 229,
+        "stack_usable_base": "addr + 2 * PAGE_SIZE",
+        "static_inference": {
+          "page_bytes": 4096,
+          "stack_bytes": 16384,
+          "allocation_bytes_including_guards": 28672,
+          "alignment_bytes_with_historical_patch": 32768,
+          "shift_with_historical_patch": 15,
+          "usable_base_remainder_bytes": 4096,
+          "usable_top_remainder_bytes": 20480,
+          "usable_interval_wraps_modulo_alignment": false
+        },
+        "historical_eight_kib_comment_adopted_as_fact": false,
+        "explanation": "The allocator aligns one page after the returned allocation address. After stack.c advances two pages, the usable base is one page above an aligned address. The historical patch comment claiming at least 8 KiB does not describe this allocator contract.",
+        "runtime_observed": false
+      },
+      "qualification": {
+        "scope": "Original source and provider-reader review, followed by actual startup002 compilation and link receipts. Runtime stack initialization has not been observed.",
+        "current_macos_stack_overlay_built": true,
+        "kernel_executed": false,
+        "registration_verified": false
+      },
+      "native001_contains_symbol": false,
+      "startup002_contains_symbol": true,
+      "current_macos_build": {
+        "startup_report": {
+          "path": "/task-output/image4-startup002/report.json",
+          "size": 3087904,
+          "sha256": "9e4c1aea263f6f762ff9be6ec2e008cd6bef08383babdd1fe7c3eba41ecdef07"
+        },
+        "native_report": {
+          "path": "/task-output/image4-native002/report.json",
+          "size": 13220,
+          "sha256": "9f8e7dd16efc1ad09b21fdc3c553500efad76ef8bbba55710f154260e46b351f"
+        },
+        "overlay": {
+          "behavior": "align the complete stack plus three guard pages; publish its actual 32-bit alignment shift",
+          "compiler": {
+            "kind": "tool",
+            "path": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+            "realpath": "/work/route-a-continue-20261123/toolchain/llvm/bin/clang-24",
+            "sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+            "size": 155202456,
+            "symlink_target": null
+          },
+          "configuration": {
+            "kernel_os": "XNU_TARGET_OS_OSX",
+            "macros": {
+              "path": "/task-output/image4-startup002/stack-macros.stdout",
+              "sha256": "fd9da0628d193f70f73c0af30b5f4fdf1934b98462b5e6f22cf70285bde01404",
+              "size": 732720
+            },
+            "ordinary_arm64": true,
+            "source_crypto_provider": 0
+          },
+          "dependencies": {
+            "compilation_directory": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT",
+            "dependency_file": {
+              "path": "/task-output/image4-startup002/amfi-stack.d",
+              "sha256": "a6bfe103778322802f935c66b34421df9bd622272305f24448223b8c782b8f96",
+              "size": 26366
+            },
+            "input_count": 390
+          },
+          "derived_source": {
+            "path": "/task-output/image4-startup002/amfi-stack/stack.c",
+            "sha256": "275f7a8978195edd40e231d94cfe9539dc9c5b43bc9e5578290952107e20c829",
+            "size": 11964
+          },
+          "object": {
+            "path": "/task-output/image4-startup002/amfi-stack/stack.o",
+            "sha256": "7e696193deb7804d79a8e7eae3c4a47837093bc8dba129d1d4bba5c3f8c16ea3",
+            "size": 103760
+          },
+          "original_object": {
+            "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o",
+            "sha256": "0ea819caa90b41791f1607869b41d3886b3fd1918657ef8df0419a430ed869d5",
+            "size": 103592
+          },
+          "original_source": {
+            "path": "/run-work/macos-build/.cache/xnu-work/osfmk/kern/stack.c",
+            "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
+            "size": 11225
+          },
+          "patch": {
+            "path": "/task-work/image4-repo004/patches/route-a-macos-kernel-stack-shift.patch",
+            "sha256": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1",
+            "size": 1912
+          },
+          "recipe": {
+            "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o.json",
+            "sha256": "cbbc1452afca06b2ff14f41e32f5ca0884a30ec10efa070876175903e4b97bbc",
+            "size": 9800
+          }
+        },
+        "linked_contract": {
+          "allocator_globals": {
+            "_kernel_stack_mask": {
+              "file_offset": 1742848,
+              "section": "__const",
+              "segment": "__DATA_CONST",
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+              "size": 8,
+              "symbol": "_kernel_stack_mask",
+              "va": "0xfffffff0071ad800"
+            },
+            "_kernel_stack_size": {
+              "file_offset": 1742832,
+              "section": "__const",
+              "segment": "__DATA_CONST",
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+              "size": 8,
+              "symbol": "_kernel_stack_size",
+              "va": "0xfffffff0071ad7f0"
+            }
+          },
+          "initializer": {
+            "file_offset": 3612780,
+            "section": "__text",
+            "segment": "__TEXT_EXEC",
+            "sha256": "f044532d4178124e6bc3e76db9afd9506bc5a6c73c7734ba5901a7a686892d80",
+            "size": 416,
+            "symbol": "_stack_init",
+            "va": "0xfffffff00737606c"
+          },
+          "runtime_initialized_verified": false,
+          "value_source": "stack_init computes log2 of the actual allocation alignment after boot-argument sizing",
+          "variable": {
+            "file_offset": 1742856,
+            "section": "__const",
+            "segment": "__DATA_CONST",
+            "sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+            "size": 4,
+            "symbol": "_unixnu_kernel_stack_shift",
+            "va": "0xfffffff0071ad808"
+          }
+        },
+        "comment_correction": "The usable base is one page above the alignment boundary; the historical eight-KiB claim is not retained.",
+        "runtime_initialized_verified": false
+      },
+      "native002_contains_symbol": true,
+      "emitted_reviewed_site_binding": {
+        "original_provider_got": "0xfffffe00081d4630",
+        "emitted_provider_got": "0xfffffff0081d4630",
+        "emitted_native_target": "0xfffffff007dcd808",
+        "emission_report": {
+          "path": "/task-output/image4-collection005/emission.json",
+          "sha256": "b96bb0aa6b10d0fdfa8e8461c90f808dfe7ec00eee7a0d7327ba8ac595835c33",
+          "size": 18984
+        },
+        "runtime_value_verified": false
+      }
+    }
+  },
+  "host_validation": {
+    "targeted_tests": {
+      "status": "passed",
+      "tests_run": 120,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "added_stack_semantics_tests": 7,
+      "added_stack_receipt_tests": 11,
+      "real_c_stack_semantics_executed": true,
+      "evidence_source": "Parent execution report for source004 changes, 2026-12-04."
+    },
+    "check_repository": {
+      "status": "passed",
+      "checks": 697,
+      "evidence_source": "Parent execution report for source004 changes, 2026-12-04."
+    },
+    "check_catalog": {
+      "status": "passed",
+      "checks": 13,
+      "evidence_source": "Parent execution report, 2026-12-04."
+    },
+    "local_check_route_a": {
+      "status": "failed",
+      "tests_run": 1484,
+      "failures": 1,
+      "errors": 15,
+      "skipped": 35,
+      "failed_test_environment_causes": {
+        "llvm-mc unavailable": 4,
+        "Rust Sosetta CLI unavailable": 12
+      },
+      "log": {
+        "name": "image4-host-check003.log",
+        "size": 285211,
+        "sha256": "f5c6e10c6ce5c5d2fef2c43ee09b4bedd108c76846a37c40c718b0dfc2316cc2"
+      },
+      "complete_regression_passed": false,
+      "follow_up": "Repeat the final gate in an environment with the required tools and prepared inputs."
+    },
+    "earlier_targeted_tests": {
+      "status": "passed",
+      "tests_run": 102,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "evidence_source": "Parent execution report, 2026-12-04."
+    },
+    "earlier_check_repository": {
+      "status": "passed",
+      "checks": 695,
+      "evidence_source": "Parent execution report, 2026-12-04."
+    },
+    "host_cli_preparation": {
+      "cleanup_complete": true,
+      "cli": {
+        "path": "/task-output/image4-host-tools001/target/release/sosetta",
+        "sha256": "9d45d88d0000ed2a297f086911c60198b1a1688bf3f5bef0895354b47edda387",
+        "size": 4687888
+      },
+      "container_limits": {
+        "cpu.max": "200000 100000",
+        "memory.max": "8589934592",
+        "memory.swap.max": "8589934592"
+      },
+      "direct_child_max_rss_bytes": 396857344,
+      "full_host_gate_run": false,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 155,
+        "unchanged": true
+      },
+      "kernel_build_run": false,
+      "report_identity": {
+        "path": "/task-output/image4-host-tools001/report.json",
+        "sha256": "7cacf8aa1c41ffdc807b0ca017e496ab3612ae008b6a0f515f3966b6e55f456e",
+        "size": 48752
+      },
+      "rust_sources_after": {
+        "canonical_sha256": "ff399c0186a2709c6dc1496b8175ca7f60b3c430ff436f86ca2ff37bca55705d",
+        "count": 65,
+        "inventory": {
+          "path": "/task-output/image4-host-tools001/source-inventory-after.json",
+          "sha256": "d7f8e214da6a4232ea26a339cc80929d8c900e7d670e3fa3d669a1be7bab5138",
+          "size": 10909
+        }
+      },
+      "rust_sources_before": {
+        "canonical_sha256": "ff399c0186a2709c6dc1496b8175ca7f60b3c430ff436f86ca2ff37bca55705d",
+        "count": 65,
+        "inventory": {
+          "path": "/task-output/image4-host-tools001/source-inventory-before.json",
+          "sha256": "d7f8e214da6a4232ea26a339cc80929d8c900e7d670e3fa3d669a1be7bab5138",
+          "size": 10909
+        }
+      },
+      "source_actual_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+      "status": "cli_built_and_catalog_verified",
+      "target_catalog_verified": true,
+      "tools": [
+        {
+          "kind": "tool",
+          "path": "/opt/task-rustup/toolchains/1.100.0-x86_64-unknown-linux-gnu/bin/cargo",
+          "realpath": "/opt/task-rustup/toolchains/1.100.0-x86_64-unknown-linux-gnu/bin/cargo",
+          "sha256": "84d55d77232a921da96bcf2e1f78532ef5c5221803aae4448d9e220d48ebd808",
+          "size": 36100400,
+          "symlink_target": null
+        },
+        {
+          "kind": "tool",
+          "path": "/opt/task-rustup/toolchains/1.100.0-x86_64-unknown-linux-gnu/bin/rustc",
+          "realpath": "/opt/task-rustup/toolchains/1.100.0-x86_64-unknown-linux-gnu/bin/rustc",
+          "sha256": "5073422953727c9427a76b7fce03aa9404da46315e5a1e4965389512a41e8db0",
+          "size": 647568,
+          "symlink_target": null
+        },
+        {
+          "kind": "tool",
+          "path": "/usr/bin/cc",
+          "realpath": "/usr/bin/x86_64-linux-gnu-gcc-14",
+          "sha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f",
+          "size": 1162264,
+          "symlink_target": "/etc/alternatives/cc"
+        },
+        {
+          "kind": "tool",
+          "path": "/usr/bin/ld",
+          "realpath": "/usr/bin/x86_64-linux-gnu-ld.bfd",
+          "sha256": "d2766988b6a1b1d1518cdc09242e726d1f24e151e16410ada3092b11ffd9081b",
+          "size": 1861256,
+          "symlink_target": "x86_64-linux-gnu-ld"
+        }
+      ],
+      "commands_summary": {
+        "count": 5,
+        "exits": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "all_reaped": true,
+        "all_groups_absent": true,
+        "cargo_build_argv": [
+          "/opt/task-rustup/toolchains/1.100.0-x86_64-unknown-linux-gnu/bin/cargo",
+          "build",
+          "--offline",
+          "--locked",
+          "--release",
+          "-p",
+          "sosetta-cli",
+          "--jobs",
+          "2",
+          "--target-dir",
+          "/task-output/image4-host-tools001/target"
+        ]
+      },
+      "summary_identity": {
+        "name": "image4-host-tools001-summary.json",
+        "size": 10059,
+        "sha256": "ae0557650fc2848e4171dded01478ac1e10ee2231a4330baf8af82a96853324d"
+      }
+    },
+    "full_host_gate_in_complete_environment": "hostgate004-running-awaiting-report"
+  },
+  "runtime": {
+    "status": "awaiting-host-tool-budget-fix-and-runtime004",
+    "reason": "runtime003 prewarm succeeded for four real tools, but the original probe repeated clang --version under its fixed 30-second timeout and failed before guest execution.",
+    "image4_registration_observed": false,
+    "amfi_registration_return_observed": false,
+    "interfaces_available_at_trust_cache": false,
+    "trust_cache_runtime_init_return_observed": false,
+    "provider_runtime_verified": false,
+    "os_boot_verified": false,
+    "apple_userspace_verified": false,
+    "physical_device_boot_verified": false,
+    "planned_run": "image4-runtime004",
+    "kernel_execution_verified": false,
+    "input_collection": {
+      "path": "/task-output/image4-collection005/kernelcache.macos.plain.macho",
+      "sha256": "6b9304d637ed1a5c7521f3187d72c36ab18617521e824247c8e9aa8c871c139d",
+      "size": 141983744
+    },
+    "input_loaded_image": {
+      "path": "/task-output/image4-collection005/ordinary-loader/kernel.load.bin",
+      "sha256": "2570da2d6c25e1b52ed2e827f0dbb27b9f6f544fed704e863ecc2872c4860b0d",
+      "size": 141983744
+    },
+    "input_loader_report": {
+      "path": "/task-output/image4-collection005/ordinary-loader/report.json",
+      "sha256": "8b5d08763edb889c77369c2af3c575d011cf9a8333203d72f7a8d4bc456e1f01",
+      "size": 17574
+    },
+    "last_attempt": "image4-runtime003",
+    "reported_guest_experiments_completed": 0,
+    "guest_runtime_result_accepted": false,
+    "planned_host_setup_change": {
+      "source_snapshot": "source005",
+      "option": "--host-tool-timeout",
+      "default_seconds": 30,
+      "maximum_seconds": 600,
+      "applies_to": [
+        "tool version queries",
+        "entry compilation"
+      ],
+      "guest_observation_seconds": 55,
+      "guest_budget_changed": false,
+      "candidate_changed": false,
+      "validated_in_runtime004": false
+    }
+  },
+  "qualification": {
+    "scope": "Same-version source identity, retained-startup and native-metadata builds including the actual macOS stack overlay, original provider ABI and dependency metadata, preserved collection failures, and host validation status.",
+    "provider_conversion_complete": true,
+    "image4_registration_verified": false,
+    "amfi_registration_verified": false,
+    "trust_cache_runtime_verified": false,
+    "os_boot_verified": false,
+    "production_loader_verified": true,
+    "target_isa_audited": false
+  },
+  "source_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+  "active_source_snapshot": {
+    "repository": "/task-work/image4-repo004",
+    "base_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+    "overlay_manifest": {
+      "path": "/task-work/image4-source-overlay004.json",
+      "size": 4060,
+      "sha256": "2efe76130f7c38686bc251e9a9f97f3ee62ee70814d48e2292e06a029deb35fd"
+    },
+    "overlay_file_count": 20,
+    "frozen": true
+  },
+  "earlier_build_phases": {
+    "retained_startup_increment": {
+      "schema": "route-a-macos-corecrypto-build-v1",
+      "status": "provider_built_linked_loaded",
+      "build_kind": "retained-startup-increment",
+      "build_verified": true,
+      "provider_objects_reused": 529,
+      "compiled_translation_units": 1,
+      "compiled_c_sources": 529,
+      "undefined_symbol_count": 0,
+      "os_boot_verified": false,
+      "apple_userspace_verified": false,
+      "physical_device_boot_verified": false,
+      "input_recheck": {
+        "changes": [],
+        "checked_file_count": 11745,
+        "unchanged": true
+      },
+      "report": {
+        "path": "/task-output/image4-startup001/report.json",
+        "size": 3046471,
+        "sha256": "de4dcec189888c68661f2ba32ec562bd1c1424bbbe941cb0163f702eca677be9"
+      },
+      "kernel": {
+        "path": "/task-output/image4-startup001/kernel.macos27.corecrypto.macho",
+        "sha256": "ae3cc2d3817ebf310db542a2a7be9ac5785d28073ca9c3afdba65c7a46b264a5",
+        "size": 22984824
+      },
+      "loaded_image": {
+        "path": "/task-output/image4-startup001/loader/kernel.load.bin",
+        "sha256": "307a0bf5c7d1625a107b362f22c76f5ea155e3c04dff469fecf5d325b3b7e11e",
+        "size": 24117248
+      },
+      "loader_report": {
+        "path": "/task-output/image4-startup001/loader/report.json",
+        "sha256": "1c98f5fc831925f98f76317b43427bf2c596558cd51ea2db5adbe81810903b81",
+        "size": 10747
+      },
+      "incremental_source_report": {
+        "path": "/task-output/corecrypto004/report.json",
+        "sha256": "540b066e3cc23fd703a6a30ef813a9cb92aa00fd781c418474eea6b9ee028cdb",
+        "size": 11052743
+      },
+      "startup_baseline_relink": {
+        "byte_identical": true,
+        "candidate": {
+          "path": "/task-output/image4-startup001/baseline/kernel.macos27.corecrypto.unsealed.macho",
+          "sha256": "4c2e60c5ab03d8ca81152e8b7dde199d15ab65a9add0220bfad9a41412f5782d",
+          "size": 22984856
+        },
+        "original": {
+          "path": "/task-output/corecrypto004/kernel.macos27.corecrypto.unsealed.macho",
+          "sha256": "4c2e60c5ab03d8ca81152e8b7dde199d15ab65a9add0220bfad9a41412f5782d",
+          "size": 22984856
+        }
+      },
+      "retained_startup_kernel": {
+        "calls": [
+          {
+            "function_offset": 600,
+            "symbol": "_source_corecrypto14_original"
+          },
+          {
+            "function_offset": 760,
+            "symbol": "_source_corecrypto14_start_once"
+          }
+        ],
+        "owner": {
+          "file_offset": 10679156,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "e0dd0de1b4cf4a2549814b56eb40ac4371ba09cc3a73b803ab60abcc9d91e2b7",
+          "size": 1396,
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374"
+        }
+      },
+      "retained_startup": {
+        "calls": {
+          "calls": [
+            {
+              "function_offset": 760,
+              "symbol": "_source_corecrypto14_start_once"
+            },
+            {
+              "function_offset": 600,
+              "symbol": "_source_corecrypto14_original"
+            }
+          ],
+          "function_bytes": 1396,
+          "function_sha256": "e05e5ff696da8eaff37aa2f878ae9370d026c4a4734a8937faee71a8a0504b53",
+          "owner": "__ZN6OSKext5startEb"
+        },
+        "configuration": {
+          "kernel_os": "XNU_TARGET_OS_OSX",
+          "macros": {
+            "path": "/task-output/image4-startup001/startup-macros.stdout",
+            "sha256": "938e574ec4ad593fbbee6dca4256b95ff601dd9fccc8c9f6564d34046362c297",
+            "size": 885038
+          },
+          "ordinary_arm64": true,
+          "source_crypto_provider": 1
+        },
+        "object": {
+          "path": "/task-output/image4-startup001/retained-startup/OSKext.cpo",
+          "sha256": "cb3eb88de124352e4c29ec9540c825cdc90249d0c65537eae01e7fcf982edf89",
+          "size": 1160000
+        },
+        "original_object": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo",
+          "sha256": "4758f74ce695bb984c4e0acded0ed1d45e2928cb458fb513074ff6d62b35cc15",
+          "size": 1159712
+        },
+        "recipe": {
+          "path": "/run-work/macos-build/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSKext.cpo.json",
+          "sha256": "b8cd7280778e882e0e84fe61d5946df6316a39e36e9affd27ec3fa4ec1295089",
+          "size": 10219
+        },
+        "source": {
+          "path": "/run-work/macos-build/.cache/xnu-work/libkern/c++/OSKext.cpp",
+          "sha256": "f9b7b4c488e5399e7e6cf076855f214faeba81891e1eac9a1f25bd67a0c9a371",
+          "size": 520666
+        }
+      },
+      "commands_summary": {
+        "count": 6,
+        "exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "all_reaped": true,
+        "all_groups_absent": true
+      }
+    },
+    "native_fileset_metadata": {
+      "schema": "route-a-fileset-native-link-v1",
+      "status": "relinked_with_fileset_metadata",
+      "kernel_profile": "macos27",
+      "added_linker_flags": [
+        "-Wl,-kernel",
+        "-Wl,-add_split_seg_info",
+        "-Wl,-fixup_chains"
+      ],
+      "kernel_sealed": false,
+      "provider_conversion_complete": false,
+      "boot_verified": false,
+      "input_recheck": {
+        "checked_file_count": 11749,
+        "unchanged": true,
+        "changes": []
+      },
+      "report": {
+        "path": "/task-output/image4-native001/report.json",
+        "size": 13220,
+        "sha256": "ef37a1db1bbb49059b3fe8061f1ba158ed50d863cb36cf993187abcee3fc98b9"
+      },
+      "kernel": {
+        "path": "/task-output/image4-native001/kernel.fileset-input.macho",
+        "size": 23510080,
+        "sha256": "75981aa07153f53df26ebede8b4a6adfe2ce452df250b714ecad266af49ee911"
+      },
+      "source_report": {
+        "path": "/task-output/image4-startup001/report.json",
+        "size": 3046471,
+        "sha256": "de4dcec189888c68661f2ba32ec562bd1c1424bbbe941cb0163f702eca677be9"
+      },
+      "source_kernel": {
+        "path": "/task-output/image4-startup001/kernel.macos27.corecrypto.macho",
+        "sha256": "ae3cc2d3817ebf310db542a2a7be9ac5785d28073ca9c3afdba65c7a46b264a5",
+        "size": 22984824
+      },
+      "metadata": {
+        "cpu_subtype": 0,
+        "file_type": 2,
+        "split_segment": {
+          "offset": 13845864,
+          "size": 1463064,
+          "version": 2
+        },
+        "chained_fixups": {
+          "offset": 13844480,
+          "size": 1384,
+          "command_offset": 5648
+        },
+        "pointer_format": 6,
+        "rebase_sites": 117399,
+        "authenticated_sites": 0,
+        "provider_conversion_complete": false,
+        "boot_verified": false
+      },
+      "source_retained_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374",
+          "file_offset": 10679156,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "e0dd0de1b4cf4a2549814b56eb40ac4371ba09cc3a73b803ab60abcc9d91e2b7"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "retained_startup": {
+        "required": true,
+        "owner": {
+          "symbol": "__ZN6OSKext5startEb",
+          "va": "0xfffffff007a33374",
+          "file_offset": 10679156,
+          "size": 1396,
+          "section": "__text",
+          "segment": "__TEXT_EXEC",
+          "sha256": "8c961a2a46eab8ea1988e6c73abcc246b5c7267e120a136692f084132a5095e2"
+        },
+        "calls": [
+          {
+            "symbol": "_source_corecrypto14_original",
+            "function_offset": 600
+          },
+          {
+            "symbol": "_source_corecrypto14_start_once",
+            "function_offset": 760
+          }
+        ]
+      },
+      "commands_summary": {
+        "count": 1,
+        "exits": [
+          0
+        ],
+        "all_reaped": true,
+        "all_groups_absent": true
+      }
+    }
+  },
+  "successful_collection": "image4-collection005",
+  "runtime_attempts": [
+    {
+      "run": "image4-runtime002",
+      "status": "failed",
+      "classification": "infrastructure-failure-before-guest",
+      "report": {
+        "path": "/task-output/image4-runtime002/report.json",
+        "size": 9572,
+        "sha256": "e72c24727360de1fa8c3d79a8b7c8d57f47557d437ae331c71cdb54af2b891b2"
+      },
+      "error": "TimeoutExpired: Command '['/usr/bin/clang', '--version']' timed out after 30 seconds",
+      "failed_stage": "compiler-version-query",
+      "failed_command": [
+        "/usr/bin/clang",
+        "--version"
+      ],
+      "command_timeout_seconds": 30,
+      "kernel_executed": false,
+      "qemu_kernel_entry_executed": false,
+      "qemu_started": false,
+      "guest_experiment_completed": false,
+      "registration_result_observed": false,
+      "security_registration": {
+        "input_identity_valid": true
+      },
+      "debugger_snapshot": {
+        "requested": true,
+        "verified": false,
+        "status": "not-started"
+      },
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter": {
+        "path": "/task-work/image4-repo004/scripts/probe_route_a_fileset_entry.py",
+        "sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+        "unchanged": true
+      },
+      "adapter_inputs_unchanged": true,
+      "command_line": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1",
+      "observation_budget": {
+        "limit_seconds": 60,
+        "requested_seconds": 55.0,
+        "heartbeat_profile": false,
+        "userspace_profile": false
+      },
+      "machine": "tb371fc",
+      "next_action": "Reuse the same collection005, loaded RAM image, source004 and observer in a fresh runtime003 directory after host tool preparation.",
+      "candidate_changed_for_retry": false,
+      "code_changed_for_retry": false
+    },
+    {
+      "run": "image4-runtime003",
+      "status": "failed",
+      "classification": "infrastructure-failure-before-guest",
+      "report": {
+        "path": "/task-output/image4-runtime003/report.json",
+        "size": 9572,
+        "sha256": "8833ea9716c84516cc6eee73369f4245fe7341f9c6c62402a4741bc57009d67c"
+      },
+      "error": "TimeoutExpired: Command '['/usr/bin/clang', '--version']' timed out after 30 seconds",
+      "failed_stage": "original-probe-compiler-version-query-after-successful-prewarm",
+      "failed_command": [
+        "/usr/bin/clang",
+        "--version"
+      ],
+      "command_timeout_seconds": 30,
+      "kernel_executed": false,
+      "qemu_started": false,
+      "guest_experiment_completed": false,
+      "registration_result_observed": false,
+      "security_registration": {
+        "input_identity_valid": true
+      },
+      "input_recheck": {
+        "unchanged": true,
+        "changed_paths": []
+      },
+      "adapter_inputs_unchanged": true,
+      "started_at_utc": "2026-12-04T15:43:23.397491+00:00",
+      "finished_at_utc": "2026-12-04T15:44:05.551894+00:00",
+      "prewarm_setup": {
+        "status": "tools-ready",
+        "report_path": "/task-output/image4-runtime003-setup/report.json",
+        "wrapper": {
+          "path": "/task-work/image4-runtime003.py",
+          "size": 4237,
+          "sha256": "baab60d7638839de64ae7b54fe828814257e75cc12561e506a4124ae5b25eff1"
+        },
+        "version_query_timeout_seconds": 600,
+        "tools": [
+          "clang",
+          "linker",
+          "objcopy",
+          "QEMU"
+        ],
+        "execution_contract": "Real Journal subprocess execution under the same lease, followed by exec of the original probe only after successful checks.",
+        "version_check_success_verified": true,
+        "guest_observation_seconds": 55,
+        "guest_probe_setup_logic_changed": false,
+        "source_snapshot_changed": false,
+        "candidate_changed": false,
+        "report": {
+          "path": "/task-output/image4-runtime003-setup/report.json",
+          "size": 8934,
+          "sha256": "e9cfbb9163501de53cc0668a81a7e4eeb6bab12be522eecc4ea8b4b1726fd162"
+        },
+        "input_recheck": {
+          "checked_file_count": 14,
+          "unchanged": true,
+          "changes": []
+        },
+        "commands_summary": {
+          "count": 4,
+          "direct_exit_codes": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "all_direct_children_reaped": true,
+          "all_groups_absent": true
+        },
+        "evidence_source": "Parent read of the actual completed setup receipt, 2026-12-04."
+      },
+      "guest_observation_seconds": 55,
+      "candidate_changed_from_runtime002": false,
+      "source_snapshot": "/task-work/image4-repo004",
+      "evidence_source": "Parent read of the actual completed runtime003 receipt, 2026-12-04.",
+      "next_action": "Add an explicit bounded host-tool timeout for version queries and entry compilation, then validate source005/runtime004 with the same collection005 and unchanged guest budget."
+    }
+  ]
+}

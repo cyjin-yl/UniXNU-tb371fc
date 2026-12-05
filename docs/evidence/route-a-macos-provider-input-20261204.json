@@ -1,0 +1,184 @@
+{
+  "schema": "route-a-macos-provider-input-evidence-v1",
+  "status": "verified",
+  "target": {
+    "version": "27.3",
+    "build": "26C5035r",
+    "product": "Mac17,11",
+    "device_class": "k114cap"
+  },
+  "url": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+  "archive_bytes": 27206093542,
+  "kernelcache": {
+    "path": "/task-output/image4-input001/kernelcache.release.mac17j.raw",
+    "size": 124518400,
+    "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+  },
+  "build_manifest": {
+    "path": "/task-output/image4-input001/BuildManifest.plist",
+    "size": 36512180,
+    "sha256": "58f18ab4195aef17c4d398bc8d9275b64f245730f637cea935343b4dfc2dff4a"
+  },
+  "selected_kernel_zip_member": {
+    "name": "kernelcache.release.mac17j",
+    "flags": 0,
+    "method": 8,
+    "crc32": "e783c9a4",
+    "compressed_size": 32662524,
+    "uncompressed_size": 32709948,
+    "local_header_offset": 27086225010,
+    "compressed_data_offset": 27086225066,
+    "output": "/task-output/image4-input001/kernelcache.release.mac17j.im4p",
+    "sha256": "66bbe2fa3edfae6fe7b479ce78a7e3935ea29ae2f155e0f4ef45cd5b03594720",
+    "bytes": 32709948,
+    "zip_crc_verified": true,
+    "first_bytes": "308401f31d361604494d345016046b72"
+  },
+  "decoder": {
+    "path": "/work/continuation-20261127-triline-unixnu/xnu-fileset-next-11e00/mac27-reference001/lzfse-source/build/bin/lzfse",
+    "sha256": "df5d7921f8a6d9c7c33cccdf9ce9f4587c4759767131cd47b4c28c7da20bec35"
+  },
+  "im4p_payload": {
+    "offset": 56,
+    "bytes": 32709543,
+    "sha256": "b8bcbeed704d71f5a7e510116210a90f541602b617ecb34b15646e914eda426e"
+  },
+  "requests": [
+    {
+      "role": "zip-end-record",
+      "request_range": "bytes=-65557",
+      "status": 206,
+      "content_range": "bytes 27206027985-27206093541/27206093542",
+      "bytes": 65557,
+      "sha256": "f25646f1c45562a9eb73ed5545f8d23853820e167aad8b5346b805153e1c36eb",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "zip64-end-record",
+      "request_range": "bytes=27206093444-27206093499",
+      "status": 206,
+      "content_range": "bytes 27206093444-27206093499/27206093542",
+      "bytes": 56,
+      "sha256": "866acdae87a5195834463a3fea972f48b4bff3e511c501ce1311609933629f28",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "zip-central-directory",
+      "request_range": "bytes=27205904582-27206093443",
+      "status": 206,
+      "content_range": "bytes 27205904582-27206093443/27206093542",
+      "bytes": 188862,
+      "sha256": "51ba14ab776c0b0f96294be7b5e2fd58d5ffde59aaa53b765f1fb7c1bf7dab96",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "manifest-local-header",
+      "request_range": "bytes=25403712295-25403712324",
+      "status": 206,
+      "content_range": "bytes 25403712295-25403712324/27206093542",
+      "bytes": 30,
+      "sha256": "27ce8221f481e2d24f92b213e6b8a733e0e660133ef08235b78517cf126da2e3",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "manifest-header-name-and-extra",
+      "request_range": "bytes=25403712325-25403712343",
+      "status": 206,
+      "content_range": "bytes 25403712325-25403712343/27206093542",
+      "bytes": 19,
+      "sha256": "48773af820bdf41f90313802f3cff929a7b854080444909f2abcd0f67d0148e1",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "manifest-deflate-data",
+      "request_range": "bytes=25403712344-25405521381",
+      "status": 206,
+      "content_range": "bytes 25403712344-25405521381/27206093542",
+      "bytes": 1809038,
+      "sha256": "46e41dd1f368a0946b460cbcc4a42ccb12fde251b307dca3707191835ae5c722",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "selected-member-local-header",
+      "request_range": "bytes=27086225010-27086225039",
+      "status": 206,
+      "content_range": "bytes 27086225010-27086225039/27206093542",
+      "bytes": 30,
+      "sha256": "0d6f2c6fd9578e35f0d6de58da8b27a6ea5bae319d2327c8701842bb0261a744",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "selected-member-header-name-and-extra",
+      "request_range": "bytes=27086225040-27086225065",
+      "status": 206,
+      "content_range": "bytes 27086225040-27086225065/27206093542",
+      "bytes": 26,
+      "sha256": "ca5d57c2f5b1283b156519ace63df411c871dab6864172c0d188e94990f87c7b",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    },
+    {
+      "role": "selected-member-deflate-data",
+      "request_range": "bytes=27086225066-27118887589",
+      "status": 206,
+      "content_range": "bytes 27086225066-27118887589/27206093542",
+      "bytes": 32662524,
+      "sha256": "6b5a54f7c5062249209ec60c897b99d410678c934a54001d69105efd1f57ff9d",
+      "etag": "\"fa0fbe3aff5ab925a4c3137d2ea20e0b-3243\"",
+      "last_modified": "Sat, 31 Oct 2026 20:22:52 GMT"
+    }
+  ],
+  "downloaded_range_bytes": 34726142,
+  "full_archive_downloaded": false,
+  "started": 1796394296.7860763,
+  "finished": 1796394330.7310848,
+  "original_reports": [
+    {
+      "name": "input-report.json",
+      "size": 1582,
+      "sha256": "eb82a7978832b538ca76b715918629c89721feabe1a27f0e0690725a905b1a23"
+    },
+    {
+      "name": "ranges.json",
+      "size": 5585,
+      "sha256": "762a9992eac1696caaec284cbd0adf7b26072e9ece6336c9ba8fa9eaee9fb647"
+    },
+    {
+      "name": "manifest-ranges.json",
+      "size": 15806,
+      "sha256": "ab05d1d3bc8b4ae41b2eaa59d95e29b429f44ebb1c24711ecc75a0499bb2e9c2"
+    },
+    {
+      "name": "member-ranges.json",
+      "size": 7457,
+      "sha256": "9a47ff4659e10feb8e05900bb320d6961e6e6530285d5832a09b71c6f9b74ca9"
+    }
+  ],
+  "input_scripts": [
+    {
+      "path": "/task-work/image4-input-scripts001/catalog.py",
+      "sha256": "6249390be03bac9f1b406b879939ad12c5e9a4efc192a749afe4014c6f13bc2e",
+      "exit": 0
+    },
+    {
+      "path": "/task-work/image4-input-scripts001/manifest.py",
+      "sha256": "9760def1fb8fada2c3c685346a13e9309e351f9045742a6a962085c0c9561d7a",
+      "exit": 0
+    },
+    {
+      "path": "/task-work/image4-input-scripts001/member.py",
+      "sha256": "1deb3088b197652423eee6abff69cc40879d3747601093bf140de699ba04016e",
+      "exit": 0
+    }
+  ],
+  "kernel_executed": false,
+  "provider_registration_verified": false,
+  "scope": "Same-version original inputs fetched from the fixed Apple CDN archive; ZIP CRC, BuildManifest identity and pinned decompressed kernel SHA verified. No runtime qualification."
+}

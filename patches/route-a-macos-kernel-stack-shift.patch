@@ -1,0 +1,45 @@
+Derive the reviewed AMFI uint32_t stack shift from the real allocation
+alignment after applying kernel_stack_pages. The three guard pages and the
+usable stack size are unchanged. This patch is selected only by the explicit
+macOS startup increment; ordinary iPadOS builds keep their existing source.
+
+Allocator/export changes are from qusno1/UniXNU-vermeer at commit
+2b350fb0ed773978e59f5fceb595ca0edf93648a, patches/xnu-kernel-stack-shift.patch,
+SHA-256 64b94c8f529dd52d6a3aac2ea5aed763e0c55321a4bdb340a55f56ba4b9a86c1.
+This derivative corrects the historical comment: VM aligns the address after
+the first lower guard, so the usable base is one page above that boundary.
+
+--- a/osfmk/kern/stack.c
++++ b/osfmk/kern/stack.c
+@@ -154,6 +154,13 @@
+ static vm_offset_t stack_alloc_internal(void);
+ static void stack_free_stack(vm_offset_t);
+ 
++/*
++ * Export the log2 of the actual stack allocation alignment. The reviewed
++ * AMFI reader loads a uint32_t and masks SP with (1U << shift) - 1.
++ * Compute it with the allocator mask after the kernel_stack_pages tunable.
++ */
++__attribute__((used)) SECURITY_READ_ONLY_LATE(uint32_t) unixnu_kernel_stack_shift;
++
+ static void
+ stack_init(void)
+ {
+@@ -173,8 +180,16 @@
+ 		    (void *) kernel_stack_size, PAGE_SIZE);
+ 	}
+ 
+-	stack_addr_mask = roundup_pow2(kernel_stack_size) - 1;
++	/*
++	 * Size the alignment for the stack and its three guard pages. With
++	 * KMA_GUARD_FIRST, VM aligns the address after the first guard page;
++	 * skipping both lower guards leaves the usable base one page above
++	 * that aligned address. Including all guards keeps the usable stack
++	 * in one alignment window without changing its size.
++	 */
++	stack_addr_mask = roundup_pow2(kernel_stack_size + ptoa(3)) - 1;
+ 	kernel_stack_mask = ~stack_addr_mask;
++	unixnu_kernel_stack_shift = (uint32_t)__builtin_ctzl(stack_addr_mask + 1);
+ }
+ STARTUP(TUNABLES, STARTUP_RANK_MIDDLE, stack_init);
+ 

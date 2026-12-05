@@ -1,0 +1,483 @@
+#!/usr/bin/env python3
+"""Relink a verified macOS CoreCrypto build with its real OSKext once owner.
+
+OSKext is recompiled, with an explicit optional stack allocator increment for
+AMFI's reviewed stack-window import. The existing source-provider archive,
+runtime objects and platform archives remain identified inputs. Reproduce the original
+unsealed kernel before replacing the unique OSKext object, then seal and load
+the new candidate. Provider startup execution remains a separate observation.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import datetime
+import json
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_route_a_macos_corecrypto as macos
+
+crypto = macos.crypto
+pacga = macos.pacga
+require = crypto.require
+save = crypto.save
+
+# This is the actual independent macOS recipe, not the retained iPadOS recipe
+# in crypto.STARTUP_PINS. Its source already contains the reviewed once owner.
+MACOS_STARTUP_RECIPE_SHA256 = "b8cd7280778e882e0e84fe61d5946df6316a39e36e9affd27ec3fa4ec1295089"
+STACK_SOURCE = "osfmk/kern/stack.c"
+STACK_RECIPE = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o.json"
+STACK_PATCH = "patches/route-a-macos-kernel-stack-shift.patch"
+STACK_PINS = {
+    "source": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
+    "recipe": "cbbc1452afca06b2ff14f41e32f5ca0884a30ec10efa070876175903e4b97bbc",
+    "patch": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1",
+    "derived": "275f7a8978195edd40e231d94cfe9539dc9c5b43bc9e5578290952107e20c829",
+}
+
+
+def apply_stack_patch(original, patch):
+    """Replay the two pinned source hunks without fuzz, relocation or tools."""
+    require(crypto.sha(original) == STACK_PINS["source"] and crypto.sha(patch) == STACK_PINS["patch"],
+            "stack allocator source or reviewed patch identity differs")
+    marker = b"--- a/osfmk/kern/stack.c\n"
+    require(patch.count(marker) == 1, "stack patch lacks its unique source header")
+    # The pinned preamble records the original patch and the corrected guard
+    # explanation; it is provenance rather than an additional source edit.
+    lines = patch[patch.index(marker):].splitlines(keepends=True)
+    require(lines[:2] == [b"--- a/osfmk/kern/stack.c\n", b"+++ b/osfmk/kern/stack.c\n"],
+            "stack patch names another source")
+    source, output, cursor, delta, index, hunks = original.splitlines(keepends=True), [], 0, 0, 2, 0
+    while index < len(lines):
+        match = re.fullmatch(rb"@@ -([1-9][0-9]*),([1-9][0-9]*) \+([1-9][0-9]*),([1-9][0-9]*) @@\n", lines[index])
+        require(match is not None, "unsupported stack patch hunk header")
+        old_start, old_count, new_start, new_count = map(int, match.groups())
+        start = old_start - 1
+        require(cursor <= start and start + old_count <= len(source) and new_start == old_start + delta,
+                "stack patch hunk positions differ")
+        index += 1
+        old, new = [], []
+        while index < len(lines) and not lines[index].startswith(b"@@"):
+            line = lines[index]
+            require(line.endswith(b"\n") and line[:1] in (b" ", b"+", b"-"), "invalid stack patch line")
+            if line[:1] != b"+":
+                old.append(line[1:])
+            if line[:1] != b"-":
+                new.append(line[1:])
+            index += 1
+        require(len(old) == old_count and len(new) == new_count and source[start:start + old_count] == old,
+                "stack patch source context or line counts differ")
+        output.extend(source[cursor:start]); output.extend(new)
+        cursor, delta, hunks = start + old_count, delta + new_count - old_count, hunks + 1
+    output.extend(source[cursor:])
+    result = b"".join(output)
+    require(hunks == 2 and crypto.sha(result) == STACK_PINS["derived"], "patched stack allocator identity differs")
+    return result
+
+
+def stack_recipe(record, root, derived, output):
+    """Keep the actual stack recipe and cwd; change only its owned source/output."""
+    source = root / ".cache/xnu-work" / STACK_SOURCE
+    directory = root / Path(STACK_RECIPE).parent
+    require(record.get("file") == str(source) and record.get("directory") == str(directory)
+            and record.get("output") == "stack.o", "stack recipe belongs to another source/build")
+    argv = list(record.get("arguments", []))
+    require(argv and all(isinstance(a, str) for a in argv) and argv.count(str(source)) == 1
+            and argv.count("-c") == argv.count("-o") == 1 and "-mcpu=generic" in argv,
+            "ambiguous stack compiler recipe")
+    require(argv.index("-o") + 1 < len(argv) and argv[argv.index("-o") + 1] == "stack.o",
+            "stack recipe output differs")
+    require(not any("XNU_TARGET_OS_IOS" in a or "__arm64e__" in a or "XNU_SOURCE_CORECRYPTO14" in a
+                    or a.startswith(("@", "-MJ", "-MF", "-MT", "-MQ", "-save-temps", "-ftime-trace"))
+                    or a in ("-MD", "-MMD", "-S", "-E") for a in argv),
+            "stack recipe has a foreign target or side output")
+    selected = False
+    index = 1
+    while index < len(argv):
+        flag = argv[index]
+        if flag in ("-D", "-U"):
+            require(index + 1 < len(argv), "missing stack recipe macro argument")
+            definition = argv[index + 1]
+            index += 1
+        elif flag.startswith(("-D", "-U")):
+            definition, flag = flag[2:], flag[:2]
+        else:
+            index += 1
+            continue
+        name, separator, value = definition.partition("=")
+        if name == "XNU_TARGET_OS_OSX":
+            require(flag == "-D" and (value if separator else "1") == "1", "stack recipe changes the macOS target")
+            selected = True
+        index += 1
+    require(selected, "stack recipe is not macOS")
+    argv[argv.index(str(source))] = str(derived)
+    argv[argv.index("-o") + 1] = str(output / "stack.o")
+    # Relative includes keep the original compilation directory. Quoted
+    # neighbours of stack.c must also retain their original search location.
+    argv[1:1] = ["--no-default-config", "-iquote", str(source.parent)]
+    return argv
+
+
+def stack_kernel_contract(data):
+    strict = crypto.loader.strict_kernel(data)
+    variable = crypto.symbol_span(strict, data, "_unixnu_kernel_stack_shift", 4)
+    carriers = {name: crypto.symbol_span(strict, data, name, 8)
+                for name in ("_kernel_stack_size", "_kernel_stack_mask")}
+    require((variable["segment"], variable["section"]) == ("__DATA_CONST", "__const")
+            and all((variable["segment"], variable["section"]) == (item["segment"], item["section"])
+                    for item in carriers.values()),
+            "stack alignment shift differs from its actual readonly-late allocator globals")
+    return dict(variable=variable, allocator_globals=carriers,
+                initializer=crypto.function_span(strict, data, "_stack_init"),
+                value_source="stack_init computes log2 of the actual allocation alignment after boot-argument sizing",
+                runtime_initialized_verified=False)
+
+
+def compile_stack(journal, root, environment):
+    source = root / ".cache/xnu-work" / STACK_SOURCE
+    original = crypto.pin(source, STACK_PINS["source"])
+    patch_path = crypto.ROOT / STACK_PATCH
+    patch = crypto.pin(patch_path, STACK_PINS["patch"])
+    source_identity, patch_identity = journal.protect(source), journal.protect(patch_path)
+    out = journal.out / "amfi-stack"
+    out.mkdir()
+    derived = out / "stack.c"
+    derived.write_bytes(apply_stack_patch(original, patch))
+    derived_identity = journal.protect(derived)
+    recipe_path = root / STACK_RECIPE
+    recipe = json.loads(crypto.pin(recipe_path, STACK_PINS["recipe"]).decode().strip().rstrip(","))
+    recipe_identity = journal.protect(recipe_path)
+    argv = stack_recipe(recipe, root, derived, out)
+    compiler = journal.protect(argv[0], tool=True)
+    require(compiler["sha256"] == crypto.PINS["compiler"], "stack compiler identity differs")
+    raw = journal.execute(macos.macro_command(argv), "stack-macros", cwd=Path(recipe["directory"]), env=environment)
+    configuration = {**macos.macos_macros(raw.decode(), source_crypto=False),
+                     "macros": journal.protect(journal.out / "stack-macros.stdout")}
+    dependencies = macos.compile_command(journal, argv, "amfi-stack", cwd=Path(recipe["directory"]),
+                                          env=environment, timeout=120)
+    return dict(original_source=source_identity, patch=patch_identity, derived_source=derived_identity,
+                recipe=recipe_identity, compiler=compiler, object=journal.protect(out / "stack.o"),
+                configuration=configuration, dependencies=dependencies,
+                behavior="align the complete stack plus three guard pages; publish its actual 32-bit alignment shift")
+
+
+def verify_stack_increment(source, checked):
+    """Independently admit the optional real allocator object during relinking."""
+    stack = source.get("amfi_stack")
+    if stack is None:
+        return None
+    require(source.get("compiled_translation_units") == 2 and
+            source.get("build_kind") == "retained-startup-and-amfi-stack-increment",
+            "stack receipt does not identify the two actual macOS translation units")
+    for key in ("original_source", "patch", "derived_source", "recipe", "compiler", "object", "original_object"):
+        checked(stack[key])
+    original = Path(stack["original_source"]["path"]).read_bytes()
+    patch = Path(stack["patch"]["path"]).read_bytes()
+    derived = Path(stack["derived_source"]["path"])
+    require(apply_stack_patch(original, patch) == derived.read_bytes(), "stack source no longer reproduces its patch")
+    recipe_path = Path(stack["recipe"]["path"])
+    recipe = json.loads(crypto.pin(recipe_path, STACK_PINS["recipe"]).decode().strip().rstrip(","))
+    root = Path(source["build_root"])
+    obj = Path(stack["object"]["path"])
+    expected = stack_recipe(recipe, root, derived, obj.parent)
+    require(stack["compiler"]["path"] == expected[0]
+            and stack["compiler"]["sha256"] == crypto.PINS["compiler"], "stack compiler receipt differs")
+    expected += ["-MD", "-MF", str(Path(source["link"]["filelist"]["path"]).parent.parent / "amfi-stack.d")]
+    environment = dict(crypto.Journal(Path(source["link"]["unsealed_kernel"]["path"]).parent).environment,
+                       **source.get("environment", {}))
+    environment.update(SOURCE_DATE_EPOCH=crypto.SOURCE_DATE_EPOCH, ZERO_AR_DATE="1", TZ="UTC")
+    commands = [item for item in source["commands"] if item.get("argv") == expected]
+    require(len(commands) == 1 and commands[0].get("exit") == 0
+            and commands[0].get("reaped") is True and commands[0].get("group_absent_after_wait") is True
+            and commands[0].get("cleanup", {}).get("group_absent") is True
+            and commands[0].get("cleanup", {}).get("direct_child_reaped") is True
+            and commands[0].get("environment") == environment
+            and commands[0].get("cwd") == recipe["directory"], "stack object lacks its actual completed compile receipt")
+    for name in ("stdout", "stderr"):
+        record = commands[0][name]
+        require(crypto.loader.identity(Path(record["path"])) == record, "stack compile log identity changed")
+    rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
+    require([row for row in rows if Path(row).name == "stack.o"] == [str(obj)],
+            "macOS final link does not select its unique allocator object")
+    checked(stack["configuration"]["macros"])
+    macros = macos.macos_macros(Path(stack["configuration"]["macros"]["path"]).read_text(), source_crypto=False)
+    require(all(stack["configuration"].get(k) == v for k, v in macros.items()), "stack preprocessing ABI differs")
+    actual = stack_kernel_contract(Path(source["kernel"]["path"]).read_bytes())
+    require(crypto.safe_json(actual) == crypto.safe_json(source.get("amfi_stack_kernel")),
+            "linked allocator definition differs from the stack receipt")
+    return actual
+
+
+def startup_recipe(record, root, output):
+    """Keep the macOS compile directory and reject target/output overrides."""
+    source = root / ".cache/xnu-work/libkern/c++/OSKext.cpp"
+    directory = root / "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT"
+    require(record.get("file") == str(source) and record.get("directory") == str(directory),
+            "OSKext recipe belongs to another source/build")
+    argv = record.get("arguments")
+    require(isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)
+            and argv.count("-c") == 1, "invalid OSKext compile command")
+    require("-DXNU_TARGET_OS_OSX" in argv or "-DXNU_TARGET_OS_OSX=1" in argv or "XNU_TARGET_OS_OSX" in argv,
+            "OSKext recipe is not macOS")
+    require(not any("XNU_TARGET_OS_IOS" in a or "__arm64e__" in a or "XNU_SOURCE_CORECRYPTO14" in a
+                    or a.startswith(("@", "-MJ", "-MF", "-MT", "-MQ", "-save-temps", "-ftime-trace"))
+                    or a in ("-MD", "-MMD", "-S", "-E") for a in argv),
+            "OSKext recipe has a foreign target, prior owner or side output")
+    return crypto.replay_retained_startup(record, root, output)
+
+
+def completed_link(source):
+    """Select the recorded final link by its complete argv, not by -filelist."""
+    link = source.get("link", {})
+    argv = link.get("argv")
+    require(isinstance(argv, list) and argv and all(isinstance(a, str) and not a.startswith("@") for a in argv),
+            "source build has no explicit final link command")
+    matches = [item for item in source.get("commands", []) if item.get("argv") == argv]
+    require(len(matches) == 1, "source build has no unique final link command")
+    command = matches[0]
+    require(command.get("exit") == 0 and command.get("reaped") is True
+            and command.get("group_absent_after_wait") is True
+            and command.get("cleanup", {}).get("group_absent") is True
+            and command.get("cleanup", {}).get("direct_child_reaped") is True,
+            "source final link did not complete and clean up")
+    require(command.get("cwd") == link.get("cwd"), "source final link directory differs")
+    return command
+
+
+def reuse_provider_objects(journal, source):
+    manifest = macos.protect_record(journal, source["object_manifest"])
+    rows = [json.loads(line) for line in Path(manifest["path"]).read_text().splitlines()]
+    require(len(rows) == 529 and len({row["source"] for row in rows}) == 529
+            and len({row["object"]["path"] for row in rows}) == 529,
+            "source provider object inventory is incomplete or duplicated")
+    for row in rows:
+        macos.protect_record(journal, row["object"])
+    return dict(count=len(rows), object_manifest=manifest,
+                archive=macos.protect_record(journal, source["archive"]))
+
+
+def source_link_plan(source, root, journal):
+    """Recover the exact admitted macOS increment from its own runtime recipe."""
+    require(source.get("schema") == macos.SCHEMA and source.get("status") == "provider_built_linked_loaded"
+            and source.get("build_verified") is True and source.get("input_recheck", {}).get("unchanged") is True
+            and source.get("undefined_symbol_count") == 0 and source.get("compiled_c_sources") == 529,
+            "source macOS provider build was not qualified")
+    require(Path(source.get("build_root", "")).resolve() == root, "source build belongs to another build root")
+    require(not source.get("retained_startup") and not source.get("incremental_source_report"),
+            "source build already contains a retained startup increment")
+    command = completed_link(source)
+    # Executable identities must retain their role before any replay invokes
+    # them; the original macOS build already records wrapper/alias identities.
+    for record in source["inputs"]:
+        actual = journal.protect(record["path"], tool=record.get("kind") == "tool")
+        require(actual == record, "source build input changed: " + record["path"])
+    runtime_record = macos.protect_record(journal, source["runtime_link_report"])
+    runtime_report = json.loads(Path(runtime_record["path"]).read_text())
+    plan = macos.runtime_link_plan(runtime_report, root, journal)
+    require(source.get("macos_prepared_inventory_sha256") == runtime_report["prepared_inventory_sha256"]
+            and source.get("pacga_implementation") == runtime_report["pacga_implementation"],
+            "source provider build differs from its runtime preparation or ABI")
+    candidate = macos.protect_record(journal, source["runtime_candidate"])
+    require(candidate == plan["candidate"], "source build named another runtime candidate")
+    baseline = source["baseline_relink"]
+    actual_baseline = macos.protect_record(journal, baseline["candidate"])
+    require(baseline.get("matches_runtime_candidate") is True
+            and all(actual_baseline[k] == candidate[k] for k in ("size", "sha256")),
+            "source build did not reproduce its runtime baseline")
+    configuration = source["macos_configuration"]
+    macros = macos.protect_record(journal, configuration["macros"])
+    require(macos.macos_macros(Path(macros["path"]).read_text(), source_crypto=True)
+            == {key: configuration[key] for key in ("kernel_os", "ordinary_arm64", "source_crypto_provider")},
+            "source build PRNG macros differ from its macOS configuration")
+    rows = macos.replace_object(plan["rows"], "prng_random.o",
+                                macos.protect_record(journal, source["bootstrap"])["path"])
+    platform_report, archives = None, []
+    if source.get("platform_report") is not None:
+        bound = macos.protect_record(journal, source["platform_report"])
+        platform_report, identity, rows, archives = macos.admit_platform(
+            Path(bound["path"]), journal, runtime_record, candidate, root, rows)
+        require(identity == bound, "source platform receipt changed")
+    require(source.get("platform_archives_linked") is bool(archives), "source platform link selection differs")
+    link = source["link"]
+    filelist = macos.protect_record(journal, link["filelist"])
+    require(Path(filelist["path"]).read_text().splitlines() == rows,
+            "source link contains an undeclared object replacement")
+    unsealed = macos.protect_record(journal, link["unsealed_kernel"])
+    archive = macos.protect_record(journal, source["archive"])
+    require(link.get("cwd") == plan["cwd"], "source provider link belongs to another compile directory")
+    expected = macos.redirected_link(plan, unsealed["path"], filelist["path"],
+                                     Path(unsealed["path"]).parent / "kernel.map")
+    expected += [archive["path"], *("-Wl,-force_load," + path for path in archives)]
+    require(expected == link["argv"], "source provider link differs from its admitted runtime increment")
+    kernel = macos.protect_record(journal, source["kernel"])
+    sealed, seal = crypto.seal_kernel(Path(unsealed["path"]).read_bytes())
+    require(sealed == Path(kernel["path"]).read_bytes() and seal == source["seal"],
+            "source kernel does not reproduce the original POST seal")
+    require(pacga.runtime_kernel(kernel["path"]) == source["pacga_runtime"],
+            "source provider kernel PACGA descriptor changed")
+    return dict(argv=expected, rows=rows, cwd=plan["cwd"], environment=dict(command["environment"]),
+                candidate=unsealed, sealed_kernel=kernel, filelist=filelist,
+                runtime_candidate=candidate, platform_report=platform_report,
+                runtime_report=runtime_report)
+
+
+def compile_startup(journal, root, environment):
+    source = root / ".cache/xnu-work/libkern/c++/OSKext.cpp"
+    recipe_path = root / crypto.STARTUP_RECIPE_REL
+    crypto.pin(source, crypto.STARTUP_PINS["source"])
+    source_identity = journal.protect(source)
+    raw = crypto.pin(recipe_path, MACOS_STARTUP_RECIPE_SHA256)
+    recipe_identity = journal.protect(recipe_path)
+    recipe = json.loads(raw.decode().strip().rstrip(","))
+    out = journal.out / "retained-startup"
+    out.mkdir()
+    argv = startup_recipe(recipe, root, out)
+    compiler = journal.protect(argv[0], tool=True)
+    require(compiler["sha256"] == crypto.PINS["compiler"], "OSKext compiler identity differs")
+    # All headers were frozen by the parent build. Dependencies found by this
+    # compile must be in that retained inventory; none is admitted afterward.
+    raw = journal.execute(macos.macro_command(argv), "startup-macros", cwd=Path(recipe["directory"]), env=environment)
+    configuration = {**macos.macos_macros(raw.decode(), source_crypto=True),
+                     "macros": journal.protect(journal.out / "startup-macros.stdout")}
+    dependencies = macos.compile_command(journal, argv, "retained-startup",
+                                          cwd=Path(recipe["directory"]), env=environment, timeout=120)
+    obj = out / "OSKext.cpo"
+    calls = crypto.startup_object_calls(obj.read_bytes())
+    return dict(source=source_identity, recipe=recipe_identity, compiler=compiler,
+                object=journal.protect(obj), dependencies=dependencies, calls=calls,
+                configuration=configuration, kernel_build=str(root))
+
+
+def build(args):
+    root = args.build_root.resolve()
+    source_path = args.build_report.resolve()
+    logical = args.output.absolute()
+    require(not logical.is_symlink() and not logical.exists(), "output must be new")
+    output = logical.resolve()
+    for base in (root, source_path.parent):
+        require(not output.is_relative_to(base) and not base.is_relative_to(output),
+                "output overlaps a protected input root")
+    out = crypto.fresh(output)
+    journal = crypto.Journal(out)
+    report = dict(schema=macos.SCHEMA, build_kind="retained-startup-increment", status="failed",
+                  build_verified=False, build_root=str(root),
+                  started_at_utc=datetime.datetime.now(datetime.timezone.utc).isoformat())
+    try:
+        source_identity = report["incremental_source_report"] = journal.protect(source_path)
+        source = json.loads(source_path.read_text())
+        plan = source_link_plan(source, root, journal)
+        reused = reuse_provider_objects(journal, source)
+        report = copy.deepcopy(source)
+        report.update(build_kind="retained-startup-increment", status="running", build_verified=False,
+                      incremental_source_report=source_identity,
+                      provider_objects_reused=reused["count"], compiled_translation_units=0,
+                      provider_compilation=dict(kind="reused-identified-archive", source_report=source_identity, **reused),
+                      started_at_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                      runtime_provider_verified=False, os_boot_verified=False, apple_userspace_verified=False,
+                      tb371fc_kernel_qualified=False, kernel_boot_verified=False, physical_device_boot_verified=False,
+                      qualification_scope="one macOS OSKext compile and relink/load; provider registration requires runtime observation")
+        for path in (Path(__file__), Path(macos.__file__), Path(crypto.__file__), Path(pacga.__file__)):
+            journal.protect(path)
+        for name in pacga.implementation()["sources"]:
+            journal.protect(pacga.ROOT / name)
+        for directory in ("tmp", "baseline", "inputs"):
+            (out / directory).mkdir()
+        environment = dict(plan["environment"])
+        for key in ("TMPDIR", "TEMP", "TMP", "CLANG_MODULE_CACHE_PATH", "XDG_CACHE_HOME"):
+            environment[key] = str(out / "tmp")
+        report["environment"] = environment
+        # The linker includes the output basename in its deterministic UUID.
+        # Preserve it when reproducing the unsealed source candidate.
+        baseline = out / "baseline" / Path(plan["candidate"]["path"]).name
+        argv = macos.redirected_link(plan, baseline, plan["filelist"]["path"], out / "baseline/kernel.map")
+        journal.execute(argv, "startup-baseline-link", cwd=Path(plan["cwd"]), env=environment, timeout=180)
+        identity = journal.protect(baseline)
+        require(all(identity[k] == plan["candidate"][k] for k in ("size", "sha256")),
+                "source provider unsealed baseline did not relink byte for byte")
+        report["startup_baseline_relink"] = dict(candidate=identity, original=plan["candidate"], byte_identical=True)
+        save(out / "report.json", report)
+        startup = compile_startup(journal, root, environment)
+        report.update(retained_startup=startup, compiled_translation_units=1)
+        originals = [row for row in plan["rows"] if Path(row).name == "OSKext.cpo"]
+        require(len(originals) == 1, "original OSKext object is ambiguous")
+        report["retained_startup"]["original_object"] = journal.protect(originals[0])
+        rows = macos.replace_object(plan["rows"], "OSKext.cpo", startup["object"]["path"], expected=originals[0])
+        if getattr(args, "with_amfi_stack", False):
+            stack = compile_stack(journal, root, environment)
+            originals = [row for row in rows if Path(row).name == "stack.o"]
+            require(len(originals) == 1, "original stack allocator object is ambiguous")
+            stack["original_object"] = journal.protect(originals[0])
+            rows = macos.replace_object(rows, "stack.o", stack["object"]["path"], expected=originals[0])
+            report.update(amfi_stack=stack, compiled_translation_units=2,
+                          build_kind="retained-startup-and-amfi-stack-increment",
+                          qualification_scope="two macOS C/C++ compiles and relink/load; provider registration requires runtime observation")
+        listing = out / "inputs/link.filelist"
+        listing.write_text("\n".join(rows) + "\n")
+        linked = out / Path(plan["candidate"]["path"]).name
+        argv = macos.redirected_link(plan, linked, listing, out / "kernel.map")
+        require(journal.recheck()["unchanged"], "input changed before startup linking")
+        journal.execute(argv, "startup-link", cwd=Path(plan["cwd"]), env=environment, timeout=180)
+        journal.execute([str(args.nm), "-u", str(linked)], "undefined")
+        require(not (out / "undefined.stdout").read_text().strip(), "startup kernel has undefined symbols")
+        report["link"] = dict(argv=argv, cwd=plan["cwd"], environment=environment,
+                              filelist=journal.protect(listing), unsealed_kernel=journal.protect(linked))
+        data, seal = crypto.seal_kernel(linked.read_bytes())
+        kernel = out / Path(plan["sealed_kernel"]["path"]).name
+        kernel.write_bytes(data)
+        save(out / "seal.json", seal)
+        report.update(seal=seal, seal_receipt=journal.protect(out / "seal.json"), pacga_runtime=pacga.runtime_kernel(kernel))
+        strict = crypto.loader.strict_kernel(data)
+        report["retained_startup_kernel"] = crypto.retained_startup_kernel_calls(strict, data)
+        if report.get("amfi_stack") is not None:
+            report["amfi_stack_kernel"] = stack_kernel_contract(data)
+        if plan["platform_report"] is not None:
+            import build_route_a_macos_platform as platform
+            report["platform_link_verification"] = platform.verify_linked_platform(
+                kernel, out / "kernel.map", Path(source["platform_report"]["path"]), Path(plan["runtime_candidate"]["path"]))
+        config = json.loads(crypto.loader.CONFIG.read_text())
+        journal.protect(crypto.loader.CONFIG)
+        symbols = crypto.loader.check_entry_symbols(strict, config, data)
+        assym = root / crypto.ASSYM_REL
+        report["assym"] = macos.protect_record(journal, source["assym"])
+        require(Path(report["assym"]["path"]).resolve() == assym, "source assym belongs to another build")
+        sources = crypto.loader.public_sources(config, args.loader_sources.resolve())
+        for item in sources.values():
+            journal.protect(item["path"])
+        host = out / "loader"
+        crypto.load_kernel(journal, sources, host, args.cc, kernel, data, strict, symbols, assym.read_text())
+        report.update(status="provider_built_linked_loaded", build_verified=True,
+                      kernel=journal.protect(kernel), loaded_image=journal.protect(host / "kernel.load.bin"),
+                      loader_report=journal.protect(host / "report.json"), undefined_symbol_count=0)
+    except Exception as error:
+        report.update(status="failed", build_verified=False, error=f"{type(error).__name__}: {error}")
+    finally:
+        report["inputs"] = list(journal.records.values())
+        report["commands"] = journal.commands
+        report["input_recheck"] = journal.recheck()
+        if not report["input_recheck"]["unchanged"]:
+            report.update(status="failed", build_verified=False, error="declared inputs changed during macOS startup increment")
+        save(out / "report.json", report)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-root", type=Path, required=True)
+    parser.add_argument("--build-report", type=Path, required=True)
+    parser.add_argument("--loader-sources", type=Path, required=True)
+    parser.add_argument("--nm", type=Path, required=True)
+    parser.add_argument("--cc", type=Path, default=Path("/usr/bin/cc"))
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--with-amfi-stack", action="store_true",
+                        help="recompile the real allocator with the reviewed AMFI alignment-shift export")
+    args = parser.parse_args()
+    report = build(args)
+    print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))
+    return 0 if report["build_verified"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

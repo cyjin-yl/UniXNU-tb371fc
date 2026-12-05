@@ -16,11 +16,15 @@ import time
 import route_a_qemu_platform as platforms
 
 def parse_args(argv=None):
+    from probe_route_a_qemu_entry import HOST_TOOL_TIMEOUT_DEFAULT, host_tool_timeout_argument
+
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("kernel", "loaded-image", "loader-report", "seed-file", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--observe-lifecycle", action="store_true")
     parser.add_argument("--observe-vm-finalize", action="store_true")
+    parser.add_argument("--observe-security-registration", action="store_true",
+                        help="observe real Image4/AMFI registration and trust-cache initialization without changing the guest")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
@@ -42,6 +46,8 @@ def parse_args(argv=None):
     parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns", "instruction-4ns"),
                         default="instruction-1ns")
     parser.add_argument("--timeout", type=float, default=55)
+    parser.add_argument("--host-tool-timeout", type=host_tool_timeout_argument, default=HOST_TOOL_TIMEOUT_DEFAULT,
+                        help="per host version/entry compile/link/objcopy command, 0.5–600 seconds (default 30); separate from guest observation")
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--linker", default="ld.lld")
@@ -86,18 +92,22 @@ def main():
     import build_route_a_corecrypto as crypto
     import route_a_vm_snapshot as vm_snapshot
     import route_a_qemu_platform as platforms
+    import route_a_security_registration as security_registration
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
-                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms)]
+                          (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms,
+                           security_registration)]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}
     vm_geometry = {}
     vm_code_ranges = []
+    security_contract = None
 
     def validate_collection(kernel, image, report, config):
+        nonlocal security_contract
         strict, facts = collection(kernel)
         require = entry.require
         require(facts["ordinary_arm64"] and
@@ -145,6 +155,8 @@ def main():
                                 n_desc=description, value=value))
         strict["metadata"].update(symbols=dict(records=records),
                                   sections=native.sections)
+        if args.observe_security_registration:
+            security_contract = security_registration.Contract(kernel, root, native, records)
         observer_names = ("_register_and_init_prng", "_prng_ready",
                           "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
@@ -212,6 +224,8 @@ def main():
         panic = int(target["va"], 16)
         events = record["lifecycle_events"] = []
         installed = set()
+        security = security_registration.Observer(security_contract, window,
+            record.setdefault("security_registration", {}), actual_bounded_read) if args.observe_security_registration else None
 
         def vm_readback(stage):
             evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
@@ -252,6 +266,14 @@ def main():
                     self.paused = stopped.startswith(("T05", "S05"))
                     if not self.paused:
                         return stopped
+                    if security is not None:
+                        pc = security_registration.register(remote, "pc")
+                        try:
+                            handled = security.consume(remote, pc)
+                        finally:
+                            self.paused = security.paused
+                        if handled:
+                            continue
                     registers = remote.core_registers({})
                     pc = registers["pc"]
                     if pc not in watches:
@@ -302,6 +324,8 @@ def main():
 
         proxy = WatchingRemote()
         try:
+            if security is not None:
+                security.install(remote)
             for address in watches:
                 entry.require(remote.request(f"Z1,{address:x},4") == "OK",
                               "lifecycle breakpoint rejected")
@@ -320,12 +344,17 @@ def main():
                         remote, saved, 384, window, alignment=16)
         finally:
             entry.bounded_memory_read = actual_bounded_read
-            if proxy.paused and time.monotonic() < remote.deadline:
-                for address in sorted(installed):
-                    entry.require(remote.request(f"z1,{address:x},4") == "OK",
-                                  "lifecycle final breakpoint removal failed")
-                    installed.remove(address)
-            record["lifecycle_breakpoints_removed"] = not installed
+            try:
+                if security is not None:
+                    security.paused = proxy.paused
+                    security.cleanup(remote)
+            finally:
+                if proxy.paused and time.monotonic() < remote.deadline:
+                    for address in sorted(installed):
+                        entry.require(remote.request(f"z1,{address:x},4") == "OK",
+                                      "lifecycle final breakpoint removal failed")
+                        installed.remove(address)
+                record["lifecycle_breakpoints_removed"] = not installed
 
     entry.validate_inputs = validate_collection
     entry.debugger_target = debugger_target
@@ -335,7 +364,8 @@ def main():
     runtime = runtime_options(args, strict["metadata"]["load_contract"])
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
-        timeout=args.timeout, seed_file=args.seed_file, debugger_snapshot=True,
+        timeout=args.timeout, host_tool_timeout=args.host_tool_timeout,
+        seed_file=args.seed_file, debugger_snapshot=True,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
         owner_root_manifest=args.owner_root_manifest,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
@@ -352,6 +382,11 @@ def main():
     if not report["adapter"]["unchanged"] or not report["adapter_inputs_unchanged"]:
         report.update(status="failed", error="collection adapter inputs changed during observation")
     report["kernel_executed"] = report.get("qemu_kernel_entry_executed", False)
+    if args.observe_security_registration:
+        observed = report.get("debugger_snapshot", {}).get("security_registration", {})
+        observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
+            and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
+        report["security_registration"] = observed
     report["os_boot_verified"] = False
     report["userland_execution_observed"] = False
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
