@@ -6,6 +6,7 @@ identified. No C or guest execution is implied by this verifier.
 """
 from pathlib import Path
 import difflib
+import hashlib
 import json
 
 SOURCE_SHA = "eb7e453b45e89639ba23828b15b3f020ce83e538d8d7d12a90c9d6d24d8b160f"
@@ -14,6 +15,7 @@ DERIVED_SHA = "830c6b2a381686ea0e4f99f9a2884caa0fc0019dee9fd6fbb0f30cf749f3e54a"
 RECIPE_SHA = "865750a1185efbfee2eec8d482cc3aaea9ad037bbcbd70d5bbd7c3818858efe7"
 OBJECT_SHA = "f5f78dbd388deb64d96a04ca7dba9fc1810894e1e84f4ae845dadd7ff8affbb6"
 QEMU_SNAPSHOT_SHA = "9664b043964066a591201fab89c049e282ef7f34c2be144d33ff5290ebf86521"
+QEMU_SNAPSHOT_SIZE = 1542032
 EXPECTED_PATCH_NAME = "patches/route-a-macos-vm-no-hint-before-activation.patch"
 
 
@@ -72,31 +74,124 @@ def hint_policy(start:int, end:int, native_start:int, native_end:int,
 
 def early_hint_policy(start:int, end:int, native_start:int, native_end:int,
                       page:int) -> bool:
-    """The new initial native mapping suppresses hints if ranges overlap."""
-    overlap=(start<native_end and native_start<end)
-    return (not overlap) and hint_policy(start,end,native_start,native_end,page)
+    """Expected initial native TEXT hint, not the historical overlap coverage.
+
+    The C patch tests a nonempty PRELINK interval for overlap. If there is no
+    overlap, the original hint option still permits complete aligned groups
+    within native TEXT, even when the page is outside PRELINK_TEXT.
+    """
+    require(all(type(x) is int for x in (start,end,native_start,native_end,page)) and
+            0 <= start <= end <= 1 << 64 and
+            0 <= native_start < native_end <= 1 << 64 and
+            0 <= page < 1 << 64 and page % 4096 == 0, "invalid VM range")
+    overlap = start < end and start < native_end and native_start < end
+    group_base = page & -65536
+    return (not overlap and native_start <= page < native_end and
+            native_start <= group_base and group_base + 65536 <= native_end)
 
 
-def validate_snapshot(snapshot):
-    require(snapshot.get("page_count")==3512 and
-            snapshot.get("hinted_pages")==400 and
-            snapshot.get("hinted_groups")==25 and
-            snapshot.get("hintless_pages")==3112 and
-            snapshot.get("matches") is True and
-            snapshot.get("report",{}).get("sha256")==QEMU_SNAPSHOT_SHA,
-            "real VM snapshot 3512-page hint distribution differs")
-    # Includes 4 KiB head and 64 KiB groups in the old native __TEXT.
-    pre_start,pre_end=[int(x,16) for x in snapshot["prelink_range"]]
-    nat_start,nat_end=[int(x,16) for x in snapshot["native_text_range"]]
-    observed=[hint_policy(pre_start,pre_end,nat_start,nat_end,page)
-              for page in range(pre_start,pre_end,4096)]
-    require(len(observed)==3512 and sum(observed)==400 and
-            sum(not x for x in observed)==3112,
-            "original VM hint policy diverges from QEMU failure witness")
-    future=[early_hint_policy(pre_start,pre_end,nat_start,nat_end,page)
-            for page in range(pre_start,pre_end,4096)]
-    require(sum(future)==0,
-            "initial mapping would retain a hinted group in overlapping fileset")
+def _u64_hex(value):
+    require(isinstance(value,str) and value.startswith("0x"),
+            "VM snapshot address/descriptor is not a hex string")
+    number = int(value,16)
+    require(0 <= number < 1 << 64 and hex(number)==value,
+            "VM snapshot address/descriptor is not canonical uint64")
+    return number
+
+
+def validate_snapshot(snapshot, raw_record=None):
+    """Rebuild the historical coverage from pinned raw QEMU bytes.
+
+    Both producer and consumer use the same immutable witness. The consumer
+    additionally supplies its own record to bind the two receipts. Neither a
+    digest label nor an equal aggregate distribution can authorize a new VA.
+    """
+    require(isinstance(snapshot,dict), "VM snapshot summary is not an object")
+    claimed = snapshot.get("report")
+    require(isinstance(claimed,dict) and isinstance(claimed.get("path"),str) and
+            bool(claimed["path"]) and type(claimed.get("size")) is int and
+            claimed["size"]==QEMU_SNAPSHOT_SIZE and
+            claimed.get("sha256")==QEMU_SNAPSHOT_SHA,
+            "VM raw snapshot identity differs from pinned witness")
+    if raw_record is not None:
+        require(raw_record==claimed, "VM snapshot raw and summary identities differ")
+    with Path(claimed["path"]).open("rb") as stream:
+        raw = stream.read(QEMU_SNAPSHOT_SIZE+1)
+    require(len(raw)==QEMU_SNAPSHOT_SIZE and
+            hashlib.sha256(raw).hexdigest()==QEMU_SNAPSHOT_SHA,
+            "VM raw snapshot bytes differ from pinned witness")
+
+    report = json.loads(raw)
+    debugger = report["debugger_snapshot"]
+    require(report.get("status")=="qemu_debugger_snapshot_observed" and
+            report.get("kernel_executed") is True and
+            debugger.get("verified") is True and debugger.get("status")=="captured",
+            "VM raw snapshot was not a captured guest observation")
+    witness = debugger["vm_finalization"]["before"]["snapshot"]
+    geometry = witness["geometry"]
+    pre_range = [geometry["start"],geometry["end"]]
+    native_range = [geometry["native_start"],geometry["native_end"]]
+    require(snapshot.get("prelink_range")==pre_range and
+            snapshot.get("native_text_range")==native_range,
+            "VM summary ranges differ from the raw witness")
+    pre_start,pre_end = map(_u64_hex,pre_range)
+    nat_start,nat_end = map(_u64_hex,native_range)
+    require(0 <= pre_start < pre_end and 0 <= nat_start < nat_end and
+            all(x%4096==0 for x in (pre_start,pre_end,nat_start,nat_end)) and
+            pre_end-pre_start==3512*4096,
+            "VM raw witness geometry differs")
+
+    rows = witness["pages"]
+    require(isinstance(rows,list) and len(rows)==3512,
+            "VM raw witness page count differs")
+    hinted = set()
+    for index,row in enumerate(rows):
+        va = pre_start+index*4096
+        require(_u64_hex(row["va"])==va,
+                "VM raw witness has a missing, duplicate or reordered page")
+        descriptor = _u64_hex(row["descriptor"])
+        level = row["level"]
+        require(type(level) is int and level in (2,3) and
+                descriptor&3==(1 if level==2 else 3),
+                "VM raw witness has an invalid leaf descriptor")
+        bit = bool(descriptor & (1 << 52))
+        require(row.get("hint") is bit and (not bit or level==3),
+                "VM raw witness hint label/descriptor differs")
+        require(bit==hint_policy(pre_start,pre_end,nat_start,nat_end,va),
+                "VM raw witness page differs from the historical hint policy")
+        if bit:
+            hinted.add(va)
+        require(not early_hint_policy(pre_start,pre_end,nat_start,nat_end,va),
+                "initial mapping would retain a hinted group in overlapping fileset")
+
+    groups = {va & -65536 for va in hinted}
+    require(all(set(range(base,base+65536,4096)) <= hinted for base in groups),
+            "VM raw witness has an incomplete contiguous hint group")
+    counts = dict(page_count=len(rows),hinted_pages=len(hinted),
+                  hinted_groups=len(groups),hintless_pages=len(rows)-len(hinted))
+    require(counts==dict(page_count=3512,hinted_pages=400,hinted_groups=25,
+                         hintless_pages=3112) and
+            all(type(snapshot.get(k)) is int and snapshot[k]==v
+                for k,v in counts.items()) and snapshot.get("matches") is True,
+            "VM summary differs from the reconstructed raw page distribution")
+
+
+def verify_receipt_bindings(vm, compile_report, link_report):
+    """Bind composed claims to the actual producer receipts, not just labels."""
+    fields = (("source","original_source"),("patch","patch"),
+              ("derived","derived_source"),("recipe","recipe"),
+              ("compiler","compiler"),("object","object"))
+    require(all(compile_report.get(a)==vm[b] for a,b in fields) and
+            compile_report.get("qemu_snapshot_validation")==vm["snapshot_validation"],
+            "VM compile receipt identities differ from composed increment")
+    arm_vm = link_report["arm_vm_init"]
+    require(link_report.get("baseline_report")==vm["source_report"] and
+            link_report.get("compile_report")==vm["compile_report"] and
+            all(arm_vm.get(a)==vm[b] for a,b in fields if a!="compiler" and a!="object") and
+            arm_vm.get("replacement")==vm["object"] and
+            arm_vm.get("original")==vm["original_object"] and
+            arm_vm.get("dependency_count")==374,
+            "VM link receipt identities differ from composed increment")
 
 
 def _identity(record, checked):
@@ -137,7 +232,7 @@ def verify_vm_hint_increment(source, checked):
             vm["object"]["sha256"]==OBJECT_SHA and
             vm["compiler"]["sha256"]==crypto.PINS["compiler"],
             "original VM recipe, Clang or real object identity changed")
-    validate_snapshot(vm["snapshot_validation"])
+    validate_snapshot(vm["snapshot_validation"], vm["qemu_snapshot_report"])
 
     compile_report=json.loads(Path(vm["compile_report"]["path"]).read_text())
     require(compile_report.get("status")=="object_compiled" and
@@ -165,6 +260,7 @@ def verify_vm_hint_increment(source, checked):
             "--no-default-config" in argv,
             "VM compiler did not execute the exact modified macOS recipe")
     link_report=json.loads(Path(vm["link_report"]["path"]).read_text())
+    verify_receipt_bindings(vm, compile_report, link_report)
     require(link_report.get("status")=="linked_sealed" and
             link_report.get("build_verified") is True and
             link_report.get("input_recheck",{}).get("unchanged") and
