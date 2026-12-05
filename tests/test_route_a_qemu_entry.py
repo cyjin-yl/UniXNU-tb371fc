@@ -862,7 +862,8 @@ class SeedAndReportTests(unittest.TestCase):
                            physical_base=None, boot_args_pa=None, boot_el=8, changed_source=None,
                            payloads=False, mutate_payload=False, storage=None, mutate_storage=False,
                            native_devices=False, command_line="-v", owner_manifest=False,
-                           mutate_owner_manifest=False, memory_profile=None, native_gicv3=False):
+                           mutate_owner_manifest=False, memory_profile=None, native_gicv3=False,
+                           host_tool_timeout=None, timeout_calls=None):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -884,6 +885,8 @@ class SeedAndReportTests(unittest.TestCase):
                                tb371fc_memory_profile=memory_profile,
                                clock_mode=clock_mode,
                                clang="fake-clang", linker="fake-linker", objcopy="fake-objcopy", qemu="fake-qemu")
+        if host_tool_timeout is not None:
+            args.host_tool_timeout = host_tool_timeout
         if payloads:
             args.ramdisk, args.trust_cache = folder / "owned-root.raw", folder / "owned-cache.bin"
             args.ramdisk.write_bytes(bytes(4096))
@@ -910,13 +913,19 @@ class SeedAndReportTests(unittest.TestCase):
             if observed and changed_source == Path(path).name:
                 result["sha256"] = "00" * 32
             return result
-        def fake_tool(_):
+        def fake_tool(_, *, timeout=30):
+            if timeout_calls is not None:
+                timeout_calls.append(("version", timeout))
             path = folder / "tool"
             return str(path), {"invocation_path": str(path), "resolved_binary": M.identity(path), "version": "fixture"}
-        def fake_compile(argv, **_):
+        def fake_compile(argv, **options):
+            if timeout_calls is not None:
+                timeout_calls.append(("entry-build", options["timeout"]))
             Path(argv[-1]).write_bytes(b"authored-trampoline-fixture")
             return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
         def fake_qemu(args, output, layout, symbols, image, strict, report):
+            if timeout_calls is not None:
+                timeout_calls.append(("guest", args.timeout))
             observed.append(True)
             report.update(qemu_kernel_entry_executed=True, qemu_early_cpu_entry_observed=True,
                           exception={"CurrentEL": current_el,
@@ -955,6 +964,34 @@ class SeedAndReportTests(unittest.TestCase):
             report = M.run(args)
         self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
         return report, observed
+
+    def test_host_tool_budget_reaches_all_setup_commands_without_changing_guest_budget(self):
+        for selected in (None, 0.5, 600):
+            expected = 30 if selected is None else selected
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as folder:
+                calls = []
+                report, observed = self.run_report_fixture(Path(folder), host_tool_timeout=selected,
+                                                            timeout_calls=calls)
+                self.assertEqual(observed, [True])
+                self.assertEqual(calls, [("version", expected)] * 4 + [("entry-build", expected)] * 3 + [("guest", 10)])
+                self.assertEqual(report["host_tool_budget"]["requested_seconds"], expected)
+                self.assertEqual(report["host_tool_budget"]["limit_seconds"], 600)
+                self.assertTrue(report["host_tool_budget"]["per_command"])
+                self.assertEqual([c["timeout_seconds"] for c in report["compile"]], [expected] * 3)
+                self.assertEqual(report["observation_budget"]["requested_seconds"], 10)
+                self.assertEqual(report["observation_budget"]["limit_seconds"], 60)
+
+    def test_invalid_programmatic_host_budget_fails_before_tool_or_guest_launch(self):
+        for selected in (0, 0.499, 600.001, float("nan"), float("inf"), True, "600"):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as folder:
+                calls = []
+                report, observed = self.run_report_fixture(Path(folder), host_tool_timeout=selected,
+                                                            timeout_calls=calls)
+                self.assertEqual(report["status"], "failed")
+                self.assertIn("host tool timeout", report["error"])
+                self.assertEqual(calls, [])
+                self.assertEqual(observed, [])
+                self.assertFalse(report["qemu_kernel_entry_executed"])
 
     def test_firmware_payloads_are_pinned_and_changes_invalidate_execution(self):
         for machine, native in (("virt", False), ("tb371fc", False), ("tb371fc", True)):
@@ -1292,6 +1329,24 @@ class SeedAndReportTests(unittest.TestCase):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_tool_version_default_and_explicit_budgets_reach_real_subprocess(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tool = Path(folder) / "version-tool"
+            tool.write_text('#!/bin/sh\n[ "$1" = "--version" ] || exit 42\nprintf "authored version\\n"\n')
+            tool.chmod(0o755)
+            actual_run = M.subprocess.run
+            for options, expected in (({}, 30), ({"timeout": 600}, 600)):
+                with self.subTest(options=options), patch.object(M.subprocess, "run", wraps=actual_run) as command:
+                    invocation, record = M.select_tool(str(tool), **options)
+                    self.assertEqual(invocation, str(tool))
+                    self.assertEqual(record["version"], "authored version\n")
+                    command.assert_called_once_with([str(tool), "--version"], capture_output=True, timeout=expected)
+            with patch.object(M.subprocess, "run") as command:
+                for selected in (None, True, 0, 601, float("nan"), float("inf")):
+                    with self.subTest(selected=selected), self.assertRaises(M.EntryError):
+                        M.select_tool(str(tool), timeout=selected)
+                command.assert_not_called()
+
     def test_multicall_tool_keeps_selected_symlink_basename(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -42,6 +42,7 @@ STRING_LIMIT, STACK_LIMIT, VA_LIST_LIMIT, READ_CHUNK = 512, 256, 256, 64
 CORE_NAMES = tuple(f"x{i}" for i in range(31)) + ("sp", "pc", "cpsr")
 CPUS = platforms.VIRT_CPUS
 CLOCK_MODES = ("host-virtual", "instruction-1ns", "instruction-4ns")
+HOST_TOOL_TIMEOUT_DEFAULT, HOST_TOOL_TIMEOUT_LIMIT = 30.0, 600.0
 # Keep idle time host-paced: sleep=off can warp an idle CPU to a far-future
 # ARM timer expiry and wedge QEMU 10.0.13 when resuming a GDB breakpoint.
 INSTRUCTION_CLOCK = "shift=0,align=off,sleep=on"
@@ -160,13 +161,14 @@ def plan_owner_root_manifest(args, platform, adt_kind, native_devices, storage):
                          "public_key_from_firmware": False}}
 
 
-def select_tool(name):
+def select_tool(name, *, timeout=HOST_TOOL_TIMEOUT_DEFAULT):
     """Preserve argv[0] for multicall drivers while identifying their binary."""
+    validate_host_tool_timeout(timeout)
     selected = shutil.which(name)
     require(selected is not None, f"tool missing: {name}")
     invocation = os.path.abspath(selected)
     binary = str(Path(invocation).resolve(strict=True))
-    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=30)
+    version = subprocess.run([invocation, "--version"], capture_output=True, timeout=timeout)
     require(version.returncode == 0, f"tool version check failed: {invocation}")
     return invocation, {
         "invocation_path": invocation,
@@ -884,6 +886,20 @@ def validate_observation_timeout(timeout, limit=60):
             f"timeout must be between 0.5 and {limit} seconds")
 
 
+def validate_host_tool_timeout(timeout):
+    require(type(timeout) in (int, float) and 0.5 <= timeout <= HOST_TOOL_TIMEOUT_LIMIT,
+            f"host tool timeout must be between 0.5 and {HOST_TOOL_TIMEOUT_LIMIT:g} seconds")
+
+
+def host_tool_timeout_argument(value):
+    try:
+        timeout = float(value)
+        validate_host_tool_timeout(timeout)
+    except (TypeError, ValueError, EntryError) as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    return timeout
+
+
 def validate_native_device_candidate(strict):
     """Check required definitions; runtime behavior remains separately observed."""
     records = strict["metadata"]["symbols"]["records"]
@@ -912,6 +928,10 @@ def run(args, *, timeout_limit=60):
         report["debugger_snapshot"] = {"requested": True, "verified": False, "status": "not-started"}
     inputs = []
     try:
+        host_timeout = getattr(args, "host_tool_timeout", HOST_TOOL_TIMEOUT_DEFAULT)
+        validate_host_tool_timeout(host_timeout)
+        report["host_tool_budget"] = dict(requested_seconds=host_timeout, limit_seconds=HOST_TOOL_TIMEOUT_LIMIT,
+            per_command=True, scope="tool version checks and entry compile/link/objcopy")
         validate_observation_timeout(args.timeout, timeout_limit)
         report["observation_budget"] = dict(limit_seconds=timeout_limit,
             requested_seconds=args.timeout, heartbeat_profile=timeout_limit == 720,
@@ -1046,7 +1066,7 @@ def run(args, *, timeout_limit=60):
             inputs.append(identity(path))
         report["tools"] = {}
         for name in ("clang", "linker", "objcopy", "qemu"):
-            invocation, record = select_tool(getattr(args, name))
+            invocation, record = select_tool(getattr(args, name), timeout=host_timeout)
             setattr(args, name, invocation)
             # Recheck both selection and bytes: retargeting a driver symlink
             # must not silently substitute a different executable mid-run.
@@ -1062,10 +1082,11 @@ def run(args, *, timeout_limit=60):
             [args.objcopy, "-O", "binary", str(output / "entry.elf"), str(output / "entry.bin")],
         ]
         for index, argv in enumerate(commands):
-            completed = subprocess.run(argv, capture_output=True, timeout=30)
+            completed = subprocess.run(argv, capture_output=True, timeout=host_timeout)
             (output / f"compile-{index}.stdout").write_bytes(completed.stdout)
             (output / f"compile-{index}.stderr").write_bytes(completed.stderr)
-            report["compile"].append({"argv": argv, "exit_code": completed.returncode})
+            report["compile"].append({"argv": argv, "exit_code": completed.returncode,
+                                      "timeout_seconds": host_timeout})
             require(completed.returncode == 0, f"trampoline build failed at step {index}")
         require((output / "entry.bin").stat().st_size <= platform["stub_limit"] - platform["stub_base"],
                 "trampoline exceeds its reserved range")
@@ -1172,6 +1193,8 @@ def main():
                         help="QEMU default virtual clock or explicit fixed 1/4-nanosecond instruction counting")
     parser.add_argument("--command-line", default="-v serial=3 debug=0x14e")
     parser.add_argument("--timeout", type=float, default=10)
+    parser.add_argument("--host-tool-timeout", type=host_tool_timeout_argument, default=HOST_TOOL_TIMEOUT_DEFAULT,
+                        help="per host version/entry compile/link/objcopy command, 0.5–600 seconds (default 30); separate from guest observation")
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--linker", default="ld.lld")
     parser.add_argument("--objcopy", default="llvm-objcopy")
