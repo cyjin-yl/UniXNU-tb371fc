@@ -15,10 +15,12 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_corecrypto as corecrypto
+import route_a_fileset_native as native_layout
 from route_a_fileset_native import metadata, ordinary_native, require
 from arm64_lowering import pacga
 
 FLAGS = ("-Wl,-kernel", "-Wl,-add_split_seg_info", "-Wl,-fixup_chains")
+MACOS_SCHEMA = "route-a-macos-corecrypto-build-v1"
 
 
 def identity(path):
@@ -51,15 +53,110 @@ def relink_command(command, output):
     return argv + list(FLAGS)
 
 
+def macos_link_command(source):
+    """Select the actual final link, independently of earlier baseline links."""
+    from build_route_a_macos_runtime import PREPARED_INVENTORY
+    require(source.get("schema") == MACOS_SCHEMA and
+            source.get("status") == "provider_built_linked_loaded" and
+            source.get("build_verified") is True and
+            source.get("input_recheck", {}).get("unchanged") is True and
+            source.get("undefined_symbol_count") == 0 and
+            source.get("macos_prepared_inventory_sha256") == PREPARED_INVENTORY,
+            "macOS source build did not complete against its own prepared inputs")
+    config = source.get("macos_configuration", {})
+    require(config.get("kernel_os") == "XNU_TARGET_OS_OSX" and
+            config.get("ordinary_arm64") is True and config.get("source_crypto_provider") == 1,
+            "source build does not select the ordinary macOS provider ABI")
+    link = source.get("link", {})
+    argv = link.get("argv")
+    require(isinstance(argv, list) and argv and all(isinstance(a, str) and not a.startswith("@") for a in argv),
+            "macOS build has no explicit final link argv")
+    commands = [item for item in source.get("commands", []) if item.get("argv") == argv]
+    require(len(commands) == 1, "macOS build has no unique recorded final link")
+    command = commands[0]
+    require(command.get("exit") == 0 and command.get("reaped") is True and
+            command.get("group_absent_after_wait") is True,
+            "macOS final link did not finish cleanly")
+    expected_env = dict(corecrypto.Journal(Path(link.get("unsealed_kernel", {}).get("path", "/")).parent).environment,
+                        **link.get("environment", {}))
+    expected_env.update(SOURCE_DATE_EPOCH=corecrypto.SOURCE_DATE_EPOCH, ZERO_AR_DATE="1", TZ="UTC")
+    require(command.get("cwd") == link.get("cwd") and command.get("environment") == expected_env,
+            "macOS final link invocation differs from its receipt")
+    env = link.get("environment", {})
+    require(env.get("UNIXNU_XNU_TARGET") == "macosx" and env.get("DARWIN_TRIPLE") == "arm64-apple-ios27.0",
+            "macOS final link environment selects a different kernel OS")
+    require(argv.count("-filelist") == argv.count("-o") == 1 and
+            argv[argv.index("-filelist") + 1] == link.get("filelist", {}).get("path") and
+            argv[argv.index("-o") + 1] == link.get("unsealed_kernel", {}).get("path") and
+            argv.count(source.get("archive", {}).get("path")) == 1,
+            "macOS final link does not consume its recorded objects and provider archive")
+    return command
+
+
+def verify_macos_link_contract(source, journal):
+    """Verify the macOS increment's real inputs, macros and linked startup owner."""
+    from build_route_a_macos_corecrypto import macos_macros
+    command = macos_link_command(source)
+    protected = {record["path"]: record for record in source["inputs"]}
+
+    def checked(record):
+        path = record["path"]
+        require(path in protected and
+                all(protected[path][key] == record[key] for key in ("size", "sha256")),
+                "macOS link input was not protected by its source build: " + path)
+        return verify(record)
+
+    for record in (source["kernel"], source["archive"], source["link"]["filelist"],
+                   source["link"]["unsealed_kernel"], source["macos_configuration"]["macros"]):
+        checked(record)
+    macros = macos_macros(Path(source["macos_configuration"]["macros"]["path"]).read_text(), source_crypto=True)
+    require(all(source["macos_configuration"].get(key) == value for key, value in macros.items()),
+            "macOS configuration differs from the actual preprocessor output")
+    rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
+    require(rows and len(rows) == len(set(rows)) and all(Path(row).is_absolute() for row in rows),
+            "macOS link filelist is empty, duplicated or relative")
+    for row in rows:
+        require(row in protected, "macOS object was not protected by its source build: " + row)
+        checked(protected[row])
+    retained = source.get("retained_startup")
+    require(isinstance(retained, dict), "macOS fileset needs the actual OSKext retained-provider startup owner")
+    for key in ("source", "recipe", "object"):
+        checked(retained[key])
+    require(retained["source"]["sha256"] == corecrypto.STARTUP_PINS["source"] and
+            corecrypto.startup_object_calls(Path(retained["object"]["path"]).read_bytes()) == retained["calls"],
+            "macOS retained-provider startup source or generated object calls differ")
+    owners = [row for row in rows if Path(row).name == "OSKext.cpo"]
+    require(owners == [retained["object"]["path"]], "macOS final link does not select its unique startup owner")
+    data = Path(source["kernel"]["path"]).read_bytes()
+    actual_owner = corecrypto.retained_startup_native_contract(data)
+    require(actual_owner.get("required") is True and
+            corecrypto.safe_json({key: value for key, value in actual_owner.items() if key != "required"}) ==
+            corecrypto.safe_json(source.get("retained_startup_kernel")),
+            "macOS kernel startup calls differ from the recorded increment")
+    require(pacga.runtime_kernel(source["kernel"]["path"]) == source.get("pacga_runtime"),
+            "macOS kernel no longer binds its admitted PACGA runtime")
+    sealed, seal = corecrypto.seal_kernel(Path(source["link"]["unsealed_kernel"]["path"]).read_bytes())
+    require(sealed == data and corecrypto.safe_json(seal) == corecrypto.safe_json(source.get("seal")),
+            "macOS kernel seal does not reproduce its unsealed link")
+    if source.get("amfi_stack") is not None:
+        from build_route_a_macos_startup import verify_stack_increment
+        verify_stack_increment(source, checked)
+    return command, actual_owner
+
+
 def run(build_report, output):
     build_report = build_report.resolve()
     source = json.loads(build_report.read_bytes())
-    require(source.get("schema") == "route-a-corecrypto-build-v1" and
+    is_macos = source.get("schema") == MACOS_SCHEMA
+    require(source.get("schema") in {"route-a-corecrypto-build-v1", MACOS_SCHEMA} and
             source.get("build_verified") is True and source.get("input_recheck", {}).get("unchanged") is True,
             "source build did not complete with unchanged inputs")
-    commands = [c for c in source["commands"] if "-filelist" in c.get("argv", [])]
-    require(len(commands) == 1, "source build has no unique link command")
-    command = commands[0]
+    if is_macos:
+        command = macos_link_command(source)
+    else:
+        commands = [c for c in source["commands"] if "-filelist" in c.get("argv", [])]
+        require(len(commands) == 1, "source build has no unique link command")
+        command = commands[0]
     require(command.get("exit") == 0 and command.get("reaped") is True and
             command.get("group_absent_after_wait") is True, "source link did not finish cleanly")
     verify(source["kernel"])
@@ -68,6 +165,7 @@ def run(build_report, output):
     journal = corecrypto.Journal(output)
     result = {"schema": "route-a-fileset-native-link-v1", "status": "running",
               "source_report": identity(build_report), "source_kernel": source["kernel"],
+              "kernel_profile": "macos27" if is_macos else "ipados27",
               "added_linker_flags": list(FLAGS), "kernel_sealed": False,
               "provider_conversion_complete": False, "boot_verified": False}
     try:
@@ -77,16 +175,19 @@ def run(build_report, output):
         for record in source["inputs"]:
             actual = journal.protect(record["path"], tool=record.get("kind") == "tool")
             require(actual == record, "source build input changed: " + record["path"])
-        for record in (source["archive"], source["link_contract"]["filelist"],
-                       source["link_contract"]["unsealed_kernel"]):
+        contract = source["link"] if is_macos else source["link_contract"]
+        for record in (source["archive"], contract["filelist"], contract["unsealed_kernel"]):
             verify(record)
             journal.protect(record["path"])
         protected = {record["path"]: record for record in source["inputs"]}
         # PACGA's existing verifier also protects its own checkout's source.
         # An isolated checkout changes those paths, not their admitted bytes.
-        # Bind the six relocated verifier inputs to the original identities.
+        # Bind each profile's actual relocated verifier inputs to the original
+        # identities. macOS has its independent runtime builder, not the iOS
+        # PACGA-stage builder used by the earlier source report.
         validation_sources = []
-        for relative in ("scripts/build_route_a_pacga.py", "scripts/route_a_pacga_probe/run.py",
+        validation_builder = "scripts/build_route_a_macos_runtime.py" if is_macos else "scripts/build_route_a_pacga.py"
+        for relative in (validation_builder, "scripts/route_a_pacga_probe/run.py",
                          "scripts/arm64_lowering/pacga.py", pacga.HEADER, pacga.ABI_HEADER, pacga.PATCH):
             record = journal.protect(corecrypto.ROOT / relative)
             previous = [item for item in source["inputs"] if item["path"].endswith("/" + relative)]
@@ -96,7 +197,7 @@ def run(build_report, output):
             validation_sources.append(record)
         result["relocated_validation_sources"] = validation_sources
         result["implementation"] = [journal.protect(path) for path in
-                                    (Path(__file__), Path(__file__).with_name("route_a_fileset_native.py"),
+                                    (Path(__file__), Path(native_layout.__file__),
                                      Path(corecrypto.__file__))]
 
         def checked_input(path):
@@ -104,7 +205,10 @@ def run(build_report, output):
             require(path in protected, "link input was not protected by source build: " + path)
             return journal.records[path]
 
-        corecrypto.verify_link_contract(source, build_report.parent, protected, checked_input)
+        if is_macos:
+            _, result["source_retained_startup"] = verify_macos_link_contract(source, journal)
+        else:
+            corecrypto.verify_link_contract(source, build_report.parent, protected, checked_input)
         argv = relink_command(command["argv"], output)
         environment = dict(command["environment"], TMPDIR=str(output))
         journal.execute(argv, "fileset-native-link", cwd=Path(command["cwd"]),
@@ -112,6 +216,8 @@ def run(build_report, output):
         kernel = output / "kernel.fileset-input.macho"
         result.update(status="relinked_with_fileset_metadata", kernel=identity(kernel),
                       metadata=metadata(kernel.read_bytes()))
+        if is_macos:
+            result["retained_startup"] = corecrypto.retained_startup_native_contract(kernel.read_bytes())
     except Exception as exc:
         result.update(status="failed", error=f"{type(exc).__name__}: {exc}")
     finally:
