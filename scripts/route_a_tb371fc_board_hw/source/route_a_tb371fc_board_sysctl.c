@@ -66,5 +66,31 @@ TB371FC_SYSCTL_RO_INT(dio4480_status, dio4480_status, "DIO4480/FSA4480 (SE19 0x4
 TB371FC_SYSCTL_RO_UINT(dio4480_device_id, dio4480_device_id, "DIO4480/FSA4480 device ID");
 TB371FC_SYSCTL_RO_INT(ctn730_status, ctn730_status, "CTN730 (SE1 0x28) probe status");
 TB371FC_SYSCTL_RO_INT(smb1396_status, smb1396_status, "SMB1396 (SE16 0x34) probe status");
+TB371FC_SYSCTL_RO_UINT(smb1396_subtype, smb1396_subtype, "SMB1396 QPNP REVID subtype (0x0105)");
+
+static int
+sysctl_tb371fc_live_uint(
+    struct sysctl_oid *oidp,
+    void *arg1,
+    __unused int arg2,
+    struct sysctl_req *req)
+{
+    RouteATb371fcBoardHwRefreshLive();
+    unsigned int val = *(unsigned int *)arg1;
+    return sysctl_handle_int(oidp, &val, 0, req);
+}
+
+#define TB371FC_SYSCTL_LIVE_UINT(name, field, desc) \
+    SYSCTL_PROC(_hw_tb371fc, OID_AUTO, name, \
+        CTLTYPE_INT | CTLFLAG_RD | CTLFLAG_LOCKED | CTLFLAG_ANYBODY, \
+        &g_route_a_tb371fc_board_hw.field, 0, sysctl_tb371fc_live_uint, "IU", desc)
+
+TB371FC_SYSCTL_LIVE_UINT(fb_width, fb_width, "PE_Video boot framebuffer width (pixels)");
+TB371FC_SYSCTL_LIVE_UINT(fb_height, fb_height, "PE_Video boot framebuffer height (pixels)");
+TB371FC_SYSCTL_LIVE_UINT(fb_rowbytes, fb_rowbytes, "PE_Video boot framebuffer stride (bytes)");
+TB371FC_SYSCTL_LIVE_UINT(fb_depth, fb_depth, "PE_Video boot framebuffer bits per pixel");
+TB371FC_SYSCTL_LIVE_UINT(fb_nonzero_samples, fb_nonzero_samples, "Live non-zero RGB pixels sampled from top 256 KiB of PE_Video");
+TB371FC_SYSCTL_LIVE_UINT(apple_subsystems_mask, apple_subsystems_mask, "Loaded Apple macOS 27.3 IOKit subsystem metaclass bitmask");
+TB371FC_SYSCTL_LIVE_UINT(apple_services_active_mask, apple_services_active_mask, "Active Apple macOS 27.3 IOKit subsystem service bitmask");
 
 #endif /* XNU_ROUTE_A_TB371FC_BOARD_HW */

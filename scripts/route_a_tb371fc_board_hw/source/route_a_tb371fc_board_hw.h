@@ -89,6 +89,15 @@ extern "C" {
 #define TB371FC_SLAVE_BIT_CTN730            (1u << 11)
 #define TB371FC_SLAVE_BIT_SMB1396           (1u << 12)
 
+/* Bitmask definitions for apple_subsystems_mask & apple_services_active_mask. */
+#define TB371FC_APPLE_SUBSYS_IOSURFACE      (1u << 0)  /* IOSurfaceRoot */
+#define TB371FC_APPLE_SUBSYS_IOHID_SYSTEM   (1u << 1)  /* IOHIDSystem */
+#define TB371FC_APPLE_SUBSYS_IOHID_RESOURCE (1u << 2)  /* IOHIDResource */
+#define TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER  (1u << 3)  /* IOFramebuffer */
+#define TB371FC_APPLE_SUBSYS_IOAUDIO        (1u << 4)  /* IOAudioEngine */
+#define TB371FC_APPLE_SUBSYS_IOMFB          (1u << 5)  /* IOMobileFramebuffer */
+#define TB371FC_APPLE_SUBSYS_IOUSBHOST      (1u << 6)  /* IOUSBHostController */
+
 /* Board hardware bring-up state machine values. */
 #define RA_TB371FC_BOARD_HW_NOT_ATTEMPTED   0u
 #define RA_TB371FC_BOARD_HW_READY           1u
@@ -156,8 +165,18 @@ typedef struct tb371fc_board_hw_telemetry {
     /* SE1 (@ 0x28): NXP CTN730 stylus wireless charger. */
     int ctn730_status;
 
-    /* SE16 (@ 0x34): Qualcomm SMB1396 secondary charger. */
+    /* SE16 (@ 0x34): Qualcomm SMB1396 secondary charger (REVID subtype @ 0x0105). */
     int smb1396_status;
+    unsigned int smb1396_subtype;
+
+    /* Live PE_Video boot framebuffer & loaded Apple macOS 27.3 IOKit subsystems. */
+    unsigned int fb_width;
+    unsigned int fb_height;
+    unsigned int fb_rowbytes;
+    unsigned int fb_depth;
+    unsigned int fb_nonzero_samples;
+    unsigned int apple_subsystems_mask;
+    unsigned int apple_services_active_mask;
 } tb371fc_board_hw_telemetry_t;
 
 #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
@@ -165,6 +184,7 @@ typedef struct tb371fc_board_hw_telemetry {
 extern tb371fc_board_hw_telemetry_t g_route_a_tb371fc_board_hw;
 
 int RouteATb371fcBoardHwInitialize(void);
+void RouteATb371fcBoardHwRefreshLive(void);
 
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 #include "../../route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
@@ -173,6 +193,7 @@ typedef struct tb371fc_board_hw_bus_ops {
     const tb371fc_mmio_ops_t *gcc;
     const tb371fc_mmio_ops_t *tlmm;
     const tb371fc_mmio_ops_t *geni_i2c[TB371FC_BUS_COUNT];
+    int enable_board_power_gpios;
 } tb371fc_board_hw_bus_ops_t;
 
 void tb371fc_board_hw_probe_all(

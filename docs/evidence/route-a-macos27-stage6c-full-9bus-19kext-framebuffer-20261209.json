@@ -1,0 +1,123 @@
+{
+  "schema": "route-a-macos27-stage6c-full-9bus-19kext-framebuffer-v1",
+  "recorded_utc": "2026-12-08T19:50:00Z",
+  "milestone": "Stage 6C: Cross-line macOS 27.3 (26C5035r) zero-GDB UFS boot on qemu-tb371fc PR #123 with 9/9 GENI I2C buses (13/13 slaves = 0x1fff), 19 Apple kext roots (IOSurface/IOHID active), and live 2944x1840x32 PE_Video framebuffer",
+  "target": {
+    "os_build": "macOS 27.3 (26C5035r / Mac17,11)",
+    "xnu_release": "25.5.0 (xnu-12377.121.6)",
+    "board": "Lenovo TB371FC (Qualcomm SM8250)",
+    "qemu_build": "cyjin-yl/qemu-tb371fc PR #123 (29716314)"
+  },
+  "build_receipt": {
+    "artifact_dir": "/tank/hot/unixnu-macos-20261208/macos27-pan-t0sz25-stage6c-subsys-001",
+    "elapsed_s": 228.62,
+    "roots_count": 19,
+    "added_apple_kext_roots": [
+      "com.apple.iokit.IOSurface",
+      "com.apple.iokit.IOHIDFamily",
+      "com.apple.iokit.IOGraphicsFamily",
+      "com.apple.iokit.IOAudioFamily",
+      "com.apple.iokit.IOMobileGraphicsFamily",
+      "com.apple.iokit.IOUSBHostFamily"
+    ],
+    "objects": {
+      "route_a_tb371fc_board_hw.cpo": {
+        "bytes": 235248,
+        "sha256": "a3b170974ca16fc60f44e1da91920a78b982a835ca37e52c31c84304d8189389"
+      },
+      "route_a_tb371fc_board_sysctl.o": {
+        "bytes": 55336,
+        "sha256": "0bfaea472911cce266c648fe586c9f9582fe61dbac2c5c8a3647ac9977e98137"
+      }
+    },
+    "native_kernel_sha256": "4296cc7529bb562c5bd84e02877a3671a9750ef2095015ba038be48a8424266b",
+    "collection_sha256": "8d0624fe656e17b07c7aa5b01fc2b7032a57c1a3fd4c2eb5a9215a8505cad179",
+    "load_bin_sha256": "d07f6089de2198cabb16ffec71868e0853c730ffa059538f1d6ed7f88fd96ba9",
+    "chains": {
+      "sites": 353799,
+      "authenticated_sites_removed": 214217,
+      "output_authenticated_sites": 0,
+      "pointer_format": 8
+    },
+    "load_contract": {
+      "virtual_base": 18446744005107531776,
+      "memory_span": 142065664,
+      "entry_offset": 79078536
+    }
+  },
+  "live_boot_receipt": {
+    "run_id": "stage6c-full-9bus-19kext-fb-run001",
+    "stop_reason": "stage6c_full_9bus_19kext_fb_complete",
+    "elapsed_s": 76.27,
+    "ram_total_mb": 1024,
+    "xnu_managed_ram_mb": 992,
+    "boot_args_pa_hex": "0x98880000",
+    "fb_pa_hex": "0xbe000000",
+    "fb_geometry": "2944x1840x32",
+    "ramdisk_used": false,
+    "ufs_lun0_used": true,
+    "gdb_attached": false,
+    "gdb_memory_writes": 0,
+    "gdb_register_writes": 0,
+    "geni_uart_serial_bytes": 36027,
+    "geni_uart_serial_sha256": "7b39946e38ba0c4b3a7b70f390c5ca1515301e912cee439f8b288e660843156e",
+    "panics": 0,
+    "observed_sysctl_hw_tb371fc": {
+      "init_state": 1,
+      "gcc_clocks_mask": 511,
+      "tlmm_ready": 1,
+      "panel_id": 0,
+      "speaker_vendor": 0,
+      "i2c_buses_online_mask": 511,
+      "i2c_slaves_present_mask": 8191,
+      "mm8013_status": 0,
+      "mm8013_voltage_mv": 4144,
+      "mm8013_temp_mc": 26950,
+      "mm8013_soc_pct": 80,
+      "mm8013_soh_pct": 100,
+      "mm8013_full_mah": 10200,
+      "mm8013_rem_mah": 8000,
+      "mm8013_design_mah": 10200,
+      "mm8013_avg_ma": -450,
+      "mm8013_inst_ma": -450,
+      "mm8013_cycles": 18,
+      "mm8013_chg_mv": 4400,
+      "ktz_a_status": 0,
+      "ktz_a_brightness": 2047,
+      "ktz_b_status": 0,
+      "ktz_b_brightness": 2047,
+      "ps5169_status": 0,
+      "ps5169_chip_id": 27015,
+      "ps5169_chip_rev": 2,
+      "kbd_hid_status": 0,
+      "kbd_hid_vid": 6127,
+      "kbd_hid_pid": 24949,
+      "tfa9894_present_mask": 15,
+      "nb7_status": 0,
+      "nb7_version": 1,
+      "dio4480_status": 0,
+      "dio4480_device_id": 241,
+      "ctn730_status": 0,
+      "smb1396_status": 0,
+      "smb1396_subtype": 35,
+      "fb_width": 2944,
+      "fb_height": 1840,
+      "fb_rowbytes": 11776,
+      "fb_depth": 32,
+      "fb_nonzero_samples": 3404,
+      "apple_subsystems_mask": 79,
+      "apple_services_active_mask": 7
+    }
+  },
+  "honesty_flags": {
+    "qemu_live_9bus_13slave_i2c_verified": true,
+    "qemu_live_19kext_iosurface_iohid_active": true,
+    "qemu_live_pe_video_2944x1840_console_rendered": true,
+    "i2c_slaves_are_synthetic_qemu_reference_fixtures": true,
+    "silicon_gid_aes_verified": false,
+    "rtc_wall_clock_running": false,
+    "dyld_shared_cache_booted": false,
+    "os_boot_verified": false,
+    "physical_device_boot_verified": false
+  }
+}
