@@ -1,0 +1,90 @@
+--- a/pexpert/pexpert/arm64/BCM2837.h
++++ b/pexpert/pexpert/arm64/BCM2837.h
+@@ -22,7 +22,8 @@
+ #define __ARM_VFP__               4
+ #define __ARM_COHERENT_CACHE__    1
+ #define __ARM_DEBUG__             7
+-#define __ARM64_PMAP_SUBPAGE_L1__ 1
++#define HAS_ARM_INDEPENDENT_TNSZ 1
++#define __ARM64_PMAP_KERN_SUBPAGE_L1__ 1
+ 
+ /* Native ARMv8.1+ targets select PAN explicitly; the original A53 target has none. */
+ #if defined(XNU_NATIVE_PAN) && XNU_NATIVE_PAN
+--- a/osfmk/arm/pmap/pmap_pt_geometry.h
++++ b/osfmk/arm/pmap/pmap_pt_geometry.h
+@@ -169,7 +169,8 @@
+ #else /* ARM_PARAMETERIZED_PMAP */
+ 
+ /* The page table attributes are fixed (to allow for const propagation) */
+-#define pmap_get_pt_attr(pmap) (native_pt_attr)
++extern const struct page_table_attr * const kernel_pt_attr_4k_ptr;
++#define pmap_get_pt_attr(pmap) (((pmap) == kernel_pmap) ? kernel_pt_attr_4k_ptr : native_pt_attr)
+ #define pmap_get_pt_ops(pmap) (&native_pt_ops)
+ 
+ #endif /* ARM_PARAMETERIZED_PMAP */
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -128,7 +128,8 @@
+ #define PMAP_L1_MAX_ENTRY (ARM_PTE_T1_REGION_MASK(TCR_EL1_BOOT) >> ARM_TT_L1_SHIFT)
+ #define PMAP_ROOT_ALLOC_SIZE ((PMAP_L1_MAX_ENTRY + 1) * sizeof(tt_entry_t))
+ 
+-#ifndef __ARM64_PMAP_SUBPAGE_L1__
++_Static_assert(T0SZ_BOOT == 25ULL && T1SZ_BOOT == 26ULL, "Expected independent T0SZ_BOOT=25 and T1SZ_BOOT=26");
++#if !defined(__ARM64_PMAP_SUBPAGE_L1__) && !defined(__ARM64_PMAP_KERN_SUBPAGE_L1__)
+ _Static_assert(ARM_PGBYTES == PMAP_ROOT_ALLOC_SIZE, "Unexpected L1 Size");
+ #endif
+ 
+@@ -308,6 +309,26 @@
+ 	.pta_va_valid_mask = ARM_PTE_T0_REGION_MASK(TCR_EL1_4KB),
+ };
+ 
++static const struct page_table_attr pmap_pt_attr_4k_kern = {
++	.pta_level_info = pmap_table_level_info_4k,
++	.pta_root_level = (T1SZ_BOOT - 16) / 9,
++	.pta_commpage_level = PMAP_TT_L1_LEVEL,
++	.pta_max_level  = PMAP_TT_L3_LEVEL,
++	.pta_ops = &native_pt_ops,
++	.ap_ro = ARM_PTE_AP(AP_RORO),
++	.ap_rw = ARM_PTE_AP(AP_RWRW),
++	.ap_rona = ARM_PTE_AP(AP_RONA),
++	.ap_rwna = ARM_PTE_AP(AP_RWNA),
++	.ap_xn = ARM_PTE_PNX | ARM_PTE_NX,
++	.ap_x = ARM_PTE_PNX,
++	.pta_page_size  = 4096,
++	.pta_pagezero_size = 4096,
++	.pta_page_shift = 12,
++	.pta_va_valid_mask = ARM_PTE_T1_REGION_MASK(TCR_EL1_BOOT),
++};
++
++const struct page_table_attr * const kernel_pt_attr_4k_ptr = &pmap_pt_attr_4k_kern;
++
+ const struct page_table_attr pmap_pt_attr_16k = {
+ 	.pta_level_info = pmap_table_level_info_16k,
+ 	.pta_root_level = PMAP_TT_L1_LEVEL,
+@@ -534,7 +555,7 @@
+     "Small device address space size outside allowable range");
+ 
+ #  ifdef XNU_TARGET_OS_OSX
+-SECURITY_READ_ONLY_LATE(vm_map_offset_t) arm64_pmap_max_offset_default = MACH_VM_MAX_ADDRESS;
++SECURITY_READ_ONLY_LATE(vm_map_offset_t) arm64_pmap_max_offset_default = (1ULL << (64 - T0SZ_BOOT));
+ #  else
+ SECURITY_READ_ONLY_LATE(vm_map_offset_t) arm64_pmap_max_offset_default = 0x0;
+ #  endif
+@@ -12048,7 +12069,7 @@
+ 	} else if (option == ARM_PMAP_MAX_OFFSET_MIN) {
+ 		max_offset_ret = min_max_offset;
+ 	} else if (option == ARM_PMAP_MAX_OFFSET_MAX) {
+-		max_offset_ret = MACH_VM_MAX_ADDRESS;
++		max_offset_ret = (1ULL << (64 - T0SZ_BOOT));
+ 	} else if (option == ARM_PMAP_MAX_OFFSET_DEVICE) {
+ 		if (arm64_pmap_max_offset_default) {
+ 			max_offset_ret = arm64_pmap_max_offset_default;
+@@ -12071,7 +12092,7 @@
+ 		}
+ #if XNU_TARGET_OS_IOS && EXTENDED_USER_VA_SUPPORT
+ 	} else if (option == ARM_PMAP_MAX_OFFSET_EXTRA_JUMBO) {
+-		max_offset_ret = MACH_VM_MAX_ADDRESS;
++		max_offset_ret = (1ULL << (64 - T0SZ_BOOT));
+ #endif /* XNU_TARGET_OS_IOS && EXTENDED_USER_VA_SUPPORT */
+ 	} else {
+ 		panic("pmap_max_64bit_offset illegal option 0x%x", option);
