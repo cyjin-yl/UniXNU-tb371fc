@@ -1,0 +1,104 @@
+{
+  "schema": "route-a-macos27-stage6b-live-sm8250-board-hw-v1",
+  "recorded_utc": "2026-12-08T19:22:30Z",
+  "milestone": "Stage 6B: Zero-GDB, Zero-RAMDisk macOS 27.3 (26C5035r) UFS LUN0 boot with live SM8250 GCC/TLMM/9-Bus GENI I2C board hardware drivers and BSD hw.tb371fc.* sysctls",
+  "target": {
+    "os_build": "macOS 27.3 (26C5035r / Mac17,11)",
+    "xnu_release": "25.5.0 (xnu-12377.121.6)",
+    "board": "Lenovo TB371FC (Qualcomm SM8250)",
+    "abi": "Route A plain-pointer arm64, 4 KiB pages, T0SZ=25 / T1SZ=26, PAN=1"
+  },
+  "build_receipt": {
+    "artifact_dir": "/tank/hot/unixnu-macos-20261208/macos27-pan-t0sz25-geni-ufs-hw-stage6b-001",
+    "elapsed_s": 75.4,
+    "objects": {
+      "route_a_tb371fc_i2c.cpo": {
+        "bytes": 35016,
+        "sha256": "a5bfcf6bc3c34416a9c2e28c4405f654440200f56a6d8877860f8d4a2be6042b"
+      },
+      "route_a_tb371fc_tlmm_periph.cpo": {
+        "bytes": 45120,
+        "sha256": "85d668ffc175be3a5d47b50842ea7d5f718013ca68c4ef0ba4bd40907268a4c7"
+      },
+      "route_a_tb371fc_board_hw.cpo": {
+        "bytes": 224280,
+        "sha256": "3732a18ac97a4c8780202255c2305666eb40a64f3356794882ad01fa51cbc07f"
+      },
+      "route_a_tb371fc_board_sysctl.o": {
+        "bytes": 48752,
+        "sha256": "efc4b9f847c77ae4825c7948076283e22c4236bff6f224fa25024cde3367fedb"
+      },
+      "IOStartIOKit-boardhw.cpo": {
+        "bytes": 310768,
+        "sha256": "7580ff942a822b4eda58121fc81186ac992522a291db52b38aec9047c04b0014"
+      }
+    },
+    "native_kernel_sha256": "d6792005e1e3ae19ba453cf8eecb5d4b76b7d53ea6fb20c338d8ec21b072717d",
+    "collection_sha256": "34a229282dc2862a31375ac78dd9d87e1f4e1008493a3f17723caa1ae30836e9",
+    "load_bin_sha256": "9869cbfbef768d48c425c283a2c747d253203775d27ac5f088c92f0ce8b6c852",
+    "entry_bin_sha256": "33109b41759a743c840a669ea26a5590fbc9ab25ee7bc6e99fb9d841228002eb",
+    "entry_pa_hex": "0x94b6e488",
+    "chains": {
+      "sites": 148104,
+      "authenticated_sites_removed": 21440,
+      "output_authenticated_sites": 0,
+      "pointer_format": 8
+    }
+  },
+  "live_boot_receipt": {
+    "run_id": "stage6b-board-hw-nogdb-run002",
+    "stop_reason": "stage6b_board_hw_bash_syslogd_complete",
+    "elapsed_s": 39.75,
+    "qemu_machine": "tb371fc,kernel-load-base=0x80000000,spmi-profile=reference,usb-reference=on,ufs-embedded-ref-clock=on,geni-i2c-enabled=on,mm8013-reference=on",
+    "mm8013_synthetic_reference_samples": "06=0bb9;08=1030;0a=0000;0c=27d8;0e=1f40;14=fe3e;2a=0012;2c=0050;30=1130;3c=0064;72=fe3e",
+    "ramdisk_used": false,
+    "ufs_lun0_used": true,
+    "ufs_volume_name": "MacOS27Stage6BHW4K",
+    "ufs_volume_uuid": "E1F40002-0ABD-4439-BE94-60658421B0C8",
+    "ufs_image_sha256": "4e3f999dcf61ea2a805a008e406553987d292c8d9a6afadcd425965fcc9bb401",
+    "gdb_attached": false,
+    "gdb_memory_writes": 0,
+    "gdb_register_writes": 0,
+    "geni_uart_serial_bytes": 35653,
+    "geni_uart_serial_sha256": "ab4aa99f6ea3956a57ae31c36e3f9495afb6cc4fec3abba959018df838fd23ad",
+    "panics": 0,
+    "observed_sysctl_hw_tb371fc": {
+      "init_state": 1,
+      "gcc_clocks_mask": 511,
+      "tlmm_ready": 1,
+      "panel_id": 0,
+      "speaker_vendor": 0,
+      "i2c_buses_online_mask": 511,
+      "i2c_slaves_present_mask": 1,
+      "mm8013_status": 0,
+      "mm8013_voltage_mv": 4144,
+      "mm8013_temp_mc": 26950,
+      "mm8013_soc_pct": 80,
+      "mm8013_soh_pct": 100,
+      "mm8013_full_mah": 10200,
+      "mm8013_rem_mah": 8000,
+      "mm8013_design_mah": 10200,
+      "mm8013_avg_ma": -450,
+      "mm8013_inst_ma": -450,
+      "mm8013_cycles": 18,
+      "mm8013_chg_mv": 4400,
+      "unattached_buses_status": -3
+    },
+    "observed_userspace": {
+      "bash_version": "3.2.57(1)-release",
+      "bash_exit_code": 0,
+      "df_root": "/dev/disk1s1 72Mi",
+      "syslogd_state": "running"
+    }
+  },
+  "honesty_flags": {
+    "qemu_live_sm8250_gcc_tlmm_i2c_verified": true,
+    "qemu_live_sysctl_hw_tb371fc_verified": true,
+    "mm8013_values_are_synthetic_qemu_fixture": true,
+    "silicon_gid_aes_verified": false,
+    "rtc_wall_clock_running": false,
+    "dyld_shared_cache_booted": false,
+    "os_boot_verified": false,
+    "physical_device_boot_verified": false
+  }
+}
