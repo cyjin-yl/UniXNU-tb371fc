@@ -3188,8 +3188,8 @@
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID C/C++17 header.",
-      "bytes": 9523,
-      "sha256": "e0235a375b715f9ab922bd254eec9f014483ff61ea7000f61e2078160e9d3701"
+      "bytes": 9890,
+      "sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/tests/test_tb371fc_i2c.cpp",
@@ -3351,29 +3351,29 @@
       "path": "scripts/route_a_tb371fc_tlmm_periph/README.md",
       "component": "route-a-tb371fc-tlmm-periph",
       "source": "Route A TB371FC SM8250 TLMM GPIO engine and TFA9894/NB7VPQ904M/DIO4480 contract documentation.",
-      "bytes": 1894,
-      "sha256": "aa8908973aa203acd7b2204efac00504255beb7e11c48fc5083501e5b869618f"
+      "bytes": 2837,
+      "sha256": "4a93741b35b63e07f57ef77bfb73e7f676f83f7b8b263eb300fe6a72c5475a2a"
     },
     {
       "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
       "component": "route-a-tb371fc-tlmm-periph",
       "source": "Route A TB371FC SM8250 TLMM GPIO engine and TFA9894/NB7VPQ904M/DIO4480 freestanding implementation.",
-      "bytes": 20052,
-      "sha256": "8c374f8730cfef35d81249a5beed4a52b1e1914210a4e690ae9f151a2cfa4501"
+      "bytes": 27875,
+      "sha256": "509a35976a2b73acd5a0b1d8018c01d9a16136e56031d24c65084f3eec57aa61"
     },
     {
       "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h",
       "component": "route-a-tb371fc-tlmm-periph",
       "source": "Route A TB371FC SM8250 TLMM GPIO engine and SE15/SE19 audio/Type-C/DP C/C++17 header.",
-      "bytes": 6170,
-      "sha256": "f0a9937cf753d09d5ddd66e857bc96b9975f943bd2b3b8d5764b209e6da69ab2"
+      "bytes": 8842,
+      "sha256": "e976ed56dd3793322272c60f44c19391cbfefc2b6b95d5b84738f8499b3449ee"
     },
     {
       "path": "scripts/route_a_tb371fc_tlmm_periph/tests/test_tb371fc_tlmm_periph.cpp",
       "component": "route-a-tb371fc-tlmm-periph",
       "source": "Host C++17 unit tests exercising SM8250 TLMM tile map, board sequencers, SE15 TFA9894+NB7VPQ904M coexistence, and SE19 DIO4480/FSA4480.",
-      "bytes": 15159,
-      "sha256": "2f0639912ccaa096af5684927a8205f88d4f5ed4f2e53ecf50400871e3bfbbd9"
+      "bytes": 21639,
+      "sha256": "09e417a9c581f37ab9cc98ecb654283cbde29ebe6e274bd158436e410a74c823"
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
