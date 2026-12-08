@@ -291,8 +291,8 @@ void test_full_9bus_13slave_population() {
     /* SE1: CTN730 (0x28 -> 2-byte event header). */
     buses[TB371FC_BUS_IDX_SE1].add_resp(TB371FC_CTN730_I2C_ADDR, 0xffffu, {0x80u, 0x03u});
 
-    /* SE16: SMB1396 (0x34 -> reg 0x0000 -> rev 0x01). */
-    buses[TB371FC_BUS_IDX_SE16].add_resp(TB371FC_SMB1396_I2C_ADDR, 0x0000u, {0x01u});
+    /* SE16: SMB1396 (0x34 -> REVID subtype reg 0x0105 -> 0x37). */
+    buses[TB371FC_BUS_IDX_SE16].add_resp(TB371FC_SMB1396_I2C_ADDR, 0x0105u, {0x37u});
 
     tb371fc_mmio_ops_t gcc_ops = { FakeGcc::read32, FakeGcc::write32, nullptr, &gcc };
     tb371fc_mmio_ops_t tlmm_ops = { FakeTlmm::read32, FakeTlmm::write32, nullptr, &tlmm };
@@ -300,6 +300,7 @@ void test_full_9bus_13slave_population() {
     tb371fc_board_hw_bus_ops_t all = {};
     all.gcc = &gcc_ops;
     all.tlmm = &tlmm_ops;
+    all.enable_board_power_gpios = 1;
     for (unsigned i = 0u; i < TB371FC_BUS_COUNT; ++i) {
         bus_ops[i] = { FakeGeniBus::read32, FakeGeniBus::write32, nullptr, &buses[i] };
         all.geni_i2c[i] = &bus_ops[i];
@@ -324,7 +325,7 @@ void test_full_9bus_13slave_population() {
     assert(t.nb7vpq904m_status == TB371FC_I2C_OK && t.nb7vpq904m_version == 0x11u);
     assert(t.dio4480_status == TB371FC_I2C_OK && t.dio4480_device_id == TB371FC_DIO4480_DEVICE_ID);
     assert(t.ctn730_status == TB371FC_I2C_OK);
-    assert(t.smb1396_status == TB371FC_I2C_OK);
+    assert(t.smb1396_status == TB371FC_I2C_OK && t.smb1396_subtype == 0x37u);
 }
 
 }  // namespace

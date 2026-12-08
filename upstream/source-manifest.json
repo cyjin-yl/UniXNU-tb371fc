@@ -28,6 +28,13 @@
       "sha256": "156f5aadbe49c81d9d57862b6a3fe362e062f78835cbd8941fba43daba3f1de9"
     },
     {
+      "path": "docs/ROUTE_A_MACOS_STAGE6C_FULL_9BUS_19KEXT_FRAMEBUFFER.md",
+      "component": "route-a-macos27-stage6c",
+      "source": "Route A macOS 27.3 Stage 6C cross-line 9/9 GENI I2C (13/13 slaves), 19 Apple kext roots, and 2944x1840 PE_Video framebuffer documentation.",
+      "bytes": 5051,
+      "sha256": "fb738aec341562da50b12e9690cd9cc3ddf42bdda7571b8de18cfc5c14505018"
+    },
+    {
       "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 8781,
@@ -100,6 +107,13 @@
       "source": "Route A macOS 27.3 Stage 6B live QEMU zero-GDB UFS boot and sysctl hw.tb371fc receipt.",
       "bytes": 4184,
       "sha256": "05e7cb4bf91daa477fa89a2b1dfe3e63189ef5ec92374d823e1236eeaa360af2"
+    },
+    {
+      "path": "docs/evidence/route-a-macos27-stage6c-full-9bus-19kext-framebuffer-20261209.json",
+      "component": "route-a-macos27-stage6c",
+      "source": "Route A macOS 27.3 Stage 6C live QEMU PR #123 zero-GDB UFS boot receipt (9/9 I2C buses, 13/13 slaves, IOSurface/IOHID active, 2944x1840x32 framebuffer).",
+      "bytes": 4310,
+      "sha256": "64e5e546b2e27d7078a4b0e74773a4950727fca4dca7a765ebf12930821b5653"
     },
     {
       "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
@@ -3196,29 +3210,29 @@
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
       "component": "route-a-tb371fc-board-hw",
       "source": "Route A TB371FC SM8250 GCC, 3-tile TLMM, and 9-bus GENI I2C bring-up implementation.",
-      "bytes": 26912,
-      "sha256": "2bb88fd75ce5deb26fe8a280bf2456a90e253afdd4b4bd720320709a5c05df41"
+      "bytes": 32234,
+      "sha256": "fae2a620415369ad3836d38175fb765cd2047499c6ed9f6bcf22224fde1f5aa5"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
       "component": "route-a-tb371fc-board-hw",
       "source": "Route A TB371FC SM8250 board hardware bring-up and telemetry contract header.",
-      "bytes": 7363,
-      "sha256": "ca634fec7b338d99fa63e2ea40b5a964b330d85bf9241e402d8d1e7d68d1ff9a"
+      "bytes": 8438,
+      "sha256": "1b4593a9dbee70f0d781dc3af7c7100599a169dee00f25d8cdb67233ce867873"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
       "component": "route-a-tb371fc-board-hw",
       "source": "Read-only BSD hw.tb371fc.* sysctl subtree exposing live SM8250 hardware telemetry.",
-      "bytes": 4470,
-      "sha256": "dd5d811abfd47ad085aa342c3f1d7a7f1f9cced45b644c15869a73d678cb879e"
+      "bytes": 5872,
+      "sha256": "bbc210fdb58a187adbd31f7cf00d63f90f67e34819d72e9ad185690804f4c35b"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
       "component": "route-a-tb371fc-board-hw",
       "source": "Host C++17 unit tests for TB371FC SM8250 board hardware bring-up and honest NACK behavior.",
-      "bytes": 15714,
-      "sha256": "f5a6d1c6de038415a07d5f4f1a0b293422c53accc424d921db029a85970815c2"
+      "bytes": 15792,
+      "sha256": "19ebfaf9d8625e86667343c87a611d938c20ce605700cfcc95a539e0ea461295"
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",

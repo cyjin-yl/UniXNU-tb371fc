@@ -21,7 +21,9 @@
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <libkern/c++/OSSymbol.h>
 #include <pexpert/device_tree.h>
+#include <pexpert/pexpert.h>
 #endif
 
 extern "C" {
@@ -114,6 +116,15 @@ void reset_telemetry_defaults(tb371fc_board_hw_telemetry_t *out) {
 
     out->ctn730_status = static_cast<int>(TB371FC_I2C_ERR_INVALID);
     out->smb1396_status = static_cast<int>(TB371FC_I2C_ERR_INVALID);
+    out->smb1396_subtype = 0u;
+
+    out->fb_width = 0u;
+    out->fb_height = 0u;
+    out->fb_rowbytes = 0u;
+    out->fb_depth = 0u;
+    out->fb_nonzero_samples = 0u;
+    out->apple_subsystems_mask = 0u;
+    out->apple_services_active_mask = 0u;
 }
 
 void enable_qupv3_gcc_clocks(
@@ -174,13 +185,14 @@ void probe_board_hw_core(
     const tb371fc_mmio_ops_t *gcc,
     const tb371fc_mmio_ops_t *tlmm_ops,
     const tb371fc_mmio_ops_t *const geni_ops[TB371FC_BUS_COUNT],
+    int enable_board_power_gpios,
     tb371fc_board_hw_telemetry_t *out) {
     reset_telemetry_defaults(out);
 
     /* 1. Enable SM8250 GCC QUPv3 wrapper + I2C SE clock branches. */
     enable_qupv3_gcc_clocks(gcc, &out->gcc_clocks_mask);
 
-    /* 2. Probe SM8250 TLMM board strap GPIOs non-destructively (read-only). */
+    /* 2. Probe SM8250 TLMM board strap GPIOs (and opt-in power/reset sequencers). */
     if (tlmm_ops != nullptr && tlmm_ops->read32 != nullptr && tlmm_ops->write32 != nullptr) {
         tb371fc_tlmm_t tlmm = {};
         if (tb371fc_tlmm_init(&tlmm, tlmm_ops) == TB371FC_I2C_OK) {
@@ -192,6 +204,14 @@ void probe_board_hw_core(
             tb371fc_speaker_vendor_t vendor = TB371FC_SPEAKER_VENDOR_YC;
             if (tb371fc_board_read_speaker_id(&tlmm, &vendor) == TB371FC_I2C_OK) {
                 out->speaker_vendor_gpio71 = static_cast<int>(vendor);
+            }
+            if (enable_board_power_gpios) {
+                /* Opt-in via tb371fc-board-power-enable=1: drive board enable/reset rails. */
+                (void)tb371fc_board_enable_ktz8866_hwen(&tlmm, 1);
+                (void)tb371fc_board_power_sequence_kbd_cover(&tlmm);
+                (void)tb371fc_board_reset_quad_tfa9894(&tlmm);
+                (void)tb371fc_tlmm_set_output(&tlmm, TB371FC_GPIO_CTN730_RESET, 0);
+                (void)tb371fc_tlmm_set_output(&tlmm, TB371FC_GPIO_CTN730_ENABLE, 1);
             }
         }
     }
@@ -345,17 +365,18 @@ void probe_board_hw_core(
         }
     }
 
-    /* SE16: Qualcomm SMB1396 secondary charger (0x00888000 @ 0x34, read-safe reg 0x0000). */
+    /* SE16: Qualcomm SMB1396 secondary charger (0x00888000 @ 0x34, QPNP REVID subtype 0x0105). */
     if ((out->gcc_clocks_mask & (1u << TB371FC_BUS_IDX_SE16)) != 0u) {
         tb371fc_geni_i2c_t bus = {};
         if (init_geni_bus(geni_ops[TB371FC_BUS_IDX_SE16], &bus)) {
             out->i2c_buses_online_mask |= (1u << TB371FC_BUS_IDX_SE16);
-            uint8_t reg_addr[2] = {0x00u, 0x00u};
+            uint8_t reg_addr[2] = {0x01u, 0x05u};
             uint8_t val = 0u;
             tb371fc_i2c_status_t st = tb371fc_geni_i2c_write_read(
                 &bus, TB371FC_SMB1396_I2C_ADDR, reg_addr, sizeof(reg_addr), &val, 1u);
             out->smb1396_status = static_cast<int>(st);
             if (st == TB371FC_I2C_OK) {
+                out->smb1396_subtype = val;
                 out->i2c_slaves_present_mask |= TB371FC_SLAVE_BIT_SMB1396;
             }
         }
@@ -526,11 +547,93 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     svc->setProperty("I2CSlavesPresentMask", static_cast<uint64_t>(t->i2c_slaves_present_mask), 32);
     svc->setProperty("MM8013VoltageMV", static_cast<uint64_t>(t->mm8013_voltage_mv), 32);
     svc->setProperty("MM8013SocPercent", static_cast<uint64_t>(t->mm8013_soc_percent), 32);
+    svc->setProperty("FramebufferWidth", static_cast<uint64_t>(t->fb_width), 32);
+    svc->setProperty("FramebufferHeight", static_cast<uint64_t>(t->fb_height), 32);
+    svc->setProperty("AppleSubsystemsMask", static_cast<uint64_t>(t->apple_subsystems_mask), 32);
     if (svc->attach(resources)) {
         svc->registerService();
     } else {
         svc->release();
     }
+}
+
+const OSMetaClass *lookup_metaclass(const char *name) {
+    auto sym = OSSymbol::withCString(name);
+    if (!sym) {
+        return nullptr;
+    }
+    return OSMetaClass::getMetaClassWithName(sym.get());
+}
+
+void refresh_live_fb_and_subsystems(tb371fc_board_hw_telemetry_t *t) {
+    if (t == nullptr) {
+        return;
+    }
+
+    /* 1. Inspect live PE_Video boot framebuffer and sample lit RGB pixels. */
+    PE_Video video = {};
+    if (PE_current_console(&video) == 0 &&
+        video.v_baseAddr != 0u &&
+        video.v_width > 0u && video.v_width <= 16384u &&
+        video.v_height > 0u && video.v_height <= 16384u &&
+        video.v_depth == 32u &&
+        video.v_rowBytes >= video.v_width * 4u) {
+        t->fb_width = static_cast<unsigned int>(video.v_width);
+        t->fb_height = static_cast<unsigned int>(video.v_height);
+        t->fb_rowbytes = static_cast<unsigned int>(video.v_rowBytes);
+        t->fb_depth = static_cast<unsigned int>(video.v_depth);
+
+        uint64_t total_bytes = static_cast<uint64_t>(video.v_rowBytes) * static_cast<uint64_t>(video.v_height);
+        vm_size_t sample_bytes = (total_bytes > 262144ULL) ? 262144u : static_cast<vm_size_t>(total_bytes & ~4095ULL);
+        if (sample_bytes >= 4096u) {
+            auto desc = IOMemoryDescriptor::withPhysicalAddress(
+                static_cast<IOPhysicalAddress>(video.v_baseAddr), sample_bytes, kIODirectionIn);
+            auto mapping = desc ? desc->map(kIOMapInhibitCache) : OSPtr<IOMemoryMap>();
+            if (mapping && mapping->getVirtualAddress() != 0u && mapping->getLength() == sample_bytes) {
+                const volatile uint32_t *px = reinterpret_cast<const volatile uint32_t *>(mapping->getVirtualAddress());
+                unsigned int lit = 0u;
+                const size_t count = sample_bytes / sizeof(uint32_t);
+                for (size_t i = 0u; i < count; ++i) {
+                    if ((px[i] & 0x00ffffffu) != 0u) {
+                        ++lit;
+                    }
+                }
+                t->fb_nonzero_samples = lit;
+            }
+        }
+    }
+
+    /* 2. Query loaded macOS 27.3 Apple IOKit subsystem metaclasses & active instance counts. */
+    struct SubsysProbe {
+        const char *primary;
+        const char *fallback;
+        unsigned int bit;
+    };
+    static const SubsysProbe kProbes[] = {
+        { "IOSurfaceRoot",       "IOCoreSurfaceRoot",  TB371FC_APPLE_SUBSYS_IOSURFACE },
+        { "IOHIDSystem",         nullptr,              TB371FC_APPLE_SUBSYS_IOHID_SYSTEM },
+        { "IOHIDResource",       nullptr,              TB371FC_APPLE_SUBSYS_IOHID_RESOURCE },
+        { "IOFramebuffer",       "IODisplay",          TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER },
+        { "IOAudioEngine",       "IOAudioDevice",      TB371FC_APPLE_SUBSYS_IOAUDIO },
+        { "IOMobileFramebuffer", nullptr,              TB371FC_APPLE_SUBSYS_IOMFB },
+        { "IOUSBHostController", "IOUSBHostDevice",    TB371FC_APPLE_SUBSYS_IOUSBHOST },
+    };
+    unsigned int loaded_mask = 0u;
+    unsigned int active_mask = 0u;
+    for (const auto &p : kProbes) {
+        const OSMetaClass *m = lookup_metaclass(p.primary);
+        if (m == nullptr && p.fallback != nullptr) {
+            m = lookup_metaclass(p.fallback);
+        }
+        if (m != nullptr) {
+            loaded_mask |= p.bit;
+            if (m->getInstanceCount() > 0u) {
+                active_mask |= p.bit;
+            }
+        }
+    }
+    t->apple_subsystems_mask = loaded_mask;
+    t->apple_services_active_mask = active_mask;
 }
 
 #endif /* !ROUTE_A_TB371FC_BOARD_HW_HOST_TEST */
@@ -540,16 +643,27 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
 extern "C" {
 
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
+void RouteATb371fcBoardHwRefreshLive(void) {}
+
 void tb371fc_board_hw_probe_all(
     const tb371fc_board_hw_bus_ops_t *bus_ops,
     tb371fc_board_hw_telemetry_t *out) {
     if (bus_ops == nullptr || out == nullptr) {
         return;
     }
-    probe_board_hw_core(bus_ops->gcc, bus_ops->tlmm, bus_ops->geni_i2c, out);
+    probe_board_hw_core(
+        bus_ops->gcc,
+        bus_ops->tlmm,
+        bus_ops->geni_i2c,
+        bus_ops->enable_board_power_gpios,
+        out);
     out->init_state = RA_TB371FC_BOARD_HW_READY;
 }
 #else
+void RouteATb371fcBoardHwRefreshLive(void) {
+    refresh_live_fb_and_subsystems(&g_route_a_tb371fc_board_hw);
+}
+
 int RouteATb371fcBoardHwInitialize(void) {
     unsigned int expected = RA_TB371FC_BOARD_HW_NOT_ATTEMPTED;
     if (!__atomic_compare_exchange_n(
@@ -611,15 +725,21 @@ int RouteATb371fcBoardHwInitialize(void) {
         }
     }
 
-    probe_board_hw_core(&gcc_ops, &tlmm_ops, bus_ops_ptrs, &g_route_a_tb371fc_board_hw);
+    unsigned int power_en = 0u;
+    (void)PE_parse_boot_argn("tb371fc-board-power-enable", &power_en, sizeof(power_en));
+
+    probe_board_hw_core(&gcc_ops, &tlmm_ops, bus_ops_ptrs, power_en == 1u ? 1 : 0, &g_route_a_tb371fc_board_hw);
+    refresh_live_fb_and_subsystems(&g_route_a_tb371fc_board_hw);
     __atomic_store_n(&g_route_a_tb371fc_board_hw.init_state, RA_TB371FC_BOARD_HW_READY, __ATOMIC_RELEASE);
 
     publish_board_hw_service(&g_route_a_tb371fc_board_hw);
 
     const tb371fc_board_hw_telemetry_t *t = &g_route_a_tb371fc_board_hw;
-    IOLog("RouteA TB371FC BoardHW: gcc=0x%x tlmm=%u panel_id=%d spk_vendor=%d buses=0x%x slaves=0x%x\n",
+    IOLog("RouteA TB371FC BoardHW: gcc=0x%x tlmm=%u panel_id=%d spk_vendor=%d buses=0x%x slaves=0x%x fb=%ux%ux%u(lit=%u) apple=0x%x/0x%x\n",
           t->gcc_clocks_mask, t->tlmm_ready, t->panel_id_gpio82, t->speaker_vendor_gpio71,
-          t->i2c_buses_online_mask, t->i2c_slaves_present_mask);
+          t->i2c_buses_online_mask, t->i2c_slaves_present_mask,
+          t->fb_width, t->fb_height, t->fb_depth, t->fb_nonzero_samples,
+          t->apple_subsystems_mask, t->apple_services_active_mask);
     IOLog("RouteA TB371FC MM8013: st=%d v=%umV soc=%u%% soh=%u%% temp=%dmC full=%umAh rem=%umAh avg=%dmA cyc=%u chg=%umV\n",
           t->mm8013_status, t->mm8013_voltage_mv, t->mm8013_soc_percent, t->mm8013_soh_percent,
           t->mm8013_temp_milli_c, t->mm8013_full_charge_mah, t->mm8013_remaining_mah,
