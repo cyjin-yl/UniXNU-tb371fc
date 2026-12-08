@@ -3171,6 +3171,34 @@
       "bytes": 5040
     },
     {
+      "path": "scripts/route_a_tb371fc_i2c/README.md",
+      "component": "route-a-tb371fc-i2c",
+      "source": "Route A TB371FC SM8250 GENI I2C master and MM8013/KTZ8866/Lenovo Keyboard HID contract documentation.",
+      "bytes": 1640,
+      "sha256": "1c00a8123c5c72b68103b48d1f21d27e935d228768ecfa872261dc7c554238d6"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
+      "component": "route-a-tb371fc-i2c",
+      "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID freestanding implementation.",
+      "bytes": 20681,
+      "sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
+      "component": "route-a-tb371fc-i2c",
+      "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID C/C++17 header.",
+      "bytes": 9523,
+      "sha256": "e0235a375b715f9ab922bd254eec9f014483ff61ea7000f61e2078160e9d3701"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_i2c/tests/test_tb371fc_i2c.cpp",
+      "component": "route-a-tb371fc-i2c",
+      "source": "Host C++17 unit tests with 16-word SM8250 GENI I2C FIFO double exercising MM8013, dual KTZ8866, and 65B HID-over-I2C.",
+      "bytes": 21584,
+      "sha256": "2b57f33bf38d0886735d4413a44bab57e897a5c55eab76999eb16fca68452878"
+    },
+    {
       "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
       "bytes": 1280,
       "sha256": "ac8d5771a6e9073096180545ebefb0a7e8b92cee5a25503387ba6f7cb4322028",
