@@ -50,7 +50,14 @@ APP_IMAGE_SHA256 = "797bb1e07e354e80e75d3be2658d8f586b343dbdc05cb93cb880e772ab0d
 UFSHC_BASE = 0x01D84000
 UFSHC_SIZE = 0x3000
 SPMI_PMIC_ARB_BASE = 0x0C440000
-SPMI_PMIC_ARB_SIZE = 0x00400000
+SPMI_PMIC_ARB_CORE_SIZE = 0x1100
+SPMI_PMIC_ARB_CHNLS_BASE = 0x0C600000
+SPMI_PMIC_ARB_CHNLS_SIZE = 0x2000000
+SPMI_PMIC_ARB_OBSRVR_BASE = 0x0E600000
+SPMI_PMIC_ARB_OBSRVR_SIZE = 0x100000
+SPMI_PMIC_ARB_CNFG_BASE = 0x0C40A000
+SPMI_PMIC_ARB_CNFG_SIZE = 0x26000
+SPMI_PMIC_ARB_APPS_EE = 0
 PM8150_RTC_SID = 0
 PM8150_RTC_RW_BASE = 0x6000
 PM8150_RTC_ALARM_BASE = 0x6100
@@ -296,7 +303,14 @@ def make_macos_tb371fc_adt(
                 "spmi-pmic-arb@c440000",
                 [
                     ("compatible", b"qcom,spmi-pmic-arb\0"),
-                    ("reg", struct.pack("<QQ", SPMI_PMIC_ARB_BASE - board.SOC_BASE, SPMI_PMIC_ARB_SIZE)),
+                    ("qcom,ee", u32(SPMI_PMIC_ARB_APPS_EE)),
+                    ("reg", struct.pack(
+                        "<8Q",
+                        SPMI_PMIC_ARB_BASE - board.SOC_BASE, SPMI_PMIC_ARB_CORE_SIZE,
+                        SPMI_PMIC_ARB_CHNLS_BASE - board.SOC_BASE, SPMI_PMIC_ARB_CHNLS_SIZE,
+                        SPMI_PMIC_ARB_OBSRVR_BASE - board.SOC_BASE, SPMI_PMIC_ARB_OBSRVR_SIZE,
+                        SPMI_PMIC_ARB_CNFG_BASE - board.SOC_BASE, SPMI_PMIC_ARB_CNFG_SIZE,
+                    )),
                 ],
                 children=[
                     node(
@@ -503,7 +517,22 @@ def validate_macos_tb371fc_adt(
     if expect_pm8150_rtc:
         entry.require(rtc_present, "ADT missing expected /arm-io/spmi-pmic-arb@c440000/pm8150-rtc@6000")
     if rtc_present:
-        resolve_reg(spmi, SPMI_PMIC_ARB_BASE, SPMI_PMIC_ARB_SIZE)
+        expected_spmi_regs = (
+            (SPMI_PMIC_ARB_BASE, SPMI_PMIC_ARB_CORE_SIZE),
+            (SPMI_PMIC_ARB_CHNLS_BASE, SPMI_PMIC_ARB_CHNLS_SIZE),
+            (SPMI_PMIC_ARB_OBSRVR_BASE, SPMI_PMIC_ARB_OBSRVR_SIZE),
+            (SPMI_PMIC_ARB_CNFG_BASE, SPMI_PMIC_ARB_CNFG_SIZE),
+        )
+        spmi_reg_raw = spmi["properties"]["reg"]
+        entry.require(len(spmi_reg_raw) == 64, "SPMI PMIC arbiter must declare all 4 v5 apertures")
+        entry.require(struct.unpack("<I", spmi["properties"]["qcom,ee"])[0] == SPMI_PMIC_ARB_APPS_EE,
+                      "SPMI PMIC arbiter qcom,ee must be APPS EE 0")
+        for idx, (exp_pa, exp_sz) in enumerate(expected_spmi_regs):
+            bus_off, reg_size = struct.unpack_from("<QQ", spmi_reg_raw, idx * 16)
+            entry.require(bus_off + reg_size <= span, "SPMI aperture overflows /arm-io ranges")
+            pa = parent_base + bus_off
+            entry.require(pa == exp_pa and reg_size == exp_sz,
+                          f"SPMI aperture {idx} mismatch: got ({hex(pa)}, {hex(reg_size)})")
         rtc_node = spmi["children"]["pm8150-rtc@6000"]
         entry.require(struct.unpack("<I", rtc_node["properties"]["spmi-sid"])[0] == PM8150_RTC_SID,
                       "PM8150 RTC SPMI SID must be 0")

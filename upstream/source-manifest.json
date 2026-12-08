@@ -81,6 +81,13 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "docs/evidence/route-a-libm-literal-lifetime-20261201.json",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 20269,
+      "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
+    },
+    {
       "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
       "sha256": "37b4355feb17b9b4aaa083ab05a65d71ee3687907bdb91540fb9800abe64b451",
       "bytes": 24179,
@@ -163,6 +170,27 @@
       "bytes": 13067,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-commpage-observation-20261201.json",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 31669,
+      "sha256": "b6afe60e8302ab84625edf38421f9285b571c4915a9624e4dc72ef6aeb01e93b"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-syscall38-preparation-20261201.json",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 12979,
+      "sha256": "524b331b705a67db041d47cf3cccb6bfe010550681ff5fe95c16abd22e561d44"
+    },
+    {
+      "path": "docs/evidence/route-a-owned-syscall38-runtime-20261201.json",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 11577,
+      "sha256": "ed72dd5bac70cdd044a124abef8424070a84d271becadaf6b8ed1200ad6c7274"
     },
     {
       "path": "docs/evidence/route-a-pacga-el0-policy-negatives-20261130.json",
@@ -505,11 +533,87 @@
       "component": "route-a-pacga-el0-preserved-failures-v1"
     },
     {
+      "path": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
+      "component": "sosetta-cache-validation-20261203",
+      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
+      "bytes": 28374,
+      "sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7"
+    },
+    {
+      "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
+      "component": "sosetta-cache-validation-20261203",
+      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
+      "bytes": 48028,
+      "sha256": "68ed8ddbbf2da14021e57bdfe4b4d477c3ec07cb8a044c2106b112683ef4c0c0"
+    },
+    {
+      "path": "docs/evidence/sosetta-pool-geometry-20261203.json",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored sanitized geometry receipt; no translation, output revalidation, merge-head execution or repeated full input hashes",
+      "bytes": 16473,
+      "sha256": "cb03c401924e5c6f6ff4d0dee8c5f2cf0da66ebd51f397ca880058bed1526c45"
+    },
+    {
+      "path": "docs/evidence/sosetta-pool-geometry-20261203.py",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored read-only ownership geometry probe; scoped to original 586224e cache inputs and recorded pool placements",
+      "bytes": 16438,
+      "sha256": "95cd534fefd509ef60461b976dfb140b82a453a6a0d97aac42fd1452ed74104c"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-cache-audit-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 24074,
+      "sha256": "3684ccaee78c0260d5e49cfe653f868c00eac52f9dcef1c4c0a5c48a730b80d1"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-cache-coverage-20261203.json",
+      "bytes": 12879,
+      "sha256": "3eb5dd27d68acd9f75a3a661a079132661319badec2e44447f984428350f5ff0"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-133-plan-20261203.json",
+      "bytes": 90925,
+      "sha256": "baf88707dca2d22acd9bab0ca711eb3d763734f66225440eed9ae6a31b0bdbba"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-133-tb371fc-20261203.json",
+      "bytes": 31745,
+      "sha256": "b7e78d977a9ed99b78515241b77d29d361a302da4d04d9359b9e06d2779d5ef7"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-plan-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 83134,
+      "sha256": "15c89d8f97866c7a6d7e3cc53f6c125d6acb4050969d4d81e81a9c5c73d48e47"
+    },
+    {
+      "path": "docs/evidence/sosetta-real-words-tb371fc-20261203.json",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 30028,
+      "sha256": "ed31ea2b2a16b825be3996864ab560cfe1ff65a5cbe4a71bdfad4f82f29b5ac7"
+    },
+    {
+      "path": "docs/evidence/sosetta-rust-tb371fc-20261203.json",
+      "bytes": 23097,
+      "sha256": "129501b5f59e8f522807ec3b02285572e7078b8321e58a246f9ae874e7c5504e"
+    },
+    {
       "path": "docs/route-a-exclusive-edit-admission.md",
       "sha256": "6db7cab55c72c16ae6d6ffa5bd5ec16251cfee3a1f4a9bb5dcc7a55a1dfe906c",
       "bytes": 8862,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "docs/route-a-libm-literal-lifetime.md",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 6923,
+      "sha256": "6014ceeceb8827c685549fddaee817344fd73e1fd29816121599bb0cab4aa896"
     },
     {
       "path": "docs/route-a-monitor-consumers.md",
@@ -531,6 +635,27 @@
       "bytes": 4668,
       "component": "route-a-ordinary-return-stage-20261130",
       "source": "Fresh bounded 300-second owned UFS/PACGA replay using frozen source 4506c826 and explicit final ordinary-return policy; historical failed replay remains unchanged"
+    },
+    {
+      "path": "docs/route-a-owned-commpage-observation.md",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 10419,
+      "sha256": "2ebd6c85f60ac7ff993e467d1e0065cb0bd67c941e17783ffb58b9fab8a91a56"
+    },
+    {
+      "path": "docs/route-a-owned-syscall38-input.md",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 8993,
+      "sha256": "c1c3ed6578d2a69458daf7a8914974e25d153ee3843339b3a7c670466a8a098f"
+    },
+    {
+      "path": "docs/route-a-owned-syscall38-runtime.md",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 9126,
+      "sha256": "32492c45e1d58d0b65a626ba0a1546c15b0066c586ea36430daf1df07388ecbc"
     },
     {
       "path": "docs/route-a-tb371fc-large-owner-manifest.md",
@@ -1899,10 +2024,45 @@
       "component": "device-integration-source"
     },
     {
+      "path": "patches/route-a-macos-boot-progress-12377.patch",
+      "component": "route-a-macos27-source-preparation",
+      "source": "UniXNU/UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac patches/xnu-12377/zzz-boot-progress.patch; derivative omits only the absent sheng_pmgr_run observation hunk, verified byte-for-byte by the preparer; original source SHA-256 2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
+      "bytes": 13132,
+      "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd"
+    },
+    {
+      "path": "patches/route-a-macos-kernel-stack-shift.patch",
+      "component": "route-a-macos27-stack-alignment",
+      "source": "Allocator/export adaptation from qusno1/UniXNU-vermeer 2b350fb0ed773978e59f5fceb595ca0edf93648a patches/xnu-kernel-stack-shift.patch; original SHA-256 64b94c8f529dd52d6a3aac2ea5aed763e0c55321a4bdb340a55f56ba4b9a86c1. This derivative corrects guard-alignment commentary while preserving both source changes. Apple XNU source retains its original APSL header.",
+      "bytes": 1912,
+      "sha256": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1"
+    },
+    {
+      "path": "patches/route-a-macos-optional-owner-hooks.patch",
+      "component": "route-a-macos27-optional-owner-hooks",
+      "source": "Repository-authored repair on pinned UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac macOS patches plus Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f; shared authorization state keeps denied defaults and all original guarded writes; optional exit observer requires a real definition when selected",
+      "bytes": 2598,
+      "sha256": "a577862e4f9f5066e296ae49a82a83b45c113739da5919d1a9ab4e6e074c765d"
+    },
+    {
+      "path": "patches/route-a-macos-pfz-armv8-trylock.patch",
+      "component": "route-a-macos27-pfz-armv8",
+      "source": "Repository-authored bounded LL/SC adaptation of Apple xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/arm/commpage/commpage_asm.s; original source SHA-256 25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860; original Apple/OSReference notice remains in the patched source",
+      "bytes": 2521,
+      "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
+    },
+    {
       "path": "patches/v135-display-timing-query.patch",
       "sha256": "42f0ad25ca328b922542d710a453b5cf068afd83c90d7688b5bc4b4f8e7211e2",
       "bytes": 862,
       "component": "display-v135"
+    },
+    {
+      "path": "scripts/arm64_lowering/dependency_identity.py",
+      "bytes": 5162,
+      "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Project-owned file_identity/package_identity extracted without AST changes from scripts/route_a_batch.py at main ee75f293 (PR54); Python executable identity reuses that entry point's existing content hash contract. Extraction and same-version rejection evidence: docs/evidence/route-a-tree-checkpoint-identity-20261201.json."
     },
     {
       "path": "scripts/arm64_lowering/instructions.py",
@@ -1954,6 +2114,13 @@
       "component": "route-a-pacga-ordinary-arm64-runtime"
     },
     {
+      "path": "scripts/arm64_lowering/tree_checkpoint.py",
+      "bytes": 9629,
+      "sha256": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
+    },
+    {
       "path": "scripts/build_route_a_arm_init_pan.py",
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 11966,
@@ -1970,6 +2137,13 @@
       "component": "route-a-qemu-platform-20261129",
       "bytes": 12675,
       "sha256": "05705468215ac7d661c9e24ef207d3556902a57ce12d2a7fc715c9e830f20ec2"
+    },
+    {
+      "path": "scripts/build_route_a_syscall38.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 11599,
+      "sha256": "e96136c00e7a183cd02d4d8d2145bd578482771e0f3b903a88af4ce05a10901d"
     },
     {
       "path": "scripts/build_route_a_tb371fc_console.py",
@@ -2021,6 +2195,13 @@
           "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
         }
       }
+    },
+    {
+      "path": "scripts/probe_route_a_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 7899,
+      "sha256": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1"
     },
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
@@ -2246,6 +2427,41 @@
       "sha256": "5adf967a4c3dd00fda18610f9694c0e5fd5dbc7d7c52a5beb892801e268a54af"
     },
     {
+      "path": "scripts/route_a_commpage/capture.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 5481,
+      "sha256": "d97c23e43bdffe3b5c7dc1dc8718b56e2616b3aba888ccbefcff1149ae65f577"
+    },
+    {
+      "path": "scripts/route_a_commpage/contract.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 6158,
+      "sha256": "3a8fe7cf81c1215be7c5ff35023ddd9a993551661ef057437815ce1472ef5d7b"
+    },
+    {
+      "path": "scripts/route_a_commpage/observe.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 5869,
+      "sha256": "e74d65f3cfd6ec410d8c89b3f7f8b114327537106fb6be9fe0360d3a7e5cde8e"
+    },
+    {
+      "path": "scripts/route_a_commpage/seal.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 8661,
+      "sha256": "82e8cb451d05d06b17f4d7c9de04d33547e6b3273ac8eb9b125d817387fceaa2"
+    },
+    {
+      "path": "scripts/route_a_commpage/verify.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 8194,
+      "sha256": "4e8f57675f38d19094aafe8cf7889247f9f0420e0f8a13e0e55fc4ae0c6dc62c"
+    },
+    {
       "path": "scripts/route_a_copyio_pan/README.md",
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 6723,
@@ -2450,10 +2666,24 @@
       "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
     },
     {
+      "path": "scripts/route_a_macos_pfz_probe/guest.c",
+      "component": "route-a-macos-pfz-probe",
+      "source": "Repository-authored FIFO behavior and reservation-loss execution checks; extracted Apple source is supplied separately and not vendored by this fixture.",
+      "bytes": 6061,
+      "sha256": "8edfbf4c1761b069c8ad2d2520683cf5f3bfc900673e521784cfde574df08e2c"
+    },
+    {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 27574,
       "sha256": "c5b4c9291d9e57b1c531b6bdf5cdd290a4cfa8dc881e907566d810dc304dda1c"
+    },
+    {
+      "path": "scripts/route_a_ordinary_error.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 4424,
+      "sha256": "cfd65f27199f0ad835e0d49f0f7a7a7492a4e378f1aeefe5fe7549140ce16d96"
     },
     {
       "path": "scripts/route_a_ordinary_return.py",
@@ -2893,6 +3123,48 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
+      "component": "route-a-sosetta-mthread-probe",
+      "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
+      "bytes": 43961,
+      "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
+    },
+    {
+      "path": "scripts/route_a_syscall38/entry.S",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 6317,
+      "sha256": "613e216ebe262a1867fa0908ba2c2c3161fa16a09a9f93599dde71abf9453f0b"
+    },
+    {
+      "path": "scripts/route_a_syscall38/observe.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 48204,
+      "sha256": "e42ad7c795db5e7ed79ede7e73949f9d3b31086dfe393dc688c81a5b45be6680"
+    },
+    {
+      "path": "scripts/route_a_syscall38/runtime_check.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 15280,
+      "sha256": "c8e8d7d76f7c9a516b60de038660d1071fcbee7919d48248ec8a2fe04b745ec2"
+    },
+    {
+      "path": "scripts/route_a_syscall38/runtime_contract.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 6788,
+      "sha256": "549d63ebd271e0ea023ebb6f7add5205ddcfefbd2f2eb5fa733899ff09232b9f"
+    },
+    {
+      "path": "scripts/route_a_syscall38/seal.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 13960,
+      "sha256": "05853b1d70943774feeffb615af909bc4dc9fbcd53a3ae5b747946a88760e759"
+    },
+    {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
       "sha256": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
@@ -3018,6 +3290,34 @@
       "sha256": "60efe5c7c1bae53a6b59db778af7b6bdaf508fef41836aa2fa75780841fc5407",
       "component": "route-a-tb371fc-owner-root-20261129",
       "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_rtc/README.md",
+      "component": "route-a-tb371fc-rtc",
+      "source": "Route A TB371FC PM8150 SPMI UTC IORTC backend contract and host verification documentation.",
+      "bytes": 3547,
+      "sha256": "98b6c7306213948a46d09be3c13c93d81fba089d7a619dc1d42ee89115b4f6d8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_rtc/source/route_a_tb371fc_rtc.cpp",
+      "component": "route-a-tb371fc-rtc",
+      "source": "Route A TB371FC SM8250 SPMI PMIC Arbiter v5 / PM8150 RTC_RW+RTC_ALARM UTC IORTC backend translation unit.",
+      "bytes": 26021,
+      "sha256": "b53a2999c58c3c9afce62a48f4948557cf045a197a32168c4f10379bd7a4d050"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_rtc/tests/tb371fc_rtc_xnu_shim.h",
+      "component": "route-a-tb371fc-rtc",
+      "source": "Host boundary doubles for IOKit, DeviceTree, and SM8250 SPMI PMIC Arbiter v5 testing.",
+      "bytes": 6093,
+      "sha256": "ecbbb961e5bc844c261804b48d8d9ace1cfac6e1e3e0cb370603fe395d91f959"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_rtc/tests/test_tb371fc_rtc.cpp",
+      "component": "route-a-tb371fc-rtc",
+      "source": "Host unit test suite exercising the TB371FC PM8150 SPMI RTC translation unit.",
+      "bytes": 33286,
+      "sha256": "7ce436dca582bc541cf71e61efcec7b42c4aab6d9233afe607f4b5717244e1c4"
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
@@ -3399,6 +3699,13 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "scripts/route_a_zeta/zeta_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 7898,
+      "sha256": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc"
+    },
+    {
       "path": "scripts/route_a_zeta/zeta_llvm_oracle.py",
       "bytes": 33488,
       "sha256": "5bdea8e14e319348ef840608c598af36e5f3bc4d85b4e2dfcd87cfc0e69342b4",
@@ -3441,6 +3748,339 @@
       "bytes": 23625,
       "component": "route-a-ordinary-return-stage-20261130",
       "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "scripts/sosetta_probe/guest.c",
+      "sha256": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96",
+      "bytes": 8267,
+      "component": "sosetta-differential-guest",
+      "source": "Authored for this repository; freestanding AArch64 Linux test program, BSD-2-Clause-Patent"
+    },
+    {
+      "path": "scripts/sosetta_probe/real_words.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 21273,
+      "sha256": "957524844ff3ffe45e6bfaa8036e75d86f0b0ba6189df05dabeb672f0a1d518f"
+    },
+    {
+      "path": "scripts/sosetta_probe/run.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 17914,
+      "sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
+    },
+    {
+      "path": "scripts/sosetta_probe/silicon_id.c",
+      "sha256": "5da0c93f068bc9062b2de1c5585d0d9f37d61f40580547e61677d4c45f84e2f5",
+      "bytes": 4391,
+      "component": "sosetta-hardware-probe",
+      "source": "Freestanding AArch64 EL0 CPUID and HWCAP reader for physical SM8250 verification"
+    },
+    {
+      "path": "scripts/sosetta_runtime/rt_guest.c",
+      "sha256": "857cf839f8f5b3169f725781343aa5c7f4f3d5c37b90b9ad230a033e37521789",
+      "bytes": 13115,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta real-time translation differential execution guest"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_emulate.h",
+      "sha256": "7f09440a990caa35bcffbfb351fe3610247575b95baff906c2fa98f71355b84e",
+      "bytes": 55420,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta Tier 1 freestanding A64 instruction emulator"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+      "bytes": 3033,
+      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta C-ABI FFI header)"
+    },
+    {
+      "path": "scripts/sosetta_runtime/sosetta_rt_jit.h",
+      "sha256": "848d19bbc1c4865fc2a372b33073f3179fef268fc70c695f521667f6fe13c74c",
+      "bytes": 39426,
+      "component": "sosetta-realtime-runtime",
+      "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
+    },
+    {
+      "path": "scripts/sosetta_tables/scan.c",
+      "bytes": 28760,
+      "sha256": "cfa32113a7b7646deb173c50967432f45d7f661f1cddbbec65f2c7b657272f5b"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 ce9d88f8cf47f09b310180dbf2f84160555eac904fb5becba72d7d04d1651e59).",
+      "bytes": 13842,
+      "sha256": "d3bea18e4b71b4741c0f235d1120e6f1382d00ba28db9fa5088465f52296d073"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/json.rs",
+      "bytes": 1296,
+      "sha256": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/main.rs",
+      "bytes": 35737,
+      "sha256": "90979e953403e1ffbbba3fdb15afa8d85d750516c46c9a3d700ff5c8dca6a6bc",
+      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/publication.rs",
+      "bytes": 39646,
+      "sha256": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
+      "bytes": 33748,
+      "sha256": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492"
+    },
+    {
+      "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623).",
+      "bytes": 15386,
+      "sha256": "57c2a288b64ec587d490de2d8db6f80328d5fe56ea83832c5f5459c30141fef7"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/examples/prove.rs",
+      "bytes": 2158,
+      "sha256": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/examples/translate.rs",
+      "bytes": 1008,
+      "sha256": "cde0019456f57917f714b9a6b4376c05cb9f8f8dc454f65e98889ffac3ba5de3"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/a64.rs",
+      "bytes": 19151,
+      "sha256": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/cache.rs",
+      "bytes": 46568,
+      "sha256": "b56e8f241f38a004bc4f1d3e5a439dcfd043700041ee0b88bbe63abde75f25f4",
+      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
+      "bytes": 58816,
+      "sha256": "1ae127a0a45fc173c00202dbf60e46fdc591e63bd7df0d10fab43c9d3d2d96df",
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/commpage.rs",
+      "bytes": 4646,
+      "sha256": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/decode.rs",
+      "bytes": 27340,
+      "sha256": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
+      "bytes": 46639,
+      "sha256": "5e9dee10f57c2db2d7edbe1762638c74ec2cd1c2d9ae40a189adbbd5c255658d"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/encode.rs",
+      "bytes": 14403,
+      "sha256": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/entries.rs",
+      "bytes": 21071,
+      "sha256": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/image.rs",
+      "bytes": 23076,
+      "sha256": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/input.rs",
+      "component": "sosetta-rust",
+      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
+      "bytes": 19338,
+      "sha256": "55892d9e7675f8242865bc7c9194d09726bd5182366a6c00a37bd42c73756ac7"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/islands.rs",
+      "bytes": 53950,
+      "sha256": "2da150b1aa8d11ac7e8c2bbfce12e7ca3dc6280112e15c18ced62acc1754ec2a"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/json.rs",
+      "bytes": 17497,
+      "sha256": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/lib.rs",
+      "bytes": 31405,
+      "sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/macho.rs",
+      "bytes": 22389,
+      "sha256": "5b1eb2c44ece76abfe49354700e92e6bd7b0caedfc9b01c6c94bc933673d296b"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/pacga.rs",
+      "bytes": 10815,
+      "sha256": "4e668c5025f72a4d6ff4b439677cb5b5246918c25eef5d8f368e3aeffdcd1318"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/pauth.rs",
+      "bytes": 25360,
+      "sha256": "da0b6810b4ef1636a476d93ef414e5998106b1b2445544f1532048447cd64f1c"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/proof.rs",
+      "bytes": 38428,
+      "sha256": "449cbcb223b8b1022499ca56012ebae07f4d014689fccab7c1cb2242545ba2db"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/roots.rs",
+      "bytes": 16685,
+      "sha256": "622593c5464597adc648855856e9b5990d6c6c0e110f7ead69ffacc4f08ac8c4"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/rules.rs",
+      "bytes": 34006,
+      "sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/runtime_tier.rs",
+      "bytes": 9064,
+      "sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/sha256.rs",
+      "bytes": 12508,
+      "sha256": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/stage1.rs",
+      "bytes": 19701,
+      "sha256": "b0e726683c98490ef442a7cd6462489cf3f1d83f0786b8a4f8705a2de5d3cc8c"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/stage2.rs",
+      "bytes": 35300,
+      "sha256": "8d8e59e40b42744a9a5fd8ecee8bbde1e9b82c862a0cef199cfe582f987f2d1a"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/system.rs",
+      "bytes": 14437,
+      "sha256": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/tables.rs",
+      "bytes": 9077,
+      "sha256": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/target.rs",
+      "bytes": 12112,
+      "sha256": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/trust.rs",
+      "bytes": 4739,
+      "sha256": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/src/verdict.rs",
+      "bytes": 4397,
+      "sha256": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
+      "bytes": 35104,
+      "sha256": "23aabf147979ef9da7669c462c195645e27b0c3842bbcd3015e037808f39dd6f"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
+      "component": "sosetta-rust",
+      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
+      "bytes": 50581,
+      "sha256": "da3a534c437568b6ca1d2d2ec073d18cf5e6dee8916b37c2ce95ef466ea75089"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/corpus/pool-ownership-tightening-v1.json",
+      "component": "sosetta-pool-ownership-20261203",
+      "source": "Repository-authored exact reversible 151-case ownership deltas; all historical fixture bytes and reports remain pinned",
+      "bytes": 314572,
+      "sha256": "688198d1a976896eea19361ee46268d1c2c4487ce4f0561d89d42600b9729b38"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/pipeline_parity.rs",
+      "bytes": 6148,
+      "sha256": "9264c7c0b3783e9980eaa2a63481f438f7533a65a532a5e7c4e55fc0a7fe0abf",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
+      "bytes": 5452,
+      "sha256": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (PR #69 Python retirement)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-el1-probe/build.rs",
+      "bytes": 313,
+      "sha256": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
+      "license": "BSD-2-Clause-Patent",
+      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta RIIR)"
+    },
+    {
+      "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
+      "bytes": 46309,
+      "sha256": "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"
+    },
+    {
+      "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
+      "bytes": 51188,
+      "sha256": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767"
+    },
+    {
+      "path": "sosetta/crates/sosetta-rt/src/ffi.rs",
+      "bytes": 1815,
+      "sha256": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303"
+    },
+    {
+      "path": "sosetta/crates/sosetta-rt/src/jit.rs",
+      "bytes": 15978,
+      "sha256": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc"
+    },
+    {
+      "path": "sosetta/crates/sosetta-rt/src/lib.rs",
+      "bytes": 15347,
+      "sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
+    },
+    {
+      "path": "tests/fixtures/route-a-syscall38-runtime.json",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 6470,
+      "sha256": "f2e85f01284137ee26d620b295b453fe445580d1d39269a9721c729dcf26afad"
+    },
+    {
+      "path": "tests/fixtures/route_a_macos_stack_source.c",
+      "component": "route-a-macos-stack-semantic-test",
+      "source": "Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/kern/stack.c; unchanged APSL 2.0 header and bytes, identical to the actual prepared macOS source. Host tests extract and execute the real allocator functions with modeled external VM dependencies.",
+      "bytes": 11225,
+      "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe"
     },
     {
       "path": "tests/route_a_fileset_vm/test_finalize_ranges.c",
@@ -3533,6 +4173,13 @@
       "component": "portable-input-test"
     },
     {
+      "path": "tests/test_route_a_commpage.py",
+      "component": "route-a-owned-commpage-observation-20261201",
+      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
+      "bytes": 17674,
+      "sha256": "94c39fb6f04299882d25f3aabb1705cee04367406fa79a202c063c335f72c437"
+    },
+    {
       "path": "tests/test_route_a_copy_elision.py",
       "component": "route-a-cache-copy-elision-20261129",
       "source": "Owned complete-owner storage lifetime adjustment with exact baseline/candidate equivalence receipts",
@@ -3572,6 +4219,13 @@
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 5877,
       "sha256": "c802e685ef262c74a91d2c05d9a4c4a20365a91d9dbc1e9b1656efc10735ff85"
+    },
+    {
+      "path": "tests/test_route_a_literal_pool.py",
+      "component": "route-a-literal-lifetime-diagnostics-20261201",
+      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
+      "bytes": 11231,
+      "sha256": "90bae0cfa00ccae87306ad1b91af7bf50bc12c516129eaf32e3f276921852342"
     },
     {
       "path": "tests/test_route_a_llvm_oracle.py",
@@ -3614,6 +4268,13 @@
       "bytes": 8685,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_ordinary_error.py",
+      "component": "route-a-owned-syscall38-input-20261201",
+      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
+      "bytes": 7359,
+      "sha256": "5a70d4a6aa784f8c99c108b5aab776541edae670f12b88ea476e05cbbedc660f"
     },
     {
       "path": "tests/test_route_a_ordinary_return.py",
@@ -3682,10 +4343,31 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_sosetta_real_words.py",
+      "component": "sosetta-main-integration-20261203",
+      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
+      "bytes": 8842,
+      "sha256": "87b570683e0c3393f976186b85e0b58bb54d5faf21e4db94944123da56a46d52"
+    },
+    {
+      "path": "tests/test_route_a_syscall38_runtime.py",
+      "component": "route-a-owned-syscall38-runtime-20261201",
+      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
+      "bytes": 26021,
+      "sha256": "a7ab4c8430c1c100dcb8a8aa507570f89b7a2762d3ea34cd0e8ad068a5c18534"
+    },
+    {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
       "component": "route-a-qemu-platform-20261129",
       "sha256": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c",
       "bytes": 10987
+    },
+    {
+      "path": "tests/test_route_a_tree_checkpoint.py",
+      "bytes": 15402,
+      "sha256": "ca90f005bebc91f89a1fb62995391b40c48d1fd3ef313f243a6c82a67b38343b",
+      "component": "route-a-tree-checkpoint-identity-20261201",
+      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
     },
     {
       "path": "tests/test_route_a_uaccess_recipe.py",
@@ -3711,660 +4393,6 @@
       "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
       "bytes": 1929,
       "component": "ufs-upstream-pin"
-    },
-    {
-      "path": "scripts/arm64_lowering/tree_checkpoint.py",
-      "bytes": 9629,
-      "sha256": "1c880687cab80b767624f4ebeae6193a980ce05d27fe0e460d475e5f1c008b45",
-      "component": "route-a-tree-checkpoint-identity-20261201",
-      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
-    },
-    {
-      "path": "tests/test_route_a_tree_checkpoint.py",
-      "bytes": 15402,
-      "sha256": "ca90f005bebc91f89a1fb62995391b40c48d1fd3ef313f243a6c82a67b38343b",
-      "component": "route-a-tree-checkpoint-identity-20261201",
-      "source": "Intentional follow-up to PR55 ebce2a2978d6374449371a020f9012a2a42dc8c9 after integrating PR54 main ee75f293; binds actual package and interpreter bytes through the existing standalone identity implementation. Previous/current identities and regression scope: docs/evidence/route-a-tree-checkpoint-identity-20261201.json. Original PR55 evidence remains unchanged."
-    },
-    {
-      "path": "scripts/arm64_lowering/dependency_identity.py",
-      "bytes": 5162,
-      "sha256": "ca1586f75c232a687c538d67ceb21611fe0b2958aae8c58399c2ae1590c17d03",
-      "component": "route-a-tree-checkpoint-identity-20261201",
-      "source": "Project-owned file_identity/package_identity extracted without AST changes from scripts/route_a_batch.py at main ee75f293 (PR54); Python executable identity reuses that entry point's existing content hash contract. Extraction and same-version rejection evidence: docs/evidence/route-a-tree-checkpoint-identity-20261201.json."
-    },
-    {
-      "path": "scripts/probe_route_a_literal_pool.py",
-      "component": "route-a-literal-lifetime-diagnostics-20261201",
-      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
-      "bytes": 7899,
-      "sha256": "2369017ca71c5f021ec2bc212e6d43d964b478e26990efcd18c9a502973602d1"
-    },
-    {
-      "path": "scripts/route_a_zeta/zeta_literal_pool.py",
-      "component": "route-a-literal-lifetime-diagnostics-20261201",
-      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
-      "bytes": 7898,
-      "sha256": "2cd089cafa4e7d266ef70acd1ffc88e1daada493d2ff4fb19afcaed921168bbc"
-    },
-    {
-      "path": "tests/test_route_a_literal_pool.py",
-      "component": "route-a-literal-lifetime-diagnostics-20261201",
-      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
-      "bytes": 11231,
-      "sha256": "90bae0cfa00ccae87306ad1b91af7bf50bc12c516129eaf32e3f276921852342"
-    },
-    {
-      "path": "docs/route-a-libm-literal-lifetime.md",
-      "component": "route-a-literal-lifetime-diagnostics-20261201",
-      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
-      "bytes": 6923,
-      "sha256": "6014ceeceb8827c685549fddaee817344fd73e1fd29816121599bb0cab4aa896"
-    },
-    {
-      "path": "docs/evidence/route-a-libm-literal-lifetime-20261201.json",
-      "component": "route-a-literal-lifetime-diagnostics-20261201",
-      "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
-      "bytes": 20269,
-      "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
-    },
-    {
-      "path": "scripts/sosetta_probe/guest.c",
-      "sha256": "f90ef79df4b0d61e752732b0f278dc0964531a180df087207184efba7af24a96",
-      "bytes": 8267,
-      "component": "sosetta-differential-guest",
-      "source": "Authored for this repository; freestanding AArch64 Linux test program, BSD-2-Clause-Patent"
-    },
-    {
-      "path": "scripts/route_a_ordinary_error.py",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 4424,
-      "sha256": "cfd65f27199f0ad835e0d49f0f7a7a7492a4e378f1aeefe5fe7549140ce16d96"
-    },
-    {
-      "path": "tests/test_route_a_ordinary_error.py",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 7359,
-      "sha256": "5a70d4a6aa784f8c99c108b5aab776541edae670f12b88ea476e05cbbedc660f"
-    },
-    {
-      "path": "scripts/route_a_syscall38/entry.S",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 6317,
-      "sha256": "613e216ebe262a1867fa0908ba2c2c3161fa16a09a9f93599dde71abf9453f0b"
-    },
-    {
-      "path": "scripts/build_route_a_syscall38.py",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 11599,
-      "sha256": "e96136c00e7a183cd02d4d8d2145bd578482771e0f3b903a88af4ce05a10901d"
-    },
-    {
-      "path": "docs/route-a-owned-syscall38-input.md",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 8993,
-      "sha256": "c1c3ed6578d2a69458daf7a8914974e25d153ee3843339b3a7c670466a8a098f"
-    },
-    {
-      "path": "docs/evidence/route-a-owned-syscall38-preparation-20261201.json",
-      "component": "route-a-owned-syscall38-input-20261201",
-      "source": "Project-owned namespace-zero input preparation and separate positive-error state checker. Runtime dispatch remains unverified; existing success checker, syscall model and raw-pointer binder are unchanged. See docs/route-a-owned-syscall38-input.md.",
-      "bytes": 12979,
-      "sha256": "524b331b705a67db041d47cf3cccb6bfe010550681ff5fe95c16abd22e561d44"
-    },
-    {
-      "path": "scripts/route_a_syscall38/runtime_contract.py",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 6788,
-      "sha256": "549d63ebd271e0ea023ebb6f7add5205ddcfefbd2f2eb5fa733899ff09232b9f"
-    },
-    {
-      "path": "scripts/route_a_syscall38/runtime_check.py",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 15280,
-      "sha256": "c8e8d7d76f7c9a516b60de038660d1071fcbee7919d48248ec8a2fe04b745ec2"
-    },
-    {
-      "path": "scripts/route_a_syscall38/observe.py",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 48204,
-      "sha256": "e42ad7c795db5e7ed79ede7e73949f9d3b31086dfe393dc688c81a5b45be6680"
-    },
-    {
-      "path": "scripts/route_a_syscall38/seal.py",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 13960,
-      "sha256": "05853b1d70943774feeffb615af909bc4dc9fbcd53a3ae5b747946a88760e759"
-    },
-    {
-      "path": "tests/test_route_a_syscall38_runtime.py",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 26021,
-      "sha256": "a7ab4c8430c1c100dcb8a8aa507570f89b7a2762d3ea34cd0e8ad068a5c18534"
-    },
-    {
-      "path": "tests/fixtures/route-a-syscall38-runtime.json",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 6470,
-      "sha256": "f2e85f01284137ee26d620b295b453fe445580d1d39269a9721c729dcf26afad"
-    },
-    {
-      "path": "docs/route-a-owned-syscall38-runtime.md",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 9126,
-      "sha256": "32492c45e1d58d0b65a626ba0a1546c15b0066c586ea36430daf1df07388ecbc"
-    },
-    {
-      "path": "docs/evidence/route-a-owned-syscall38-runtime-20261201.json",
-      "component": "route-a-owned-syscall38-runtime-20261201",
-      "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
-      "bytes": 11577,
-      "sha256": "ed72dd5bac70cdd044a124abef8424070a84d271becadaf6b8ed1200ad6c7274"
-    },
-    {
-      "path": "scripts/route_a_commpage/contract.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 6158,
-      "sha256": "3a8fe7cf81c1215be7c5ff35023ddd9a993551661ef057437815ce1472ef5d7b"
-    },
-    {
-      "path": "scripts/route_a_commpage/capture.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 5481,
-      "sha256": "d97c23e43bdffe3b5c7dc1dc8718b56e2616b3aba888ccbefcff1149ae65f577"
-    },
-    {
-      "path": "scripts/route_a_commpage/verify.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 8194,
-      "sha256": "4e8f57675f38d19094aafe8cf7889247f9f0420e0f8a13e0e55fc4ae0c6dc62c"
-    },
-    {
-      "path": "scripts/route_a_commpage/observe.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 5869,
-      "sha256": "e74d65f3cfd6ec410d8c89b3f7f8b114327537106fb6be9fe0360d3a7e5cde8e"
-    },
-    {
-      "path": "scripts/route_a_commpage/seal.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 8661,
-      "sha256": "82e8cb451d05d06b17f4d7c9de04d33547e6b3273ac8eb9b125d817387fceaa2"
-    },
-    {
-      "path": "tests/test_route_a_commpage.py",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 17674,
-      "sha256": "94c39fb6f04299882d25f3aabb1705cee04367406fa79a202c063c335f72c437"
-    },
-    {
-      "path": "docs/route-a-owned-commpage-observation.md",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 10419,
-      "sha256": "2ebd6c85f60ac7ff993e467d1e0065cb0bd67c941e17783ffb58b9fab8a91a56"
-    },
-    {
-      "path": "docs/evidence/route-a-owned-commpage-observation-20261201.json",
-      "component": "route-a-owned-commpage-observation-20261201",
-      "source": "Project-owned read-only commpage observer and verifier. Complete original owned syscall contract remains mandatory; debugger bytes do not prove EL0 access or original dyld execution. See docs/route-a-owned-commpage-observation.md.",
-      "bytes": 31669,
-      "sha256": "b6afe60e8302ab84625edf38421f9285b571c4915a9624e4dc72ef6aeb01e93b"
-    },
-    {
-      "path": "scripts/sosetta_probe/silicon_id.c",
-      "sha256": "5da0c93f068bc9062b2de1c5585d0d9f37d61f40580547e61677d4c45f84e2f5",
-      "bytes": 4391,
-      "component": "sosetta-hardware-probe",
-      "source": "Freestanding AArch64 EL0 CPUID and HWCAP reader for physical SM8250 verification"
-    },
-    {
-      "path": "scripts/sosetta_runtime/rt_guest.c",
-      "sha256": "857cf839f8f5b3169f725781343aa5c7f4f3d5c37b90b9ad230a033e37521789",
-      "bytes": 13115,
-      "component": "sosetta-realtime-runtime",
-      "source": "Sosetta real-time translation differential execution guest"
-    },
-    {
-      "path": "scripts/sosetta_runtime/sosetta_rt_emulate.h",
-      "sha256": "7f09440a990caa35bcffbfb351fe3610247575b95baff906c2fa98f71355b84e",
-      "bytes": 55420,
-      "component": "sosetta-realtime-runtime",
-      "source": "Sosetta Tier 1 freestanding A64 instruction emulator"
-    },
-    {
-      "path": "scripts/sosetta_runtime/sosetta_rt_jit.h",
-      "sha256": "848d19bbc1c4865fc2a372b33073f3179fef268fc70c695f521667f6fe13c74c",
-      "bytes": 39426,
-      "component": "sosetta-realtime-runtime",
-      "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/json.rs",
-      "bytes": 1296,
-      "sha256": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 35737,
-      "sha256": "90979e953403e1ffbbba3fdb15afa8d85d750516c46c9a3d700ff5c8dca6a6bc",
-      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
-      "bytes": 33748,
-      "sha256": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 46568,
-      "sha256": "b56e8f241f38a004bc4f1d3e5a439dcfd043700041ee0b88bbe63abde75f25f4",
-      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/decode.rs",
-      "bytes": 27340,
-      "sha256": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/encode.rs",
-      "bytes": 14403,
-      "sha256": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/islands.rs",
-      "bytes": 53950,
-      "sha256": "2da150b1aa8d11ac7e8c2bbfce12e7ca3dc6280112e15c18ced62acc1754ec2a"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 31405,
-      "sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/macho.rs",
-      "bytes": 22389,
-      "sha256": "5b1eb2c44ece76abfe49354700e92e6bd7b0caedfc9b01c6c94bc933673d296b"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/rules.rs",
-      "bytes": 34006,
-      "sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/sha256.rs",
-      "bytes": 12508,
-      "sha256": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45"
-    },
-    {
-      "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
-      "bytes": 46309,
-      "sha256": "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
-      "bytes": 51188,
-      "sha256": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/ffi.rs",
-      "bytes": 1815,
-      "sha256": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/jit.rs",
-      "bytes": 15978,
-      "sha256": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/lib.rs",
-      "bytes": 15347,
-      "sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
-    },
-    {
-      "path": "sosetta/crates/sosetta-el1-probe/build.rs",
-      "bytes": 313,
-      "sha256": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta RIIR)"
-    },
-    {
-      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
-      "bytes": 3033,
-      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta C-ABI FFI header)"
-    },
-    {
-      "path": "scripts/sosetta_tables/scan.c",
-      "bytes": 28760,
-      "sha256": "cfa32113a7b7646deb173c50967432f45d7f661f1cddbbec65f2c7b657272f5b"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/examples/prove.rs",
-      "bytes": 2158,
-      "sha256": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/a64.rs",
-      "bytes": 19151,
-      "sha256": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/entries.rs",
-      "bytes": 21071,
-      "sha256": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/image.rs",
-      "bytes": 23076,
-      "sha256": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/proof.rs",
-      "bytes": 38428,
-      "sha256": "449cbcb223b8b1022499ca56012ebae07f4d014689fccab7c1cb2242545ba2db"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/roots.rs",
-      "bytes": 16685,
-      "sha256": "622593c5464597adc648855856e9b5990d6c6c0e110f7ead69ffacc4f08ac8c4"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/tables.rs",
-      "bytes": 9077,
-      "sha256": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/examples/translate.rs",
-      "bytes": 1008,
-      "sha256": "cde0019456f57917f714b9a6b4376c05cb9f8f8dc454f65e98889ffac3ba5de3"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/commpage.rs",
-      "bytes": 4646,
-      "sha256": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/json.rs",
-      "bytes": 17497,
-      "sha256": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/pauth.rs",
-      "bytes": 25360,
-      "sha256": "da0b6810b4ef1636a476d93ef414e5998106b1b2445544f1532048447cd64f1c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/stage1.rs",
-      "bytes": 19701,
-      "sha256": "b0e726683c98490ef442a7cd6462489cf3f1d83f0786b8a4f8705a2de5d3cc8c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/stage2.rs",
-      "bytes": 35300,
-      "sha256": "8d8e59e40b42744a9a5fd8ecee8bbde1e9b82c862a0cef199cfe582f987f2d1a"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/system.rs",
-      "bytes": 14437,
-      "sha256": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/trust.rs",
-      "bytes": 4739,
-      "sha256": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/verdict.rs",
-      "bytes": 4397,
-      "sha256": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/target.rs",
-      "bytes": 12112,
-      "sha256": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/publication.rs",
-      "bytes": 39646,
-      "sha256": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/pipeline_parity.rs",
-      "bytes": 6148,
-      "sha256": "9264c7c0b3783e9980eaa2a63481f438f7533a65a532a5e7c4e55fc0a7fe0abf",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/pacga.rs",
-      "bytes": 10815,
-      "sha256": "4e668c5025f72a4d6ff4b439677cb5b5246918c25eef5d8f368e3aeffdcd1318"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 58816,
-      "sha256": "1ae127a0a45fc173c00202dbf60e46fdc591e63bd7df0d10fab43c9d3d2d96df",
-      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 46639,
-      "sha256": "5e9dee10f57c2db2d7edbe1762638c74ec2cd1c2d9ae40a189adbbd5c255658d"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
-      "bytes": 35104,
-      "sha256": "23aabf147979ef9da7669c462c195645e27b0c3842bbcd3015e037808f39dd6f"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
-      "bytes": 5452,
-      "sha256": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #69 Python retirement)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/runtime_tier.rs",
-      "bytes": 9064,
-      "sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 ce9d88f8cf47f09b310180dbf2f84160555eac904fb5becba72d7d04d1651e59).",
-      "bytes": 13842,
-      "sha256": "d3bea18e4b71b4741c0f235d1120e6f1382d00ba28db9fa5088465f52296d073"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623).",
-      "bytes": 15386,
-      "sha256": "57c2a288b64ec587d490de2d8db6f80328d5fe56ea83832c5f5459c30141fef7"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/input.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 19338,
-      "sha256": "55892d9e7675f8242865bc7c9194d09726bd5182366a6c00a37bd42c73756ac7"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
-      "component": "sosetta-rust",
-      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
-      "bytes": 50581,
-      "sha256": "da3a534c437568b6ca1d2d2ec073d18cf5e6dee8916b37c2ce95ef466ea75089"
-    },
-    {
-      "path": "docs/evidence/sosetta-cache-snapshot-20261203.json",
-      "component": "sosetta-cache-validation-20261203",
-      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
-      "bytes": 48028,
-      "sha256": "68ed8ddbbf2da14021e57bdfe4b4d477c3ec07cb8a044c2106b112683ef4c0c0"
-    },
-    {
-      "path": "docs/evidence/sosetta-cache-snapshot-20261203-verify.py",
-      "component": "sosetta-cache-validation-20261203",
-      "source": "Repository-authored independent Python verifier and sanitized receipts for commit 586224e9; complete-cache refusal and explicitly selected real-cache output are separate scopes",
-      "bytes": 28374,
-      "sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7"
-    },
-    {
-      "path": "docs/evidence/sosetta-pool-geometry-20261203.py",
-      "component": "sosetta-pool-ownership-20261203",
-      "source": "Repository-authored read-only ownership geometry probe; scoped to original 586224e cache inputs and recorded pool placements",
-      "bytes": 16438,
-      "sha256": "95cd534fefd509ef60461b976dfb140b82a453a6a0d97aac42fd1452ed74104c"
-    },
-    {
-      "path": "docs/evidence/sosetta-pool-geometry-20261203.json",
-      "component": "sosetta-pool-ownership-20261203",
-      "source": "Repository-authored sanitized geometry receipt; no translation, output revalidation, merge-head execution or repeated full input hashes",
-      "bytes": 16473,
-      "sha256": "cb03c401924e5c6f6ff4d0dee8c5f2cf0da66ebd51f397ca880058bed1526c45"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/corpus/pool-ownership-tightening-v1.json",
-      "component": "sosetta-pool-ownership-20261203",
-      "source": "Repository-authored exact reversible 151-case ownership deltas; all historical fixture bytes and reports remain pinned",
-      "bytes": 314572,
-      "sha256": "688198d1a976896eea19361ee46268d1c2c4487ce4f0561d89d42600b9729b38"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-cache-audit-20261203.json",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 24074,
-      "sha256": "3684ccaee78c0260d5e49cfe653f868c00eac52f9dcef1c4c0a5c48a730b80d1"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-words-plan-20261203.json",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 83134,
-      "sha256": "15c89d8f97866c7a6d7e3cc53f6c125d6acb4050969d4d81e81a9c5c73d48e47"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-words-tb371fc-20261203.json",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 30028,
-      "sha256": "ed31ea2b2a16b825be3996864ab560cfe1ff65a5cbe4a71bdfad4f82f29b5ac7"
-    },
-    {
-      "path": "scripts/sosetta_probe/real_words.py",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 21273,
-      "sha256": "957524844ff3ffe45e6bfaa8036e75d86f0b0ba6189df05dabeb672f0a1d518f"
-    },
-    {
-      "path": "scripts/sosetta_probe/run.py",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 17914,
-      "sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
-    },
-    {
-      "path": "tests/test_route_a_sosetta_real_words.py",
-      "component": "sosetta-main-integration-20261203",
-      "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 8842,
-      "sha256": "87b570683e0c3393f976186b85e0b58bb54d5faf21e4db94944123da56a46d52"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-cache-coverage-20261203.json",
-      "bytes": 12879,
-      "sha256": "3eb5dd27d68acd9f75a3a661a079132661319badec2e44447f984428350f5ff0"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-words-133-plan-20261203.json",
-      "bytes": 90925,
-      "sha256": "baf88707dca2d22acd9bab0ca711eb3d763734f66225440eed9ae6a31b0bdbba"
-    },
-    {
-      "path": "docs/evidence/sosetta-real-words-133-tb371fc-20261203.json",
-      "bytes": 31745,
-      "sha256": "b7e78d977a9ed99b78515241b77d29d361a302da4d04d9359b9e06d2779d5ef7"
-    },
-    {
-      "path": "docs/evidence/sosetta-rust-tb371fc-20261203.json",
-      "bytes": 23097,
-      "sha256": "129501b5f59e8f522807ec3b02285572e7078b8321e58a246f9ae874e7c5504e"
-    },
-    {
-      "path": "patches/route-a-macos-boot-progress-12377.patch",
-      "component": "route-a-macos27-source-preparation",
-      "source": "UniXNU/UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac patches/xnu-12377/zzz-boot-progress.patch; derivative omits only the absent sheng_pmgr_run observation hunk, verified byte-for-byte by the preparer; original source SHA-256 2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
-      "bytes": 13132,
-      "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd"
-    },
-    {
-      "path": "patches/route-a-macos-pfz-armv8-trylock.patch",
-      "component": "route-a-macos27-pfz-armv8",
-      "source": "Repository-authored bounded LL/SC adaptation of Apple xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/arm/commpage/commpage_asm.s; original source SHA-256 25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860; original Apple/OSReference notice remains in the patched source",
-      "bytes": 2521,
-      "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
-    },
-    {
-      "path": "scripts/route_a_macos_pfz_probe/guest.c",
-      "component": "route-a-macos-pfz-probe",
-      "source": "Repository-authored FIFO behavior and reservation-loss execution checks; extracted Apple source is supplied separately and not vendored by this fixture.",
-      "bytes": 6061,
-      "sha256": "8edfbf4c1761b069c8ad2d2520683cf5f3bfc900673e521784cfde574df08e2c"
-    },
-    {
-      "path": "patches/route-a-macos-optional-owner-hooks.patch",
-      "component": "route-a-macos27-optional-owner-hooks",
-      "source": "Repository-authored repair on pinned UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac macOS patches plus Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f; shared authorization state keeps denied defaults and all original guarded writes; optional exit observer requires a real definition when selected",
-      "bytes": 2598,
-      "sha256": "a577862e4f9f5066e296ae49a82a83b45c113739da5919d1a9ab4e6e074c765d"
-    },
-    {
-      "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
-      "component": "route-a-sosetta-mthread-probe",
-      "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
-      "bytes": 43961,
-      "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
-    },
-    {
-      "path": "patches/route-a-macos-kernel-stack-shift.patch",
-      "component": "route-a-macos27-stack-alignment",
-      "source": "Allocator/export adaptation from qusno1/UniXNU-vermeer 2b350fb0ed773978e59f5fceb595ca0edf93648a patches/xnu-kernel-stack-shift.patch; original SHA-256 64b94c8f529dd52d6a3aac2ea5aed763e0c55321a4bdb340a55f56ba4b9a86c1. This derivative corrects guard-alignment commentary while preserving both source changes. Apple XNU source retains its original APSL header.",
-      "bytes": 1912,
-      "sha256": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1"
-    },
-    {
-      "path": "tests/fixtures/route_a_macos_stack_source.c",
-      "component": "route-a-macos-stack-semantic-test",
-      "source": "Apple XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/kern/stack.c; unchanged APSL 2.0 header and bytes, identical to the actual prepared macOS source. Host tests extract and execute the real allocator functions with modeled external VM dependencies.",
-      "bytes": 11225,
-      "sha256": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe"
     }
   ]
 }

@@ -1,0 +1,60 @@
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -69,10 +69,18 @@
+ #include <kern/clock.h>
+ #include <sys/time.h>
+ 
++#if defined(XNU_ROUTE_A_TB371FC_RTC) && XNU_ROUTE_A_TB371FC_RTC
++int RouteATb371fcRTCInitialize(void);
++#endif
++
+ void
+ IOKitInitializeTime( void )
+ {
+ 	mach_timespec_t         t;
++
++#if defined(XNU_ROUTE_A_TB371FC_RTC) && XNU_ROUTE_A_TB371FC_RTC
++	(void)RouteATb371fcRTCInitialize();
++#endif
+ 
+ 	t.tv_sec = 30;
+ 	t.tv_nsec = 0;
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -1387,6 +1387,11 @@
+ 	return TRUE;
+ }
+ 
++#if defined(XNU_ROUTE_A_TB371FC_RTC) && XNU_ROUTE_A_TB371FC_RTC
++bool RouteATb371fcRTCGetUTC(clock_sec_t *secs, clock_usec_t *usecs);
++bool RouteATb371fcRTCSetUTC(clock_sec_t secs, clock_usec_t usecs);
++#endif
++
+ long
+ PEGetGMTTimeOfDay(void)
+ {
+@@ -1406,6 +1411,12 @@
+ void
+ PEGetUTCTimeOfDay(clock_sec_t * secs, clock_usec_t * usecs)
+ {
++#if defined(XNU_ROUTE_A_TB371FC_RTC) && XNU_ROUTE_A_TB371FC_RTC
++	if (RouteATb371fcRTCGetUTC(secs, usecs)) {
++		return;
++	}
++#endif
++
+ 	clock_nsec_t    nsecs = 0;
+ 
+ 	*secs = 0;
+@@ -1421,6 +1432,11 @@
+ PESetUTCTimeOfDay(clock_sec_t secs, clock_usec_t usecs)
+ {
+ 	assert(usecs < USEC_PER_SEC);
++#if defined(XNU_ROUTE_A_TB371FC_RTC) && XNU_ROUTE_A_TB371FC_RTC
++	if (RouteATb371fcRTCSetUTC(secs, usecs)) {
++		return;
++	}
++#endif
+ 	if (gIOPlatform) {
+ 		gIOPlatform->setUTCTimeOfDay(secs, usecs * NSEC_PER_USEC);
+ 	}
