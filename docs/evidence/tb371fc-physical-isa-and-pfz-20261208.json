@@ -1,0 +1,931 @@
+{
+  "schema": "tb371fc-physical-isa-and-macos-pfz-v1",
+  "date": "2026-12-08",
+  "timezone": "Asia/Shanghai",
+  "device": {
+    "model": "TB371FC",
+    "soc": "SM8250 / Snapdragon 870",
+    "kernel": "Linux 4.19.157-perf+ aarch64 Android (ZUI_16.0.474_241129_PRC)",
+    "execution_environment": "Android EL0 Termux non-root (u0_a290); no root, fastboot, partition writes, or reboot"
+  },
+  "isa_audit_8core": {
+    "pagesize": 4096,
+    "ncpu": 8,
+    "at_hwcap": "0x119fff",
+    "at_hwcap2": "0x0",
+    "key_findings": {
+      "clusters_identical_el0_isa": true,
+      "cntfrq_hz": 19200000,
+      "ctr_el0_cache_and_erg_bytes": 64,
+      "lse_casa_native": true,
+      "lse2_unaligned_ldar_sigbus": true,
+      "paciasp_and_bti_hints_nop": true,
+      "id_aa64pfr1_ssbs_nibble_1_explains_mrs_ssbs_sigill": true,
+      "trapped_sigill_count_per_core": 18,
+      "trapped_sigbus_count_per_core": 1
+    },
+    "cores": [
+      {
+        "cpu": 0,
+        "actual_cpu": 0,
+        "midr_el1": "0x51df805e",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 1,
+        "actual_cpu": 1,
+        "midr_el1": "0x51df805e",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 2,
+        "actual_cpu": 2,
+        "midr_el1": "0x51df805e",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 3,
+        "actual_cpu": 3,
+        "midr_el1": "0x51df805e",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 4,
+        "actual_cpu": 4,
+        "midr_el1": "0x411fd0d0",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 5,
+        "actual_cpu": 5,
+        "midr_el1": "0x411fd0d0",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 6,
+        "actual_cpu": 6,
+        "midr_el1": "0x411fd0d0",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      },
+      {
+        "cpu": 7,
+        "actual_cpu": 7,
+        "midr_el1": "0x411fd0d0",
+        "ctr_el0": "0x84448004",
+        "dczid_el0": "0x4",
+        "cntfrq_el0": "0x124f800",
+        "id_aa64isar0_el1": "0x100010211120",
+        "id_aa64isar1_el1": "0x100001",
+        "id_aa64pfr0_el1": "0x110011",
+        "id_aa64pfr1_el1": "0x10",
+        "non_trapped_probes": {
+          "paciasp_hint": "0x1234",
+          "bti_hint": "0x1",
+          "lse_casa": "0x70000002a"
+        },
+        "trapped_probes": {
+          "pacga": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "xpaci_nonhint": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "lse2_unaligned_ldar": {
+            "sig": 7,
+            "si_code": 1
+          },
+          "lrcpc2_ldapur": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "jscvt_fjcvtzs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm_cfinv": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_xaflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "flagm2_axflag": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "frintts_frint32z": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "fcma_fcadd": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha3_eor3": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sha512_su0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "sb": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ecv_cntvctss_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "dit_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "ssbs_mrs": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "cssc_ctz": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "s1poe_por_el0": {
+            "sig": 4,
+            "si_code": 1
+          },
+          "apple_tpro_s3_6_c15_c1_5": {
+            "sig": 4,
+            "si_code": 1
+          }
+        }
+      }
+    ]
+  },
+  "macos_pfz_physical_verification": {
+    "pinned_source": {
+      "path": "osfmk/arm/commpage/commpage_asm.s",
+      "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+      "sha256": "25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860"
+    },
+    "pinned_patch": {
+      "path": "patches/route-a-macos-pfz-armv8-trylock.patch",
+      "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
+    },
+    "disassembly_symbol_counts": {
+      "orig_casa": 2,
+      "repaired_casa": 0,
+      "repaired_ldaxr": 2,
+      "repaired_stxr": 2,
+      "repaired_clrex": 0
+    },
+    "variants": [
+      {
+        "variant": "orig_casa_lse",
+        "clusters": {
+          "silver_cpu0": {
+            "cpu": 0,
+            "checks_passed": 2620
+          },
+          "gold_cpu4": {
+            "cpu": 4,
+            "checks_passed": 2620
+          },
+          "prime_cpu7": {
+            "cpu": 7,
+            "checks_passed": 2620
+          }
+        },
+        "stress_8core": {
+          "ran": true,
+          "threads": 8,
+          "ops_per_thread": 20000,
+          "total_enq_deq_pairs": 160000,
+          "unique_nodes_seen": 160000,
+          "dup_or_miss": 0,
+          "guard_or_state_errors": 0,
+          "empty_spins": 0,
+          "preempt_trap_count": 0,
+          "elapsed_ms": 198.266,
+          "actual_cpus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      },
+      {
+        "variant": "repaired_llsc_armv8a",
+        "clusters": {
+          "silver_cpu0": {
+            "cpu": 0,
+            "checks_passed": 2620
+          },
+          "gold_cpu4": {
+            "cpu": 4,
+            "checks_passed": 2620
+          },
+          "prime_cpu7": {
+            "cpu": 7,
+            "checks_passed": 2620
+          }
+        },
+        "stress_8core": {
+          "ran": true,
+          "threads": 8,
+          "ops_per_thread": 20000,
+          "total_enq_deq_pairs": 160000,
+          "unique_nodes_seen": 160000,
+          "dup_or_miss": 0,
+          "guard_or_state_errors": 0,
+          "empty_spins": 0,
+          "preempt_trap_count": 0,
+          "elapsed_ms": 161.8,
+          "actual_cpus": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      },
+      {
+        "variant": "repaired_llsc_inject_loss",
+        "clusters": {
+          "silver_cpu0": {
+            "cpu": 0,
+            "checks_passed": 2635
+          },
+          "gold_cpu4": {
+            "cpu": 4,
+            "checks_passed": 2635
+          },
+          "prime_cpu7": {
+            "cpu": 7,
+            "checks_passed": 2635
+          }
+        },
+        "stress_8core": {
+          "ran": false,
+          "threads": 8,
+          "ops_per_thread": 20000,
+          "total_enq_deq_pairs": 0,
+          "unique_nodes_seen": 0,
+          "dup_or_miss": 0,
+          "guard_or_state_errors": 0,
+          "empty_spins": 0,
+          "preempt_trap_count": 5,
+          "elapsed_ms": 0.0,
+          "actual_cpus": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    ]
+  },
+  "scope": "Physical Snapdragon 870 Android EL0 per-core ISA audit and exact extracted XNU macOS commpage FIFO PFZ verification across all 3 heterogeneous clusters plus 8-core cross-cluster concurrent contention (160,000 enq/deq pairs). Does not qualify XNU EL0 commpage mapping, kernel preemption/scheduling, Apple userspace, or physical XNU boot.",
+  "xnu_kernel_boot_verified": false,
+  "apple_userspace_verified": false,
+  "macos_boot_verified": false
+}
