@@ -1,0 +1,249 @@
+{
+  "schema": "route-a-macos27-stage4-apple-dyld-launchd-evidence-v1",
+  "date_utc": "2026-12-08",
+  "target": {
+    "profile": "macos-27.3-26C5035r",
+    "version": "27.3",
+    "build": "26C5035r",
+    "product": "Mac17,11",
+    "device_class": "k114cap",
+    "xnu_version": "12377.121.6",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "sosetta_target": "sm8250-kryo585",
+    "abi": "plain-pointer-arm64-4k",
+    "qemu_machine": "tb371fc,kernel-load-base=0x80000000",
+    "qemu_smp": 8,
+    "qemu_ram_mib": 768,
+    "qemu_accel": "tcg",
+    "qemu_icount": "shift=5,align=off,sleep=on",
+    "qemu_version": "11.1.3",
+    "qemu_sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+  },
+  "t0sz25_stage4_kernel": {
+    "status": "emitted-and-loaded",
+    "build_elapsed_s": 74.39,
+    "t0sz_boot": 25,
+    "user_va_bits": 39,
+    "user_va_bytes_hex": "0x8000000000",
+    "t1sz_boot": 26,
+    "kernel_va_bits": 38,
+    "kernel_va_bytes_hex": "0x4000000000",
+    "compile_time_static_assert": "T0SZ_BOOT == 25ULL && T1SZ_BOOT == 26ULL",
+    "verified_arm64_pmap_max_offset_default_hex": "0x8000000000",
+    "native_pan_enabled": true,
+    "pacga_svc_runtime_preserved": "qarma5-svc-v1",
+    "recompiled_objects": {
+      "pmap-t0sz25.o": {
+        "size": 737808,
+        "sha256": "2e4c1dd8131b94191d796206a9d963c1751565c094ec2700e0802ddb77305b8c"
+      },
+      "arm_vm_init-t0sz25.o": {
+        "size": 266440,
+        "sha256": "f7a6fcda5166be6e888117f731c8ceb802f3c99f69b5805572c2c88157558a40"
+      },
+      "sleh-t0sz25.o": {
+        "size": 212528,
+        "sha256": "4c00c261274a6ba1bb347aceeba8c4cdfbb3533535448bd59e52e193dfb87902"
+      },
+      "start-t0sz25.o": {
+        "size": 10656,
+        "sha256": "26168b2a3b52eb0de1c50c5f4bdbd94f65b78eb52d45cf15a7c3653e993a0dc3"
+      },
+      "locore-t0sz25.o": {
+        "size": 12296,
+        "sha256": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e"
+      },
+      "sysctl-t0sz25.o": {
+        "size": 67400,
+        "sha256": "d67b8e729dae856f6d3fe281ad52cb2a11462e79c403b3a772a10dd9a8498d72"
+      }
+    },
+    "reused_pan_objects": {
+      "copyio-pan.o": {
+        "size": 110304,
+        "sha256": "6a54097938265145e60ee0daea19b1aa8ea4dd8cf57538742a7bb375ec3640d0"
+      },
+      "arm_init-pan.o": {
+        "size": 137688,
+        "sha256": "6063c9eafaf278142e52e23e1993ec962a5ae6edbdb71927d71308bcb634ac8e"
+      }
+    },
+    "native_fileset_input": {
+      "size": 23527296,
+      "sha256": "a726ccada303e4ca717fd190a214211a318b918aa1d16e09a9bd5e5862ca1842"
+    },
+    "symbol_pairing": {
+      "kext_targets": 3856,
+      "functions_matched": 3430,
+      "data_matched": 287,
+      "unpaired": 139,
+      "conflicts": 0
+    },
+    "closure_count": 25,
+    "closure": [
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeDataless",
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+      "com.apple.AppleSystemPolicy",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.Libm",
+      "com.apple.kec.corecrypto",
+      "com.apple.kec.pthread",
+      "com.apple.kext.AppleMatch",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4",
+      "com.apple.security.quarantine",
+      "com.apple.security.sandbox"
+    ],
+    "emitted_collection": {
+      "size": 141983744,
+      "sha256": "9c22699a758649285fa78b90142a0eb654315970acaade2824466231a95445c8",
+      "pointer_format": 8,
+      "chain_sites": 147399,
+      "authenticated_sites_removed": 21440,
+      "output_authenticated_sites": 0,
+      "missing_symbols": 0
+    },
+    "darwinboot_loaded_image": {
+      "size": 141983744,
+      "sha256": "be64e1a79770f3f919fadc2ffe09ffff15dc2fbdffced370987baa600cb9e92a",
+      "virtual_base_hex": "0xfffffff007004000",
+      "memory_span": 141983744,
+      "entry_offset": 79078536
+    },
+    "entry_stub": {
+      "size": 6476,
+      "sha256": "33109b41759a743c840a669ea26a5590fbc9ab25ee7bc6e99fb9d841228002eb",
+      "entry_pa_hex": "0x94b6e488"
+    }
+  },
+  "apple_launchd_closure_translation": {
+    "source_dmg_name": "141-22079-021.dmg",
+    "pacga_policy": "qarma5-svc-v1",
+    "code_signature_page_shift": 12,
+    "closure_machos_total": 59,
+    "closure_machos_lowered_ok": 59,
+    "closure_machos_failed": 0,
+    "optional_weak_absent": ["/usr/lib/libobjc-env.dylib"],
+    "batch_elapsed_s": 0.46,
+    "total_lowered_4k_bytes_incl_dyld": 28436800,
+    "trustcache_engineering_entries": 60,
+    "trustcache_restore_entries": 1058,
+    "key_binaries": {
+      "/usr/lib/dyld": {
+        "size": 1482912,
+        "sha256": "ae80d1773a3ba8cbc380b6902df7f628c1c6f80887b057152c44937a04ad4090",
+        "cdhash": "e51cd6503e28dc76755258deb86e12f8e7dd5d62"
+      },
+      "/sbin/launchd": {
+        "size": 633280,
+        "sha256": "cd78220e2cfec320f2dec389736d5e5cd5b2f7b2c16cba3a1ee48234eaf5eda0",
+        "cdhash": "7dafa3867549037a9160f0b7f82226428c8e5982"
+      },
+      "/usr/lib/system/libsystem_platform.dylib": {
+        "size": 169328,
+        "sha256": "887ce504a791a68e0ca09953b73588815735f37bcc084267d588bb569688c980",
+        "cdhash": "218920c06c9fadfe02a6d59f1001dc7e510a07db",
+        "proof_fix": "S_SYMBOL_STUBS entry striding via reserved2"
+      },
+      "/usr/lib/system/libsystem_m.dylib": {
+        "size": 306368,
+        "sha256": "04cbe83a7e28c15755ee87ccd682d86a9f34e670efc5b566d008b062e13a177f",
+        "cdhash": "1f08a378b215faa9d075ebe457cdac7594782cba",
+        "proof_fix": "inline LDR-literal and ADR+LD1 literal pool word exclusion"
+      },
+      "/usr/lib/libobjc.A.dylib": {
+        "size": 554352,
+        "sha256": "9db1f135d756dd96381ece6bf2ee63e42ff72be79ee0bb448e23ed617e5eb47d",
+        "cdhash": "78a9e8264110534c97c568dec951dd7f7a0e7343",
+        "proof_fix": "qarma5-svc-v1 PACGA lowering"
+      },
+      "/usr/lib/system/libsystem_trace.dylib": {
+        "size": 308112,
+        "sha256": "ca350c8d8a6ea3491bea8aeb93432ebf6100aa8efbfc2f2993ba43c3101bbeeb",
+        "cdhash": "cf3cbf8b32124d3635fea0f9a66b3f6ebca32acd",
+        "proof_fix": "qarma5-svc-v1 PACGA lowering"
+      },
+      "/usr/lib/system/libsystem_malloc.dylib": {
+        "size": 562080,
+        "sha256": "fc607a4fa6f6e3548ae2622dea4c8635b45b5647c827c53d758c689de34b07dc",
+        "cdhash": "c24d1bc7ab2b2c80f2882b479fa09958cff37b0c",
+        "kernel_va_requirement": "24 GiB reservation inside [0x7180000000, 0x8000000000] (39-bit T0SZ=25)"
+      }
+    },
+    "apfs_ramdisk": {
+      "volume_name": "MacOS27Closure4K",
+      "size": 50331648,
+      "sha256": "b5d46b67c072d94dc691e2d3e1387ce6fe5433f37d716c10a2a3888b9cb9f599"
+    },
+    "trustcache_bundle": {
+      "size": 24672,
+      "sha256": "45f5c12253f4e87f3dd02831efe6bfe72227f2d323197e660cd5a8bd7db73321"
+    }
+  },
+  "live_qemu_execution": {
+    "run_id": "stage4-t0sz25-closure-run001",
+    "boot_args": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1 rd=md0 launchdsuffix=release ignition_level=0 ignition_force_dylib_root=rootfs",
+    "diagnostic_gdb_image4_uncork": {
+      "used": true,
+      "elapsed_s": 3.8,
+      "reason": "AppleImage4::_kmod_expert_finalize waits indefinitely for IOAESAccelerator and __ZL6__cork+0x10 set by Image4::start"
+    },
+    "elapsed_s": 161.31,
+    "stop_reason": "overall_deadline",
+    "bsd_syscalls_total": 2419,
+    "dylibs_opened": 59,
+    "el0_exceptions": 0,
+    "process_exits": 0,
+    "kernel_panic": null,
+    "launchd_console_writes": 63,
+    "console_log": {
+      "size": 8507,
+      "sha256": "490c1f90a0b7ae36ff770292eeeae2992392f7068f5f2ecb5985ec7259c9165c"
+    },
+    "xnu_dmesg_log": {
+      "size": 27852,
+      "sha256": "95881f8185dfc915eaf976049c0d9da2baa9462e15b5689352623e5ea7cd6989"
+    },
+    "milestones": {
+      "ignition_banner": "Darwin Ignition Sequence Version 1.0.0: Wed Oct 28 21:34:12 PDT 2026; root:libignition-64~30353/libignition_core/RELEASE_ARM64E",
+      "ignition_hardware_target": "lenovo,tb371fc",
+      "ignition_platform": "0x1",
+      "bsdthread_register_syscall_seq": 1539,
+      "workq_open_syscall_seq": 1755,
+      "launchd_banner": "Darwin Bootstrapper Version 7.0.0: Thu Oct 29 00:42:45 PDT 2026; root:libxpc_executables-3298.60.14~78/launchd/RELEASE_ARM64E",
+      "sip_status_line": "System Integrity Protection is engaged.",
+      "early_boot_complete_s": 29.22,
+      "exiting_ondemand_mode_s": 29.34,
+      "flushed_logs_s": 29.36,
+      "steady_state_kevent_id_loop": "bsd#2237..2419 (no crash, exit, or exception through 161.31 s)"
+    }
+  },
+  "unit_tests": {
+    "sosetta_cargo_test": "125 passed; 0 failed; 1 ignored (pauth_lowering_matches_python_full)",
+    "test_route_a_macos_resign_4k": "4 passed; 0 failed"
+  },
+  "honesty_boundary": {
+    "apple_dyld_ignition_verified": true,
+    "apple_launchd_closure_59_of_59_loaded": true,
+    "apple_launchd_bootstrap_event_loop_verified": true,
+    "native_uncork_without_gdb": false,
+    "dyld_shared_cache_booted": false,
+    "child_daemon_spawn_verified": false,
+    "os_boot_verified": false,
+    "physical_device_boot_verified": false,
+    "apple_binaries_committed": false
+  }
+}

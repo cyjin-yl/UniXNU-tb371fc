@@ -310,6 +310,22 @@ pub(crate) fn lsda_landing_pads<'d>(function: u128, lsda: u128, read: impl Fn(u1
     Ok(())
 }
 
+/// Entry points of `S_SYMBOL_STUBS` sections in a standalone image, strided by
+/// each section's declared stub size (`reserved2`).
+pub fn image_stub_entries(image: &Image) -> BTreeSet<u64> {
+    const S_SYMBOL_STUBS: u32 = 8;
+    let mut entries = BTreeSet::new();
+    for segment in &image.segments {
+        for section in &segment.sections {
+            if section.flags & 0xFF == S_SYMBOL_STUBS && section.reserved2 != 0 && section.reserved2 % 4 == 0 {
+                let end = u128::from(section.addr) + u128::from(section.size);
+                entries.extend((u128::from(section.addr)..end).step_by(section.reserved2 as usize).map(|entry| entry as u64));
+            }
+        }
+    }
+    entries
+}
+
 /// Exception landing pads named by the LSDAs that the image's `__unwind_info` lists.
 pub fn image_landing_pads(data: &[u8], image: &Image) -> Checked<BTreeSet<u64>> {
     let mut pads = BTreeSet::new();

@@ -806,6 +806,7 @@ pub fn prove_roots<'a>(insns: Insns<'a>, image: &dyn FileBacked, roots: &Roots, 
         }
         gap_accepted = Some(accepted);
     }
+    data_words.extend(literal_pool_words(&insns, &code, &roots.starts));
     let conflict = data_words.iter().copied()
         .filter(|&word| insns.index(word).is_some_and(|index| code[index].is_some())).min();
     if let Some(word) = conflict {
@@ -845,6 +846,91 @@ pub fn instruction_sections(image: &Image) -> Checked<Vec<&Section>> {
     Ok(sections)
 }
 
+/// Words inside instruction sections proven to be read as literal-pool data by
+/// proven `LDR Wt/Xt/St/Dt/Qt, #label` or `ADR Xd, #label; ...; LD1 {v..}, [Xd]`
+/// sequences, provided none of the referenced words are proven code or declared
+/// function starts.
+fn literal_pool_words(insns: &Insns, code: &[Option<Grade>], starts: &BTreeSet<u64>) -> Vec<u64> {
+    let mut words = Vec::new();
+    let mut record = |target: i128, bytes: u64| {
+        if target < 0 || target % 4 != 0 || bytes == 0 || bytes % 4 != 0 {
+            return;
+        }
+        let Ok(base) = u64::try_from(target) else { return };
+        let count = bytes / 4;
+        for step in 0..count {
+            let Some(va) = base.checked_add(step * 4) else { return };
+            let Some(idx) = insns.index(va) else { return };
+            if code[idx].is_some() || starts.contains(&va) {
+                return;
+            }
+        }
+        for step in 0..count {
+            words.push(base + step * 4);
+        }
+    };
+    for (index, pc) in insns.iter() {
+        if code[index].is_none() {
+            continue;
+        }
+        let word = insns.word(index);
+        // LDR (literal) integer & SIMD/FP: op0 bits [29:24]: 0x18 (W/X/SW) or 0x1C (S/D/Q).
+        if word & 0x3B00_0000 == 0x1800_0000 {
+            let opc = (word >> 30) & 3;
+            let vr = (word >> 26) & 1;
+            let size = match (vr, opc) {
+                (0, 0) | (1, 0) => 4u64,
+                (0, 1) | (0, 2) | (1, 1) => 8u64,
+                (1, 2) => 16u64,
+                _ => 0u64,
+            };
+            if size != 0 {
+                let imm19 = ((word >> 5) & 0x7_FFFF) as i32;
+                let signed = (imm19 << 13) >> 13;
+                record(i128::from(pc) + i128::from(signed) * 4, size);
+            }
+        } else if word & 0x9F00_0000 == 0x1000_0000 {
+            // ADR Xd, #imm21 followed within a straight-line proven run by LD1 {v..}, [Xd]
+            let rd = word & 31;
+            if rd == 31 {
+                continue;
+            }
+            let imm21 = ((((word >> 5) & 0x7_FFFF) << 2) | ((word >> 29) & 3)) as i32;
+            let signed = (imm21 << 11) >> 11;
+            let target = i128::from(pc) + i128::from(signed);
+            for ahead in 1..=8u64 {
+                let Some(next_pc) = pc.checked_add(ahead * 4) else { break };
+                let Some(next_idx) = insns.index(next_pc) else { break };
+                if code[next_idx].is_none() {
+                    break;
+                }
+                let w = insns.word(next_idx);
+                let flow = insns.seen(next_idx).flow();
+                // Advanced SIMD load multiple structures (no offset): 0 Q 00110001000000 opcode size Rn Rt
+                if w & 0xBFFF_0000 == 0x0C40_0000 && ((w >> 5) & 31) == rd {
+                    let q = (w >> 30) & 1;
+                    let opcode = (w >> 12) & 0xF;
+                    let nregs = match opcode {
+                        0x7 => 1u64,
+                        0xA => 2u64,
+                        0x6 => 3u64,
+                        0x2 => 4u64,
+                        _ => 0u64,
+                    };
+                    if nregs != 0 {
+                        record(target, nregs * if q == 1 { 16 } else { 8 });
+                    }
+                    break;
+                }
+                if !matches!(flow, Flow::Straight | Flow::AddSp) {
+                    break;
+                }
+            }
+        }
+    }
+    words
+}
+
 /// `prove`: the declared entries, roots and landing pads of a standalone image,
 /// then the proof with the gap grade.
 pub fn prove<'a>(data: &'a [u8], image: &Image, sections: &[&Section]) -> Checked<Proof<'a>> {
@@ -852,10 +938,15 @@ pub fn prove<'a>(data: &'a [u8], image: &Image, sections: &[&Section]) -> Checke
     let insns = Insns::new(data, sections);
     let seeds = crate::roots::seeds(data, image)?;
     let landing = crate::roots::image_landing_pads(data, image)?;
+    let stubs = crate::roots::image_stub_entries(image);
     let pointers = crate::roots::pointer_targets(data, image)?;
+    let mut ordered = vec![(Grade::Landing, landing)];
+    if !stubs.is_empty() {
+        ordered.push((Grade::Stub, stubs));
+    }
     let roots = Roots {
         strong: seeds.strong, weak: seeds.weak, starts: seeds.starts, pointers,
-        ordered: vec![(Grade::Landing, landing)], guard_entries, external: vec![],
+        ordered, guard_entries, external: vec![],
     };
     prove_roots(insns, image, &roots, true)
 }
@@ -867,4 +958,72 @@ pub fn grade_counts(proof: &Proof) -> BTreeMap<&'static str, usize> {
         *counts.entry(grade.name()).or_insert(0) += 1;
     }
     counts
+}
+
+#[cfg(test)]
+mod standalone_stubs_and_literals_tests {
+    use super::*;
+    use crate::image::Segment;
+
+    fn make_section(name: &str, addr: u64, offset: u64, size: u64, flags: u32, reserved2: u32) -> Section {
+        Section {
+            name: name.into(), segment: "__TEXT".into(), addr, size, offset, flags,
+            align: 2, reloff: 0, nreloc: 0, reserved2,
+        }
+    }
+
+    #[test]
+    fn image_stub_entries_strides_symbol_stubs() {
+        let sec = make_section("__stubs", 0x94ac, 0x94ac, 0x24, 0x8000_0408, 12);
+        let seg = Segment {
+            name: "__TEXT".into(), vmaddr: 0, vmsize: 0x10000, fileoff: 0, filesize: 0x10000,
+            maxprot: 5, initprot: 5, flags: 0, sections: vec![sec],
+        };
+        let img = Image {
+            cpu_type: crate::image::CPU_TYPE_ARM64, subtype_raw: 2, file_type: 6, flags: 0,
+            ncmds: 0, sizeofcmds: 0, segments: vec![seg], data_in_code: vec![],
+            candidate_ranges: vec![], code_signature: None, chained_fixups: None,
+            blockers: vec![], warnings: vec![],
+        };
+        let entries = crate::roots::image_stub_entries(&img);
+        assert_eq!(entries.into_iter().collect::<Vec<_>>(), vec![0x94ac, 0x94b8, 0x94c4]);
+    }
+
+    #[test]
+    fn literal_pool_marks_adr_ld1_and_ldr_literal_but_skips_starts() {
+        // 0x1000: ldr d1, #0x1014       (0x5c0000a1 -> imm19=5, +20 bytes = 0x1014, 8B)
+        // 0x1004: adr x0, #0x101c       (0x100000c0 -> imm21=+24 = 0x101c)
+        // 0x1008: fcvt d0, s0           (0x1e22c000)
+        // 0x100c: ld1 {v16.1d..v19.1d}, [x0] (0x0c402c10 -> Q=0, opcode=2 (4 regs), size=3, Rn=0, Rt=16 -> 32B)
+        // 0x1010: ret                   (0xd65f03c0)
+        // 0x1014..0x101b: double literal (8B)
+        // 0x101c..0x103b: 4-double Taylor table (32B), including 0xf8e397b6 (1/8! low word) at 0x1024
+        let words: Vec<u32> = vec![
+            0x5c00_00a1, 0x1000_00c0, 0x1e22_c000, 0x0c40_2c10, 0xd65f_03c0,
+            0x652b_82fe, 0x4067_1547,
+            0x02f9_f08f, 0x3e92_eb34, 0xf8e3_97b6, 0x3efa_0005,
+            0x044b_54a7, 0x3f56_c16e, 0x549b_8f53, 0x3fa5_5555,
+        ];
+        let mut raw = Vec::new();
+        for w in &words {
+            raw.extend_from_slice(&w.to_le_bytes());
+        }
+        let sec = make_section("__text", 0x1000, 0, raw.len() as u64, 0x8000_0400, 0);
+        let insns = Insns::new(&raw, &[&sec]);
+        let mut code = vec![None; words.len()];
+        for slot in &mut code[..5] {
+            *slot = Some(Grade::Unwind);
+        }
+        let found: HashSet<u64> = literal_pool_words(&insns, &code, &BTreeSet::new()).into_iter().collect();
+        assert!(found.contains(&0x1014) && found.contains(&0x1018));
+        assert!(found.contains(&0x101c) && found.contains(&0x1024) && found.contains(&0x1038));
+        assert!(!found.contains(&0x1000) && !found.contains(&0x1010));
+
+        // Negative control: if 0x1024 is declared as a function start, the 32B block is NOT marked data.
+        let mut starts = BTreeSet::new();
+        starts.insert(0x1024);
+        let guarded: HashSet<u64> = literal_pool_words(&insns, &code, &starts).into_iter().collect();
+        assert!(guarded.contains(&0x1014));
+        assert!(!guarded.contains(&0x1024));
+    }
 }

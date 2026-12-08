@@ -69,6 +69,7 @@ pub struct Section {
     pub align: u32,
     pub reloff: u32,
     pub nreloc: u32,
+    pub reserved2: u32,
 }
 
 impl Section {
@@ -308,9 +309,9 @@ pub fn parse(data: &[u8]) -> Result<Image, ImageError> {
                 let sectname = name(&data[pos as usize..(pos + 16) as usize]);
                 let segname = name(&data[(pos + 16) as usize..(pos + 32) as usize]);
                 let (addr, sectsize) = (reader.u64(pos + 32)?, reader.u64(pos + 40)?);
-                let (offset, align, reloff, nreloc, sectflags) = (
+                let (offset, align, reloff, nreloc, sectflags, reserved2) = (
                     reader.u32(pos + 48)? as u64, reader.u32(pos + 52)?, reader.u32(pos + 56)?,
-                    reader.u32(pos + 60)?, reader.u32(pos + 64)?,
+                    reader.u32(pos + 60)?, reader.u32(pos + 64)?, reader.u32(pos + 72)?,
                 );
                 let label = format!("section {segment_name},{sectname}");
                 require(segname == segment_name, || format!("{label} segment name mismatch"))?;
@@ -325,7 +326,7 @@ pub fn parse(data: &[u8]) -> Result<Image, ImageError> {
                     require(addr % (1u64 << align) == 0, || format!("{label} violates declared VM alignment"))?;
                 }
                 let section = Section {
-                    name: sectname, segment: segname, addr, size: sectsize, offset, flags: sectflags, align, reloff, nreloc,
+                    name: sectname, segment: segname, addr, size: sectsize, offset, flags: sectflags, align, reloff, nreloc, reserved2,
                 };
                 if !section.zero_fill() && sectsize != 0 {
                     in_range(offset, sectsize, length, || format!("{label} file"))?;
