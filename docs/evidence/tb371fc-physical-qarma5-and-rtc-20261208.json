@@ -1,0 +1,59 @@
+{
+  "schema": "tb371fc-physical-qarma5-and-rtc-host-evidence-v1",
+  "captured_utc": "2026-12-08T14:28:01Z",
+  "device": {
+    "model": "Lenovo TB371FC (Xiaoxin Pad Pro 12.7 2023)",
+    "soc": "Qualcomm Snapdragon 870 (SM8250 / kona)",
+    "arch": "aarch64",
+    "android_kernel_release": "4.19.157-perf+",
+    "execution_context": "non-root Android Termux EL0 userspace via authorized temporary relay share"
+  },
+  "inputs": {
+    "pacga_qarma5_h": {
+      "path": "scripts/arm64_lowering/runtime/pacga_qarma5.h",
+      "sha256": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695"
+    },
+    "route_a_tb371fc_rtc_cpp": {
+      "path": "scripts/route_a_tb371fc_rtc/source/route_a_tb371fc_rtc.cpp",
+      "sha256": "b53a2999c58c3c9afce62a48f4948557cf045a197a32168c4f10379bd7a4d050"
+    },
+    "test_tb371fc_rtc_cpp": {
+      "path": "scripts/route_a_tb371fc_rtc/tests/test_tb371fc_rtc.cpp",
+      "sha256": "7ce436dca582bc541cf71e61efcec7b42c4aab6d9233afe607f4b5717244e1c4"
+    }
+  },
+  "pacga_qarma5_8core_verification": {
+    "algorithm": "QARMA-64-5 with Arm S-box (ePrint 2016/444)",
+    "kat_plaintext": "0xfb623599da6e8127",
+    "kat_tweak": "0x477d469dec0b8762",
+    "kat_key_lo": "0xec2802d4e0a488e9",
+    "kat_key_hi": "0x84be85ce9804e94b",
+    "kat_expected_full": "0xc003b93999b33765",
+    "kat_expected_pacga_signature": "0xc003b93900000000",
+    "chain_iterations_per_cpu": 50000,
+    "chain_expected_sink": "0x5c17bf1453e5b814",
+    "all_8_cores_identical": true,
+    "per_cpu_results": [
+      { "cpu": 0, "cluster": "Silver", "kat_ok": true, "iters": 50000, "ns_per_op": 4976.48, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 1, "cluster": "Silver", "kat_ok": true, "iters": 50000, "ns_per_op": 5011.93, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 2, "cluster": "Silver", "kat_ok": true, "iters": 50000, "ns_per_op": 4996.59, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 3, "cluster": "Silver", "kat_ok": true, "iters": 50000, "ns_per_op": 5018.21, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 4, "cluster": "Gold",   "kat_ok": true, "iters": 50000, "ns_per_op": 3127.55, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 5, "cluster": "Gold",   "kat_ok": true, "iters": 50000, "ns_per_op": 3127.18, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 6, "cluster": "Gold",   "kat_ok": true, "iters": 50000, "ns_per_op": 3126.13, "sink": "0x5c17bf1453e5b814" },
+      { "cpu": 7, "cluster": "Prime",  "kat_ok": true, "iters": 50000, "ns_per_op": 3592.74, "sink": "0x5c17bf1453e5b814" }
+    ]
+  },
+  "tb371fc_pm8150_rtc_native_aarch64_host_suite": {
+    "compiler": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror",
+    "passed_groups": 12,
+    "scope": "host_unit_tests_not_guest_boot"
+  },
+  "scope_limits": {
+    "xnu_boot_verified": false,
+    "apple_userspace_verified": false,
+    "physical_xnu_boot_verified": false,
+    "physical_spmi_mmio_touched": false,
+    "note": "Verifies exact QARMA-64-5 software ABI equivalence and latency on all 8 physical Kryo 585 cores, plus native AArch64 C++17 host-double execution of the PM8150 SPMI RTC TU. Does not claim EL1 SVC trap handling, XNU kernel boot, or physical SPMI MMIO execution."
+  }
+}
