@@ -3348,6 +3348,34 @@
       "sha256": "7ce436dca582bc541cf71e61efcec7b42c4aab6d9233afe607f4b5717244e1c4"
     },
     {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/README.md",
+      "component": "route-a-tb371fc-tlmm-periph",
+      "source": "Route A TB371FC SM8250 TLMM GPIO engine and TFA9894/NB7VPQ904M/DIO4480 contract documentation.",
+      "bytes": 1894,
+      "sha256": "aa8908973aa203acd7b2204efac00504255beb7e11c48fc5083501e5b869618f"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
+      "component": "route-a-tb371fc-tlmm-periph",
+      "source": "Route A TB371FC SM8250 TLMM GPIO engine and TFA9894/NB7VPQ904M/DIO4480 freestanding implementation.",
+      "bytes": 20052,
+      "sha256": "8c374f8730cfef35d81249a5beed4a52b1e1914210a4e690ae9f151a2cfa4501"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h",
+      "component": "route-a-tb371fc-tlmm-periph",
+      "source": "Route A TB371FC SM8250 TLMM GPIO engine and SE15/SE19 audio/Type-C/DP C/C++17 header.",
+      "bytes": 6170,
+      "sha256": "f0a9937cf753d09d5ddd66e857bc96b9975f943bd2b3b8d5764b209e6da69ab2"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/tests/test_tb371fc_tlmm_periph.cpp",
+      "component": "route-a-tb371fc-tlmm-periph",
+      "source": "Host C++17 unit tests exercising SM8250 TLMM tile map, board sequencers, SE15 TFA9894+NB7VPQ904M coexistence, and SE19 DIO4480/FSA4480.",
+      "bytes": 15159,
+      "sha256": "2f0639912ccaa096af5684927a8205f88d4f5ed4f2e53ecf50400871e3bfbbd9"
+    },
+    {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 9328,
