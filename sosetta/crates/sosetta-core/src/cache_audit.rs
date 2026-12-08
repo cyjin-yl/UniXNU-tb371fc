@@ -248,7 +248,7 @@ fn candidate_code_spans(sections: &[dyld_cache::CodeSection], excluded: &[(u128,
                 spans.push(Section {
                     name: code.section.name.clone(), segment: code.section.segment.clone(), addr: start as u64,
                     size: (end - start) as u64, offset: code.offset + (start - low) as u64,
-                    flags: code.section.flags, align: 0, reloff: 0, nreloc: 0,
+                    flags: code.section.flags, align: 0, reloff: 0, nreloc: 0, reserved2: code.section.reserved2,
                 });
             }
         };

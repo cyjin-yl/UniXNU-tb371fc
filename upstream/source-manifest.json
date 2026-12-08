@@ -3926,8 +3926,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 58816,
-      "sha256": "1ae127a0a45fc173c00202dbf60e46fdc591e63bd7df0d10fab43c9d3d2d96df",
+      "bytes": 58851,
+      "sha256": "313da58ffab3ecc5e45ea66518b1d185dc678b3837893eb02254356be77c4343",
       "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
     },
     {
@@ -3957,8 +3957,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/image.rs",
-      "bytes": 23076,
-      "sha256": "3d95e511973925e2d8c72e28f78c772022796da3ca96ac553d32be78f2fdf7c7"
+      "bytes": 23145,
+      "sha256": "1ad2f61c9be1640093e7ef2c4073b94a896136b82a89eb3aa505a1c596217acd"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/input.rs",
@@ -3999,13 +3999,13 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/proof.rs",
-      "bytes": 38428,
-      "sha256": "449cbcb223b8b1022499ca56012ebae07f4d014689fccab7c1cb2242545ba2db"
+      "bytes": 45398,
+      "sha256": "0a5525568d9ab9eca55059de19ea79eebff92d91c1eb4b70c765ffc4b5ce7592"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/roots.rs",
-      "bytes": 16685,
-      "sha256": "622593c5464597adc648855856e9b5990d6c6c0e110f7ead69ffacc4f08ac8c4"
+      "bytes": 17395,
+      "sha256": "eeee81c959f9be6fab5bb128888a227499c304f46891e2c3ef7c43e933ff9b6f"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
