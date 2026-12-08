@@ -1,0 +1,253 @@
+{
+  "schema": "route-a-macos27-stage5-zerogdb-multiprocess-evidence-v1",
+  "date_utc": "2026-12-09",
+  "target": {
+    "profile": "macos-27.3-26C5035r",
+    "version": "27.3",
+    "build": "26C5035r",
+    "product": "Mac17,11",
+    "device_class": "k114cap",
+    "xnu_version": "12377.121.6",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "sosetta_target": "sm8250-kryo585",
+    "abi": "plain-pointer-arm64-4k",
+    "qemu_machine": "tb371fc,kernel-load-base=0x80000000,spmi-profile=reference,usb-reference=on",
+    "qemu_smp": 8,
+    "qemu_ram_mib": 768,
+    "qemu_accel": "tcg",
+    "qemu_icount": "shift=5,align=off,sleep=on",
+    "qemu_version": "11.1.3",
+    "qemu_sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+  },
+  "stage5_native_kernel": {
+    "build_id": "macos27-pan-t0sz25-native-stage5-001",
+    "status": "emitted-and-loaded",
+    "build_elapsed_s": 80.72,
+    "t0sz_boot": 25,
+    "user_va_bits": 39,
+    "user_va_bytes_hex": "0x8000000000",
+    "t1sz_boot": 26,
+    "kernel_va_bits": 38,
+    "kernel_va_bytes_hex": "0x4000000000",
+    "native_pan_enabled": true,
+    "pacga_svc_runtime_preserved": "qarma5-svc-v1",
+    "pm8150_spmi_rtc_integrated": true,
+    "dev_non_gid_aes_provider_integrated": true,
+    "lockdown_mode_public_sysctl_integrated": true,
+    "exported_patches": [
+      "patches/route-a-macos-t0sz25-independent-user-va-12377.patch",
+      "patches/route-a-macos27-lockdown-mode-public-sysctl-12377.patch",
+      "patches/route-a-macos-dev-aes-provider-12377.patch"
+    ],
+    "new_stage5_objects": {
+      "route_a_tb371fc_rtc.cpo": {
+        "size": 225984,
+        "sha256": "a6b932e43cd1b26655a40c9f7fb2e6ec0b9ae0bdce9ea67b149f84c8b0098cf2"
+      },
+      "IOPlatformExpert-rtc.cpo": {
+        "size": 538432,
+        "sha256": "1af9532cf4cf6ed7b32df1e8803f18e3320b95c8018c79e06e7bb56e2c7fc437"
+      },
+      "IOStartIOKit-native.cpo": {
+        "size": 310424,
+        "sha256": "ca0e7914be344ff575e311bc4ac2a49d7e83e5e4df3ec59309a60bf586ed280a"
+      },
+      "lockdown_mode-pub.o": {
+        "size": 34712,
+        "sha256": "3f78d47b45b578f0e441d03f5e5657e672233621a0d4247c285d45200b909847"
+      }
+    },
+    "native_fileset_input": {
+      "size": 23548960,
+      "sha256": "35fd074464ae3719055b8a64cfacd4c16ee8e1baedb7e3d7f24dd57e2ed702cb"
+    },
+    "symbol_pairing": {
+      "kext_targets": 3856,
+      "functions_matched": 3430,
+      "data_matched": 287,
+      "unpaired": 139,
+      "conflicts": 0
+    },
+    "stage5_roots": [
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.kec.pthread",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.filesystems.apfs",
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeDataless",
+      "com.apple.kec.Libm",
+      "com.apple.security.sandbox",
+      "com.apple.security.quarantine",
+      "com.apple.AppleSystemPolicy"
+    ],
+    "closure_count": 25,
+    "emitted_collection": {
+      "size": 142000128,
+      "sha256": "c91a1bd0a7de784aff954d1b2e4833237dabe8c8f34c4b20889c5d2cbc08872a",
+      "pointer_format": 8,
+      "chain_sites": 147407,
+      "authenticated_sites_removed": 21440,
+      "output_authenticated_sites": 0,
+      "missing_symbols": 0
+    },
+    "darwinboot_loaded_image": {
+      "size": 142000128,
+      "sha256": "01dd396090be95991d7cd781cd388148bba50d6dce8614673e51bdcab1c8e9d8",
+      "virtual_base_hex": "0xfffffff007004000",
+      "memory_span": 142000128,
+      "entry_offset": 79078536
+    },
+    "entry_stub": {
+      "size": 6476,
+      "sha256": "33109b41759a743c840a669ea26a5590fbc9ab25ee7bc6e99fb9d841228002eb",
+      "entry_pa_hex": "0x94b6e488"
+    }
+  },
+  "apple_shell_ramdisk_4k": {
+    "source_dmg_name": "141-22079-021.dmg",
+    "pacga_policy": "qarma5-svc-v1",
+    "code_signature_page_shift": 12,
+    "base_closure_plus_dyld_ok": 60,
+    "new_posix_and_xpcproxy_ok": 15,
+    "total_machos_lowered_and_signed_4k": 75,
+    "total_machos_failed": 0,
+    "new_binaries": [
+      {"path": "/bin/cat", "size": 35456, "cdhash": "e8117c1960456f48d1d5bc5f3c3101c54fda5a04"},
+      {"path": "/bin/date", "size": 51856, "cdhash": "b2c61532d4411ab6a29db2f4c7f649b848b979cd"},
+      {"path": "/bin/echo", "size": 33984, "cdhash": "c4844e0c8883e1612f278599ef1191ff00671ff3"},
+      {"path": "/bin/hostname", "size": 34032, "cdhash": "151dd418337cff6d56f1c8a1be4aca011dc4f9ab"},
+      {"path": "/bin/ls", "size": 71088, "cdhash": "efddcfe69eaef04ee7890246e2eb1b586eac9769"},
+      {"path": "/bin/pwd", "size": 34064, "cdhash": "43fe5b377731fe4880e80be0a77db86e783abb1e"},
+      {"path": "/bin/sh", "size": 34080, "cdhash": "d6b9a41eb1f4f3cb4b49cd94ef02394e310eef04"},
+      {"path": "/usr/bin/env", "size": 35216, "cdhash": "3621aebf4290695237b9b4742ac5b8561467f6f0"},
+      {"path": "/usr/bin/id", "size": 35024, "cdhash": "d94caffe29a690ee7d8b0822020b45fd5e0959ce"},
+      {"path": "/usr/bin/uname", "size": 34304, "cdhash": "88238ef8a31065b564032ff6709bcef92e8419b1"},
+      {"path": "/usr/bin/whoami", "size": 35024, "cdhash": "d94caffe29a690ee7d8b0822020b45fd5e0959ce"},
+      {"path": "/usr/lib/libncurses.5.4.dylib", "size": 421280, "cdhash": "caa59f58a1625c3a1b3669996a6395d2bf2a9297"},
+      {"path": "/usr/lib/libutil.dylib", "size": 59904, "cdhash": "af02ad651f83b74ac1a182a31853f020e4c090b5"},
+      {"path": "/usr/libexec/xpcproxy", "size": 134080, "cdhash": "83c48513bb76bcee6ddfd0344848c0c7e81877bf"},
+      {"path": "/usr/sbin/sysctl", "size": 35744, "cdhash": "674f2eaa0fc078f57e0727afe8bbc84d3c84712e"}
+    ],
+    "launch_daemons": [
+      "/System/Library/LaunchDaemons/com.tb371fc.routea.id.plist",
+      "/System/Library/LaunchDaemons/com.tb371fc.routea.uname.plist",
+      "/System/Library/LaunchDaemons/com.tb371fc.routea.sysctl.plist",
+      "/System/Library/LaunchDaemons/com.tb371fc.routea.ls.plist"
+    ],
+    "apfs_ramdisk": {
+      "volume_name": "MacOS27Shell4K",
+      "size": 67108864,
+      "sha256": "1bf6ac381e0e01d597187840bc0dc0c817d02d8425773bd4f39526f1ec5e0ebf"
+    },
+    "trustcache_bundle": {
+      "engineering_unique_entries": 74,
+      "restore_entries": 1058,
+      "size": 24992,
+      "sha256": "f24e2646063d5c5d9a24e564a34c32741485d0b7091698f9d104617a24d9a2e5"
+    }
+  },
+  "live_qemu_runs": {
+    "stage5_single_process_zerogdb": {
+      "run_id": "stage5-native-zerogdb-run001",
+      "elapsed_s": 48.94,
+      "gdb_memory_writes": 0,
+      "gdb_register_writes": 0,
+      "gdb_image4_uncork_used": false,
+      "stop_reason": "launchd_steady_state_verified",
+      "bsd_syscalls": 2234,
+      "dylibs_opened": 59,
+      "el0_exceptions": 0,
+      "process_exits": 0,
+      "kernel_panic": null,
+      "rtc_state": {
+        "_route_a_tb371fc_rtc_state": 13,
+        "state_name": "RA_TB371FC_RTC_DISABLED",
+        "_route_a_tb371fc_rtc_last_error": 1
+      },
+      "console_log": {
+        "size": 8507,
+        "sha256": "cc65a2d729941c1783e0e41685b001dda0334bf251b944834d886b9212eee4e4"
+      },
+      "xnu_dmesg_log": {
+        "size": 29283,
+        "sha256": "15847931d2b63d74f5f94c48652e6ab36612a8ce62582cbe02e4fb9410b90869"
+      }
+    },
+    "stage5_multiprocess_zerogdb": {
+      "run_id": "stage5-native-zerogdb-shell-run005",
+      "boot_args": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1 rd=md0 launchdsuffix=release ignition_level=0 ignition_force_dylib_root=rootfs",
+      "elapsed_s": 113.25,
+      "gdb_memory_writes": 0,
+      "gdb_register_writes": 0,
+      "gdb_image4_uncork_used": false,
+      "stop_reason": "all_children_exited_cleanly",
+      "bsd_syscalls": 12918,
+      "dylibs_opened": 61,
+      "el0_exceptions": 0,
+      "kernel_panic": null,
+      "writes_count": 182,
+      "spawns": [
+        {"bsd": 1890, "path": "/usr/libexec/rc.temporaryDataVolume"},
+        {"bsd": 2255, "path": "/usr/libexec/xpcproxy"},
+        {"bsd": 2267, "path": "/usr/libexec/xpcproxy"},
+        {"bsd": 2276, "path": "/usr/libexec/xpcproxy"},
+        {"bsd": 2294, "path": "/usr/libexec/xpcproxy"},
+        {"bsd": 7081, "path": "/usr/bin/id"},
+        {"bsd": 7158, "path": "/usr/bin/uname"},
+        {"bsd": 7202, "path": "/bin/ls"},
+        {"bsd": 7233, "path": "/usr/sbin/sysctl"}
+      ],
+      "child_exits": [
+        {"bsd": 12126, "pid_service": "com.tb371fc.routea.id [4]", "status": 0, "pc": "0x100ffa5dc"},
+        {"bsd": 12206, "pid_service": "com.tb371fc.routea.uname [5]", "status": 0, "pc": "0x100cee5dc"},
+        {"bsd": 12321, "pid_service": "com.tb371fc.routea.sysctl [6]", "status": 0, "pc": "0x1016ce5dc"},
+        {"bsd": 12918, "pid_service": "com.tb371fc.routea.ls [3]", "status": 0, "pc": "0x1016ba5dc"}
+      ],
+      "verbatim_stdout": {
+        "id": "uid=0 gid=0 groups=0",
+        "uname_a": "Darwin localhost 25.5.0 Darwin Kernel Version 25.5.0: Thu Dec  3 20:31:05 UTC 2026; root:ios-obj/DEVELOPMENT_ARM64_BCM2837 arm64",
+        "sysctl": [
+          "kern.ostype: Darwin",
+          "kern.osrelease: 25.5.0",
+          "hw.machine: arm64",
+          "hw.ncpu: 1",
+          "hw.pagesize: 4096",
+          "hw.memsize: 536854528"
+        ],
+        "ls_bin_entries": ["cat", "date", "echo", "hostname", "ls", "pwd", "sh"]
+      },
+      "rtc_state": {
+        "_route_a_tb371fc_rtc_state": 13,
+        "state_name": "RA_TB371FC_RTC_DISABLED",
+        "_route_a_tb371fc_rtc_last_error": 1
+      },
+      "console_log": {
+        "size": 20283,
+        "sha256": "c80214acb39d00ee9b0eabb6933edd291b34ae74f819d794f59b730fc4229bad"
+      },
+      "xnu_dmesg_log": {
+        "size": 122274,
+        "sha256": "0ccf35aa2a7a9db6939383e956ec126fe5e6a3fa27a7bd88ec2e69a89e9256b7"
+      },
+      "run_summary_json": {
+        "size": 1583,
+        "sha256": "7a8f598112cd308c4bb35bf917304a97907adcdfdca2f555be846ca6f91df0e1"
+      }
+    }
+  },
+  "honesty_boundary": {
+    "native_uncork_without_gdb": true,
+    "live_pm8150_spmi_rtc_probed": true,
+    "rtc_wall_clock_running": false,
+    "apple_launchd_xpcproxy_multiprocess_verified": true,
+    "silicon_gid_aes_verified": false,
+    "zero_gdb_attached_serial_boot_verified": false,
+    "dyld_shared_cache_booted": false,
+    "os_boot_verified": false,
+    "physical_device_boot_verified": false,
+    "apple_binaries_committed": false
+  }
+}

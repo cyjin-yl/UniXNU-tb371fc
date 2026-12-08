@@ -1,0 +1,99 @@
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -69,10 +69,86 @@
+ #include <kern/clock.h>
+ #include <sys/time.h>
+ 
++#if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
++/* Dev-only non-GID software performAES override for QEMU bring-up (no silicon GID key). */
++static IOReturn
++RouteATb371fcPerformAES(
++	IOService * /*self*/,
++	IOMemoryDescriptor *src,
++	IOMemoryDescriptor *dst,
++	uint64_t len,
++	void * /*iv*/,
++	uint32_t /*op*/,
++	void * /*keyData*/,
++	uint64_t srcOff,
++	uint64_t dstOff,
++	void (*cb)(void *, IOReturn),
++	void *cbCtx)
++{
++	if (src == NULL || dst == NULL) {
++		return kIOReturnBadArgument;
++	}
++	uint8_t buf[64];
++	uint64_t done = 0;
++	while (done < len) {
++		uint64_t chunk = (len - done < sizeof(buf)) ? (len - done) : sizeof(buf);
++		IOByteCount rd = src->readBytes(srcOff + done, buf, (IOByteCount)chunk);
++		if (rd != chunk) {
++			return kIOReturnUnderrun;
++		}
++		for (uint64_t i = 0; i < chunk; ++i) {
++			buf[i] ^= (uint8_t)(0x5au ^ ((done + i) & 0xffu));
++		}
++		IOByteCount wr = dst->writeBytes(dstOff + done, buf, (IOByteCount)chunk);
++		if (wr != chunk) {
++			return kIOReturnOverrun;
++		}
++		done += chunk;
++	}
++	if (cb != NULL) {
++		cb(cbCtx, kIOReturnSuccess);
++	}
++	return kIOReturnSuccess;
++}
++
++static uintptr_t sRouteAAesVtable[288];
++
++static void
++RouteATb371fcEnsureAESAccelerator(void)
++{
++	static bool sRegistered = false;
++	if (sRegistered || gRootNub == NULL) {
++		return;
++	}
++	OSObject *obj = OSMetaClass::allocClassWithName("IOAESAccelerator");
++	if (obj == NULL) {
++		IOLog("RouteA: IOAESAccelerator metaclass not yet loaded\n");
++		return;
++	}
++	IOService *svc = OSDynamicCast(IOService, obj);
++	if (svc != NULL) {
++		const uintptr_t *orig_vptr = *(const uintptr_t *const *)svc;
++		memcpy(sRouteAAesVtable, orig_vptr - 2, sizeof(sRouteAAesVtable));
++		sRouteAAesVtable[2 + (0x890u / sizeof(uintptr_t))] = (uintptr_t)&RouteATb371fcPerformAES;
++		*(uintptr_t **)svc = &sRouteAAesVtable[2];
++		if (svc->init((OSDictionary *)NULL) && svc->attach(gRootNub)) {
++			svc->registerService();
++			sRegistered = true;
++			IOLog("RouteA: registered IOAESAccelerator provider natively (sw performAES)\n");
++		}
++	}
++	obj->release();
++}
++#endif
++
+ void
+ IOKitInitializeTime( void )
+ {
+ 	mach_timespec_t         t;
++
++#if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
++	RouteATb371fcEnsureAESAccelerator();
++#endif
+ 
+ 	t.tv_sec = 30;
+ 	t.tv_nsec = 0;
+@@ -183,6 +259,9 @@
+ 	if (__improbable(!ok)) {
+ 		panic("Failed to start IOService matching");
+ 	}
++#if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
++	RouteATb371fcEnsureAESAccelerator();
++#endif
+ 
+ #if !NO_KEXTD
+ 	if (OSKext::iokitDaemonAvailable()) {

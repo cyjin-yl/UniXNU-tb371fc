@@ -1,0 +1,21 @@
+--- a/bsd/kern/lockdown_mode.c
++++ b/bsd/kern/lockdown_mode.c
+@@ -39,6 +39,18 @@
+ 
+ SYSCTL_DECL(_security_mac);
+ SYSCTL_INT(_security_mac, OID_AUTO, lockdown_mode_state, CTLFLAG_RD | CTLFLAG_LOCKED, &lockdown_mode_state, 0, "Lockdown Mode state");
++static uint64_t lockdown_mode_state_public_val = 0;
++static int
++sysctl_lockdown_mode_state_public(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
++{
++	uint64_t val = (uint64_t)(get_lockdown_mode_state() ? 1ULL : 0ULL);
++	lockdown_mode_state_public_val = val;
++	return sysctl_handle_quad(oidp, &val, 0, req);
++}
++SYSCTL_PROC(_security_mac, OID_AUTO, lockdown_mode_state_public,
++    CTLTYPE_QUAD | CTLFLAG_RD | CTLFLAG_LOCKED | CTLFLAG_ANYBODY,
++    &lockdown_mode_state_public_val, 0, sysctl_lockdown_mode_state_public, "Q",
++    "Lockdown Mode public state (macOS 27.3 libsystem_darwin ABI)");
+ 
+ __startup_func
+ void
