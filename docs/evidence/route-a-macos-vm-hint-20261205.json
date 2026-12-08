@@ -1,0 +1,192 @@
+{
+  "schema": "route-a-macos-vm-hint-and-bsd-milestone-v1",
+  "date": "2026-12-05",
+  "repository": "cyjin-yl/UniXNU-tb371fc",
+  "base_commit": "f66e3b101c84aaf631427d012589c8e500cef8f0",
+  "scope": "independent macOS 27.3 / 26C5035r / mac17j ordinary arm64 on TB371FC QEMU",
+  "source_inputs": {
+    "original_apple_xnu_arm_vm_init_c_sha256": "eb7e453b45e89639ba23828b15b3f020ce83e538d8d7d12a90c9d6d24d8b160f",
+    "original_macos_recipe_sha256": "865750a1185efbfee2eec8d482cc3aaea9ad037bbcbd70d5bbd7c3818858efe7",
+    "final_patch": "patches/route-a-macos-vm-no-hint-before-activation.patch",
+    "final_patch_sha256": "85f54cc617a6002b265935951eb91b73a016247e51ce0ce9e3a2c74607506c14",
+    "final_derived_source_sha256": "830c6b2a381686ea0e4f99f9a2884caa0fc0019dee9fd6fbb0f30cf749f3e54a"
+  },
+  "original_qemu_failure": {
+    "report": {
+      "path": "/task-output/vm-finalize-20261205-002/report.json",
+      "size": 1542032,
+      "sha256": "9664b043964066a591201fab89c049e282ef7f34c2be144d33ff5290ebf86521",
+      "status": "qemu_debugger_snapshot_observed"
+    },
+    "source": "arm_vm_page_granular_helper+0x360: live old hinted PTE versus proposed hintless PTE",
+    "virtual_page": "0xfffffff007010000",
+    "old_pte": "0x0070000090010683",
+    "proposed_pte": "0x0060000090010683",
+    "differing_bit": 52,
+    "original_vm_pages": 3512,
+    "contiguous_hint_pages": 400,
+    "contiguous_hint_groups": 25
+  },
+  "rejected_first_patch": {
+    "patch_sha256": "28c80483fec4acde9914382f7eaaacaa9d591301751ae3fef86483661d65f05d",
+    "reason": "allowing hint in active overlap violates separate no-reapply-hint assertion; not shipped",
+    "compiler": {
+      "path": "/task-output/vm-hint-compile-20261205-003/report.json",
+      "size": 39966,
+      "sha256": "e3d953ee319927a1b41faa05ff3eec6f4d68ae4f0f16372a672231ead16929fc",
+      "status": "object_compiled"
+    },
+    "linker": {
+      "path": "/task-output/vm-hint-relink-20261205-001/report.json",
+      "size": 37502,
+      "sha256": "285f35656bfb2a20f59edd584622b76679237ea1289dc9d15db3ceffc4cd701b",
+      "status": "linked_sealed"
+    },
+    "real_guest": {
+      "path": "/task-output/vm-hint-runtime-20261205-001/report.json",
+      "size": 1542382,
+      "sha256": "b1985d56444509bbbd0315447509e579709bdcbe0588d427514f5f5099a6dfb1",
+      "status": "qemu_debugger_snapshot_observed"
+    },
+    "trap": {
+      "pc": "0xfffffff00bb64764",
+      "esr": "0xf200bffc"
+    }
+  },
+  "final_candidate": {
+    "approach": "at arm_vm_prot_init, suppress ALLOW_HINT on native TEXT if it overlaps prelink TEXT, before PTEs become active; retain original nonoverlap behavior and all runtime assertions",
+    "compiler": {
+      "path": "/task-output/vm-hint-compile-20261205-004/report.json",
+      "size": 40025,
+      "sha256": "b0bd1d86d14ad7556d838e12d5389cb4a719fa7daffec8395cd6e50b4f2f03ff",
+      "status": "object_compiled"
+    },
+    "object": {
+      "size": 266440,
+      "sha256": "f5f78dbd388deb64d96a04ca7dba9fc1810894e1e84f4ae845dadd7ff8affbb6"
+    },
+    "compiler_protected_inputs": 384,
+    "clang_version": "24",
+    "kernel_link": {
+      "path": "/task-output/vm-hint-relink-20261205-002/report.json",
+      "size": 37515,
+      "sha256": "047c51251c1c8ec5a600fea67040b9466f3d0bc84052de1128ef47bda9fedb97",
+      "status": "linked_sealed"
+    },
+    "sealed_kernel": {
+      "bytes": 22984912,
+      "sha256": "5a1886e718af3e7a645901354da964f616d95f061117bb690c41de163d1b074f",
+      "strong_undefined_count": 0
+    },
+    "source_protected_link_inputs": 1102,
+    "cumulative_source_report": {
+      "path": "/task-output/vm-hint-composed-20261205-003/report.json",
+      "size": 3144919,
+      "sha256": "64dd2c3f1fbcb45110d1899f04893c005325723c1828bdb39c04b30a63c880fd",
+      "status": "provider_built_linked_loaded"
+    },
+    "cumulative_compiled_translation_units": 3,
+    "corecrypto_source_units_reused": 529,
+    "native_relink": {
+      "path": "/task-output/vm-hint-native-20261205-003/report.json",
+      "size": 13441,
+      "sha256": "42c129c3660510491759f8a4e3b4b53309507bf976bec32d6b5cdfaa5a78cfe0",
+      "status": "relinked_with_fileset_metadata"
+    },
+    "native_rebase_sites": 117399,
+    "native_fixup_format": 6,
+    "native_linked_bytes": 23510184,
+    "native_protected_inputs": 11776,
+    "collection": {
+      "path": "/task-output/vm-hint-collection-20261205-002/report.json",
+      "size": 10282,
+      "sha256": "65bf1fcb3ce842f94d473afabc00a9b867b7ebcd3a5ae60e454841bd170ee3b5",
+      "status": "emitted-and-loaded"
+    },
+    "collection_sha256": "23e3a91e1626235f9ab937a1ec6e38a7b4a1df4c22a1df254d0145bcab5176c9",
+    "collection_bytes": 141983744,
+    "actual_provider_member_count": 7
+  },
+  "vm_guest": {
+    "report": {
+      "path": "/task-output/vm-hint-runtime-20261205-002/report.json",
+      "size": 2975694,
+      "sha256": "5cc2aebf2ac4c998a84a0c9cdf9236d383c0be563dadc1d518f0dce981fd39e2",
+      "status": "failed: subsequent debugger snapshot 55s timeout, not finalizer failure"
+    },
+    "image4_registration_observed": true,
+    "amfi_registration_return_observed": true,
+    "trust_cache_runtime_init_return_observed": true,
+    "arm_vm_prot_finalize_entry_observed": true,
+    "arm_vm_prot_finalize_return_observed": true,
+    "checked_pages": 3512,
+    "contiguous_hint_pages_before": 0,
+    "contiguous_hint_pages_after": 0,
+    "all_coalesced_pages_rnx": true,
+    "native_descriptors_unchanged": true,
+    "qemu_reaped": true,
+    "debugger_snapshot_complete": false,
+    "root_task_boot_verified": false
+  },
+  "bsd_guest": {
+    "report": {
+      "path": "/task-output/vm-hint-milestones-20261205-001/report.json",
+      "size": 4586,
+      "sha256": "f9e49e6a7f73b58c41d6471c40d0fa9727075f3f32c012a6c4b36cbc37f6b39b",
+      "status": "bsd_init_entry_observed"
+    },
+    "machine": "tb371fc",
+    "clock": "instruction-1ns",
+    "native_gicv3": true,
+    "synthetic_firmware_inputs": true,
+    "storage_devices": [],
+    "events": [
+      {
+        "name": "_kernel_bootstrap_thread",
+        "pc": "0xfffffff00b99b2c8",
+        "elapsed_seconds": 2.637
+      },
+      {
+        "name": "_arm_vm_prot_finalize.return",
+        "pc": "0xfffffff00bb719dc",
+        "elapsed_seconds": 3.662
+      },
+      {
+        "name": "_StartIOKitMatching",
+        "pc": "0xfffffff00c0a2fb8",
+        "elapsed_seconds": 3.676
+      },
+      {
+        "name": "_bsd_init",
+        "pc": "0xfffffff00be6a1cc",
+        "elapsed_seconds": 3.94
+      }
+    ],
+    "qemu_exit_code": 0,
+    "qemu_reaped": true
+  },
+  "validation": {
+    "new_host_unittests": 8,
+    "skipped": 0,
+    "source_patch_reproduced": true,
+    "input_hashes_unchanged": true,
+    "full_host_regression_passed": false,
+    "pr83_hostgate004_remaining_failures": 2,
+    "pr83_hostgate004_skips": 3
+  },
+  "qualification": {
+    "vm_finalization_return_verified": true,
+    "appleimage4_interface_published": true,
+    "amfi_interface_published": true,
+    "trust_cache_runtime_initializer_return_verified": true,
+    "bsd_init_entry_observed": true,
+    "bsd_init_return_observed": false,
+    "macos_userspace_observed": false,
+    "macos_os_boot_verified": false,
+    "macos_desktop_verified": false,
+    "physical_device_boot_verified": false,
+    "target_isa_full_audit_verified": false,
+    "cache_4654_34_new_vm_proof_verified": false
+  },
+  "provenance": "All raw Apple images, binary build artifacts and raw QEMU logs remain outside the public GitHub tree. These are summaries with immutable report identities; earlier failures are retained unchanged."
+}

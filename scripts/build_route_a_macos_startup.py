@@ -169,9 +169,14 @@ def verify_stack_increment(source, checked):
     stack = source.get("amfi_stack")
     if stack is None:
         return None
-    require(source.get("compiled_translation_units") == 2 and
-            source.get("build_kind") == "retained-startup-and-amfi-stack-increment",
-            "stack receipt does not identify the two actual macOS translation units")
+    if source.get("vm_hint_increment") is not None:
+        require(source.get("compiled_translation_units") == 3 and
+                source.get("build_kind") == "retained-startup-stack-and-vm-hint-increment",
+                "VM hint receipt does not identify all three real macOS translation units")
+    else:
+        require(source.get("compiled_translation_units") == 2 and
+                source.get("build_kind") == "retained-startup-and-amfi-stack-increment",
+                "stack receipt does not identify the two actual macOS translation units")
     for key in ("original_source", "patch", "derived_source", "recipe", "compiler", "object", "original_object"):
         checked(stack[key])
     original = Path(stack["original_source"]["path"]).read_bytes()
@@ -185,7 +190,7 @@ def verify_stack_increment(source, checked):
     expected = stack_recipe(recipe, root, derived, obj.parent)
     require(stack["compiler"]["path"] == expected[0]
             and stack["compiler"]["sha256"] == crypto.PINS["compiler"], "stack compiler receipt differs")
-    expected += ["-MD", "-MF", str(Path(source["link"]["filelist"]["path"]).parent.parent / "amfi-stack.d")]
+    expected += ["-MD", "-MF", str(Path(stack["object"]["path"]).parent.parent / "amfi-stack.d")]
     environment = dict(crypto.Journal(Path(source["link"]["unsealed_kernel"]["path"]).parent).environment,
                        **source.get("environment", {}))
     environment.update(SOURCE_DATE_EPOCH=crypto.SOURCE_DATE_EPOCH, ZERO_AR_DATE="1", TZ="UTC")
