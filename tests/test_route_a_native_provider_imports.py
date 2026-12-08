@@ -193,6 +193,22 @@ class NativeProviderImports(unittest.TestCase):
         writer.native_pointers[BASE + 0x12000] = (BASE + 0x12001, 0, None, None, None)
         self.rejected_without_mutation(writer, state, references, "rebase differs from the linker")
 
+    def test_approved_contracts_include_24a446_and_macos27_iostorage(self):
+        self.assertEqual(
+            imports.APPROVED_CONTRACTS["14775fed27ee3b34c5fa72ea90b62fada1632b52e7de52ad87d6ae0d2352aa19"],
+            {
+                "source_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
+                "provider": "com.apple.iokit.IOStorageFamily",
+            },
+        )
+        self.assertEqual(
+            imports.APPROVED_CONTRACTS["0878cdcbc73b1b6a69df7c5ac29e739268b9e734d9bc69cc5caa968c6b8b5533"],
+            {
+                "source_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+                "provider": "com.apple.iokit.IOStorageFamily",
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,10 @@ APPROVED_CONTRACTS = {
         "source_sha256": "38e6d9fa5f789b8228f4617ef4c6d2a3fd8ab564abdc9b62920f1db53fc1780a",
         "provider": "com.apple.iokit.IOStorageFamily",
     },
+    "0878cdcbc73b1b6a69df7c5ac29e739268b9e734d9bc69cc5caa968c6b8b5533": {
+        "source_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+        "provider": "com.apple.iokit.IOStorageFamily",
+    },
 }
 
 

@@ -1,0 +1,11 @@
+--- a/scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_iokit.cpp
++++ b/scripts/route_a_tb371fc_owner_root/source/route_a_tb371fc_ufs_iokit.cpp
+@@ -24,7 +24,7 @@
+ #include "route_a_tb371fc_ufs_verified.h"
+ #endif
+ 
+-#if TARGET_OS_OSX
++#if TARGET_OS_OSX && !(defined(XNU_ROUTE_A_MACOS_IOSTORAGE_ABI) && XNU_ROUTE_A_MACOS_IOSTORAGE_ABI)
+ #error This provider requires the pinned iOS IOBlockStorageDevice interface
+ #endif
+ 

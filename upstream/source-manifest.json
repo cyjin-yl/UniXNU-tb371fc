@@ -2675,8 +2675,8 @@
     {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 27574,
-      "sha256": "c5b4c9291d9e57b1c531b6bdf5cdd290a4cfa8dc881e907566d810dc304dda1c"
+      "bytes": 27803,
+      "sha256": "eba7d273b264346607f52684d8f5a1f270cbc9176abac8a72e6ebdcf6620c2d6"
     },
     {
       "path": "scripts/route_a_ordinary_error.py",
@@ -4315,8 +4315,8 @@
     {
       "path": "tests/test_route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 10009,
-      "sha256": "720e6e70c3a3661adb7e24b2bdd3fb28044be78e3ab5ec57d0eb7508d57bd406"
+      "bytes": 10760,
+      "sha256": "d8320c877cda962322b287ca3b928d159a6abd0a2541aaf8fa934cf096f16408"
     },
     {
       "path": "tests/test_route_a_objc_selector_pools.py",
