@@ -1,0 +1,229 @@
+{
+  "schema": "route-a-macos27-stage3-apfs-el0-evidence-v1",
+  "date_utc": "2026-12-08",
+  "target": {
+    "profile": "macos-27.3-26C5035r",
+    "version": "27.3",
+    "build": "26C5035r",
+    "product": "Mac17,11",
+    "device_class": "k114cap",
+    "xnu_version": "12377.121.6",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "qemu_machine": "tb371fc,kernel-load-base=0x80000000",
+    "qemu_version": "11.1.3",
+    "qemu_sha256": "a8122d00b3148e967674a816f71ea55faf1c7fd024f3f327f45af35b7b10b3eb"
+  },
+  "inputs": {
+    "original_kernelcache": {
+      "name": "kernelcache.release.mac17j.raw",
+      "size": 124518400,
+      "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+    },
+    "build_manifest": {
+      "name": "BuildManifest.plist",
+      "size": 36512180,
+      "sha256": "58f18ab4195aef17c4d398bc8d9275b64f245730f637cea935343b4dfc2dff4a"
+    },
+    "pthread_shims_header": {
+      "name": "bsd/sys/pthread_shims.h",
+      "size": 13444,
+      "sha256": "4b6854381c5543cfa290fa53ac4a8b855fff5d60b32859ecedcdd743ba481206"
+    },
+    "llvm_mc": {
+      "version": "Debian LLVM 19.1.7",
+      "sha256": "d934d7015ec1fdb2e1cab279814a21cb35e588387ed21d777de02d40ce1caf5a"
+    }
+  },
+  "pan_relink_and_stage3_emission": {
+    "status": "emitted-and-loaded",
+    "elapsed_s": 60.16,
+    "recompiled_objects": {
+      "copyio_pan_o": {
+        "flags_delta": ["-D XNU_NATIVE_PAN=1", "-Xclang", "-target-feature", "-Xclang", "+pan"],
+        "size": 110304,
+        "sha256": "6a54097938265145e60ee0daea19b1aa8ea4dd8cf57538742a7bb375ec3640d0"
+      },
+      "arm_init_pan_o": {
+        "flags_delta": ["-D XNU_NATIVE_PAN=1", "-Xclang", "-target-feature", "-Xclang", "+pan"],
+        "size": 137688,
+        "sha256": "6063c9eafaf278142e52e23e1993ec962a5ae6edbdb71927d71308bcb634ac8e"
+      }
+    },
+    "native_fileset_input": {
+      "size": 23510344,
+      "sha256": "437aad38685cc32e84c1a166ef7dbf07e2a89bf289cd41b7ff5dc548e662c551"
+    },
+    "symbol_pairing": {
+      "method": "symbol-names",
+      "kext_targets": 3856,
+      "functions_matched": 3430,
+      "data_matched": 287,
+      "conflicts": 0
+    },
+    "closure_count": 20,
+    "closure": [
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeDataless",
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kec.pthread",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ],
+    "emitted_collection": {
+      "size": 141983744,
+      "sha256": "c0b940f1fa95e059b1a66ab4e5bb78dfd9a0616d0a054e0704f0b010d39cc4ba",
+      "pointer_format": 8,
+      "chain_sites": 144289,
+      "authenticated_sites_removed": 19601,
+      "output_authenticated_sites": 0,
+      "missing_symbols": 0,
+      "final_hmac_verified": true
+    },
+    "darwinboot_loaded_image": {
+      "size": 141983744,
+      "sha256": "848eba5fb08831701af2bdfccfd5e8d8675f421c5ec4df134911abee08b07570",
+      "virtual_base": "0xfffffff007004000",
+      "memory_span": 141983744,
+      "entry_offset": 79074440
+    }
+  },
+  "stage2_pthread_table_abi_audit": {
+    "table_va": "0xfffffff007f40000",
+    "table_owner": "com.apple.kec.pthread",
+    "table_section": "__DATA_CONST,__const",
+    "version": 0,
+    "ordinary_pointer_abi": true,
+    "named_slot_count": 26,
+    "populated_named_count": 25,
+    "empty_optional_slots": ["bsdthread_register2"],
+    "nonzero_reserved_slots": [],
+    "early_targets": {
+      "pthread_init": "0xfffffff008b45554",
+      "pth_proc_hashinit": "0xfffffff008b49840",
+      "pth_proc_hashdelete": "0xfffffff008b498c4"
+    }
+  },
+  "blockers_observed_and_resolved": [
+    {
+      "blocker": "IOKitInitializeTime 30s waitForService(IORTC) stall under -icount shift=0/2",
+      "observed_at": "_IOKitInitializeTime (0xfffffff00c0a2d60)",
+      "resolution": "Observed 30s timeout expiry cleanly under -icount shift=5,align=off,sleep=on (~5.5s wall clock); motivates linking PR #89 TB371FC PM8150 IORTC backend for 0ms calendar init"
+    },
+    {
+      "blocker": "_sdt_init -> _dtrace_sdt_probes_restricted -> _ml_unsafe_kernel_text+0x28 BRK #0xbffc",
+      "observed_at": "_bsd_init+0x664 -> _sdt_init+0x30 -> _ml_unsafe_kernel_text+0x28",
+      "resolution": "Added /chosen/kernel-ctrr-to-be-enabled = u32(0) to synthetic TB371FC ADT"
+    },
+    {
+      "blocker": "_load_init_program_at_path+0x5c -> _copyout infinite EL1 PAN fault loop on Cortex-A77",
+      "observed_at": "_ExceptionVectorsBase+0x0 from _load_init_program_at_path+0x5c",
+      "resolution": "Recompiled copyio.o and arm_init.o with XNU_NATIVE_PAN=1 and -Xclang -target-feature -Xclang +pan and relinked kernel.fileset-input.macho"
+    },
+    {
+      "blocker": "Negative control: PLATFORM_IOS owned static launchd rejected by real macOS 27.3 _process_signature",
+      "observed_at": "_process_signature+0x1e0 -> _psignal_internal -> _panic",
+      "exit_reason": {
+        "namespace": 9,
+        "namespace_name": "OS_REASON_EXEC",
+        "code": 14,
+        "code_name": "EXEC_EXIT_REASON_WRONG_PLATFORM"
+      },
+      "resolution": "Built owned ordinary ARM64 static PID 1 with LC_BUILD_VERSION(PLATFORM_MACOS=1, 27.3.0) and registered its SHA-256 CDHash in the DEVELOPMENT Engineering TrustCache"
+    }
+  ],
+  "owned_macos_pid1_and_apfs_ramdisk": {
+    "classification": "static_unixthread_executable",
+    "apple_launchd_claimed": false,
+    "identifier": "org.route-a.owner.init.macos27",
+    "platform": "PLATFORM_MACOS (1) 27.3.0",
+    "entry_va": "0x100004000",
+    "bytes": 33163,
+    "sha256": "cea2252c075224fda70604579d7cf4eede71a684e6568147bc4075351eb8140d",
+    "cdhash": "fb703480e25be3bcc751cb527bee655d6e1f7fc1",
+    "trustcache_bytes": 85214,
+    "trustcache_sha256": "20d10343cc0a085b12549aa57f2b883aec6ad7b004530a027271eb3f0889f58f",
+    "ramdisk_filesystem": "APFS",
+    "ramdisk_bytes": 16777216,
+    "boot_args": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1 rd=md0 launchdsuffix=release"
+  },
+  "qemu_live_execution_milestones": {
+    "run_el0_syscalls": {
+      "status": "macos27_apfs_mountroot_and_el0_pid1_verified",
+      "elapsed_s": 13.224,
+      "apfs_module_start_observed": true,
+      "apfs_vfsop_mountroot_return": 0,
+      "vfs_mountroot_return": 0,
+      "bsd_init_return_observed": true,
+      "load_machfile_return": 0,
+      "exec_mach_imgact_return": 0,
+      "el0_syscalls_observed": [
+        {"index": 1, "sysno": 5, "name": "open", "cpsr": "0x0", "arg_path": "/dev/console"},
+        {"index": 2, "sysno": 20, "name": "getpid", "cpsr": "0x0"},
+        {"index": 3, "sysno": 4, "name": "write", "cpsr": "0x0", "text": "ROUTE_A_OWN_INIT_EL0 getpid=0x"},
+        {"index": 4, "sysno": 4, "name": "write", "cpsr": "0x60000000", "text": "0000000000000001\n"},
+        {"index": 5, "sysno": 93, "name": "select", "cpsr": "0x40000000"},
+        {"index": 6, "sysno": 20, "name": "getpid", "cpsr": "0x40000000"}
+      ]
+    },
+    "run_production_observers": {
+      "elapsed_s": 12.038,
+      "pthread": {
+        "status": "bsd_init_returned",
+        "pthread_registration_verified": true,
+        "pthread_table_abi_verified": true,
+        "pthread_table_persisted": true,
+        "pthread_init_entry_observed": true,
+        "pthread_init_slot_matched": true,
+        "pthread_kext_init_entry_observed": true,
+        "pthread_init_return_observed": true,
+        "bsd_init_return_observed": true,
+        "breakpoints_removed": true
+      },
+      "handoff": {
+        "status": "first_el0_syscall_observed",
+        "vfs_mountroot_entry_observed": true,
+        "vfs_mountroot_succeeded": true,
+        "thread_bootstrap_return_observed": true,
+        "load_init_program_entry_observed": true,
+        "exec_mach_imgact_entry_observed": true,
+        "exec_mach_imgact_succeeded": true,
+        "load_machfile_entry_observed": true,
+        "load_machfile_succeeded": true,
+        "static_init_handoff_observed": true,
+        "dynamic_dylinker_handoff_observed": false,
+        "first_el0_syscall_observed": true,
+        "first_el0_syscall": {
+          "x16": 5,
+          "pc": "0x100c0c02c",
+          "sp": "0x16f1f7cd0",
+          "x0": "0x100c0c1d8",
+          "x1": "0x2"
+        },
+        "el1_synchronous_skipped": 73,
+        "breakpoints_removed": true
+      }
+    }
+  },
+  "honesty_boundary": {
+    "os_boot_verified": false,
+    "apple_userspace_verified": false,
+    "apple_dynamic_launchd_verified": false,
+    "apple_dyld_shared_cache_verified": false,
+    "physical_device_boot_verified": false,
+    "scope": "Real macOS 27.3 (26C5035r / Mac17,11) Stage 3 ordinary-pointer 20-kext kernel + PAN relink + APFS root mount + owned PLATFORM_MACOS static PID 1 EL0t execution and syscall heartbeat on QEMU -M tb371fc. Does not claim Apple dynamic launchd/dyld, macOS dyld_shared_cache, desktop GUI, or physical TB371FC boot."
+  }
+}

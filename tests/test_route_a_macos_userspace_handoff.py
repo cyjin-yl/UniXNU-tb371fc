@@ -274,11 +274,11 @@ class _MockRemote:
         self.deadline = time.monotonic() + 30.0
 
     def request(self, cmd):
-        if cmd.startswith("Z0,"):
+        if cmd.startswith(("Z0,", "Z1,")):
             addr = int(cmd.split(",")[1], 16)
             self.breakpoints.add(addr)
             return "OK"
-        if cmd.startswith("z0,"):
+        if cmd.startswith(("z0,", "z1,")):
             addr = int(cmd.split(",")[1], 16)
             self.breakpoints.discard(addr)
             return "OK"
@@ -495,6 +495,66 @@ class MacOSUserspaceHandoffTests(unittest.TestCase):
         remote.regs["x0"] = el1_state_ptr
         with self.assertRaisesRegex(entry.EntryError, "not EL0t"):
             obs.consume(remote, syms["_unix_syscall"])
+
+    def test_observer_live_xnu_dict_readback_el1_skip_and_z1_hardware_bp(self):
+        raw, root, native, records, syms = _build_collection()
+        contract = handoff.UserspaceHandoffContract(raw, root, native, records, require_dylinker=False)
+        stack_el1_ptr = 0xFFFFFFF320BCD000
+        stack_el0_ptr = 0xFFFFFFF320BCD4F0
+        el1_state = _make_saved_state64(cpsr=0x05, pc=BASE + 0x2200)
+        el0_state = _make_saved_state64(cpsr=0x0, x16=5, pc=0x100EBB02C)
+        remote = _MockRemote(memory={stack_el1_ptr: el1_state, stack_el0_ptr: el0_state})
+
+        def dict_read(rem, address, size, window):
+            self.assertEqual(window, (address, address + size))
+            blob = rem.read_memory(rem, address, size, window)
+            return {"status": "complete", "address": hex(address), "bytes_read": size, "data_hex": blob.hex()}
+
+        rec = {}
+        obs = handoff.UserspaceHandoffObserver(
+            contract, (BASE, BASE + 0x10000), rec, read=dict_read, breakpoint_kind="Z1"
+        )
+        obs.install(remote)
+
+        # Early EL1 synchronous exception before root mount must be skipped and re-armed.
+        remote.regs["x0"] = stack_el1_ptr
+        remote.regs["x1"] = (0x25 << 26) | 0x4F
+        remote.regs["x2"] = 0x1000
+        self.assertTrue(obs.consume(remote, syms["_sleh_synchronous"]))
+        self.assertEqual(rec["el1_synchronous_skipped"], 1)
+        self.assertFalse(rec["first_el0_exception_observed"])
+        self.assertIn(syms["_sleh_synchronous"], obs.watches)
+        self.assertIn(syms["_sleh_synchronous"], remote.breakpoints)
+
+        # Real XNU 12377.121.6 ordering: _vfs_mountroot -> _thread_bootstrap_return ->
+        # _load_init_program -> _exec_mach_imgact -> _load_machfile -> _unix_syscall.
+        remote.regs["x30"] = BASE + 0x3100
+        obs.consume(remote, syms["_vfs_mountroot"])
+        remote.regs["x0"] = 0
+        obs.consume(remote, BASE + 0x3100)
+
+        self.assertTrue(obs.consume(remote, syms["_thread_bootstrap_return"]))
+        self.assertTrue(rec["thread_bootstrap_return_observed"])
+
+        remote.regs["x30"] = BASE + 0x3200
+        obs.consume(remote, syms["_load_init_program"])
+        remote.regs["x30"] = BASE + 0x3300
+        obs.consume(remote, syms["_exec_mach_imgact"])
+        remote.regs["x30"] = BASE + 0x3400
+        obs.consume(remote, syms["_load_machfile"])
+        remote.regs["x0"] = 0
+        obs.consume(remote, BASE + 0x3400)
+        remote.regs["x0"] = 0
+        obs.consume(remote, BASE + 0x3300)
+
+        # Stack-resident arm_saved_state64 outside kernel window via bounded_memory_read dict.
+        remote.regs["x0"] = stack_el0_ptr
+        self.assertTrue(obs.consume(remote, syms["_unix_syscall"]))
+        self.assertTrue(rec["first_el0_syscall_observed"])
+        self.assertEqual(rec["first_el0_syscall"]["x16"], 5)
+        self.assertEqual(rec["first_el0_syscall"]["pc"], "0x100ebb02c")
+        obs.cleanup(remote)
+        self.assertTrue(rec["breakpoints_removed"])
 
     def test_cli_audit_macho_with_trustcache(self):
         raw = _build_test_macho(dynamic=True, platform=1)
