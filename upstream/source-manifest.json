@@ -35,6 +35,11 @@
       "sha256": "fb738aec341562da50b12e9690cd9cc3ddf42bdda7571b8de18cfc5c14505018"
     },
     {
+      "path": "docs/ROUTE_A_MACOS_STAGE6D_COREFOUNDATION_IOKIT_IOREG.md",
+      "bytes": 6672,
+      "sha256": "a77d252c6d0815de12c3f9b297b0408a8d22e324590e6ba1b537a0dbafc5cd34"
+    },
+    {
       "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 8781,
@@ -114,6 +119,11 @@
       "source": "Route A macOS 27.3 Stage 6C live QEMU PR #123 zero-GDB UFS boot receipt (9/9 I2C buses, 13/13 slaves, IOSurface/IOHID active, 2944x1840x32 framebuffer).",
       "bytes": 4310,
       "sha256": "64e5e546b2e27d7078a4b0e74773a4950727fca4dca7a765ebf12930821b5653"
+    },
+    {
+      "path": "docs/evidence/route-a-macos27-stage6d-corefoundation-iokit-ioreg-20261209.json",
+      "bytes": 4920,
+      "sha256": "95919e4af0d24f7b65146055498aa3f631934a904f7503b7d9234e0758e708ff"
     },
     {
       "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
@@ -4527,5 +4537,6 @@
       "bytes": 1929,
       "component": "ufs-upstream-pin"
     }
-  ]
+  ],
+  "file_count": 722
 }
