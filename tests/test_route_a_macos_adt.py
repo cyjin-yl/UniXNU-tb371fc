@@ -95,6 +95,16 @@ class MacOSTb371fcAdtTests(unittest.TestCase):
             ]), 0)
             self.assertEqual(macos_adt.main(["closure", "--stage", "stage3_storage_apfs"]), 0)
 
+    def test_optional_boot_manifest_hash_sha384(self):
+        digest = bytes(range(48))
+        adt = macos_adt.make_macos_tb371fc_adt(self.seed, boot_manifest_hash=digest)
+        parsed = macos_adt.parse_adt(adt)
+        chosen = parsed["children"]["chosen"]
+        self.assertEqual(chosen["properties"]["boot-manifest-hash"], digest)
+        macos_adt.validate_macos_tb371fc_adt(adt)
+        with self.assertRaises(Exception):
+            macos_adt.make_macos_tb371fc_adt(self.seed, boot_manifest_hash=b"\x00" * 32)
+
 
 if __name__ == "__main__":
     unittest.main()

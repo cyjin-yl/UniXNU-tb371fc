@@ -74,6 +74,7 @@ struct MultiSlaveGeniBus {
     std::map<uint8_t, FakeSlave *> slaves;
     uint32_t cur_op = 0u;
     uint8_t cur_addr = 0u;
+    uint64_t total_delay_us = 0u;
     std::vector<uint8_t> tx_buf, rx_buf;
     std::vector<uint32_t> rx_fifo;
 
@@ -151,7 +152,9 @@ struct MultiSlaveGeniBus {
         o.write32 = [](void *c, uint32_t off, uint32_t val) {
             static_cast<MultiSlaveGeniBus *>(c)->write32(off, val);
         };
-        o.delay_us = [](void *, uint32_t) {};
+        o.delay_us = [](void *c, uint32_t us) {
+            static_cast<MultiSlaveGeniBus *>(c)->total_delay_us += us;
+        };
         return o;
     }
 };
@@ -253,6 +256,32 @@ struct FakeDio4480 : FakeSlave {
     }
 };
 
+struct FakePs5169 : FakeSlave {
+    uint8_t regs[0x100] = {};
+    std::vector<std::pair<uint8_t, uint8_t>> writes;
+    FakePs5169() {
+        regs[0xacu] = 0x87u;  /* LE chip ID 0x6987 */
+        regs[0xadu] = 0x69u;
+        regs[0xaeu] = 0x02u;  /* LE chip rev 0x0002 */
+        regs[0xafu] = 0x00u;
+    }
+
+    bool on_transfer(uint32_t op, const std::vector<uint8_t> &tx,
+                     size_t rx_len, std::vector<uint8_t> &rx) override {
+        if (op == GENI_I2C_OP_WRITE && tx.size() == 2u) {
+            if (tx[0] >= 0xacu && tx[0] <= 0xafu) return false;
+            regs[tx[0]] = tx[1];
+            writes.push_back({tx[0], tx[1]});
+            return true;
+        }
+        if (op == GENI_I2C_OP_WRITE_READ && tx.size() == 1u && tx[0] + rx_len <= 0x100u) {
+            for (size_t i = 0u; i < rx_len; ++i) rx.push_back(regs[tx[0] + i]);
+            return true;
+        }
+        return false;
+    }
+};
+
 constexpr uint32_t kClkCfg = (10u << 4) | 1u;
 constexpr uint32_t kScl = 0x18u;
 
@@ -285,6 +314,26 @@ void test_tlmm_tile_map_and_board_sequencers() {
     int panel_id = -1;
     CHECK(tb371fc_board_reset_panel_and_read_id(&tlmm, &panel_id) == TB371FC_I2C_OK && panel_id == 1,
           "panel reset + GPIO82 ID read");
+
+    /* Verify Round 7 speaker-ID (GPIO71) and corrected right-side TFA9894 slot/GPIO mapping. */
+    hw.set_input_pin(TB371FC_GPIO_SPEAKER_ID, 1);
+    tb371fc_speaker_vendor_t vendor = TB371FC_SPEAKER_VENDOR_YC;
+    CHECK(tb371fc_board_read_speaker_id(&tlmm, &vendor) == TB371FC_I2C_OK &&
+              vendor == TB371FC_SPEAKER_VENDOR_QS,
+          "GPIO71 HIGH maps to QS (tfa98xx_QS.cnt)");
+    hw.set_input_pin(TB371FC_GPIO_SPEAKER_ID, 0);
+    CHECK(tb371fc_board_read_speaker_id(&tlmm, &vendor) == TB371FC_I2C_OK &&
+              vendor == TB371FC_SPEAKER_VENDOR_YC,
+          "GPIO71 LOW maps to YC (tfa98xx_YC.cnt)");
+    CHECK(tb371fc_tfa9894_slot_desc(0u)->addr7 == 0x34u && tb371fc_tfa9894_slot_desc(0u)->reset_gpio == 115u,
+          "TFA slot 0 = 0x34 pri_l GPIO115");
+    CHECK(tb371fc_tfa9894_slot_desc(1u)->addr7 == 0x37u && tb371fc_tfa9894_slot_desc(1u)->reset_gpio == 116u,
+          "TFA slot 1 = 0x37 pri_r GPIO116 (swapped fix)");
+    CHECK(tb371fc_tfa9894_slot_desc(2u)->addr7 == 0x36u && tb371fc_tfa9894_slot_desc(2u)->reset_gpio == 118u,
+          "TFA slot 2 = 0x36 sec_l GPIO118");
+    CHECK(tb371fc_tfa9894_slot_desc(3u)->addr7 == 0x35u && tb371fc_tfa9894_slot_desc(3u)->reset_gpio == 117u,
+          "TFA slot 3 = 0x35 sec_r GPIO117 (swapped fix)");
+    CHECK(tb371fc_tfa9894_slot_desc(4u) == nullptr, "TFA slot >= 4 rejected");
 }
 
 void test_se15_coexistence_quad_tfa9894_and_nb7vpq904m() {
@@ -356,16 +405,77 @@ void test_se19_dio4480_and_fsa4480() {
     CHECK(tb371fc_dio4480_probe(&bus, &id) == TB371FC_I2C_ERR_PROTOCOL, "unknown SBU switch rejected");
 }
 
+void test_se9_ps5169_stock_sequences() {
+    MultiSlaveGeniBus se9_hw;
+    FakePs5169 ps;
+    se9_hw.slaves[TB371FC_PS5169_I2C_ADDR] = &ps;
+    tb371fc_mmio_ops_t bops = se9_hw.ops();
+    tb371fc_geni_i2c_t bus = {};
+    CHECK(tb371fc_geni_i2c_init(&bus, &bops, kClkCfg, kScl, 256u) == TB371FC_I2C_OK, "se9 init");
+
+    uint16_t chip_id = 0u, chip_rev = 0u;
+    CHECK(tb371fc_ps5169_probe(&bus, &chip_id, &chip_rev) == TB371FC_I2C_OK &&
+              chip_id == 0x6987u && chip_rev == 0x0002u,
+          "PS5169 LE chip ID 0x6987 & rev read");
+
+    /* Exact 28-tuple default_seq: 27 I2C writes + 10 ms soft-reset delay. */
+    CHECK(tb371fc_ps5169_init_default(&bus) == TB371FC_I2C_OK, "PS5169 default_seq init");
+    CHECK(ps.writes.size() == 27u, "PS5169 default_seq emits exactly 27 register writes");
+    CHECK(se9_hw.total_delay_us == 10000u, "PS5169 soft reset waits 10 ms");
+    CHECK(ps.writes[0].first == 0x9du && ps.writes[0].second == 0x80u, "soft reset assert 0x9d=0x80");
+    CHECK(ps.writes[1].first == 0x9du && ps.writes[1].second == 0x00u, "soft reset release 0x9d=0x00");
+    CHECK(ps.regs[0x40u] == 0x80u && ps.regs[0x04u] == 0x44u && ps.regs[0xa0u] == 0x02u,
+          "PS5169 base safe regs 0x40/0x04/0xa0");
+    CHECK(ps.regs[0x51u] == 0x87u && ps.regs[0x75u] == 0x0cu && ps.regs[0x78u] == 0x7cu,
+          "PS5169 board EQ tuning regs written");
+
+    /* All 9 exact stock mode-transition sequences (incl. 0x8d/0x90 50-ohm LFPS). */
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB) == TB371FC_I2C_OK, "USB");
+    CHECK(ps.regs[0x40u] == 0xc0u && ps.regs[0x8du] == 0x01u && ps.regs[0x90u] == 0x01u, "USB + LFPS");
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB_FLIP) == TB371FC_I2C_OK, "USB_FLIP");
+    CHECK(ps.regs[0x40u] == 0xd0u && ps.regs[0x8du] == 0x01u && ps.regs[0x90u] == 0x01u, "USB_FLIP + LFPS");
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB_REMOVE) == TB371FC_I2C_OK, "USB_REMOVE");
+    CHECK(ps.regs[0x40u] == 0x80u && ps.regs[0x8du] == 0x00u && ps.regs[0x90u] == 0x00u, "USB_REMOVE clears LFPS");
+
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_DP) == TB371FC_I2C_OK, "DP");
+    CHECK(ps.regs[0x40u] == 0xa0u && ps.regs[0xa0u] == 0x00u && ps.regs[0xa1u] == 0x04u, "DP 4-lane normal");
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_DP_FLIP) == TB371FC_I2C_OK, "DP_FLIP");
+    CHECK(ps.regs[0x40u] == 0xb0u && ps.regs[0xa0u] == 0x00u && ps.regs[0xa1u] == 0x04u, "DP 4-lane flip");
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_DP_REMOVE) == TB371FC_I2C_OK, "DP_REMOVE");
+    CHECK(ps.regs[0x40u] == 0x80u && ps.regs[0xa0u] == 0x02u && ps.regs[0xa1u] == 0x00u, "DP_REMOVE");
+
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB_AND_DP) == TB371FC_I2C_OK, "USB_AND_DP");
+    CHECK(ps.regs[0x40u] == 0xe0u && ps.regs[0x8du] == 0x01u && ps.regs[0x90u] == 0x01u &&
+              ps.regs[0xa0u] == 0x00u && ps.regs[0xa1u] == 0x04u,
+          "USB+DP normal");
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB_AND_DP_FLIP) == TB371FC_I2C_OK, "USB_AND_DP_FLIP");
+    CHECK(ps.regs[0x40u] == 0xf0u, "USB+DP flipped");
+    ps.writes.clear();
+    CHECK(tb371fc_ps5169_set_mode(&bus, TB371FC_PS5169_MODE_USB_AND_DP_REMOVE) == TB371FC_I2C_OK, "USB_AND_DP_REMOVE");
+    CHECK(ps.writes.size() == 5u && ps.writes[0].first == 0x40u && ps.writes[1].first == 0xa0u &&
+              ps.writes[2].first == 0x8du && ps.writes[3].first == 0x90u && ps.writes[4].first == 0xa1u &&
+              ps.regs[0x40u] == 0x80u && ps.regs[0xa0u] == 0x02u && ps.regs[0x8du] == 0x00u &&
+              ps.regs[0x90u] == 0x00u && ps.regs[0xa1u] == 0x00u,
+          "USB+DP remove matches stock write order 0x40,0xa0,0x8d,0x90,0xa1");
+
+    /* Foreign chip ID fails closed without issuing soft reset or writes. */
+    ps.regs[0xacu] = 0x00u;
+    ps.writes.clear();
+    CHECK(tb371fc_ps5169_init_default(&bus) == TB371FC_I2C_ERR_PROTOCOL && ps.writes.empty(),
+          "foreign PS5169 chip ID rejected before writing");
+}
+
 }  // namespace
 
 int main() {
     test_tlmm_tile_map_and_board_sequencers();
     test_se15_coexistence_quad_tfa9894_and_nb7vpq904m();
     test_se19_dio4480_and_fsa4480();
+    test_se9_ps5169_stock_sequences();
     if (g_failures != 0) {
         std::fprintf(stderr, "TB371FC TLMM/Peripherals suite FAILED (%d failures)\n", g_failures);
         return 1;
     }
-    std::printf("PASS: TB371FC SM8250 TLMM + Quad TFA9894 + NB7VPQ904M + DIO4480/FSA4480 suite (3/3 groups)\n");
+    std::printf("PASS: TB371FC SM8250 TLMM + Quad TFA9894 + PS5169 + NB7VPQ904M + DIO4480/FSA4480 suite (4/4 groups)\n");
     return 0;
 }

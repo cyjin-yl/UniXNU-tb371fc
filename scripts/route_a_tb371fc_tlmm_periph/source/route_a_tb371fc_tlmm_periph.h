@@ -36,13 +36,19 @@ extern "C" {
 #define TB371FC_TLMM_IO_IN               (1u << 0)
 #define TB371FC_TLMM_IO_OUT              (1u << 1)
 
-/* Exact TB371FC board GPIO assignments (cross-checked with mainline DTS + live DT). */
+/* Exact TB371FC board GPIO assignments (cross-checked with live physical Android DT/kernel). */
 #define TB371FC_GPIO_WLAN_EN             20u
 #define TB371FC_GPIO_BT_EN               21u
+#define TB371FC_GPIO_RTC6226_FMINT       51u
 #define TB371FC_GPIO_KTZ8866_HWEN        54u
 #define TB371FC_GPIO_TOUCH_RESET_N       56u
+#define TB371FC_GPIO_DP_USBPLUG_CC       65u
+#define TB371FC_GPIO_SDE_TE              66u
 #define TB371FC_GPIO_TOUCH_IRQ           68u
 #define TB371FC_GPIO_PANEL_RESET_N       69u
+#define TB371FC_GPIO_SPEAKER_ID          71u  /* LOW=YC (tfa98xx_YC.cnt), HIGH=QS (tfa98xx_QS.cnt) */
+#define TB371FC_GPIO_KTZ8866_ENP         77u
+#define TB371FC_GPIO_KTZ8866_ENN         78u
 #define TB371FC_GPIO_PCIE1_WAKE          81u
 #define TB371FC_GPIO_PANEL_ID            82u
 #define TB371FC_GPIO_CTN730_RESET        84u
@@ -50,16 +56,30 @@ extern "C" {
 #define TB371FC_GPIO_KBD_IRQ_N           110u
 #define TB371FC_GPIO_CTN730_IRQ          111u
 #define TB371FC_GPIO_KBD_RESET_N         114u
-#define TB371FC_GPIO_TFA_PRI_L_RST       115u
-#define TB371FC_GPIO_TFA_SEC_R_RST       116u
-#define TB371FC_GPIO_TFA_PRI_R_RST       117u
-#define TB371FC_GPIO_TFA_SEC_L_RST       118u
+/* Verified stock tfa98xx_QS.cnt right-side mapping: 0x37=pri_r (slot 1, GPIO116), 0x35=sec_r (slot 3, GPIO117). */
+#define TB371FC_GPIO_TFA_PRI_L_RST       115u  /* SE15 0x34, TDM slot 0 */
+#define TB371FC_GPIO_TFA_PRI_R_RST       116u  /* SE15 0x37, TDM slot 1 */
+#define TB371FC_GPIO_TFA_SEC_R_RST       117u  /* SE15 0x35, TDM slot 3 */
+#define TB371FC_GPIO_TFA_SEC_L_RST       118u  /* SE15 0x36, TDM slot 2 */
+#define TB371FC_GPIO_QCA_SW_CTRL         124u
 #define TB371FC_GPIO_CTN730_ENABLE       160u
 
 /* Quad NXP TFA9894 N1A1 constants (GENI SE15 0x00884000, 0x34..0x37). */
 #define TB371FC_TFA9894_BASE_ADDR        0x34u
 #define TB371FC_TFA9894_COUNT            4u
 #define TB371FC_TFA9894_REVISION_ID      0x1a94u
+
+/* Parade PS5169 bound Type-C/DP redriver constants (GENI SE9 0x00a84000, 0x28). */
+#define TB371FC_PS5169_CHIP_ID_VAL       0x6987u
+#define TB371FC_PS5169_REG_CONFIG        0x40u
+#define TB371FC_PS5169_REG_RX1_LFPS      0x8du
+#define TB371FC_PS5169_REG_RX2_LFPS      0x90u
+#define TB371FC_PS5169_REG_SOFT_RESET    0x9du
+#define TB371FC_PS5169_REG_AUX_MON       0xa0u
+#define TB371FC_PS5169_REG_HPD_LEVEL     0xa1u
+#define TB371FC_PS5169_REG_CHIP_ID       0xacu
+#define TB371FC_PS5169_REG_CHIP_REV      0xaeu
+#define TB371FC_PS5169_DEFAULT_SEQ_LEN   28u
 
 /* ON Semi NB7VPQ904M constants (GENI SE15 0x00884000, 0x1c). */
 #define TB371FC_NB7_REG_GEN_DEV_SET      0x00u
@@ -91,6 +111,29 @@ typedef enum tb371fc_sbu_mode {
     TB371FC_SBU_MODE_DP_FLIPPED = 2,
     TB371FC_SBU_MODE_ANALOG_AUDIO = 3,
 } tb371fc_sbu_mode_t;
+
+typedef enum tb371fc_speaker_vendor {
+    TB371FC_SPEAKER_VENDOR_YC = 0,  /* GPIO71 LOW  -> tfa98xx_YC.cnt */
+    TB371FC_SPEAKER_VENDOR_QS = 1,  /* GPIO71 HIGH -> tfa98xx_QS.cnt (owner tablet) */
+} tb371fc_speaker_vendor_t;
+
+typedef struct tb371fc_tfa9894_channel_desc {
+    uint8_t tdm_slot;
+    uint8_t addr7;
+    uint32_t reset_gpio;
+} tb371fc_tfa9894_channel_desc_t;
+
+typedef enum tb371fc_ps5169_mode {
+    TB371FC_PS5169_MODE_USB = 0,
+    TB371FC_PS5169_MODE_USB_FLIP = 1,
+    TB371FC_PS5169_MODE_USB_REMOVE = 2,
+    TB371FC_PS5169_MODE_DP = 3,
+    TB371FC_PS5169_MODE_DP_FLIP = 4,
+    TB371FC_PS5169_MODE_DP_REMOVE = 5,
+    TB371FC_PS5169_MODE_USB_AND_DP = 6,
+    TB371FC_PS5169_MODE_USB_AND_DP_FLIP = 7,
+    TB371FC_PS5169_MODE_USB_AND_DP_REMOVE = 8,
+} tb371fc_ps5169_mode_t;
 
 typedef struct tb371fc_tfa9894_status {
     uint16_t revision;
@@ -129,6 +172,10 @@ tb371fc_i2c_status_t tb371fc_board_enable_ktz8866_hwen(tb371fc_tlmm_t *tlmm, int
 tb371fc_i2c_status_t tb371fc_board_power_sequence_kbd_cover(tb371fc_tlmm_t *tlmm);
 tb371fc_i2c_status_t tb371fc_board_reset_quad_tfa9894(tb371fc_tlmm_t *tlmm);
 tb371fc_i2c_status_t tb371fc_board_reset_panel_and_read_id(tb371fc_tlmm_t *tlmm, int *out_panel_id);
+tb371fc_i2c_status_t tb371fc_board_read_speaker_id(
+    tb371fc_tlmm_t *tlmm,
+    tb371fc_speaker_vendor_t *out_vendor);
+const tb371fc_tfa9894_channel_desc_t *tb371fc_tfa9894_slot_desc(uint8_t tdm_slot);
 
 /* Quad NXP TFA9894 smart amplifiers (SE15, 0x34..0x37, big-endian 16-bit regs). */
 tb371fc_i2c_status_t tb371fc_tfa9894_read_reg(
@@ -153,7 +200,21 @@ tb371fc_i2c_status_t tb371fc_tfa9894_bringup_quad(
     tb371fc_geni_i2c_t *bus,
     tb371fc_tfa9894_status_t out_status[TB371FC_TFA9894_COUNT]);
 
-/* ON Semi NB7VPQ904M Type-C/DP redriver (SE15, 0x1c, Linux 6.12 nb7vpq904m.c). */
+/* Parade PS5169 bound Type-C/DP redriver (GENI SE9 0x00a84000, 0x28; stock 28-tuple + 9 modes). */
+tb371fc_i2c_status_t tb371fc_ps5169_probe(
+    tb371fc_geni_i2c_t *bus,
+    uint16_t *out_chip_id,
+    uint16_t *out_chip_rev);
+
+tb371fc_i2c_status_t tb371fc_ps5169_soft_reset(tb371fc_geni_i2c_t *bus);
+
+tb371fc_i2c_status_t tb371fc_ps5169_init_default(tb371fc_geni_i2c_t *bus);
+
+tb371fc_i2c_status_t tb371fc_ps5169_set_mode(
+    tb371fc_geni_i2c_t *bus,
+    tb371fc_ps5169_mode_t mode);
+
+/* ON Semi NB7VPQ904M Type-C/DP redriver (SE15, 0x1c, Linux 6.12 nb7vpq904m.c; unbound on PS5169 boards). */
 tb371fc_i2c_status_t tb371fc_nb7vpq904m_read_version(
     tb371fc_geni_i2c_t *bus,
     uint8_t *out_version);

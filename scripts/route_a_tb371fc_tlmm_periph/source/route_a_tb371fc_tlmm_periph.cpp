@@ -66,6 +66,86 @@ constexpr uint8_t kNb7OpDpCc1 = 1u << 1;
 constexpr uint8_t kNb7OpDp4Lane = 2u << 1;
 constexpr uint8_t kNb7OpUsb = 5u << 1;
 
+/* Verified physical TB371FC Quad TFA9894 TDM slot -> I2C addr -> TLMM reset GPIO table. */
+constexpr tb371fc_tfa9894_channel_desc_t kTfaSlotMap[TB371FC_TFA9894_COUNT] = {
+    {0u, 0x34u, TB371FC_GPIO_TFA_PRI_L_RST},  /* Primary Left   (left-up,    GPIO115) */
+    {1u, 0x37u, TB371FC_GPIO_TFA_PRI_R_RST},  /* Primary Right  (right-up,   GPIO116) */
+    {2u, 0x36u, TB371FC_GPIO_TFA_SEC_L_RST},  /* Secondary Left (left-down,  GPIO118) */
+    {3u, 0x35u, TB371FC_GPIO_TFA_SEC_R_RST},  /* Secondary Right(right-down, GPIO117) */
+};
+
+struct Ps5169Tuple {
+    uint8_t reg;
+    uint8_t val;
+    uint8_t delay_ms;
+};
+
+/* Exact 28-tuple stock ps5169_default_seq (4.19.157-perf+ boot_a @ 0x0228dfd0). */
+constexpr Ps5169Tuple kPs5169DefaultSeq[TB371FC_PS5169_DEFAULT_SEQ_LEN] = {
+    {0x9du, 0x80u, 0u},  /* Assert I2C soft reset */
+    {0x00u, 0x00u, 10u}, /* msleep(10) */
+    {0x9du, 0x00u, 0u},  /* Release I2C soft reset */
+    {0x40u, 0x80u, 0u},  /* CONFIG_REG base safe state */
+    {0x04u, 0x44u, 0u},  /* Base idle configuration */
+    {0xa0u, 0x02u, 0u},  /* AUX_MONITORING disabled */
+    {0x51u, 0x87u, 0u},  /* TB371FC board EQ/gain table (22 writes) */
+    {0x50u, 0x20u, 0u},
+    {0x54u, 0x11u, 0u},
+    {0x5du, 0x66u, 0u},
+    {0x52u, 0x50u, 0u},
+    {0x55u, 0x00u, 0u},
+    {0x56u, 0x00u, 0u},
+    {0x57u, 0x00u, 0u},
+    {0x58u, 0x00u, 0u},
+    {0x59u, 0x00u, 0u},
+    {0x5au, 0x00u, 0u},
+    {0x5bu, 0x00u, 0u},
+    {0x5eu, 0x06u, 0u},
+    {0x5fu, 0x00u, 0u},
+    {0x60u, 0x00u, 0u},
+    {0x61u, 0x03u, 0u},
+    {0x65u, 0x40u, 0u},
+    {0x66u, 0x00u, 0u},
+    {0x67u, 0x03u, 0u},
+    {0x75u, 0x0cu, 0u},
+    {0x77u, 0x00u, 0u},
+    {0x78u, 0x7cu, 0u},
+};
+
+constexpr Ps5169Tuple kPs5169UsbSeq[] = {
+    {0x40u, 0xc0u, 0u}, {0x8du, 0x01u, 0u}, {0x90u, 0x01u, 0u},
+};
+constexpr Ps5169Tuple kPs5169UsbFlipSeq[] = {
+    {0x40u, 0xd0u, 0u}, {0x8du, 0x01u, 0u}, {0x90u, 0x01u, 0u},
+};
+constexpr Ps5169Tuple kPs5169UsbRemoveSeq[] = {
+    {0x40u, 0x80u, 0u}, {0x8du, 0x00u, 0u}, {0x90u, 0x00u, 0u},
+};
+constexpr Ps5169Tuple kPs5169DpSeq[] = {
+    {0x40u, 0xa0u, 0u}, {0xa0u, 0x00u, 0u}, {0xa1u, 0x04u, 0u},
+};
+constexpr Ps5169Tuple kPs5169DpFlipSeq[] = {
+    {0x40u, 0xb0u, 0u}, {0xa0u, 0x00u, 0u}, {0xa1u, 0x04u, 0u},
+};
+constexpr Ps5169Tuple kPs5169DpRemoveSeq[] = {
+    {0x40u, 0x80u, 0u}, {0xa0u, 0x02u, 0u}, {0xa1u, 0x00u, 0u},
+};
+constexpr Ps5169Tuple kPs5169UsbDpSeq[] = {
+    {0x40u, 0xe0u, 0u}, {0x8du, 0x01u, 0u}, {0x90u, 0x01u, 0u}, {0xa0u, 0x00u, 0u}, {0xa1u, 0x04u, 0u},
+};
+constexpr Ps5169Tuple kPs5169UsbDpFlipSeq[] = {
+    {0x40u, 0xf0u, 0u}, {0x8du, 0x01u, 0u}, {0x90u, 0x01u, 0u}, {0xa0u, 0x00u, 0u}, {0xa1u, 0x04u, 0u},
+};
+constexpr Ps5169Tuple kPs5169UsbDpRemoveSeq[] = {
+    {0x40u, 0x80u, 0u}, {0xa0u, 0x02u, 0u}, {0x8du, 0x00u, 0u}, {0x90u, 0x00u, 0u}, {0xa1u, 0x00u, 0u},
+};
+
+inline void bus_delay(const tb371fc_geni_i2c_t *bus, uint32_t us) {
+    if (bus != nullptr && bus->ops.delay_us != nullptr) {
+        bus->ops.delay_us(bus->ops.ctx, us);
+    }
+}
+
 /* DIO4480 / FSA4480 register offsets. */
 constexpr uint8_t kDioRegDeviceId = 0x00u;
 constexpr uint8_t kDioRegSwitchEnable = 0x04u;
@@ -260,6 +340,32 @@ tb371fc_i2c_status_t tb371fc_board_reset_panel_and_read_id(tb371fc_tlmm_t *tlmm,
     return tb371fc_tlmm_get_input(tlmm, TB371FC_GPIO_PANEL_ID, out_panel_id);
 }
 
+tb371fc_i2c_status_t tb371fc_board_read_speaker_id(
+    tb371fc_tlmm_t *tlmm,
+    tb371fc_speaker_vendor_t *out_vendor) {
+    if (out_vendor == nullptr) {
+        return TB371FC_I2C_ERR_INVALID;
+    }
+    tb371fc_i2c_status_t st = tb371fc_tlmm_set_input(tlmm, TB371FC_GPIO_SPEAKER_ID, 0u);
+    if (st != TB371FC_I2C_OK) {
+        return st;
+    }
+    int level = 0;
+    st = tb371fc_tlmm_get_input(tlmm, TB371FC_GPIO_SPEAKER_ID, &level);
+    if (st != TB371FC_I2C_OK) {
+        return st;
+    }
+    *out_vendor = level ? TB371FC_SPEAKER_VENDOR_QS : TB371FC_SPEAKER_VENDOR_YC;
+    return TB371FC_I2C_OK;
+}
+
+const tb371fc_tfa9894_channel_desc_t *tb371fc_tfa9894_slot_desc(uint8_t tdm_slot) {
+    if (tdm_slot >= TB371FC_TFA9894_COUNT) {
+        return nullptr;
+    }
+    return &kTfaSlotMap[tdm_slot];
+}
+
 /* --- Quad NXP TFA9894 N1A1 Smart Amps (SE15, 0x34..0x37) --- */
 
 tb371fc_i2c_status_t tb371fc_tfa9894_read_reg(
@@ -348,6 +454,104 @@ tb371fc_i2c_status_t tb371fc_tfa9894_bringup_quad(
         }
     }
     return TB371FC_I2C_OK;
+}
+
+/* --- Parade PS5169 Bound Type-C / DP Alt-Mode Redriver (SE9, 0x28) --- */
+
+static tb371fc_i2c_status_t ps5169_run_seq(
+    tb371fc_geni_i2c_t *bus,
+    const Ps5169Tuple *seq,
+    size_t count) {
+    for (size_t i = 0u; i < count; ++i) {
+        if (seq[i].delay_ms != 0u) {
+            bus_delay(bus, static_cast<uint32_t>(seq[i].delay_ms) * 1000u);
+        } else {
+            tb371fc_i2c_status_t st = i2c_write_u8(bus, TB371FC_PS5169_I2C_ADDR, seq[i].reg, seq[i].val);
+            if (st != TB371FC_I2C_OK) {
+                return st;
+            }
+        }
+    }
+    return TB371FC_I2C_OK;
+}
+
+tb371fc_i2c_status_t tb371fc_ps5169_probe(
+    tb371fc_geni_i2c_t *bus,
+    uint16_t *out_chip_id,
+    uint16_t *out_chip_rev) {
+    if (bus == nullptr || out_chip_id == nullptr || out_chip_rev == nullptr) {
+        return TB371FC_I2C_ERR_INVALID;
+    }
+    uint8_t reg_id = TB371FC_PS5169_REG_CHIP_ID;
+    uint8_t rx_id[2] = {0u, 0u};
+    tb371fc_i2c_status_t st = tb371fc_geni_i2c_write_read(
+        bus, TB371FC_PS5169_I2C_ADDR, &reg_id, 1u, rx_id, 2u);
+    if (st != TB371FC_I2C_OK) {
+        return st;
+    }
+    uint16_t chip_id = static_cast<uint16_t>(rx_id[0]) | (static_cast<uint16_t>(rx_id[1]) << 8);
+    if (chip_id != TB371FC_PS5169_CHIP_ID_VAL) {
+        return TB371FC_I2C_ERR_PROTOCOL;
+    }
+    uint8_t reg_rev = TB371FC_PS5169_REG_CHIP_REV;
+    uint8_t rx_rev[2] = {0u, 0u};
+    st = tb371fc_geni_i2c_write_read(
+        bus, TB371FC_PS5169_I2C_ADDR, &reg_rev, 1u, rx_rev, 2u);
+    if (st != TB371FC_I2C_OK) {
+        return st;
+    }
+    *out_chip_id = chip_id;
+    *out_chip_rev = static_cast<uint16_t>(rx_rev[0]) | (static_cast<uint16_t>(rx_rev[1]) << 8);
+    return TB371FC_I2C_OK;
+}
+
+tb371fc_i2c_status_t tb371fc_ps5169_soft_reset(tb371fc_geni_i2c_t *bus) {
+    if (bus == nullptr) {
+        return TB371FC_I2C_ERR_INVALID;
+    }
+    return ps5169_run_seq(bus, kPs5169DefaultSeq, 3u);
+}
+
+tb371fc_i2c_status_t tb371fc_ps5169_init_default(tb371fc_geni_i2c_t *bus) {
+    if (bus == nullptr) {
+        return TB371FC_I2C_ERR_INVALID;
+    }
+    uint16_t chip_id = 0u, chip_rev = 0u;
+    tb371fc_i2c_status_t st = tb371fc_ps5169_probe(bus, &chip_id, &chip_rev);
+    if (st != TB371FC_I2C_OK) {
+        return st;
+    }
+    return ps5169_run_seq(bus, kPs5169DefaultSeq, TB371FC_PS5169_DEFAULT_SEQ_LEN);
+}
+
+tb371fc_i2c_status_t tb371fc_ps5169_set_mode(
+    tb371fc_geni_i2c_t *bus,
+    tb371fc_ps5169_mode_t mode) {
+    if (bus == nullptr) {
+        return TB371FC_I2C_ERR_INVALID;
+    }
+    switch (mode) {
+        case TB371FC_PS5169_MODE_USB:
+            return ps5169_run_seq(bus, kPs5169UsbSeq, sizeof(kPs5169UsbSeq) / sizeof(kPs5169UsbSeq[0]));
+        case TB371FC_PS5169_MODE_USB_FLIP:
+            return ps5169_run_seq(bus, kPs5169UsbFlipSeq, sizeof(kPs5169UsbFlipSeq) / sizeof(kPs5169UsbFlipSeq[0]));
+        case TB371FC_PS5169_MODE_USB_REMOVE:
+            return ps5169_run_seq(bus, kPs5169UsbRemoveSeq, sizeof(kPs5169UsbRemoveSeq) / sizeof(kPs5169UsbRemoveSeq[0]));
+        case TB371FC_PS5169_MODE_DP:
+            return ps5169_run_seq(bus, kPs5169DpSeq, sizeof(kPs5169DpSeq) / sizeof(kPs5169DpSeq[0]));
+        case TB371FC_PS5169_MODE_DP_FLIP:
+            return ps5169_run_seq(bus, kPs5169DpFlipSeq, sizeof(kPs5169DpFlipSeq) / sizeof(kPs5169DpFlipSeq[0]));
+        case TB371FC_PS5169_MODE_DP_REMOVE:
+            return ps5169_run_seq(bus, kPs5169DpRemoveSeq, sizeof(kPs5169DpRemoveSeq) / sizeof(kPs5169DpRemoveSeq[0]));
+        case TB371FC_PS5169_MODE_USB_AND_DP:
+            return ps5169_run_seq(bus, kPs5169UsbDpSeq, sizeof(kPs5169UsbDpSeq) / sizeof(kPs5169UsbDpSeq[0]));
+        case TB371FC_PS5169_MODE_USB_AND_DP_FLIP:
+            return ps5169_run_seq(bus, kPs5169UsbDpFlipSeq, sizeof(kPs5169UsbDpFlipSeq) / sizeof(kPs5169UsbDpFlipSeq[0]));
+        case TB371FC_PS5169_MODE_USB_AND_DP_REMOVE:
+            return ps5169_run_seq(bus, kPs5169UsbDpRemoveSeq, sizeof(kPs5169UsbDpRemoveSeq) / sizeof(kPs5169UsbDpRemoveSeq[0]));
+        default:
+            return TB371FC_I2C_ERR_INVALID;
+    }
 }
 
 /* --- ON Semi NB7VPQ904M Type-C / DP Alt-Mode Redriver (SE15, 0x1c) --- */

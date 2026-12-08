@@ -208,6 +208,7 @@ def make_macos_tb371fc_adt(
     allow_unauthenticated_root: bool = True,
     include_ufs: bool = False,
     include_pm8150_rtc: bool = False,
+    boot_manifest_hash: bytes | None = None,
 ) -> bytes:
     """Build an opt-in macOS 27.3 / 26C5035r ADT targeting the TB371FC QEMU board."""
     for flag_name, flag_val in (
@@ -226,6 +227,11 @@ def make_macos_tb371fc_adt(
     entry.require(type(ram_size) is int and ram_size in board.RAM_PROFILES.values()
                   and board.RAM_BASE + ram_size <= board.RAM_HOLE_BASE,
                   "ADT RAM must use a reviewed TB371FC memory profile below the firmware hole")
+    if boot_manifest_hash is not None:
+        entry.require(
+            isinstance(boot_manifest_hash, (bytes, bytearray)) and len(boot_manifest_hash) == 48,
+            "boot_manifest_hash must be a 48-byte SHA-384 digest",
+        )
 
     u32 = lambda v: struct.pack("<I", v)
     u64 = lambda v: struct.pack("<Q", v)
@@ -253,6 +259,8 @@ def make_macos_tb371fc_adt(
     ]
     if native_devices:
         chosen_props.append(("kernel-ctrr-to-be-enabled", u32(0)))
+    if boot_manifest_hash is not None:
+        chosen_props.append(("boot-manifest-hash", bytes(boot_manifest_hash)))
     if include_root_matching:
         chosen_props.append(("root-matching", root_matching_dict(boot_uuid)))
     chosen_props.extend(nvram.empty_nvram_proxy())
