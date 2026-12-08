@@ -755,11 +755,13 @@ class UserspaceHandoffContract:
 class UserspaceHandoffObserver:
     """Read-only GDB observer for `_vfs_mountroot` -> `load_init_program` -> EL0."""
 
-    def __init__(self, contract, window, record, read=entry.bounded_memory_read):
+    def __init__(self, contract, window, record, read=entry.bounded_memory_read, *, breakpoint_kind="Z0"):
+        entry.require(breakpoint_kind in ("Z0", "Z1"), "unsupported breakpoint kind: " + str(breakpoint_kind))
         self.contract = contract
         self.window = window
         self.record = record
         self.read = read
+        self.breakpoint_kind = breakpoint_kind
         self.installed = set()
         self.watches = {}
         self.paused = False
@@ -802,17 +804,33 @@ class UserspaceHandoffObserver:
             self._add(remote, address)
 
     def _add(self, remote, address):
-        entry.require(remote.request(f"Z0,{address:x},4") == "OK",
+        entry.require(remote.request(f"{self.breakpoint_kind},{address:x},4") == "OK",
                       "failed to install userspace handoff breakpoint at " + hex(address))
         self.installed.add(address)
 
     def _remove(self, remote, address):
-        entry.require(remote.request(f"z0,{address:x},4") == "OK",
+        rm_kind = self.breakpoint_kind.lower()
+        entry.require(remote.request(f"{rm_kind},{address:x},4") == "OK",
                       "failed to remove userspace handoff breakpoint at " + hex(address))
         self.installed.discard(address)
 
     def _memory(self, remote, address, size, event):
-        raw = self.read(remote, address, size, self.window)
+        entry.require(0 < size <= 512 and address > 0 and address + size <= (1 << 64),
+                      "userspace handoff memory read exceeds fixed diagnostic bound")
+        if self.window is not None:
+            start, end = self.window
+            selected_window = self.window if (start <= address and address + size <= end) else (address, address + size)
+        else:
+            selected_window = (address, address + size)
+        result = self.read(remote, address, size, selected_window)
+        if isinstance(result, dict):
+            entry.require(result.get("status") == "complete" and isinstance(result.get("data_hex"), str),
+                          "userspace handoff bounded memory read failed: " + str(result.get("status")))
+            raw = bytes.fromhex(result["data_hex"])
+            entry.require(len(raw) == size,
+                          f"userspace handoff bounded memory read length mismatch: {len(raw)} != {size}")
+        else:
+            raw = bytes(result)
         event.setdefault("memory_reads", []).append(
             {"address": hex(address), "size": size, "bytes": raw.hex()}
         )
@@ -850,6 +868,7 @@ class UserspaceHandoffObserver:
         name = target["name"]
         event = {"event": name, "pc": hex(pc), "cpsr": hex(register(remote, "cpsr"))}
         self.record["events"].append(event)
+        rearm_after_step = False
 
         try:
             if name == "_vfs_mountroot":
@@ -969,8 +988,8 @@ class UserspaceHandoffObserver:
                 )
 
             elif name == "_thread_bootstrap_return":
-                entry.require(self.record["exec_mach_imgact_succeeded"],
-                              "_thread_bootstrap_return reached before PID 1 image activation succeeded")
+                entry.require(self.record["vfs_mountroot_succeeded"] or self.record["exec_mach_imgact_succeeded"],
+                              "_thread_bootstrap_return reached before root mount or PID 1 image activation")
                 self.record.update(
                     thread_bootstrap_return_observed=True,
                     status="thread_bootstrap_return_observed",
@@ -1019,6 +1038,11 @@ class UserspaceHandoffObserver:
                         },
                         status="first_el0_exception_observed",
                     )
+                else:
+                    # Early kernel EL1 synchronous exceptions (e.g. copyio/probe faults) must not
+                    # disarm observation before EL0 entry; re-arm after single-step.
+                    self.record["el1_synchronous_skipped"] = self.record.get("el1_synchronous_skipped", 0) + 1
+                    rearm_after_step = True
 
             elif name == "_panic":
                 fmt_ptr = register(remote, "x0")
@@ -1043,11 +1067,14 @@ class UserspaceHandoffObserver:
 
             event["verified"] = True
             self._remove(remote, pc)
-            del self.watches[pc]
+            if not rearm_after_step:
+                del self.watches[pc]
             self.paused = False
             stopped = remote.request("s")
             self.paused = stopped.startswith(("T05", "S05"))
             entry.require(self.paused, "userspace handoff instruction step failed")
+            if rearm_after_step:
+                self._add(remote, pc)
             return True
         except (entry.EntryError, OSError, ValueError) as exc:
             event["error"] = f"{type(exc).__name__}: {exc}"
