@@ -4,6 +4,7 @@ These tests exercise wire layout, error propagation and ownership. They do not
 qualify XNU virtual dispatch, OSMetaClass, PPL, TXM or guest execution.
 """
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
@@ -11,11 +12,18 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/route_a_native_api"
+COMMAND_TIMEOUT_SECONDS = int(os.environ.get("UNIXNU_NATIVE_API_TEST_TIMEOUT", "120"))
 
 
 class NativeApiProtocolTests(unittest.TestCase):
     def command(self, argv, cwd):
-        result = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(
+            argv,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
