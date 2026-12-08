@@ -1,0 +1,21 @@
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -69,10 +69,18 @@
+ #include <kern/clock.h>
+ #include <sys/time.h>
+ 
++#if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
++int RouteATb371fcBoardHwInitialize(void);
++#endif
++
+ void
+ IOKitInitializeTime( void )
+ {
+ 	mach_timespec_t         t;
++
++#if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
++	(void)RouteATb371fcBoardHwInitialize();
++#endif
+ 
+ 	t.tv_sec = 30;
+ 	t.tv_nsec = 0;

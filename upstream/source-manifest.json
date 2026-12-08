@@ -21,6 +21,13 @@
       "component": "upstream-license"
     },
     {
+      "path": "docs/ROUTE_A_MACOS_STAGE6B_LIVE_SM8250_BOARD_HW.md",
+      "component": "route-a-macos27-stage6b",
+      "source": "Route A macOS 27.3 Stage 6B live SM8250 GCC/TLMM/GENI I2C board hardware and hw.tb371fc sysctl documentation.",
+      "bytes": 5379,
+      "sha256": "156f5aadbe49c81d9d57862b6a3fe362e062f78835cbd8941fba43daba3f1de9"
+    },
+    {
       "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 8781,
@@ -86,6 +93,13 @@
       "source": "Owned read-only diagnostics and rejection regressions; production proof admission remains unchanged. See docs/route-a-libm-literal-lifetime.md.",
       "bytes": 20269,
       "sha256": "4e800ef9e2be065d0c2e787904545d34670cd8192c17b8b44005ed29bbb2b6e3"
+    },
+    {
+      "path": "docs/evidence/route-a-macos27-stage6b-live-sm8250-board-hw-20261209.json",
+      "component": "route-a-macos27-stage6b",
+      "source": "Route A macOS 27.3 Stage 6B live QEMU zero-GDB UFS boot and sysctl hw.tb371fc receipt.",
+      "bytes": 4184,
+      "sha256": "05e7cb4bf91daa477fa89a2b1dfe3e63189ef5ec92374d823e1236eeaa360af2"
     },
     {
       "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
@@ -2052,6 +2066,13 @@
       "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
     },
     {
+      "path": "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Opt-in XNU 12377.121.6 IOStartIOKit hook calling RouteATb371fcBoardHwInitialize().",
+      "bytes": 500,
+      "sha256": "29cafdd86928de23d927688662c061d1e044ae420ce03e46819d194224f64b89"
+    },
+    {
       "path": "patches/v135-display-timing-query.patch",
       "sha256": "42f0ad25ca328b922542d710a453b5cf068afd83c90d7688b5bc4b4f8e7211e2",
       "bytes": 862,
@@ -3163,6 +3184,41 @@
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
       "bytes": 13960,
       "sha256": "05853b1d70943774feeffb615af909bc4dc9fbcd53a3ae5b747946a88760e759"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/README.md",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Route A TB371FC SM8250 board hardware bring-up and BSD sysctl bridge README.",
+      "bytes": 2391,
+      "sha256": "f3686143200e7d6869983cf96cd065e8c7176ca82209946b506875bd75c0bf3b"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Route A TB371FC SM8250 GCC, 3-tile TLMM, and 9-bus GENI I2C bring-up implementation.",
+      "bytes": 26912,
+      "sha256": "2bb88fd75ce5deb26fe8a280bf2456a90e253afdd4b4bd720320709a5c05df41"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Route A TB371FC SM8250 board hardware bring-up and telemetry contract header.",
+      "bytes": 7363,
+      "sha256": "ca634fec7b338d99fa63e2ea40b5a964b330d85bf9241e402d8d1e7d68d1ff9a"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Read-only BSD hw.tb371fc.* sysctl subtree exposing live SM8250 hardware telemetry.",
+      "bytes": 4470,
+      "sha256": "dd5d811abfd47ad085aa342c3f1d7a7f1f9cced45b644c15869a73d678cb879e"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Host C++17 unit tests for TB371FC SM8250 board hardware bring-up and honest NACK behavior.",
+      "bytes": 15714,
+      "sha256": "f5a6d1c6de038415a07d5f4f1a0b293422c53accc424d921db029a85970815c2"
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
@@ -4411,6 +4467,13 @@
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
       "bytes": 26021,
       "sha256": "a7ab4c8430c1c100dcb8a8aa507570f89b7a2762d3ea34cd0e8ad068a5c18534"
+    },
+    {
+      "path": "tests/test_route_a_tb371fc_board_hw.py",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Python unittest runner for TB371FC SM8250 board hardware zero-symbol guard and host C++17 suite.",
+      "bytes": 2656,
+      "sha256": "ca941d3682b76cf2935738bba3842354c8c165ecbe39b922a51ed04f6722942e"
     },
     {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
