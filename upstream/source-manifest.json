@@ -2729,9 +2729,12 @@
     },
     {
       "path": "scripts/route_a_metallib_aot_probe/src/main.rs",
-      "sha256": "651622b471043ea842e16e190b273b266f3f4f5d87266f70b71641fcccf69eff",
-      "bytes": 16988,
-      "component": "route-a-metallib-aot-probe"
+      "sha256": "f83ee989fd80ae96045375555707e3277ebda92467eae099063e6c6a376ab4bc",
+      "bytes": 27681,
+      "component": "route-a-metallib-aot-probe",
+      "previous_sha256": "651622b471043ea842e16e190b273b266f3f4f5d87266f70b71641fcccf69eff",
+      "previous_bytes": 16988,
+      "source": "Repository-authored PR108 review repair on main 12be80e8900cacfc26936f391f43c6d8d69d0615. The previous source identity is retained above. Verification strategy: Rust unit tests cover supported vertex formats, unsupported-type refusals, stdout failure and both runtime lowering counters; Python regressions cover evidence-path privacy, counter completeness and tile runtime outcomes. The real macOS metallib inputs were unavailable, so the historical Vulkan evidence is explicitly marked superseded and not rerun."
     },
     {
       "path": "scripts/route_a_native_provider_imports.py",

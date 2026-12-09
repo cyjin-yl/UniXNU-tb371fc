@@ -20,6 +20,19 @@
     "summarizer": "scripts/summarize_route_a_metallib_aot_probe.py",
     "function_constants": "defaults"
   },
+  "review_followup": {
+    "date": "2026-12-09",
+    "status": "superseded_not_rerun",
+    "reason": "The probe used for this record called the translator before each runtime pipeline-state creation and discarded the translated result. The runtime therefore lowered the same functions again, so these timings and loaded-lowering counts do not measure a cache-only warm run.",
+    "invalidates": [
+      "vulkan.cold.by_stage",
+      "vulkan.cold.runtime_totals",
+      "vulkan.warm.by_stage",
+      "vulkan.warm.runtime_totals",
+      "findings.cold_vs_warm"
+    ],
+    "required_rerun": "Run the corrected probe twice on one fresh cache directory with the same metallibs and report both runtime translations and translations_loaded; no such rerun was possible in the repair worktree because the external metallib inputs were unavailable."
+  },
   "driver": {
     "what": "Mesa Turnip under the freedreno noop drm-shim, FD_GPU_ID=650 (Adreno 650)",
     "mesa": "mesa-26.3.1 (fec8830e9c)",
