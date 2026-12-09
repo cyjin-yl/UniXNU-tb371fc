@@ -5,8 +5,10 @@
 - UniXNU 基线：Stage 6E `7f0f41015550382d8dd628ae0036f51d06b92a77`。
 - QEMU 基线：`cyjin-yl/qemu-tb371fc` PR #126 merge commit
   `d42ef8a5f716f1167500ca469334d602bcb7cfae`。
-- QEMU 改动独立在 PR #128；PR #133 修复其 RPMh device 创建前的
-  machine property 校验顺序并新增板级 qtest。QEMU 源码不放入本仓库。
+- QEMU 改动独立在 PR #128；PR #132 修复 probe 依赖校验与拒绝记账并已合并，
+  merge commit 为 `8b7f2c815320e985d26d5a6ac195a13868c861e0`。PR #133 的
+  startup-validation qtest 增量已全绿，但该 PR 按协调决定关闭为重复，未合并。
+  QEMU 源码不放入本仓库。
 - 只做 QEMU 验证；不包含物理 TB371FC 的 fastboot / EL1 操作。
 
 Stage 6E 的 `tb371fc-gpu-power-probe` 只直接操作 CX GDSC，未建立 RPMh
@@ -25,7 +27,7 @@ parent vote。Stage 6F 在任何 GDSCR 访问之前，通过 GPU DRV 的 TCS0 AM
 | TCS0 command enable | `0x0d1c` | 命令 slot 0 enable |
 | TCS0 IRQ status | `0x0d04` | bit 0 为命令完成 |
 | TCS0 IRQ clear | `0x0d08` | 写 1 清完成状态 |
-| command 0 msgid | `0x0d30` | `0x108` = write、8-byte data |
+| command 0 msgid | `0x0d30` | `0x10008` = write、8-byte data |
 | command 0 address | `0x0d34` | `0x0003e010` |
 | command 0 data | `0x0d38` | ARC `res.cx.lvl` level 0 或 1 |
 
@@ -80,19 +82,36 @@ lifecycle 仍由 PE_Video/GOP nub 驱动。
 像素输出已经接通。后者的验收需要额外 GPU execution / DPU scanout 数据通路，
 不能由 framebuffer 几何或非零像素采样替代。
 
+## 已有运行时证据与未覆盖范围
+
+2026-12-09 使用 PR #132 的 CI artifact（run `48321149469`，QEMU 11.1.3，
+二进制 SHA-256 `4236317f35f600f8548f10b6d751ccce215345955c64eb01a93b4c459854ccbc`）
+在 CT102 运行已构建的裸机探针。探针实际完成 RPMh CX `1→0→1` 与 GDSCR
+on/off/final-on：最终 `res.cx.lvl.value=1`、`enabled=1`、GPU DRV `vote-x=1`，
+GDSCR 为 `0x80000000`，guest completion words 为 `0x53544136 0x00000046`。
+QOM counters 为 reads=31、writes=3、rejected=0、on=2、off=2；计数包含已知
+collapsed 初始参考态，实际 guest 执行一次完整 1→0→1 序列。完整 argv、输入
+哈希与结果见[公开证据摘要](evidence/route-a-macos27-stage6f-cx-probe-20261209.json)。
+
+该探针没有访问 GPUCC HLOS1 SMMU CBCR：当前 QEMU 中该 branch 的 parent clock
+按源码边界保持未连接，`enabled-reference` 也不会提供真实频率。因此上述成功
+只覆盖 RPMh CX/GDSCR，不覆盖完整 XNU Stage 6F 序列的 SMMU clock on/off。
+
 ## 验收
 
 1. `python3 tests/test_route_a_tb371fc_board_hw.py`
    - 正常路径 vote 序列严格为 `1,0,1`，off/final-on 均为真。
+   - 三次 msgid 都必须是 `0x10008`，address 必须是 `0x0003e010`。
    - CX 拒绝上电时不访问 KGSL SMMU。
    - 缺少 GPU RSCC 时不访问 GDSCR/SMMU。
    - RPMh 拒绝交易时不访问 KGSL SMMU。
 2. `python3 scripts/check_repository.py` 和 `python3 scripts/check_catalog.py`。
-3. VM100 本机 NVMe 使用 PR #133 CI 全绿产物运行 Stage 6F；CT102 只允许
+3. Stage 6F 完整 live boot 使用 PR #132 已合并版本的 CI 产物；CT102 只允许
    运行已经构建好的二进制，不允许编译。记录：
    - QEMU/kernel/loader 输入 SHA-256；
    - 完整 argv、串口和 QEMU stderr；
    - `Stage6F` 串口字段、QEMU GDSC probe 的 on/off 转换；
    - QMP screendump 及非空 framebuffer 输出；
    - 超时、panic 和跳过项。
-4. 未出现上述运行时证据前，不把本阶段标记为 live verified。
+4. 截至本次记录，Stage 6F 完整 live boot 未验证，Adreno/DPU/DSC 像素输出
+   未验证；裸机 CX/GDSCR 成功不能替代这些验收。

@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 Stage 6F 裸机 CX/GDSCR 探针：2026-12-09
+
+[本轮记录](route-a-macos27-stage6f-cx-probe-20261209.json)使用 QEMU PR #132 的 CI artifact，在 CT102 只运行已构建的二进制。裸机 guest 完成 RPMh `res.cx.lvl` 1→0→1 和 CX GDSCR on/off/final-on，最终 vote=1、GDSCR=`0x80000000`、completion words 为 `0x53544136 0x00000046`，QEMU exit 0。正确 write msgid 为 `0x10008`（`MSG_WRITE` 是 bit 16）；错误的 `0x108` 曾被 QEMU 拒绝。该成功不覆盖 GPUCC SMMU CBCR、XNU Stage 6F live boot、Adreno 执行或 DPU/DSC 像素输出；这些仍为未验证。
+
 ## 完整缓存离线产物与原 FIPS 失败保留：2026-12-04
 
 [真实全量回执](sosetta-cache-fips-preservation-20261204.json)绑定 `d34fa44` 和实际 CLI：完整 iPadOS 24A446 输入的 **4,654 映像、78 文件、5,945,524,224 B** 全部处理，68 文件转换、10 文件原样补齐。转换 **exit 0 / 1,083.599 秒**；独立 Python 验收 **exit 0 / 298.795 秒**，重新计算全部输入 hash、全部输出摘要与 **362,125 个代码页**。实际有 **32,403,094 处 PAuth、10,044 处 stub、1,432 处跳岛**，不可变输入的跨映像边和直接 stub 代码证明全部闭合。

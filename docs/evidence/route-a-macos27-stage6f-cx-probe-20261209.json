@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-09",
+  "scope": "bare-metal RPMh CX 1-0-1 vote and GPU CX GDSCR on-off-final-on under QEMU TCG",
+  "status": "cx_probe_passed",
+  "unixnu_stage6f_live_boot_verified": false,
+  "adreno_dpu_dsc_pixel_path_verified": false,
+  "qemu": {
+    "repository": "cyjin-yl/qemu-tb371fc",
+    "pull_request": 132,
+    "merge_commit": "8b7f2c815320e985d26d5a6ac195a13868c861e0",
+    "ci_run": 48321149469,
+    "artifact_name": "tb371fc-public-gates-8d7eb84f1e387880f5c0f37293e2cc3a6440258f",
+    "artifact_source_commit": "8d7eb84f1e387880f5c0f37293e2cc3a6440258f",
+    "version": "11.1.3",
+    "binary_sha256": "4236317f35f600f8548f10b6d751ccce215345955c64eb01a93b4c459854ccbc",
+    "machine_properties": "tb371fc,ufs-enabled=off,rpmh-profile=reference,tb371fc-gpu-power-probe=on"
+  },
+  "probe": {
+    "elf_sha256": "db6e8c54389759067f1b76ac0ce1729543f7c9f6d4cbda1bc9c56910d13f070a",
+    "assembly_sha256": "c6e58d415443d9c5add36055c10af965c6838cfd817a7a1672ddad8d4a75dfe6",
+    "runner_sha256": "ae722668a6e5d0714e77c651cd9566d654defa4554907504660d0f2721c0d7e5",
+    "argv": [
+      "/home/ezra/stage6f-probe/qemu-system-aarch64",
+      "-M",
+      "tb371fc,ufs-enabled=off,rpmh-profile=reference,tb371fc-gpu-power-probe=on",
+      "-m", "512M", "-smp", "8", "-accel", "tcg",
+      "-icount", "shift=5,align=off,sleep=on",
+      "-display", "none", "-monitor", "none", "-nic", "none", "-no-reboot",
+      "-qmp", "unix:/home/ezra/stage6f-probe/reports/qemu-cx-pr132-run010/qmp.sock,server=on,wait=off",
+      "-serial", "file:/home/ezra/stage6f-probe/reports/qemu-cx-pr132-run010/serial.log",
+      "-d", "guest_errors,unimp",
+      "-D", "/home/ezra/stage6f-probe/reports/qemu-cx-pr132-run010/qemu-guest.log",
+      "-kernel", "/home/ezra/stage6f-probe/tools/qemu_cx_probe.elf"
+    ],
+    "execution_host": "CT102, already-built binary only; no compilation",
+    "qemu_exit_code": 0,
+    "stop_reason": "stage6_complete"
+  },
+  "result": {
+    "completion_words": ["0x53544136", "0x00000046"],
+    "transaction": ["0x00010008", "0x0003e010", "0x00000001", "0x01010000", "0x00000001", "0x00000000"],
+    "gdscr_final": "0x80000000",
+    "gpu_cx": {
+      "control": 0,
+      "control-known": true,
+      "probe-reads": 31,
+      "probe-writes": 3,
+      "probe-rejected": 0,
+      "probe-on-transitions": 2,
+      "probe-off-transitions": 2
+    },
+    "rpmh_cx": {
+      "res.cx.lvl.present": 1,
+      "res.cx.lvl.address": 253968,
+      "res.cx.lvl.value": 1,
+      "res.cx.lvl.enabled": 1,
+      "res.cx.lvl.vote-x": 1,
+      "res.cx.lvl.vote-y": 0,
+      "res.cx.lvl.level-count": 12
+    }
+  },
+  "counter_interpretation": "Two on and two off transitions include the known-collapsed initial software reference; the guest executed one CX 1-0-1 vote sequence and ended on.",
+  "evidence_files": {
+    "argv.json": "09195ba12437fbccc317da6ff6c37cdd949483c0f934fa9b5de748ceafe89b11",
+    "qemu-guest.log": "182339d7983069f6dc2d169841064b827badc5eafb269f91c321ed0ff61e18aa",
+    "qemu-stderr.log": "a3028686246233359ef443ccdcfe9b38f34d063cb578459ad81bc5fc2fafcd6e",
+    "run-summary.json": "b0c407cae8827f0882010923cefa58152bf1c6c03ffa1f65bbabd3ee176b5b7d",
+    "serial.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "not_exercised": [
+    "XNU Stage 6F boot and Stage6F serial telemetry",
+    "GPUCC HLOS1 SMMU CBCR: its parent clock is intentionally unconnected in the current QEMU model",
+    "Adreno command execution or GPU page flip",
+    "DPU composition or Dual-DSI DSC encoder pixel output",
+    "physical TB371FC fastboot or EL1 operation"
+  ],
+  "notes": [
+    "serial.log is empty because the bare-metal probe reports completion through guest RAM rather than UART.",
+    "The correct Linux 8-byte write msgid is 0x10008 because MSG_WRITE is BIT(16); the earlier 0x108 value was rejected by QEMU.",
+    "The earlier run009 failure at the unmodeled GPUCC SMMU CBCR is retained outside the repository and is not counted as success."
+  ]
+}
