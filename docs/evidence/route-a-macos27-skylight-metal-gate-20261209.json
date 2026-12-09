@@ -1,0 +1,213 @@
+{
+  "schema": "route-a-macos27-skylight-metal-gate-evidence-v1",
+  "recorded_utc": "2026-12-09",
+  "question": "Does the arm64 macOS 27.3 WindowServer (SkyLight) fall back to its software compositor when no Metal device exists?",
+  "answer": "No, by static reading. SkyLight waits 30 s for a Metal device and then calls abort(); the startup software-compositor flag needs a device flag that only that function sets, and it sets it to 1.",
+  "scope": "Static reading of Apple code bytes. No process ran; the runtime behaviour is not observed. The activation function is also reached from one notification handler (type 0x800000fe), whose meaning is not determined here.",
+  "acquisition": {
+    "url": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+    "method": "HTTP Range reads of the SystemOS cryptex through the pinned extractor (docs/ROUTE_A_EXTRACTION.md); the full IPSW was not downloaded",
+    "extractor_sha256": "7f29b59a97e529ae548bb4b6e2a0651c8637630cf50644335ac96d9d3d9dd6ce",
+    "device": "Mac17,11",
+    "dmg": "sys",
+    "files_kept_outside_repository": true
+  },
+  "reproduce": "python3 scripts/probe_route_a_skylight_metal_gate.py --cache-dir <dir holding the five input files>",
+  "probe_result": {
+    "schema": "route-a-skylight-metal-gate-v1",
+    "target": {
+      "version": "27.3",
+      "build": "26C5035r",
+      "product": "Mac17,11",
+      "arch": "arm64e"
+    },
+    "inputs": {
+      "dyld_shared_cache_arm64e": {
+        "bytes": 753664,
+        "sha256": "f4aefea64cb86bf2f82a0af1e0f6fde7f56b2ef67eaeba9ff3ae0cdfc1e1c36f"
+      },
+      "dyld_shared_cache_arm64e.01": {
+        "bytes": 130711552,
+        "sha256": "b954fa0249bb2c9ab5b3d7207bb05f4767bb70d3c675b3cab6a37aafc9c6c890"
+      },
+      "dyld_shared_cache_arm64e.02": {
+        "bytes": 229376,
+        "sha256": "c258f7302d7aa47d67f7895fb369f159ee545bdd6403285a02feb3804e717e78"
+      },
+      "dyld_shared_cache_arm64e.25.dylddata": {
+        "bytes": 220381184,
+        "sha256": "9dc730e90aff466e4954194cdb7f1f7e1d6f3f2a084a09931f6f3f77defeb2da"
+      },
+      "dyld_shared_cache_arm64e.map": {
+        "bytes": 1515738,
+        "sha256": "dd82ebb7156cd555fbc7bd5d4b90ae6b3e7cfdf4067707d50be7097712cb2b01"
+      }
+    },
+    "skylight_text": [
+      "0x1826af000",
+      "0x182d1ac28"
+    ],
+    "strings": {
+      "Metal device initially absent.": {
+        "address": "0x182cf0068",
+        "code_refs": [
+          "0x1828dfe20"
+        ]
+      },
+      "No suitable Metal devices present after %llu seconds.": {
+        "address": "0x182c96e67",
+        "code_refs": [
+          "0x1828dfec0"
+        ]
+      },
+      "Software compositor activated.": {
+        "address": "0x182ceb0fe",
+        "code_refs": [
+          "0x182836c30"
+        ]
+      },
+      "The system reports NO metal devices.": {
+        "address": "0x182cf03ec",
+        "code_refs": [
+          "0x1828eaa24"
+        ]
+      },
+      "TODO: software compositor support.": {
+        "address": "0x182cfdfe6",
+        "code_refs": [
+          "0x182ad2d44",
+          "0x182ad450c"
+        ]
+      },
+      "We do not support zoom and software compositor (yet).": {
+        "address": "0x182caf8b3",
+        "code_refs": [
+          "0x182aceba4"
+        ]
+      }
+    },
+    "metal_wait": {
+      "function": "0x1828dfd58",
+      "once_block_literals": [
+        "0x1e224a6b0"
+      ],
+      "wait_ns": 30000000000,
+      "calls": [
+        {
+          "site": "0x1828dfd84",
+          "stub": "0x188076610",
+          "target": "0x185597974",
+          "image": "/usr/lib/system/libdispatch.dylib"
+        },
+        {
+          "site": "0x1828dfde0",
+          "stub": "0x188080260",
+          "target": "0x194110f54",
+          "image": "/System/Library/Frameworks/Metal.framework/Versions/A/Metal"
+        },
+        {
+          "site": "0x1828dfde8",
+          "stub": "0x188000fa0",
+          "target": null,
+          "image": null
+        },
+        {
+          "site": "0x1828dfdf4",
+          "stub": "0x188076620",
+          "target": "0x185597a68",
+          "image": "/usr/lib/system/libdispatch.dylib"
+        },
+        {
+          "site": "0x1828dfe0c",
+          "stub": "0x1880770b0",
+          "target": "0x185573904",
+          "image": "/usr/lib/system/libsystem_trace.dylib"
+        },
+        {
+          "site": "0x1828dfe38",
+          "stub": "0x188075f70",
+          "target": "0x185573c4c",
+          "image": "/usr/lib/system/libsystem_trace.dylib"
+        },
+        {
+          "site": "0x1828dfe4c",
+          "stub": "0x1880766e0",
+          "target": "0x1855c8bb0",
+          "image": "/usr/lib/system/libdispatch.dylib"
+        },
+        {
+          "site": "0x1828dfe58",
+          "stub": "0x188076630",
+          "target": "0x185597a84",
+          "image": "/usr/lib/system/libdispatch.dylib"
+        },
+        {
+          "site": "0x1828dfe64",
+          "stub": "0x1880765e0",
+          "target": "0x185596128",
+          "image": "/usr/lib/system/libdispatch.dylib"
+        },
+        {
+          "site": "0x1828dfe7c",
+          "stub": "0x188080290",
+          "target": "0x19420cfac",
+          "image": "/System/Library/Frameworks/Metal.framework/Versions/A/Metal"
+        },
+        {
+          "site": "0x1828dfe84",
+          "stub": "0x18806ead0",
+          "target": "0x18040bbc4",
+          "image": "/usr/lib/libobjc.A.dylib"
+        },
+        {
+          "site": "0x1828dfecc",
+          "stub": "0x18806c2b0",
+          "target": "0x1805b3ebc",
+          "image": "/usr/lib/system/libsystem_c.dylib"
+        },
+        {
+          "site": "0x1828dfee4",
+          "stub": "0x1880770b0",
+          "target": "0x185573904",
+          "image": "/usr/lib/system/libsystem_trace.dylib"
+        },
+        {
+          "site": "0x1828dff20",
+          "stub": "0x188075f50",
+          "target": "0x185577e0c",
+          "image": "/usr/lib/system/libsystem_trace.dylib"
+        },
+        {
+          "site": "0x1828dff30",
+          "stub": "0x18806c270",
+          "target": "0x180621418",
+          "image": "/usr/lib/system/libsystem_c.dylib"
+        },
+        {
+          "site": "0x1828dff34",
+          "stub": "0x18806c140",
+          "target": "0x1806215c8",
+          "image": "/usr/lib/system/libsystem_c.dylib"
+        }
+      ],
+      "abort_call_site": "0x1828dff30",
+      "device_flag": "0x1eb1b7638",
+      "device_flag_stores": [
+        "0x1828dfe74"
+      ]
+    },
+    "software_compositor": {
+      "flag": "0x1eb1b6fb0",
+      "flag_stores": [
+        "0x1828382d4"
+      ],
+      "set_only_when_device_flag_is_zero_at": "0x1828382c4",
+      "activation_function": "0x182836bd8",
+      "activation_callers": [
+        "0x1828368d0",
+        "0x1828370c0"
+      ]
+    },
+    "conclusion": "With no Metal device, SkyLight waits 30 s and calls abort(); the device flag is stored only by that once-only function, so the startup software-compositor path, which needs the flag to be 0, is not reached. Static reading only: no process ran."
+  }
+}

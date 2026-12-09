@@ -46,6 +46,15 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## macOS 27.3 SkyLight 的 Metal 门：2026-12-09
+
+[本轮记录](route-a-macos27-skylight-metal-gate-20261209.json)用固定的抽取器，从官方 `26C5035r` IPSW 按 HTTP Range 只取 arm64e dyld 缓存的主文件、`.01`、`.02`、`.25.dylddata` 和 `.map`。这些文件留在仓库之外。[探针](../../scripts/probe_route_a_skylight_metal_gate.py)从这些输入重新推出每一条结论，不成立就失败：
+
+- 没有 Metal 设备时，SkyLight 记录 “Metal device initially absent.”，等 30 秒后调用 `abort()`。
+- 设备标志只有一个写入点，启动时的软件合成标志要求该标志为 0，所以 arm64 不会像 x86-64 那样回退到软件合成。
+
+这是读码结论，没有运行 WindowServer。设计后果见 [Metal 驱动设计](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
 ## Sosetta 借用池后的完整缓存重取：2026-12-09
 
 [本轮记录](sosetta-complete-cache-lending-20261209.json)绑定提交 `7f0f410` 及其 CLI 的 SHA-256，命令与 2026-12-04 完整目录记录相同。全部 4,654 映像：跳岛 **1,699**、`tier2_jit_eligible` **0**（原 267）、retained **1,509,013**；只有 `.05`、`.07`、`.71`、`.73` 四个文件与 12-04 输出不同。完整目录、借用与岛区三个验收器原样通过。没有在设备上执行，也没有启动。

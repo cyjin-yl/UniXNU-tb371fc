@@ -117,7 +117,7 @@ Apple 的 [macOS 27 兼容列表](https://support.apple.com/en-us/127255) 只给
 | 内核和驱动 ABI | `target=macosx`、Darwin syscall/KPI、kext metaclass/vtable/exports、完整 provider 与启动依赖闭包 | 固定上游 profile 有适配设计；TB371FC 普通 ARM64 目标未验收 |
 | 地址空间与根卷 | 独立验证 macOS user VA、所选 shared-region 大小、APFS、Data、firmlinks、cryptex 和根目录服务 | 现有[内核缺口文档](ROUTE_A_KERNEL_GAPS.md) 已记录具体上游差异；不得沿用 iPadOS 参数后默认通过 |
 | 进程与系统服务 | 在目标 XNU 上运行受控普通 ARM64 程序，再验证 dyld、launchd、服务稳定性与可诊断的错误路径 | 未运行 |
-| 桌面与图形 | WindowServer、登录、显示、HID、IOSurface/IOGPU/Metal、实际应用 | 未运行；Linux DRM/Mesa 成功也不会自动满足这些接口 |
+| 桌面与图形 | WindowServer、登录、显示、HID、IOSurface/IOGPU/Metal、实际应用 | 未运行；Linux DRM/Mesa 成功也不会自动满足这些接口。设计与里程碑见 [Adreno 650 上的 Metal 驱动设计](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) |
 | 整机与性能 | 独立 macOS 的硬件矩阵、稳定性、性能、温控及待机功耗 | 未验收 |
 
 开放源码 XNU 只覆盖系统的一部分。图形和系统服务、目标 ABI 输入、固件与其他 provider 需要分别列出来源和可用性。仓库已有的 [许可证及构建输入边界](ROUTE_A_KERNEL_GAPS.md#5-实质依赖与阻断项) 继续适用，不把外层仓库许可扩展到 Apple 系统二进制或受限 provider。
