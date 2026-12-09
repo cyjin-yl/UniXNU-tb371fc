@@ -105,7 +105,8 @@ extern "C" {
 #define TB371FC_GPU_RSCC_PA                 0x03de0000ULL
 #define TB371FC_GPU_RSCC_SIZE               0x00010000u
 #define TB371FC_RPMH_CX_ARC_ADDRESS         0x0003e010u
-#define TB371FC_RPMH_CMD_WRITE8             0x00000108u
+/* Linux RPMh MSG_WRITE is BIT(16); write8 is MSG_WRITE | 8. */
+#define TB371FC_RPMH_CMD_WRITE8             0x00010008u
 #define TB371FC_RPMH_TCS0_BASE              0x00000d00u
 #define TB371FC_RPMH_TCS0_IRQ_ENABLE        TB371FC_RPMH_TCS0_BASE
 #define TB371FC_RPMH_TCS0_IRQ_STATUS        (TB371FC_RPMH_TCS0_BASE + 4u)

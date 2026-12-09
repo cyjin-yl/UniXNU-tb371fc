@@ -514,6 +514,7 @@ struct FakeRscc {
     bool refuse_vote = false;
     FakeSimpleRegs *gpucc = nullptr;
     std::vector<uint32_t> votes;
+    std::vector<uint32_t> msgids;
 
     static uint32_t rd(void *ctx, uint32_t off) {
         auto *r = static_cast<FakeRscc *>(ctx);
@@ -529,8 +530,15 @@ struct FakeRscc {
             return;
         }
         if (off == TB371FC_RPMH_TCS0_CONTROL && (val & TB371FC_RPMH_AMC_TRIGGER) != 0u) {
-            if (!r->refuse_vote) {
+            auto msgid = r->regs.find(TB371FC_RPMH_TCS0_CMD_MSGID);
+            auto address = r->regs.find(TB371FC_RPMH_TCS0_CMD_ADDRESS);
+            bool valid_command = msgid != r->regs.end() &&
+                msgid->second == 0x00010008u &&
+                address != r->regs.end() &&
+                address->second == TB371FC_RPMH_CX_ARC_ADDRESS;
+            if (!r->refuse_vote && valid_command) {
                 r->votes.push_back(r->cx_level);
+                r->msgids.push_back(msgid->second);
                 r->regs[TB371FC_RPMH_TCS0_IRQ_STATUS] = 1u;
                 if (r->gpucc != nullptr) r->gpucc->cx_level = r->cx_level;
             }
@@ -617,6 +625,7 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     assert(t.gpu_cx_off_verified == 1u && t.gpu_cx_final_on == 1u);
     assert(t.gpu_cx_probe_status == RA_TB371FC_BOARD_HW_READY);
     assert(rscc.votes == std::vector<uint32_t>({1u, 0u, 1u}));
+    assert(rscc.msgids == std::vector<uint32_t>({0x00010008u, 0x00010008u, 0x00010008u}));
 
     /* Safety check: if GPU CX GDSC refuses to power on, KGSL SMMU must NEVER be touched! */
     gpucc.cx_refuse_power = true;
