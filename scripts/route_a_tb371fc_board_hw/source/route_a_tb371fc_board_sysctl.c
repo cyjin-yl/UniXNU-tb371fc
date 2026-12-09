@@ -121,4 +121,12 @@ TB371FC_SYSCTL_RO_UINT(kgsl_gpu_cx_on, kgsl_gpu_cx_on, "SM8250 GPUCC CX GDSC + S
 TB371FC_SYSCTL_RO_UINT(kgsl_smmu_idr0, kgsl_smmu_idr0, "SM8250 KGSL GPU SMMUv500 (0x03da0000) IDR0");
 TB371FC_SYSCTL_RO_UINT(kgsl_smmu_idr7, kgsl_smmu_idr7, "SM8250 KGSL GPU SMMUv500 (0x03da0000) IDR7");
 
+/* Stage 6F: RPMh vote and verified digital CX power cycle. */
+TB371FC_SYSCTL_RO_UINT(rpmh_cx_vote_level, rpmh_cx_vote_level, "GPU DRV TCS0 res.cx.lvl final ARC vote (0 or 1)");
+TB371FC_SYSCTL_RO_UINT(rpmh_cx_vote_ok, rpmh_cx_vote_ok, "GPU DRV TCS0 AMC vote completed and IRQ observed");
+TB371FC_SYSCTL_RO_UINT(gpu_cx_off_verified, gpu_cx_off_verified, "CX GDSC power-off sampled after zero ARC vote");
+TB371FC_SYSCTL_RO_UINT(gpu_cx_final_on, gpu_cx_final_on, "CX GDSC and SMMU clock verified ON after final restore");
+TB371FC_SYSCTL_RO_UINT(gpu_cx_probe_status, gpu_cx_probe_status, "Stage 6F GPU probe status (1=OK, negative=errno, 0=not attempted)");
+TB371FC_SYSCTL_RO_UINT(display_bridge_present, display_bridge_present, "PE_Video base matches QEMU firmware framebuffer at 0xbe000000");
+
 #endif /* XNU_ROUTE_A_TB371FC_BOARD_HW */

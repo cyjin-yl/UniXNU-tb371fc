@@ -65,7 +65,7 @@ class TestRouteATb371fcBoardHw(unittest.TestCase):
                 "-o", str(binary),
             ], tmp)
             out = self._run([str(binary)], tmp)
-            self.assertIn("PASS: TB371FC SM8250 BoardHW", out)
+            self.assertIn("PASS: TB371FC BoardHW", out)
 
 
 if __name__ == "__main__":

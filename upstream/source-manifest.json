@@ -3222,29 +3222,37 @@
     {
       "path": "scripts/route_a_tb371fc_board_hw/README.md",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Route A TB371FC SM8250 board hardware bring-up and BSD sysctl bridge README.",
-      "bytes": 2391,
-      "sha256": "f3686143200e7d6869983cf96cd065e8c7176ca82209946b506875bd75c0bf3b"
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "bytes": 2690,
+      "sha256": "362cbeb6902ef30175f8b1e2ddd3a97d16f583867d62d0530526ccfdfe5b0c6c"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
-      "bytes": 57420,
-      "sha256": "8d4d2f31743ed53d4ac7ef49a74c788b6dea4ec13c51c79a748d191ebc9c329f"
+      "bytes": 62521,
+      "sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
-      "bytes": 12608,
-      "sha256": "ebc2939c41e36f4af621d0e55bf8c3e63d47c7e1e02535728f48efdf1f68388b"
+      "bytes": 14227,
+      "sha256": "f022690f7166da6470fcd23211e195d1694ba2460b3fb65e41487adbac7959a6",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
-      "bytes": 8453,
-      "sha256": "8f60a87a267a1cd48e1e55d77de5b24f166248e0e653157c74281f99eb690aa4"
+      "bytes": 9245,
+      "sha256": "ef938f90a8318860191b0cad04b962930b3e29d169dccf5c958c64bbb63d555f",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
-      "bytes": 27253,
-      "sha256": "dd6d2af7a12de286b092ab52889b47403f76ad1589475532a79aa6305eef177e"
+      "bytes": 29700,
+      "sha256": "3566f4377028f430ded4d234e7a06b62c8c9f1a8f749c7f216de498904d87a9c",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
@@ -4496,8 +4504,8 @@
     },
     {
       "path": "tests/test_route_a_tb371fc_board_hw.py",
-      "bytes": 3260,
-      "sha256": "c2aaa2beddfbdb42a2f48f1369148b99100c252068c51127c9d9940842596952"
+      "bytes": 3253,
+      "sha256": "875427142c3179036169c50022f367eeacf6d69ba51861cb4de013a91df9e8e5"
     },
     {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
@@ -4536,7 +4544,14 @@
       "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
       "bytes": 1929,
       "component": "ufs-upstream-pin"
+    },
+    {
+      "path": "docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md",
+      "component": "route-a-macos27-stage6f",
+      "source": "Route A macOS 27.3 Stage 6F GPU CX RPMh probe and PE_Video firmware scanout bridge design, evidence boundaries and acceptance.",
+      "bytes": 4812,
+      "sha256": "29ae41d65e11208ebe0b3c904e2cfaa9208e42ee5bec2b1a9bc2b0464f0b2d17"
     }
   ],
-  "file_count": 724
+  "file_count": 725
 }

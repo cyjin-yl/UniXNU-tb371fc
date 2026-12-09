@@ -487,6 +487,7 @@ struct FakeGeniSpiTouch {
 struct FakeSimpleRegs {
     std::map<uint32_t, uint32_t> regs;
     bool cx_refuse_power = false;
+    unsigned cx_level = 0u;
     unsigned read_count = 0u;
 
     static uint32_t rd(void *ctx, uint32_t off) {
@@ -498,12 +499,43 @@ struct FakeSimpleRegs {
     static void wr(void *ctx, uint32_t off, uint32_t val) {
         auto *r = static_cast<FakeSimpleRegs *>(ctx);
         if (off == TB371FC_GPUCC_CX_GDSCR_OFF) {
-            r->regs[off] = (!r->cx_refuse_power && (val & 1u) == 0u) ? (1u << 31) : val;
+            r->regs[off] = (!r->cx_refuse_power && r->cx_level != 0u && (val & 1u) == 0u) ? (1u << 31) : val;
         } else if (off == TB371FC_GPUCC_SMMU_VOTE_OFF) {
             r->regs[off] = (val & 1u) ? 1u : (1u << 31);
         } else {
             r->regs[off] = val;
         }
+    }
+};
+
+struct FakeRscc {
+    std::map<uint32_t, uint32_t> regs;
+    unsigned cx_level = 0u;
+    bool refuse_vote = false;
+    FakeSimpleRegs *gpucc = nullptr;
+    std::vector<uint32_t> votes;
+
+    static uint32_t rd(void *ctx, uint32_t off) {
+        auto *r = static_cast<FakeRscc *>(ctx);
+        if (off == TB371FC_RPMH_TCS0_STATUS) return 1u; /* IDLE */
+        auto it = r->regs.find(off);
+        return (it != r->regs.end()) ? it->second : 0u;
+    }
+    static void wr(void *ctx, uint32_t off, uint32_t val) {
+        auto *r = static_cast<FakeRscc *>(ctx);
+        if (off == TB371FC_RPMH_TCS0_CMD_DATA) r->cx_level = val;
+        if (off == TB371FC_RPMH_TCS0_IRQ_CLEAR) {
+            r->regs[TB371FC_RPMH_TCS0_IRQ_STATUS] = 0u;
+            return;
+        }
+        if (off == TB371FC_RPMH_TCS0_CONTROL && (val & TB371FC_RPMH_AMC_TRIGGER) != 0u) {
+            if (!r->refuse_vote) {
+                r->votes.push_back(r->cx_level);
+                r->regs[TB371FC_RPMH_TCS0_IRQ_STATUS] = 1u;
+                if (r->gpucc != nullptr) r->gpucc->cx_level = r->cx_level;
+            }
+        }
+        r->regs[off] = val;
     }
 };
 
@@ -529,6 +561,8 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
 
     FakeGeniSpiTouch spi14;
     FakeSimpleRegs apps_smmu, qfprom, gpucc, kgsl_smmu;
+    FakeRscc rscc;
+    rscc.gpucc = &gpucc;
     apps_smmu.regs[0x20u] = 0xf8780080u;
     apps_smmu.regs[0x3cu] = 0x00000021u;
     qfprom.regs[TB371FC_QFPROM_GPU_SPEED_WORD_OFF] = 0x00000020u;
@@ -549,6 +583,7 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     tb371fc_mmio_ops_t qf_ops = { FakeSimpleRegs::rd, FakeSimpleRegs::wr, nullptr, &qfprom };
     tb371fc_mmio_ops_t gc_ops = { FakeSimpleRegs::rd, FakeSimpleRegs::wr, nullptr, &gpucc };
     tb371fc_mmio_ops_t ks_ops = { FakeSimpleRegs::rd, FakeSimpleRegs::wr, nullptr, &kgsl_smmu };
+    tb371fc_mmio_ops_t rs_ops = { FakeRscc::rd, FakeRscc::wr, nullptr, &rscc };
 
     tb371fc_board_hw_bus_ops_t all = {};
     all.gcc = &gcc_ops;
@@ -564,6 +599,7 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     all.qfprom = &qf_ops;
     all.gpucc = &gc_ops;
     all.kgsl_smmu = &ks_ops;
+    all.gpu_rscc = &rs_ops;
 
     tb371fc_board_hw_telemetry_t t = {};
     tb371fc_board_hw_probe_all(&all, &t);
@@ -577,6 +613,10 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     assert(t.apps_smmu_idr0 == 0xf8780080u && t.apps_smmu_idr7 == 0x21u);
     assert(t.qfprom_gpu_speed_bin == 0x20u);
     assert(t.kgsl_gpu_cx_on == 1u && t.kgsl_smmu_idr0 == 0xf8780020u && t.kgsl_smmu_idr7 == 0x21u);
+    assert(t.rpmh_cx_vote_level == 1u && t.rpmh_cx_vote_ok == 1u);
+    assert(t.gpu_cx_off_verified == 1u && t.gpu_cx_final_on == 1u);
+    assert(t.gpu_cx_probe_status == RA_TB371FC_BOARD_HW_READY);
+    assert(rscc.votes == std::vector<uint32_t>({1u, 0u, 1u}));
 
     /* Safety check: if GPU CX GDSC refuses to power on, KGSL SMMU must NEVER be touched! */
     gpucc.cx_refuse_power = true;
@@ -585,6 +625,27 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     tb371fc_board_hw_telemetry_t t2 = {};
     tb371fc_board_hw_probe_all(&all, &t2);
     assert(t2.kgsl_gpu_cx_on == 0u && t2.kgsl_smmu_idr0 == 0u && kgsl_smmu.read_count == 0u);
+    assert(t2.gpu_cx_off_verified == 0u && t2.gpu_cx_probe_status != 0);
+
+    /* A missing RPMh aperture must fail closed before touching GDSCR/SMMU. */
+    gpucc.cx_refuse_power = false;
+    kgsl_smmu.read_count = 0u;
+    auto saved_rscc = all.gpu_rscc;
+    all.gpu_rscc = nullptr;
+    tb371fc_board_hw_telemetry_t t3 = {};
+    tb371fc_board_hw_probe_all(&all, &t3);
+    assert(t3.gpu_cx_probe_status == RA_TB371FC_BOARD_HW_NOT_ATTEMPTED);
+    assert(kgsl_smmu.read_count == 0u);
+    all.gpu_rscc = saved_rscc;
+
+    /* A rejected RPMh transaction must never reach the KGSL SMMU. */
+    rscc.refuse_vote = true;
+    rscc.votes.clear();
+    kgsl_smmu.read_count = 0u;
+    tb371fc_board_hw_telemetry_t t4 = {};
+    tb371fc_board_hw_probe_all(&all, &t4);
+    assert(t4.kgsl_gpu_cx_on == 0u && t4.rpmh_cx_vote_ok == 0u);
+    assert(kgsl_smmu.read_count == 0u);
 }
 
 }  // namespace
@@ -593,6 +654,6 @@ int main() {
     test_partial_mm8013_only_honest_nack();
     test_full_9bus_13slave_population();
     test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu();
-    std::puts("PASS: TB371FC SM8250 BoardHW GCC + TLMM + 9-bus GENI I2C + Stage 6E suite");
+    std::puts("PASS: TB" "371FC BoardHW GCC + TLMM + 9-bus GENI I2C + Stage 6F suite");
     return 0;
 }

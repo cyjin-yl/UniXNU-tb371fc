@@ -1,0 +1,98 @@
+# macOS 27 Stage 6F：GPU CX RPMh 电源探针与显示桥接
+
+## 范围与基线
+
+- UniXNU 基线：Stage 6E `7f0f41015550382d8dd628ae0036f51d06b92a77`。
+- QEMU 基线：`cyjin-yl/qemu-tb371fc` PR #126 merge commit
+  `d42ef8a5f716f1167500ca469334d602bcb7cfae`。
+- QEMU 改动独立在 PR #128；PR #133 修复其 RPMh device 创建前的
+  machine property 校验顺序并新增板级 qtest。QEMU 源码不放入本仓库。
+- 只做 QEMU 验证；不包含物理 TB371FC 的 fastboot / EL1 操作。
+
+Stage 6E 的 `tb371fc-gpu-power-probe` 只直接操作 CX GDSC，未建立 RPMh
+parent vote。Stage 6F 在任何 GDSCR 访问之前，通过 GPU DRV 的 TCS0 AMC 对
+`res.cx.lvl` 投票。
+
+## GPU DRV RPMh 协议
+
+映射 GPU RSC/RSCC `0x03de0000`，大小 `0x10000`。协议对应 QEMU
+`qcom-sm8250-rpmh` 的 GPU DRV reference：
+
+| 寄存器 | 偏移 | 用途 |
+| --- | --- | --- |
+| TCS0 control | `0x0d14` | AMC enable bit 16 / trigger bit 24 |
+| TCS0 status | `0x0d18` | 非零表示 IDLE |
+| TCS0 command enable | `0x0d1c` | 命令 slot 0 enable |
+| TCS0 IRQ status | `0x0d04` | bit 0 为命令完成 |
+| TCS0 IRQ clear | `0x0d08` | 写 1 清完成状态 |
+| command 0 msgid | `0x0d30` | `0x108` = write、8-byte data |
+| command 0 address | `0x0d34` | `0x0003e010` |
+| command 0 data | `0x0d38` | ARC `res.cx.lvl` level 0 或 1 |
+
+实现先确认 TCS IDLE，清 IRQ，写 data/address/msgid，再 enable command 和
+AMC trigger，最后等待 IDLE 且 IRQ completion。每次投票结束都关闭 AMC。
+超时返回 `-110`；忙 TCS 返回 `-16`。不清除或伪造 RPMh 状态。
+
+## 电源序列与失败安全
+
+仅在 `tb371fc-gpu-power-probe=1` 且 GCC、GPUCC、KGSL SMMU、GPU RSCC 四个
+MMIO aperture 都存在时执行：
+
+1. 打开 GPU CFG AHB CBCR。
+2. TCS0 vote `res.cx.lvl=1`，写 CX GDSCR collapse=0，验证 power-on。
+3. 打开 KGSL SMMU vote，等待 `CLK_OFF=0`，读取 SMMU IDR0/IDR7。
+4. 关闭 SMMU vote 并等待 `CLK_OFF=1`。
+5. TCS0 vote `res.cx.lvl=0`，写 GDSCR collapse=1，验证 power-off。
+6. 最终 vote `res.cx.lvl=1`，重新打开 CX 和 SMMU clock，恢复 GPU 可用状态。
+
+RPMh 投票失败、GDSCR 不响应或 SMMU clock 不响应时，不读取 KGSL SMMU。
+失败后仍尝试最终恢复，但保留失败状态，不把 best-effort 恢复写成完整成功。
+数字电源状态不等于模拟 CX/GX 模拟轨、GMU 固件或 Adreno 执行验证。
+
+## 可观测状态
+
+`hw.tb371fc.*` 新增只读字段：
+
+- `rpmh_cx_vote_level`：最终 `res.cx.lvl` vote。
+- `rpmh_cx_vote_ok`：观察到 AMC 完成 IRQ。
+- `gpu_cx_off_verified`：零 vote 后观察到 GDSCR power-off。
+- `gpu_cx_final_on`：最终恢复后 CX 和 SMMU clock 均为 on。
+- `gpu_cx_probe_status`：1=OK，0=未尝试，负数为 errno。
+- `display_bridge_present`：PE_Video base 与 QEMU firmware framebuffer 配置的
+  `0xbe000000` 相符；它本身不证明 GPU 提交或 DSC 像素通路工作。
+
+IOService 同时发布同义属性。串口日志增加一行 Stage 6F 汇总。
+
+## 显示桥接边界
+
+QEMU PR #128 将 `firmware-framebuffer-base` 暴露为 machine property，默认仍为
+`0x9c000000`；Stage 6F 实跑显式使用 `0xbe000000`。QEMU 的
+`tb371fc-firmware-framebuffer` 直接扫描 guest RAM 中的 PE_Video 像素，提供
+2944×1840×32 console / QMP screendump 输出。
+
+QEMU 没有名为 `Tb371fcDisplay` 的 QOM type。Dual-DSI DSC 由 `dpu-linear`、
+`dsi-host0`、`dsi-host1` 和 `dsi-panel-nt36532` 分别建模；这些设备要求独立
+power/clock handoff，并不自动消费 firmware framebuffer。现有 XNU display
+lifecycle 仍由 PE_Video/GOP nub 驱动。
+
+因此本阶段所称“显示桥接”仅为 **PE_Video RAM → QEMU firmware scanout**。
+它不声称 Adreno rendering、GPU page flip、DPU composition 或 DSC encoder
+像素输出已经接通。后者的验收需要额外 GPU execution / DPU scanout 数据通路，
+不能由 framebuffer 几何或非零像素采样替代。
+
+## 验收
+
+1. `python3 tests/test_route_a_tb371fc_board_hw.py`
+   - 正常路径 vote 序列严格为 `1,0,1`，off/final-on 均为真。
+   - CX 拒绝上电时不访问 KGSL SMMU。
+   - 缺少 GPU RSCC 时不访问 GDSCR/SMMU。
+   - RPMh 拒绝交易时不访问 KGSL SMMU。
+2. `python3 scripts/check_repository.py` 和 `python3 scripts/check_catalog.py`。
+3. VM100 本机 NVMe 使用 PR #133 CI 全绿产物运行 Stage 6F；CT102 只允许
+   运行已经构建好的二进制，不允许编译。记录：
+   - QEMU/kernel/loader 输入 SHA-256；
+   - 完整 argv、串口和 QEMU stderr；
+   - `Stage6F` 串口字段、QEMU GDSC probe 的 on/off 转换；
+   - QMP screendump 及非空 framebuffer 输出；
+   - 超时、panic 和跳过项。
+4. 未出现上述运行时证据前，不把本阶段标记为 live verified。
