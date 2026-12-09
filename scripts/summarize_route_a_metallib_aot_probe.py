@@ -4,6 +4,9 @@
 The evidence keeps counts, function names of every refusal, file hashes and sizes: no metallib
 bytes, no SPIR-V and no host paths. A metallib's path is kept from the build component
 (``26C5035r__Mac17,11``) on, with the extraction it came from named by ``--label DIR=NAME``.
+
+``--vulkan-cold`` and ``--vulkan-warm`` take the probe's ``--vulkan`` runs on an empty and then on
+the same, now warm, cache directory, and add what the runtime and the Vulkan driver spent.
 """
 
 import argparse
@@ -35,6 +38,39 @@ def split_path(lib, labels):
     raise SystemExit(f"no build component in {lib}")
 
 
+def vulkan_run(path):
+    """Per stage: pipelines the runtime made and the milliseconds it took; its own totals."""
+    run = {"by_stage": {}, "refused_by_runtime": collections.Counter()}
+    for row in (json.loads(line) for line in open(path)):
+        if "runtime" in row:
+            run["runtime_totals"] = row["runtime"]
+            continue
+        if row.get("stage") not in PIPELINE_STAGES:
+            continue
+        if row["class"] == "runtime":
+            run["refused_by_runtime"][row["error"]] += 1
+        if "vk_ms" in row:
+            stage = run["by_stage"].setdefault(row["stage"], {"made": 0, "ms": []})
+            stage["made"] += 1
+            stage["ms"].append(row["vk_ms"])
+    for stage in run["by_stage"].values():
+        ms = stage.pop("ms")
+        stage.update(ms_sum=sum(ms), ms_median=statistics.median(ms), ms_max=max(ms))
+    run["refused_by_runtime"] = dict(run["refused_by_runtime"])
+    return run
+
+
+def cache_sizes(directory):
+    """Bytes of the lowerings and of the pipeline cache files in a runtime cache directory."""
+    sizes = {"lowerings": 0, "pipeline_cache": 0}
+    for path in directory.rglob("*"):
+        if path.is_file() and path.name.startswith("pipelines-"):
+            sizes["pipeline_cache"] += path.stat().st_size
+        elif path.is_file() and path.parent != directory:
+            sizes["lowerings"] += path.stat().st_size
+    return sizes
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--jsonl", required=True)
@@ -42,12 +78,15 @@ def main():
     ap.add_argument("--profile", required=True, help="the Khronos device profile the probe read")
     ap.add_argument("--label", action="append", default=[], help="DIR=NAME")
     ap.add_argument("--meta", required=True, help="JSON object merged in as provenance")
+    ap.add_argument("--vulkan-cold", help="the probe's --vulkan run on an empty cache directory")
+    ap.add_argument("--vulkan-warm", help="its run again on the same directory")
+    ap.add_argument("--cache-dir", help="the cache directory after both runs, for its sizes")
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
     labels = dict(item.split("=", 1) for item in args.label)
     base = pathlib.Path(args.base_dir)
 
-    rows = [json.loads(line) for line in open(args.jsonl)]
+    rows = [r for r in (json.loads(line) for line in open(args.jsonl)) if "lib" in r]
     libraries = collections.OrderedDict()
     for row in rows:
         lib = libraries.setdefault(row["lib"], {"outcomes": collections.Counter(), "refused": []})
@@ -114,6 +153,10 @@ def main():
         },
         "libraries": out_libs,
     }
+    if args.vulkan_cold:
+        evidence["vulkan"] = {"cold": vulkan_run(args.vulkan_cold), "warm": vulkan_run(args.vulkan_warm)}
+        if args.cache_dir:
+            evidence["vulkan"]["cache_bytes"] = cache_sizes(pathlib.Path(args.cache_dir))
     pathlib.Path(args.output).write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n")
 
 

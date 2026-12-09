@@ -1,0 +1,14 @@
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index ad50530..3b30c44 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -618,7 +618,8 @@ pub(crate) const REQUIRED: &[Feature] = &[
+     feature!(core.shader_int16 => ShaderInt16),
+     feature!(vulkan12.shader_int8 => ShaderInt8),
+     feature!(vulkan11.storage_buffer16_bit_access => StorageBuffer16BitAccess),
+-    feature!(vulkan12.storage_buffer8_bit_access => StorageBuffer8BitAccess),
++    // Turnip offers no 8-bit storage on a6xx; the translator joins words where a profile lacks it.
++    // feature!(vulkan12.storage_buffer8_bit_access => StorageBuffer8BitAccess),
+     feature!(vulkan12.scalar_block_layout => ScalarBlockLayout),
+     feature!(vulkan12.uniform_buffer_standard_layout => UniformBufferStandardLayout),
+     feature!(vulkan12.vulkan_memory_model => VulkanMemoryModel),

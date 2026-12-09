@@ -13,7 +13,14 @@
 //!
 //! Function constants are left at their defaults; each compile has a 20 s budget.
 //!
-//! Usage: route-a-metallib-aot-probe PROFILE.json LIB.metallib... > outcomes.jsonl
+//! With `--vulkan CACHE_DIR` in place of a profile, the device is the first Vulkan device the
+//! loader lists, opened through metal2vulkan-runtime with its pipeline cache in `CACHE_DIR`: each
+//! pipeline the translator accepts is then made as Metal's driver would make it, a pipeline state
+//! and its main pipelines (`finish_pipeline`), through the Vulkan driver's own compiler, and the
+//! line adds `vk_ms`. A run on a warm `CACHE_DIR` measures the cached start. The last line
+//! is the runtime's totals.
+//!
+//! Usage: route-a-metallib-aot-probe (PROFILE.json | --vulkan CACHE_DIR) LIB.metallib... > outcomes.jsonl
 use metal2vulkan::Budget;
 use metal2vulkan::device::{Device, DeviceDescription};
 use metal2vulkan::error::{DescriptorError, Error, RuntimeInput};
@@ -32,9 +39,59 @@ const FORMATS: [PixelFormat; 9] = [
     PixelFormat::R8Unorm, PixelFormat::RG8Unorm, PixelFormat::R32Uint, PixelFormat::RGBA32Uint,
     PixelFormat::R32Sint,
 ];
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// A function's failure: the translator's refusal, or the runtime's (Vulkan) after it accepted.
+enum Fail {
+    Translator(Error),
+    Runtime(String),
+}
+
+impl From<Error> for Fail {
+    fn from(e: Error) -> Fail {
+        Fail::Translator(e)
+    }
+}
+
+/// The translator alone, on a profile, or the runtime on a live Vulkan device.
+enum Backend {
+    Profile(Device),
+    /// The device, and the next sampler index of its grant (1 to 3,999) for constexpr samplers.
+    Runtime(metal2vulkan_runtime::Device, AtomicU32),
+}
+
+impl Backend {
+    fn translator(&self) -> &Device {
+        match self {
+            Backend::Profile(d) => d,
+            Backend::Runtime(r, _) => r.translator(),
+        }
+    }
+
+    /// Make the compute pipeline state of `d` and its main pipelines; the milliseconds it took.
+    fn make_compute(&self, d: &ComputePipelineDescriptor) -> Result<Option<u128>, Fail> {
+        let Backend::Runtime(r, next) = self else { return Ok(None) };
+        let start = Instant::now();
+        let state = r
+            .new_compute_pipeline_state(d, |s| Ok(s.iter().map(|_| next.fetch_add(1, Ordering::Relaxed)).collect()))
+            .map_err(|e| Fail::Runtime(e.to_string()))?;
+        state.finish_pipeline().map_err(|e| Fail::Runtime(e.to_string()))?;
+        Ok(Some(start.elapsed().as_millis()))
+    }
+
+    /// Make the render pipeline state of `d` and its main pipelines; the milliseconds it took.
+    fn make_render(&self, d: &RenderPipelineDescriptor) -> Result<Option<u128>, Fail> {
+        let Backend::Runtime(r, next) = self else { return Ok(None) };
+        let start = Instant::now();
+        let state = r
+            .new_render_pipeline_state(d, |s| Ok(s.iter().map(|_| next.fetch_add(1, Ordering::Relaxed)).collect()))
+            .map_err(|e| Fail::Runtime(e.to_string()))?;
+        state.finish_pipeline().map_err(|e| Fail::Runtime(e.to_string()))?;
+        Ok(Some(start.elapsed().as_millis()))
+    }
+}
 
 fn class(e: &Error) -> &'static str {
     match e {
@@ -90,13 +147,24 @@ fn esc(s: &str) -> String {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let profile = std::fs::read_to_string(&args[1]).expect("profile");
-    let device = Arc::new(
-        Device::from_queries(DeviceDescription::from_khronos_json(&profile, None).expect("profile read"))
-            .expect("profile refused"),
-    );
+    let (device, libs) = if args[1] == "--vulkan" {
+        let instance = metal2vulkan_runtime::Instance::new(&[]).expect("instance");
+        let physical = instance.physical_devices().expect("devices").into_iter().next().expect("no device");
+        let mut options = metal2vulkan_runtime::DeviceOptions::default();
+        options.pipeline_cache_dir = Some(args[2].clone().into());
+        let rt = metal2vulkan_runtime::Device::new(&physical, options).expect("runtime device");
+        rt.grant_indices(metal2vulkan_runtime::IndexClass::Sampler, 1, 3999).expect("sampler grant");
+        // The instance outlives every device of it.
+        std::mem::forget(instance);
+        (Arc::new(Backend::Runtime(rt, AtomicU32::new(1))), &args[3..])
+    } else {
+        let profile = std::fs::read_to_string(&args[1]).expect("profile");
+        let d = Device::from_queries(DeviceDescription::from_khronos_json(&profile, None).expect("profile read"))
+            .expect("profile refused");
+        (Arc::new(Backend::Profile(d)), &args[2..])
+    };
     let out = Arc::new(Mutex::new(std::io::stdout()));
-    for path in &args[2..] {
+    for path in libs {
         let bytes = std::fs::read(path).expect("read");
         let library = match Library::parse(&bytes) {
             Ok(l) => Arc::new(l),
@@ -126,13 +194,13 @@ fn main() {
                     let Some((index, name, stage)) = infos.get(k).cloned() else { break };
                     let start = Instant::now();
                     let budget = || Budget::with_deadline(Instant::now().checked_add(Duration::from_secs(20)));
-                    let result: Result<String, Error> = (|| {
+                    let result: Result<(String, Option<u128>), Fail> = (|| {
                         let f = library.function_at(index)?;
                         match stage {
                             FunctionStage::Kernel => {
                                 let d = ComputePipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(f.clone())));
-                                match device.compile_compute_pipeline(&d, &budget()) {
-                                    Ok(_) => Ok(String::new()),
+                                match device.translator().compile_compute_pipeline(&d, &budget()) {
+                                    Ok(_) => Ok((String::new(), device.make_compute(&d)?)),
                                     // A tile function: compile it as a tile pipeline over one
                                     // attachment, as CoreAnimation's tile passes draw.
                                     Err(Error::NeedsInput(RuntimeInput::TileAttachments)) => {
@@ -141,14 +209,14 @@ fn main() {
                                             let mut t = TileRenderPipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(f.clone())));
                                             t.color_attachment_formats[0] = Some(fmt);
                                             t.threadgroup_size_matches_tile_size = true;
-                                            match device.compile_tile_pipeline(&t, &budget()) {
-                                                Ok(_) => return Ok(format!("tile pipeline, attachment 0 {fmt:?}")),
+                                            match device.translator().compile_tile_pipeline(&t, &budget()) {
+                                                Ok(_) => return Ok((format!("tile pipeline, attachment 0 {fmt:?}"), None)),
                                                 Err(e) => last = Some(e),
                                             }
                                         }
-                                        Err(last.unwrap())
+                                        Err(last.unwrap().into())
                                     }
-                                    Err(e) => Err(e),
+                                    Err(e) => Err(e.into()),
                                 }
                             }
                             FunctionStage::Vertex => {
@@ -156,7 +224,8 @@ fn main() {
                                 let mut d = RenderPipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(f)));
                                 d.vertex_descriptor = vd;
                                 d.rasterization_enabled = d.vertex_returns_value(&budget(), &StageEntries::new())?;
-                                device.compile_render_pipeline(&d, &budget()).map(|_| String::new())
+                                device.translator().compile_render_pipeline(&d, &budget())?;
+                                Ok((String::new(), device.make_render(&d)?))
                             }
                             FunctionStage::Fragment => {
                                 let mut last = None;
@@ -171,8 +240,8 @@ fn main() {
                                     }
                                     let mut tries = 0;
                                     loop {
-                                        match device.compile_render_pipeline(&d, &budget()) {
-                                            Ok(_) => return Ok(format!("with vertex #{v}")),
+                                        match device.translator().compile_render_pipeline(&d, &budget()) {
+                                            Ok(_) => return Ok((format!("with vertex #{v}"), device.make_render(&d)?)),
                                             Err(Error::InvalidDescriptor(DescriptorError::ColorAttachment { index, .. }))
                                                 if tries < 8 * FORMATS.len() =>
                                             {
@@ -189,21 +258,25 @@ fn main() {
                                         }
                                     }
                                 }
-                                match last { Some(e) => Err(e), None => Ok("not compiled: no vertex in library".to_string()) }
+                                match last { Some(e) => Err(e.into()), None => Ok(("not compiled: no vertex in library".to_string(), None)) }
                             }
-                            _ => Ok("not compiled: stage".to_string()),
+                            _ => Ok(("not compiled: stage".to_string(), None)),
                         }
                     })();
                     let ms = start.elapsed().as_millis();
                     let line = match result {
-                        Ok(note) => format!(
-                            "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"note\":\"{}\",\"ms\":{ms}}}",
+                        Ok((note, vk_ms)) => format!(
+                            "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"note\":\"{}\",\"ms\":{ms}{}}}",
                             esc(&path), esc(&name), stage,
-                            if note.starts_with("not compiled") { "skipped" } else { "ok" }, esc(&note)),
-                        Err(e) => format!(
+                            if note.starts_with("not compiled") { "skipped" } else { "ok" }, esc(&note),
+                            vk_ms.map(|v| format!(",\"vk_ms\":{v}")).unwrap_or_default()),
+                        Err(Fail::Translator(e)) => format!(
                             "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"error\":\"{}\",\"ms\":{ms}}}",
                             esc(&path), esc(&name), stage, class(&e),
                             esc(e.to_string().lines().next().unwrap_or(""))),
+                        Err(Fail::Runtime(e)) => format!(
+                            "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"runtime\",\"error\":\"{}\",\"ms\":{ms}}}",
+                            esc(&path), esc(&name), stage, esc(e.lines().next().unwrap_or(""))),
                     };
                     use std::io::Write;
                     let mut o = out.lock().unwrap();
@@ -214,5 +287,14 @@ fn main() {
         for t in threads {
             let _ = t.join();
         }
+    }
+    if let Backend::Runtime(r, next) = &*device {
+        let m = r.counters().metrics();
+        println!(
+            "{{\"runtime\":{{\"pipelines_created\":{},\"pipeline_creation_ms\":{},\"translations_loaded\":{},\"constexpr_samplers\":{}}}}}",
+            m.pipelines_created, m.pipeline_creation_nanos / 1_000_000, m.translations_loaded,
+            next.load(Ordering::Relaxed) - 1
+        );
+        r.quiesce(Duration::from_secs(30));
     }
 }

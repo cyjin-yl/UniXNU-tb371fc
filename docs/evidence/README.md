@@ -46,6 +46,14 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## 系统着色器经运行时和 Turnip 建管线：2026-12-09
+
+[本轮记录](route-a-macos27-metallib-aot-vulkan-20261209.json)用同样 22 个 metallib，[探针](../../scripts/route_a_metallib_aot_probe)加 `--vulkan`，经 metal2vulkan-runtime 在 Mesa 26.3.1 Turnip（drm-shim，`FD_GPU_ID=650`）上建管线：
+
+- 运行时门槛要求 8 位存储和校准时间戳，Turnip 只对 a7xx 提供。本次打了[门槛补丁](../../patches/route-a-metal2vulkan-runtime-a650-floor.patch)，并以 `FD_DEV_FEATURES=has_persistent_counter=1` 代替自有内核后端。
+- 翻译器接受的 637 个管线全部建成。同一缓存目录冷跑时驱动建管线 5,414 ms，热跑 27 ms。降低结果 11.9 MB，管线缓存 3.7 MB。
+- 关闭了 Mesa 自己的磁盘缓存。drm-shim 不执行 GPU 工作，没有提交命令缓冲；时间是构建机的，不是平板的。
+
 ## macOS 27.3 系统着色器的 A650 预翻译：2026-12-09
 
 [本轮记录](route-a-macos27-metallib-aot-probe-20261209.json)用同一抽取器，从 `26C5035r` 的主文件系统映像和 SystemOS cryptex 取出 SkyLight、QuartzCore、CoreDisplay、CoreImage 的 22 个 metallib，留在仓库之外。[Rust 探针](../../scripts/route_a_metallib_aot_probe)用 metal2vulkan `110f60b4` 按 Mesa 26.3.1 Turnip（drm-shim，`FD_GPU_ID=650`）的设备描述编译每个管线函数，[汇总脚本](../../scripts/summarize_route_a_metallib_aot_probe.py)写出本记录：

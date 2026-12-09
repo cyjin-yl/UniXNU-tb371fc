@@ -86,7 +86,25 @@
 决定：
 
 1. **能力如实回答。** `areRasterOrderGroupsSupported` 回答 NO，与 reims 在无 pixel interlock 的设备上的回答相同。`supportsTileShaders` 先回答 NO：Turnip 不暴露 tile 内存，模拟 tile 函数要额外的整面计算，不符合原则 4、5。M1 的运行回执若显示 QuartzCore 在 arm64 上没有非 tile 路径，再给 metal2vulkan 的 tile 管线补上描述符绑定。
-2. **下一步把 SPIR-V 编到 ir3。** 在同一构建机上用 drm-shim 下的 Turnip 编译这些管线，导出 `VkPipelineCache`，平板冷启动时直接命中。
+2. **下一步把 SPIR-V 编到 ir3。** 见下一节。
+
+### 第二步：经运行时和 Turnip 建管线
+
+同一个探针加 `--vulkan CACHE_DIR` 后，把翻译器接受的描述符交给 metal2vulkan-runtime，在 drm-shim 下的 Turnip A650 上建管线状态和主管线，和驱动运行时的做法一致。同一目录各跑一次冷、一次热，关闭 Mesa 自己的磁盘缓存。[记录](evidence/route-a-macos27-metallib-aot-vulkan-20261209.json)。
+
+- **A650 低于运行时的门槛。** 未改的运行时拒绝 Turnip A650，缺两项，在 Mesa 26.3 里都只对 a7xx 打开（sheng 的 A740 正是 a7xx）：
+  - `storageBuffer8BitAccess`：翻译器在设备没有这项时已经改用整字读写，上面 637 个管线正是这样译出的。[补丁](../patches/route-a-metal2vulkan-runtime-a650-floor.patch)只去掉门槛里这一项。
+  - `VK_EXT_calibrated_timestamps`：Turnip 只在常开计数器跨 GPU 断电不归零时提供。我们自己的内核后端负责让计数器单调（断电前记下偏移量），Darwin 后端随之报告 `has_persistent_counter`。本次用 `FD_DEV_FEATURES=has_persistent_counter=1` 代替。
+- 打上补丁、加上该覆盖后，637 个管线全部建成，运行时没有拒绝。
+- 冷：驱动建管线合计 5,414 ms，三个线程上各阶段合计 7.5 s（含 AIR→SPIR-V）。热：驱动 27 ms，全部降低结果从目录读入。目录里降低结果 11.9 MB，管线缓存 3.7 MB。以上是构建机时间。
+- 637 个管线状态只建了 326 个 `VkPipeline`：一部分是重复库共用内容；另一部分是内核，线程组大小要到 dispatch 才知道，运行时在第一次 dispatch 时才建。
+
+由此修订原则 2 的做法：
+
+1. **降低结果在镜像构建时生成。** 它按设备描述指纹和翻译器版本存放，与驱动二进制无关。构建机上用与平板同版本、同特性的 Turnip（drm-shim）生成，随镜像发布。前提是 Darwin 版 Turnip 的设备描述指纹与 drm-shim 下的相同，M2 第一次运行时核对。
+2. **`VkPipelineCache` 在首次开机时生成。** 它按驱动的 32 字节缓存头存放，构建机上的 x86 Turnip 生成不了平板的那份。首次开机、WindowServer 启动前，用同一探针的 Darwin 版跑一次，写入数据卷。之后每次启动只付热路径的开销。
+3. **在第一次 dispatch 才建的内核要靠记录来预热。** M1 的运行回执记录每个内核实际用到的线程组大小，首次开机时一并预建。
+4. 门槛的两项进入 M2：运行时补丁随 metal2vulkan 固定；计数器偏移在 `Tb371fcGpu`/NativeAdreno 内核服务里实现。
 
 ## 里程碑
 
