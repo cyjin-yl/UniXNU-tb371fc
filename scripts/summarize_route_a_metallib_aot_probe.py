@@ -96,6 +96,8 @@ def vulkan_run(path):
     for stage in run["by_stage"].values():
         ms = stage.pop("ms")
         stage.update(ms_sum=sum(ms), ms_median=statistics.median(ms), ms_max=max(ms))
+    if "runtime_totals" not in run:
+        raise SystemExit("runtime totals are missing")
     run["refused_by_runtime"] = dict(run["refused_by_runtime"])
     return run
 

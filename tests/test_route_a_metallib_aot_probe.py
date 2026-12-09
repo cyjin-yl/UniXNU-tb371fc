@@ -111,6 +111,21 @@ class VulkanEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "translations"):
             MODULE.vulkan_run(path)
 
+    def test_missing_runtime_totals_row_is_rejected(self):
+        path = self.write_run([
+            {
+                "lib": "lib.metallib",
+                "fn": "kernel",
+                "stage": "Kernel",
+                "class": "ok",
+                "note": "",
+                "ms": 1,
+                "vk_ms": 2,
+            },
+        ])
+        with self.assertRaisesRegex(SystemExit, "runtime totals are missing"):
+            MODULE.vulkan_run(path)
+
     def test_runtime_success_without_pipeline_is_rejected(self):
         path = self.write_run([
             {
