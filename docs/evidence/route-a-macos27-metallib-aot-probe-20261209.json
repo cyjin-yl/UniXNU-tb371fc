@@ -1,0 +1,480 @@
+{
+  "schema": "route-a-macos27-metallib-aot-probe-evidence-v1",
+  "date": "2026-12-09",
+  "build": "26C5035r",
+  "device": "Mac17,11",
+  "acquisition": {
+    "url": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+    "method": "HTTP Range reads through the pinned extractor (docs/ROUTE_A_EXTRACTION.md); the full IPSW was not downloaded",
+    "extractor_sha256": "7f29b59a97e529ae548bb4b6e2a0651c8637630cf50644335ac96d9d3d9dd6ce",
+    "sources": {
+      "fs": "the main filesystem image",
+      "sys": "the SystemOS cryptex"
+    },
+    "selection": "every *.metallib under the System/Library paths of SkyLight, QuartzCore, CoreDisplay and CoreImage",
+    "files_kept_outside_repository": true
+  },
+  "translator": {
+    "project": "https://github.com/steelbrain/metal2vulkan",
+    "rev": "110f60b4579239cf9d4cf9771fb156de0fff6024",
+    "toolchain": "nightly-2026-11-03"
+  },
+  "probe": {
+    "source": "scripts/route_a_metallib_aot_probe",
+    "summarizer": "scripts/summarize_route_a_metallib_aot_probe.py",
+    "function_constants": "defaults",
+    "budget_s_per_compile": 20
+  },
+  "profile": {
+    "what": "vulkaninfo --json of Mesa Turnip under the freedreno noop drm-shim with FD_GPU_ID=650 (Adreno 650)",
+    "mesa": "mesa-26.3.1 (fec8830e9c)"
+  },
+  "host_compile_note": "compile_ms_host is metal2vulkan AIR to SPIR-V on the x86-64 build host, not on the tablet, and excludes the Turnip NIR to ir3 compile",
+  "profile_sha256": "953ea594414bb2fea7299344d1b1673d115a53da9a8000f55b9adde3d0fdc9dd",
+  "totals_distinct_libraries": {
+    "libraries": 21,
+    "unparsed": 3,
+    "pipeline_functions_by_stage": {
+      "Vertex": {
+        "ok": 87
+      },
+      "Fragment": {
+        "ok": 318,
+        "unsupported": 4
+      },
+      "Kernel": {
+        "ok": 232,
+        "unsupported": 26
+      }
+    },
+    "not_pipeline_functions": 3682,
+    "refusals_by_error": {
+      "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented": 26,
+      "unsupported: RasterOrderGroups; needs AnyOf([[Feature(FragmentShaderPixelInterlock)]])": 4
+    },
+    "compile_ms_host": {
+      "sum": 18140,
+      "median": 3,
+      "max": 312
+    }
+  },
+  "libraries": [
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreDisplay.framework/Versions/A/Resources/default.metallib",
+      "sha256": "19cc923474a82aa5da80c88489317b75aeab2740ddaf3fa87b87d04dc446c534",
+      "size": 24144,
+      "outcomes": {
+        "Fragment:ok": 3,
+        "Vertex:ok": 1
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.metallib",
+      "sha256": "d9a55cd2e68dea2df74c2f5f1f2b583b46ea7c3eefed78681296f3f1d997db51",
+      "size": 139252,
+      "outcomes": {
+        "Exported:skipped": 75
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/CIPortraitBlurStitchableV2.metallib",
+      "sha256": "a43ad4f9bce4692f3a242a9c5b0a108928e9f61cbd08d7636604ab2aacfed4d2",
+      "size": 466236,
+      "outcomes": {
+        "Visible:skipped": 35
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/CIPortraitBlurStitchableV3.metallib",
+      "sha256": "c8226114afba035b4ca20aaee2e93fe804568061b5e2caeebedffa93b81f35b9",
+      "size": 70208,
+      "outcomes": {
+        "Visible:skipped": 7
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_filters.metallib",
+      "sha256": "209377d54bb4d531d396d382c6645234eb946efa91782d8d2aafe885f99703a0",
+      "size": 688856,
+      "outcomes": {
+        "Extern:skipped": 615
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_filters_stitchable.metallib",
+      "sha256": "f5b8f121aeea52be1ee95e760ce3b656172154eaf9dc67b21f0c19587e0e4f16",
+      "size": 5026356,
+      "outcomes": {
+        "Visible:skipped": 566
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_raw.metallib",
+      "sha256": "7534bbb8d77e93fb6094f169975c1262356327f21889bd73d064f3f33bd58a9d",
+      "size": 673953,
+      "outcomes": {
+        "Extern:skipped": 271
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_raw_stitchable.metallib",
+      "sha256": "a7d4695327c3156dce44e9304eb2ed6eb4167f80cc7d253fe479102a343331eb",
+      "size": 2317352,
+      "outcomes": {
+        "Visible:skipped": 212
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib.metallib",
+      "sha256": "68feb9ffec4ac7051ca3a89e3bbea385068ce2460c22538540273ad8927f9736",
+      "size": 224842,
+      "outcomes": {
+        "Extern:skipped": 232
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_h.metallib",
+      "sha256": "41a02982e05dc71d50c3196f651ab8d426b4845415c4396a2369cd46f9877955",
+      "size": 226812,
+      "outcomes": {
+        "Extern:skipped": 232
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_stitchable.metallib",
+      "sha256": "736410ec2730802f9bcecd4d18d063d924682b2d6e1917c7dc294c5631307714",
+      "size": 1688704,
+      "outcomes": {
+        "Visible:skipped": 232
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_stitchable_h.metallib",
+      "sha256": "06868f25c9bdd0d8dfa097a5f3cdec73d722d42ff120513d604d4e818cb06585",
+      "size": 1648036,
+      "outcomes": {
+        "Visible:skipped": 232
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_ubershader.metallib",
+      "sha256": "9c31c3a51627479f0611e47e3760415aa1b542386866f50bf14736240acfe5ef",
+      "size": 740988,
+      "outcomes": {
+        "Kernel:ok": 90
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_uberwrapper.metallib",
+      "sha256": "38c5d76dadd3524cf76a47705387f7ae8be6f7a72fc9a05f9de851642c8f814e",
+      "size": 4942404,
+      "outcomes": {
+        "Visible:skipped": 973
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_uberwrapper_bin.metallib",
+      "sha256": "1558ab5042c40c1442dc544436cdf35c8f9ca86deb34143e7cf43f36a0a1f2c4",
+      "size": 134625552,
+      "parse_error": "invalid input: Container(BadMagic) at container offset 0",
+      "outcomes": {},
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/coreui_archive_bin.metallib",
+      "sha256": "c52cdeae061bca18fe0c119115f3ca0dbab70f6bab4d1640cd6ae1a5dcfcf358",
+      "size": 11341312,
+      "parse_error": "invalid input: Container(BadMagic) at container offset 0",
+      "outcomes": {},
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/default.metallib",
+      "sha256": "80d324911f0f4ea83a539abb4e594933708cb80848cc8d98008cdf87cda50a09",
+      "size": 389132,
+      "outcomes": {
+        "Kernel:ok": 60
+      },
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ubershader_archive_bin.metallib",
+      "sha256": "1e1e09412b0d3a6af5f429597cd03bacb07d06286a3af6b8739d8c4fa4ae9c09",
+      "size": 26315168,
+      "parse_error": "invalid input: Container(BadMagic) at container offset 0",
+      "outcomes": {},
+      "refused": []
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/Frameworks/QuartzCore.framework/Versions/A/Resources/default.metallib",
+      "sha256": "0752419eaf1fa55490b9f2c42d22018fb02182c34bde13c1d5ef56c98bd2fad9",
+      "size": 188434960,
+      "outcomes": {
+        "Fragment:ok": 145,
+        "Fragment:unsupported": 2,
+        "Kernel:ok": 41,
+        "Kernel:unsupported": 13,
+        "Vertex:ok": 39
+      },
+      "refused": [
+        {
+          "function": "inplace_copy_lpf",
+          "stage": "Fragment",
+          "class": "unsupported",
+          "error": "unsupported: RasterOrderGroups; needs AnyOf([[Feature(FragmentShaderPixelInterlock)]])"
+        },
+        {
+          "function": "inplace_copy_lph",
+          "stage": "Fragment",
+          "class": "unsupported",
+          "error": "unsupported: RasterOrderGroups; needs AnyOf([[Feature(FragmentShaderPixelInterlock)]])"
+        },
+        {
+          "function": "tile_average_luma",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_average_luma_quad",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_1",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_2",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_4",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_8",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_11",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_15",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_19",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_23",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_27",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_5",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_7",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        }
+      ]
+    },
+    {
+      "source": "fs",
+      "path": "System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/SkyLightShaders.air64.metallib",
+      "sha256": "5ce42e4917a98d0d7cb8df5a632f6df995e725a8384f845f1b2f48302300f9c9",
+      "size": 571552,
+      "outcomes": {
+        "Fragment:ok": 25,
+        "Vertex:ok": 8
+      },
+      "refused": []
+    },
+    {
+      "source": "sys",
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.metallib",
+      "sha256": "d9a55cd2e68dea2df74c2f5f1f2b583b46ea7c3eefed78681296f3f1d997db51",
+      "size": 139252,
+      "duplicate_of": "fs:System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.metallib",
+      "outcomes": {
+        "Exported:skipped": 75
+      },
+      "refused": []
+    },
+    {
+      "source": "sys",
+      "path": "System/Library/Frameworks/QuartzCore.framework/Versions/A/Resources/default.metallib",
+      "sha256": "6bebbb06928d1f96e238d22b0ba4f54997f41ad53726f5445f860d415ece24bd",
+      "size": 179136048,
+      "outcomes": {
+        "Fragment:ok": 145,
+        "Fragment:unsupported": 2,
+        "Kernel:ok": 41,
+        "Kernel:unsupported": 13,
+        "Vertex:ok": 39
+      },
+      "refused": [
+        {
+          "function": "inplace_copy_lpf",
+          "stage": "Fragment",
+          "class": "unsupported",
+          "error": "unsupported: RasterOrderGroups; needs AnyOf([[Feature(FragmentShaderPixelInterlock)]])"
+        },
+        {
+          "function": "inplace_copy_lph",
+          "stage": "Fragment",
+          "class": "unsupported",
+          "error": "unsupported: RasterOrderGroups; needs AnyOf([[Feature(FragmentShaderPixelInterlock)]])"
+        },
+        {
+          "function": "tile_average_luma",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_average_luma_quad",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_1",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_2",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_4",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_downsample_8",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_11",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_15",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_19",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_23",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_27",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_5",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        },
+        {
+          "function": "tile_simd_blur_7",
+          "stage": "Kernel",
+          "class": "unsupported",
+          "error": "unsupported: IdentityDomains (a resource bound through a descriptor): Descriptor; needs NotImplemented"
+        }
+      ]
+    }
+  ],
+  "findings": {
+    "unparsed_libraries": "the three *_bin.metallib files are fat Mach-O binary archives whose every slice is CPU type 0x1000013 (Apple GPU machine code, 16 or 20 GPU subtypes); they carry no AIR, so a non-Apple device skips them and compiles from the AIR libraries",
+    "tile_functions": "QuartzCore's 13 tile functions (tile_downsample_*, tile_simd_blur_*, tile_average_luma*) need tile attachments; compiled as tile pipelines they are refused because they bind a resource through a descriptor (metal2vulkan Feature::IdentityDomains, not implemented)",
+    "raster_order_groups": "QuartzCore's inplace_copy_lpf and inplace_copy_lph use raster order groups, which need fragment shader pixel interlock; the Turnip A650 profile does not offer it",
+    "fragment_pairing": "every other fragment function links with some vertex function of its own library under default function constants; pairing with only the first four vertex functions left 240 false refusals (UnmatchedVarying), which the probe now avoids by trying all",
+    "not_pipeline_functions": "visible, extern and exported functions (CoreImage stitchable and linked functions) are not compiled standalone; CoreImage links them into kernels at run time, which this probe does not exercise"
+  }
+}

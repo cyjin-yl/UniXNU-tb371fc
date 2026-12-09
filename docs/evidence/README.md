@@ -46,6 +46,16 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## macOS 27.3 系统着色器的 A650 预翻译：2026-12-09
+
+[本轮记录](route-a-macos27-metallib-aot-probe-20261209.json)用同一抽取器，从 `26C5035r` 的主文件系统映像和 SystemOS cryptex 取出 SkyLight、QuartzCore、CoreDisplay、CoreImage 的 22 个 metallib，留在仓库之外。[Rust 探针](../../scripts/route_a_metallib_aot_probe)用 metal2vulkan `110f60b4` 按 Mesa 26.3.1 Turnip（drm-shim，`FD_GPU_ID=650`）的设备描述编译每个管线函数，[汇总脚本](../../scripts/summarize_route_a_metallib_aot_probe.py)写出本记录：
+
+- 去重后 21 个库、667 个管线函数（QuartzCore 的两份内容不同，分别计入），637 个通过。
+- 拒绝 30 个，都在 QuartzCore 的两份里：每份 13 个 tile 函数（描述符绑定，未实现）和 2 个 raster order groups 函数（A650 没有 pixel interlock）。
+- 3 个 `*_bin.metallib` 只含 Apple GPU 机器码，无法解析为 AIR，记为未解析。
+
+只在构建机上翻译，没有运行 WindowServer，也没有在 GPU 上执行。设计后果见 [Metal 驱动设计](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
 ## macOS 27.3 SkyLight 的 Metal 门：2026-12-09
 
 [本轮记录](route-a-macos27-skylight-metal-gate-20261209.json)用固定的抽取器，从官方 `26C5035r` IPSW 按 HTTP Range 只取 arm64e dyld 缓存的主文件、`.01`、`.02`、`.25.dylddata` 和 `.map`。这些文件留在仓库之外。[探针](../../scripts/probe_route_a_skylight_metal_gate.py)从这些输入重新推出每一条结论，不成立就失败：

@@ -64,6 +64,30 @@
 5. **热路径不分配、不加锁。** 每次绘制的状态转换使用预先构建、按描述符哈希缓存的管线对象。命令编码写入预先分配的环。
 6. **用数字验收。** 每个里程碑在实机上记录合成帧时间、冷启动与热启动的着色器缓存命中率、WindowServer 常驻内存和 GPU 功耗。原则 2–5 以这些数字为准，不以“看起来流畅”为准。
 
+## 系统着色器的预翻译探针：2026-12-09
+
+原则 2 的第一步：WindowServer 依赖的系统着色器能否在镜像构建时翻译给 A650。[探针](../scripts/route_a_metallib_aot_probe)是 Rust，链接 metal2vulkan（`110f60b4`），读 Mesa Turnip 在 drm-shim 下以 `FD_GPU_ID=650` 导出的设备描述，不需要真 GPU。[记录](evidence/route-a-macos27-metallib-aot-probe-20261209.json)只保留计数、函数名和文件哈希。
+
+| 库 | 管线函数 | 通过 | 拒绝 |
+| --- | ---: | ---: | ---: |
+| SkyLight `SkyLightShaders.air64.metallib` | 33 | 33 | 0 |
+| CoreDisplay `default.metallib` | 4 | 4 | 0 |
+| QuartzCore `default.metallib`（每份） | 240 | 225 | 15 |
+| CoreImage `ci_ubershader`、`default` | 150 | 150 | 0 |
+
+- 拒绝只有两类，都在 QuartzCore：
+  - 13 个 tile 函数（`tile_downsample_*`、`tile_simd_blur_*`、`tile_average_luma*`）通过描述符绑定资源，metal2vulkan 的 tile 管线还没有实现（`IdentityDomains`）。
+  - `inplace_copy_lpf`/`lph` 用 raster order groups，需要 fragment shader pixel interlock，Turnip 在 A650 上不提供。
+- 三个 `*_bin.metallib` 是 fat Mach-O 二进制归档，每个切片都是 Apple GPU 机器码（CPU 类型 `0x1000013`），不含 AIR。非 Apple 设备跳过它们，从 AIR 库编译。
+- CoreImage 的 3,682 个 visible/extern/exported 函数不是独立管线，CoreImage 在运行时把它们链接进内核。这条路径不能在构建时穷举，需要运行时的缓存缺失记录（原则 2）。
+- 函数常量用默认值。运行时实际用到的常量组合要等 M1 的运行回执记录后再预编译。
+- 构建机上每个函数的 AIR→SPIR-V 中位数 3 ms，最长 312 ms，全部合计 18 秒，不含 Turnip 的 NIR→ir3。
+
+决定：
+
+1. **能力如实回答。** `areRasterOrderGroupsSupported` 回答 NO，与 reims 在无 pixel interlock 的设备上的回答相同。`supportsTileShaders` 先回答 NO：Turnip 不暴露 tile 内存，模拟 tile 函数要额外的整面计算，不符合原则 4、5。M1 的运行回执若显示 QuartzCore 在 arm64 上没有非 tile 路径，再给 metal2vulkan 的 tile 管线补上描述符绑定。
+2. **下一步把 SPIR-V 编到 ir3。** 在同一构建机上用 drm-shim 下的 Turnip 编译这些管线，导出 `VkPipelineCache`，平板冷启动时直接命中。
+
 ## 里程碑
 
 ### M0：QEMU 中的显示与 WindowServer 前提
@@ -98,7 +122,7 @@
 
 - arm64 macOS 27 WindowServer 无 Metal 设备时的行为：静态读码为 30 秒后 abort，运行回执待 M0。
 - macOS 27.3（`26C5035r`）的 WindowServer、CoreDisplay、IOGPU 对第三方设备调用的私有选择子和 SPI；reims 只测了 27.0.1 和 27.2.1。全部固定到 `26C5035r`。
-- metal2vulkan 是否拒绝 WindowServer/QuartzCore 在 Turnip a6xx 上需要的管线。
+- metal2vulkan 在 A650 上的拒绝已知（见上文的探针），未知的是 QuartzCore 在 arm64 上关掉 tile 函数后是否还有别的路径，以及运行时的函数常量组合。
 - 内存：QEMU 客户机目前 `-m 768`/`-m 1024`，sheng 的渲染服务用了 1 GiB GPU 窗口；M1/M2 可能需要更多客户机内存。
 - 以上 SPI 都无 Apple 文档，点版本之间可能变化。
 
