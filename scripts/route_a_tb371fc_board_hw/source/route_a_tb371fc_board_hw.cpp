@@ -157,6 +157,13 @@ void reset_telemetry_defaults(tb371fc_board_hw_telemetry_t *out) {
     out->kgsl_gpu_cx_on = 0u;
     out->kgsl_smmu_idr0 = 0u;
     out->kgsl_smmu_idr7 = 0u;
+
+    out->rpmh_cx_vote_level = 0u;
+    out->rpmh_cx_vote_ok = 0u;
+    out->gpu_cx_off_verified = 0u;
+    out->gpu_cx_final_on = 0u;
+    out->gpu_cx_probe_status = RA_TB371FC_BOARD_HW_NOT_ATTEMPTED;
+    out->display_bridge_present = 0u;
 }
 
 void enable_qupv3_gcc_clocks(
@@ -787,12 +794,72 @@ void probe_spi14_and_touch(
     }
 }
 
+/* Stage 6F: drive the GPU DRV TCS0 AMC path to res.cx.lvl (ARC resource). */
+int rpmh_vote_cx_level(const tb371fc_mmio_ops_t *rscc, uint32_t level) {
+    if (rscc == nullptr || rscc->read32 == nullptr || rscc->write32 == nullptr) {
+        return -22;
+    }
+    /* Never overwrite a transaction owned by another client. */
+    if (rscc->read32(rscc->ctx, TB371FC_RPMH_TCS0_STATUS) == 0u) {
+        return -16;
+    }
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_IRQ_CLEAR, 1u);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_IRQ_ENABLE, 1u);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CMD_DATA, level);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CMD_ADDRESS, TB371FC_RPMH_CX_ARC_ADDRESS);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CMD_MSGID, TB371FC_RPMH_CMD_WRITE8);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CMD_ENABLE, 1u);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CONTROL,
+                  TB371FC_RPMH_AMC_ENABLE | TB371FC_RPMH_AMC_TRIGGER);
+    for (unsigned int poll = 0u; poll < 1000u; ++poll) {
+        uint32_t status = rscc->read32(rscc->ctx, TB371FC_RPMH_TCS0_STATUS);
+        uint32_t irq = rscc->read32(rscc->ctx, TB371FC_RPMH_TCS0_IRQ_STATUS);
+        if (status != 0u && (irq & 1u) != 0u) {
+            rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CONTROL, 0u);
+            rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_IRQ_ENABLE, 0u);
+            return 0;
+        }
+        if (rscc->delay_us != nullptr) rscc->delay_us(rscc->ctx, 1u);
+    }
+    /* Disabling cancels AMC, but cannot undo an already-completed vote. */
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_CONTROL, 0u);
+    rscc->write32(rscc->ctx, TB371FC_RPMH_TCS0_IRQ_ENABLE, 0u);
+    return -110;
+}
+
+bool gpu_cx_power_is(const tb371fc_mmio_ops_t *gpucc, bool on) {
+    uint32_t gdscr = gpucc->read32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF);
+    return ((gdscr & (1u << 31)) != 0u) == on;
+}
+
+bool gpu_cx_set_power(const tb371fc_mmio_ops_t *gpucc, bool on) {
+    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF, on ? 0u : 1u);
+    if (gpucc->delay_us != nullptr) gpucc->delay_us(gpucc->ctx, 50u);
+    for (unsigned int poll = 0u; poll < 256u; ++poll) {
+        if (gpu_cx_power_is(gpucc, on)) return true;
+        if (gpucc->delay_us != nullptr) gpucc->delay_us(gpucc->ctx, 5u);
+    }
+    return false;
+}
+
+bool kgsl_smmu_clock_set(const tb371fc_mmio_ops_t *gpucc, bool on) {
+    uint32_t vote = gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF);
+    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF, on ? (vote | 1u) : (vote & ~1u));
+    for (unsigned int poll = 0u; poll < 256u; ++poll) {
+        uint32_t status = gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF);
+        if (((status & (1u << 31)) != 0u) != on) return true;
+        if (gpucc->delay_us != nullptr) gpucc->delay_us(gpucc->ctx, 1u);
+    }
+    return false;
+}
+
 void probe_smmu_qfprom_and_gpu(
     const tb371fc_mmio_ops_t *gcc,
     const tb371fc_mmio_ops_t *apps_smmu,
     const tb371fc_mmio_ops_t *qfprom,
     const tb371fc_mmio_ops_t *gpucc,
     const tb371fc_mmio_ops_t *kgsl_smmu,
+    const tb371fc_mmio_ops_t *gpu_rscc,
     int enable_gpu_power_probe,
     tb371fc_board_hw_telemetry_t *out) {
     if (apps_smmu != nullptr && apps_smmu->read32 != nullptr) {
@@ -805,51 +872,66 @@ void probe_smmu_qfprom_and_gpu(
     if (!enable_gpu_power_probe ||
         gcc == nullptr || gcc->read32 == nullptr || gcc->write32 == nullptr ||
         gpucc == nullptr || gpucc->read32 == nullptr || gpucc->write32 == nullptr ||
-        kgsl_smmu == nullptr || kgsl_smmu->read32 == nullptr) {
+        kgsl_smmu == nullptr || kgsl_smmu->read32 == nullptr ||
+        gpu_rscc == nullptr || gpu_rscc->read32 == nullptr || gpu_rscc->write32 == nullptr) {
         return;
     }
+    out->gpu_cx_probe_status = RA_TB371FC_BOARD_HW_INITIALIZING;
 
-    /* Staged GPU power/clock gate (matches GpuPowerBoard.h): requires RPMh CX supply + opt-in tb371fc-gpu-power-probe=1. */
+    /* Staged GPU power/clock gate: RPMh vote precedes every CX/GDSCR access. */
     uint32_t ahb = gcc->read32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR);
     gcc->write32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR, ahb | 1u);
     if ((gcc->read32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR) & 1u) == 0u) {
+        out->gpu_cx_probe_status = -5;
         return;
     }
 
-    /* Write GDSCR collapse=0 directly (never read before control/power state is established). */
-    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF, 0u);
-    if (gcc->delay_us != nullptr) {
-        gcc->delay_us(gcc->ctx, 50u);
+    out->rpmh_cx_vote_level = 1u;
+    int rc = rpmh_vote_cx_level(gpu_rscc, out->rpmh_cx_vote_level);
+    if (rc != 0 || !gpu_cx_set_power(gpucc, true)) {
+        out->gpu_cx_probe_status = (rc != 0) ? rc : -5;
+        goto restore_final_on;
     }
-    bool cx_on = false;
-    for (unsigned int poll = 0u; poll < 256u; ++poll) {
-        if ((gpucc->read32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF) & (1u << 31)) != 0u) {
-            cx_on = true;
-            break;
-        }
-        if (gcc->delay_us != nullptr) gcc->delay_us(gcc->ctx, 5u);
-    }
-    if (!cx_on) {
-        return;
+    out->rpmh_cx_vote_ok = 1u;
+    if (!kgsl_smmu_clock_set(gpucc, true)) {
+        out->gpu_cx_probe_status = -5;
+        goto restore_final_on;
     }
 
-    uint32_t smmu_vote = gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF);
-    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF, smmu_vote | 1u);
-    bool smmu_clk_on = false;
-    for (unsigned int poll = 0u; poll < 256u; ++poll) {
-        if ((gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF) & (1u << 31)) == 0u) {
-            smmu_clk_on = true;
-            break;
-        }
-        if (gcc->delay_us != nullptr) gcc->delay_us(gcc->ctx, 1u);
-    }
-    if (!smmu_clk_on) {
-        return;
-    }
-
-    out->kgsl_gpu_cx_on = 1u;
+    /* Access only while both digital CX and the SMMU clock are established. */
     out->kgsl_smmu_idr0 = kgsl_smmu->read32(kgsl_smmu->ctx, 0x20u);
     out->kgsl_smmu_idr7 = kgsl_smmu->read32(kgsl_smmu->ctx, 0x3cu);
+
+    if (!kgsl_smmu_clock_set(gpucc, false)) {
+        out->gpu_cx_probe_status = -5;
+        goto restore_final_on;
+    }
+    out->rpmh_cx_vote_level = 0u;
+    rc = rpmh_vote_cx_level(gpu_rscc, out->rpmh_cx_vote_level);
+    if (rc != 0 || !gpu_cx_set_power(gpucc, false) ||
+        !gpu_cx_power_is(gpucc, false)) {
+        out->gpu_cx_probe_status = (rc != 0) ? rc : -5;
+        goto restore_final_on;
+    }
+    out->gpu_cx_off_verified = 1u;
+
+restore_final_on:
+    /* Best-effort final vote; report failure rather than claiming success. */
+    rc = rpmh_vote_cx_level(gpu_rscc, 1u);
+    out->rpmh_cx_vote_level = 1u;
+    if (rc != 0 || !gpu_cx_set_power(gpucc, true) || !kgsl_smmu_clock_set(gpucc, true)) {
+        out->gpu_cx_probe_status = (rc != 0) ? rc : -5;
+        out->kgsl_gpu_cx_on = 0u;
+        out->gpu_cx_final_on = 0u;
+        out->kgsl_smmu_idr0 = 0u;
+        out->kgsl_smmu_idr7 = 0u;
+        return;
+    }
+    out->kgsl_gpu_cx_on = 1u;
+    out->gpu_cx_final_on = 1u;
+    if (out->gpu_cx_probe_status == RA_TB371FC_BOARD_HW_INITIALIZING) {
+        out->gpu_cx_probe_status = RA_TB371FC_BOARD_HW_READY;
+    }
 }
 
 #if !defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
@@ -1033,6 +1115,12 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     svc->setProperty("QFPROMGpuSpeedBin", static_cast<uint64_t>(t->qfprom_gpu_speed_bin), 32);
     svc->setProperty("KGSLGpuCxOn", static_cast<uint64_t>(t->kgsl_gpu_cx_on), 32);
     svc->setProperty("KGSLSMMUIDR0", static_cast<uint64_t>(t->kgsl_smmu_idr0), 32);
+    svc->setProperty("RPMhCXVoteLevel", static_cast<uint64_t>(t->rpmh_cx_vote_level), 32);
+    svc->setProperty("RPMhCXVoteOK", static_cast<uint64_t>(t->rpmh_cx_vote_ok), 32);
+    svc->setProperty("GPUCXOffVerified", static_cast<uint64_t>(t->gpu_cx_off_verified), 32);
+    svc->setProperty("GPUCXFinalOn", static_cast<uint64_t>(t->gpu_cx_final_on), 32);
+    svc->setProperty("GPUCXProbeStatus", static_cast<uint64_t>(t->gpu_cx_probe_status), 32);
+    svc->setProperty("DisplayBridgePresent", static_cast<uint64_t>(t->display_bridge_present), 32);
     if (svc->attach(resources)) {
         svc->registerService();
     } else {
@@ -1083,6 +1171,9 @@ void refresh_live_fb_and_subsystems(tb371fc_board_hw_telemetry_t *t) {
                 }
                 t->fb_nonzero_samples = lit;
             }
+        }
+        if (video.v_baseAddr == TB371FC_MACOS_PE_VIDEO_FB_PA) {
+            t->display_bridge_present = 1u;
         }
     }
 
@@ -1159,6 +1250,7 @@ void tb371fc_board_hw_probe_all(
         bus_ops->qfprom,
         bus_ops->gpucc,
         bus_ops->kgsl_smmu,
+        bus_ops->gpu_rscc,
         bus_ops->enable_board_power_gpios,
         out);
     out->init_state = RA_TB371FC_BOARD_HW_READY;
@@ -1272,20 +1364,24 @@ int RouteATb371fcBoardHwInitialize(void) {
     auto qfprom_map = map_mmio_window(TB371FC_QFPROM_PA, TB371FC_QFPROM_SIZE);
     auto gpucc_map = map_mmio_window(TB371FC_GPUCC_PA, TB371FC_GPUCC_SIZE);
     auto kgsl_smmu_map = map_mmio_window(TB371FC_KGSL_SMMU_PA, TB371FC_KGSL_SMMU_SIZE);
+    auto gpu_rscc_map = map_mmio_window(TB371FC_GPU_RSCC_PA, TB371FC_GPU_RSCC_SIZE);
     LinearMmioCtx as_ctx = { apps_smmu_map ? apps_smmu_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_APPS_SMMU_SIZE) };
     LinearMmioCtx qf_ctx = { qfprom_map ? qfprom_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_QFPROM_SIZE) };
     LinearMmioCtx gc_ctx = { gpucc_map ? gpucc_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_GPUCC_SIZE) };
     LinearMmioCtx ks_ctx = { kgsl_smmu_map ? kgsl_smmu_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_KGSL_SMMU_SIZE) };
+    LinearMmioCtx rs_ctx = { gpu_rscc_map ? gpu_rscc_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_GPU_RSCC_SIZE) };
     tb371fc_mmio_ops_t as_ops = { linear_read32, linear_write32, xnu_delay_us, &as_ctx };
     tb371fc_mmio_ops_t qf_ops = { linear_read32, linear_write32, xnu_delay_us, &qf_ctx };
     tb371fc_mmio_ops_t gc_ops = { linear_read32, linear_write32, xnu_delay_us, &gc_ctx };
     tb371fc_mmio_ops_t ks_ops = { linear_read32, linear_write32, xnu_delay_us, &ks_ctx };
+    tb371fc_mmio_ops_t rs_ops = { linear_read32, linear_write32, xnu_delay_us, &rs_ctx };
     probe_smmu_qfprom_and_gpu(
         &gcc_ops,
         apps_smmu_map ? &as_ops : nullptr,
         qfprom_map ? &qf_ops : nullptr,
         gpucc_map ? &gc_ops : nullptr,
         kgsl_smmu_map ? &ks_ops : nullptr,
+        gpu_rscc_map ? &rs_ops : nullptr,
         gpu_probe_en == 1u ? 1 : 0,
         &g_route_a_tb371fc_board_hw);
 
@@ -1315,6 +1411,9 @@ int RouteATb371fcBoardHwInitialize(void) {
           t->touch_status, t->touch_trim_id,
           t->apps_smmu_idr0, t->apps_smmu_idr7, t->qfprom_gpu_speed_bin,
           t->kgsl_gpu_cx_on, t->kgsl_smmu_idr0, t->kgsl_smmu_idr7);
+    IOLog("RouteA TB371FC Stage6F: rpmh_level=%u vote_ok=%u cx_off=%u cx_final_on=%u cx_status=%d display_bridge=%u\n",
+          t->rpmh_cx_vote_level, t->rpmh_cx_vote_ok, t->gpu_cx_off_verified,
+          t->gpu_cx_final_on, static_cast<int>(t->gpu_cx_probe_status), t->display_bridge_present);
 
     return static_cast<int>(RA_TB371FC_BOARD_HW_READY);
 }

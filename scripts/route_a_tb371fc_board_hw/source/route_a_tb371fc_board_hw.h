@@ -101,6 +101,25 @@ extern "C" {
 #define TB371FC_KGSL_SMMU_PA                0x03da0000ULL
 #define TB371FC_KGSL_SMMU_SIZE              0x00001000ULL
 
+/* Stage 6F: GPU RSC/RSCC RPMh TCS0 and the macOS PE_Video RAM scanout base. */
+#define TB371FC_GPU_RSCC_PA                 0x03de0000ULL
+#define TB371FC_GPU_RSCC_SIZE               0x00010000u
+#define TB371FC_RPMH_CX_ARC_ADDRESS         0x0003e010u
+#define TB371FC_RPMH_CMD_WRITE8             0x00000108u
+#define TB371FC_RPMH_TCS0_BASE              0x00000d00u
+#define TB371FC_RPMH_TCS0_IRQ_ENABLE        TB371FC_RPMH_TCS0_BASE
+#define TB371FC_RPMH_TCS0_IRQ_STATUS        (TB371FC_RPMH_TCS0_BASE + 4u)
+#define TB371FC_RPMH_TCS0_IRQ_CLEAR         (TB371FC_RPMH_TCS0_BASE + 8u)
+#define TB371FC_RPMH_TCS0_CMD_MSGID         (TB371FC_RPMH_TCS0_BASE + 0x30u)
+#define TB371FC_RPMH_TCS0_CMD_ADDRESS       (TB371FC_RPMH_TCS0_BASE + 0x34u)
+#define TB371FC_RPMH_TCS0_CMD_DATA          (TB371FC_RPMH_TCS0_BASE + 0x38u)
+#define TB371FC_RPMH_TCS0_CONTROL           (TB371FC_RPMH_TCS0_BASE + 0x14u)
+#define TB371FC_RPMH_TCS0_STATUS            (TB371FC_RPMH_TCS0_BASE + 0x18u)
+#define TB371FC_RPMH_TCS0_CMD_ENABLE        (TB371FC_RPMH_TCS0_BASE + 0x1cu)
+#define TB371FC_RPMH_AMC_ENABLE             (1u << 16)
+#define TB371FC_RPMH_AMC_TRIGGER            (1u << 24)
+#define TB371FC_MACOS_PE_VIDEO_FB_PA        0x0be000000ULL
+
 /* ADC5 present bitmask (PM8150 / PM8150B / PM8150L). */
 #define TB371FC_ADC5_BIT_PM8150             (1u << 0)
 #define TB371FC_ADC5_BIT_PM8150B            (1u << 1)
@@ -260,6 +279,15 @@ typedef struct tb371fc_board_hw_telemetry {
     unsigned int kgsl_gpu_cx_on;
     unsigned int kgsl_smmu_idr0;
     unsigned int kgsl_smmu_idr7;
+
+    /* Stage 6F: explicit RPMh GPU-DRV CX vote/on/off/final-on proof. */
+    unsigned int rpmh_cx_vote_level;
+    unsigned int rpmh_cx_vote_ok;
+    unsigned int gpu_cx_off_verified;
+    unsigned int gpu_cx_final_on;
+    unsigned int gpu_cx_probe_status;
+    /* Stage 6F: PE_Video-to-QEMU firmware framebuffer scanout bridge. */
+    unsigned int display_bridge_present;
 } tb371fc_board_hw_telemetry_t;
 
 #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
@@ -288,6 +316,7 @@ typedef struct tb371fc_board_hw_bus_ops {
     const tb371fc_mmio_ops_t *qfprom;
     const tb371fc_mmio_ops_t *gpucc;
     const tb371fc_mmio_ops_t *kgsl_smmu;
+    const tb371fc_mmio_ops_t *gpu_rscc;
 } tb371fc_board_hw_bus_ops_t;
 
 void tb371fc_board_hw_probe_all(

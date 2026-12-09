@@ -25,6 +25,10 @@ macOS 27.3 (`26C5035r`) XNU kernel:
   - SE19 (`0x00894000 @ 0x42`): DIO4480/FSA4480 Type-C SBU switch
   - SE1 (`0x00984000 @ 0x28`): NXP CTN730 stylus wireless charger
   - SE16 (`0x00888000 @ 0x34`): Qualcomm SMB1396 secondary charger
+- **Stage 6F GPU CX probe**: Opt-in GPU DRV TCS0 RPMh `res.cx.lvl` vote,
+  verified CX on/off/final-on sequence, failure-closed KGSL SMMU access and
+  PE_Video-to-QEMU firmware RAM scanout telemetry. See
+  [Stage 6F design and acceptance](../../docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md).
 - **Read-only BSD `hw.tb371fc.*` sysctl subtree**: Exposes live probe status and
   hardware telemetry to Apple userspace (`/usr/sbin/sysctl hw.tb371fc`), honestly
   reporting `0` (`OK`) for responding slaves and negative `tb371fc_i2c_status_t`
