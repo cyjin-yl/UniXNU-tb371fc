@@ -46,6 +46,24 @@
 4. **不移植 OCLP 非 Metal 补丁。** 它们是 Mojave 时代 x86-64 的 SkyLight/CoreDisplay/OpenGL 替换件，没有 arm64 版本 [公开]。
 5. **着色器只走 AIR→SPIR-V（metal2vulkan）→ `spirv_to_nir` → ir3。** 没有已知的 AIR→NIR 前端，自写也没有优势。冷启动编译开销大（sheng 在 A740 上每次启动约 40–43 秒），沿用其管线缓存导出 [本仓库，公开]。
 
+## 性能原则：Rust 与零运行时开销
+
+2026-12-09 用户要求：尽量用 Rust 和无开销的方法，因为平板性能确实不好。M2、M3 这条实机路径按下面的规则设计和验收。M1 的 reims 通道只在 QEMU 里帮助开发，不上平板。
+
+1. **新代码用 Rust，必要的外壳保持最薄。**
+   - Metal 是 Objective-C 接口，所以设备类和对象只做转发，逻辑放在 Rust 的 C ABI 后面。现有的 `bridge/NativeMetalBridge.rs` 和 `NativeMetalObjects.rs` 已经这样做；`NativeBridgeMetalFrontend.mm`（约 3,000 行）要往这个方向收缩。
+   - IOKit 内核类必须是 C++。它们只做注册和回调，状态机、命令编码、内存记账放在 `no_std` Rust 核心里。
+   - Turnip 是 Mesa 的 C 代码，按上游使用，不重写。
+2. **预先翻译，不在运行时编译。**
+   - 系统自带的着色器库（WindowServer、QuartzCore、CoreImage 等的 metallib）在镜像构建时就走完 AIR → SPIR-V → ir3，生成管线缓存和一份可校验的清单，和 Sosetta 的 AOT 代码翻译同一思路。
+   - 运行时只在缓存缺失时才编译，并记录缺失。sheng 在 A740 上冷启动要编译 40–43 秒，AOT 要消除的就是这部分。
+3. **进程内，不走 IPC。** metal2vulkan 和 Turnip 在调用进程内运行，不设转发守护进程。只有出现需要隔离的证据时才重新评估。
+4. **零拷贝。**
+   - SM8250 是统一内存：IOSurface 后备页直接导入为 GPU 内存（自测里的 import 路径已经验证了无拷贝导入）。
+   - 显示走 DPU 图层翻页扫描输出 IOSurface，不做 CPU 拷贝。M0 的 CPU 拷贝只用于 QEMU 上的早期显示。
+5. **热路径不分配、不加锁。** 每次绘制的状态转换使用预先构建、按描述符哈希缓存的管线对象。命令编码写入预先分配的环。
+6. **用数字验收。** 每个里程碑在实机上记录合成帧时间、冷启动与热启动的着色器缓存命中率、WindowServer 常驻内存和 GPU 功耗。原则 2–5 以这些数字为准，不以“看起来流畅”为准。
+
 ## 里程碑
 
 ### M0：QEMU 中的显示与 WindowServer 前提
