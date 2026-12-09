@@ -1,0 +1,249 @@
+{
+ "schema": "sosetta-complete-cache-lending-v1",
+ "date_utc": "2026-12-09",
+ "repository": "cyjin-yl/UniXNU-tb371fc",
+ "os_boot_verified": false,
+ "apple_userspace_verified": false,
+ "physical_device_executed": false,
+ "fips_self_tests_executed": false,
+ "fips_qualification_verified": false,
+ "native_runtime_qualified": false,
+ "cms_or_apple_trust_verified": false,
+ "why": "The 2026-12-04 complete bundle (d34fa44) predates island lending and left 267 sites as tier2_jit_eligible (266 FJCVTZS in .07, 1 BCAX in .73) because their own tail pools were full. This reruns the same complete-cache command on main after the lending change to see what the complete bundle now leaves.",
+ "tested_commit": "7f0f41015550382d8dd628ae0036f51d06b92a77",
+ "binary_sha256": "549773c83eeecf01cfbd41b545098fe843efe6cc309fabf82a809dbf9bf32acb",
+ "command": "SOSETTA_SNAPSHOT_DIR=<dir> sosetta cache-translate --cache <original main cache> --complete-cache --output-dir <new directory> --apply-pauth --leave-unproven-pac --preserve-unsealed-fips --report <new report>",
+ "command_note": "identical to the 2026-12-04 record's command; the output directory was renamed to complete-cache/ after the run, as the 2026-12-04 bundle verifier expects",
+ "input": {
+  "identity": "iPadOS 27.0.1 / 24A446 arm64e split dyld shared cache",
+  "files": 78,
+  "images": 4654,
+  "bytes": 5945524224,
+  "main_sha256": "1b4343ca04f08d0ad7e532c8a2f7e1af2b65ada4c92ccfeb14a7c021e2c2a7d4",
+  "input_manifest_sha256": "acccaa38264907571f691acc1f29bec0dd11d93616313e57d37bc30c6cb4274c",
+  "input_manifest_generator": "docs/evidence/sosetta-cache-input-manifest-20261203.py",
+  "input_manifest_generator_sha256": "649853ea1a45db7541bcee962b3d4020b773344b24b0dca9899cfc337e4e0b50",
+  "all_original_files_rehashed": true
+ },
+ "execution": {
+  "exit_code": 0,
+  "elapsed_seconds": 930.273,
+  "user_seconds": 783.864308,
+  "system_seconds": 45.29582,
+  "max_rss_kib": 6830980,
+  "note": "one run, measured with getrusage of the child process"
+ },
+ "translation": {
+  "images_processed": 4654,
+  "subcaches_modified": 68,
+  "share_helpers": true,
+  "total_pauth_edits": 32403094,
+  "total_stub_island_edits": 10044,
+  "total_sosetta_islands": 1699,
+  "total_pool_used_bytes": 38232,
+  "total_fips_seals": 1,
+  "preserved_unsealed_fips": 2,
+  "unsealed_fips_policy": "preserve_known_apple_variants",
+  "by_rule": {
+   "bcax": 200,
+   "cntvctss": 6,
+   "eor3": 115,
+   "fjcvtzs": 1141,
+   "rax1": 40,
+   "sb": 5,
+   "xar": 192
+  },
+  "retained_runtime_tiers": {
+   "architectural_unlowerable": 1507323,
+   "exclusive_blocked": 5,
+   "tier1_emulate_only": 1685,
+   "tier2_jit_eligible": 0
+  }
+ },
+ "retained_sites": 1509013,
+ "subcaches_lending": {
+  "dyld_shared_cache_arm64e.05": {
+   "pool_bytes": 13840,
+   "pool_used_bytes": 7796,
+   "sosetta_islands": 0,
+   "lent_islands": 266,
+   "lent_bytes": 7796,
+   "borrowed_islands": 0
+  },
+  "dyld_shared_cache_arm64e.07": {
+   "pool_bytes": 15984,
+   "pool_used_bytes": 15976,
+   "sosetta_islands": 1002,
+   "lent_islands": 0,
+   "lent_bytes": 0,
+   "borrowed_islands": 266
+  },
+  "dyld_shared_cache_arm64e.71": {
+   "pool_bytes": 9296,
+   "pool_used_bytes": 28,
+   "sosetta_islands": 0,
+   "lent_islands": 1,
+   "lent_bytes": 28,
+   "borrowed_islands": 0
+  },
+  "dyld_shared_cache_arm64e.73": {
+   "pool_bytes": 5392,
+   "pool_used_bytes": 5388,
+   "sosetta_islands": 258,
+   "lent_islands": 0,
+   "lent_bytes": 0,
+   "borrowed_islands": 1
+  }
+ },
+ "compared_with_20261204": {
+  "record": "docs/evidence/sosetta-cache-fips-preservation-20261204.json",
+  "tested_commit": "d34fa44aadeccdffe401ab7a4c067af79fc5d638",
+  "islands": [
+   1432,
+   1699
+  ],
+  "pool_used_bytes": [
+   30408,
+   38232
+  ],
+  "tier2_jit_eligible": [
+   267,
+   0
+  ],
+  "retained_sites": [
+   1509280,
+   1509013
+  ],
+  "elapsed_seconds": [
+   1082.206,
+   930.273
+  ],
+  "translated_files_with_identical_output": 64,
+  "translated_files": 68,
+  "files_differing": [
+   "dyld_shared_cache_arm64e.05",
+   "dyld_shared_cache_arm64e.07",
+   "dyld_shared_cache_arm64e.71",
+   "dyld_shared_cache_arm64e.73"
+  ],
+  "note": "every other count in the translation report is unchanged; the 64 other translated files are byte-identical to 2026-12-04 although main gained proof changes in between"
+ },
+ "independent_verification": {
+  "complete_bundle": {
+   "verifier": "docs/evidence/sosetta-unsealed-fips-20261204-verify.py",
+   "passed": true,
+   "complete_file_bundle_verified": true,
+   "cache_files_verified": 78,
+   "input_files_sha256_verified": 78,
+   "images_processed": 4654,
+   "code_pages_verified": 362125,
+   "total_output_bytes": 5945524224,
+   "translation_report_sha256": "ed3a84b1ad96be29a8e4f8138dd5169af5dd942b938a4f3975f1aba0c373a32e",
+   "verifier_sha256": "bd6f81dc8d68f47e4ad896fc0828038c71d95092a1e9ca9e593c9fa3b77af8c7",
+   "geometry_verifier_sha256": "df70b0871dcd57e3aac0b89d2168d2c6d3b1713cb706e93226f33cb8d655e8e7",
+   "code_page_verifier_sha256": "b2f7f7636d33a5f52d136a56418c332826bf178e86bc317f6b59566b884b8d22",
+   "preserved_unsealed_fips": 2,
+   "total_fips_seals": 1
+  },
+  "lending": {
+   "verifier": "docs/evidence/sosetta-cache-lending-20261205-verify.py",
+   "plan": "docs/evidence/sosetta-real-words-133-plan-20261203.json",
+   "passed": true,
+   "result": {
+    "schema": "sosetta-cache-lending-verification-v1",
+    "lenders": [
+     {
+      "name": "dyld_shared_cache_arm64e.05",
+      "tail_words_written": 1949,
+      "lent_bytes": 7796,
+      "lent_islands": 266,
+      "own_islands": 0,
+      "executable_mapping": "0x190400000+0x7cfc000"
+     },
+     {
+      "name": "dyld_shared_cache_arm64e.71",
+      "tail_words_written": 7,
+      "lent_bytes": 28,
+      "lent_islands": 1,
+      "own_islands": 0,
+      "executable_mapping": "0x2b8400000+0x7cd4000"
+     }
+    ],
+    "borrowers": [
+     {
+      "name": "dyld_shared_cache_arm64e.07",
+      "borrowed_islands": 266
+     },
+     {
+      "name": "dyld_shared_cache_arm64e.73",
+      "borrowed_islands": 1
+     }
+    ],
+    "islands_lent": 267,
+    "islands_by_form": {
+     "island": 4,
+     "shared": 263
+    },
+    "original_words": {
+     "0x1e7e0000": 1,
+     "0x1e7e0001": 1,
+     "0x1e7e0002": 1,
+     "0x1e7e0003": 3,
+     "0x1e7e0008": 135,
+     "0x1e7e0009": 14,
+     "0x1e7e000a": 2,
+     "0x1e7e000b": 1,
+     "0x1e7e000c": 2,
+     "0x1e7e000f": 3,
+     "0x1e7e0010": 1,
+     "0x1e7e0013": 2,
+     "0x1e7e0014": 2,
+     "0x1e7e0015": 1,
+     "0x1e7e0016": 5,
+     "0x1e7e0017": 45,
+     "0x1e7e0018": 10,
+     "0x1e7e0019": 3,
+     "0x1e7e001a": 4,
+     "0x1e7e001b": 1,
+     "0x1e7e0028": 6,
+     "0x1e7e0029": 2,
+     "0x1e7e002a": 1,
+     "0x1e7e004a": 1,
+     "0x1e7e0068": 1,
+     "0x1e7e0100": 4,
+     "0x1e7e0108": 14,
+     "0xce3e74c6": 1
+    },
+    "plan_sha256": "baf88707dca2d22acd9bab0ca711eb3d763734f66225440eed9ae6a31b0bdbba",
+    "verifier_sha256": "c485c37612b21407e17059a4bf9775f2b8fec9b82120d542ff2339644470ba03",
+    "translation_report_sha256": "ed3a84b1ad96be29a8e4f8138dd5169af5dd942b938a4f3975f1aba0c373a32e"
+   }
+  },
+  "stub_islands": {
+   "verifier": "docs/evidence/sosetta-cache-islands-20261203-verify.py",
+   "passed": true,
+   "schema": "sosetta-stub-island-verification-v1",
+   "island_files": 34,
+   "island_mappings": 34,
+   "entry_bytes": 9093120,
+   "entries_by_form": {
+    "adr_mov_add_br": 3862,
+    "adr_mov_sub_br": 48019,
+    "adrp_add_br": 487364,
+    "adrp_add_ldr_braa": 10044,
+    "zero": 19031
+   },
+   "authenticated_stubs_rewritten": 10044,
+   "words_changed_below_the_signature_in_island_only_files": 10044,
+   "verifier_sha256": "1017f6273ccd8650fdd0db55556267ecf9fa5f0d3adf2dc58096cab9430ed00f",
+   "translation_report_sha256": "ed3a84b1ad96be29a8e4f8138dd5169af5dd942b938a4f3975f1aba0c373a32e"
+  }
+ },
+ "remaining": [
+  "1,685 tier1_emulate_only and 5 exclusive_blocked sites still need the runtime or are not lowered",
+  "the two CoreCrypto variants keep their original FIPS integrity failures (explicit --preserve-unsealed-fips)",
+  "the libsystem_m data word is left only with --leave-unproven-pac",
+  "cache-audit's planner does not lend, so its pool-exhaustion counts stay higher than the writer's",
+  "nothing in this record was executed on a device or booted"
+ ]
+}
