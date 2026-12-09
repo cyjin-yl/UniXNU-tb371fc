@@ -13,6 +13,10 @@
 
 #include "../../route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
 #include "../../route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h"
+extern "C" {
+#include "../../../package/QcomGeniSpi/GeniSpi.h"
+#include "../../../package/NovatekProtocol/NvtProtocol.h"
+}
 
 #if !defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 #ifndef IOKIT_ENABLE_SHARED_PTR
@@ -125,6 +129,34 @@ void reset_telemetry_defaults(tb371fc_board_hw_telemetry_t *out) {
     out->fb_nonzero_samples = 0u;
     out->apple_subsystems_mask = 0u;
     out->apple_services_active_mask = 0u;
+
+    out->spmi_arb_version = 0u;
+    out->spmi_max_apids = 0u;
+    out->btn_status = -19;
+    out->btn_pon_apid = -1;
+    out->btn_gpio6_apid = -1;
+    out->btn_gpio6_type = 0u;
+    out->btn_mask = 0u;
+    out->adc5_present_mask = 0u;
+    out->adc5_pm8150_subtype = 0u;
+    out->adc5_die_temp_raw = 0u;
+    out->adc5_vph_pwr_raw = 0u;
+
+    out->spi14_clk_ready = 0u;
+    out->spi14_status = -19;
+    out->spi14_proto = 0u;
+    out->spi14_fifo_depth = 0u;
+    out->spi14_hz = 0u;
+    out->touch_status = -19;
+    out->touch_trim_id = 0u;
+    out->touch_cascade = 0u;
+
+    out->apps_smmu_idr0 = 0u;
+    out->apps_smmu_idr7 = 0u;
+    out->qfprom_gpu_speed_bin = 0u;
+    out->kgsl_gpu_cx_on = 0u;
+    out->kgsl_smmu_idr0 = 0u;
+    out->kgsl_smmu_idr7 = 0u;
 }
 
 void enable_qupv3_gcc_clocks(
@@ -383,6 +415,443 @@ void probe_board_hw_core(
     }
 }
 
+/* ---------- Stage 6E: SPMI Buttons + ADC5, GENI SPI14 + NT36532 Touch, SMMU/QFPROM/GPU ---------- */
+
+constexpr uint32_t kSpmiArbCmdOff = 0x00u;
+constexpr uint32_t kSpmiArbStatusOff = 0x08u;
+constexpr uint32_t kSpmiArbWdata0Off = 0x10u;
+constexpr uint32_t kSpmiArbRdata0Off = 0x18u;
+constexpr uint32_t kSpmiExtWritelOp = 0u;
+constexpr uint32_t kSpmiExtReadlOp = 1u;
+
+int spmi_find_apid(
+    const tb371fc_mmio_ops_t *core,
+    const tb371fc_mmio_ops_t *config,
+    unsigned int max_apids,
+    unsigned int ppid,
+    bool *out_ee0_owned) {
+    int best = -1;
+    bool owned = false;
+    for (unsigned int i = 0u; i < max_apids; ++i) {
+        uint32_t entry = core->read32(core->ctx, 0x900u + 4u * i);
+        if (entry == 0u || ((entry >> 8) & 0xfffu) != ppid) {
+            continue;
+        }
+        bool is_ee0 = (config->read32(config->ctx, 0x700u + 4u * i) & 7u) == 0u;
+        if (best < 0 || is_ee0) {
+            best = static_cast<int>(i);
+            owned = is_ee0;
+        }
+    }
+    if (out_ee0_owned != nullptr) {
+        *out_ee0_owned = owned;
+    }
+    return best;
+}
+
+int spmi_obs_read8(
+    const tb371fc_mmio_ops_t *obs,
+    unsigned int apid,
+    uint8_t reg,
+    uint8_t *out_val) {
+    if (obs == nullptr || obs->read32 == nullptr || obs->write32 == nullptr || apid >= 512u) {
+        return -22;
+    }
+    const uint32_t base = apid * 0x80u;
+    obs->write32(obs->ctx, base + kSpmiArbCmdOff,
+        (kSpmiExtReadlOp << 27) | (static_cast<uint32_t>(reg) << 4));
+    for (unsigned int poll = 0u; poll < 1000u; ++poll) {
+        uint32_t st = obs->read32(obs->ctx, base + kSpmiArbStatusOff);
+        if ((st & 1u) != 0u) {
+            if ((st & 0xeu) != 0u) {
+                return -5;
+            }
+            *out_val = static_cast<uint8_t>(obs->read32(obs->ctx, base + kSpmiArbRdata0Off) & 0xffu);
+            return 0;
+        }
+        if (obs->delay_us != nullptr) {
+            obs->delay_us(obs->ctx, 1u);
+        }
+    }
+    return -110;
+}
+
+int spmi_chnl_write8(
+    const tb371fc_mmio_ops_t *chnls,
+    unsigned int apid,
+    uint8_t reg,
+    uint8_t val) {
+    if (chnls == nullptr || chnls->read32 == nullptr || chnls->write32 == nullptr ||
+        apid >= TB371FC_SPMI_CHNLS_MAX_MAPPED_APIDS) {
+        return -22;
+    }
+    const uint32_t base = apid * TB371FC_SPMI_CHNLS_APID_STRIDE;
+    chnls->write32(chnls->ctx, base + kSpmiArbWdata0Off, static_cast<uint32_t>(val));
+    chnls->write32(chnls->ctx, base + kSpmiArbCmdOff,
+        (kSpmiExtWritelOp << 27) | (static_cast<uint32_t>(reg) << 4));
+    for (unsigned int poll = 0u; poll < 1000u; ++poll) {
+        uint32_t st = chnls->read32(chnls->ctx, base + kSpmiArbStatusOff);
+        if ((st & 1u) != 0u) {
+            return ((st & 0xeu) != 0u) ? -5 : 0;
+        }
+        if (chnls->delay_us != nullptr) {
+            chnls->delay_us(chnls->ctx, 1u);
+        }
+    }
+    return -110;
+}
+
+int adc5_sample_channel(
+    const tb371fc_mmio_ops_t *obs,
+    const tb371fc_mmio_ops_t *chnls,
+    unsigned int apid,
+    uint8_t channel,
+    uint16_t *out_raw) {
+    int rc = spmi_chnl_write8(chnls, apid, 0x44u, channel); /* ADC5_USR_CH_SEL_CTL */
+    if (rc == 0) rc = spmi_chnl_write8(chnls, apid, 0x46u, 0x80u); /* ADC5_USR_EN_CTL1 */
+    if (rc == 0) rc = spmi_chnl_write8(chnls, apid, 0x47u, 0x80u); /* ADC5_USR_CONV_REQ */
+    if (rc != 0) return rc;
+    uint8_t st = 0u;
+    for (unsigned int poll = 0u; poll < 100u; ++poll) {
+        rc = spmi_obs_read8(obs, apid, 0x08u, &st); /* ADC5_USR_STATUS1 */
+        if (rc != 0) return rc;
+        if ((st & 0x01u) != 0u) break;
+        if (obs->delay_us != nullptr) obs->delay_us(obs->ctx, 10u);
+    }
+    if ((st & 0x01u) == 0u) return -110;
+    uint8_t d0 = 0u, d1 = 0u;
+    rc = spmi_obs_read8(obs, apid, 0x50u, &d0);
+    if (rc == 0) rc = spmi_obs_read8(obs, apid, 0x51u, &d1);
+    if (rc != 0) return rc;
+    *out_raw = static_cast<uint16_t>(d0) | (static_cast<uint16_t>(d1) << 8);
+    return 0;
+}
+
+void probe_spmi_buttons_and_adc5(
+    const tb371fc_mmio_ops_t *core,
+    const tb371fc_mmio_ops_t *config,
+    const tb371fc_mmio_ops_t *obs,
+    const tb371fc_mmio_ops_t *chnls,
+    int enable_board_power_gpios,
+    tb371fc_board_hw_telemetry_t *out) {
+    if (core == nullptr || core->read32 == nullptr ||
+        config == nullptr || config->read32 == nullptr ||
+        obs == nullptr || obs->read32 == nullptr || obs->write32 == nullptr) {
+        return;
+    }
+    uint32_t ver = core->read32(core->ctx, 0x00u);
+    uint32_t count = core->read32(core->ctx, 0x04u) & 0x7ffu;
+    out->spmi_arb_version = ver;
+    out->spmi_max_apids = count;
+    if (ver < 0x50000000u || ver >= 0x70000000u || count == 0u || count > 512u) {
+        return;
+    }
+
+    /* 1. Read-only PM8150 Buttons observer probe (PON PPID 0x008 + GPIO6 PPID 0x0c5). */
+    int pon_apid = spmi_find_apid(core, config, count, TB371FC_SPMI_PPID_PM8150_PON, nullptr);
+    int gpio6_apid = spmi_find_apid(core, config, count, TB371FC_SPMI_PPID_PM8150_GPIO6, nullptr);
+    out->btn_pon_apid = pon_apid;
+    out->btn_gpio6_apid = gpio6_apid;
+    if (pon_apid >= 0 && gpio6_apid >= 0) {
+        uint8_t type = 0u, subtype = 0u, mode = 0u, en = 0u, pon_rt = 0u, gpio_rt = 0u;
+        int rc = spmi_obs_read8(obs, static_cast<unsigned int>(gpio6_apid), 0x04u, &type);
+        if (rc == 0) rc = spmi_obs_read8(obs, static_cast<unsigned int>(gpio6_apid), 0x05u, &subtype);
+        if (rc == 0) rc = spmi_obs_read8(obs, static_cast<unsigned int>(gpio6_apid), 0x40u, &mode);
+        if (rc == 0) rc = spmi_obs_read8(obs, static_cast<unsigned int>(gpio6_apid), 0x46u, &en);
+        out->btn_gpio6_type = type;
+        bool low_voltage = (subtype >= 0x10u && subtype <= 0x13u);
+        unsigned int dir = low_voltage ? (mode & 3u) : ((mode >> 4) & 7u);
+        if (rc == 0 && type == 0x10u && (en & 0x80u) != 0u && dir == 0u) {
+            rc = spmi_obs_read8(obs, static_cast<unsigned int>(pon_apid), 0x10u, &pon_rt);
+            if (rc == 0) rc = spmi_obs_read8(obs, static_cast<unsigned int>(gpio6_apid), 0x10u, &gpio_rt);
+            if (rc == 0) {
+                out->btn_mask = ((pon_rt & 1u) ? 2u : 0u) |
+                                ((pon_rt & 2u) ? 8u : 0u) |
+                                ((gpio_rt & 1u) ? 0u : 4u);
+                out->btn_status = 0;
+            } else {
+                out->btn_status = rc;
+            }
+        } else {
+            out->btn_status = (rc != 0) ? rc : -22;
+        }
+    }
+
+    /* 2. PM8150 / PM8150B / PM8150L SPMI ADC5 probe (REVID read-only; opt-in EE0 sample). */
+    struct Adc5Target { unsigned int ppid; unsigned int bit; };
+    static const Adc5Target kAdc5Targets[3] = {
+        { TB371FC_SPMI_PPID_PM8150_ADC5,  TB371FC_ADC5_BIT_PM8150  },
+        { TB371FC_SPMI_PPID_PM8150B_ADC5, TB371FC_ADC5_BIT_PM8150B },
+        { TB371FC_SPMI_PPID_PM8150L_ADC5, TB371FC_ADC5_BIT_PM8150L },
+    };
+    for (unsigned int i = 0u; i < 3u; ++i) {
+        bool ee0_owned = false;
+        int apid = spmi_find_apid(core, config, count, kAdc5Targets[i].ppid, &ee0_owned);
+        if (apid < 0) continue;
+        uint8_t ptype = 0u, psub = 0u;
+        if (spmi_obs_read8(obs, static_cast<unsigned int>(apid), 0x04u, &ptype) == 0 &&
+            spmi_obs_read8(obs, static_cast<unsigned int>(apid), 0x05u, &psub) == 0 &&
+            ptype == 0x08u && psub == 0x09u) {
+            out->adc5_present_mask |= kAdc5Targets[i].bit;
+            if (kAdc5Targets[i].bit == TB371FC_ADC5_BIT_PM8150) {
+                out->adc5_pm8150_subtype = psub;
+                if (enable_board_power_gpios && ee0_owned && chnls != nullptr) {
+                    uint16_t raw_die = 0u, raw_vph = 0u;
+                    if (adc5_sample_channel(obs, chnls, static_cast<unsigned int>(apid), 0x06u, &raw_die) == 0) {
+                        out->adc5_die_temp_raw = raw_die;
+                    }
+                    if (adc5_sample_channel(obs, chnls, static_cast<unsigned int>(apid), 0x83u, &raw_vph) == 0) {
+                        out->adc5_vph_pwr_raw = raw_vph;
+                    }
+                }
+            }
+        }
+    }
+}
+
+uint32_t geni_spi_mmio_rd(void *ctx, uint32_t reg) {
+    const auto *ops = static_cast<const tb371fc_mmio_ops_t *>(ctx);
+    return ops->read32(ops->ctx, reg);
+}
+
+void geni_spi_mmio_wr(void *ctx, uint32_t reg, uint32_t val) {
+    const auto *ops = static_cast<const tb371fc_mmio_ops_t *>(ctx);
+    ops->write32(ops->ctx, reg, val);
+}
+
+void geni_spi_mmio_delay(void *ctx, unsigned int us) {
+    const auto *ops = static_cast<const tb371fc_mmio_ops_t *>(ctx);
+    if (ops->delay_us != nullptr) {
+        ops->delay_us(ops->ctx, us);
+    }
+}
+
+uint64_t rcg_clock_rate_hz(uint32_t cfg, uint32_t m, uint32_t n) {
+    unsigned int src = (cfg >> 8) & 7u;
+    unsigned int hid = cfg & 31u;
+    unsigned int mode = (cfg >> 12) & 3u;
+    uint64_t hz = (src == 0u) ? 19200000ULL : (src == 1u) ? 600000000ULL : (src == 6u) ? 300000000ULL : 0ULL;
+    if (hid != 0u) {
+        hz = (hz * 2ULL) / (hid + 1u);
+    }
+    if (mode != 0u) {
+        m &= 0xffffu;
+        n = ((~n) & 0xffffu) + m;
+        if (n == 0u) return 0ULL;
+        hz = (hz * m) / n;
+    }
+    return hz;
+}
+
+struct NvtProbeCtx {
+    struct geni_spi *spi;
+    tb371fc_tlmm_t *tlmm;
+    const tb371fc_mmio_ops_t *delay_ops;
+};
+
+int nvt_spi_xfer(void *ctx, const uint8_t *tx, uint8_t *rx, size_t len) {
+    auto *p = static_cast<NvtProbeCtx *>(ctx);
+    return geni_spi_transfer(p->spi, tx, rx, len, 0u);
+}
+
+void nvt_delay_ms(void *ctx, unsigned int ms) {
+    auto *p = static_cast<NvtProbeCtx *>(ctx);
+    if (p->delay_ops != nullptr && p->delay_ops->delay_us != nullptr) {
+        for (unsigned int i = 0u; i < ms; ++i) {
+            p->delay_ops->delay_us(p->delay_ops->ctx, 1000u);
+        }
+    }
+}
+
+void nvt_reset_gpio56(void *ctx, int asserted) {
+    auto *p = static_cast<NvtProbeCtx *>(ctx);
+    if (p->tlmm != nullptr && p->tlmm->initialized) {
+        /* Active-low reset on GPIO56: asserted=1 drives LOW, asserted=0 drives HIGH. */
+        (void)tb371fc_tlmm_set_output(p->tlmm, TB371FC_GPIO_TOUCH_RESET_N, asserted ? 0 : 1);
+    }
+}
+
+void probe_spi14_and_touch(
+    const tb371fc_mmio_ops_t *gcc,
+    const tb371fc_mmio_ops_t *tlmm_ops,
+    const tb371fc_mmio_ops_t *spi_se,
+    const tb371fc_mmio_ops_t *spi_wrap,
+    int enable_board_power_gpios,
+    tb371fc_board_hw_telemetry_t *out) {
+    if (gcc == nullptr || gcc->read32 == nullptr || gcc->write32 == nullptr ||
+        spi_se == nullptr || spi_se->read32 == nullptr || spi_se->write32 == nullptr ||
+        spi_wrap == nullptr || spi_wrap->read32 == nullptr) {
+        return;
+    }
+
+    uint32_t v2 = gcc->read32(gcc->ctx, TB371FC_GCC_APCS_VOTE_2_OFF);
+    gcc->write32(gcc->ctx, TB371FC_GCC_APCS_VOTE_2_OFF, v2 | TB371FC_GCC_VOTE2_W2_SPI14_MASK);
+
+    auto ahb_on = [](uint32_t v) { return ((v & TB371FC_GCC_CBCR_CLK_OFF) == 0u) || ((v & 2u) != 0u); };
+    bool clks_on = false;
+    for (unsigned int poll = 0u; poll < 256u; ++poll) {
+        clks_on = ahb_on(gcc->read32(gcc->ctx, TB371FC_GCC_CBCR_W2_M_AHB)) &&
+                  ahb_on(gcc->read32(gcc->ctx, TB371FC_GCC_CBCR_W2_S_AHB)) &&
+                  ((gcc->read32(gcc->ctx, TB371FC_GCC_CBCR_W2_S0) & TB371FC_GCC_CBCR_CLK_OFF) == 0u) &&
+                  ((gcc->read32(gcc->ctx, TB371FC_GCC_CBCR_W2_CORE) & TB371FC_GCC_CBCR_CLK_OFF) == 0u) &&
+                  ((gcc->read32(gcc->ctx, TB371FC_GCC_CBCR_W2_CORE_2X) & TB371FC_GCC_CBCR_CLK_OFF) == 0u);
+        if (clks_on) break;
+        if (gcc->delay_us != nullptr) gcc->delay_us(gcc->ctx, 1u);
+    }
+    if (!clks_on) {
+        out->spi14_status = -110;
+        return;
+    }
+    out->spi14_clk_ready = 1u;
+
+    /* Configure TLMM GPIO40..43 for QUP14 SPI (func 1, 6 mA) if TLMM is available. */
+    tb371fc_tlmm_t tlmm = {};
+    if (tlmm_ops != nullptr && tlmm_ops->read32 != nullptr && tlmm_ops->write32 != nullptr &&
+        tb371fc_tlmm_init(&tlmm, tlmm_ops) == TB371FC_I2C_OK) {
+        for (uint32_t gpio = 40u; gpio <= 43u; ++gpio) {
+            uint32_t off = tb371fc_tlmm_gpio_offset(gpio);
+            if (off != 0xffffffffu) {
+                tlmm_ops->write32(tlmm_ops->ctx, off + TB371FC_TLMM_GPIO_CFG_OFF, (1u << 2) | (2u << 6));
+            }
+        }
+    }
+
+    struct geni_spi spi = {};
+    spi.se = { const_cast<tb371fc_mmio_ops_t *>(spi_se), geni_spi_mmio_rd, geni_spi_mmio_wr, geni_spi_mmio_delay };
+    spi.wrapper = { const_cast<tb371fc_mmio_ops_t *>(spi_wrap), geni_spi_mmio_rd, geni_spi_mmio_wr, geni_spi_mmio_delay };
+    spi.poll_limit = 200000u;
+    spi.poll_only = 2;
+    spi.allow_fifo_disabled = 1;
+    int rc = geni_spi_init(&spi);
+    out->spi14_status = rc;
+    out->spi14_proto = spi.info.protocol;
+    out->spi14_fifo_depth = spi.info.tx_fifo_depth;
+    if (rc != 0) {
+        return;
+    }
+
+    bool dfs = (gcc->read32(gcc->ctx, TB371FC_GCC_RCG_W2_S0 + 0x14u) & 1u) != 0u;
+    unsigned int best_hz = 0u, best_lvl = 0u;
+    uint64_t best_src = 19200000ULL;
+    for (unsigned int i = 0u; i < (dfs ? 8u : 1u); ++i) {
+        uint32_t cfg_off = dfs ? (0x1e02cu + 4u * i) : 0x1e014u;
+        uint32_t m_off = dfs ? (0x1e06cu + 4u * i) : 0x1e018u;
+        uint32_t n_off = dfs ? (0x1e0acu + 4u * i) : 0x1e01cu;
+        uint64_t hz = rcg_clock_rate_hz(
+            gcc->read32(gcc->ctx, cfg_off),
+            gcc->read32(gcc->ctx, m_off),
+            gcc->read32(gcc->ctx, n_off));
+        if (hz == 0ULL) continue;
+        uint64_t denom = static_cast<uint64_t>(spi.oversampling) * TB371FC_TOUCH_SPI_MAX_HZ;
+        uint64_t div = (hz + denom - 1ULL) / denom;
+        if (div == 0ULL || div > 0xfffULL) continue;
+        unsigned int actual = static_cast<unsigned int>(hz / (spi.oversampling * div));
+        if (actual > best_hz && actual <= TB371FC_TOUCH_SPI_MAX_HZ) {
+            best_hz = actual;
+            best_lvl = i;
+            best_src = hz;
+        }
+    }
+    if (best_hz == 0u) {
+        best_src = 19200000ULL;
+        best_lvl = 0u;
+        best_hz = TB371FC_TOUCH_SPI_MAX_HZ;
+    }
+    rc = geni_spi_set_clock(&spi, TB371FC_TOUCH_SPI_MAX_HZ, static_cast<unsigned int>(best_src), best_lvl);
+    if (rc == 0) {
+        rc = geni_spi_setup(&spi, 0u, 0u);
+    }
+    out->spi14_status = rc;
+    if (rc != 0) {
+        return;
+    }
+    out->spi14_hz = best_hz;
+
+    if (enable_board_power_gpios) {
+        uint8_t scratch[64] = {};
+        uint8_t rxbuf[64] = {};
+        NvtProbeCtx nctx = { &spi, tlmm.initialized ? &tlmm : nullptr, gcc };
+        struct nvt_bus nbus = { &nctx, nvt_spi_xfer, nvt_delay_ms, nvt_reset_gpio56 };
+        struct nvt_chip chip = {};
+        chip.bus = &nbus;
+        chip.scratch = scratch;
+        chip.rxbuf = rxbuf;
+        int nrc = nvt_identify(&chip);
+        out->touch_status = nrc;
+        if (nrc == 0) {
+            out->touch_trim_id = (static_cast<unsigned int>(chip.id[5]) << 16) |
+                                 (static_cast<unsigned int>(chip.id[4]) << 8) |
+                                 static_cast<unsigned int>(chip.id[3]);
+            out->touch_cascade = chip.cascade ? 1u : 0u;
+        }
+    }
+}
+
+void probe_smmu_qfprom_and_gpu(
+    const tb371fc_mmio_ops_t *gcc,
+    const tb371fc_mmio_ops_t *apps_smmu,
+    const tb371fc_mmio_ops_t *qfprom,
+    const tb371fc_mmio_ops_t *gpucc,
+    const tb371fc_mmio_ops_t *kgsl_smmu,
+    int enable_gpu_power_probe,
+    tb371fc_board_hw_telemetry_t *out) {
+    if (apps_smmu != nullptr && apps_smmu->read32 != nullptr) {
+        out->apps_smmu_idr0 = apps_smmu->read32(apps_smmu->ctx, 0x20u);
+        out->apps_smmu_idr7 = apps_smmu->read32(apps_smmu->ctx, 0x3cu);
+    }
+    if (qfprom != nullptr && qfprom->read32 != nullptr) {
+        out->qfprom_gpu_speed_bin = qfprom->read32(qfprom->ctx, TB371FC_QFPROM_GPU_SPEED_WORD_OFF);
+    }
+    if (!enable_gpu_power_probe ||
+        gcc == nullptr || gcc->read32 == nullptr || gcc->write32 == nullptr ||
+        gpucc == nullptr || gpucc->read32 == nullptr || gpucc->write32 == nullptr ||
+        kgsl_smmu == nullptr || kgsl_smmu->read32 == nullptr) {
+        return;
+    }
+
+    /* Staged GPU power/clock gate (matches GpuPowerBoard.h): requires RPMh CX supply + opt-in tb371fc-gpu-power-probe=1. */
+    uint32_t ahb = gcc->read32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR);
+    gcc->write32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR, ahb | 1u);
+    if ((gcc->read32(gcc->ctx, TB371FC_GCC_GPU_CFG_AHB_CBCR) & 1u) == 0u) {
+        return;
+    }
+
+    /* Write GDSCR collapse=0 directly (never read before control/power state is established). */
+    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF, 0u);
+    if (gcc->delay_us != nullptr) {
+        gcc->delay_us(gcc->ctx, 50u);
+    }
+    bool cx_on = false;
+    for (unsigned int poll = 0u; poll < 256u; ++poll) {
+        if ((gpucc->read32(gpucc->ctx, TB371FC_GPUCC_CX_GDSCR_OFF) & (1u << 31)) != 0u) {
+            cx_on = true;
+            break;
+        }
+        if (gcc->delay_us != nullptr) gcc->delay_us(gcc->ctx, 5u);
+    }
+    if (!cx_on) {
+        return;
+    }
+
+    uint32_t smmu_vote = gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF);
+    gpucc->write32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF, smmu_vote | 1u);
+    bool smmu_clk_on = false;
+    for (unsigned int poll = 0u; poll < 256u; ++poll) {
+        if ((gpucc->read32(gpucc->ctx, TB371FC_GPUCC_SMMU_VOTE_OFF) & (1u << 31)) == 0u) {
+            smmu_clk_on = true;
+            break;
+        }
+        if (gcc->delay_us != nullptr) gcc->delay_us(gcc->ctx, 1u);
+    }
+    if (!smmu_clk_on) {
+        return;
+    }
+
+    out->kgsl_gpu_cx_on = 1u;
+    out->kgsl_smmu_idr0 = kgsl_smmu->read32(kgsl_smmu->ctx, 0x20u);
+    out->kgsl_smmu_idr7 = kgsl_smmu->read32(kgsl_smmu->ctx, 0x3cu);
+}
+
 #if !defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 
 bool prop_equals(DTEntry entry, const char *name, const char *expected, unsigned int expected_size) {
@@ -550,6 +1019,20 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     svc->setProperty("FramebufferWidth", static_cast<uint64_t>(t->fb_width), 32);
     svc->setProperty("FramebufferHeight", static_cast<uint64_t>(t->fb_height), 32);
     svc->setProperty("AppleSubsystemsMask", static_cast<uint64_t>(t->apple_subsystems_mask), 32);
+    svc->setProperty("AppleServicesActiveMask", static_cast<uint64_t>(t->apple_services_active_mask), 32);
+    svc->setProperty("SPMIArbiterVersion", static_cast<uint64_t>(t->spmi_arb_version), 32);
+    svc->setProperty("PM8150ButtonsStatus", static_cast<uint64_t>(static_cast<uint32_t>(t->btn_status)), 32);
+    svc->setProperty("PM8150ButtonsMask", static_cast<uint64_t>(t->btn_mask), 32);
+    svc->setProperty("ADC5PresentMask", static_cast<uint64_t>(t->adc5_present_mask), 32);
+    svc->setProperty("ADC5DieTempRaw", static_cast<uint64_t>(t->adc5_die_temp_raw), 32);
+    svc->setProperty("ADC5VphPwrRaw", static_cast<uint64_t>(t->adc5_vph_pwr_raw), 32);
+    svc->setProperty("GENISPI14Status", static_cast<uint64_t>(static_cast<uint32_t>(t->spi14_status)), 32);
+    svc->setProperty("TouchNT36532Status", static_cast<uint64_t>(static_cast<uint32_t>(t->touch_status)), 32);
+    svc->setProperty("TouchNT36532TrimID", static_cast<uint64_t>(t->touch_trim_id), 32);
+    svc->setProperty("AppsSMMUIDR0", static_cast<uint64_t>(t->apps_smmu_idr0), 32);
+    svc->setProperty("QFPROMGpuSpeedBin", static_cast<uint64_t>(t->qfprom_gpu_speed_bin), 32);
+    svc->setProperty("KGSLGpuCxOn", static_cast<uint64_t>(t->kgsl_gpu_cx_on), 32);
+    svc->setProperty("KGSLSMMUIDR0", static_cast<uint64_t>(t->kgsl_smmu_idr0), 32);
     if (svc->attach(resources)) {
         svc->registerService();
     } else {
@@ -606,28 +1089,27 @@ void refresh_live_fb_and_subsystems(tb371fc_board_hw_telemetry_t *t) {
     /* 2. Query loaded macOS 27.3 Apple IOKit subsystem metaclasses & active instance counts. */
     struct SubsysProbe {
         const char *primary;
-        const char *fallback;
+        const char *active_class;
         unsigned int bit;
     };
     static const SubsysProbe kProbes[] = {
-        { "IOSurfaceRoot",       "IOCoreSurfaceRoot",  TB371FC_APPLE_SUBSYS_IOSURFACE },
-        { "IOHIDSystem",         nullptr,              TB371FC_APPLE_SUBSYS_IOHID_SYSTEM },
-        { "IOHIDResource",       nullptr,              TB371FC_APPLE_SUBSYS_IOHID_RESOURCE },
-        { "IOFramebuffer",       "IODisplay",          TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER },
-        { "IOAudioEngine",       "IOAudioDevice",      TB371FC_APPLE_SUBSYS_IOAUDIO },
-        { "IOMobileFramebuffer", nullptr,              TB371FC_APPLE_SUBSYS_IOMFB },
-        { "IOUSBHostController", "IOUSBHostDevice",    TB371FC_APPLE_SUBSYS_IOUSBHOST },
+        { "IOSurfaceRoot",       "IOCoreSurfaceRoot",     TB371FC_APPLE_SUBSYS_IOSURFACE },
+        { "IOHIDSystem",         nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_SYSTEM },
+        { "IOHIDResource",       nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_RESOURCE },
+        { "IOFramebuffer",       "IODisplayWrangler",     TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER },
+        { "IOAudioEngine",       "IOAudioDevice",         TB371FC_APPLE_SUBSYS_IOAUDIO },
+        { "IOMobileFramebuffer", nullptr,                 TB371FC_APPLE_SUBSYS_IOMFB },
+        { "IOUSBHostController", "AppleUSBHostResources", TB371FC_APPLE_SUBSYS_IOUSBHOST },
     };
     unsigned int loaded_mask = 0u;
     unsigned int active_mask = 0u;
     for (const auto &p : kProbes) {
         const OSMetaClass *m = lookup_metaclass(p.primary);
-        if (m == nullptr && p.fallback != nullptr) {
-            m = lookup_metaclass(p.fallback);
-        }
-        if (m != nullptr) {
+        const OSMetaClass *ma = (p.active_class != nullptr) ? lookup_metaclass(p.active_class) : nullptr;
+        if (m != nullptr || ma != nullptr) {
             loaded_mask |= p.bit;
-            if (m->getInstanceCount() > 0u) {
+            if ((m != nullptr && m->getInstanceCount() > 0u) ||
+                (ma != nullptr && ma->getInstanceCount() > 0u)) {
                 active_mask |= p.bit;
             }
         }
@@ -655,6 +1137,28 @@ void tb371fc_board_hw_probe_all(
         bus_ops->gcc,
         bus_ops->tlmm,
         bus_ops->geni_i2c,
+        bus_ops->enable_board_power_gpios,
+        out);
+    probe_spmi_buttons_and_adc5(
+        bus_ops->spmi_core,
+        bus_ops->spmi_config,
+        bus_ops->spmi_observer,
+        bus_ops->spmi_chnls,
+        bus_ops->enable_board_power_gpios,
+        out);
+    probe_spi14_and_touch(
+        bus_ops->gcc,
+        bus_ops->tlmm,
+        bus_ops->spi14_se,
+        bus_ops->spi14_wrapper,
+        bus_ops->enable_board_power_gpios,
+        out);
+    probe_smmu_qfprom_and_gpu(
+        bus_ops->gcc,
+        bus_ops->apps_smmu,
+        bus_ops->qfprom,
+        bus_ops->gpucc,
+        bus_ops->kgsl_smmu,
         bus_ops->enable_board_power_gpios,
         out);
     out->init_state = RA_TB371FC_BOARD_HW_READY;
@@ -727,8 +1231,64 @@ int RouteATb371fcBoardHwInitialize(void) {
 
     unsigned int power_en = 0u;
     (void)PE_parse_boot_argn("tb371fc-board-power-enable", &power_en, sizeof(power_en));
+    unsigned int gpu_probe_en = 0u;
+    (void)PE_parse_boot_argn("tb371fc-gpu-power-probe", &gpu_probe_en, sizeof(gpu_probe_en));
 
     probe_board_hw_core(&gcc_ops, &tlmm_ops, bus_ops_ptrs, power_en == 1u ? 1 : 0, &g_route_a_tb371fc_board_hw);
+
+    /* Stage 6E: SPMI Buttons + ADC5, GENI SPI14 + NT36532 Touch, Apps/KGSL SMMU + QFPROM. */
+    auto spmi_core_map = map_mmio_window(TB371FC_SPMI_CORE_PA, TB371FC_SPMI_CORE_SIZE);
+    auto spmi_cfg_map = map_mmio_window(TB371FC_SPMI_CONFIG_PA, TB371FC_SPMI_CONFIG_SIZE);
+    auto spmi_obs_map = map_mmio_window(TB371FC_SPMI_OBSERVER_PA, TB371FC_SPMI_OBSERVER_SIZE);
+    auto spmi_chnl_map = map_mmio_window(TB371FC_SPMI_CHNLS_PA, TB371FC_SPMI_CHNLS_SIZE);
+    if (spmi_core_map && spmi_cfg_map && spmi_obs_map) {
+        LinearMmioCtx sc_ctx = { spmi_core_map->getVirtualAddress(), static_cast<uint32_t>(TB371FC_SPMI_CORE_SIZE) };
+        LinearMmioCtx sg_ctx = { spmi_cfg_map->getVirtualAddress(), static_cast<uint32_t>(TB371FC_SPMI_CONFIG_SIZE) };
+        LinearMmioCtx so_ctx = { spmi_obs_map->getVirtualAddress(), static_cast<uint32_t>(TB371FC_SPMI_OBSERVER_SIZE) };
+        LinearMmioCtx sw_ctx = {
+            spmi_chnl_map ? spmi_chnl_map->getVirtualAddress() : 0u,
+            static_cast<uint32_t>(TB371FC_SPMI_CHNLS_SIZE),
+        };
+        tb371fc_mmio_ops_t sc_ops = { linear_read32, linear_write32, xnu_delay_us, &sc_ctx };
+        tb371fc_mmio_ops_t sg_ops = { linear_read32, linear_write32, xnu_delay_us, &sg_ctx };
+        tb371fc_mmio_ops_t so_ops = { linear_read32, linear_write32, xnu_delay_us, &so_ctx };
+        tb371fc_mmio_ops_t sw_ops = { linear_read32, linear_write32, xnu_delay_us, &sw_ctx };
+        probe_spmi_buttons_and_adc5(
+            &sc_ops, &sg_ops, &so_ops, spmi_chnl_map ? &sw_ops : nullptr,
+            power_en == 1u ? 1 : 0, &g_route_a_tb371fc_board_hw);
+    }
+
+    auto spi14_se_map = map_mmio_window(TB371FC_GENI_SPI14_SE_PA, TB371FC_GENI_SPI14_SE_SIZE);
+    auto spi14_wrap_map = map_mmio_window(TB371FC_GENI_QUP2_WRAPPER_PA, TB371FC_GENI_QUP2_WRAPPER_SIZE);
+    if (spi14_se_map && spi14_wrap_map) {
+        LinearMmioCtx se_ctx = { spi14_se_map->getVirtualAddress(), static_cast<uint32_t>(TB371FC_GENI_SPI14_SE_SIZE) };
+        LinearMmioCtx wr_ctx = { spi14_wrap_map->getVirtualAddress(), static_cast<uint32_t>(TB371FC_GENI_QUP2_WRAPPER_SIZE) };
+        tb371fc_mmio_ops_t se_ops = { linear_read32, linear_write32, xnu_delay_us, &se_ctx };
+        tb371fc_mmio_ops_t wr_ops = { linear_read32, linear_write32, xnu_delay_us, &wr_ctx };
+        probe_spi14_and_touch(&gcc_ops, &tlmm_ops, &se_ops, &wr_ops, power_en == 1u ? 1 : 0, &g_route_a_tb371fc_board_hw);
+    }
+
+    auto apps_smmu_map = map_mmio_window(TB371FC_APPS_SMMU_PA, TB371FC_APPS_SMMU_SIZE);
+    auto qfprom_map = map_mmio_window(TB371FC_QFPROM_PA, TB371FC_QFPROM_SIZE);
+    auto gpucc_map = map_mmio_window(TB371FC_GPUCC_PA, TB371FC_GPUCC_SIZE);
+    auto kgsl_smmu_map = map_mmio_window(TB371FC_KGSL_SMMU_PA, TB371FC_KGSL_SMMU_SIZE);
+    LinearMmioCtx as_ctx = { apps_smmu_map ? apps_smmu_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_APPS_SMMU_SIZE) };
+    LinearMmioCtx qf_ctx = { qfprom_map ? qfprom_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_QFPROM_SIZE) };
+    LinearMmioCtx gc_ctx = { gpucc_map ? gpucc_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_GPUCC_SIZE) };
+    LinearMmioCtx ks_ctx = { kgsl_smmu_map ? kgsl_smmu_map->getVirtualAddress() : 0u, static_cast<uint32_t>(TB371FC_KGSL_SMMU_SIZE) };
+    tb371fc_mmio_ops_t as_ops = { linear_read32, linear_write32, xnu_delay_us, &as_ctx };
+    tb371fc_mmio_ops_t qf_ops = { linear_read32, linear_write32, xnu_delay_us, &qf_ctx };
+    tb371fc_mmio_ops_t gc_ops = { linear_read32, linear_write32, xnu_delay_us, &gc_ctx };
+    tb371fc_mmio_ops_t ks_ops = { linear_read32, linear_write32, xnu_delay_us, &ks_ctx };
+    probe_smmu_qfprom_and_gpu(
+        &gcc_ops,
+        apps_smmu_map ? &as_ops : nullptr,
+        qfprom_map ? &qf_ops : nullptr,
+        gpucc_map ? &gc_ops : nullptr,
+        kgsl_smmu_map ? &ks_ops : nullptr,
+        gpu_probe_en == 1u ? 1 : 0,
+        &g_route_a_tb371fc_board_hw);
+
     refresh_live_fb_and_subsystems(&g_route_a_tb371fc_board_hw);
     __atomic_store_n(&g_route_a_tb371fc_board_hw.init_state, RA_TB371FC_BOARD_HW_READY, __ATOMIC_RELEASE);
 
@@ -748,6 +1308,13 @@ int RouteATb371fcBoardHwInitialize(void) {
           t->ktz_a_status, t->ktz_b_status, t->ps5169_status, t->ps5169_chip_id,
           t->kbd_hid_status, t->kbd_hid_vid, t->kbd_hid_pid, t->tfa9894_present_mask,
           t->nb7vpq904m_status, t->dio4480_status, t->ctn730_status, t->smb1396_status);
+    IOLog("RouteA TB371FC Stage6E: spmi=%08x btn=%d(pon=%d,g6=%d,m=0x%x) adc5=0x%x(die=0x%x,vph=0x%x) spi14=%d(p=%u,d=%u,hz=%u) touch=%d(trim=0x%06x) smmu=(%08x/%08x) qfprom=%08x kgsl=%u(%08x/%08x)\n",
+          t->spmi_arb_version, t->btn_status, t->btn_pon_apid, t->btn_gpio6_apid, t->btn_mask,
+          t->adc5_present_mask, t->adc5_die_temp_raw, t->adc5_vph_pwr_raw,
+          t->spi14_status, t->spi14_proto, t->spi14_fifo_depth, t->spi14_hz,
+          t->touch_status, t->touch_trim_id,
+          t->apps_smmu_idr0, t->apps_smmu_idr7, t->qfprom_gpu_speed_bin,
+          t->kgsl_gpu_cx_on, t->kgsl_smmu_idr0, t->kgsl_smmu_idr7);
 
     return static_cast<int>(RA_TB371FC_BOARD_HW_READY);
 }

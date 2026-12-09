@@ -93,4 +93,32 @@ TB371FC_SYSCTL_LIVE_UINT(fb_nonzero_samples, fb_nonzero_samples, "Live non-zero 
 TB371FC_SYSCTL_LIVE_UINT(apple_subsystems_mask, apple_subsystems_mask, "Loaded Apple macOS 27.3 IOKit subsystem metaclass bitmask");
 TB371FC_SYSCTL_LIVE_UINT(apple_services_active_mask, apple_services_active_mask, "Active Apple macOS 27.3 IOKit subsystem service bitmask");
 
+TB371FC_SYSCTL_RO_UINT(spmi_arb_version, spmi_arb_version, "SM8250 SPMI PMIC Arbiter v5 version register");
+TB371FC_SYSCTL_RO_UINT(spmi_max_apids, spmi_max_apids, "SM8250 SPMI PMIC Arbiter APID count");
+TB371FC_SYSCTL_RO_INT(btn_status, btn_status, "PM8150 SPMI buttons observer probe status (0=OK)");
+TB371FC_SYSCTL_RO_INT(btn_pon_apid, btn_pon_apid, "PM8150 PON (PPID 0x008) SPMI APID");
+TB371FC_SYSCTL_RO_INT(btn_gpio6_apid, btn_gpio6_apid, "PM8150 GPIO6 (PPID 0x0c5) SPMI APID");
+TB371FC_SYSCTL_RO_UINT(btn_gpio6_type, btn_gpio6_type, "PM8150 GPIO6 REVID peripheral type (0x10)");
+TB371FC_SYSCTL_RO_UINT(btn_mask, btn_mask, "PM8150 decoded button state bitmask (bit1=PWR, bit2=VOL_UP, bit3=VOL_DN)");
+TB371FC_SYSCTL_RO_UINT(adc5_present_mask, adc5_present_mask, "SPMI ADC5 present bitmask (bit0=PM8150, bit1=PM8150B, bit2=PM8150L)");
+TB371FC_SYSCTL_RO_UINT(adc5_pm8150_subtype, adc5_pm8150_subtype, "PM8150 ADC5 REVID subtype (expected 0x09)");
+TB371FC_SYSCTL_RO_UINT(adc5_die_temp_raw, adc5_die_temp_raw, "PM8150 ADC5 channel 0x06 DIE_TEMP raw 16-bit code");
+TB371FC_SYSCTL_RO_UINT(adc5_vph_pwr_raw, adc5_vph_pwr_raw, "PM8150 ADC5 channel 0x83 VPH_PWR raw 16-bit code");
+
+TB371FC_SYSCTL_RO_UINT(spi14_clk_ready, spi14_clk_ready, "SM8250 GCC wrapper-2 S0 SPI14 clock unhalted");
+TB371FC_SYSCTL_RO_INT(spi14_status, spi14_status, "GENI SPI SE14 init status (0=OK)");
+TB371FC_SYSCTL_RO_UINT(spi14_proto, spi14_proto, "GENI SPI SE14 firmware protocol (1=SPI)");
+TB371FC_SYSCTL_RO_UINT(spi14_fifo_depth, spi14_fifo_depth, "GENI SPI SE14 TX FIFO depth");
+TB371FC_SYSCTL_RO_UINT(spi14_hz, spi14_hz, "GENI SPI SE14 configured bus clock (Hz)");
+TB371FC_SYSCTL_RO_INT(touch_status, touch_status, "Novatek NT36532 nvt_identify status (0=OK)");
+TB371FC_SYSCTL_RO_UINT(touch_trim_id, touch_trim_id, "Novatek NT36532 chip trim ID ((id[5]<<16)|(id[4]<<8)|id[3] = 0x036532)");
+TB371FC_SYSCTL_RO_UINT(touch_cascade, touch_cascade, "Novatek NT36532 cascade mode flag");
+
+TB371FC_SYSCTL_RO_UINT(apps_smmu_idr0, apps_smmu_idr0, "SM8250 Apps SMMUv500 (0x15000000) IDR0");
+TB371FC_SYSCTL_RO_UINT(apps_smmu_idr7, apps_smmu_idr7, "SM8250 Apps SMMUv500 (0x15000000) IDR7");
+TB371FC_SYSCTL_RO_UINT(qfprom_gpu_speed_bin, qfprom_gpu_speed_bin, "SM8250 QFPROM GPU speed-bin word (0x00784198)");
+TB371FC_SYSCTL_RO_UINT(kgsl_gpu_cx_on, kgsl_gpu_cx_on, "SM8250 GPUCC CX GDSC + SMMU clock verified ON");
+TB371FC_SYSCTL_RO_UINT(kgsl_smmu_idr0, kgsl_smmu_idr0, "SM8250 KGSL GPU SMMUv500 (0x03da0000) IDR0");
+TB371FC_SYSCTL_RO_UINT(kgsl_smmu_idr7, kgsl_smmu_idr7, "SM8250 KGSL GPU SMMUv500 (0x03da0000) IDR7");
+
 #endif /* XNU_ROUTE_A_TB371FC_BOARD_HW */

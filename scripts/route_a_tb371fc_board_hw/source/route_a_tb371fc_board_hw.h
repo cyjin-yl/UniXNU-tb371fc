@@ -18,7 +18,7 @@ extern "C" {
 
 /* SM8250 GCC physical base and QUPv3 APCS branch vote / CBCR register offsets. */
 #define TB371FC_GCC_PA                      0x00100000ULL
-#define TB371FC_GCC_WINDOW_SIZE             0x00060000ULL
+#define TB371FC_GCC_WINDOW_SIZE             0x00080000ULL
 
 #define TB371FC_GCC_APCS_VOTE_1_OFF         0x52008u
 #define TB371FC_GCC_APCS_VOTE_2_OFF         0x52010u
@@ -53,6 +53,58 @@ extern "C" {
 #define TB371FC_GCC_CBCR_W2_S1              0x1e13cu
 #define TB371FC_GCC_CBCR_W2_S2              0x1e26cu
 #define TB371FC_GCC_CBCR_W2_S5              0x1e5fcu
+
+/* SM8250 GCC Wrapper 2 S0 (GENI SPI SE14 Touch) & GPU CFG AHB offsets. */
+#define TB371FC_GCC_VOTE2_W2_SPI14_MASK     0x0000001fu
+#define TB371FC_GCC_CBCR_W2_M_AHB           0x1e004u
+#define TB371FC_GCC_CBCR_W2_S_AHB           0x1e008u
+#define TB371FC_GCC_CBCR_W2_S0              0x1e00cu
+#define TB371FC_GCC_RCG_W2_S0               0x1e010u
+#define TB371FC_GCC_CBCR_W2_CORE            0x23270u
+#define TB371FC_GCC_CBCR_W2_CORE_2X         0x23278u
+#define TB371FC_GCC_GPU_CFG_AHB_CBCR        0x71004u
+
+/* SM8250 GENI SPI SE14 (Novatek NT36532 Touch) & QUP Wrapper 2. */
+#define TB371FC_GENI_SPI14_SE_PA            0x00880000ULL
+#define TB371FC_GENI_SPI14_SE_SIZE          0x00004000ULL
+#define TB371FC_GENI_QUP2_WRAPPER_PA        0x008c0000ULL
+#define TB371FC_GENI_QUP2_WRAPPER_SIZE      0x00002000ULL
+#define TB371FC_TOUCH_SPI_MAX_HZ            9600000u
+
+/* SM8250 SPMI PMIC Arbiter v5 (EE0 observer read-only + EE0 RW channels). */
+#define TB371FC_SPMI_CORE_PA                0x0c440000ULL
+#define TB371FC_SPMI_CORE_SIZE              0x00002000ULL
+#define TB371FC_SPMI_CONFIG_PA              0x0c40a000ULL
+#define TB371FC_SPMI_CONFIG_SIZE            0x00001000ULL
+#define TB371FC_SPMI_CHNLS_PA               0x0c600000ULL
+#define TB371FC_SPMI_CHNLS_SIZE             0x00200000ULL
+#define TB371FC_SPMI_CHNLS_APID_STRIDE      0x00010000u
+#define TB371FC_SPMI_CHNLS_MAX_MAPPED_APIDS 32u
+#define TB371FC_SPMI_OBSERVER_PA            0x0e600000ULL
+#define TB371FC_SPMI_OBSERVER_SIZE          0x00010000ULL
+#define TB371FC_SPMI_PPID_PM8150_PON        0x008u
+#define TB371FC_SPMI_PPID_PM8150_GPIO6      0x0c5u
+#define TB371FC_SPMI_PPID_PM8150_ADC5       0x031u
+#define TB371FC_SPMI_PPID_PM8150B_ADC5      0x231u
+#define TB371FC_SPMI_PPID_PM8150L_ADC5      0x431u
+
+/* SM8250 Apps SMMUv500, QFPROM GPU Fuse, GPUCC, & KGSL GPU SMMUv500. */
+#define TB371FC_APPS_SMMU_PA                0x15000000ULL
+#define TB371FC_APPS_SMMU_SIZE              0x00001000ULL
+#define TB371FC_QFPROM_PA                   0x00784000ULL
+#define TB371FC_QFPROM_SIZE                 0x00001000ULL
+#define TB371FC_QFPROM_GPU_SPEED_WORD_OFF   0x00000198u
+#define TB371FC_GPUCC_PA                    0x03d90000ULL
+#define TB371FC_GPUCC_SIZE                  0x00009000ULL
+#define TB371FC_GPUCC_CX_GDSCR_OFF          0x0000106cu
+#define TB371FC_GPUCC_SMMU_VOTE_OFF         0x00005000u
+#define TB371FC_KGSL_SMMU_PA                0x03da0000ULL
+#define TB371FC_KGSL_SMMU_SIZE              0x00001000ULL
+
+/* ADC5 present bitmask (PM8150 / PM8150B / PM8150L). */
+#define TB371FC_ADC5_BIT_PM8150             (1u << 0)
+#define TB371FC_ADC5_BIT_PM8150B            (1u << 1)
+#define TB371FC_ADC5_BIT_PM8150L            (1u << 2)
 
 /* SM8250 TLMM 3-tile compact MMIO sub-windows (relative to 0x0f000000). */
 #define TB371FC_TLMM_WEST_OFF               0x00185000u
@@ -177,6 +229,37 @@ typedef struct tb371fc_board_hw_telemetry {
     unsigned int fb_nonzero_samples;
     unsigned int apple_subsystems_mask;
     unsigned int apple_services_active_mask;
+
+    /* Stage 6E: PM8150 SPMI Buttons (observer read-only) & PM8150/B/L ADC5. */
+    unsigned int spmi_arb_version;
+    unsigned int spmi_max_apids;
+    int btn_status;
+    int btn_pon_apid;
+    int btn_gpio6_apid;
+    unsigned int btn_gpio6_type;
+    unsigned int btn_mask;
+    unsigned int adc5_present_mask;
+    unsigned int adc5_pm8150_subtype;
+    unsigned int adc5_die_temp_raw;
+    unsigned int adc5_vph_pwr_raw;
+
+    /* Stage 6E: SM8250 GENI SPI SE14 & Novatek NT36532 Touchscreen. */
+    unsigned int spi14_clk_ready;
+    int spi14_status;
+    unsigned int spi14_proto;
+    unsigned int spi14_fifo_depth;
+    unsigned int spi14_hz;
+    int touch_status;
+    unsigned int touch_trim_id;
+    unsigned int touch_cascade;
+
+    /* Stage 6E: Apps SMMUv500, QFPROM GPU Fuse, & Staged KGSL GPU SMMUv500. */
+    unsigned int apps_smmu_idr0;
+    unsigned int apps_smmu_idr7;
+    unsigned int qfprom_gpu_speed_bin;
+    unsigned int kgsl_gpu_cx_on;
+    unsigned int kgsl_smmu_idr0;
+    unsigned int kgsl_smmu_idr7;
 } tb371fc_board_hw_telemetry_t;
 
 #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
@@ -194,6 +277,17 @@ typedef struct tb371fc_board_hw_bus_ops {
     const tb371fc_mmio_ops_t *tlmm;
     const tb371fc_mmio_ops_t *geni_i2c[TB371FC_BUS_COUNT];
     int enable_board_power_gpios;
+    /* Optional Stage 6E apertures (NULL skips cleanly). */
+    const tb371fc_mmio_ops_t *spmi_core;
+    const tb371fc_mmio_ops_t *spmi_config;
+    const tb371fc_mmio_ops_t *spmi_observer;
+    const tb371fc_mmio_ops_t *spmi_chnls;
+    const tb371fc_mmio_ops_t *spi14_se;
+    const tb371fc_mmio_ops_t *spi14_wrapper;
+    const tb371fc_mmio_ops_t *apps_smmu;
+    const tb371fc_mmio_ops_t *qfprom;
+    const tb371fc_mmio_ops_t *gpucc;
+    const tb371fc_mmio_ops_t *kgsl_smmu;
 } tb371fc_board_hw_bus_ops_t;
 
 void tb371fc_board_hw_probe_all(

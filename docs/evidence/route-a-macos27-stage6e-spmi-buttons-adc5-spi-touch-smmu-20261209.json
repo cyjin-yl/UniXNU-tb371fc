@@ -1,0 +1,118 @@
+{
+  "schema": "route-a-macos27-stage6e-spmi-buttons-adc5-spi-touch-smmu-v1",
+  "recorded_utc": "2026-12-09T06:40:00Z",
+  "milestone": "Stage 6E: Live PM8150 SPMI Buttons (PON+GPIO6), 3x SPMI ADC5 (PM8150/B/L + DIE_TEMP/VPH_PWR), real QcomGeniSpi SE14 + NovatekProtocol NT36532 Touch (trim 0x036532), Apps SMMUv500 & QFPROM GPU Fuse, and 5 active Apple subsystems verified by Apple ioreg on macOS 27.3 (26C5035r)",
+  "target": {
+    "os_build": "macOS 27.3 (26C5035r / Mac17,11)",
+    "xnu_release": "25.5.0 (xnu-12377.121.6)",
+    "board": "Lenovo TB371FC (Qualcomm SM8250)",
+    "qemu_build": "cyjin-yl/qemu-tb371fc PR #123 (29716314)"
+  },
+  "build_receipt": {
+    "artifact_dir": "/tank/hot/unixnu-macos-20261208/macos27-pan-t0sz25-stage6e-hw-001",
+    "elapsed_s": 243.96,
+    "roots_count": 19,
+    "objects": {
+      "GeniSpi.o": {
+        "bytes": 35328,
+        "sha256": "ddcb69fe57d0b44462a989604e791cc8369743ebeceb10b67156ab32c953a0b1"
+      },
+      "NvtProtocol.o": {
+        "bytes": 69528,
+        "sha256": "977449d943cb8ecfe0e98870c5430ec15fdcb544435349c999def21665e8080b"
+      },
+      "route_a_tb371fc_board_hw.cpo": {
+        "bytes": 275784,
+        "sha256": "f851a891aae089b818709d57138643d0b790552b3266324a521aeb3b079dbbc9"
+      },
+      "route_a_tb371fc_board_sysctl.o": {
+        "bytes": 71880,
+        "sha256": "ab1a96ae1684703dd68cc8d737ac95a184e087b0c30bf12b97b6889ee5fad453"
+      }
+    },
+    "native_kernel_sha256": "1440a45417049dbbf87385e4e743091f79e0d8e1f0172dfb4510539a644c71c3",
+    "collection_sha256": "8e0cecadb48527e010f13087e3c1059b4a8ee858d591e68e3819fe3bf4c2ce03",
+    "load_bin_sha256": "18d7dfb89e0102263e7c9fd843a0c3762e1e2e6f147b48dbbb49236c516176eb",
+    "chains": {
+      "sites": 354002,
+      "authenticated_sites_removed": 214217,
+      "output_authenticated_sites": 0,
+      "pointer_format": 8
+    },
+    "load_contract": {
+      "virtual_base": 18446744005107531776,
+      "memory_span": 142082048,
+      "entry_offset": 79078536
+    }
+  },
+  "live_boot_receipt": {
+    "run_id": "stage6e-full-hw-run005",
+    "stop_reason": "timeout_after_ioreg_launchctl",
+    "elapsed_s": 240.29,
+    "ram_total_mb": 1024,
+    "xnu_managed_ram_mb": 992,
+    "boot_args_pa_hex": "0x98884000",
+    "fb_pa_hex": "0xbe000000",
+    "fb_geometry": "2944x1840x32",
+    "ramdisk_used": false,
+    "ufs_lun0_used": true,
+    "gdb_attached": false,
+    "gdb_memory_writes": 0,
+    "gdb_register_writes": 0,
+    "geni_uart_serial_bytes": 187306,
+    "geni_uart_serial_sha256": "21fce504237fbe846faf14b594bc76d074879b58e23860ccdc24f7da22e8c178",
+    "panics": 0,
+    "observed_stage6e_hardware_telemetry": {
+      "gcc_clocks_mask": 511,
+      "i2c_buses_online_mask": 511,
+      "i2c_slaves_present_mask": 8191,
+      "fb_width": 2944,
+      "fb_height": 1840,
+      "fb_nonzero_samples_at_init": 3664,
+      "spmi_arb_version": "0x50000000",
+      "btn_status": 0,
+      "btn_pon_apid": 59,
+      "btn_gpio6_apid": 26,
+      "btn_mask": 0,
+      "adc5_present_mask": 7,
+      "adc5_die_temp_raw": "0x24bf",
+      "adc5_vph_pwr_raw": "0x4c44",
+      "spi14_status": 0,
+      "spi14_proto": 1,
+      "spi14_fifo_depth": 16,
+      "spi14_hz": 9600000,
+      "touch_status": 0,
+      "touch_trim_id": "0x036532",
+      "apps_smmu_idr0": "0x4a015e80",
+      "qfprom_gpu_speed_bin": "0x00000020",
+      "kgsl_gpu_cx_on": 0,
+      "apple_subsystems_mask_at_init": 78,
+      "apple_services_active_mask_at_init": 72
+    },
+    "ioreg_verified_board_hw_properties_count": 26,
+    "ioreg_verified_active_apple_services": [
+      "IODisplayWrangler (com.apple.iokit.IOGraphicsFamily)",
+      "AppleUSBHostResources (com.apple.iokit.IOUSBHostFamily)",
+      "IOHIDResource (com.apple.iokit.IOHIDFamily)",
+      "IOHIDSystem (com.apple.iokit.IOHIDFamily)",
+      "IOSurfaceRoot (com.apple.iokit.IOSurface)"
+    ],
+    "launchctl_list_entries": [
+      { "pid": 3, "status": 0, "label": "com.apple.syslogd" },
+      { "pid": 4, "status": 0, "label": "com.tb371fc.routea.bash" }
+    ]
+  },
+  "honesty_flags": {
+    "qemu_live_pm8150_buttons_observer_verified": true,
+    "qemu_live_spmi_adc5_3pmic_and_conversions_verified": true,
+    "qemu_live_geni_spi14_nt36532_nvt_identify_verified": true,
+    "qemu_live_apps_smmu_qfprom_verified": true,
+    "qemu_live_kgsl_gpu_cx_on_verified": false,
+    "hardware_models_are_synthetic_qemu_reference_fixtures": true,
+    "silicon_gid_aes_verified": false,
+    "rtc_wall_clock_running": false,
+    "dyld_shared_cache_booted": false,
+    "os_boot_verified": false,
+    "physical_device_boot_verified": false
+  }
+}
