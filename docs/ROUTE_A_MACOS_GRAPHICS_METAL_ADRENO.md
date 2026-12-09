@@ -1,0 +1,86 @@
+# Route A macOS 27.3 图形：Adreno 650 上的 Metal 驱动设计
+
+日期：2026-12-09。状态：设计与里程碑计划，尚未有图形代码运行在 macOS 27.3 上。
+
+目标：在 macOS 27.3（`26C5035r`）里让 WindowServer 合成桌面，先在 QEMU `tb371fc` 机型上，最终在实机 TB371FC 的 Adreno 650 上。Metal 调用转译到开源栈：metal2vulkan（AIR→SPIR-V 加 Metal 形状的运行时）再到 Mesa Turnip（Vulkan on Adreno）。
+
+## 证据标记
+
+- **[公开]**：引用的公开来源可查。
+- **[第三方自述]**：reims-vgpu 仓库文档自称测得或读到，本项目未复现。
+- **[本仓库]**：在本仓库或 qemu-tb371fc 源码中读到，本次未运行。
+- **[推断]**：设计推断，需里程碑验证。
+
+## 现状
+
+- Stage 6C/6D 已在 QEMU 中加载 `IOGraphicsFamily`、`IOMobileGraphicsFamily`、`IOSurface`，翻译并运行 `IOMobileFramebuffer.framework`。显示只有 XNU 的 `PE_Video` 线性帧缓冲（`2944x1840x32`，`vc-text=1` 控制台），没有 WindowServer [本仓库]。
+- `drivers/AdrenoMetal/` 是 UniXNU-sheng 在 iPadOS 17 / Adreno 740 上做成的 Metal 插件：`NativeAdrenoMetalPlugin.mm` 走 iOS 发现路径（`IOAcceleratorES` → `MetalPluginName` → 主类 `initWithAcceleratorPort:`，子类化 `_MTLDevice`），`NativeBridgeMetalFrontend.mm` 和 `bridge/` 把 Metal 对象接到 metal2vulkan，`NativeTurnipSmoke.h` 在进程内加载 Turnip（`libvulkan_freedreno.dylib`，带 Darwin 内核后端 `tu_knl_darwin.cc`）[本仓库]。
+- **Turnip 本体和 Mesa 不在本仓库**（`docs/UPSTREAM.md`：“本仓库不包含完整 Mesa”），插件只调用它。Darwin 内核后端的源码需要另行固定来源后才能为 macOS 27 重建 [本仓库]。
+- `package/Tb371fcGpu/GpuProbe.cpp` 有 A650 上电阶段 1–11（电源/时钟、GMU 冷启动、SQE、ring、zap shader、IRQ、用户客户端自检）。实机状态本次未核实 [本仓库]。
+- qemu-tb371fc 已有 A650 模型（SQE/AFUC、IR3 解释器、软件光栅）和 SM8250 PCIe 主机 [本仓库]。
+
+## macOS 与 iOS 的发现路径差异
+
+- macOS 的 GPU 服务是 `IOAccelerator`，属性 `MetalPluginName` / `MetalPluginClassName` 指向 Metal 捆绑包和设备类；缺失时 Metal 记录 `Zero Metal services found` [公开]。
+- `IOGPU.framework` 的 `+[IOGPUMetalDevice registerAcceleratorService:]` 在 `IOAccelerator` 发布时加载捆绑包；设备类应子类化 `IOGPUMetalDevice`，它提供限值表，限值为零时 CoreImage 拒绝该设备 [第三方自述]。
+- WindowServer 打开 IOGPU 用户客户端类型 5 [第三方自述]。
+- arm64 WindowServer 不驱动 `IOFramebuffer`，而是 `IOMobileFramebuffer`；Apple 虚拟显示 `AppleParavirtDisplay` 是 `IOMobileFramebufferLegacy` 子类，27.0.1 上 vtable 484 槽 [第三方自述]。
+- 有加速器但捆绑包加载失败时，WindowServer 在 CoreDisplay 中中止并循环重启；无加速器时 x86-64 26.x 的 WindowServer 启用内置“Software compositor” [第三方自述]。arm64 上是否同样回退**未知**。
+
+## 设计决定
+
+1. **生产路径用方案 B：进程内 metal2vulkan → Turnip → 原生 Adreno 内核驱动。** 这是 sheng 已在 A740 上证明可行的结构，实机唯一可行（平板上没有“宿主”可以转发）。插件从 iOS 发现路径移植到 macOS 发现路径。
+   - 为什么进程内：sheng 的先例就是进程内，少一次拷贝；拆成守护进程能隔离崩溃，但多拷贝，且没有先例。等出现需要隔离的证据再改。
+2. **QEMU 上先用 reims-vgpu 作快速参考通道。** steelbrain/reims-vgpu 是开源（GPL-2.0+ 或 LGPL-3.0+）的 arm64 macOS 14–27 Metal 驱动：自有 kext（含 `IOMobileFramebufferLegacy` 显示和 `IOAccelerator`）、Metal 捆绑包，PCI 设备 `1234:5247` 把 Metal 调用交给宿主 metal2vulkan 和任意 Vulkan 驱动 [公开，第三方自述]。
+   - 为什么：它给出 QEMU 里能工作的加速桌面和一份 WindowServer 所需 SPI 的详细记录（`docs/graphics-kext/design.md`），也给生产驱动一个逐帧对比的参考。
+   - 许可证：作为独立许可的组件引入，不并入 MIT 部分。
+   - 引入时固定到具体提交并重新核实其声明；它的说法是 2026-11/12 的自述，有一处第三方页面与其 README 矛盾。
+3. **不做 Apple ParavirtualizedGraphics。** 宿主端是闭源 macOS 框架，协议无公开文档，Linux 宿主无法运行；reims 已删除其 Apple 通道 [公开，第三方自述]。
+4. **不移植 OCLP 非 Metal 补丁。** 它们是 Mojave 时代 x86-64 的 SkyLight/CoreDisplay/OpenGL 替换件，没有 arm64 版本 [公开]。
+5. **着色器只走 AIR→SPIR-V（metal2vulkan）→ `spirv_to_nir` → ir3。** 没有已知的 AIR→NIR 前端，自写也没有优势。冷启动编译开销大（sheng 在 A740 上每次启动约 40–43 秒），沿用其管线缓存导出 [本仓库，公开]。
+
+## 里程碑
+
+### M0：QEMU 中最小可见 UI，并回答软件合成问题
+
+- 写 `Tb371fcMobileFramebuffer`（`IOMobileFramebufferLegacy` 子类），参照 reims 记录的 AppleParavirtDisplay 行为：单一模式（先用小分辨率，再到 `2944x1840`），swap 层 0 由 CPU 拷贝到现有 `PE_Video` 帧缓冲，启动时 `hotPlug_notify`，光标在层 1。
+- 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow；**不注册 IOAccelerator**。
+- 通过：WindowServer 保持同一 pid，记录 “Software compositor activated”，QMP screendump 看到登录窗口或桌面。
+- 失败（例如 CoreDisplay 因找不到 Metal 设备中止）同样留下回执：它回答 arm64 的未知，直接进入 M1。
+
+### M1：QEMU 中的加速桌面（reims 参考通道）
+
+- 在 SM8250 PCIe 主机后加入 `reims-graphics-pci`，并让 MSI 送达 XNU（reims 在无 MSI 的 13.6 上失败）。
+- 宿主库用宿主 Vulkan：云容器里是 lavapipe，有 GPU 的机器上是真实驱动。
+- 按 Route A 的无 PAC 普通指针 ABI 从源码重建其 kext 和 Metal 捆绑包，直接链进 fileset（不需要 Graft 和 RgfxGate 的 SIP 机制），捆绑包放入系统卷并加入我们的 TrustCache。
+- 通过：列出非 Apple Metal 设备，WindowServer 在其上合成，IOSurface 被呈现。
+
+### M2：生产驱动在 QEMU 中验证正确性
+
+- 把 `drivers/AdrenoMetal` 移植到 macOS 发现路径：`IOAccelerator` 属性、`IOGPUMetalDevice` 基类、类型 5 用户客户端、IOSurface 设备缓存。
+- 固定 Turnip（含 `tu_knl_darwin`）和 metal2vulkan 的来源，为 macOS 27 普通指针 ABI 重建。
+- 先在 QEMU 的 A650 模型上以小分辨率运行（慢，仅为正确性），与 M1 通道逐帧比较。
+
+### M3：实机 TB371FC
+
+- 把 `Tb371fcGpu` 阶段提升为常驻 NativeAdreno 服务：GMU、GX、zap shader、ring、IRQ、用户客户端。
+- 在真实 DPU、双 DSI 与 DSC 面板上实现 IOMobileFramebuffer，IOSurface 扫描输出（能翻页则翻页，否则拷贝）。
+- 管线缓存导出、功耗与温度。
+
+## 未知与风险
+
+- arm64 macOS 27 WindowServer 在有 IOMobileFramebuffer、无加速器时能否软件合成。M0 回答。
+- macOS 27.3（`26C5035r`）的 WindowServer、CoreDisplay、IOGPU 对第三方设备调用的私有选择子和 SPI；reims 只测了 27.0.1 和 27.2.1。全部固定到 `26C5035r`。
+- metal2vulkan 是否拒绝 WindowServer/QuartzCore 在 Turnip a6xx 上需要的管线。
+- 内存：QEMU 客户机目前 `-m 768`/`-m 1024`，sheng 的渲染服务用了 1 GiB GPU 窗口；M1/M2 可能需要更多客户机内存。
+- 以上 SPI 都无 Apple 文档，点版本之间可能变化。
+
+## 来源
+
+- reims-vgpu：https://github.com/steelbrain/reims-vgpu（README、`docs/graphics-kext/design.md`、`docs/qemu.md`）
+- metal2vulkan：https://github.com/steelbrain/metal2vulkan
+- Metal 注册日志：https://developer.apple.com/forums/thread/679133
+- M1 Max 的 `MetalPluginName` 等属性：https://gist.github.com/philipturner/48c72e3fcce0ce9489071eb083a5086e
+- QEMU apple-gfx 与 vmapple：https://www.qemu.org/docs/master/system/arm/vmapple.html
+- OCLP 补丁说明：https://dortania.github.io/OpenCore-Legacy-Patcher/PATCHEXPLAIN.html
+- Turnip 状态：https://www.collabora.com/news-and-blog/news-and-events/mesa-on-android-how-we-brought-turnip,-skiavk,-and-cuttlefish-to-ci.html
