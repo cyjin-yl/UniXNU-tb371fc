@@ -90,14 +90,14 @@
 
 ### 第二步：经运行时和 Turnip 建管线
 
-同一个探针加 `--vulkan CACHE_DIR` 后，把翻译器接受的描述符交给 metal2vulkan-runtime，在 drm-shim 下的 Turnip A650 上建管线状态和主管线，和驱动运行时的做法一致。同一目录各跑一次冷、一次热，关闭 Mesa 自己的磁盘缓存。[记录](evidence/route-a-macos27-metallib-aot-vulkan-20261209.json)。
+同一个探针加 `--vulkan CACHE_DIR` 后，把翻译器接受的描述符交给 metal2vulkan-runtime，在 drm-shim 下的 Turnip A650 上建管线状态和主管线，和驱动运行时的做法一致。旧记录尝试在同一目录各跑一次冷、一次热，并关闭 Mesa 自己的磁盘缓存；但这些计时已被后续审阅判定为失效，修正探针的真实冷／热复跑仍待完成。[历史记录](evidence/route-a-macos27-metallib-aot-vulkan-20261209.json)。
 
 - **A650 低于运行时的门槛。** 未改的运行时拒绝 Turnip A650，缺两项，在 Mesa 26.3 里都只对 a7xx 打开（sheng 的 A740 正是 a7xx）：
   - `storageBuffer8BitAccess`：翻译器在设备没有这项时已经改用整字读写，上面 637 个管线正是这样译出的。[补丁](../patches/route-a-metal2vulkan-runtime-a650-floor.patch)只去掉门槛里这一项。
   - `VK_EXT_calibrated_timestamps`：Turnip 只在常开计数器跨 GPU 断电不归零时提供。我们自己的内核后端负责让计数器单调（断电前记下偏移量），Darwin 后端随之报告 `has_persistent_counter`。本次用 `FD_DEV_FEATURES=has_persistent_counter=1` 代替。
-- 打上补丁、加上该覆盖后，637 个管线全部建成，运行时没有拒绝。
-- 冷：驱动建管线合计 5,414 ms，三个线程上各阶段合计 7.5 s（含 AIR→SPIR-V）。热：驱动 27 ms，全部降低结果从目录读入。目录里降低结果 11.9 MB，管线缓存 3.7 MB。以上是构建机时间。
-- 637 个管线状态只建了 326 个 `VkPipeline`：一部分是重复库共用内容；另一部分是内核，线程组大小要到 dispatch 才知道，运行时在第一次 dispatch 时才建。
+- 旧探针记录为 637 个管线全部建成、运行时没有拒绝；该结论只适用于那份失效的历史记录，不能作为修正探针的实测结果。
+- 旧记录还给出冷跑驱动建管线 5,414 ms、热跑 27 ms，并声称全部 lowering 从目录读入、目录内 lowering 11.9 MB、管线缓存 3.7 MB。**这些数据不能证明零重译或缓存收益**：旧探针在每次 runtime 建管线前先做一次 discarded translator lowering，runtime 随后再次 lowering。修正后的探针已移除这次重复 lowering，并要求同时报告 `translations` 与 `translations_loaded`；用原始 22 个 metallib 对新缓存目录做真实冷／热复跑仍待完成。
+- 旧记录中 637 个管线状态只建了 326 个 `VkPipeline`：一部分可能是重复库共用内容；另一部分是内核，线程组大小要到 dispatch 才知道，运行时在第一次 dispatch 时才建。这也是历史观察，不是修正后的复跑结果。
 
 由此修订原则 2 的做法：
 

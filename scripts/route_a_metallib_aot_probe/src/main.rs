@@ -1,7 +1,8 @@
 //! Route A AOT probe: compile the pipeline functions of each metallib for one Khronos device
 //! profile (the Turnip A650 profile, exported under Mesa's drm-shim) through metal2vulkan, as an
 //! image build would ahead of time, and print one JSON line per function: stage, outcome class,
-//! the error's first line and the milliseconds spent.
+//! the error's first line and the milliseconds spent. Failures also name their `failure_source`
+//! (`translator`, `runtime` or `probe`) separately from the typed class.
 //!
 //! - A kernel compiles as a compute pipeline; one that needs tile attachments compiles as a tile
 //!   pipeline over one attachment (BGRA8Unorm, then RGBA16Float).
@@ -70,6 +71,15 @@ impl From<Error> for Fail {
 }
 
 impl Fail {
+    /// The stage that produced the failure, independent of its typed class.
+    fn source(&self) -> &'static str {
+        match self {
+            Fail::Translator(_) => "translator",
+            Fail::Runtime(_) => "runtime",
+            Fail::UnsupportedAttribute { .. } => "probe",
+        }
+    }
+
     fn class(&self) -> &'static str {
         match self {
             Fail::Translator(e) => class(e),
@@ -92,23 +102,118 @@ impl Fail {
     }
 }
 
-/// The translator alone, on a profile, or the runtime on a live Vulkan device.
-enum Backend {
-    Profile(Device),
-    /// The device, and the next sampler index of its grant (1 to 3,999) for constexpr samplers.
-    Runtime(metal2vulkan_runtime::Device, AtomicU32),
+/// A runtime-created pipeline state whose main pipelines can be finished synchronously.
+trait PipelineState {
+    fn finish_pipeline(&self) -> Result<(), metal2vulkan_runtime::Error>;
 }
 
-impl Backend {
+impl PipelineState for metal2vulkan_runtime::ComputePipelineState {
+    fn finish_pipeline(&self) -> Result<(), metal2vulkan_runtime::Error> {
+        self.finish_pipeline()
+    }
+}
+
+impl PipelineState for metal2vulkan_runtime::RenderPipelineState {
+    fn finish_pipeline(&self) -> Result<(), metal2vulkan_runtime::Error> {
+        self.finish_pipeline()
+    }
+}
+
+/// The runtime operations the probe uses. Keeping this boundary small lets the ownership of
+/// lowering be tested without a Vulkan device: the runtime, never the probe's translator, performs
+/// the lowering for a pipeline state.
+trait RuntimePipelines: Send + Sync {
+    type ComputeState: PipelineState;
+    type RenderState: PipelineState;
+
+    fn translator(&self) -> &Device;
+    fn new_compute_pipeline_state<F>(
+        &self,
+        descriptor: &ComputePipelineDescriptor,
+        sampler_ids: F,
+    ) -> Result<Self::ComputeState, metal2vulkan_runtime::Error>
+    where
+        F: FnOnce(
+            &[metal2vulkan_runtime::NumberedSampler],
+        ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>;
+    fn new_render_pipeline_state<F>(
+        &self,
+        descriptor: &RenderPipelineDescriptor,
+        sampler_ids: F,
+    ) -> Result<Self::RenderState, metal2vulkan_runtime::Error>
+    where
+        F: FnOnce(
+            &[metal2vulkan_runtime::NumberedSampler],
+        ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>;
+    fn quiesce(&self, timeout: Duration) -> bool;
+    fn metrics(&self) -> metal2vulkan_runtime::Metrics;
+}
+
+struct VulkanRuntime(metal2vulkan_runtime::Device);
+
+impl RuntimePipelines for VulkanRuntime {
+    type ComputeState = metal2vulkan_runtime::ComputePipelineState;
+    type RenderState = metal2vulkan_runtime::RenderPipelineState;
+
+    fn translator(&self) -> &Device {
+        self.0.translator()
+    }
+
+    fn new_compute_pipeline_state<F>(
+        &self,
+        descriptor: &ComputePipelineDescriptor,
+        sampler_ids: F,
+    ) -> Result<Self::ComputeState, metal2vulkan_runtime::Error>
+    where
+        F: FnOnce(
+            &[metal2vulkan_runtime::NumberedSampler],
+        ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>,
+    {
+        self.0.new_compute_pipeline_state(descriptor, sampler_ids)
+    }
+
+    fn new_render_pipeline_state<F>(
+        &self,
+        descriptor: &RenderPipelineDescriptor,
+        sampler_ids: F,
+    ) -> Result<Self::RenderState, metal2vulkan_runtime::Error>
+    where
+        F: FnOnce(
+            &[metal2vulkan_runtime::NumberedSampler],
+        ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>,
+    {
+        self.0.new_render_pipeline_state(descriptor, sampler_ids)
+    }
+
+    fn quiesce(&self, timeout: Duration) -> bool {
+        self.0.quiesce(timeout)
+    }
+
+    fn metrics(&self) -> metal2vulkan_runtime::Metrics {
+        self.0.counters().metrics()
+    }
+}
+
+/// The translator alone, on a profile, or the runtime on a live Vulkan device.
+enum Backend<R: RuntimePipelines = VulkanRuntime> {
+    Profile(Device),
+    /// The runtime, and the next sampler index of its grant (1 to 3,999) for constexpr samplers.
+    Runtime {
+        runtime: R,
+        next: AtomicU32,
+    },
+}
+
+impl<R: RuntimePipelines> Backend<R> {
     fn translator(&self) -> &Device {
         match self {
             Backend::Profile(d) => d,
-            Backend::Runtime(r, _) => r.translator(),
+            Backend::Runtime { runtime, .. } => runtime.translator(),
         }
     }
 
     fn is_runtime(&self) -> bool {
-        matches!(self, Backend::Runtime(_, _))
+        matches!(self, Backend::Runtime { .. })
     }
 
     /// Compile on a profile, or make the state and its main pipelines on the runtime. The runtime
@@ -123,9 +228,9 @@ impl Backend {
                 .compile_compute_pipeline(d, budget)
                 .map(|_| None)
                 .map_err(Fail::Translator),
-            Backend::Runtime(r, next) => {
+            Backend::Runtime { runtime, next } => {
                 let start = Instant::now();
-                let state = r
+                let state = runtime
                     .new_compute_pipeline_state(d, |s| {
                         Ok(s.iter()
                             .map(|_| next.fetch_add(1, Ordering::Relaxed))
@@ -149,9 +254,9 @@ impl Backend {
                 .compile_render_pipeline(d, budget)
                 .map(|_| None)
                 .map_err(Fail::Translator),
-            Backend::Runtime(r, next) => {
+            Backend::Runtime { runtime, next } => {
                 let start = Instant::now();
-                let state = r
+                let state = runtime
                     .new_render_pipeline_state(d, |s| {
                         Ok(s.iter()
                             .map(|_| next.fetch_add(1, Ordering::Relaxed))
@@ -321,7 +426,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .into(),
         );
     }
-    let (device, libs) = if args[1] == "--vulkan" {
+    let (device, libs): (Arc<Backend>, &[String]) = if args[1] == "--vulkan" {
         if args.len() < 4 {
             return Err("--vulkan requires CACHE_DIR and at least one LIB.metallib".into());
         }
@@ -340,7 +445,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         // The instance outlives every device of it.
         std::mem::forget(instance);
         (
-            Arc::new(Backend::Runtime(rt, AtomicU32::new(1))),
+            Arc::new(Backend::Runtime {
+                runtime: VulkanRuntime(rt),
+                next: AtomicU32::new(1),
+            }),
             &args[3..],
         )
     } else {
@@ -489,8 +597,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 esc(&path), esc(&name), stage, outcome_class(&note), esc(&note),
                                 vk_ms.map(|v| format!(",\"vk_ms\":{v}")).unwrap_or_default()),
                             Err(failure) => format!(
-                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"error\":\"{}\",\"ms\":{ms}}}",
-                                esc(&path), esc(&name), stage, failure.class(), esc(&failure.first_line())),
+                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"failure_source\":\"{}\",\"error\":\"{}\",\"ms\":{ms}}}",
+                                esc(&path), esc(&name), stage, failure.class(), failure.source(), esc(&failure.first_line())),
                         };
                         write_line(&mut *stdout_lock(&out).map_err(|e| e.to_string())?, &line)
                             .map_err(|e| e.to_string())?;
@@ -519,11 +627,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             return Err(error.into());
         }
     }
-    if let Backend::Runtime(r, next) = &*device {
-        if !r.quiesce(Duration::from_secs(30)) {
+    if let Backend::Runtime { runtime, next } = &*device {
+        if !runtime.quiesce(Duration::from_secs(30)) {
             return Err("runtime quiesce timed out".into());
         }
-        let line = runtime_totals_line(&r.counters().metrics(), next.load(Ordering::Relaxed) - 1);
+        let line = runtime_totals_line(&runtime.metrics(), next.load(Ordering::Relaxed) - 1);
         write_line(&mut *stdout_lock(&out)?, &line)?;
     }
     stdout_lock(&out)?.flush()?;
@@ -543,6 +651,198 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    #[derive(Default)]
+    struct MockCounts {
+        compute_created: AtomicUsize,
+        render_created: AtomicUsize,
+        compute_finished: AtomicUsize,
+        render_finished: AtomicUsize,
+        compute_seen: AtomicBool,
+        render_seen: AtomicBool,
+        metrics: Mutex<metal2vulkan_runtime::Metrics>,
+    }
+
+    struct MockState {
+        counts: Arc<MockCounts>,
+        render: bool,
+    }
+
+    impl PipelineState for MockState {
+        fn finish_pipeline(&self) -> Result<(), metal2vulkan_runtime::Error> {
+            if self.render {
+                self.counts.render_finished.fetch_add(1, Ordering::Relaxed);
+            } else {
+                self.counts.compute_finished.fetch_add(1, Ordering::Relaxed);
+            }
+            Ok(())
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct MockRuntime {
+        counts: Arc<MockCounts>,
+    }
+
+    impl MockRuntime {
+        fn record_pipeline(&self, render: bool) {
+            let (created, seen) = if render {
+                (&self.counts.render_created, &self.counts.render_seen)
+            } else {
+                (&self.counts.compute_created, &self.counts.compute_seen)
+            };
+            created.fetch_add(1, Ordering::Relaxed);
+            let mut metrics = self.counts.metrics.lock().unwrap();
+            metrics.pipelines_created += 1;
+            if seen.swap(true, Ordering::Relaxed) {
+                metrics.translations_loaded += 1;
+            } else {
+                metrics.translations += 1;
+            }
+        }
+    }
+
+    impl RuntimePipelines for MockRuntime {
+        type ComputeState = MockState;
+        type RenderState = MockState;
+
+        fn translator(&self) -> &Device {
+            panic!("the runtime probe must not lower through the translator directly")
+        }
+
+        fn new_compute_pipeline_state<F>(
+            &self,
+            _descriptor: &ComputePipelineDescriptor,
+            sampler_ids: F,
+        ) -> Result<Self::ComputeState, metal2vulkan_runtime::Error>
+        where
+            F: FnOnce(
+                &[metal2vulkan_runtime::NumberedSampler],
+            ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>,
+        {
+            sampler_ids(&[])?;
+            self.record_pipeline(false);
+            Ok(MockState {
+                counts: Arc::clone(&self.counts),
+                render: false,
+            })
+        }
+
+        fn new_render_pipeline_state<F>(
+            &self,
+            _descriptor: &RenderPipelineDescriptor,
+            sampler_ids: F,
+        ) -> Result<Self::RenderState, metal2vulkan_runtime::Error>
+        where
+            F: FnOnce(
+                &[metal2vulkan_runtime::NumberedSampler],
+            ) -> Result<Vec<u32>, metal2vulkan_runtime::Error>,
+        {
+            sampler_ids(&[])?;
+            self.record_pipeline(true);
+            Ok(MockState {
+                counts: Arc::clone(&self.counts),
+                render: true,
+            })
+        }
+
+        fn quiesce(&self, _timeout: Duration) -> bool {
+            true
+        }
+
+        fn metrics(&self) -> metal2vulkan_runtime::Metrics {
+            *self.counts.metrics.lock().unwrap()
+        }
+    }
+
+    fn test_library() -> Library {
+        let bytes = include_str!("test_air.hex")
+            .chars()
+            .filter(|c| !c.is_ascii_whitespace())
+            .collect::<String>();
+        let bytes = (0..bytes.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&bytes[i..i + 2], 16).unwrap())
+            .collect::<Vec<_>>();
+        Library::from_air(&bytes).unwrap()
+    }
+
+    fn test_budget() -> Budget {
+        Budget::with_deadline(Some(Instant::now() + Duration::from_secs(20)))
+    }
+
+    #[test]
+    fn runtime_compute_and_render_own_lowering_and_report_cache_counts() {
+        let library = test_library();
+        let kernel = library.function("probe_test_kernel").unwrap();
+        let vertex = library.function("probe_test_vertex").unwrap();
+        let compute =
+            ComputePipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(kernel)));
+        let render =
+            RenderPipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(vertex)));
+        let runtime = MockRuntime::default();
+        let backend = Backend::Runtime {
+            runtime: runtime.clone(),
+            next: AtomicU32::new(1),
+        };
+        let budget = test_budget();
+
+        for _ in 0..2 {
+            assert!(
+                backend
+                    .compile_compute(&compute, &budget)
+                    .unwrap()
+                    .is_some()
+            );
+            assert!(backend.compile_render(&render, &budget).unwrap().is_some());
+        }
+
+        assert_eq!(runtime.counts.compute_created.load(Ordering::Relaxed), 2);
+        assert_eq!(runtime.counts.render_created.load(Ordering::Relaxed), 2);
+        assert_eq!(runtime.counts.compute_finished.load(Ordering::Relaxed), 2);
+        assert_eq!(runtime.counts.render_finished.load(Ordering::Relaxed), 2);
+        let metrics = runtime.metrics();
+        assert_eq!(metrics.pipelines_created, 4);
+        assert_eq!(metrics.translations, 2);
+        assert_eq!(metrics.translations_loaded, 2);
+    }
+
+    #[test]
+    fn failure_source_distinguishes_runtime_typed_errors_from_translation() {
+        use metal2vulkan::error::{Feature, Unsupported};
+        use metal2vulkan_runtime::Error as RuntimeError;
+
+        let errors = [
+            (
+                Fail::Runtime(RuntimeError::Unsupported(
+                    metal2vulkan_runtime::Gap::ImageblockLength,
+                )),
+                "unsupported",
+            ),
+            (
+                Fail::Runtime(RuntimeError::Limit(metal2vulkan_runtime::Limit::BlockIds)),
+                "limit",
+            ),
+            (
+                Fail::Runtime(RuntimeError::Translation {
+                    error: Error::NeedsInput(RuntimeInput::TileAttachments),
+                    functions: Box::from(["probe_test_kernel".to_string()]),
+                }),
+                "needs_input",
+            ),
+        ];
+        for (failure, expected_class) in errors {
+            assert_eq!(failure.source(), "runtime");
+            assert_eq!(failure.class(), expected_class);
+        }
+
+        let translator = Fail::Translator(Error::Unsupported(Unsupported::not_implemented(
+            Feature::Recursion,
+        )));
+        assert_eq!(translator.source(), "translator");
+        assert_eq!(translator.class(), "unsupported");
+    }
 
     #[test]
     fn vertex_formats_cover_scalar_and_vector_attributes() {

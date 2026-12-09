@@ -65,7 +65,11 @@ def runtime_totals(row):
 
 
 def vulkan_run(path):
-    """Per stage: pipelines the runtime made and the milliseconds it took; its own totals."""
+    """Per stage: pipelines the runtime made and the milliseconds it took; its own totals.
+
+    A failure's `failure_source`, not its typed `class`, decides whether it is a runtime
+    refusal. This keeps runtime Unsupported, Limit and Translation errors visible.
+    """
     run = {"by_stage": {}, "refused_by_runtime": collections.Counter()}
     with open(path) as stream:
         rows = [json.loads(line) for line in stream]
@@ -79,8 +83,12 @@ def vulkan_run(path):
             if row.get("note", "").startswith("tile pipeline"):
                 raise SystemExit("vulkan tile pipeline outcome has no runtime pipeline timing")
             raise SystemExit("vulkan pipeline outcome has no runtime pipeline timing")
-        if row["class"] == "runtime":
-            run["refused_by_runtime"][row["error"]] += 1
+        if row["class"] not in ("ok", "skipped"):
+            source = row.get("failure_source")
+            if source not in ("translator", "runtime", "probe"):
+                raise SystemExit("vulkan failure outcome has invalid failure_source")
+            if source == "runtime":
+                run["refused_by_runtime"][row["error"]] += 1
         if "vk_ms" in row:
             stage = run["by_stage"].setdefault(row["stage"], {"made": 0, "ms": []})
             stage["made"] += 1

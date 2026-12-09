@@ -141,14 +141,14 @@ class VulkanEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "tile pipeline"):
             MODULE.vulkan_run(path)
 
-    def test_tile_runtime_success_is_counted(self):
+    def test_compute_runtime_success_is_counted(self):
         path = self.write_run([
             {
                 "lib": "lib.metallib",
-                "fn": "tile",
+                "fn": "kernel",
                 "stage": "Kernel",
                 "class": "ok",
-                "note": "tile pipeline, attachment 0 BGRA8Unorm",
+                "note": "",
                 "ms": 1,
                 "vk_ms": 2,
             },
@@ -157,6 +157,70 @@ class VulkanEvidenceTests(unittest.TestCase):
         run = MODULE.vulkan_run(path)
         self.assertEqual(run["by_stage"]["Kernel"]["made"], 1)
         self.assertEqual(run["by_stage"]["Kernel"]["ms_sum"], 2)
+
+    def test_runtime_typed_failures_all_count_as_runtime_refusals(self):
+        rows = [
+            {
+                "lib": "lib.metallib",
+                "fn": name,
+                "stage": "Kernel",
+                "class": class_name,
+                "failure_source": "runtime",
+                "error": error,
+                "ms": 1,
+            }
+            for name, class_name, error in (
+                ("unsupported", "unsupported", "runtime gap"),
+                ("limit", "limit", "runtime limit"),
+                ("translation", "needs_input", "translator refusal inside runtime"),
+            )
+        ]
+        rows.append({"runtime": {"translations": 0, "translations_loaded": 0}})
+        run = MODULE.vulkan_run(self.write_run(rows))
+        self.assertEqual(
+            run["refused_by_runtime"],
+            {
+                "runtime gap": 1,
+                "runtime limit": 1,
+                "translator refusal inside runtime": 1,
+            },
+        )
+
+    def test_translator_failures_with_same_classes_are_not_runtime_refusals(self):
+        rows = [
+            {
+                "lib": "lib.metallib",
+                "fn": name,
+                "stage": "Kernel",
+                "class": class_name,
+                "failure_source": "translator",
+                "error": error,
+                "ms": 1,
+            }
+            for name, class_name, error in (
+                ("unsupported", "unsupported", "translator gap"),
+                ("limit", "limit", "translator limit"),
+                ("translation", "needs_input", "translator input"),
+            )
+        ]
+        rows.append({"runtime": {"translations": 0, "translations_loaded": 0}})
+        run = MODULE.vulkan_run(self.write_run(rows))
+        self.assertEqual(run["refused_by_runtime"], {})
+
+    def test_failure_without_source_is_rejected(self):
+        path = self.write_run([
+            {
+                "lib": "lib.metallib",
+                "fn": "kernel",
+                "stage": "Kernel",
+                "class": "unsupported",
+                "error": "missing source",
+                "ms": 1,
+            },
+            {"runtime": {"translations": 0, "translations_loaded": 0}},
+        ])
+        with self.assertRaisesRegex(SystemExit, "failure_source"):
+            MODULE.vulkan_run(path)
 
 
 if __name__ == "__main__":

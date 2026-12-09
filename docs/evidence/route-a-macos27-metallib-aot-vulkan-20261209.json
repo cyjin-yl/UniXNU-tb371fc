@@ -23,12 +23,13 @@
   "review_followup": {
     "date": "2026-12-09",
     "status": "superseded_not_rerun",
-    "reason": "The probe used for this record called the translator before each runtime pipeline-state creation and discarded the translated result. The runtime therefore lowered the same functions again, so these timings and loaded-lowering counts do not measure a cache-only warm run.",
+    "reason": "The probe used for this record called the translator before each runtime pipeline-state creation and discarded the translated result. The runtime therefore lowered the same functions again, so these timings and loaded-lowering counts do not measure a cache-only warm run. The old summarizer also counted only class=runtime refusals, hiding runtime Unsupported, Limit and Translation failures from refused_by_runtime.",
     "invalidates": [
       "vulkan.cold.by_stage",
       "vulkan.cold.runtime_totals",
       "vulkan.warm.by_stage",
       "vulkan.warm.runtime_totals",
+      "findings.made",
       "findings.cold_vs_warm"
     ],
     "required_rerun": "Run the corrected probe twice on one fresh cache directory with the same metallibs and report both runtime translations and translations_loaded; no such rerun was possible in the repair worktree because the external metallib inputs were unavailable."
