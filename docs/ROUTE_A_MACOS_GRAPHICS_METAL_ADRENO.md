@@ -25,7 +25,14 @@
 - `IOGPU.framework` 的 `+[IOGPUMetalDevice registerAcceleratorService:]` 在 `IOAccelerator` 发布时加载捆绑包；设备类应子类化 `IOGPUMetalDevice`，它提供限值表，限值为零时 CoreImage 拒绝该设备 [第三方自述]。
 - WindowServer 打开 IOGPU 用户客户端类型 5 [第三方自述]。
 - arm64 WindowServer 不驱动 `IOFramebuffer`，而是 `IOMobileFramebuffer`；Apple 虚拟显示 `AppleParavirtDisplay` 是 `IOMobileFramebufferLegacy` 子类，27.0.1 上 vtable 484 槽 [第三方自述]。
-- 有加速器但捆绑包加载失败时，WindowServer 在 CoreDisplay 中中止并循环重启；无加速器时 x86-64 26.x 的 WindowServer 启用内置“Software compositor” [第三方自述]。arm64 上是否同样回退**未知**。
+- 有加速器但捆绑包加载失败时，WindowServer 在 CoreDisplay 中中止并循环重启；无加速器时 x86-64 26.x 的 WindowServer 启用内置“Software compositor” [第三方自述]。
+- **arm64 27.3 不会这样回退（2026-12-09 静态读码）。** arm64e SkyLight 里有一个只运行一次的函数（`0x1828dfd58`，由 `dispatch_once` 块 `0x1e224a6b0` 调用）：
+  - 它向 Metal.framework 取设备列表并注册观察者。列表为空时记录 “Metal device initially absent.”，再等 30 秒。
+  - 仍无设备时记录 “No suitable Metal devices present after 30 seconds.”，然后调用 `abort()`。
+  - 有设备时它把设备标志 `0x1eb1b7638` 置 1，这是该标志唯一的写入点。
+  - 启动时的软件合成标志 `0x1eb1b6fb0` 只在设备标志为 0 时置 1，所以这条路径走不到。
+  
+  “Software compositor activated.” 的函数另有一个调用点，在类型 `0x800000fe` 的通知处理中，含义未定，可能是运行中失去设备后的切换。证据与复现脚本见 [SkyLight Metal 门](evidence/route-a-macos27-skylight-metal-gate-20261209.json) 和 `scripts/probe_route_a_skylight_metal_gate.py`。这是读码结论，进程没有运行。
 
 ## 设计决定
 
@@ -41,12 +48,14 @@
 
 ## 里程碑
 
-### M0：QEMU 中最小可见 UI，并回答软件合成问题
+### M0：QEMU 中的显示与 WindowServer 前提
+
+原计划是不注册加速器，验证 arm64 WindowServer 能否软件合成。2026-12-09 的静态读码已经回答：不能。没有 Metal 设备时，SkyLight 等 30 秒后 `abort()`（见上文）。因此 M0 只保留与加速无关的部分，任何桌面都需要 M1 或 M2 提供的 Metal 设备。
 
 - 写 `Tb371fcMobileFramebuffer`（`IOMobileFramebufferLegacy` 子类），参照 reims 记录的 AppleParavirtDisplay 行为：单一模式（先用小分辨率，再到 `2944x1840`），swap 层 0 由 CPU 拷贝到现有 `PE_Video` 帧缓冲，启动时 `hotPlug_notify`，光标在层 1。
-- 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow；**不注册 IOAccelerator**。
-- 通过：WindowServer 保持同一 pid，记录 “Software compositor activated”，QMP screendump 看到登录窗口或桌面。
-- 失败（例如 CoreDisplay 因找不到 Metal 设备中止）同样留下回执：它回答 arm64 的未知，直接进入 M1。
+- 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow。
+- 先在无加速器时运行一次，留下运行回执，核对读码结论：日志应出现 “Metal device initially absent.”，约 30 秒后 abort。
+- 通过：WindowServer 找到 IOMobileFramebuffer 并走到 Metal 设备等待，不在更早的显示路径上失败。
 
 ### M1：QEMU 中的加速桌面（reims 参考通道）
 
@@ -69,7 +78,7 @@
 
 ## 未知与风险
 
-- arm64 macOS 27 WindowServer 在有 IOMobileFramebuffer、无加速器时能否软件合成。M0 回答。
+- arm64 macOS 27 WindowServer 无 Metal 设备时的行为：静态读码为 30 秒后 abort，运行回执待 M0。
 - macOS 27.3（`26C5035r`）的 WindowServer、CoreDisplay、IOGPU 对第三方设备调用的私有选择子和 SPI；reims 只测了 27.0.1 和 27.2.1。全部固定到 `26C5035r`。
 - metal2vulkan 是否拒绝 WindowServer/QuartzCore 在 Turnip a6xx 上需要的管线。
 - 内存：QEMU 客户机目前 `-m 768`/`-m 1024`，sheng 的渲染服务用了 1 GiB GPU 窗口；M1/M2 可能需要更多客户机内存。
