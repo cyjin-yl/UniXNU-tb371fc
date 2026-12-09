@@ -1,0 +1,12 @@
+[package]
+name = "route-a-metallib-aot-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Build with metal2vulkan's own toolchain (nightly-2026-11-03 at this revision).
+[dependencies]
+metal2vulkan = { git = "https://github.com/steelbrain/metal2vulkan", rev = "110f60b4579239cf9d4cf9771fb156de0fff6024" }
+metal2vulkan-runtime = { git = "https://github.com/steelbrain/metal2vulkan", rev = "110f60b4579239cf9d4cf9771fb156de0fff6024" }
+
+[workspace]

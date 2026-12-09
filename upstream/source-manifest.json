@@ -2728,6 +2728,12 @@
       "sha256": "8edfbf4c1761b069c8ad2d2520683cf5f3bfc900673e521784cfde574df08e2c"
     },
     {
+      "path": "scripts/route_a_metallib_aot_probe/src/main.rs",
+      "sha256": "651622b471043ea842e16e190b273b266f3f4f5d87266f70b71641fcccf69eff",
+      "bytes": 16988,
+      "component": "route-a-metallib-aot-probe"
+    },
+    {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 27803,
@@ -4538,5 +4544,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 724
+  "file_count": 725
 }
