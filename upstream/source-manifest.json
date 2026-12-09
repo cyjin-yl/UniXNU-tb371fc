@@ -40,6 +40,11 @@
       "sha256": "a77d252c6d0815de12c3f9b297b0408a8d22e324590e6ba1b537a0dbafc5cd34"
     },
     {
+      "path": "docs/ROUTE_A_MACOS_STAGE6E_SPMI_BUTTONS_ADC5_SPI_TOUCH_SMMU.md",
+      "bytes": 5647,
+      "sha256": "2c60632e7192cccfba9af52c9d5ff0a0d9363ad5ee94eb339662ca9e88bee11f"
+    },
+    {
       "path": "docs/ROUTE_A_QEMU_PLATFORM.md",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 8781,
@@ -124,6 +129,11 @@
       "path": "docs/evidence/route-a-macos27-stage6d-corefoundation-iokit-ioreg-20261209.json",
       "bytes": 4920,
       "sha256": "95919e4af0d24f7b65146055498aa3f631934a904f7503b7d9234e0758e708ff"
+    },
+    {
+      "path": "docs/evidence/route-a-macos27-stage6e-spmi-buttons-adc5-spi-touch-smmu-20261209.json",
+      "bytes": 4575,
+      "sha256": "9930b2c4ee6d578119f2f126840c9fe7601c966b61dc4cbb5b320db12d9dcc9d"
     },
     {
       "path": "docs/evidence/route-a-objc-selector-pools-20261129.json",
@@ -3218,31 +3228,23 @@
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
-      "component": "route-a-tb371fc-board-hw",
-      "source": "Route A TB371FC SM8250 GCC, 3-tile TLMM, and 9-bus GENI I2C bring-up implementation.",
-      "bytes": 32234,
-      "sha256": "fae2a620415369ad3836d38175fb765cd2047499c6ed9f6bcf22224fde1f5aa5"
+      "bytes": 57420,
+      "sha256": "8d4d2f31743ed53d4ac7ef49a74c788b6dea4ec13c51c79a748d191ebc9c329f"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
-      "component": "route-a-tb371fc-board-hw",
-      "source": "Route A TB371FC SM8250 board hardware bring-up and telemetry contract header.",
-      "bytes": 8438,
-      "sha256": "1b4593a9dbee70f0d781dc3af7c7100599a169dee00f25d8cdb67233ce867873"
+      "bytes": 12608,
+      "sha256": "ebc2939c41e36f4af621d0e55bf8c3e63d47c7e1e02535728f48efdf1f68388b"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
-      "component": "route-a-tb371fc-board-hw",
-      "source": "Read-only BSD hw.tb371fc.* sysctl subtree exposing live SM8250 hardware telemetry.",
-      "bytes": 5872,
-      "sha256": "bbc210fdb58a187adbd31f7cf00d63f90f67e34819d72e9ad185690804f4c35b"
+      "bytes": 8453,
+      "sha256": "8f60a87a267a1cd48e1e55d77de5b24f166248e0e653157c74281f99eb690aa4"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
-      "component": "route-a-tb371fc-board-hw",
-      "source": "Host C++17 unit tests for TB371FC SM8250 board hardware bring-up and honest NACK behavior.",
-      "bytes": 15792,
-      "sha256": "19ebfaf9d8625e86667343c87a611d938c20ce605700cfcc95a539e0ea461295"
+      "bytes": 27253,
+      "sha256": "dd6d2af7a12de286b092ab52889b47403f76ad1589475532a79aa6305eef177e"
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
@@ -4494,10 +4496,8 @@
     },
     {
       "path": "tests/test_route_a_tb371fc_board_hw.py",
-      "component": "route-a-tb371fc-board-hw",
-      "source": "Python unittest runner for TB371FC SM8250 board hardware zero-symbol guard and host C++17 suite.",
-      "bytes": 2656,
-      "sha256": "ca941d3682b76cf2935738bba3842354c8c165ecbe39b922a51ed04f6722942e"
+      "bytes": 3260,
+      "sha256": "c2aaa2beddfbdb42a2f48f1369148b99100c252068c51127c9d9940842596952"
     },
     {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
@@ -4538,5 +4538,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 722
+  "file_count": 724
 }

@@ -9,6 +9,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 I2C_SRC = ROOT / "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp"
 TLMM_SRC = ROOT / "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp"
+GENI_SPI_C = ROOT / "package/QcomGeniSpi/GeniSpi.c"
+NVT_PROTO_C = ROOT / "package/NovatekProtocol/NvtProtocol.c"
 BOARD_DIR = ROOT / "scripts/route_a_tb371fc_board_hw"
 BOARD_CPP = BOARD_DIR / "source/route_a_tb371fc_board_hw.cpp"
 BOARD_SYSCTL = BOARD_DIR / "source/route_a_tb371fc_board_sysctl.c"
@@ -41,6 +43,16 @@ class TestRouteATb371fcBoardHw(unittest.TestCase):
 
     def test_host_cpp_suite_passes_with_warnings_as_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
+            spi_obj = Path(tmp) / "GeniSpi.o"
+            nvt_obj = Path(tmp) / "NvtProtocol.o"
+            self._run([
+                "cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                "-c", str(GENI_SPI_C), "-o", str(spi_obj),
+            ], tmp)
+            self._run([
+                "cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                "-c", str(NVT_PROTO_C), "-o", str(nvt_obj),
+            ], tmp)
             binary = Path(tmp) / "test_tb371fc_board_hw"
             self._run([
                 "c++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
@@ -49,6 +61,7 @@ class TestRouteATb371fcBoardHw(unittest.TestCase):
                 "-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
                 "-DROUTE_A_TB371FC_BOARD_HW_HOST_TEST=1",
                 str(I2C_SRC), str(TLMM_SRC), str(BOARD_CPP), str(TEST_CPP),
+                str(spi_obj), str(nvt_obj),
                 "-o", str(binary),
             ], tmp)
             out = self._run([str(binary)], tmp)
