@@ -51,7 +51,7 @@
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261209.json)用同样 22 个 metallib，[探针](../../scripts/route_a_metallib_aot_probe)加 `--vulkan`，经 metal2vulkan-runtime 在 Mesa 26.3.1 Turnip（drm-shim，`FD_GPU_ID=650`）上建管线：
 
 - 运行时门槛要求 8 位存储和校准时间戳，Turnip 只对 a7xx 提供。本次打了[门槛补丁](../../patches/route-a-metal2vulkan-runtime-a650-floor.patch)，并以 `FD_DEV_FEATURES=has_persistent_counter=1` 代替自有内核后端。
-- 翻译器接受的 637 个管线全部建成。同一缓存目录冷跑时驱动建管线 5,414 ms，热跑 27 ms。降低结果 11.9 MB，管线缓存 3.7 MB。
+- 旧探针记录为 637 个管线全部建成；同一缓存目录的冷跑 5,414 ms、热跑 27 ms，降低结果 11.9 MB，管线缓存 3.7 MB。**这些 Vulkan 计时、loaded-lowering 计数及“运行时没有拒绝”结论已失效**：旧探针在每次 runtime 建管线前先调用 translator 并丢弃结果，runtime 随后再次 lowering，不能证明热跑零重译；旧汇总器又只统计 `class == "runtime"`，漏掉 runtime 返回的 typed `Unsupported`、`Limit`、`Translation` 拒绝。修复后的探针要求同时报告 `translations` 与 `translations_loaded`，并用独立 `failure_source` 统计 runtime 拒绝，但本轮修复工作区没有仓库外的 metallib 输入，未复跑真实数据；历史计数保留在原 JSON 的 `review_followup` 说明之下，不改写为新结果。
 - 关闭了 Mesa 自己的磁盘缓存。drm-shim 不执行 GPU 工作，没有提交命令缓冲；时间是构建机的，不是平板的。
 
 ## macOS 27.3 系统着色器的 A650 预翻译：2026-12-09
@@ -62,7 +62,7 @@
 - 拒绝 30 个，都在 QuartzCore 的两份里：每份 13 个 tile 函数（描述符绑定，未实现）和 2 个 raster order groups 函数（A650 没有 pixel interlock）。
 - 3 个 `*_bin.metallib` 只含 Apple GPU 机器码，无法解析为 AIR，记为未解析。
 
-只在构建机上翻译，没有运行 WindowServer，也没有在 GPU 上执行。设计后果见 [Metal 驱动设计](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+只在构建机上翻译，没有运行 WindowServer，也没有在 GPU 上执行。设计后果见 [Metal 驱动设计](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。该记录是审阅修复前的历史结果，本轮未复跑；它不代表新增的拒绝路径或 runtime 缓存行为已经由真实输入复验。
 
 ## macOS 27.3 SkyLight 的 Metal 门：2026-12-09
 

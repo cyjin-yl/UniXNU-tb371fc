@@ -30,25 +30,65 @@ def sha256(path):
 
 
 def split_path(lib, labels):
+    """Split at the build component, recording only an exactly labelled source directory."""
     parts = pathlib.PurePosixPath(lib).parts
     for i, part in enumerate(parts):
         if BUILD_COMPONENT.match(part):
-            source = "/".join(parts[:i])
-            return labels.get(source, source), "/".join(parts[i + 1:])
-    raise SystemExit(f"no build component in {lib}")
+            source_parts = parts[:i]
+            if source_parts and source_parts[0] in ("/", "//"):
+                source = "/" + "/".join(source_parts[1:])
+            else:
+                source = "/".join(source_parts)
+            if source in labels:
+                source_name = labels[source]
+            elif source:
+                # The error deliberately omits both the input and the unmatched directory.
+                raise SystemExit("unmatched --label for metallib path; refusing to record a host directory")
+            else:
+                source_name = ""
+            return source_name, "/".join(parts[i + 1:])
+    raise SystemExit("metallib path has no build component")
+
+
+def runtime_totals(row):
+    """Require both runtime lowering counters so a warm run cannot hide fresh lowering."""
+    totals = row.get("runtime")
+    if not isinstance(totals, dict):
+        raise SystemExit("runtime totals are missing")
+    missing = [name for name in ("translations", "translations_loaded") if name not in totals]
+    if missing:
+        raise SystemExit("runtime totals missing " + ", ".join(missing))
+    for name in ("translations", "translations_loaded"):
+        if not isinstance(totals[name], int) or isinstance(totals[name], bool) or totals[name] < 0:
+            raise SystemExit(f"runtime total {name} is not a non-negative integer")
+    return dict(totals)
 
 
 def vulkan_run(path):
-    """Per stage: pipelines the runtime made and the milliseconds it took; its own totals."""
+    """Per stage: pipelines the runtime made and the milliseconds it took; its own totals.
+
+    A failure's `failure_source`, not its typed `class`, decides whether it is a runtime
+    refusal. This keeps runtime Unsupported, Limit and Translation errors visible.
+    """
     run = {"by_stage": {}, "refused_by_runtime": collections.Counter()}
-    for row in (json.loads(line) for line in open(path)):
+    with open(path) as stream:
+        rows = [json.loads(line) for line in stream]
+    for row in rows:
         if "runtime" in row:
-            run["runtime_totals"] = row["runtime"]
+            run["runtime_totals"] = runtime_totals(row)
             continue
         if row.get("stage") not in PIPELINE_STAGES:
             continue
-        if row["class"] == "runtime":
-            run["refused_by_runtime"][row["error"]] += 1
+        if row["class"] == "ok" and "vk_ms" not in row:
+            if row.get("note", "").startswith("tile pipeline"):
+                raise SystemExit("vulkan tile pipeline outcome has no runtime pipeline timing")
+            raise SystemExit("vulkan pipeline outcome has no runtime pipeline timing")
+        if row["class"] not in ("ok", "skipped"):
+            source = row.get("failure_source")
+            if source not in ("translator", "runtime", "probe"):
+                raise SystemExit("vulkan failure outcome has invalid failure_source")
+            if source == "runtime":
+                run["refused_by_runtime"][row["error"]] += 1
         if "vk_ms" in row:
             stage = run["by_stage"].setdefault(row["stage"], {"made": 0, "ms": []})
             stage["made"] += 1
@@ -56,6 +96,8 @@ def vulkan_run(path):
     for stage in run["by_stage"].values():
         ms = stage.pop("ms")
         stage.update(ms_sum=sum(ms), ms_median=statistics.median(ms), ms_max=max(ms))
+    if "runtime_totals" not in run:
+        raise SystemExit("runtime totals are missing")
     run["refused_by_runtime"] = dict(run["refused_by_runtime"])
     return run
 
@@ -86,7 +128,9 @@ def main():
     labels = dict(item.split("=", 1) for item in args.label)
     base = pathlib.Path(args.base_dir)
 
-    rows = [r for r in (json.loads(line) for line in open(args.jsonl)) if "lib" in r]
+    with open(args.jsonl) as stream:
+        rows = [json.loads(line) for line in stream]
+    rows = [r for r in rows if "lib" in r]
     libraries = collections.OrderedDict()
     for row in rows:
         lib = libraries.setdefault(row["lib"], {"outcomes": collections.Counter(), "refused": []})
@@ -155,6 +199,7 @@ def main():
     }
     if args.vulkan_cold:
         evidence["vulkan"] = {"cold": vulkan_run(args.vulkan_cold), "warm": vulkan_run(args.vulkan_warm)}
+        evidence["vulkan"]["warm_retranslations"] = evidence["vulkan"]["warm"]["runtime_totals"]["translations"]
         if args.cache_dir:
             evidence["vulkan"]["cache_bytes"] = cache_sizes(pathlib.Path(args.cache_dir))
     pathlib.Path(args.output).write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n")
