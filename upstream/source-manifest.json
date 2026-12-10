@@ -2021,7 +2021,7 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+      "sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
       "bytes": 99423,
       "component": "gpu-board-v126",
       "local_revision": {
@@ -2034,6 +2034,13 @@
           "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
           "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
           "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+        },
+        "review_fix": {
+          "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+          "previous_bytes": 99423,
+          "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+          "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+          "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
         }
       }
     },

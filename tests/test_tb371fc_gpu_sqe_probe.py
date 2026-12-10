@@ -172,6 +172,7 @@ class SqeProbeTest(unittest.TestCase):
         self.assertIn("if (tb371fcSqeLiveSampleEnabled(gMode) && gSqeTrace", probe)
         self.assertNotIn("lastStat", probe)
         self.assertIn("pc %08x rptr %x>%x wptr %x>%x rbbm %08x>%08x ctrl3b", probe)
+        self.assertIn("uint32_t(d.ib1 >> 32),\n          uint32_t(d.ib1)", probe)
         self.assertIn("if(!lockIndexedAccess())return kIOReturnNotReady;", ring)
         self.assertIn("unlockIndexedAccess();return kIOReturnSuccess;", ring)
         self.assertIn("模式 9 不承诺第二次转储或 live 采样", doc)

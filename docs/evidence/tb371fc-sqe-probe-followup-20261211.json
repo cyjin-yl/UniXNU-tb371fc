@@ -35,7 +35,8 @@
   "development_failures": [
     "The first fake-window compile exposed a 32-bit IB1 temporary; it was changed to uint64_t.",
     "The first C++14 link exposed an odr-use of the static constexpr section array; it was replaced with a constexpr accessor.",
-    "The first control-series assertion exposed an index-versus-section-number bug in the 0x03b selector; it now uses the accessor."
+    "The first control-series assertion exposed an index-versus-section-number bug in the 0x03b selector; it now uses the accessor.",
+    "Codex review found the IB1 diagnostic halves reversed; the dump now prints the high word before the low word, with a source-level regression assertion."
   ],
   "not_verified": [
     "No Tb371fcGpu kernel build was performed.",

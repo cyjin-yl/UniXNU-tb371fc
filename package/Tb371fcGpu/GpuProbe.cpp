@@ -820,8 +820,8 @@ void sqeDump(const char *when, bool ucode) {
     const char *status = !d.idle ? "busy" : !d.stable ? "raced" : "ok";
     IOLog("gpu sqe %s %s fw %u bytes version %08x | rptr %x>%x wptr %x>%x rbbm %08x>%08x ib1 %08x%08x ctrl3b %s\n",
           when, status, native_gpu_sqe_firmware_size, *reinterpret_cast<const uint32_t *>(native_gpu_sqe_firmware + 4),
-          d.before.rptr, d.after.rptr, d.before.wptr, d.after.wptr, d.before.rbbm, d.after.rbbm, uint32_t(d.ib1),
-          uint32_t(d.ib1 >> 32), !d.control_mapped ? "unmapped" : !d.valid ? "unsampled" : "mapped");
+          d.before.rptr, d.after.rptr, d.before.wptr, d.after.wptr, d.before.rbbm, d.after.rbbm, uint32_t(d.ib1 >> 32),
+          uint32_t(d.ib1), !d.control_mapped ? "unmapped" : !d.valid ? "unsampled" : "mapped");
     if (!d.idle) return;
     for (unsigned i = 0; i < 0x30; i += 8)
         IOLog("gpu sqe %s stat %02x: %08x %08x %08x %08x %08x %08x %08x %08x\n", when, i, d.stat[i], d.stat[i + 1], d.stat[i + 2],
