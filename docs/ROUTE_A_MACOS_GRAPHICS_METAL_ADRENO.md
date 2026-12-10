@@ -144,23 +144,23 @@
   - 依赖闭包：`AppleARMGIC` 和 `AppleVirtualPlatform` 按 `OSBundleLibraries` 递归一共拉进 36 个 kext（证据的 `dependency_closure`），包括 VirtIO、USB、HID、网络、串口、SMC 等族。其中 `AppleSMC` 和 `AppleOnboardSerial` 是 stage 4 根列表里排除的两个；它们只作为库被链接，没有对应 ADT 节点就不会匹配，不会启动。
   - **M1 的 fileset 从 vma2 产出，而不是 mac17j（2026-12-10 决定）。** 现有发射器（`build_route_a_fileset.emit`）只转换**一个**源 collection，用符号名把它的内核和我们独立构建的内核配对，各 kext 也只链接到同一 collection 的内核。vma2 保留了符号（内核 6,934 个，高于配对要求的 4,000；AppleVirtualPlatform 3,012 个），stage 1–3 的根全部都有，stage 4 只缺 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI` 这三个 Apple SoC 驱动（SM8250 上本来也没有对应硬件）。同一构建 26C5035r、同一 XNU 源，所以内核 KPI 相同。
     - 为什么不混用两个 collection：要让发射器同时重定位两个 collection，并把 vma2 的 kext 改链到 mac17j 的内核，改动大，也绕开了现有的单源证明。
-    - 实机平板没有这条通道，仍用 mac17j。QEMU 的 M1 通道加 vma2 作为第二个固定源：`build_route_a_macos_fileset.py` 要接受 vma2 的 SHA-256，`IOStorageFamily` 的 provider-imports 约定（现在绑定 mac17j 的 SHA-256）要对 vma2 重新审核。这两步需要原生内核的重链接产物，在本容器里做不了，留待下一步。
+    - 实机平板没有这条通道，仍用 mac17j。QEMU 的 M1 通道加 vma2 作为第二个固定源：`build_route_a_macos_fileset.py` 要接受 vma2 的 SHA-256，`IOStorageFamily` 的 provider-imports 约定（现在绑定 mac17j 的 SHA-256）要对 vma2 重新审核。这两步仍待在获准的 Crater/云 CI 接续；#120 已证明 Crater 完整内核构建可行，但尚非 M1 原生重链接成功，不能据此把该通道记为已验证。
     - **vma2 的 `IOStorageFamily` 与审核过的 mac17j 成员是同一份编译产物（2026-12-10，[静态比对](evidence/route-a-macos27-vma2-iostorage-identity-20261210.json)，`scripts/probe_route_a_vma2_iostorage_identity.py`）。** 所以重新审核只需换地址，不必重新审 ABI：
       - 两边各段、各节大小相同，每段整体平移一个常数。850 个代码单元按序号一一对应，长度相同：849 个函数，再加没有函数起点的 `__auth_stubs`。
       - 字节不同的指令都编码地址：B/BL 的目标，ADRP 及其 ADD 和立即数偏移加载/存储用处。探针沿函数内的直接分支做前向数据流来跟踪 ADRP 的值。每个地址在两边都落到同一成员、同一段、同一偏移，或内核里的同一符号；除此之外指令逐字节相同。
       - `__TEXT`、`__DATA`、`__DATA_CONST` 里 4,905 个链式指针位置相同，认证键、多样化值和地址多样化也相同；目标是同一成员偏移或同一内核符号。其余字节也相同，只有两处编码成员自己的装载地址：Mach-O 头和 `kmod_info.address`。
-      - 因此把约定搬到 vma2，就是把每个 mac17j 地址按段的平移换成 vma2 地址，并重算含地址的函数体的摘要。符号名、槽位、认证和源码 ABI 都保持审核时的样子。新的约定摘要仍要由原生重链接产出，再加进 `APPROVED_CONTRACTS`。
-      - 为什么先做这一步：它不需要原生产物，在本容器里就能证明。证明成立以后，下一步就只是机械换算，不必重新审核。若两份不同，下一步就得重新做完整的 ABI 审核；比对结果排除了这种情况。
+      - 因此把约定搬到 vma2，就是把每个 mac17j 地址按段的平移换成 vma2 地址，并重算含地址的函数体的摘要。符号名、槽位、认证和源码 ABI 都保持审核时的样子。新的约定摘要仍待在获准的 Crater/云 CI 接续原生重链接后产出，再加进 `APPROVED_CONTRACTS`。
+      - 为什么先做这一步：它不需要原生产物，静态比对已经成立。证明成立以后，下一步就只是机械换算，不必重新审核。若两份不同，下一步就得重新做完整的 ABI 审核；比对结果排除了这种情况。
     - **fileset 构建器已接受 vma2（2026-12-10，[成员比对](evidence/route-a-macos27-vma2-member-identity-20261210.json)）。** `build_route_a_macos_fileset.py` 用 SHA-256 固定 mac17j 和 vma2 两个源，报告里写明用的是哪一个。`--early-amfi` 按所选源取对应的 AMFI 初始化器。
       - AMFI 早期安全初始化的 ABI 已审核过，绑定在 mac17j 上（`build_route_a_fileset.py` 的 `MACOS_AMFI_*`）。同一探针证明 vma2 的 AMFI 也是同一份编译产物：1,044 个代码单元，4,144 个指针，其中 37 个指向 CoreTrust、corecrypto、Image4 等 kext，在两边都落在同一偏移。
       - `VMA2_AMFI_*` 从 vma2 自己的符号和字节读出。探针还核对它们恰好是审核过的三个函数和四处注册调用，按 `__TEXT_EXEC` 的平移搬过去：大小相同；32 字节的包装函数不含地址，摘要也相同。`review_early_security` 已在两份真实输入上通过；把 vma2 的初始化器用在 mac17j 的字节上会失败。
-      - 还没做的：vma2 的 `IOStorageFamily` 约定。原生镜像带着 provider 导入时，`prepare` 要求一份绑定所选源的已批准约定，所以在这份约定加入之前，vma2 的发射会直接失败。约定的摘要仍要由 CT102 里的原生重链接产出。
-      - 为什么这样分：源的选择和 AMFI 的 ABI 不需要原生产物，现在就能做成并在真实输入上核对；约定摘要依赖原生产物，留给能到 CT102 的时候。
-    - **M1 要加的 kext 在 vma2 上全部通过去 PAC 转换证明（2026-12-10，[转换证明](evidence/route-a-macos27-vma2-m1-conversion-20261210.json)，`scripts/probe_route_a_vma2_m1_conversion.py`）。** `emit` 在用到原生内核之前，先用 `conversion_edits` 把选中的每个 kext 转成普通指针 ABI。这一步只需要原始 collection 和打过本仓库补丁的固定 XnuPrelink，所以在本容器里就能跑。探针调用的就是 `emit` 的那两步：
-      - stage 4 的根（已记录的 stage 4 闭包里非 KPI 的成员）在 mac17j 和 vma2 上都得到已记录的那 25 个成员。两边都完整转换，结果也一致：791,826 条指令被证明，改写 22,231 条，按 kext、按指令种类的计数都相同。只有 188 条指令的来源记法不同：在 vma2 上它们先从一个指针根到达，在 mac17j 上先从链接器声明的函数起点到达。这只记录怎样走到这条指令，不影响证明了什么。所以 QEMU 通道换成 vma2，前面几个 stage 启动的那些 kext 不受影响。
-      - 再加 `AppleARMGIC` 和 `AppleVirtualPlatform` 两个根，闭包正好是 stage 4 闭包并上 PCIe/MSI 证据里的依赖闭包，共 53 个成员，新增 28 个（含 `IOPCIFamily`、VirtIO、USB、HID、网络等族）。整个闭包完整转换：改写 131,937 条，没有被拒的改写候选、不支持的指令或未绑定的内核出边。约 25 秒，内存约 1.1 GiB。
-      - 还不能说明的：原生重链接和 vma2 的 `IOStorageFamily` 约定摘要；新增成员对原生内核的名字映射（要原生产物）；新增 kext 在客户机里能否启动。
-      - 为什么现在做：这样等能连到 CT102 时，M1 的 fileset 只剩原生这一侧，不会再在转换上卡住。若某个新增 kext 用了转换证明不认的指令，现在就会暴露，可以提前处理。
+      - 还没做的：vma2 的 `IOStorageFamily` 约定。原生镜像带着 provider 导入时，`prepare` 要求一份绑定所选源的已批准约定，所以在这份约定加入之前，vma2 的发射会直接失败。约定的摘要仍待在获准的 Crater/云 CI 接续原生重链接后产出。
+      - 为什么这样分：源的选择和 AMFI 的 ABI 不需要原生产物，静态结果已在真实输入上核对；约定摘要依赖原生产物，统一在获准的 Crater/云 CI 接续。
+    - **M1 要加的 kext 在 vma2 上全部通过去 PAC 转换证明（2026-12-10，[转换证明](evidence/route-a-macos27-vma2-m1-conversion-20261210.json)，`scripts/probe_route_a_vma2_m1_conversion.py`）。** `emit` 在用到原生内核之前，先用 `conversion_edits` 把选中的每个 kext 转成普通指针 ABI。这一步只需要原始 collection 和打过本仓库补丁的固定 XnuPrelink；以下是静态转换证明，不代表客户机 runtime 已验证。探针调用的就是 `emit` 的那两步：
+      - stage 4 的根（已记录的 stage 4 闭包里非 KPI 的成员）在 mac17j 和 vma2 上都得到已记录的 25 个闭包成员。25 是依赖闭包成员总数，不是实际转换的 kext 数；实际 `members_converted` 为 18，其余为 KPI 等非转换成员。两边都完整转换，结果也一致：791,826 条指令被证明，改写 22,231 条，按 kext、按指令种类的计数都相同。只有 188 条指令的来源记法不同：在 vma2 上它们先从一个指针根到达，在 mac17j 上先从链接器声明的函数起点到达。这只记录怎样走到这条指令，不影响证明了什么。所以 QEMU 通道换成 vma2，前面几个 stage 启动的那些 kext 不受影响。
+      - 再加 `AppleARMGIC` 和 `AppleVirtualPlatform` 两个根，闭包正好是 stage 4 闭包并上 PCIe/MSI 证据里的依赖闭包，共 53 个闭包成员，新增 28 个（含 `IOPCIFamily`、VirtIO、USB、HID、网络等族）。53 同样是依赖闭包成员总数，实际 `members_converted` 为 45/53，其余为 KPI 等非转换成员。整个闭包完整转换：改写 131,937 条，没有被拒的改写候选、不支持的指令或未绑定的内核出边。约 25 秒，内存约 1.1 GiB。
+      - 还不能说明的：原生重链接和 vma2 的 `IOStorageFamily` 约定摘要；新增成员对原生内核的名字映射（要原生产物）；新增 kext 在客户机里能否启动。这些仍待在获准的 Crater/云 CI 接续，runtime 状态保持未验证。
+      - 为什么现在做：这样在获准的 Crater/云 CI 接续时，M1 的 fileset 只剩原生这一侧，不会再在转换上卡住。若某个新增 kext 用了转换证明不认的指令，现在就会暴露，可以提前处理。CT102 仅保留为历史产物索引，不恢复为开发执行环境。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

@@ -129,15 +129,16 @@
 
 [本轮记录](route-a-macos27-vma2-m1-conversion-20261210.json)用同两份内核缓存，跑 `build_route_a_fileset.emit` 在用到原生内核之前的那两步：先用 `dependency_closure` 求闭包，再用 `conversion_edits` 做普通指针 ABI 的转换证明。XnuPrelink 取固定提交 `34c80648`，打上本仓库的五个 `xnuprelink-*.patch`（顺序：native-arm64-offset、reference-vtable-identity、fileset-reference-view、entry-bti-identity、route-a-reviewed-symbols）后，与 `PINS` 的全部摘要一致。[探针](../../scripts/probe_route_a_vma2_m1_conversion.py)下面任何一条不成立就失败：
 
-| 输入 | 根 | 成员 | 证明的指令 | 改写 | 跳转表 |
-|---|---|---|---|---|---|
-| mac17j | stage 4 | 25 | 791,826 | 22,231 | 53 |
-| vma2 | stage 4 | 25 | 791,826 | 22,231 | 53 |
-| vma2 | stage 4 + `AppleARMGIC` + `AppleVirtualPlatform` | 53 | 2,017,406 | 131,937 | 138 |
+| 输入 | 根 | 闭包成员总数 | 实际 `members_converted` | 证明的指令 | 改写 | 跳转表 |
+|---|---|---|---|---|---|---|
+| mac17j | stage 4 | 25 | 18 | 791,826 | 22,231 | 53 |
+| vma2 | stage 4 | 25 | 18 | 791,826 | 22,231 | 53 |
+| vma2 | stage 4 + `AppleARMGIC` + `AppleVirtualPlatform` | 53 | 45 | 2,017,406 | 131,937 | 138 |
 
-- stage 4 的根取自已记录的 stage 4 闭包（去掉 KPI 成员），在两份输入上都重新得到那 25 个成员。两边的证明在每个 kext、每种指令上的计数都相同；只有 188 条指令的来源记法不同（指针根或链接器起点），这一项照实记录，不作比较。
-- M1 的闭包正好是 stage 4 闭包并上 [PCIe/MSI 记录](route-a-macos27-vma2-pcie-msi-20261210.json)里的依赖闭包，新增 28 个成员。三次都没有被拒的改写候选、不支持的指令或未绑定的内核出边。
-- 没有说明的：原生重链接，vma2 的 `IOStorageFamily` 约定摘要，新增成员对原生内核的名字映射，以及它们在客户机里能否启动。
+- 25/53 是依赖闭包成员总数，不是实际转换的 kext 数；实际 `members_converted` 分别为 18/25 和 45/53，其余为 KPI 等非转换成员。
+- stage 4 的根取自已记录的 stage 4 闭包（去掉 KPI 成员），在两份输入上都重新得到那 25 个闭包成员。两边的证明在每个 kext、每种指令上的计数都相同；只有 188 条指令的来源记法不同（指针根或链接器起点），这一项照实记录，不作比较。
+- M1 的闭包正好是 stage 4 闭包并上 [PCIe/MSI 记录](route-a-macos27-vma2-pcie-msi-20261210.json)里的依赖闭包，新增 28 个闭包成员。三次都没有被拒的改写候选、不支持的指令或未绑定的内核出边。
+- 没有说明的：原生重链接，vma2 的 `IOStorageFamily` 约定摘要，新增成员对原生内核的名字映射，以及它们在客户机里能否启动。这些仍待在获准的 Crater/云 CI 接续；#120 只证明 Crater 完整内核构建可行，不是 M1 原生重链接成功。CT102 仅保留为历史产物索引，不恢复为开发执行环境。
 
 这是静态证明，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 

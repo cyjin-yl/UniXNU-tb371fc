@@ -396,5 +396,10 @@
   "kernel-side name mapping of the added members (needs the native)",
   "that any added kext starts in a guest"
  ],
+ "scope_notes": [
+  "The 25 and 53 counts are dependency-closure member totals, not converted kext counts; actual members_converted is 18 for stage 4 and 45 for the M1 closure. The remaining members are KPI and other non-conversion members.",
+  "Native relink, the vma2 IOStorageFamily contract digest, native name mapping, and M1 guest QEMU validation remain to be continued on an approved Crater/cloud CI lane. PR #120 establishes that a complete Crater kernel build is feasible, not that the M1 native relink or guest runtime has succeeded.",
+  "CT102 is retained only as a historical artifact index and is not a development execution environment. This evidence remains static conversion proof; no new runtime verification is claimed."
+ ],
  "conclusion": "Every kext the M1 lane adds on vma2, and every kext the earlier stages boot, passes the existing plain-pointer conversion proof. On the stage 4 members vma2 and mac17j give the same proof, so switching the QEMU lane to vma2 changes nothing there. What remains for an M1 fileset is the native side: the relinked kernel, its name map, and the vma2 IOStorageFamily contract."
 }
