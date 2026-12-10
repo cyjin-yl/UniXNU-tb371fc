@@ -924,6 +924,9 @@ def run_build(args):
 
 
 def main(argv=None):
+    # Staged inventories record permission bits; the recorded baselines were
+    # staged under umask 022 (see prepare_route_a_kernel.main).
+    os.umask(0o022)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     stage = commands.add_parser("stage")
