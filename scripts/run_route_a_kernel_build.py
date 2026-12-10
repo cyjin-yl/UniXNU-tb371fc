@@ -260,6 +260,13 @@ def board_archive_path(work: Path) -> Path:
     return work / MACOS_BOARD_ARCHIVE
 
 
+def force_load_argument(path: Path) -> str:
+    """Keep the make-expanded linker argument unambiguous for comma-containing paths."""
+    if "," in str(path):
+        raise BuildError(f"board-provider archive path contains the linker argument separator: {path}")
+    return f"-Wl,-force_load,{path}"
+
+
 def source_environment(work: Path, *, native_gicv3: bool = False, kernel_profile: str = "ipados27") -> dict:
     env = {**profile_settings(kernel_profile)["environment"], "UNIXNU_DRIVERKIT_TAG": "xnu-12377.121.6",
            "UNIXNU_TRUSTCACHE_TAG": "xnu-8796.101.5",
@@ -271,7 +278,7 @@ def source_environment(work: Path, *, native_gicv3: bool = False, kernel_profile
         env["XNU_EXTRA_CFLAGS"] = upstream_extra_cflags(
             native_gicv3=native_gicv3, kernel_profile=kernel_profile)
     if kernel_profile == "macos27":
-        env["XNU_EXTRA_KERNEL_LINK_INPUTS"] = f"-Wl,-force_load,{board_archive_path(work)}"
+        env["XNU_EXTRA_KERNEL_LINK_INPUTS"] = force_load_argument(board_archive_path(work))
     return env
 
 
@@ -291,6 +298,28 @@ def one_compile_recipe(root: Path, name: str) -> tuple[Path, dict]:
     if len(matches) != 1:
         raise BuildError(f"expected one XNU compile recipe for {name}, found {len(matches)}")
     return matches[0], read_compile_recipe(matches[0])
+
+
+def redirect_compile_sidecars(argv: list[str], obj: Path) -> tuple[Path, Path]:
+    """Redirect dependency and compile-database outputs away from XNU's recipes."""
+    dependency, compile_database = obj.with_suffix(".d"), obj.with_suffix(".json")
+    for flag, target in (("-MF", dependency), ("-MJ", compile_database)):
+        matches = [index for index, item in enumerate(argv) if item == flag or item.startswith(flag)]
+        if len(matches) > 1:
+            raise BuildError(f"XNU recipe has duplicate sidecar options: {flag}")
+        if matches:
+            index = matches[0]
+            if argv[index] == flag:
+                if index + 1 >= len(argv):
+                    raise BuildError(f"truncated XNU sidecar option: {flag}")
+                argv[index + 1] = str(target)
+            else:
+                argv[index] = flag + str(target)
+        else:
+            argv.extend((flag, str(target)))
+    if not any(item in ("-MD", "-MMD") for item in argv):
+        argv.append("-MD")
+    return dependency, compile_database
 
 
 def llvm_tool(prefix: Path, name: str) -> str:
@@ -328,7 +357,7 @@ def build_board_bootstrap_archive(work: Path, prefix: Path, metadata: Path) -> P
     return archive
 
 
-def build_board_provider_archive(work: Path, prefix: Path, metadata: Path) -> dict:
+def build_board_provider_archive(work: Path, prefix: Path, metadata: Path, *, env: dict) -> dict:
     """Compile the six staged provider units with XNU's own generated recipes."""
     xnu = work / ".cache/xnu-work"
     archive = board_archive_path(work)
@@ -339,6 +368,8 @@ def build_board_provider_archive(work: Path, prefix: Path, metadata: Path) -> di
         "cxx": one_compile_recipe(work / "build/xnu/ios-obj", "IOPlatformExpert.cpo.json"),
         "c": one_compile_recipe(work / "build/xnu/ios-obj", "kern_sysctl.o.json"),
     }
+    # Hash every original recipe before any provider compiler can emit a sidecar.
+    recipe_hashes = {language: toolchain.sha256_file(path) for language, (path, _) in recipes.items()}
     components, objects = [], []
     for relative, language, macros in MACOS_BOARD_SOURCES:
         source = xnu / relative
@@ -358,21 +389,30 @@ def build_board_provider_archive(work: Path, prefix: Path, metadata: Path) -> di
         argv[language_index + 1] = str(source)
         argv[output_index + 1] = str(obj)
         argv.extend(f"-D{macro}=1" for macro in macros)
+        dependency, compile_database = redirect_compile_sidecars(argv, obj)
         log = archive.parent / f"{source.name}.log"
-        code = logged(argv, log, cwd=recipe["directory"])
+        code = logged(argv, log, cwd=recipe["directory"], env=env)
         record = {"source": relative, "source_sha256": toolchain.sha256_file(source),
                   "language": language, "macros": list(macros), "recipe": str(recipe_path),
-                  "recipe_sha256": toolchain.sha256_file(recipe_path), "argv": argv,
+                  "recipe_sha256": recipe_hashes[language], "argv": argv,
+                  "dependency_file": str(dependency), "compile_database_file": str(compile_database),
                   "output": str(obj), "log": str(log), "exit_code": code}
         if code == 0:
+            for sidecar in (dependency, compile_database):
+                if not sidecar.is_file():
+                    raise BuildError(f"board-provider compiler omitted its sidecar: {sidecar}")
+                record[sidecar.suffix[1:] + "_sha256"] = toolchain.sha256_file(sidecar)
             record.update(output_sha256=toolchain.sha256_file(obj), output_bytes=obj.stat().st_size)
             objects.append(obj)
         components.append(record)
         if code:
             raise BuildError(f"board-provider translation unit failed: {relative}; see {log}")
+    for language, (path, _) in recipes.items():
+        if toolchain.sha256_file(path) != recipe_hashes[language]:
+            raise BuildError(f"XNU compile recipe changed during provider compilation: {path}")
     ar = llvm_tool(prefix, "llvm-ar")
     ar_argv = [ar, "rcs", str(archive), *(str(item) for item in objects)]
-    ar_code = logged(ar_argv, archive.parent / "archive.log")
+    ar_code = logged(ar_argv, archive.parent / "archive.log", env=env)
     if ar_code:
         raise BuildError("board-provider archive creation failed")
     nm = llvm_tool(prefix, "llvm-nm")
@@ -411,6 +451,27 @@ def verify_board_provider_kernel_symbols(work: Path, prefix: Path, metadata: Pat
     if not verified:
         missing = MACOS_BOARD_KERNEL_SYMBOLS - set().union(*(set(item["defined_exports"]) for item in verified))
         raise BuildError(f"final kernel does not define all Stage 6F board-provider symbols: {sorted(missing)}")
+    return {"status": "verified", "kernels": verified,
+            "log": str(evidence), "log_sha256": toolchain.sha256_file(evidence)}
+
+
+def verify_kernel_undefined_symbols(work: Path, prefix: Path, metadata: Path, kernels: list[Path]) -> dict:
+    nm = llvm_tool(prefix, "llvm-nm")
+    evidence = metadata / "kernel-undefined-symbols.log"
+    verified = []
+    with evidence.open("w") as output:
+        for kernel in kernels:
+            result = subprocess.run([nm, "-u", str(kernel)], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            output.write(f"{kernel.relative_to(work)} exit_code={result.returncode}\n{result.stdout}")
+            if result.returncode:
+                raise BuildError(f"kernel undefined-symbol inspection failed: {kernel}")
+            if result.stdout.strip():
+                raise BuildError(f"linked kernel has undefined symbols: {kernel}; see {evidence}")
+            verified.append({"path": str(kernel.relative_to(work)),
+                             "sha256": toolchain.sha256_file(kernel), "undefined_symbol_count": 0})
+    if not verified:
+        raise BuildError("no linked kernel candidates for undefined-symbol verification")
     return {"status": "verified", "kernels": verified,
             "log": str(evidence), "log_sha256": toolchain.sha256_file(evidence)}
 
@@ -744,13 +805,18 @@ def run_build(args):
         public_env = {key: value for key, value in env.items() if
                       key.startswith(("XNU_", "UNIXNU_", "CROSS_")) or
                       key in ("PATH", "JOBS", "CLT_PREFIX", "XCTOOLCHAIN_PREFIX", "ZERO_AR_DATE", "LC_ALL", "CCC_OVERRIDE_OPTIONS", "DARWIN_TRIPLE")}
+        repository_base_commit = command(["git", "-C", ROOT, "rev-parse", "HEAD"]).stdout.decode().strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", repository_base_commit):
+            raise BuildError("runtime contract repository HEAD is not a fixed commit")
         result = {"schema_version": 1, "status": "checking_cpu", "scope": "generic-architecture-first-pass",
                   "kernel_profile": kernel_profile,
+                  "repository_base_commit": repository_base_commit,
                   "unixnu_commit": UNIXNU_COMMIT, "xnu_commit": XNU_COMMIT, "environment": public_env,
                   "driver_sha256": toolchain.sha256_file(Path(__file__)), "compiler": clang_state["verification"]["compiler"],
                   "toolchain_driver_sha256": toolchain.sha256_file(Path(toolchain.__file__)),
                   "build_fixes": report["build_fixes"], "native_gicv3": native_gicv3,
                   "whole_profile_applied": False, "complete_board_archive_closure": False,
+                  "linked_candidates_have_no_undefined_symbols": False,
                   "kernel_compiled": False, "kernel_linked": False, "os_boot_verified": False}
         toolchain.save_json(metadata / "build-report.json", result)
         try:
@@ -773,7 +839,7 @@ def run_build(args):
             result["status"] = "bootstrapping_board_provider"
             toolchain.save_json(metadata / "build-report.json", result)
             stub = build_board_bootstrap_archive(work, prefix, metadata)
-            bootstrap_env = dict(env, XNU_EXTRA_KERNEL_LINK_INPUTS=f"-Wl,-force_load,{stub}")
+            bootstrap_env = dict(env, XNU_EXTRA_KERNEL_LINK_INPUTS=force_load_argument(stub))
             bootstrap_code = logged(builder, log, cwd=work, env=bootstrap_env)
             result["board_provider_bootstrap"] = {
                 "archive": str(stub), "archive_sha256": toolchain.sha256_file(stub),
@@ -790,7 +856,7 @@ def run_build(args):
             result["status"] = "building_board_provider_archive"
             toolchain.save_json(metadata / "build-report.json", result)
             try:
-                result["board_provider"] = build_board_provider_archive(work, prefix, metadata)
+                result["board_provider"] = build_board_provider_archive(work, prefix, metadata, env=env)
             except (BuildError, toolchain.ToolchainError, OSError, ValueError, KeyError) as exc:
                 result.update(status="board_archive_failed", error=str(exc), builder_completed=False)
                 toolchain.save_json(metadata / "build-report.json", result)
@@ -815,7 +881,9 @@ def run_build(args):
             try:
                 result["board_provider"].update(
                     kernel_linked=True,
-                    kernel_symbols=verify_board_provider_kernel_symbols(work, prefix, metadata, kernels))
+                    kernel_symbols=verify_board_provider_kernel_symbols(work, prefix, metadata, kernels),
+                    undefined_symbols=verify_kernel_undefined_symbols(work, prefix, metadata, kernels))
+                result["linked_candidates_have_no_undefined_symbols"] = True
             except (BuildError, toolchain.ToolchainError, OSError, ValueError) as exc:
                 result.update(status="board_symbol_check_failed", error=str(exc), exit_code=code,
                               builder_completed=True)

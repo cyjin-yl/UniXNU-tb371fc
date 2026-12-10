@@ -4,7 +4,7 @@
 This consumes the current macOS source tree and its own compiler/link records.
 It writes only a new output directory. A byte-identical bootstrap relink is
 required before changing three translation units and adding the real runtime.
-It does not select a crypto/PRNG or board provider, or claim a kernel boot.
+It does not select a crypto/PRNG provider, construct a board archive, or claim a kernel boot.
 """
 from __future__ import annotations
 
@@ -35,7 +35,15 @@ SOURCE_HASHES = {
 REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
                     "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs",
                     "_sosetta_jit_handle_sigbus_rs"}
+BOARD_KERNEL_SYMBOLS = {"_RouteATb371fcBoardHwInitialize", "_RouteATb371fcBoardHwRefreshLive",
+                        "_sysctl__hw_tb371fc", "___startup_SYSCTL_entry_sysctl__hw__tb371fc"}
 PREPARED_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
+SUPPORTED_PREPARED_INVENTORIES = {
+    "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
+        "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
+    PREPARED_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
+}
+STAGE6F_UNIXNU_COMMIT = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
 
 
 def require(condition, message):
@@ -149,6 +157,70 @@ def assym_definitions(text):
                    value.replace("#", "") + "\n" for key, value in rows), dict(rows)
 
 
+def bootstrap_contract(bootstrap, prepared_inventory):
+    """Accept the two published macOS report shapes without weakening qualification."""
+    require(prepared_inventory in SUPPORTED_PREPARED_INVENTORIES,
+            "unsupported macOS preparation inventory")
+    require(bootstrap.get("status") == "builder_completed" and bootstrap.get("exit_code") == 0,
+            "bootstrap link is not qualified")
+    expected_commit = SUPPORTED_PREPARED_INVENTORIES[prepared_inventory]
+    repository_commit = bootstrap.get("repository_base_commit")
+    if repository_commit is None:
+        # The published Stage 6F work-007 report predates the runtime
+        # qualification and repository-contract fields. Bind that report shape
+        # to its fixed upstream builder and the PR head that produced it; the
+        # candidate still needs an independent nm -u check in run().
+        require(prepared_inventory == PREPARED_INVENTORY
+                and bootstrap.get("kernel_profile") == "macos27"
+                and bootstrap.get("unixnu_commit") == STAGE6F_UNIXNU_COMMIT,
+                "bootstrap report lacks its fixed repository contract")
+    elif prepared_inventory != PREPARED_INVENTORY:
+        require(repository_commit == expected_commit,
+                "bootstrap repository contract differs from its prepared inventory")
+    else:
+        require(isinstance(repository_commit, str) and re.fullmatch(r"[0-9a-f]{40}", repository_commit),
+                "bootstrap repository contract is not a fixed commit")
+    qualification = bootstrap.get("linked_candidates_have_no_undefined_symbols")
+    if qualification is None:
+        provider = bootstrap.get("board_provider", {})
+        require(prepared_inventory == PREPARED_INVENTORY
+                and provider.get("status") == "archive_built"
+                and provider.get("kernel_linked") is True
+                and provider.get("kernel_symbols", {}).get("status") == "verified",
+                "bootstrap report lacks linked-candidate qualification")
+    else:
+        require(qualification is True, "bootstrap link is not qualified")
+    return repository_commit or expected_commit, qualification is True
+
+
+def board_provider_link_inputs(build, bootstrap, candidate, *, require_board=False):
+    """Validate and replay the exact board force-load recorded by the driver."""
+    raw = bootstrap.get("environment", {}).get("XNU_EXTRA_KERNEL_LINK_INPUTS")
+    if raw is None:
+        require(not require_board, "Stage 6F bootstrap lacks its recorded board-provider link input")
+        return [], None
+    argv = shlex.split(raw)
+    require(len(argv) == 1 and argv[0].startswith("-Wl,-force_load,"),
+            "unexpected board-provider link input")
+    path = Path(argv[0].removeprefix("-Wl,-force_load,"))
+    require(path.is_absolute() and path.resolve().is_relative_to(build) and path.is_file(),
+            "board-provider archive is outside the retained build")
+    provider = bootstrap.get("board_provider", {})
+    require(provider.get("status") == "archive_built" and provider.get("kernel_linked") is True,
+            "board-provider archive was not linked by the bootstrap")
+    require(Path(provider.get("archive", "")).resolve() == path.resolve(),
+            "board-provider link input differs from its archive record")
+    record = identity(path)
+    require(record["sha256"] == provider.get("archive_sha256"),
+            "board-provider archive digest differs from its build report")
+    symbols = provider.get("kernel_symbols", {})
+    require(symbols.get("status") == "verified"
+            and any(item.get("path") == candidate["path"] and item.get("sha256") == candidate["sha256"]
+                    for item in symbols.get("kernels", [])),
+            "board-provider symbols were not verified in the selected candidate")
+    return argv, record
+
+
 def run(args):
     build, out = args.build_root.resolve(), args.output.resolve()
     require(not out.exists() and not out.is_relative_to(build), "output must be new and outside the retained build")
@@ -204,12 +276,17 @@ def run(args):
         report["contract_source_root"] = str(contract_root)
         bootstrap = json.loads(args.bootstrap_report.read_text())
         report["bootstrap_report"] = freeze(args.bootstrap_report)
-        require(bootstrap["status"] == "builder_completed" and bootstrap["exit_code"] == 0
-                and bootstrap["linked_candidates_have_no_undefined_symbols"], "bootstrap link is not qualified")
-        report["repository_base_commit"] = bootstrap["repository_base_commit"]
+        prep = json.loads((build / ".route-a/preparation-report.json").read_text())
+        prepared_inventory = prep.get("source_inventory_sha256")
+        repository_commit, recorded_undefined_check = bootstrap_contract(bootstrap, prepared_inventory)
+        report["repository_base_commit"] = repository_commit
+        report["bootstrap_link_qualification"] = {
+            "linked_candidates_have_no_undefined_symbols_recorded": recorded_undefined_check,
+            "independent_nm_undefined_check_required": not recorded_undefined_check,
+        }
         runtime_source_commit = subprocess.check_output(
             ["git", "-C", str(pacga.ROOT), "rev-parse", "HEAD"], text=True).strip()
-        require(runtime_source_commit == bootstrap["repository_base_commit"],
+        require(runtime_source_commit == repository_commit,
                 "runtime contract must come from the bootstrap's fixed repository commit")
         contract_sources = [pacga.HEADER, pacga.PATCH, pacga.ABI_HEADER,
                             "scripts/arm64_lowering/pacga.py", "scripts/arm64_lowering/macho.py",
@@ -220,10 +297,13 @@ def run(args):
             require((pacga.ROOT / relative).read_bytes() == raw, "contract source differs from its commit: " + relative)
             report["contract_sources"][relative] = freeze(pacga.ROOT / relative)
         candidate = next(a for a in bootstrap["artifacts"] if a["path"].endswith(".unstripped.noctf"))
-        require(freeze(build / candidate["path"])["sha256"] == candidate["sha256"], "bootstrap candidate changed")
-        prep = json.loads((build / ".route-a/preparation-report.json").read_text())
-        require(prep["source_inventory_sha256"] == PREPARED_INVENTORY, "not the independent macOS preparation")
-        report["prepared_inventory_sha256"] = PREPARED_INVENTORY
+        candidate_path = build / candidate["path"]
+        require(freeze(candidate_path)["sha256"] == candidate["sha256"], "bootstrap candidate changed")
+        extra_link_inputs, board_archive = board_provider_link_inputs(
+            build, bootstrap, candidate, require_board=prepared_inventory == PREPARED_INVENTORY)
+        if board_archive:
+            freeze(Path(board_archive["path"]))
+        report["prepared_inventory_sha256"] = prepared_inventory
         report["source_files"] = {name: freeze(source / name) for name in SOURCE_HASHES}
         for name, expected in SOURCE_HASHES.items():
             require(report["source_files"][name]["sha256"] == expected, "prepared source changed: " + name)
@@ -250,6 +330,15 @@ def run(args):
         report["environment"] = {**bootstrap["environment"], "temporary_files": str(out / "tmp"),
             "RC_ProjectSourceVersion": environment["RC_ProjectSourceVersion"],
             "RC_DARWIN_KERNEL_VERSION": environment["RC_DARWIN_KERNEL_VERSION"]}
+        nm = shutil.which(args.nm)
+        require(nm, "requested Mach-O nm is unavailable")
+        if not recorded_undefined_check:
+            execute("bootstrap-undefined", [nm, "-u", candidate_path], out, environment)
+            require(not (out / "bootstrap-undefined.log").read_text().strip(),
+                    "bootstrap candidate has undefined symbols")
+            report["bootstrap_link_qualification"].update(
+                independent_nm_undefined_check_passed=True,
+                evidence=identity(out / "bootstrap-undefined.log"))
         implementation = pacga.implementation()
         require(implementation["sources"][pacga.HEADER] == SOURCE_HASHES["osfmk/arm64/route_a_pacga_qarma5.h"]
                 and implementation["sources"][pacga.ABI_HEADER] == SOURCE_HASHES["osfmk/arm64/route_a_pacga_abi.h"],
@@ -268,7 +357,9 @@ def run(args):
                              "-L" + str(build / ".cache/fakeroot/usr/local/lib/kernel/platform"), "-lfirehose_kernel"],
                 "bootstrap archives changed; review provider selection before linking")
         report["link_inputs"] = {"ldflags": freeze(flags_path), "archive_arguments": freeze(archive_path),
-                                  "make_rule": freeze(source / "makedefs/MakeInc.kernel")}
+                                  "make_rule": freeze(source / "makedefs/MakeInc.kernel"),
+                                  "extra_kernel_link_inputs": {"argv": extra_link_inputs,
+                                                               "board_provider_archive": board_archive}}
         for path in (Path(library), build / ".cache/fakeroot/usr/local/lib/kernel/libfirehose_kernel.a",
                      obj / "all-alias.exp", obj / "symbolsets.plist"):
             freeze(path)
@@ -284,7 +375,8 @@ def run(args):
         report["linker_wrapper"] = freeze(Path(flags[0]).resolve())
 
         def link_command(filelist, output):
-            return flags + ["-filelist", str(filelist), *map(str, extras), "-o", str(output), library, *archives]
+            return flags + ["-filelist", str(filelist), *map(str, extras), "-o", str(output), library, *archives,
+                            *extra_link_inputs]
 
         # Pinned ld64 computeContentUUID hashes the output basename as a salt.
         # Preserve that basename in this new directory; do not mask the UUID.
@@ -362,8 +454,6 @@ def run(args):
         filelist.write_text("\n".join(rows) + "\n")
         kernel = out / "kernel.macos27.pacga-sosetta.macho"
         execute("runtime-link", link_command(filelist, kernel) + [str(out / "libsosetta_rt.a"), "-Wl,-map," + str(out / "kernel.map")], obj, environment)
-        nm = shutil.which(args.nm)
-        require(nm, "requested Mach-O nm is unavailable")
         execute("undefined", [nm, "-u", kernel], out, environment)
         require(not (out / "undefined.log").read_text().strip(), "runtime kernel has undefined symbols")
         execute("symbols", [nm, kernel], out, environment)
@@ -372,6 +462,11 @@ def run(args):
         report["linked_runtime_symbols"] = {name: [line for line in symbols if line.endswith(" " + name)] for name in sorted(required)}
         require(all(len(lines) == 1 for lines in report["linked_runtime_symbols"].values()), "runtime symbol missing or duplicate")
         require(not any("_route_a_sosetta_vstate" in line for line in symbols), "legacy shared state table remains")
+        if board_archive:
+            report["linked_board_symbols"] = {
+                name: [line for line in symbols if line.endswith(" " + name)] for name in sorted(BOARD_KERNEL_SYMBOLS)}
+            require(all(len(lines) == 1 for lines in report["linked_board_symbols"].values()),
+                    "board-provider symbol missing or duplicate after runtime link")
         members = [line for line in (out / "kernel.map").read_text(errors="surrogateescape").splitlines() if str(out / "libsosetta_rt.a") + "(" in line]
         require(any("sosetta_rt.o" in line for line in members) and any("sosetta_core.o" in line for line in members), "ordinary archive lookup did not load both Rust members")
         require(struct.unpack_from("<4I", kernel.read_bytes()) == (0xFEEDFACF, 0x100000C, 0, 2), "runtime kernel is not ordinary arm64 MH_EXECUTE")
@@ -381,6 +476,7 @@ def run(args):
         write_json(out / "inputs/frozen-inputs.json", frozen)
         report.update(status="linked-and-validated", kernel=identity(kernel), undefined_symbol_count=0,
                       runtime_linked_members=members, retained_inputs_unchanged=True,
+                      board_provider_archive_linked=board_archive is not None,
                       frozen_inputs=identity(out / "inputs/frozen-inputs.json"))
     except Exception as error:
         report.update(status="failed", error=f"{type(error).__name__}: {error}")

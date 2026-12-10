@@ -120,7 +120,9 @@ Stage 6F 的板级调用点已加入 macOS 27 的独立 source preparation 与 s
   UniXNU 构建脚本保持原样。构建先用只含链接桩的 archive 生成 SDK headers 和
   XNU compile recipes，再按这些真实配方编译 6 个 provider 单元、创建正式 archive，
   最后重新链接并检查内核中的 `RouteATb371fcBoardHwInitialize` 与
-  `RouteATb371fcBoardHwRefreshLive`。链接桩不作为交付内核。
+  `RouteATb371fcBoardHwRefreshLive`。provider 子进程使用主构建的清洗后工具链环境，
+  依赖文件和 compile-database sidecar 写入 board archive 目录，不覆盖 XNU 原 recipe；
+  含逗号的 work 路径被明确拒绝。链接桩不作为交付内核。
 - iPadOS 27 profile 保持冻结。它是 generic `architecture-darwin26-plain-pager`
   preparation，只有已评审的 plain-auth local patch 且没有 source overlays；在它上面
   增加板级 provider 会让一个明确未完成板级集成的 generic preparation 声称已接线。
