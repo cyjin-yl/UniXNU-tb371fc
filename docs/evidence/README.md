@@ -2,6 +2,14 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1：新 fileset 准入下的同一 MSI 启动：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-msi-fiq-admission-20261210.json)用 #134 的准入（接续 #131，合入 `c0b6a60`）从 build 029 重跑整条链：runtime → platform → crypto → startup → native relink → fileset，六步都完成。
+
+- 准入从实际链接的 `route_a_gic_spi.cpp.o` 判定后端为 `native-gicv3-fiq`，提供者是内核自己的 `sleh.o`。startup 链接、带 fileset 元数据的 native relink（构造表是 chained 指针）和 `admit_native` 三处都通过。改动前，#131 的 native relink 复核在同一内核上会失败。
+- 以和 b11 相同的选项启动 b12，结果一致：INTID 928 是 Group 0 边沿，`raise 0x1: delivered 1`，`replay proven`；仍停在缺 pthread kext 的停点。
+- 重建产物的哈希和 b11 不同（源码与 build 相同），原因没有分析。ArmCpu 后端只有合成 fixture 覆盖，没有在真实构建上证明。
+
 ## macOS 27 vma2 M1：MSI 经 native GICv3 的 Group 0 FIQ 送达：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)是启动 b10 和 b11，都打开内核的 MSI 自检（`route-a-msi-selftest=1`），端点仍是 QEMU 的 `edu`。b10 的控制器还走 ArmCpu 的 SPI 路径：BAR 访问正常（标识寄存器读到 `0x010000ed`，写入的存活值能读回），但 native GICv3 下 ArmCpu 不接管 GIC，挂接 INTID 928 时返回 `kIOReturnNotReady`，MSI 没有送达。b11 的内核在干净提交 `da770c4` 上构建（build 029），控制器把自己的 SPI 配成 Group 0 边沿，由构建修补 `native-gicv3-fiq-spi` 让 `sleh_fiq` 分发 INTID 32–1019。日志表明：MSI 送达一次；向量被软禁用时再触发，边沿确实到达控制器（软禁用计数增加），没有送达，挂起等待重放；重新使能后重放送达，状态寄存器读到 `0x2`，自检报告 `replay proven`。电平触发、共享中断、其他 CPU、GPU 自己的中断（GIC 输入 300）和用户态都未证明；内核照旧停在缺 pthread kext 的停点。没有提交任何 Apple 二进制。
