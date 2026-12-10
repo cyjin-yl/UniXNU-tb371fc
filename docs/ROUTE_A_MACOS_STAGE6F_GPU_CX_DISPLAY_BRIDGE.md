@@ -119,12 +119,25 @@ clang 24.0.0git；两者不是同一发行版本，不能含糊标记。完整�
 链接，两个 unstripped 候选各自字节相同且无未定义符号，但 SHA-256 分别为
 `284e8d9a0cb6f3230ff010426847b05e178569ea7bac35951097102ad9a30e76` 与
 `62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9`，都不等于历史
-`4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb`。逐对象比较
-978 个 `*.o` 后确认只有 `version.o` 不同，差异来自 `newvers.pl` 嵌入的构建时间戳；
-在同一时间戳下完整增量重建可逐字节复现 027。随后用捕获 argv 做的独立重链没有
-复现 027（随机 LC_UUID 与 `__LINKEDIT` 均不同），说明该 argv 单独不足以捕获完整
-make 链接状态；因此时间戳搜索没有继续，也不被用作历史复现证据。该诊断只证明
-当前云端输入和链接顺序在完整 make 路径下对 027 确定，不把它记作历史固定内核复现，
+`4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb`。重新从产物
+核验后，026/027 的 1,088 行 link filelist 均为 140,313 B，SHA-256 都是
+`50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4`。这不是不同
+root 间的复制错误：026 原本就在 `work-007` 构建，完成后目录被改名为
+`work-007-attempt026`，027 随后又在原 `work-007` 路径重建，因此 filelist 保留相同的
+绝对路径和字节。027 实际 force-load 的 board archive（551,512 B）和 bootstrap stub
+archive（696 B）也已重算，SHA-256 分别为
+`0f9d23df743b6564583f3eaad2164e02a97c94c27fe590f7bf458e7def2a1f2d` 与
+`d3ec72fcb8cfee9bf23c16811c0fb748a76e37f9aded9b39dfb5381d12be8b24`，均与 026 和历史一致。
+
+978 个 ios-obj `*.o` 的逐项比较显示只有 `version.o` 不同，差异来自 `newvers.pl`
+嵌入的构建时间戳；该范围不覆盖其余 129 个 `.cpo`、archive、response file 或生成输入。
+一次固定时间戳的增量 make 在删除 `version.c`、`version.o` 和内核输出后执行，现存日志
+明确记录 `CC version.o`、`LD ...` 和 `STRIP ...`，最终 SHA 与保存的 027 相同；这是一次
+实际编译/重链后结果相同的观察，不是 no-op，也不是独立 clean build，不能据此声称普遍
+确定性。随后用捕获 argv 做的独立重链没有复现 027（随机 LC_UUID 与 `__LINKEDIT` 均
+不同），说明该 argv 单独不足以捕获完整 make 链接状态；时间戳搜索因此停止，也不被
+用作历史复现证据。后续诊断还改写了 027 当前工作树的 `version.o`，原对象摘要由对象清单
+保留，原内核另存；当前工作树不是 pristine 027 快照。以上均不记作历史固定内核复现，
 更不记作 live boot。
 
 ## macOS 27 profile 接线

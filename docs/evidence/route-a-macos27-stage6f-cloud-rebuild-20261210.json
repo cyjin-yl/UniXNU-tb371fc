@@ -1,6 +1,7 @@
 {
   "schema": "route-a-macos27-stage6f-cloud-rebuild-v1",
   "recorded_utc": "2026-12-10T11:54:01Z",
+  "evidence_recheck_utc": "2026-12-10T12:21:48Z",
   "scope": "Crater cloud preparation, staging and full macOS 27 Stage 6F kernel rebuild; fixed Stage 6D live-boot input availability check",
   "status": "cloud_kernel_build_completed_historical_digest_not_reproduced",
   "board_integration_complete": false,
@@ -115,6 +116,8 @@
     {
       "attempt": "026",
       "work_dir": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007-attempt026",
+      "build_root_at_build_time": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007",
+      "work_dir_preservation": "After the build completed, work-007 was renamed to work-007-attempt026 before a fresh work-007 was staged for 027. The original report and filelist therefore retain work-007 absolute paths.",
       "status": "builder_completed",
       "exit_code": 0,
       "builder_completed": true,
@@ -127,6 +130,9 @@
       "version_object_sha256": "6deac9aa93c0d1a0b7883aa1a1c25385e27fac5f1c4c26eb3d9c83cdaa08637a",
       "link_filelist_sha256": "50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4",
       "link_filelist_bytes": 140313,
+      "link_filelist_entries": 1088,
+      "link_filelist_identity_note": "Recomputed from the preserved artifact. Its 1,088 entries are unique and all name the original work-007 build root; the later directory rename explains the byte identity with 027.",
+      "link_filelist_current_mtime_ns": 1796901141380680153,
       "unstripped_kernel_sha256": "284e8d9a0cb6f3230ff010426847b05e178569ea7bac35951097102ad9a30e76",
       "unstripped_kernel_bytes": 22720896,
       "both_unstripped_candidates_identical": true,
@@ -153,12 +159,25 @@
       "version_object_sha256": "c7ffa84a611b5b0cdbf7e6b3a719f78d3c52f9d23f573c0145befd58c7fcc989",
       "link_filelist_sha256": "50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4",
       "link_filelist_bytes": 140313,
+      "link_filelist_entries": 1088,
+      "link_filelist_identity_note": "Recomputed after later diagnostics: byte-identical to 026, with 1,088 unique entries all naming the same work-007 root used by the original 026 build. Later diagnostics regenerated this file but did not change its bytes.",
+      "link_filelist_current_mtime_ns": 1796903034446536654,
+      "post_build_diagnostic_mutation": "Later isolated-relink and timestamp probes changed the current version.o to the 11:36:19 candidate. The original 027 object digest is preserved by kernel-objects-027.sha256 and the original kernel is saved separately; the current work tree is not a pristine 027 snapshot.",
       "unstripped_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
       "unstripped_kernel_bytes": 22720896,
       "both_unstripped_candidates_identical": true,
       "build_report_sha256": "7572d9d411fcf2edf2a22b5ee1bef5ac8addd388d6827e9e6a3d3c6d0d8af551",
       "saved_original_kernel_path": "/home/jincy26/unixnu-6f/kernel-027-unstripped",
       "saved_original_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
+      "board_archive_sha256": "0f9d23df743b6564583f3eaad2164e02a97c94c27fe590f7bf458e7def2a1f2d",
+      "board_archive_bytes": 551512,
+      "board_archive_matches_026": true,
+      "board_archive_matches_history": true,
+      "bootstrap_stub_archive_sha256": "d3ec72fcb8cfee9bf23c16811c0fb748a76e37f9aded9b39dfb5381d12be8b24",
+      "bootstrap_stub_archive_bytes": 696,
+      "bootstrap_stub_archive_matches_026": true,
+      "bootstrap_stub_archive_matches_history": true,
+      "archive_identity_source": "Recomputed from the existing 027 work tree and cross-checked against the original 027 build-report board_provider and board_provider_bootstrap fields; the link argv force-loads the recorded board archive path.",
       "kernel_matches_historical_sha256": false
     }
   ],
@@ -168,24 +187,54 @@
     "object_count_per_manifest": 978,
     "objects_in_build_report": 1107,
     "object_count_note": "The build report also counts .cpo files; the comparison manifest covers .o files.",
+    "comparison_scope": "The only-different-object statement applies to the 978 ios-obj .o files only. It does not cover the remaining 129 .cpo files, response files, generated inputs, libraries or force-load archives.",
+    "filelist_recheck": {
+      "bytes_each": 140313,
+      "entries_each": 1088,
+      "unique_entries_each": 1088,
+      "byte_identical": true,
+      "all_entries_name_work_007": true,
+      "explanation": "026 was built at work-007 and that directory was renamed to work-007-attempt026 after completion; 027 was then staged at work-007. The identical filelist is therefore expected and is not evidence of copying a 026 filelist into a distinct-root 027 build.",
+      "limitation": "This recheck establishes byte identity of the preserved/current filelists, not a per-input SHA comparison of two pristine clean-build snapshots. The later 027 work tree was modified by diagnostics."
+    },
     "only_different_object": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.o",
     "difference": "XNU newvers.pl embedded a different wall-clock BUILD_DATE; the builder and objroot strings were otherwise identical.",
     "same_timestamp_incremental_rebuild": {
+      "classification": "One forced incremental make observation after deleting version and kernel outputs; not an independent clean build and not a no-op.",
       "kernel_build_date": "Thu Dec 10 11:36:22 UTC 2026",
+      "work_dir": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007",
       "exit_code": 0,
       "seconds": 16.469,
+      "outputs_deleted_before_run": [
+        "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.c",
+        "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.o",
+        "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
+        "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf",
+        "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+      ],
+      "make_command": "bash scripts/build-xnu-4k-baseline.sh",
+      "environment_source": "The original 027 build-report environment plus KERNEL_BUILD_DATE=Thu Dec 10 11:36:22 UTC 2026",
+      "log_path": "/home/jincy26/unixnu-6f/kernel-relink-same-date.log",
+      "log_bytes": 90136,
+      "log_sha256": "e31fc7955aadee13de2cedcdd624be5d0b8eb418a54761e0987481e06694ca71",
+      "observed_log_lines": {
+        "652": "CC version.o",
+        "655": "LD mach.development.bcm2837.unstripped.noctf",
+        "660": "STRIP mach.development.bcm2837"
+      },
       "rebuilt_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
-      "matches_saved_027_kernel": true
+      "matches_saved_027_kernel": true,
+      "conclusion": "The log records actual version-object compilation and kernel linking after the outputs were deleted, excluding a no-op. This single observation does not establish general determinism or reproduce an independent clean build."
     },
     "isolated_relink_probe": {
       "purpose": "Test whether the captured compile/link argv are sufficient to reproduce 027 outside the full make invocation.",
       "candidate_version_object_sha256": "c7ffa84a611b5b0cdbf7e6b3a719f78d3c52f9d23f573c0145befd58c7fcc989",
       "candidate_version_object_matches_027": true,
-      "all_1088_link_filelist_inputs_match_026": true,
+      "input_comparison_scope": "The probe used the then-current 027 work tree and compared its 1,088 filelist inputs with the preserved 026 objects. This was not a comparison of two pristine clean-build snapshots and is not used to establish original 026-versus-027 input identity.",
       "result": "Two isolated links with identical inputs had identical __LINKEDIT bytes but different random LC_UUID values. Their __LINKEDIT also differed from the saved 027 kernel, so the isolated invocation did not reproduce 027.",
       "conclusion": "The captured argv alone do not capture all full-make link state. Timestamp search through this isolated relinker was stopped and is not counted as evidence for or against historical byte reproduction."
     },
-    "conclusion": "The current cloud inputs and link order deterministically reproduce 027 when version.o is held fixed in the observed full incremental make run. The isolated relink probe shows that this result cannot be generalized to the captured argv alone. Historical byte reproduction remains unresolved."
+    "conclusion": "The preserved filelist and 027 force-load archive identities have been rechecked, and one same-timestamp forced incremental make run logged actual compilation and linking before producing the saved 027 digest. That isolated observation is not a general determinism claim or an independent clean-build reproduction. Historical byte reproduction remains unresolved."
   },
   "historical_target": {
     "expected_unstripped_kernel_sha256": "4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb",
