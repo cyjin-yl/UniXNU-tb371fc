@@ -110,6 +110,8 @@ MSI 自检（boot-arg `route-a-msi-selftest=1`，默认关闭）：
 - 写 `0x60` 触发一次中断，处理函数读状态（`0x24`）并确认（`0x64`）。然后在禁用状态下再触发一次。等控制器确实在软禁用状态下收到这个边沿（计数 `gSoftDisabledEdges` 增加）之后才重新使能，再看重放计数 `gReplays` 和送达数。三者都成立，日志才写 `replay proven`。只看送达数不够：如果边沿在禁用期间还没送到，重新使能后它照常送达，送达数一样会加一，但没走重放路径。（这一点由 #130 的评审指出。）这两个计数只在这两条罕见路径上加一。
 - 真平板没有 `edu`，也不会带这个 boot-arg；不带时只多一次 boot-arg 查询。
 
+启动 b11（build 029）的自检三项都成立，日志为 `replay proven`；见 [b10/b11 记录](evidence/route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)。
+
 控制器放在板级归档里，用已有的 `XNU_ROUTE_A_TB371FC_BOARD_HW` 宏开关，不新增编译宏，也不给 platform 步骤加第三个组件。
 
 ## 执行

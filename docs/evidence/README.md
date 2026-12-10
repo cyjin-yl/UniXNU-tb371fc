@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1：MSI 经 native GICv3 的 Group 0 FIQ 送达：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)是启动 b10 和 b11，都打开内核的 MSI 自检（`route-a-msi-selftest=1`），端点仍是 QEMU 的 `edu`。b10 的控制器还走 ArmCpu 的 SPI 路径：BAR 访问正常（标识寄存器读到 `0x010000ed`，写入的存活值能读回），但 native GICv3 下 ArmCpu 不接管 GIC，挂接 INTID 928 时返回 `kIOReturnNotReady`，MSI 没有送达。b11 的内核在干净提交 `da770c4` 上构建（build 029），控制器把自己的 SPI 配成 Group 0 边沿，由构建修补 `native-gicv3-fiq-spi` 让 `sleh_fiq` 分发 INTID 32–1019。日志表明：MSI 送达一次；向量被软禁用时再触发，边沿确实到达控制器（软禁用计数增加），没有送达，挂起等待重放；重新使能后重放送达，状态寄存器读到 `0x2`，自检报告 `replay proven`。电平触发、共享中断、其他 CPU、GPU 自己的中断（GIC 输入 300）和用户态都未证明；内核照旧停在缺 pthread kext 的停点。没有提交任何 Apple 二进制。
+
 ## macOS 27 vma2 M1：半虚拟 PCIe 通道挂上 edu 端点：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-pcie-endpoint-boot-20261210.json)是启动 b9 和 b9l。fileset 与 b8 相同，QEMU 在 00:01.0 挂上自带的 `edu` 测试设备（`--paravirt-pcie-endpoint edu`）；b9l 加了 `pci_log=0x211`，让配置器记录主机桥窗口和 BAR 分配。从消息缓冲读出的日志表明：`AppleVirtualPlatformPCIE` 把 `/pv-io/pcie` 的两条 `ranges` 都交给 `IOPCIConfigurator`，成为 MEM 资源；配置器在 0:1:0 找到 1234:11e8，测得 BAR0 为 1 MiB，放在第一个 1:1 窗口的 `0x70000000`，读回值相同，并发布 `pci1234,11e8`。命令寄存器保持 0，因为 fileset 里没有匹配它的驱动，没人打开 Memory Space；QEMU monitor 的 "not mapped" 与此一致。之后内核照旧停在 pthread 停点。BAR 访问、MSI 送达和重放路径仍未证明；没有提交任何 Apple 二进制。
