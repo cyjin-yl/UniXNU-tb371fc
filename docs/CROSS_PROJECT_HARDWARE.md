@@ -8,7 +8,7 @@
 以逐步贴近 TB371FC 真机的 QEMU 完整硬件软件模型为共同验证基础，
 并行推进 macOS 路线 A 与主线 Linux。三仓库共享硬件事实、协议和测试向量，
 分别完成设备模型、Linux 驱动和 XNU provider 的接口与运行验收。
-统一方法以 QEMU 的[跨项目硬件合同](https://github.com/cyjin-yl/qemu-tb371fc/blob/tb371fc/tb371fc/docs/cross-project-hardware-contract.md)为准；
+统一方法以 QEMU 的[跨项目硬件合同](https://github.com/cyjin-yl/qemu-tb371fc/blob/14fbe6dbd583f208ddc7d881ef53d72dfa2fd538/tb371fc/docs/cross-project-hardware-contract.md)为准（固定草案版本；[QEMU #145](https://github.com/cyjin-yl/qemu-tb371fc/pull/145) 尚未合并，默认分支仍是旧合同）；
 引用一次实际验证时，另固定所消费的源码 commit、输入和产物身份。
 
 ### 来源先形成可核对的行为合同
@@ -93,7 +93,7 @@ pthread/provider 闭合、Apple dyld/launchd 与系统服务属于 XNU 自己的
 交接通过可访问的协调 PR 和相关实现 PR 完成，完成状态绑定实际结果，
 未执行、失败、跳过与仍依赖合成输入的项目继续分别保留。
 
----
+## 历史快照（2026-11-24）
 
 记录日期：2026-11-24（Asia/Shanghai）。本次核对的 UniXNU `main` 为 `573ea14a917648f38fd3f2f920020aaf7a28f6ff`。
 
