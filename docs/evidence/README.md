@@ -120,6 +120,23 @@
 前两次改的是临时副本，后三次改的是进程内的常量，都不入库。
 
 这一轮的自动审查还指出一处：LDXP/LDAXP 的第二个目标寄存器和 CASP 的 Rs+1 没有被清掉。已修正，并加了一个只用手写指令字的回归测试；它在修正前失败。真实输入上的计数没有变化。`review_early_security` 在 mac17j 和 vma2 的真实输入上都通过。这是静态比对，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
+## VirtualMac 内核上 M1 闭包的去 PAC 转换证明：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-conversion-20261210.json)用同两份内核缓存，跑 `build_route_a_fileset.emit` 在用到原生内核之前的那两步：先用 `dependency_closure` 求闭包，再用 `conversion_edits` 做普通指针 ABI 的转换证明。XnuPrelink 取固定提交 `34c80648`，打上本仓库的五个 `xnuprelink-*.patch`（顺序：native-arm64-offset、reference-vtable-identity、fileset-reference-view、entry-bti-identity、route-a-reviewed-symbols）后，与 `PINS` 的全部摘要一致。[探针](../../scripts/probe_route_a_vma2_m1_conversion.py)下面任何一条不成立就失败：
+
+| 输入 | 根 | 成员 | 证明的指令 | 改写 | 跳转表 |
+|---|---|---|---|---|---|
+| mac17j | stage 4 | 25 | 791,826 | 22,231 | 53 |
+| vma2 | stage 4 | 25 | 791,826 | 22,231 | 53 |
+| vma2 | stage 4 + `AppleARMGIC` + `AppleVirtualPlatform` | 53 | 2,017,406 | 131,937 | 138 |
+
+- stage 4 的根取自已记录的 stage 4 闭包（去掉 KPI 成员），在两份输入上都重新得到那 25 个成员。两边的证明在每个 kext、每种指令上的计数都相同；只有 188 条指令的来源记法不同（指针根或链接器起点），这一项照实记录，不作比较。
+- M1 的闭包正好是 stage 4 闭包并上 [PCIe/MSI 记录](route-a-macos27-vma2-pcie-msi-20261210.json)里的依赖闭包，新增 28 个成员。三次都没有被拒的改写候选、不支持的指令或未绑定的内核出边。
+- 没有说明的：原生重链接，vma2 的 `IOStorageFamily` 约定摘要，新增成员对原生内核的名字映射，以及它们在客户机里能否启动。
+
+这是静态证明，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。
