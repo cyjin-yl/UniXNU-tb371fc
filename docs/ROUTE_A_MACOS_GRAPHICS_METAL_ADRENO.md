@@ -180,6 +180,8 @@
       - 为什么不让 `AppleARMGIC` 接管：定时器、IPI 和 SPI 的分发是真平板也走的路径，在这条 QEMU 通道上换掉它，平板和 QEMU 就不再跑同一份中断代码。
       - **结果（启动 b8，[记录](evidence/route-a-macos27-vma2-m1-gic-spi-boot-20261210.json)）。** 内核日志（探针 `--read-msgbuf` 从 XNU 消息缓冲读出）显示控制器注册在 `IOInterruptController00000200` 下，`AppleVirtualPlatformPCIE` 启动，PCI 配置扫描 ECAM，找到并发布 GPEX 主机功能 1b36:0008。内核随后走完 BSD 初始化，停在缺 pthread kext 的已知停点。
       - 还没证明：总线上没有端点，所以没有向量注册，MSI 经 v2m 送达、软禁用重放都还没在运行时走过。下一步是在这条通道上挂一个带 MSI 的端点（先用 QEMU 的 `edu` 或 reims 设备），让探针能把它加到 QEMU 命令行。
+      - **结果（启动 b9 / b9l，[记录](evidence/route-a-macos27-vma2-m1-pcie-endpoint-boot-20261210.json)）。** 探针加 `--paravirt-pcie-endpoint edu` 后，QEMU 在 00:01.0 挂上 `edu`。b9l 用 `pci_log=0x211` 打开配置器的枚举日志，结果是：`AppleVirtualPlatformPCIE` 把两条 `ranges` 都交给配置器作 MEM 资源；配置器找到 1234:11e8，把 1 MiB 的 BAR0 放在 `0x70000000`，读回值相同，然后发布 `pci1234,11e8`。所以 ADT 的 1:1 窗口和 ranges 格式在真内核里是对的。命令寄存器仍是 0：配置器写完 BAR 会恢复原命令值，Memory Space 要等匹配上的驱动调用 `IOPCIDevice::setMemoryEnable` 才打开，而 fileset 里没有匹配 1234:11e8 的驱动。
+      - 还没证明：BAR 访问、MSI 经 v2m 送达、软禁用重放。下一步要一个会打开设备的客户机驱动：让它打开 Memory Space，注册 `edu` 的 MSI 向量，再写 `edu` 的中断触发寄存器，这样能走完 v2m → `RouteAGicSpiController` → 处理函数整条路径。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

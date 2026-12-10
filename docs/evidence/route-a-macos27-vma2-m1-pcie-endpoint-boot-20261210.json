@@ -1,0 +1,87 @@
+{
+  "schema": "route-a-macos27-vma2-m1-pcie-endpoint-boot-v1",
+  "date": "2026-12-10",
+  "environment": "isolated cloud-session container; QEMU tb371fc machine, TCG, one boot CPU of eight modeled",
+  "scope": "Boots b9 and b9l of the vma2 M1 fileset on QEMU tb371fc with the paravirtual PCIe lane and QEMU's edu test endpoint at 00:01.0 (--paravirt-pcie-endpoint edu, #128). b9l adds pci_log=0x211 so IOPCIConfigurator logs host-bridge ranges and BAR allocation. The kernel log was read from XNU's message buffer at the debugger stop. No Apple binary or Apple-derived log beyond the quoted lines is committed.",
+  "follows": "route-a-macos27-vma2-m1-gic-spi-boot-20261210.json (b8: same fileset, no endpoint; only the GPEX host function enumerated)",
+  "inputs": {
+    "source_collection": "macOS 27.3 26C5035r kernelcache.release.vma2",
+    "fileset_roots": [
+      "com.apple.security.AppleImage4",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.AppleVirtualPlatform"
+    ],
+    "fileset_closure_members": 32,
+    "kernel_repository_commit": "2e5dcc31e721cc151c7a94d1287cb70feaa256cd",
+    "probe_repository_commit": "e58baefcd32ddf2521a437f065ac92384b3b0fec",
+    "kernel_inventory_sha256": "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0",
+    "native_kernel_sha256": "0a5edfdfb9f26405da4b73e403aa5148e6abeee0190556e3b0788e849070c009",
+    "fileset_sha256": "a0b63feb9c8d08a33472b2e6df59f44e0911ca049570b5393f3bb1bff2362d3f",
+    "loaded_image_sha256": "9eafcda5880dafb668df338239571dd806bf3b1b71c03cd235e4157084c16736",
+    "qemu_tree": "cyjin-yl/qemu-tb371fc main with paravirt-pcie (#141); edu is QEMU's own test device (1234:11e8, one 1 MiB BAR, MSI capability)",
+    "qemu_endpoint_arguments": ["-device", "edu,addr=01.0"],
+    "probe": "scripts/probe_route_a_fileset_entry.py --machine tb371fc --native-gicv3 --tb371fc-board-references --paravirt-pcie --paravirt-pcie-endpoint edu --read-msgbuf --userspace-window --timeout 240"
+  },
+  "runs": [
+    {
+      "id": "b9",
+      "command_line": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1",
+      "report_sha256": "d557f1df39ca958251072843e6dc4fafc32acf1bdb0deaf0b2fd455c7e94569b",
+      "input_recheck_unchanged": true,
+      "adapter_inputs_unchanged": true,
+      "message_buffer": {
+        "size": 131072,
+        "write_index": 15986,
+        "bytes": 15986,
+        "sha256": "dc6e780995735b31d5dfc629f676004dd401cc1e0d74cdcca12d645792246251",
+        "wrapped": false
+      },
+      "kernel_log_lines": [
+        "[    0.334326]: [PCIe:0 330844062 ns] Found type 0 device class-code 0x060000 cmd 0x0000 at [i3]0:0:0(0x1b36:0x8) [state 0x0]",
+        "[    0.334347]: [PCIe:0 330864427 ns] Found type 0 device class-code 0x00ff00 cmd 0x0000 at [i4]0:1:0(0x1234:0x11e8) [state 0x0]",
+        "[    0.334455]: [PCIe:0 330971666 ns]   [0x10 MEM] 0x0:0x100000",
+        "[    0.334732]: [ PCI configuration end, bridges 1, devices 2 ]",
+        "[    0.337868]: [PCIe:0 334348958 ns] [childPublished()] child pci1234,11e8(0x10000013c) (0:1:0) published"
+      ],
+      "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\""
+    },
+    {
+      "id": "b9l",
+      "command_line": "-v serial=3 debug=0x14e -noprogress pci_log=0x211 armcpu-skip-gic=1",
+      "report_sha256": "d6608849cab78d66dab6098e31ffdf5ebbd0783bd9d5411e80b96d69b5531194",
+      "input_recheck_unchanged": true,
+      "adapter_inputs_unchanged": true,
+      "message_buffer": {
+        "size": 131072,
+        "write_index": 20522,
+        "bytes": 20522,
+        "sha256": "d1fef1d70323f7078527d6e549bdf71b97426c91ebac2ebcdf75022ee4214199",
+        "wrapped": false
+      },
+      "kernel_log_lines": [
+        "[    0.320068]: RouteAGicSpiController: IOInterruptController00000200 serves gic on ArmCpu's SPI path",
+        "[    0.328672]: pci (build …), flags 0xc3008, log mode flags 0x4, log flags 0x80000211, log RCs 0xffffffff",
+        "[    0.335756]: [PCIe:0 332258958 ns] reported host bridge resource MEM 0x70000000 len 0x10000000",
+        "[    0.335772]: [PCIe:0 332274375 ns] added(ok) host bridge resource MEM 0x70000000 len 0x10000000",
+        "[    0.335786]: [PCIe:0 332289062 ns] reported host bridge resource MEM 0xc0000000 len 0x40000000",
+        "[    0.335802]: [PCIe:0 332304583 ns] added(ok) host bridge resource MEM 0xc0000000 len 0x40000000",
+        "[    0.336076]: [PCIe:0 332575833 ns]   [0x10 MEM] 0x0:0x100000",
+        "[    0.336342]: [PCIe:0 332839114 ns]   MEM: 0x70000000:0x100000,0x100000-0x100000,0x0:0x100000 (at [i4]0:1:0(0x1234:0x11e8)) ARsmbv [PCIe:0 332862083 ns]  ok allocated",
+        "[    0.336391]: [PCIe:0 332887031 ns]   [0x10 MEM] 0x70000000, read 0x70000000",
+        "[    0.336404]: [PCIe:0 332900052 ns]   Device Command = 0x00100000",
+        "[    0.336735]: [ PCI configuration end, bridges 1, devices 2 ]",
+        "[    0.339066]: [PCIe:0 335533958 ns] [childPublished()] child pci1234,11e8(0x10000013c) (0:1:0) published"
+      ],
+      "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\""
+    }
+  ],
+  "qemu_monitor_check": "A separate run of b9's QEMU command without the debugger, with a monitor socket, was queried with 'info pci' after the kernel had passed PCI configuration: 1234:11e8 at bus 0 device 1, 'BAR0: 32 bit memory (not mapped)'. QEMU reports a BAR as not mapped while the function's Memory Space Enable bit is clear, which matches the kernel's 'Device Command = 0x00100000' (command 0x0000, status 0x0010).",
+  "result": "AppleVirtualPlatformPCIE hands IOPCIConfigurator both 28-byte ranges entries of /pv-io/pcie as host-bridge MEM resources (0x70000000+0x10000000 and 0xC0000000+0x40000000). The configurator finds the edu function at 0:1:0 next to the GPEX host function, sizes its BAR0 at 1 MiB, places it at 0x70000000 in the first 1:1 window and reads the same value back, then publishes pci1234,11e8. It leaves the command register at 0: IOPCIConfigurator::deviceApplyConfiguration writes the BAR with access disabled and restores the command value it found (0), and memory decoding is turned on later by IOPCIDevice::setMemoryEnable, which a matched driver calls; nothing in the fileset matches 1234:11e8. With the extra endpoint, the boot still runs on to the same pthread stop as b8.",
+  "not_proven": [
+    "Memory-space access to the BAR from the kernel: no driver matches the device, so Memory Space Enable stays clear.",
+    "An MSI delivered through the v2m frame to RouteAGicSpiController: nothing enables edu's MSI capability or registers a vector.",
+    "The soft-disabled replay path (GICD_ISPENDR) at runtime.",
+    "reims-graphics-pci enumeration, its driver, or any graphics.",
+    "Anything after BSD initialization: the pthread provider, root mount and userspace."
+  ]
+}

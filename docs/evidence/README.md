@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1：半虚拟 PCIe 通道挂上 edu 端点：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-pcie-endpoint-boot-20261210.json)是启动 b9 和 b9l。fileset 与 b8 相同，QEMU 在 00:01.0 挂上自带的 `edu` 测试设备（`--paravirt-pcie-endpoint edu`）；b9l 加了 `pci_log=0x211`，让配置器记录主机桥窗口和 BAR 分配。从消息缓冲读出的日志表明：`AppleVirtualPlatformPCIE` 把 `/pv-io/pcie` 的两条 `ranges` 都交给 `IOPCIConfigurator`，成为 MEM 资源；配置器在 0:1:0 找到 1234:11e8，测得 BAR0 为 1 MiB，放在第一个 1:1 窗口的 `0x70000000`，读回值相同，并发布 `pci1234,11e8`。命令寄存器保持 0，因为 fileset 里没有匹配它的驱动，没人打开 Memory Space；QEMU monitor 的 "not mapped" 与此一致。之后内核照旧停在 pthread 停点。BAR 访问、MSI 送达和重放路径仍未证明；没有提交任何 Apple 二进制。
+
 ## macOS 27 vma2 M1：GIC SPI 控制器接管 `/pv-io/gic` 后的启动：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-gic-spi-boot-20261210.json)是启动 b8：根换成 AppleImage4、AMFI 和 AppleVirtualPlatform（不再有 `AppleARMGIC`，闭包 32 个成员），内核在提交 `2e5dcc3` 构建，含软禁用边沿的重放。内核日志由探针的 `--read-msgbuf` 在调试停点从 XNU 的消息缓冲读出：平台专家把 `RouteAGicSpiController` 注册在 `/pv-io/gic` 的名字下，`AppleVirtualPlatformPCIE` 启动，`IOPCIConfigurator` 扫描 ECAM，找到并发布 QEMU GPEX 主机功能（1b36:0008）；之后内核走完 BSD 初始化，停在 fileset 不含 pthread kext 时已知的停点。总线上没有端点，所以 MSI 送达、重放路径和 reims 设备都未证明；没有提交任何 Apple 二进制。
