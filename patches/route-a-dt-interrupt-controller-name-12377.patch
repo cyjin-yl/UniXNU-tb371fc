@@ -1,0 +1,33 @@
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -485,8 +485,29 @@
+ }
+ 
+ bool
+-IOPlatformExpert::platformAdjustService(IOService */*service*/)
++IOPlatformExpert::platformAdjustService(IOService *service)
+ {
++#if defined(__arm64__)
++	/*
++	 * Route A: Apple's AppleARMPE names every device-tree interrupt
++	 * controller before drivers match, storing IODTInterruptControllerName()
++	 * as the OSSymbol "InterruptControllerName".  AppleARMGIC and the
++	 * AppleVirtualPlatformPCIE MSI controller read it with
++	 * OSDynamicCast(OSSymbol, ...), so a platform expert without that step
++	 * (ArmDTPlatform) leaves only device-tree data and both drivers fail.
++	 * Only nodes that declare "interrupt-controller" and a phandle qualify.
++	 */
++	if (service->getProperty("interrupt-controller") != NULL &&
++	    service->getProperty(gIODTPHandleKey) != NULL) {
++		const OSSymbol *name = IODTInterruptControllerName(service);
++		if (name != NULL) {
++			service->setProperty("InterruptControllerName", (OSObject *)name);
++			name->release();
++		}
++	}
++#else
++	(void)service;
++#endif
+ 	return true;
+ }
+ 

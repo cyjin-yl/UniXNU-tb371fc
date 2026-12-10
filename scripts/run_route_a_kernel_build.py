@@ -30,7 +30,7 @@ UNIXNU_COMMIT = toolchain.UNIXNU_COMMIT
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 SOURCE_INVENTORY_SHA256 = "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8"
 PROFILE_PATH = "profiles/os/ipados-27.0.1-24A446/profile.toml"
-MACOS_SOURCE_INVENTORY_SHA256 = "422652d1c6fc8175c959b7131c6860e8ff5ac0df198fde9326a63b93f8372cf8"
+MACOS_SOURCE_INVENTORY_SHA256 = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
 MACOS_PROFILE_PATH = "profiles/os/macos-27.3-26C5035r/profile.toml"
 XNU_URL = "https://github.com/apple-oss-distributions/xnu.git"
 PUBLIC_REFERENCES = {
@@ -131,7 +131,7 @@ def profile_settings(kernel_profile: str = "ipados27") -> dict:
                 "build_fixes": "upstream/route-a-build-fixes.json"}
     if kernel_profile == "macos27":
         return {"path": MACOS_PROFILE_PATH, "inventory_sha256": MACOS_SOURCE_INVENTORY_SHA256,
-                "patch_count": 132, "environment": dict(BUILD_ENVIRONMENT, UNIXNU_XNU_TARGET="macosx"),
+                "patch_count": 133, "environment": dict(BUILD_ENVIRONMENT, UNIXNU_XNU_TARGET="macosx"),
                 "build_fixes": "upstream/route-a-macos-build-fixes.json"}
     raise BuildError(f"unsupported kernel profile: {kernel_profile}")
 

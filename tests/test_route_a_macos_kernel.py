@@ -1,7 +1,7 @@
 """Independent macOS source selection and target isolation, without boot claims.
 
 Set ROUTE_A_UNIXNU_REPOSITORY and ROUTE_A_XNU_REPOSITORY to run the real pinned
-132-patch application as well. It uses a fresh temporary tree, never the inputs.
+133-patch application as well. It uses a fresh temporary tree, never the inputs.
 """
 from copy import deepcopy
 import importlib.util
@@ -499,7 +499,7 @@ int main(void) {
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
         xnu = Path(os.environ["ROUTE_A_XNU_REPOSITORY"])
         patches, provenance = prepare.make_plan(config, unixnu)
-        self.assertEqual(len(patches), 132)
+        self.assertEqual(len(patches), 133)
         self.assertEqual(provenance["deferred_patches"], [])
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
@@ -510,7 +510,7 @@ int main(void) {
             prepare.install_source_overlays(tree, config)
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
-            self.assertEqual(len(report["applied_patches"]), 132)
+            self.assertEqual(len(report["applied_patches"]), 133)
             original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
             metadata.mkdir()

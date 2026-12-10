@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1 fileset 在 QEMU tb371fc 上启动：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-qemu-boot-20261210.json)把 M1 fileset 放到 QEMU tb371fc（`paravirt-pcie=on`，板级参考设备全开）上启动，三次都以内核 panic 结束，从调试快照读出原因。第一次：`AppleARMGIC` 要求 CPU 拓扑 ABI 版本 3，内核是 2，于是按发布内核的解析函数补上 v3 布局。第二次：拓扑通过，`AppleVirtualPlatformPCIEMSIController::init` 读不到 OSSymbol 形式的 `InterruptControllerName`，于是让平台专家像 `AppleARMPE` 那样生成它。第三次：`AppleARMGIC` 要把自己挂到平台中断控制器下，而我们的 `ArmCpu` 已经独占 IRQ 路径；记录写明这个设计问题和两个候选方案。PCIe 枚举、MSI 和用户态都未证明；没有提交任何 Apple 二进制。
+
 ## macOS 27 vma2 M1 fileset 发射与装载：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-fileset-20261210.json)在同一容器里，用本地原生内核 `ee4d44cf…` 和 vma2 发射 M1 通道的 fileset（根：AppleImage4、AMFI 早期初始化、AppleARMGIC、AppleVirtualPlatform；闭包 43 个成员）。原生 `__TEXT` 放不进 vma2 `__PRELINK_TEXT` 的任何空洞，所以 `emit` 在其开头开出 `0x7c000` 字节的间隔：根头不动，其后全部平移，指令不变，693,175 个链式指针在新地址读回新目标。名字映射完整，0 个认证指针，最终 HMAC 通过，生产 DarwinBoot 拷贝循环装载成功。内核启动和 PCIe 枚举都未证明；没有提交任何 Apple 二进制。

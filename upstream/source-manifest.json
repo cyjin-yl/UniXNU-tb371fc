@@ -2114,6 +2114,13 @@
       "sha256": "9318767a23c3ec0a5da53a76dc8437babb2901682a5588affcdc8c2710f814b1"
     },
     {
+      "path": "patches/route-a-dt-interrupt-controller-name-12377.patch",
+      "component": "route-a-dt-interrupt-controller-name",
+      "source": "XNU 12377.121.6 IOPlatformExpert::platformAdjustService publishes InterruptControllerName as an OSSymbol for device-tree interrupt controllers, as Apple's AppleARMPE does.",
+      "bytes": 1125,
+      "sha256": "db02b4b0aa17aecabad4f785ce123617fd335165d3a0787497491e6521edf01d"
+    },
+    {
       "path": "patches/v135-display-timing-query.patch",
       "sha256": "42f0ad25ca328b922542d710a453b5cf068afd83c90d7688b5bc4b4f8e7211e2",
       "bytes": 862,

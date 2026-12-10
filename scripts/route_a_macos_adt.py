@@ -74,7 +74,12 @@ PV_PCIE_MMIO_WINDOWS = ((0x70000000, 0x10000000), (0xC0000000, 0x40000000))
 PV_PCIE_RAM_LIMIT = board.PV_PCIE_RAM_LIMIT
 PV_GIC_PHANDLE = 0x200
 PV_GIC_V2M_REG_INDEX = 2  # reg[0] GICD, reg[1] GICR, reg[2] v2m frame
-PV_GIC_INTERRUPT_CONTROLLER_NAME = "AppleARMGICv3"
+# "interrupt-controller" makes the platform expert publish the node's
+# InterruptControllerName as an OSSymbol (IOInterruptController00000200), as
+# AppleARMPE does; route-a-dt-interrupt-controller-name-12377.patch gives
+# ArmDTPlatform the same step. Not "master": /arm-io/gic is the master the
+# native kernel owns.
+PV_GIC_INTERRUPT_CONTROLLER = "pv-msi"
 PCI_SPACE_MEM32 = 0x02000000
 
 UUID_RE = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
@@ -440,9 +445,11 @@ def paravirt_pcie_node(node):
     A root child of its own, so /arm-io and the SM8250 drivers are untouched.
     AppleVirtualPlatformIO (an AppleARMIO) takes it by its compatible and
     publishes an AppleARMIODevice per child, all at 1:1 addresses:
-    - gic: AppleARMGICv3 registers as an interrupt controller under
-      InterruptControllerName. Its reg also lists the v2m frame, since the
-      MSI controller maps reg[msi-frame-index] of the interrupt parent.
+    - gic: AppleARMGICv3 registers as an interrupt controller under the
+      OSSymbol InterruptControllerName that the platform expert derives from
+      "interrupt-controller" and the phandle (raw ADT data would fail its
+      OSDynamicCast). Its reg also lists the v2m frame, since the MSI
+      controller maps reg[msi-frame-index] of the interrupt parent.
     - pcie: AppleVirtualPlatformPCIE maps ECAM from reg, finds the GIC by
       device-interrupt-parent (its AAPL,phandle), wants 3 address and 2 size
       cells, and uses only the PCI address and size of each 28-byte ranges
@@ -453,7 +460,7 @@ def paravirt_pcie_node(node):
     gic = node("gic", [
         ("compatible", _cstr("ARM,gicv3")),
         ("AAPL,phandle", struct.pack("<I", PV_GIC_PHANDLE)),
-        ("InterruptControllerName", _cstr(PV_GIC_INTERRUPT_CONTROLLER_NAME)),
+        ("interrupt-controller", _cstr(PV_GIC_INTERRUPT_CONTROLLER)),
         ("reg", struct.pack("<6Q", board.GIC_DISTRIBUTOR, 0x10000, board.GIC_REDISTRIBUTOR, 0x100000,
                             PV_PCIE_V2M_BASE, PV_PCIE_V2M_SIZE)),
     ])
@@ -494,6 +501,9 @@ def validate_paravirt_pcie(root, dram_base, dram_size):
                   (PV_PCIE_V2M_BASE, PV_PCIE_V2M_SIZE) and
                   regs[0] == board.GIC_DISTRIBUTOR and regs[2] == board.GIC_REDISTRIBUTOR,
                   "/pv-io/gic must list GICD, GICR and the v2m frame")
+    entry.require(gp.get("interrupt-controller") == _cstr(PV_GIC_INTERRUPT_CONTROLLER) and
+                  "InterruptControllerName" not in gp,
+                  "/pv-io/gic must be a non-master interrupt controller the platform expert names")
     entry.require(cp.get("compatible") == _cstr("pcie,vmapple1") and
                   struct.unpack("<QQ", cp["reg"]) == (PV_PCIE_ECAM_BASE, PV_PCIE_ECAM_SIZE),
                   "/pv-io/pcie must be pcie,vmapple1 over the lane's ECAM")

@@ -117,7 +117,8 @@ class TB371FCDeviceTree(unittest.TestCase):
         self.assertEqual(consumed, len(encoded))
         lane = root["children"]["pv-io"]["children"]
         self.assertEqual(set(lane), {"gic", "pcie"})
-        self.assertEqual(lane["gic"]["properties"]["InterruptControllerName"], b"AppleARMGICv3\0")
+        self.assertEqual(lane["gic"]["properties"]["interrupt-controller"], b"pv-msi\0")
+        self.assertNotIn("InterruptControllerName", lane["gic"]["properties"])
         self.assertNotIn("pv-io", self.nodes)
         with self.assertRaisesRegex(ValueError, "native GICv3"):
             platforms.select("tb371fc", paravirt_pcie=True)

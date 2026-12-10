@@ -40,8 +40,9 @@ BOARD_KERNEL_SYMBOLS = {"_RouteATb371fcBoardHwInitialize", "_RouteATb371fcBoardH
 # The published Stage 6F work-007 inputs; its kernel exports CPU topology v2.
 STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
 # Current preparation: adds route-a-cpu-topology-v3-12377.patch, the layout the
-# 26C5035r kexts check (AppleARMGIC panics on version 2).
-PREPARED_INVENTORY = "422652d1c6fc8175c959b7131c6860e8ff5ac0df198fde9326a63b93f8372cf8"
+# 26C5035r kexts check (AppleARMGIC panics on version 2), and
+# route-a-dt-interrupt-controller-name-12377.patch (OSSymbol controller names).
+PREPARED_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
