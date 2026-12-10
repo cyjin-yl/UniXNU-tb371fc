@@ -358,8 +358,12 @@ class MacOSRecipeTests(unittest.TestCase):
                          ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
         self.assertEqual([entry["id"] for entry in native],
                          ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock",
-                          "macos-optional-owner-hooks", "native-gicv3-timer"])
-        new_sleh = next(item for item in native[-1]["files"] if item["path"] == "osfmk/arm64/sleh.c")
+                          "macos-optional-owner-hooks", "native-gicv3-timer", "native-gicv3-fiq-spi"])
+        timer, fiq_spi = native[-2], native[-1]
+        new_sleh = next(item for item in timer["files"] if item["path"] == "osfmk/arm64/sleh.c")
+        # The FIQ SPI fix applies on top of the timer fix's sleh.c.
+        spi_sleh = next(item for item in fiq_spi["files"] if item["path"] == new_sleh["path"])
+        self.assertEqual(spi_sleh["before_sha256"], new_sleh["after_sha256"])
         old_sleh = next(item for item in old_native[-1]["files"] if item["path"] == new_sleh["path"])
         self.assertNotEqual(new_sleh["before_sha256"], old_sleh["before_sha256"])
         self.assertNotEqual(new_sleh["after_sha256"], old_sleh["after_sha256"])

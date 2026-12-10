@@ -3279,10 +3279,10 @@
     },
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
-      "bytes": 21803,
-      "sha256": "f7cccf1629be4ff95def5c2ea9dc93730d4a0230feec5f5c5987ec4a5b43c5ec",
+      "bytes": 26698,
+      "sha256": "2ab6dc17d4107bcc4f42c77e00ccdd7dd0eafe287fe0ea48a46b73b361847392",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A GIC SPI interrupt controller for non-master device-tree GIC nodes, on ArmCpu's SPI path, with an MSI self-test for QEMU's edu device behind the boot-arg route-a-msi-selftest; compiled into the board-provider archive. Documented in docs/ROUTE_A_MACOS_KERNEL.md."
+      "source": "Project-owned Route A GIC SPI interrupt controller for non-master device-tree GIC nodes on the native GICv3 target: it owns its SPIs as Group 0 edges delivered through the sleh_fiq hook of build fix native-gicv3-fiq-spi, with an MSI self-test for QEMU's edu device behind the boot-arg route-a-msi-selftest; compiled into the board-provider archive. Documented in docs/ROUTE_A_MACOS_KERNEL.md."
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",

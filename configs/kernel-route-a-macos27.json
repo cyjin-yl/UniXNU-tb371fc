@@ -180,7 +180,7 @@
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
       "destination": "route-a/scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
-      "sha256": "f7cccf1629be4ff95def5c2ea9dc93730d4a0230feec5f5c5987ec4a5b43c5ec"
+      "sha256": "2ab6dc17d4107bcc4f42c77e00ccdd7dd0eafe287fe0ea48a46b73b361847392"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",

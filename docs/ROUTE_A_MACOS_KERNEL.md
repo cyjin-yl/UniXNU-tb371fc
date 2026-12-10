@@ -28,7 +28,7 @@
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
 | 准备结果 | 133 个补丁、15 个固定摘要 overlay、6,135 个源码清单项 |
-| 源码清单 SHA-256 | `c3182b7a14a69da2cd3af52de188bd76b1e005e209e61039e313f912dc63a38a`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
+| 源码清单 SHA-256 | `8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -67,25 +67,36 @@ v3 布局取自同一构建 vma2 内核的拓扑解析函数（`ml_get_topology_
 
 ## 非 master GIC 节点的中断控制器（2026-12-10）
 
-`scripts/route_a_gic_spi/source/route_a_gic_spi.cpp` 是一个 `IOInterruptController`，向量号就是 GIC 的 INTID，底层用 ArmCpu 的 `armcpu_spi_attach` / `armcpu_spi_mask`。同一个补丁里，`platformAdjustService` 给节点命名之后，对 `interrupt-controller` 不是 `master`、`compatible` 是 `ARM,gicv3` 的节点调用 `RouteAGicSpiControllerPublish`，把它按这个名字注册到平台专家。
+`scripts/route_a_gic_spi/source/route_a_gic_spi.cpp` 是一个 `IOInterruptController`，向量号就是 GIC 的 INTID。同一个补丁里，`platformAdjustService` 给节点命名之后，对 `interrupt-controller` 不是 `master`、`compatible` 是 `ARM,gicv3` 的节点调用 `RouteAGicSpiControllerPublish`，把它按这个名字注册到平台专家。
 
-为什么不用 Apple 的 `AppleARMGICv3`：
-
-- 一个 GIC 只能有一个所有者。ArmCpu 已经持有引导 CPU 的中断向量，自己读 `ICC_IAR1_EL1`，分发定时器、IPI 和 SPI，再写 EOI。
-- `AppleARMGIC::start` 要挂到 `PassthruInterruptController` 下，并接管同一条路径（启动 b6 的 panic）。让它接管，就得在真平板也有的路径上替换 ArmCpu。
-
-vma2 的 MSI 控制器其实只需要一个按 `/pv-io/gic` 的名字查得到的控制器：
+vma2 的 MSI 控制器只需要一个按 `/pv-io/gic` 的名字查得到的控制器：
 
 - 它把 `registerInterrupt`、`enableInterrupt`、`disableInterrupt` 原样转交。
 - 它写进设备 specifier 的向量号，是 v2m 帧的 SPI 基址加上序号（反汇编 `addDeviceInterruptProperties`，对照 IOPCIFamily 源码），也就是 SETSPI 写入时触发的 INTID。
 
-控制器的行为：
+为什么不用 Apple 的 `AppleARMGICv3`：它要挂到 `PassthruInterruptController` 下，接管整个 GIC，包括定时器（启动 b6 的 panic）。
 
-- 向量都是边沿触发，因为唯一来源是 SETSPI 写入。
-- SPI 在第一次注册时挂到 ArmCpu，之后一直挂着；ArmCpu 的处理函数要保留到关机，也没有卸载接口。注销只屏蔽这个 SPI。
-- 软禁用期间来的边沿不会丢。ArmCpu 调用处理函数之前已经读过 `ICC_IAR1_EL1`，这个边沿已被确认；只屏蔽 SPI 只能留住之后的边沿。所以处理函数在软禁用时先记下这个向量，再屏蔽 SPI。重新使能时，`enableVector` 先往这个节点的分发器写 `GICD_ISPENDR`（写 1 置位），再解除屏蔽，这个中断随后照常送达。`causeInterrupt` 也是这样写挂起位。
-  - 分发器是节点 `reg` 的第一项，在第一次注册时（线程上下文）映射。节点可能没有匹配任何驱动，地址也就还没解析，所以映射前先调 `getResources`。映射失败或分发器小于 `0x280` 字节时注册失败，不会静默丢掉重放。
-  - 写挂起位只是一次写 1 置位的存储，可以在中断上下文里做，和 ArmCpu 对 `ISENABLER` / `ICENABLER` 的写入互不干扰。
+### 谁送达中断：native GICv3 的 Group 0 / FIQ
+
+非 master GIC 节点只随半虚拟 PCIe 通道出现，而 ADT 生成器只在 native GICv3 下允许这条通道。这条通道上：
+
+- native XNU 管 Group 0：`pe_init_fiq` 把虚拟定时器（PPI 27）设成 Group 0 FIQ，打开 `GICD_CTLR.EnableGrp0` 和 `ICC_IGRPEN0_EL1`。
+- ArmCpu 带 `armcpu-skip-gic=1` 启动，不映射 GIC，也不打开 Group 1。它的 `armcpu_spi_attach` 因此只会返回 `kIOReturnNotReady`。
+
+最初的版本（#127）经 ArmCpu 的 SPI 表挂接，启动 b10 的自检才暴露这一点：`INTID 928 attach failed 0xe00002d8`。ArmCpu 是固定的上游源码，打开它的 Group 1 又会把 PPI 27 改成 Group 1 / IRQ，和 native 定时器冲突。所以现在的做法是：
+
+- 控制器自己管它的 SPI。第一次注册时，在节点的分发器里把这个 SPI 配成 Group 0（`IGROUPR`、`IGRPMODR` 清位）、边沿触发、优先级 `0xa0`，`IROUTER` 指向引导 CPU（拓扑里 boot CPU 的 `phys_id`），先保持屏蔽。
+- 构建修复 `native-gicv3-fiq-spi`（[`patches/route-a-native-gicv3-fiq-spi-12377.patch`](../patches/route-a-native-gicv3-fiq-spi-12377.patch)，只用于 macOS，且只在选了 native GICv3 时应用）给 `sleh_fiq` 加了一个分支：读到的 `ICC_IAR0_EL1` 是 32–1019 且 `gic_v3_fiq_spi_handler` 已设置时，交给它；否则照旧走定时器路径。EOI 不变，仍在处理之后写。iPadOS 共用的 native 定时器补丁没有改。
+- 控制器在映射分发器之后设置这个 hook，只在它还是空的时候设置。没挂接过的 SPI 进来时，hook 直接把它屏蔽，防止反复触发。
+- 板级 TU 不定义 `XNU_NATIVE_GICV3` 时，`RouteAGicSpiControllerPublish` 只记一行日志，不发布控制器，因为那时没有路径能送达 SPI。
+- 好处：不碰 ArmCpu，也不新增符号依赖；FIQ 路径原本就读了 IAR0，SPI 只多一次比较和一次间接调用。弱定义和 platform 步骤里检查 ArmCpu 定义的链接 map 校验都随之删除。
+
+### 控制器的其他行为
+
+- 向量都是边沿触发，因为唯一来源是 SETSPI 写入。SPI 第一次注册时配置，之后保持配置；注销只屏蔽它。
+- 软禁用期间来的边沿不会丢。`sleh_fiq` 调用处理函数之前已经读过 `ICC_IAR0_EL1`，这个边沿已被确认；只屏蔽 SPI 只能留住之后的边沿。所以处理函数在软禁用时先记下这个向量，再屏蔽 SPI。重新使能时，`enableVector` 先往分发器写 `GICD_ISPENDR`（写 1 置位），再解除屏蔽，这个中断随后照常送达。`causeInterrupt` 也是这样写挂起位。
+  - 分发器是节点 `reg` 的第一项，在第一次注册时（线程上下文）映射。节点可能没有匹配任何驱动，地址也就还没解析，所以映射前先调 `getResources`。映射失败、分发器放不下 1019 号 `IROUTER`（小于 `0x7fe0` 字节）或 hook 已被别人占用时，注册失败，不会静默丢中断。
+  - 屏蔽、解除屏蔽和写挂起位都只是一次写 1 的存储，可以在 FIQ 上下文里做。
   - 为什么不在重新使能时直接调处理函数：那时不在中断上下文，驱动的处理函数假定自己运行在中断上下文。让 GIC 再送一次，走的就是平常的路径。（这个问题由 #127 的评审指出。）
 - 1020 个向量的表只在有这种节点的通道上分配（约 73 KiB），每个向量的锁在第一次注册时才建。真平板没有这种节点，不分配，也没有开销。
 
@@ -96,15 +107,10 @@ MSI 自检（boot-arg `route-a-msi-selftest=1`，默认关闭）：
 - 配置器写完 BAR 后，命令寄存器还是 0，Memory Space 本该由 `IOPCIDevice::setMemoryEnable` 打开。它在 IOPCIFamily kext 里，内核代码调不到，所以自检按设备 `reg` 的 bus/device/function，经上方 `pcie,vmapple1` 节点的 ECAM 设置这一位。
 - 映射 BAR0，读 `edu` 的标识寄存器（期望 `0x010000ed`）和取反的活性寄存器。
 - 注册并使能设备的第一个 MSI 源。IOPCIFamily 的 MSI 控制器在注册时写好 MSI 地址和数据，打开 MSI 和总线主控。
-- 写 `0x60` 触发一次中断，处理函数读状态（`0x24`）并确认（`0x64`）。然后在禁用状态下再触发一次，重新使能后看它是否送达。这正是重放要处理的边沿。
+- 写 `0x60` 触发一次中断，处理函数读状态（`0x24`）并确认（`0x64`）。然后在禁用状态下再触发一次。等控制器确实在软禁用状态下收到这个边沿（计数 `gSoftDisabledEdges` 增加）之后才重新使能，再看重放计数 `gReplays` 和送达数。三者都成立，日志才写 `replay proven`。只看送达数不够：如果边沿在禁用期间还没送到，重新使能后它照常送达，送达数一样会加一，但没走重放路径。（这一点由 #130 的评审指出。）这两个计数只在这两条罕见路径上加一。
 - 真平板没有 `edu`，也不会带这个 boot-arg；不带时只多一次 boot-arg 查询。
 
-链接分两段：
-
-- 内核阶段要求零未定义符号，而 ArmCpu 要到 platform 步骤才链接进来。所以板级归档给这两个 ArmCpu 调用带了弱定义，它们只在这一阶段存在。
-- platform 链接会 force-load `ArmCpu.o`，它的强定义取而代之。`build_route_a_macos_platform.py` 现在要求链接 map 里这两个符号都来自 `ArmCpu.o`，否则拒绝。
-
-为了不在 ArmCpu 的固定源码上打补丁，也不给 platform 步骤加第三个组件，控制器放在板级归档里，用已有的 `XNU_ROUTE_A_TB371FC_BOARD_HW` 宏开关，不新增编译宏。
+控制器放在板级归档里，用已有的 `XNU_ROUTE_A_TB371FC_BOARD_HW` 宏开关，不新增编译宏，也不给 platform 步骤加第三个组件。
 
 ## 执行
 

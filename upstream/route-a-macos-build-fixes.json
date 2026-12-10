@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "c3182b7a14a69da2cd3af52de188bd76b1e005e209e61039e313f912dc63a38a",
+  "base_source_inventory_sha256": "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25",
   "scope": "Source-bound repairs after the independent 133-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
     {
@@ -85,6 +85,20 @@
           "path": "osfmk/arm64/sleh.c",
           "before_sha256": "ab926e60186009b6199221c94c0ca535e52e18e7fd9a5365205d15cf650560a5",
           "after_sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9"
+        }
+      ]
+    },
+    {
+      "id": "native-gicv3-fiq-spi",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-native-gicv3-fiq-spi-12377.patch",
+      "patch_sha256": "acb2b21d2df8902d791830364e0a778b3ec0eafd6c21b8f93f4cfaacf17bc3a0",
+      "reason": "On the native GICv3 target the kernel owns Group 0 and ArmCpu skips its GIC setup, so no Group 1 path delivers SPIs. The board-provider SPI controller configures its SPIs as Group 0 edges; sleh_fiq hands each acknowledged INTID from 32 to 1019 to the handler that controller sets, and keeps the timer path and the EOI unchanged.",
+      "files": [
+        {
+          "path": "osfmk/arm64/sleh.c",
+          "before_sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9",
+          "after_sha256": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28"
         }
       ]
     }
