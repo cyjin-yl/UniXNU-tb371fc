@@ -24,9 +24,6 @@ class RetainedBackendReview(unittest.TestCase):
         self.sleh = self.f.root / "objects" / "sleh.o"
         self.macros = self.f._file("review-sleh.macros", (self.f.root / "provider.macros").read_bytes())
         self.retain_runtime()
-        argv = self.f.record["link"]["argv"]
-        argv.append("-Wl,-force_load," + str(self.f.controller))
-        self.f.record["commands"][1]["argv"] = list(argv)
 
     def retain_runtime(self):
         f = self.f
@@ -73,6 +70,7 @@ class RetainedBackendReview(unittest.TestCase):
                          {platform.NATIVE_GICV3_SPI_SYMBOLS[0]: str(self.sleh)})
         self.f.record["platform_link_verification"] = proof
         self.assertIs(relink.macos_link_command(self.f.record), self.f.record["commands"][1])
+        self.assertEqual(self.f.record["link"]["argv"].count("-Wl,-force_load," + str(self.f.controller)), 1)
 
     def test_retained_sleh_hook_must_itself_define_the_native_hook(self):
         self.native()
