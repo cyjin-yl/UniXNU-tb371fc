@@ -149,8 +149,14 @@
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。
   - qtest 用 QEMU 的 `edu` 设备核实：它的 MSI 写到 v2m 帧后 GIC 上的 SPI 挂起，INTx 落到 FDT `interrupt-map` 所指的 SPI。
-- 在这条通道上加入 `reims-graphics-pci`。它还需要 reims 库，以及 vmapple 那样给共享池留出的 RAM 之后的地址空间。
-- 宿主库用宿主 Vulkan：云容器里是 lavapipe，有 GPU 的机器上是真实驱动。
+- **`reims-graphics-pci` 已移植到这条通道（2026-12-10，qemu-tb371fc #141 之后的 PR）。** 设备源文件取自 steelbrain/qemu-reims-vgpu 的 `9e1712b37e5e`，宿主库 reims-vgpu 取 `b753ec3`，以 Rust 静态库经 C API 链入。
+  - 构建：`reims_vgpu` 是 `auto` 特性，靠 pkg-config 找库。CI 没有这个库，设备就不编译，其他不变；有库时 `LENOVO_TB371FC` 选上 `REIMS_GRAPHICS_PCI`。
+  - 共享池：机器像 vmapple 那样给出只读的 `x-pool-room-base`/`x-pool-room-size`，从 4 GiB（通道最高窗口之上）到 CPU 物理地址的末尾，按整 GiB；tb371fc 的 40 位物理地址给出 `0x100000000` 起 `0xff00000000` 字节。不开通道时两者为 0。
+  - 零拷贝：客户机 RAM 用共享的 memfd 后端（`-object memory-backend-memfd,...,share=on` 加 `memory-backend=`），IOSurface 交给 GPU 时不复制。这符合上文“性能原则”。
+  - 与上游的差异（都写在 QEMU 文档里）：宿主 Linux 低于 7.2 只警告不拒绝（那条下限防的是 AMD GPU 导入大页上的 udmabuf，我们的宿主不走这条路）；滚动只发滚轮刻度（本树没有输入层的平滑滚动）；只编 KVM 桩，WHPX 的直通钩子回答“没做”。tb371fc 用 TCG，这些路径都不经过。
+  - 本容器里的冒烟结果：在 lavapipe 上，`-M tb371fc,paravirt-pcie=on`、1 GiB memfd RAM 时设备在 00:01.0 实现（1234:5247，BAR 0/2/4），退出干净；不带库配置时不编译任何 reims 目标；`tb371fc-paravirt-pcie-test` 仍 2/2 通过。
+  - **未知：** 没有固件给 BAR 分配地址，QEMU 里 BAR 仍未映射。vma2 的 `IOPCIFamily` 带有 `IOPCIConfigurator`，包括按桥的范围分配资源的 `allocateProc`（符号名可见），所以客户机很可能自己分配；但它在 `AppleVirtualPlatformPCIE` 下是否真的运行分配，静态读码没有确定，要等客户机启动时核对。若不分配，就在 ADT 或机器初始化时按 `ranges` 预先分配。
+- 宿主库用宿主 Vulkan：云容器里是 lavapipe（Mesa 的 `lvp_icd.json`），有 GPU 的机器上是真实驱动。
 - 按 Route A 的无 PAC 普通指针 ABI 从源码重建其 kext 和 Metal 捆绑包，直接链进 fileset（不需要 Graft 和 RgfxGate 的 SIP 机制），捆绑包放入系统卷并加入我们的 TrustCache。
 - 通过：列出非 Apple Metal 设备，WindowServer 在其上合成，IOSurface 被呈现。
 
