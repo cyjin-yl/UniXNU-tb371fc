@@ -1,0 +1,47 @@
+{
+  "schema": "route-a-host-validation-v1",
+  "date": "2026-12-11",
+  "base_commit": "5c55941f85e0313195b41247fa034b65ac28faa9",
+  "frozen_head": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+  "scope": "Host-only code and static validation for the default-off TB371FC tb371fc-gpu-sqe=1 probe; no tablet fastboot, unlock, flash, EL1 or device register operation.",
+  "changes": [
+    "NativeAdrenoRing owns an IOLock shared by every CP_RB_WPTR commit and the SQE indexed-register probe; the probe holds it across idle checks, selector writes and data reads.",
+    "SQE samples and dumps log PC plus before/after RPTR, WPTR and RBBM; unstable samples are marked raced.",
+    "A control-register mirror is accepted only after a unique RPTR/IB1 match in the cpinit ucode dump; later samples read offset 0x03b or explicitly log ctrl3b unmapped.",
+    "Mode 9 provides the cpinit full dump, mode 10 adds the post-IRQ full STAT dump, and mode 11 adds live samples; documentation and help comments match that contract."
+  ],
+  "commands": [
+    {
+      "command": "/home/ezra/orca/tb-builds/with-heavy-slot.sh 300 env TB371FC_HOST_BUILD_DIR=/home/ezra/orca/tb-builds python3 tests/test_tb371fc_gpu_sqe_probe.py",
+      "result": "PASS",
+      "details": "One unittest executed the fake-window binary twice, under C++14 and C++17 with -Wall -Wextra -Werror. It reproduced the old stat[0x2b] selector race, checked PC and before/after live fields, mode 9/10/11 guards, the 0x33 tail, unique mirror recognition and a 1 -> 3 -> 0 control-0x03b series."
+    },
+    {
+      "command": "python3 scripts/check_repository.py",
+      "result": "PASS",
+      "details": "743 source/license files matched; upstream commits pinned; no generated/private payload files."
+    },
+    {
+      "command": "python3 scripts/check_catalog.py",
+      "result": "PASS",
+      "details": "13 structured areas checked; catalog schema and evidence paths valid."
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "details": "No whitespace errors."
+    }
+  ],
+  "development_failures": [
+    "The first fake-window compile exposed a 32-bit IB1 temporary; it was changed to uint64_t.",
+    "The first C++14 link exposed an odr-use of the static constexpr section array; it was replaced with a constexpr accessor.",
+    "The first control-series assertion exposed an index-versus-section-number bug in the 0x03b selector; it now uses the accessor.",
+    "Codex review found the IB1 diagnostic halves reversed; the dump now prints the high word before the low word, with a source-level regression assertion."
+  ],
+  "not_verified": [
+    "No Tb371fcGpu kernel build was performed.",
+    "No A650 hardware value for control 0x03b was collected.",
+    "The RPTR/IB1 mirror recognizer is a conservative host-tested heuristic, not proof that every A650 firmware image exposes the same debug section.",
+    "No GPU fence, interrupt, Metal or full-system behavior was exercised."
+  ]
+}
