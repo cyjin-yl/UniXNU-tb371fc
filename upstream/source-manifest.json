@@ -2009,7 +2009,14 @@
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
       "sha256": "a5707a16ce9c60f1737611c43a1328d35c602ee23b8749dd129049066c5d91f7",
       "bytes": 98095,
-      "component": "gpu-board-v126"
+      "component": "gpu-board-v126",
+      "local_revision": {
+        "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+        "previous_bytes": 93433,
+        "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+        "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+        "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation."
+      }
     },
     {
       "path": "package/Tb371fcGpu/LICENSE",
