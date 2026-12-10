@@ -135,6 +135,12 @@
     - 它在帧 +8 读 `MSI_TYPER`，**断言第 31 位为 1**，再从 28:16 位取第一个向量、12:0 位取个数；每个向量的 MSI 地址都是帧地址 +0x40（`MSI_SETSPI_NS`）。QEMU 的 arm-gicv2m 从不置第 31 位，所以 qemu-tb371fc #141 给 arm-gicv2m 加了 `x-macos-compat` 并在这条通道上打开（Linux 只取低 10 位，不受影响）。Mohamed Mediouni 的 vmapple RFC 系列 v7 因同样原因加了同样的开关。
     - PCIe 节点要 `#address-cells` 3、`#size-cells` 2；`ranges` 按 28 字节一项读，每项只用 PCI 地址和长度，**从不读 CPU 地址**，所以窗口必须 1:1（#141 正是 1:1），也不能放 I/O 空间的项。
     - `device-interrupt-parent` 是 4 字节值，驱动用它等到中断父服务；ECAM 由 PCIe 节点自己的 `reg` 映射。
+  - **谁发布这些 `AppleARMIODevice`：** 不需要 Apple 的平台专家。`AppleVirtualPlatformIO`（`AppleARMIO` 子类，`IONameMatch` 为 `arm-io,vmapple1`，提供者 `IOPlatformDevice`）的 `start` 只调用 `AppleARMIO::start` 再发布子节点。`AppleARMIO::start` 也只保存提供者并注册。静态读码没有找到 `AppleARMIO` 自身方法直接引用 `AppleARMPE`，但经导入桩的调用没有解析，运行时是否需要它要等启动时核对。我们的 `ArmDTPlatform` 为根下的每个子节点建 `IOPlatformDevice`，所以它可以作提供者。
+  - **ADT：`route_a_macos_adt.py` 的 `paravirt_pcie`（`build-adt --paravirt-pcie`，默认关闭）。** 加一个独立的根子节点 `/pv-io`，不动 `/arm-io` 和 SM8250 的驱动（不开时 ADT 逐字节不变）：
+    - `/pv-io`：`compatible` 为 `arm-io,vmapple1`，2/2 个 cell，`ranges` 1:1 覆盖低 4 GiB。
+    - `/pv-io/gic`：`ARM,gicv3`，`AAPL,phandle` 0x200，`InterruptControllerName`，`reg` 依次为 GICD、GICR、v2m 帧。它描述的是 XNU 原生 GICv3 已在用的同一个 GIC；VirtualMac 上 XNU 和 `AppleARMGICv3` 也是这样并存。
+    - `/pv-io/pcie`：`pcie,vmapple1`，`reg` 为 ECAM，3/2 个 cell，两个 1:1 内存窗口，`device-interrupt-parent` 指向 gic，`msi-frame-index` 为 2。没有声明 INTx（`interrupt-base`），因为 reims 的 kext 只用 MSI。
+    - 校验器逐项核对上面的约定，并拒绝非 1:1 的窗口、与 RAM 重叠的窗口，以及超过 1 GiB 的 RAM。
   - 依赖闭包：`AppleARMGIC` 和 `AppleVirtualPlatform` 按 `OSBundleLibraries` 递归一共拉进 36 个 kext（证据的 `dependency_closure`），包括 VirtIO、USB、HID、网络、串口、SMC 等族。其中 `AppleSMC` 和 `AppleOnboardSerial` 是 stage 4 根列表里排除的两个；它们只作为库被链接，没有对应 ADT 节点就不会匹配，不会启动。
   - **M1 的 fileset 从 vma2 产出，而不是 mac17j（2026-12-10 决定）。** 现有发射器（`build_route_a_fileset.emit`）只转换**一个**源 collection，用符号名把它的内核和我们独立构建的内核配对，各 kext 也只链接到同一 collection 的内核。vma2 保留了符号（内核 6,934 个，高于配对要求的 4,000；AppleVirtualPlatform 3,012 个），stage 1–3 的根全部都有，stage 4 只缺 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI` 这三个 Apple SoC 驱动（SM8250 上本来也没有对应硬件）。同一构建 26C5035r、同一 XNU 源，所以内核 KPI 相同。
     - 为什么不混用两个 collection：要让发射器同时重定位两个 collection，并把 vma2 的 kext 改链到 mac17j 的内核，改动大，也绕开了现有的单源证明。
