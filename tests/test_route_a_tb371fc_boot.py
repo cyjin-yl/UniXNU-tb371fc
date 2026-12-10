@@ -122,6 +122,14 @@ class TB371FCDeviceTree(unittest.TestCase):
         self.assertNotIn("pv-io", self.nodes)
         with self.assertRaisesRegex(ValueError, "native GICv3"):
             platforms.select("tb371fc", paravirt_pcie=True)
+        # An endpoint rides only on the lane, at its fixed slot.
+        endpoint = platforms.select("tb371fc", native_gicv3=True, paravirt_pcie=True, pcie_endpoint="edu")
+        self.assertEqual(endpoint["qemu_args"][-2:], ["-device", "edu,addr=01.0"])
+        self.assertEqual(endpoint["pcie_endpoint"], "edu")
+        with self.assertRaisesRegex(ValueError, "needs the paravirt PCIe lane"):
+            platforms.select("tb371fc", native_gicv3=True, pcie_endpoint="edu")
+        with self.assertRaisesRegex(ValueError, "unsupported paravirt PCIe endpoint"):
+            platforms.select("tb371fc", native_gicv3=True, paravirt_pcie=True, pcie_endpoint="virtio-gpu")
         with self.assertRaisesRegex(ValueError, "requires --machine tb371fc"):
             platforms.select("virt", board_references=True)
         with self.assertRaisesRegex(ValueError, "explicit boolean"):
