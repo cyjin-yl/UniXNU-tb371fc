@@ -1,0 +1,98 @@
+{
+  "schema": "route-a-macos27-vma2-pci-bar-allocation-evidence-v1",
+  "date": "2026-12-10",
+  "build": "26C5035r",
+  "product": "VirtualMac2,1",
+  "source": {
+    "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+    "zip_member": "kernelcache.release.vma2",
+    "method": 8,
+    "crc32": "3f498abe",
+    "compressed_bytes": 23274847,
+    "im4p_bytes": 23308096,
+    "im4p_sha256": "5b5d55ce24e099934f343f4ca04ef91bffda6973112c4b1a9f8c94f4f5cc18ab",
+    "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  },
+  "probe": "scripts/probe_route_a_vma2_pci_bars.py",
+  "input": {
+    "name": "kernelcache.release.vma2 (decompressed)",
+    "bytes": 82116608,
+    "sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+  },
+  "host_bridge_configure": {
+    "function": "__ZN24AppleVirtualPlatformPCIE9configureEP9IOService",
+    "address": "0xfffffe0008ac5198",
+    "vtable": "__ZTV24AppleVirtualPlatformPCIE",
+    "virtual_calls": [
+      {
+        "object": "provider",
+        "slot": "0x308",
+        "resolves_to": "__ZNK15IORegistryEntry12copyPropertyEPKc",
+        "at": [
+          "0xfffffe0008ac5204"
+        ]
+      },
+      {
+        "object": "other",
+        "slot": "0x198",
+        "resolves_to": "not resolved",
+        "at": [
+          "0xfffffe0008ac5258"
+        ]
+      },
+      {
+        "object": "other",
+        "slot": "0x160",
+        "resolves_to": "not resolved",
+        "at": [
+          "0xfffffe0008ac5280"
+        ]
+      },
+      {
+        "object": "this",
+        "slot": "0x8c8",
+        "resolves_to": "__ZN11IOPCIBridge20addBridgeMemoryRangeEyyb",
+        "at": [
+          "0xfffffe0008ac52dc"
+        ]
+      }
+    ],
+    "ranges_entry_added_as": "__ZN11IOPCIBridge20addBridgeMemoryRangeEyyb with host = true",
+    "super_configure": {
+      "vtable": "__ZTV15IOPCIHostBridge",
+      "slot": "0x928",
+      "resolves_to": "__ZN15IOPCIHostBridge9configureEP9IOService",
+      "at": "0xfffffe0008ac5314"
+    }
+  },
+  "configurator_passes": {
+    "function": "__ZN17IOPCIConfigurator11doConfigureEj",
+    "loads_in_order": [
+      [
+        "scan total",
+        "0xfffffe000956e6b8"
+      ],
+      [
+        "allocate",
+        "0xfffffe000956e6fc"
+      ],
+      [
+        "allocateProc",
+        "0xfffffe000956e704"
+      ],
+      [
+        "finalize",
+        "0xfffffe000956e730"
+      ]
+    ]
+  },
+  "prefetchable_falls_back_to_memory": {
+    "function": "__ZN17IOPCIConfigurator14bridgeGetRangeEP16IOPCIConfigEntryj",
+    "prefetchable_load": "0xfffffe0009569160",
+    "cbz": "0xfffffe0009569164",
+    "memory_load": "0xfffffe0009569194"
+  },
+  "reference_source": "apple-oss-distributions/IOPCIFamily tag IOPCIFamily-726.100.6 (type numbers and pass order; not the same build as the binary)",
+  "conclusion": "the guest allocates BARs from the host bridge ranges at boot; a prefetchable 64-bit BAR goes into a plain memory window; QEMU need not pre-assign BARs",
+  "not_executed": "static read; no driver ran, no Apple bytes are in this record"
+}

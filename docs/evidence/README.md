@@ -63,6 +63,18 @@
 
 这是静态读码，没有运行驱动，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 
+## VirtualMac 内核自己给 PCIe 设备分配 BAR：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-pci-bar-allocation-20261210.json)读同一份 `kernelcache.release.vma2`。[探针](../../scripts/probe_route_a_vma2_pci_bars.py)从输入重新推出每一条结论，有一条不成立就失败：
+
+- `AppleVirtualPlatformPCIE::configure` 对提供者调用 `copyProperty("ranges")`，再对自己调用 `IOPCIBridge::addBridgeMemoryRange(start, length, host = true)`，每个 `ranges` 条目调用一次。两个虚调用都在类自己的 vtable 里解析（槽位 0x308、0x8c8）。它从不调用 `addBridgePrefetchableMemoryRange`，所以每个窗口都是普通内存范围。在 `this` 和提供者之外的对象上的调用（属性的 OSData）只记槽位，不解析。
+- 随后它经 `IOPCIHostBridge` 的 vtable 调用 `IOPCIHostBridge::configure`。所以它是主机桥：`IOPCIBridge::start` 会把它交给 `IOPCIConfigurator::addHostBridge`，由后者做一次启动配置。
+- `IOPCIConfigurator::doConfigure` 按顺序跑 `scan total`、`allocate`（`allocateProc`）、`finalize` 三步。
+- `IOPCIConfigurator::bridgeGetRange`：桥没有可预取范围时，可预取的 BAR（类型 1）取普通内存范围（类型 0）。
+- 两次反向检查：把期望的函数换成可预取的那个，或让回退的目标与源相同，探针都会失败。
+
+类型编号和 `doConfigure` 的顺序对照的是 Apple 开源的 IOPCIFamily（标签 `IOPCIFamily-726.100.6`），它和二进制不是同一构建；探针检查的只是二进制自己的代码。结论是 QEMU 不用预先分配 BAR，`reims-graphics-pci` 64 位可预取的 1 GiB BAR 2 会放进 `0xc0000000` 的普通窗口。这仍是静态读码，要等客户机启动时核对。记录里没有 Apple 字节。
+
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。
