@@ -21,7 +21,8 @@
 //      GPU's own SMMU context through NativeAdreno (bank 0 / ASID 2, the GPU's streams 0, 1, 0x400 and 0x401 of its DT iommus
 //      <0 0x401> on SMR 0, 1, 4 and 5; non-coherent table walks), Linux v6.6 hw_init for the A650 (clock gating and APRIV),
 //      the SQE (a650_sqe.fw without its first dword), ring 0 with CP_RB_CNTL NO_UPDATE, CP_ME_INIT, then one CP_MEM_WRITE of
-//      a marker into the scratch page that the CPU reads back.
+//      a marker into the scratch page that the CPU reads back. tb371fc-gpu-sqe=1 adds the cpinit full SQE dump;
+//      mode 10 adds the post-IRQ full STAT dump and mode 11 adds live samples (all off by default).
 //  10  as 9, then the zap shader (a650_zap.elf of the vendor partition through PAS 13 into the DT's pil_gpu_region@8681a000:
 //      init_image, mem_setup, segment copy, auth_and_reset, UniXNU-tb128fu's zapLoad) and CP_SET_SECURE_MODE(0) through the
 //      ring, then the GPU interrupt (DT kgsl_3d0_irq: SPI 300, level high) through ArmCpu and a CP_NOP fence that must raise it.
@@ -84,6 +85,7 @@ volatile uint64_t native_gpu_idle_sleeps, native_gpu_idle_spins;
 #include "NativeAdrenoTimer.h"
 #include "NativeAdrenoABI.h"
 #include "NativeAdrenoUserClient.h"
+#include "GpuSqeProbe.h"
 extern "C" {
 NativeAdrenoVm *NativeAdrenoGpuContextVm();
 IOReturn native_adreno_publish(NativeAdrenoVm *, NativeAdrenoSubmit *, NativeAdrenoRing *, const NativeAdrenoRingClock *,
@@ -776,51 +778,68 @@ void regDump(const char *when) {
 // not known, and an invented value would decide whether its GPU can ever signal a fence. On the tablet the fences of modes 9 to 12
 // completed one after another on 2026-10-24 (Metal's frames among them), so there the loop exits each time.
 // The reads are Linux v6.12's a6xx_get_indexed_registers (a6xx_gpu_state.h: CP_SQE_STAT 0x33 words, CP_SQE_UCODE_DBG
-// 0x910/0x911, 0x8000 words): write the index, then read; each read advances it. Only while the CP is idle (CP_RB_RPTR =
-// CP_RB_WPTR and RBBM_STATUS clear but for CP_AHB_BUSY_CX_MASTER, bit 0), because the loop uses the same index register with
-// preemption off. A submission that arrives between the check and the read can still meet a host index; the loop reads its
-// index again on its next pass, so at most this sample is wrong, and the line then shows a moved RPTR.
-// - `stat2a` (index 0x2a) and `pc` (index 0) at each step: started, after the CP_ME_INIT fence, after the first CP_MEM_WRITE fence,
-//   after the secure and CP_NOP fences, then in the live loop whenever it changes while nothing is outstanding.
-// - All 0x33 words twice (crashdec's layout: index 0 the PC, 1..0x20 the GPRs $01..$20; 0x21..0x32 are not decoded anywhere).
-// - CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7 (one every 0x1000 words), their first 0x80 words, once. crashdec decodes section
-//   5 as the scratch control registers 0x100.. and, on A7XX gen 3, section 7 as control registers 0x000..; whether any section
-//   holds them on the A650 is what the dump tells: the line before it gives CP_RB_RPTR (control 0x001) and IB1_BASE (0x010/0x011)
-//   to compare against. Sections 0 and 4 hold the microcode and its jump table and are not read.
+// 0x910/0x911, 0x8000 words): write the index, then read; each read advances it. NativeAdrenoRing gives every CP_RB_WPTR commit
+// and this probe the same IOLock. The probe holds it across the idle check (CP_RB_RPTR = CP_RB_WPTR and RBBM_STATUS clear but for
+// CP_AHB_BUSY_CX_MASTER, bit 0), the selector writes and every data read, so a submission cannot move the shared index port.
+// - `stat2a` (index 0x2a), `pc` (index 0), and the sampled before/after RPTR/WPTR/RBBM at each step: started, after the
+//   CP_ME_INIT fence, after the first CP_MEM_WRITE fence, after the secure and CP_NOP fences, then every 2 s in the live loop
+//   (mode 11 and up). A non-stable sample is logged as raced and is not a valid time-series point.
+// - All 0x33 words twice (crashdec's layout: index 0 the PC, 1..0x20 the GPRs $01..$20; 0x21..0x32 are not decoded anywhere):
+//   once after CP_ME_INIT in mode 9, and again after the IRQ bring-up in mode 10 and up.
+// - CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7 (one every 0x1000 words), their first 0x80 words, once after CP_ME_INIT.
+//   A section is accepted as the control-register mirror only when its words 1, 0x10 and 0x11 match that dump's CP_RB_RPTR and
+//   IB1 base and exactly one section matches. Only then do later samples read control 0x03b at section offset 0x3b; otherwise the
+//   time series says `ctrl3b unmapped`. Sections 0 and 4 hold the microcode and its jump table and are not read.
 unsigned gSqeTrace;
-uint32_t sqeIndexed(uint32_t addr, uint32_t data, uint32_t index) {gw(addr, index); return gpuRead(data);}
-bool sqeIdle(const char *when) {
-    const uint32_t rptr = gpuRead(0x806), wptr = gpuRead(0x807), rbbm = gpuRead(0x210);
-    if (rptr == wptr && !(rbbm & ~1u)) return true;
-    IOLog("gpu sqe %s busy rptr %x wptr %x rbbm %08x\n", when, rptr, wptr, rbbm);
-    return false;
-}
+struct SqeWindow {
+    uint32_t read32(uint32_t reg) {return gpuRead(reg);}
+    void write32(uint32_t reg, uint32_t value) {gw(reg, value);}
+};
+struct SqeGate {
+    bool lock() {return gRing && gRing->lockIndexedAccess();}
+    void unlock() {if (gRing) gRing->unlockIndexedAccess();}
+};
+SqeWindow gSqeWindow;
+SqeGate gSqeGate;
+Tb371fcSqeProbe<SqeWindow, SqeGate> gSqeProbe(gSqeWindow, gSqeGate);
 void sqeSample(const char *when) {
-    if (!gSqeTrace || !sqeIdle(when)) return;
-    const uint32_t stat = sqeIndexed(0x908, 0x909, 0x2a), pc = sqeIndexed(0x908, 0x909, 0);
-    IOLog("gpu sqe %s stat2a %08x pc %x rptr %x rbbm %08x\n", when, stat, pc, gpuRead(0x806), gpuRead(0x210));
+    if (!gSqeTrace) return;
+    const Tb371fcSqeSample s = gSqeProbe.sample();
+    const char *status = !s.idle ? "busy" : !s.stable ? "raced" : "ok";
+    if (s.control_valid)
+        IOLog("gpu sqe %s %s stat2a %08x pc %08x rptr %x>%x wptr %x>%x rbbm %08x>%08x ctrl3b %08x\n", when, status,
+              s.stat2a, s.pc, s.before.rptr, s.after.rptr, s.before.wptr, s.after.wptr, s.before.rbbm, s.after.rbbm, s.ctrl3b);
+    else
+        IOLog("gpu sqe %s %s stat2a %08x pc %08x rptr %x>%x wptr %x>%x rbbm %08x>%08x ctrl3b %s\n", when, status,
+              s.stat2a, s.pc, s.before.rptr, s.after.rptr, s.before.wptr, s.after.wptr, s.before.rbbm, s.after.rbbm,
+              s.control_mapped ? "unsampled" : "unmapped");
 }
 void sqeDump(const char *when, bool ucode) {
-    if (!gSqeTrace || !sqeIdle(when)) return;
-    IOLog("gpu sqe %s fw %u bytes version %08x | rptr %x ib1 %08x%08x\n", when, native_gpu_sqe_firmware_size,
-          *reinterpret_cast<const uint32_t *>(native_gpu_sqe_firmware + 4), gpuRead(0x806), gpuRead(0x929), gpuRead(0x928));
-    uint32_t v[0x33];
-    gw(0x908, 0);
-    for (unsigned i = 0; i < 0x33; ++i) v[i] = gpuRead(0x909);
+    if (!gSqeTrace) return;
+    const Tb371fcSqeDump d = gSqeProbe.dump(ucode);
+    const char *status = !d.idle ? "busy" : !d.stable ? "raced" : "ok";
+    IOLog("gpu sqe %s %s fw %u bytes version %08x | rptr %x>%x wptr %x>%x rbbm %08x>%08x ib1 %08x%08x ctrl3b %s\n",
+          when, status, native_gpu_sqe_firmware_size, *reinterpret_cast<const uint32_t *>(native_gpu_sqe_firmware + 4),
+          d.before.rptr, d.after.rptr, d.before.wptr, d.after.wptr, d.before.rbbm, d.after.rbbm, uint32_t(d.ib1),
+          uint32_t(d.ib1 >> 32), !d.control_mapped ? "unmapped" : !d.valid ? "unsampled" : "mapped");
+    if (!d.idle) return;
     for (unsigned i = 0; i < 0x30; i += 8)
-        IOLog("gpu sqe %s stat %02x: %08x %08x %08x %08x %08x %08x %08x %08x\n", when, i, v[i], v[i + 1], v[i + 2], v[i + 3],
-              v[i + 4], v[i + 5], v[i + 6], v[i + 7]);
-    IOLog("gpu sqe %s stat 30: %08x %08x %08x\n", when, v[0x30], v[0x31], v[0x32]);
+        IOLog("gpu sqe %s stat %02x: %08x %08x %08x %08x %08x %08x %08x %08x\n", when, i, d.stat[i], d.stat[i + 1], d.stat[i + 2],
+              d.stat[i + 3], d.stat[i + 4], d.stat[i + 5], d.stat[i + 6], d.stat[i + 7]);
+    IOLog("gpu sqe %s stat 30: %08x %08x %08x\n", when, d.stat[0x30], d.stat[0x31], d.stat[0x32]);
     if (!ucode) return;
-    static const uint32_t kSections[] = {1, 2, 3, 5, 6, 7};
-    for (uint32_t s : kSections) {
-        gw(0x910, s * 0x1000);
-        for (unsigned i = 0; i < 0x80; i += 8) {
-            for (unsigned k = 0; k < 8; ++k) v[k] = gpuRead(0x911);
-            IOLog("gpu sqe %s dbg %04x: %08x %08x %08x %08x %08x %08x %08x %08x\n", when, s * 0x1000 + i, v[0], v[1], v[2], v[3],
-                  v[4], v[5], v[6], v[7]);
+    for (unsigned section = 0; section < Tb371fcSqeDump::kDbgSections; ++section) {
+        for (unsigned i = 0; i < Tb371fcSqeDump::kDbgWords; i += 8) {
+            const uint32_t *v = d.dbg[section];
+            IOLog("gpu sqe %s dbg %04x: %08x %08x %08x %08x %08x %08x %08x %08x\n", when,
+                  Tb371fcSqeDump::section(section) * 0x1000 + i, v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5],
+                  v[i + 6], v[i + 7]);
         }
     }
+    if (d.control_section >= 0)
+        IOLog("gpu sqe %s ctrl3b mirror section %u offset 3b\n", when, Tb371fcSqeDump::section(d.control_section));
+    else
+        IOLog("gpu sqe %s ctrl3b unmapped: no unique RPTR/IB1 match\n", when);
 }
 
 // SQE, hw_init, ring 0, CP_ME_INIT, then a CP_MEM_WRITE into the scratch page that the CPU reads back.
@@ -1386,10 +1405,10 @@ void hangRows(unsigned t) {
         const uint32_t rptr = gpuRead(0x806), ib1 = gpuRead(0x928), rem1 = gpuRead(0x92a);
         if (st.submissions != st.completed && rptr == lastRptr && ib1 == lastIb1 && rem1 == lastRem1) hangRows(t);
         lastRptr = rptr; lastIb1 = ib1; lastRem1 = rem1;
-        if (gSqeTrace && st.submissions == st.completed && sqeIdle("live")) {
-            static uint32_t lastStat = ~0u;
-            const uint32_t stat = sqeIndexed(0x908, 0x909, 0x2a);
-            if (stat != lastStat) {lastStat = stat; IOLog("gpu sqe live t%u sub %u stat2a %08x\n", t, st.submissions, stat);}
+        if (tb371fcSqeLiveSampleEnabled(gMode) && gSqeTrace && st.submissions == st.completed) {
+            char when[40];
+            snprintf(when, sizeof when, "live t%u sub %u", t, st.submissions);
+            sqeSample(when);
         }
         uint32_t closed = 0;
         const uint32_t opened = native_adreno_publish_stats(&closed);
@@ -1487,7 +1506,11 @@ void gpuThread(void *, wait_result_t) {
     if (gMode >= 8 && gColdOk) gxOn();
     const bool cp = gMode >= 9 && native_gpu_gx.gx_on && gpuContext() && cpStart();
     const bool irq = gMode >= 10 && cp && leaveSecure() && gpuInterrupt();
-    if (irq) {regDump("init"); sqeSample("init"); sqeDump("init", false);}
+    if (irq) {
+        regDump("init");
+        sqeSample("init");
+        if (tb371fcSqeInitDumpEnabled(gMode)) sqeDump("init", false);
+    }
     if (gMode >= 11 && irq && publish()) {
         if (selfTest() && gMode >= 12) metal();
         native_gpu_step = 99;
