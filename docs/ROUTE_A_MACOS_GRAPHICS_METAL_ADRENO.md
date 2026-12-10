@@ -159,6 +159,7 @@
     - `AppleVirtualPlatformPCIE::configure` 把每个 `ranges` 条目交给 `addBridgeMemoryRange(..., host = true)`，然后调用 `IOPCIHostBridge::configure`。`IOPCIBridge::start` 再把这个主机桥交给 `IOPCIConfigurator`，后者在启动配置里跑 `allocate` 这一步，从这些范围分配 BAR，此时允许重新放置。
     - 窗口都是普通内存范围；桥没有可预取范围时，可预取的 BAR 取普通内存范围（`bridgeGetRange`），分配器会依次尝试每个范围。所以 1 GiB 的 BAR 2 正好放进 `0xc0000000` 起的 1 GiB 窗口，BAR 0 和 BAR 4 放进 256 MiB 窗口或剩余空间。
     - 为什么不在 QEMU 里预先分配：macOS 在启动配置里自己分配，也可以移动已有的地址，预先分配只会多一份要和它保持一致的约定。这仍是静态读码，要等客户机启动时核对。
+    - QEMU 一侧：qemu-tb371fc #142 的 `tb371fc-reims-graphics-test` 照这样摆放 BAR（BAR 2 在 `0xc0000000`，BAR 0 和 BAR 4 在 256 MiB 窗口），经 BAR 0 读到设备的魔数、版本和区域大小，并在 1 GiB 窗口两端读写区域。它只在有 reims 库时编译，本容器里通过。
 - 宿主库用宿主 Vulkan：云容器里是 lavapipe（Mesa 的 `lvp_icd.json`），有 GPU 的机器上是真实驱动。
 - 按 Route A 的无 PAC 普通指针 ABI 从源码重建其 kext 和 Metal 捆绑包，直接链进 fileset（不需要 Graft 和 RgfxGate 的 SIP 机制），捆绑包放入系统卷并加入我们的 TrustCache。
 - 通过：列出非 Apple Metal 设备，WindowServer 在其上合成，IOSurface 被呈现。
