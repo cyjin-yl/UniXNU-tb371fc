@@ -19,7 +19,10 @@
 //! pipeline the runtime accepts is then made as Metal's driver would make it, a pipeline state
 //! and its main pipelines (`finish_pipeline`), through the Vulkan driver's own compiler, and the
 //! line adds `vk_ms`. A run on a warm `CACHE_DIR` measures the cached start. The last line is the
-//! runtime's totals, including both lowerings made and lowerings loaded from disk.
+//! runtime's totals, including both lowerings made and lowerings loaded from disk. Functions run
+//! one at a time on the runtime, and each line adds `translations`, the lowerings that function's
+//! descriptors made; `refused_attempts` counts descriptors refused before the one reported. A
+//! refusal stores no lowering, so it is lowered again in every run.
 //!
 //! Usage: route-a-metallib-aot-probe (PROFILE.json | --vulkan CACHE_DIR) LIB.metallib... > outcomes.jsonl
 use metal2vulkan::Budget;
@@ -214,6 +217,14 @@ impl<R: RuntimePipelines> Backend<R> {
 
     fn is_runtime(&self) -> bool {
         matches!(self, Backend::Runtime { .. })
+    }
+
+    /// Lowerings the runtime has made so far (not those it loaded from its store).
+    fn translations(&self) -> u64 {
+        match self {
+            Backend::Profile(_) => 0,
+            Backend::Runtime { runtime, .. } => runtime.metrics().translations,
+        }
     }
 
     /// Compile on a profile, or make the state and its main pipelines on the runtime. The runtime
@@ -488,7 +499,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
         let infos = Arc::new(infos);
         let next = Arc::new(AtomicUsize::new(0));
-        let threads: Vec<_> = (0..3)
+        // The runtime's counters are device-wide, so it gets one worker: each line's
+        // `translations` is then exactly the lowering that function's descriptors caused.
+        let workers = if device.is_runtime() { 1 } else { 3 };
+        let threads: Vec<_> = (0..workers)
             .map(|_| {
                 let (device, library, infos, next, out, path, vertices) = (
                     device.clone(), library.clone(), infos.clone(), next.clone(), out.clone(),
@@ -500,6 +514,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         let Some((index, name, stage)) = infos.get(k).cloned() else { break };
                         let start = Instant::now();
                         let budget = || Budget::with_deadline(Instant::now().checked_add(Duration::from_secs(20)));
+                        // Descriptors the search tried and Metal's validation or the translator refused
+                        // before the one reported: each is lowered again in every run, since a
+                        // refusal leaves no lowering in the runtime's store.
+                        let mut refused_attempts = 0u32;
+                        let translations_before = device.translations();
                         let result: Result<(String, Option<u128>), Fail> = (|| {
                             let f = library.function_at(index)?;
                             match stage {
@@ -541,6 +560,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 FunctionStage::Fragment => {
                                     let mut last: Option<Fail> = None;
                                     for &v in vertices.iter() {
+                                        if last.is_some() {
+                                            refused_attempts += 1;
+                                        }
                                         let vf = library.function_at(v)?;
                                         let vd = vertex_descriptor(&vf, &budget())?;
                                         let mut d = RenderPipelineDescriptor::new(StageSource::Function(FunctionDescriptor::new(vf)));
@@ -557,6 +579,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                                     if tries < 8 * FORMATS.len() =>
                                                 {
                                                     tries += 1;
+                                                    refused_attempts += 1;
                                                     let c = d.color_attachments[index as usize].as_mut().unwrap();
                                                     let k = FORMATS.iter().position(|f| *f == c.pixel_format).unwrap_or(0);
                                                     if k + 1 == FORMATS.len() {
@@ -570,6 +593,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                                     ..
                                                 })) if tries < 8 * FORMATS.len() => {
                                                     tries += 1;
+                                                    refused_attempts += 1;
                                                     let c = d.color_attachments[index as usize].as_mut().unwrap();
                                                     let k = FORMATS.iter().position(|f| *f == c.pixel_format).unwrap_or(0);
                                                     if k + 1 == FORMATS.len() {
@@ -591,13 +615,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         })();
                         let ms = start.elapsed().as_millis();
+                        let mut attempts = String::new();
+                        if refused_attempts > 0 {
+                            attempts += &format!(",\"refused_attempts\":{refused_attempts}");
+                        }
+                        if device.is_runtime() {
+                            let lowered = device.translations() - translations_before;
+                            attempts += &format!(",\"translations\":{lowered}");
+                        }
                         let line = match result {
                             Ok((note, vk_ms)) => format!(
-                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"note\":\"{}\",\"ms\":{ms}{}}}",
+                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"note\":\"{}\",\"ms\":{ms}{}{attempts}}}",
                                 esc(&path), esc(&name), stage, outcome_class(&note), esc(&note),
                                 vk_ms.map(|v| format!(",\"vk_ms\":{v}")).unwrap_or_default()),
                             Err(failure) => format!(
-                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"failure_source\":\"{}\",\"error\":\"{}\",\"ms\":{ms}}}",
+                                "{{\"lib\":\"{}\",\"fn\":\"{}\",\"stage\":\"{:?}\",\"class\":\"{}\",\"failure_source\":\"{}\",\"error\":\"{}\",\"ms\":{ms}{attempts}}}",
                                 esc(&path), esc(&name), stage, failure.class(), failure.source(), esc(&failure.first_line())),
                         };
                         write_line(&mut *stdout_lock(&out).map_err(|e| e.to_string())?, &line)

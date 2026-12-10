@@ -50,6 +50,16 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
+
+[本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。
+
+- 运行时一次只建一个函数，每行带上该函数引起的 `translations`。[汇总脚本](../../scripts/summarize_route_a_metallib_aot_probe.py)按结果类别求和，并要求各行之和等于运行时总数。
+- 637 个管线全部建成。运行时拒绝 4 个 RasterOrderGroups 片元函数，A650 上的 Turnip 没有 pixel interlock。26 个 tile 内核跳过。
+- 驱动建管线：冷跑 3,746 ms，热跑 19 ms。lowering：冷跑新做 1,220 次、读入 5,487 次；热跑新做 208 次、读入 6,499 次。
+- 热跑新做的 208 次全部落在没建成管线的函数上：4 个被拒片元各 39 次，26 个 tile 内核各 2 次。建成的管线热跑 lowering 为 0（`warm_retranslations_of_made_pipelines`）。被拒的描述符不留 lowering，所以每次请求都会重新 lowering。
+- 时间是构建机上单线程的结果，不是平板的。drm-shim 不执行 GPU 工作。
+
 ## 系统着色器经运行时和 Turnip 建管线：2026-12-09
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261209.json)用同样 22 个 metallib，[探针](../../scripts/route_a_metallib_aot_probe)加 `--vulkan`，经 metal2vulkan-runtime 在 Mesa 26.3.1 Turnip（drm-shim，`FD_GPU_ID=650`）上建管线：

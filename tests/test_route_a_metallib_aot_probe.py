@@ -90,6 +90,8 @@ class VulkanEvidenceTests(unittest.TestCase):
 
     def test_runtime_totals_preserve_new_and_loaded_lowerings(self):
         path = self.write_run([
+            {"lib": "lib.metallib", "fn": "kernel", "stage": "Kernel", "class": "ok",
+             "note": "", "ms": 1, "vk_ms": 2, "translations": 4},
             {"runtime": {"translations": 4, "translations_loaded": 0}},
         ])
         self.assertEqual(
@@ -120,6 +122,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "class": "ok",
                 "note": "",
                 "ms": 1,
+                "translations": 0,
                 "vk_ms": 2,
             },
         ])
@@ -135,6 +138,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "class": "ok",
                 "note": "",
                 "ms": 1,
+                "translations": 0,
             },
             {"runtime": {"translations": 0, "translations_loaded": 1}},
         ])
@@ -150,6 +154,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "class": "ok",
                 "note": "tile pipeline, attachment 0 BGRA8Unorm",
                 "ms": 1,
+                "translations": 0,
             },
             {"runtime": {"translations": 0, "translations_loaded": 0}},
         ])
@@ -165,6 +170,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "class": "ok",
                 "note": "",
                 "ms": 1,
+                "translations": 0,
                 "vk_ms": 2,
             },
             {"runtime": {"translations": 0, "translations_loaded": 1}},
@@ -183,6 +189,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "failure_source": "runtime",
                 "error": error,
                 "ms": 1,
+                "translations": 0,
             }
             for name, class_name, error in (
                 ("unsupported", "unsupported", "runtime gap"),
@@ -211,6 +218,7 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "failure_source": "translator",
                 "error": error,
                 "ms": 1,
+                "translations": 0,
             }
             for name, class_name, error in (
                 ("unsupported", "unsupported", "translator gap"),
@@ -231,12 +239,32 @@ class VulkanEvidenceTests(unittest.TestCase):
                 "class": "unsupported",
                 "error": "missing source",
                 "ms": 1,
+                "translations": 0,
             },
             {"runtime": {"translations": 0, "translations_loaded": 0}},
         ])
         with self.assertRaisesRegex(SystemExit, "failure_source"):
             MODULE.vulkan_run(path)
 
+    def test_warm_lowering_is_attributed_by_outcome(self):
+        made = {"lib": "lib.metallib", "fn": "made", "stage": "Fragment", "class": "ok",
+                "note": "", "ms": 1, "vk_ms": 2, "translations": 0}
+        refused = {"lib": "lib.metallib", "fn": "refused", "stage": "Fragment",
+                   "class": "unsupported", "failure_source": "runtime", "error": "gap",
+                   "ms": 1, "refused_attempts": 38, "translations": 39}
+        totals = {"runtime": {"translations": 39, "translations_loaded": 1}}
+        run = MODULE.vulkan_run(self.write_run([made, refused, totals]))
+        self.assertEqual(run["translations_by_class"], {"ok": 0, "unsupported": 39})
+
+    def test_per_function_lowering_must_be_present_and_add_up(self):
+        row = {"lib": "lib.metallib", "fn": "made", "stage": "Kernel", "class": "ok",
+               "note": "", "ms": 1, "vk_ms": 2, "translations": 1}
+        totals = {"runtime": {"translations": 3, "translations_loaded": 0}}
+        with self.assertRaisesRegex(SystemExit, "add up"):
+            MODULE.vulkan_run(self.write_run([row, totals]))
+        del row["translations"]
+        with self.assertRaisesRegex(SystemExit, "per-function translations"):
+            MODULE.vulkan_run(self.write_run([row, totals]))
 
 if __name__ == "__main__":
     unittest.main()
