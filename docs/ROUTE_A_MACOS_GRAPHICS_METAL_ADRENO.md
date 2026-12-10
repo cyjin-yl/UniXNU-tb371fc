@@ -1,23 +1,32 @@
-# Route A macOS 27.3 图形：Adreno 650 上的 Metal 驱动设计
+# Route A macOS 27.3 图形：NativeMetal 直驱 Adreno 650
 
-日期：2026-12-09。状态：设计与里程碑计划，尚未有图形代码运行在 macOS 27.3 上。
+## 当前目标与范围
 
-目标：在 macOS 27.3（`26C5035r`）里让 WindowServer 合成桌面，先在 QEMU `tb371fc` 机型上，最终在实机 TB371FC 的 Adreno 650 上。Metal 调用转译到开源栈：metal2vulkan（AIR→SPIR-V 加 Metal 形状的运行时）再到 Mesa Turnip（Vulkan on Adreno）。
+主线为 **NativeMetal：AIR → NIR → IR3 → A6xx PM4 → 现有 NativeAdreno 内核后端 → Adreno 650**。
+目标是在 macOS 27.3（`26C5035r`）上提供真实 Metal 设备并运行 WindowServer，先在 QEMU `tb371fc` 的 A650 硬件行为模型验证，再按独立实机条件接入 TB371FC。着色器编译使用 NativeMetal 的 AIR→NIR 前端和固定 Mesa IR3 编译器库；不经过 SPIR-V、metal2vulkan 或 Turnip 的 Vulkan 运行时。
+
+QEMU 必须执行客户机产生的 A650 指令、命令缓冲和内存事务，建模寄存器、SQE、SMMU、IR3、fence 和 IRQ 的实际状态变化。reims-vgpu、宿主 Vulkan/lavapipe 与原 metal2vulkan→Turnip 路径保留为历史探索和可选对照；它们的设备枚举、管线构建或帧输出不计入 NativeMetal/A650 验收。
+
+这是实现方向和分层验收合同。A650 离线编译目标、A6xx 运行时、macOS 设备发现、QEMU 执行、显示输出与物理设备分别记录状态；缺失任一层时，不发布虚假的可用 Metal 设备，也不改变默认启动后端。
+
+## 已有基础与实际缺口
+
+| 层 | 已有内容 | 下一项需要证明的行为 |
+| --- | --- | --- |
+| NativeMetal 编译器 | [独立源码](https://github.com/UniXNU/NativeMetal/tree/e6fc48081f8ccf01c17d11fe4aabb98128549158/cpp/air-to-nir)已有 AIR→NIR→IR3 前端；基线面向 A740 | 独立 A650 `chip_id=0x06050002` codegen、反汇编和 reflection；不能沿用 A740 的成功计数 |
+| NativeMetal 运行时 | 该基线的 `schema/rust/src/resource.rs` 只接受 A740/A750；A7xx 发包路径已有目标约束 | 实现并验证 A6xx 命令、descriptor、barrier 与资源生命周期后，再允许 A650 runtime 设备创建；离线编译支持不放开此门 |
+| NativeAdreno 内核后端 | [GpuProbe](../package/Tb371fcGpu/GpuProbe.cpp)有 A650 GMU、SMMU、SQE、generation 6 ring、IRQ 与用户客户端阶段；[ABI v2](../drivers/Adreno650/NativeAdrenoABI.h)提供 BO、IOVA、submit、fence、queue、device info | 将该后端以显式开关接入当前 macOS profile，验证真实提交、写回及错误路径；当前 [board provider](../scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp)只做有限板级探针 |
+| macOS 设备发现 | 仓库内 [旧插件](../drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm)走 iOS `IOAcceleratorES`/`_MTLDevice`，后端仍是 metal2vulkan/Turnip | 固定 `26C5035r` 的 IOGPU/Metal/显示 ABI，实际加载 NativeMetal 插件和正确用户客户端；不能复用 iOS 17 的类大小或仅更换类名 |
+| QEMU 与显示 | [Stage 6C/6D](ROUTE_A_MACOS_STAGE6C_FULL_9BUS_19KEXT_FRAMEBUFFER.md)有 Apple CLI、部分 IOKit 服务和 `2944×1840×32` PE_Video 控制台运行摘要；[Stage 6F](ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md)有有限 CX/GDSCR 探针与内核构建 | A650 命令/IR3 实际执行、fence/IRQ、像素写回与 WindowServer；PE_Video 非零像素、19 个 kext roots 和 synthetic I2C fixtures 均不替代这些结果 |
+
+`drivers/AdrenoPM4/` 的通用 Type4/Type7 header 编码可复用；`AdrenoShader.h`、`AdrenoRaster.h`、`AdrenoVPC.h`、`AdrenoConstants.h` 中的图形接口明确面向 A740，不能用它们声明 A650 pipeline 已实现。既有 `drivers/Adreno650` 和板级源码受 [来源清单](../upstream/source-manifest.json)保护；修改前需注明来源和验证范围，保留原始摘要，不通过重算清单隐藏上游语义变化。
 
 ## 证据标记
 
 - **[公开]**：引用的公开来源可查。
-- **[第三方自述]**：reims-vgpu 仓库文档自称测得或读到，本项目未复现。
-- **[本仓库]**：在本仓库或 qemu-tb371fc 源码中读到，本次未运行。
-- **[推断]**：设计推断，需里程碑验证。
-
-## 现状
-
-- Stage 6C/6D 已在 QEMU 中加载 `IOGraphicsFamily`、`IOMobileGraphicsFamily`、`IOSurface`，翻译并运行 `IOMobileFramebuffer.framework`。显示只有 XNU 的 `PE_Video` 线性帧缓冲（`2944x1840x32`，`vc-text=1` 控制台），没有 WindowServer [本仓库]。
-- `drivers/AdrenoMetal/` 是 UniXNU-sheng 在 iPadOS 17 / Adreno 740 上做成的 Metal 插件：`NativeAdrenoMetalPlugin.mm` 走 iOS 发现路径（`IOAcceleratorES` → `MetalPluginName` → 主类 `initWithAcceleratorPort:`，子类化 `_MTLDevice`），`NativeBridgeMetalFrontend.mm` 和 `bridge/` 把 Metal 对象接到 metal2vulkan，`NativeTurnipSmoke.h` 在进程内加载 Turnip（`libvulkan_freedreno.dylib`，带 Darwin 内核后端 `tu_knl_darwin.cc`）[本仓库]。
-- **Turnip 本体和 Mesa 不在本仓库**（`docs/UPSTREAM.md`：“本仓库不包含完整 Mesa”），插件只调用它。Darwin 内核后端的源码需要另行固定来源后才能为 macOS 27 重建 [本仓库]。
-- `package/Tb371fcGpu/GpuProbe.cpp` 有 A650 上电阶段 1–11（电源/时钟、GMU 冷启动、SQE、ring、zap shader、IRQ、用户客户端自检）。实机状态本次未核实 [本仓库]。
-- qemu-tb371fc 已有 A650 模型（SQE/AFUC、IR3 解释器、软件光栅）和 SM8250 PCIe 主机 [本仓库]。
+- **[第三方自述]**：引用仓库文档自称测得或读到，本项目未复现。
+- **[本仓库]**：源码或既有记录；是否执行以对应运行范围为准。
+- **[推断]**：设计推断，需实际验证。
 
 ## macOS 与 iOS 的发现路径差异
 
@@ -34,37 +43,57 @@
   
   “Software compositor activated.” 的函数另有一个调用点，在类型 `0x800000fe` 的通知处理中，含义未定，可能是运行中失去设备后的切换。证据与复现脚本见 [SkyLight Metal 门](evidence/route-a-macos27-skylight-metal-gate-20261209.json) 和 `scripts/probe_route_a_skylight_metal_gate.py`。这是读码结论，进程没有运行。
 
-## 设计决定
+## 当前实现顺序与验收条件
 
-1. **生产路径用方案 B：进程内 metal2vulkan → Turnip → 原生 Adreno 内核驱动。** 这是 sheng 已在 A740 上证明可行的结构，实机唯一可行（平板上没有“宿主”可以转发）。插件从 iOS 发现路径移植到 macOS 发现路径。
-   - 为什么进程内：sheng 的先例就是进程内，少一次拷贝；拆成守护进程能隔离崩溃，但多拷贝，且没有先例。等出现需要隔离的证据再改。
-2. **QEMU 上先用 reims-vgpu 作快速参考通道。** steelbrain/reims-vgpu 是开源（GPL-2.0+ 或 LGPL-3.0+）的 arm64 macOS 14–27 Metal 驱动：自有 kext（含 `IOMobileFramebufferLegacy` 显示和 `IOAccelerator`）、Metal 捆绑包，PCI 设备 `1234:5247` 把 Metal 调用交给宿主 metal2vulkan 和任意 Vulkan 驱动 [公开，第三方自述]。
-   - 为什么：它给出 QEMU 里能工作的加速桌面和一份 WindowServer 所需 SPI 的详细记录（`docs/graphics-kext/design.md`），也给生产驱动一个逐帧对比的参考。
-   - 许可证：作为独立许可的组件引入，不并入 MIT 部分。
-   - 引入时固定到具体提交并重新核实其声明；它的说法是 2026-11/12 的自述，有一处第三方页面与其 README 矛盾。
-3. **不做 Apple ParavirtualizedGraphics。** 宿主端是闭源 macOS 框架，协议无公开文档，Linux 宿主无法运行；reims 已删除其 Apple 通道 [公开，第三方自述]。
-4. **不移植 OCLP 非 Metal 补丁。** 它们是 Mojave 时代 x86-64 的 SkyLight/CoreDisplay/OpenGL 替换件，没有 arm64 版本 [公开]。
-5. **着色器只走 AIR→SPIR-V（metal2vulkan）→ `spirv_to_nir` → ir3。** 没有已知的 AIR→NIR 前端，自写也没有优势。冷启动编译开销大（sheng 在 A740 上每次启动约 40–43 秒），沿用其管线缓存导出 [本仓库，公开]。
+各层允许并行开发，但只有满足本行的执行条件才记为通过。不用完成百分比代替缺失接口、输入或运行结果。
 
-## 性能原则：Rust 与零运行时开销
+| 阶段 | 实现范围 | 客观通过条件 | 仍不覆盖 |
+| --- | --- | --- | --- |
+| N0：自编译 A650 IR3 | NativeMetal AIR→NIR→Mesa IR3；以 A650 完整芯片身份生成机器码及 reflection | 从自写 AIR/合成 MTLB 产生可由固定 Mesa `ir3-disasm` 以 A650 身份解码的 IR3；记录输入、工具、flags、输出身份；核对 A650/A740 cache 隔离及不支持形式的明确拒绝 | IR3 执行、PM4 正确性、Metal runtime、Apple 系统着色器覆盖率 |
+| N1：A6xx 提交与完成 | NativeAdreno generation 6 包形状，QEMU SQE/event 管线、SMMU 写回、RBBM IRQ | 客户机 PM4 经 SQE 设置事件寄存器，成功写回提交的 32 位序号后才置 bit 20；mask/clear、连续序号、地址翻译失败、未完成/超时均有正负例；区分自写 AFUC fixture 与原厂 SQE | N0 编译产物的执行、整套驱动启动、渲染、Metal 设备 |
+| N2：最小 compute / blit | NativeMetal A6xx emitter 与真实 BO/IOVA/submit/fence 路径 | 运行 N0 生成的 IR3，完成小尺寸 compute 的逐元素回读；blit 覆盖不同 stride/offset、目标边界和未覆盖区域，输出与独立预期一致；命令由客户机生成，fence 完成前资源保持有效 | 静态反汇编、宿主 Vulkan 渲染、CPU 填充目标像素；完整 WindowServer |
+| N3：macOS 发现与 IOGPU | `26C5035r` 的 `IOAccelerator`、Metal bundle、`IOGPUMetalDevice`、实际需要的 user-client 与 IOSurface 合同 | 在真实 macOS 用户空间记录 bundle 加载、MTLDevice/IORegistry 对应身份、准确能力和真实外部方法；从 Metal API 到 N2 的 A650 提交与回读成功；观察所需的 type 5 调用后按固定 ABI 实现 | 仅注册服务/方法桩、借用 iOS 17 ABI、只返回非空设备对象 |
+| N4：帧输出与 WindowServer | 最小 render pipeline、IOSurface、IOMobileFramebuffer、显示完成生命周期 | 用自编译 shader 渲染可比较的小帧；记录 A650 提交、fence、IOSurface 内容和 scanout 输出；再运行真实 WindowServer 合成。PE_Video RAM scanout 和 DPU/双 DSI/DSC 输出分别验收，最后覆盖目标 `2944×1840` 模式 | 非零控制台像素、仅设备枚举、reims 桌面、宿主 API 转发 |
+| N5：物理 TB371FC | 经模型验证的同一驱动与真实供电/时钟/GMU/SMMU/IRQ/显示路径 | 在获准且可恢复的实机引导条件下复验 N1–N4，另测持续负载、帧时间、功耗/温度、故障恢复与休眠唤醒 | QEMU 通过自动转为实机完成 |
 
-2026-12-09 用户要求：尽量用 Rust 和无开销的方法，因为平板性能确实不好。M2、M3 这条实机路径按下面的规则设计和验收。M1 的 reims 通道只在 QEMU 里帮助开发，不上平板。
+### 本轮两个独立切片
 
-1. **新代码用 Rust，必要的外壳保持最薄。**
-   - Metal 是 Objective-C 接口，所以设备类和对象只做转发，逻辑放在 Rust 的 C ABI 后面。现有的 `bridge/NativeMetalBridge.rs` 和 `NativeMetalObjects.rs` 已经这样做；`NativeBridgeMetalFrontend.mm`（约 3,000 行）要往这个方向收缩。
-   - IOKit 内核类必须是 C++。它们只做注册和回调，状态机、命令编码、内存记账放在 `no_std` Rust 核心里。
-   - Turnip 是 Mesa 的 C 代码，按上游使用，不重写。
-2. **预先翻译，不在运行时编译。**
-   - 系统自带的着色器库（WindowServer、QuartzCore、CoreImage 等的 metallib）在镜像构建时就走完 AIR → SPIR-V → ir3，生成管线缓存和一份可校验的清单，和 Sosetta 的 AOT 代码翻译同一思路。
-   - 运行时只在缓存缺失时才编译，并记录缺失。sheng 在 A740 上冷启动要编译 40–43 秒，AOT 要消除的就是这部分。
-3. **进程内，不走 IPC。** metal2vulkan 和 Turnip 在调用进程内运行，不设转发守护进程。只有出现需要隔离的证据时才重新评估。
-4. **零拷贝。**
-   - SM8250 是统一内存：IOSurface 后备页直接导入为 GPU 内存（自测里的 import 路径已经验证了无拷贝导入）。
-   - 显示走 DPU 图层翻页扫描输出 IOSurface，不做 CPU 拷贝。M0 的 CPU 拷贝只用于 QEMU 上的早期显示。
-5. **热路径不分配、不加锁。** 每次绘制的状态转换使用预先构建、按描述符哈希缓存的管线对象。命令编码写入预先分配的环。
-6. **用数字验收。** 每个里程碑在实机上记录合成帧时间、冷启动与热启动的着色器缓存命中率、WindowServer 常驻内存和 GPU 功耗。原则 2–5 以这些数字为准，不以“看起来流畅”为准。
+- **编译器切片**：在 NativeMetal 中增加独立 A650 离线目标及专用测试入口，验证自编译 IR3、reflection 和 cache 身份。全局 runtime 的 A650 拒绝继续保留，直到 A6xx emitter 完成 N2。编译器产物不能触发默认后端切换。
+- **模型切片**：在 qemu-tb371fc 中实现 `EVENT_TS_ADDR` 地址对、`EVENT_TS_CTRL` 和 `EVENT_TS_DATA` 的所需语义，通过 SQE 路径写回命令指定的序号，并在写回成功后请求 RBBM bit 20 中断。直接 MMIO 测试与实际 PM4→SQE 测试分别报告；都不能冒充完整 NativeAdreno bring-up。
 
-## 系统着色器的预翻译探针：2026-12-09
+两者必须在 N2 接合：使用这次编译器实际生成的 A650 IR3，由 NativeMetal A6xx emitter 与现有 NativeAdreno 后端提交到模型执行。只有各自的单元测试通过时，仍不能把它们相加称为完整链路通过。
+
+### NativeAdreno generation 6 的 fence 合同
+
+固定核查基线为 UniXNU-tb371fc `2ceeb32cbbb153b8a02cf1ac224f2f9b4c063e5b`：
+
+- [`GpuProbe.cpp`](../package/Tb371fcGpu/GpuProbe.cpp) 的 ring/CP 初始化选择 `generation=6`。
+- [`NativeAdrenoRing.cpp`](../drivers/Adreno650/NativeAdrenoRing.cpp) 的 `submitFramed()` 经 `emitPrologue()` 发三个单 payload 的 `CP_EVENT_WRITE`（opcode `0x46`）：`0x31`（UCHE invalidate）、`0x18`（CCU depth invalidate）、`0x19`（CCU colour invalidate）。这些不是 timestamp 写回包。
+- `emitFramedFence()` 在 generation 6 调用 `emitFence()`。尾部是 **7 个 dword**：Type4 `CP_SCRATCH(2)`/序号，然后 Type7 `CP_EVENT_WRITE` 的 4 个 payload：`0x80000004`、目标地址低 32 位、高 32 位、提交序号。`0x04` 为 A6xx `CACHE_FLUSH_TS`，bit 31 请求中断，不带 A7xx 的 bit 27 `WRITE_ENABLED`。
+- 写回地址为 `fence_iova + 4`；`memptrs + 0` 留给 RPTR，`+4` 是完成序号。`observeFence()`/`wait()` 读取该序号，不读 GPU 时钟代替它。发包并更新 WPTR 不代表已经完成。
+- QEMU 回归要消费上述真实包形状，经 SQE event 寄存器管线后通过 SMMU 写回同一序号，再更新 IRQ 状态。无效/不可写 IOVA 必须留下错误且不得报告成功完成；仅有 event 寄存器读写测试不足以证明此合同。
+
+本轮不需要改写这份固定 ring 实现来迁就模型。A650 首次完整驱动启动仍需 GMU/HFI、SQE 固件、真实资源与中断接线等前提，必须单独取得运行结果。
+
+## 接入门、默认行为与工作边界
+
+- `NativeAdrenoABI` v2 的 BO/IOVA/submit/fence 接口可作为直驱后端；它不是 Apple IOGPU ABI。旧插件用 `0x4147` 打开连接，macOS type 5 的方法和布局需独立核实，不能把两个数字互换作为移植。
+- 当前 macOS profile 的 board archive 不包含完整 `Tb371fcGpu` / NativeAdreno 生命周期。后续接线使用显式开关，任何真实初始化失败都保留失败，不发布可用 Metal 设备。
+- Stage 6F 所需的固定 Stage 6E collection/load.bin 与 Stage 6D root/TrustCache/owner manifest/entry 输入门仍按[原说明](ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md)保留。缺失输入时可继续编译器和模型开发，但不记录完整 macOS live boot 已通过。
+- 已有 paravirtual PCIe / `edu` MSI 工作属于独立参考线（[PR #130](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/130)）；A650 工作不接管该 owner 的内核中断改动，也不以它的 MSI 成功代替 SoC A650 IRQ 验收。
+- 开发、构建和 QEMU 仅在当前获准的助手云端或云 CI 执行。PVE 宿主、VM100、CT102 不承担这些任务；云端不可用时保存检查点。物理设备操作需要当前会话的对应授权。
+
+## 性能约束与测量
+
+新状态管理和命令编码优先使用 Rust，Metal Objective-C 与 IOKit C++ 只保留必要 ABI 外壳；已固定的 Mesa NIR/IR3 编译器库按其真实接口复用，不引入 Vulkan runtime。系统 AIR 可预编译，但 cache key 必须绑定芯片、编译器、AIR、函数常量和实际管线条件；cache miss、拒绝与运行时编译分别计数。
+
+IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须一起验证；统一内存不自动证明零拷贝或一致性。热路径的分配、锁、拷贝次数与排队时间都实际测量。QEMU 用于功能正确性，平板帧时间、CPU/内存占用、功耗及温度由实机单独测量。
+
+## 历史探索：metal2vulkan / Turnip 与 reims
+
+以下保留 2026-12-09/10 原路线的调查、计数和参考通道记录。此处的 M0/M1/M2/M3 是旧阶段名，后续动作描述也是当时方案；当前实现顺序以 N0–N5 为准。旧探针、旧 JSON 与 owner 的 PCIe/MSI 工作不改写为 NativeMetal 结果，旧编译计时也不转用为 A650 性能指标。原文“原则 2/4/5”分别指当时的预翻译、零拷贝和热路径分配/锁约束。
+
+### 历史系统着色器预翻译探针：2026-12-09
 
 原则 2 的第一步：WindowServer 依赖的系统着色器能否在镜像构建时翻译给 A650。[探针](../scripts/route_a_metallib_aot_probe)是 Rust，链接 metal2vulkan（`110f60b4`），读 Mesa Turnip 在 drm-shim 下以 `FD_GPU_ID=650` 导出的设备描述，不需要真 GPU。[记录](evidence/route-a-macos27-metallib-aot-probe-20261209.json)只保留计数、函数名和文件哈希。
 
@@ -88,7 +117,7 @@
 1. **能力如实回答。** `areRasterOrderGroupsSupported` 回答 NO，与 reims 在无 pixel interlock 的设备上的回答相同。`supportsTileShaders` 先回答 NO：Turnip 不暴露 tile 内存，模拟 tile 函数要额外的整面计算，不符合原则 4、5。M1 的运行回执若显示 QuartzCore 在 arm64 上没有非 tile 路径，再给 metal2vulkan 的 tile 管线补上描述符绑定。
 2. **下一步把 SPIR-V 编到 ir3。** 见下一节。
 
-### 第二步：经运行时和 Turnip 建管线
+#### 历史第二步：经运行时和 Turnip 建管线
 
 同一个探针加 `--vulkan CACHE_DIR` 后，把翻译器接受的描述符交给 metal2vulkan-runtime，在 drm-shim 下的 Turnip A650 上建管线状态和主管线，和驱动运行时的做法一致。2026-12-10 用修正后的探针、原始 22 个 metallib，在一个新目录上先冷跑再热跑，并关闭 Mesa 自己的磁盘缓存：[本轮记录](evidence/route-a-macos27-metallib-aot-vulkan-20261210.json)。运行时一次只建一个函数，每行记下该函数引起的 lowering 次数，汇总器核对各行之和等于运行时总数。12-09 的[历史记录](evidence/route-a-macos27-metallib-aot-vulkan-20261209.json)计时已被审阅判定失效，保留原样。
 
@@ -107,18 +136,7 @@
 3. **在第一次 dispatch 才建的内核要靠记录来预热。** M1 的运行回执记录每个内核实际用到的线程组大小，首次开机时一并预建。
 4. 门槛的两项进入 M2：运行时补丁随 metal2vulkan 固定；计数器偏移在 `Tb371fcGpu`/NativeAdreno 内核服务里实现。
 
-## 里程碑
-
-### M0：QEMU 中的显示与 WindowServer 前提
-
-原计划是不注册加速器，验证 arm64 WindowServer 能否软件合成。2026-12-09 的静态读码已经回答：不能。没有 Metal 设备时，SkyLight 等 30 秒后 `abort()`（见上文）。因此 M0 只保留与加速无关的部分，任何桌面都需要 M1 或 M2 提供的 Metal 设备。
-
-- 写 `Tb371fcMobileFramebuffer`（`IOMobileFramebufferLegacy` 子类），参照 reims 记录的 AppleParavirtDisplay 行为：单一模式（先用小分辨率，再到 `2944x1840`），swap 层 0 由 CPU 拷贝到现有 `PE_Video` 帧缓冲，启动时 `hotPlug_notify`，光标在层 1。
-- 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow。
-- 先在无加速器时运行一次，留下运行回执，核对读码结论：日志应出现 “Metal device initially absent.”，约 30 秒后 abort。
-- 通过：WindowServer 找到 IOMobileFramebuffer 并走到 Metal 设备等待，不在更早的显示路径上失败。
-
-### M1：QEMU 中的加速桌面（reims 参考通道）
+### 历史 M1：QEMU 中的加速桌面（reims 参考通道）
 
 - **PCIe 主机与 MSI：用 Apple 自己的 VirtualMac 驱动，不写主机桥（2026-12-10 决定）。** reims 的 kext 只用 MSI/MSI-X，没有 INTx 路径（它在不给 MSI 的 13.6 上失败）。
   - SM8250 的 PCIe0 模型保持忠实，仍是没有端点的 RC0。
@@ -201,28 +219,11 @@
 - 按 Route A 的无 PAC 普通指针 ABI 从源码重建其 kext 和 Metal 捆绑包，直接链进 fileset（不需要 Graft 和 RgfxGate 的 SIP 机制），捆绑包放入系统卷并加入我们的 TrustCache。
 - 通过：列出非 Apple Metal 设备，WindowServer 在其上合成，IOSurface 被呈现。
 
-### M2：生产驱动在 QEMU 中验证正确性
+## 来源与固定入口
 
-- 把 `drivers/AdrenoMetal` 移植到 macOS 发现路径：`IOAccelerator` 属性、`IOGPUMetalDevice` 基类、类型 5 用户客户端、IOSurface 设备缓存。
-- 固定 Turnip（含 `tu_knl_darwin`）和 metal2vulkan 的来源，为 macOS 27 普通指针 ABI 重建。
-- 先在 QEMU 的 A650 模型上以小分辨率运行（慢，仅为正确性），与 M1 通道逐帧比较。
-
-### M3：实机 TB371FC
-
-- 把 `Tb371fcGpu` 阶段提升为常驻 NativeAdreno 服务：GMU、GX、zap shader、ring、IRQ、用户客户端。
-- 在真实 DPU、双 DSI 与 DSC 面板上实现 IOMobileFramebuffer，IOSurface 扫描输出（能翻页则翻页，否则拷贝）。
-- 管线缓存导出、功耗与温度。
-
-## 未知与风险
-
-- arm64 macOS 27 WindowServer 无 Metal 设备时的行为：静态读码为 30 秒后 abort，运行回执待 M0。
-- macOS 27.3（`26C5035r`）的 WindowServer、CoreDisplay、IOGPU 对第三方设备调用的私有选择子和 SPI；reims 只测了 27.0.1 和 27.2.1。全部固定到 `26C5035r`。
-- metal2vulkan 在 A650 上的拒绝已知（见上文的探针），未知的是 QuartzCore 在 arm64 上关掉 tile 函数后是否还有别的路径，以及运行时的函数常量组合。
-- 内存：QEMU 客户机目前 `-m 768`/`-m 1024`，sheng 的渲染服务用了 1 GiB GPU 窗口；M1/M2 可能需要更多客户机内存。
-- 以上 SPI 都无 Apple 文档，点版本之间可能变化。
-
-## 来源
-
+- NativeMetal AIR→NIR→IR3：[固定基线 e6fc4808](https://github.com/UniXNU/NativeMetal/tree/e6fc48081f8ccf01c17d11fe4aabb98128549158/cpp/air-to-nir)；A650 增量以其独立提交和实际测试为准。
+- NativeAdreno：[固定来源](../upstream/sources.lock.json)、[原始源码摘要](../upstream/source-manifest.json)。
+- qemu-tb371fc：[固定基线 b5620e37](https://github.com/cyjin-yl/qemu-tb371fc/tree/b5620e3756b90c91b6a11f00e4906d591116d09a)；模型测试、客户机驱动启动和整机启动分别验收。
 - reims-vgpu：https://github.com/steelbrain/reims-vgpu（README、`docs/graphics-kext/design.md`、`docs/qemu.md`）
 - metal2vulkan：https://github.com/steelbrain/metal2vulkan
 - Metal 注册日志：https://developer.apple.com/forums/thread/679133

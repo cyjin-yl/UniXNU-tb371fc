@@ -64,6 +64,7 @@ TB371FC 的 native GICv3 / architectural timer 使用显式 `--native-gicv3` 源
 | [普通 arm64 内核准备](docs/ROUTE_A_KERNEL_BUILD.md) | XNU 12377 补丁顺序、干净源码树与编译器配置探针 |
 | [macOS 27 独立内核准备](docs/ROUTE_A_MACOS_KERNEL.md) | 独立 OS/KPI 配置、130 项补丁、当前运行时头文件与 macOS native GIC staging |
 | [macOS 距离平板启动的缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md) | 独立内核、Apple 用户空间、实机入口与桌面的当前证据和验收条件 |
+| [NativeMetal 直驱 Adreno 650](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) | AIR→NIR→IR3、A6xx PM4 与 NativeAdreno 接入；真实 A650 模型、macOS 发现和帧输出分别验收 |
 | [定制 Clang 与主机工具](docs/ROUTE_A_TOOLCHAIN.md) | 固定编译器、19 项语义断言、主机组件和实际验收 |
 | [第一次完整内核编译入口](docs/ROUTE_A_FIRST_KERNEL_BUILD.md) | 固定 source/header staging、真实 builder、失败与产物记录 |
 | [通用内核编译／链接结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md) | 第二轮成功候选、实际 helper 代码、有限编码核对和剩余资格 |
