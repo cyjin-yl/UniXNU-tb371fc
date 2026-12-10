@@ -87,10 +87,10 @@ class MacOSBoardProviderTests(unittest.TestCase):
                     patch.object(build, "defined_symbols", return_value=set(build.MACOS_BOARD_EXPORTS)):
                 result = build.build_board_provider_archive(work, prefix, metadata, env=env)
             compiles = [call for call in calls if "-c" in call[0]]
-            self.assertEqual(len(compiles), 6)
+            self.assertEqual(len(compiles), 7)
             self.assertTrue(all(call[1] is env for call in compiles))
             self.assertTrue(all(call[1] is env for call in calls if "rcs" in call[0]))
-            self.assertEqual(len(result["components"]), 6)
+            self.assertEqual(len(result["components"]), 7)
             for component in result["components"]:
                 recipe_path = Path(component["recipe"])
                 self.assertEqual(recipe_path.read_bytes(), recipes[component["language"]][2])
@@ -305,13 +305,13 @@ class MacOSRecipeTests(unittest.TestCase):
             self.assertEqual(len(records), len(prepare.MACOS_SOURCE_OVERLAYS))
             self.assertEqual({entry["destination"] for entry in records},
                              set(prepare.MACOS_SOURCE_OVERLAYS.values()))
-            board_sources = {entry["path"] for entry in records
-                             if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))}
-            self.assertEqual(len(board_sources), 11)
-            self.assertEqual(len([path for path in board_sources if path.endswith((".c", ".cpp"))]), 6)
+            board_prefixes = ("scripts/route_a_tb371fc_", "scripts/route_a_gic_spi/", "package/")
+            board_sources = {entry["path"] for entry in records if entry["path"].startswith(board_prefixes)}
+            self.assertEqual(len(board_sources), 12)
+            self.assertEqual(len([path for path in board_sources if path.endswith((".c", ".cpp"))]), 7)
             self.assertEqual({relative for relative, _, _ in build.MACOS_BOARD_SOURCES},
                              {entry["destination"] for entry in records
-                              if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))
+                              if entry["path"].startswith(board_prefixes)
                               and entry["path"].endswith((".c", ".cpp"))})
             self.assertEqual(build.upstream_extra_cflags(kernel_profile="ipados27"),
                              build.UPSTREAM_EXTRA_CFLAGS)

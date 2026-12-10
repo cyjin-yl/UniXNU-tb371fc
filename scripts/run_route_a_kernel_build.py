@@ -30,7 +30,7 @@ UNIXNU_COMMIT = toolchain.UNIXNU_COMMIT
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 SOURCE_INVENTORY_SHA256 = "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8"
 PROFILE_PATH = "profiles/os/ipados-27.0.1-24A446/profile.toml"
-MACOS_SOURCE_INVENTORY_SHA256 = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
+MACOS_SOURCE_INVENTORY_SHA256 = "03fc5a613320e8bf9828d8c8d12f56efe447d2de5c9937798d590288c87494c2"
 MACOS_PROFILE_PATH = "profiles/os/macos-27.3-26C5035r/profile.toml"
 XNU_URL = "https://github.com/apple-oss-distributions/xnu.git"
 PUBLIC_REFERENCES = {
@@ -65,6 +65,8 @@ MACOS_BOARD_SOURCES = (
      ("XNU_ROUTE_A_TB371FC_I2C", "XNU_ROUTE_A_TB371FC_TLMM_PERIPH", "XNU_ROUTE_A_TB371FC_BOARD_HW")),
     ("route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c", "c",
      ("XNU_ROUTE_A_TB371FC_BOARD_HW",)),
+    ("route-a/scripts/route_a_gic_spi/source/route_a_gic_spi.cpp", "cxx",
+     ("XNU_ROUTE_A_TB371FC_BOARD_HW",)),
     ("route-a/package/QcomGeniSpi/GeniSpi.c", "c", ()),
     ("route-a/package/NovatekProtocol/NvtProtocol.c", "c", ()),
 )
@@ -73,7 +75,8 @@ MACOS_BOARD_CFLAGS = (
     "-DXNU_ROUTE_A_TB371FC_TLMM_PERIPH=1",
     "-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
 )
-MACOS_BOARD_EXPORTS = {"RouteATb371fcBoardHwInitialize", "RouteATb371fcBoardHwRefreshLive"}
+MACOS_BOARD_EXPORTS = {"RouteATb371fcBoardHwInitialize", "RouteATb371fcBoardHwRefreshLive",
+                       "RouteAGicSpiControllerPublish"}
 MACOS_BOARD_SYSCTL_SYMBOLS = {"sysctl__hw_tb371fc", "__startup_SYSCTL_entry_sysctl__hw__tb371fc"}
 MACOS_BOARD_KERNEL_SYMBOLS = MACOS_BOARD_EXPORTS | MACOS_BOARD_SYSCTL_SYMBOLS
 
@@ -347,7 +350,8 @@ def build_board_bootstrap_archive(work: Path, prefix: Path, metadata: Path) -> P
     source = directory / "bootstrap.c"
     source.write_text(
         "int RouteATb371fcBoardHwInitialize(void) { return 0; }\n"
-        "void RouteATb371fcBoardHwRefreshLive(void) {}\n")
+        "void RouteATb371fcBoardHwRefreshLive(void) {}\n"
+        "void RouteAGicSpiControllerPublish(void *nub, const void *name) { (void)nub; (void)name; }\n")
     obj, archive = directory / "bootstrap.o", directory / "libRouteATb371fcBoardHw.a"
     clang = str(prefix / "llvm/bin/clang")
     if logged([clang, "--target=arm64-apple-ios27.0", "-mkernel", "-c", source, "-o", obj],
@@ -359,7 +363,7 @@ def build_board_bootstrap_archive(work: Path, prefix: Path, metadata: Path) -> P
 
 
 def build_board_provider_archive(work: Path, prefix: Path, metadata: Path, *, env: dict) -> dict:
-    """Compile the six staged provider units with XNU's own generated recipes."""
+    """Compile the seven staged provider units with XNU's own generated recipes."""
     xnu = work / ".cache/xnu-work"
     archive = board_archive_path(work)
     if os.path.lexists(archive):

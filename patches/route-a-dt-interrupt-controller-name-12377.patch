@@ -1,8 +1,14 @@
 --- a/iokit/Kernel/IOPlatformExpert.cpp
 +++ b/iokit/Kernel/IOPlatformExpert.cpp
-@@ -485,8 +485,29 @@
+@@ -484,9 +484,45 @@
+ 	return ml_at_interrupt_context();
  }
  
++#if defined(__arm64__) && defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
++/* scripts/route_a_gic_spi/source/route_a_gic_spi.cpp in the board-provider archive. */
++extern "C" void RouteAGicSpiControllerPublish(IOService *nub, const OSSymbol *name);
++#endif
++
  bool
 -IOPlatformExpert::platformAdjustService(IOService */*service*/)
 +IOPlatformExpert::platformAdjustService(IOService *service)
@@ -16,12 +22,22 @@
 +	 * OSDynamicCast(OSSymbol, ...), so a platform expert without that step
 +	 * (ArmDTPlatform) leaves only device-tree data and both drivers fail.
 +	 * Only nodes that declare "interrupt-controller" and a phandle qualify.
++	 *
++	 * The master controller belongs to the platform's CPU driver (ArmCpu).
++	 * A non-master GIC node also needs a controller registered under that
++	 * name: AppleARMGICv3 would claim the GIC ArmCpu already owns, so the
++	 * board-provider archive registers one on ArmCpu's SPI path instead.
 +	 */
-+	if (service->getProperty("interrupt-controller") != NULL &&
-+	    service->getProperty(gIODTPHandleKey) != NULL) {
++	OSData *kind = OSDynamicCast(OSData, service->getProperty("interrupt-controller"));
++	if (kind != NULL && service->getProperty(gIODTPHandleKey) != NULL) {
 +		const OSSymbol *name = IODTInterruptControllerName(service);
 +		if (name != NULL) {
 +			service->setProperty("InterruptControllerName", (OSObject *)name);
++#if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
++			if (!kind->isEqualTo("master", sizeof("master"))) {
++				RouteAGicSpiControllerPublish(service, name);
++			}
++#endif
 +			name->release();
 +		}
 +	}

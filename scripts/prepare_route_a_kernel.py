@@ -41,6 +41,8 @@ MACOS_SOURCE_OVERLAYS = {
     "scripts/arm64_lowering/runtime/pacga_qarma5.h": "osfmk/arm64/route_a_pacga_qarma5.h",
     "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "osfmk/arm64/route_a_pacga_abi.h",
     "scripts/sosetta_runtime/sosetta_rt_ffi.h": "osfmk/arm64/sosetta_rt_ffi.h",
+    "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp":
+        "route-a/scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
     "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp":
         "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
     "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h":
