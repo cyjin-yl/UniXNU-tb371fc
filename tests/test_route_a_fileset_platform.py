@@ -228,6 +228,39 @@ class FilesetPlatforms(unittest.TestCase):
         self.assertFalse(report["adapter_inputs_unchanged"])
         self.assertEqual(report["error"], "collection adapter inputs changed during observation")
 
+    def test_message_buffer_is_read_oldest_first_and_its_header_is_checked(self):
+        pointer, header, ring = 0xfffffff007100000, 0xfffffff007200000, 0xfffffff007300ff0
+        text = b"first line\nsecond line\n"
+        size, write = 0x1800, 5  # wrapped: the oldest byte sits at the write index
+        data = bytearray(size)
+        data[write:] = (text[:-write].rjust(size - write, b"\0"))
+        data[:write] = text[-write:]
+        memory = {pointer: header.to_bytes(8, "little"),
+                  header: struct.pack("<iiiiQ", adapter.MSGBUF_MAGIC, size, write, 0, ring),
+                  ring: bytes(data)}
+
+        class Remote:
+            deadline = float("inf")
+            requests = []
+
+            def request(self, command):
+                at, count = (int(part, 16) for part in command[1:].split(","))
+                self.requests.append((at, count))
+                base = max(start for start in memory if start <= at)
+                return memory[base][at - base:at - base + count].hex()
+
+        remote = Remote()
+        read, evidence = adapter.read_message_buffer(remote, pointer, entry.require)
+        self.assertEqual(read, text)
+        self.assertEqual((evidence["size"], evidence["write_index"], evidence["bytes"]), (size, write, len(text)))
+        self.assertEqual(evidence["sha256"], hashlib.sha256(text).hexdigest())
+        # Chunks never cross a page and never exceed the fixed chunk size.
+        self.assertTrue(all(count <= adapter.MSGBUF_CHUNK and at // 0x1000 == (at + count - 1) // 0x1000
+                            for at, count in remote.requests))
+        memory[header] = struct.pack("<iiiiQ", 0x1234, size, write, 0, ring)
+        with self.assertRaisesRegex(entry.EntryError, "struct msgbuf"):
+            adapter.read_message_buffer(Remote(), pointer, entry.require)
+
     def test_direct_entry_cli_passes_host_budget_and_rejects_invalid_values_before_run(self):
         required = ["--kernel", "/unused/kernel", "--loaded-image", "/unused/image",
                     "--loader-report", "/unused/report", "--output", "/unused/output"]

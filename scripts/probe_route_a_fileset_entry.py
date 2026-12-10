@@ -9,11 +9,50 @@ from types import SimpleNamespace
 import argparse
 import hashlib
 import json
+import re
 import struct
 import sys
 import time
 
 import route_a_qemu_platform as platforms
+
+# XNU bsd/sys/msgbuf.h: struct msgbuf { int magic, size, bufx, bufr; char *bufc; }.
+MSGBUF_MAGIC = 0x063061
+MSGBUF_LIMIT = 1 << 20  # MAX_MSG_BSIZE
+MSGBUF_CHUNK = 0x400
+
+
+def read_message_buffer(remote, pointer_address, require):
+    """Read XNU's kernel message buffer through GDB at a stop.
+
+    The buffer is read whole, in page-bounded chunks, and returned oldest byte
+    first; bytes not yet written (zero) are dropped from the front. Every
+    chunk must come back complete, and the header must match struct msgbuf.
+    """
+    def read(address, size):
+        require(address % 8 == 0 and 0 < address and address + size <= 1 << 64,
+                "message buffer address is unaligned or overflows")
+        data = bytearray()
+        while len(data) < size:
+            require(time.monotonic() < remote.deadline, "message buffer read timed out")
+            at = address + len(data)
+            count = min(MSGBUF_CHUNK, size - len(data), 0x1000 - at % 0x1000)
+            reply = remote.request(f"m{at:x},{count:x}")
+            require(len(reply) == 2 * count and re.fullmatch("[0-9a-fA-F]*", reply) is not None,
+                    "GDB message buffer read returned an error or wrong byte count")
+            data += bytes.fromhex(reply)
+        return bytes(data)
+
+    pointer = int.from_bytes(read(pointer_address, 8), "little")
+    magic, size, write, read_index, buffer = struct.unpack("<iiiiQ", read(pointer, 24))
+    require(magic == MSGBUF_MAGIC and 0 < size <= MSGBUF_LIMIT and 0 <= write < size,
+            "message buffer header differs from XNU's struct msgbuf")
+    ring = read(buffer, size)
+    text = (ring[write:] + ring[:write]).lstrip(b"\0")
+    return text, dict(msgbufp=hex(pointer_address), header=hex(pointer), buffer=hex(buffer),
+                      size=size, write_index=write, read_index=read_index, bytes=len(text),
+                      sha256=hashlib.sha256(text).hexdigest())
+
 
 def parse_args(argv=None):
     from probe_route_a_qemu_entry import HOST_TOOL_TIMEOUT_DEFAULT, host_tool_timeout_argument
@@ -23,6 +62,8 @@ def parse_args(argv=None):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--observe-lifecycle", action="store_true")
     parser.add_argument("--observe-vm-finalize", action="store_true")
+    parser.add_argument("--read-msgbuf", action="store_true",
+                        help="at the debugger stop, save XNU's kernel message buffer to msgbuf.txt")
     parser.add_argument("--observe-security-registration", action="store_true",
                         help="observe real Image4/AMFI registration and trust-cache initialization without changing the guest")
     parser.add_argument("--ramdisk", type=Path)
@@ -174,6 +215,8 @@ def main():
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
         if args.observe_vm_finalize:
             observer_names += ("_arm_vm_prot_finalize", "_arm_kva_to_tte", *vm_snapshot.GLOBALS)
+        if args.read_msgbuf:
+            observer_names += ("_msgbufp",)
         for name in observer_names:
             found = [r for r in records if r["name"] == name]
             require(len(found) == 1, "PRNG observer symbol absent or ambiguous")
@@ -354,6 +397,12 @@ def main():
                     saved = int.from_bytes(raw[24:32], "little")
                     record["exception_saved_state"] = diagnostic_read(
                         remote, saved, 384, window, alignment=16)
+            if args.read_msgbuf and proxy.paused:
+                # Kernel log text, not proof of any device state: it is what
+                # XNU printed before the stop, read once at the stop.
+                text, evidence = read_message_buffer(remote, int(symbols["_msgbufp"], 16), entry.require)
+                (args.output / "msgbuf.txt").write_bytes(text)
+                record["message_buffer"] = dict(evidence, path="msgbuf.txt")
         finally:
             entry.bounded_memory_read = actual_bounded_read
             try:

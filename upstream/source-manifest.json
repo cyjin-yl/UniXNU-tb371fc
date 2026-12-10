@@ -2248,8 +2248,8 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "8150764cff58efa5db51d154ebdaad13b19b89ce896f71d68ca353e0fe98debc",
-      "bytes": 24238,
+      "sha256": "40a97ddc3f712fd29d5afb48aefd5b51c53d28ba5261de3e0d4f4171f202e9c1",
+      "bytes": 26850,
       "local_revision": {
         "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
         "previous_bytes": 22906,
