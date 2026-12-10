@@ -270,8 +270,27 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         self.record["link"].update(unsealed_kernel=relink.identity(self.kernel_path),
                                    link_map=relink.identity(self.map_path))
 
+    def _use_armcpu_spi_segment(self, segment):
+        """Move both archive and final-kernel SPI bodies to one explicit segment."""
+        component = next(item for item in self.report["components"] if item["name"] == "ArmCpu")
+        symbols = [(f"__GLOBAL__sub_I_ArmCpu.cpp", 0xF, 0, 0x10),
+                   ("__ZNArmCpugMetaClassE", 0xF, 0, 0x20), ("_armcpu_registered", 0xF, 0, 0x30)]
+        symbols += [(name, 0xF, 0, 0x80 + index * 4, 3)
+                    for index, name in enumerate(platform.ARMCPU_SPI_SYMBOLS)]
+        obj = self.objects["ArmCpu"]
+        obj.write_bytes(self.image(symbols, extra_segment=segment))
+        archive = self.root / "libArmCpu.a"
+        archive.write_bytes(b"!<arch>\n" + self.ar_member(obj.name, obj.read_bytes(), bsd=True))
+        component.update(object=relink.identity(obj), archive=relink.identity(archive))
+        self._write_report()
+        self._write_kernel_and_map(spi_segment=segment)
+        self.record.update(kernel=relink.identity(self.kernel_path),
+                           platform_report=relink.identity(self.report_path))
+        self.record["link"].update(unsealed_kernel=relink.identity(self.kernel_path),
+                                   link_map=relink.identity(self.map_path))
+
     def _write_kernel_and_map(self, weak_spi=False, absolute_spi=False, data_spi=False,
-                              kernel_path=None, map_path=None):
+                              spi_segment=None, kernel_path=None, map_path=None):
         kernel_path = kernel_path or self.kernel_path
         map_path = map_path or self.map_path
         symbols = [(platform.linker.CALLBACK_SYMBOL, 0xF, 0, self.base + 0x60, 3)]
@@ -291,8 +310,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                        (self.base + 0x50 + index * 8, f"__ZN{name}gMetaClassE", 1),
                        (self.base + 0x60 + index * 4, marker, 1)]
             if name == "ArmCpu" and not self.native_spi:
-                spi_section = 0 if absolute_spi else 3 if data_spi else 1
-                spi_base = self.base + 0x70 if data_spi else self.base + 0x30
+                spi_section = 0 if absolute_spi else 3 if data_spi else 4 if spi_segment else 1
+                spi_base = self.base + (0x80 if spi_segment else 0x70 if data_spi else 0x30)
                 members += [(spi_base + spi_index * 4, symbol, spi_section)
                             for spi_index, symbol in enumerate(platform.ARMCPU_SPI_SYMBOLS)]
             for address, symbol, section in members:
@@ -302,7 +321,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                 symbols.append((symbol, 0xF, weak, address, section))
         rows.append("# Symbols:")
         kernel_path.write_bytes(self.image(
-            symbols, filetype=2, constructors=(self.base + 0x10, self.base + 0x20), data_section=True))
+            symbols, filetype=2, constructors=(self.base + 0x10, self.base + 0x20),
+            data_section=True, extra_segment=spi_segment))
         map_path.write_text("\n".join(rows) + "\n")
 
     def _mutate_kernel_symbol(self, name, **changes):
@@ -447,6 +467,35 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
         with self.assertRaisesRegex(platform.platform.PlatformError, "executable section"):
             relink.macos_link_command(self.record)
+
+    def test_armcpu_spi_in_executable_segment_is_admitted(self):
+        self._use_armcpu_spi_segment((b"__TEXT", 5, 0x80000400))
+        self.record["platform_link_verification"] = platform.verify_linked_platform(
+            self.kernel_path, self.map_path, self.report_path, self.candidate)
+        self.assertIs(relink.macos_link_command(self.record), self.record["commands"][1])
+
+    def test_armcpu_spi_in_nx_segment_is_rejected_despite_executable_section_flags(self):
+        self._use_armcpu_spi_segment((b"__DATA_CONST", 1, 0x80000400))
+        with self.assertRaisesRegex(platform.platform.PlatformError, "executable segment"):
+            relink.macos_link_command(self.record)
+
+    def test_native_data_hook_does_not_require_an_executable_segment(self):
+        hook = platform.NATIVE_GICV3_SPI_SYMBOLS[0]
+        parsed = platform.linker.macho(self.image(
+            [(hook, 0xF, 0, 0x80, 3)], extra_segment=(b"__DATA_CONST", 1, 0)), 1)
+        definition = platform.strong_spi_definition(
+            parsed, hook, executable=False, owner=platform.NATIVE_GICV3_SPI_OWNER)
+        self.assertEqual(parsed["sections"][definition["n_sect"] - 1]["segment_initprot"], 1)
+
+    def test_native_admission_rejects_final_spi_in_nx_segment(self):
+        path, record = self._native_record()
+        self._write_kernel_and_map(spi_segment=(b"__DATA_CONST", 1, 0x80000400),
+                                   kernel_path=self.native_kernel_path, map_path=self.native_map_path)
+        record["kernel"] = relink.identity(self.native_kernel_path)
+        record["link_map"] = relink.identity(self.native_map_path)
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(platform.platform.PlatformError, "executable segment"):
+            self._admit_native(path, record)
 
     def test_zero_size_spi_map_entries_are_rejected(self):
         self.map_path.write_text(self.map_path.read_text().replace(

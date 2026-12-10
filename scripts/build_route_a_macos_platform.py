@@ -262,6 +262,11 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
             f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
     section = sections[0]
+    if executable:
+        segments = [segment for index, segment in enumerate(parsed["segments"])
+                    if index == section["segment_index"]]
+        require(len(segments) == 1 and segments[0]["initprot"] & linker.VM_PROT_EXECUTE,
+                f"{owner} SPI definition is not in an executable segment: {name}")
     size = 1 if row is None else row["size"]
     require(size > 0 and section["addr"] <= definition["value"] and
             definition["value"] + size <= section["addr"] + section["size"],

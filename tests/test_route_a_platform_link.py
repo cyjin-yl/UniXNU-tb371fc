@@ -22,7 +22,8 @@ OID_MAP_ROW = bytes.fromhex(
 
 
 def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), platform=2, minos=27 << 16,
-          data_section=False):
+          data_section=False, extra_segment=None):
+    """A second segment can test SPI code or hook data independently of entry."""
     base = 0xFFFFFFF007004000 if filetype == 2 else 0
     text = struct.pack("<16s16sQQ8I", b"__text", b"__TEXT_EXEC", base, 0x40,
                        0x1000, 2, 0, 0, 0x80000400, 0, 0, 0)
@@ -34,6 +35,13 @@ def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), pla
                                 0x1060, 3, 0, 0, 0, 0, 0, 0)
     segment = struct.pack("<II16sQQQQ4I", 0x19, 72 + len(sections), b"__TEXT_EXEC", base, 0x80,
                           0x1000, 0x80, 7, 5, 3 if data_section else 2, 0) + sections
+    segments = [segment]
+    if extra_segment is not None:
+        segment_name, initprot, section_flags = extra_segment
+        extra = struct.pack("<16s16sQQ8I", b"__extra", segment_name, base + 0x80, 0x20,
+                            0x1080, 3, 0, 0, section_flags, 0, 0, 0)
+        segments.append(struct.pack("<II16sQQQQ4I", 0x19, 72 + len(extra), segment_name,
+                                    base + 0x80, 0x20, 0x1080, 0x20, 3, initprot, 1, 0) + extra)
     strings, nlists = bytearray(b"\0"), bytearray()
     for symbol in symbols:
         name, n_type, desc, value = symbol[:4]
@@ -42,7 +50,7 @@ def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), pla
         strings += name.encode() + b"\0"
         nlists += struct.pack("<IBBHQ", at, n_type, n_sect, desc, value)
     symoff, stroff = 0x1100, 0x1100 + len(nlists)
-    commands = (segment + struct.pack("<6I", 2, 24, symoff, len(symbols), stroff, len(strings)) +
+    commands = (b"".join(segments) + struct.pack("<6I", 2, 24, symoff, len(symbols), stroff, len(strings)) +
                 struct.pack("<6I", 0x32, 24, platform, minos, minos, 0))
     if filetype == 2:
         thread = bytearray(288)
@@ -51,7 +59,7 @@ def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), pla
         commands += thread
     data = bytearray(stroff + len(strings))
     struct.pack_into("<8I", data, 0, 0xFEEDFACF, 0x0100000C, subtype, filetype,
-                     4 if filetype == 2 else 3, len(commands), 0, 0)
+                     3 + len(segments) if filetype == 2 else 2 + len(segments), len(commands), 0, 0)
     data[32:32 + len(commands)] = commands
     for index, value in enumerate(constructors):
         struct.pack_into("<Q", data, 0x1040 + 8 * index, value)
@@ -370,6 +378,15 @@ class PlatformLinkMetadataTests(unittest.TestCase):
             MODULE.macho(corrupted, 1)
         with self.assertRaisesRegex(MODULE.LinkError, "unsupported external"):
             MODULE.macho(image([("_alias", 0xB, 0, 1)]), 1)
+
+    def test_sections_retain_their_actual_segment_protection(self):
+        parsed = MODULE.macho(image([(MODULE.CALLBACK_SYMBOL, 0xF, 0, 0x80, 3)],
+                                    extra_segment=(b"__DATA_CONST", 1, 0)), 1)
+        section = parsed["sections"][2]
+        self.assertEqual((section["segment_index"], section["segment_initprot"]), (1, 1))
+        self.assertEqual(parsed["segments"][section["segment_index"]]["initprot"], 1)
+        # A data hook does not need executable memory, even in an NX segment.
+        self.assertEqual(MODULE.hook_definition(parsed)["section"], section)
 
     def test_entry_requires_file_backed_executable_range(self):
         linked = MODULE.macho(image(filetype=2), 2)
