@@ -109,16 +109,19 @@ class MacOSTargetBinding(unittest.TestCase):
         self.manifest.write_bytes(plistlib.dumps(self.manifest_data))
 
     def test_manifest_alone_cannot_admit_a_foreign_collection(self):
-        with self.assertRaisesRegex(ValueError, "fixed 26C5035r mac17j"):
+        with self.assertRaisesRegex(ValueError, "fixed 26C5035r mac17j or vma2"):
             build.target_input(self.kernel, self.manifest)
 
     def test_target_manifest_and_source_digest_are_independent_requirements(self):
         digest = relink.identity(self.kernel)["sha256"]
-        with patch.object(build, "KERNELCACHE_SHA256", digest):
-            target, source = build.target_input(self.kernel, self.manifest)
-            self.assertTrue(target["manifest_verified"])
-            self.assertFalse(target["binary_membership_verified"])
-            self.assertEqual(source["sha256"], digest)
+        for name in ("mac17j", "vma2"):
+            with self.subTest(collection=name), \
+                    patch.dict(build.KERNELCACHES, {name: digest}):
+                target, source = build.target_input(self.kernel, self.manifest)
+                self.assertTrue(target["manifest_verified"])
+                self.assertFalse(target["binary_membership_verified"])
+                self.assertEqual((source["sha256"], source["collection"]), (digest, name))
+        with patch.object(build, "KERNELCACHES", {"mac17j": digest}):
             self.manifest_data["ProductBuildVersion"] = "24A446"
             self.save_manifest()
             with self.assertRaisesRegex(ValueError, "selected target"):
@@ -127,21 +130,33 @@ class MacOSTargetBinding(unittest.TestCase):
 
 class MacOSEarlySecurity(unittest.TestCase):
     def test_default_image4_selection_does_not_inject_amfi_initialization(self):
-        self.assertIsNone(build.early_security(build.DEFAULT_ROOTS, False))
+        self.assertIsNone(build.early_security(build.DEFAULT_ROOTS, False, "mac17j"))
         with self.assertRaisesRegex(ValueError, "explicit root"):
-            build.early_security(build.DEFAULT_ROOTS, True)
+            build.early_security(build.DEFAULT_ROOTS, True, "mac17j")
         roots = [*build.DEFAULT_ROOTS, fileset.AMFI_PROVIDER]
-        self.assertEqual(build.early_security(roots, True),
+        self.assertEqual(build.early_security(roots, True, "mac17j"),
                          {fileset.AMFI_PROVIDER: fileset.MACOS_AMFI_INITIALIZER})
+        self.assertEqual(build.early_security(roots, True, "vma2"),
+                         {fileset.AMFI_PROVIDER: fileset.VMA2_AMFI_INITIALIZER})
 
     def test_original_wrapper_and_complete_source_pins_remain_profile_specific(self):
         old = fileset.early_security_identity({fileset.AMFI_PROVIDER: fileset.AMFI_INITIALIZER})
         new = fileset.early_security_identity({fileset.AMFI_PROVIDER: fileset.MACOS_AMFI_INITIALIZER})
+        lane = fileset.early_security_identity({fileset.AMFI_PROVIDER: fileset.VMA2_AMFI_INITIALIZER})
         self.assertEqual(old, (fileset.AMFI_SOURCE_SHA256, fileset.AMFI_FUNCTIONS))
         self.assertEqual(new, (fileset.MACOS_AMFI_SOURCE_SHA256, fileset.MACOS_AMFI_FUNCTIONS))
-        self.assertNotEqual(old[0], new[0])
-        self.assertNotEqual(old[1][0][0], new[1][0][0])
-        for functions in (old[1], new[1]):
+        self.assertEqual(lane, (fileset.VMA2_AMFI_SOURCE_SHA256, fileset.VMA2_AMFI_FUNCTIONS))
+        self.assertEqual(len({old[0], new[0], lane[0]}), 3)
+        self.assertEqual(len({old[1][0][0], new[1][0][0], lane[1][0][0]}), 3)
+        # vma2's copy is mac17j's moved by one __TEXT_EXEC shift: same sizes,
+        # and the wrapper, which encodes no address, keeps its digest.
+        shifts = {b[0] - a[0] for a, b in zip(new[1], lane[1])}
+        self.assertEqual(len(shifts), 1)
+        self.assertEqual([f[1] for f in new[1]], [f[1] for f in lane[1]])
+        self.assertEqual(new[1][0][2], lane[1][0][2])
+        paths = [fileset.MACOS_AMFI_PROFILES[digest]["registration_path"] for digest in (new[0], lane[0])]
+        self.assertEqual({paths[1][key] - paths[0][key] for key in paths[0]}, shifts)
+        for functions in (old[1], new[1], lane[1]):
             # A void implementation is not interchangeable with its int kmod
             # wrapper, even when the source image itself is known.
             for address, _, _ in functions[1:]:

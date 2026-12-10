@@ -1,0 +1,293 @@
+{
+ "date": "2026-12-10",
+ "build": "26C5035r",
+ "sources": {
+  "mac17j": {
+   "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+   "zip_member": "kernelcache.release.mac17j",
+   "method": 8,
+   "crc32": "e783c9a4",
+   "compressed_bytes": 32662524,
+   "im4p_bytes": 32709948,
+   "im4p_sha256": "66bbe2fa3edfae6fe7b479ce78a7e3935ea29ae2f155e0f4ef45cd5b03594720",
+   "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  },
+  "vma2": {
+   "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+   "zip_member": "kernelcache.release.vma2",
+   "method": 8,
+   "crc32": "3f498abe",
+   "compressed_bytes": 23274847,
+   "im4p_bytes": 23308096,
+   "im4p_sha256": "5b5d55ce24e099934f343f4ca04ef91bffda6973112c4b1a9f8c94f4f5cc18ab",
+   "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  }
+ },
+ "schema": "route-a-macos27-vma2-member-identity-evidence-v1",
+ "probe": "scripts/probe_route_a_vma2_iostorage_identity.py",
+ "inputs": {
+  "mac17j": {
+   "name": "kernelcache.release.mac17j (decompressed)",
+   "bytes": 124518400,
+   "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+  },
+  "vma2": {
+   "name": "kernelcache.release.vma2 (decompressed)",
+   "bytes": 82116608,
+   "sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+  }
+ },
+ "members": {
+  "com.apple.iokit.IOStorageFamily": {
+   "1_geometry": {
+    "segments": [
+     {
+      "name": "__TEXT",
+      "bytes": 8464,
+      "mac17j": "0xfffffe0007b34120",
+      "vma2": "0xfffffe000765cab0",
+      "shift": -5076592
+     },
+     {
+      "name": "__TEXT_EXEC",
+      "bytes": 133380,
+      "mac17j": "0xfffffe000aeb0660",
+      "vma2": "0xfffffe000963fc20",
+      "shift": -25627200
+     },
+     {
+      "name": "__DATA",
+      "bytes": 1017,
+      "mac17j": "0xfffffe000cc75028",
+      "vma2": "0xfffffe000adc2f68",
+      "shift": -32186560
+     },
+     {
+      "name": "__DATA_CONST",
+      "bytes": 41784,
+      "mac17j": "0xfffffe000891a6f8",
+      "vma2": "0xfffffe0007e6a2e0",
+      "shift": -11207704
+     },
+     {
+      "name": "__LINKINFO",
+      "bytes": 49152,
+      "mac17j": "0xfffffe000cdca000",
+      "vma2": "0xfffffe000af16000",
+      "shift": -32194560
+     }
+    ],
+    "sections": 15
+   },
+   "2_code": {
+    "units": 850,
+    "units_without_function_start": 1,
+    "code_bytes": 133380,
+    "units_byte_identical": 269,
+    "address_encodings_checked": {
+     "adrp": 1482,
+     "adrp identical": 18,
+     "adrp+add": 1186,
+     "adrp+add base, register offset": 2,
+     "adrp+add identical": 143,
+     "adrp+load/store": 322,
+     "adrp+load/store identical": 241,
+     "b/bl identical": 1600
+    },
+    "differing_adrp_all_used": 1482
+   },
+   "3_data": {
+    "fixups": [
+     {
+      "segment": "__DATA",
+      "target": "kernel symbol",
+      "count": 8
+     },
+     {
+      "segment": "__DATA",
+      "target": "own member",
+      "count": 12
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "kernel symbol",
+      "count": 3842
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "own member",
+      "count": 1043
+     }
+    ],
+    "masked_layout_words": [
+     "member Mach-O header (1824 bytes)",
+     "kmod_info.address at __DATA+0x9c"
+    ]
+   },
+   "review": {
+    "kind": "native provider-imports contract",
+    "approved_contracts_bound_to_mac17j": [
+     "0878cdcbc73b1b6a69df7c5ac29e739268b9e734d9bc69cc5caa968c6b8b5533"
+    ]
+   }
+  },
+  "com.apple.driver.AppleMobileFileIntegrity": {
+   "1_geometry": {
+    "segments": [
+     {
+      "name": "__TEXT",
+      "bytes": 123266,
+      "mac17j": "0xfffffe000762f7b0",
+      "vma2": "0xfffffe000733a470",
+      "shift": -3101504
+     },
+     {
+      "name": "__TEXT_EXEC",
+      "bytes": 226792,
+      "mac17j": "0xfffffe000982d0b0",
+      "vma2": "0xfffffe000862ce20",
+      "shift": -18875024
+     },
+     {
+      "name": "__DATA",
+      "bytes": 3225,
+      "mac17j": "0xfffffe000cb5fb88",
+      "vma2": "0xfffffe000ad62b00",
+      "shift": -31445128
+     },
+     {
+      "name": "__DATA_CONST",
+      "bytes": 61664,
+      "mac17j": "0xfffffe00081c5648",
+      "vma2": "0xfffffe0007b4a4e0",
+      "shift": -6795624
+     }
+    ],
+    "sections": 17
+   },
+   "2_code": {
+    "units": 1044,
+    "units_without_function_start": 1,
+    "code_bytes": 226792,
+    "units_byte_identical": 398,
+    "address_encodings_checked": {
+     "adrp": 3575,
+     "adrp identical": 116,
+     "adrp+add": 3050,
+     "adrp+add base, no offset": 1,
+     "adrp+add base, register offset": 15,
+     "adrp+add identical": 144,
+     "adrp+load/store": 726,
+     "adrp+load/store identical": 467,
+     "b/bl identical": 5426
+    },
+    "differing_adrp_all_used": 3575
+   },
+   "3_data": {
+    "fixups": [
+     {
+      "segment": "__DATA",
+      "target": "kernel symbol",
+      "count": 22
+     },
+     {
+      "segment": "__DATA",
+      "target": "own member",
+      "count": 178
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "com.apple.iokit.CoreAnalyticsFamily",
+      "count": 2
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "com.apple.kec.corecrypto",
+      "count": 17
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "com.apple.kext.CoreTrust",
+      "count": 9
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "com.apple.security.Image4",
+      "count": 9
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "kernel symbol",
+      "count": 1045
+     },
+     {
+      "segment": "__DATA_CONST",
+      "target": "own member",
+      "count": 2862
+     }
+    ],
+    "masked_layout_words": [
+     "member Mach-O header (1912 bytes)",
+     "kmod_info.address at __DATA+0x9c"
+    ]
+   },
+   "review": {
+    "kind": "early-security initializer ABI",
+    "pinned_as": "build_route_a_fileset.py MACOS_AMFI_* / VMA2_AMFI_*"
+   },
+   "4_reviewed_abi_moved": {
+    "checked_with": "build_route_a_fileset.review_early_security on both inputs",
+    "functions": [
+     {
+      "symbol": "_amfi_register_mac_policy",
+      "mac17j": "0xfffffe0009840dd4",
+      "vma2": "0xfffffe0008640b44",
+      "bytes": 32,
+      "vma2_sha256": "6fcf262e226627b6b5957dc1a5f3d99c9eb3a4016003f136e8ae986b87f98d23"
+     },
+     {
+      "symbol": "__ZL35_initializeAppleMobileFileIntegrityv",
+      "mac17j": "0xfffffe00098401a4",
+      "vma2": "0xfffffe000863ff14",
+      "bytes": 1940,
+      "vma2_sha256": "dba9bc69af988dad0b69ddd52ed98e5b0965a37d93a373a56115b0d515252b82"
+     },
+     {
+      "symbol": "_initializeCoreEntitlementsSupport",
+      "mac17j": "0xfffffe000983aebc",
+      "vma2": "0xfffffe000863ac2c",
+      "bytes": 232,
+      "vma2_sha256": "26aa7340f7c44f57bd3a21819c4a52658e53d3c2a64af74f4f466dbfceccd7fb"
+     }
+    ],
+    "registration_calls": {
+     "initializer_to_interfaces_call": {
+      "mac17j": "0xfffffe0009840494",
+      "vma2": "0xfffffe0008640204",
+      "callee_mac17j": "0xfffffe000983aebc",
+      "callee_vma2": "0xfffffe000863ac2c"
+     },
+     "amfi_interface_register_call": {
+      "mac17j": "0xfffffe000983af70",
+      "vma2": "0xfffffe000863ace0",
+      "callee_mac17j": "0xfffffe0009863958",
+      "callee_vma2": "0xfffffe00086636c8"
+     },
+     "amfi_core_entitlements_register_call": {
+      "mac17j": "0xfffffe000983af7c",
+      "vma2": "0xfffffe000863acec",
+      "callee_mac17j": "0xfffffe0009863948",
+      "callee_vma2": "0xfffffe00086636b8"
+     },
+     "mac_policy_register_call": {
+      "mac17j": "0xfffffe00098408b0",
+      "vma2": "0xfffffe0008640620",
+      "callee_mac17j": "0xfffffe00098640b8",
+      "callee_vma2": "0xfffffe0008663e28"
+     }
+    }
+   }
+  }
+ },
+ "conclusion": "vma2 carries both reviewed members unchanged: the same code and data at other addresses. The IOStorageFamily contract moves to vma2 by mapping each mac17j address by its segment shift and recomputing the object digests of bodies that encode an address; its digest still has to come from the native relink. The early-AMFI ABI has moved already: VMA2_AMFI_* are the reviewed functions and calls at the shifted addresses."
+}

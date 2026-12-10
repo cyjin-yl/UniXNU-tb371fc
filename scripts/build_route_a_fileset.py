@@ -63,13 +63,47 @@ MACOS_AMFI_SYMBOLS = (
     "_initializeCoreEntitlementsSupport",
 )
 
+# The same 26C5035r AMFI in kernelcache.release.vma2 (VirtualMac2,1), for the
+# QEMU M1 lane only. Read from vma2's own symbols and bytes.
+# probe_route_a_vma2_iostorage_identity.py proves the member is mac17j's code
+# and data at other addresses, and that these are the reviewed functions
+# above moved by its __TEXT_EXEC shift. Bodies that encode an address have
+# new digests; the 32-byte wrapper has none and keeps its digest.
+VMA2_AMFI_INITIALIZER = 0xfffffe0008640b44
+VMA2_AMFI_SOURCE_SHA256 = "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+VMA2_AMFI_FUNCTIONS = (
+    (VMA2_AMFI_INITIALIZER, 32, "6fcf262e226627b6b5957dc1a5f3d99c9eb3a4016003f136e8ae986b87f98d23"),
+    (0xfffffe000863ff14, 1940, "dba9bc69af988dad0b69ddd52ed98e5b0965a37d93a373a56115b0d515252b82"),
+    (0xfffffe000863ac2c, 232, "26aa7340f7c44f57bd3a21819c4a52658e53d3c2a64af74f4f466dbfceccd7fb"),
+)
+
+# One reviewed ABI per named macOS collection. The wrapper calls the void
+# initializer, which reaches the interface and MAC-policy registrations.
+MACOS_AMFI_PROFILES = {
+    MACOS_AMFI_SOURCE_SHA256: dict(
+        target_profile="macos-27.3-26C5035r", initializer=MACOS_AMFI_INITIALIZER,
+        functions=MACOS_AMFI_FUNCTIONS,
+        registration_path=dict(initializer_to_interfaces_call=0xfffffe0009840494,
+                               amfi_interface_register_call=0xfffffe000983af70,
+                               amfi_core_entitlements_register_call=0xfffffe000983af7c,
+                               mac_policy_register_call=0xfffffe00098408b0)),
+    VMA2_AMFI_SOURCE_SHA256: dict(
+        target_profile="macos-27.3-26C5035r-vma2", initializer=VMA2_AMFI_INITIALIZER,
+        functions=VMA2_AMFI_FUNCTIONS,
+        registration_path=dict(initializer_to_interfaces_call=0xfffffe0008640204,
+                               amfi_interface_register_call=0xfffffe000863ace0,
+                               amfi_core_entitlements_register_call=0xfffffe000863acec,
+                               mac_policy_register_call=0xfffffe0008640620)),
+}
+
 
 def early_security_identity(early):
     """Keep the two reviewed sources and original callback ABIs distinct."""
     if early == {AMFI_PROVIDER: AMFI_INITIALIZER}:
         return AMFI_SOURCE_SHA256, AMFI_FUNCTIONS
-    if early == {AMFI_PROVIDER: MACOS_AMFI_INITIALIZER}:
-        return MACOS_AMFI_SOURCE_SHA256, MACOS_AMFI_FUNCTIONS
+    for source_sha256, profile in MACOS_AMFI_PROFILES.items():
+        if early == {AMFI_PROVIDER: profile["initializer"]}:
+            return source_sha256, profile["functions"]
     raise ValueError("early security initializer has no reviewed ABI identity")
 
 
@@ -95,28 +129,25 @@ def review_early_security(raw, root, closure, early):
         records.append(dict(address=hex(address), size=size, sha256=digest))
     report = dict(provider=AMFI_PROVIDER, functions=records, conversion_roots_added=False,
                   contract="original int wrapper calls complete original void initializer; native OSKext security owner must invoke after successful kmod start before mac_late")
-    if source_sha256 == MACOS_AMFI_SOURCE_SHA256:
+    profile = MACOS_AMFI_PROFILES.get(source_sha256)
+    if profile is not None:
         names = provider_imports.symbols(raw, item)
         for (address, _, _), name, record in zip(functions, MACOS_AMFI_SYMBOLS, records):
             found = names.get(name, [])
             require(len(found) == 1 and found[0]["kind"] & 0xe == 0xe and found[0]["value"] == address,
                     "named macOS initializer identity differs")
             record["symbol"] = name
-        wrapper = item.offset(MACOS_AMFI_INITIALIZER, 32)
+        wrapper = item.offset(profile["initializer"], 32)
         call, result = struct.unpack_from("<2I", raw, wrapper + 16)
         immediate = call & 0x3ffffff
         if immediate & 0x2000000:
             immediate -= 0x4000000
         require(call & 0xfc000000 == 0x94000000 and
-                MACOS_AMFI_INITIALIZER + 16 + immediate * 4 == functions[1][0] and result == 0x52800000,
+                profile["initializer"] + 16 + immediate * 4 == functions[1][0] and result == 0x52800000,
                 "macOS wrapper no longer calls the original initializer then returns int zero")
-        report.update(target_profile="macos-27.3-26C5035r", source_sha256=source_sha256,
-                      registration_path=dict(
-                          initializer_to_interfaces_call=hex(0xfffffe0009840494),
-                          amfi_interface_register_call=hex(0xfffffe000983af70),
-                          amfi_core_entitlements_register_call=hex(0xfffffe000983af7c),
-                          mac_policy_register_call=hex(0xfffffe00098408b0),
-                          original_once_lock_and_error_paths_retained=True))
+        path = {key: hex(value) for key, value in profile["registration_path"].items()}
+        report.update(target_profile=profile["target_profile"], source_sha256=source_sha256,
+                      registration_path=dict(path, original_once_lock_and_error_paths_retained=True))
     return report
 
 
