@@ -2729,12 +2729,12 @@
     },
     {
       "path": "scripts/route_a_metallib_aot_probe/src/main.rs",
-      "sha256": "61cfd900fa80041028bb22ca115a56190b3448dbd9148079b17658d5519eac9a",
-      "bytes": 37974,
+      "sha256": "80917c624ddc5a6c09228c7c3d4966b14ca9f5e859c4d84e33a065ef4134d807",
+      "bytes": 39992,
       "component": "route-a-metallib-aot-probe",
-      "previous_sha256": "f83ee989fd80ae96045375555707e3277ebda92467eae099063e6c6a376ab4bc",
-      "previous_bytes": 27681,
-      "source": "Repository-authored PR108 review repair on main 12be80e8900cacfc26936f391f43c6d8d69d0615. The previous source identity is retained above. Verification strategy: Rust unit tests cover supported vertex formats, unsupported-type refusals, stdout failure, typed failure-source separation, runtime ownership of compute/render lowering through a mock seam, and both runtime lowering counters; Python regressions cover evidence-path privacy, counter completeness, typed runtime refusals and translator-only failures. The real macOS metallib inputs were unavailable, so the historical Vulkan evidence is explicitly marked superseded and not rerun."
+      "previous_sha256": "61cfd900fa80041028bb22ca115a56190b3448dbd9148079b17658d5519eac9a",
+      "previous_bytes": 37974,
+      "source": "Repository-authored. On the runtime the probe builds one function at a time and adds each function's own lowering count (`translations`) and its refused descriptors (`refused_attempts`), so a warm run shows which outcomes still lower; the summarizer requires the per-function counts to add up to the runtime total. Rerun on the original 22 metallibs: docs/evidence/route-a-macos27-metallib-aot-vulkan-20261210.json. The previous source identity is retained above."
     },
     {
       "path": "scripts/route_a_native_provider_imports.py",

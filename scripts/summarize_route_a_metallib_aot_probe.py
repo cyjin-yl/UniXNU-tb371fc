@@ -6,7 +6,9 @@ bytes, no SPIR-V and no host paths. A metallib's path is kept from the build com
 (``26C5035r__Mac17,11``) on, with the extraction it came from named by ``--label DIR=NAME``.
 
 ``--vulkan-cold`` and ``--vulkan-warm`` take the probe's ``--vulkan`` runs on an empty and then on
-the same, now warm, cache directory, and add what the runtime and the Vulkan driver spent.
+the same, now warm, cache directory, and add what the runtime and the Vulkan driver spent. Each
+function line of such a run carries the lowerings it caused; they are summed by outcome class and
+must add up to the runtime's own total, so a warm run shows which outcomes still lower.
 """
 
 import argparse
@@ -70,13 +72,19 @@ def vulkan_run(path):
     A failure's `failure_source`, not its typed `class`, decides whether it is a runtime
     refusal. This keeps runtime Unsupported, Limit and Translation errors visible.
     """
-    run = {"by_stage": {}, "refused_by_runtime": collections.Counter()}
+    run = {"by_stage": {}, "refused_by_runtime": collections.Counter(),
+           "translations_by_class": collections.Counter()}
     with open(path) as stream:
         rows = [json.loads(line) for line in stream]
     for row in rows:
         if "runtime" in row:
             run["runtime_totals"] = runtime_totals(row)
             continue
+        if "lib" in row and "parse_error" not in row:
+            lowered = row.get("translations")
+            if not isinstance(lowered, int) or isinstance(lowered, bool) or lowered < 0:
+                raise SystemExit("vulkan function outcome has no per-function translations")
+            run["translations_by_class"][row["class"]] += lowered
         if row.get("stage") not in PIPELINE_STAGES:
             continue
         if row["class"] == "ok" and "vk_ms" not in row:
@@ -98,7 +106,10 @@ def vulkan_run(path):
         stage.update(ms_sum=sum(ms), ms_median=statistics.median(ms), ms_max=max(ms))
     if "runtime_totals" not in run:
         raise SystemExit("runtime totals are missing")
+    if sum(run["translations_by_class"].values()) != run["runtime_totals"]["translations"]:
+        raise SystemExit("per-function translations do not add up to the runtime total")
     run["refused_by_runtime"] = dict(run["refused_by_runtime"])
+    run["translations_by_class"] = dict(sorted(run["translations_by_class"].items()))
     return run
 
 
@@ -182,7 +193,8 @@ def main():
         by_stage[stage] = {cls: totals[f"{stage}:{cls}"]
                            for cls in sorted({k.split(":")[1] for k in totals if k.startswith(stage + ":")})}
     evidence = {
-        "schema": "route-a-macos27-metallib-aot-probe-evidence-v1",
+        "schema": ("route-a-macos27-metallib-aot-vulkan-evidence-v1" if args.vulkan_cold
+                   else "route-a-macos27-metallib-aot-probe-evidence-v1"),
         **json.loads(args.meta),
         "profile_sha256": sha256(args.profile),
         "totals_distinct_libraries": {
@@ -200,6 +212,8 @@ def main():
     if args.vulkan_cold:
         evidence["vulkan"] = {"cold": vulkan_run(args.vulkan_cold), "warm": vulkan_run(args.vulkan_warm)}
         evidence["vulkan"]["warm_retranslations"] = evidence["vulkan"]["warm"]["runtime_totals"]["translations"]
+        evidence["vulkan"]["warm_retranslations_of_made_pipelines"] = (
+            evidence["vulkan"]["warm"]["translations_by_class"].get("ok", 0))
         if args.cache_dir:
             evidence["vulkan"]["cache_bytes"] = cache_sizes(pathlib.Path(args.cache_dir))
     pathlib.Path(args.output).write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n")
