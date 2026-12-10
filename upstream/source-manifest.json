@@ -2293,6 +2293,13 @@
       "source": "Repository-authored static comparison of the two Route A-reviewed members, IOStorageFamily and AppleMobileFileIntegrity, in macOS 27.3's mac17j and VirtualMac2,1 kernelcaches: same code and data at other addresses, so each review moves to vma2 by address translation. Reads caller-fetched kernelcaches; writes no Apple bytes."
     },
     {
+      "path": "scripts/probe_route_a_vma2_m1_conversion.py",
+      "sha256": "6ab9ee6179d8270d9c4fee45e05c17477bb53e3130793a339771c93af0651645",
+      "bytes": 9152,
+      "component": "route-a-macos-graphics-probe",
+      "source": "Repository-authored run of the fileset's provider conversion proof (dependency_closure and conversion_edits, as build_route_a_fileset.emit calls them) on the M1 closure of macOS 27.3's VirtualMac2,1 kernelcache, compared with mac17j on the stage 4 closure. Reads caller-fetched kernelcaches and a caller-patched XnuPrelink; writes no Apple bytes."
+    },
+    {
       "path": "scripts/route_a_android_probe/build.py",
       "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
       "bytes": 3608,
@@ -4597,5 +4604,5 @@
       "sha256": "dd794ba020eb995bc8032a96f958e161ba3227f465a7c4f85be706afb36ede8b"
     }
   ],
-  "file_count": 731
+  "file_count": 732
 }
