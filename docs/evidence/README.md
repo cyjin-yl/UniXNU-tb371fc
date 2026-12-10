@@ -50,6 +50,19 @@
 
 此次修复同时要求 stub 映射为 RX、入口对齐且不覆盖任何映像或缓存元数据；三项可复现回归覆盖可写映射、未选映像所有权和重复转换。真实回执仅证明上述 stub 文件，不重算全部 78 个输入 hash，不代表完整映像转换、macOS 用户空间或设备启动。两个 crypto 变体的显式保留策略单独见 [FIPS 策略与源码依据](../SOSETTA_FIPS_POLICY.md)。
 
+## VirtualMac 内核里接管 vmapple 式 PCIe 与 MSI 的驱动：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-pcie-msi-20261210.json)读的是同一 `26C5035r` IPSW 里的 `kernelcache.release.vma2`。它按 HTTP Range 取出该成员，核对 CRC 后解出 LZFSE；原件留在仓库之外。[探针](../../scripts/probe_route_a_vma2_pcie.py)从输入重新推出每一条结论，有一条不成立就失败：
+
+- fileset 里有 `AppleARMGIC`、`AppleVirtualPlatform`、`IOPCIFamily`。
+- `AppleARMGICv3` 匹配名为 `ARM,gicv3` 的 `AppleARMIODevice`，并注册为中断控制器。
+- `AppleVirtualPlatformPCIE` 匹配名为 `pcie,vmapple1` 的 `AppleARMIODevice`。它的代码加载 `device-interrupt-parent`、`msi-frame-index`、`ranges` 三个属性名的地址。
+- MSI 控制器按 `[base, base + count)` 分配向量，并核对类型寄存器。
+- 固定指令序列给出确切约定：帧取自中断父节点 `reg[msi-frame-index]`；`MSI_TYPER` 在 +8，第 31 位必须为 1，第一个向量在 28:16 位、个数在 12:0 位；MSI 地址是帧 +0x40；PCIe 节点 3/2 个 cell，`ranges` 每项 28 字节，只用 PCI 地址和长度（窗口须 1:1）。
+- 两个驱动的依赖闭包共 36 个 kext；vma2 内核留有 6,934 个符号；Route A 分阶段的根里，vma2 只缺 stage 4 的 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI`。
+
+这是静态读码，没有运行驱动，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。

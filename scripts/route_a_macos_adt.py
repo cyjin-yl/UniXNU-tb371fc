@@ -63,6 +63,20 @@ PM8150_RTC_RW_BASE = 0x6000
 PM8150_RTC_ALARM_BASE = 0x6100
 PM8150_RTC_SPAN = 0x100
 
+# QEMU-only paravirtual PCIe lane (qemu-tb371fc paravirt-pcie=on, see its
+# hw/arm/tb371fc-paravirt-pcie.h). Not SM8250 hardware; the tablet never has
+# it. Shaped for macOS's own AppleVirtualPlatformIO / AppleVirtualPlatformPCIE
+# / AppleARMGICv3 (VirtualMac2,1), whose ADT contract is recorded in
+# docs/evidence/route-a-macos27-vma2-pcie-msi-20261210.json.
+PV_PCIE_ECAM_BASE, PV_PCIE_ECAM_SIZE = 0x6C000000, 0x01000000
+PV_PCIE_V2M_BASE, PV_PCIE_V2M_SIZE = 0x6FFF0000, 0x1000
+PV_PCIE_MMIO_WINDOWS = ((0x70000000, 0x10000000), (0xC0000000, 0x40000000))
+PV_PCIE_RAM_LIMIT = 0x40000000  # RAM from 0x80000000 must stay below the 0xc0000000 window
+PV_GIC_PHANDLE = 0x200
+PV_GIC_V2M_REG_INDEX = 2  # reg[0] GICD, reg[1] GICR, reg[2] v2m frame
+PV_GIC_INTERRUPT_CONTROLLER_NAME = "AppleARMGICv3"
+PCI_SPACE_MEM32 = 0x02000000
+
 UUID_RE = re.compile(r"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$")
 
 # Staged macOS 27.3 kext root closures for incremental bring-up.
@@ -208,6 +222,7 @@ def make_macos_tb371fc_adt(
     allow_unauthenticated_root: bool = True,
     include_ufs: bool = False,
     include_pm8150_rtc: bool = False,
+    paravirt_pcie: bool = False,
     boot_manifest_hash: bytes | None = None,
 ) -> bytes:
     """Build an opt-in macOS 27.3 / 26C5035r ADT targeting the TB371FC QEMU board."""
@@ -218,8 +233,11 @@ def make_macos_tb371fc_adt(
         ("allow_unauthenticated_root", allow_unauthenticated_root),
         ("include_ufs", include_ufs),
         ("include_pm8150_rtc", include_pm8150_rtc),
+        ("paravirt_pcie", paravirt_pcie),
     ):
         entry.require(type(flag_val) is bool, f"{flag_name} must be an explicit boolean")
+    entry.require(not paravirt_pcie or (native_gicv3 and ram_size <= PV_PCIE_RAM_LIMIT),
+                  "paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
     entry.require(not native_devices or native_gicv3,
                   "native devices require the native GICv3 profile")
     entry.require(isinstance(seed, (bytes, bytearray)) and len(seed) == 256,
@@ -356,17 +374,7 @@ def make_macos_tb371fc_adt(
         ("upgradeable-memory", u32(0)),
     ]
 
-    return node(
-        "device-tree",
-        [
-            ("model", _cstr(MACOS_27_3_PRODUCT)),
-            ("target-type", _cstr("K114c")),
-            ("target-sub-type", _cstr(MACOS_27_3_DEVICE_CLASS)),
-            ("compatible", b"K114cAP\0lenovo,tb371fc\0qcom,sm8250\0"),
-            ("manufacturer", _cstr("Apple Inc.")),
-            ("secure-root-prefix", _cstr("md")),
-        ],
-        [
+    root_children = [
             node(
                 "chosen",
                 chosen_props,
@@ -408,8 +416,103 @@ def make_macos_tb371fc_adt(
                 ],
                 arm_io_children,
             ),
+    ]
+    if paravirt_pcie:
+        root_children.append(paravirt_pcie_node(node))
+
+    return node(
+        "device-tree",
+        [
+            ("model", _cstr(MACOS_27_3_PRODUCT)),
+            ("target-type", _cstr("K114c")),
+            ("target-sub-type", _cstr(MACOS_27_3_DEVICE_CLASS)),
+            ("compatible", b"K114cAP\0lenovo,tb371fc\0qcom,sm8250\0"),
+            ("manufacturer", _cstr("Apple Inc.")),
+            ("secure-root-prefix", _cstr("md")),
         ],
+        root_children,
     )
+
+
+def paravirt_pcie_node(node):
+    """The QEMU-only lane as macOS's VirtualMac drivers read it.
+
+    A root child of its own, so /arm-io and the SM8250 drivers are untouched.
+    AppleVirtualPlatformIO (an AppleARMIO) takes it by its compatible and
+    publishes an AppleARMIODevice per child, all at 1:1 addresses:
+    - gic: AppleARMGICv3 registers as an interrupt controller under
+      InterruptControllerName. Its reg also lists the v2m frame, since the
+      MSI controller maps reg[msi-frame-index] of the interrupt parent.
+    - pcie: AppleVirtualPlatformPCIE maps ECAM from reg, finds the GIC by
+      device-interrupt-parent (its AAPL,phandle), wants 3 address and 2 size
+      cells, and uses only the PCI address and size of each 28-byte ranges
+      entry, so the windows are 1:1 and memory only. MSI only: no INTx
+      (interrupt-base) is declared, as the reims kexts take no INTx.
+    """
+    cells = [("#address-cells", struct.pack("<I", 2)), ("#size-cells", struct.pack("<I", 2))]
+    gic = node("gic", [
+        ("compatible", _cstr("ARM,gicv3")),
+        ("AAPL,phandle", struct.pack("<I", PV_GIC_PHANDLE)),
+        ("InterruptControllerName", _cstr(PV_GIC_INTERRUPT_CONTROLLER_NAME)),
+        ("reg", struct.pack("<6Q", board.GIC_DISTRIBUTOR, 0x10000, board.GIC_REDISTRIBUTOR, 0x100000,
+                            PV_PCIE_V2M_BASE, PV_PCIE_V2M_SIZE)),
+    ])
+    ranges = b"".join(struct.pack("<IQQQ", PCI_SPACE_MEM32, base, base, size)
+                      for base, size in PV_PCIE_MMIO_WINDOWS)
+    pcie = node("pcie", [
+        ("compatible", _cstr("pcie,vmapple1")),
+        ("device_type", _cstr("pci")),
+        ("reg", struct.pack("<QQ", PV_PCIE_ECAM_BASE, PV_PCIE_ECAM_SIZE)),
+        ("#address-cells", struct.pack("<I", 3)),
+        ("#size-cells", struct.pack("<I", 2)),
+        ("ranges", ranges),
+        ("device-interrupt-parent", struct.pack("<I", PV_GIC_PHANDLE)),
+        ("msi-frame-index", struct.pack("<I", PV_GIC_V2M_REG_INDEX)),
+    ])
+    return node("pv-io", [
+        ("compatible", _cstr("arm-io,vmapple1")),
+        ("device_type", _cstr("qemu,paravirt")),
+        *cells,
+        ("ranges", struct.pack("<QQQ", 0, 0, 1 << 32)),
+    ], [gic, pcie])
+
+
+def validate_paravirt_pcie(root, dram_base, dram_size):
+    """Check the lane against the contract read from AppleVirtualPlatform."""
+    pv = root["children"].get("pv-io")
+    entry.require(pv is not None, "ADT missing /pv-io")
+    pp = pv["properties"]
+    entry.require(pp.get("compatible") == _cstr("arm-io,vmapple1")
+                  and struct.unpack("<QQQ", pp["ranges"]) == (0, 0, 1 << 32),
+                  "/pv-io must be an arm-io,vmapple1 bus with 1:1 ranges")
+    gic, pcie = pv["children"].get("gic"), pv["children"].get("pcie")
+    entry.require(gic is not None and pcie is not None, "/pv-io needs gic and pcie")
+    gp, cp = gic["properties"], pcie["properties"]
+    regs = struct.unpack("<6Q", gp["reg"])
+    entry.require(gp.get("compatible") == _cstr("ARM,gicv3") and
+                  regs[2 * PV_GIC_V2M_REG_INDEX:2 * PV_GIC_V2M_REG_INDEX + 2] ==
+                  (PV_PCIE_V2M_BASE, PV_PCIE_V2M_SIZE) and
+                  regs[0] == board.GIC_DISTRIBUTOR and regs[2] == board.GIC_REDISTRIBUTOR,
+                  "/pv-io/gic must list GICD, GICR and the v2m frame")
+    entry.require(cp.get("compatible") == _cstr("pcie,vmapple1") and
+                  struct.unpack("<QQ", cp["reg"]) == (PV_PCIE_ECAM_BASE, PV_PCIE_ECAM_SIZE),
+                  "/pv-io/pcie must be pcie,vmapple1 over the lane's ECAM")
+    entry.require(cp["device-interrupt-parent"] == gp["AAPL,phandle"] and
+                  struct.unpack("<I", cp["msi-frame-index"])[0] == PV_GIC_V2M_REG_INDEX,
+                  "/pv-io/pcie must point at the gic and its v2m reg entry")
+    entry.require(struct.unpack("<I", cp["#address-cells"])[0] == 3 and
+                  struct.unpack("<I", cp["#size-cells"])[0] == 2, "/pv-io/pcie needs 3/2 cells")
+    raw = cp["ranges"]
+    entry.require(len(raw) and len(raw) % 28 == 0, "/pv-io/pcie ranges must be 28-byte entries")
+    windows = []
+    for at in range(0, len(raw), 28):
+        flags, pci, cpu, size = struct.unpack_from("<IQQQ", raw, at)
+        entry.require(pci == cpu and (flags & 0x03000000) in (0x02000000, 0x03000000),
+                      "macOS uses only the PCI address of a ranges entry: memory windows must be 1:1")
+        entry.require(pci + size <= 1 << 32 and not (pci < dram_base + dram_size and dram_base < pci + size),
+                      "a PCI window overlaps RAM or leaves 4 GiB")
+        windows.append((hex(pci), hex(size)))
+    return {"ecam": hex(PV_PCIE_ECAM_BASE), "msi_frame": hex(PV_PCIE_V2M_BASE), "windows": windows}
 
 
 def parse_adt(blob: bytes) -> dict:
@@ -460,6 +563,7 @@ def validate_macos_tb371fc_adt(
     *,
     expect_pm8150_rtc: bool = False,
     expect_ufs: bool = False,
+    expect_paravirt_pcie: bool = False,
 ) -> dict:
     """Validate that an ADT satisfies both TB371FC MMIO and macOS 27.3 boot contracts."""
     root = parse_adt(blob)
@@ -549,6 +653,11 @@ def validate_macos_tb371fc_adt(
                                                    PM8150_RTC_ALARM_BASE, PM8150_RTC_SPAN),
                       "PM8150 RTC register offsets differ from 0x6000/0x6100")
 
+    pv_present = "pv-io" in root["children"]
+    entry.require(pv_present == expect_paravirt_pcie,
+                  "paravirt PCIe lane presence differs from what was expected")
+    paravirt = validate_paravirt_pcie(root, dram_base, dram_size) if pv_present else None
+
     return {
         "schema": "route-a-macos-tb371fc-adt-v1",
         "target_profile": f"macos-{MACOS_27_3_VERSION}-{MACOS_27_3_BUILD}",
@@ -565,6 +674,7 @@ def validate_macos_tb371fc_adt(
         "uart_pa": hex(uart_pa),
         "ufs_present": ufs_present,
         "pm8150_rtc_present": rtc_present,
+        "paravirt_pcie": paravirt,
         "scope": "opt-in macOS 27.3 ADT binary structure and TB371FC MMIO contract; does not claim root-volume mount or OS boot",
     }
 
@@ -580,11 +690,14 @@ def main(argv=None):
     b.add_argument("--boot-uuid", default=OS_VOLUME_UUID)
     b.add_argument("--include-ufs", action="store_true")
     b.add_argument("--include-pm8150-rtc", action="store_true")
+    b.add_argument("--paravirt-pcie", action="store_true",
+                   help="QEMU-only lane for qemu-tb371fc paravirt-pcie=on; needs --ram-profile 512m or 896m")
 
     v = sub.add_parser("validate-adt", help="Validate an existing macOS 27.3 TB371FC ADT binary")
     v.add_argument("--adt", type=Path, required=True)
     v.add_argument("--expect-ufs", action="store_true")
     v.add_argument("--expect-pm8150-rtc", action="store_true")
+    v.add_argument("--expect-paravirt-pcie", action="store_true")
 
     c = sub.add_parser("closure", help="Print a staged macOS 27.3 kext root closure")
     c.add_argument("--stage", choices=tuple(MACOS_CLOSURES), required=True)
@@ -599,9 +712,11 @@ def main(argv=None):
             apfs_preboot_uuid=args.boot_uuid,
             include_ufs=args.include_ufs,
             include_pm8150_rtc=args.include_pm8150_rtc,
+            paravirt_pcie=args.paravirt_pcie,
         )
         summary = validate_macos_tb371fc_adt(
-            blob, expect_ufs=args.include_ufs, expect_pm8150_rtc=args.include_pm8150_rtc
+            blob, expect_ufs=args.include_ufs, expect_pm8150_rtc=args.include_pm8150_rtc,
+            expect_paravirt_pcie=args.paravirt_pcie,
         )
         args.output.write_bytes(blob)
         print(json.dumps(summary, indent=2))
@@ -611,6 +726,7 @@ def main(argv=None):
             args.adt.read_bytes(),
             expect_ufs=args.expect_ufs,
             expect_pm8150_rtc=args.expect_pm8150_rtc,
+            expect_paravirt_pcie=args.expect_paravirt_pcie,
         )
         print(json.dumps(summary, indent=2))
         return 0

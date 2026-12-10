@@ -105,6 +105,33 @@ class MacOSTb371fcAdtTests(unittest.TestCase):
         with self.assertRaises(Exception):
             macos_adt.make_macos_tb371fc_adt(self.seed, boot_manifest_hash=b"\x00" * 32)
 
+    def test_paravirt_pcie_lane_matches_the_virtualmac_driver_contract(self):
+        blob = macos_adt.make_macos_tb371fc_adt(self.seed, paravirt_pcie=True)
+        summary = macos_adt.validate_macos_tb371fc_adt(blob, expect_paravirt_pcie=True)
+        self.assertEqual(summary["paravirt_pcie"]["windows"],
+                         [("0x70000000", "0x10000000"), ("0xc0000000", "0x40000000")])
+        pv = macos_adt.parse_adt(blob)["children"]["pv-io"]
+        gic, pcie = pv["children"]["gic"], pv["children"]["pcie"]
+        self.assertEqual(pcie["properties"]["device-interrupt-parent"], gic["properties"]["AAPL,phandle"])
+        frame = struct.unpack("<6Q", gic["properties"]["reg"])[4:]
+        self.assertEqual(frame, (0x6FFF0000, 0x1000))
+        self.assertEqual(macos_adt.parse_adt(blob)["children"]["arm-io"],
+                         macos_adt.parse_adt(macos_adt.make_macos_tb371fc_adt(self.seed))["children"]["arm-io"])
+        with self.assertRaises(Exception):
+            macos_adt.validate_macos_tb371fc_adt(blob)
+
+    def test_paravirt_pcie_refuses_ram_reaching_the_bar_window_and_non_identity_ranges(self):
+        self.assertTrue(all(size <= macos_adt.PV_PCIE_RAM_LIMIT for size in board.RAM_PROFILES.values()))
+        with self.assertRaises(Exception):
+            macos_adt.make_macos_tb371fc_adt(self.seed, paravirt_pcie=True, native_gicv3=False,
+                                             native_devices=False)
+        blob = bytearray(macos_adt.make_macos_tb371fc_adt(self.seed, paravirt_pcie=True))
+        window = struct.pack("<IQQQ", macos_adt.PCI_SPACE_MEM32, 0x70000000, 0x70000000, 0x10000000)
+        at = blob.index(window)
+        struct.pack_into("<Q", blob, at + 12, 0x60000000)  # CPU address no longer equals PCI address
+        with self.assertRaises(Exception):
+            macos_adt.validate_macos_tb371fc_adt(bytes(blob), expect_paravirt_pcie=True)
+
 
 if __name__ == "__main__":
     unittest.main()
