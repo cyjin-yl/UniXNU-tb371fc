@@ -255,7 +255,8 @@ NATIVE_GICV3_SPI_OWNER = "sleh.o"
 SPI_BACKENDS = {"armcpu": ARMCPU_SPI_SYMBOLS, "native-gicv3-fiq": NATIVE_GICV3_SPI_SYMBOLS, "none": ()}
 
 
-def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu"):
+def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu",
+                          required_size=None, required_alignment=None):
     definitions = [symbol for symbol in parsed["symbols"]["defined_external"] if symbol["name"] == name]
     require(len(definitions) == 1 and (definitions[0]["n_type"] & 0xE) == 0xE and
             not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
@@ -265,10 +266,13 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
             f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
     section = sections[0]
-    size = 1 if row is None else row["size"]
+    size = row["size"] if row is not None else (1 if required_size is None else required_size)
     require(size > 0 and section["addr"] <= definition["value"] and
             definition["value"] + size <= section["addr"] + section["size"],
             f"{owner} SPI definition has no {'executable function body' if executable else 'data body'}: {name}")
+    if required_alignment is not None:
+        require(definition["value"] % required_alignment == 0,
+                f"{owner} SPI definition is not {required_alignment}-byte aligned: {name}")
     if row is not None:
         require(definition["value"] == row["address"],
                 f"{name} is not the strong {owner} definition at its mapped kernel address")
@@ -362,7 +366,8 @@ def spi_backend_definitions(text, components, linked, runtime):
             require(isinstance(sleh, dict), f"runtime link report names no {NATIVE_GICV3_SPI_OWNER}")
             sleh_path = verify_identity(sleh)
             strong_spi_definition(linker.macho(sleh_path.read_bytes(), 1), name,
-                                  executable=False, owner=NATIVE_GICV3_SPI_OWNER)
+                                  executable=False, owner=NATIVE_GICV3_SPI_OWNER,
+                                  required_size=8, required_alignment=8)
             require(len(rows) == 1 and isinstance(owners[0], str) and "(" not in owners[0] and
                     Path(owners[0]).resolve() == sleh_path,
                     f"{name} is not the runtime link's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
