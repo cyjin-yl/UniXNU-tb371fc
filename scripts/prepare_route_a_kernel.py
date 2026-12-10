@@ -558,6 +558,10 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True, help="new directory outside this repository")
     parser.add_argument("--clang", default="clang")
     args = parser.parse_args(argv)
+    # The inventory records permission bits, and every recorded baseline was
+    # prepared under umask 022. Pin it so a container whose default umask is 0
+    # produces the same inventory for byte-identical sources.
+    os.umask(0o022)
     try:
         report = prepare(json.loads(args.config.read_text()), args.unixnu_repository.resolve(),
                          args.xnu_repository.resolve(), args.output, args.clang)
