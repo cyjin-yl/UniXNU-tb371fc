@@ -111,10 +111,23 @@ vma2 的 MSI 控制器只需要一个按 `/pv-io/gic` 的名字查得到的控�
 - **控制器字节绑定。** 控制器所在归档必须是 runtime report 记录的 `board_provider_archive`，并且 sha256 和大小与记录一致。只改归档代码字节、保留符号和路径，原 receipt 也会被拒。
 - **hook 归属绑定。** native 后端的 `_gic_v3_fiq_spi_handler` 必须定义在 runtime report `objects.sleh` 记录的那个 `sleh.o` 里（路径相同、字节未变）。只看文件名 `sleh.o` 不够：换成别的目录下同名文件也会通过。
 - **缺控制器不等于 `none`。** 记录的板级归档里有 `route_a_gic_spi.cpp.o`，link map 里却没有，就拒绝。`none` 只在两种情况下成立：控制器在 map 里但不引用任何后端；或 runtime 根本没有板级归档，map 里也没有控制器。
-- **只算引用。** 后端只由控制器的未定义符号决定。控制器自己定义了后端符号（不论强弱、是否外部）就拒绝，否则它会自己满足自己。
+- **只算引用。** 后端只由控制器的未定义符号决定。控制器自己定义 native hook 会拒绝，否则它会自己满足自己。#130 之前历史控制器对 ArmCpu 后端使用的两个弱 stand-in 保留兼容，但仍要求 retained ArmCpu 与最终 kernel 提供强定义。
 - **hook 对齐。** 8 字节 hook 的地址必须 8 字节对齐。
 
 检查顺序是先判后端和定义、最后核对归档字节，这样每个用例都因自己的原因被拒。`platform_link_verification` 的内容不变，v9 startup report 记录的结果仍与重算一致，真实产物上的 `macos_platform_contract` 也通过，所以不用重跑链。
+
+### retained 输入与禁用控制器边界（2026-12-11，接续 #137 审阅）
+
+#137 合入后的独立合成审阅又给出六个边界用例，回归保存在 `tests/test_route_a_macos_spi_retained_review.py`。本次没有改动 linker、构造表或真实产物，只收紧已有准入：
+
+- runtime report 的 `kernel` 必须与 platform report 重算所用的 original kernel 是同一个已校验文件，不能改名后借用另一份候选的身份。
+- native hook 除了在最终 kernel/map 中唯一、强、数据 section、8 字节且对齐，还必须在 retained `objects.sleh` 目标文件本身是完整的强数据定义；空 `sleh.o` 不能只靠最终 kernel 的声明取得所有权。
+- 控制器成员必须有真实的强 `_RouteAGicSpiControllerPublish` 可执行定义。禁用构建仍保留这个 publication stub，但空目标文件不再被当作有效的 `none` 控制器。
+- `N_UNDF` 且 `n_value != 0` 是 common allocation，不是 import；后端符号使用这种形式时明确拒绝。普通 weak import 仍可解析到 retained strong native hook。
+- 历史 ArmCpu 弱 stand-in 路径继续可用，但最终 provider、map 和 kernel 的强定义检查不变；native controller 自定义 hook 仍被拒。
+- 最终 link argv 必须恰好 `-force_load` 一次实际 map/report 中的控制器归档，不能用仍显示控制器成员的旧 map/kernel 掩盖未消费该归档的最终命令。
+
+这组检查只使用合成 Mach-O/ar/map/receipt，不建立真实设备或启动结论。
 
 ### 控制器的其他行为
 

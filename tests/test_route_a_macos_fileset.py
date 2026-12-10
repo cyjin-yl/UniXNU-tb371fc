@@ -23,7 +23,8 @@ def source_receipt():
     env = dict(relink.corecrypto.Journal(Path("/build/tmp")).environment,
                UNIXNU_XNU_TARGET="macosx", DARWIN_TRIPLE="arm64-apple-ios27.0")
     argv = ["/tools/clang++", "-arch", "arm64", "-filelist", "/build/inputs/link.filelist",
-            "/build/corecrypto.a", "-Wl,-map,/build/kernel.map", "-o", "/build/kernel.unsealed.macho",
+            "/build/corecrypto.a", "-Wl,-force_load,/build/board/libRouteATb371fcBoardHw.a",
+            "-Wl,-map,/build/kernel.map", "-o", "/build/kernel.unsealed.macho",
             "-Wl,-force_load,/build/platform/libArmCpu.a", "-Wl,-force_load,/build/platform/libArmDTPlatform.a"]
     command = dict(argv=argv, cwd="/original/objects", environment=env,
                    exit=0, reaped=True, group_absent_after_wait=True)
@@ -223,6 +224,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             argv[argv.index("-Wl,-force_load,/build/platform/lib" + name + ".a")] = \
                 "-Wl,-force_load," + archive
         argv = record["link"]["argv"]
+        argv[argv.index("-Wl,-force_load,/build/board/libRouteATb371fcBoardHw.a")] = \
+            "-Wl,-force_load," + str(self.controller)
         argv[argv.index("-Wl,-map,/build/kernel.map")] = "-Wl,-map," + str(self.map_path)
         argv[argv.index("-o") + 1] = str(self.kernel_path)
         record["commands"][1]["argv"] = list(argv)
@@ -246,7 +249,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
     def _write_controller(self, imports):
         """The board archive's GIC SPI controller; its imports name the backend."""
         obj = self.root / "route_a_gic_spi.cpp.o"
-        obj.write_bytes(self.image([("__ZN22RouteAGicSpiController9metaClassE", 0xF, 0, 0x10)] +
+        obj.write_bytes(self.image([(platform.SPI_CONTROLLER_PUBLISH_SYMBOL, 0xF, 0, 0x10),
+                                   ("__ZN22RouteAGicSpiController9metaClassE", 0xF, 0, 0x20)] +
                                    [(name, 0x1, 0, 0) for name in imports]))
         self.controller = self.root / "libRouteATb371fcBoardHw.a"
         self.controller.write_bytes(b"!<arch>\n" + self.ar_member(obj.name, obj.read_bytes(), bsd=True))
@@ -261,7 +265,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                                         data_section=True))
         runtime = self._file("runtime-report.json", json.dumps({
             "schema": "route-a-macos-runtime-link-v1", "status": "linked-and-validated",
-            "retained_inputs_unchanged": True, "objects": {"sleh": relink.identity(sleh)},
+            "retained_inputs_unchanged": True, "kernel": relink.identity(self.candidate),
+            "objects": {"sleh": relink.identity(sleh)},
             "link_inputs": {"extra_kernel_link_inputs": {
                 "board_provider_archive": relink.identity(self.controller) if board else None}}}).encode())
         self.report["runtime_report"] = relink.identity(runtime)

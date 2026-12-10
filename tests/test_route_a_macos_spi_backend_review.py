@@ -63,7 +63,8 @@ class BackendBindingReview(unittest.TestCase):
     def test_native_controller_must_import_the_hook_not_just_name_a_local_symbol(self):
         f = self.fixture
         f._use_native_gicv3_controller()
-        raw = f.image([(platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xE, 0, 0x60, 3)], data_section=True)
+        raw = f.image([(platform.SPI_CONTROLLER_PUBLISH_SYMBOL, 0xF, 0, 0x10),
+                       (platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xE, 0, 0x60, 3)], data_section=True)
         f.controller.write_bytes(b"!<arch>\n" + f.ar_member(platform.SPI_CONTROLLER_MEMBER, raw, bsd=True))
         with self.assertRaises((ValueError, platform.platform.PlatformError)):
             platform.verify_linked_platform(f.kernel_path, f.map_path, f.report_path, f.candidate)
