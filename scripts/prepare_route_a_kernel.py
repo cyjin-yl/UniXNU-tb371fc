@@ -34,6 +34,7 @@ MACOS_LOCAL_PATCHES = (
     "patches/route-a-pacga-svc-12377.patch",
     "patches/route-a-sosetta-rust-ffi-12377.patch",
     "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
+    "patches/route-a-cpu-topology-v3-12377.patch",
 )
 MACOS_SOURCE_OVERLAYS = {
     "scripts/arm64_lowering/runtime/pacga_qarma5.h": "osfmk/arm64/route_a_pacga_qarma5.h",
@@ -230,7 +231,7 @@ def validate_config(config: dict):
                 "tb371fc-macos27-plain-arm64", "27.3", "26C5035r"):
             raise PreparationError("macOS target identity differs from the fixed profile")
         if tuple(item["path"] for item in config["local_patches"]) != MACOS_LOCAL_PATCHES:
-            raise PreparationError("macOS requires the ordered plain-auth, build-fix, PACGA, Rust FFI and board-hook patches")
+            raise PreparationError("macOS requires the ordered plain-auth, build-fix, PACGA, Rust FFI, board-hook and CPU-topology patches")
         if any(item.get("after") != MACOS_LOCAL_PATCHES[index - 1]
                for index, item in enumerate(config["local_patches"]) if index):
             raise PreparationError("macOS local-patch prerequisites differ from their required order")

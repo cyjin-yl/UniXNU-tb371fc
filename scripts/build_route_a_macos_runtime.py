@@ -37,12 +37,18 @@ REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
                     "_sosetta_jit_handle_sigbus_rs"}
 BOARD_KERNEL_SYMBOLS = {"_RouteATb371fcBoardHwInitialize", "_RouteATb371fcBoardHwRefreshLive",
                         "_sysctl__hw_tb371fc", "___startup_SYSCTL_entry_sysctl__hw__tb371fc"}
-PREPARED_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
+# The published Stage 6F work-007 inputs; its kernel exports CPU topology v2.
+STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
+# Current preparation: adds route-a-cpu-topology-v3-12377.patch, the layout the
+# 26C5035r kexts check (AppleARMGIC panics on version 2).
+PREPARED_INVENTORY = "422652d1c6fc8175c959b7131c6860e8ff5ac0df198fde9326a63b93f8372cf8"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
-    PREPARED_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
+    STAGE6F_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
+    PREPARED_INVENTORY: None,
 }
+BOARD_INVENTORIES = {STAGE6F_INVENTORY, PREPARED_INVENTORY}
 STAGE6F_UNIXNU_COMMIT = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
 
 
@@ -203,11 +209,11 @@ def bootstrap_contract(bootstrap, prepared_inventory):
         # qualification and repository-contract fields. Bind that report shape
         # to its fixed upstream builder and the PR head that produced it; the
         # candidate still needs an independent nm -u check in run().
-        require(prepared_inventory == PREPARED_INVENTORY
+        require(prepared_inventory == STAGE6F_INVENTORY
                 and bootstrap.get("kernel_profile") == "macos27"
                 and bootstrap.get("unixnu_commit") == STAGE6F_UNIXNU_COMMIT,
                 "bootstrap report lacks its fixed repository contract")
-    elif prepared_inventory != PREPARED_INVENTORY:
+    elif prepared_inventory not in BOARD_INVENTORIES:
         require(repository_commit == expected_commit,
                 "bootstrap repository contract differs from its prepared inventory")
     else:
@@ -216,7 +222,7 @@ def bootstrap_contract(bootstrap, prepared_inventory):
     qualification = bootstrap.get("linked_candidates_have_no_undefined_symbols")
     if qualification is None:
         provider = bootstrap.get("board_provider", {})
-        require(prepared_inventory == PREPARED_INVENTORY
+        require(prepared_inventory == STAGE6F_INVENTORY
                 and provider.get("status") == "archive_built"
                 and provider.get("kernel_linked") is True
                 and provider.get("kernel_symbols", {}).get("status") == "verified",
@@ -333,7 +339,7 @@ def run(args):
         candidate_path = build / candidate["path"]
         require(freeze(candidate_path)["sha256"] == candidate["sha256"], "bootstrap candidate changed")
         extra_link_inputs, board_archive = board_provider_link_inputs(
-            build, bootstrap, candidate, require_board=prepared_inventory == PREPARED_INVENTORY)
+            build, bootstrap, candidate, require_board=prepared_inventory in BOARD_INVENTORIES)
         if board_archive:
             freeze(Path(board_archive["path"]))
         report["prepared_inventory_sha256"] = prepared_inventory

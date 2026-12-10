@@ -780,7 +780,9 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
     platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
                                 memory_profile=memory_profile,
                                 native_gicv3=getattr(args, "native_gicv3", False),
-                                native_devices=native_device_option(args))
+                                native_devices=native_device_option(args),
+                                board_references=getattr(args, "board_references", False),
+                                paravirt_pcie=getattr(args, "paravirt_pcie", False))
     if memory_profile is not None:
         require(layout.get("ram_base") == platform["ram_base"] and
                 layout.get("ram_size") == platform["ram_size"] and
@@ -942,11 +944,15 @@ def run(args, *, timeout_limit=60):
         platform = platforms.select(report["machine"], cpu=getattr(args, "cpu", None),
                                     memory_profile=getattr(args, "tb371fc_memory_profile", None),
                                     native_gicv3=getattr(args, "native_gicv3", False),
-                                    native_devices=native_device_option(args))
+                                    native_devices=native_device_option(args),
+                                    board_references=getattr(args, "board_references", False),
+                                    paravirt_pcie=getattr(args, "paravirt_pcie", False))
         native_devices = platform["native_devices"]
         command_line = platforms.boot_command_line(platform, args.command_line)
         report.update(native_gicv3=platform["native_gicv3"],
-                      native_devices=platform["native_devices"], command_line=command_line)
+                      native_devices=platform["native_devices"], command_line=command_line,
+                      board_references=platform.get("board_references", False),
+                      paravirt_pcie=platform.get("paravirt_pcie", False))
         sources = platform["sources"]
         adt_kind = getattr(args, "adt", None) or platform["adt_kind"]
         require(adt_kind in ("none", platform["adt_kind"]), "ADT kind does not match the selected QEMU machine")

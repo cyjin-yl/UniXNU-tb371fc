@@ -1,7 +1,7 @@
 """Independent macOS source selection and target isolation, without boot claims.
 
 Set ROUTE_A_UNIXNU_REPOSITORY and ROUTE_A_XNU_REPOSITORY to run the real pinned
-131-patch application as well. It uses a fresh temporary tree, never the inputs.
+132-patch application as well. It uses a fresh temporary tree, never the inputs.
 """
 from copy import deepcopy
 import importlib.util
@@ -146,7 +146,7 @@ class MacOSBoardProviderTests(unittest.TestCase):
 class MacOSRuntimeBootstrapTests(unittest.TestCase):
     def setUp(self):
         self.old = "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51"
-        self.current_inventory = runtime.PREPARED_INVENTORY
+        self.current_inventory = runtime.STAGE6F_INVENTORY
         self.candidate = {"path": "build/kernel.unstripped.noctf", "sha256": "c" * 64}
 
     def historical(self):
@@ -175,6 +175,12 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
         commit, recorded = runtime.bootstrap_contract(report, self.current_inventory)
         self.assertEqual(commit, "f" * 40)
         self.assertFalse(recorded)
+        # The topology-v3 preparation has no published report without the
+        # driver's recorded fields, so those shapes stay Stage 6F only.
+        with self.assertRaisesRegex(ValueError, "qualification"):
+            runtime.bootstrap_contract(report, runtime.PREPARED_INVENTORY)
+        with self.assertRaisesRegex(ValueError, "fixed repository contract"):
+            runtime.bootstrap_contract(self.current(), runtime.PREPARED_INVENTORY)
 
     def test_missing_or_false_qualification_cannot_weaken_historical_contract(self):
         report = self.historical()
@@ -493,7 +499,7 @@ int main(void) {
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
         xnu = Path(os.environ["ROUTE_A_XNU_REPOSITORY"])
         patches, provenance = prepare.make_plan(config, unixnu)
-        self.assertEqual(len(patches), 131)
+        self.assertEqual(len(patches), 132)
         self.assertEqual(provenance["deferred_patches"], [])
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
@@ -504,7 +510,7 @@ int main(void) {
             prepare.install_source_overlays(tree, config)
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
-            self.assertEqual(len(report["applied_patches"]), 131)
+            self.assertEqual(len(report["applied_patches"]), 132)
             original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
             metadata.mkdir()

@@ -12,6 +12,16 @@ VIRT_CPUS = ("cortex-a53", "cortex-a57", "cortex-a72", "cortex-a76", "cortex-a71
 VIRT_SOURCES = SCRIPTS / "route_a_qemu_entry"
 VIRT_RAM_BASE, VIRT_RAM_SIZE = 0x40000000, 0x20000000
 VIRT_STUB_BASE, VIRT_STUB_LIMIT = 0x40080000, 0x40090000
+# The QEMU reference devices the Stage 6B-6F board hardware layer probes. A
+# kernel built with XNU_ROUTE_A_TB371FC_BOARD_HW reaches GENI I2C, SPMI, the
+# GENI SPI14 wrapper and the QFPROM GPU speed bin on any TB371FC ADT. Without
+# these models its first access is a synchronous external abort. The speed
+# bin is Stage 6E's synthetic reference word, not a fuse reading.
+BOARD_REFERENCE_OPTIONS = (
+    "spmi-profile=reference", "usb-reference=on", "geni-i2c-enabled=on", "mm8013-reference=on",
+    "pmic-io-reference=on", "adc5-reference=on", "geni-spi-reference=on", "nt36532-reference=on",
+    "qfprom-gpu-enabled=on", "qfprom-gpu-speed-bin-word=0x00000020",
+)
 
 
 def source_files(machine):
@@ -40,26 +50,43 @@ def _native_devices(machine, value):
     return value
 
 
-def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memory_profile=None):
+def _tb371fc_option(machine, name, value):
+    if type(value) is not bool:
+        raise ValueError(name + " must be an explicit boolean")
+    if value and machine != "tb371fc":
+        raise ValueError(name + " requires --machine tb371fc")
+    return value
+
+
+def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memory_profile=None,
+           board_references=False, paravirt_pcie=False):
     if machine not in MACHINES:
         raise ValueError("unsupported QEMU machine")
     native_gicv3 = _native_gicv3(machine, native_gicv3)
     native_devices = _native_devices(machine, native_devices)
     native_gicv3 = native_gicv3 or native_devices
+    board_references = _tb371fc_option(machine, "board_references", board_references)
+    paravirt_pcie = _tb371fc_option(machine, "paravirt_pcie", paravirt_pcie)
     if machine == "tb371fc":
         if cpu is not None:
             raise ValueError("TB371FC fixes its CPU topology; --cpu is only supported with --machine virt")
         # Import only when selected: the board's ADT encoder uses entry helpers.
         import route_a_tb371fc_boot as board
+        ram_size = board.memory_size(memory_profile)
+        if paravirt_pcie and not (native_gicv3 and ram_size <= board.PV_PCIE_RAM_LIMIT):
+            raise ValueError("paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
+        options = [board.MACHINE, *(BOARD_REFERENCE_OPTIONS if board_references else ()),
+                   *(("paravirt-pcie=on",) if paravirt_pcie else ())]
         return {"machine": machine, "sources": board.SOURCES, "cpu": "cortex-a55",
                 "native_gicv3": native_gicv3, "native_devices": native_devices,
-                "ram_base": board.RAM_BASE, "ram_size": board.memory_size(memory_profile),
+                "board_references": board_references, "paravirt_pcie": paravirt_pcie,
+                "ram_base": board.RAM_BASE, "ram_size": ram_size,
                 "stub_base": board.STUB_BASE, "stub_limit": board.STUB_LIMIT,
                 "physical_base": board.KERNEL_PA, "boot_args_pa": board.BOOT_ARGS_PA,
                 "counter_frequency": board.COUNTER_FREQUENCY, "boot_el": 8,
                 "modeled_cpus": board.MODELED_CPUS, "boot_cpus": board.BOOT_CPUS,
                 "adt_kind": "tb371fc", "fixed_layout": True,
-                "qemu_args": ["-M", board.MACHINE, "-smp", str(board.MODELED_CPUS)]}
+                "qemu_args": ["-M", ",".join(options), "-smp", str(board.MODELED_CPUS)]}
     if memory_profile is not None:
         raise ValueError("TB371FC memory profile requires --machine tb371fc")
     cpu = "cortex-a76" if cpu is None else cpu
@@ -84,7 +111,8 @@ def make_adt(profile, seed, *, memory_map=()):
         import route_a_tb371fc_boot as board
         return board.make_adt(seed, native_gicv3=native_gicv3,
                               native_devices=native_devices, memory_map=memory_map,
-                              ram_size=profile["ram_size"])
+                              ram_size=profile["ram_size"],
+                              paravirt_pcie=profile.get("paravirt_pcie", False))
     import probe_route_a_qemu_entry as entry
     return entry.make_adt(profile["cpu"], seed, memory_map=memory_map)
 
