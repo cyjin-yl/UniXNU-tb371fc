@@ -48,6 +48,11 @@
    - 为什么：metal2vulkan 加 Turnip 中间多两层，每层都有自己的状态和缓存，性能分析和定位问题都要多穿两层；它只是复用 sheng 旧路径的折中。直路少两层运行时，也更符合上文的性能原则。
    - 复用 NativeMetal：AIR→NIR→IR3 前端与芯片基本无关，Mesa 的 ir3 本来支持 A650；规划器和 FFI 是平台无关的 Rust；XNU 后端和我们的 `drivers/Adreno650` 是同一代 ABI。复用时保留文件的 SPDX 头，记下固定 commit 和摘要。
    - 必须重写：PM4 发射器。A650 是 a6xx 第三代，A740 是 a7xx，寄存器、包、GMEM 和 UBWC 都不同，不是换数值。新的发射器用 Rust 写，寄存器取自 Mesa 的 a6xx XML（固定版本）。
+     - 第一步已在 [`drivers/a650-pm4`](../drivers/a650-pm4)（`no_std` Rust，不分配，写入调用方给的缓冲区，包放不下时原样拒绝）。
+       - 包头编码与 Mesa 自己的 `pm4_pkt4_hdr`/`pm4_pkt7_hdr` 输出的 60 组向量逐字相同。
+       - 有 `CP_MEM_WRITE` 和 a6xx 的时间戳（`CP_EVENT_WRITE` + `CACHE_FLUSH_TS`，a7xx 才用 `CP_EVENT_WRITE7`），形式与 Mesa Turnip 的 a6xx 分支相同。
+       - 操作码、事件和寄存器偏移由 [`gen_a650_pm4_tables.py`](../scripts/gen_a650_pm4_tables.py) 从 Mesa 26.3.1 的 XML 生成，只取对 A6XX 有效的值，`--check` 可对照 Mesa 源码复核。
+       - 还没在 QEMU 的 A650 模型上执行：那需要客户机加载的 SQE 固件，下一步接上。
    - 规划器的 tile 和 GMEM 假设换成 A650 的参数，以 Mesa 设备表为准：3 个 CCU，tile 对齐 96×16，最大 1024×1024，32 个 VSC pipe，计算共享内存 32 KiB。
 2. **QEMU 参考：tb371fc 机型上已有的原生 A650 模型，不再是 reims-vgpu。**
    - reims-vgpu 把客户机的 Metal 转给宿主 Vulkan，验证不了我们的内核驱动和 PM4。已经合并的移植和 PCIe/MSI 通道保留，只当可选的逐帧参照，不再是里程碑。

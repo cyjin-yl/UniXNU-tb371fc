@@ -7,6 +7,7 @@
 /vendor/
 /sosetta/target/
 /sosetta/crates/sosetta-el1-probe/target/
+/drivers/a650-pm4/target/
 /local.toml
 *.img
 *.bin
