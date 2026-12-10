@@ -30,7 +30,9 @@ def source_files(machine):
         raise ValueError("unsupported QEMU machine")
     paths = [Path(__file__).resolve()]
     if machine == "tb371fc":
-        paths += [SCRIPTS / "route_a_tb371fc_boot.py", SCRIPTS / "route_a_tb371fc_nvram.py"]
+        # route_a_macos_adt.py encodes the paravirt-pcie /pv-io node.
+        paths += [SCRIPTS / "route_a_tb371fc_boot.py", SCRIPTS / "route_a_tb371fc_nvram.py",
+                  SCRIPTS / "route_a_macos_adt.py"]
     return paths
 
 

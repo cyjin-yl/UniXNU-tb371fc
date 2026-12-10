@@ -108,6 +108,9 @@ def main():
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
                           (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms,
                            security_registration)]
+    # The firmware helpers of the selected machine, as the ordinary entry binds them.
+    protected_adapters += [entry.identity(path) for path in platforms.source_files(args.machine)
+                           if path != Path(platforms.__file__).resolve()]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}

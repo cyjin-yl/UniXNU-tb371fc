@@ -2248,8 +2248,8 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "3be8ff46f6c3f8537cb68699f3d9215b8131746f57f93fde10af941f4b3e4849",
-      "bytes": 23981,
+      "sha256": "8150764cff58efa5db51d154ebdaad13b19b89ce896f71d68ca353e0fe98debc",
+      "bytes": 24238,
       "local_revision": {
         "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
         "previous_bytes": 22906,
@@ -2843,8 +2843,8 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "ea17aa86ad16053fbc2f7fd56bb9684822c34c547f7ee370c53b8687ea92ad10",
-      "bytes": 7755
+      "sha256": "bd2de8d0ac34de37ad74e177a05dff8b1ff6d2d2f94d56a95bdb44f4044b0984",
+      "bytes": 7877
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
