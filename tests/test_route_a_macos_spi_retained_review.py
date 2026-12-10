@@ -51,6 +51,13 @@ class RetainedBackendReview(unittest.TestCase):
         self.f._use_native_gicv3_controller()
         self.retain_runtime()
 
+    def retained_hook(self, *, data_size, value=0x60):
+        self.native()
+        self.sleh.write_bytes(self.f.image(
+            [(platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xF, 0, value, 3)],
+            data_section=True, data_size=data_size))
+        self.retain_runtime()
+
     def controller(self, symbols):
         f = self.f
         raw = bytearray(f.image([("_RouteAGicSpiControllerPublish", 0xF, 0, 0x10)] + symbols, data_section=True))
@@ -84,6 +91,18 @@ class RetainedBackendReview(unittest.TestCase):
         self.sleh.write_bytes(self.f.image([(platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xF, 0, 0x60)]))
         self.retain_runtime()
         with self.assertRaises((ValueError, platform.platform.PlatformError)):
+            self.verify()
+
+    def test_retained_sleh_hook_requires_its_complete_pointer_span(self):
+        for remaining in range(1, 8):
+            with self.subTest(remaining=remaining):
+                self.retained_hook(data_size=remaining)
+                with self.assertRaisesRegex((ValueError, platform.platform.PlatformError), "data body"):
+                    self.verify()
+
+    def test_retained_sleh_hook_must_be_pointer_aligned(self):
+        self.retained_hook(data_size=0x1F, value=0x61)
+        with self.assertRaisesRegex((ValueError, platform.platform.PlatformError), "aligned"):
             self.verify()
 
     def test_empty_member_does_not_prove_an_actual_disabled_controller(self):
