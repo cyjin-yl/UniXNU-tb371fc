@@ -66,7 +66,11 @@
   - QuartzCore 2 个要求编号 69 的函数常量，探针只补 64 个零常量。
   - `ci_ubershader` 90 个需要运行时绑定 visible function table，CoreImage 在运行时链接，离线编不了属正常。
   - 3 个 `*_bin` 归档不是 AIR 的 MTLB；其余 CoreImage 库只有可见函数，没有入口。
-- **1 个函数让 Mesa 退出：** QuartzCore 的 `compute_apl_fast`，A650 和 A740 都是。Mesa 26.3.1 的 `ir3_get_reg_independent_max_waves` 判断这个带 barrier 的计算着色器凑不够同时驻留的 wave，然后 `exit(1)`。NativeMetal 自述在它固定的 Mesa 上 QuartzCore 194/194 通过，所以先换到它固定的 Mesa 版本核对，再决定是否要在前端限定线程组大小。
+- **1 个函数让 Mesa 退出：** QuartzCore 的 `compute_apl_fast`，A650 和 A740 都是。Mesa 26.3.1 的 `ir3_get_reg_independent_max_waves` 判断这个带 barrier 的计算着色器凑不够同时驻留的 wave，然后 `exit(1)`。NativeMetal 自述在它固定的 Mesa 上 QuartzCore 194/194 通过。对照两版源码（固定的 `85fda3b3` 是 26.2.0-devel，比 26.3.1 旧）：
+  - 旧版按 `local_size` 的乘积算每个工作组的 wave 数。Metal 的计算函数线程组大小到 dispatch 才定（`local_size_variable`），这个乘积为 0，所以检查等于没做。
+  - 26.3.1 的 `ir3_get_waves_per_wg` 对可变大小的计算着色器按最坏情况算（`max_variable_workgroup_size`）。这个函数带 barrier，分支栈又限制了 wave 数，最坏情况下一个工作组的 wave 不能全部同时驻留，于是退出。
+  - 所以这不是新版的退步，而是旧版没检查：线程组开到最大时，这个内核在硬件上会因 barrier 等不到其余 wave 而挂住。
+  - 处理：这类计算管线按能保证全部驻留的线程数编译（前端请求里有 `local_size_override`），并如实报告管线的 `maxTotalThreadsPerThreadgroup`。Metal 要求应用按这个值 dispatch。离线探针要在子进程里先试出这个上限，再记录。
 - **`inplace_copy_lpf/lph` 编过了。** metal2vulkan 路径因为 raster order group 拒绝它们；直路前端读到 `air.raster_order_group` 但不生成排序保证，A650 也没有 pixel interlock。驱动仍须回答 `areRasterOrderGroupsSupported = NO`；如果 QuartzCore 照样使用这两个函数，结果是否正确要等运行时核对。
 - 编译耗时（构建机，每个通过的函数，含子进程开销）：中位数 6.2 ms，最长 130 ms，290 个合计 3.6 秒。metal2vulkan 那次只统计了 AIR→SPIR-V 一步（合计 18 秒，范围也不同），两者不能直接相比，只说明直路的编译开销在同一量级以下。
 
@@ -265,7 +269,7 @@
 
 ## 未知与风险
 
-- 直路：`compute_apl_fast` 在 Mesa 26.3.1 上让编译器退出；raster order group 的函数编过但没有排序保证；NativeMetal 的覆盖率和 sheng 上的运行结果是第三方自述，A650 上要自己复现。
+- 直路：`compute_apl_fast` 这类可变线程组、带 barrier 的计算函数要按能全部驻留的线程数编译，并报告较小的 `maxTotalThreadsPerThreadgroup`，应用是否都照此 dispatch 要运行时核对；raster order group 的函数编过但没有排序保证；NativeMetal 的覆盖率和 sheng 上的运行结果是第三方自述，A650 上要自己复现。
 
 - arm64 macOS 27 WindowServer 无 Metal 设备时的行为：静态读码为 30 秒后 abort，运行回执待 M0。
 - macOS 27.3（`26C5035r`）的 WindowServer、CoreDisplay、IOGPU 对第三方设备调用的私有选择子和 SPI；reims 只测了 27.0.1 和 27.2.1。全部固定到 `26C5035r`。
