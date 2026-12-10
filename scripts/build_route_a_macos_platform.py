@@ -244,7 +244,8 @@ ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
 
 def strong_spi_definition(parsed, name, row=None):
     definitions = [symbol for symbol in parsed["symbols"]["defined_external"] if symbol["name"] == name]
-    require(len(definitions) == 1 and not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
+    require(len(definitions) == 1 and (definitions[0]["n_type"] & 0xE) == 0xE and
+            not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
             f"ArmCpu does not provide a strong section-backed SPI definition: {name}")
     definition = definitions[0]
     sections = [section for section in parsed["sections"] if section["index"] == definition["n_sect"]]

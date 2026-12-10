@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import plistlib
+import struct
 import sys
 import tempfile
 import unittest
@@ -263,6 +264,22 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             symbols, filetype=2, constructors=(self.base + 0x10, self.base + 0x20), data_section=True))
         map_path.write_text("\n".join(rows) + "\n")
 
+    def _mutate_kernel_symbol(self, name, **changes):
+        raw = bytearray(self.kernel_path.read_bytes())
+        parsed = platform.linker.macho(bytes(raw), 2)
+        index = next(index for index, symbol in enumerate(parsed["symbols"]["records"])
+                     if symbol["name"] == name)
+        symbol = parsed["symbols"]["records"][index]
+        at = 0x1100 + index * 16
+        strx = struct.unpack_from("<I", raw, at)[0]
+        values = {key: symbol[key] for key in ("n_type", "n_sect", "n_desc", "value")}
+        values.update(changes)
+        struct.pack_into("<IBBHQ", raw, at, strx, values["n_type"], values["n_sect"],
+                         values["n_desc"], values["value"])
+        self.kernel_path.write_bytes(raw)
+        self.record.update(kernel=relink.identity(self.kernel_path))
+        self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
+
     def _native_record(self):
         source_path = self.root / "source-report.json"
         source_path.write_text(json.dumps(self.record))
@@ -333,6 +350,42 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         self.map_path.write_bytes(map_bytes)
         self.record.update(kernel=relink.identity(self.kernel_path))
         self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            relink.macos_link_command(self.record)
+
+    def test_mask_only_weak_definition_is_rejected(self):
+        self._mutate_kernel_symbol("_armcpu_spi_mask", n_desc=0x80)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            relink.macos_link_command(self.record)
+
+    def test_mask_only_nonexecutable_section_is_rejected(self):
+        self._mutate_kernel_symbol("_armcpu_spi_mask", n_sect=3, value=self.base + 0x74)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "executable section"):
+            relink.macos_link_command(self.record)
+
+    def test_mask_only_wrong_address_is_rejected(self):
+        self._mutate_kernel_symbol("_armcpu_spi_mask", value=self.base + 0x38)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "mapped kernel address"):
+            relink.macos_link_command(self.record)
+
+    def test_mask_only_zero_size_map_entry_is_rejected(self):
+        self.map_path.write_text(self.map_path.read_text().replace(
+            f"0x{self.base + 0x34:X} 0x4 [  1] _armcpu_spi_mask",
+            f"0x{self.base + 0x34:X} 0x0 [  1] _armcpu_spi_mask"))
+        self.record["link"]["link_map"] = relink.identity(self.map_path)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "function body"):
+            relink.macos_link_command(self.record)
+
+    def test_n_abs_with_forged_section_is_rejected_by_the_explicit_type_check(self):
+        parsed = platform.linker.macho(self.kernel_path.read_bytes(), 2)
+        definition = next(symbol for symbol in parsed["symbols"]["defined_external"]
+                          if symbol["name"] == "_armcpu_spi_mask")
+        definition["n_type"] = 0x01
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            platform.strong_spi_definition(parsed, "_armcpu_spi_mask")
+
+    def test_n_abs_mask_in_the_actual_kernel_is_rejected(self):
+        self._mutate_kernel_symbol("_armcpu_spi_mask", n_type=0x01, n_sect=1)
         with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
             relink.macos_link_command(self.record)
 
