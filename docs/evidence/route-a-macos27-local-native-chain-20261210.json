@@ -1,0 +1,209 @@
+{
+ "schema": "route-a-macos27-local-native-chain-v1",
+ "date_utc": "2026-12-10",
+ "scope": "The public macOS 27 kernel pipeline run end to end on a new build host (this cloud container), from LLVM to the fileset-input kernel; then a vma2 M1 fileset emission attempt.",
+ "host": {
+  "kind": "isolated Ubuntu 24.04 Docker container in a cloud session",
+  "cpus": 4,
+  "memory_limit_gib": 13,
+  "umask": "022 (pinned by the entry points since PR #122)",
+  "pve_or_ct102_used": false
+ },
+ "inputs": {
+  "unixnu_commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+  "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "repository_base_commit": "5600f0316d4dc547b13501a7c77b034d58de69ed",
+  "llvm_commit": "58c46bae21181fb4240cf964461bea738d96d50e",
+  "prepared_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+  "staged_inventory_sha256": "6605425408b0e0304cb2da652d96553e4708e04d48b4873548ac5b181bd63452",
+  "corecrypto_archive_sha256": "fd04cb46cb733fdd8e6334702081a33b202ae7645140f59fa55b7d47de7e688f",
+  "build_manifest_sha256": "58f18ab4195aef17c4d398bc8d9275b64f245730f637cea935343b4dfc2dff4a",
+  "vma2_kernelcache_sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+ },
+ "compiler": {
+  "sha256": "13a9685f0b34a8322f7048e978f7019c730c08c3ce93cdc8d8cbc2d9f931b71f",
+  "version_first_line": "clang version 24.0.0git (<llvm-project>/clang 58c46bae21181fb4240cf964461bea738d96d50e)",
+  "build_config": "+assertions",
+  "historical_2026_12_04_sha256": "85d220e32bd83d75de788c8beab0bea646a4684e1112f7c06266ca71e651bb04",
+  "stage6f_cloud_sha256": "cb7e17d7509ed64a22d573cd3b97368ab32ea3bae9ed37de629368f91deacd1b",
+  "why_digests_differ": "Clang embeds its source and build paths, so each host's build of the same LLVM commit has its own digest. The later steps now take the compiler from the kernel build's own receipt (build_route_a_macos_runtime.kernel_compiler)."
+ },
+ "recipe_normalization_proof": {
+  "method": "Replace this build's root and toolchain path with $BUILD and $TOOLCHAIN. Separately, remove the three -D XNU_ROUTE_A_TB371FC_{I2C,TLMM_PERIPH,BOARD_HW}=1 defines, put back /run-work/macos-build and /work/route-a-continue-20261123/toolchain, and hash the raw bytes.",
+  "units": {
+   "osfmk/DEVELOPMENT/stack.o.json": {
+    "historical_raw_pin": "cbbc1452afca06b2ff14f41e32f5ca0884a30ec10efa070876175903e4b97bbc",
+    "reproduced": true,
+    "normalized_130_patch": "93e9029a4bb9168bc4ad97c1ca677fa6589ab69197503d39188fbfa470fb5bac",
+    "normalized_stage6f": "98853bdaf96b33c5ce76f1e79b440193cff678dbcf35356205847a3039e2f560"
+   },
+   "libkern/DEVELOPMENT/OSKext.cpo.json": {
+    "historical_raw_pin": "b8cd7280778e882e0e84fe61d5946df6316a39e36e9affd27ec3fa4ec1295089",
+    "reproduced": true,
+    "normalized_130_patch": "9ab7deb239ddee7c1f532627b953676ad7652851953af0797611034a0fde8e08",
+    "normalized_stage6f": "70469a7e28110c640acf82fb9f3d686d7a4abb0344455c4aeb5348c9f48d6cfd"
+   },
+   "osfmk/DEVELOPMENT/arm_vm_init.o.json": {
+    "historical_raw_pin": "865750a1185efbfee2eec8d482cc3aaea9ad037bbcbd70d5bbd7c3818858efe7",
+    "reproduced": true,
+    "normalized_130_patch": "0af7441273223847393499e5953be0ad5d6ba345b6e3cafe6cfc2de201cec757",
+    "normalized_stage6f": "dd5f9c32b3f0d2e4068f3ad3deb1fc1d8e9204b3075974564587da00851b0262"
+   }
+  },
+  "conclusion": "The Stage 6F recipes differ from the reviewed 2026-12-04/05 recipes only by the build paths and the three board defines."
+ },
+ "steps": [
+  {
+   "step": "prepare_route_a_toolchain build-clang",
+   "status": "clang_verified"
+  },
+  {
+   "step": "prepare_route_a_toolchain host-tools (components, final)",
+   "status": "host_tools_built"
+  },
+  {
+   "step": "prepare_route_a_kernel macos27",
+   "status": "sources_prepared",
+   "patch_count": 131,
+   "source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+   "note": "The first prepare ran under the container's default umask 0 and gave inventory d43319e1...; only the recorded permission bits differed. PR #122 pins umask 022."
+  },
+  {
+   "step": "run_route_a_kernel_build stage + run (--profile macos27 --native-gicv3, 3 jobs)",
+   "status": "builder_completed",
+   "exit_code": 0,
+   "compiled_object_file_count": 1107,
+   "linked_candidates_have_no_undefined_symbols": true,
+   "candidate": {
+    "sha256": "d7bf1ffacbd17019fb13c677aa53e5d69dbf79ce14a856079d7204a0ef8a9a1b",
+    "size": 22703672
+   }
+  },
+  {
+   "step": "build_route_a_macos_runtime",
+   "status": "linked-and-validated",
+   "bootstrap_relink_byte_identical": true,
+   "undefined_symbol_count": 0,
+   "kernel": {
+    "sha256": "da94a9a9f472cc82e02ff7ce8adf70a07ad8e7d91a347a522440c06ba4b7ef97",
+    "bytes": 22757936
+   }
+  },
+  {
+   "step": "build_route_a_macos_platform",
+   "status": "archives-built",
+   "kernel_compiler_basis": "bootstrap report",
+   "archives": {
+    "ArmDTPlatform": "ba123a6971bce6501459052a36ddee7640f90625afad8be51a326d79639b35bb",
+    "ArmCpu": "fc50dbf2f5fd882faf8ad4f8f200d8f881ac6162acdcf44903dcfa891405f981"
+   },
+   "first_attempt": "failed: C++ compiler differs from the recorded independent macOS compiler (the historical host's Clang digest)"
+  },
+  {
+   "step": "build_route_a_macos_corecrypto",
+   "status": "provider_built_linked_loaded",
+   "compiled_c_sources": 529,
+   "baseline_relink_matches_runtime_candidate": true,
+   "undefined_symbol_count": 0,
+   "kernel": {
+    "sha256": "afcc7b88805dfcfb2a2f3d6d8b6b8444efe028f63e483af529594432a90075b1",
+    "size": 23146048
+   },
+   "darwinboot_loaded_image": {
+    "sha256": "48477129033a333dd6e691cf2bfa62be74a72ca4a731672f080cd7ac1d9dd67f",
+    "size": 24281088
+   }
+  },
+  {
+   "step": "build_route_a_macos_startup --with-amfi-stack --with-vm-hint",
+   "status": "provider_built_linked_loaded",
+   "build_kind": "retained-startup-amfi-stack-and-vm-hint-increment",
+   "compiled_translation_units": 3,
+   "startup_baseline_relink_byte_identical": true,
+   "objects": {
+    "retained_startup": {
+     "sha256": "4683f0e48c5c7f07e0897f90285d794d4d43bce7998f01cbf39f0330dbd82cdb",
+     "size": 1160080,
+     "dependencies": 490
+    },
+    "amfi_stack": {
+     "sha256": "bd73e8032e53c3c7f1147c44bae2808f0207266b9ce29e547f5067ce7f39ba9a",
+     "size": 103912,
+     "dependencies": 390
+    },
+    "vm_hint": {
+     "sha256": "18c5c229b40e6a61bcaa7b884e88990320f4fb5be953fcace203c85537095ce2",
+     "size": 266560,
+     "dependencies": 374
+    }
+   },
+   "kernel": {
+    "sha256": "0df7c9bb69cc9f23c4810f43240945cca288309e9a2c2aa84f618ecbc9cb2f4b",
+    "size": 23146088
+   },
+   "undefined_symbol_count": 0
+  },
+  {
+   "step": "relink_route_a_fileset",
+   "status": "relinked_with_fileset_metadata",
+   "kernel": {
+    "sha256": "ee4d44cf72524cfa296234867fcf9c832583632e5764397f33b3d8f059e585c6",
+    "size": 23670768
+   },
+   "split_segment_version": 2,
+   "pointer_format": 6,
+   "rebase_sites": 118020,
+   "authenticated_sites": 0,
+   "provider_import_sections": 0,
+   "input_recheck_unchanged": true
+  }
+ ],
+ "m1_fileset_emission": {
+  "roots": [
+   "com.apple.security.AppleImage4",
+   "com.apple.driver.AppleMobileFileIntegrity (--early-amfi)",
+   "com.apple.driver.AppleARMGIC",
+   "com.apple.driver.AppleVirtualPlatform"
+  ],
+  "source": "vma2",
+  "pairing": {
+   "functions": 3220,
+   "data": 280,
+   "kext_facing_targets": 3548,
+   "unpaired": 48,
+   "conflicts": 0
+  },
+  "status": "failed",
+  "error": "No room for 0x1a0ff8 bytes in __PRELINK_TEXT: the largest free run is 0x171770 bytes",
+  "native_text": {
+   "bytes_used": "0x1a0ff8",
+   "sections": {
+    "__const": "0x4c888",
+    "__cstring": "0x10d404",
+    "__os_log": "0x44bf0"
+   }
+  },
+  "vma2_prelink_text": {
+   "va": "0xfffffe000700c000",
+   "size": "0x81c000",
+   "apple_kernel_text_size": "0x11c000",
+   "free_runs_with_this_closure": {
+    "after_CoreTrust": "0x174198 (0x171770 after 16 KiB alignment)",
+    "at_start": "0x125870 (up to AppleA7IOP, then AppleARMGIC, AppleARMPMU, AppleARMPlatform)"
+   },
+   "free_run_after_CoreTrust_without_IOAccessoryManager": "0x1b8fb8"
+  },
+  "io_accessory_manager_exclusion": {
+   "rejected": true,
+   "reason": "AppleARMPMU, AppleSMC, AppleVirtualPlatform and IOUSBHostFamily hold 34, 127, 41 and 28 chained pointers into IOAccessoryManager; build_route_a_fileset.emit also rejects '!' roots."
+  },
+  "os_log_constraint": "XNU logs an os_log message only when its format lies in the image's __TEXT (libkern/os/log.c, _os_trace_addr_in_text_segment), so __os_log cannot leave __TEXT.",
+  "next": "Make room in the layout: insert a page-aligned gap between the root header and the first retained kext, moving every retained kext by the same amount so all intra-collection distances stay the same."
+ },
+ "honesty_boundary": {
+  "kernel_boot_verified": false,
+  "m1_fileset_emitted": false,
+  "historical_kernel_bytes_reproduced": false,
+  "apple_binaries_committed": false
+ }
+}

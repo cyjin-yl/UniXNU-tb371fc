@@ -1,0 +1,97 @@
+{
+ "schema": "route-a-macos27-vma2-m1-fileset-v1",
+ "date_utc": "2026-12-10",
+ "scope": "Emit the QEMU M1 lane's fileset from vma2 and the locally built native kernel, after opening a gap at the start of __PRELINK_TEXT, then load it with the production DarwinBoot copy loop.",
+ "host": "the same isolated cloud container as route-a-macos27-local-native-chain-20261210.json",
+ "inputs": {
+  "vma2_kernelcache_sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8",
+  "build_manifest_sha256": "58f18ab4195aef17c4d398bc8d9275b64f245730f637cea935343b4dfc2dff4a",
+  "native_kernel_sha256": "ee4d44cf72524cfa296234867fcf9c832583632e5764397f33b3d8f059e585c6",
+  "name_map_sha256": "f9d8b9df502783322d24eb59fb21db398c4aff27bf95390b6726e46da9a44e23",
+  "xnuprelink_revision": "34c80648e10bb08c13c44502e165fab37342049f",
+  "roots": [
+   "com.apple.security.AppleImage4",
+   "com.apple.driver.AppleMobileFileIntegrity",
+   "com.apple.driver.AppleARMGIC",
+   "com.apple.driver.AppleVirtualPlatform"
+  ],
+  "early_amfi": true
+ },
+ "closure_members": 43,
+ "pairing": {
+  "functions": 3220,
+  "data": 280,
+  "unpaired_outside_closure": 48,
+  "conflicts": 0,
+  "missing_in_closure": 0
+ },
+ "why_a_gap": "The native __TEXT (0x1a0ff8 bytes used) is larger than every hole between the retained kexts in vma2's __PRELINK_TEXT (largest 0x171770). XNU needs the root header at the link address, so everything after it moves up by one page-aligned gap; distances between retained members do not change.",
+ "prelink_text_gap": {
+  "address": "0xfffffff00700c000",
+  "chain_sites": 693175,
+  "file_offset": "0x8000",
+  "kmod_addresses": 35,
+  "size": "0x7c000"
+ },
+ "gap_checks": [
+  "the collection is flat and the root header ends before __PRELINK_TEXT",
+  "__PRELINK_TEXT carries no chained fixups",
+  "every chain site reads back at its moved address with its moved target and the same authentication fields (our reader), and XnuPrelink's reader agrees",
+  "kmod_info.address of each retained kext and the prelink dictionary addresses move; any other dictionary integer that names a collection address is refused"
+ ],
+ "native_text": {
+  "new": "0xfffffff00700c000",
+  "mapped": "0x1a1000"
+ },
+ "conversion": {
+  "conversion_complete": true,
+  "members_converted": 35,
+  "proven_instructions": 1510165,
+  "rewritten_instructions": 121681,
+  "unsupported_instructions": 0,
+  "rejected_candidates": 0
+ },
+ "emission": {
+  "status": "emitted_plain_fileset",
+  "mapping_complete": true,
+  "collection_base": "0xfffffff007004000",
+  "native_base": "0xfffffff00700c000",
+  "kext_chain_sites_kept": 182177,
+  "kext_pointers_rebound": 145693,
+  "native_chain_sites": 118020,
+  "old_kernel_sites_dropped": 67683,
+  "chains": {
+   "authenticated_sites_removed": 169251,
+   "output_authenticated_sites": 0,
+   "pointer_format": 8,
+   "sites": 300197
+  },
+  "final_hmac_verified": true,
+  "early_security_reviewed": "macos-27.3-26C5035r-vma2",
+  "candidate": {
+   "sha256": "b42a8b6cd721dec734fe8cff7b8b86767c7f2f8598dd8b4be9fbfd038699bdb0",
+   "bytes": 98844672
+  }
+ },
+ "loader": {
+  "status": "fileset_loaded",
+  "loaded_image_sha256": "7d88d2941ffae7142255c7f1651d21f043fa4aa05a143c5ff782cb4607e3daf8",
+  "loaded_image_bytes": 98844672
+ },
+ "run": {
+  "seconds": 103,
+  "peak_rss_bytes": 1199960064,
+  "input_recheck_unchanged": true
+ },
+ "first_attempts": [
+  "m1-fileset-004: needed() parsed members without their collection and was refused by the image reader (named undefined symbols); fixed before any output.",
+  "the replaced Apple kernel entry keeps an unrelocated thread pc outside the collection; the gap moves only a pc that names a collection address."
+ ],
+ "next": "Build the ADT with --paravirt-pcie and boot the collection on QEMU tb371fc,paravirt-pcie=on with -noprogress and armcpu-skip-gic=1, watching AppleVirtualPlatform's PCIe enumeration.",
+ "honesty_boundary": {
+  "kernel_boot_verified": false,
+  "pcie_enumeration_verified": false,
+  "provider_runtime_verified": false,
+  "apple_binaries_committed": false
+ }
+}

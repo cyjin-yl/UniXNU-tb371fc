@@ -65,6 +65,39 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
+HISTORICAL_COMPILER_EVIDENCE = Path(__file__).resolve().parents[1] / "docs/evidence/route-a-macos-bootstrap-20261204.json"
+
+
+def kernel_compiler(runtime_report):
+    """Return the compiler that built this kernel, as the build itself recorded it.
+
+    Every host builds Clang from the same pinned LLVM commit, but the binary
+    embeds its build paths, so its digest differs between hosts (the 2026-12-04
+    host and the Stage 6F cloud job each have their own). Later steps must use
+    the same compiler that built the kernel. A driver report records that
+    compiler after checking it against the toolchain's own verification, so
+    read it from the bootstrap report this runtime link consumed. The older
+    owner-repair report shape has no compiler record; it was built on the
+    2026-12-04 host, whose compiler the bootstrap evidence records.
+    """
+    import prepare_route_a_toolchain as toolchain
+
+    record = runtime_report["bootstrap_report"]
+    raw = Path(record["path"]).read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == record["sha256"] and len(raw) == record["bytes"],
+            "bootstrap report changed after the runtime link")
+    compiler = json.loads(raw).get("compiler")
+    basis = "bootstrap report"
+    if compiler is None:
+        compiler, basis = json.loads(HISTORICAL_COMPILER_EVIDENCE.read_text())["compiler"], "2026-12-04 bootstrap evidence"
+    first, _, rest = compiler["version"].partition("\n")
+    require(re.fullmatch(r"[0-9a-f]{64}", compiler["sha256"]) is not None and
+            first.startswith("clang version ") and first.endswith(" " + toolchain.LLVM_COMMIT + ")") and
+            "Build config: +assertions" in rest,
+            "kernel compiler was not built from the pinned LLVM commit")
+    return dict(sha256=compiler["sha256"], version=compiler["version"], basis=basis)
+
+
 def archive_members(raw):
     require(raw.startswith(b"!<arch>\n"), "runtime is not a BSD archive")
     result = {}

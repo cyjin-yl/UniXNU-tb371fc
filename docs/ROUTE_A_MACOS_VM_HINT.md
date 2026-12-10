@@ -37,4 +37,6 @@ QEMU 正常退出回收，断点只用于观测。该结果**仅证明 BSD init 
 
 [严格收据组合](../scripts/build_route_a_macos_vm_hint_increment.py) 只组合先前实际 OSKext／stack 编译、本次单对象 Clang 编译和真实封印重链的独立回执，不宣称重新编译 CoreCrypto。[消费端验证器](../scripts/verify_route_a_macos_vm_hint.py) 精确回放补丁并检查源码 SHA、真实 linker filelist 唯一替换、编译／seal、PACGA、OSKext 和 stack 身份，拒绝不匹配输入。[新增回归测试](../tests/test_route_a_macos_vm_hint.py) 共 8 项通过，0 跳过。整体主机回归未在本轮被证明全部通过。
 
+2026-12-10 起，公开构建器可以直接编出这个对象：`build_route_a_macos_startup.py --with-amfi-stack --with-vm-hint` 在 OSKext 和 stack 之后，按 `verify_route_a_macos_vm_hint` 的固定摘要核对 `arm_vm_init.c` 和补丁、精确回放、检查派生源码，再用本次构建自己的 recipe（规范化摘要固定）和内核编译器重编，并在 linker filelist 里唯一替换 `arm_vm_init.o`。报告的 `build_kind` 为 `retained-startup-amfi-stack-and-vm-hint-increment`，`relink_route_a_fileset.py` 用 `verify_vm_hint` 复核。同一份收据不能同时带旧的 `vm_hint_increment` 和新的 `vm_hint`。本容器的实际运行见 [本地原生链记录](evidence/route-a-macos27-local-native-chain-20261210.json)：对象 266,560 字节，374 个依赖输入。
+
 下一个明确门槛是 BSD 初始化内部后续阶段以及匹配的根卷与真实 Apple 用户空间；所有 OS、桌面、设备 gate 在取得实际证据前保持 false。

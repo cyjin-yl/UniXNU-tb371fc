@@ -198,6 +198,22 @@ subtype to zero. It reseals the final kernel and CoreCrypto text after all code
 and pointer edits, then independently verifies those HMACs. Missing selected
 references withhold the output candidate.
 
+XnuPrelink places native `__TEXT` in a hole of the source collection's
+`__PRELINK_TEXT`, between retained kexts that keep their original addresses.
+When no hole is large enough, `route_a_fileset_gap.py` opens the smallest
+16 KiB-aligned gap at the start of `__PRELINK_TEXT`, after rebasing and before
+layout. XNU locates the root header at the link address, so the header stays.
+Everything after it moves up by the gap, and the distances between retained
+members do not change, so no instruction changes. Only these move: load-command
+addresses and file offsets, symbol values, format-8 chain targets and segment
+offsets, `kmod_info.address`, and prelink dictionary addresses. A dictionary
+integer that names a collection address under any other key is refused. So is
+a collection that is not flat, one whose `__PRELINK_TEXT` carries chains, and
+one with native provider imports, whose contracts are bound to unmoved
+addresses. Every chain site must read back at its moved address with its moved
+target, in both readers. Collections with room are emitted as before. The
+report records the gap as `prelink_text_gap`.
+
 The loader checks both views of the collection and uses the unchanged
 DarwinBoot C loading code. The one deferred permission exception is the
 existing same-named `__DATA_CONST` case: a member with maximum/initial RW inside

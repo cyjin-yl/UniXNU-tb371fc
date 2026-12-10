@@ -36,7 +36,7 @@ class MacosPlatformTests(unittest.TestCase):
             with self.assertRaisesRegex(MODULE.platform.PlatformError, "retained input changed"):
                 MODULE.verify_macos_compiler(recipe, bootstrap["environment"], inventory, historical)
             compiler.write_bytes(b"changed compiler")
-            with self.assertRaisesRegex(MODULE.platform.PlatformError, "recorded independent macOS compiler"):
+            with self.assertRaisesRegex(MODULE.platform.PlatformError, "compiler that built this macOS kernel"):
                 MODULE.verify_macos_compiler(recipe, bootstrap["environment"], {}, historical)
 
     def test_macos_macro_is_independent_of_shared_ios_triple(self):

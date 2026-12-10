@@ -22,6 +22,7 @@ from route_a_fileset_native import ordinary_native, offset_fixups, require, MASK
 from route_a_fileset_image import header, member, kernel_fixups, function_starts
 from route_a_fileset_providers import conversion_edits, apply_edits
 import route_a_native_provider_imports as provider_imports
+import route_a_fileset_gap as prelink_gap
 
 UPSTREAM_REVISION = "34c80648e10bb08c13c44502e165fab37342049f"
 PINS = {
@@ -261,8 +262,21 @@ def emit(raw, native_data, payload, roots, upstream, *, early_security_init=None
     pairs.update({int(key, 16): int(value["native"], 16) for key, value in payload["data"].items()})
     cache, slide, personalities = base.rebase_collection(cache, native.base, closure, early, set(roots))
     pairs = {(address + slide) & MASK64: target for address, target in pairs.items()}
+    site_pairs = base.reviewed_sites(inputs, native, slide)
+    # A native __TEXT larger than every hole moves the retained collection up
+    # by one gap after the root header; collections with room are unchanged.
+    gap_size = prelink_gap.needed(cache.data, closure, native)
+    report["prelink_text_gap"] = None
+    if gap_size:
+        require(imports is None, "native provider imports are not reviewed for a widened collection")
+        widened, gap, report["prelink_text_gap"] = prelink_gap.open_gap(cache.data, gap_size)
+        cache = image_module.Image(widened)
+        require(cache.fixups() == kernel_fixups(widened, header(widened)), "widened collection pointer readers disagree")
+        pairs = {gap.address(address): target for address, target in pairs.items()}
+        site_pairs = {gap.address(site): target for site, target in site_pairs.items()}
+        edits = [dict(edit, offset=gap.offset(edit["offset"])) for edit in edits]
     writer = segmented.SegmentedEmit(cache, native, pairs, closure)
-    writer.site_pairs = base.reviewed_sites(inputs, native, slide)
+    writer.site_pairs = site_pairs
     writer.stub, writer.stubbed, writer.old_starts = None, defaultdict(Counter), set(writer.old.function_starts())
     writer.place_kernel()
     writer.rewrite_native_chains()

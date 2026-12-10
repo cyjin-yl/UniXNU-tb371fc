@@ -132,13 +132,13 @@ guard alignment 必须按实际 allocator 理解：现有 `vm_kern.c` 的原测�
 
 ## 构建与运行入口
 
-所有产物放在仓库外的新目录，并使用既有开发容器及重型任务资源准入。`build_route_a_macos_startup.py` 从前一轮 macOS source-provider 报告复用 529 个 provider 对象，重编实际 OSKext owner；显式选择 `--with-amfi-stack` 时再用原 macOS recipe 重编 stack 对象。随后单独重链出 genuine split-segment／chained-fixup 元数据。
+所有产物放在仓库外的新目录，并使用既有开发容器及重型任务资源准入。`build_route_a_macos_startup.py` 从前一轮 macOS source-provider 报告复用 529 个 provider 对象，重编实际 OSKext owner；显式选择 `--with-amfi-stack` 时再用原 macOS recipe 重编 stack 对象；再加 `--with-vm-hint` 时还重编带 [VM hint 修复](ROUTE_A_MACOS_VM_HINT.md) 的 `arm_vm_init` 对象，启动需要它。随后单独重链出 genuine split-segment／chained-fixup 元数据。
 
 ```sh
 python3 scripts/build_route_a_macos_startup.py \
   --build-root "$MACOS_BUILD" --build-report "$MACOS_CRYPTO_REPORT" \
   --loader-sources "$LOADER_SOURCES" --nm "$LLVM_NM" \
-  --with-amfi-stack --output "$NEW_STARTUP"
+  --with-amfi-stack --with-vm-hint --output "$NEW_STARTUP"
 
 python3 scripts/relink_route_a_fileset.py \
   --build-report "$NEW_STARTUP/report.json" --output "$NEW_NATIVE"

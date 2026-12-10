@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,31 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "route-a-macos-corecrypto-build-v1"
 require = crypto.require
 save = crypto.save
+
+
+def recipe_digest(raw, build_root, toolchain):
+    """Digest a compile recipe with this build's two absolute roots replaced.
+
+    XNU's make writes the build root and the toolchain path into every
+    recipe, so its bytes differ on each host. Everything else in it (flags,
+    defines, relative layout) is what a review pins. The longer root is
+    replaced first so neither can rewrite part of the other.
+    """
+    text = raw.decode()
+    roots = sorted(((str(Path(build_root)), "$BUILD"), (str(Path(toolchain)), "$TOOLCHAIN")),
+                   key=lambda item: len(item[0]), reverse=True)
+    for root, name in roots:
+        require(root.startswith("/") and root != "/", "recipe root is not an absolute directory")
+        text = text.replace(root, name)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def pin_recipe(path, build_root, toolchain, accepted):
+    """Read a recipe whose root-independent digest is one of the reviewed ones."""
+    raw = Path(path).read_bytes()
+    require(recipe_digest(raw, build_root, toolchain) in accepted.values(),
+            "unreviewed compile recipe: " + str(path))
+    return json.loads(raw.decode().strip().rstrip(","))
 
 
 def protect_record(journal, record):
@@ -336,7 +362,9 @@ def build(args):
         recipe = json.loads(recipe_path.read_text().strip().rstrip(","))
         compiler = Path(recipe["arguments"][0]).absolute()
         compiler_identity = journal.protect(compiler, tool=True)
-        require(compiler_identity["sha256"] == crypto.PINS["compiler"], "unreviewed compiler identity")
+        kernel_compiler = report["kernel_compiler"] = runtime.kernel_compiler(parent)
+        require(compiler_identity["sha256"] == kernel_compiler["sha256"],
+                "PRNG compiler differs from the compiler that built this macOS kernel")
         resource = journal.execute([str(compiler), "--no-default-config", "-print-resource-dir"], "compiler-resource-dir").decode().strip()
         journal.headers((Path(resource) / "include",))
         journal.protect(root / "build/xnu/ios-obj/san/kasan-denylist-arm64")

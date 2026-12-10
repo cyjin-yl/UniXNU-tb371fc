@@ -19,21 +19,44 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
+import verify_route_a_macos_vm_hint as vm_hint
 
 crypto = macos.crypto
 pacga = macos.pacga
 require = crypto.require
 save = crypto.save
 
-# This is the actual independent macOS recipe, not the retained iPadOS recipe
-# in crypto.STARTUP_PINS. Its source already contains the reviewed once owner.
-MACOS_STARTUP_RECIPE_SHA256 = "b8cd7280778e882e0e84fe61d5946df6316a39e36e9affd27ec3fa4ec1295089"
+# These are the actual independent macOS recipes, not the retained iPadOS
+# recipe in crypto.STARTUP_PINS. They are pinned by macos.recipe_digest, which
+# replaces the build root and toolchain path, so a rebuild on another host
+# matches. "130-patch" is the 2026-12-04 build (its raw bytes, under
+# /run-work/macos-build, had SHA-256 b8cd7280... and cbbc1452... for stack.o).
+# The Stage 6F profile's recipe is that recipe plus exactly the three
+# -D XNU_ROUTE_A_TB371FC_{I2C,TLMM_PERIPH,BOARD_HW}=1 board defines; removing
+# them and restoring the original roots reproduces both raw pins byte for byte.
+MACOS_STARTUP_RECIPE_DIGESTS = {
+    "130-patch": "9ab7deb239ddee7c1f532627b953676ad7652851953af0797611034a0fde8e08",
+    "stage6f-131-patch": "70469a7e28110c640acf82fb9f3d686d7a4abb0344455c4aeb5348c9f48d6cfd",
+}
+STACK_RECIPE_DIGESTS = {
+    "130-patch": "93e9029a4bb9168bc4ad97c1ca677fa6589ab69197503d39188fbfa470fb5bac",
+    "stage6f-131-patch": "98853bdaf96b33c5ce76f1e79b440193cff678dbcf35356205847a3039e2f560",
+}
 STACK_SOURCE = "osfmk/kern/stack.c"
 STACK_RECIPE = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/stack.o.json"
 STACK_PATCH = "patches/route-a-macos-kernel-stack-shift.patch"
+VM_SOURCE = "osfmk/arm64/arm_vm_init.c"
+VM_HINT_BUILD_KIND = "retained-startup-amfi-stack-and-vm-hint-increment"
+VM_RECIPE = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/arm_vm_init.o.json"
+# The 2026-12-05 recipe's raw bytes under /run-work/macos-build had SHA-256
+# 865750a1... (verify_route_a_macos_vm_hint.RECIPE_SHA); the Stage 6F recipe
+# again differs only by the three board defines.
+VM_RECIPE_DIGESTS = {
+    "130-patch": "0af7441273223847393499e5953be0ad5d6ba345b6e3cafe6cfc2de201cec757",
+    "stage6f-131-patch": "dd5f9c32b3f0d2e4068f3ad3deb1fc1d8e9204b3075974564587da00851b0262",
+}
 STACK_PINS = {
     "source": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
-    "recipe": "cbbc1452afca06b2ff14f41e32f5ca0884a30ec10efa070876175903e4b97bbc",
     "patch": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1",
     "derived": "275f7a8978195edd40e231d94cfe9539dc9c5b43bc9e5578290952107e20c829",
 }
@@ -78,28 +101,29 @@ def apply_stack_patch(original, patch):
     return result
 
 
-def stack_recipe(record, root, derived, output):
-    """Keep the actual stack recipe and cwd; change only its owned source/output."""
-    source = root / ".cache/xnu-work" / STACK_SOURCE
-    directory = root / Path(STACK_RECIPE).parent
+def unit_recipe(record, root, source_rel, recipe_rel, derived, output, label):
+    """Keep an actual XNU recipe and cwd; change only its owned source/output."""
+    source = root / ".cache/xnu-work" / source_rel
+    directory = root / Path(recipe_rel).parent
+    name = Path(recipe_rel).name.removesuffix(".json")
     require(record.get("file") == str(source) and record.get("directory") == str(directory)
-            and record.get("output") == "stack.o", "stack recipe belongs to another source/build")
+            and record.get("output") == name, label + " recipe belongs to another source/build")
     argv = list(record.get("arguments", []))
     require(argv and all(isinstance(a, str) for a in argv) and argv.count(str(source)) == 1
             and argv.count("-c") == argv.count("-o") == 1 and "-mcpu=generic" in argv,
-            "ambiguous stack compiler recipe")
-    require(argv.index("-o") + 1 < len(argv) and argv[argv.index("-o") + 1] == "stack.o",
-            "stack recipe output differs")
+            "ambiguous " + label + " compiler recipe")
+    require(argv.index("-o") + 1 < len(argv) and argv[argv.index("-o") + 1] == name,
+            label + " recipe output differs")
     require(not any("XNU_TARGET_OS_IOS" in a or "__arm64e__" in a or "XNU_SOURCE_CORECRYPTO14" in a
                     or a.startswith(("@", "-MJ", "-MF", "-MT", "-MQ", "-save-temps", "-ftime-trace"))
                     or a in ("-MD", "-MMD", "-S", "-E") for a in argv),
-            "stack recipe has a foreign target or side output")
+            label + " recipe has a foreign target or side output")
     selected = False
     index = 1
     while index < len(argv):
         flag = argv[index]
         if flag in ("-D", "-U"):
-            require(index + 1 < len(argv), "missing stack recipe macro argument")
+            require(index + 1 < len(argv), "missing " + label + " recipe macro argument")
             definition = argv[index + 1]
             index += 1
         elif flag.startswith(("-D", "-U")):
@@ -107,18 +131,26 @@ def stack_recipe(record, root, derived, output):
         else:
             index += 1
             continue
-        name, separator, value = definition.partition("=")
-        if name == "XNU_TARGET_OS_OSX":
-            require(flag == "-D" and (value if separator else "1") == "1", "stack recipe changes the macOS target")
+        macro, separator, value = definition.partition("=")
+        if macro == "XNU_TARGET_OS_OSX":
+            require(flag == "-D" and (value if separator else "1") == "1", label + " recipe changes the macOS target")
             selected = True
         index += 1
-    require(selected, "stack recipe is not macOS")
+    require(selected, label + " recipe is not macOS")
     argv[argv.index(str(source))] = str(derived)
-    argv[argv.index("-o") + 1] = str(output / "stack.o")
+    argv[argv.index("-o") + 1] = str(output / name)
     # Relative includes keep the original compilation directory. Quoted
-    # neighbours of stack.c must also retain their original search location.
+    # neighbours of the source must also retain their original search location.
     argv[1:1] = ["--no-default-config", "-iquote", str(source.parent)]
     return argv
+
+
+def stack_recipe(record, root, derived, output):
+    return unit_recipe(record, root, STACK_SOURCE, STACK_RECIPE, derived, output, "stack")
+
+
+def vm_hint_recipe(record, root, derived, output):
+    return unit_recipe(record, root, VM_SOURCE, VM_RECIPE, derived, output, "VM hint")
 
 
 def stack_kernel_contract(data):
@@ -136,7 +168,7 @@ def stack_kernel_contract(data):
                 runtime_initialized_verified=False)
 
 
-def compile_stack(journal, root, environment):
+def compile_stack(journal, root, environment, kernel_compiler_sha256):
     source = root / ".cache/xnu-work" / STACK_SOURCE
     original = crypto.pin(source, STACK_PINS["source"])
     patch_path = crypto.ROOT / STACK_PATCH
@@ -148,11 +180,11 @@ def compile_stack(journal, root, environment):
     derived.write_bytes(apply_stack_patch(original, patch))
     derived_identity = journal.protect(derived)
     recipe_path = root / STACK_RECIPE
-    recipe = json.loads(crypto.pin(recipe_path, STACK_PINS["recipe"]).decode().strip().rstrip(","))
+    recipe = macos.pin_recipe(recipe_path, root, environment["UNIXNU_TOOLCHAIN"], STACK_RECIPE_DIGESTS)
     recipe_identity = journal.protect(recipe_path)
     argv = stack_recipe(recipe, root, derived, out)
     compiler = journal.protect(argv[0], tool=True)
-    require(compiler["sha256"] == crypto.PINS["compiler"], "stack compiler identity differs")
+    require(compiler["sha256"] == kernel_compiler_sha256, "stack compiler identity differs")
     raw = journal.execute(macos.macro_command(argv), "stack-macros", cwd=Path(recipe["directory"]), env=environment)
     configuration = {**macos.macos_macros(raw.decode(), source_crypto=False),
                      "macros": journal.protect(journal.out / "stack-macros.stdout")}
@@ -164,14 +196,47 @@ def compile_stack(journal, root, environment):
                 behavior="align the complete stack plus three guard pages; publish its actual 32-bit alignment shift")
 
 
+def kernel_compiler_sha256(source):
+    """The compiler that built the kernel, as the CoreCrypto receipt recorded it.
+
+    Receipts written before that field existed come from the 2026-12-04 host,
+    whose compiler is the one crypto.PINS records.
+    """
+    record = source.get("kernel_compiler")
+    return crypto.PINS["compiler"] if record is None else record["sha256"]
+
+
+def completed_compile(source, expected, cwd, label):
+    """Require exactly one recorded, cleanly reaped compile of `expected`."""
+    environment = dict(crypto.Journal(Path(source["link"]["unsealed_kernel"]["path"]).parent).environment,
+                       **source.get("environment", {}))
+    environment.update(SOURCE_DATE_EPOCH=crypto.SOURCE_DATE_EPOCH, ZERO_AR_DATE="1", TZ="UTC")
+    commands = [item for item in source["commands"] if item.get("argv") == expected]
+    require(len(commands) == 1 and commands[0].get("exit") == 0
+            and commands[0].get("reaped") is True and commands[0].get("group_absent_after_wait") is True
+            and commands[0].get("cleanup", {}).get("group_absent") is True
+            and commands[0].get("cleanup", {}).get("direct_child_reaped") is True
+            and commands[0].get("environment") == environment
+            and commands[0].get("cwd") == cwd, label + " object lacks its actual completed compile receipt")
+    for name in ("stdout", "stderr"):
+        record = commands[0][name]
+        require(crypto.loader.identity(Path(record["path"])) == record, label + " compile log identity changed")
+
+
 def verify_stack_increment(source, checked):
     """Independently admit the optional real allocator object during relinking."""
     stack = source.get("amfi_stack")
     if stack is None:
         return None
+    require(source.get("vm_hint_increment") is None or source.get("vm_hint") is None,
+            "macOS receipt carries both the composed and the built VM hint increment")
     if source.get("vm_hint_increment") is not None:
         require(source.get("compiled_translation_units") == 3 and
                 source.get("build_kind") == "retained-startup-stack-and-vm-hint-increment",
+                "VM hint receipt does not identify all three real macOS translation units")
+    elif source.get("vm_hint") is not None:
+        require(source.get("compiled_translation_units") == 3 and
+                source.get("build_kind") == VM_HINT_BUILD_KIND,
                 "VM hint receipt does not identify all three real macOS translation units")
     else:
         require(source.get("compiled_translation_units") == 2 and
@@ -184,26 +249,17 @@ def verify_stack_increment(source, checked):
     derived = Path(stack["derived_source"]["path"])
     require(apply_stack_patch(original, patch) == derived.read_bytes(), "stack source no longer reproduces its patch")
     recipe_path = Path(stack["recipe"]["path"])
-    recipe = json.loads(crypto.pin(recipe_path, STACK_PINS["recipe"]).decode().strip().rstrip(","))
     root = Path(source["build_root"])
+    recipe = macos.pin_recipe(recipe_path, root, source["environment"]["UNIXNU_TOOLCHAIN"], STACK_RECIPE_DIGESTS)
     obj = Path(stack["object"]["path"])
     expected = stack_recipe(recipe, root, derived, obj.parent)
     require(stack["compiler"]["path"] == expected[0]
-            and stack["compiler"]["sha256"] == crypto.PINS["compiler"], "stack compiler receipt differs")
+            and stack["compiler"]["sha256"] == kernel_compiler_sha256(source), "stack compiler receipt differs")
     expected += ["-MD", "-MF", str(Path(stack["object"]["path"]).parent.parent / "amfi-stack.d")]
     environment = dict(crypto.Journal(Path(source["link"]["unsealed_kernel"]["path"]).parent).environment,
                        **source.get("environment", {}))
     environment.update(SOURCE_DATE_EPOCH=crypto.SOURCE_DATE_EPOCH, ZERO_AR_DATE="1", TZ="UTC")
-    commands = [item for item in source["commands"] if item.get("argv") == expected]
-    require(len(commands) == 1 and commands[0].get("exit") == 0
-            and commands[0].get("reaped") is True and commands[0].get("group_absent_after_wait") is True
-            and commands[0].get("cleanup", {}).get("group_absent") is True
-            and commands[0].get("cleanup", {}).get("direct_child_reaped") is True
-            and commands[0].get("environment") == environment
-            and commands[0].get("cwd") == recipe["directory"], "stack object lacks its actual completed compile receipt")
-    for name in ("stdout", "stderr"):
-        record = commands[0][name]
-        require(crypto.loader.identity(Path(record["path"])) == record, "stack compile log identity changed")
+    completed_compile(source, expected, recipe["directory"], "stack")
     rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
     require([row for row in rows if Path(row).name == "stack.o"] == [str(obj)],
             "macOS final link does not select its unique allocator object")
@@ -329,19 +385,87 @@ def source_link_plan(source, root, journal):
                 runtime_report=runtime_report)
 
 
-def compile_startup(journal, root, environment):
+def compile_vm_hint(journal, root, environment, kernel_compiler_sha256):
+    """Recompile arm_vm_init.c with the reviewed no-hint-before-activation fix.
+
+    The 2026-12-05 kernel got this object from a compile outside the public
+    builders (see verify_route_a_macos_vm_hint). This is the same source
+    change, compiled here from the build's own recipe like the stack unit.
+    """
+    source = root / ".cache/xnu-work" / VM_SOURCE
+    original = crypto.pin(source, vm_hint.SOURCE_SHA)
+    patch_path = crypto.ROOT / vm_hint.EXPECTED_PATCH_NAME
+    patch = crypto.pin(patch_path, vm_hint.PATCH_SHA)
+    source_identity, patch_identity = journal.protect(source), journal.protect(patch_path)
+    out = journal.out / "vm-hint"
+    out.mkdir()
+    derived = out / "arm_vm_init.c"
+    derived.write_bytes(vm_hint.replay_patch(original, patch))
+    require(crypto.sha(derived.read_bytes()) == vm_hint.DERIVED_SHA, "patched VM source identity differs")
+    derived_identity = journal.protect(derived)
+    recipe_path = root / VM_RECIPE
+    recipe = macos.pin_recipe(recipe_path, root, environment["UNIXNU_TOOLCHAIN"], VM_RECIPE_DIGESTS)
+    recipe_identity = journal.protect(recipe_path)
+    argv = vm_hint_recipe(recipe, root, derived, out)
+    compiler = journal.protect(argv[0], tool=True)
+    require(compiler["sha256"] == kernel_compiler_sha256, "VM hint compiler identity differs")
+    raw = journal.execute(macos.macro_command(argv), "vm-hint-macros", cwd=Path(recipe["directory"]), env=environment)
+    configuration = {**macos.macos_macros(raw.decode(), source_crypto=False),
+                     "macros": journal.protect(journal.out / "vm-hint-macros.stdout")}
+    dependencies = macos.compile_command(journal, argv, "vm-hint", cwd=Path(recipe["directory"]),
+                                          env=environment, timeout=120)
+    return dict(original_source=source_identity, patch=patch_identity, derived_source=derived_identity,
+                recipe=recipe_identity, compiler=compiler, object=journal.protect(out / "arm_vm_init.o"),
+                configuration=configuration, dependencies=dependencies,
+                behavior="no contiguous hint on native __TEXT pages that overlap __PRELINK_TEXT before activation")
+
+
+def verify_vm_hint(source, checked):
+    """Independently admit the built VM hint object during relinking."""
+    vm = source.get("vm_hint")
+    require(isinstance(vm, dict) and source.get("amfi_stack") is not None and
+            source.get("build_kind") == VM_HINT_BUILD_KIND and source.get("compiled_translation_units") == 3,
+            "VM hint receipt does not extend the stack increment")
+    for key in ("original_source", "patch", "derived_source", "recipe", "compiler", "object", "original_object"):
+        checked(vm[key])
+    original = Path(vm["original_source"]["path"]).read_bytes()
+    patch = Path(vm["patch"]["path"]).read_bytes()
+    derived = Path(vm["derived_source"]["path"])
+    require(crypto.sha(original) == vm_hint.SOURCE_SHA and
+            Path(vm["patch"]["path"]).name == Path(vm_hint.EXPECTED_PATCH_NAME).name and
+            vm_hint.replay_patch(original, patch) == derived.read_bytes() and
+            crypto.sha(derived.read_bytes()) == vm_hint.DERIVED_SHA,
+            "VM source no longer reproduces its patch")
+    root = Path(source["build_root"])
+    recipe = macos.pin_recipe(Path(vm["recipe"]["path"]), root, source["environment"]["UNIXNU_TOOLCHAIN"],
+                              VM_RECIPE_DIGESTS)
+    obj = Path(vm["object"]["path"])
+    expected = vm_hint_recipe(recipe, root, derived, obj.parent)
+    require(vm["compiler"]["path"] == expected[0]
+            and vm["compiler"]["sha256"] == kernel_compiler_sha256(source), "VM hint compiler receipt differs")
+    expected += ["-MD", "-MF", str(obj.parent.parent / "vm-hint.d")]
+    completed_compile(source, expected, recipe["directory"], "VM hint")
+    rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
+    require([row for row in rows if Path(row).name == "arm_vm_init.o"] == [str(obj)],
+            "macOS final link does not select its unique VM hint object")
+    checked(vm["configuration"]["macros"])
+    macros = macos.macos_macros(Path(vm["configuration"]["macros"]["path"]).read_text(), source_crypto=False)
+    require(all(vm["configuration"].get(k) == v for k, v in macros.items()), "VM hint preprocessing ABI differs")
+    return dict(verified=True, object=vm["object"], guest_execution_qualified=False)
+
+
+def compile_startup(journal, root, environment, kernel_compiler_sha256):
     source = root / ".cache/xnu-work/libkern/c++/OSKext.cpp"
     recipe_path = root / crypto.STARTUP_RECIPE_REL
     crypto.pin(source, crypto.STARTUP_PINS["source"])
     source_identity = journal.protect(source)
-    raw = crypto.pin(recipe_path, MACOS_STARTUP_RECIPE_SHA256)
+    recipe = macos.pin_recipe(recipe_path, root, environment["UNIXNU_TOOLCHAIN"], MACOS_STARTUP_RECIPE_DIGESTS)
     recipe_identity = journal.protect(recipe_path)
-    recipe = json.loads(raw.decode().strip().rstrip(","))
     out = journal.out / "retained-startup"
     out.mkdir()
     argv = startup_recipe(recipe, root, out)
     compiler = journal.protect(argv[0], tool=True)
-    require(compiler["sha256"] == crypto.PINS["compiler"], "OSKext compiler identity differs")
+    require(compiler["sha256"] == kernel_compiler_sha256, "OSKext compiler identity differs")
     # All headers were frozen by the parent build. Dependencies found by this
     # compile must be in that retained inventory; none is admitted afterward.
     raw = journal.execute(macos.macro_command(argv), "startup-macros", cwd=Path(recipe["directory"]), env=environment)
@@ -404,14 +528,15 @@ def build(args):
                 "source provider unsealed baseline did not relink byte for byte")
         report["startup_baseline_relink"] = dict(candidate=identity, original=plan["candidate"], byte_identical=True)
         save(out / "report.json", report)
-        startup = compile_startup(journal, root, environment)
+        compiler_sha256 = kernel_compiler_sha256(source)
+        startup = compile_startup(journal, root, environment, compiler_sha256)
         report.update(retained_startup=startup, compiled_translation_units=1)
         originals = [row for row in plan["rows"] if Path(row).name == "OSKext.cpo"]
         require(len(originals) == 1, "original OSKext object is ambiguous")
         report["retained_startup"]["original_object"] = journal.protect(originals[0])
         rows = macos.replace_object(plan["rows"], "OSKext.cpo", startup["object"]["path"], expected=originals[0])
         if getattr(args, "with_amfi_stack", False):
-            stack = compile_stack(journal, root, environment)
+            stack = compile_stack(journal, root, environment, compiler_sha256)
             originals = [row for row in rows if Path(row).name == "stack.o"]
             require(len(originals) == 1, "original stack allocator object is ambiguous")
             stack["original_object"] = journal.protect(originals[0])
@@ -419,6 +544,15 @@ def build(args):
             report.update(amfi_stack=stack, compiled_translation_units=2,
                           build_kind="retained-startup-and-amfi-stack-increment",
                           qualification_scope="two macOS C/C++ compiles and relink/load; provider registration requires runtime observation")
+        if getattr(args, "with_vm_hint", False):
+            require(getattr(args, "with_amfi_stack", False), "--with-vm-hint extends the AMFI stack increment")
+            vm = compile_vm_hint(journal, root, environment, compiler_sha256)
+            originals = [row for row in rows if Path(row).name == "arm_vm_init.o"]
+            require(len(originals) == 1, "original VM object is ambiguous")
+            vm["original_object"] = journal.protect(originals[0])
+            rows = macos.replace_object(rows, "arm_vm_init.o", vm["object"]["path"], expected=originals[0])
+            report.update(vm_hint=vm, compiled_translation_units=3, build_kind=VM_HINT_BUILD_KIND,
+                          qualification_scope="three macOS C/C++ compiles and relink/load; provider registration requires runtime observation")
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -478,6 +612,9 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--with-amfi-stack", action="store_true",
                         help="recompile the real allocator with the reviewed AMFI alignment-shift export")
+    parser.add_argument("--with-vm-hint", action="store_true",
+                        help="also recompile arm_vm_init.c without contiguous hints on pages that overlap "
+                             "__PRELINK_TEXT before the page tables are active")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))

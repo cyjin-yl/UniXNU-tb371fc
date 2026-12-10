@@ -134,14 +134,16 @@ class StackReceipt(unittest.TestCase):
         header.write_text("#define XNU_TARGET_OS_OSX 1\n#define __aarch64__ 1\n")
         recipe_path = self.root / B.STACK_RECIPE
         recipe_path.write_text(json.dumps(record) + ",\n")
-        for patcher in (mock.patch.dict(B.STACK_PINS, recipe=B.crypto.sha(recipe_path.read_bytes())),
-                        mock.patch.dict(B.crypto.PINS, compiler=B.crypto.sha(compiler.read_bytes()))):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        toolchain = work / "toolchain"
+        patcher = mock.patch.dict(B.STACK_RECIPE_DIGESTS, clear=True,
+                                  fixture=B.macos.recipe_digest(recipe_path.read_bytes(), self.root, toolchain))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.journal = B.crypto.Journal(self.output)
         self.journal.protect(header)
-        self.environment = dict(TMPDIR=str(self.output), UNIXNU_XNU_TARGET="macosx")
-        stack = B.compile_stack(self.journal, self.root, self.environment)
+        self.environment = dict(TMPDIR=str(self.output), UNIXNU_XNU_TARGET="macosx", UNIXNU_TOOLCHAIN=str(toolchain))
+        self.compiler_sha256 = B.crypto.sha(compiler.read_bytes())
+        stack = B.compile_stack(self.journal, self.root, self.environment, self.compiler_sha256)
         original_object = directory / "stack.o"
         original_object.write_bytes(b"synthetic original allocator object")
         stack["original_object"] = self.journal.protect(original_object)
@@ -156,7 +158,8 @@ class StackReceipt(unittest.TestCase):
                            commands=copy.deepcopy(self.journal.commands), amfi_stack=stack,
                            link=dict(filelist=self.journal.protect(self.listing),
                                      unsealed_kernel=self.journal.protect(kernel)),
-                           kernel=self.journal.protect(kernel), amfi_stack_kernel=self.contract)
+                           kernel=self.journal.protect(kernel), amfi_stack_kernel=self.contract,
+                           kernel_compiler=dict(sha256=self.compiler_sha256))
         self.compile_index, = [i for i, item in enumerate(self.report["commands"]) if "-MD" in item["argv"]]
 
     def checked(self, record):
