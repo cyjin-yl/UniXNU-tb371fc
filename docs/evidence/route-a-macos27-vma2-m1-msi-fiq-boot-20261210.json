@@ -1,0 +1,71 @@
+{
+ "schema": "route-a-macos27-vma2-m1-msi-fiq-boot-v1",
+ "date": "2026-12-10",
+ "environment": "isolated cloud-session container; QEMU tb371fc machine, TCG, one boot CPU of eight modeled",
+ "scope": "Boots b10 and b11 of the vma2 M1 fileset on QEMU tb371fc with the paravirtual PCIe lane and QEMU's edu endpoint, with the kernel's MSI self-test enabled (route-a-msi-selftest=1). b10 used the controller that attached SPIs through ArmCpu; b11 used the controller that owns its SPIs as Group 0 edges on the native GICv3 FIQ path (build fix native-gicv3-fiq-spi). The kernel log was read from XNU's message buffer at the debugger stop. No Apple binary or Apple-derived log beyond the quoted lines is committed.",
+ "follows": "route-a-macos27-vma2-m1-pcie-endpoint-boot-20261210.json (b9/b9l: edu enumerated and BAR0 allocated; MSI delivery and replay unproven)",
+ "probe": "scripts/probe_route_a_fileset_entry.py --machine tb371fc --native-gicv3 --tb371fc-board-references --paravirt-pcie --paravirt-pcie-endpoint edu --read-msgbuf --userspace-window --timeout 240",
+ "command_line": "-v serial=3 debug=0x14e -noprogress route-a-msi-selftest=1",
+ "runs": [
+  {
+   "id": "b10",
+   "kernel": "build 027; RouteAGicSpiController on ArmCpu's SPI path, with armcpu-skip-gic=1 in effect for the native GICv3 lane",
+   "fileset_sha256": "6d45eb17cd46271d68fc724749dc358841fc00925d96e7978296fff055d8a5a4",
+   "report_sha256": "63c07288eb7f146f4c0d34f3a992868be61a3573285977cb087b9a9d319ffb00",
+   "input_recheck_unchanged": true,
+   "adapter_inputs_unchanged": true,
+   "message_buffer": {
+    "size": 131072,
+    "bytes": 16343,
+    "wrapped": false,
+    "sha256": "3e29b82cb4eaf743c1ebd6e04b7103778f59ff1dca85f317d9fd957eb6df532d"
+   },
+   "kernel_log_lines": [
+    "[    0.320793]: RouteAGicSpiController: IOInterruptController00000200 serves gic on ArmCpu's SPI path",
+    "[    0.346642]: RouteAMsiSelftest: pci1234,11e8 config +0x8000 command 0x0000 -> 0x0002, BAR0 0x70000000, ident 0x010000ed, liveness 0xa5a55a5a",
+    "[    0.346929]: RouteAGicSpiController: INTID 928 attach failed 0xe00002d8",
+    "[    1.449092]: RouteAMsiSelftest: MSI source 0 register 0xe00002d8 enable 0xe00002d8, command 0x0002; raise 0x1: delivered 0, status 0x0"
+   ],
+   "result": "BAR access works (identification register 0x010000ed, liveness write read back). Attaching INTID 928 fails with 0xe00002d8 (kIOReturnNotReady): with ArmCpu not owning the GIC, armcpu_spi_attach refuses. No MSI is delivered.",
+   "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\""
+  },
+  {
+   "id": "b11",
+   "kernel": "build 029 from repository commit da770c4b4dbb255fb1084f35383309a893ede4d6 (clean tree; inventory 8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25), runtime contract from the same commit",
+   "build_fix": "native-gicv3-fiq-spi (sleh_fiq dispatches INTIDs 32..1019 to the SPI controller)",
+   "native_kernel_sha256": "81b0d56f73c50bd3bc2a535e39c2ebb633be77043ad24cf194e958721604d3db",
+   "fileset_closure_members": 32,
+   "fileset_sha256": "c137b40e32206f1e3a23b29d94b59aa68daae62bbff45bc8feb47ddce225d6d8",
+   "loaded_image_sha256": "1a91049157e1b1f8ece276b8786bfa59a7a21180ccc7a7c0c2e6dd3dc705e2ed",
+   "report_sha256": "819125fef60c1ed6c415f094c3b93df65cbc8ccf86de021aa334b961297d6b90",
+   "input_recheck_unchanged": true,
+   "adapter_inputs_unchanged": true,
+   "message_buffer": {
+    "size": 131072,
+    "bytes": 16543,
+    "wrapped": false,
+    "sha256": "063122fa1e5dc1afde3e21164954343f6cf9bae0f9ccbd4aec32c0973f8ec57d"
+   },
+   "kernel_log_lines": [
+    "[    0.319787]: RouteAGicSpiController: IOInterruptController00000200 serves gic through the native Group 0 FIQ path",
+    "[    0.346406]: RouteAMsiSelftest: pci1234,11e8 config +0x8000 command 0x0000 -> 0x0002, BAR0 0x70000000, ident 0x010000ed, liveness 0xa5a55a5a",
+    "[    0.346702]: RouteAGicSpiController: INTID 928 is a Group 0 edge for CPU 0x0 (GICD_CTLR 0x51)",
+    "[    0.346802]: RouteAMsiSelftest: MSI source 0 register 0x0 enable 0x0, command 0x0406; raise 0x1: delivered 1, status 0x1",
+    "[    0.346926]: RouteAMsiSelftest: raise 0x2 while disabled: edge taken while disabled yes, delivered 1; after enable: replay pended yes, delivered 2, status 0x2; replay proven",
+    "[    0.347801]: [PCIe:0 344177864 ns] [childPublished()] child pci1234,11e8(0x10000013c) (0:1:0) published"
+   ],
+   "result": "INTID 928 is configured as a Group 0 edge for CPU 0 (GICD_CTLR 0x51). The edu device's MSI (command 0x0406: memory space, bus master, INTx disabled) is delivered once for raise 0x1. With the vector soft-disabled, raise 0x2 reaches the controller (the soft-disabled edge counter advanced), is not delivered, and is pended for replay; after enableVector the replay is delivered, the status register reads 0x2, and the self-test reports 'replay proven'.",
+   "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\""
+  }
+ ],
+ "established": [
+  "An MSI from a PCIe endpoint on the paravirtual lane reaches XNU through the native GICv3 Group 0 FIQ path and the IOInterruptController that RouteAGicSpiController publishes.",
+  "An edge taken while the vector is disabled is held and delivered exactly once after it is enabled again; the self-test only reports this when the counters show the edge arrived during the disabled window."
+ ],
+ "not_established": [
+  "Level-triggered or shared SPIs, other CPUs, or affinity changes.",
+  "Any Apple driver binding to a device on the lane; the edu endpoint is QEMU's test device.",
+  "The GPU's own interrupt (GIC input 300) or any A650 driver bring-up.",
+  "Userspace: the kernel still stops at the known pthread stop because the fileset does not contain com.apple.kec.pthread."
+ ]
+}

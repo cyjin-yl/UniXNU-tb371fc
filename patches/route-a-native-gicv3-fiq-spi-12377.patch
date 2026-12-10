@@ -1,0 +1,32 @@
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -3379,6 +3379,16 @@ sleh_irq(arm_saved_state_t *state)
+ #endif
+ }
+ 
++#if HAS_GIC_V3
++/*
++ * Route A: on a native GICv3 target the kernel owns Group 0, and the
++ * platform's SPI controller (scripts/route_a_gic_spi) configures its SPIs as
++ * Group 0 edges. It sets this once; sleh_fiq then hands it each acknowledged
++ * INTID from 32 to 1019 instead of the timer path. The EOI below is unchanged.
++ */
++void (*volatile gic_v3_fiq_spi_handler)(uint32_t intid) = NULL;
++#endif /* HAS_GIC_V3 */
++
+ void
+ sleh_fiq(arm_saved_state_t *state)
+ {
+@@ -3447,6 +3457,11 @@ sleh_fiq(arm_saved_state_t *state)
+ 		ml_interrupt_masked_debug_end();
+ 	} else
+ #endif /* FIQ_PMI */
++#if HAS_GIC_V3
++	if ((iar & 0xffffff) >= 32 && (iar & 0xffffff) < 1020 && gic_v3_fiq_spi_handler != NULL) {
++		gic_v3_fiq_spi_handler((uint32_t)(iar & 0xffffff));
++	} else
++#endif /* HAS_GIC_V3 */
+ 	{
+ 		/*
+ 		 * We don't know that this is a timer, but we don't have insight into

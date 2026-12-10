@@ -365,6 +365,11 @@ jobs:
           rustup target add aarch64-unknown-none-softfloat aarch64-unknown-none aarch64-apple-ios aarch64-unknown-linux-musl
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes clang-18 lld-18 qemu-system-arm
+      - name: Test the A650 PM4 encoder and build it for the bare-metal target
+        working-directory: drivers/a650-pm4
+        run: |
+          cargo test -- --nocapture
+          cargo build --release --target aarch64-unknown-none-softfloat
       - name: Test pure-Rust workspace and verify zero FP/SIMD in libsosetta_rt.a
         working-directory: sosetta
         run: |

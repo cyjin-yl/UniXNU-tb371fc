@@ -233,23 +233,6 @@ def link_payload(report_path, expected_kernel):
     return records, item
 
 
-# The board-provider archive's GIC SPI controller (scripts/route_a_gic_spi) calls
-# these. Its weak stand-ins only let the earlier kernel stage link; the final
-# kernel must take ArmCpu's own definitions.
-ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
-
-
-def armcpu_spi_definitions(text, components):
-    objects, symbols = linker.parse_link_map(text)
-    cpu = [c for c in components if c["name"] == "ArmCpu"]
-    require(len(cpu) == 1, "platform link has no single ArmCpu member")
-    member = f"{cpu[0]['archive']['path']}({cpu[0]['member']['name']})"
-    for name in ARMCPU_SPI_SYMBOLS:
-        owners = [objects.get(s["object_index"]) for s in symbols if s["name"] == name]
-        require(owners == [member], f"{name} is not ArmCpu's definition: {owners}")
-    return {name: member for name in ARMCPU_SPI_SYMBOLS}
-
-
 def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     components, cpu = link_payload(report_path, original_kernel)
     raw = kernel.read_bytes()
@@ -258,8 +241,7 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
             "linked macOS platform kernel has unresolved symbols")
     text, decoding = linker.decode_link_map(map_path.read_bytes())
     result = linker.verify_link_map(text, components, parsed, raw)
-    result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
-                  armcpu_spi_definitions=armcpu_spi_definitions(text, components))
+    result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and

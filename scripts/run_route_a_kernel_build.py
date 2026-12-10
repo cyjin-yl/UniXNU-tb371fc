@@ -30,7 +30,7 @@ UNIXNU_COMMIT = toolchain.UNIXNU_COMMIT
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 SOURCE_INVENTORY_SHA256 = "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8"
 PROFILE_PATH = "profiles/os/ipados-27.0.1-24A446/profile.toml"
-MACOS_SOURCE_INVENTORY_SHA256 = "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0"
+MACOS_SOURCE_INVENTORY_SHA256 = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25"
 MACOS_PROFILE_PATH = "profiles/os/macos-27.3-26C5035r/profile.toml"
 XNU_URL = "https://github.com/apple-oss-distributions/xnu.git"
 PUBLIC_REFERENCES = {
@@ -499,9 +499,10 @@ def build_fix_plan(source_root: Path, *, native_gicv3: bool = False, kernel_prof
             raise BuildError("build-fix identifiers must be unique simple names")
         identifiers.add(name)
         feature = fix.get("feature")
+        # Several fixes may belong to the native GICv3 feature; they apply in order.
         if feature is not None:
-            if version != 2 or feature != "native-gicv3" or feature in features:
-                raise BuildError("unrecognized or duplicate build-fix feature")
+            if version != 2 or feature != "native-gicv3":
+                raise BuildError("unrecognized build-fix feature")
             features.add(feature)
         patch = safe_child(source_root, fix["patch"])
         if patch.is_symlink() or not patch.is_file():
