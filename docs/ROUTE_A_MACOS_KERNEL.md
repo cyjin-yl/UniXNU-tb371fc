@@ -104,6 +104,18 @@ vma2 的 MSI 控制器只需要一个按 `/pv-io/gic` 的名字查得到的控�
 - **native relink 内核改用解码后的构造表。** 带 fileset 元数据重链的内核用 format-6 chained rebase 存指针，构造表里的原始字是编码。例如 b11 的 `0x10000000a22ea8`，实际地址是 `0xfffffff007a26ea8`。#131 新增的这一步直接拿原始字和 map 地址比，在真实产物上报 `archive member has no retained constructor: ArmDTPlatform`。现在先用 `route_a_fileset_native.offset_fixups` 解码，要求每个构造槽都是 rebase 位置，只改交给检查的副本。`link_route_a_platform.py` 是 platform report 冻结的输入，没有改动。
 - **真实产物核对。** 用 build 029 / b11 的 startup 内核和 native relink 内核，各自配 link map 和 platform report 重跑 `verify_linked_platform`。两者都判定为 `native-gicv3-fiq`，提供者都是 `sleh.o`。这一步只核对准入，没有重新启动。
 
+### 控制器与 hook 绑定到 runtime 记录（2026-12-10，回应 #134 的独立审阅）
+
+#134 合入后，仓库 owner 的独立审阅给出 5 个应拒未拒的合成用例（提交 `a6b5a789`，`tests/test_route_a_macos_spi_backend_review.py`，原作者保留）。上面那节只按文件名和符号名判断，没有把控制器和 hook 绑到已记录的来源上。现在 `verify_linked_platform` 先经 platform report 的 `runtime_report` 身份读出 runtime link report，再做这些检查：
+
+- **控制器字节绑定。** 控制器所在归档必须是 runtime report 记录的 `board_provider_archive`，并且 sha256 和大小与记录一致。只改归档代码字节、保留符号和路径，原 receipt 也会被拒。
+- **hook 归属绑定。** native 后端的 `_gic_v3_fiq_spi_handler` 必须定义在 runtime report `objects.sleh` 记录的那个 `sleh.o` 里（路径相同、字节未变）。只看文件名 `sleh.o` 不够：换成别的目录下同名文件也会通过。
+- **缺控制器不等于 `none`。** 记录的板级归档里有 `route_a_gic_spi.cpp.o`，link map 里却没有，就拒绝。`none` 只在两种情况下成立：控制器在 map 里但不引用任何后端；或 runtime 根本没有板级归档，map 里也没有控制器。
+- **只算引用。** 后端只由控制器的未定义符号决定。控制器自己定义了后端符号（不论强弱、是否外部）就拒绝，否则它会自己满足自己。
+- **hook 对齐。** 8 字节 hook 的地址必须 8 字节对齐。
+
+检查顺序是先判后端和定义、最后核对归档字节，这样每个用例都因自己的原因被拒。`platform_link_verification` 的内容不变，v9 startup report 记录的结果仍与重算一致，真实产物上的 `macos_platform_contract` 也通过，所以不用重跑链。
+
 ### 控制器的其他行为
 
 - 向量都是边沿触发，因为唯一来源是 SETSPI 写入。SPI 第一次注册时配置，之后保持配置；注销只屏蔽它。
