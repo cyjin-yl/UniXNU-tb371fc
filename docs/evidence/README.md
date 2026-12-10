@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1：GIC SPI 控制器接管 `/pv-io/gic` 后的启动：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-gic-spi-boot-20261210.json)是启动 b8：根换成 AppleImage4、AMFI 和 AppleVirtualPlatform（不再有 `AppleARMGIC`，闭包 32 个成员），内核在提交 `2e5dcc3` 构建，含软禁用边沿的重放。内核日志由探针的 `--read-msgbuf` 在调试停点从 XNU 的消息缓冲读出：平台专家把 `RouteAGicSpiController` 注册在 `/pv-io/gic` 的名字下，`AppleVirtualPlatformPCIE` 启动，`IOPCIConfigurator` 扫描 ECAM，找到并发布 QEMU GPEX 主机功能（1b36:0008）；之后内核走完 BSD 初始化，停在 fileset 不含 pthread kext 时已知的停点。总线上没有端点，所以 MSI 送达、重放路径和 reims 设备都未证明；没有提交任何 Apple 二进制。
+
 ## macOS 27 vma2 M1 fileset 在 QEMU tb371fc 上启动：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-qemu-boot-20261210.json)把 M1 fileset 放到 QEMU tb371fc（`paravirt-pcie=on`，板级参考设备全开）上启动，三次都以内核 panic 结束，从调试快照读出原因。第一次：`AppleARMGIC` 要求 CPU 拓扑 ABI 版本 3，内核是 2，于是按发布内核的解析函数补上 v3 布局。第二次：拓扑通过，`AppleVirtualPlatformPCIEMSIController::init` 读不到 OSSymbol 形式的 `InterruptControllerName`，于是让平台专家像 `AppleARMPE` 那样生成它。第三次：`AppleARMGIC` 要把自己挂到平台中断控制器下，而我们的 `ArmCpu` 已经独占 IRQ 路径；记录写明这个设计问题和两个候选方案。PCIe 枚举、MSI 和用户态都未证明；没有提交任何 Apple 二进制。

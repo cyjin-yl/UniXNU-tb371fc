@@ -1,0 +1,58 @@
+{
+  "schema": "route-a-macos27-vma2-m1-gic-spi-boot-v1",
+  "date": "2026-12-10",
+  "environment": "isolated cloud-session container; QEMU tb371fc machine, TCG, one boot CPU of eight modeled",
+  "scope": "Boot b8 of the vma2 M1 fileset on QEMU tb371fc with the paravirtual PCIe lane, after AppleARMGIC was replaced by RouteAGicSpiController (#127). The kernel log was read from XNU's message buffer at the debugger stop. No Apple binary or Apple-derived log beyond the quoted lines is committed.",
+  "follows": "route-a-macos27-vma2-m1-qemu-boot-20261210.json (b4-b6; b6 stopped in AppleARMGIC::start)",
+  "inputs": {
+    "source_collection": "macOS 27.3 26C5035r kernelcache.release.vma2",
+    "fileset_roots": [
+      "com.apple.security.AppleImage4",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.driver.AppleVirtualPlatform"
+    ],
+    "fileset_closure_members": 32,
+    "repository_commit": "2e5dcc31e721cc151c7a94d1287cb70feaa256cd",
+    "kernel_inventory_sha256": "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0",
+    "native_kernel_sha256": "0a5edfdfb9f26405da4b73e403aa5148e6abeee0190556e3b0788e849070c009",
+    "fileset_sha256": "a0b63feb9c8d08a33472b2e6df59f44e0911ca049570b5393f3bb1bff2362d3f",
+    "loaded_image_sha256": "9eafcda5880dafb668df338239571dd806bf3b1b71c03cd235e4157084c16736",
+    "qemu_tree": "cyjin-yl/qemu-tb371fc main with paravirt-pcie (#141); no PCI endpoint attached",
+    "probe": "scripts/probe_route_a_fileset_entry.py --machine tb371fc --native-gicv3 --tb371fc-board-references --paravirt-pcie --read-msgbuf --userspace-window --timeout 240",
+    "command_line": "-v serial=3 debug=0x14e -noprogress",
+    "armcpu_spi_definitions": "platform link map: _armcpu_spi_attach and _armcpu_spi_mask both from libArmCpu.a(ArmCpu.o), replacing the board archive's weak definitions"
+  },
+  "run": {
+    "id": "b8",
+    "report_sha256": "057107fd820b036d9373360fa37c72a9dc322596f4bfb511ca1453a5de236e1e",
+    "input_recheck_unchanged": true,
+    "adapter_inputs_unchanged": true,
+    "message_buffer": {
+      "size": 131072,
+      "write_index": 15197,
+      "bytes": 15197,
+      "sha256": "48459c0051b4a80a24f09231852a8b12bd64091462a4032669ffb069424ae9ed",
+      "wrapped": false
+    },
+    "kernel_log_lines": [
+      "[    0.319754]: RouteAGicSpiController: IOInterruptController00000200 serves gic on ArmCpu's SPI path",
+      "[    0.336455]: PMRD: joinAggressiveness AppleVirtualPlatformPCIE …",
+      "[    0.336551]: [ PCI configuration begin ]",
+      "[    0.336589]: [IOPCIConfigurator::configure()] PCI configuration pcie",
+      "[    0.336670]: [PCIe:0 333163750 ns] Found type 0 device class-code 0x060000 cmd 0x0000 at [i3]0:0:0(0x1b36:0x8) [state 0x0]",
+      "[    0.336912]: [ PCI configuration end, bridges 1, devices 1 ]",
+      "[    0.338195]: [PCIe:0 334672291 ns] [childPublished()] child pci1b36,8(0x10000013b) (0:0:0) published",
+      "[   30.329821]: mbinit: done [64 MB total pool size, (42/21) split]",
+      "[   30.330422]: New aio workqueue implementation selected"
+    ],
+    "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\"",
+    "result": "The platform expert registers RouteAGicSpiController under the name it derives for /pv-io/gic (phandle 0x200). AppleVirtualPlatformPCIE starts and IOPCIConfigurator scans the ECAM: it finds and publishes the QEMU GPEX host function (1b36:0008), the only function on the bus. AppleVirtualPlatformPCIEMSIController::init, which panicked in b5, no longer stops the boot. The kernel then runs on through BSD initialization and stops where a fileset without com.apple.kec.pthread is known to stop (ROUTE_A_NATIVE_GICV3.md, gic-boot006).",
+    "experiment_b7": "b7 and b7m ran the same lane on the kernel built at dcb48cf, before the soft-disabled replay fix; b7m's message buffer shows the same registration and PCI lines. They were experiments and are not the record."
+  },
+  "not_proven": [
+    "An MSI delivered through the v2m frame to RouteAGicSpiController: no PCI endpoint was attached, so no vector was registered.",
+    "The soft-disabled replay path (GICD_ISPENDR) at runtime.",
+    "reims-graphics-pci enumeration, its driver, or any graphics.",
+    "Anything after BSD initialization: the pthread provider, root mount and userspace."
+  ]
+}
