@@ -167,6 +167,11 @@
       - 发射失败在布局：原生 `__TEXT`（`__const`、`__cstring`、`__os_log`，共 `0x1a0ff8` 字节）要放进 `__PRELINK_TEXT` 里保留 kext 之间的空洞，vma2 最大的空洞只有 `0x171770`。vma2 自己的内核 `__TEXT` 只有 `0x11c000`。
       - 不能靠去掉 `IOAccessoryManager` 腾地方：`AppleARMPMU`、`AppleSMC`、`AppleVirtualPlatform`、`IOUSBHostFamily` 共有 230 个链式指针指向它。`__os_log` 也不能挪出 `__TEXT`：XNU 只记录格式串位于镜像 `__TEXT` 内的 os_log。
       - 下一步：在根头和第一个保留 kext 之间插入按页对齐的间隔，所有保留 kext 平移同一距离，collection 内部的相对距离都不变。
+    - **vma2 的 M1 fileset 已发射并由 DarwinBoot 装载（2026-12-10，[发射记录](evidence/route-a-macos27-vma2-m1-fileset-20261210.json)）。** `emit` 在 rebase 之后、布局之前，用 `route_a_fileset_gap.py` 在 `__PRELINK_TEXT` 开头开出 `0x7c000` 字节的间隔，原生 `__TEXT` 放在那里。
+      - 只移动记有 collection 地址或文件偏移的元数据：load command、符号值、693,175 个链式指针的目标和段偏移、35 个 `kmod_info.address`、prelink 字典里的地址。指令一条不改。移动后每个链式指针都在新地址读回新目标，我们的读取器和 XnuPrelink 的读取器一致。
+      - 闭包 43 个成员，名字映射完整，0 个认证指针，最终 HMAC 通过；生产 DarwinBoot 拷贝循环报告 `fileset_loaded`。
+      - 为什么不改 XnuPrelink 的布局：间隔是在输入上做的等价变换，布局和后续步骤不用改，也能单独验证。有空洞的 collection（mac17j）不开间隔，输出和以前相同。
+      - 还没证明：内核启动、PCIe 枚举、kext 在客户机里能否启动。下一步是带 `--paravirt-pcie` 的 ADT 和 QEMU `tb371fc,paravirt-pcie=on`。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

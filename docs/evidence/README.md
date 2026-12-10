@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1 fileset 发射与装载：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-fileset-20261210.json)在同一容器里，用本地原生内核 `ee4d44cf…` 和 vma2 发射 M1 通道的 fileset（根：AppleImage4、AMFI 早期初始化、AppleARMGIC、AppleVirtualPlatform；闭包 43 个成员）。原生 `__TEXT` 放不进 vma2 `__PRELINK_TEXT` 的任何空洞，所以 `emit` 在其开头开出 `0x7c000` 字节的间隔：根头不动，其后全部平移，指令不变，693,175 个链式指针在新地址读回新目标。名字映射完整，0 个认证指针，最终 HMAC 通过，生产 DarwinBoot 拷贝循环装载成功。内核启动和 PCIe 枚举都未证明；没有提交任何 Apple 二进制。
+
 ## macOS 27 原生内核本地全链与 vma2 M1 发射尝试：2026-12-10
 
 [本轮记录](route-a-macos27-local-native-chain-20261210.json)在云会话的隔离容器里，从固定 LLVM 提交起跑完公开流水线：prepare（131 个补丁，inventory `86d4883b…`）、XNU 构建（1,107 个对象，0 个未定义符号）、runtime、平台、CoreCrypto（529 个单元）、startup（OSKext、stack、VM hint）和 fileset 元数据重链接，最终原生内核 `ee4d44cf…`。本机 Clang 摘要与历史不同，记录说明原因，并证明 Stage 6F 的三份 recipe 去掉三个板级宏、换回历史路径后与历史摘要逐字节相同。随后的 vma2 M1 fileset 发射失败在 `__PRELINK_TEXT` 布局空间，记录了空洞大小和下一步。内核启动、M1 fileset 和历史内核字节复现都未证明；没有提交任何 Apple 二进制。
