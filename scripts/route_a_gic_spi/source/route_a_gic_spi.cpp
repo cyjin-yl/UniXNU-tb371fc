@@ -22,12 +22,20 @@
  * attached: ArmCpu keeps its handlers until shutdown and has no detach.
  * Unregistering a vector masks the SPI. Once published, the controller is
  * held by the platform expert's controller table and is never freed.
+ *
+ * ArmCpu has acknowledged an interrupt (ICC_IAR1_EL1) before it calls
+ * dispatch(), so an edge that arrives while its vector is soft-disabled is
+ * already consumed: masking the SPI keeps only later edges. dispatch()
+ * records such an edge, and enableVector() sets the SPI pending again in
+ * the node's distributor (GICD_ISPENDR, write-one-to-set) before it unmasks
+ * it, so the edge is delivered once the vector is enabled.
  */
 #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
 
 #include <IOKit/IOInterruptController.h>
 #include <IOKit/IOInterrupts.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOMemoryDescriptor.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOService.h>
 #include <libkern/c++/OSData.h>
@@ -61,6 +69,9 @@ namespace {
 constexpr IOInterruptVectorNumber kFirstSpi = 32;
 constexpr IOInterruptVectorNumber kSpiLimit = 1020;
 constexpr unsigned kAttachedWords = (kSpiLimit + 31) / 32;
+/* GICD_ISPENDR<n>: 0x200 + 4n; the last SPI word ends at 0x280. */
+constexpr IOByteCount kSetPending = 0x200;
+constexpr IOByteCount kDistributorMinimum = kSetPending + 4 * kAttachedWords;
 }
 
 class RouteAGicSpiController : public IOInterruptController
@@ -68,7 +79,7 @@ class RouteAGicSpiController : public IOInterruptController
 	OSDeclareDefaultStructors(RouteAGicSpiController);
 
 public:
-	bool initWithName(const OSSymbol *name);
+	bool initWithNub(IOService *nub, const OSSymbol *name);
 
 	IOReturn registerInterrupt(IOService *nub, int source, void *target,
 	    IOInterruptHandler handler, void *refCon) APPLE_KEXT_OVERRIDE;
@@ -94,19 +105,27 @@ private:
 	static void dispatch(void *context);
 	static bool vectorFor(IOService *nub, int source, IOInterruptVectorNumber *number);
 	IOReturn attach(IOInterruptVectorNumber number);
+	IOReturn mapDistributor();
+	void setPending(IOInterruptVectorNumber number);
 
+	IOService *gicNub;
+	IOMemoryMap *distributorMap;
+	volatile uint32_t *distributor;
 	IOLock *attachLock;
 	uint32_t attached[kAttachedWords];
+	uint32_t consumed[kAttachedWords];
 };
 
 OSDefineMetaClassAndStructors(RouteAGicSpiController, IOInterruptController);
 
 bool
-RouteAGicSpiController::initWithName(const OSSymbol *name)
+RouteAGicSpiController::initWithNub(IOService *nub, const OSSymbol *name)
 {
 	if (!IOService::init()) {
 		return false;
 	}
+	nub->retain();
+	gicNub = nub;
 	attachLock = IOLockAlloc();
 	vectors = IONewZero(IOInterruptVector, kSpiLimit);
 	if (attachLock == nullptr || vectors == nullptr) {
@@ -133,6 +152,10 @@ RouteAGicSpiController::free()
 		IOLockFree(attachLock);
 		attachLock = nullptr;
 	}
+	if (gicNub != nullptr) {
+		gicNub->release();
+		gicNub = nullptr;
+	}
 	IOInterruptController::free();
 }
 
@@ -156,6 +179,45 @@ RouteAGicSpiController::vectorFor(IOService *nub, int source, IOInterruptVectorN
 	return true;
 }
 
+/*
+ * Called with attachLock held, in thread context, before the first SPI is
+ * attached. The node's first "reg" entry is its distributor. The nub may
+ * have matched no driver, so its addressing may not be resolved yet.
+ */
+IOReturn
+RouteAGicSpiController::mapDistributor()
+{
+	if (distributor != nullptr) {
+		return kIOReturnSuccess;
+	}
+	if (gicNub->getDeviceMemoryCount() == 0) {
+		(void)gicNub->getResources();
+	}
+	IOMemoryMap *map = gicNub->mapDeviceMemoryWithIndex(0, kIOMapInhibitCache);
+	if (map == nullptr) {
+		IOLog("RouteAGicSpiController: %s has no distributor mapping\n", gicNub->getName());
+		return kIOReturnNoResources;
+	}
+	if (map->getLength() < kDistributorMinimum) {
+		IOLog("RouteAGicSpiController: %s distributor is 0x%llx bytes\n", gicNub->getName(),
+		    (unsigned long long)map->getLength());
+		map->release();
+		return kIOReturnNoResources;
+	}
+	distributorMap = map;
+	distributor = (volatile uint32_t *)map->getVirtualAddress();
+	return kIOReturnSuccess;
+}
+
+/* Usable from interrupt context: one write-one-to-set store. */
+void
+RouteAGicSpiController::setPending(IOInterruptVectorNumber number)
+{
+	__asm__ volatile ("dsb ishst" ::: "memory");
+	distributor[(kSetPending / 4) + number / 32] = 1U << (number % 32);
+	__asm__ volatile ("dsb sy" ::: "memory");
+}
+
 /* Called with attachLock held. The SPI is masked again before this returns. */
 IOReturn
 RouteAGicSpiController::attach(IOInterruptVectorNumber number)
@@ -163,6 +225,10 @@ RouteAGicSpiController::attach(IOInterruptVectorNumber number)
 	const uint32_t bit = 1U << (number % 32);
 	if (attached[number / 32] & bit) {
 		return kIOReturnSuccess;
+	}
+	IOReturn mapped = mapDistributor();
+	if (mapped != kIOReturnSuccess) {
+		return mapped;
 	}
 	IOInterruptVector *vector = &vectors[number];
 	if (vector->interruptLock == nullptr) {
@@ -203,7 +269,12 @@ RouteAGicSpiController::dispatch(void *context)
 		vector->handler(vector->target, vector->refCon, vector->nub, vector->source);
 		owner->timeStampInterruptHandlerEnd(route->number, vector);
 	} else {
-		/* The GIC keeps an edge pending while the SPI is masked. */
+		/*
+		 * ArmCpu has already acknowledged this edge. Record it for
+		 * enableVector() before marking the vector hard-disabled, which is
+		 * what makes enableInterrupt() call enableVector().
+		 */
+		__atomic_fetch_or(&owner->consumed[route->number / 32], 1U << (route->number % 32), __ATOMIC_RELEASE);
 		vector->interruptDisabledHard = 1;
 		(void)armcpu_spi_mask((uint32_t)route->number, true);
 	}
@@ -273,9 +344,14 @@ RouteAGicSpiController::disableInterrupt(IOService *nub, int source)
 }
 
 IOReturn
-RouteAGicSpiController::causeInterrupt(IOService *, int)
+RouteAGicSpiController::causeInterrupt(IOService *nub, int source)
 {
-	return kIOReturnUnsupported;
+	IOInterruptVectorNumber number;
+	if (!vectorFor(nub, source, &number) || !vectors[number].interruptRegistered) {
+		return kIOReturnBadArgument;
+	}
+	setPending(number);
+	return kIOReturnSuccess;
 }
 
 int
@@ -293,6 +369,11 @@ RouteAGicSpiController::disableVectorHard(IOInterruptVectorNumber vectorNumber, 
 void
 RouteAGicSpiController::enableVector(IOInterruptVectorNumber vectorNumber, IOInterruptVector *)
 {
+	const uint32_t bit = 1U << (vectorNumber % 32);
+	if (__atomic_fetch_and(&consumed[vectorNumber / 32], ~bit, __ATOMIC_ACQUIRE) & bit) {
+		/* Pended while still masked: it is taken once the SPI is unmasked. */
+		setPending(vectorNumber);
+	}
 	(void)armcpu_spi_mask((uint32_t)vectorNumber, false);
 }
 
@@ -314,7 +395,7 @@ RouteAGicSpiControllerPublish(IOService *nub, const OSSymbol *name)
 		return;
 	}
 	RouteAGicSpiController *controller = OSTypeAlloc(RouteAGicSpiController);
-	if (controller == nullptr || !controller->initWithName(name)) {
+	if (controller == nullptr || !controller->initWithNub(nub, name)) {
 		IOLog("RouteAGicSpiController: cannot create the controller for %s\n", name->getCStringNoCopy());
 		if (controller != nullptr) {
 			controller->release();

@@ -28,7 +28,7 @@
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
 | 准备结果 | 133 个补丁、15 个固定摘要 overlay、6,135 个源码清单项 |
-| 源码清单 SHA-256 | `03fc5a613320e8bf9828d8c8d12f56efe447d2de5c9937798d590288c87494c2`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
+| 源码清单 SHA-256 | `dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -83,7 +83,10 @@ vma2 的 MSI 控制器其实只需要一个按 `/pv-io/gic` 的名字查得到�
 
 - 向量都是边沿触发，因为唯一来源是 SETSPI 写入。
 - SPI 在第一次注册时挂到 ArmCpu，之后一直挂着；ArmCpu 的处理函数要保留到关机，也没有卸载接口。注销只屏蔽这个 SPI。
-- 处理函数在软禁用状态下只屏蔽 SPI。GIC 会在屏蔽期间保持边沿的挂起状态，重新使能后不会丢中断。
+- 软禁用期间来的边沿不会丢。ArmCpu 调用处理函数之前已经读过 `ICC_IAR1_EL1`，这个边沿已被确认；只屏蔽 SPI 只能留住之后的边沿。所以处理函数在软禁用时先记下这个向量，再屏蔽 SPI。重新使能时，`enableVector` 先往这个节点的分发器写 `GICD_ISPENDR`（写 1 置位），再解除屏蔽，这个中断随后照常送达。`causeInterrupt` 也是这样写挂起位。
+  - 分发器是节点 `reg` 的第一项，在第一次注册时（线程上下文）映射。节点可能没有匹配任何驱动，地址也就还没解析，所以映射前先调 `getResources`。映射失败或分发器小于 `0x280` 字节时注册失败，不会静默丢掉重放。
+  - 写挂起位只是一次写 1 置位的存储，可以在中断上下文里做，和 ArmCpu 对 `ISENABLER` / `ICENABLER` 的写入互不干扰。
+  - 为什么不在重新使能时直接调处理函数：那时不在中断上下文，驱动的处理函数假定自己运行在中断上下文。让 GIC 再送一次，走的就是平常的路径。（这个问题由 #127 的评审指出。）
 - 1020 个向量的表只在有这种节点的通道上分配（约 73 KiB），每个向量的锁在第一次注册时才建。真平板没有这种节点，不分配，也没有开销。
 
 链接分两段：

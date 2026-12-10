@@ -49,7 +49,7 @@ STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378
 TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
 # Current preparation: that patch also registers the board-provider archive's
 # GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes.
-PREPARED_INVENTORY = "03fc5a613320e8bf9828d8c8d12f56efe447d2de5c9937798d590288c87494c2"
+PREPARED_INVENTORY = "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
