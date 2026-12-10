@@ -144,6 +144,9 @@ def verify_macos_link_contract(source, journal):
     if source.get("vm_hint_increment") is not None:
         from verify_route_a_macos_vm_hint import verify_vm_hint_increment
         verify_vm_hint_increment(source, checked)
+    if source.get("vm_hint") is not None:
+        from build_route_a_macos_startup import verify_vm_hint
+        verify_vm_hint(source, checked)
     return command, actual_owner
 
 

@@ -27,7 +27,6 @@ import link_route_a_platform as linker
 ROOT = Path(__file__).resolve().parents[1]
 OBJECTS = Path("build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837")
 SCHEMA = "route-a-macos-platform-build-v1"
-MACOS_COMPILER_EVIDENCE = ROOT / "docs/evidence/route-a-macos-bootstrap-20261204.json"
 require = platform.require
 identity = platform.file_identity
 save_json = platform.save_json
@@ -72,12 +71,12 @@ def require_macos_recipe(recipe):
     return {"kernel_os": "XNU_TARGET_OS_OSX", "target_value": "1"}
 
 
-def verify_macos_compiler(recipe, environment, frozen_inputs, historical_compiler):
-    """Bind the actual compiler without inventing fields in owner-repair reports.
+def verify_macos_compiler(recipe, environment, frozen_inputs, kernel_compiler):
+    """Bind the actual compiler to the one that built this kernel.
 
-    owner-repair002 records the build environment and artifacts, not a compiler
-    object.  Prefer a matching runtime inventory entry when present; the
-    independently recorded macOS bootstrap compiler hash remains mandatory.
+    `kernel_compiler` comes from the build's own receipt chain
+    (runtime.kernel_compiler). Prefer a matching runtime inventory entry when
+    present; the recorded compiler hash remains mandatory.
     """
     compiler = Path(recipe["arguments"][0])
     cross = Path(environment["CROSS_CLANG"])
@@ -87,16 +86,16 @@ def verify_macos_compiler(recipe, environment, frozen_inputs, historical_compile
     require(compiler.resolve() == cross.resolve() and compiler.resolve().is_relative_to(prefix),
             "recipe compiler differs from the retained macOS CROSS_CLANG tool")
     current = identity(compiler)
-    require(current["sha256"] == historical_compiler["sha256"],
-            "C++ compiler differs from the recorded independent macOS compiler")
+    require(current["sha256"] == kernel_compiler["sha256"],
+            "C++ compiler differs from the compiler that built this macOS kernel")
     matches = [entry for entry in frozen_inputs.values()
                if Path(entry["path"]).resolve() == compiler.resolve()]
     for entry in matches:
         verify_identity(entry)
     return {**current, "realpath": str(compiler.resolve()), "cross_clang": identity(cross),
             "runtime_inventory_entries_verified": len(matches),
-            "identity_basis": "runtime inventory and macOS bootstrap evidence" if matches
-                              else "recorded macOS bootstrap compiler evidence and CROSS_CLANG"}
+            "identity_basis": "runtime inventory and kernel build receipt" if matches
+                              else "kernel build receipt and CROSS_CLANG"}
 
 
 def macro_command(argv, destination):
@@ -294,8 +293,9 @@ def build(args):
                 "runtime changed the independently built macOS compiler environment")
         baseline_frozen_path = verify_identity(baseline["frozen_inputs"])
         baseline_frozen = json.loads(baseline_frozen_path.read_text())
-        compiler_evidence = json.loads(MACOS_COMPILER_EVIDENCE.read_text())["compiler"]
+        compiler_evidence = runtime.kernel_compiler(baseline)
         report["compiler"] = verify_macos_compiler(recipe, environment, baseline_frozen, compiler_evidence)
+        report["compiler"]["kernel_compiler_basis"] = compiler_evidence["basis"]
         compile_labels = {"compile-status", "compile-sleh", "compile-locore"}
         runtime_compiles = [c for c in baseline["commands"] if c["label"] in compile_labels]
         require(len(runtime_compiles) == len(compile_labels) and
@@ -304,7 +304,8 @@ def build(args):
                     for c in runtime_compiles),
                 "runtime translation units used a different or unqualified compiler")
         report["compiler"]["runtime_compile_commands_verified"] = sorted(compile_labels)
-        report["compiler"]["historical_evidence"] = freeze(MACOS_COMPILER_EVIDENCE)
+        if compiler_evidence["basis"] != "bootstrap report":
+            report["compiler"]["historical_evidence"] = freeze(runtime.HISTORICAL_COMPILER_EVIDENCE)
         freeze(baseline_frozen_path)
         freeze(Path(environment["CROSS_CLANG"]))
         prep = json.loads((build_root / ".route-a/preparation-report.json").read_text())

@@ -161,6 +161,12 @@
       - 再加 `AppleARMGIC` 和 `AppleVirtualPlatform` 两个根，闭包正好是 stage 4 闭包并上 PCIe/MSI 证据里的依赖闭包，共 53 个成员，新增 28 个（含 `IOPCIFamily`、VirtIO、USB、HID、网络等族）。整个闭包完整转换：改写 131,937 条，没有被拒的改写候选、不支持的指令或未绑定的内核出边。约 25 秒，内存约 1.1 GiB。
       - 还不能说明的：原生重链接和 vma2 的 `IOStorageFamily` 约定摘要；新增成员对原生内核的名字映射（要原生产物）；新增 kext 在客户机里能否启动。
       - 为什么现在做：这样等能连到 CT102 时，M1 的 fileset 只剩原生这一侧，不会再在转换上卡住。若某个新增 kext 用了转换证明不认的指令，现在就会暴露，可以提前处理。
+    - **原生内核在本容器里从 LLVM 一路构建到 fileset 输入（2026-12-10，[本地原生链记录](evidence/route-a-macos27-local-native-chain-20261210.json)）。** CT102 连不上，所以整条公开流水线改在本容器跑：Clang、host tools、131 个补丁的 prepare、XNU 构建（1,107 个对象）、runtime、平台、CoreCrypto（529 个单元）、startup（OSKext、stack、VM hint 三个单元）和 fileset 元数据重链接，全部通过。重链接的原生内核没有 provider 导入节，所以不需要 vma2 的 `IOStorageFamily` 约定。
+      - 换主机时编译器和 recipe 的绑定方法见 [CoreCrypto 文档](ROUTE_A_MACOS_CORECRYPTO.md#在另一台主机上重建)。
+      - vma2 配对：3,220 个函数、280 个数据符号，48 个未配对，0 冲突。
+      - 发射失败在布局：原生 `__TEXT`（`__const`、`__cstring`、`__os_log`，共 `0x1a0ff8` 字节）要放进 `__PRELINK_TEXT` 里保留 kext 之间的空洞，vma2 最大的空洞只有 `0x171770`。vma2 自己的内核 `__TEXT` 只有 `0x11c000`。
+      - 不能靠去掉 `IOAccessoryManager` 腾地方：`AppleARMPMU`、`AppleSMC`、`AppleVirtualPlatform`、`IOUSBHostFamily` 共有 230 个链式指针指向它。`__os_log` 也不能挪出 `__TEXT`：XNU 只记录格式串位于镜像 `__TEXT` 内的 os_log。
+      - 下一步：在根头和第一个保留 kext 之间插入按页对齐的间隔，所有保留 kext 平移同一距离，collection 内部的相对距离都不变。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

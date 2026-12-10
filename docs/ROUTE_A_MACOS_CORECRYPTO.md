@@ -75,6 +75,14 @@ python3 scripts/probe_route_a_corecrypto.py \
 
 用相同输入、另一个新输出目录及 `--mode negative-post` 运行负例。探针只在新派生映像的存储 HMAC 中翻转一位，保留原内核和全部指令。正例观察 POST 返回、table／PRNG 发布、PACGA 的 `read_random` 调用及 ready 发布、五组消费者向量和 `vm_map_store_crypto_init` 返回；负例要求真实 POST 失败，在发布这些状态前进入原 panic 路径。探针不读取 boot key。
 
+## 在另一台主机上重建
+
+同一 LLVM 提交在不同主机上编出的 Clang 摘要不同，因为 Clang 把源码和构建路径写进了自身。2026-12-04 主机是 `85d220e3…`，Stage 6F 云端是 `cb7e17d7…`，2026-12-10 本容器是 `13a9685f…`。原先平台和 PRNG 步骤把编译器摘要固定为历史主机那一份，换主机后必然失败。
+
+现在编译器身份沿回执链传下来：`build_route_a_macos_runtime.kernel_compiler` 读 runtime 报告绑定的 bootstrap 报告（先核对它的大小和 SHA-256），取其中的编译器；旧报告没有该字段时才回退到 [2026-12-04 bootstrap 证据](evidence/route-a-macos-bootstrap-20261204.json)，并在报告里写明来源。无论哪种来源，版本首行都必须以固定 LLVM 提交结尾且带 `+assertions`。平台和 CoreCrypto 步骤要求实际编译器与这份身份相同。
+
+单个编译单元的 recipe 也带构建路径。`build_route_a_macos_corecrypto.recipe_digest` 先把本次构建根和工具链路径换成 `$BUILD`、`$TOOLCHAIN`（先换较长的那个），再算摘要；startup、stack 和 VM hint 各按 130 补丁与 Stage 6F 131 补丁两份已审核 recipe 固定规范化摘要。为了确认这两份只差构建路径和三个板级宏，2026-12-10 把本机 Stage 6F recipe 去掉 `XNU_ROUTE_A_TB371FC_{I2C,TLMM_PERIPH,BOARD_HW}` 三个定义、换回历史路径后，`stack.o.json`、`OSKext.cpo.json`、`arm_vm_init.o.json` 三份都与历史原始摘要逐字节相同（[本地原生链记录](evidence/route-a-macos27-local-native-chain-20261210.json)）。
+
 ## 后续集成
 
 早期 crypto 和两个平台组件的执行不覆盖完整 fileset provider 闭包。已核对本次 macOS 的 `OSKext.cpp` 与既有 source-CoreCrypto startup pin 一致，实际 `OSKext.cpo.json` 选择 OSX，但尚未启用 `XNU_SOURCE_CORECRYPTO14`。下个增量可以保留本轮全部 provider 对象，只从 macOS 自己的 recipe 重编并唯一替换 OSKext 对象；不用重编 529 个 CoreCrypto 单元，也不用修改现有 OSKext 源码。
