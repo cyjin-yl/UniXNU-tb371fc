@@ -236,6 +236,7 @@
     "pinned_as": "build_route_a_fileset.py MACOS_AMFI_* / VMA2_AMFI_*"
    },
    "4_reviewed_abi_moved": {
+    "checked_with": "build_route_a_fileset.review_early_security on both inputs",
     "functions": [
      {
       "symbol": "_amfi_register_mac_policy",
@@ -262,19 +263,27 @@
     "registration_calls": {
      "initializer_to_interfaces_call": {
       "mac17j": "0xfffffe0009840494",
-      "vma2": "0xfffffe0008640204"
+      "vma2": "0xfffffe0008640204",
+      "callee_mac17j": "0xfffffe000983aebc",
+      "callee_vma2": "0xfffffe000863ac2c"
      },
      "amfi_interface_register_call": {
       "mac17j": "0xfffffe000983af70",
-      "vma2": "0xfffffe000863ace0"
+      "vma2": "0xfffffe000863ace0",
+      "callee_mac17j": "0xfffffe0009863958",
+      "callee_vma2": "0xfffffe00086636c8"
      },
      "amfi_core_entitlements_register_call": {
       "mac17j": "0xfffffe000983af7c",
-      "vma2": "0xfffffe000863acec"
+      "vma2": "0xfffffe000863acec",
+      "callee_mac17j": "0xfffffe0009863948",
+      "callee_vma2": "0xfffffe00086636b8"
      },
      "mac_policy_register_call": {
       "mac17j": "0xfffffe00098408b0",
-      "vma2": "0xfffffe0008640620"
+      "vma2": "0xfffffe0008640620",
+      "callee_mac17j": "0xfffffe00098640b8",
+      "callee_vma2": "0xfffffe0008663e28"
      }
     }
    }

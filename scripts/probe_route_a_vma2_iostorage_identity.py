@@ -40,9 +40,12 @@ member, every one of these holds:
      symbol. Every other byte is identical, except for two things that
      encode the member's own load address: the member's Mach-O header and
      kmod_info.address.
-  4. (AMFI) Each reviewed mac17j function, moved by the __TEXT_EXEC shift,
-     is the vma2 function pinned in VMA2_AMFI_FUNCTIONS, with the same size
-     and symbol, and each recorded registration call moves to a BL.
+  4. (AMFI) The builder's own review_early_security holds on both inputs
+     for their pinned profiles: complete functions, digests, symbols and the
+     wrapper's call. Each reviewed mac17j function, moved by the __TEXT_EXEC
+     shift, is the vma2 function pinned in VMA2_AMFI_FUNCTIONS, with the same
+     size and symbol. Each recorded registration call is a BL in both, at
+     the moved address, and both reach the same callee.
 
 Nothing is executed and no Apple bytes are written. The output is counts,
 addresses and kernel symbol names.
@@ -179,8 +182,8 @@ def is_add(w):
 
 def ldst_writes(w):
     """Registers a load/store may write: Rt always (conservative for stores),
-    Rt2 of a pair, a written-back base, and the status register of a
-    store-exclusive."""
+    Rt2 of a pair (exclusive pairs too), a written-back base, and the status
+    or compare registers of a store-exclusive or CAS/CASP."""
     regs = {w & 31}
     if w & 0x3A000000 == 0x28000000:                      # pairs
         regs.add(w >> 10 & 31)
@@ -188,8 +191,9 @@ def ldst_writes(w):
             regs.add(w >> 5 & 31)
     elif w & 0x3B200000 == 0x38000000 and w >> 10 & 3 in (1, 3):   # imm9 post-, pre-index
         regs.add(w >> 5 & 31)
-    elif w & 0x3F000000 == 0x08000000:                    # exclusives
-        regs.add(w >> 16 & 31)
+    elif w & 0x3F000000 == 0x08000000:                    # exclusives, ordered, CAS
+        rs = w >> 16 & 31                                 # status, or CAS(P) old value
+        regs |= {w >> 10 & 31, rs, (rs + 1) & 31}         # LDXP/LDAXP Rt2, CASP Rs+1
     elif w & 0x3E800000 == 0x0C800000:                    # SIMD structures, post-index
         regs.add(w >> 5 & 31)
     return regs
@@ -405,25 +409,49 @@ def compare_member(a, b, provider):
     }
 
 
-def amfi_moves(shift):
-    """Claim 4: vma2's pinned early-AMFI ABI is the reviewed one, moved."""
+def bl_target(cache, address):
+    item = member(cache.data, cache.root, fileset.AMFI_PROVIDER)
+    w, = struct.unpack_from('<I', cache.data, item.offset(address, 4))
+    if w & 0xFC000000 != 0x94000000:
+        fail(f'{hex(address)}: the recorded registration call is not a BL')
+    return address + (sext(w & 0x3FFFFFF, 26) << 2)
+
+
+def amfi_moves(a, b, shift):
+    """Claim 4: vma2's pinned early-AMFI ABI is the reviewed one, moved, and
+    holds on the actual bytes of both collections."""
     reviewed = fileset.MACOS_AMFI_PROFILES[MAC17J_SHA256]
     lane = fileset.MACOS_AMFI_PROFILES[VMA2_SHA256]
+    # The builder's own check: complete functions at the pinned addresses,
+    # their digests and symbols, and the wrapper's call and int return.
+    checked = {}
+    for cache, profile in ((a, reviewed), (b, lane)):
+        try:
+            checked[cache.sha256] = fileset.review_early_security(
+                cache.data, cache.root, {fileset.AMFI_PROVIDER},
+                {fileset.AMFI_PROVIDER: profile['initializer']})
+        except ValueError as error:
+            fail(f'{cache.sha256[:12]}: pinned early-AMFI ABI does not hold: {error}')
     moved = []
-    for (pa, size_a, _), (pb, size_b, digest), name in zip(
-            reviewed['functions'], lane['functions'], fileset.MACOS_AMFI_SYMBOLS, strict=True):
-        if pb - pa != shift or size_a != size_b:
+    for ra, rb, name in zip(checked[a.sha256]['functions'], checked[b.sha256]['functions'],
+                            fileset.MACOS_AMFI_SYMBOLS, strict=True):
+        pa, pb = int(ra['address'], 16), int(rb['address'], 16)
+        if pb - pa != shift or ra['size'] != rb['size'] or not ra['symbol'] == rb['symbol'] == name:
             fail(f'{name}: the pinned vma2 function is not the reviewed one moved')
-        moved.append({'symbol': name, 'mac17j': hex(pa), 'vma2': hex(pb), 'bytes': size_b,
-                      'vma2_sha256': digest})
-    if lane['initializer'] - reviewed['initializer'] != shift:
-        fail('the pinned vma2 initializer is not the reviewed one moved')
+        moved.append({'symbol': name, 'mac17j': hex(pa), 'vma2': hex(pb), 'bytes': rb['size'],
+                      'vma2_sha256': rb['sha256']})
     calls = {}
     for key, at in reviewed['registration_path'].items():
-        if lane['registration_path'][key] - at != shift:
+        to = lane['registration_path'][key]
+        if to - at != shift:
             fail(f'{key}: the pinned vma2 call is not the reviewed one moved')
-        calls[key] = {'mac17j': hex(at), 'vma2': hex(lane['registration_path'][key])}
-    return {'functions': moved, 'registration_calls': calls}
+        ta, tb = bl_target(a, at), bl_target(b, to)
+        if not same_place(a, b, ta, tb):
+            fail(f'{key}: the two calls reach different callees')
+        calls[key] = {'mac17j': hex(at), 'vma2': hex(to), 'callee_mac17j': hex(ta),
+                      'callee_vma2': hex(tb)}
+    return {'checked_with': 'build_route_a_fileset.review_early_security on both inputs',
+            'functions': moved, 'registration_calls': calls}
 
 
 def main():
@@ -447,7 +475,7 @@ def main():
     shift, members[fileset.AMFI_PROVIDER] = compare_member(a, b, fileset.AMFI_PROVIDER)
     members[fileset.AMFI_PROVIDER]['review'] = {'kind': 'early-security initializer ABI',
                                                 'pinned_as': 'build_route_a_fileset.py MACOS_AMFI_* / VMA2_AMFI_*'}
-    members[fileset.AMFI_PROVIDER]['4_reviewed_abi_moved'] = amfi_moves(shift)
+    members[fileset.AMFI_PROVIDER]['4_reviewed_abi_moved'] = amfi_moves(a, b, shift)
 
     out = json.loads(args.meta)
     out.update({

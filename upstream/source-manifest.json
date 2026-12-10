@@ -2287,8 +2287,8 @@
     },
     {
       "path": "scripts/probe_route_a_vma2_iostorage_identity.py",
-      "sha256": "844b36d89a6d3feb17ad6fdc3c6fcb5741b32aae0851ed417676f98b91614ef9",
-      "bytes": 23397,
+      "sha256": "7f4431ead7e21a96d9a451c63e01f78302e79ff1490819dbc285b95868ef6a58",
+      "bytes": 25072,
       "component": "route-a-macos-graphics-probe",
       "source": "Repository-authored static comparison of the two Route A-reviewed members, IOStorageFamily and AppleMobileFileIntegrity, in macOS 27.3's mac17j and VirtualMac2,1 kernelcaches: same code and data at other addresses, so each review moves to vma2 by address translation. Reads caller-fetched kernelcaches; writes no Apple bytes."
     },
