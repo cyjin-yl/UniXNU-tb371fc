@@ -4630,7 +4630,21 @@
       "bytes": 19180,
       "component": "route-a-macos27-stage6f",
       "source": "Repository-authored Crater cloud rebuild receipt for macOS 27 Stage 6F: preparation/staging, two full kernel builds, determinism diagnosis, tool versions and fixed Stage 6D input blockers. No Apple bytes or live-boot success claim."
+    },
+    {
+      "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
+      "sha256": "643771a62f32f15a680b9bb1ffed68cbf1a489d85dfdc3a75dfb28d50a99fba8",
+      "bytes": 2089,
+      "component": "route-a-air-direct-probe",
+      "source": "Repository-authored patch to UniXNU/NativeMetal e6fc48081f8ccf01c17d11fe4aabb98128549158 cpp/air-to-nir (MIT, SPDX headers): adds the Adreno 650 target (chip 0x06050002, Mesa generation 6) and follows Mesa 26.3's rename of store_global_ir3 to store_global_offset. Applied to a copy by scripts/probe_route_a_air_direct.py; documented in docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md."
+    },
+    {
+      "path": "scripts/route_a_air_direct_probe/probe.cpp",
+      "sha256": "d2e15f549329e4197de6d431825e277cfb192e7b316bcda6b4e828ef6dccf369",
+      "bytes": 3891,
+      "component": "route-a-air-direct-probe",
+      "source": "Repository-authored per-function AIR to IR3 probe over NativeMetal's air-to-nir C ABI; each entry compiles in a forked child so a Mesa exit() is recorded for that function. Result: docs/evidence/route-a-macos27-metallib-air-direct-20261210.json."
     }
   ],
-  "file_count": 732
+  "file_count": 738
 }

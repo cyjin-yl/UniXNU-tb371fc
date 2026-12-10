@@ -1,0 +1,43 @@
+--- a/cpp/air-to-nir/include/air_to_nir/air_to_nir_cabi.h
++++ b/cpp/air-to-nir/include/air_to_nir/air_to_nir_cabi.h
+@@ -14,6 +14,7 @@
+ 
+ #define NM_AIR_CHIP_ADRENO_740      UINT32_C(0x43050a01)
+ #define NM_AIR_CHIP_ADRENO_750      UINT32_C(0x43051401)
++#define NM_AIR_CHIP_ADRENO_650      UINT32_C(0x06050002)
+ #define NM_AIR_CABI_VERSION         UINT32_C(5) /* v5: NmAirFuncConstValue 32-byte data[32] for 64-bit/bfloat FCs */
+ #define NM_AIR_MAX_SAMPLER_PREFETCH UINT32_C(4)
+ #define NM_AIR_INVALID_REGID        UINT32_C(0xFC)
+--- a/cpp/air-to-nir/src/air_to_nir_cabi.cpp
++++ b/cpp/air-to-nir/src/air_to_nir_cabi.cpp
+@@ -221,7 +221,8 @@
+ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compiler) {
+     if (!out_compiler) return NM_AIR_ERR_INVALID_ARGUMENT;
+     *out_compiler = nullptr;
+-    if (chip_id != NM_AIR_CHIP_ADRENO_740 && chip_id != NM_AIR_CHIP_ADRENO_750) {
++    if (chip_id != NM_AIR_CHIP_ADRENO_740 && chip_id != NM_AIR_CHIP_ADRENO_750 &&
++        chip_id != NM_AIR_CHIP_ADRENO_650) {
+         return NM_AIR_ERR_UNSUPPORTED_CHIP;
+     }
+ 
+@@ -232,7 +233,8 @@
+ #ifdef NM_AIR_HAS_MESA
+     ctx->dev_id.chip_id = chip_id;
+     const struct fd_dev_info *info = fd_dev_info_raw(&ctx->dev_id);
+-    if (!info || fd_dev_gen(&ctx->dev_id) != 7) {
++    const unsigned want_gen = chip_id == NM_AIR_CHIP_ADRENO_650 ? 6u : 7u;
++    if (!info || fd_dev_gen(&ctx->dev_id) != want_gen) {
+         std::free(ctx);
+         return NM_AIR_ERR_UNSUPPORTED_CHIP;
+     }
+--- a/cpp/air-to-nir/src/ir3_pipeline.cpp
++++ b/cpp/air-to-nir/src/ir3_pipeline.cpp
+@@ -243,7 +243,7 @@
+                     case nir_intrinsic_ssbo_atomic:
+                     case nir_intrinsic_ssbo_atomic_swap:
+                     case nir_intrinsic_store_global:
+-                    case nir_intrinsic_store_global_ir3:
++                    case nir_intrinsic_store_global_offset: /* Mesa 26.3 name of store_global_ir3 */
+                     case nir_intrinsic_global_atomic:
+                     case nir_intrinsic_global_atomic_swap:
+                     case nir_intrinsic_image_store:

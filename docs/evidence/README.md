@@ -162,6 +162,14 @@
 
 这是静态证明，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 
+## 系统着色器直接从 AIR 编到 A650 的 IR3：2026-12-10
+
+[本轮记录](route-a-macos27-metallib-air-direct-20261210.json)对应图形设计改走直路之后的第一次实测（[设计文档](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#改走直路2026-12-10-决定)）。[探针](../../scripts/probe_route_a_air_direct.py)用 NativeMetal `e6fc480` 的 AIR→NIR→IR3 前端，加上本仓库的 A650 补丁，链接 Mesa 26.3.1 的编译器库；不经过 SPIR-V、metal2vulkan 和 Turnip。
+
+- 输入是 Turnip 探针用过的那批 metallib（20 个不同的库），每个入口函数在单独的子进程里编译，A650 和 A740 各跑一遍。
+- A650：427 个入口，290 个通过，136 个按原因拒绝，1 个让 Mesa `exit(1)`（`compute_apl_fast`）。A740 的计数完全相同。
+- 编译时间是构建机上每个函数的墙钟时间（含子进程），不是平板的；IR3 没有在任何 GPU 或模型上执行。
+
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。
