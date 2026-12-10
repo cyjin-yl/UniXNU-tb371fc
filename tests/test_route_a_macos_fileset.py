@@ -250,6 +250,22 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                                    [(name, 0x1, 0, 0) for name in imports]))
         self.controller = self.root / "libRouteATb371fcBoardHw.a"
         self.controller.write_bytes(b"!<arch>\n" + self.ar_member(obj.name, obj.read_bytes(), bsd=True))
+        self._write_runtime()
+
+    def _write_runtime(self, board=True):
+        """The runtime link report: the board archive it force-loaded and its own sleh.o."""
+        sleh = self.root / "objects" / "sleh.o"
+        sleh.parent.mkdir(exist_ok=True)
+        if not sleh.exists():
+            sleh.write_bytes(self.image([(platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xF, 0, 0x60, 3)],
+                                        data_section=True))
+        runtime = self._file("runtime-report.json", json.dumps({
+            "schema": "route-a-macos-runtime-link-v1", "status": "linked-and-validated",
+            "retained_inputs_unchanged": True, "objects": {"sleh": relink.identity(sleh)},
+            "link_inputs": {"extra_kernel_link_inputs": {
+                "board_provider_archive": relink.identity(self.controller) if board else None}}}).encode())
+        self.report["runtime_report"] = relink.identity(runtime)
+        self._write_report()
 
     def _use_native_gicv3_controller(self, hook_owner=None, hook_section=3):
         """Switch the fixture to the #130 controller: it imports sleh.c's FIQ hook,
@@ -515,8 +531,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             relink.macos_link_command(self.record)
 
     def test_native_gicv3_hook_must_be_slehs_own_data_definition(self):
-        for owner, section, message in (("ArmCpu", 3, "kernel's own sleh.o definition"),
-                                        ("board", 3, "kernel's own sleh.o definition"),
+        for owner, section, message in (("ArmCpu", 3, "runtime link's own sleh.o definition"),
+                                        ("board", 3, "runtime link's own sleh.o definition"),
                                         (None, 1, "not in a data section")):
             with self.subTest(owner=owner, section=section):
                 self._use_native_gicv3_controller(hook_owner=owner, hook_section=section)

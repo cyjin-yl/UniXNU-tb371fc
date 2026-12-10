@@ -244,7 +244,9 @@ def link_payload(report_path, expected_kernel):
 # - ArmCpu (the controller before #130): ArmCpu's SPI functions, which must
 #   replace the board archive's weak stand-ins.
 # A controller built without XNU_NATIVE_GICV3 imports neither and is never
-# published, so it needs no provider.
+# published, so it needs no provider. The controller and sleh.o are bound to
+# the runtime link report's records (board_provider_archive, objects.sleh), so
+# neither a rewritten archive nor a same-named object elsewhere passes.
 SPI_CONTROLLER_MEMBER = "route_a_gic_spi.cpp.o"
 ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
 NATIVE_GICV3_SPI_SYMBOLS = ("_gic_v3_fiq_spi_handler",)
@@ -272,8 +274,22 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     return definition
 
 
+def runtime_link_record(report_path):
+    """The runtime link report that the platform report names, read through its identity."""
+    report = json.loads(report_path.read_text())
+    require(isinstance(report.get("runtime_report"), dict), "macOS platform report names no runtime link report")
+    runtime = json.loads(verify_identity(report["runtime_report"]).read_text())
+    require(runtime.get("schema") == "route-a-macos-runtime-link-v1" and
+            runtime.get("status") == "linked-and-validated" and runtime.get("retained_inputs_unchanged") is True,
+            "macOS runtime link report is incomplete")
+    return runtime
+
+
 def spi_controller(objects):
-    """The linked GIC SPI controller member and its backend symbols."""
+    """The linked GIC SPI controller member and the backend its imports name.
+
+    A backend symbol counts only as an undefined reference: a controller that
+    defines one itself would satisfy itself instead of the provider."""
     members = [path for path in objects.values() if path.endswith(f"({SPI_CONTROLLER_MEMBER})")]
     require(len(members) <= 1, "link map has more than one GIC SPI controller")
     if not members:
@@ -281,7 +297,12 @@ def spi_controller(objects):
     archive_path, _, member_name = members[0][:-1].rpartition("(")
     found = [m for m in linker.archive_members(Path(archive_path).read_bytes()) if m["name"] == member_name]
     require(len(found) == 1, "GIC SPI controller is not a unique archive member")
-    names = {symbol["name"] for symbol in linker.macho(found[0]["data"], 1)["symbols"]["records"]}
+    symbols = linker.macho(found[0]["data"], 1)["symbols"]
+    backend_names = {name for names in SPI_BACKENDS.values() for name in names}
+    defined = sorted(record["name"] for record in symbols["records"]
+                     if record["name"] in backend_names and record["n_type"] & 0xE)
+    require(not defined, f"GIC SPI controller defines its interrupt backend itself: {defined}")
+    names = {record["name"] for record in symbols["strong_undefined"] + symbols["weak_undefined"]}
     used = [backend for backend, symbols in SPI_BACKENDS.items() if symbols and names & set(symbols)]
     require(len(used) <= 1, f"GIC SPI controller names more than one interrupt backend: {used}")
     backend = used[0] if used else "none"
@@ -289,7 +310,26 @@ def spi_controller(objects):
     return members[0], backend
 
 
-def spi_backend_definitions(text, components, linked):
+def bind_spi_controller(controller, runtime):
+    """The controller must be the member of the board archive the runtime link recorded.
+
+    A board archive that holds a controller must have it in the link map, so a
+    missing map entry is not read as a controller that names no backend."""
+    board = runtime.get("link_inputs", {}).get("extra_kernel_link_inputs", {}).get("board_provider_archive")
+    if board is None:
+        require(controller is None, "GIC SPI controller is not from a recorded board archive")
+        return
+    archive = verify_identity(board)
+    held = [m for m in linker.archive_members(archive.read_bytes()) if m["name"] == SPI_CONTROLLER_MEMBER]
+    require(len(held) <= 1, "board archive holds more than one GIC SPI controller")
+    if controller is None:
+        require(not held, "board archive's GIC SPI controller is missing from the link map")
+        return
+    require(Path(controller[:-1].rpartition("(")[0]).resolve() == archive and held,
+            "GIC SPI controller is not the recorded board archive's member")
+
+
+def spi_backend_definitions(text, components, linked, runtime):
     objects, symbols = linker.parse_link_map(text)
     controller, backend = spi_controller(objects)
     cpu = [c for c in components if c["name"] == "ArmCpu"]
@@ -304,12 +344,16 @@ def spi_backend_definitions(text, components, linked):
             strong_spi_definition(cpu[0]["macho"], name)
             strong_spi_definition(linked, name, rows[0])
         else:
+            sleh = runtime.get("objects", {}).get(Path(NATIVE_GICV3_SPI_OWNER).stem)
+            require(isinstance(sleh, dict), f"runtime link report names no {NATIVE_GICV3_SPI_OWNER}")
             require(len(rows) == 1 and isinstance(owners[0], str) and "(" not in owners[0] and
-                    Path(owners[0]).name == NATIVE_GICV3_SPI_OWNER,
-                    f"{name} is not the kernel's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
-            require(rows[0]["size"] == 8, f"{name} is not a pointer-sized hook: {rows[0]['size']}")
+                    Path(owners[0]).resolve() == verify_identity(sleh),
+                    f"{name} is not the runtime link's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
+            require(rows[0]["size"] == 8 and rows[0]["address"] % 8 == 0,
+                    f"{name} is not an aligned pointer-sized hook: {rows[0]['size']} at 0x{rows[0]['address']:x}")
             strong_spi_definition(linked, name, rows[0], executable=False, owner=NATIVE_GICV3_SPI_OWNER)
         definitions[name] = owners[0]
+    bind_spi_controller(controller, runtime)
     return {"controller": controller, "backend": backend, "definitions": definitions}
 
 
@@ -349,7 +393,8 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     text, decoding = linker.decode_link_map(map_path.read_bytes())
     result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
     result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
-                  spi_backend=spi_backend_definitions(text, components, parsed))
+                  spi_backend=spi_backend_definitions(text, components, parsed,
+                                                            runtime_link_record(report_path)))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and
