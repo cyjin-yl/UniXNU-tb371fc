@@ -40,6 +40,7 @@
 #include <IOKit/IOService.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSSymbol.h>
+#include <pexpert/pexpert.h>
 #include <string.h>
 
 extern "C" {
@@ -378,6 +379,208 @@ RouteAGicSpiController::enableVector(IOInterruptVectorNumber vectorNumber, IOInt
 }
 
 /*
+ * MSI self-test, only with the boot-arg route-a-msi-selftest=1, for QEMU's
+ * edu test device (1234:11e8) on the paravirtual PCIe lane. Nothing in the
+ * fileset matches edu, so no driver drives an MSI through this controller;
+ * this thread does what such a driver would, and logs what it observes:
+ *
+ * 1. Wait for the pci1234,11e8 nub, then set Memory Space in its command
+ *    register through the ECAM of the pcie,vmapple1 node above it. The
+ *    configurator leaves the command register at 0, and IOPCIDevice's own
+ *    setMemoryEnable() is in IOPCIFamily, which kernel code cannot call.
+ * 2. Map BAR0 and read edu's identification and liveness registers.
+ * 3. Register and enable the nub's first MSI source. IOPCIFamily's MSI
+ *    controller programs and enables MSI, and sets bus mastering, there.
+ * 4. Raise an edu interrupt (write 0x60) and wait for the handler, which
+ *    reads and acknowledges the status (0x24, 0x64).
+ * 5. Raise one while the source is disabled, then enable it again: this is
+ *    the edge that the soft-disabled replay above is for.
+ *
+ * The log lines are the result; nothing here changes how the boot goes on.
+ */
+namespace {
+constexpr int kInterruptTypePCIMessaged = 0x00010000; /* IOPCIFamily's kIOInterruptTypePCIMessaged */
+constexpr uint16_t kCommandMemorySpace = 0x0002;
+constexpr IOByteCount kEduIdent = 0x00;
+constexpr IOByteCount kEduLiveness = 0x04;
+constexpr IOByteCount kEduIrqStatus = 0x24;
+constexpr IOByteCount kEduIrqRaise = 0x60;
+constexpr IOByteCount kEduIrqAck = 0x64;
+constexpr IOByteCount kEduMinimum = 0x80;
+constexpr uint64_t kSelftestWaitNs = 60ULL * 1000 * 1000 * 1000;
+
+struct MsiSelftest {
+	volatile uint32_t *bar;
+	uint32_t delivered;
+	uint32_t lastStatus;
+};
+
+MsiSelftest gSelftest;
+bool gSelftestStarted;
+
+void
+selftestHandler(OSObject *, void *refCon, IOService *, int)
+{
+	MsiSelftest *test = static_cast<MsiSelftest *>(refCon);
+	uint32_t status = test->bar[kEduIrqStatus / 4];
+	test->bar[kEduIrqAck / 4] = status;
+	__atomic_store_n(&test->lastStatus, status, __ATOMIC_RELAXED);
+	__atomic_fetch_add(&test->delivered, 1, __ATOMIC_RELEASE);
+}
+
+uint32_t
+selftestWait(MsiSelftest *test, uint32_t target)
+{
+	for (int tries = 0; tries < 100; tries++) {
+		uint32_t delivered = __atomic_load_n(&test->delivered, __ATOMIC_ACQUIRE);
+		if (delivered >= target) {
+			return delivered;
+		}
+		IOSleep(10);
+	}
+	return __atomic_load_n(&test->delivered, __ATOMIC_ACQUIRE);
+}
+
+IOMemoryMap *
+selftestMapEcam(IOService *device)
+{
+	static const char kHost[] = "pcie,vmapple1";
+	for (IOService *provider = device->getProvider(); provider != nullptr; provider = provider->getProvider()) {
+		OSData *compatible = OSDynamicCast(OSData, provider->getProperty("compatible"));
+		if (compatible == nullptr || compatible->getLength() < sizeof(kHost) ||
+		    memcmp(compatible->getBytesNoCopy(), kHost, sizeof(kHost)) != 0) {
+			continue;
+		}
+		if (provider->getDeviceMemoryCount() == 0) {
+			(void)provider->getResources();
+		}
+		return provider->mapDeviceMemoryWithIndex(0, kIOMapInhibitCache);
+	}
+	return nullptr;
+}
+
+void
+selftestRun(IOService *device)
+{
+	OSData *reg = OSDynamicCast(OSData, device->getProperty("reg"));
+	if (reg == nullptr || reg->getLength() < sizeof(uint32_t)) {
+		IOLog("RouteAMsiSelftest: %s has no PCI reg\n", device->getName());
+		return;
+	}
+	/* Open Firmware phys.hi: bus 23:16, device 15:11, function 10:8. */
+	const uint32_t hi = *(const uint32_t *)reg->getBytesNoCopy();
+	const IOByteCount config = ((IOByteCount)((hi >> 16) & 0xff) << 20) |
+	    ((IOByteCount)((hi >> 11) & 0x1f) << 15) | ((IOByteCount)((hi >> 8) & 0x7) << 12);
+	IOMemoryMap *ecam = selftestMapEcam(device);
+	if (ecam == nullptr || ecam->getLength() < config + 0x1000) {
+		IOLog("RouteAMsiSelftest: no ECAM window for %s\n", device->getName());
+		if (ecam != nullptr) {
+			ecam->release();
+		}
+		return;
+	}
+	volatile uint16_t *command = (volatile uint16_t *)(ecam->getVirtualAddress() + config + 4);
+	const uint16_t commandBefore = *command;
+	*command = commandBefore | kCommandMemorySpace;
+	const uint16_t commandAfter = *command;
+
+	if (device->getDeviceMemoryCount() == 0) {
+		(void)device->getResources();
+	}
+	IOMemoryMap *barMap = device->mapDeviceMemoryWithIndex(0, kIOMapInhibitCache);
+	if (barMap == nullptr || barMap->getLength() < kEduMinimum) {
+		IOLog("RouteAMsiSelftest: %s has no usable BAR0\n", device->getName());
+		if (barMap != nullptr) {
+			barMap->release();
+		}
+		ecam->release();
+		return;
+	}
+	MsiSelftest *test = &gSelftest;
+	test->bar = (volatile uint32_t *)barMap->getVirtualAddress();
+	const uint32_t ident = test->bar[kEduIdent / 4];
+	test->bar[kEduLiveness / 4] = 0x5a5aa5a5U;
+	const uint32_t liveness = test->bar[kEduLiveness / 4];
+	IOLog("RouteAMsiSelftest: %s config +0x%llx command 0x%04x -> 0x%04x, BAR0 0x%llx, ident 0x%08x, liveness 0x%08x\n",
+	    device->getName(), (unsigned long long)config, commandBefore, commandAfter,
+	    (unsigned long long)barMap->getPhysicalAddress(), ident, liveness);
+
+	int source = -1;
+	for (int index = 0;; index++) {
+		int type = 0;
+		if (device->getInterruptType(index, &type) != kIOReturnSuccess) {
+			break;
+		}
+		if (type & kInterruptTypePCIMessaged) {
+			source = index;
+			break;
+		}
+	}
+	if (source < 0) {
+		IOLog("RouteAMsiSelftest: %s has no MSI interrupt source\n", device->getName());
+	} else {
+		const IOReturn registered = device->registerInterrupt(source, device, &selftestHandler, test);
+		const IOReturn enabled = registered == kIOReturnSuccess ? device->enableInterrupt(source) : registered;
+		test->bar[kEduIrqRaise / 4] = 0x1;
+		const uint32_t first = selftestWait(test, 1);
+		IOLog("RouteAMsiSelftest: MSI source %d register 0x%x enable 0x%x, command 0x%04x; raise 0x1: delivered %u, status 0x%x\n",
+		    source, registered, enabled, *command, first, __atomic_load_n(&test->lastStatus, __ATOMIC_RELAXED));
+		if (registered == kIOReturnSuccess) {
+			(void)device->disableInterrupt(source);
+			test->bar[kEduIrqRaise / 4] = 0x2;
+			IOSleep(100);
+			const uint32_t whileDisabled = __atomic_load_n(&test->delivered, __ATOMIC_ACQUIRE);
+			(void)device->enableInterrupt(source);
+			const uint32_t afterEnable = selftestWait(test, whileDisabled + 1);
+			IOLog("RouteAMsiSelftest: raise 0x2 while disabled: delivered %u; after enable: delivered %u, status 0x%x\n",
+			    whileDisabled, afterEnable, __atomic_load_n(&test->lastStatus, __ATOMIC_RELAXED));
+			(void)device->disableInterrupt(source);
+			(void)device->unregisterInterrupt(source);
+		}
+	}
+	barMap->release();
+	ecam->release();
+}
+
+void
+selftestThread(void *, wait_result_t)
+{
+	/* OSPtr is a plain pointer in this kernel: both results carry a reference. */
+	OSDictionary *matching = IOService::nameMatching("pci1234,11e8");
+	IOService *device = nullptr;
+	if (matching != nullptr) {
+		device = IOService::waitForMatchingService(matching, kSelftestWaitNs);
+		matching->release();
+	}
+	if (device != nullptr) {
+		selftestRun(device);
+		device->release();
+	} else {
+		IOLog("RouteAMsiSelftest: no pci1234,11e8 within 60 s\n");
+	}
+	(void)thread_terminate(current_thread());
+}
+
+void
+selftestStart()
+{
+	uint32_t enabled = 0;
+	if (!PE_parse_boot_argn("route-a-msi-selftest", &enabled, sizeof(enabled)) || enabled == 0) {
+		return;
+	}
+	if (__atomic_exchange_n(&gSelftestStarted, true, __ATOMIC_ACQ_REL)) {
+		return;
+	}
+	thread_t thread;
+	if (kernel_thread_start(&selftestThread, nullptr, &thread) != KERN_SUCCESS) {
+		IOLog("RouteAMsiSelftest: cannot start its thread\n");
+		return;
+	}
+	thread_deallocate(thread);
+}
+}
+
+/*
  * Called by IOPlatformExpert::platformAdjustService for a nub that declares
  * a non-master "interrupt-controller", after it has published the nub's
  * InterruptControllerName. Only GIC nodes get a controller here.
@@ -407,6 +610,7 @@ RouteAGicSpiControllerPublish(IOService *nub, const OSSymbol *name)
 		nub->setProperty("RouteAGicSpiController", name);
 		IOLog("RouteAGicSpiController: %s serves %s on ArmCpu's SPI path\n",
 		    name->getCStringNoCopy(), nub->getName());
+		selftestStart();
 	} else {
 		IOLog("RouteAGicSpiController: registering %s failed 0x%x\n", name->getCStringNoCopy(), result);
 	}

@@ -48,8 +48,9 @@ STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378
 # route-a-dt-interrupt-controller-name-12377.patch (OSSymbol controller names).
 TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
 # Current preparation: that patch also registers the board-provider archive's
-# GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes.
-PREPARED_INVENTORY = "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0"
+# GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes;
+# that source also holds the boot-arg MSI self-test.
+PREPARED_INVENTORY = "c3182b7a14a69da2cd3af52de188bd76b1e005e209e61039e313f912dc63a38a"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",

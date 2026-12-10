@@ -28,7 +28,7 @@
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
 | 准备结果 | 133 个补丁、15 个固定摘要 overlay、6,135 个源码清单项 |
-| 源码清单 SHA-256 | `dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
+| 源码清单 SHA-256 | `c3182b7a14a69da2cd3af52de188bd76b1e005e209e61039e313f912dc63a38a`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -88,6 +88,16 @@ vma2 的 MSI 控制器其实只需要一个按 `/pv-io/gic` 的名字查得到�
   - 写挂起位只是一次写 1 置位的存储，可以在中断上下文里做，和 ArmCpu 对 `ISENABLER` / `ICENABLER` 的写入互不干扰。
   - 为什么不在重新使能时直接调处理函数：那时不在中断上下文，驱动的处理函数假定自己运行在中断上下文。让 GIC 再送一次，走的就是平常的路径。（这个问题由 #127 的评审指出。）
 - 1020 个向量的表只在有这种节点的通道上分配（约 73 KiB），每个向量的锁在第一次注册时才建。真平板没有这种节点，不分配，也没有开销。
+
+MSI 自检（boot-arg `route-a-msi-selftest=1`，默认关闭）：
+
+- 为什么要它：fileset 里没有驱动匹配 QEMU 的 `edu` 测试设备（1234:11e8），没人注册 MSI 向量，所以 v2m → 本控制器 → 处理函数这条路径和上面的重放在运行时都没人走过（启动 b9 / b9l）。自检线程替一个驱动做这些事，并把观察到的结果记进内核日志；它不改变之后的启动。
+- 控制器发布成功后，只有带这个 boot-arg 才起一个内核线程，最多等 60 秒找 `pci1234,11e8`。
+- 配置器写完 BAR 后，命令寄存器还是 0，Memory Space 本该由 `IOPCIDevice::setMemoryEnable` 打开。它在 IOPCIFamily kext 里，内核代码调不到，所以自检按设备 `reg` 的 bus/device/function，经上方 `pcie,vmapple1` 节点的 ECAM 设置这一位。
+- 映射 BAR0，读 `edu` 的标识寄存器（期望 `0x010000ed`）和取反的活性寄存器。
+- 注册并使能设备的第一个 MSI 源。IOPCIFamily 的 MSI 控制器在注册时写好 MSI 地址和数据，打开 MSI 和总线主控。
+- 写 `0x60` 触发一次中断，处理函数读状态（`0x24`）并确认（`0x64`）。然后在禁用状态下再触发一次，重新使能后看它是否送达。这正是重放要处理的边沿。
+- 真平板没有 `edu`，也不会带这个 boot-arg；不带时只多一次 boot-arg 查询。
 
 链接分两段：
 
