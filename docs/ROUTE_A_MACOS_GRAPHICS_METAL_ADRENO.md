@@ -145,6 +145,12 @@
   - **M1 的 fileset 从 vma2 产出，而不是 mac17j（2026-12-10 决定）。** 现有发射器（`build_route_a_fileset.emit`）只转换**一个**源 collection，用符号名把它的内核和我们独立构建的内核配对，各 kext 也只链接到同一 collection 的内核。vma2 保留了符号（内核 6,934 个，高于配对要求的 4,000；AppleVirtualPlatform 3,012 个），stage 1–3 的根全部都有，stage 4 只缺 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI` 这三个 Apple SoC 驱动（SM8250 上本来也没有对应硬件）。同一构建 26C5035r、同一 XNU 源，所以内核 KPI 相同。
     - 为什么不混用两个 collection：要让发射器同时重定位两个 collection，并把 vma2 的 kext 改链到 mac17j 的内核，改动大，也绕开了现有的单源证明。
     - 实机平板没有这条通道，仍用 mac17j。QEMU 的 M1 通道加 vma2 作为第二个固定源：`build_route_a_macos_fileset.py` 要接受 vma2 的 SHA-256，`IOStorageFamily` 的 provider-imports 约定（现在绑定 mac17j 的 SHA-256）要对 vma2 重新审核。这两步需要原生内核的重链接产物，在本容器里做不了，留待下一步。
+    - **vma2 的 `IOStorageFamily` 与审核过的 mac17j 成员是同一份编译产物（2026-12-10，[静态比对](evidence/route-a-macos27-vma2-iostorage-identity-20261210.json)，`scripts/probe_route_a_vma2_iostorage_identity.py`）。** 所以重新审核只需换地址，不必重新审 ABI：
+      - 两边各段、各节大小相同，每段整体平移一个常数。850 个代码单元按序号一一对应，长度相同：849 个函数，再加没有函数起点的 `__auth_stubs`。
+      - 字节不同的指令都编码地址：B/BL 的目标，ADRP 及其 ADD 和立即数偏移加载/存储用处。探针沿函数内的直接分支做前向数据流来跟踪 ADRP 的值。每个地址在两边都落到同一成员、同一段、同一偏移，或内核里的同一符号；除此之外指令逐字节相同。
+      - `__TEXT`、`__DATA`、`__DATA_CONST` 里 4,905 个链式指针位置相同，认证键、多样化值和地址多样化也相同；目标是同一成员偏移或同一内核符号。其余字节也相同，只有两处编码成员自己的装载地址：Mach-O 头和 `kmod_info.address`。
+      - 因此把约定搬到 vma2，就是把每个 mac17j 地址按段的平移换成 vma2 地址，并重算含地址的函数体的摘要。符号名、槽位、认证和源码 ABI 都保持审核时的样子。新的约定摘要仍要由原生重链接产出，再加进 `APPROVED_CONTRACTS`。
+      - 为什么先做这一步：它不需要原生产物，在本容器里就能证明。证明成立以后，下一步就只是机械换算，不必重新审核。若两份不同，下一步就得重新做完整的 ABI 审核；比对结果排除了这种情况。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

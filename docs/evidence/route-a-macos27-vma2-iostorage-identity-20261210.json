@@ -1,0 +1,132 @@
+{
+ "date": "2026-12-10",
+ "build": "26C5035r",
+ "sources": {
+  "mac17j": {
+   "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+   "zip_member": "kernelcache.release.mac17j",
+   "method": 8,
+   "crc32": "e783c9a4",
+   "compressed_bytes": 32662524,
+   "im4p_bytes": 32709948,
+   "im4p_sha256": "66bbe2fa3edfae6fe7b479ce78a7e3935ea29ae2f155e0f4ef45cd5b03594720",
+   "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  },
+  "vma2": {
+   "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+   "zip_member": "kernelcache.release.vma2",
+   "method": 8,
+   "crc32": "3f498abe",
+   "compressed_bytes": 23274847,
+   "im4p_bytes": 23308096,
+   "im4p_sha256": "5b5d55ce24e099934f343f4ca04ef91bffda6973112c4b1a9f8c94f4f5cc18ab",
+   "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  }
+ },
+ "schema": "route-a-macos27-vma2-iostorage-identity-evidence-v1",
+ "probe": "scripts/probe_route_a_vma2_iostorage_identity.py",
+ "provider": "com.apple.iokit.IOStorageFamily",
+ "inputs": {
+  "mac17j": {
+   "name": "kernelcache.release.mac17j (decompressed)",
+   "bytes": 124518400,
+   "sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+  },
+  "vma2": {
+   "name": "kernelcache.release.vma2 (decompressed)",
+   "bytes": 82116608,
+   "sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+  }
+ },
+ "reviewed_contracts_bound_to_mac17j": [
+  "0878cdcbc73b1b6a69df7c5ac29e739268b9e734d9bc69cc5caa968c6b8b5533"
+ ],
+ "claims": {
+  "1_geometry": {
+   "segments": [
+    {
+     "name": "__TEXT",
+     "bytes": 8464,
+     "mac17j": "0xfffffe0007b34120",
+     "vma2": "0xfffffe000765cab0",
+     "shift": -5076592
+    },
+    {
+     "name": "__TEXT_EXEC",
+     "bytes": 133380,
+     "mac17j": "0xfffffe000aeb0660",
+     "vma2": "0xfffffe000963fc20",
+     "shift": -25627200
+    },
+    {
+     "name": "__DATA",
+     "bytes": 1017,
+     "mac17j": "0xfffffe000cc75028",
+     "vma2": "0xfffffe000adc2f68",
+     "shift": -32186560
+    },
+    {
+     "name": "__DATA_CONST",
+     "bytes": 41784,
+     "mac17j": "0xfffffe000891a6f8",
+     "vma2": "0xfffffe0007e6a2e0",
+     "shift": -11207704
+    },
+    {
+     "name": "__LINKINFO",
+     "bytes": 49152,
+     "mac17j": "0xfffffe000cdca000",
+     "vma2": "0xfffffe000af16000",
+     "shift": -32194560
+    }
+   ],
+   "sections": 15
+  },
+  "2_code": {
+   "units": 850,
+   "units_without_function_start": 1,
+   "code_bytes": 133380,
+   "units_byte_identical": 269,
+   "address_encodings_checked": {
+    "adrp": 1482,
+    "adrp identical": 18,
+    "adrp+add": 1186,
+    "adrp+add base, register offset": 2,
+    "adrp+add identical": 143,
+    "adrp+load/store": 322,
+    "adrp+load/store identical": 235,
+    "b/bl identical": 1600
+   },
+   "differing_adrp_all_used": 1482
+  },
+  "3_data": {
+   "fixups": [
+    {
+     "segment": "__DATA",
+     "target": "kernel symbol",
+     "count": 8
+    },
+    {
+     "segment": "__DATA",
+     "target": "own member",
+     "count": 12
+    },
+    {
+     "segment": "__DATA_CONST",
+     "target": "kernel symbol",
+     "count": 3842
+    },
+    {
+     "segment": "__DATA_CONST",
+     "target": "own member",
+     "count": 1043
+    }
+   ],
+   "masked_layout_words": [
+    "member Mach-O header (1824 bytes)",
+    "kmod_info.address at __DATA+0x9c"
+   ]
+  }
+ },
+ "conclusion": "vma2 carries the reviewed IOStorageFamily unchanged: the same code and data at other addresses. Moving the contract to vma2 maps each mac17j address by the segment shifts above and recomputes the object digests of bodies that encode an address; names, slots, authentication and source ABI stay as reviewed."
+}

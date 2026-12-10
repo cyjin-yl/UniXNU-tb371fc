@@ -79,6 +79,18 @@
 
 类型编号和 `doConfigure` 的顺序对照的是 Apple 开源的 IOPCIFamily（标签 `IOPCIFamily-726.100.6`），它和二进制不是同一构建；探针检查的只是二进制自己的代码。结论是 QEMU 不用预先分配 BAR，`reims-graphics-pci` 64 位可预取的 1 GiB BAR 2 会放进 `0xc0000000` 的普通窗口。这仍是静态读码，要等客户机启动时核对。记录里没有 Apple 字节。
 
+
+## VirtualMac 内核与 mac17j 的 IOStorageFamily 是同一份编译产物：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-iostorage-identity-20261210.json)比较同一 `26C5035r` IPSW 里的两份内核缓存：`kernelcache.release.mac17j`（SHA-256 `d1003b51…`，`APPROVED_CONTRACTS` 里 `0878cdcb…` 绑定的源）和 `kernelcache.release.vma2`（`afaf59fa…`）。两者都用 HTTP Range 取出，核对 CRC 后解出 LZFSE；原件留在仓库之外。[探针](../../scripts/probe_route_a_vma2_iostorage_identity.py)固定两份输入的 SHA-256，下面任何一条不成立就失败：
+
+- 两边段和节的大小相同，每段平移一个常数：`__TEXT_EXEC` 平移 −25,627,200 字节。
+- 850 个代码单元（849 个函数加 `__auth_stubs`）按序号配对，长度相同。269 个逐字节相同；其余单元只在编码地址的指令上不同。这样的指令一共检查了 B/BL 1,600 条、ADRP 1,500 条、ADRP 的 ADD 用处 1,329 条，以及立即数偏移的加载/存储用处 557 条（单寄存器、成对、非缩放、前变址、后变址）。另有 2 条寄存器偏移访问，以已检查的 ADRP+ADD 地址为基址。ADRP 的值若被其他形式的加载/存储用到，探针失败。每条在两边都解析到同一成员、同一段、同一偏移，或内核里的同一符号。字节不同的 ADRP 都有经过检查的用处。
+- ADRP 的值沿函数内的直接分支向前传递：所有入边一致的值才保留。调用清掉 x0–x18 和 x30。加载和存储只清掉它们可能写的寄存器。跳转表的 `br` 把值传到本函数的 `bti j` 落点；其他方式到不了的代码从空状态开始。
+- `__TEXT`、`__DATA`、`__DATA_CONST` 里 4,905 个链式指针位置相同，认证元数据相同。其中 3,850 个指向内核，在两边解析到同名符号（包括被放到不同内核段的 `_strcmp`）；1,055 个指向本成员的同一偏移。其余字节相同，只有 Mach-O 头和 `kmod_info.address` 编码成员自己的装载地址。
+- 两次反向检查：把 vma2 里一条 ADRP+ADD 的偏移改 8 字节，或把一个本成员指针的目标挪 8 字节，探针都会失败（临时副本，不入库）。
+
+结论：`IOStorageFamily` 的 provider-imports 约定搬到 vma2，只需按段平移换地址并重算摘要，不必重新审核 ABI。新约定的摘要仍要由原生重链接产出。这是静态比对，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。
