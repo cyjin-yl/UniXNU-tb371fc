@@ -54,15 +54,18 @@ def relink_command(command, output):
 
 
 def macos_platform_contract(source, argv):
-    """Recompute ArmCpu's strong SPI ownership from the admitted artifacts."""
-    from build_route_a_macos_platform import ARMCPU_SPI_SYMBOLS, verify_linked_platform
+    """Recompute the GIC SPI backend's provider ownership from the admitted artifacts."""
+    from build_route_a_macos_platform import SPI_BACKENDS, verify_linked_platform
     require(source.get("platform_archives_linked") is True,
             "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
     verification = source.get("platform_link_verification")
     require(isinstance(verification, dict), "macOS fileset requires platform link verification")
-    definitions = verification.get("armcpu_spi_definitions")
-    require(isinstance(definitions, dict) and set(definitions) == set(ARMCPU_SPI_SYMBOLS),
-            "macOS fileset requires both ArmCpu SPI definitions")
+    spi = verification.get("spi_backend")
+    require(isinstance(spi, dict) and spi.get("backend") in SPI_BACKENDS,
+            "macOS fileset requires the GIC SPI controller's backend contract")
+    definitions = spi.get("definitions")
+    require(isinstance(definitions, dict) and set(definitions) == set(SPI_BACKENDS[spi["backend"]]),
+            "macOS fileset requires every SPI definition its controller's backend names")
     components = verification.get("components")
     require(isinstance(components, list) and len(components) == 2 and
             all(isinstance(component, dict) for component in components) and
@@ -78,8 +81,9 @@ def macos_platform_contract(source, argv):
         require(argv.count("-Wl,-force_load," + archive) == 1,
                 f"{name} platform archive was not force-loaded by the final link")
         members[name] = member
-    require(definitions == {name: members["ArmCpu"] for name in ARMCPU_SPI_SYMBOLS},
-            "ArmCpu SPI symbols are not the verified ArmCpu archive member definitions")
+    if spi["backend"] == "armcpu":
+        require(definitions == {name: members["ArmCpu"] for name in SPI_BACKENDS["armcpu"]},
+                "ArmCpu SPI symbols are not the verified ArmCpu archive member definitions")
 
     def protected_path(record, label):
         require(isinstance(record, dict) and isinstance(record.get("path"), str) and

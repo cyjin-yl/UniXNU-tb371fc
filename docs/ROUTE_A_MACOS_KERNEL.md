@@ -91,6 +91,19 @@ vma2 的 MSI 控制器只需要一个按 `/pv-io/gic` 的名字查得到的控�
 - 板级 TU 不定义 `XNU_NATIVE_GICV3` 时，`RouteAGicSpiControllerPublish` 只记一行日志，不发布控制器，因为那时没有路径能送达 SPI。
 - 好处：不碰 ArmCpu，也不新增符号依赖；FIQ 路径原本就读了 IAR0，SPI 只多一次比较和一次间接调用。弱定义和 platform 步骤里检查 ArmCpu 定义的链接 map 校验都随之删除。
 
+### fileset 准入按控制器实际用的后端（2026-12-10，接续 #131）
+
+#131 收紧了 fileset 准入：实际 kernel、link map、platform 归档和 report 的字节都要重新核验。但它合入 main 时仍无条件要求 ArmCpu 的 `_armcpu_spi_attach` / `_armcpu_spi_mask`。而 #130 之后，控制器不再用这两个符号。现在 `scripts/build_route_a_macos_platform.py` 做法如下：
+
+- **后端由控制器决定。** 从链接 map 找到板级归档里的控制器成员 `route_a_gic_spi.cpp.o`，读它的实际目标文件。它引用了哪个后端的符号，就用哪个后端：
+  - `native-gicv3-fiq`：`_gic_v3_fiq_spi_handler`。必须是内核自己 `sleh.o` 里唯一的强定义（不能来自任何归档成员），位于数据 section，map 里大小为 8，地址与内核一致。
+  - `armcpu`：#130 之前的控制器。沿用 #131 的全部 ArmCpu 强定义、可执行 section、地址和归属检查。
+  - `none`：不定义 `XNU_NATIVE_GICV3` 的控制器什么都不引用，也不会发布，所以不要求任何提供者。
+  - 同时引用两个后端、或只引用某个后端的一部分，都拒绝。
+- **结果记在 `platform_link_verification.spi_backend`**（controller / backend / definitions）。`relink_route_a_fileset.py` 先检查这份记录与后端一致，再用实际产物重算，结果必须完全相同。
+- **native relink 内核改用解码后的构造表。** 带 fileset 元数据重链的内核用 format-6 chained rebase 存指针，构造表里的原始字是编码。例如 b11 的 `0x10000000a22ea8`，实际地址是 `0xfffffff007a26ea8`。#131 新增的这一步直接拿原始字和 map 地址比，在真实产物上报 `archive member has no retained constructor: ArmDTPlatform`。现在先用 `route_a_fileset_native.offset_fixups` 解码，要求每个构造槽都是 rebase 位置，只改交给检查的副本。`link_route_a_platform.py` 是 platform report 冻结的输入，没有改动。
+- **真实产物核对。** 用 build 029 / b11 的 startup 内核和 native relink 内核，各自配 link map 和 platform report 重跑 `verify_linked_platform`。两者都判定为 `native-gicv3-fiq`，提供者都是 `sleh.o`。这一步只核对准入，没有重新启动。
+
 ### 控制器的其他行为
 
 - 向量都是边沿触发，因为唯一来源是 SETSPI 写入。SPI 第一次注册时配置，之后保持配置；注销只屏蔽它。

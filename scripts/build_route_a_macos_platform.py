@@ -15,11 +15,13 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_kernel_callback as callback
+import route_a_fileset_native as native
 import build_route_a_macos_runtime as runtime
 import build_route_a_platform as platform
 import link_route_a_platform as linker
@@ -222,9 +224,6 @@ def link_payload(report_path, expected_kernel):
                 members[0]["sha256"] == identity(obj)["sha256"], "archive/object contents differ")
         parsed = linker.macho(obj.read_bytes(), 1)
         require(not parsed["symbols"]["common_external"], "provider has unexpected common symbols")
-        if component["name"] == "ArmCpu":
-            for name in ARMCPU_SPI_SYMBOLS:
-                strong_spi_definition(parsed, name)
         records.append({"name": component["name"], "archive": identity(archive),
                         "member": {k:v for k,v in members[0].items() if k != "data"}, "macho": parsed})
     item = report["callback"]
@@ -236,43 +235,109 @@ def link_payload(report_path, expected_kernel):
     return records, item
 
 
-# The board-provider archive's GIC SPI controller (scripts/route_a_gic_spi) calls
-# these. Its weak stand-ins only let the earlier kernel stage link; the final
-# kernel must take ArmCpu's own definitions.
+# The board-provider archive's GIC SPI controller (scripts/route_a_gic_spi,
+# archive member route_a_gic_spi.cpp.o) names the interrupt backend it uses by
+# the symbols it imports, so admission derives the required providers from the
+# actual controller object rather than from a fixed list:
+# - native GICv3 (the target since #130): sleh.c's FIQ hook pointer from build
+#   fix native-gicv3-fiq-spi, a data definition in the kernel's own sleh.o;
+# - ArmCpu (the controller before #130): ArmCpu's SPI functions, which must
+#   replace the board archive's weak stand-ins.
+# A controller built without XNU_NATIVE_GICV3 imports neither and is never
+# published, so it needs no provider.
+SPI_CONTROLLER_MEMBER = "route_a_gic_spi.cpp.o"
 ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
+NATIVE_GICV3_SPI_SYMBOLS = ("_gic_v3_fiq_spi_handler",)
+NATIVE_GICV3_SPI_OWNER = "sleh.o"
+SPI_BACKENDS = {"armcpu": ARMCPU_SPI_SYMBOLS, "native-gicv3-fiq": NATIVE_GICV3_SPI_SYMBOLS, "none": ()}
 
 
-def strong_spi_definition(parsed, name, row=None):
+def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu"):
     definitions = [symbol for symbol in parsed["symbols"]["defined_external"] if symbol["name"] == name]
     require(len(definitions) == 1 and (definitions[0]["n_type"] & 0xE) == 0xE and
             not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
-            f"ArmCpu does not provide a strong section-backed SPI definition: {name}")
+            f"{owner} does not provide a strong section-backed SPI definition: {name}")
     definition = definitions[0]
     sections = [section for section in parsed["sections"] if section["index"] == definition["n_sect"]]
-    require(len(sections) == 1 and sections[0]["flags"] & 0x80000400,
-            f"ArmCpu SPI definition is not in an executable section: {name}")
+    require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
+            f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
     section = sections[0]
     size = 1 if row is None else row["size"]
     require(size > 0 and section["addr"] <= definition["value"] and
             definition["value"] + size <= section["addr"] + section["size"],
-            f"ArmCpu SPI definition has no executable function body: {name}")
+            f"{owner} SPI definition has no {'executable function body' if executable else 'data body'}: {name}")
     if row is not None:
         require(definition["value"] == row["address"],
-                f"{name} is not the strong ArmCpu definition at its mapped kernel address")
+                f"{name} is not the strong {owner} definition at its mapped kernel address")
     return definition
 
 
-def armcpu_spi_definitions(text, components, linked):
+def spi_controller(objects):
+    """The linked GIC SPI controller member and its backend symbols."""
+    members = [path for path in objects.values() if path.endswith(f"({SPI_CONTROLLER_MEMBER})")]
+    require(len(members) <= 1, "link map has more than one GIC SPI controller")
+    if not members:
+        return None, "none"
+    archive_path, _, member_name = members[0][:-1].rpartition("(")
+    found = [m for m in linker.archive_members(Path(archive_path).read_bytes()) if m["name"] == member_name]
+    require(len(found) == 1, "GIC SPI controller is not a unique archive member")
+    names = {symbol["name"] for symbol in linker.macho(found[0]["data"], 1)["symbols"]["records"]}
+    used = [backend for backend, symbols in SPI_BACKENDS.items() if symbols and names & set(symbols)]
+    require(len(used) <= 1, f"GIC SPI controller names more than one interrupt backend: {used}")
+    backend = used[0] if used else "none"
+    require(names >= set(SPI_BACKENDS[backend]), f"GIC SPI controller names only part of its {backend} backend")
+    return members[0], backend
+
+
+def spi_backend_definitions(text, components, linked):
     objects, symbols = linker.parse_link_map(text)
+    controller, backend = spi_controller(objects)
     cpu = [c for c in components if c["name"] == "ArmCpu"]
     require(len(cpu) == 1, "platform link has no single ArmCpu member")
-    member = f"{cpu[0]['archive']['path']}({cpu[0]['member']['name']})"
-    for name in ARMCPU_SPI_SYMBOLS:
+    definitions = {}
+    for name in SPI_BACKENDS[backend]:
         rows = [row for row in symbols if row["name"] == name]
         owners = [objects.get(row["object_index"]) for row in rows]
-        require(len(rows) == 1 and owners == [member], f"{name} is not ArmCpu's definition: {owners}")
-        strong_spi_definition(linked, name, rows[0])
-    return {name: member for name in ARMCPU_SPI_SYMBOLS}
+        if backend == "armcpu":
+            member = f"{cpu[0]['archive']['path']}({cpu[0]['member']['name']})"
+            require(len(rows) == 1 and owners == [member], f"{name} is not ArmCpu's definition: {owners}")
+            strong_spi_definition(cpu[0]["macho"], name)
+            strong_spi_definition(linked, name, rows[0])
+        else:
+            require(len(rows) == 1 and isinstance(owners[0], str) and "(" not in owners[0] and
+                    Path(owners[0]).name == NATIVE_GICV3_SPI_OWNER,
+                    f"{name} is not the kernel's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
+            require(rows[0]["size"] == 8, f"{name} is not a pointer-sized hook: {rows[0]['size']}")
+            strong_spi_definition(linked, name, rows[0], executable=False, owner=NATIVE_GICV3_SPI_OWNER)
+        definitions[name] = owners[0]
+    return {"controller": controller, "backend": backend, "definitions": definitions}
+
+
+def resolved_constructor_tables(raw, parsed):
+    """Constructor tables as addresses, for the link-map member check.
+
+    The ordinary startup link stores plain addresses. The fileset-metadata
+    relink (relink_route_a_fileset.py) stores format-6 chained rebases, so the
+    raw words are encodings (b11's native kernel: 0x10000000a22ea8 for
+    0xfffffff007a26ea8). Each constructor slot must then be a rebase site; only
+    the copy handed to the check is rewritten."""
+    ncmds, sizeofcmds = struct.unpack_from("<2I", raw, 16)
+    cursor, chained = 32, False
+    for _ in range(ncmds):
+        command, length = struct.unpack_from("<2I", raw, cursor)
+        chained |= command == 0x80000034  # LC_DYLD_CHAINED_FIXUPS
+        cursor += length
+    if not chained:
+        return raw
+    rebases = native.offset_fixups(raw)
+    data = bytearray(raw)
+    for section in parsed["sections"]:
+        if section["name"] != "__mod_init_func":
+            continue
+        for site in range(section["addr"], section["addr"] + section["size"], 8):
+            require(site in rebases, "constructor slot is not a chained rebase")
+            struct.pack_into("<Q", data, section["offset"] + site - section["addr"], rebases[site][0])
+    return bytes(data)
 
 
 def verify_linked_platform(kernel, map_path, report_path, original_kernel):
@@ -282,9 +347,9 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     require(not parsed["symbols"]["strong_undefined"] and not parsed["symbols"]["weak_undefined"],
             "linked macOS platform kernel has unresolved symbols")
     text, decoding = linker.decode_link_map(map_path.read_bytes())
-    result = linker.verify_link_map(text, components, parsed, raw)
+    result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
     result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
-                  armcpu_spi_definitions=armcpu_spi_definitions(text, components, parsed))
+                  spi_backend=spi_backend_definitions(text, components, parsed))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and

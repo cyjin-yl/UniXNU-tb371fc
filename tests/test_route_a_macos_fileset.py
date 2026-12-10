@@ -33,7 +33,9 @@ def source_receipt():
     verification = dict(
         components=[dict(component="ArmCpu", map_member=armcpu_member),
                     dict(component="ArmDTPlatform", map_member="/build/platform/libArmDTPlatform.a(ArmDTPlatform.o)")],
-        armcpu_spi_definitions={name: armcpu_member for name in platform.ARMCPU_SPI_SYMBOLS})
+        spi_backend=dict(controller="/build/board/libRouteATb371fcBoardHw.a(route_a_gic_spi.cpp.o)",
+                         backend="armcpu",
+                         definitions={name: armcpu_member for name in platform.ARMCPU_SPI_SYMBOLS}))
     return dict(schema=relink.MACOS_SCHEMA, status="provider_built_linked_loaded", build_verified=True,
                 input_recheck={"unchanged": True}, undefined_symbol_count=0,
                 macos_prepared_inventory_sha256=runtime.PREPARED_INVENTORY,
@@ -63,6 +65,9 @@ class MacOSFinalLinkSelection(unittest.TestCase):
 
     def test_spi_contract_is_the_exact_literal_pair(self):
         self.assertEqual(platform.ARMCPU_SPI_SYMBOLS, ("_armcpu_spi_attach", "_armcpu_spi_mask"))
+        self.assertEqual(platform.NATIVE_GICV3_SPI_SYMBOLS, ("_gic_v3_fiq_spi_handler",))
+        self.assertEqual((platform.SPI_CONTROLLER_MEMBER, platform.NATIVE_GICV3_SPI_OWNER),
+                         ("route_a_gic_spi.cpp.o", "sleh.o"))
 
     def test_final_link_is_selected_among_successful_baseline_links(self):
         record = source_receipt()
@@ -100,7 +105,7 @@ class MacOSFinalLinkSelection(unittest.TestCase):
                       "/build/platform/libOther.a(ArmCpu.o)"):
             record = source_receipt()
             for name in platform.ARMCPU_SPI_SYMBOLS:
-                record["platform_link_verification"]["armcpu_spi_definitions"][name] = owner
+                record["platform_link_verification"]["spi_backend"]["definitions"][name] = owner
             with self.subTest(owner=owner), \
                     self.assertRaisesRegex(ValueError, "SPI symbols are not the verified ArmCpu archive member"):
                 relink.macos_link_command(record)
@@ -206,6 +211,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                 configuration={**platform.check_macros(macros)}))
         self.report = report
         self._write_report()
+        self._write_controller(platform.ARMCPU_SPI_SYMBOLS)
+        self.native_spi = False
         self.kernel_path = self.root / "kernel.macho"
         self.map_path = self.root / "kernel.map"
         self._write_kernel_and_map()
@@ -236,12 +243,46 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
     def _write_report(self):
         self.report_path.write_text(json.dumps(self.report))
 
+    def _write_controller(self, imports):
+        """The board archive's GIC SPI controller; its imports name the backend."""
+        obj = self.root / "route_a_gic_spi.cpp.o"
+        obj.write_bytes(self.image([("__ZN22RouteAGicSpiController9metaClassE", 0xF, 0, 0x10)] +
+                                   [(name, 0x1, 0, 0) for name in imports]))
+        self.controller = self.root / "libRouteATb371fcBoardHw.a"
+        self.controller.write_bytes(b"!<arch>\n" + self.ar_member(obj.name, obj.read_bytes(), bsd=True))
+
+    def _use_native_gicv3_controller(self, hook_owner=None, hook_section=3):
+        """Switch the fixture to the #130 controller: it imports sleh.c's FIQ hook,
+        and ArmCpu's archive no longer needs to define its SPI pair."""
+        self._write_controller(platform.NATIVE_GICV3_SPI_SYMBOLS)
+        component = next(item for item in self.report["components"] if item["name"] == "ArmCpu")
+        obj = self.objects["ArmCpu"]
+        obj.write_bytes(self.image([("__GLOBAL__sub_I_ArmCpu.cpp", 0xF, 0, 0x10),
+                                    ("__ZNArmCpugMetaClassE", 0xF, 0, 0x20), ("_armcpu_registered", 0xF, 0, 0x30)]))
+        archive = self.root / "libArmCpu.a"
+        archive.write_bytes(b"!<arch>\n" + self.ar_member(obj.name, obj.read_bytes(), bsd=True))
+        component.update(object=relink.identity(obj), archive=relink.identity(archive))
+        self._write_report()
+        self.native_spi = True
+        self.hook_owner, self.hook_section = hook_owner, hook_section
+        self._write_kernel_and_map()
+        self.record.update(kernel=relink.identity(self.kernel_path), platform_report=relink.identity(self.report_path))
+        self.record["link"].update(unsealed_kernel=relink.identity(self.kernel_path),
+                                   link_map=relink.identity(self.map_path))
+
     def _write_kernel_and_map(self, weak_spi=False, absolute_spi=False, data_spi=False,
                               kernel_path=None, map_path=None):
         kernel_path = kernel_path or self.kernel_path
         map_path = map_path or self.map_path
         symbols = [(platform.linker.CALLBACK_SYMBOL, 0xF, 0, self.base + 0x60, 3)]
-        rows = ["# Object files:"]
+        rows = ["# Object files:", f"[  4] {self.controller}(route_a_gic_spi.cpp.o)"]
+        if self.native_spi:
+            sleh = self.root / "objects" / "sleh.o"
+            rows.append(f"[  5] {sleh}")
+            owner = {None: 5, "ArmCpu": 1, "board": 4}[self.hook_owner]
+            hook = platform.NATIVE_GICV3_SPI_SYMBOLS[0]
+            rows.append(f"0x{self.base + 0x78:X} 0x8 [{owner:3}] {hook}")
+            symbols.append((hook, 0xF, 0, self.base + 0x78, self.hook_section))
         for index, name in enumerate(("ArmCpu", "ArmDTPlatform"), 1):
             archive = self.root / ("lib" + name + ".a")
             rows.append(f"[{index:3}] {archive}({name}.o)")
@@ -249,7 +290,7 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             members = [(self.base + 0x10 * index, f"__GLOBAL__sub_I_{name}.cpp", 1),
                        (self.base + 0x50 + index * 8, f"__ZN{name}gMetaClassE", 1),
                        (self.base + 0x60 + index * 4, marker, 1)]
-            if name == "ArmCpu":
+            if name == "ArmCpu" and not self.native_spi:
                 spi_section = 0 if absolute_spi else 3 if data_spi else 1
                 spi_base = self.base + 0x70 if data_spi else self.base + 0x30
                 members += [(spi_base + spi_index * 4, symbol, spi_section)
@@ -458,6 +499,35 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         archive.write_bytes(archive.read_bytes() + b"changed")
         with self.assertRaisesRegex(platform.platform.PlatformError, "retained input changed"):
             relink.macos_link_command(self.record)
+
+    def test_native_gicv3_controller_needs_only_the_sleh_hook(self):
+        self._use_native_gicv3_controller()
+        actual = platform.verify_linked_platform(self.kernel_path, self.map_path, self.report_path, self.candidate)
+        self.assertEqual(actual["spi_backend"], {
+            "controller": f"{self.controller}(route_a_gic_spi.cpp.o)", "backend": "native-gicv3-fiq",
+            "definitions": {"_gic_v3_fiq_spi_handler": str(self.root / "objects" / "sleh.o")}})
+        self.record["platform_link_verification"] = actual
+        self.assertIs(relink.macos_link_command(self.record), self.record["commands"][1])
+        forged = deepcopy(actual)
+        forged["spi_backend"]["definitions"] = {name: "x" for name in platform.ARMCPU_SPI_SYMBOLS}
+        self.record["platform_link_verification"] = forged
+        with self.assertRaisesRegex(ValueError, "every SPI definition its controller's backend names"):
+            relink.macos_link_command(self.record)
+
+    def test_native_gicv3_hook_must_be_slehs_own_data_definition(self):
+        for owner, section, message in (("ArmCpu", 3, "kernel's own sleh.o definition"),
+                                        ("board", 3, "kernel's own sleh.o definition"),
+                                        (None, 1, "not in a data section")):
+            with self.subTest(owner=owner, section=section):
+                self._use_native_gicv3_controller(hook_owner=owner, hook_section=section)
+                with self.assertRaisesRegex(platform.platform.PlatformError, message):
+                    platform.verify_linked_platform(self.kernel_path, self.map_path, self.report_path,
+                                                    self.candidate)
+
+    def test_controller_naming_both_backends_is_rejected(self):
+        self._write_controller(platform.ARMCPU_SPI_SYMBOLS + platform.NATIVE_GICV3_SPI_SYMBOLS)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "more than one interrupt backend"):
+            platform.verify_linked_platform(self.kernel_path, self.map_path, self.report_path, self.candidate)
 
     def test_nonexistent_platform_report_cannot_satisfy_the_contract(self):
         self.record["platform_report"] = {"path": str(self.root / "missing.json"),
