@@ -55,7 +55,7 @@ def relink_command(command, output):
 
 def macos_platform_contract(source, argv):
     """Recompute the GIC SPI backend's provider ownership from the admitted artifacts."""
-    from build_route_a_macos_platform import SPI_BACKENDS, verify_linked_platform
+    from build_route_a_macos_platform import SPI_BACKENDS, SPI_CONTROLLER_MEMBER, verify_linked_platform
     require(source.get("platform_archives_linked") is True,
             "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
     verification = source.get("platform_link_verification")
@@ -101,6 +101,14 @@ def macos_platform_contract(source, argv):
         protected_path(source.get("runtime_candidate"), "runtime candidate"))
     require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
             "platform link verification differs from the actual kernel, map and archives")
+    controller = actual["spi_backend"].get("controller")
+    if controller is not None:
+        require(isinstance(controller, str) and controller.endswith(")"),
+                "GIC SPI controller link member is malformed")
+        archive, _, member = controller[:-1].rpartition("(")
+        require(archive and member == SPI_CONTROLLER_MEMBER and Path(archive).is_absolute() and
+                argv.count("-Wl,-force_load," + archive) == 1,
+                "macOS final link did not force-load its recorded GIC SPI controller archive")
 
 
 def macos_link_command(source):

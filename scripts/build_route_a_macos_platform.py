@@ -248,13 +248,15 @@ def link_payload(report_path, expected_kernel):
 # the runtime link report's records (board_provider_archive, objects.sleh), so
 # neither a rewritten archive nor a same-named object elsewhere passes.
 SPI_CONTROLLER_MEMBER = "route_a_gic_spi.cpp.o"
+SPI_CONTROLLER_PUBLISH_SYMBOL = "_RouteAGicSpiControllerPublish"
 ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
 NATIVE_GICV3_SPI_SYMBOLS = ("_gic_v3_fiq_spi_handler",)
 NATIVE_GICV3_SPI_OWNER = "sleh.o"
 SPI_BACKENDS = {"armcpu": ARMCPU_SPI_SYMBOLS, "native-gicv3-fiq": NATIVE_GICV3_SPI_SYMBOLS, "none": ()}
 
 
-def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu"):
+def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu",
+                          required_size=None, required_alignment=None):
     definitions = [symbol for symbol in parsed["symbols"]["defined_external"] if symbol["name"] == name]
     require(len(definitions) == 1 and (definitions[0]["n_type"] & 0xE) == 0xE and
             not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
@@ -264,17 +266,20 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
             f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
     section = sections[0]
-    size = 1 if row is None else row["size"]
+    size = row["size"] if row is not None else (1 if required_size is None else required_size)
     require(size > 0 and section["addr"] <= definition["value"] and
             definition["value"] + size <= section["addr"] + section["size"],
             f"{owner} SPI definition has no {'executable function body' if executable else 'data body'}: {name}")
+    if required_alignment is not None:
+        require(definition["value"] % required_alignment == 0,
+                f"{owner} SPI definition is not {required_alignment}-byte aligned: {name}")
     if row is not None:
         require(definition["value"] == row["address"],
                 f"{name} is not the strong {owner} definition at its mapped kernel address")
     return definition
 
 
-def runtime_link_record(report_path):
+def runtime_link_record(report_path, original_kernel):
     """The runtime link report that the platform report names, read through its identity."""
     report = json.loads(report_path.read_text())
     require(isinstance(report.get("runtime_report"), dict), "macOS platform report names no runtime link report")
@@ -282,14 +287,18 @@ def runtime_link_record(report_path):
     require(runtime.get("schema") == "route-a-macos-runtime-link-v1" and
             runtime.get("status") == "linked-and-validated" and runtime.get("retained_inputs_unchanged") is True,
             "macOS runtime link report is incomplete")
+    require(isinstance(runtime.get("kernel"), dict) and
+            verify_identity(runtime["kernel"]) == Path(original_kernel).resolve(),
+            "macOS runtime link report names a different original kernel")
     return runtime
 
 
 def spi_controller(objects):
     """The linked GIC SPI controller member and the backend its imports name.
 
-    A backend symbol counts only as an undefined reference: a controller that
-    defines one itself would satisfy itself instead of the provider."""
+    A backend symbol counts only as an undefined reference, except for the
+    historical ArmCpu controller's documented weak stand-ins. Native hooks may
+    never be supplied by the controller itself."""
     members = [path for path in objects.values() if path.endswith(f"({SPI_CONTROLLER_MEMBER})")]
     require(len(members) <= 1, "link map has more than one GIC SPI controller")
     if not members:
@@ -297,12 +306,21 @@ def spi_controller(objects):
     archive_path, _, member_name = members[0][:-1].rpartition("(")
     found = [m for m in linker.archive_members(Path(archive_path).read_bytes()) if m["name"] == member_name]
     require(len(found) == 1, "GIC SPI controller is not a unique archive member")
-    symbols = linker.macho(found[0]["data"], 1)["symbols"]
+    parsed = linker.macho(found[0]["data"], 1)
+    strong_spi_definition(parsed, SPI_CONTROLLER_PUBLISH_SYMBOL, owner="GIC SPI controller")
+    symbols = parsed["symbols"]
     backend_names = {name for names in SPI_BACKENDS.values() for name in names}
-    defined = sorted(record["name"] for record in symbols["records"]
-                     if record["name"] in backend_names and record["n_type"] & 0xE)
-    require(not defined, f"GIC SPI controller defines its interrupt backend itself: {defined}")
-    names = {record["name"] for record in symbols["strong_undefined"] + symbols["weak_undefined"]}
+    defined = [record for record in symbols["records"]
+               if record["name"] in backend_names and record["n_type"] & 0xE]
+    weak_legacy = {record["name"] for record in defined
+                   if record["name"] in ARMCPU_SPI_SYMBOLS and record["n_desc"] & 0x80 and
+                   record["n_sect"] > 0}
+    require(len(weak_legacy) == len(defined),
+            f"GIC SPI controller defines its interrupt backend itself: {[r['name'] for r in defined]}")
+    common = sorted(record["name"] for record in symbols["records"]
+                    if record["name"] in backend_names and record["n_type"] & 0xE == 0 and record["value"])
+    require(not common, f"GIC SPI controller uses an unsupported common backend allocation: {common}")
+    names = {record["name"] for record in symbols["strong_undefined"] + symbols["weak_undefined"]} | weak_legacy
     used = [backend for backend, symbols in SPI_BACKENDS.items() if symbols and names & set(symbols)]
     require(len(used) <= 1, f"GIC SPI controller names more than one interrupt backend: {used}")
     backend = used[0] if used else "none"
@@ -346,8 +364,12 @@ def spi_backend_definitions(text, components, linked, runtime):
         else:
             sleh = runtime.get("objects", {}).get(Path(NATIVE_GICV3_SPI_OWNER).stem)
             require(isinstance(sleh, dict), f"runtime link report names no {NATIVE_GICV3_SPI_OWNER}")
+            sleh_path = verify_identity(sleh)
+            strong_spi_definition(linker.macho(sleh_path.read_bytes(), 1), name,
+                                  executable=False, owner=NATIVE_GICV3_SPI_OWNER,
+                                  required_size=8, required_alignment=8)
             require(len(rows) == 1 and isinstance(owners[0], str) and "(" not in owners[0] and
-                    Path(owners[0]).resolve() == verify_identity(sleh),
+                    Path(owners[0]).resolve() == sleh_path,
                     f"{name} is not the runtime link's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
             require(rows[0]["size"] == 8 and rows[0]["address"] % 8 == 0,
                     f"{name} is not an aligned pointer-sized hook: {rows[0]['size']} at 0x{rows[0]['address']:x}")
@@ -394,7 +416,7 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
     result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
                   spi_backend=spi_backend_definitions(text, components, parsed,
-                                                            runtime_link_record(report_path)))
+                                                            runtime_link_record(report_path, original_kernel)))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and

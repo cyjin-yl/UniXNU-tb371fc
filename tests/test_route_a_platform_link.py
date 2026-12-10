@@ -22,7 +22,7 @@ OID_MAP_ROW = bytes.fromhex(
 
 
 def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), platform=2, minos=27 << 16,
-          data_section=False):
+          data_section=False, data_size=0x20):
     base = 0xFFFFFFF007004000 if filetype == 2 else 0
     text = struct.pack("<16s16sQQ8I", b"__text", b"__TEXT_EXEC", base, 0x40,
                        0x1000, 2, 0, 0, 0x80000400, 0, 0, 0)
@@ -30,7 +30,7 @@ def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), pla
                        0x1040, 3, 0, 0, 9, 0, 0, 0)
     sections = text + init
     if data_section:
-        sections += struct.pack("<16s16sQQ8I", b"__data", b"__DATA", base + 0x60, 0x20,
+        sections += struct.pack("<16s16sQQ8I", b"__data", b"__DATA", base + 0x60, data_size,
                                 0x1060, 3, 0, 0, 0, 0, 0, 0)
     segment = struct.pack("<II16sQQQQ4I", 0x19, 72 + len(sections), b"__TEXT_EXEC", base, 0x80,
                           0x1000, 0x80, 7, 5, 3 if data_section else 2, 0) + sections
