@@ -1,0 +1,13 @@
+[package]
+name = "a650-pm4"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Adreno 650 (a6xx) PM4 command-stream encoder for the Route A direct Metal path"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[profile.release]
+panic = "abort"

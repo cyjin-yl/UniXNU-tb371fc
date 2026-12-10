@@ -25,7 +25,7 @@ import time
 SOURCE_HASHES = {
     "osfmk/arm/thread.h": "32937da9ecf3d6a2db7f1c57c9228030a9b3eb8a57d69896a25fbec82c819cad",
     "osfmk/arm64/status.c": "a1fbfd5c885666acf14d12c328090371dbd4941b8b858e4df7150923d60c7a36",
-    "osfmk/arm64/sleh.c": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9",
+    "osfmk/arm64/sleh.c": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28",
     "osfmk/arm64/locore.s": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
     "osfmk/arm64/exception_asm.h": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6",
     "osfmk/arm64/route_a_pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
@@ -48,8 +48,10 @@ STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378
 # route-a-dt-interrupt-controller-name-12377.patch (OSSymbol controller names).
 TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
 # Current preparation: that patch also registers the board-provider archive's
-# GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes.
-PREPARED_INVENTORY = "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0"
+# GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes, now on
+# the native Group 0 FIQ path;
+# that source also holds the boot-arg MSI self-test.
+PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
