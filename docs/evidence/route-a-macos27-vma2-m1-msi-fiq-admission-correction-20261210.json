@@ -1,0 +1,28 @@
+{
+ "schema": "route-a-evidence-correction-v1",
+ "date": "2026-12-10",
+ "corrects": "route-a-macos27-vma2-m1-msi-fiq-admission-20261210.json",
+ "reason": "The repository owner's review of #135 (head 10e8c30) asked not to merge it until these three statements were corrected. The review was posted shortly before #135 was merged, and the merge did not wait for it. The corrected record is left byte-for-byte as merged; this file states what was wrong and what is true.",
+ "corrections": [
+  {
+   "field": "follows",
+   "as_recorded": "b11, the same kernel source admitted by the earlier ArmCpu-only contract",
+   "correct": "b11 is the boot baseline built from the same source (da770c4, build 029). It was recorded in 8ecce78, before #131's admission existed. Its native relink kernel failed #131's native-relink recheck ('archive member has no retained constructor: ArmDTPlatform'). b11's startup and native kernels pass only under #134's admission. So the b12 chain is the first time artifacts of this build passed fileset admission, not a re-admission of a kernel that had passed before."
+  },
+  {
+   "field": "not_established",
+   "as_recorded": "Lists only the ArmCpu backend on a real build, the byte difference from b11 and b11's scope.",
+   "correct": "The admission code that produced this record, tree 65a4a1a1 (both 60d2afb and merge c0b6a60), also accepts five synthetic cases that it should reject. The owner's independent review of #134 reported them and reproduced them independently: 8 run, 3 pass, 5 fail.\n1. A board archive whose code bytes changed but whose symbols and path did not.\n2. A same-named sleh.o outside the runtime link as the hook owner.\n3. A link map without the controller, read as backend none.\n4. A controller that defines the hook itself, counted as importing it.\n5. An unaligned 8-byte hook.\nSo this record shows that the honest b12 artifacts pass that admission, not that the admission is complete. #137 binds the controller and hook to the runtime link report's records and rejects all five. That fix is not part of this record.",
+   "references": [
+    "#134 review comment of 2026-12-10T19:03Z",
+    "#137"
+   ]
+  },
+  {
+   "field": "scope / command_line",
+   "as_recorded": "b12 used 'the same probe options and command line as b11'; command_line '-v serial=3 debug=0x14e -noprogress route-a-msi-selftest=1 armcpu-skip-gic=1'.",
+   "correct": "The probe options were the same. The two records differ: b11's record gives '-v serial=3 debug=0x14e -noprogress route-a-msi-selftest=1', and b12's adds 'armcpu-skip-gic=1'. The kernel received the same string in both boots. For the native GICv3 profile the probe appends 'armcpu-skip-gic=1' (scripts/route_a_qemu_platform.py), and both runs' probe reports have that full string as command_line. The boot-args blobs the two runs handed to QEMU are byte-identical. b11's record copied the argument as given, before the probe appended to it; b12's record copied the effective value. The boots are comparable because their effective command lines are equal, not because the two records match.",
+   "checked": "b11 and b12 probe report command_line fields equal; boot-args.bin of both runs compared with cmp (identical). Neither file is committed."
+  }
+ ]
+}
