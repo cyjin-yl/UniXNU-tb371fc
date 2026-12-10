@@ -5,7 +5,9 @@
 主线为 **NativeMetal：AIR → NIR → IR3 → A6xx PM4 → 现有 NativeAdreno 内核后端 → Adreno 650**。
 目标是在 macOS 27.3（`26C5035r`）上提供真实 Metal 设备并运行 WindowServer，先在 QEMU `tb371fc` 的 A650 硬件行为模型验证，再按独立实机条件接入 TB371FC。着色器编译使用 NativeMetal 的 AIR→NIR 前端和固定 Mesa IR3 编译器库；不经过 SPIR-V、metal2vulkan 或 Turnip 的 Vulkan 运行时。
 
-QEMU 必须执行客户机产生的 A650 指令、命令缓冲和内存事务，建模寄存器、SQE、SMMU、IR3、fence 和 IRQ 的实际状态变化。reims-vgpu、宿主 Vulkan/lavapipe 与原 metal2vulkan→Turnip 路径保留为历史探索和可选对照；它们的设备枚举、管线构建或帧输出不计入 NativeMetal/A650 验收。
+QEMU 今后**禁止图形及其他任何硬件透传，禁止将客户机设备操作转发给宿主 API**，包括 Vulkan。所有设备必须模拟自身的硬件可见行为；A650 路径必须执行客户机产生的指令、命令缓冲和内存事务，建模寄存器、SQE、SMMU、IR3、fence 和 IRQ 的实际状态变化。未实现的行为必须明确报告不支持或失败，不能以无设备行为的占位成功、宿主代办或伪造完成事件填补。
+
+reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得再用于新实验或可选对照。旧 metal2vulkan→Turnip 调查也只保留历史；它们过去的设备枚举、管线构建或帧输出不计入 NativeMetal/A650 验收。
 
 这是实现方向和分层验收合同。A650 离线编译目标、A6xx 运行时、macOS 设备发现、QEMU 执行、显示输出与物理设备分别记录状态；缺失任一层时，不发布虚假的可用 Metal 设备，也不改变默认启动后端。
 
@@ -80,7 +82,7 @@ QEMU 必须执行客户机产生的 A650 指令、命令缓冲和内存事务，
 - `NativeAdrenoABI` v2 的 BO/IOVA/submit/fence 接口可作为直驱后端；它不是 Apple IOGPU ABI。旧插件用 `0x4147` 打开连接，macOS type 5 的方法和布局需独立核实，不能把两个数字互换作为移植。
 - 当前 macOS profile 的 board archive 不包含完整 `Tb371fcGpu` / NativeAdreno 生命周期。后续接线使用显式开关，任何真实初始化失败都保留失败，不发布可用 Metal 设备。
 - Stage 6F 所需的固定 Stage 6E collection/load.bin 与 Stage 6D root/TrustCache/owner manifest/entry 输入门仍按[原说明](ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md)保留。缺失输入时可继续编译器和模型开发，但不记录完整 macOS live boot 已通过。
-- 已有 paravirtual PCIe / `edu` MSI 工作属于独立参考线（[PR #130](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/130)）；A650 工作不接管该 owner 的内核中断改动，也不以它的 MSI 成功代替 SoC A650 IRQ 验收。
+- 已有 paravirtual PCIe / `edu` MSI 工作由原 owner 负责（[PR #130](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/130)）；A650 工作不接管该 owner 的内核中断改动，不改写历史证据。`edu` 模拟设备的 MSI 结果不替代板上 SoC A650 IRQ 验收，也不授权启用已停用的 reims/宿主转发路线。
 - 开发、构建和 QEMU 仅在当前获准的助手云端或云 CI 执行。PVE 宿主、VM100、CT102 不承担这些任务；云端不可用时保存检查点。物理设备操作需要当前会话的对应授权。
 
 ## 性能约束与测量
@@ -89,9 +91,9 @@ QEMU 必须执行客户机产生的 A650 指令、命令缓冲和内存事务，
 
 IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须一起验证；统一内存不自动证明零拷贝或一致性。热路径的分配、锁、拷贝次数与排队时间都实际测量。QEMU 用于功能正确性，平板帧时间、CPU/内存占用、功耗及温度由实机单独测量。
 
-## 历史探索：metal2vulkan / Turnip 与 reims
+## 历史停用方案：metal2vulkan / Turnip 与 reims
 
-以下保留 2026-12-09/10 原路线的调查、计数和参考通道记录。此处的 M0/M1/M2/M3 是旧阶段名，后续动作描述也是当时方案；当前实现顺序以 N0–N5 为准。旧探针、旧 JSON 与 owner 的 PCIe/MSI 工作不改写为 NativeMetal 结果，旧编译计时也不转用为 A650 性能指标。原文“原则 2/4/5”分别指当时的预翻译、零拷贝和热路径分配/锁约束。
+以下仅保留 2026-12-09/10 原路线的调查、计数和参考通道记录。此处的 M0/M1/M2/M3 是旧阶段名，“下一步”与运行建议均为当时方案，已不具有现行执行效力；不得据此启用 reims、宿主 API 转发或硬件透传。当前实现顺序以 N0–N5 和本页的全硬件模拟约束为准。旧探针、旧 JSON 与 owner 的 PCIe/MSI 工作不改写为 NativeMetal 结果，旧编译计时也不转用为 A650 性能指标。原文“原则 2/4/5”分别指当时的预翻译、零拷贝和热路径分配/锁约束。
 
 ### 历史系统着色器预翻译探针：2026-12-09
 
@@ -136,7 +138,7 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 3. **在第一次 dispatch 才建的内核要靠记录来预热。** M1 的运行回执记录每个内核实际用到的线程组大小，首次开机时一并预建。
 4. 门槛的两项进入 M2：运行时补丁随 metal2vulkan 固定；计数器偏移在 `Tb371fcGpu`/NativeAdreno 内核服务里实现。
 
-### 历史 M1：QEMU 中的加速桌面（reims 参考通道）
+### 历史 M1：QEMU 中的加速桌面（reims 通道，已停用）
 
 - **PCIe 主机与 MSI：用 Apple 自己的 VirtualMac 驱动，不写主机桥（2026-12-10 决定）。** reims 的 kext 只用 MSI/MSI-X，没有 INTx 路径（它在不给 MSI 的 13.6 上失败）。
   - SM8250 的 PCIe0 模型保持忠实，仍是没有端点的 RC0。

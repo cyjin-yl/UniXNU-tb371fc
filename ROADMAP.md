@@ -81,7 +81,7 @@ SMMU 16／64 KiB granule 与迁移兼容工作已通过[最终 CI](https://githu
 
 阶段可交叉推进；每项完成以证据为准。**M4 进入桌面只算中间里程碑。** M2 已有通用、当前线程状态和独立 macOS bootstrap 的编译／链接记录，以及板级 QEMU 的自写 PID1；macOS runtime/providers 与实机加载链仍未完成。M3—M6 仍无物理设备上的 27 或 Apple 用户空间启动结果。2026-12-04 的[只读状态记录](docs/evidence/tb371fc-boot-state-observation-20261204.json)显示 Android 报告引导锁定，未进行 fastboot 查询、解锁或刷写。
 
-图形主线为 **NativeMetal AIR→NIR→IR3→A6xx PM4→NativeAdreno→Adreno 650**，具体顺序和接口见[图形设计 N0–N5](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。QEMU 必须执行 A650 命令、着色器和内存/fence/IRQ 行为；reims、宿主 Vulkan 与旧 metal2vulkan/Turnip 结果保留为历史参考，不计入 A650 直驱验收。A650 离线编译目标不会自动放开 runtime 设备支持，任何默认后端切换都要等对应执行和设备发现条件成立。
+图形主线为 **NativeMetal AIR→NIR→IR3→A6xx PM4→NativeAdreno→Adreno 650**，具体顺序和接口见[图形设计 N0–N5](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。QEMU 今后禁止图形及其他硬件透传、禁止宿主 API 转发；所有设备必须模拟自身的硬件行为，A650 必须执行命令、着色器和内存/fence/IRQ，未实现的行为不得伪造完成。reims/宿主 Vulkan 为历史停用路线，不再用于实验或对照；旧 metal2vulkan/Turnip 结果只保留历史。A650 离线编译目标不会自动放开 runtime 设备支持，任何默认后端切换都要等对应执行和设备发现条件成立。
 
 ## 整机硬件验收矩阵
 
