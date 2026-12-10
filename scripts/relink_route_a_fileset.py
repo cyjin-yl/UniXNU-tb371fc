@@ -54,8 +54,8 @@ def relink_command(command, output):
 
 
 def macos_platform_contract(source, argv):
-    """Require the final fileset input to retain ArmCpu's strong SPI providers."""
-    from build_route_a_macos_platform import ARMCPU_SPI_SYMBOLS
+    """Recompute ArmCpu's strong SPI ownership from the admitted artifacts."""
+    from build_route_a_macos_platform import ARMCPU_SPI_SYMBOLS, verify_linked_platform
     require(source.get("platform_archives_linked") is True,
             "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
     verification = source.get("platform_link_verification")
@@ -80,6 +80,21 @@ def macos_platform_contract(source, argv):
         members[name] = member
     require(definitions == {name: members["ArmCpu"] for name in ARMCPU_SPI_SYMBOLS},
             "ArmCpu SPI symbols are not the verified ArmCpu archive member definitions")
+
+    def protected_path(record, label):
+        require(isinstance(record, dict) and isinstance(record.get("path"), str) and
+                Path(record["path"]).is_absolute(), "macOS fileset lacks an absolute " + label)
+        return Path(verify(record)["path"])
+
+    maps = [argument[len("-Wl,-map,"):] for argument in argv if argument.startswith("-Wl,-map,")]
+    require(len(maps) == 1 and Path(maps[0]).is_absolute(), "macOS final link map is ambiguous")
+    actual = verify_linked_platform(
+        protected_path(source.get("kernel"), "linked kernel"),
+        Path(maps[0]),
+        protected_path(source.get("platform_report"), "platform build report"),
+        protected_path(source.get("runtime_candidate"), "runtime candidate"))
+    require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
+            "platform link verification differs from the actual kernel, map and archives")
 
 
 def macos_link_command(source):

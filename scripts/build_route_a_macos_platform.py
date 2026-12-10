@@ -222,6 +222,12 @@ def link_payload(report_path, expected_kernel):
                 members[0]["sha256"] == identity(obj)["sha256"], "archive/object contents differ")
         parsed = linker.macho(obj.read_bytes(), 1)
         require(not parsed["symbols"]["common_external"], "provider has unexpected common symbols")
+        if component["name"] == "ArmCpu":
+            for name in ARMCPU_SPI_SYMBOLS:
+                definitions = [symbol for symbol in parsed["symbols"]["defined_external"]
+                               if symbol["name"] == name]
+                require(len(definitions) == 1 and not definitions[0]["n_desc"] & 0x80,
+                        f"ArmCpu archive does not provide the strong SPI definition: {name}")
         records.append({"name": component["name"], "archive": identity(archive),
                         "member": {k:v for k,v in members[0].items() if k != "data"}, "macho": parsed})
     item = report["callback"]
@@ -239,14 +245,19 @@ def link_payload(report_path, expected_kernel):
 ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
 
 
-def armcpu_spi_definitions(text, components):
+def armcpu_spi_definitions(text, components, linked):
     objects, symbols = linker.parse_link_map(text)
     cpu = [c for c in components if c["name"] == "ArmCpu"]
     require(len(cpu) == 1, "platform link has no single ArmCpu member")
     member = f"{cpu[0]['archive']['path']}({cpu[0]['member']['name']})"
     for name in ARMCPU_SPI_SYMBOLS:
-        owners = [objects.get(s["object_index"]) for s in symbols if s["name"] == name]
-        require(owners == [member], f"{name} is not ArmCpu's definition: {owners}")
+        rows = [row for row in symbols if row["name"] == name]
+        owners = [objects.get(row["object_index"]) for row in rows]
+        require(len(rows) == 1 and owners == [member], f"{name} is not ArmCpu's definition: {owners}")
+        definitions = [symbol for symbol in linked["symbols"]["defined_external"] if symbol["name"] == name]
+        require(len(definitions) == 1 and not definitions[0]["n_desc"] & 0x80 and
+                definitions[0]["value"] == rows[0]["address"],
+                f"{name} is not the strong ArmCpu definition at its mapped kernel address")
     return {name: member for name in ARMCPU_SPI_SYMBOLS}
 
 
@@ -259,7 +270,7 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     text, decoding = linker.decode_link_map(map_path.read_bytes())
     result = linker.verify_link_map(text, components, parsed, raw)
     result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
-                  armcpu_spi_definitions=armcpu_spi_definitions(text, components))
+                  armcpu_spi_definitions=armcpu_spi_definitions(text, components, parsed))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and
