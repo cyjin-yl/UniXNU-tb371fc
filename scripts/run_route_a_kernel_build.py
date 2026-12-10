@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -261,10 +262,10 @@ def board_archive_path(work: Path) -> Path:
 
 
 def force_load_argument(path: Path) -> str:
-    """Keep the make-expanded linker argument unambiguous for comma-containing paths."""
+    """Quote the complete linker argument for make's shell-expanded link recipes."""
     if "," in str(path):
         raise BuildError(f"board-provider archive path contains the linker argument separator: {path}")
-    return f"-Wl,-force_load,{path}"
+    return shlex.quote(f"-Wl,-force_load,{path}")
 
 
 def source_environment(work: Path, *, native_gicv3: bool = False, kernel_profile: str = "ipados27") -> dict:

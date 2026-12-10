@@ -122,7 +122,9 @@ Stage 6F 的板级调用点已加入 macOS 27 的独立 source preparation 与 s
   最后重新链接并检查内核中的 `RouteATb371fcBoardHwInitialize` 与
   `RouteATb371fcBoardHwRefreshLive`。provider 子进程使用主构建的清洗后工具链环境，
   依赖文件和 compile-database sidecar 写入 board archive 目录，不覆盖 XNU 原 recipe；
-  含逗号的 work 路径被明确拒绝。链接桩不作为交付内核。
+  含逗号的 work 路径被明确拒绝；其余路径通过 `shlex.quote()` 保护完整的
+  `-Wl,-force_load,<path>` 参数，避免空格、引号或 shell 元字符被 make 的链接 shell
+  拆词或解释，runtime 端仍以 `shlex.split()` 还原。链接桩不作为交付内核。
 - iPadOS 27 profile 保持冻结。它是 generic `architecture-darwin26-plain-pager`
   preparation，只有已评审的 plain-auth local patch 且没有 source overlays；在它上面
   增加板级 provider 会让一个明确未完成板级集成的 generic preparation 声称已接线。

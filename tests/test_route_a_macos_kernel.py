@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -126,6 +127,20 @@ class MacOSBoardProviderTests(unittest.TestCase):
             build.force_load_argument(path)
         with self.assertRaisesRegex(build.BuildError, "separator"):
             build.source_environment(path.parents[0], kernel_profile="macos27")
+
+    def test_force_load_quotes_spaces_and_shell_metacharacters(self):
+        expected = "-Wl,-force_load,/owned/work/libRouteATb371fcBoardHw.a"
+        self.assertEqual(build.force_load_argument(Path("/owned/work/libRouteATb371fcBoardHw.a")), expected)
+        for name in ("work one", "work'one", 'work"one', "work;echo", "work$(id)",
+                     "work`id`", "work&one"):
+            with self.subTest(path=name):
+                path = Path("/owned") / name / "libRouteATb371fcBoardHw.a"
+                self.assertEqual(shlex.split(build.force_load_argument(path)),
+                                 [f"-Wl,-force_load,{path}"])
+        work = Path("/owned/work one;echo")
+        self.assertEqual(build.source_environment(work, kernel_profile="macos27")[
+            "XNU_EXTRA_KERNEL_LINK_INPUTS"],
+            build.force_load_argument(build.board_archive_path(work)))
 
 
 class MacOSRuntimeBootstrapTests(unittest.TestCase):
