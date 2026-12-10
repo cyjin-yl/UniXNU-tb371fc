@@ -135,7 +135,7 @@
     - 它在帧 +8 读 `MSI_TYPER`，**断言第 31 位为 1**，再从 28:16 位取第一个向量、12:0 位取个数；每个向量的 MSI 地址都是帧地址 +0x40（`MSI_SETSPI_NS`）。QEMU 的 arm-gicv2m 从不置第 31 位，所以 qemu-tb371fc #141 给 arm-gicv2m 加了 `x-macos-compat` 并在这条通道上打开（Linux 只取低 10 位，不受影响）。Mohamed Mediouni 的 vmapple RFC 系列 v7 因同样原因加了同样的开关。
     - PCIe 节点要 `#address-cells` 3、`#size-cells` 2；`ranges` 按 28 字节一项读，每项只用 PCI 地址和长度，**从不读 CPU 地址**，所以窗口必须 1:1（#141 正是 1:1），也不能放 I/O 空间的项。
     - `device-interrupt-parent` 是 4 字节值，驱动用它等到中断父服务；ECAM 由 PCIe 节点自己的 `reg` 映射。
-  - **谁发布这些 `AppleARMIODevice`：** 不需要 Apple 的平台专家。`AppleVirtualPlatformIO`（`AppleARMIO` 子类，`IONameMatch` 为 `arm-io,vmapple1`，提供者 `IOPlatformDevice`）的 `start` 只调用 `AppleARMIO::start` 再发布子节点。`AppleARMIO::start` 也只保存提供者并注册。静态读码没有找到 `AppleARMIO` 自身方法直接引用 `AppleARMPE`，但经导入桩的调用没有解析，运行时是否需要它要等启动时核对。我们的 `ArmDTPlatform` 为根下的每个子节点建 `IOPlatformDevice`，所以它可以作提供者。
+  - **谁发布这些 `AppleARMIODevice`：** 不需要 Apple 的平台专家。`AppleVirtualPlatformIO`（`AppleARMIO` 子类，`IONameMatch` 为 `arm-io,vmapple1`，提供者 `IOPlatformDevice`）的 `start` 只调用 `AppleARMIO::start` 再发布子节点。`AppleARMIO::start` 也只保存提供者并注册。静态读码没有找到 `AppleARMIO` 自身方法直接引用 `AppleARMPE`，但经导入桩的调用没有解析，运行时是否需要它要等启动时核对。我们的 `ArmDTPlatform`（固定提交 `417ff95`）先调用 XNU 的 `IODTPlatformExpert::configure`，由它为排除列表之外的每个顶层节点建 `IOPlatformDevice`；它自己的 `createDeviceNubs` 再为 `/arm-io` 的每个子节点建一个。所以顶层的 `/pv-io` 会有提供者。
   - **ADT：`route_a_macos_adt.py` 的 `paravirt_pcie`（`build-adt --paravirt-pcie`，默认关闭）。** 加一个独立的根子节点 `/pv-io`，不动 `/arm-io` 和 SM8250 的驱动（不开时 ADT 逐字节不变）：
     - `/pv-io`：`compatible` 为 `arm-io,vmapple1`，2/2 个 cell，`ranges` 1:1 覆盖低 4 GiB。
     - `/pv-io/gic`：`ARM,gicv3`，`AAPL,phandle` 0x200，`InterruptControllerName`，`reg` 依次为 GICD、GICR、v2m 帧。它描述的是 XNU 原生 GICv3 已在用的同一个 GIC；VirtualMac 上 XNU 和 `AppleARMGICv3` 也是这样并存。
