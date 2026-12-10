@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 Stage 6F Crater 云端重建：2026-12-10
+
+[本轮记录](route-a-macos27-stage6f-cloud-rebuild-20261210.json)绑定 Crater 作业 `sg-jincy26-261210-a8ec9` 的 preparation、staging 和两次完整内核构建。source inventory、board archive 与 bootstrap stub archive 匹配历史；026/027 均完成 1,107 个对象、最终链接和 undefined-symbol 检查，但最终内核 SHA-256 都不等于历史固定值。重算确认 026/027 的 1,088 行 link filelist 逐字节相同，因为 026 的 `work-007` 目录在构建后被改名、027 又在原路径重建；027 的 board/bootstrap archive 也与 026/历史一致。978 个 ios-obj `*.o` 的逐项比较确认两次构建只有 `version.o` 的构建时间戳不同，但不覆盖 `.cpo`、archive 或其他链接输入。一次删除版本对象和内核输出后的固定时间戳增量 make 日志记录了实际 `CC`/`LD`/`STRIP` 并得到相同 027 SHA；这只是单次观察，不是 no-op、独立 clean build 或普遍确定性结论。捕获 argv 的独立重链未能复现，时间戳搜索因此未被计作历史复现证据。记录分别注明 clang 24.0.0git 跨编译器与实际 LLVM 23.1.6 `llvm-ar`，没有把不同版本混称。固定 Stage 6D 三件套及完整 pack 重建入口仍缺，live boot 未执行；SMMU clock 与 Adreno/DPU/DSC 像素通路保持未验证。
+
 ## macOS 27 Stage 6F profile 接线与内核符号：2026-12-10
 
 [本轮记录](route-a-macos27-stage6f-profile-wiring-20261210.json)绑定 131 个准备补丁、14 个 source overlays、6 个 board provider translation unit 和真实 staged build。VM100 本地 NVMe 以 `-j8` 完成 1,107 个对象的构建；正式 `libRouteATb371fcBoardHw.a` 进入最终链接，两个 unstripped 内核均定义 `RouteATb371fcBoardHwInitialize`、`RouteATb371fcBoardHwRefreshLive`、`sysctl__hw_tb371fc` 及其 startup constructor。先前 `work-006` 因固定构建器的 source-corecrypto 条件未消费额外链接输入而失败，已保留且不计为成功；`work-007` 通过只修改 XNU 链接配方的固定摘要修复完成，pinned UniXNU 构建脚本未改。该结果不覆盖 live boot、SMMU clock、Adreno/DPU/DSC 像素通路或完整内核指令集审计。

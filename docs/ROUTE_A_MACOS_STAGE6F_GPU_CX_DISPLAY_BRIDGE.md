@@ -99,8 +99,46 @@ collapsed 初始参考态，实际 guest 执行一次完整 1→0→1 序列。�
 provider 在该 parent 未接线时保持失败关闭，不伪造 SMMU clock 成功。
 
 Stage 6E `collection`/`load.bin`、Stage 6D APFS/TrustCache/owner manifest/entry
-payload 仍缺失；旧的备份请求（`msg_1ae66abe4ce9` / `msg_41f49a2f9c0b`）没有答复。
+payload 仍缺失。Home 已建立 owner Needs-you 事项 `item:64`，请求固定三件套的
+现存路径/传输方式，或完整 109 文件 pack 的重建入口。2026-12-10 对有界备份
+`/tank/hot/unixnu-macos-b570f054-20261204` 的核查只找到早于 Stage 6D 的构建报告，
+没有找到固定三件套；原 `/tank/hot/unixnu-macos-20261208` 目录也不存在。
 因此完整 live boot 当前仍被这些输入阻塞，不能把 archive 链接或符号存在当作启动成功。
+
+## Crater 云端内核重建：2026-12-10
+
+因 VM100 本机根分区接近满，完整构建迁到 Crater CPU 作业
+`sg-jincy26-261210-a8ec9`（8 CPU / 32 GiB），没有在 PVE 宿主、CT102 或 VM100
+继续编译，也没有把构建产物写回 `/tank/hot`。云端 prepared/staged source inventory
+与历史值一致，正式 board archive 和 bootstrap stub archive 也逐字节匹配历史。
+实际 `llvm-ar` 是 `shutil.which` 解析到的 LLVM 23.1.6，而跨编译器是固定 SHA-256 的
+clang 24.0.0git；两者不是同一发行版本，不能含糊标记。完整命令、工具版本、
+失败尝试和报告摘要见[云端重建证据](evidence/route-a-macos27-stage6f-cloud-rebuild-20261210.json)。
+
+`kernel-run-026` 与 `kernel-run-027` 均以 exit 0 完成 1,107 个对象的构建和最终
+链接，两个 unstripped 候选各自字节相同且无未定义符号，但 SHA-256 分别为
+`284e8d9a0cb6f3230ff010426847b05e178569ea7bac35951097102ad9a30e76` 与
+`62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9`，都不等于历史
+`4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb`。重新从产物
+核验后，026/027 的 1,088 行 link filelist 均为 140,313 B，SHA-256 都是
+`50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4`。这不是不同
+root 间的复制错误：026 原本就在 `work-007` 构建，完成后目录被改名为
+`work-007-attempt026`，027 随后又在原 `work-007` 路径重建，因此 filelist 保留相同的
+绝对路径和字节。027 实际 force-load 的 board archive（551,512 B）和 bootstrap stub
+archive（696 B）也已重算，SHA-256 分别为
+`0f9d23df743b6564583f3eaad2164e02a97c94c27fe590f7bf458e7def2a1f2d` 与
+`d3ec72fcb8cfee9bf23c16811c0fb748a76e37f9aded9b39dfb5381d12be8b24`，均与 026 和历史一致。
+
+978 个 ios-obj `*.o` 的逐项比较显示只有 `version.o` 不同，差异来自 `newvers.pl`
+嵌入的构建时间戳；该范围不覆盖其余 129 个 `.cpo`、archive、response file 或生成输入。
+一次固定时间戳的增量 make 在删除 `version.c`、`version.o` 和内核输出后执行，现存日志
+明确记录 `CC version.o`、`LD ...` 和 `STRIP ...`，最终 SHA 与保存的 027 相同；这是一次
+实际编译/重链后结果相同的观察，不是 no-op，也不是独立 clean build，不能据此声称普遍
+确定性。随后用捕获 argv 做的独立重链没有复现 027（随机 LC_UUID 与 `__LINKEDIT` 均
+不同），说明该 argv 单独不足以捕获完整 make 链接状态；时间戳搜索因此停止，也不被
+用作历史复现证据。后续诊断还改写了 027 当前工作树的 `version.o`，原对象摘要由对象清单
+保留，原内核另存；当前工作树不是 pristine 027 快照。以上均不记作历史固定内核复现，
+更不记作 live boot。
 
 ## macOS 27 profile 接线
 
