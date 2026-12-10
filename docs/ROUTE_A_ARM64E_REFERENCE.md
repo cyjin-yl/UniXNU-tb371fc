@@ -117,13 +117,15 @@ links its `lto_get_version` check against the actual library. The build records
 source/header/archive digests, commands, library API version, linker identity,
 and whether retained inputs changed.
 
-## Run in the existing build container
+## Run in an approved Crater/cloud CI build lane
 
-Use the established CT102 Docker environment and host heavy-job lease, with a
-human-readable tmux window. The recipe defaults to one build job and passes a
-6144 MiB scheduling budget. It does not change container memory, swap, or CPU
-limits. An existing output directory is rejected so failed attempts remain
-available.
+Use an approved Crater/cloud CI build lane for this complete reference build,
+with a human-readable task log. CT102 is not a build, relink, or conversion
+environment; it may only serve as a historical artifact index or run
+already-built binaries. The recipe defaults to one build job and passes a
+6144 MiB scheduling budget. It does not change the build lane's memory, swap,
+or CPU limits. An existing output directory is rejected so failed attempts
+remain available.
 
 ```sh
 python3 scripts/run_route_a_arm64e_reference.py \

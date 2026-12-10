@@ -97,7 +97,7 @@ kernel 与 toolchain 的既有锁以只读方式打开，并在尝试期间持�
 
 ## 复现独立归档构建
 
-大型输入和实际执行继续放在 CT102 的 `unixnu-route-a-dev` 容器中。下列 `ROUTE_A_SOURCE` 应指向包含上述固定 driver / config / helper 的本仓库 checkout 或保留快照，并维持 `scripts/` 与 `configs/` 的相对布局。
+后续大型输入、编译、归档和 baseline 重链接统一放在获准的 Crater/云 CI 中执行，并保留完整任务日志。CT102 仅保留历史产物索引或运行已构建二进制的说明，不作为开发构建环境。下列 `ROUTE_A_SOURCE` 应指向包含上述固定 driver / config / helper 的本仓库 checkout 或保留快照，并维持 `scripts/` 与 `configs/` 的相对布局。
 
 前置条件是上述成功 kernel 工作树、已验证的 toolchain，以及两个表中 commit 的干净源码 checkout 已存在。本入口不下载源码、不安装工具链；原 kernel recipe 的原始摘要和绝对路径也已绑定，不能把复制到其他路径的工作树直接当作同一个输入。
 

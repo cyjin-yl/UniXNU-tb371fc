@@ -60,8 +60,9 @@ git apply --check /absolute/UniXNU-tb371fc/patches/xnuprelink-native-arm64-offse
 git apply /absolute/UniXNU-tb371fc/patches/xnuprelink-native-arm64-offset.patch
 ```
 
-在已有 CT102 开发容器和可见 tmux 任务中重链接，使用原构建完整输入仍然可访问的
-绝对路径；输出目录必须尚不存在：
+在获准的 Crater/云 CI 的重链接作业中执行，保留可见的任务日志，使用原构建完整输入
+仍然可访问的绝对路径；输出目录必须尚不存在。CT102 不作为重链接执行环境，仅保留
+历史产物索引或运行已构建二进制的说明：
 
 ```sh
 python3 scripts/relink_route_a_fileset.py \

@@ -22,9 +22,9 @@
 
 `build-clang` 只构建 AArch64 Clang，使用发行版的原生 Clang/Clang++ 编译它，使用 lld 完成 ELF 主机链接。最终 XNU 的 Mach-O kernel 链接由 cctools 的 ld64 负责；不能拿 lld 的安装成功替代 ld64 的 kernel link 验证。这个选择与固定上游安装配方一致。
 
-## 容器与依赖
+## 构建位置与依赖
 
-大型 LLVM 源码、build tree 和产物应放在持久工作卷中。当前项目的构建环境是 CT102 内的 `unixnu-route-a-dev`，容器内 `/work` 为构建卷，内存上限 6 GiB。本轮使用编译并发 2、链接并发 1；主机工具可另外以并发 1 构建。不要在磁盘紧张的聊天 scratch、PVE host 或其他设备项目的目录中启动构建。
+大型 LLVM 源码、build tree 和产物应放在持久工作卷中。当前与后续工具链、内核及主机工具的重型构建统一在获准的 Crater/云 CI 完成；CT102 仅保留历史产物索引或运行已构建二进制的说明，不作为开发构建环境。历史配方使用编译并发 2、链接并发 1，主机工具可另外以并发 1 构建；后续作业仍按实际构建环境安排资源并保留完整日志。不要在磁盘紧张的聊天 scratch、PVE host 或其他设备项目的目录中启动构建。
 
 在 Debian/Ubuntu 专用容器中安装下列依赖；此清单来自固定上游的 `COMMON_PACKAGES` 与 `PACKAGES['apt']`，不是要求运行上游安装器的 `main()`：
 
