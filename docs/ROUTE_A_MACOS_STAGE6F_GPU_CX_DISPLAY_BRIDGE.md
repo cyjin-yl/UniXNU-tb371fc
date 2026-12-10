@@ -106,8 +106,9 @@ collapsed 初始参考态，实际 guest 执行一次完整 1→0→1 序列。�
    - 缺少 GPU RSCC 时不访问 GDSCR/SMMU。
    - RPMh 拒绝交易时不访问 KGSL SMMU。
 2. `python3 scripts/check_repository.py` 和 `python3 scripts/check_catalog.py`。
-3. Stage 6F 完整 live boot 使用 PR #132 已合并版本的 CI 产物；CT102 只允许
-   运行已经构建好的二进制，不允许编译。记录：
+3. Stage 6F 完整 live boot 仅在获准的云端开发环境运行，先核对 QEMU PR #132 对应的 CI 产物。
+   QEMU PR #139 只作独立的板级 GPU CX 回归对照，不替代 #132 的基线。云端不可用时保留检查点，
+   不在 PVE 宿主、VM100 或 CT102 回退执行。记录：
    - QEMU/kernel/loader 输入 SHA-256；
    - 完整 argv、串口和 QEMU stderr；
    - `Stage6F` 串口字段、QEMU GDSC probe 的 on/off 转换；
