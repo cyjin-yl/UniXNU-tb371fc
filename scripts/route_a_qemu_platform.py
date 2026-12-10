@@ -60,10 +60,21 @@ def _tb371fc_option(machine, name, value):
     return value
 
 
+# PCI endpoints the paravirt PCIe lane can carry, at a fixed slot so that the
+# guest's bus numbering is reproducible. QEMU's edu device has MSI and one
+# 1 MiB memory BAR; it is the smallest endpoint that exercises BAR allocation
+# from the lane's windows and the v2m MSI path.
+PCIE_ENDPOINTS = {"edu": ("-device", "edu,addr=01.0")}
+
+
 def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memory_profile=None,
-           board_references=False, paravirt_pcie=False):
+           board_references=False, paravirt_pcie=False, pcie_endpoint=None):
     if machine not in MACHINES:
         raise ValueError("unsupported QEMU machine")
+    if pcie_endpoint is not None and pcie_endpoint not in PCIE_ENDPOINTS:
+        raise ValueError("unsupported paravirt PCIe endpoint")
+    if pcie_endpoint is not None and paravirt_pcie is not True:
+        raise ValueError("a PCIe endpoint needs the paravirt PCIe lane")
     native_gicv3 = _native_gicv3(machine, native_gicv3)
     native_devices = _native_devices(machine, native_devices)
     native_gicv3 = native_gicv3 or native_devices
@@ -82,13 +93,15 @@ def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memor
         return {"machine": machine, "sources": board.SOURCES, "cpu": "cortex-a55",
                 "native_gicv3": native_gicv3, "native_devices": native_devices,
                 "board_references": board_references, "paravirt_pcie": paravirt_pcie,
+                "pcie_endpoint": pcie_endpoint,
                 "ram_base": board.RAM_BASE, "ram_size": ram_size,
                 "stub_base": board.STUB_BASE, "stub_limit": board.STUB_LIMIT,
                 "physical_base": board.KERNEL_PA, "boot_args_pa": board.BOOT_ARGS_PA,
                 "counter_frequency": board.COUNTER_FREQUENCY, "boot_el": 8,
                 "modeled_cpus": board.MODELED_CPUS, "boot_cpus": board.BOOT_CPUS,
                 "adt_kind": "tb371fc", "fixed_layout": True,
-                "qemu_args": ["-M", ",".join(options), "-smp", str(board.MODELED_CPUS)]}
+                "qemu_args": ["-M", ",".join(options), "-smp", str(board.MODELED_CPUS),
+                              *PCIE_ENDPOINTS.get(pcie_endpoint, ())]}
     if memory_profile is not None:
         raise ValueError("TB371FC memory profile requires --machine tb371fc")
     cpu = "cortex-a76" if cpu is None else cpu
