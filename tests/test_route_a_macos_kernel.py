@@ -1,7 +1,7 @@
 """Independent macOS source selection and target isolation, without boot claims.
 
 Set ROUTE_A_UNIXNU_REPOSITORY and ROUTE_A_XNU_REPOSITORY to run the real pinned
-130-patch application as well. It uses a fresh temporary tree, never the inputs.
+131-patch application as well. It uses a fresh temporary tree, never the inputs.
 """
 from copy import deepcopy
 import importlib.util
@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +28,194 @@ def load(name, filename):
 
 prepare = load("macos_prepare", "prepare_route_a_kernel.py")
 build = load("macos_build", "run_route_a_kernel_build.py")
+runtime = load("macos_runtime", "build_route_a_macos_runtime.py")
+
+
+class MacOSBoardProviderTests(unittest.TestCase):
+    def test_provider_compilers_receive_clean_build_environment_and_private_sidecars(self):
+        with tempfile.TemporaryDirectory() as name, patch.dict(os.environ, {
+                "CC": "/foreign/cc", "CXX": "/foreign/cxx", "CFLAGS": "-foreign",
+                "CROSS_CC": "/foreign/cross-cc", "CROSS_EXTRA_FLAGS": "-foreign-cross",
+                "DARWIN_TRIPLE": "arm64e-apple-macos27.0", "XNU_EXTRA_CFLAGS": "-foreign-xnu"}):
+            root = Path(name)
+            work, prefix, metadata = root / "work", root / "toolchain", root / "metadata"
+            metadata.mkdir()
+            env = build.build_environment(work, prefix, 8, native_gicv3=True, kernel_profile="macos27")
+            self.assertNotIn("CC", env)
+            self.assertNotIn("CXX", env)
+            self.assertNotIn("CFLAGS", env)
+            self.assertEqual(env["CROSS_CLANG"], str(prefix / "llvm/bin/clang"))
+            self.assertEqual(env["CROSS_EXTRA_FLAGS"],
+                             "-mcpu=generic -mllvm -disable-atexit-based-global-dtor-lowering")
+            self.assertEqual(env["DARWIN_TRIPLE"], "arm64-apple-ios27.0")
+            self.assertEqual(env["UNIXNU_XNU_TARGET"], "macosx")
+            self.assertNotIn("-foreign", env["XNU_EXTRA_CFLAGS"])
+            xnu = work / ".cache/xnu-work"
+            for relative, _, _ in build.MACOS_BOARD_SOURCES:
+                path = xnu / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("/* provider fixture */\n")
+            objroot = work / "build/xnu/ios-obj"
+            recipes = {}
+            for language, filename, flag in (("cxx", "IOPlatformExpert.cpo.json", "-xc++"),
+                                             ("c", "kern_sysctl.o.json", "-xc")):
+                recipe_path = objroot / filename
+                recipe_path.parent.mkdir(parents=True, exist_ok=True)
+                dependency = recipe_path.with_suffix(".d")
+                dependency.write_text("original dependency sidecar\n")
+                recipe = {"directory": str(recipe_path.parent), "arguments": [
+                    "/verified/clang", flag, str(xnu / build.MACOS_BOARD_SOURCES[0][0]),
+                    "-o", "original.o", "-MF", str(dependency), "-MJ", str(recipe_path),
+                    "--target=arm64-apple-ios27.0", "-c"]}
+                recipe_path.write_text(json.dumps(recipe) + ",\n")
+                recipes[language] = (recipe_path, dependency, recipe_path.read_bytes())
+            calls = []
+
+            def fake_logged(argv, log, *, cwd=None, env=None):
+                calls.append((list(argv), env))
+                if "-c" in argv:
+                    output = Path(argv[argv.index("-o") + 1])
+                    output.write_bytes(b"object")
+                    Path(argv[argv.index("-MF") + 1]).write_text("provider dependency\n")
+                    Path(argv[argv.index("-MJ") + 1]).write_text(json.dumps({"arguments": argv}) + "\n")
+                elif "rcs" in argv:
+                    Path(argv[2]).write_bytes(b"!<arch>\n")
+                return 0
+
+            with patch.object(build, "logged", side_effect=fake_logged), \
+                    patch.object(build, "llvm_tool", side_effect=lambda prefix, tool: tool), \
+                    patch.object(build, "defined_symbols", return_value=set(build.MACOS_BOARD_EXPORTS)):
+                result = build.build_board_provider_archive(work, prefix, metadata, env=env)
+            compiles = [call for call in calls if "-c" in call[0]]
+            self.assertEqual(len(compiles), 6)
+            self.assertTrue(all(call[1] is env for call in compiles))
+            self.assertTrue(all(call[1] is env for call in calls if "rcs" in call[0]))
+            self.assertEqual(len(result["components"]), 6)
+            for component in result["components"]:
+                recipe_path = Path(component["recipe"])
+                self.assertEqual(recipe_path.read_bytes(), recipes[component["language"]][2])
+                self.assertEqual(component["recipe_sha256"], build.digest(recipes[component["language"]][2]))
+                self.assertNotEqual(Path(component["dependency_file"]), recipes[component["language"]][1])
+                self.assertNotEqual(Path(component["compile_database_file"]), recipe_path)
+                self.assertEqual(recipes[component["language"]][1].read_text(), "original dependency sidecar\n")
+                self.assertIn(str(Path(component["dependency_file"])), component["argv"])
+                self.assertIn(str(Path(component["compile_database_file"])), component["argv"])
+
+    def test_linked_candidate_qualification_requires_empty_nm_undefined_output(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            work, metadata = root / "work", root / "metadata"
+            work.mkdir()
+            metadata.mkdir()
+            kernel = work / "kernel"
+            kernel.write_bytes(b"kernel")
+            empty = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+            with patch.object(build, "llvm_tool", return_value="nm"), \
+                    patch.object(build.subprocess, "run", return_value=empty):
+                result = build.verify_kernel_undefined_symbols(work, root / "toolchain", metadata, [kernel])
+            self.assertEqual(result["status"], "verified")
+            self.assertEqual(result["kernels"][0]["undefined_symbol_count"], 0)
+            undefined = subprocess.CompletedProcess([], 0, stdout="_missing_symbol\n", stderr="")
+            with patch.object(build, "llvm_tool", return_value="nm"), \
+                    patch.object(build.subprocess, "run", return_value=undefined), \
+                    self.assertRaisesRegex(build.BuildError, "undefined symbols"):
+                build.verify_kernel_undefined_symbols(work, root / "toolchain", metadata, [kernel])
+
+    def test_force_load_rejects_comma_paths_for_both_archive_and_stub(self):
+        path = Path("/owned/work,with-comma/libRouteATb371fcBoardHw.a")
+        with self.assertRaisesRegex(build.BuildError, "separator"):
+            build.force_load_argument(path)
+        with self.assertRaisesRegex(build.BuildError, "separator"):
+            build.source_environment(path.parents[0], kernel_profile="macos27")
+
+    def test_force_load_quotes_spaces_and_shell_metacharacters(self):
+        expected = "-Wl,-force_load,/owned/work/libRouteATb371fcBoardHw.a"
+        self.assertEqual(build.force_load_argument(Path("/owned/work/libRouteATb371fcBoardHw.a")), expected)
+        for name in ("work one", "work'one", 'work"one', "work;echo", "work$(id)",
+                     "work`id`", "work&one"):
+            with self.subTest(path=name):
+                path = Path("/owned") / name / "libRouteATb371fcBoardHw.a"
+                self.assertEqual(shlex.split(build.force_load_argument(path)),
+                                 [f"-Wl,-force_load,{path}"])
+        work = Path("/owned/work one;echo")
+        self.assertEqual(build.source_environment(work, kernel_profile="macos27")[
+            "XNU_EXTRA_KERNEL_LINK_INPUTS"],
+            build.force_load_argument(build.board_archive_path(work)))
+
+
+class MacOSRuntimeBootstrapTests(unittest.TestCase):
+    def setUp(self):
+        self.old = "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51"
+        self.current_inventory = runtime.PREPARED_INVENTORY
+        self.candidate = {"path": "build/kernel.unstripped.noctf", "sha256": "c" * 64}
+
+    def historical(self):
+        return {"status": "builder_completed", "exit_code": 0,
+                "repository_base_commit": runtime.SUPPORTED_PREPARED_INVENTORIES[self.old],
+                "linked_candidates_have_no_undefined_symbols": True, "environment": {}, "artifacts": [self.candidate]}
+
+    def current(self):
+        return {"status": "builder_completed", "exit_code": 0, "kernel_profile": "macos27",
+                "unixnu_commit": runtime.STAGE6F_UNIXNU_COMMIT,
+                "environment": {}, "artifacts": [self.candidate],
+                "board_provider": {"status": "archive_built", "kernel_linked": True,
+                                   "kernel_symbols": {"status": "verified", "kernels": [deepcopy(self.candidate)]}}}
+
+    def test_historical_and_current_report_contracts_are_distinct_but_supported(self):
+        self.assertEqual({symbol.removeprefix("_") for symbol in runtime.BOARD_KERNEL_SYMBOLS},
+                         build.MACOS_BOARD_KERNEL_SYMBOLS)
+        commit, recorded = runtime.bootstrap_contract(self.historical(), self.old)
+        self.assertEqual(commit, runtime.SUPPORTED_PREPARED_INVENTORIES[self.old])
+        self.assertTrue(recorded)
+        commit, recorded = runtime.bootstrap_contract(self.current(), self.current_inventory)
+        self.assertEqual(commit, runtime.SUPPORTED_PREPARED_INVENTORIES[self.current_inventory])
+        self.assertFalse(recorded)
+        report = self.current()
+        report["repository_base_commit"] = "f" * 40
+        commit, recorded = runtime.bootstrap_contract(report, self.current_inventory)
+        self.assertEqual(commit, "f" * 40)
+        self.assertFalse(recorded)
+
+    def test_missing_or_false_qualification_cannot_weaken_historical_contract(self):
+        report = self.historical()
+        del report["linked_candidates_have_no_undefined_symbols"]
+        with self.assertRaisesRegex(ValueError, "qualification"):
+            runtime.bootstrap_contract(report, self.old)
+        report = self.current()
+        report["linked_candidates_have_no_undefined_symbols"] = False
+        with self.assertRaisesRegex(ValueError, "qualified"):
+            runtime.bootstrap_contract(report, self.current_inventory)
+
+    def test_board_force_load_is_digest_and_candidate_bound(self):
+        with tempfile.TemporaryDirectory() as name:
+            build_root = Path(name)
+            archive = build_root / "build/libRouteATb371fcBoardHw.a"
+            archive.parent.mkdir()
+            archive.write_bytes(b"board archive")
+            report = self.current()
+            report["environment"]["XNU_EXTRA_KERNEL_LINK_INPUTS"] = f"-Wl,-force_load,{archive}"
+            report["board_provider"].update(archive=str(archive), archive_sha256=runtime.digest(archive))
+            argv, record = runtime.board_provider_link_inputs(
+                build_root, report, self.candidate, require_board=True)
+            self.assertEqual(argv, [f"-Wl,-force_load,{archive}"])
+            self.assertEqual(record["sha256"], runtime.digest(archive))
+            report["board_provider"]["archive_sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "digest"):
+                runtime.board_provider_link_inputs(build_root, report, self.candidate)
+            report["board_provider"]["archive_sha256"] = runtime.digest(archive)
+            report["board_provider"]["kernel_symbols"]["kernels"][0]["sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "symbols"):
+                runtime.board_provider_link_inputs(build_root, report, self.candidate)
+
+    def test_historical_link_inputs_remain_empty_and_foreign_archive_is_rejected(self):
+        self.assertEqual(runtime.board_provider_link_inputs(Path("/build"), self.historical(), self.candidate),
+                         ([], None))
+        report = self.current()
+        with self.assertRaisesRegex(ValueError, "lacks"):
+            runtime.board_provider_link_inputs(Path("/build"), report, self.candidate, require_board=True)
+        report["environment"]["XNU_EXTRA_KERNEL_LINK_INPUTS"] = "-Wl,-force_load,/outside/board.a"
+        with self.assertRaisesRegex(ValueError, "outside"):
+            runtime.board_provider_link_inputs(Path("/build"), report, self.candidate)
 
 
 class MacOSRecipeTests(unittest.TestCase):
@@ -44,8 +233,18 @@ class MacOSRecipeTests(unittest.TestCase):
         self.assertEqual(env["XNU_BOOTSTRAP"], "1")
         self.assertEqual(env["XNU_BOOT_PROGRESS"], "0")
         self.assertIn("-DXNU_NATIVE_GICV3=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_I2C=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_TLMM_PERIPH=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_BOARD_HW=1", env["XNU_EXTRA_CFLAGS"].split())
         self.assertNotIn("XNU_TARGET_OS_IOS", env["XNU_EXTRA_CFLAGS"])
+        self.assertEqual(env["XNU_EXTRA_KERNEL_LINK_INPUTS"],
+                         f"-Wl,-force_load,{build.board_archive_path(Path('/owned/macos'))}")
         self.assertEqual(build.source_environment(Path("/owned/ios"))["UNIXNU_XNU_TARGET"], "ios")
+        self.assertNotIn("XNU_EXTRA_KERNEL_LINK_INPUTS", build.source_environment(Path("/owned/ios")))
+        self.assertEqual(build.MACOS_BOARD_KERNEL_SYMBOLS,
+                         build.MACOS_BOARD_EXPORTS | build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("sysctl__hw_tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("__startup_SYSCTL_entry_sysctl__hw__tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
 
     def test_cross_target_environment_and_foreign_profiles_are_rejected(self):
         for key, value in (("UNIXNU_XNU_TARGET", "ios"), ("UNIXNU_XNU_ARCH", "arm64e"),
@@ -97,7 +296,21 @@ class MacOSRecipeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             tree = Path(name)
             records = prepare.install_source_overlays(tree, self.config)
-            self.assertEqual(len(records), 3)
+            self.assertEqual(len(records), len(prepare.MACOS_SOURCE_OVERLAYS))
+            self.assertEqual({entry["destination"] for entry in records},
+                             set(prepare.MACOS_SOURCE_OVERLAYS.values()))
+            board_sources = {entry["path"] for entry in records
+                             if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))}
+            self.assertEqual(len(board_sources), 11)
+            self.assertEqual(len([path for path in board_sources if path.endswith((".c", ".cpp"))]), 6)
+            self.assertEqual({relative for relative, _, _ in build.MACOS_BOARD_SOURCES},
+                             {entry["destination"] for entry in records
+                              if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))
+                              and entry["path"].endswith((".c", ".cpp"))})
+            self.assertEqual(build.upstream_extra_cflags(kernel_profile="ipados27"),
+                             build.UPSTREAM_EXTRA_CFLAGS)
+            self.assertIn("-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
+                          build.upstream_extra_cflags(kernel_profile="macos27").split())
             for entry in records:
                 self.assertEqual(prepare.digest((tree / entry["destination"]).read_bytes()), entry["sha256"])
             with self.assertRaisesRegex(prepare.PreparationError, "new destination"):
@@ -136,9 +349,10 @@ class MacOSRecipeTests(unittest.TestCase):
         _, native, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         _, old_native, _ = build.build_fix_plan(ROOT, native_gicv3=True)
         self.assertEqual([entry["id"] for entry in default],
-                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
+                         ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
         self.assertEqual([entry["id"] for entry in native],
-                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks", "native-gicv3-timer"])
+                         ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock",
+                          "macos-optional-owner-hooks", "native-gicv3-timer"])
         new_sleh = next(item for item in native[-1]["files"] if item["path"] == "osfmk/arm64/sleh.c")
         old_sleh = next(item for item in old_native[-1]["files"] if item["path"] == new_sleh["path"])
         self.assertNotEqual(new_sleh["before_sha256"], old_sleh["before_sha256"])
@@ -279,7 +493,7 @@ int main(void) {
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
         xnu = Path(os.environ["ROUTE_A_XNU_REPOSITORY"])
         patches, provenance = prepare.make_plan(config, unixnu)
-        self.assertEqual(len(patches), 130)
+        self.assertEqual(len(patches), 131)
         self.assertEqual(provenance["deferred_patches"], [])
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
@@ -290,7 +504,7 @@ int main(void) {
             prepare.install_source_overlays(tree, config)
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
-            self.assertEqual(len(report["applied_patches"]), 130)
+            self.assertEqual(len(report["applied_patches"]), 131)
             original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
             metadata.mkdir()

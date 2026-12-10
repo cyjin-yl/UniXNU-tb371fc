@@ -8,7 +8,7 @@
 
 ## 实际构建结果
 
-执行基线为仓库 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，后续只追加下面两项精确摘要的源码修复。准备时的 130 补丁库存保持不变，后续集成 HEAD 不会替换这次实跑的来源。
+执行基线为仓库 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，后续只追加下面两项精确摘要的源码修复。该历史构建准备时的 130 补丁库存保持不变；当前 profile 已增加 Stage 6F board hook 与 provider 源码闭包，变为 131 个准备补丁，历史证据不会改写成本轮结果。
 
 | 实际尝试 | 结果 | 处理 |
 | --- | --- | --- |
@@ -27,8 +27,8 @@
 | XNU | [`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`](https://github.com/apple-oss-distributions/xnu/tree/ac9718fb1af618d5ce8678d0dc6e8a58f252216f)，12377.121.6 / Darwin 25.5.0，加所选 Darwin 26/macOS 补丁 |
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
-| 准备结果 | 130 个补丁、3 个固定摘要头文件、6,123 个源码清单项 |
-| 源码清单 SHA-256 | `fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51` |
+| 准备结果 | 131 个补丁、14 个固定摘要 overlay、6,134 个源码清单项 |
+| 源码清单 SHA-256 | `86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c` |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -36,11 +36,11 @@
 
 ## 准备行为
 
-准备器读取固定 Git commit 的 blob，不采用源仓库未提交工作文件。它排除要求硬件 PAC 密钥的两项补丁，使用既有 context-only PAN 适配，并按固定顺序追加普通指针、fileset intrinsic 修复、PACGA SVC 和当前每线程 Sosetta FFI 补丁。
+准备器读取固定 Git commit 的 blob，不采用源仓库未提交工作文件。它排除要求硬件 PAC 密钥的两项补丁，使用既有 context-only PAN 适配，并按固定顺序追加普通指针、fileset intrinsic 修复、PACGA SVC、当前每线程 Sosetta FFI 和 Stage 6F board-hook 补丁。
 
 macOS 的 root/exec 补丁依赖 `zzz-boot-progress.patch` 添加的声明和调用位置，因此不能照搬 iPadOS 的整项 deferral。新适配仅删除围绕不存在的板级 `sheng_pmgr_run()` 的一个观测 hunk，保留其他全部原始字节；准备器同时校验原件摘要、被省略 hunk 的摘要、派生文件摘要和精确差异。`XNU_BOOT_PROGRESS=0` 仍是强制值，没有补造或启用 PMGR/watchdog provider。
 
-准备器还复制下面三个已固定摘要的头文件，禁止覆盖已有目标。当前 `machine_thread` 的 `sosetta_virt_pstate` 字段也在本次完整准备的源码内。
+准备器还复制下面三个已固定摘要的头文件，并在 `route-a/` 下保存 Stage 6F board provider 的 6 个 translation unit 与 5 个依赖头文件，禁止覆盖已有目标。当前 `machine_thread` 的 `sosetta_virt_pstate` 字段也在本次完整准备的源码内。
 
 | 仓库源码 | 准备树目标 |
 | --- | --- |
@@ -74,15 +74,15 @@ python3 scripts/run_route_a_kernel_build.py run \
   --jobs 1
 ```
 
-macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的 PFZ try-lock 与可选 owner/trace hook 修复。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 130 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的额外内核链接输入、PFZ try-lock 与可选 owner/trace hook 修复。额外链接修复只修改 XNU `makedefs/MakeInc.kernel`，把 `XNU_EXTRA_KERNEL_LINK_INPUTS` 追加到全部内核链接配方；它不修改 pinned UniXNU 构建脚本，也不改变 macOS 不选择 source corecrypto archive 分支的现状。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 131 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
 
-`stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。不复用旧 iOS 或 PR #68 以前的对象。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。
+`stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。macOS profile 还会先用只含链接桩的 archive 完成这次 bootstrap，再按 XNU 自己生成的 compile recipes 编译 Stage 6F 的 6 个 provider 单元，创建 `libRouteATb371fcBoardHw.a`，通过 `XNU_EXTRA_KERNEL_LINK_INPUTS` 重新链接并检查最终内核符号。6 个 provider 子进程显式接收与主 XNU 构建相同的清洗后环境；每个对象的 `-MF`/`-MJ` sidecar 都重定向到 board archive 目录，原 recipe 在编译前哈希、编译后复核。链接桩不会进入交付内核。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。包含逗号的 work 路径会被拒绝，避免 make 展开后把 `-Wl,-force_load,<path>` 拆成多个链接参数；其余路径用 `shlex.quote()` 包住完整参数，防止空格、引号或其他 shell 元字符被 make 的链接 shell 拆词或解释，公开 runtime 端仍用 `shlex.split()` 还原为单个参数。
 
-首轮没有启用 `CONFIG_ROUTE_A_PACGA_SVC` 或 `CONFIG_ROUTE_A_SOSETTA_RUST_FFI`，也不会注入外部 runtime/provider archive。下面的独立补链显式启用了匹配的 PACGA QARMA5 与 Rust FFI，使用普通 arm64、zero-FP 的 `libsosetta_rt.a` 并验证完整实现身份。真实 source-corecrypto、PRNG 和板级 provider 的选择与运行验收仍是后续工作。
+当前 macOS profile 在准备阶段启用 `XNU_ROUTE_A_TB371FC_BOARD_HW=1` 并注入 board provider archive；PACGA/Sosetta runtime 的独立补链仍由下一节描述。Stage 6F 的 `hw.tb371fc.*` sysctl 随 board sysctl translation unit 强制载入，但完整 live boot、SMMU clock on/off 和像素通路仍分别受后续验收约束。2026-12-10 的[真实构建与内核符号记录](evidence/route-a-macos27-stage6f-profile-wiring-20261210.json)绑定本次 131-patch prepared tree、staged build、1,107 个对象和最终内核摘要；完整内核资格与启动状态仍为 false。
 
 ## PACGA 与 Rust FFI 的独立补链
 
-`scripts/build_route_a_macos_runtime.py` 读取本次 macOS 构建自己的 compiler recipes、`.LDFLAGS`、`.linkarchives` 和 `link.filelist`，只向新目录写入。基线目录共生成 1,107 个 `.o` 文件；实际链接清单含 1,088 项，另有 4 个直接链接对象。补链先使用完全相同输入复链 bootstrap，并要求整个文件的 SHA-256 仍为 `03ea7d00…`，随后才重编 `status.c`、`sleh.c` 和 `locore.s`。原 bootstrap 与全部失败记录保留。
+`scripts/build_route_a_macos_runtime.py` 读取本次 macOS 构建自己的 compiler recipes、`.LDFLAGS`、`.linkarchives` 和 `link.filelist`，只向新目录写入。历史 130-patch bootstrap 的基线目录共生成 1,107 个 `.o` 文件；实际链接清单含 1,088 项，另有 4 个直接链接对象。补链先使用完全相同输入复链 bootstrap，并要求整个文件的 SHA-256 仍为 `03ea7d00…`，随后才重编 `status.c`、`sleh.c` 和 `locore.s`。Stage 6F 的 131-patch `work-007` 报告使用同一字节一致门禁，但候选摘要为 `4a53c2a9…`；公开入口还会按报告中的 `XNU_EXTRA_KERNEL_LINK_INPUTS` 重放 board archive 的 `-force_load`，核验 archive 摘要及该候选的 board 符号记录，并在最终 runtime 链接后再次要求四个 board 符号各自唯一存在。原 bootstrap 与全部失败记录保留。
 
 前两次复链分别发现遗漏 make 导出的 `RC_ProjectSourceVersion`，以及输出 basename 不同导致的内容 UUID 变化。固定 ld64 源码的 `OutputFile::computeContentUUID` 会把输出文件名加入摘要。修复恢复 `RC_ProjectSourceVersion=12377.121.6`、`RC_DARWIN_KERNEL_VERSION=25.5.0`，并在新目录使用原 basename；没有屏蔽、补写 UUID 或放宽整文件比较。这两次均在 runtime 编译之前拒绝，第三次和新公开入口的第四次执行都通过原 SHA 验证。
 
@@ -99,7 +99,7 @@ PACGA 描述符使用 `pacga.implementation()` 的复合摘要 **`bed008530e4f96
 
 两次候选均为 22,646,008 字节，`nm -u` 为空；五个 Rust 导出及 PACGA 描述符、ready 状态各有唯一符号，严格描述符检查通过。它们使用不同输出目录，分别绑定各自产物与报告摘要，不合并身份。全部 retained 输入在执行前后保持相同。
 
-公开入口用于回放上述已经核对的 bootstrap 工作目录和链接报告。`BOOTSTRAP_CONTRACT_REPOSITORY` 必须是报告中 `repository_base_commit` 对应的独立 checkout；本轮为 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`。工具从该目录加载并逐字节核对固定 commit 的合同和验证器，允许 runner 本身位于新 main。`MACOS_BOOTSTRAP_LINK_REPORT` 对应本轮 `owner-repair002/report.json`，`SOSETTA_RUNTIME_REPORT` 必须与实际归档匹配；输入不是任意旧 iPadOS build。
+公开入口支持两组已发布的 macOS 输入：历史 `fa3f24f1…` inventory 对应 `owner-repair002/report.json` 与合同 checkout `ad32ba53b89f1409c798f069db95c6013fb1dfc5`；当前 `86d4883b…` inventory 对应 Stage 6F `work-007/.route-a/build-report.json` 与合同 checkout `ca24347947311a10cd3e8693dd55b8dc274c84af`。`BOOTSTRAP_CONTRACT_REPOSITORY` 必须与报告的固定合同 commit 一致：历史输入为 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，已发布的 `work-007` 为 `ca24347947311a10cd3e8693dd55b8dc274c84af`，新 driver 报告则使用其记录的 `repository_base_commit`。工具从该目录加载并逐字节核对合同和验证器，允许 runner 本身位于新 main。历史报告必须保留 `linked_candidates_have_no_undefined_symbols=true`；`work-007` 的旧报告没有该字段，因此公开入口先核验 board archive／候选符号绑定，再对候选实际执行 `nm -u` 并要求输出为空，之后仍须通过整文件 byte-identical baseline relink。`MACOS_BOOTSTRAP_LINK_REPORT` 不再是任意文件，`SOSETTA_RUNTIME_REPORT` 必须与实际归档匹配；输入不是任意旧 iPadOS build。新 driver 生成的报告会直接记录项目仓库的 `repository_base_commit`、`linked_candidates_have_no_undefined_symbols` 及逐候选证据；该字段与上游 `unixnu_commit` 分开，不能把构建器源码 commit 当作 runtime 合同 checkout。
 
 ```sh
 python3 scripts/build_route_a_macos_runtime.py \
@@ -112,7 +112,7 @@ python3 scripts/build_route_a_macos_runtime.py \
   --output "$MACOS_RUNTIME_OUTPUT"
 ```
 
-这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。独立的 [source CoreCrypto 与平台接续入口](ROUTE_A_MACOS_CORECRYPTO.md)从这个候选继续编译、链接和执行初始化验证。完整 provider 闭包、内核 ISA、Apple dyld/launchd 与设备启动仍分别取得实际证据。
+这一步证明 runtime hooks 已在 macOS 候选中编译、链接且身份一致。Stage 6F 输入只证明既有 board archive 被同一链接配方重放，`board_provider_archive_linked=true` 不等于 `complete_board_archive_closure=true`。实际 CPP 的 `XNU_SOURCE_CORECRYPTO14` 仍为 0；PACGA boot key 需要 provider POST、PRNG 注册及后续 `read_random` 初始化，本轮没有验证这些运行条件。独立的 [source CoreCrypto 与平台接续入口](ROUTE_A_MACOS_CORECRYPTO.md)从这个候选继续编译、链接和执行初始化验证。完整 provider 闭包、内核 ISA、Apple dyld/launchd 与设备启动仍分别取得实际证据。
 
 ## macOS PFZ 的普通 Armv8-A 修复
 
@@ -134,7 +134,7 @@ PFZ 修复后的真实构建生成了 1,107 个编译对象文件和 `link.filel
 
 ## 可复现验证范围
 
-以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 130 个补丁和三个头文件，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、头文件摘要变更和重复覆盖的拒绝行为。
+以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 131 个补丁和 14 个 overlay，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、overlay 摘要变更、provider 源码闭包和重复覆盖的拒绝行为。
 
 ```sh
 ROUTE_A_UNIXNU_REPOSITORY="$UNIXNU_REPOSITORY" \

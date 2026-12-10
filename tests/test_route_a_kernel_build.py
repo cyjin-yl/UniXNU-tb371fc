@@ -152,11 +152,13 @@ class KernelBuildStagingTests(unittest.TestCase):
 
     def test_foreign_board_environment_cannot_select_provider_or_archive(self):
         with patch.dict(os.environ, {"XNU_SOURCE_CORECRYPTO14": "1", "XNU_EXTRA_LD_ARCHIVES": "foreign.a",
+                                    "XNU_EXTRA_KERNEL_LINK_INPUTS": "foreign-board.a",
                                     "DARWIN_TRIPLE": "arm64e-apple-macos26.0", "CFLAGS": "-march=armv8.5-a",
                                     "UNIXNU_XNU_ARCH": "arm64e", "MAKEFLAGS": "-j99",
                                     "CROSS_EXTRA_FLAGS": "-mcpu=apple-a12"}):
             env = MODULE.build_environment(Path("/owned/build"), Path("/owned/toolchain"), 2)
-        for key in ("XNU_SOURCE_CORECRYPTO14", "XNU_EXTRA_LD_ARCHIVES", "CFLAGS", "MAKEFLAGS"):
+        for key in ("XNU_SOURCE_CORECRYPTO14", "XNU_EXTRA_LD_ARCHIVES", "XNU_EXTRA_KERNEL_LINK_INPUTS",
+                    "CFLAGS", "MAKEFLAGS"):
             self.assertNotIn(key, env)
         self.assertEqual(env["DARWIN_TRIPLE"], "arm64-apple-ios27.0")
         self.assertEqual(env["UNIXNU_XNU_ARCH"], "arm64")

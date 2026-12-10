@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 Stage 6F profile 接线与内核符号：2026-12-10
+
+[本轮记录](route-a-macos27-stage6f-profile-wiring-20261210.json)绑定 131 个准备补丁、14 个 source overlays、6 个 board provider translation unit 和真实 staged build。VM100 本地 NVMe 以 `-j8` 完成 1,107 个对象的构建；正式 `libRouteATb371fcBoardHw.a` 进入最终链接，两个 unstripped 内核均定义 `RouteATb371fcBoardHwInitialize`、`RouteATb371fcBoardHwRefreshLive`、`sysctl__hw_tb371fc` 及其 startup constructor。先前 `work-006` 因固定构建器的 source-corecrypto 条件未消费额外链接输入而失败，已保留且不计为成功；`work-007` 通过只修改 XNU 链接配方的固定摘要修复完成，pinned UniXNU 构建脚本未改。该结果不覆盖 live boot、SMMU clock、Adreno/DPU/DSC 像素通路或完整内核指令集审计。
+
 ## macOS 27 Stage 6F 裸机 CX/GDSCR 探针：2026-12-09
 
 [本轮记录](route-a-macos27-stage6f-cx-probe-20261209.json)使用 QEMU PR #132 的 CI artifact，在 CT102 只运行已构建的二进制。裸机 guest 完成 RPMh `res.cx.lvl` 1→0→1 和 CX GDSCR on/off/final-on，最终 vote=1、GDSCR=`0x80000000`、completion words 为 `0x53544136 0x00000046`，QEMU exit 0。正确 write msgid 为 `0x10008`（`MSG_WRITE` 是 bit 16）；错误的 `0x108` 曾被 QEMU 拒绝。该成功不覆盖 GPUCC SMMU CBCR、XNU Stage 6F live boot、Adreno 执行或 DPU/DSC 像素输出；这些仍为未验证。

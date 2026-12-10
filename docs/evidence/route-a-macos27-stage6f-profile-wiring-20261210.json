@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-10",
+  "scope": "macOS 27 Stage 6F TB371FC board-provider source preparation, staged archive compilation, final kernel link and symbol presence",
+  "status": "profile_wiring_build_verified",
+  "board_integration_complete": false,
+  "unixnu_stage6f_live_boot_verified": false,
+  "smmu_clock_sequence_verified": false,
+  "adreno_dpu_dsc_pixel_path_verified": false,
+  "sources": {
+    "unixnu_commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "xnu_version": "12377.121.6",
+    "target": "tb371fc-macos27-plain-arm64",
+    "kernel_os_target": "macosx",
+    "macho_platform": "arm64-apple-ios27.0"
+  },
+  "execution": {
+    "host": "VM100 local NVMe build workspace",
+    "heavy_slot": "/home/ezra/orca/tb-builds/with-heavy-slot.sh",
+    "jobs": 8,
+    "pve_host_compilation": false,
+    "ct102_compilation": false,
+    "tank_hot_outputs": false
+  },
+  "commands": [
+    "python3 scripts/prepare_route_a_kernel.py --config configs/kernel-route-a-macos27.json --unixnu-repository /home/ezra/orca/tb-builds/unixnu-6f/sources/unixnu.git --xnu-repository /home/ezra/orca/tb-builds/unixnu-6f/sources/xnu.git --output /home/ezra/orca/tb-builds/unixnu-6f-profile/prepared-001 --clang /home/ezra/orca/tb-builds/unixnu-6f/toolchain/llvm/bin/clang",
+    "python3 scripts/run_route_a_kernel_build.py stage --unixnu-repository /home/ezra/orca/tb-builds/unixnu-6f/sources/unixnu.git --prepared-kernel /home/ezra/orca/tb-builds/unixnu-6f-profile/prepared-001 --work-dir /home/ezra/orca/tb-builds/unixnu-6f-profile/work-007 --profile macos27 --native-gicv3",
+    "python3 scripts/run_route_a_kernel_build.py run --work-dir /home/ezra/orca/tb-builds/unixnu-6f-profile/work-007 --toolchain-work /home/ezra/orca/tb-builds/unixnu-6f-profile/toolchain-work --jobs 8"
+  ],
+  "preparation": {
+    "status": "sources_prepared",
+    "patch_count": 131,
+    "source_overlay_count": 14,
+    "source_file_count": 6134,
+    "board_translation_unit_count": 6,
+    "board_header_count": 5,
+    "source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+    "preparation_report_sha256": "4830d9fcb476bb3bc84a7e1fa6795036617ec6deeda1b5b6ad4720bd518b5805"
+  },
+  "staging": {
+    "status": "inputs_staged",
+    "staged_source_inventory_sha256": "6605425408b0e0304cb2da652d96553e4708e04d48b4873548ac5b181bd63452",
+    "stage_report_sha256": "73d7a0769f02d246b6fc48b2401965696e9a70a66a41328264a95ec23236e201",
+    "applied_build_fixes": [
+      "macos-extra-kernel-link-inputs",
+      "macos-pfz-armv8-trylock",
+      "macos-optional-owner-hooks",
+      "native-gicv3-timer"
+    ],
+    "pinned_unixnu_builder_modified": false,
+    "extra_link_fix_path": "makedefs/MakeInc.kernel",
+    "extra_link_fix_patch_sha256": "ac5bd0027f6d334b054e82fc6dda6445ab4a20e83e56dace9257a3c2889e0fc5"
+  },
+  "build": {
+    "status": "builder_completed",
+    "exit_code": 0,
+    "builder_completed": true,
+    "compiled_object_file_count": 1107,
+    "link_filelist_count": 1,
+    "ordinary_arm64_candidate_headers_verified": true,
+    "full_instruction_set_audited": false,
+    "build_report_sha256": "5bb6c8e09d5b7d5f31ee17d486bc6e51dee37d9f70cf20e84a1b7648076f58c2",
+    "build_driver_sha256": "d4ec30db9d754fc6ab6e8836268c8e4be8cc3992cde08bd7868dc91ddda8baad",
+    "compiler_sha256": "cb7e17d7509ed64a22d573cd3b97368ab32ea3bae9ed37de629368f91deacd1b",
+    "bootstrap_stub_archive_sha256": "d3ec72fcb8cfee9bf23c16811c0fb748a76e37f9aded9b39dfb5381d12be8b24",
+    "bootstrap_stub_in_final_kernel": false,
+    "board_archive": {
+      "path": "build/route-a-tb371fc-board-hw/libRouteATb371fcBoardHw.a",
+      "sha256": "0f9d23df743b6564583f3eaad2164e02a97c94c27fe590f7bf458e7def2a1f2d",
+      "bytes": 551512,
+      "components": [
+        {
+          "source": "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
+          "exit_code": 0,
+          "output_sha256": "19efdd817804276f7a702074cb131adaf47f0f879103552ecca03405d725bc5c"
+        },
+        {
+          "source": "route-a/scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
+          "exit_code": 0,
+          "output_sha256": "e081b6e6d0bd2f8ce73889a3eefec97e3519fa0bffabd31d7a83b50a615066da"
+        },
+        {
+          "source": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
+          "exit_code": 0,
+          "output_sha256": "1c6c109dd210bcbdee85f303168776b8e63b98231619950a6d34e51ce110f98d"
+        },
+        {
+          "source": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
+          "exit_code": 0,
+          "output_sha256": "d6b2a2d2d15f893c2b8e972542d475d37fbe2263c777e232683c3ce68999454a"
+        },
+        {
+          "source": "route-a/package/QcomGeniSpi/GeniSpi.c",
+          "exit_code": 0,
+          "output_sha256": "0f15f74d715e8c54239ee51c28538a6d414737a27ceff9e9dd1073fe02e6e210"
+        },
+        {
+          "source": "route-a/package/NovatekProtocol/NvtProtocol.c",
+          "exit_code": 0,
+          "output_sha256": "f46877b214eaeac8a20da52ed6784685456e215244839147ede1b8b604b25336"
+        }
+      ]
+    },
+    "kernels": [
+      {
+        "path": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped",
+        "sha256": "4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb",
+        "bytes": 22720896,
+        "macho_header_words": [4277009103, 16777228, 0, 2]
+      },
+      {
+        "path": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf",
+        "sha256": "4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb",
+        "bytes": 22720896,
+        "macho_header_words": [4277009103, 16777228, 0, 2]
+      },
+      {
+        "path": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837",
+        "sha256": "73bb91708d9ccd18cf706937b4f7ec36e619e1bafc78efc56967c37a6ddc3355"
+      }
+    ],
+    "kernel_symbol_recheck": {
+      "status": "verified",
+      "log_sha256": "b72abdf6e88d63052889f121e4cd66cad45f62e03b1cefc7f286bb33e2e898c7",
+      "required_defined_symbols": [
+        "RouteATb371fcBoardHwInitialize",
+        "RouteATb371fcBoardHwRefreshLive",
+        "sysctl__hw_tb371fc",
+        "__startup_SYSCTL_entry_sysctl__hw__tb371fc"
+      ],
+      "verified_in_both_unstripped_kernels": true
+    }
+  },
+  "verification": {
+    "python": "/home/ezra/orca/tb-builds/unixnu-6f-profile/route-a-venv/bin/python",
+    "python_dependencies": {
+      "capstone": "5.0.6",
+      "numpy": "system-site package"
+    },
+    "llvm_mc": "/usr/lib64/llvm18/bin/llvm-mc (18.1.8)",
+    "sosetta_bin": "/home/ezra/orca/tb-builds/unixnu-6f-profile/sosetta-target/release/sosetta",
+    "board_hw_tests": {
+      "ran": 2,
+      "passed": 2,
+      "skipped": 0
+    },
+    "full_route_a_discovery": {
+      "pattern": "test_route_a_*.py",
+      "ran": 1575,
+      "passed": 1552,
+      "skipped": 23,
+      "failed": 0,
+      "errors": 0,
+      "real_pinned_source_environment": [
+        "ROUTE_A_UNIXNU_REPOSITORY=/home/ezra/orca/tb-builds/unixnu-6f/sources/unixnu.git",
+        "ROUTE_A_XNU_REPOSITORY=/home/ezra/orca/tb-builds/unixnu-6f/sources/xnu.git"
+      ]
+    },
+    "focused_kernel_tests": {
+      "ran": 39,
+      "passed": 39,
+      "skipped": 0,
+      "modules": [
+        "tests.test_route_a_macos_kernel",
+        "tests.test_route_a_kernel_prepare",
+        "tests.test_route_a_build_fixes"
+      ]
+    },
+    "check_repository": "PASS: 728 source/license files match",
+    "check_catalog": "PASS: 13 structured areas checked",
+    "git_diff_check": "passed"
+  },
+  "retained_failed_attempt": {
+    "work_dir": "work-006",
+    "status": "bootstrap_builder_failed",
+    "exit_code": 2,
+    "reason": "The pinned builder only consumes XNU_EXTRA_LD_ARCHIVES inside its source-corecrypto branch, which this macOS profile does not select. The board hook was therefore unresolved at link time.",
+    "build_report_sha256": "d46071eae696285c42382b1ca785f6f494a19df6020a9b7f2d3f832ec8081872",
+    "counted_as_success": false
+  },
+  "not_exercised": [
+    "XNU Stage 6F live boot or Stage6F serial telemetry",
+    "GPUCC HLOS1 SMMU CBCR parent clock and SMMU clock on/off/final-on sequence",
+    "Adreno command execution or GPU page flip",
+    "DPU composition or Dual-DSI DSC encoder pixel output",
+    "Stage 6E collection/load.bin inputs",
+    "Stage 6D APFS/TrustCache/owner manifest/entry payload inputs",
+    "physical TB371FC fastboot or EL1 operation",
+    "full kernel instruction-set audit"
+  ],
+  "notes": [
+    "The final link used the real six-unit provider archive; the bootstrap stub archive was replaced before the final link.",
+    "The hw.tb371fc sysctl node and startup constructor are present as defined symbols in both unstripped kernel candidates.",
+    "The build report retains kernel_compiled=false, kernel_linked=false and complete_board_archive_closure=false because full-kernel qualification is a separate gate. The scoped board_provider result records kernel_linked=true and verified symbols.",
+    "iPadOS 27 profile selection, patch chain and source overlays remain unchanged."
+  ]
+}
