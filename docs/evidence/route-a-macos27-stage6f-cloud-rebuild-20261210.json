@@ -1,0 +1,260 @@
+{
+  "schema": "route-a-macos27-stage6f-cloud-rebuild-v1",
+  "recorded_utc": "2026-12-10T11:54:01Z",
+  "scope": "Crater cloud preparation, staging and full macOS 27 Stage 6F kernel rebuild; fixed Stage 6D live-boot input availability check",
+  "status": "cloud_kernel_build_completed_historical_digest_not_reproduced",
+  "board_integration_complete": false,
+  "unixnu_stage6f_live_boot_verified": false,
+  "smmu_clock_sequence_verified": false,
+  "adreno_dpu_dsc_pixel_path_verified": false,
+  "historical_kernel_byte_reproduction_verified": false,
+  "execution": {
+    "host": "Crater CPU job sg-jincy26-261210-a8ec9",
+    "node": "huawei-cpu-5",
+    "cpu": 8,
+    "memory_gib": 32,
+    "os": "Ubuntu 24.04 x86_64",
+    "access": "crater job exec sg-jincy26-261210-a8ec9 -- <command>",
+    "jobs": 8,
+    "pve_host_compilation": false,
+    "ct102_compilation": false,
+    "vm100_compilation": false,
+    "tank_hot_outputs": false,
+    "notes": [
+      "The owner moved this build off VM100 because its local root filesystem was nearly full.",
+      "Crater /home/jincy26 is shared CephFS; build outputs use the job-local /home/ezra/orca/tb-builds path.",
+      "No process belonging to another devbox user was terminated."
+    ]
+  },
+  "sources": {
+    "repository": "/home/jincy26/UniXNU-kernel-cloud",
+    "repository_head": "1bb5ee4c3cf5819e8a19f47c12d3bc8c28c8a724",
+    "pinned_unixnu_checkout": "/home/jincy26/kernel-cloud-inputs/unixnu-6f/work-008",
+    "pinned_unixnu_commit": "8542980d02b4d2cc5c32ee3542de1760b2562aac",
+    "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+    "xnu_version": "12377.121.6",
+    "kernel_profile": "macos27",
+    "native_gicv3": true,
+    "prepared_tree": "/home/jincy26/kernel-cloud-inputs/unixnu-6f/prepared-002"
+  },
+  "commands": {
+    "prepare": "python3 scripts/prepare_route_a_kernel.py --config configs/kernel-route-a-macos27.json --unixnu-repository /home/jincy26/kernel-cloud-inputs/unixnu-6f/sources/unixnu.git --xnu-repository /home/jincy26/kernel-cloud-inputs/unixnu-6f/sources/xnu.git --output /home/jincy26/kernel-cloud-inputs/unixnu-6f/prepared-002 --clang /home/jincy26/kernel-cloud-inputs/unixnu-6f/toolchain/llvm/bin/clang",
+    "stage": "cd /home/jincy26/UniXNU-kernel-cloud && python3 scripts/run_route_a_kernel_build.py stage --unixnu-repository /home/jincy26/kernel-cloud-inputs/unixnu-6f/work-008 --prepared-kernel /home/jincy26/kernel-cloud-inputs/unixnu-6f/prepared-002 --work-dir /home/ezra/orca/tb-builds/unixnu-6f-profile/work-007 --profile macos27 --native-gicv3",
+    "run": "cd /home/jincy26/UniXNU-kernel-cloud && python3 scripts/run_route_a_kernel_build.py run --work-dir /home/ezra/orca/tb-builds/unixnu-6f-profile/work-007 --toolchain-work /home/jincy26/kernel-cloud-inputs/unixnu-6f-profile/toolchain-work --jobs 8"
+  },
+  "preparation": {
+    "status": "sources_prepared",
+    "patch_count": 131,
+    "source_overlay_count": 14,
+    "board_translation_unit_count": 6,
+    "source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+    "preparation_report_path": "/home/jincy26/kernel-cloud-inputs/unixnu-6f/prepared-002/preparation-report.json",
+    "preparation_report_sha256": "5f6811aac0c57c6131f82ec9182082e1103af2763a06465afa1091e398f71df9",
+    "preparation_report_bytes": 47189,
+    "historical_preparation_report_sha256": "4830d9fcb476bb3bc84a7e1fa6795036617ec6deeda1b5b6ad4720bd518b5805",
+    "report_bytes_match_history": false,
+    "source_inventory_matches_history": true
+  },
+  "staging": {
+    "status": "inputs_staged",
+    "staged_source_inventory_sha256": "6605425408b0e0304cb2da652d96553e4708e04d48b4873548ac5b181bd63452",
+    "prepared_source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+    "stage_report_path": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007/.route-a/stage-report.json",
+    "stage_report_sha256": "1e8d75105aca876ed2741513a533dfdec6aeda8c66fffa55a55c36c00d3363eb",
+    "stage_report_bytes": 23033,
+    "historical_stage_report_sha256": "73d7a0769f02d246b6fc48b2401965696e9a70a66a41328264a95ec23236e201",
+    "report_bytes_match_history": false,
+    "source_inventories_match_history": true
+  },
+  "toolchain": {
+    "kernel_cross_clang": {
+      "path": "/home/ezra/orca/tb-builds/unixnu-6f/toolchain/llvm/bin/clang",
+      "version": "clang version 24.0.0git (58c46bae21181fb4240cf964461bea738d96d50e)",
+      "sha256": "cb7e17d7509ed64a22d573cd3b97368ab32ea3bae9ed37de629368f91deacd1b",
+      "matches_historical_compiler_sha256": true
+    },
+    "actual_archive_tool": {
+      "resolved_path": "/usr/local/bin/llvm-ar",
+      "version": "LLVM 23.1.6",
+      "sha256": "dd4dabe3bcc5ed44eb5e36fc7491667651d7b91f0a51fd9f6373b2bd05478678",
+      "selection": "shutil.which fallback after the stale absolute prefix had no llvm-ar",
+      "same_release_as_cross_clang": false
+    },
+    "unused_system_archive_tool": {
+      "path": "/usr/bin/llvm-ar",
+      "version": "Ubuntu LLVM 18.1.3",
+      "used_for_board_archive": false
+    },
+    "host_clang_for_setup_tools": {
+      "path": "/usr/lib64/llvm22/bin/clang",
+      "resolved_version": "Clang 23.1.6",
+      "note": "The host path name says llvm22, but the migrated binary is the exact Clang 23.1.6 host tool; this is recorded separately from the clang 24 cross compiler."
+    },
+    "build_driver": {
+      "path": "scripts/run_route_a_kernel_build.py",
+      "sha256": "1980d5fe959515b16c4106d34e1091ac4ce59dfeb45bc35af34a723b238dadcd",
+      "historical_evidence_build_driver_sha256": "d4ec30db9d754fc6ab6e8836268c8e4be8cc3992cde08bd7868dc91ddda8baad",
+      "relationship_to_historical_field": "unresolved"
+    }
+  },
+  "failed_attempts": [
+    {
+      "run": "kernel-run-024",
+      "result": "builder_failed",
+      "reason": "iig could not find stdint.h because Ubuntu libclang-common-22-dev was absent",
+      "resolution": "Installed libclang-common-22-dev 22.1.8; no source, decoder or gate was relaxed."
+    },
+    {
+      "run": "kernel-run-025",
+      "result": "builder_failed",
+      "reason": "XNU SETUP/config/doconf has #!/bin/csh -f, but /bin/csh was absent",
+      "resolution": "Installed tcsh; no build recipe was skipped."
+    }
+  ],
+  "build_attempts": [
+    {
+      "attempt": "026",
+      "work_dir": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007-attempt026",
+      "status": "builder_completed",
+      "exit_code": 0,
+      "builder_completed": true,
+      "compiled_object_file_count": 1107,
+      "link_filelist_count": 1,
+      "ordinary_arm64_candidate_headers_verified": true,
+      "full_instruction_set_audited": false,
+      "linked_candidates_have_no_undefined_symbols": true,
+      "version_timestamp": "Thu Dec 10 11:12:00 UTC 2026",
+      "version_object_sha256": "6deac9aa93c0d1a0b7883aa1a1c25385e27fac5f1c4c26eb3d9c83cdaa08637a",
+      "link_filelist_sha256": "50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4",
+      "link_filelist_bytes": 140313,
+      "unstripped_kernel_sha256": "284e8d9a0cb6f3230ff010426847b05e178569ea7bac35951097102ad9a30e76",
+      "unstripped_kernel_bytes": 22720896,
+      "both_unstripped_candidates_identical": true,
+      "build_report_sha256": "5d4b8194c93e5e37276fa80ae99241922dc2cbf224e2322f16b3b1f6c96ecc47",
+      "build_log_sha256": "898a6edefb6e164481875d64e96552c4390669b0f42bf6b3b1aea3ec16813003",
+      "board_archive_sha256": "0f9d23df743b6564583f3eaad2164e02a97c94c27fe590f7bf458e7def2a1f2d",
+      "bootstrap_stub_archive_sha256": "d3ec72fcb8cfee9bf23c16811c0fb748a76e37f9aded9b39dfb5381d12be8b24",
+      "board_archive_matches_history": true,
+      "bootstrap_stub_archive_matches_history": true,
+      "kernel_matches_historical_sha256": false
+    },
+    {
+      "attempt": "027",
+      "work_dir": "/home/ezra/orca/tb-builds/unixnu-6f-profile/work-007",
+      "status": "builder_completed",
+      "exit_code": 0,
+      "builder_completed": true,
+      "compiled_object_file_count": 1107,
+      "link_filelist_count": 1,
+      "ordinary_arm64_candidate_headers_verified": true,
+      "full_instruction_set_audited": false,
+      "linked_candidates_have_no_undefined_symbols": true,
+      "version_timestamp": "Thu Dec 10 11:36:22 UTC 2026",
+      "version_object_sha256": "c7ffa84a611b5b0cdbf7e6b3a719f78d3c52f9d23f573c0145befd58c7fcc989",
+      "link_filelist_sha256": "50804b1f0c33538cc370447e7dd8a0b7fd0771f6c1471e7b163cb8ec47c7c3d4",
+      "link_filelist_bytes": 140313,
+      "unstripped_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
+      "unstripped_kernel_bytes": 22720896,
+      "both_unstripped_candidates_identical": true,
+      "build_report_sha256": "7572d9d411fcf2edf2a22b5ee1bef5ac8addd388d6827e9e6a3d3c6d0d8af551",
+      "saved_original_kernel_path": "/home/jincy26/unixnu-6f/kernel-027-unstripped",
+      "saved_original_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
+      "kernel_matches_historical_sha256": false
+    }
+  ],
+  "determinism_diagnostic": {
+    "object_manifest_026_sha256": "301e6e4705e03fd0f219ed24aff39919ee9c57401858ddef7c1647f1ea7f5589",
+    "object_manifest_027_sha256": "9001281cd6d6314abbba9bcfe24aeb74ae8fc817b19ce1fbc2931c489b5fae57",
+    "object_count_per_manifest": 978,
+    "objects_in_build_report": 1107,
+    "object_count_note": "The build report also counts .cpo files; the comparison manifest covers .o files.",
+    "only_different_object": "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/version.o",
+    "difference": "XNU newvers.pl embedded a different wall-clock BUILD_DATE; the builder and objroot strings were otherwise identical.",
+    "same_timestamp_incremental_rebuild": {
+      "kernel_build_date": "Thu Dec 10 11:36:22 UTC 2026",
+      "exit_code": 0,
+      "seconds": 16.469,
+      "rebuilt_kernel_sha256": "62338dfc9c39d15d6c12109a0ac1ddd66f6fce7fafc18f8829b22558145d1ee9",
+      "matches_saved_027_kernel": true
+    },
+    "isolated_relink_probe": {
+      "purpose": "Test whether the captured compile/link argv are sufficient to reproduce 027 outside the full make invocation.",
+      "candidate_version_object_sha256": "c7ffa84a611b5b0cdbf7e6b3a719f78d3c52f9d23f573c0145befd58c7fcc989",
+      "candidate_version_object_matches_027": true,
+      "all_1088_link_filelist_inputs_match_026": true,
+      "result": "Two isolated links with identical inputs had identical __LINKEDIT bytes but different random LC_UUID values. Their __LINKEDIT also differed from the saved 027 kernel, so the isolated invocation did not reproduce 027.",
+      "conclusion": "The captured argv alone do not capture all full-make link state. Timestamp search through this isolated relinker was stopped and is not counted as evidence for or against historical byte reproduction."
+    },
+    "conclusion": "The current cloud inputs and link order deterministically reproduce 027 when version.o is held fixed in the observed full incremental make run. The isolated relink probe shows that this result cannot be generalized to the captured argv alone. Historical byte reproduction remains unresolved."
+  },
+  "historical_target": {
+    "expected_unstripped_kernel_sha256": "4a53c2a92218d79f307cdb821fb2f089e25b6793c8080b39096474fb7adf1feb",
+    "expected_unstripped_kernel_bytes": 22720896,
+    "expected_stripped_kernel_sha256": "73bb91708d9ccd18cf706937b4f7ec36e619e1bafc78efc56967c37a6ddc3355",
+    "historical_evidence": "route-a-macos27-stage6f-profile-wiring-20261210.json",
+    "historical_build_directory_present": false,
+    "historical_kernel_binary_available_for_direct_diff": false
+  },
+  "fixed_stage6d_inputs": {
+    "apple-macos27-stage6d-fw-4k.apfs": {
+      "bytes": 335544320,
+      "sha256": "42bd32107d702300249c1347a1af96a879eec7547acb44e590976cff249c79ca",
+      "available": false
+    },
+    "TrustCache-stage6d-frameworks-4k.bin": {
+      "bytes": 27488,
+      "sha256": "78a4a82b4c1d6714a7e30f8ae3e2cf16e2efe45da6075a6802731409d8d56ad1",
+      "available": false
+    },
+    "owner_manifest": {
+      "bytes": 2621984,
+      "sha256": "0fb29d6609ab01efe292b5bf5f7e0518b0a422f509a4b66b4c459ad64f3b81ea",
+      "available": false
+    },
+    "historical_pack_directory": "/tank/hot/unixnu-macos-20261208/macos27-apple-launchd-001",
+    "historical_pack_directory_available": false,
+    "bounded_backup_check": {
+      "path": "/tank/hot/unixnu-macos-b570f054-20261204",
+      "method": "sudo find with maxdepth 5 and exact Stage 6D filename patterns; top-level hot directory listed with sudo ls -A",
+      "fixed_stage6d_files_found": false,
+      "build_reports_found": true,
+      "note": "The 2026-12-04 backup predates Stage 6D and does not provide the fixed 2026-12-08 pack."
+    },
+    "owner_follow_up": "Home item:64 requests the fixed inputs or a complete 109-file pack rebuild entry."
+  },
+  "live_boot": {
+    "executed": false,
+    "blocked_by": [
+      "Fixed Stage 6D APFS, TrustCache and owner manifest are unavailable.",
+      "The complete 109-file Stage 6D userspace pack rebuild entry is unavailable.",
+      "Stage 6E/6F collection and ordinary-loader/kernel.load.bin have not been rebuilt.",
+      "The cloud kernel digest does not yet match the historical fixed digest."
+    ],
+    "qemu": {
+      "path": "/home/jincy26/unixnu-6f/qemu-pr132/qemu-build/qemu-system-aarch64",
+      "version": "QEMU 11.1.3",
+      "bytes": 69606696,
+      "sha256": "4236317f35f600f8548f10b6d751ccce215345955c64eb01a93b4c459854ccbc",
+      "available": true
+    },
+    "runner": {
+      "path": "/home/jincy26/unixnu-6f/run_stage6f_gpu_cx_fb_nogdb.py",
+      "bytes": 14912,
+      "sha256": "5167c4ca8695a3bb5690f9fd6c991a122f6f39a716511d9b27c72a225cb84276",
+      "available": true
+    },
+    "serial_log": null,
+    "qemu_stderr": null,
+    "qmp_screendump": null,
+    "framebuffer_output": null,
+    "panic": null,
+    "timeout": null
+  },
+  "honesty_boundaries": [
+    "builder_completed means compilation and linking completed; it does not mean live boot.",
+    "The board archive and source inventories matching history do not override a different final kernel digest.",
+    "No SMMU clock was fabricated and no provider fail-closed check was bypassed.",
+    "QEMU GPUCC HLOS1 SMMU CBCR parent remains an unconnected separate input, so smmu_clock_sequence_verified stays false.",
+    "Even a future successful firmware framebuffer scanout would not verify Adreno/DPU/DSC pixel output."
+  ]
+}

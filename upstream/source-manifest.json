@@ -4579,8 +4579,8 @@
       "path": "docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md",
       "component": "route-a-macos27-stage6f",
       "source": "Route A macOS 27.3 Stage 6F GPU CX RPMh probe and PE_Video firmware scanout bridge design, evidence boundaries and acceptance.",
-      "bytes": 9292,
-      "sha256": "ed48194c06ac708804b7b7f0d15add11b96b56f07b3f382a0018be9135b0e6eb"
+      "bytes": 11301,
+      "sha256": "6de457505124abe1de56b49edcd47296f8d73e7cf470872db741a1ddcc7ee7ad"
     },
     {
       "path": "docs/evidence/route-a-macos27-stage6f-profile-wiring-20261210.json",
@@ -4595,7 +4595,14 @@
       "source": "Bare-metal QEMU RPMh CX/GDSCR probe result, exact argv, input hashes and explicit unverified scope.",
       "bytes": 4012,
       "sha256": "dd794ba020eb995bc8032a96f958e161ba3227f465a7c4f85be706afb36ede8b"
+    },
+    {
+      "path": "docs/evidence/route-a-macos27-stage6f-cloud-rebuild-20261210.json",
+      "sha256": "2b138ac1ea062988a752161cbf699aefc8290e597f0fe32f18c2957c92786eee",
+      "bytes": 14408,
+      "component": "route-a-macos27-stage6f",
+      "source": "Repository-authored Crater cloud rebuild receipt for macOS 27 Stage 6F: preparation/staging, two full kernel builds, determinism diagnosis, tool versions and fixed Stage 6D input blockers. No Apple bytes or live-boot success claim."
     }
   ],
-  "file_count": 731
+  "file_count": 732
 }
