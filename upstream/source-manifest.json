@@ -4558,8 +4558,8 @@
       "path": "docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md",
       "component": "route-a-macos27-stage6f",
       "source": "Route A macOS 27.3 Stage 6F GPU CX RPMh probe and PE_Video firmware scanout bridge design, evidence boundaries and acceptance.",
-      "bytes": 6146,
-      "sha256": "575fcd98a34111d4b02d5ef3b7f8f57d94332b267fecfc4393efbd8e09c28d19"
+      "bytes": 6293,
+      "sha256": "66c83fdca1459c675326c4b4998b0785b964405a14795bd94486a7fbb132d355"
     },
     {
       "path": "docs/evidence/route-a-macos27-stage6f-cx-probe-20261209.json",
