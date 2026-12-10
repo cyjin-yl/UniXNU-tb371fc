@@ -35,7 +35,7 @@ SOURCE_HASHES = {
 REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
                     "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs",
                     "_sosetta_jit_handle_sigbus_rs"}
-PREPARED_INVENTORY = "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51"
+PREPARED_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
 
 
 def require(condition, message):

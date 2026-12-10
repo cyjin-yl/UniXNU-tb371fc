@@ -96,6 +96,41 @@ collapsed 初始参考态，实际 guest 执行一次完整 1→0→1 序列。�
 该探针没有访问 GPUCC HLOS1 SMMU CBCR：当前 QEMU 中该 branch 的 parent clock
 按源码边界保持未连接，`enabled-reference` 也不会提供真实频率。因此上述成功
 只覆盖 RPMh CX/GDSCR，不覆盖完整 XNU Stage 6F 序列的 SMMU clock on/off。
+provider 在该 parent 未接线时保持失败关闭，不伪造 SMMU clock 成功。
+
+Stage 6E `collection`/`load.bin`、Stage 6D APFS/TrustCache/owner manifest/entry
+payload 仍缺失；旧的备份请求（`msg_1ae66abe4ce9` / `msg_41f49a2f9c0b`）没有答复。
+因此完整 live boot 当前仍被这些输入阻塞，不能把 archive 链接或符号存在当作启动成功。
+
+## macOS 27 profile 接线
+
+Stage 6F 的板级调用点已加入 macOS 27 的独立 source preparation 与 staged build：
+
+- `configs/kernel-route-a-macos27.json` 在 local patch 链尾加入
+  `patches/route-a-tb371fc-board-hw-hooks-12377.patch`，因此
+  `IOKitInitializeTime()` 会在 `XNU_ROUTE_A_TB371FC_BOARD_HW=1` 时调用
+  `RouteATb371fcBoardHwInitialize()`。
+- prepared tree 的 `route-a/` 下固定保存 6 个 translation unit 和 5 个依赖头文件：
+  board provider、I2C、TLMM、GENI SPI、Novatek protocol 及 board sysctl。保留仓库内
+  相对 include 关系，不把 provider 源码复制成另一套语义替身。
+- `run_route_a_kernel_build.py` 通过 `XNU_EXTRA_KERNEL_LINK_INPUTS=-Wl,-force_load,...`
+  注入 `libRouteATb371fcBoardHw.a`。由于 macOS profile 不进入固定构建器的 source
+  corecrypto archive 分支，`upstream/route-a-macos-build-fixes.json` 绑定一个只修改
+  XNU `makedefs/MakeInc.kernel` 的构建修复，把该变量追加到全部内核链接配方；pinned
+  UniXNU 构建脚本保持原样。构建先用只含链接桩的 archive 生成 SDK headers 和
+  XNU compile recipes，再按这些真实配方编译 6 个 provider 单元、创建正式 archive，
+  最后重新链接并检查内核中的 `RouteATb371fcBoardHwInitialize` 与
+  `RouteATb371fcBoardHwRefreshLive`。链接桩不作为交付内核。
+- iPadOS 27 profile 保持冻结。它是 generic `architecture-darwin26-plain-pager`
+  preparation，只有已评审的 plain-auth local patch 且没有 source overlays；在它上面
+  增加板级 provider 会让一个明确未完成板级集成的 generic preparation 声称已接线。
+  Stage 6F 当前只接入独立 macOS profile。
+
+上述接线只证明源码进入 prepared/staged tree、archive 进入内核链接以及符号存在。
+2026-12-10 的[真实 prepare/stage/build 与符号证据](evidence/route-a-macos27-stage6f-profile-wiring-20261210.json)
+记录 1,107 个对象、正式 archive、两个 unstripped 内核及 `hw.tb371fc` startup 符号；
+先前失败尝试也保留在该记录中。
+它不改变 `status.board_integration_complete=false`，也不等于完整 live boot。
 
 ## 验收
 

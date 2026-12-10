@@ -33,11 +33,30 @@ MACOS_LOCAL_PATCHES = (
     "patches/route-a-fileset-unmapped-ptrauth.patch",
     "patches/route-a-pacga-svc-12377.patch",
     "patches/route-a-sosetta-rust-ffi-12377.patch",
+    "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
 )
 MACOS_SOURCE_OVERLAYS = {
     "scripts/arm64_lowering/runtime/pacga_qarma5.h": "osfmk/arm64/route_a_pacga_qarma5.h",
     "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "osfmk/arm64/route_a_pacga_abi.h",
     "scripts/sosetta_runtime/sosetta_rt_ffi.h": "osfmk/arm64/sosetta_rt_ffi.h",
+    "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp":
+        "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
+    "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h":
+        "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
+    "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c":
+        "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
+    "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp":
+        "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
+    "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h":
+        "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
+    "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp":
+        "route-a/scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
+    "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h":
+        "route-a/scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h",
+    "package/QcomGeniSpi/GeniSpi.c": "route-a/package/QcomGeniSpi/GeniSpi.c",
+    "package/QcomGeniSpi/GeniSpi.h": "route-a/package/QcomGeniSpi/GeniSpi.h",
+    "package/NovatekProtocol/NvtProtocol.c": "route-a/package/NovatekProtocol/NvtProtocol.c",
+    "package/NovatekProtocol/NvtProtocol.h": "route-a/package/NovatekProtocol/NvtProtocol.h",
 }
 REQUIRED_PATCHES = {
     "bcm2837-machine-config.patch", "native-4k-user-abi.patch",
@@ -211,7 +230,7 @@ def validate_config(config: dict):
                 "tb371fc-macos27-plain-arm64", "27.3", "26C5035r"):
             raise PreparationError("macOS target identity differs from the fixed profile")
         if tuple(item["path"] for item in config["local_patches"]) != MACOS_LOCAL_PATCHES:
-            raise PreparationError("macOS requires the ordered plain-auth, build-fix, PACGA and current Rust FFI patches")
+            raise PreparationError("macOS requires the ordered plain-auth, build-fix, PACGA, Rust FFI and board-hook patches")
         if any(item.get("after") != MACOS_LOCAL_PATCHES[index - 1]
                for index, item in enumerate(config["local_patches"]) if index):
             raise PreparationError("macOS local-patch prerequisites differ from their required order")
@@ -219,7 +238,7 @@ def validate_config(config: dict):
         if (len(overlays) != len(MACOS_SOURCE_OVERLAYS) or
                 {item.get("path"): item.get("destination") for item in overlays} != MACOS_SOURCE_OVERLAYS or
                 not all(re.fullmatch(r"[0-9a-f]{64}", item.get("sha256", "")) for item in overlays)):
-            raise PreparationError("macOS requires the fixed PACGA and Rust FFI header overlays")
+            raise PreparationError("macOS requires the fixed PACGA, Rust FFI and TB371FC board-provider overlays")
     elif config.get("source_overlays"):
         raise PreparationError("the frozen iPadOS preparation has no header overlays")
     status = config["status"]

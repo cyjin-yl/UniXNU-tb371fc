@@ -1,9 +1,22 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51",
-  "scope": "Source-bound repairs after the independent 130-patch macOS preparation and three current PACGA/Sosetta header overlays: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
+  "base_source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+  "scope": "Source-bound repairs after the independent 131-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
+    {
+      "id": "macos-extra-kernel-link-inputs",
+      "patch": "patches/route-a-macos-extra-link-archives.patch",
+      "patch_sha256": "ac5bd0027f6d334b054e82fc6dda6445ab4a20e83e56dace9257a3c2889e0fc5",
+      "reason": "The macOS profile does not select the source corecrypto archive branch, where the pinned builder otherwise consumes XNU_EXTRA_LD_ARCHIVES. Append the explicit XNU_EXTRA_KERNEL_LINK_INPUTS at every XNU kernel link recipe so the bootstrap stub and final board-provider archive are force-loaded without changing the pinned UniXNU builder or duplicating inputs in other profiles.",
+      "files": [
+        {
+          "path": "makedefs/MakeInc.kernel",
+          "before_sha256": "baed9a0526bae3e475c38fbdd12444f5e6d0496adaf60d5270c7ed871d4ff5f8",
+          "after_sha256": "a027dd0208bfe40358c8ec791b25e589cde199a3c38b5d871cf478655a5c3213"
+        }
+      ]
+    },
     {
       "id": "macos-pfz-armv8-trylock",
       "patch": "patches/route-a-macos-pfz-armv8-trylock.patch",

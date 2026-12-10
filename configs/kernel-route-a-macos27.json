@@ -56,6 +56,11 @@
       "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
       "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e",
       "after": "patches/route-a-pacga-svc-12377.patch"
+    },
+    {
+      "path": "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
+      "sha256": "29cafdd86928de23d927688662c061d1e044ae420ce03e46819d194224f64b89",
+      "after": "patches/route-a-sosetta-rust-ffi-12377.patch"
     }
   ],
   "build_environment": {
@@ -161,6 +166,61 @@
       "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
       "destination": "osfmk/arm64/sosetta_rt_ffi.h",
       "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
+      "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
+      "sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
+      "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
+      "sha256": "2db2d2ad3bf56ace0726b4fead1c24aa73170570a45a636f3dc1bee487b1b849"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
+      "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
+      "sha256": "ef938f90a8318860191b0cad04b962930b3e29d169dccf5c958c64bbb63d555f"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
+      "destination": "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
+      "sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
+      "destination": "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
+      "sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
+      "destination": "route-a/scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.cpp",
+      "sha256": "509a35976a2b73acd5a0b1d8018c01d9a16136e56031d24c65084f3eec57aa61"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h",
+      "destination": "route-a/scripts/route_a_tb371fc_tlmm_periph/source/route_a_tb371fc_tlmm_periph.h",
+      "sha256": "e976ed56dd3793322272c60f44c19391cbfefc2b6b95d5b84738f8499b3449ee"
+    },
+    {
+      "path": "package/QcomGeniSpi/GeniSpi.c",
+      "destination": "route-a/package/QcomGeniSpi/GeniSpi.c",
+      "sha256": "2042cfc9647391e24d5a558202046425ac62a05adfc73afe769367b8374e3f91"
+    },
+    {
+      "path": "package/QcomGeniSpi/GeniSpi.h",
+      "destination": "route-a/package/QcomGeniSpi/GeniSpi.h",
+      "sha256": "e73891e4571c5323bca27aaf987bafa002856dfa1dcee156ff31b119e2d3ae3c"
+    },
+    {
+      "path": "package/NovatekProtocol/NvtProtocol.c",
+      "destination": "route-a/package/NovatekProtocol/NvtProtocol.c",
+      "sha256": "e443553c2ca93990925ac1a65cde3b01d594a770bf802d15b800d83f9e0c22be"
+    },
+    {
+      "path": "package/NovatekProtocol/NvtProtocol.h",
+      "destination": "route-a/package/NovatekProtocol/NvtProtocol.h",
+      "sha256": "3a5c75ae6fc70c5b84bed5658350ff1cdedc71662411a31426d2e6f965e4b423"
     }
   ]
 }

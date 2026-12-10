@@ -1,7 +1,7 @@
 """Independent macOS source selection and target isolation, without boot claims.
 
 Set ROUTE_A_UNIXNU_REPOSITORY and ROUTE_A_XNU_REPOSITORY to run the real pinned
-130-patch application as well. It uses a fresh temporary tree, never the inputs.
+131-patch application as well. It uses a fresh temporary tree, never the inputs.
 """
 from copy import deepcopy
 import importlib.util
@@ -44,8 +44,18 @@ class MacOSRecipeTests(unittest.TestCase):
         self.assertEqual(env["XNU_BOOTSTRAP"], "1")
         self.assertEqual(env["XNU_BOOT_PROGRESS"], "0")
         self.assertIn("-DXNU_NATIVE_GICV3=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_I2C=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_TLMM_PERIPH=1", env["XNU_EXTRA_CFLAGS"].split())
+        self.assertIn("-DXNU_ROUTE_A_TB371FC_BOARD_HW=1", env["XNU_EXTRA_CFLAGS"].split())
         self.assertNotIn("XNU_TARGET_OS_IOS", env["XNU_EXTRA_CFLAGS"])
+        self.assertEqual(env["XNU_EXTRA_KERNEL_LINK_INPUTS"],
+                         f"-Wl,-force_load,{build.board_archive_path(Path('/owned/macos'))}")
         self.assertEqual(build.source_environment(Path("/owned/ios"))["UNIXNU_XNU_TARGET"], "ios")
+        self.assertNotIn("XNU_EXTRA_KERNEL_LINK_INPUTS", build.source_environment(Path("/owned/ios")))
+        self.assertEqual(build.MACOS_BOARD_KERNEL_SYMBOLS,
+                         build.MACOS_BOARD_EXPORTS | build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("sysctl__hw_tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("__startup_SYSCTL_entry_sysctl__hw__tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
 
     def test_cross_target_environment_and_foreign_profiles_are_rejected(self):
         for key, value in (("UNIXNU_XNU_TARGET", "ios"), ("UNIXNU_XNU_ARCH", "arm64e"),
@@ -97,7 +107,21 @@ class MacOSRecipeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             tree = Path(name)
             records = prepare.install_source_overlays(tree, self.config)
-            self.assertEqual(len(records), 3)
+            self.assertEqual(len(records), len(prepare.MACOS_SOURCE_OVERLAYS))
+            self.assertEqual({entry["destination"] for entry in records},
+                             set(prepare.MACOS_SOURCE_OVERLAYS.values()))
+            board_sources = {entry["path"] for entry in records
+                             if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))}
+            self.assertEqual(len(board_sources), 11)
+            self.assertEqual(len([path for path in board_sources if path.endswith((".c", ".cpp"))]), 6)
+            self.assertEqual({relative for relative, _, _ in build.MACOS_BOARD_SOURCES},
+                             {entry["destination"] for entry in records
+                              if entry["path"].startswith(("scripts/route_a_tb371fc_", "package/"))
+                              and entry["path"].endswith((".c", ".cpp"))})
+            self.assertEqual(build.upstream_extra_cflags(kernel_profile="ipados27"),
+                             build.UPSTREAM_EXTRA_CFLAGS)
+            self.assertIn("-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
+                          build.upstream_extra_cflags(kernel_profile="macos27").split())
             for entry in records:
                 self.assertEqual(prepare.digest((tree / entry["destination"]).read_bytes()), entry["sha256"])
             with self.assertRaisesRegex(prepare.PreparationError, "new destination"):
@@ -136,9 +160,10 @@ class MacOSRecipeTests(unittest.TestCase):
         _, native, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         _, old_native, _ = build.build_fix_plan(ROOT, native_gicv3=True)
         self.assertEqual([entry["id"] for entry in default],
-                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
+                         ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
         self.assertEqual([entry["id"] for entry in native],
-                         ["macos-pfz-armv8-trylock", "macos-optional-owner-hooks", "native-gicv3-timer"])
+                         ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock",
+                          "macos-optional-owner-hooks", "native-gicv3-timer"])
         new_sleh = next(item for item in native[-1]["files"] if item["path"] == "osfmk/arm64/sleh.c")
         old_sleh = next(item for item in old_native[-1]["files"] if item["path"] == new_sleh["path"])
         self.assertNotEqual(new_sleh["before_sha256"], old_sleh["before_sha256"])
@@ -279,7 +304,7 @@ int main(void) {
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
         xnu = Path(os.environ["ROUTE_A_XNU_REPOSITORY"])
         patches, provenance = prepare.make_plan(config, unixnu)
-        self.assertEqual(len(patches), 130)
+        self.assertEqual(len(patches), 131)
         self.assertEqual(provenance["deferred_patches"], [])
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
@@ -290,7 +315,7 @@ int main(void) {
             prepare.install_source_overlays(tree, config)
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
-            self.assertEqual(len(report["applied_patches"]), 130)
+            self.assertEqual(len(report["applied_patches"]), 131)
             original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
             metadata.mkdir()
