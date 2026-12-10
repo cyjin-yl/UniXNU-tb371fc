@@ -2007,8 +2007,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-      "bytes": 93433,
+      "sha256": "a5707a16ce9c60f1737611c43a1328d35c602ee23b8749dd129049066c5d91f7",
+      "bytes": 98095,
       "component": "gpu-board-v126"
     },
     {
