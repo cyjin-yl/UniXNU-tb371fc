@@ -53,6 +53,35 @@ def relink_command(command, output):
     return argv + list(FLAGS)
 
 
+def macos_platform_contract(source, argv):
+    """Require the final fileset input to retain ArmCpu's strong SPI providers."""
+    from build_route_a_macos_platform import ARMCPU_SPI_SYMBOLS
+    require(source.get("platform_archives_linked") is True,
+            "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
+    verification = source.get("platform_link_verification")
+    require(isinstance(verification, dict), "macOS fileset requires platform link verification")
+    definitions = verification.get("armcpu_spi_definitions")
+    require(isinstance(definitions, dict) and set(definitions) == set(ARMCPU_SPI_SYMBOLS),
+            "macOS fileset requires both ArmCpu SPI definitions")
+    components = verification.get("components")
+    require(isinstance(components, list) and len(components) == 2 and
+            all(isinstance(component, dict) for component in components) and
+            {component.get("component") for component in components} == {"ArmCpu", "ArmDTPlatform"},
+            "macOS fileset requires both verified platform archive members")
+    members = {}
+    for component in components:
+        name, member = component["component"], component.get("map_member")
+        require(isinstance(member, str) and member.endswith(")"), "platform archive member is malformed")
+        archive, _, member_name = member[:-1].rpartition("(")
+        require(archive and Path(archive).is_absolute() and member_name == name + ".o",
+                f"{name} platform link names the wrong archive member")
+        require(argv.count("-Wl,-force_load," + archive) == 1,
+                f"{name} platform archive was not force-loaded by the final link")
+        members[name] = member
+    require(definitions == {name: members["ArmCpu"] for name in ARMCPU_SPI_SYMBOLS},
+            "ArmCpu SPI symbols are not the verified ArmCpu archive member definitions")
+
+
 def macos_link_command(source):
     """Select the actual final link, independently of earlier baseline links."""
     from build_route_a_macos_runtime import PREPARED_INVENTORY
@@ -71,6 +100,7 @@ def macos_link_command(source):
     argv = link.get("argv")
     require(isinstance(argv, list) and argv and all(isinstance(a, str) and not a.startswith("@") for a in argv),
             "macOS build has no explicit final link argv")
+    macos_platform_contract(source, argv)
     commands = [item for item in source.get("commands", []) if item.get("argv") == argv]
     require(len(commands) == 1, "macOS build has no unique recorded final link")
     command = commands[0]

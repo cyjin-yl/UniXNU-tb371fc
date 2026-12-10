@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import build_route_a_macos_fileset as build
+import build_route_a_macos_platform as platform
 import build_route_a_fileset as fileset
 import build_route_a_macos_runtime as runtime
 import relink_route_a_fileset as relink
@@ -20,14 +21,22 @@ def source_receipt():
     env = dict(relink.corecrypto.Journal(Path("/build/tmp")).environment,
                UNIXNU_XNU_TARGET="macosx", DARWIN_TRIPLE="arm64-apple-ios27.0")
     argv = ["/tools/clang++", "-arch", "arm64", "-filelist", "/build/inputs/link.filelist",
-            "/build/corecrypto.a", "-Wl,-map,/build/kernel.map", "-o", "/build/kernel.unsealed.macho"]
+            "/build/corecrypto.a", "-Wl,-map,/build/kernel.map", "-o", "/build/kernel.unsealed.macho",
+            "-Wl,-force_load,/build/platform/libArmCpu.a", "-Wl,-force_load,/build/platform/libArmDTPlatform.a"]
     command = dict(argv=argv, cwd="/original/objects", environment=env,
                    exit=0, reaped=True, group_absent_after_wait=True)
     baseline = deepcopy(command)
-    baseline["argv"][-1] = "/build/baseline/kernel.macho"
+    baseline["argv"][-3] = "/build/baseline/kernel.macho"
+    armcpu_member = "/build/platform/libArmCpu.a(ArmCpu.o)"
+    verification = dict(
+        components=[dict(component="ArmCpu", map_member=armcpu_member),
+                    dict(component="ArmDTPlatform", map_member="/build/platform/libArmDTPlatform.a(ArmDTPlatform.o)")],
+        armcpu_spi_definitions={name: armcpu_member for name in platform.ARMCPU_SPI_SYMBOLS})
     return dict(schema=relink.MACOS_SCHEMA, status="provider_built_linked_loaded", build_verified=True,
                 input_recheck={"unchanged": True}, undefined_symbol_count=0,
                 macos_prepared_inventory_sha256=runtime.PREPARED_INVENTORY,
+                platform_report={"path": "/build/platform/report.json"}, platform_archives_linked=True,
+                platform_link_verification=verification,
                 macos_configuration=dict(kernel_os="XNU_TARGET_OS_OSX", ordinary_arm64=True,
                                          source_crypto_provider=1),
                 archive={"path": "/build/corecrypto.a"},
@@ -46,6 +55,47 @@ class MacOSFinalLinkSelection(unittest.TestCase):
         self.assertIn("/build/inputs/link.filelist", redirected)
         self.assertIn("/build/corecrypto.a", redirected)
         self.assertNotIn("/build/baseline/kernel.macho", redirected)
+
+    def test_strong_armcpu_spi_definitions_admit_the_final_fileset_link(self):
+        record = source_receipt()
+        self.assertIs(relink.macos_link_command(record), record["commands"][1])
+
+    def test_missing_or_unlinked_platform_evidence_is_rejected(self):
+        record = source_receipt()
+        record["platform_archives_linked"] = False
+        with self.assertRaisesRegex(ValueError, "requires linked ArmCpu and ArmDTPlatform archives"):
+            relink.macos_link_command(record)
+        record = source_receipt()
+        del record["platform_link_verification"]
+        with self.assertRaisesRegex(ValueError, "requires platform link verification"):
+            relink.macos_link_command(record)
+
+    def test_spi_definitions_must_belong_to_the_armcpu_archive_member(self):
+        for owner in ("/build/platform/libArmCpu.a(board_stub.o)",
+                      "/build/platform/libArmCpu.a(ArmDTPlatform.o)",
+                      "/build/platform/libOther.a(ArmCpu.o)"):
+            record = source_receipt()
+            for name in platform.ARMCPU_SPI_SYMBOLS:
+                record["platform_link_verification"]["armcpu_spi_definitions"][name] = owner
+            with self.subTest(owner=owner), \
+                    self.assertRaisesRegex(ValueError, "SPI symbols are not the verified ArmCpu archive member"):
+                relink.macos_link_command(record)
+
+    def test_armcpu_component_cannot_name_another_archive_member(self):
+        record = source_receipt()
+        component = next(item for item in record["platform_link_verification"]["components"]
+                         if item["component"] == "ArmCpu")
+        component["map_member"] = "/build/platform/libArmCpu.a(board_stub.o)"
+        with self.assertRaisesRegex(ValueError, "ArmCpu platform link names the wrong archive member"):
+            relink.macos_link_command(record)
+
+    def test_verified_platform_archives_must_be_force_loaded(self):
+        record = source_receipt()
+        argv = record["link"]["argv"]
+        argv.remove("-Wl,-force_load,/build/platform/libArmCpu.a")
+        record["commands"][1]["argv"] = list(argv)
+        with self.assertRaisesRegex(ValueError, "ArmCpu platform archive was not force-loaded"):
+            relink.macos_link_command(record)
 
     def test_report_cannot_substitute_the_other_os_or_unprepared_build(self):
         for field, value in (("schema", "route-a-corecrypto-build-v1"),
