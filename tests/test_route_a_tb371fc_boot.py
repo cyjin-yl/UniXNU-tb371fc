@@ -107,6 +107,26 @@ class TB371FCDeviceTree(unittest.TestCase):
         for name in ("dram-base", "dram-size", "random-seed", "amfi-only-platform-code"):
             self.assertEqual(nodes["chosen"]["properties"][name], self.nodes["chosen"]["properties"][name])
 
+    def test_board_references_and_paravirt_pcie_are_explicit_tb371fc_options(self):
+        profile = platforms.select("tb371fc", native_gicv3=True, board_references=True, paravirt_pcie=True)
+        self.assertEqual(profile["qemu_args"][1].split(","), [
+            *board.MACHINE.split(","), *platforms.BOARD_REFERENCE_OPTIONS, "paravirt-pcie=on"])
+        self.assertEqual(platforms.select("tb371fc")["qemu_args"][1], board.MACHINE)
+        encoded = platforms.make_adt(profile, self.seed)
+        root, consumed = decode_adt(encoded)
+        self.assertEqual(consumed, len(encoded))
+        lane = root["children"]["pv-io"]["children"]
+        self.assertEqual(set(lane), {"gic", "pcie"})
+        self.assertEqual(lane["gic"]["properties"]["interrupt-controller"], b"pv-msi\0")
+        self.assertNotIn("InterruptControllerName", lane["gic"]["properties"])
+        self.assertNotIn("pv-io", self.nodes)
+        with self.assertRaisesRegex(ValueError, "native GICv3"):
+            platforms.select("tb371fc", paravirt_pcie=True)
+        with self.assertRaisesRegex(ValueError, "requires --machine tb371fc"):
+            platforms.select("virt", board_references=True)
+        with self.assertRaisesRegex(ValueError, "explicit boolean"):
+            platforms.select("tb371fc", board_references=1)
+
     def test_payload_descriptors_survive_shared_profile_and_binary_encoding(self):
         descriptors = [("TrustCache", struct.pack("<QQ", 0x95c04000, 0x1000)),
                        ("RAMDisk", struct.pack("<QQ", 0x95c08000, 0x4000000))]

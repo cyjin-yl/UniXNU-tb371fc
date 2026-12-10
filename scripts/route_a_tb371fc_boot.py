@@ -15,6 +15,9 @@ SOURCES = Path(__file__).resolve().parent / "route_a_tb371fc_entry"
 RAM_BASE, RAM_SIZE = 0x80000000, 0x20000000
 RAM_HOLE_BASE = 0xBBB00000
 RAM_PROFILES = {"512m": RAM_SIZE, "896m": 0x38000000}
+# The QEMU-only paravirtual PCIe lane's 1 GiB window starts at 0xc0000000, so
+# RAM from 0x80000000 must stay below it (qemu-tb371fc paravirt-pcie=on).
+PV_PCIE_RAM_LIMIT = 0x40000000
 STUB_BASE, STUB_LIMIT = 0x80080000, 0x80090000
 KERNEL_PA, BOOT_ARGS_PA = 0x90004000, 0x92000000
 COUNTER_FREQUENCY = 19200000
@@ -36,7 +39,8 @@ def memory_size(profile=None):
     return size
 
 
-def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE):
+def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
+             paravirt_pcie=False):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -50,6 +54,9 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(type(native_devices) is bool, "native_devices must be an explicit boolean")
     entry.require(not native_devices or native_gicv3,
                   "native devices require the native GICv3 profile")
+    entry.require(type(paravirt_pcie) is bool, "paravirt_pcie must be an explicit boolean")
+    entry.require(not paravirt_pcie or (native_gicv3 and ram_size <= PV_PCIE_RAM_LIMIT),
+                  "paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
     entry.require(len(seed) == 256, "unsupported entropy length")
     entry.require(type(ram_size) is int and ram_size in RAM_PROFILES.values() and
                   RAM_BASE + ram_size <= RAM_HOLE_BASE,
@@ -89,4 +96,11 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                           ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000)),
                           *([("AAPL,phandle", u32(1))] if native_devices else [])]),
         ]),
+        *([paravirt_pcie_node()] if paravirt_pcie else []),
     ])
+
+
+def paravirt_pcie_node():
+    """The QEMU-only /pv-io lane, encoded once by the macOS ADT builder."""
+    import route_a_macos_adt as macos_adt
+    return macos_adt.paravirt_pcie_node(entry.adt_node)

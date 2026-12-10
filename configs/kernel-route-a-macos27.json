@@ -61,6 +61,16 @@
       "path": "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
       "sha256": "29cafdd86928de23d927688662c061d1e044ae420ce03e46819d194224f64b89",
       "after": "patches/route-a-sosetta-rust-ffi-12377.patch"
+    },
+    {
+      "path": "patches/route-a-cpu-topology-v3-12377.patch",
+      "sha256": "9318767a23c3ec0a5da53a76dc8437babb2901682a5588affcdc8c2710f814b1",
+      "after": "patches/route-a-tb371fc-board-hw-hooks-12377.patch"
+    },
+    {
+      "path": "patches/route-a-dt-interrupt-controller-name-12377.patch",
+      "sha256": "db02b4b0aa17aecabad4f785ce123617fd335165d3a0787497491e6521edf01d",
+      "after": "patches/route-a-cpu-topology-v3-12377.patch"
     }
   ],
   "build_environment": {

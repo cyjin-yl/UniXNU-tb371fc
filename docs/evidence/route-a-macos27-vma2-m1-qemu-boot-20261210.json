@@ -1,0 +1,61 @@
+{
+  "schema": "route-a-macos27-vma2-m1-qemu-boot-v1",
+  "date": "2026-12-10",
+  "environment": "isolated cloud-session container; QEMU tb371fc machine, TCG, one boot CPU of eight modeled",
+  "scope": "Boot attempts of the vma2 M1 fileset on QEMU tb371fc with the paravirtual PCIe lane. Each run ends in a kernel panic read from the debugger snapshot; none reaches userspace. No Apple binary is committed.",
+  "inputs": {
+    "source_collection": "macOS 27.3 26C5035r kernelcache.release.vma2 (same IPSW as the tablet's mac17j)",
+    "fileset_roots": ["com.apple.security.AppleImage4", "com.apple.driver.AppleMobileFileIntegrity",
+                      "com.apple.driver.AppleARMGIC", "com.apple.driver.AppleVirtualPlatform"],
+    "qemu_tree": "cyjin-yl/qemu-tb371fc main with paravirt-pcie (#141, arm-gicv2m x-macos-compat on the lane)",
+    "machine_options": "tb371fc,kernel-load-base=0x80000000,<board reference options>,paravirt-pcie=on",
+    "probe": "scripts/probe_route_a_fileset_entry.py --machine tb371fc --native-gicv3 --tb371fc-board-references --paravirt-pcie --userspace-window",
+    "command_line": "-v serial=3 debug=0x14e -noprogress armcpu-skip-gic=1"
+  },
+  "board_reference_devices": {
+    "finding": "Without the QEMU reference devices the Stage 6F board hardware layer's first GENI access is a synchronous external abort (ESR 0x96000050/0x96000010) in RouteATb371fcBoardHw; the kernel panics 'Unhandled implementation specific error'. Enabling the ten reference options one at a time removed every abort.",
+    "options": ["spmi-profile=reference", "usb-reference=on", "geni-i2c-enabled=on", "mm8013-reference=on",
+                "pmic-io-reference=on", "adc5-reference=on", "geni-spi-reference=on", "nt36532-reference=on",
+                "qfprom-gpu-enabled=on", "qfprom-gpu-speed-bin-word=0x00000020"],
+    "speed_bin_note": "0x20 is Stage 6E's synthetic reference word, not a fuse reading"
+  },
+  "runs": [
+    {
+      "id": "b4",
+      "kernel_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
+      "panic": "\"ml_get_topology_info()->version (%d) != CPU_TOPOLOGY_VERSION (%d)\\n\" @AppleARMGIC.cpp:37",
+      "values": {"kernel_version": 2, "kext_expected": 3},
+      "consequence": "route-a-cpu-topology-v3-12377.patch"
+    },
+    {
+      "id": "b5",
+      "kernel_inventory_sha256": "422652d1c6fc8175c959b7131c6860e8ff5ac0df198fde9326a63b93f8372cf8",
+      "patches_added": ["route-a-cpu-topology-v3-12377.patch"],
+      "native_kernel_sha256": "b8d3a5ad420882b8e2a0bed555adc9e157812d10edc5e5a8993ce6dd7ef713a6",
+      "fileset_sha256": "a3ffb0cba30027ed660923ebafa50083564bd57cc6d6d57ff0206191f8c0ade3",
+      "result": "AppleARMGIC passes its topology check. Panic on a BRK in AppleVirtualPlatformPCIEMSIController::init.cold.4.",
+      "cause": "init reads the interrupt parent's InterruptControllerName and casts it with OSDynamicCast(OSSymbol). Our ADT carried it as data; Apple's AppleARMPE::platformAdjustService normally replaces it with IODTInterruptControllerName(), and ArmDTPlatform has no such step.",
+      "consequence": "route-a-dt-interrupt-controller-name-12377.patch; /pv-io/gic declares interrupt-controller=pv-msi instead of a raw name",
+      "native_kernel_note": "the native kernel digest is the runtime-linked kernel; the fileset-input relink differs"
+    },
+    {
+      "id": "b6",
+      "kernel_inventory_sha256": "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239",
+      "patches_added": ["route-a-cpu-topology-v3-12377.patch", "route-a-dt-interrupt-controller-name-12377.patch"],
+      "native_fileset_input_sha256": "7d443d9cc999dd1aa1dc7c4e90933e0e0e1983025cd9c2d2dd51ad9030735ff2",
+      "fileset_sha256": "0f1d903f8c4c4769fadf67b9afbfb73be99d0312b7eb2b06c0333d610b34dd19",
+      "loaded_image_sha256": "ebc7713fdb0a289cf18483ab3e926f052c78e79b4aab5d9855185907fdd2c0fa",
+      "result": "AppleARMGIC::start gets its controller name and sets it. Panic \"Failed to register GIC to PassthruInterruptController.\" @AppleARMGIC.cpp:105.",
+      "cause": "AppleARMGIC::start calls provider->registerInterrupt(0, this, handler, 0) to chain under the platform interrupt controller, as on Apple silicon where AppleARMPE gives the master controller node IOInterruptControllers=[IOPlatformInterruptController] (PassthruInterruptController::setCPUInterruptProperties). Our /pv-io/gic nub has no IOInterruptControllers, so IOService::registerInterrupt fails."
+    }
+  ],
+  "open_design_question": {
+    "summary": "Two owners for one GIC. ArmCpu already owns the IRQ path: it registers ArmCpu::dispatch as the boot CPU's source on the IOCPUInterruptController it registers as IOPlatformInterruptController, acknowledges ICC_IAR1 itself and dispatches the virtual timer (PPI 27), SGI 0 and SPIs through its own table. AppleARMGIC expects to be that owner.",
+    "not_viable": "Giving /pv-io/gic IOInterruptControllers=[IOPlatformInterruptController] and specifier 0 would ask IOCPUInterruptController to register a second handler on the vector ArmCpu holds.",
+    "candidates": [
+      "Leave AppleARMGIC out of the closure and publish an IOInterruptController of our own on /pv-io/gic that registers SPIs through ArmCpu's SPI table; first establish which IOInterruptController methods and casts AppleVirtualPlatformPCIEMSIController uses on its parent.",
+      "Make AppleARMGIC the IRQ owner on this lane (ArmCpu without its IRQ dispatch), which moves the timer and IPIs to AppleARMGIC's dispatch."
+    ]
+  },
+  "not_proven": ["PCIe enumeration", "MSI delivery", "any reims kext start", "userspace", "tablet behavior (the lane exists only in QEMU)"]
+}

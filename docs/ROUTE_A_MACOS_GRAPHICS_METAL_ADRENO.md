@@ -125,7 +125,7 @@
   - QEMU 的 GICv3 没有基于消息的 SPI（`GICD_TYPER.MBIS == 0`），tb371fc 也没有开 LPI，所以不能走 ITS。
   - QEMU `vmapple`（即 Virtualization.framework 的布局）用 GPEX ECAM 主机加一个 GICv2m 帧：设备写 `MSI_SETSPI_NS`，GIC 上对应的 SPI 就挂起。
   - macOS 27.3 的 VirtualMac2,1 kernelcache（`kernelcache.release.vma2`，同一 IPSW）已有整套驱动（[静态读码](evidence/route-a-macos27-vma2-pcie-msi-20261210.json)，`scripts/probe_route_a_vma2_pcie.py`）：
-    - `AppleARMGICv3` 匹配名为 `ARM,gicv3` 的 `AppleARMIODevice`，并按提供者的 `InterruptControllerName` 注册为中断控制器。
+    - `AppleARMGICv3` 匹配名为 `ARM,gicv3` 的 `AppleARMIODevice`，并按提供者的 `InterruptControllerName` 注册为中断控制器。这个属性必须是 OSSymbol：Apple 的平台专家从 `interrupt-controller` 和 phandle 生成它，ADT 里直接写的同名数据过不了 `OSDynamicCast`（2026-12-10 启动时发现，见下文）。
     - `AppleVirtualPlatformPCIE` 匹配名为 `pcie,vmapple1` 的 `AppleARMIODevice`。它映射 ECAM，代码读取 ADT 属性 `device-interrupt-parent`、`msi-frame-index`、`ranges`。
     - `AppleVirtualPlatformPCIEMSIController` 按名字找父中断控制器，在一个由类型寄存器（即 v2m 的 `MSI_TYPER`）给出的 `[base, base + count)` 范围里分配向量。
   - 所以 M1 不写自己的主机桥：把 `AppleARMGIC`、`AppleVirtualPlatform`、`IOPCIFamily` 三个 kext 按 Route A 已有的去 PAC 流程加入 fileset，ADT 里照 vmapple 的样子声明 GIC、PCIe 和 v2m 节点。
@@ -138,7 +138,7 @@
   - **谁发布这些 `AppleARMIODevice`：** 不需要 Apple 的平台专家。`AppleVirtualPlatformIO`（`AppleARMIO` 子类，`IONameMatch` 为 `arm-io,vmapple1`，提供者 `IOPlatformDevice`）的 `start` 只调用 `AppleARMIO::start` 再发布子节点。`AppleARMIO::start` 也只保存提供者并注册。静态读码没有找到 `AppleARMIO` 自身方法直接引用 `AppleARMPE`，但经导入桩的调用没有解析，运行时是否需要它要等启动时核对。我们的 `ArmDTPlatform`（固定提交 `417ff95`）先调用 XNU 的 `IODTPlatformExpert::configure`，由它为排除列表之外的每个顶层节点建 `IOPlatformDevice`；它自己的 `createDeviceNubs` 再为 `/arm-io` 的每个子节点建一个。所以顶层的 `/pv-io` 会有提供者。
   - **ADT：`route_a_macos_adt.py` 的 `paravirt_pcie`（`build-adt --paravirt-pcie`，默认关闭）。** 加一个独立的根子节点 `/pv-io`，不动 `/arm-io` 和 SM8250 的驱动（不开时 ADT 逐字节不变）：
     - `/pv-io`：`compatible` 为 `arm-io,vmapple1`，2/2 个 cell，`ranges` 1:1 覆盖低 4 GiB。
-    - `/pv-io/gic`：`ARM,gicv3`，`AAPL,phandle` 0x200，`InterruptControllerName`，`reg` 依次为 GICD、GICR、v2m 帧。它描述的是 XNU 原生 GICv3 已在用的同一个 GIC；VirtualMac 上 XNU 和 `AppleARMGICv3` 也是这样并存。
+    - `/pv-io/gic`：`ARM,gicv3`，`AAPL,phandle` 0x200，`interrupt-controller` 为 `pv-msi`（不是 `master`，master 是原生内核的 `/arm-io/gic`），`reg` 依次为 GICD、GICR、v2m 帧。`InterruptControllerName` 由平台专家生成（XNU 补丁 `route-a-dt-interrupt-controller-name-12377.patch`），ADT 里不写。它描述的是 XNU 原生 GICv3 已在用的同一个 GIC；VirtualMac 上 XNU 和 `AppleARMGICv3` 也是这样并存。
     - `/pv-io/pcie`：`pcie,vmapple1`，`reg` 为 ECAM，3/2 个 cell，两个 1:1 内存窗口，`device-interrupt-parent` 指向 gic，`msi-frame-index` 为 2。没有声明 INTx（`interrupt-base`），因为 reims 的 kext 只用 MSI。
     - 校验器逐项核对上面的约定，并拒绝非 1:1 的窗口、与 RAM 重叠的窗口，以及超过 1 GiB 的 RAM。
   - 依赖闭包：`AppleARMGIC` 和 `AppleVirtualPlatform` 按 `OSBundleLibraries` 递归一共拉进 36 个 kext（证据的 `dependency_closure`），包括 VirtIO、USB、HID、网络、串口、SMC 等族。其中 `AppleSMC` 和 `AppleOnboardSerial` 是 stage 4 根列表里排除的两个；它们只作为库被链接，没有对应 ADT 节点就不会匹配，不会启动。
@@ -172,6 +172,10 @@
       - 闭包 43 个成员，名字映射完整，0 个认证指针，最终 HMAC 通过；生产 DarwinBoot 拷贝循环报告 `fileset_loaded`。
       - 为什么不改 XnuPrelink 的布局：间隔是在输入上做的等价变换，布局和后续步骤不用改，也能单独验证。有空洞的 collection（mac17j）不开间隔，输出和以前相同。
       - 还没证明：内核启动、PCIe 枚举、kext 在客户机里能否启动。下一步是带 `--paravirt-pcie` 的 ADT 和 QEMU `tb371fc,paravirt-pcie=on`。
+    - **在 QEMU tb371fc 上启动（2026-12-10，[启动记录](evidence/route-a-macos27-vma2-m1-qemu-boot-20261210.json)）。** 探针加了两个开关：`--tb371fc-board-references` 打开板级硬件层会探测的 QEMU 参考设备（不开时第一次访问 GENI 就是同步外部中止），`--paravirt-pcie` 加 `/pv-io` 并要求原生 GICv3 和不超过 1 GiB 的 RAM。依次解决了两处、留下一处：
+      - CPU 拓扑 ABI：26C5035r 的 kext 要版本 3，补丁 `route-a-cpu-topology-v3-12377.patch`（布局见 [`ROUTE_A_MACOS_KERNEL.md`](ROUTE_A_MACOS_KERNEL.md)）。
+      - 中断控制器名必须是 OSSymbol：补丁 `route-a-dt-interrupt-controller-name-12377.patch`，ADT 的 `/pv-io/gic` 改为声明 `interrupt-controller`。
+      - **未解决：一个 GIC 两个所有者。** `AppleARMGIC::start` 调 `provider->registerInterrupt(0, …)`，要挂到平台中断控制器（Apple silicon 上是 `PassthruInterruptController`）下，独占 IRQ。我们的 `ArmCpu` 已经是那个所有者：它在自己注册的 `IOCPUInterruptController` 上占着启动 CPU 的向量，自己读 `ICC_IAR1`，分发定时器（PPI 27）、SGI 0 和 SPI。所以不能简单地给 `/pv-io/gic` 加 `IOInterruptControllers`。候选：不要 `AppleARMGIC`，在 `/pv-io/gic` 上发布一个经 `ArmCpu` 的 SPI 表注册中断的 `IOInterruptController`（先要弄清 MSI 控制器对父控制器调用哪些方法、做哪些类型转换）；或在这条通道上让 `AppleARMGIC` 接管 IRQ，定时器和 IPI 随之改由它分发。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

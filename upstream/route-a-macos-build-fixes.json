@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c",
-  "scope": "Source-bound repairs after the independent 131-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
+  "base_source_inventory_sha256": "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239",
+  "scope": "Source-bound repairs after the independent 133-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
     {
       "id": "macos-extra-kernel-link-inputs",

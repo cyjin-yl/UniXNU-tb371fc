@@ -2107,6 +2107,20 @@
       "sha256": "29cafdd86928de23d927688662c061d1e044ae420ce03e46819d194224f64b89"
     },
     {
+      "path": "patches/route-a-cpu-topology-v3-12377.patch",
+      "component": "route-a-cpu-topology",
+      "source": "XNU 12377.121.6 CPU topology ABI raised to version 3 (soc_die_id), the layout the macOS 27.3 26C5035r kexts read.",
+      "bytes": 4950,
+      "sha256": "9318767a23c3ec0a5da53a76dc8437babb2901682a5588affcdc8c2710f814b1"
+    },
+    {
+      "path": "patches/route-a-dt-interrupt-controller-name-12377.patch",
+      "component": "route-a-dt-interrupt-controller-name",
+      "source": "XNU 12377.121.6 IOPlatformExpert::platformAdjustService publishes InterruptControllerName as an OSSymbol for device-tree interrupt controllers, as Apple's AppleARMPE does.",
+      "bytes": 1125,
+      "sha256": "db02b4b0aa17aecabad4f785ce123617fd335165d3a0787497491e6521edf01d"
+    },
+    {
       "path": "patches/v135-display-timing-query.patch",
       "sha256": "42f0ad25ca328b922542d710a453b5cf068afd83c90d7688b5bc4b4f8e7211e2",
       "bytes": 862,
@@ -2234,8 +2248,8 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "90ea6719547137b4af659b2aced9f3e4052678464fd2f135e8bd33ecc9f28cba",
-      "bytes": 23316,
+      "sha256": "8150764cff58efa5db51d154ebdaad13b19b89ce896f71d68ca353e0fe98debc",
+      "bytes": 24238,
       "local_revision": {
         "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
         "previous_bytes": 22906,
@@ -2261,8 +2275,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 71115,
-      "sha256": "f0ef182107d54624fbe675eb3894b702817f1660299a427572f54ecf5f9b9908",
+      "bytes": 71629,
+      "sha256": "e9b242ef5238f921bf107e30816fe7da40ea340027490e5c6b920204b76b9894",
       "local_revision": {
         "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
         "previous_bytes": 69772,
@@ -2829,8 +2843,8 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "8680eb0667d175827d4500ec052120377e97581a6b72d7c87c78c90c670a5d57",
-      "bytes": 6069
+      "sha256": "bd2de8d0ac34de37ad74e177a05dff8b1ff6d2d2f94d56a95bdb44f4044b0984",
+      "bytes": 7877
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -3294,8 +3308,8 @@
     {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "c94b01ce449aa04875ff17f23fd0a13df54333f0be2623b98431f6cc9c4a3b70",
-      "bytes": 5040
+      "sha256": "2e00e4f3c1be63a80948c3476b39dbc295909748b4941020257fb31f51fcdf0b",
+      "bytes": 5783
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",

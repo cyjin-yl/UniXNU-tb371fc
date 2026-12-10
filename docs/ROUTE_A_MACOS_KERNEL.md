@@ -27,8 +27,8 @@
 | XNU | [`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`](https://github.com/apple-oss-distributions/xnu/tree/ac9718fb1af618d5ce8678d0dc6e8a58f252216f)，12377.121.6 / Darwin 25.5.0，加所选 Darwin 26/macOS 补丁 |
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
-| 准备结果 | 131 个补丁、14 个固定摘要 overlay、6,134 个源码清单项 |
-| 源码清单 SHA-256 | `86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c` |
+| 准备结果 | 133 个补丁、14 个固定摘要 overlay、6,134 个源码清单项 |
+| 源码清单 SHA-256 | `bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239`（Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -36,7 +36,7 @@
 
 ## 准备行为
 
-准备器读取固定 Git commit 的 blob，不采用源仓库未提交工作文件。它排除要求硬件 PAC 密钥的两项补丁，使用既有 context-only PAN 适配，并按固定顺序追加普通指针、fileset intrinsic 修复、PACGA SVC、当前每线程 Sosetta FFI 和 Stage 6F board-hook 补丁。
+准备器读取固定 Git commit 的 blob，不采用源仓库未提交工作文件。它排除要求硬件 PAC 密钥的两项补丁，使用既有 context-only PAN 适配，并按固定顺序追加普通指针、fileset intrinsic 修复、PACGA SVC、当前每线程 Sosetta FFI、Stage 6F board-hook、CPU 拓扑 v3 和设备树中断控制器命名补丁。
 
 macOS 的 root/exec 补丁依赖 `zzz-boot-progress.patch` 添加的声明和调用位置，因此不能照搬 iPadOS 的整项 deferral。新适配仅删除围绕不存在的板级 `sheng_pmgr_run()` 的一个观测 hunk，保留其他全部原始字节；准备器同时校验原件摘要、被省略 hunk 的摘要、派生文件摘要和精确差异。`XNU_BOOT_PROGRESS=0` 仍是强制值，没有补造或启用 PMGR/watchdog provider。
 
@@ -47,6 +47,23 @@ macOS 的 root/exec 补丁依赖 `zzz-boot-progress.patch` 添加的声明和调
 | `scripts/arm64_lowering/runtime/pacga_qarma5.h` | `osfmk/arm64/route_a_pacga_qarma5.h` |
 | `scripts/arm64_lowering/runtime/route_a_pacga_abi.h` | `osfmk/arm64/route_a_pacga_abi.h` |
 | `scripts/sosetta_runtime/sosetta_rt_ffi.h` | `osfmk/arm64/sosetta_rt_ffi.h` |
+
+## CPU 拓扑 ABI v3（2026-12-10）
+
+`patches/route-a-cpu-topology-v3-12377.patch` 把 `osfmk/arm/cpu_topology.h` 的 `CPU_TOPOLOGY_VERSION` 从 2 升到 3。为什么：公开的 XNU 12377.121.6 仍是 2，而 26C5035r 的 kext 按 3 编译。vma2 M1 fileset 在 QEMU 上启动时，`AppleARMGIC` 在 `AppleARMGIC.cpp:37` 检查 `ml_get_topology_info()->version` 并 panic（2 ≠ 3）；其他读拓扑的 Apple kext 用的是同一份头文件。
+
+v3 布局取自同一构建 vma2 内核的拓扑解析函数（`ml_get_topology_info` 返回的全局结构及其写入点），没有猜测：
+
+- CPU 记录在 `die_id` 后新增 `soc_die_id`（偏移 0x10，读 ADT 的 `soc-die-id`），记录长度 0x80 → 0x88；`cpu_pset_id` 在 0x80。
+- cluster 记录在 `die_id` 后新增 `soc_die_id`（0x1c），`die_cluster_id` 移到 0x20，长度 0x50 → 0x58。
+- 总表在 `max_die_id` 后新增 `max_soc_die_id`（0x18），`cpus` 指针移到 0x20，`chip_revision` 在 0x40，`cluster_power_down` 在 0x70。
+- 总表的两个按 cluster 类型计数的数组各有 5 格（0x48、0x5c），而 Apple 的解析器和我们的一样只产出 SMP、E、P、M 四种类型。补丁只把这两个数组按 `ML_TOPOLOGY_CPU_TYPES`（5）定长，不扩大内核其余部分用的 `cluster_type_t`。第一次构建正是被 `cluster_power_down` 的断言拦下（实际 0x68），才查出这一格。
+
+补丁用 `_Static_assert` 把这些偏移和长度钉在 `machine_routines.c` 里，所以布局一旦与 Apple 的不同，编译就失败，而不是在运行时由 kext 读错字段。ADT 没有 `soc-die-id` 时取 0，与 Apple 解析器相同。Stage 6F 已发布的 `86d4883b…` 清单仍可由 runtime 步骤按历史报告读取；新构建都用 v3 清单。
+
+## 设备树中断控制器的名字（2026-12-10）
+
+`patches/route-a-dt-interrupt-controller-name-12377.patch` 让 `IOPlatformExpert::platformAdjustService` 为同时带 `interrupt-controller` 和 `AAPL,phandle` 的设备树节点写入 `InterruptControllerName`，值是 `IODTInterruptControllerName()` 生成的 OSSymbol（如 `IOInterruptController00000200`）。为什么：Apple 的 `AppleARMPE::platformAdjustService` 正是这样做的，`AppleARMGIC::start` 和 `AppleVirtualPlatformPCIEMSIController::init` 都用 `OSDynamicCast(OSSymbol, …)` 读这个属性。我们的平台专家是 UniXNU 的 `ArmDTPlatform`，没有这一步，ADT 里的同名属性只会是 OSData：拓扑 v3 内核在 QEMU 上越过 `AppleARMGIC` 的版本检查后，MSI 控制器的 `init` 因转换失败走进断言分支（`.cold.4`，`brk`）。放在基类而不是 `ArmDTPlatform`：后者是逐 blob 固定的上游源码，平台构建没有补丁通道；Apple 自己的平台专家覆盖这个方法，不受影响。
 
 ## 执行
 
@@ -76,7 +93,7 @@ python3 scripts/run_route_a_kernel_build.py run \
 
 两份清单都记录每个文件的权限位，已记录的基线（`86d4883b…` 及其 staged `66054254…`）都在 umask 022 下生成。所以 `prepare_route_a_kernel.py` 和 `run_route_a_kernel_build.py` 的命令行入口都先把 umask 固定为 022（2026-12-10）。为什么：在默认 umask 为 0 的新 Ubuntu 24.04 构建容器里，同一批源码字节得到的文件是 0666／0777，清单摘要变成 `d43319e1…`，`stage` 因此拒绝。只把权限位换成 0644／0755，摘要就正好回到 `86d4883b…`；修正后在 umask 0 下重新准备，也直接得到 `86d4883b…`。
 
-macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的额外内核链接输入、PFZ try-lock 与可选 owner/trace hook 修复。额外链接修复只修改 XNU `makedefs/MakeInc.kernel`，把 `XNU_EXTRA_KERNEL_LINK_INPUTS` 追加到全部内核链接配方；它不修改 pinned UniXNU 构建脚本，也不改变 macOS 不选择 source corecrypto archive 分支的现状。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 131 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的额外内核链接输入、PFZ try-lock 与可选 owner/trace hook 修复。额外链接修复只修改 XNU `makedefs/MakeInc.kernel`，把 `XNU_EXTRA_KERNEL_LINK_INPUTS` 追加到全部内核链接配方；它不修改 pinned UniXNU 构建脚本，也不改变 macOS 不选择 source corecrypto archive 分支的现状。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 133 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
 
 `stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。macOS profile 还会先用只含链接桩的 archive 完成这次 bootstrap，再按 XNU 自己生成的 compile recipes 编译 Stage 6F 的 6 个 provider 单元，创建 `libRouteATb371fcBoardHw.a`，通过 `XNU_EXTRA_KERNEL_LINK_INPUTS` 重新链接并检查最终内核符号。6 个 provider 子进程显式接收与主 XNU 构建相同的清洗后环境；每个对象的 `-MF`/`-MJ` sidecar 都重定向到 board archive 目录，原 recipe 在编译前哈希、编译后复核。链接桩不会进入交付内核。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。包含逗号的 work 路径会被拒绝，避免 make 展开后把 `-Wl,-force_load,<path>` 拆成多个链接参数；其余路径用 `shlex.quote()` 包住完整参数，防止空格、引号或其他 shell 元字符被 make 的链接 shell 拆词或解释，公开 runtime 端仍用 `shlex.split()` 还原为单个参数。
 
@@ -136,7 +153,7 @@ PFZ 修复后的真实构建生成了 1,107 个编译对象文件和 `link.filel
 
 ## 可复现验证范围
 
-以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 131 个补丁和 14 个 overlay，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、overlay 摘要变更、provider 源码闭包和重复覆盖的拒绝行为。
+以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 133 个补丁和 14 个 overlay，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、overlay 摘要变更、provider 源码闭包和重复覆盖的拒绝行为。
 
 ```sh
 ROUTE_A_UNIXNU_REPOSITORY="$UNIXNU_REPOSITORY" \

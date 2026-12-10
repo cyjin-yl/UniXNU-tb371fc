@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import contextlib
 import io
+import json
 from types import SimpleNamespace
 import struct
 import sys
@@ -184,6 +185,48 @@ class FilesetPlatforms(unittest.TestCase):
                 self.assertEqual(invoked.host_tool_timeout, 30 if selected is None else selected)
                 self.assertEqual(invoked.timeout, 55)
                 self.assertEqual(run.call_args.kwargs["timeout_limit"], 60)
+
+    def test_paravirt_adt_helper_is_bound_and_a_change_to_it_is_detected(self):
+        import load_route_a_fileset as fileset_loader
+
+        # route_a_tb371fc_boot builds /pv-io through route_a_macos_adt for
+        # --paravirt-pcie, so both the ordinary entry's recorded inputs and
+        # this adapter's protected inputs must name that helper.
+        helper = (ROOT / "scripts/route_a_macos_adt.py").resolve()
+        self.assertIn(helper, platforms.source_files("tb371fc"))
+        real_identity, changed = entry.identity, []
+
+        def identity(path):
+            record = real_identity(path)
+            return dict(record, sha256="0" * 64) if changed and Path(path).resolve() == helper else record
+
+        def run(*_args, **_kwargs):
+            changed.append(True)
+            return dict(status="qemu_debugger_snapshot_observed", qemu_kernel_entry_executed=True,
+                        input_recheck={"unchanged": True})
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            candidate = root / "authored-collection"
+            candidate.write_bytes(b"authored adapter invocation fixture")
+            output = root / "output"
+            output.mkdir()
+            arguments = ["--kernel", str(candidate), "--output", str(output),
+                         "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
+                         "--seed-file", "/unused/seed", "--machine=tb371fc", "--native-gicv3",
+                         "--paravirt-pcie"]
+            strict = {"metadata": {"load_contract": self.CONTRACT}}
+            with patch.object(fileset_loader, "collection", return_value=(strict, [])), \
+                    patch.object(entry, "run", side_effect=run), patch.object(entry, "identity", identity), \
+                    patch.object(entry, "validate_inputs"), patch.object(entry, "debugger_target"), \
+                    patch.object(entry, "observe_debugger"), patch.object(entry, "STRING_LIMIT", entry.STRING_LIMIT), \
+                    patch.object(sys, "argv", ["fileset-entry", *arguments]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(adapter.main(), 1)
+            report = json.loads((output / "report.json").read_text())
+        self.assertIn(str(helper), [record["path"] for record in report["adapter_inputs"]])
+        self.assertFalse(report["adapter_inputs_unchanged"])
+        self.assertEqual(report["error"], "collection adapter inputs changed during observation")
 
     def test_direct_entry_cli_passes_host_budget_and_rejects_invalid_values_before_run(self):
         required = ["--kernel", "/unused/kernel", "--loaded-image", "/unused/image",

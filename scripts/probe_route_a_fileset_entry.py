@@ -36,6 +36,10 @@ def parse_args(argv=None):
     parser.add_argument("--native-gicv3", action="store_true")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
+    parser.add_argument("--tb371fc-board-references", action="store_true",
+                        help="attach the QEMU reference devices a board-hardware kernel probes (Stage 6B-6F)")
+    parser.add_argument("--paravirt-pcie", action="store_true",
+                        help="QEMU-only paravirtual PCIe lane and its /pv-io ADT node; needs --native-gicv3")
     windows = parser.add_mutually_exclusive_group()
     windows.add_argument("--userspace-window", action="store_true",
                          help="permit an explicit timeout up to 300 seconds for filesystem/userspace startup")
@@ -63,7 +67,9 @@ def runtime_options(args, contract):
     profile = platforms.select(args.machine, cpu=args.cpu,
                                native_gicv3=args.native_gicv3,
                                memory_profile=args.tb371fc_memory_profile,
-                               native_devices=getattr(args, "tb371fc_native_devices", False))
+                               native_devices=getattr(args, "tb371fc_native_devices", False),
+                               board_references=getattr(args, "tb371fc_board_references", False),
+                               paravirt_pcie=getattr(args, "paravirt_pcie", False))
     if profile["fixed_layout"]:
         physical, boot_args = platforms.boot_addresses(profile, contract["memory_span"])
     else:
@@ -78,6 +84,9 @@ def runtime_options(args, contract):
                 command_line=platforms.boot_command_line(profile, args.command_line))
     if args.tb371fc_memory_profile is not None:
         result["tb371fc_memory_profile"] = args.tb371fc_memory_profile
+    for option in ("board_references", "paravirt_pcie"):
+        if profile.get(option):
+            result[option] = True
     return result
 
 
@@ -99,6 +108,9 @@ def main():
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
                           (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms,
                            security_registration)]
+    # The firmware helpers of the selected machine, as the ordinary entry binds them.
+    protected_adapters += [entry.identity(path) for path in platforms.source_files(args.machine)
+                           if path != Path(platforms.__file__).resolve()]
     before = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     actual_debugger_target = entry.debugger_target
     runtime_symbols = {}
