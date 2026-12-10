@@ -88,9 +88,11 @@ def macos_platform_contract(source, argv):
 
     maps = [argument[len("-Wl,-map,"):] for argument in argv if argument.startswith("-Wl,-map,")]
     require(len(maps) == 1 and Path(maps[0]).is_absolute(), "macOS final link map is ambiguous")
+    link_map = protected_path(source.get("link", {}).get("link_map"), "final link map")
+    require(str(link_map) == maps[0], "macOS final link map differs from its recorded identity")
     actual = verify_linked_platform(
         protected_path(source.get("kernel"), "linked kernel"),
-        Path(maps[0]),
+        link_map,
         protected_path(source.get("platform_report"), "platform build report"),
         protected_path(source.get("runtime_candidate"), "runtime candidate"))
     require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
@@ -265,9 +267,14 @@ def run(build_report, output):
         journal.execute(argv, "fileset-native-link", cwd=Path(command["cwd"]),
                         env=environment, timeout=180)
         kernel = output / "kernel.fileset-input.macho"
-        result.update(status="relinked_with_fileset_metadata", kernel=identity(kernel),
+        link_map = journal.protect(output / "kernel.map")
+        result.update(status="relinked_with_fileset_metadata", kernel=identity(kernel), link_map=link_map,
                       metadata=metadata(kernel.read_bytes()))
         if is_macos:
+            from build_route_a_macos_platform import verify_linked_platform
+            result["platform_link_verification"] = verify_linked_platform(
+                kernel, Path(link_map["path"]), Path(source["platform_report"]["path"]),
+                Path(source["runtime_candidate"]["path"]))
             result["retained_startup"] = corecrypto.retained_startup_native_contract(kernel.read_bytes())
     except Exception as exc:
         result.update(status="failed", error=f"{type(exc).__name__}: {exc}")

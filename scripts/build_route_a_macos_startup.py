@@ -562,7 +562,8 @@ def build(args):
         journal.execute([str(args.nm), "-u", str(linked)], "undefined")
         require(not (out / "undefined.stdout").read_text().strip(), "startup kernel has undefined symbols")
         report["link"] = dict(argv=argv, cwd=plan["cwd"], environment=environment,
-                              filelist=journal.protect(listing), unsealed_kernel=journal.protect(linked))
+                              filelist=journal.protect(listing), unsealed_kernel=journal.protect(linked),
+                              link_map=journal.protect(out / "kernel.map"))
         data, seal = crypto.seal_kernel(linked.read_bytes())
         kernel = out / Path(plan["sealed_kernel"]["path"]).name
         kernel.write_bytes(data)

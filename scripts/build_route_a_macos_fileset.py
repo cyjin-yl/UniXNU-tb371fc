@@ -58,6 +58,15 @@ def admit_native(path):
             "native relink names a different macOS source kernel")
     relink.verify(source["kernel"])
     relink.verify(record["kernel"])
+    relink.verify(record["link_map"])
+    relink.verify(source["platform_report"])
+    relink.verify(source["runtime_candidate"])
+    from build_route_a_macos_platform import verify_linked_platform
+    actual_platform = verify_linked_platform(
+        Path(record["kernel"]["path"]), Path(record["link_map"]["path"]),
+        Path(source["platform_report"]["path"]), Path(source["runtime_candidate"]["path"]))
+    require(crypto.safe_json(actual_platform) == crypto.safe_json(record.get("platform_link_verification")),
+            "native fileset kernel differs from its verified platform artifacts")
     raw = Path(record["kernel"]["path"]).read_bytes()
     require(metadata(raw) == record.get("metadata"), "native linker metadata changed")
     owner = crypto.retained_startup_native_contract(raw)

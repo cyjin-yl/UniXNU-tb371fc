@@ -45,7 +45,8 @@ def source_receipt():
                 archive={"path": "/build/corecrypto.a"},
                 link=dict(argv=argv, cwd=command["cwd"], environment=env,
                           filelist={"path": "/build/inputs/link.filelist"},
-                          unsealed_kernel={"path": "/build/kernel.unsealed.macho"}),
+                          unsealed_kernel={"path": "/build/kernel.unsealed.macho"},
+                          link_map={"path": "/build/kernel.map"}),
                 commands=[baseline, command])
 
 
@@ -58,6 +59,9 @@ class MacOSFinalLinkSelection(unittest.TestCase):
         identity = patch.object(relink, "verify", side_effect=lambda record: dict(record))
         identity.start()
         self.addCleanup(identity.stop)
+
+    def test_spi_contract_is_the_exact_literal_pair(self):
+        self.assertEqual(platform.ARMCPU_SPI_SYMBOLS, ("_armcpu_spi_attach", "_armcpu_spi_mask"))
 
     def test_final_link_is_selected_among_successful_baseline_links(self):
         record = source_receipt()
@@ -83,6 +87,10 @@ class MacOSFinalLinkSelection(unittest.TestCase):
         record = source_receipt()
         del record["platform_link_verification"]
         with self.assertRaisesRegex(ValueError, "requires platform link verification"):
+            relink.macos_link_command(record)
+        record = source_receipt()
+        del record["link"]["link_map"]
+        with self.assertRaisesRegex(ValueError, "absolute final link map"):
             relink.macos_link_command(record)
 
     def test_spi_definitions_must_belong_to_the_armcpu_archive_member(self):
@@ -185,7 +193,7 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             symbols = [(f"__GLOBAL__sub_I_{name}.cpp", 0xF, 0, 0x10),
                        (f"__ZN{name}gMetaClassE", 0xF, 0, 0x20), (marker, 0xF, 0, 0x30)]
             if name == "ArmCpu":
-                symbols += [(symbol, 0xF, 0, 0x40 + index * 8)
+                symbols += [(symbol, 0xF, 0, 0x38 + index * 4)
                             for index, symbol in enumerate(platform.ARMCPU_SPI_SYMBOLS)]
             obj = self.root / (name + ".o")
             obj.write_bytes(image(symbols))
@@ -211,7 +219,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         argv[argv.index("-o") + 1] = str(self.kernel_path)
         record["commands"][1]["argv"] = list(argv)
         record["link"].update(filelist={"path": "/build/inputs/link.filelist"},
-                              unsealed_kernel=relink.identity(self.kernel_path))
+                              unsealed_kernel=relink.identity(self.kernel_path),
+                              link_map=relink.identity(self.map_path))
         record.update(kernel=relink.identity(self.kernel_path), runtime_candidate=relink.identity(self.candidate),
                       platform_report=relink.identity(self.report_path))
         record["platform_link_verification"] = platform.verify_linked_platform(
@@ -226,43 +235,138 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
     def _write_report(self):
         self.report_path.write_text(json.dumps(self.report))
 
-    def _write_kernel_and_map(self, weak_spi=False):
+    def _write_kernel_and_map(self, weak_spi=False, absolute_spi=False, data_spi=False,
+                              kernel_path=None, map_path=None):
+        kernel_path = kernel_path or self.kernel_path
+        map_path = map_path or self.map_path
         symbols = [(platform.linker.CALLBACK_SYMBOL, 0xF, 0, self.base + 0x60, 3)]
         rows = ["# Object files:"]
         for index, name in enumerate(("ArmCpu", "ArmDTPlatform"), 1):
             archive = self.root / ("lib" + name + ".a")
             rows.append(f"[{index:3}] {archive}({name}.o)")
             marker = "_armcpu_registered" if name == "ArmCpu" else "_armdt_platform_configured"
-            members = [(self.base + 0x10 * index, f"__GLOBAL__sub_I_{name}.cpp"),
-                       (self.base + 0x50 + index * 8, f"__ZN{name}gMetaClassE"),
-                       (self.base + 0x60 + index * 4, marker)]
+            members = [(self.base + 0x10 * index, f"__GLOBAL__sub_I_{name}.cpp", 1),
+                       (self.base + 0x50 + index * 8, f"__ZN{name}gMetaClassE", 1),
+                       (self.base + 0x60 + index * 4, marker, 1)]
             if name == "ArmCpu":
-                members += [(self.base + 0x80 + spi_index * 8, symbol)
+                spi_section = 0 if absolute_spi else 3 if data_spi else 1
+                spi_base = self.base + 0x70 if data_spi else self.base + 0x30
+                members += [(spi_base + spi_index * 4, symbol, spi_section)
                             for spi_index, symbol in enumerate(platform.ARMCPU_SPI_SYMBOLS)]
-            for address, symbol in members:
-                rows.append(f"0x{address:X} 0x8 [{index:3}] {symbol}")
+            for address, symbol, section in members:
+                size = 4 if symbol in platform.ARMCPU_SPI_SYMBOLS else 8
+                rows.append(f"0x{address:X} 0x{size:X} [{index:3}] {symbol}")
                 weak = 0x80 if weak_spi and symbol in platform.ARMCPU_SPI_SYMBOLS else 0
-                symbols.append((symbol, 0xF, weak, address))
+                symbols.append((symbol, 0xF, weak, address, section))
         rows.append("# Symbols:")
-        self.kernel_path.write_bytes(self.image(
+        kernel_path.write_bytes(self.image(
             symbols, filetype=2, constructors=(self.base + 0x10, self.base + 0x20), data_section=True))
-        self.map_path.write_text("\n".join(rows) + "\n")
+        map_path.write_text("\n".join(rows) + "\n")
+
+    def _native_record(self):
+        source_path = self.root / "source-report.json"
+        source_path.write_text(json.dumps(self.record))
+        self.native_kernel_path = self.root / "native-kernel.macho"
+        self.native_map_path = self.root / "native.map"
+        self.native_kernel_path.write_bytes(self.kernel_path.read_bytes())
+        self.native_map_path.write_bytes(self.map_path.read_bytes())
+        verification = platform.verify_linked_platform(
+            self.native_kernel_path, self.native_map_path, self.report_path, self.candidate)
+        record = dict(schema="route-a-fileset-native-link-v1", status="relinked_with_fileset_metadata",
+                      kernel_profile="macos27", input_recheck={"unchanged": True},
+                      source_report=relink.identity(source_path), source_kernel=self.record["kernel"],
+                      kernel=relink.identity(self.native_kernel_path), link_map=relink.identity(self.native_map_path),
+                      platform_link_verification=verification, metadata={"synthetic": True},
+                      retained_startup={"required": True})
+        path = self.root / "native-report.json"
+        path.write_text(json.dumps(record))
+        return path, record
+
+    def _admit_native(self, path, record):
+        with patch.object(build, "metadata", return_value=record["metadata"]), \
+                patch.object(build.crypto, "retained_startup_native_contract",
+                             return_value=record["retained_startup"]):
+            return build.admit_native(path)
 
     def test_actual_strong_armcpu_artifacts_are_admitted(self):
         self.assertIs(relink.macos_link_command(self.record), self.record["commands"][1])
 
+    def test_native_admission_rechecks_the_final_kernel_and_map(self):
+        path, record = self._native_record()
+        admitted, raw = self._admit_native(path, record)
+        self.assertEqual(admitted["kernel"], record["kernel"])
+        self.assertEqual(raw, self.native_kernel_path.read_bytes())
+
+    def test_native_admission_rejects_weak_final_kernel_spi_definitions(self):
+        path, record = self._native_record()
+        map_bytes = self.native_map_path.read_bytes()
+        self._write_kernel_and_map(weak_spi=True, kernel_path=self.native_kernel_path,
+                                   map_path=self.native_map_path)
+        self.native_map_path.write_bytes(map_bytes)
+        record["kernel"] = relink.identity(self.native_kernel_path)
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            self._admit_native(path, record)
+
+    def test_native_admission_rejects_deleted_final_kernel_spi_definition(self):
+        path, record = self._native_record()
+        raw = self.native_kernel_path.read_bytes().replace(b"_armcpu_spi_mask\0", b"_armcpu_spi_ma_k\0")
+        self.native_kernel_path.write_bytes(raw)
+        record["kernel"] = relink.identity(self.native_kernel_path)
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            self._admit_native(path, record)
+
+    def test_native_admission_rejects_tampered_final_map(self):
+        path, record = self._native_record()
+        self.native_map_path.write_text(self.native_map_path.read_text() +
+                                        "[ 3] /board/board_stub.o\n"
+                                        f"0x{self.base + 0x30:X} 0x4 [ 3] _armcpu_spi_attach\n")
+        record["link_map"] = relink.identity(self.native_map_path)
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(platform.platform.PlatformError, "not ArmCpu's definition"):
+            self._admit_native(path, record)
+
     def test_weak_kernel_spi_definitions_cannot_reuse_a_forged_strong_receipt(self):
+        map_bytes = self.map_path.read_bytes()
         self._write_kernel_and_map(weak_spi=True)
+        self.map_path.write_bytes(map_bytes)
         self.record.update(kernel=relink.identity(self.kernel_path))
         self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
-        with self.assertRaisesRegex(platform.platform.PlatformError, "strong ArmCpu definition"):
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
+            relink.macos_link_command(self.record)
+
+    def test_absolute_spi_symbols_are_rejected(self):
+        map_bytes = self.map_path.read_bytes()
+        self._write_kernel_and_map(absolute_spi=True)
+        self.map_path.write_bytes(map_bytes)
+        self.record.update(kernel=relink.identity(self.kernel_path))
+        self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "section-backed SPI definition"):
+            relink.macos_link_command(self.record)
+
+    def test_nonexecutable_spi_sections_are_rejected(self):
+        map_bytes = self.map_path.read_bytes()
+        self._write_kernel_and_map(data_spi=True)
+        self.map_path.write_bytes(map_bytes)
+        self.record.update(kernel=relink.identity(self.kernel_path))
+        self.record["link"]["unsealed_kernel"] = relink.identity(self.kernel_path)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "executable section"):
+            relink.macos_link_command(self.record)
+
+    def test_zero_size_spi_map_entries_are_rejected(self):
+        self.map_path.write_text(self.map_path.read_text().replace(
+            f"0x{self.base + 0x30:X} 0x4 [  1] _armcpu_spi_attach",
+            f"0x{self.base + 0x30:X} 0x0 [  1] _armcpu_spi_attach"))
+        self.record["link"]["link_map"] = relink.identity(self.map_path)
+        with self.assertRaisesRegex(platform.platform.PlatformError, "function body"):
             relink.macos_link_command(self.record)
 
     def test_weak_armcpu_archive_cannot_reuse_a_forged_strong_receipt(self):
         component = next(item for item in self.report["components"] if item["name"] == "ArmCpu")
         symbols = [(f"__GLOBAL__sub_I_ArmCpu.cpp", 0xF, 0, 0x10),
                    ("__ZNArmCpugMetaClassE", 0xF, 0, 0x20), ("_armcpu_registered", 0xF, 0, 0x30)]
-        symbols += [(symbol, 0xF, 0x80, 0x40 + index * 8)
+        symbols += [(symbol, 0xF, 0x80, 0x38 + index * 4)
                     for index, symbol in enumerate(platform.ARMCPU_SPI_SYMBOLS)]
         obj = self.objects["ArmCpu"]
         obj.write_bytes(self.image(symbols))
@@ -271,22 +375,29 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         component.update(object=relink.identity(obj), archive=relink.identity(archive))
         self._write_report()
         self.record["platform_report"] = relink.identity(self.report_path)
-        with self.assertRaisesRegex(platform.platform.PlatformError, "archive does not provide the strong SPI definition"):
+        with self.assertRaisesRegex(platform.platform.PlatformError, "strong section-backed SPI definition"):
             relink.macos_link_command(self.record)
 
     def test_board_stub_in_actual_map_cannot_reuse_a_forged_armcpu_receipt(self):
         self.map_path.write_text(self.map_path.read_text() +
                                  "[ 3] /board/board_stub.o\n"
-                                 f"0x{self.base + 0x80:X} 0x8 [ 3] _armcpu_spi_attach\n"
-                                 f"0x{self.base + 0x88:X} 0x8 [ 3] _armcpu_spi_mask\n")
+                                 f"0x{self.base + 0x30:X} 0x4 [ 3] _armcpu_spi_attach\n"
+                                 f"0x{self.base + 0x34:X} 0x4 [ 3] _armcpu_spi_mask\n")
+        self.record["link"]["link_map"] = relink.identity(self.map_path)
         with self.assertRaisesRegex(platform.platform.PlatformError, "not ArmCpu's definition"):
             relink.macos_link_command(self.record)
 
     def test_map_address_must_match_the_actual_kernel_definition(self):
         self.map_path.write_text(self.map_path.read_text().replace(
-            f"0x{self.base + 0x80:X} 0x8 [  1] _armcpu_spi_attach",
-            f"0x{self.base + 0x90:X} 0x8 [  1] _armcpu_spi_attach"))
+            f"0x{self.base + 0x30:X} 0x4 [  1] _armcpu_spi_attach",
+            f"0x{self.base + 0x38:X} 0x4 [  1] _armcpu_spi_attach"))
+        self.record["link"]["link_map"] = relink.identity(self.map_path)
         with self.assertRaisesRegex(platform.platform.PlatformError, "mapped kernel address"):
+            relink.macos_link_command(self.record)
+
+    def test_changed_link_map_bytes_cannot_reuse_the_recorded_identity(self):
+        self.map_path.write_text(self.map_path.read_text() + "# changed\n")
+        with self.assertRaisesRegex(ValueError, "input changed"):
             relink.macos_link_command(self.record)
 
     def test_changed_archive_bytes_cannot_reuse_the_platform_receipt(self):

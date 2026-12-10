@@ -2,6 +2,14 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## macOS 27 vma2 M1：MSI 经 native GICv3 的 Group 0 FIQ 送达：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)是启动 b10 和 b11，都打开内核的 MSI 自检（`route-a-msi-selftest=1`），端点仍是 QEMU 的 `edu`。b10 的控制器还走 ArmCpu 的 SPI 路径：BAR 访问正常（标识寄存器读到 `0x010000ed`，写入的存活值能读回），但 native GICv3 下 ArmCpu 不接管 GIC，挂接 INTID 928 时返回 `kIOReturnNotReady`，MSI 没有送达。b11 的内核在干净提交 `da770c4` 上构建（build 029），控制器把自己的 SPI 配成 Group 0 边沿，由构建修补 `native-gicv3-fiq-spi` 让 `sleh_fiq` 分发 INTID 32–1019。日志表明：MSI 送达一次；向量被软禁用时再触发，边沿确实到达控制器（软禁用计数增加），没有送达，挂起等待重放；重新使能后重放送达，状态寄存器读到 `0x2`，自检报告 `replay proven`。电平触发、共享中断、其他 CPU、GPU 自己的中断（GIC 输入 300）和用户态都未证明；内核照旧停在缺 pthread kext 的停点。没有提交任何 Apple 二进制。
+
+## macOS 27 vma2 M1：半虚拟 PCIe 通道挂上 edu 端点：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-pcie-endpoint-boot-20261210.json)是启动 b9 和 b9l。fileset 与 b8 相同，QEMU 在 00:01.0 挂上自带的 `edu` 测试设备（`--paravirt-pcie-endpoint edu`）；b9l 加了 `pci_log=0x211`，让配置器记录主机桥窗口和 BAR 分配。从消息缓冲读出的日志表明：`AppleVirtualPlatformPCIE` 把 `/pv-io/pcie` 的两条 `ranges` 都交给 `IOPCIConfigurator`，成为 MEM 资源；配置器在 0:1:0 找到 1234:11e8，测得 BAR0 为 1 MiB，放在第一个 1:1 窗口的 `0x70000000`，读回值相同，并发布 `pci1234,11e8`。命令寄存器保持 0，因为 fileset 里没有匹配它的驱动，没人打开 Memory Space；QEMU monitor 的 "not mapped" 与此一致。之后内核照旧停在 pthread 停点。BAR 访问、MSI 送达和重放路径仍未证明；没有提交任何 Apple 二进制。
+
 ## macOS 27 vma2 M1：GIC SPI 控制器接管 `/pv-io/gic` 后的启动：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-gic-spi-boot-20261210.json)是启动 b8：根换成 AppleImage4、AMFI 和 AppleVirtualPlatform（不再有 `AppleARMGIC`，闭包 32 个成员），内核在提交 `2e5dcc3` 构建，含软禁用边沿的重放。内核日志由探针的 `--read-msgbuf` 在调试停点从 XNU 的消息缓冲读出：平台专家把 `RouteAGicSpiController` 注册在 `/pv-io/gic` 的名字下，`AppleVirtualPlatformPCIE` 启动，`IOPCIConfigurator` 扫描 ECAM，找到并发布 QEMU GPEX 主机功能（1b36:0008）；之后内核走完 BSD 初始化，停在 fileset 不含 pthread kext 时已知的停点。总线上没有端点，所以 MSI 送达、重放路径和 reims 设备都未证明；没有提交任何 Apple 二进制。
@@ -157,6 +165,14 @@
 - 没有说明的：原生重链接，vma2 的 `IOStorageFamily` 约定摘要，新增成员对原生内核的名字映射，以及它们在客户机里能否启动。这些仍待在获准的 Crater/云 CI 接续；#120 只证明 Crater 完整内核构建可行，不是 M1 原生重链接成功。CT102 仅保留为历史产物索引，不恢复为开发执行环境。
 
 这是静态证明，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
+## 系统着色器直接从 AIR 编到 A650 的 IR3：2026-12-10
+
+[本轮记录](route-a-macos27-metallib-air-direct-20261210.json)对应图形设计改走直路之后的第一次实测（[设计文档](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#改走直路2026-12-10-决定)）。[探针](../../scripts/probe_route_a_air_direct.py)用 NativeMetal `e6fc480` 的 AIR→NIR→IR3 前端，加上本仓库的 A650 补丁，链接 Mesa 26.3.1 的编译器库；不经过 SPIR-V、metal2vulkan 和 Turnip。
+
+- 输入是 Turnip 探针用过的那批 metallib（20 个不同的库），每个入口函数在单独的子进程里编译，A650 和 A740 各跑一遍。
+- A650：427 个入口，290 个通过，136 个按原因拒绝，1 个让 Mesa `exit(1)`（`compute_apl_fast`）。A740 的计数完全相同。
+- 编译时间是构建机上每个函数的墙钟时间（含子进程），不是平板的；IR3 没有在任何 GPU 或模型上执行。
 
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 

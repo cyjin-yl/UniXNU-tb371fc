@@ -1,0 +1,833 @@
+{
+  "schema": "route-a-macos27-metallib-air-direct-v1",
+  "build": "26C5035r__Mac17,11",
+  "frontend": {
+    "repository": "https://github.com/UniXNU/NativeMetal",
+    "commit": "e6fc48081f8ccf01c17d11fe4aabb98128549158",
+    "path": "cpp/air-to-nir",
+    "license": "MIT (Cargo workspace license and SPDX headers)",
+    "patch": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
+    "patch_sha256": "643771a62f32f15a680b9bb1ffed68cbf1a489d85dfdc3a75dfb28d50a99fba8"
+  },
+  "mesa": {
+    "version": "26.3.1",
+    "libraries": [
+      "src/freedreno/ir3/libfreedreno_ir3.a",
+      "src/freedreno/isa/libir3encode.a",
+      "src/freedreno/isa/libir3decode.a",
+      "src/freedreno/common/libfreedreno_common.a",
+      "src/compiler/nir/libnir.a",
+      "src/compiler/isaspec/libisaspec.a",
+      "src/compiler/libcompiler.a",
+      "src/util/libmesa_util.a",
+      "src/c11/impl/libmesa_util_c11.a",
+      "src/util/libmesa_util_simd.a",
+      "src/util/blake3/libblake3.a"
+    ]
+  },
+  "probe": {
+    "source": "scripts/route_a_air_direct_probe/probe.cpp",
+    "source_sha256": "d2e15f549329e4197de6d431825e277cfb192e7b316bcda6b4e828ef6dccf369",
+    "request_flags": [
+      "ALLOW_FP16",
+      "BINDLESS",
+      "SINGLE_SAMPLE"
+    ],
+    "function_constants": "none first; 64 zero uint constants only when a required one is missing"
+  },
+  "chips": {
+    "a650": "0x06050002",
+    "a740": "0x43050a01"
+  },
+  "totals": {
+    "a650": {
+      "entries": 427,
+      "passed": 290,
+      "rejected": 136,
+      "process_exits": 1,
+      "ir3_bytes": 586624
+    },
+    "a740": {
+      "entries": 427,
+      "passed": 290,
+      "rejected": 136,
+      "process_exits": 1,
+      "ir3_bytes": 559744
+    }
+  },
+  "a650_compile_ms_per_passed_function": {
+    "count": 290,
+    "median": 6.2,
+    "max": 129.8,
+    "sum_s": 3.57,
+    "note": "wall time per child process, fork included, on the build host"
+  },
+  "libraries": [
+    {
+      "path": "System/Library/Frameworks/CoreDisplay.framework/Versions/A/Resources/default.metallib",
+      "sha256": "19cc923474a82aa5da80c88489317b75aeab2740ddaf3fa87b87d04dc446c534",
+      "bytes": 24144,
+      "a650": {
+        "entries": 4,
+        "passed": 4,
+        "passed_with_zero_function_constants": 1,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 1280,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 4,
+        "passed": 4,
+        "passed_with_zero_function_constants": 1,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 896,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.metallib",
+      "sha256": "d9a55cd2e68dea2df74c2f5f1f2b583b46ea7c3eefed78681296f3f1d997db51",
+      "bytes": 139252,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/CIPortraitBlurStitchableV2.metallib",
+      "sha256": "a43ad4f9bce4692f3a242a9c5b0a108928e9f61cbd08d7636604ab2aacfed4d2",
+      "bytes": 466236,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/CIPortraitBlurStitchableV3.metallib",
+      "sha256": "c8226114afba035b4ca20aaee2e93fe804568061b5e2caeebedffa93b81f35b9",
+      "bytes": 70208,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_filters.metallib",
+      "sha256": "209377d54bb4d531d396d382c6645234eb946efa91782d8d2aafe885f99703a0",
+      "bytes": 688856,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_filters_stitchable.metallib",
+      "sha256": "f5b8f121aeea52be1ee95e760ce3b656172154eaf9dc67b21f0c19587e0e4f16",
+      "bytes": 5026356,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_raw.metallib",
+      "sha256": "7534bbb8d77e93fb6094f169975c1262356327f21889bd73d064f3f33bd58a9d",
+      "bytes": 673953,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_raw_stitchable.metallib",
+      "sha256": "a7d4695327c3156dce44e9304eb2ed6eb4167f80cc7d253fe479102a343331eb",
+      "bytes": 2317352,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib.metallib",
+      "sha256": "68feb9ffec4ac7051ca3a89e3bbea385068ce2460c22538540273ad8927f9736",
+      "bytes": 224842,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_h.metallib",
+      "sha256": "41a02982e05dc71d50c3196f651ab8d426b4845415c4396a2369cd46f9877955",
+      "bytes": 226812,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_stitchable.metallib",
+      "sha256": "736410ec2730802f9bcecd4d18d063d924682b2d6e1917c7dc294c5631307714",
+      "bytes": 1688704,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_stdlib_stitchable_h.metallib",
+      "sha256": "06868f25c9bdd0d8dfa097a5f3cdec73d722d42ff120513d604d4e818cb06585",
+      "bytes": 1648036,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_ubershader.metallib",
+      "sha256": "9c31c3a51627479f0611e47e3760415aa1b542386866f50bf14736240acfe5ef",
+      "bytes": 740988,
+      "a650": {
+        "entries": 90,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 90,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": [
+          {
+            "stage": "kernel",
+            "status": -9,
+            "reason": "unbound visible_function_table at location_index=1",
+            "count": 90,
+            "functions": [
+              "ci_ubershader_combine_420_r12",
+              "ci_ubershader_combine_420_r16",
+              "ci_ubershader_combine_420_r20",
+              "ci_ubershader_combine_420_r24",
+              "ci_ubershader_combine_420_r28",
+              "ci_ubershader_combine_420_r32",
+              "ci_ubershader_combine_420_r36",
+              "ci_ubershader_combine_420_r4",
+              "ci_ubershader_combine_420_r40",
+              "ci_ubershader_combine_420_r8",
+              "ci_ubershader_combine_422_r12",
+              "ci_ubershader_combine_422_r16",
+              "ci_ubershader_combine_422_r20",
+              "ci_ubershader_combine_422_r24",
+              "ci_ubershader_combine_422_r28",
+              "ci_ubershader_combine_422_r32",
+              "ci_ubershader_combine_422_r36",
+              "ci_ubershader_combine_422_r4",
+              "ci_ubershader_combine_422_r40",
+              "ci_ubershader_combine_422_r8",
+              "ci_ubershader_combine_444_r12",
+              "ci_ubershader_combine_444_r16",
+              "ci_ubershader_combine_444_r20",
+              "ci_ubershader_combine_444_r24",
+              "ci_ubershader_combine_444_r28",
+              "ci_ubershader_combine_444_r32",
+              "ci_ubershader_combine_444_r36",
+              "ci_ubershader_combine_444_r4",
+              "ci_ubershader_combine_444_r40",
+              "ci_ubershader_combine_444_r8",
+              "ci_ubershader_r12",
+              "ci_ubershader_r16",
+              "ci_ubershader_r20",
+              "ci_ubershader_r24",
+              "ci_ubershader_r28",
+              "ci_ubershader_r32",
+              "ci_ubershader_r36",
+              "ci_ubershader_r4",
+              "ci_ubershader_r40",
+              "ci_ubershader_r8",
+              "ci_ubershader_simd_420_r12",
+              "ci_ubershader_simd_420_r16",
+              "ci_ubershader_simd_420_r20",
+              "ci_ubershader_simd_420_r24",
+              "ci_ubershader_simd_420_r28",
+              "ci_ubershader_simd_420_r32",
+              "ci_ubershader_simd_420_r36",
+              "ci_ubershader_simd_420_r4",
+              "ci_ubershader_simd_420_r40",
+              "ci_ubershader_simd_420_r8",
+              "ci_ubershader_simd_422_r12",
+              "ci_ubershader_simd_422_r16",
+              "ci_ubershader_simd_422_r20",
+              "ci_ubershader_simd_422_r24",
+              "ci_ubershader_simd_422_r28",
+              "ci_ubershader_simd_422_r32",
+              "ci_ubershader_simd_422_r36",
+              "ci_ubershader_simd_422_r4",
+              "ci_ubershader_simd_422_r40",
+              "ci_ubershader_simd_422_r8",
+              "ci_ubershader_tg_420_r12",
+              "ci_ubershader_tg_420_r16",
+              "ci_ubershader_tg_420_r20",
+              "ci_ubershader_tg_420_r24",
+              "ci_ubershader_tg_420_r28",
+              "ci_ubershader_tg_420_r32",
+              "ci_ubershader_tg_420_r36",
+              "ci_ubershader_tg_420_r4",
+              "ci_ubershader_tg_420_r40",
+              "ci_ubershader_tg_420_r8",
+              "ci_ubershader_tg_422_r12",
+              "ci_ubershader_tg_422_r16",
+              "ci_ubershader_tg_422_r20",
+              "ci_ubershader_tg_422_r24",
+              "ci_ubershader_tg_422_r28",
+              "ci_ubershader_tg_422_r32",
+              "ci_ubershader_tg_422_r36",
+              "ci_ubershader_tg_422_r4",
+              "ci_ubershader_tg_422_r40",
+              "ci_ubershader_tg_422_r8",
+              "ci_ubershader_to_rgb_as_r_r12",
+              "ci_ubershader_to_rgb_as_r_r16",
+              "ci_ubershader_to_rgb_as_r_r20",
+              "ci_ubershader_to_rgb_as_r_r24",
+              "ci_ubershader_to_rgb_as_r_r28",
+              "ci_ubershader_to_rgb_as_r_r32",
+              "ci_ubershader_to_rgb_as_r_r36",
+              "ci_ubershader_to_rgb_as_r_r4",
+              "ci_ubershader_to_rgb_as_r_r40",
+              "ci_ubershader_to_rgb_as_r_r8"
+            ]
+          }
+        ]
+      },
+      "a740": {
+        "entries": 90,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 90,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": [
+          {
+            "stage": "kernel",
+            "status": -9,
+            "reason": "unbound visible_function_table at location_index=1",
+            "count": 90,
+            "functions": [
+              "ci_ubershader_combine_420_r12",
+              "ci_ubershader_combine_420_r16",
+              "ci_ubershader_combine_420_r20",
+              "ci_ubershader_combine_420_r24",
+              "ci_ubershader_combine_420_r28",
+              "ci_ubershader_combine_420_r32",
+              "ci_ubershader_combine_420_r36",
+              "ci_ubershader_combine_420_r4",
+              "ci_ubershader_combine_420_r40",
+              "ci_ubershader_combine_420_r8",
+              "ci_ubershader_combine_422_r12",
+              "ci_ubershader_combine_422_r16",
+              "ci_ubershader_combine_422_r20",
+              "ci_ubershader_combine_422_r24",
+              "ci_ubershader_combine_422_r28",
+              "ci_ubershader_combine_422_r32",
+              "ci_ubershader_combine_422_r36",
+              "ci_ubershader_combine_422_r4",
+              "ci_ubershader_combine_422_r40",
+              "ci_ubershader_combine_422_r8",
+              "ci_ubershader_combine_444_r12",
+              "ci_ubershader_combine_444_r16",
+              "ci_ubershader_combine_444_r20",
+              "ci_ubershader_combine_444_r24",
+              "ci_ubershader_combine_444_r28",
+              "ci_ubershader_combine_444_r32",
+              "ci_ubershader_combine_444_r36",
+              "ci_ubershader_combine_444_r4",
+              "ci_ubershader_combine_444_r40",
+              "ci_ubershader_combine_444_r8",
+              "ci_ubershader_r12",
+              "ci_ubershader_r16",
+              "ci_ubershader_r20",
+              "ci_ubershader_r24",
+              "ci_ubershader_r28",
+              "ci_ubershader_r32",
+              "ci_ubershader_r36",
+              "ci_ubershader_r4",
+              "ci_ubershader_r40",
+              "ci_ubershader_r8",
+              "ci_ubershader_simd_420_r12",
+              "ci_ubershader_simd_420_r16",
+              "ci_ubershader_simd_420_r20",
+              "ci_ubershader_simd_420_r24",
+              "ci_ubershader_simd_420_r28",
+              "ci_ubershader_simd_420_r32",
+              "ci_ubershader_simd_420_r36",
+              "ci_ubershader_simd_420_r4",
+              "ci_ubershader_simd_420_r40",
+              "ci_ubershader_simd_420_r8",
+              "ci_ubershader_simd_422_r12",
+              "ci_ubershader_simd_422_r16",
+              "ci_ubershader_simd_422_r20",
+              "ci_ubershader_simd_422_r24",
+              "ci_ubershader_simd_422_r28",
+              "ci_ubershader_simd_422_r32",
+              "ci_ubershader_simd_422_r36",
+              "ci_ubershader_simd_422_r4",
+              "ci_ubershader_simd_422_r40",
+              "ci_ubershader_simd_422_r8",
+              "ci_ubershader_tg_420_r12",
+              "ci_ubershader_tg_420_r16",
+              "ci_ubershader_tg_420_r20",
+              "ci_ubershader_tg_420_r24",
+              "ci_ubershader_tg_420_r28",
+              "ci_ubershader_tg_420_r32",
+              "ci_ubershader_tg_420_r36",
+              "ci_ubershader_tg_420_r4",
+              "ci_ubershader_tg_420_r40",
+              "ci_ubershader_tg_420_r8",
+              "ci_ubershader_tg_422_r12",
+              "ci_ubershader_tg_422_r16",
+              "ci_ubershader_tg_422_r20",
+              "ci_ubershader_tg_422_r24",
+              "ci_ubershader_tg_422_r28",
+              "ci_ubershader_tg_422_r32",
+              "ci_ubershader_tg_422_r36",
+              "ci_ubershader_tg_422_r4",
+              "ci_ubershader_tg_422_r40",
+              "ci_ubershader_tg_422_r8",
+              "ci_ubershader_to_rgb_as_r_r12",
+              "ci_ubershader_to_rgb_as_r_r16",
+              "ci_ubershader_to_rgb_as_r_r20",
+              "ci_ubershader_to_rgb_as_r_r24",
+              "ci_ubershader_to_rgb_as_r_r28",
+              "ci_ubershader_to_rgb_as_r_r32",
+              "ci_ubershader_to_rgb_as_r_r36",
+              "ci_ubershader_to_rgb_as_r_r4",
+              "ci_ubershader_to_rgb_as_r_r40",
+              "ci_ubershader_to_rgb_as_r_r8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_uberwrapper.metallib",
+      "sha256": "38c5d76dadd3524cf76a47705387f7ae8be6f7a72fc9a05f9de851642c8f814e",
+      "bytes": 4942404,
+      "a650": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 0,
+        "passed": 0,
+        "passed_with_zero_function_constants": 0,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 0,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ci_uberwrapper_bin.metallib",
+      "sha256": "1558ab5042c40c1442dc544436cdf35c8f9ca86deb34143e7cf43f36a0a1f2c4",
+      "bytes": 134625552,
+      "a650": {
+        "list_status": -3
+      },
+      "a740": {
+        "list_status": -3
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/coreui_archive_bin.metallib",
+      "sha256": "c52cdeae061bca18fe0c119115f3ca0dbab70f6bab4d1640cd6ae1a5dcfcf358",
+      "bytes": 11341312,
+      "a650": {
+        "list_status": -3
+      },
+      "a740": {
+        "list_status": -3
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/default.metallib",
+      "sha256": "80d324911f0f4ea83a539abb4e594933708cb80848cc8d98008cdf87cda50a09",
+      "bytes": 389132,
+      "a650": {
+        "entries": 60,
+        "passed": 60,
+        "passed_with_zero_function_constants": 3,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 58880,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 60,
+        "passed": 60,
+        "passed_with_zero_function_constants": 3,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 56320,
+        "refusals": []
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/CoreImage.framework/Versions/A/Resources/ubershader_archive_bin.metallib",
+      "sha256": "1e1e09412b0d3a6af5f429597cd03bacb07d06286a3af6b8739d8c4fa4ae9c09",
+      "bytes": 26315168,
+      "a650": {
+        "list_status": -3
+      },
+      "a740": {
+        "list_status": -3
+      }
+    },
+    {
+      "path": "System/Library/Frameworks/QuartzCore.framework/Versions/A/Resources/default.metallib",
+      "sha256": "0752419eaf1fa55490b9f2c42d22018fb02182c34bde13c1d5ef56c98bd2fad9",
+      "bytes": 188434960,
+      "a650": {
+        "entries": 240,
+        "passed": 193,
+        "passed_with_zero_function_constants": 7,
+        "rejected": 46,
+        "process_exits": 1,
+        "ir3_bytes": 519424,
+        "refusals": [
+          {
+            "stage": "kernel",
+            "status": -8,
+            "reason": "unsupported AIR entry argument metadata for arg 0 (block)",
+            "count": 44,
+            "functions": [
+              "blur_copy_compute",
+              "compute_clear",
+              "compute_simd_blur_11",
+              "compute_simd_blur_15",
+              "compute_simd_blur_19",
+              "compute_simd_blur_23",
+              "compute_simd_blur_27",
+              "compute_simd_blur_5",
+              "compute_simd_blur_7",
+              "downsample_4_compute",
+              "downsample_4_compute_final",
+              "downsample_6_compute",
+              "downsample_8_compute",
+              "downsample_8_compute_final",
+              "downsample_blur_2_compute",
+              "downsample_blur_4_compute",
+              "narrow_blur_11_compute",
+              "narrow_blur_11_compute_final",
+              "narrow_blur_15_compute",
+              "narrow_blur_15_compute_final",
+              "narrow_blur_19_compute",
+              "narrow_blur_19_compute_final",
+              "narrow_blur_23_compute",
+              "narrow_blur_23_compute_final",
+              "narrow_blur_27_compute",
+              "narrow_blur_27_compute_final",
+              "narrow_blur_7_compute",
+              "narrow_blur_7_compute_final",
+              "tile_average_luma",
+              "tile_average_luma_quad",
+              "tile_downsample_1",
+              "tile_downsample_2",
+              "tile_downsample_4",
+              "tile_downsample_8",
+              "tile_simd_blur_11",
+              "tile_simd_blur_15",
+              "tile_simd_blur_19",
+              "tile_simd_blur_23",
+              "tile_simd_blur_27",
+              "tile_simd_blur_5",
+              "tile_simd_blur_7",
+              "variable_blur_copy_base_mip_compute",
+              "variable_blur_downsample_compute",
+              "variable_blur_downsample_compute_agx2"
+            ]
+          },
+          {
+            "stage": "kernel",
+            "status": -10,
+            "reason": "required Metal function constant missing: index=69 (fc_debug_backdrop_magenta)",
+            "count": 2,
+            "functions": [
+              "backdrop_capture_compute_tile_lpf",
+              "backdrop_capture_compute_tile_lph"
+            ]
+          },
+          {
+            "stage": "kernel",
+            "status": null,
+            "reason": "process exit 1",
+            "count": 1,
+            "functions": [
+              "compute_apl_fast"
+            ]
+          }
+        ]
+      },
+      "a740": {
+        "entries": 240,
+        "passed": 193,
+        "passed_with_zero_function_constants": 7,
+        "rejected": 46,
+        "process_exits": 1,
+        "ir3_bytes": 494464,
+        "refusals": [
+          {
+            "stage": "kernel",
+            "status": -8,
+            "reason": "unsupported AIR entry argument metadata for arg 0 (block)",
+            "count": 44,
+            "functions": [
+              "blur_copy_compute",
+              "compute_clear",
+              "compute_simd_blur_11",
+              "compute_simd_blur_15",
+              "compute_simd_blur_19",
+              "compute_simd_blur_23",
+              "compute_simd_blur_27",
+              "compute_simd_blur_5",
+              "compute_simd_blur_7",
+              "downsample_4_compute",
+              "downsample_4_compute_final",
+              "downsample_6_compute",
+              "downsample_8_compute",
+              "downsample_8_compute_final",
+              "downsample_blur_2_compute",
+              "downsample_blur_4_compute",
+              "narrow_blur_11_compute",
+              "narrow_blur_11_compute_final",
+              "narrow_blur_15_compute",
+              "narrow_blur_15_compute_final",
+              "narrow_blur_19_compute",
+              "narrow_blur_19_compute_final",
+              "narrow_blur_23_compute",
+              "narrow_blur_23_compute_final",
+              "narrow_blur_27_compute",
+              "narrow_blur_27_compute_final",
+              "narrow_blur_7_compute",
+              "narrow_blur_7_compute_final",
+              "tile_average_luma",
+              "tile_average_luma_quad",
+              "tile_downsample_1",
+              "tile_downsample_2",
+              "tile_downsample_4",
+              "tile_downsample_8",
+              "tile_simd_blur_11",
+              "tile_simd_blur_15",
+              "tile_simd_blur_19",
+              "tile_simd_blur_23",
+              "tile_simd_blur_27",
+              "tile_simd_blur_5",
+              "tile_simd_blur_7",
+              "variable_blur_copy_base_mip_compute",
+              "variable_blur_downsample_compute",
+              "variable_blur_downsample_compute_agx2"
+            ]
+          },
+          {
+            "stage": "kernel",
+            "status": -10,
+            "reason": "required Metal function constant missing: index=69 (fc_debug_backdrop_magenta)",
+            "count": 2,
+            "functions": [
+              "backdrop_capture_compute_tile_lpf",
+              "backdrop_capture_compute_tile_lph"
+            ]
+          },
+          {
+            "stage": "kernel",
+            "status": null,
+            "reason": "process exit 1",
+            "count": 1,
+            "functions": [
+              "compute_apl_fast"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "path": "System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/SkyLightShaders.air64.metallib",
+      "sha256": "5ce42e4917a98d0d7cb8df5a632f6df995e725a8384f845f1b2f48302300f9c9",
+      "bytes": 571552,
+      "a650": {
+        "entries": 33,
+        "passed": 33,
+        "passed_with_zero_function_constants": 10,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 7040,
+        "refusals": []
+      },
+      "a740": {
+        "entries": 33,
+        "passed": 33,
+        "passed_with_zero_function_constants": 10,
+        "rejected": 0,
+        "process_exits": 0,
+        "ir3_bytes": 8064,
+        "refusals": []
+      }
+    }
+  ]
+}
