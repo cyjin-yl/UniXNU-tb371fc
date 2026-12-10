@@ -20,6 +20,23 @@ The claims (see docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md, M1):
      [base, base + count) range checked against a type register, and finds
      its parent interrupt controller by name: the GICv2m frame's MSI_TYPER
      and the GIC.
+
+  5. The exact contract, from fixed instruction sequences in
+     AppleVirtualPlatform's code (see SEQUENCES): the MSI controller maps
+     reg[msi-frame-index] of the interrupt parent, reads MSI_TYPER at +8,
+     asserts bit 31, takes the first vector from bits 28:16 and the count
+     from bits 12:0, and gives every vector the frame address + 0x40
+     (MSI_SETSPI_NS). The PCIe host wants #address-cells 3 and
+     #size-cells 2, reads ranges as 28-byte entries, and uses each entry's
+     PCI address and size only: the CPU address cells are never read, so
+     the windows must be 1:1.
+
+It also lists the kexts AppleARMGIC and AppleVirtualPlatform pull in
+(OSBundleLibraries, transitively, kernel KPIs left out): what a fileset
+must carry beside them. And, since Route A's fileset emitter converts one
+source collection paired with the native kernel by symbol names, it counts
+the symbols the vma2 kernel and the three drivers keep, and which of the
+staged macOS roots (route_a_macos_adt.MACOS_CLOSURES) vma2 lacks.
 """
 import argparse
 import hashlib
@@ -29,6 +46,8 @@ import plistlib
 import re
 import struct
 import sys
+
+from route_a_macos_adt import MACOS_CLOSURES
 
 LC_SEGMENT_64 = 0x19
 LC_FILESET_ENTRY = 0x80000035
@@ -50,6 +69,35 @@ STRINGS = {
 }
 # Property names whose address the PCIe driver's code loads (ADRP + ADD).
 LOADED = ['device-interrupt-parent', 'msi-frame-index', 'ranges']
+# Consecutive instruction words in AppleVirtualPlatform's __text, and what
+# each sequence shows. Fixed for this input; the script fails if one is gone.
+SEQUENCES = {
+    'msi_address_is_frame_plus_0x40': (
+        'add x8, x0, #0x40 ; str x8, [x19, #0xc0] (the per-vector MSI address)',
+        [0x91010008, 0xf9006268]),
+    'msi_typer_bit31_asserted': (
+        'ldr w8, [x0, #8] ; tbz w8, #31, <assert> (MSI_TYPER at +8, bit 31 required)',
+        [0xb9400808, 0x36f80468]),
+    'msi_typer_fields': (
+        'ubfx w2, w8, #16, #13 ; and w1, w8, #0x1fff (first vector bits 28:16, count bits 12:0)',
+        [0x53107102, 0x12003101]),
+    'pci_cells_3_2': (
+        'ldp w8, w9, [sp, #8] ; add w8, w9, w8 ; cmp w9, #2 ; ccmp w8, #5 (#size-cells 2, #address-cells 3)',
+        [0x294127e8, 0x0b080128, 0x7100093f, 0x7a450900]),
+    'ranges_entry_28_bytes': (
+        'cmp w0, #0x1c ; b.lo (at least one 7-cell entry)',
+        [0x7100701f, 0x54000363]),
+    'ranges_uses_pci_address_and_size_only': (
+        'ldur x1, [x9, #4] ; ldur x2, [x9, #0x14] (PCI address cells 1-2, size cells 5-6)',
+        [0xf8404121, 0xf8414122]),
+}
+
+
+def symbol_count(raw, base):
+    for cmd, at in commands(raw, base):
+        if cmd == 2:
+            return struct.unpack_from('<I', raw, at + 12)[0]
+    return 0
 
 
 def fail(message):
@@ -168,6 +216,30 @@ def main():
     for name in LOADED:
         if name not in have or have[name] not in loads:
             fail(f'{AVP} code never loads the address of "{name}"')
+    addr, size, foff = avp[('__TEXT_EXEC', '__text')]
+    text = raw[foff:foff + size]
+    contract = {}
+    for name, (meaning, words) in SEQUENCES.items():
+        needle = struct.pack(f'<{len(words)}I', *words)
+        at = text.find(needle)
+        while at >= 0 and at % 4:
+            at = text.find(needle, at + 1)
+        if at < 0:
+            fail(f'{AVP} code lacks the sequence {name}: {meaning}')
+        contract[name] = {'address': hex(addr + at), 'instructions': meaning}
+    symbols = {name: symbol_count(raw, entries[name])
+               for name in ('com.apple.kernel', GIC, AVP, PCI)}
+    absent = {stage: [root for root in roots if root.lstrip('!') not in entries]
+              for stage, roots in MACOS_CLOSURES.items()}
+    closure, todo = set(), [GIC, AVP]
+    while todo:
+        bundle = todo.pop()
+        if bundle in closure or bundle.startswith('com.apple.kpi.'):
+            continue
+        if bundle not in bundles:
+            fail(f'dependency {bundle} is not in the fileset')
+        closure.add(bundle)
+        todo.extend(bundles[bundle].get('OSBundleLibraries', {}))
     evidence = {
         'schema': 'route-a-macos27-vma2-pcie-msi-evidence-v1',
         **json.loads(args.meta),
@@ -178,6 +250,10 @@ def main():
         'personalities': personalities,
         'c_strings': strings,
         'adt_properties_loaded_by_avp_code': LOADED,
+        'register_and_adt_contract': contract,
+        'dependency_closure': sorted(closure),
+        'symbols_kept': symbols,
+        'staged_macos_roots_absent_from_vma2': absent,
         'not_executed': 'static read; no driver ran, no Apple bytes are in this record',
     }
     args.output.write_text(json.dumps(evidence, indent=2) + '\n')

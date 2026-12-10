@@ -58,6 +58,8 @@
 - `AppleARMGICv3` 匹配名为 `ARM,gicv3` 的 `AppleARMIODevice`，并注册为中断控制器。
 - `AppleVirtualPlatformPCIE` 匹配名为 `pcie,vmapple1` 的 `AppleARMIODevice`。它的代码加载 `device-interrupt-parent`、`msi-frame-index`、`ranges` 三个属性名的地址。
 - MSI 控制器按 `[base, base + count)` 分配向量，并核对类型寄存器。
+- 固定指令序列给出确切约定：帧取自中断父节点 `reg[msi-frame-index]`；`MSI_TYPER` 在 +8，第 31 位必须为 1，第一个向量在 28:16 位、个数在 12:0 位；MSI 地址是帧 +0x40；PCIe 节点 3/2 个 cell，`ranges` 每项 28 字节，只用 PCI 地址和长度（窗口须 1:1）。
+- 两个驱动的依赖闭包共 36 个 kext；vma2 内核留有 6,934 个符号；Route A 分阶段的根里，vma2 只缺 stage 4 的 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI`。
 
 这是静态读码，没有运行驱动，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 

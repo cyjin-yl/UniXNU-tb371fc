@@ -130,7 +130,15 @@
     - `AppleVirtualPlatformPCIEMSIController` 按名字找父中断控制器，在一个由类型寄存器（即 v2m 的 `MSI_TYPER`）给出的 `[base, base + count)` 范围里分配向量。
   - 所以 M1 不写自己的主机桥：把 `AppleARMGIC`、`AppleVirtualPlatform`、`IOPCIFamily` 三个 kext 按 Route A 已有的去 PAC 流程加入 fileset，ADT 里照 vmapple 的样子声明 GIC、PCIe 和 v2m 节点。
   - 为什么：写主机桥要自己实现 IOPCIBridge、配置空间访问和 MSI 分配，而 Apple 的这一套正是为这种主机写的，reims 在 vmapple 上就靠它运行；本仓库 macOS 内核的中断入口本来也和 VMAPPLE 一样走 XNU 自带的 GICv3。
-  - 待核实：这些驱动是否依赖 `AppleVirtualPlatformARMPE`（VirtualMac 的平台专家）里的东西；ADT 各属性的确切格式要从反汇编或 vmapple 的设备树确定。
+  - 反汇编定下的确切约定（同一证据的 `register_and_adt_contract`，每条都是固定指令序列，脚本找不到就失败）：
+    - MSI 控制器映射**中断父节点** `reg` 的第 `msi-frame-index` 项，所以 v2m 帧是 GIC 节点 `reg` 里的一项，PCIe 节点用 `msi-frame-index` 指过去；没有这个属性就不建 MSI 控制器。
+    - 它在帧 +8 读 `MSI_TYPER`，**断言第 31 位为 1**，再从 28:16 位取第一个向量、12:0 位取个数；每个向量的 MSI 地址都是帧地址 +0x40（`MSI_SETSPI_NS`）。QEMU 的 arm-gicv2m 从不置第 31 位，所以 qemu-tb371fc #141 给 arm-gicv2m 加了 `x-macos-compat` 并在这条通道上打开（Linux 只取低 10 位，不受影响）。Mohamed Mediouni 的 vmapple RFC 系列 v7 因同样原因加了同样的开关。
+    - PCIe 节点要 `#address-cells` 3、`#size-cells` 2；`ranges` 按 28 字节一项读，每项只用 PCI 地址和长度，**从不读 CPU 地址**，所以窗口必须 1:1（#141 正是 1:1），也不能放 I/O 空间的项。
+    - `device-interrupt-parent` 是 4 字节值，驱动用它等到中断父服务；ECAM 由 PCIe 节点自己的 `reg` 映射。
+  - 依赖闭包：`AppleARMGIC` 和 `AppleVirtualPlatform` 按 `OSBundleLibraries` 递归一共拉进 36 个 kext（证据的 `dependency_closure`），包括 VirtIO、USB、HID、网络、串口、SMC 等族。其中 `AppleSMC` 和 `AppleOnboardSerial` 是 stage 4 根列表里排除的两个；它们只作为库被链接，没有对应 ADT 节点就不会匹配，不会启动。
+  - **M1 的 fileset 从 vma2 产出，而不是 mac17j（2026-12-10 决定）。** 现有发射器（`build_route_a_fileset.emit`）只转换**一个**源 collection，用符号名把它的内核和我们独立构建的内核配对，各 kext 也只链接到同一 collection 的内核。vma2 保留了符号（内核 6,934 个，高于配对要求的 4,000；AppleVirtualPlatform 3,012 个），stage 1–3 的根全部都有，stage 4 只缺 `AppleARMWatchdogTimer`、`ApplePMGR`、`AppleUSBXDCI` 这三个 Apple SoC 驱动（SM8250 上本来也没有对应硬件）。同一构建 26C5035r、同一 XNU 源，所以内核 KPI 相同。
+    - 为什么不混用两个 collection：要让发射器同时重定位两个 collection，并把 vma2 的 kext 改链到 mac17j 的内核，改动大，也绕开了现有的单源证明。
+    - 实机平板没有这条通道，仍用 mac17j。QEMU 的 M1 通道加 vma2 作为第二个固定源：`build_route_a_macos_fileset.py` 要接受 vma2 的 SHA-256，`IOStorageFamily` 的 provider-imports 约定（现在绑定 mac17j 的 SHA-256）要对 vma2 重新审核。这两步需要原生内核的重链接产物，在本容器里做不了，留待下一步。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

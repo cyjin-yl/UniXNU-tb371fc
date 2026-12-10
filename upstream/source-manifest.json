@@ -2273,8 +2273,8 @@
     },
     {
       "path": "scripts/probe_route_a_vma2_pcie.py",
-      "sha256": "7a1a5222ad2a793d1300ba885207cd0283d14861107e527f757309609dc70ed3",
-      "bytes": 7750,
+      "sha256": "b5895144c2c20f917253179b0b8c1918c60eef596b74cd959eacf56b1b57061d",
+      "bytes": 11408,
       "component": "route-a-macos-graphics-probe",
       "source": "Repository-authored static read of macOS 27.3's VirtualMac2,1 kernelcache: the Apple drivers that take a vmapple-shaped PCIe host and GICv2m MSI frame. Reads a caller-fetched kernelcache; writes no Apple bytes."
     },

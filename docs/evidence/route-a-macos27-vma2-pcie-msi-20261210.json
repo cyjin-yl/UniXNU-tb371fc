@@ -56,5 +56,85 @@
     "msi-frame-index",
     "ranges"
   ],
+  "register_and_adt_contract": {
+    "msi_address_is_frame_plus_0x40": {
+      "address": "0xfffffe0008ac6030",
+      "instructions": "add x8, x0, #0x40 ; str x8, [x19, #0xc0] (the per-vector MSI address)"
+    },
+    "msi_typer_bit31_asserted": {
+      "address": "0xfffffe0008ac6060",
+      "instructions": "ldr w8, [x0, #8] ; tbz w8, #31, <assert> (MSI_TYPER at +8, bit 31 required)"
+    },
+    "msi_typer_fields": {
+      "address": "0xfffffe0008ac6070",
+      "instructions": "ubfx w2, w8, #16, #13 ; and w1, w8, #0x1fff (first vector bits 28:16, count bits 12:0)"
+    },
+    "pci_cells_3_2": {
+      "address": "0xfffffe0008ac51d8",
+      "instructions": "ldp w8, w9, [sp, #8] ; add w8, w9, w8 ; cmp w9, #2 ; ccmp w8, #5 (#size-cells 2, #address-cells 3)"
+    },
+    "ranges_entry_28_bytes": {
+      "address": "0xfffffe0008ac5298",
+      "instructions": "cmp w0, #0x1c ; b.lo (at least one 7-cell entry)"
+    },
+    "ranges_uses_pci_address_and_size_only": {
+      "address": "0xfffffe0008ac52cc",
+      "instructions": "ldur x1, [x9, #4] ; ldur x2, [x9, #0x14] (PCI address cells 1-2, size cells 5-6)"
+    }
+  },
+  "dependency_closure": [
+    "com.apple.driver.AppleA7IOP",
+    "com.apple.driver.AppleARMGIC",
+    "com.apple.driver.AppleARMPMU",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleCallbackPowerSource",
+    "com.apple.driver.AppleEmbeddedTempSensor",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.AppleOnboardSerial",
+    "com.apple.driver.AppleSMC",
+    "com.apple.driver.AppleUSBHostMergeProperties",
+    "com.apple.driver.AppleVirtIO",
+    "com.apple.driver.AppleVirtualPlatform",
+    "com.apple.driver.IOSlaveProcessor",
+    "com.apple.driver.RTBuddy",
+    "com.apple.driver.mDNSOffloadUserClient",
+    "com.apple.driver.usb.AppleUSBCommon",
+    "com.apple.driver.usb.AppleUSBHostPlatformProperties",
+    "com.apple.iokit.AppleVirtIOStorage",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOAccessoryManager",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOHIDFamily",
+    "com.apple.iokit.IONetworkingFamily",
+    "com.apple.iokit.IOPCIFamily",
+    "com.apple.iokit.IOPortFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSerialFamily",
+    "com.apple.iokit.IOSkywalkFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOUSBDeviceFamily",
+    "com.apple.iokit.IOUSBHostFamily",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.Image4"
+  ],
+  "symbols_kept": {
+    "com.apple.kernel": 6934,
+    "com.apple.driver.AppleARMGIC": 465,
+    "com.apple.driver.AppleVirtualPlatform": 3012,
+    "com.apple.iokit.IOPCIFamily": 1788
+  },
+  "staged_macos_roots_absent_from_vma2": {
+    "stage1_security": [],
+    "stage2_bsd_pthread": [],
+    "stage3_storage_apfs": [],
+    "stage4_full_startup": [
+      "com.apple.driver.AppleARMWatchdogTimer",
+      "com.apple.driver.ApplePMGR",
+      "com.apple.driver.AppleUSBXDCI"
+    ]
+  },
   "not_executed": "static read; no driver ran, no Apple bytes are in this record"
 }
