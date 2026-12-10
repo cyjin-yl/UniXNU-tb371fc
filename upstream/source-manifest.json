@@ -2279,6 +2279,13 @@
       "source": "Repository-authored static read of macOS 27.3's VirtualMac2,1 kernelcache: the Apple drivers that take a vmapple-shaped PCIe host and GICv2m MSI frame. Reads a caller-fetched kernelcache; writes no Apple bytes."
     },
     {
+      "path": "scripts/probe_route_a_vma2_pci_bars.py",
+      "sha256": "a4eb86909fb5e8050ee2429a92768f7679eff0845fbd1e604e8769e28e2d60ca",
+      "bytes": 13787,
+      "component": "route-a-macos-graphics-probe",
+      "source": "Repository-authored static read of macOS 27.3's VirtualMac2,1 kernelcache: how IOPCIFamily lays out BARs behind AppleVirtualPlatformPCIE. Reads a caller-fetched kernelcache; writes no Apple bytes."
+    },
+    {
       "path": "scripts/route_a_android_probe/build.py",
       "sha256": "5d00a921c5159748d5e52b5e90a87a461a90c14ef8638b3a9cb98fd91d95659e",
       "bytes": 3608,
@@ -4576,5 +4583,5 @@
       "sha256": "dd794ba020eb995bc8032a96f958e161ba3227f465a7c4f85be706afb36ede8b"
     }
   ],
-  "file_count": 728
+  "file_count": 729
 }
