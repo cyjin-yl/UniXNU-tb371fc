@@ -120,7 +120,22 @@
 
 ### M1：QEMU 中的加速桌面（reims 参考通道）
 
-- 在 SM8250 PCIe 主机后加入 `reims-graphics-pci`，并让 MSI 送达 XNU（reims 在无 MSI 的 13.6 上失败）。
+- **PCIe 主机与 MSI：用 Apple 自己的 VirtualMac 驱动，不写主机桥（2026-12-10 决定）。** reims 的 kext 只用 MSI/MSI-X，没有 INTx 路径（它在不给 MSI 的 13.6 上失败）。
+  - SM8250 的 PCIe0 模型保持忠实，仍是没有端点的 RC0。
+  - QEMU 的 GICv3 没有基于消息的 SPI（`GICD_TYPER.MBIS == 0`），tb371fc 也没有开 LPI，所以不能走 ITS。
+  - QEMU `vmapple`（即 Virtualization.framework 的布局）用 GPEX ECAM 主机加一个 GICv2m 帧：设备写 `MSI_SETSPI_NS`，GIC 上对应的 SPI 就挂起。
+  - macOS 27.3 的 VirtualMac2,1 kernelcache（`kernelcache.release.vma2`，同一 IPSW）已有整套驱动（[静态读码](evidence/route-a-macos27-vma2-pcie-msi-20261210.json)，`scripts/probe_route_a_vma2_pcie.py`）：
+    - `AppleARMGICv3` 匹配名为 `ARM,gicv3` 的 `AppleARMIODevice`，并按提供者的 `InterruptControllerName` 注册为中断控制器。
+    - `AppleVirtualPlatformPCIE` 匹配名为 `pcie,vmapple1` 的 `AppleARMIODevice`。它映射 ECAM，代码读取 ADT 属性 `device-interrupt-parent`、`msi-frame-index`、`ranges`。
+    - `AppleVirtualPlatformPCIEMSIController` 按名字找父中断控制器，在一个由类型寄存器（即 v2m 的 `MSI_TYPER`）给出的 `[base, base + count)` 范围里分配向量。
+  - 所以 M1 不写自己的主机桥：把 `AppleARMGIC`、`AppleVirtualPlatform`、`IOPCIFamily` 三个 kext 按 Route A 已有的去 PAC 流程加入 fileset，ADT 里照 vmapple 的样子声明 GIC、PCIe 和 v2m 节点。
+  - 为什么：写主机桥要自己实现 IOPCIBridge、配置空间访问和 MSI 分配，而 Apple 的这一套正是为这种主机写的，reims 在 vmapple 上就靠它运行；本仓库 macOS 内核的中断入口本来也和 VMAPPLE 一样走 XNU 自带的 GICv3。
+  - 待核实：这些驱动是否依赖 `AppleVirtualPlatformARMPE`（VirtualMac 的平台专家）里的东西；ADT 各属性的确切格式要从反汇编或 vmapple 的设备树确定。
+- **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
+  - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
+  - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。
+  - qtest 用 QEMU 的 `edu` 设备核实：它的 MSI 写到 v2m 帧后 GIC 上的 SPI 挂起，INTx 落到 FDT `interrupt-map` 所指的 SPI。
+- 在这条通道上加入 `reims-graphics-pci`。它还需要 reims 库，以及 vmapple 那样给共享池留出的 RAM 之后的地址空间。
 - 宿主库用宿主 Vulkan：云容器里是 lavapipe，有 GPU 的机器上是真实驱动。
 - 按 Route A 的无 PAC 普通指针 ABI 从源码重建其 kext 和 Metal 捆绑包，直接链进 fileset（不需要 Graft 和 RgfxGate 的 SIP 机制），捆绑包放入系统卷并加入我们的 TrustCache。
 - 通过：列出非 Apple Metal 设备，WindowServer 在其上合成，IOSurface 被呈现。

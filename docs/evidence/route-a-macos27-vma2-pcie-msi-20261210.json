@@ -1,0 +1,60 @@
+{
+  "schema": "route-a-macos27-vma2-pcie-msi-evidence-v1",
+  "date": "2026-12-10",
+  "build": "26C5035r",
+  "product": "VirtualMac2,1",
+  "source": {
+    "ipsw": "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw",
+    "zip_member": "kernelcache.release.vma2",
+    "method": 8,
+    "crc32": "3f498abe",
+    "compressed_bytes": 23274847,
+    "im4p_bytes": 23308096,
+    "im4p_sha256": "5b5d55ce24e099934f343f4ca04ef91bffda6973112c4b1a9f8c94f4f5cc18ab",
+    "how": "HTTP range reads of the ZIP64 end records, the central directory and this member; CRC checked after inflate; LZFSE payload (bvx2 at IM4P offset 56) decompressed with pyliblzfse 0.4.1"
+  },
+  "probe": "scripts/probe_route_a_vma2_pcie.py",
+  "input": {
+    "name": "kernelcache.release.vma2 (decompressed)",
+    "bytes": 82116608,
+    "sha256": "afaf59fa53f9345e092511e5e9f07b7a6c53a17ca29c596525f3837d9baa52a8"
+  },
+  "fileset_entries": 218,
+  "bundles_present": [
+    "com.apple.driver.AppleARMGIC",
+    "com.apple.driver.AppleVirtualPlatform",
+    "com.apple.iokit.IOPCIFamily"
+  ],
+  "personalities": {
+    "AppleARMGICv3": {
+      "IOClass": "AppleARMGICv3",
+      "IONameMatch": "ARM,gicv3",
+      "IOProviderClass": "AppleARMIODevice"
+    },
+    "AppleVirtualPlatformPCIE": {
+      "IOClass": "AppleVirtualPlatformPCIE",
+      "IONameMatch": "pcie,vmapple1",
+      "IOProviderClass": "AppleARMIODevice"
+    }
+  },
+  "c_strings": {
+    "com.apple.driver.AppleARMGIC": [
+      "Failed to register myself as an interrupt controller.",
+      "InterruptControllerName"
+    ],
+    "com.apple.driver.AppleVirtualPlatform": [
+      "AppleVirtualPlatformPCIE",
+      "AppleVirtualPlatformPCIEMSIController",
+      "fEcamMM != NULL",
+      "parentInterruptControllerName != nullptr",
+      "type & kTypeRegisterValidMask",
+      "vector >= _vectorBase && vector < _vectorBase + _vectorCount"
+    ]
+  },
+  "adt_properties_loaded_by_avp_code": [
+    "device-interrupt-parent",
+    "msi-frame-index",
+    "ranges"
+  ],
+  "not_executed": "static read; no driver ran, no Apple bytes are in this record"
+}
