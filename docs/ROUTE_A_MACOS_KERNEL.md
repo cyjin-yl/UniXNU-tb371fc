@@ -27,8 +27,8 @@
 | XNU | [`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`](https://github.com/apple-oss-distributions/xnu/tree/ac9718fb1af618d5ce8678d0dc6e8a58f252216f)，12377.121.6 / Darwin 25.5.0，加所选 Darwin 26/macOS 补丁 |
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
-| 准备结果 | 133 个补丁、14 个固定摘要 overlay、6,134 个源码清单项 |
-| 源码清单 SHA-256 | `bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239`（Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
+| 准备结果 | 133 个补丁、15 个固定摘要 overlay、6,135 个源码清单项 |
+| 源码清单 SHA-256 | `03fc5a613320e8bf9828d8c8d12f56efe447d2de5c9937798d590288c87494c2`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -64,6 +64,34 @@ v3 布局取自同一构建 vma2 内核的拓扑解析函数（`ml_get_topology_
 ## 设备树中断控制器的名字（2026-12-10）
 
 `patches/route-a-dt-interrupt-controller-name-12377.patch` 让 `IOPlatformExpert::platformAdjustService` 为同时带 `interrupt-controller` 和 `AAPL,phandle` 的设备树节点写入 `InterruptControllerName`，值是 `IODTInterruptControllerName()` 生成的 OSSymbol（如 `IOInterruptController00000200`）。为什么：Apple 的 `AppleARMPE::platformAdjustService` 正是这样做的，`AppleARMGIC::start` 和 `AppleVirtualPlatformPCIEMSIController::init` 都用 `OSDynamicCast(OSSymbol, …)` 读这个属性。我们的平台专家是 UniXNU 的 `ArmDTPlatform`，没有这一步，ADT 里的同名属性只会是 OSData：拓扑 v3 内核在 QEMU 上越过 `AppleARMGIC` 的版本检查后，MSI 控制器的 `init` 因转换失败走进断言分支（`.cold.4`，`brk`）。放在基类而不是 `ArmDTPlatform`：后者是逐 blob 固定的上游源码，平台构建没有补丁通道；Apple 自己的平台专家覆盖这个方法，不受影响。
+
+## 非 master GIC 节点的中断控制器（2026-12-10）
+
+`scripts/route_a_gic_spi/source/route_a_gic_spi.cpp` 是一个 `IOInterruptController`，向量号就是 GIC 的 INTID，底层用 ArmCpu 的 `armcpu_spi_attach` / `armcpu_spi_mask`。同一个补丁里，`platformAdjustService` 给节点命名之后，对 `interrupt-controller` 不是 `master`、`compatible` 是 `ARM,gicv3` 的节点调用 `RouteAGicSpiControllerPublish`，把它按这个名字注册到平台专家。
+
+为什么不用 Apple 的 `AppleARMGICv3`：
+
+- 一个 GIC 只能有一个所有者。ArmCpu 已经持有引导 CPU 的中断向量，自己读 `ICC_IAR1_EL1`，分发定时器、IPI 和 SPI，再写 EOI。
+- `AppleARMGIC::start` 要挂到 `PassthruInterruptController` 下，并接管同一条路径（启动 b6 的 panic）。让它接管，就得在真平板也有的路径上替换 ArmCpu。
+
+vma2 的 MSI 控制器其实只需要一个按 `/pv-io/gic` 的名字查得到的控制器：
+
+- 它把 `registerInterrupt`、`enableInterrupt`、`disableInterrupt` 原样转交。
+- 它写进设备 specifier 的向量号，是 v2m 帧的 SPI 基址加上序号（反汇编 `addDeviceInterruptProperties`，对照 IOPCIFamily 源码），也就是 SETSPI 写入时触发的 INTID。
+
+控制器的行为：
+
+- 向量都是边沿触发，因为唯一来源是 SETSPI 写入。
+- SPI 在第一次注册时挂到 ArmCpu，之后一直挂着；ArmCpu 的处理函数要保留到关机，也没有卸载接口。注销只屏蔽这个 SPI。
+- 处理函数在软禁用状态下只屏蔽 SPI。GIC 会在屏蔽期间保持边沿的挂起状态，重新使能后不会丢中断。
+- 1020 个向量的表只在有这种节点的通道上分配（约 73 KiB），每个向量的锁在第一次注册时才建。真平板没有这种节点，不分配，也没有开销。
+
+链接分两段：
+
+- 内核阶段要求零未定义符号，而 ArmCpu 要到 platform 步骤才链接进来。所以板级归档给这两个 ArmCpu 调用带了弱定义，它们只在这一阶段存在。
+- platform 链接会 force-load `ArmCpu.o`，它的强定义取而代之。`build_route_a_macos_platform.py` 现在要求链接 map 里这两个符号都来自 `ArmCpu.o`，否则拒绝。
+
+为了不在 ArmCpu 的固定源码上打补丁，也不给 platform 步骤加第三个组件，控制器放在板级归档里，用已有的 `XNU_ROUTE_A_TB371FC_BOARD_HW` 宏开关，不新增编译宏。
 
 ## 执行
 
@@ -153,7 +181,7 @@ PFZ 修复后的真实构建生成了 1,107 个编译对象文件和 `link.filel
 
 ## 可复现验证范围
 
-以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 133 个补丁和 14 个 overlay，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、overlay 摘要变更、provider 源码闭包和重复覆盖的拒绝行为。
+以下回归会从真实固定上游新建临时 XNU 树，实际应用全部 133 个补丁和 15 个 overlay，对照独立库存摘要，并应用、核验 macOS native GIC 修复。还检查错误 OS 选择、路径越界、缺失 macOS 关键补丁、额外 progress 语义变动、旧 iOS 库存重命名、overlay 摘要变更、provider 源码闭包和重复覆盖的拒绝行为。
 
 ```sh
 ROUTE_A_UNIXNU_REPOSITORY="$UNIXNU_REPOSITORY" \
