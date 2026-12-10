@@ -151,6 +151,11 @@
       - `__TEXT`、`__DATA`、`__DATA_CONST` 里 4,905 个链式指针位置相同，认证键、多样化值和地址多样化也相同；目标是同一成员偏移或同一内核符号。其余字节也相同，只有两处编码成员自己的装载地址：Mach-O 头和 `kmod_info.address`。
       - 因此把约定搬到 vma2，就是把每个 mac17j 地址按段的平移换成 vma2 地址，并重算含地址的函数体的摘要。符号名、槽位、认证和源码 ABI 都保持审核时的样子。新的约定摘要仍要由原生重链接产出，再加进 `APPROVED_CONTRACTS`。
       - 为什么先做这一步：它不需要原生产物，在本容器里就能证明。证明成立以后，下一步就只是机械换算，不必重新审核。若两份不同，下一步就得重新做完整的 ABI 审核；比对结果排除了这种情况。
+    - **fileset 构建器已接受 vma2（2026-12-10，[成员比对](evidence/route-a-macos27-vma2-member-identity-20261210.json)）。** `build_route_a_macos_fileset.py` 用 SHA-256 固定 mac17j 和 vma2 两个源，报告里写明用的是哪一个。`--early-amfi` 按所选源取对应的 AMFI 初始化器。
+      - AMFI 早期安全初始化的 ABI 已审核过，绑定在 mac17j 上（`build_route_a_fileset.py` 的 `MACOS_AMFI_*`）。同一探针证明 vma2 的 AMFI 也是同一份编译产物：1,044 个代码单元，4,144 个指针，其中 37 个指向 CoreTrust、corecrypto、Image4 等 kext，在两边都落在同一偏移。
+      - `VMA2_AMFI_*` 从 vma2 自己的符号和字节读出。探针还核对它们恰好是审核过的三个函数和四处注册调用，按 `__TEXT_EXEC` 的平移搬过去：大小相同；32 字节的包装函数不含地址，摘要也相同。`review_early_security` 已在两份真实输入上通过；把 vma2 的初始化器用在 mac17j 的字节上会失败。
+      - 还没做的：vma2 的 `IOStorageFamily` 约定。原生镜像带着 provider 导入时，`prepare` 要求一份绑定所选源的已批准约定，所以在这份约定加入之前，vma2 的发射会直接失败。约定的摘要仍要由 CT102 里的原生重链接产出。
+      - 为什么这样分：源的选择和 AMFI 的 ABI 不需要原生产物，现在就能做成并在真实输入上核对；约定摘要依赖原生产物，留给能到 CT102 的时候。
 - **QEMU 侧：tb371fc 的 `paravirt-pcie=on`（qemu-tb371fc #141）。** 默认关闭，只在 QEMU 中存在，FDT 节点注明不是 SM8250 硬件。
   - GPEX ECAM 在 `0x6c000000`，v2m 帧在 `0x6fff0000`（MSI 落在 SPI 896–959），INTx 在 SPI 892–895。它们放在 SM8250 地址图里 DDR 之下未分配的区间，SPI 高于 SM8250 设备树用到的所有 SPI。
   - 两个 32 位窗口按 1:1 映射 PCI 内存：`0x70000000` 起 256 MiB 给小 BAR，`0xc0000000` 起 1 GiB 给 reims 的 1 GiB BAR 2。macOS 把所有 BAR 放在 4 GiB 以下，而 RAM 从 `0x80000000` 开始，所以这条通道要求客户机 RAM 不超过 1 GiB（现在的 Route A 运行就是 `-m 1024`）。更大的内存要等以后另作安排。

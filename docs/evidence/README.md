@@ -91,6 +91,26 @@
 - 两次反向检查：把 vma2 里一条 ADRP+ADD 的偏移改 8 字节，或把一个本成员指针的目标挪 8 字节，探针都会失败（临时副本，不入库）。
 
 结论：`IOStorageFamily` 的 provider-imports 约定搬到 vma2，只需按段平移换地址并重算摘要，不必重新审核 ABI。新约定的摘要仍要由原生重链接产出。这是静态比对，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
+
+## VirtualMac 内核与 mac17j 的两个已审核成员：IOStorageFamily 和 AMFI：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-member-identity-20261210.json)用同一[探针](../../scripts/probe_route_a_vma2_iostorage_identity.py)和同两份输入，比较 Route A 在 mac17j 上审核过的两个成员：`IOStorageFamily`（原生 provider 导入约定）和 `AppleMobileFileIntegrity`（早期安全初始化器 ABI）。上一节的三条结论对两个成员都成立：
+
+| 成员 | 代码单元 | 逐字节相同 | `__TEXT_EXEC` 平移 | 指针（内核符号 / 本成员 / 其他 kext） |
+|---|---|---|---|---|
+| IOStorageFamily | 850 | 269 | −25,627,200 | 3,850 / 1,055 / 0 |
+| AMFI | 1,044 | 398 | −18,875,024 | 1,067 / 3,040 / 37 |
+
+对 AMFI 还多一条：`build_route_a_fileset.py` 里固定的 `VMA2_AMFI_*`，恰好是审核过的 `MACOS_AMFI_*` 三个函数和四处注册调用按这个平移搬过去，大小和符号都相同。
+
+这一轮也改进了探针的数据流，三处原先过于保守：
+- 寄存器值相同、只是出自不同 ADRP 的路径，现在可以合并；
+- BL 的立即数不再被当成目标寄存器清掉；
+- 互斥、获取/释放和原子访问可以直接用已检查的 ADRP+ADD 地址。
+
+所以 IOStorageFamily 多检查了 6 处相同的加载/存储（241 处，上一节记录为 235 处），其余计数不变。上一节的记录保留原样。
+
+反向检查共三次，探针都失败：把 vma2 里一条 ADRP+ADD 的偏移改 8 字节，把 AMFI 的一个指针目标挪 8 字节，把固定的 vma2 初始化函数地址挪 4 字节。前两次改的是临时副本，第三次改的是进程内的常量，都不入库。`review_early_security` 在 mac17j 和 vma2 的真实输入上都通过。这是静态比对，没有运行任何代码，记录里没有 Apple 字节。用途见[设计文档 M1](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。
 ## 系统着色器经运行时和 Turnip 建管线（修正探针复跑）：2026-12-10
 
 [本轮记录](route-a-macos27-metallib-aot-vulkan-20261210.json)完成 12-09 记录 `review_followup.required_rerun` 要求的复跑：修正后的[探针](../../scripts/route_a_metallib_aot_probe)，原始 22 个 metallib，在一个新缓存目录上先冷跑、再热跑。门槛补丁、`FD_DEV_FEATURES` 和关闭 Mesa 磁盘缓存都与 12-09 相同。

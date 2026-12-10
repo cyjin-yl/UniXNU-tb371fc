@@ -4,6 +4,11 @@
 The mac17j collection retains names in the kernel and kexts, so its own symbols
 supply the pairing input. No iPad map, provider payload or runtime qualification
 is inherited. Emission and DarwinBoot loading do not execute a provider.
+
+The same build's vma2 (VirtualMac2,1) collection is the second pinned source,
+for the QEMU M1 lane only; it is named too. Each source keeps its own reviewed
+AMFI ABI. A native image with provider imports still needs an approved
+contract bound to the chosen source.
 """
 from __future__ import annotations
 
@@ -22,16 +27,20 @@ from load_route_a_fileset import run as load_collection
 from route_a import ROOT as TARGET_ROOT, target_record
 from route_a_fileset_native import metadata, require
 
-KERNELCACHE_SHA256 = fileset.MACOS_AMFI_SOURCE_SHA256
+KERNELCACHES = {
+    "mac17j": fileset.MACOS_AMFI_SOURCE_SHA256,   # the tablet
+    "vma2": fileset.VMA2_AMFI_SOURCE_SHA256,      # the QEMU M1 lane
+}
 DEFAULT_ROOTS = ("com.apple.security.AppleImage4",)
 
 
-def early_security(roots, enabled):
+def early_security(roots, enabled, collection):
     if not enabled:
         return None
     require(fileset.AMFI_PROVIDER in roots,
             "--early-amfi requires the actual AMFI provider as an explicit root")
-    return {fileset.AMFI_PROVIDER: fileset.MACOS_AMFI_INITIALIZER}
+    profile = fileset.MACOS_AMFI_PROFILES[KERNELCACHES[collection]]
+    return {fileset.AMFI_PROVIDER: profile["initializer"]}
 
 
 def admit_native(path):
@@ -62,9 +71,10 @@ def target_input(kernelcache, manifest):
     require((target["version"], target["build"]) == ("27.3", "26C5035r"),
             "macOS target changed without reviewing the provider source")
     identity = relink.identity(kernelcache)
-    require(identity["sha256"] == KERNELCACHE_SHA256,
-            "provider source is not the fixed 26C5035r mac17j collection")
-    return target, identity
+    names = [name for name, digest in KERNELCACHES.items() if digest == identity["sha256"]]
+    require(len(names) == 1,
+            "provider source is not the fixed 26C5035r mac17j or vma2 collection")
+    return target, dict(identity, collection=names[0])
 
 
 def named_mapping(raw, native, modules):
@@ -108,10 +118,11 @@ def run(args):
 
     try:
         require(1024 <= args.memory_limit_mib <= 6144, "memory limit must be between 1024 and 6144 MiB")
-        early = early_security(report["roots"], getattr(args, "early_amfi", False))
         resource.setrlimit(resource.RLIMIT_AS, (args.memory_limit_mib * 1024**2,) * 2)
         report["memory_limit_mib"] = args.memory_limit_mib
         report["target"], report["original_collection"] = target_input(args.kernelcache, args.build_manifest)
+        early = early_security(report["roots"], getattr(args, "early_amfi", False),
+                               report["original_collection"]["collection"])
         for path in (args.kernelcache, args.build_manifest, args.native_report,
                      Path(__file__), Path(relink.__file__), Path(fileset.__file__),
                      TARGET_ROOT / "configs/route-a-targets.json"):
