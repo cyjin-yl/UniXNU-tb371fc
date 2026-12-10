@@ -36,20 +36,28 @@ REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
                     "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs",
                     "_sosetta_jit_handle_sigbus_rs"}
 BOARD_KERNEL_SYMBOLS = {"_RouteATb371fcBoardHwInitialize", "_RouteATb371fcBoardHwRefreshLive",
+                        "_RouteAGicSpiControllerPublish",
                         "_sysctl__hw_tb371fc", "___startup_SYSCTL_entry_sysctl__hw__tb371fc"}
+# Board archives prepared before scripts/route_a_gic_spi joined them.
+BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI = BOARD_KERNEL_SYMBOLS - {"_RouteAGicSpiControllerPublish"}
 # The published Stage 6F work-007 inputs; its kernel exports CPU topology v2.
 STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378cf23c"
-# Current preparation: adds route-a-cpu-topology-v3-12377.patch, the layout the
-# 26C5035r kexts check (AppleARMGIC panics on version 2), and
+# Boot b6 of docs/evidence/route-a-macos27-vma2-m1-qemu-boot-20261210.json:
+# adds route-a-cpu-topology-v3-12377.patch, the layout the 26C5035r kexts
+# check (AppleARMGIC panics on version 2), and the first
 # route-a-dt-interrupt-controller-name-12377.patch (OSSymbol controller names).
-PREPARED_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
+TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
+# Current preparation: that patch also registers the board-provider archive's
+# GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes.
+PREPARED_INVENTORY = "dd350e328efcc745ef6dc275ee70dfa63f599c4e88574645a2c8bdee61179dd0"
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
     STAGE6F_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
+    TOPOLOGY_V3_INVENTORY: None,
     PREPARED_INVENTORY: None,
 }
-BOARD_INVENTORIES = {STAGE6F_INVENTORY, PREPARED_INVENTORY}
+BOARD_INVENTORIES = {STAGE6F_INVENTORY, TOPOLOGY_V3_INVENTORY, PREPARED_INVENTORY}
 STAGE6F_UNIXNU_COMMIT = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
 
 
@@ -504,7 +512,9 @@ def run(args):
         require(not any("_route_a_sosetta_vstate" in line for line in symbols), "legacy shared state table remains")
         if board_archive:
             report["linked_board_symbols"] = {
-                name: [line for line in symbols if line.endswith(" " + name)] for name in sorted(BOARD_KERNEL_SYMBOLS)}
+                name: [line for line in symbols if line.endswith(" " + name)]
+                for name in sorted(BOARD_KERNEL_SYMBOLS if prepared_inventory == PREPARED_INVENTORY
+                                   else BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI)}
             require(all(len(lines) == 1 for lines in report["linked_board_symbols"].values()),
                     "board-provider symbol missing or duplicate after runtime link")
         members = [line for line in (out / "kernel.map").read_text(errors="surrogateescape").splitlines() if str(out / "libsosetta_rt.a") + "(" in line]

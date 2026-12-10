@@ -69,7 +69,7 @@
     },
     {
       "path": "patches/route-a-dt-interrupt-controller-name-12377.patch",
-      "sha256": "db02b4b0aa17aecabad4f785ce123617fd335165d3a0787497491e6521edf01d",
+      "sha256": "7ce386d0ea1fbf11eb51e51f9f030f425fdf0babfd1eba9c539d77e2c0456ffa",
       "after": "patches/route-a-cpu-topology-v3-12377.patch"
     }
   ],
@@ -176,6 +176,11 @@
       "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
       "destination": "osfmk/arm64/sosetta_rt_ffi.h",
       "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+    },
+    {
+      "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
+      "destination": "route-a/scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
+      "sha256": "b16c5ffc4ce13b492b8ea4d092c0d664fcc5d546c8e30832b4f025465464f8bc"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",

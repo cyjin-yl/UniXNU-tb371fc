@@ -2117,8 +2117,8 @@
       "path": "patches/route-a-dt-interrupt-controller-name-12377.patch",
       "component": "route-a-dt-interrupt-controller-name",
       "source": "XNU 12377.121.6 IOPlatformExpert::platformAdjustService publishes InterruptControllerName as an OSSymbol for device-tree interrupt controllers, as Apple's AppleARMPE does.",
-      "bytes": 1125,
-      "sha256": "db02b4b0aa17aecabad4f785ce123617fd335165d3a0787497491e6521edf01d"
+      "bytes": 1976,
+      "sha256": "7ce386d0ea1fbf11eb51e51f9f030f425fdf0babfd1eba9c539d77e2c0456ffa"
     },
     {
       "path": "patches/v135-display-timing-query.patch",
@@ -2248,8 +2248,8 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "8150764cff58efa5db51d154ebdaad13b19b89ce896f71d68ca353e0fe98debc",
-      "bytes": 24238,
+      "sha256": "40a97ddc3f712fd29d5afb48aefd5b51c53d28ba5261de3e0d4f4171f202e9c1",
+      "bytes": 26850,
       "local_revision": {
         "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
         "previous_bytes": 22906,
@@ -3276,6 +3276,13 @@
       "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
       "bytes": 2690,
       "sha256": "362cbeb6902ef30175f8b1e2ddd3a97d16f583867d62d0530526ccfdfe5b0c6c"
+    },
+    {
+      "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
+      "bytes": 14258,
+      "sha256": "b16c5ffc4ce13b492b8ea4d092c0d664fcc5d546c8e30832b4f025465464f8bc",
+      "component": "route-a-tb371fc-board-hw",
+      "source": "Project-owned Route A GIC SPI interrupt controller for non-master device-tree GIC nodes, on ArmCpu's SPI path; compiled into the board-provider archive. Documented in docs/ROUTE_A_MACOS_KERNEL.md."
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
