@@ -1,7 +1,7 @@
 """Fileset adapter integration with the real pthread observer and authored GDB stops.
 
 The collection, CPU transitions and memory contents are authored fixtures. The
-C-loader boundary and entry.run are isolated; no tool, QEMU, Apple collection,
+C-loader boundary and entry.run are isolated; no compiler, QEMU, Apple collection,
 guest or device is executed. Observer Contract/Observer, nlist parsing, format-8
 decoding, adapter dispatch, bounded reads, cleanup and report binding are real.
 """
@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -100,6 +101,8 @@ class TranscriptRemote(Remote):
             self.steps = [dict(pc=STOP)]
         elif scenario == "early-stop":
             self.steps = self.steps[:1] + [dict(pc=STOP)]
+        elif scenario in ("invalid-table", "entry-remove-refused"):
+            self.steps[0]["x0"] = 0
 
     def core_registers(self, _evidence):
         result = {f"x{index}": self.registers[index] for index in range(31)}
@@ -119,6 +122,14 @@ class TranscriptRemote(Remote):
                 self.write_u64(CALLBACKS_OUT, NATIVE_CALLBACKS)
             self.stop(**transition)
             return "T05"
+        if self.scenario in ("register-refused", "register-expired") and command == "p20":
+            self.commands.append(command)
+            if self.scenario == "register-expired":
+                self.deadline = 0
+            return "E22"
+        if self.scenario == "entry-remove-refused" and command == f"z1,{STOP:x},4":
+            self.commands.append(command)
+            return "E22"
         if self.scenario == "install-refused" and command.startswith("Z1,") and self.installed:
             self.commands.append(command)
             return "E22"
@@ -133,7 +144,7 @@ class PthreadFilesetAdapterTests(unittest.TestCase):
                 ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
 
     def run_adapter(self, *, enabled=True, read_msgbuf=False, scenario="complete",
-                    provider=True, changed_helper=False):
+                    provider=True, changed_helper=False, inner_debugger=False):
         data, records, table_va, expected = collection_fixture(provider=provider)
         remote = TranscriptRemote(data, records, table_va, expected, scenario=scenario)
         contract = dict(virtual_base=BASE, memory_span=len(data), entry_offset=0x3000)
@@ -147,6 +158,7 @@ class PthreadFilesetAdapterTests(unittest.TestCase):
             byte_load={"image": {"size": len(data), "sha256": entry.digest(data)}})
         helper = Path(pthread.__file__).resolve()
         actual_identity = entry.identity
+        actual_debugger = entry.observe_debugger
         completed = []
 
         def identity(path):
@@ -167,8 +179,14 @@ class PthreadFilesetAdapterTests(unittest.TestCase):
                           debugger_snapshot=record)
             try:
                 entry.validate_inputs(data, data, loader_report, {})
-                entry.observe_debugger(remote, {"va": hex(STOP)},
-                                       (BASE, BASE + len(data)), record)
+                entry.observe_debugger(remote, {
+                    "va": hex(STOP),
+                    "instruction_bytes": data[STOP - BASE:STOP - BASE + 4].hex(),
+                }, (BASE, BASE + len(data)), record)
+                if inner_debugger:
+                    # entry.run is isolated; retain its existing verified gate.
+                    entry.require(record["verified"],
+                                  "debugger snapshot was not complete; inspect partial evidence")
             except entry.EntryError as error:
                 result.update(status="failed", error=str(error))
             completed.append(True)
@@ -192,7 +210,7 @@ class PthreadFilesetAdapterTests(unittest.TestCase):
                     patch.object(entry, "run", side_effect=run), \
                     patch.object(entry, "identity", side_effect=identity), \
                     patch.object(entry, "validate_inputs"), patch.object(entry, "debugger_target"), \
-                    patch.object(entry, "observe_debugger", debugger), \
+                    patch.object(entry, "observe_debugger", actual_debugger if inner_debugger else debugger), \
                     patch.object(entry, "STRING_LIMIT", entry.STRING_LIMIT), \
                     patch.object(sys, "argv", ["fileset-entry", *arguments]), \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -299,6 +317,174 @@ class PthreadFilesetAdapterTests(unittest.TestCase):
         self.assertFalse(report["kernel_executed"])
         self.assertFalse(report["os_boot_verified"])
         self.assertFalse(report["userland_execution_observed"])
+
+
+    def test_real_entry_cleanup_after_pthread_observation_errors(self):
+        removal = f"z1,{STOP:x},4"
+        code, report, remote, _ = self.run_adapter(inner_debugger=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["debugger_snapshot"]["status"], "captured")
+        self.assertTrue(report["debugger_snapshot"]["verified"])
+        self.assertEqual(remote.commands.count(removal), 1)
+        self.assertFalse(remote.installed)
+        for scenario, message in (("invalid-table", "pthread_functions table VA"),
+                                  ("register-refused", "invalid selected pthread register reply: pc")):
+            with self.subTest(scenario=scenario):
+                code, report, remote, _ = self.run_adapter(
+                    scenario=scenario, inner_debugger=True)
+                self.assertEqual(code, 1)
+                snapshot = report["debugger_snapshot"]
+                self.assertEqual(snapshot["status"], "failed")
+                self.assertFalse(snapshot["verified"])
+                self.assertFalse(snapshot["debugger_entry_observed"])
+                self.assertIn(message, snapshot["error"])
+                self.assertTrue(snapshot["breakpoint_installed"])
+                self.assertTrue(snapshot["breakpoint_removed"])
+                self.assertEqual(snapshot["breakpoint_remove_response"], "OK")
+                self.assertNotIn("cleanup_error", snapshot)
+                self.assertEqual(remote.commands.count(removal), 1)
+                self.assertTrue(report["pthread_registration"]["breakpoints_removed"])
+                self.assertFalse(report["pthread_registration"]["pthread_registration_verified"])
+                self.assertFalse(remote.installed)
+                self.assertFalse(report["os_boot_verified"])
+                self.assertFalse(report["userland_execution_observed"])
+
+    def test_real_entry_cleanup_preserves_failure_running_and_deadline_bounds(self):
+        removal = f"z1,{STOP:x},4"
+        code, report, remote, _ = self.run_adapter(
+            scenario="entry-remove-refused", inner_debugger=True)
+        self.assertEqual(code, 1)
+        snapshot = report["debugger_snapshot"]
+        self.assertEqual(snapshot["status"], "failed")
+        self.assertFalse(snapshot["verified"])
+        self.assertIn("pthread_functions table VA", snapshot["error"])
+        self.assertIn("could not remove debugger breakpoint", snapshot["cleanup_error"])
+        self.assertFalse(snapshot["breakpoint_removed"])
+        self.assertEqual(snapshot["breakpoint_remove_response"], "E22")
+        self.assertEqual(remote.commands.count(removal), 1)
+        self.assertEqual(remote.installed, {STOP})
+        self.assertTrue(report["pthread_registration"]["breakpoints_removed"])
+        self.assertTrue(snapshot["lifecycle_breakpoints_removed"])
+        for scenario, last, message in (
+                ("step-ended", "s", "instruction step failed"),
+                ("register-expired", "p20", "invalid selected pthread register reply: pc")):
+            with self.subTest(scenario=scenario):
+                code, report, remote, _ = self.run_adapter(
+                    scenario=scenario, inner_debugger=True)
+                self.assertEqual(code, 1)
+                snapshot = report["debugger_snapshot"]
+                self.assertEqual(snapshot["status"], "failed")
+                self.assertFalse(snapshot["verified"])
+                self.assertIn(message, snapshot["error"])
+                self.assertFalse(snapshot["breakpoint_removed"])
+                self.assertNotIn("breakpoint_remove_response", snapshot)
+                self.assertNotIn(removal, remote.commands)
+                self.assertFalse(any(command.startswith("z1,") for command in
+                                     remote.commands[remote.commands.index(last) + 1:]))
+                self.assertTrue(remote.installed)
+                self.assertFalse(report["pthread_registration"]["breakpoints_removed"])
+
+    def test_default_off_runs_in_fresh_process_without_optional_helper(self):
+        # The child imports neither this test module nor the pthread fixture.
+        # Its import guard precedes the real adapter import, so a cached helper
+        # cannot conceal an unconditional import in the default-off path.
+        data, _records, _table, _targets = collection_fixture()
+        contract = dict(virtual_base=BASE, memory_span=len(data), entry_offset=0x3000)
+        strict = dict(metadata={"load_contract": contract},
+                      segments=[dict(vmaddr=BASE, fileoff=0, filesize=len(data))])
+        facts = dict(ordinary_arm64=True, authenticated_pointer_count=0)
+        loader_report = dict(
+            status="fileset_loaded", input_unchanged=True,
+            input={"sha256": entry.digest(data), "size": len(data)},
+            collection=facts, load_contract=contract,
+            byte_load={"image": {"size": len(data), "sha256": entry.digest(data)}})
+        child = r"""
+import builtins
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+scripts, folder, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+sys.path.insert(0, str(scripts))
+helper = "route_a_pthread_registration"
+attempts = []
+original_import = builtins.__import__
+def guarded_import(name, *args, **kwargs):
+    if name == helper or name.startswith(helper + "."):
+        attempts.append(name)
+        raise ModuleNotFoundError("optional pthread helper unavailable", name=name)
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = guarded_import
+if helper in sys.modules:
+    raise AssertionError("fresh child unexpectedly contains the optional helper")
+import probe_route_a_fileset_entry as adapter
+import probe_route_a_qemu_entry as entry
+import load_route_a_fileset as loader
+
+inputs = json.loads((folder / "fixture.json").read_text())
+data = (folder / "collection").read_bytes()
+output = folder / mode
+output.mkdir()
+called = []
+def run(_invocation, **_options):
+    entry.validate_inputs(data, data, inputs["loader_report"], {})
+    called.append(True)
+    return dict(status="fixture_boundary_checked",
+                qemu_kernel_entry_executed=False, input_recheck={"unchanged": True})
+argv = ["fileset-entry", "--kernel", str(folder / "collection"), "--output", str(output),
+        "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
+        "--seed-file", "/unused/seed"]
+if mode == "enabled":
+    argv.append("--observe-pthread-registration")
+with patch.object(loader, "collection", return_value=(inputs["strict"], inputs["facts"])), \
+        patch.object(entry.loader, "check_entry_symbols", return_value={}), \
+        patch.object(entry, "run", side_effect=run), \
+        patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+    if mode == "default":
+        if adapter.main() != 0:
+            raise AssertionError("default-off adapter failed")
+    else:
+        try:
+            adapter.main()
+        except ModuleNotFoundError as error:
+            if error.name != helper:
+                raise
+        else:
+            raise AssertionError("enabled adapter did not attempt the blocked helper import")
+if mode == "default":
+    result = json.loads((output / "report.json").read_text())
+    if attempts or called != [True] or helper in sys.modules:
+        raise AssertionError("default-off adapter imported or skipped its isolated input boundary")
+    if "pthread_registration" in result or any(
+            Path(item["path"]).name == helper + ".py" for item in result["adapter_inputs"]):
+        raise AssertionError("default-off adapter retained a helper receipt")
+    if result["os_boot_verified"] or result["userland_execution_observed"]:
+        raise AssertionError("authored import test gained runtime qualification")
+elif attempts != [helper] or called:
+    raise AssertionError("enabled import guard did not stop before entry.run")
+print(json.dumps({"mode": mode, "blocked_imports": attempts, "entry_run_calls": len(called)}))
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            (folder / "collection").write_bytes(data)
+            (folder / "fixture.json").write_text(json.dumps({
+                "strict": strict, "facts": facts, "loader_report": loader_report}))
+            for mode in ("default", "enabled"):
+                with self.subTest(mode=mode):
+                    result = subprocess.run(
+                        [sys.executable, "-I", "-c", child, str(ROOT / "scripts"),
+                         str(folder), mode], cwd=folder, capture_output=True,
+                        text=True, timeout=30, check=False)
+                    self.assertEqual(result.returncode, 0, result.stderr[:4096])
+                    summary = json.loads(result.stdout)
+                    self.assertEqual(summary, {
+                        "mode": mode,
+                        "blocked_imports": [] if mode == "default" else ["route_a_pthread_registration"],
+                        "entry_run_calls": 1 if mode == "default" else 0,
+                    })
 
 
 if __name__ == "__main__":

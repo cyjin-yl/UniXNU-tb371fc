@@ -2309,26 +2309,33 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
-      "bytes": 29323,
+      "sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
+      "bytes": 30219,
       "local_revision": {
-        "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
-        "previous_bytes": 27263,
-        "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
-        "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
-        "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 29323,
+        "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
+        "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
         "previous_revision": {
-          "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-          "previous_bytes": 22906,
-          "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
-          "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-          "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+          "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
+          "previous_bytes": 27263,
+          "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
+          "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
+          "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
           "previous_revision": {
-            "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
-            "previous_bytes": 21149,
-            "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-            "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
-            "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+            "previous_bytes": 22906,
+            "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+            "previous_revision": {
+              "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+              "previous_bytes": 21149,
+              "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+              "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+              "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+            }
           }
         }
       }
@@ -4751,16 +4758,30 @@
     {
       "path": "tests/test_route_a_pthread_adapter.py",
       "component": "route-a-pthread-observer-adapter",
-      "bytes": 15835,
-      "sha256": "934a7508197958d50c686baae52881439fe48ba8ba00cccc787026f36fdee0bc",
-      "source": "Repository-authored adapter contracts using the existing real pthread observer and authored collection/GDB transcript fixtures; no QEMU, Apple collection or device execution."
+      "bytes": 25944,
+      "sha256": "1e22d0f4187a0c03be3a361d2d65b87972ade7281c55ee94f652bbfdb8ff51e5",
+      "source": "Repository-authored adapter contracts using the existing real pthread observer and authored collection/GDB transcript fixtures; no QEMU, Apple collection or device execution.",
+      "local_revision": {
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 15835,
+        "previous_sha256": "934a7508197958d50c686baae52881439fe48ba8ba00cccc787026f36fdee0bc",
+        "reason": "Add real nested entry/pthread observer cleanup regression and isolated fresh-process optional-import coverage without executing a guest or private input.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
+      }
     },
     {
       "path": "docs/ROUTE_A_PTHREAD_OBSERVER.md",
       "component": "route-a-pthread-observer-adapter",
-      "bytes": 5556,
-      "sha256": "b4c0790961d75522f4b2d8b634b42806fdbc5539317e20be9a1751b7a2e9d22c",
-      "source": "Repository-authored public interface and evidence-scope documentation for the default-off pthread registration adapter."
+      "bytes": 6561,
+      "sha256": "e00ed4f98f262e64d6ee782fad9bc46c8fa6b6eca37420252e350327917c3897",
+      "source": "Repository-authored public interface and evidence-scope documentation for the default-off pthread registration adapter.",
+      "local_revision": {
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 5556,
+        "previous_sha256": "b4c0790961d75522f4b2d8b634b42806fdbc5539317e20be9a1751b7a2e9d22c",
+        "reason": "Describe the existing entry-breakpoint fallback cleanup and the eight ordinary adapter contract methods, including fresh-process default-off import coverage.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
+      }
     }
   ],
   "file_count": 746

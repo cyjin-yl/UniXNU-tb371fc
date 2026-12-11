@@ -435,6 +435,20 @@ def main():
                 record["message_buffer"] = dict(evidence, path="msgbuf.txt")
         finally:
             entry.bounded_memory_read = actual_bounded_read
+            # A pthread stop can fail inside request("c"), before the inner
+            # observer learns that the proxy is paused. Keep its failed receipt.
+            if (pthread is not None and proxy.paused
+                    and record.get("breakpoint_installed")
+                    and not record.get("breakpoint_removed")
+                    and "cleanup_error" not in record
+                    and time.monotonic() < remote.deadline):
+                try:
+                    reply = remote.request(f"z1,{panic:x},4")
+                    record["breakpoint_remove_response"] = reply[:64]
+                    entry.require(reply == "OK", "QEMU could not remove debugger breakpoint")
+                    record["breakpoint_removed"] = True
+                except (entry.EntryError, OSError, ValueError) as exc:
+                    record["cleanup_error"] = f"{type(exc).__name__}: {exc}"
             try:
                 if security is not None:
                     security.paused = proxy.paused

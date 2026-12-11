@@ -54,8 +54,13 @@ the adapter does not add memory/register write packets or synthesize guest state
 
 The wrapper carries the Observer's paused state through normal stops and
 exceptions. Its finally path invokes the existing cleanup, including partial
-installation failures. If the guest is not known paused or the deadline has
-expired, cleanup does not pretend that outstanding breakpoints were removed.
+installation failures. If a pthread register read or event check fails inside
+the inner debugger's continue request, the outer wrapper uses its known paused
+state to remove that inner entry breakpoint as well. Removal failure is recorded
+separately from the original observation error; removing a breakpoint does not
+promote a failed observation to captured. If the guest is not known paused or the
+deadline has expired, cleanup sends no stopped-only removal packets and does not
+pretend that outstanding breakpoints were removed.
 
 The pthread helper's before/after file identity joins adapter_inputs only in the
 selected mode. The nested debugger_snapshot.pthread_registration record is also
@@ -76,7 +81,7 @@ pthread closure and a separate bounded guest receipt.
 ## Host contracts and runtime limits
 
 [tests/test_route_a_pthread_adapter.py](../tests/test_route_a_pthread_adapter.py)
-adds five ordinary unittest methods:
+contains eight ordinary unittest methods:
 
 1. Default-off behavior, compatible message-buffer selection, refusal of each
    conflicting observer, and preservation of old flag combinations.
@@ -86,6 +91,14 @@ adds five ordinary unittest methods:
    result, preserving honest cleanup state.
 4. A changed protected helper identity invalidating the promoted receipt.
 5. An absent actual pthread member refusing before any debugger request.
+6. The real inner entry observer and pthread observer together: ordinary
+   completion, failed register reads and invalid table input, with entry and
+   pthread breakpoints cleaned without changing failed qualification.
+7. Entry removal refusal, non-paused stepping and an expired deadline, preserving
+   the original error and other cleanup results without unsafe removal packets.
+8. Fresh isolated Python processes with the optional helper import blocked before
+   importing the adapter: default-off reaches its isolated input boundary, while
+   explicit opt-in reports the missing helper before starting that boundary.
 
 The tests reuse the original pthread fixture and real observer. They isolate the
 C-loader and entry.run boundaries; they do not execute host build tools, QEMU,
