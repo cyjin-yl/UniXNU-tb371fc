@@ -110,6 +110,8 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 
 两者必须在 N2 接合：使用这次编译器实际生成的 A650 IR3，由 NativeMetal A6xx emitter 与现有 NativeAdreno 后端提交到模型执行。只有各自的单元测试通过时，仍不能把它们相加称为完整链路通过。
 
+**N1 的 ET01 独立模型片（待本组合运行资格）：** [QEMU #173 固定 `7ea184a08af1d9184811b3979013f68da9827db1`](https://github.com/cyjin-yl/qemu-tb371fc/tree/7ea184a08af1d9184811b3979013f68da9827db1)将下文的固件推断限制在默认关闭的 `event-ts-reference` / ET01 身份内，保留默认 0x033 / 0x03b 未知控制拒绝和原 #143 不带 bit 4 的时间戳路径；只有显式打开后才采用整字 STAT=0 与 bit 4 退休策略。源码合同包括固定公开固件的成功写回和未映射拒绝、冷态迁移身份相等及不同身份拒绝；活动 SQE 迁移仍拒绝。设备 IRQ 输出线观察不等于 GIC/native FIQ 送达。该组合的 [正常 CI `48888271563`](https://github.com/cyjin-yl/qemu-tb371fc/actions/runs/48888271563)尚待终态主日志核验，本段不预记通过数量，也不继承固定 16c 作者报告的资格；物理设备、整板、stock Android 与 macOS 四项资格均保持 false。其结果即使通过，也只补充 N1 的有限模型行为，不能替代 N0–N5 的其余验收。
+
 ### N2 尚缺的最小 compute 接合
 
 已有的 PM4 codec 是起点，不能再把下一步写成“从零做包头”。本轮实际编出的整数 SSBO shader 首条是写共享寄存器 `r48.x` 的位移，第5条是 `stib.b.untyped.1d.u32.1.imm.base0`；reflection 给出 local size64、WGID寄存器192、LOCALID寄存器0。与当前模型和 emitter 的静态对照还缺：
@@ -219,18 +221,20 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
   3. NativeMetal 的 Metal 捆绑包按 Route A 的普通指针 ABI 重建，接上 A650 后端。
   4. 系统 metallib 在镜像构建时直接编成 IR3。
 - 通过：Metal 列出这个设备，WindowServer 在其上合成，帧经 QEMU 模型真实执行后出现在显示上。
-- **CACHE_FLUSH_TS 等待循环要实机取值（2026-12-10）。** 我们的驱动在 A6XX 上每个围栏都是 CACHE_FLUSH_TS。QEMU 的 A650 模型用真 SQE 跑到这个事件前的等待循环就停了（qemu-tb371fc #144 的 `test_adreno_a650_native_ring_fence.py`）：
-  - 循环读 SQE 控制寄存器 0x03b 和 `CP_SQE_STAT` 第 0x2a 项，`((stat >> 12) & 0xf) + ctrl[0x3b]` 不小于 4 就重复，否则写控制寄存器 0x033 后退出。
-  - 0x033/0x03b 正好排在 Mesa 记录的挂起计数器 0x030–0x032 / 0x038–0x03a 之后，看起来是第四对“增量/计数”。但谁让它减少不知道。2026-10-24 平板上模式 9–12 的围栏连续完成（含 Metal 的帧），所以实机上它一定会回落。
-  - 模型不编这些值：编出来的值直接决定 GPU 能不能发出围栏。
+- **CACHE_FLUSH_TS 节流：固定固件观察、协议假设与模型策略分开记录（2026-12-12 文档接续）。** 本段整合 [UniXNU #145 的固定说明](https://github.com/cyjin-yl/UniXNU-tb371fc/blob/063333410530e2e505fb6ec2939cf2f9feea4738/docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)与 [QEMU #169 的固定模型说明](https://github.com/cyjin-yl/qemu-tb371fc/blob/16c03139da90adc6fd85069b22ca149084fd8dfe/tb371fc/docs/a650-sqe-event-ts-throttle.md)，不改写原探针或运行证据。历史默认模型曾在公开 SQE 的未知 0x03b 处停下；后续显式参考模型不能将这一历史边界改写成实机寄存器已经测明。
+  - **观察 [公开]：** 固定公开 `a650_sqe.fw` 为 31,964 bytes、版本 `0x016dd112`、SHA-256 `c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b`。指令检查定位到唯一的 0x03b 读（PC 0x161）和 0x033 写（PC 0x16e）；循环在 `((stat >> 12) & 0xf) + ctrl[0x3b] >= 4` 时重复。该例程只有一个调用者，返回延迟槽 PC 0x170 设置 EVENT_CMD bit 4，调用者随后执行带 TS_WRITE 的时间戳事件，因此这个 CACHE_FLUSH_TS 路径使用 0x1d，而不是 0xd。
+  - **协议假设 [推断]：** 序列与 Mesa 已命名的第三对计数器（0x032 / 0x03a、EVENT_CMD bit 3）相似，支持把 0x033 / 0x03b 解释为第四对时间戳节流计数、由 bit 4 请求退休。这不证明实际硬件队列、递减时刻或复位值。
+  - **模型策略 [公开模型源码]：** 计数初值取 0；SQE 读取 `CP_SQE_STAT[0x2a]` 时返回整个 32 位零字；带 bit 4 的时间戳只在 DMA 写回成功后递减，失败不递减。公开固件仅使用 15:12 位，其余 28 位仍无硬件依据；零字、复位和退休点都是参考模型策略，不能标成测得的 silicon 行为。
+  - **固定作者运行范围 [第三方自述]：** #145 引用的 QEMU `16c03139da90adc6fd85069b22ca149084fd8dfe` 已接入 #143 的原生时间戳路径。作者报告该提交加上述公开固件的一次云端容器运行，覆盖 driver ring、Rust ring 与未映射时间戳目标：成功路径消费 ring 并写回序号、保持页内其他字节，观察 RBBM bit 20 和设备 IRQ；未映射目标没有时间戳写回、没有计数退休，也没有 fence IRQ。错误 IRQ 与 fence IRQ 分别判断。本轮没有复跑该作者输入，也不将这份报告转为其他组合提交、GIC/native FIQ、整板、物理设备或 macOS 的资格。
+  - 本台 SQE 镜像及这些寄存器的物理语义仍未由本片核实。固定镜像的指令形状不能替代另一镜像的身份检查；对另一个镜像使用指令检查器也只是建立其源码分析前提，不产生设备运行资格。
   - `GpuProbe.cpp` 加了默认关闭的 `tb371fc-gpu-sqe=1`（模式 9 及以上）。`NativeAdrenoRing` 的每个 `CP_RB_WPTR` 提交与探针共用同一把 `IOLock`；探针在锁内完成 CP 空闲检查（RPTR = WPTR，RBBM_STATUS 只剩第 0 位）、selector 写入和全部 data 读取，因此提交不能推进 SQE 共用的自动递增索引端口。读法与 Linux v6.12 的 `a6xx_get_indexed_registers` 相同：
     - 启动后、CP_ME_INIT 后、首个 CP_MEM_WRITE 后、secure/CP_NOP 后读第 0x2a 项、PC，以及采样前后 RPTR/WPTR/RBBM；模式 11 及以上每 2 s 再采一次，即使值未变化也记录。非稳定样本标为 `raced`，不作为有效时间序列点；忙时已识别的 0x03b 标为 `unsampled`，不误报为 `unmapped`。
     - 模式 9 在 CP_ME_INIT 后读全部 0x33 项（crashdec：第 0 项是 PC，1–0x20 是 GPR）；模式 10 及以上在 IRQ 初始化后再读一次。模式 9 不承诺第二次转储或 live 采样。
     - 模式 9 在 CP_ME_INIT 后读 `CP_SQE_UCODE_DBG` 第 1、2、3、5、6、7 段的前 0x80 项。只有当唯一一段的第 1、0x10、0x11 项分别匹配同一转储的 RPTR 和 IB1 基址时，才把它登记为控制寄存器镜像；后续样本在锁内读该段偏移 0x3b。否则时间序列明确写 `ctrl3b unmapped`，不把“六个前缀未匹配”写成已证明 A650 不可读。第 0、4 段是微码和跳转表，不读。
   - 为什么这样取：一次平板运行要拿到一组值，而不是一个空闲点，才能分清 0x03b 是常 0、随事件增减，还是尚未建立映射。
-  - 还没做：平板运行本身。拿到值之前，QEMU 模型继续在 0x03b 处如实停下。
+  - 还没做：本片对应的平板运行和物理数值核对。既有探针保持默认关闭；显式参考模型的通过不能代替这个缺项，默认未知控制的拒绝边界也不因参考模型而放开。
 
-以下是 reims 参考通道的记录。它已降为可选的逐帧参照，PCIe/MSI 部分仍然有用（中断送达机制见上文第 3 条）。
+以下仅保留 reims 参考通道的历史记录。reims 与宿主 Vulkan 等转发通道已经停用，不用于新实验或可选对照；现行约束是 QEMU 模拟设备自身行为，见本页开头与 [跨项目硬件合同](https://github.com/cyjin-yl/qemu-tb371fc/blob/7ea184a08af1d9184811b3979013f68da9827db1/tb371fc/docs/cross-project-hardware-contract.md)。已有 PCIe/MSI 记录仍按各自历史范围保留，不因此变成 A650 或 NativeMetal 的结果。
 
 - **PCIe 主机与 MSI：用 Apple 自己的 VirtualMac 驱动，不写主机桥（2026-12-10 决定）。** reims 的 kext 只用 MSI/MSI-X，没有 INTx 路径（它在不给 MSI 的 13.6 上失败）。
   - SM8250 的 PCIe0 模型保持忠实，仍是没有端点的 RC0。
