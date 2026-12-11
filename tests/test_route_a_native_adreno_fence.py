@@ -361,6 +361,123 @@ static void held_references(unsigned generation)
     assert(f.ring.detach() == kIOReturnSuccess);
 }
 
+static void automatic_retirement(unsigned generation)
+{
+    {
+        Fixture f(generation);
+        NativeAdrenoVm vm;
+        NativeAdrenoSubmit submit;
+        assert(submit.attach(&vm, &f.ring) == kIOReturnSuccess);
+        uint32_t previous = 0, last = 0;
+        assert(submit.submit(buffers, 3, 1, &previous) == kIOReturnSuccess);
+        assert(submit.submit(buffers, 3, 1, &last) == kIOReturnSuccess);
+        assert(previous == 1 && last == 2);
+        const auto words = f.words;
+        const auto counts = f.publication_counts();
+        const auto logs = ring_log_state();
+
+        /* Pending jobs retain all references, with one observation per job. */
+        unsigned acquired = f.acquires;
+        assert(submit.retireCompleted() == kIOReturnSuccess);
+        assert(f.acquires == acquired + 2);
+        assert(submit.outstanding() == 2 && submit.stats().completed == 0);
+        assert(vm.held[1] == 2 && vm.held[2] == 2 && vm.retire_calls == 0);
+        assert(f.ring.completedFence() == 0 && f.ring.outstanding() == 2);
+
+        f.fence_words[1] = previous;
+        acquired = f.acquires;
+        assert(submit.retireCompleted() == kIOReturnSuccess);
+        assert(f.acquires == acquired + 2);
+        assert(submit.outstanding() == 1 && submit.stats().completed == 1);
+        assert(vm.held[1] == 1 && vm.held[2] == 1 && vm.retire_calls == 2);
+        assert(f.ring.completedFence() == previous && f.ring.outstanding() == 1);
+        assert(submit.wait(previous, nullptr, 0) == kIOReturnSuccess);
+
+        /* The pure observer must keep its existing non-accounting contract. */
+        f.fence_words[1] = last;
+        uint32_t observed = 0;
+        assert(f.ring.observeFence(last, nullptr, 0, &observed)
+               == NativeAdrenoRingFenceComplete && observed == last);
+        assert(f.ring.completedFence() == previous);
+        acquired = f.acquires;
+        assert(submit.retireCompleted() == kIOReturnSuccess);
+        assert(f.acquires == acquired + 1);
+        assert(submit.outstanding() == 0 && submit.stats().completed == 2);
+        assert(vm.held[1] == 0 && vm.held[2] == 0 && vm.retire_calls == 4);
+        assert(f.ring.completedFence() == last && f.ring.outstanding() == 0);
+        assert(f.ring.lastSubmitted() == last);
+        assert(f.words == words && f.publication_counts() == counts);
+        assert(ring_log_state() == logs && vm.publish_calls == 2);
+        acquired = f.acquires;
+        assert(submit.waitAll(nullptr, 0) == kIOReturnSuccess);
+        assert(f.acquires == acquired);
+        assert(submit.wait(last, nullptr, 0) == kIOReturnSuccess);
+        assert(submit.detach() == kIOReturnSuccess);
+        /* The fixture is quiescent; this does not prove physical quiescence. */
+        assert(f.ring.detach() == kIOReturnSuccess);
+    }
+
+    {
+        Fixture f(generation);
+        NativeAdrenoVm vm;
+        NativeAdrenoSubmit submit;
+        assert(submit.attach(&vm, &f.ring) == kIOReturnSuccess);
+        uint32_t previous = 0, last = 0;
+        assert(submit.submit(buffers, 3, 1, &previous) == kIOReturnSuccess);
+        assert(submit.submit(buffers, 3, 1, &last) == kIOReturnSuccess);
+        const auto words = f.words;
+        const auto counts = f.publication_counts();
+        const auto logs = ring_log_state();
+        const auto acquired = f.acquires;
+        /* An unissued timestamp is never adopted as retirement progress. */
+        f.fence_words[1] = last + 1;
+        assert(submit.retireCompleted() == kIOReturnIOError);
+        assert(f.acquires == acquired + 1);
+        assert(submit.poisoned() && f.ring.poisoned());
+        assert(submit.outstanding() == 2 && submit.stats().completed == 0);
+        assert(vm.held[1] == 2 && vm.held[2] == 2 && vm.retire_calls == 0);
+        assert(f.ring.completedFence() == 0 && f.ring.outstanding() == 2);
+        assert(f.words == words && f.publication_counts() == counts);
+        assert(ring_log_state() == logs && vm.publish_calls == 2);
+        assert(submit.detach() == kIOReturnBusy);
+        assert(f.ring.detach() == kIOReturnBusy);
+    }
+
+    {
+        Fixture f(generation);
+        f.seed_completed(UINT32_MAX - 1);
+        NativeAdrenoVm vm;
+        NativeAdrenoSubmit submit;
+        assert(submit.attach(&vm, &f.ring) == kIOReturnSuccess);
+        uint32_t last = 0, rejected = 7;
+        assert(submit.submit(buffers, 3, 1, &last) == kIOReturnSuccess);
+        assert(last == UINT32_MAX);
+        f.fence_words[1] = last;
+        const auto words = f.words;
+        const auto counts = f.publication_counts();
+        const auto logs = ring_log_state();
+        /* A refused next submission first retires the verified last job.
+         * It must not leave an empty Submit paired with stale ring accounting. */
+        assert(submit.submit(buffers, 3, 1, &rejected) == kIOReturnNoResources);
+        assert(rejected == 0 && !submit.poisoned() && !f.ring.poisoned());
+        assert(submit.outstanding() == 0 && submit.stats().submissions == 1);
+        assert(submit.stats().completed == 1);
+        assert(submit.stats().references_held == 4);
+        assert(submit.stats().references_retired == 4);
+        assert(vm.held[1] == 0 && vm.held[2] == 0);
+        assert(vm.hold_calls == 4 && vm.retire_calls == 4);
+        assert(f.ring.completedFence() == last && f.ring.outstanding() == 0);
+        assert(f.ring.lastSubmitted() == last);
+        assert(f.words == words && f.publication_counts() == counts);
+        assert(ring_log_state() == logs);
+        /* Outer Submit publication still occurs before the ring's refusal. */
+        assert(vm.publish_calls == 2);
+        assert(submit.waitAll(nullptr, 0) == kIOReturnSuccess);
+        assert(submit.detach() == kIOReturnSuccess);
+        assert(f.ring.detach() == kIOReturnSuccess);
+    }
+}
+
 static void uncertain_commit_retains_references(unsigned generation)
 {
     Fixture f(generation);
@@ -387,6 +504,8 @@ int main(int argc, char **argv)
         }
     } else if (std::strcmp(argv[1], "references") == 0) {
         for (unsigned generation : {6u, 7u}) held_references(generation);
+    } else if (std::strcmp(argv[1], "retirement") == 0) {
+        for (unsigned generation : {6u, 7u}) automatic_retirement(generation);
     } else if (std::strcmp(argv[1], "uncertain") == 0) {
         for (unsigned generation : {6u, 7u})
             uncertain_commit_retains_references(generation);
@@ -455,6 +574,9 @@ class NativeAdrenoFenceTest(unittest.TestCase):
 
     def test_exhaustion_releases_only_new_submission_references(self):
         subprocess.run([str(self.binary), "references"], check=True, timeout=10)
+
+    def test_automatic_retirement_accounts_for_completed_fences(self):
+        subprocess.run([str(self.binary), "retirement"], check=True, timeout=10)
 
     def test_uncertain_commit_still_retains_references(self):
         subprocess.run([str(self.binary), "uncertain"], check=True, timeout=10)
