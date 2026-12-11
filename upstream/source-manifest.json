@@ -1058,9 +1058,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.cpp",
-      "sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
-      "bytes": 25208,
-      "component": "gpu-backend-v129"
+      "sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
+      "bytes": 25352,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+        "previous_bytes": 25208,
+        "previous_sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
+        "reason": "Account for a verified completed timestamp when automatically retiring a job, using the existing ring wait with a null clock and zero timeout. Preserve the pure observer, pending/poison handling and every other wait path.",
+        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.h",
@@ -4751,9 +4758,16 @@
     {
       "path": "tests/test_route_a_native_adreno_fence.py",
       "component": "native-adreno-fence-contract-host-tests",
-      "bytes": 18462,
-      "sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
-      "source": "Authored ordinary host boundary/rollback conformance tests; runtime source copies come from this checked-out tree. Test-only adapters do not qualify native memory ordering or hardware behavior."
+      "bytes": 24544,
+      "sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+      "source": "Authored ordinary host boundary/rollback conformance tests; runtime source copies come from this checked-out tree. Test-only adapters do not qualify native memory ordering or hardware behavior.",
+      "local_revision": {
+        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+        "previous_bytes": 18462,
+        "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
+        "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
+        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+      }
     },
     {
       "path": "tests/test_route_a_pthread_adapter.py",
