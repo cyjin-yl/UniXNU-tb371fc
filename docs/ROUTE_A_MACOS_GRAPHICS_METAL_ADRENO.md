@@ -97,11 +97,11 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 | 阶段 | 实现范围 | 客观通过条件 | 仍不覆盖 |
 | --- | --- | --- | --- |
 | N0：自编译 A650 IR3 | NativeMetal AIR→NIR→Mesa IR3；以 A650 完整芯片身份生成机器码及 reflection | 从自写 AIR/合成 MTLB 产生可由固定 Mesa `ir3-disasm` 以 A650 身份解码的 IR3；记录输入、工具、flags、输出身份；核对 A650/A740 cache 隔离及不支持形式的明确拒绝 | IR3 执行、PM4 正确性、Metal runtime、Apple 系统着色器覆盖率 |
-| N1：A6xx 提交与完成 | NativeAdreno generation 6 包形状，QEMU SQE/event 管线、SMMU 写回、RBBM IRQ | 客户机 PM4 经 SQE 设置事件寄存器，成功写回提交的 32 位序号后才置 bit 20；mask/clear、连续序号、地址翻译失败、未完成/超时均有正负例；区分自写 AFUC fixture 与原厂 SQE | N0 编译产物的执行、整套驱动启动、渲染、Metal 设备 |
+| N1：A6xx 提交与完成 | NativeAdreno generation 6 包形状，QEMU SQE/event 管线、SMMU 写回、RBBM IRQ | 客户机 PM4 经 SQE 设置事件寄存器，成功写回提交的 32 位序号后才置 bit 20；mask/clear、连续序号、地址翻译失败、未完成/超时均有正负例；连续序号还须包含 `UINT32_MAX→0` 回绕的确定性边界测试——边界须确定性到达，不得以实际跑满 2^32 次提交到达，也不得因难以测到而跳过（见下文 fence 合同节的回绕已知阻塞项）；区分自写 AFUC fixture 与原厂 SQE | N0 编译产物的执行、整套驱动启动、渲染、Metal 设备 |
 | N2：最小 compute / blit | 已有包头/序号 fence 编码；补 Gen3 compute state、shared/scalar 执行域与 STIB/SSBO 描述符，并接真实 BO/IOVA/submit/fence | 运行 N0 生成的 IR3，完成小尺寸 compute 的逐元素回读；blit 覆盖不同 stride/offset、目标边界和未覆盖区域，输出与独立预期一致；命令由客户机生成，fence 完成前资源保持有效 | 静态反汇编、宿主 Vulkan 渲染、CPU 填充目标像素；完整 WindowServer |
 | N3：macOS 发现与 IOGPU | `26C5035r` 的 `IOAccelerator`、Metal bundle、`IOGPUMetalDevice`、实际需要的 user-client 与 IOSurface 合同 | 在真实 macOS 用户空间记录 bundle 加载、MTLDevice/IORegistry 对应身份、准确能力和真实外部方法；从 Metal API 到 N2 的 A650 提交与回读成功；观察所需的 type 5 调用后按固定 ABI 实现 | 仅注册服务/方法桩、借用 iOS 17 ABI、只返回非空设备对象 |
 | N4：帧输出与 WindowServer | 最小 render pipeline、IOSurface、IOMobileFramebuffer、显示完成生命周期 | 用自编译 shader 渲染可比较的小帧；记录 A650 提交、fence、IOSurface 内容和 scanout 输出；再运行真实 WindowServer 合成。PE_Video RAM scanout 和 DPU/双 DSI/DSC 输出分别验收，最后覆盖目标 `2944×1840` 模式 | 非零控制台像素、仅设备枚举、reims 桌面、宿主 API 转发 |
-| N5：物理 TB371FC | 经模型验证的同一驱动与真实供电/时钟/GMU/SMMU/IRQ/显示路径 | 在获准且可恢复的实机引导条件下复验 N1–N4，另测持续负载、帧时间、功耗/温度、故障恢复与休眠唤醒 | QEMU 通过自动转为实机完成 |
+| N5：物理 TB371FC | 经模型验证的同一驱动与真实供电/时钟/GMU/SMMU/IRQ/显示路径 | 在获准且可恢复的实机引导条件下复验 N1–N4，另测持续负载、帧时间、功耗/温度、故障恢复与休眠唤醒；持续负载必须记录每次 attach 的成功提交预算，不得默认固定 ring 基线可在越过 2^32−1 次成功提交的回绕边界后长期运行，到达或越过边界的运行记为合同违规与回绕阻塞项生效，不算通过（见下文 fence 合同节的回绕已知阻塞项） | QEMU 通过自动转为实机完成 |
 
 ### 本轮两个独立切片
 
@@ -129,6 +129,8 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 - `emitFramedFence()` 在 generation 6 调用 `emitFence()`。尾部是 **7 个 dword**：Type4 `CP_SCRATCH(2)`/序号，然后 Type7 `CP_EVENT_WRITE` 的 4 个 payload：`0x80000004`、目标地址低 32 位、高 32 位、提交序号。`0x04` 为 A6xx `CACHE_FLUSH_TS`，bit 31 请求中断，不带 A7xx 的 bit 27 `WRITE_ENABLED`。
 - 写回地址为 `fence_iova + 4`；`memptrs + 0` 留给 RPTR，`+4` 是完成序号。`observeFence()`/`wait()` 读取该序号，不读 GPU 时钟代替它。发包并更新 WPTR 不代表已经完成。
 - QEMU 回归要消费上述真实包形状，经 SQE event 寄存器管线后通过 SMMU 写回同一序号，再更新 IRQ 状态。无效/不可写 IOVA 必须留下错误且不得报告成功完成；仅有 event 寄存器读写测试不足以证明此合同。
+- **32 位序号回绕（已知阻塞项，按 2026-12-11 审阅意见补入）**：固定基线的 `seqno_` 在 attach 时初始化为 0，成功提交执行 `*fence=++seqno_`；第 2^32 次成功提交使它从 `UINT32_MAX` 增至 0，仍返回 `kIOReturnSuccess` 和 `fence=0`，违反 nonzero fence 合同——`NativeAdrenoRing.h` 的 `submit()` 注释明确成功返回 nonzero fence value，`NativeAdrenoABI.h` 的 `NativeAdrenoAbiSubmitReply.fence` 注为 "nonzero CP timestamp value"，而 `NativeAdrenoUserClient::submit()` 不检查 0 直接透传。回绕后 `wait()`/`observeFence()` 以 `fence>seqno_` 拒绝全部已发出序号（`NativeAdrenoRingFenceArgument`），`NativeAdrenoSubmit::find()` 与 `observeFence()` 忽略或拒绝 0，`retireCompleted()` 对这类 job 永不 retire，BO/IOVA 引用被永久持有；只要回绕前有完成序号被记录（`completed_` 非零），`detach()` 即被 `outstanding()` 的回绕算术拒绝，`attach()` 又因未 detach 被拒——ring 回绕后没有恢复路径。因此固定基线的 fence 序号有效期最多为**每次 attach 2^32−1 次成功提交**。本轮不修改固定 ring；回绕是长期运行的已知阻塞项，普通连续序号测试和有限时长的持续负载都可能在其到来前通过，不得据此默认该基线可长期运行。
+- **回绕策略与确定性验收**：目标合同（后续修改固定 ring 时须满足）保留 0——成功提交永不返回 0；序号计数器到达 `UINT32_MAX` 后，要么以明确错误码拒绝后续提交，要么跳过 0 继续，并明确定义回绕前后的完成判定：回绕前发出的序号在回绕后仍可逐一区分和等待、不被模算术混淆，或者整个 ring 在边界判为不可用并强制走含静默与资源释放的重新 attach 流程。验收要求存在 `UINT32_MAX→0` 边界测试并确定性到达边界（例如通过测试钩子把序号计数器预置到边界值，或以缩减位宽的等价测试构建走同一代码路径；具体机制由实现 PR 选择并记录），驱动下一次成功提交并断言成功响应永不带 `fence=0`；实现不能保证 nonzero 时必须以错误拒绝该次提交。不得以实际跑满 2^32 次提交到达边界，也不得以难以测试为由跳过。在固定 ring 按上述策略修改并通过边界测试之前，N1 的"连续序号"结论只在未达边界的单次 attach 内成立，边界情形按已知阻塞项单独记录；N5 持续负载必须记录每次 attach 的成功提交预算（低于 2^32−1 并留裕量），到达或越过边界的运行记为合同违规与阻塞项生效，不算通过。
 
 本轮不需要改写这份固定 ring 实现来迁就模型。A650 首次完整驱动启动仍需 GMU/HFI、SQE 固件、真实资源与中断接线等前提，必须单独取得运行结果。
 
