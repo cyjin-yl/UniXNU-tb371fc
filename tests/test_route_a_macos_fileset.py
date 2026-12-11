@@ -343,7 +343,8 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         rows.append("# Symbols:")
         kernel_path.write_bytes(self.image(
             symbols, filetype=2, constructors=(self.base + 0x10, self.base + 0x20),
-            data_section=True, extra_segment=spi_segment))
+            data_section=True, extra_segment=spi_segment,
+            data_initprot=3 if self.native_spi else None))
         map_path.write_text("\n".join(rows) + "\n")
 
     def _mutate_kernel_symbol(self, name, **changes):
@@ -501,12 +502,61 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
             relink.macos_link_command(self.record)
 
     def test_native_data_hook_does_not_require_an_executable_segment(self):
+        # Relocatable object protection is not the final kernel mapping.
         hook = platform.NATIVE_GICV3_SPI_SYMBOLS[0]
         parsed = platform.linker.macho(self.image(
             [(hook, 0xF, 0, 0x80, 3)], extra_segment=(b"__DATA_CONST", 1, 0)), 1)
         definition = platform.strong_spi_definition(
             parsed, hook, executable=False, owner=platform.NATIVE_GICV3_SPI_OWNER)
         self.assertEqual(parsed["sections"][definition["n_sect"] - 1]["segment_initprot"], 1)
+
+    def test_final_native_hook_requires_writable_nx_compatible_storage(self):
+        hook = platform.NATIVE_GICV3_SPI_SYMBOLS[0]
+        for protection, flags in ((3, 0), (1, 0), (3, platform.linker.SG_READ_ONLY)):
+            with self.subTest(protection=protection, flags=flags):
+                parsed = platform.linker.macho(self.image(
+                    [(hook, 0xF, 0, self.base + 0x80, 3)], filetype=2,
+                    extra_segment=(b"__DATA", protection, 0)), 2)
+                parsed["segments"][1]["flags"] = flags
+                row = {"address": self.base + 0x80, "size": 8}
+                if protection == 3 and flags == 0:
+                    definition = platform.strong_spi_definition(
+                        parsed, hook, row, executable=False, owner=platform.NATIVE_GICV3_SPI_OWNER)
+                    self.assertEqual(definition["value"], row["address"])
+                else:
+                    with self.assertRaisesRegex(platform.platform.PlatformError, "writable mapped storage"):
+                        platform.strong_spi_definition(
+                            parsed, hook, row, executable=False, owner=platform.NATIVE_GICV3_SPI_OWNER)
+
+    def test_final_native_hook_allows_mapped_zero_fill_data(self):
+        hook = platform.NATIVE_GICV3_SPI_SYMBOLS[0]
+        parsed = platform.linker.macho(self.image(
+            [(hook, 0xF, 0, self.base + 0x80, 3)], filetype=2,
+            extra_segment=(b"__DATA", 3, 0)), 2)
+        section = parsed["sections"][2]
+        section.update(flags=1, offset=0)
+        parsed["segments"][section["segment_index"]]["filesize"] = 0
+        definition = platform.strong_spi_definition(
+            parsed, hook, {"address": self.base + 0x80, "size": 8},
+            executable=False, owner=platform.NATIVE_GICV3_SPI_OWNER)
+        self.assertEqual(definition["value"], self.base + 0x80)
+
+    def test_final_spi_metadata_requires_its_parent_mapping(self):
+        original = platform.linker.macho(self.kernel_path.read_bytes(), 2)
+        cases = (("vmsize", 0x20, "parent memory mapping"),
+                 ("filesize", 0x20, "parent file mapping"),
+                 ("offset", 0x1004, "parent file mapping"),
+                 ("flags", platform.linker.SG_HIGHVM, "high-VM segment"),
+                 ("maxprot", 1, "initial protection exceeds"))
+        for field, value, error in cases:
+            with self.subTest(field=field):
+                parsed = deepcopy(original)
+                section = parsed["sections"][0]
+                target = section if field == "offset" else parsed["segments"][section["segment_index"]]
+                target[field] = value
+                with self.assertRaisesRegex(platform.platform.PlatformError, error):
+                    platform.strong_spi_definition(
+                        parsed, "_armcpu_spi_mask", {"address": self.base + 0x34, "size": 4})
 
     def test_native_admission_rejects_final_spi_in_nx_segment(self):
         path, record = self._native_record()

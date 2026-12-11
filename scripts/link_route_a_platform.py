@@ -46,7 +46,10 @@ CALLBACK_PROVENANCE = {
 }
 COMPONENTS = ("ArmDTPlatform", "ArmCpu")
 SCOPE = "isolated-platform-link-compatibility"
+VM_PROT_WRITE = 0x2
 VM_PROT_EXECUTE = 0x4
+SG_HIGHVM = 0x1
+SG_READ_ONLY = 0x10
 FLAGS_SHA256 = "122039d9686275166f9772c52c4d494adfe02e6e417c069639dee0f9c297435f"
 ARCHIVES_SHA256 = "661b58d3de53186c66285cda06e9caf3236ff1b7eab6858b612b09f3cec6a196"
 FILELIST_SHA256 = "ef6d270d22291a6e43c8d91b8811a505d25ed1465e4c0dba9174f3d19eaa556d"
@@ -139,7 +142,8 @@ def macho(data: bytes, expected_type: int) -> dict:
             require(filesize <= vmsize, "segment file span exceeds memory span")
             segment_index = len(segments)
             segments.append({"name": name, "vmaddr": vmaddr, "vmsize": vmsize,
-                             "fileoff": fileoff, "filesize": filesize, "initprot": initprot})
+                             "fileoff": fileoff, "filesize": filesize,
+                             "maxprot": maxprot, "initprot": initprot, "flags": segflags})
             for i in range(count):
                 at = cursor + 72 + 80 * i
                 sectname = data[at:at + 16].split(b"\0", 1)[0].decode("ascii")

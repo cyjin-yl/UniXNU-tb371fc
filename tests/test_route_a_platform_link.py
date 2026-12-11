@@ -22,7 +22,7 @@ OID_MAP_ROW = bytes.fromhex(
 
 
 def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), platform=2, minos=27 << 16,
-          data_section=False, data_size=0x20, extra_segment=None):
+          data_section=False, data_size=0x20, extra_segment=None, data_initprot=None):
     """A second segment can test SPI code or hook data independently of entry."""
     base = 0xFFFFFFF007004000 if filetype == 2 else 0
     text = struct.pack("<16s16sQQ8I", b"__text", b"__TEXT_EXEC", base, 0x40,
@@ -30,12 +30,19 @@ def image(symbols=(), *, filetype=1, subtype=0, entry=None, constructors=(), pla
     init = struct.pack("<16s16sQQ8I", b"__mod_init_func", b"__DATA_CONST", base + 0x40, 8 * len(constructors),
                        0x1040, 3, 0, 0, 9, 0, 0, 0)
     sections = text + init
-    if data_section:
-        sections += struct.pack("<16s16sQQ8I", b"__data", b"__DATA", base + 0x60, data_size,
-                                0x1060, 3, 0, 0, 0, 0, 0, 0)
-    segment = struct.pack("<II16sQQQQ4I", 0x19, 72 + len(sections), b"__TEXT_EXEC", base, 0x80,
-                          0x1000, 0x80, 7, 5, 3 if data_section else 2, 0) + sections
+    data = struct.pack("<16s16sQQ8I", b"__data", b"__DATA", base + 0x60, data_size,
+                       0x1060, 3, 0, 0, 0, 0, 0, 0) if data_section else b""
+    separate_data = data_section and data_initprot is not None
+    if not separate_data:
+        sections += data
+    span = 0x60 if separate_data else 0x80
+    segment = struct.pack("<II16sQQQQ4I", 0x19, 72 + len(sections), b"__TEXT_EXEC", base, span,
+                          0x1000, span, 7, 5, len(sections) // 80, 0) + sections
     segments = [segment]
+    if separate_data:
+        segments.append(struct.pack("<II16sQQQQ4I", 0x19, 72 + len(data), b"__DATA",
+                                    base + 0x60, data_size, 0x1060, data_size,
+                                    data_initprot | 3, data_initprot, 1, 0) + data)
     if extra_segment is not None:
         segment_name, initprot, section_flags = extra_segment
         extra = struct.pack("<16s16sQQ8I", b"__extra", segment_name, base + 0x80, 0x20,

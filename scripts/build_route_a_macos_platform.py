@@ -266,10 +266,13 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
             f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
     section = sections[0]
-    if executable:
+    if executable or parsed["file_type"] == 2:
         segments = [segment for index, segment in enumerate(parsed["segments"])
                     if index == section["segment_index"]]
-        require(len(segments) == 1 and segments[0]["initprot"] & linker.VM_PROT_EXECUTE,
+        require(len(segments) == 1, f"{owner} SPI definition has no actual parent segment: {name}")
+        segment = segments[0]
+    if executable:
+        require(segment["initprot"] & linker.VM_PROT_EXECUTE,
                 f"{owner} SPI definition is not in an executable segment: {name}")
     size = row["size"] if row is not None else (1 if required_size is None else required_size)
     require(size > 0 and section["addr"] <= definition["value"] and
@@ -281,6 +284,31 @@ def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="Arm
     if row is not None:
         require(definition["value"] == row["address"],
                 f"{name} is not the strong {owner} definition at its mapped kernel address")
+    if parsed["file_type"] == 2:
+        # MH_OBJECT sections are relocatable inputs, not final VM mappings.
+        # In the linked image, section flags alone do not establish storage.
+        require(not segment["flags"] & linker.SG_HIGHVM,
+                f"{owner} SPI definition uses an unsupported high-VM segment: {name}")
+        require(segment["initprot"] & ~segment["maxprot"] == 0,
+                f"{owner} SPI segment initial protection exceeds its maximum: {name}")
+        relative = section["addr"] - segment["vmaddr"]
+        require(segment["vmaddr"] + segment["vmsize"] <= 1 << 64 and
+                0 <= relative <= segment["vmsize"] and
+                section["size"] <= segment["vmsize"] - relative,
+                f"{owner} SPI section is outside its parent memory mapping: {name}")
+        if not executable:
+            # The hook is installed at runtime, after final-image fixups.
+            require(segment["initprot"] & linker.VM_PROT_WRITE and
+                    not segment["flags"] & linker.SG_READ_ONLY,
+                    f"{owner} SPI hook is not in writable mapped storage: {name}")
+        zero_fill = (section["flags"] & 0xFF) in {1, 0xC, 0x12}
+        require(not executable or not zero_fill,
+                f"{owner} SPI code has no file-backed body: {name}")
+        if not zero_fill:
+            require(relative <= segment["filesize"] and
+                    section["size"] <= segment["filesize"] - relative and
+                    section["offset"] == segment["fileoff"] + relative,
+                    f"{owner} SPI section does not match its parent file mapping: {name}")
     return definition
 
 
