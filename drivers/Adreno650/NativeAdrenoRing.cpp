@@ -102,7 +102,7 @@ IOReturn NativeAdrenoRing::setGeneration(unsigned generation)
 }
 uint32_t NativeAdrenoRing::prologueWords(bool reset) const
 {
-    return generation_==6?RingA6xxPrologueWords:RingPrologueWords+(reset?RingResetWords:0);
+    return generation_==6?uint32_t(RingA6xxPrologueWords):RingPrologueWords+(reset?uint32_t(RingResetWords):0u);
 }
 /* WPTR as a fenced register write: the GMU drops a write to CP_RB_WPTR that arrives while the GPU domain is not ready and flags it in
  * its AHB fence status; the write is then given again, at most 200 times. i491: a fence stalled on almost every submission until the
@@ -203,7 +203,7 @@ IOReturn NativeAdrenoRing::emitPrologue(uint32_t at,bool reset,uint32_t *end)
         *end=(at+RingA6xxPrologueWords)&mask;return kIOReturnSuccess;
     }
     const uint32_t br=RingSyncThreads|RingThreadBr,syncBoth=RingSyncThreads|RingThreadBoth,both=RingThreadBoth,marker=0x101;
-    const uint32_t count=RingPrologueWords+(reset?RingResetWords:0);
+    const uint32_t count=RingPrologueWords+(reset?uint32_t(RingResetWords):0u);
     size_t n=packet(words,0,RingThreadControl,&br,1);
     if(reset) {
         const uint64_t at4=fence_iova_+4;
@@ -293,7 +293,7 @@ IOReturn NativeAdrenoRing::attach(const NativeAdrenoRingIo *io,const NativeAdren
     ring_bytes_=ring_bytes;ring_iova_=ring_iova;
     fence_=static_cast<volatile uint32_t *>(fence);fence_bytes_=fence_bytes;fence_iova_=fence_iova;
     for(size_t i=0;i<fence_bytes_/4;++i)fence_[i]=0;
-    const uint32_t control=(uint32_t)(ilog2(ring_bytes/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?RingNoUpdate:0);
+    const uint32_t control=(uint32_t)(ilog2(ring_bytes/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?uint32_t(RingNoUpdate):0u);
     const uint32_t base_lo=(uint32_t)ring_iova_,base_hi=(uint32_t)(ring_iova_>>32);
     const uint32_t rptr_lo=(uint32_t)fence_iova_,rptr_hi=(uint32_t)(fence_iova_>>32);
     const uint32_t writes[]={RingBase,base_lo,RingBase+1,base_hi,RingControl,control,

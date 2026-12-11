@@ -969,21 +969,28 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoRing.cpp",
-      "sha256": "b19af39884e4fd0d347312fe293b2bc20d2e4693a530c45fb0f9098cc4fc9ef9",
-      "bytes": 22380,
+      "sha256": "e9a9cf16f4954aefcf9c9f461ff94a7d95a2b4b99fb71ba3ac6e8634c87c2186",
+      "bytes": 22423,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "7787321656db2a7c9517b7ded3fbb8c8ec866c71",
-        "previous_bytes": 22171,
-        "previous_sha256": "abfafefbd83f120206a51a420b4abed7b0663c4810db0a3da28c4e9a4c9a5264",
-        "reason": "Reject exhausted UINT32_MAX fence sequences in the shared submitWords entry before RPTR reads or ring publication/log effects; retain the existing nonpoisoned NoResources path and valid earlier fences.",
-        "validation": "Finite ordinary host conformance tests are defined in tests/test_route_a_native_adreno_fence.py against the actual current Ring.cpp, Submit.cpp and PM4 code with documented host-only IOKit/VM adapters. No tests, compilation, QEMU, device or private-input execution was performed while preparing this candidate; source review is not runtime qualification.",
+        "derived_from_commit": "9145399c007d2be1bc019dc1aad4c50cb7effacc",
+        "previous_bytes": 22380,
+        "previous_sha256": "b19af39884e4fd0d347312fe293b2bc20d2e4693a530c45fb0f9098cc4fc9ef9",
+        "reason": "Make the numeric arms of the three conditional expressions diagnosed by GCC in push CI48766650703 explicit uint32_t/0u, including the outer prologueWords arm. Preserve all constants, conditions, operations, the fence exhaustion guard and submission ordering; keep -Wextra/-Werror and the existing host contracts unchanged.",
+        "validation": "Source-only response to the actual NativeAdrenoFenceTest.setUpClass compilation failure recorded in PR142 comment7618089126. No compilation or tests were executed while preparing this follow-up; the three existing host methods still require a new ordinary CI result.",
         "previous_revision": {
-          "derived_from_commit": "5c55941f85e0313195b41247fa034b65ac28faa9",
-          "previous_bytes": 21380,
-          "previous_sha256": "2039b6e86c82a0510e7d759340e2454af963504b9ba07b81c8119f90fc859d74",
-          "reason": "Add the ring-owned IOLock shared by CP_RB_WPTR commits and the opt-in SQE indexed-register probe.",
-          "validation": "Host-only source assertion plus the fake-window regression; no kernel build or device execution."
+          "derived_from_commit": "7787321656db2a7c9517b7ded3fbb8c8ec866c71",
+          "previous_bytes": 22171,
+          "previous_sha256": "abfafefbd83f120206a51a420b4abed7b0663c4810db0a3da28c4e9a4c9a5264",
+          "reason": "Reject exhausted UINT32_MAX fence sequences in the shared submitWords entry before RPTR reads or ring publication/log effects; retain the existing nonpoisoned NoResources path and valid earlier fences.",
+          "validation": "Finite ordinary host conformance tests are defined in tests/test_route_a_native_adreno_fence.py against the actual current Ring.cpp, Submit.cpp and PM4 code with documented host-only IOKit/VM adapters. No tests, compilation, QEMU, device or private-input execution was performed while preparing this candidate; source review is not runtime qualification.",
+          "previous_revision": {
+            "derived_from_commit": "5c55941f85e0313195b41247fa034b65ac28faa9",
+            "previous_bytes": 21380,
+            "previous_sha256": "2039b6e86c82a0510e7d759340e2454af963504b9ba07b81c8119f90fc859d74",
+            "reason": "Add the ring-owned IOLock shared by CP_RB_WPTR commits and the opt-in SQE indexed-register probe.",
+            "validation": "Host-only source assertion plus the fake-window regression; no kernel build or device execution."
+          }
         }
       }
     },
