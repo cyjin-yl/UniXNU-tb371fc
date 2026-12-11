@@ -199,7 +199,38 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 3. **在第一次 dispatch 才建的内核要靠记录来预热。** M1 的运行回执记录每个内核实际用到的线程组大小，首次开机时一并预建。
 4. 门槛的两项进入 M2：运行时补丁随 metal2vulkan 固定；计数器偏移在 `Tb371fcGpu`/NativeAdreno 内核服务里实现。
 
-### 历史 M1：QEMU 中的加速桌面（reims 通道，已停用）
+## 里程碑
+
+### M0：QEMU 中的显示与 WindowServer 前提
+
+原计划是不注册加速器，验证 arm64 WindowServer 能否软件合成。2026-12-09 的静态读码已经回答：不能。没有 Metal 设备时，SkyLight 等 30 秒后 `abort()`（见上文）。因此 M0 只保留与加速无关的部分，任何桌面都需要 M1 或 M2 提供的 Metal 设备。
+
+- 写 `Tb371fcMobileFramebuffer`（`IOMobileFramebufferLegacy` 子类），参照 reims 记录的 AppleParavirtDisplay 行为：单一模式（先用小分辨率，再到 `2944x1840`），swap 层 0 由 CPU 拷贝到现有 `PE_Video` 帧缓冲，启动时 `hotPlug_notify`，光标在层 1。
+- 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow。
+- 先在无加速器时运行一次，留下运行回执，核对读码结论：日志应出现 “Metal device initially absent.”，约 30 秒后 abort。
+- 通过：WindowServer 找到 IOMobileFramebuffer 并走到 Metal 设备等待，不在更早的显示路径上失败。
+
+### M1：QEMU 中的加速桌面（2026-12-10 起：原生 A650 模型上的直路驱动）
+
+- 目标改为：我们自己的内核驱动和直路 Metal 驱动，在 tb371fc 机型的原生 A650 模型上让 WindowServer 合成。
+- 依次要做的：
+  1. ADT 给出 GPU、GMU、SMMU 节点，`drivers/Adreno650` 在 QEMU 里走完 GMU 冷启动、SQE、环、IRQ（经 native FIQ 路径）。
+  2. A650 的 PM4 发射器（Rust）和规划器参数，先用 QEMU 模型和 Mesa 的 `cffdump` 逐包核对。
+  3. NativeMetal 的 Metal 捆绑包按 Route A 的普通指针 ABI 重建，接上 A650 后端。
+  4. 系统 metallib 在镜像构建时直接编成 IR3。
+- 通过：Metal 列出这个设备，WindowServer 在其上合成，帧经 QEMU 模型真实执行后出现在显示上。
+- **CACHE_FLUSH_TS 等待循环要实机取值（2026-12-10）。** 我们的驱动在 A6XX 上每个围栏都是 CACHE_FLUSH_TS。QEMU 的 A650 模型用真 SQE 跑到这个事件前的等待循环就停了（qemu-tb371fc #144 的 `test_adreno_a650_native_ring_fence.py`）：
+  - 循环读 SQE 控制寄存器 0x03b 和 `CP_SQE_STAT` 第 0x2a 项，`((stat >> 12) & 0xf) + ctrl[0x3b]` 不小于 4 就重复，否则写控制寄存器 0x033 后退出。
+  - 0x033/0x03b 正好排在 Mesa 记录的挂起计数器 0x030–0x032 / 0x038–0x03a 之后，看起来是第四对“增量/计数”。但谁让它减少不知道。2026-10-24 平板上模式 9–12 的围栏连续完成（含 Metal 的帧），所以实机上它一定会回落。
+  - 模型不编这些值：编出来的值直接决定 GPU 能不能发出围栏。
+  - `GpuProbe.cpp` 加了默认关闭的 `tb371fc-gpu-sqe=1`（模式 9 及以上）。`NativeAdrenoRing` 的每个 `CP_RB_WPTR` 提交与探针共用同一把 `IOLock`；探针在锁内完成 CP 空闲检查（RPTR = WPTR，RBBM_STATUS 只剩第 0 位）、selector 写入和全部 data 读取，因此提交不能推进 SQE 共用的自动递增索引端口。读法与 Linux v6.12 的 `a6xx_get_indexed_registers` 相同：
+    - 启动后、CP_ME_INIT 后、首个 CP_MEM_WRITE 后、secure/CP_NOP 后读第 0x2a 项、PC，以及采样前后 RPTR/WPTR/RBBM；模式 11 及以上每 2 s 再采一次，即使值未变化也记录。非稳定样本标为 `raced`，不作为有效时间序列点；忙时已识别的 0x03b 标为 `unsampled`，不误报为 `unmapped`。
+    - 模式 9 在 CP_ME_INIT 后读全部 0x33 项（crashdec：第 0 项是 PC，1–0x20 是 GPR）；模式 10 及以上在 IRQ 初始化后再读一次。模式 9 不承诺第二次转储或 live 采样。
+    - 模式 9 在 CP_ME_INIT 后读 `CP_SQE_UCODE_DBG` 第 1、2、3、5、6、7 段的前 0x80 项。只有当唯一一段的第 1、0x10、0x11 项分别匹配同一转储的 RPTR 和 IB1 基址时，才把它登记为控制寄存器镜像；后续样本在锁内读该段偏移 0x3b。否则时间序列明确写 `ctrl3b unmapped`，不把“六个前缀未匹配”写成已证明 A650 不可读。第 0、4 段是微码和跳转表，不读。
+  - 为什么这样取：一次平板运行要拿到一组值，而不是一个空闲点，才能分清 0x03b 是常 0、随事件增减，还是尚未建立映射。
+  - 还没做：平板运行本身。拿到值之前，QEMU 模型继续在 0x03b 处如实停下。
+
+以下是 reims 参考通道的记录。它已降为可选的逐帧参照，PCIe/MSI 部分仍然有用（中断送达机制见上文第 3 条）。
 
 - **PCIe 主机与 MSI：用 Apple 自己的 VirtualMac 驱动，不写主机桥（2026-12-10 决定）。** reims 的 kext 只用 MSI/MSI-X，没有 INTx 路径（它在不给 MSI 的 13.6 上失败）。
   - SM8250 的 PCIe0 模型保持忠实，仍是没有端点的 RC0。

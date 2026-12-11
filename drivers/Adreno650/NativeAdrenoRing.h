@@ -2,6 +2,7 @@
 #ifndef NATIVE_ADRENO_RING_H
 #define NATIVE_ADRENO_RING_H
 #include <IOKit/IOTypes.h>
+#include <IOKit/IOLib.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -57,6 +58,7 @@ class NativeAdrenoRing final {
     uint32_t next_=0,rptr_shadow_=0,seqno_=0,completed_=0,submissions_=0;
     unsigned generation_=7;
     bool attached_=false,poisoned_=false,reset_pending_=false;
+    IOLock *indexed_access_lock_=nullptr;
     uint32_t context_=0;
     uint32_t prologueWords(bool reset) const;
     IOReturn poison();
@@ -68,9 +70,15 @@ class NativeAdrenoRing final {
     IOReturn submitWords(const uint32_t *words,size_t word_count,uint32_t *fence,bool framed);
 public:
     NativeAdrenoRing()=default;
-    ~NativeAdrenoRing()=default;
+    ~NativeAdrenoRing();
     NativeAdrenoRing(const NativeAdrenoRing &)=delete;
     NativeAdrenoRing &operator=(const NativeAdrenoRing &)=delete;
+    /* The SQE's CACHE_FLUSH_TS wait loop and Linux-style indexed register
+     * reads share CP_SQE_STAT_ADDR's auto-increment port. Every WPTR commit
+     * takes this gate, and an indexed read holds it across the idle check and
+     * all selector/data accesses. */
+    bool lockIndexedAccess();
+    void unlockIndexedAccess();
     /* 7 (the default) emits the A7XX forms. 6 emits the A6XX ones of the pinned a6xx_gpu.c for a CP without APRIV or a
      * second thread (Adreno 610): CP_RB_CNTL with NO_UPDATE, the fence as CP_EVENT_WRITE CACHE_FLUSH_TS with IRQ, and
      * user submissions preceded by CACHE_INVALIDATE and the CCU depth/colour invalidates (a6xx_submit,
@@ -88,7 +96,10 @@ public:
     IOReturn detach();
     /* Emit an entire command stream followed by the timestamp fence and commit
      * it with one WPTR update. Returns a nonzero fence value on success. The
-     * words are copied; the caller's buffer is never retained. */
+     * words are copied; the caller's buffer is never retained. After UINT32_MAX
+     * successful submissions per attach, returns kIOReturnNoResources without
+     * publishing another ring entry or poisoning the ring. Existing fences
+     * remain observable; detach still requires completion and caller quiescence. */
     IOReturn submit(const uint32_t *words,size_t word_count,uint32_t *fence);
     /* User command buffers: the A7XX BR/BV thread framing of a7xx_submit() around the words (CP init and the kernel's own
      * bring-up packets keep the plain submit() above, as Linux sends them outside a7xx_submit()). */

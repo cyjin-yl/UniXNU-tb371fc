@@ -3,6 +3,20 @@
 #include "AdrenoPM4.h"
 #include <IOKit/IOLib.h>
 
+NativeAdrenoRing::~NativeAdrenoRing()
+{
+    if(indexed_access_lock_)IOLockFree(indexed_access_lock_);
+}
+bool NativeAdrenoRing::lockIndexedAccess()
+{
+    if(!indexed_access_lock_)return false;
+    IOLockLock(indexed_access_lock_);return true;
+}
+void NativeAdrenoRing::unlockIndexedAccess()
+{
+    if(indexed_access_lock_)IOLockUnlock(indexed_access_lock_);
+}
+
 /* Values are taken from the pinned Linux source, not guessed:
  * drivers/gpu/drm/msm/registers/adreno/a6xx.xml (register offsets), and
  * registers/adreno/adreno_pm4.xml (opcode 0x46 CP_EVENT_WRITE7, event 0x31
@@ -88,7 +102,7 @@ IOReturn NativeAdrenoRing::setGeneration(unsigned generation)
 }
 uint32_t NativeAdrenoRing::prologueWords(bool reset) const
 {
-    return generation_==6?RingA6xxPrologueWords:RingPrologueWords+(reset?RingResetWords:0);
+    return generation_==6?uint32_t(RingA6xxPrologueWords):RingPrologueWords+(reset?uint32_t(RingResetWords):0u);
 }
 /* WPTR as a fenced register write: the GMU drops a write to CP_RB_WPTR that arrives while the GPU domain is not ready and flags it in
  * its AHB fence status; the write is then given again, at most 200 times. i491: a fence stalled on almost every submission until the
@@ -97,24 +111,25 @@ uint32_t NativeAdrenoRing::prologueWords(bool reset) const
 extern "C" {volatile uint32_t native_adreno_wptr_fence[4];}
 IOReturn NativeAdrenoRing::writeWptr(uint32_t value)
 {
+    if(!lockIndexedAccess())return kIOReturnNotReady;
     native_adreno_wptr_fence[0]=native_adreno_wptr_fence[0]+1;
-    if(io_.write32(io_.cookie,RingWptr,value))return poison();
-    if(!io_.fence_status)return kIOReturnSuccess;
+    if(io_.write32(io_.cookie,RingWptr,value)) {unlockIndexedAccess();return poison();}
+    if(!io_.fence_status) {unlockIndexedAccess();return kIOReturnSuccess;}
     uint32_t status=0;
     for(unsigned tries=0;;++tries) {
-        if(io_.barrier(io_.cookie) || io_.fence_status(io_.fence_cookie,0,&status))return poison();
+        if(io_.barrier(io_.cookie) || io_.fence_status(io_.fence_cookie,0,&status)) {unlockIndexedAccess();return poison();}
         if(!(status&1u)) {
             if(tries)native_adreno_wptr_fence[1]=native_adreno_wptr_fence[1]+1;
-            return kIOReturnSuccess;
+            unlockIndexedAccess();return kIOReturnSuccess;
         }
         if(tries==200) {
             native_adreno_wptr_fence[3]=native_adreno_wptr_fence[3]+1;
             (void)io_.fence_status(io_.fence_cookie,1,&status);
-            return kIOReturnSuccess;   /* the stall handler gives WPTR again later */
+            unlockIndexedAccess();return kIOReturnSuccess;   /* the stall handler gives WPTR again later */
         }
         native_adreno_wptr_fence[2]=native_adreno_wptr_fence[2]+1;
         (void)io_.fence_status(io_.fence_cookie,1,&status);
-        if(io_.write32(io_.cookie,RingWptr,value))return poison();
+        if(io_.write32(io_.cookie,RingWptr,value)) {unlockIndexedAccess();return poison();}
     }
 }
 IOReturn NativeAdrenoRing::readRptr(uint32_t *value)
@@ -188,7 +203,7 @@ IOReturn NativeAdrenoRing::emitPrologue(uint32_t at,bool reset,uint32_t *end)
         *end=(at+RingA6xxPrologueWords)&mask;return kIOReturnSuccess;
     }
     const uint32_t br=RingSyncThreads|RingThreadBr,syncBoth=RingSyncThreads|RingThreadBoth,both=RingThreadBoth,marker=0x101;
-    const uint32_t count=RingPrologueWords+(reset?RingResetWords:0);
+    const uint32_t count=RingPrologueWords+(reset?uint32_t(RingResetWords):0u);
     size_t n=packet(words,0,RingThreadControl,&br,1);
     if(reset) {
         const uint64_t at4=fence_iova_+4;
@@ -269,12 +284,16 @@ IOReturn NativeAdrenoRing::attach(const NativeAdrenoRingIo *io,const NativeAdren
         ring_bytes<8192 || ring_bytes>(1u<<20) || (ring_bytes&(ring_bytes-1)) ||
         ((ring_iova|ring_bytes)&(ring_bytes-1)) || (ring_iova&4095) ||
         fence_bytes<64 || (fence_iova&7) || fence_bytes>=(1u<<24))return kIOReturnBadArgument;
+    if(!indexed_access_lock_) {
+        indexed_access_lock_=IOLockAlloc();
+        if(!indexed_access_lock_)return kIOReturnNoMemory;
+    }
     /* No register may be touched before every argument is acceptable. */
     io_=*io;cache_=*cache;ring_=static_cast<volatile uint32_t *>(ring);
     ring_bytes_=ring_bytes;ring_iova_=ring_iova;
     fence_=static_cast<volatile uint32_t *>(fence);fence_bytes_=fence_bytes;fence_iova_=fence_iova;
     for(size_t i=0;i<fence_bytes_/4;++i)fence_[i]=0;
-    const uint32_t control=(uint32_t)(ilog2(ring_bytes/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?RingNoUpdate:0);
+    const uint32_t control=(uint32_t)(ilog2(ring_bytes/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?uint32_t(RingNoUpdate):0u);
     const uint32_t base_lo=(uint32_t)ring_iova_,base_hi=(uint32_t)(ring_iova_>>32);
     const uint32_t rptr_lo=(uint32_t)fence_iova_,rptr_hi=(uint32_t)(fence_iova_>>32);
     const uint32_t writes[]={RingBase,base_lo,RingBase+1,base_hi,RingControl,control,
@@ -293,6 +312,7 @@ IOReturn NativeAdrenoRing::detach()
     if(outstanding())return kIOReturnBusy;
     attached_=false;ring_=nullptr;fence_=nullptr;ring_bytes_=fence_bytes_=0;
     ring_iova_=fence_iova_=0;next_=rptr_shadow_=seqno_=completed_=submissions_=0;
+    if(indexed_access_lock_) {IOLockFree(indexed_access_lock_);indexed_access_lock_=nullptr;}
     return kIOReturnSuccess;
 }
 IOReturn NativeAdrenoRing::submit(const uint32_t *words,size_t word_count,uint32_t *fence)
@@ -308,6 +328,9 @@ IOReturn NativeAdrenoRing::submitWords(const uint32_t *words,size_t word_count,u
     if(!fence)return kIOReturnBadArgument;*fence=0;
     if(!attached_ || poisoned_)return kIOReturnNotReady;
     if(!words || !word_count || word_count>SIZE_MAX/sizeof(uint32_t))return kIOReturnBadArgument;
+    /* Zero is reserved. Reject exhaustion before touching the ring or its
+     * publication state; previously issued fences remain valid to wait on. */
+    if(seqno_==UINT32_MAX)return kIOReturnNoResources;
     const uint32_t size_words=(uint32_t)(ring_bytes_/4),mask=size_words-1;
     const bool reset=framed && reset_pending_;
     const uint32_t extra=framed?prologueWords(reset)+(generation_==6?RingFenceWords:RingFramedFenceWords):RingFenceWords;

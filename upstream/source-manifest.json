@@ -969,15 +969,50 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoRing.cpp",
-      "sha256": "2039b6e86c82a0510e7d759340e2454af963504b9ba07b81c8119f90fc859d74",
-      "bytes": 21380,
-      "component": "gpu-backend-v129"
+      "sha256": "e9a9cf16f4954aefcf9c9f461ff94a7d95a2b4b99fb71ba3ac6e8634c87c2186",
+      "bytes": 22423,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "9145399c007d2be1bc019dc1aad4c50cb7effacc",
+        "previous_bytes": 22380,
+        "previous_sha256": "b19af39884e4fd0d347312fe293b2bc20d2e4693a530c45fb0f9098cc4fc9ef9",
+        "reason": "Make the numeric arms of the three conditional expressions diagnosed by GCC in push CI48766650703 explicit uint32_t/0u, including the outer prologueWords arm. Preserve all constants, conditions, operations, the fence exhaustion guard and submission ordering; keep -Wextra/-Werror and the existing host contracts unchanged.",
+        "validation": "Source-only response to the actual NativeAdrenoFenceTest.setUpClass compilation failure recorded in PR142 comment7618089126. No compilation or tests were executed while preparing this follow-up; the three existing host methods still require a new ordinary CI result.",
+        "previous_revision": {
+          "derived_from_commit": "7787321656db2a7c9517b7ded3fbb8c8ec866c71",
+          "previous_bytes": 22171,
+          "previous_sha256": "abfafefbd83f120206a51a420b4abed7b0663c4810db0a3da28c4e9a4c9a5264",
+          "reason": "Reject exhausted UINT32_MAX fence sequences in the shared submitWords entry before RPTR reads or ring publication/log effects; retain the existing nonpoisoned NoResources path and valid earlier fences.",
+          "validation": "Finite ordinary host conformance tests are defined in tests/test_route_a_native_adreno_fence.py against the actual current Ring.cpp, Submit.cpp and PM4 code with documented host-only IOKit/VM adapters. No tests, compilation, QEMU, device or private-input execution was performed while preparing this candidate; source review is not runtime qualification.",
+          "previous_revision": {
+            "derived_from_commit": "5c55941f85e0313195b41247fa034b65ac28faa9",
+            "previous_bytes": 21380,
+            "previous_sha256": "2039b6e86c82a0510e7d759340e2454af963504b9ba07b81c8119f90fc859d74",
+            "reason": "Add the ring-owned IOLock shared by CP_RB_WPTR commits and the opt-in SQE indexed-register probe.",
+            "validation": "Host-only source assertion plus the fake-window regression; no kernel build or device execution."
+          }
+        }
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoRing.h",
-      "sha256": "629535884a13a3b6af8f9a4d2d8213d2f01c847b1b191466599a10d89b86d275",
-      "bytes": 8471,
-      "component": "gpu-backend-v129"
+      "sha256": "816389bfdbcaed69fd448e1e10f36f6df75b0dbf4621f936a31cabe33495f3d2",
+      "bytes": 9115,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "7787321656db2a7c9517b7ded3fbb8c8ec866c71",
+        "previous_bytes": 8861,
+        "previous_sha256": "1f511a3dd1dc3aa420af818829b0b9545a51c0798e3c5477b2dbcd5bbe0420d7",
+        "reason": "Document the per-attach nonzero fence budget and nonpoisoned exhaustion rejection without adding a production test setter or changing the API.",
+        "validation": "Finite ordinary host conformance tests are defined in tests/test_route_a_native_adreno_fence.py against the actual current Ring.cpp, Submit.cpp and PM4 code with documented host-only IOKit/VM adapters. No tests, compilation, QEMU, device or private-input execution was performed while preparing this candidate; source review is not runtime qualification.",
+        "previous_revision": {
+          "derived_from_commit": "5c55941f85e0313195b41247fa034b65ac28faa9",
+          "previous_bytes": 8471,
+          "previous_sha256": "629535884a13a3b6af8f9a4d2d8213d2f01c847b1b191466599a10d89b86d275",
+          "reason": "Declare the ring-owned indexed-access gate used by WPTR commits and the SQE probe.",
+          "validation": "Host-only C++14/C++17 header compilation and source assertion; no kernel build or device execution."
+        }
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSha256.h",
@@ -1023,9 +1058,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.cpp",
-      "sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
-      "bytes": 25208,
-      "component": "gpu-backend-v129"
+      "sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
+      "bytes": 25352,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+        "previous_bytes": 25208,
+        "previous_sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
+        "reason": "Account for a verified completed timestamp when automatically retiring a job, using the existing ring wait with a null clock and zero timeout. Preserve the pure observer, pending/poison handling and every other wait path.",
+        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.h",
@@ -2007,9 +2049,35 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-      "bytes": 93433,
-      "component": "gpu-board-v126"
+      "sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+      "bytes": 99423,
+      "component": "gpu-board-v126",
+      "local_revision": {
+        "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+        "previous_bytes": 93433,
+        "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+        "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+        "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
+        "followup": {
+          "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+          "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
+          "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+        },
+        "review_fix": {
+          "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+          "previous_bytes": 99423,
+          "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+          "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+          "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+        }
+      }
+    },
+    {
+      "path": "package/Tb371fcGpu/GpuSqeProbe.h",
+      "sha256": "3a490839f78d9e7a34ca9d8fb5277b7726886398bfebdc7a4325db890f019725",
+      "bytes": 5427,
+      "component": "gpu-sqe-probe-followup-20261211",
+      "source": "Repository-authored host-testable SQE indexed-register probe boundary; no upstream bytes."
     },
     {
       "path": "package/Tb371fcGpu/LICENSE",
@@ -2248,20 +2316,34 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
-      "bytes": 27263,
+      "sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
+      "bytes": 30219,
       "local_revision": {
-        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-        "previous_bytes": 22906,
-        "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
-        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 29323,
+        "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
+        "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
         "previous_revision": {
-          "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
-          "previous_bytes": 21149,
-          "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-          "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
-          "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+          "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
+          "previous_bytes": 27263,
+          "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
+          "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
+          "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+          "previous_revision": {
+            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+            "previous_bytes": 22906,
+            "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+            "previous_revision": {
+              "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+              "previous_bytes": 21149,
+              "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+              "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+              "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+            }
+          }
         }
       }
     },
@@ -4672,7 +4754,49 @@
       "bytes": 1031,
       "component": "a650-pm4",
       "source": "Repository-authored vector printer that calls Mesa 26.3.1's pm4_pkt4_hdr and pm4_pkt7_hdr (freedreno_pm4.h, MIT) to produce tests/mesa_pm4_headers.txt."
+    },
+    {
+      "path": "tests/test_route_a_native_adreno_fence.py",
+      "component": "native-adreno-fence-contract-host-tests",
+      "bytes": 24544,
+      "sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+      "source": "Authored ordinary host boundary/rollback conformance tests; runtime source copies come from this checked-out tree. Test-only adapters do not qualify native memory ordering or hardware behavior.",
+      "local_revision": {
+        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+        "previous_bytes": 18462,
+        "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
+        "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
+        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+      }
+    },
+    {
+      "path": "tests/test_route_a_pthread_adapter.py",
+      "component": "route-a-pthread-observer-adapter",
+      "bytes": 25944,
+      "sha256": "1e22d0f4187a0c03be3a361d2d65b87972ade7281c55ee94f652bbfdb8ff51e5",
+      "source": "Repository-authored adapter contracts using the existing real pthread observer and authored collection/GDB transcript fixtures; no QEMU, Apple collection or device execution.",
+      "local_revision": {
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 15835,
+        "previous_sha256": "934a7508197958d50c686baae52881439fe48ba8ba00cccc787026f36fdee0bc",
+        "reason": "Add real nested entry/pthread observer cleanup regression and isolated fresh-process optional-import coverage without executing a guest or private input.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
+      }
+    },
+    {
+      "path": "docs/ROUTE_A_PTHREAD_OBSERVER.md",
+      "component": "route-a-pthread-observer-adapter",
+      "bytes": 6561,
+      "sha256": "e00ed4f98f262e64d6ee782fad9bc46c8fa6b6eca37420252e350327917c3897",
+      "source": "Repository-authored public interface and evidence-scope documentation for the default-off pthread registration adapter.",
+      "local_revision": {
+        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+        "previous_bytes": 5556,
+        "previous_sha256": "b4c0790961d75522f4b2d8b634b42806fdbc5539317e20be9a1751b7a2e9d22c",
+        "reason": "Describe the existing entry-breakpoint fallback cleanup and the eight ordinary adapter contract methods, including fresh-process default-off import coverage.",
+        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
+      }
     }
   ],
-  "file_count": 742
+  "file_count": 746
 }

@@ -2,6 +2,26 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## TB371FC SQE 探针续修：2026-12-11
+
+[本轮记录](tb371fc-sqe-probe-followup-20261211.json)只做 host-only fake-window 和静态检查：提交与索引采样共用驱动自有锁，live 记录 PC 与采样前后 RPTR/WPTR/RBBM，唯一 RPTR/IB1 匹配后才采集控制寄存器 0x03b，模式 9/10/11 的转储与 live 合同已收紧。C++14/C++17 fake-window 回归、仓库清单和 catalog 检查通过；没有构建平板内核、没有实机寄存器操作，也没有取得 A650 的 0x03b 实值。
+
+## 更正：新 fileset 准入下的 MSI 启动记录：2026-12-10
+
+[更正记录](route-a-macos27-vma2-m1-msi-fiq-admission-correction-20261210.json)修正下一节所述记录中的三处说法。仓库 owner 在审阅 #135 时要求先改再合并，但 #135 在这条审阅之后被合入了，没有等它。原记录保持合入时的原样，更正写在这份新文件里：
+
+- **b11 的来源。** b11 是同一源码和构建的启动基线，在 #131 之前记录；它的 native 内核在 #131 的复核里没有通过。这一构建的产物第一次通过 fileset 准入，就是 b12 这条链，而不是把以前通过准入的内核再准入一次。
+- **准入仍有未解决的缺口。** 生成该记录的准入代码（tree `65a4a1a1`）会放行 owner 在 #134 独立审阅中报告的 5 个合成用例：改字节的板级归档、别处同名的 `sleh.o`、缺控制器被当作 `none`、控制器本地定义 hook、未对齐的 hook。所以该记录只说明诚实的 b12 产物能通过这套准入，不说明准入已完整。修复在 #137。
+- **command line。** 两次实际传给内核的字符串相同：probe 对 native GICv3 profile 会追加 `armcpu-skip-gic=1`，两次的 `boot-args.bin` 字节相同。b11 的记录写的是追加前的参数，b12 的记录写的是实际值，所以两份记录不一致。
+
+## macOS 27 vma2 M1：新 fileset 准入下的同一 MSI 启动：2026-12-10
+
+[本轮记录](route-a-macos27-vma2-m1-msi-fiq-admission-20261210.json)用 #134 的准入（接续 #131，合入 `c0b6a60`）从 build 029 重跑整条链：runtime → platform → crypto → startup → native relink → fileset，六步都完成。
+
+- 准入从实际链接的 `route_a_gic_spi.cpp.o` 判定后端为 `native-gicv3-fiq`，提供者是内核自己的 `sleh.o`。startup 链接、带 fileset 元数据的 native relink（构造表是 chained 指针）和 `admit_native` 三处都通过。改动前，#131 的 native relink 复核在同一内核上会失败。
+- 以和 b11 相同的选项启动 b12，结果一致：INTID 928 是 Group 0 边沿，`raise 0x1: delivered 1`，`replay proven`；仍停在缺 pthread kext 的停点。
+- 重建产物的哈希和 b11 不同（源码与 build 相同），原因没有分析。ArmCpu 后端只有合成 fixture 覆盖，没有在真实构建上证明。
+
 ## macOS 27 vma2 M1：MSI 经 native GICv3 的 Group 0 FIQ 送达：2026-12-10
 
 [本轮记录](route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)是启动 b10 和 b11，都打开内核的 MSI 自检（`route-a-msi-selftest=1`），端点仍是 QEMU 的 `edu`。b10 的控制器还走 ArmCpu 的 SPI 路径：BAR 访问正常（标识寄存器读到 `0x010000ed`，写入的存活值能读回），但 native GICv3 下 ArmCpu 不接管 GIC，挂接 INTID 928 时返回 `kIOReturnNotReady`，MSI 没有送达。b11 的内核在干净提交 `da770c4` 上构建（build 029），控制器把自己的 SPI 配成 Group 0 边沿，由构建修补 `native-gicv3-fiq-spi` 让 `sleh_fiq` 分发 INTID 32–1019。日志表明：MSI 送达一次；向量被软禁用时再触发，边沿确实到达控制器（软禁用计数增加），没有送达，挂起等待重放；重新使能后重放送达，状态寄存器读到 `0x2`，自检报告 `replay proven`。电平触发、共享中断、其他 CPU、GPU 自己的中断（GIC 输入 300）和用户态都未证明；内核照旧停在缺 pthread kext 的停点。没有提交任何 Apple 二进制。

@@ -411,7 +411,9 @@ IOReturn NativeAdrenoSubmit::retireCompleted()
     if(!attached_ || poisoned_)return kIOReturnNotReady;
     for(auto &job:jobs_) {
         if(!job.active)continue;
-        const NativeAdrenoRingFence state=ring_->observeFence(job.fence,nullptr,0,nullptr);
+        /* Auto-retirement also accounts for confirmed completion in the ring.
+         * A null clock keeps this to a single timestamp observation. */
+        const NativeAdrenoRingFence state=ring_->wait(job.fence,nullptr,0,nullptr);
         if(state==NativeAdrenoRingFencePoisoned)return poison();
         if(state!=NativeAdrenoRingFenceComplete)continue;
         const IOReturn status=release(job);

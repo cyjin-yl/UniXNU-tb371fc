@@ -53,6 +53,64 @@ def relink_command(command, output):
     return argv + list(FLAGS)
 
 
+def macos_platform_contract(source, argv):
+    """Recompute the GIC SPI backend's provider ownership from the admitted artifacts."""
+    from build_route_a_macos_platform import SPI_BACKENDS, SPI_CONTROLLER_MEMBER, verify_linked_platform
+    require(source.get("platform_archives_linked") is True,
+            "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
+    verification = source.get("platform_link_verification")
+    require(isinstance(verification, dict), "macOS fileset requires platform link verification")
+    spi = verification.get("spi_backend")
+    require(isinstance(spi, dict) and spi.get("backend") in SPI_BACKENDS,
+            "macOS fileset requires the GIC SPI controller's backend contract")
+    definitions = spi.get("definitions")
+    require(isinstance(definitions, dict) and set(definitions) == set(SPI_BACKENDS[spi["backend"]]),
+            "macOS fileset requires every SPI definition its controller's backend names")
+    components = verification.get("components")
+    require(isinstance(components, list) and len(components) == 2 and
+            all(isinstance(component, dict) for component in components) and
+            {component.get("component") for component in components} == {"ArmCpu", "ArmDTPlatform"},
+            "macOS fileset requires both verified platform archive members")
+    members = {}
+    for component in components:
+        name, member = component["component"], component.get("map_member")
+        require(isinstance(member, str) and member.endswith(")"), "platform archive member is malformed")
+        archive, _, member_name = member[:-1].rpartition("(")
+        require(archive and Path(archive).is_absolute() and member_name == name + ".o",
+                f"{name} platform link names the wrong archive member")
+        require(argv.count("-Wl,-force_load," + archive) == 1,
+                f"{name} platform archive was not force-loaded by the final link")
+        members[name] = member
+    if spi["backend"] == "armcpu":
+        require(definitions == {name: members["ArmCpu"] for name in SPI_BACKENDS["armcpu"]},
+                "ArmCpu SPI symbols are not the verified ArmCpu archive member definitions")
+
+    def protected_path(record, label):
+        require(isinstance(record, dict) and isinstance(record.get("path"), str) and
+                Path(record["path"]).is_absolute(), "macOS fileset lacks an absolute " + label)
+        return Path(verify(record)["path"])
+
+    maps = [argument[len("-Wl,-map,"):] for argument in argv if argument.startswith("-Wl,-map,")]
+    require(len(maps) == 1 and Path(maps[0]).is_absolute(), "macOS final link map is ambiguous")
+    link_map = protected_path(source.get("link", {}).get("link_map"), "final link map")
+    require(str(link_map) == maps[0], "macOS final link map differs from its recorded identity")
+    actual = verify_linked_platform(
+        protected_path(source.get("kernel"), "linked kernel"),
+        link_map,
+        protected_path(source.get("platform_report"), "platform build report"),
+        protected_path(source.get("runtime_candidate"), "runtime candidate"))
+    require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
+            "platform link verification differs from the actual kernel, map and archives")
+    controller = actual["spi_backend"].get("controller")
+    if controller is not None:
+        require(isinstance(controller, str) and controller.endswith(")"),
+                "GIC SPI controller link member is malformed")
+        archive, _, member = controller[:-1].rpartition("(")
+        require(archive and member == SPI_CONTROLLER_MEMBER and Path(archive).is_absolute() and
+                argv.count("-Wl,-force_load," + archive) == 1,
+                "macOS final link did not force-load its recorded GIC SPI controller archive")
+
+
 def macos_link_command(source):
     """Select the actual final link, independently of earlier baseline links."""
     from build_route_a_macos_runtime import PREPARED_INVENTORY
@@ -71,6 +129,7 @@ def macos_link_command(source):
     argv = link.get("argv")
     require(isinstance(argv, list) and argv and all(isinstance(a, str) and not a.startswith("@") for a in argv),
             "macOS build has no explicit final link argv")
+    macos_platform_contract(source, argv)
     commands = [item for item in source.get("commands", []) if item.get("argv") == argv]
     require(len(commands) == 1, "macOS build has no unique recorded final link")
     command = commands[0]
@@ -220,9 +279,14 @@ def run(build_report, output):
         journal.execute(argv, "fileset-native-link", cwd=Path(command["cwd"]),
                         env=environment, timeout=180)
         kernel = output / "kernel.fileset-input.macho"
-        result.update(status="relinked_with_fileset_metadata", kernel=identity(kernel),
+        link_map = journal.protect(output / "kernel.map")
+        result.update(status="relinked_with_fileset_metadata", kernel=identity(kernel), link_map=link_map,
                       metadata=metadata(kernel.read_bytes()))
         if is_macos:
+            from build_route_a_macos_platform import verify_linked_platform
+            result["platform_link_verification"] = verify_linked_platform(
+                kernel, Path(link_map["path"]), Path(source["platform_report"]["path"]),
+                Path(source["runtime_candidate"]["path"]))
             result["retained_startup"] = corecrypto.retained_startup_native_contract(kernel.read_bytes())
     except Exception as exc:
         result.update(status="failed", error=f"{type(exc).__name__}: {exc}")

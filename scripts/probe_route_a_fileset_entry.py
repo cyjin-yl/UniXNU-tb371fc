@@ -66,6 +66,8 @@ def parse_args(argv=None):
                         help="at the debugger stop, save XNU's kernel message buffer to msgbuf.txt")
     parser.add_argument("--observe-security-registration", action="store_true",
                         help="observe real Image4/AMFI registration and trust-cache initialization without changing the guest")
+    parser.add_argument("--observe-pthread-registration", action="store_true",
+                        help="observe the actual pthread provider table, init dispatch/return and BSD milestones")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
@@ -100,7 +102,11 @@ def parse_args(argv=None):
     parser.add_argument("--linker", default="ld.lld")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.observe_pthread_registration and any((args.observe_lifecycle,
+            args.observe_vm_finalize, args.observe_security_registration)):
+        parser.error("--observe-pthread-registration cannot share breakpoint/return ownership with another observer")
+    return args
 
 
 def runtime_options(args, contract):
@@ -148,12 +154,16 @@ def main():
     import route_a_vm_snapshot as vm_snapshot
     import route_a_qemu_platform as platforms
     import route_a_security_registration as security_registration
+    if args.observe_pthread_registration:
+        import route_a_pthread_registration as pthread_registration
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
     protected_adapters = [entry.identity(Path(module.__file__).resolve()) for module in
                           (fileset_loader, fileset_image, fileset_native, crypto, vm_snapshot, platforms,
                            security_registration)]
+    if args.observe_pthread_registration:
+        protected_adapters.append(entry.identity(Path(pthread_registration.__file__).resolve()))
     # The firmware helpers of the selected machine, as the ordinary entry binds them.
     protected_adapters += [entry.identity(path) for path in platforms.source_files(args.machine)
                            if path != Path(platforms.__file__).resolve()]
@@ -163,9 +173,10 @@ def main():
     vm_geometry = {}
     vm_code_ranges = []
     security_contract = None
+    pthread_contract = None
 
     def validate_collection(kernel, image, report, config):
-        nonlocal security_contract
+        nonlocal security_contract, pthread_contract
         strict, facts = collection(kernel)
         require = entry.require
         require(facts["ordinary_arm64"] and
@@ -215,6 +226,8 @@ def main():
                                   sections=native.sections)
         if args.observe_security_registration:
             security_contract = security_registration.Contract(kernel, root, native, records)
+        if args.observe_pthread_registration:
+            pthread_contract = pthread_registration.Contract(kernel, root, native, records)
         observer_names = ("_register_and_init_prng", "_prng_ready",
                           "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
@@ -286,6 +299,8 @@ def main():
         installed = set()
         security = security_registration.Observer(security_contract, window,
             record.setdefault("security_registration", {}), actual_bounded_read) if args.observe_security_registration else None
+        pthread = pthread_registration.Observer(pthread_contract, window,
+            record.setdefault("pthread_registration", {}), actual_bounded_read) if args.observe_pthread_registration else None
 
         def vm_readback(stage):
             evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
@@ -332,6 +347,14 @@ def main():
                             handled = security.consume(remote, pc)
                         finally:
                             self.paused = security.paused
+                        if handled:
+                            continue
+                    if pthread is not None:
+                        pc = pthread_registration.register(remote, "pc")
+                        try:
+                            handled = pthread.consume(remote, pc)
+                        finally:
+                            self.paused = pthread.paused
                         if handled:
                             continue
                     registers = remote.core_registers({})
@@ -386,6 +409,8 @@ def main():
         try:
             if security is not None:
                 security.install(remote)
+            if pthread is not None:
+                pthread.install(remote)
             for address in watches:
                 entry.require(remote.request(f"Z1,{address:x},4") == "OK",
                               "lifecycle breakpoint rejected")
@@ -410,10 +435,27 @@ def main():
                 record["message_buffer"] = dict(evidence, path="msgbuf.txt")
         finally:
             entry.bounded_memory_read = actual_bounded_read
+            # A pthread stop can fail inside request("c"), before the inner
+            # observer learns that the proxy is paused. Keep its failed receipt.
+            if (pthread is not None and proxy.paused
+                    and record.get("breakpoint_installed")
+                    and not record.get("breakpoint_removed")
+                    and "cleanup_error" not in record
+                    and time.monotonic() < remote.deadline):
+                try:
+                    reply = remote.request(f"z1,{panic:x},4")
+                    record["breakpoint_remove_response"] = reply[:64]
+                    entry.require(reply == "OK", "QEMU could not remove debugger breakpoint")
+                    record["breakpoint_removed"] = True
+                except (entry.EntryError, OSError, ValueError) as exc:
+                    record["cleanup_error"] = f"{type(exc).__name__}: {exc}"
             try:
                 if security is not None:
                     security.paused = proxy.paused
                     security.cleanup(remote)
+                if pthread is not None:
+                    pthread.paused = proxy.paused
+                    pthread.cleanup(remote)
             finally:
                 if proxy.paused and time.monotonic() < remote.deadline:
                     for address in sorted(installed):
@@ -453,6 +495,11 @@ def main():
         observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
             and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
         report["security_registration"] = observed
+    if args.observe_pthread_registration:
+        observed = report.get("debugger_snapshot", {}).get("pthread_registration", {})
+        observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
+            and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
+        report["pthread_registration"] = observed
     report["os_boot_verified"] = False
     report["userland_execution_observed"] = False
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

@@ -1,0 +1,75 @@
+{
+ "schema": "route-a-macos27-vma2-m1-msi-fiq-admission-v1",
+ "date": "2026-12-10",
+ "environment": "isolated cloud-session container; Route A chain in the project devcontainer; QEMU tb371fc machine, TCG, one boot CPU of eight modeled",
+ "scope": "Rebuilds the vma2 M1 fileset from build 029 with the fileset admission of #134 (merge c0b6a60, tree identical to 60d2afb; #131 continued), then boots it as b12 with the same probe options and command line as b11. The admission now derives the GIC SPI providers from the linked RouteAGicSpiController object and decodes the native relink kernel's chained constructor pointers. No Apple binary or Apple-derived log beyond the quoted lines is committed.",
+ "follows": "route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json (b11, the same kernel source admitted by the earlier ArmCpu-only contract)",
+ "chain": {
+  "steps": [
+   "runtime",
+   "platform",
+   "crypto",
+   "startup",
+   "native relink",
+   "fileset"
+  ],
+  "repository_commit": "60d2afbd52f23ea9c7d01ae85b542ce5d6a26380",
+  "build": "build 029 (kernel source repository commit da770c4b4dbb255fb1084f35383309a893ede4d6), runtime contract from the same commit",
+  "result": "all six steps completed (exit 0)",
+  "platform_report_sha256": "b5302308ee363aa69d2b90e4a259a47fe929baa85e0a644dd1b5831a18cf1a9c",
+  "startup_report_sha256": "d380b57c6290bcdeba43133b0ab317b5647530a2d7767d06e7fa84928b6282bf",
+  "native_report_sha256": "cd51d2789f21ce6a65b455a567edfd26d601cf08646770701cace93a2f7c9a42",
+  "spi_backend": {
+   "controller_member": "libRouteATb371fcBoardHw.a(route_a_gic_spi.cpp.o)",
+   "backend": "native-gicv3-fiq",
+   "definitions": {
+    "_gic_v3_fiq_spi_handler": "sleh.o (the kernel's own object, not an archive member)"
+   },
+   "checked_on": [
+    "startup link (plain constructor addresses)",
+    "native relink with fileset metadata (format-6 chained constructor pointers)",
+    "fileset admit_native"
+   ]
+  },
+  "before_this_change": "#131's contract required ArmCpu's _armcpu_spi_attach/_armcpu_spi_mask regardless of the controller, and its native relink recheck failed on build 029's native kernel with 'archive member has no retained constructor: ArmDTPlatform' (raw chained words such as 0x10000000a22ea8 compared with map addresses such as 0xfffffff007a26ea8)."
+ },
+ "probe": "scripts/probe_route_a_fileset_entry.py --machine tb371fc --native-gicv3 --tb371fc-board-references --paravirt-pcie --paravirt-pcie-endpoint edu --read-msgbuf --userspace-window --timeout 240",
+ "command_line": "-v serial=3 debug=0x14e -noprogress route-a-msi-selftest=1 armcpu-skip-gic=1",
+ "runs": [
+  {
+   "id": "b12",
+   "native_kernel_sha256": "84dd0802fce5a02e80d0647f2cbef5789b3e66805378e322e039085c4cdbd466",
+   "fileset_closure_members": 32,
+   "fileset_sha256": "626855df16c5ca119971ef463200f4a64f18e9b4b93920a192ef0f706a4e4cbf",
+   "loaded_image_sha256": "e198072b4b4ddb458a0d1731913229e2a5e0737c2b02dbf9e3e2973fb7263951",
+   "report_sha256": "8018a408f301e7e708c0318d03562f2db2962910c62eef9931963c435ee84557",
+   "input_recheck_unchanged": true,
+   "adapter_inputs_unchanged": true,
+   "message_buffer": {
+    "size": 131072,
+    "bytes": 16543,
+    "wrapped": false,
+    "sha256": "94d34f6291b5a574de957daaf1abafcd91e65da2cd9428d97394b969cf6054ee"
+   },
+   "kernel_log_lines": [
+    "[    0.321616]: RouteAGicSpiController: IOInterruptController00000200 serves gic through the native Group 0 FIQ path",
+    "[    0.347538]: RouteAMsiSelftest: pci1234,11e8 config +0x8000 command 0x0000 -> 0x0002, BAR0 0x70000000, ident 0x010000ed, liveness 0xa5a55a5a",
+    "[    0.347821]: RouteAGicSpiController: INTID 928 is a Group 0 edge for CPU 0x0 (GICD_CTLR 0x51)",
+    "[    0.347922]: RouteAMsiSelftest: MSI source 0 register 0x0 enable 0x0, command 0x0406; raise 0x1: delivered 1, status 0x1",
+    "[    0.348046]: RouteAMsiSelftest: raise 0x2 while disabled: edge taken while disabled yes, delivered 1; after enable: replay pended yes, delivered 2, status 0x2; replay proven"
+   ],
+   "result": "Same outcome as b11: INTID 928 is a Group 0 edge for CPU 0 (GICD_CTLR 0x51); raise 0x1 is delivered once; an edge taken while the vector is disabled is replayed exactly once after enable ('replay proven').",
+   "panic": "\"pthread kernel extension not loaded (function table is NULL). @%s:%d\"",
+   "differs_from_b11": "The native kernel, fileset and loaded image hashes differ from b11's (81b0d56f…, c137b40e…, 1a910491…) although the kernel source and build are the same; this run was rebuilt from build 029 into new output directories. The cause of the byte difference was not analysed."
+  }
+ ],
+ "established": [
+  "The fileset admission of #134 admits a real native-GICv3 build: the startup kernel, the native relink kernel and the fileset all pass it, with the SPI provider taken from the kernel's own sleh.o.",
+  "The fileset it admits boots on QEMU tb371fc and delivers and replays an edu MSI through the native GICv3 Group 0 FIQ path, as b11 did."
+ ],
+ "not_established": [
+  "The ArmCpu backend branch on a real build; it is covered only by synthetic fixtures (tests/test_route_a_macos_fileset.py).",
+  "Why the rebuilt kernel bytes differ from b11's.",
+  "Anything beyond b11's scope: level or shared SPIs, other CPUs, the GPU interrupt, userspace (the known pthread stop remains)."
+ ]
+}

@@ -15,11 +15,13 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_kernel_callback as callback
+import route_a_fileset_native as native
 import build_route_a_macos_runtime as runtime
 import build_route_a_platform as platform
 import link_route_a_platform as linker
@@ -233,6 +235,210 @@ def link_payload(report_path, expected_kernel):
     return records, item
 
 
+# The board-provider archive's GIC SPI controller (scripts/route_a_gic_spi,
+# archive member route_a_gic_spi.cpp.o) names the interrupt backend it uses by
+# the symbols it imports, so admission derives the required providers from the
+# actual controller object rather than from a fixed list:
+# - native GICv3 (the target since #130): sleh.c's FIQ hook pointer from build
+#   fix native-gicv3-fiq-spi, a data definition in the kernel's own sleh.o;
+# - ArmCpu (the controller before #130): ArmCpu's SPI functions, which must
+#   replace the board archive's weak stand-ins.
+# A controller built without XNU_NATIVE_GICV3 imports neither and is never
+# published, so it needs no provider. The controller and sleh.o are bound to
+# the runtime link report's records (board_provider_archive, objects.sleh), so
+# neither a rewritten archive nor a same-named object elsewhere passes.
+SPI_CONTROLLER_MEMBER = "route_a_gic_spi.cpp.o"
+SPI_CONTROLLER_PUBLISH_SYMBOL = "_RouteAGicSpiControllerPublish"
+ARMCPU_SPI_SYMBOLS = ("_armcpu_spi_attach", "_armcpu_spi_mask")
+NATIVE_GICV3_SPI_SYMBOLS = ("_gic_v3_fiq_spi_handler",)
+NATIVE_GICV3_SPI_OWNER = "sleh.o"
+SPI_BACKENDS = {"armcpu": ARMCPU_SPI_SYMBOLS, "native-gicv3-fiq": NATIVE_GICV3_SPI_SYMBOLS, "none": ()}
+
+
+def strong_spi_definition(parsed, name, row=None, *, executable=True, owner="ArmCpu",
+                          required_size=None, required_alignment=None):
+    definitions = [symbol for symbol in parsed["symbols"]["defined_external"] if symbol["name"] == name]
+    require(len(definitions) == 1 and (definitions[0]["n_type"] & 0xE) == 0xE and
+            not definitions[0]["n_desc"] & 0x80 and definitions[0]["n_sect"] > 0,
+            f"{owner} does not provide a strong section-backed SPI definition: {name}")
+    definition = definitions[0]
+    sections = [section for section in parsed["sections"] if section["index"] == definition["n_sect"]]
+    require(len(sections) == 1 and bool(sections[0]["flags"] & 0x80000400) == executable,
+            f"{owner} SPI definition is not in {'an executable' if executable else 'a data'} section: {name}")
+    section = sections[0]
+    if executable or parsed["file_type"] == 2:
+        segments = [segment for index, segment in enumerate(parsed["segments"])
+                    if index == section["segment_index"]]
+        require(len(segments) == 1, f"{owner} SPI definition has no actual parent segment: {name}")
+        segment = segments[0]
+    if executable:
+        require(segment["initprot"] & linker.VM_PROT_EXECUTE,
+                f"{owner} SPI definition is not in an executable segment: {name}")
+    size = row["size"] if row is not None else (1 if required_size is None else required_size)
+    require(size > 0 and section["addr"] <= definition["value"] and
+            definition["value"] + size <= section["addr"] + section["size"],
+            f"{owner} SPI definition has no {'executable function body' if executable else 'data body'}: {name}")
+    if required_alignment is not None:
+        require(definition["value"] % required_alignment == 0,
+                f"{owner} SPI definition is not {required_alignment}-byte aligned: {name}")
+    if row is not None:
+        require(definition["value"] == row["address"],
+                f"{name} is not the strong {owner} definition at its mapped kernel address")
+    if parsed["file_type"] == 2:
+        # MH_OBJECT sections are relocatable inputs, not final VM mappings.
+        # In the linked image, section flags alone do not establish storage.
+        require(not segment["flags"] & linker.SG_HIGHVM,
+                f"{owner} SPI definition uses an unsupported high-VM segment: {name}")
+        require(segment["initprot"] & ~segment["maxprot"] == 0,
+                f"{owner} SPI segment initial protection exceeds its maximum: {name}")
+        relative = section["addr"] - segment["vmaddr"]
+        require(segment["vmaddr"] + segment["vmsize"] <= 1 << 64 and
+                0 <= relative <= segment["vmsize"] and
+                section["size"] <= segment["vmsize"] - relative,
+                f"{owner} SPI section is outside its parent memory mapping: {name}")
+        if not executable:
+            # The hook is installed at runtime, after final-image fixups.
+            require(segment["initprot"] & linker.VM_PROT_WRITE and
+                    not segment["flags"] & linker.SG_READ_ONLY,
+                    f"{owner} SPI hook is not in writable mapped storage: {name}")
+        zero_fill = (section["flags"] & 0xFF) in {1, 0xC, 0x12}
+        require(not executable or not zero_fill,
+                f"{owner} SPI code has no file-backed body: {name}")
+        if not zero_fill:
+            require(relative <= segment["filesize"] and
+                    section["size"] <= segment["filesize"] - relative and
+                    section["offset"] == segment["fileoff"] + relative,
+                    f"{owner} SPI section does not match its parent file mapping: {name}")
+    return definition
+
+
+def runtime_link_record(report_path, original_kernel):
+    """The runtime link report that the platform report names, read through its identity."""
+    report = json.loads(report_path.read_text())
+    require(isinstance(report.get("runtime_report"), dict), "macOS platform report names no runtime link report")
+    runtime = json.loads(verify_identity(report["runtime_report"]).read_text())
+    require(runtime.get("schema") == "route-a-macos-runtime-link-v1" and
+            runtime.get("status") == "linked-and-validated" and runtime.get("retained_inputs_unchanged") is True,
+            "macOS runtime link report is incomplete")
+    require(isinstance(runtime.get("kernel"), dict) and
+            verify_identity(runtime["kernel"]) == Path(original_kernel).resolve(),
+            "macOS runtime link report names a different original kernel")
+    return runtime
+
+
+def spi_controller(objects):
+    """The linked GIC SPI controller member and the backend its imports name.
+
+    A backend symbol counts only as an undefined reference, except for the
+    historical ArmCpu controller's documented weak stand-ins. Native hooks may
+    never be supplied by the controller itself."""
+    members = [path for path in objects.values() if path.endswith(f"({SPI_CONTROLLER_MEMBER})")]
+    require(len(members) <= 1, "link map has more than one GIC SPI controller")
+    if not members:
+        return None, "none"
+    archive_path, _, member_name = members[0][:-1].rpartition("(")
+    found = [m for m in linker.archive_members(Path(archive_path).read_bytes()) if m["name"] == member_name]
+    require(len(found) == 1, "GIC SPI controller is not a unique archive member")
+    parsed = linker.macho(found[0]["data"], 1)
+    strong_spi_definition(parsed, SPI_CONTROLLER_PUBLISH_SYMBOL, owner="GIC SPI controller")
+    symbols = parsed["symbols"]
+    backend_names = {name for names in SPI_BACKENDS.values() for name in names}
+    defined = [record for record in symbols["records"]
+               if record["name"] in backend_names and record["n_type"] & 0xE]
+    weak_legacy = {record["name"] for record in defined
+                   if record["name"] in ARMCPU_SPI_SYMBOLS and record["n_desc"] & 0x80 and
+                   record["n_sect"] > 0}
+    require(len(weak_legacy) == len(defined),
+            f"GIC SPI controller defines its interrupt backend itself: {[r['name'] for r in defined]}")
+    common = sorted(record["name"] for record in symbols["records"]
+                    if record["name"] in backend_names and record["n_type"] & 0xE == 0 and record["value"])
+    require(not common, f"GIC SPI controller uses an unsupported common backend allocation: {common}")
+    names = {record["name"] for record in symbols["strong_undefined"] + symbols["weak_undefined"]} | weak_legacy
+    used = [backend for backend, symbols in SPI_BACKENDS.items() if symbols and names & set(symbols)]
+    require(len(used) <= 1, f"GIC SPI controller names more than one interrupt backend: {used}")
+    backend = used[0] if used else "none"
+    require(names >= set(SPI_BACKENDS[backend]), f"GIC SPI controller names only part of its {backend} backend")
+    return members[0], backend
+
+
+def bind_spi_controller(controller, runtime):
+    """The controller must be the member of the board archive the runtime link recorded.
+
+    A board archive that holds a controller must have it in the link map, so a
+    missing map entry is not read as a controller that names no backend."""
+    board = runtime.get("link_inputs", {}).get("extra_kernel_link_inputs", {}).get("board_provider_archive")
+    if board is None:
+        require(controller is None, "GIC SPI controller is not from a recorded board archive")
+        return
+    archive = verify_identity(board)
+    held = [m for m in linker.archive_members(archive.read_bytes()) if m["name"] == SPI_CONTROLLER_MEMBER]
+    require(len(held) <= 1, "board archive holds more than one GIC SPI controller")
+    if controller is None:
+        require(not held, "board archive's GIC SPI controller is missing from the link map")
+        return
+    require(Path(controller[:-1].rpartition("(")[0]).resolve() == archive and held,
+            "GIC SPI controller is not the recorded board archive's member")
+
+
+def spi_backend_definitions(text, components, linked, runtime):
+    objects, symbols = linker.parse_link_map(text)
+    controller, backend = spi_controller(objects)
+    cpu = [c for c in components if c["name"] == "ArmCpu"]
+    require(len(cpu) == 1, "platform link has no single ArmCpu member")
+    definitions = {}
+    for name in SPI_BACKENDS[backend]:
+        rows = [row for row in symbols if row["name"] == name]
+        owners = [objects.get(row["object_index"]) for row in rows]
+        if backend == "armcpu":
+            member = f"{cpu[0]['archive']['path']}({cpu[0]['member']['name']})"
+            require(len(rows) == 1 and owners == [member], f"{name} is not ArmCpu's definition: {owners}")
+            strong_spi_definition(cpu[0]["macho"], name)
+            strong_spi_definition(linked, name, rows[0])
+        else:
+            sleh = runtime.get("objects", {}).get(Path(NATIVE_GICV3_SPI_OWNER).stem)
+            require(isinstance(sleh, dict), f"runtime link report names no {NATIVE_GICV3_SPI_OWNER}")
+            sleh_path = verify_identity(sleh)
+            strong_spi_definition(linker.macho(sleh_path.read_bytes(), 1), name,
+                                  executable=False, owner=NATIVE_GICV3_SPI_OWNER,
+                                  required_size=8, required_alignment=8)
+            require(len(rows) == 1 and isinstance(owners[0], str) and "(" not in owners[0] and
+                    Path(owners[0]).resolve() == sleh_path,
+                    f"{name} is not the runtime link's own {NATIVE_GICV3_SPI_OWNER} definition: {owners}")
+            require(rows[0]["size"] == 8 and rows[0]["address"] % 8 == 0,
+                    f"{name} is not an aligned pointer-sized hook: {rows[0]['size']} at 0x{rows[0]['address']:x}")
+            strong_spi_definition(linked, name, rows[0], executable=False, owner=NATIVE_GICV3_SPI_OWNER)
+        definitions[name] = owners[0]
+    bind_spi_controller(controller, runtime)
+    return {"controller": controller, "backend": backend, "definitions": definitions}
+
+
+def resolved_constructor_tables(raw, parsed):
+    """Constructor tables as addresses, for the link-map member check.
+
+    The ordinary startup link stores plain addresses. The fileset-metadata
+    relink (relink_route_a_fileset.py) stores format-6 chained rebases, so the
+    raw words are encodings (b11's native kernel: 0x10000000a22ea8 for
+    0xfffffff007a26ea8). Each constructor slot must then be a rebase site; only
+    the copy handed to the check is rewritten."""
+    ncmds, sizeofcmds = struct.unpack_from("<2I", raw, 16)
+    cursor, chained = 32, False
+    for _ in range(ncmds):
+        command, length = struct.unpack_from("<2I", raw, cursor)
+        chained |= command == 0x80000034  # LC_DYLD_CHAINED_FIXUPS
+        cursor += length
+    if not chained:
+        return raw
+    rebases = native.offset_fixups(raw)
+    data = bytearray(raw)
+    for section in parsed["sections"]:
+        if section["name"] != "__mod_init_func":
+            continue
+        for site in range(section["addr"], section["addr"] + section["size"], 8):
+            require(site in rebases, "constructor slot is not a chained rebase")
+            struct.pack_into("<Q", data, section["offset"] + site - section["addr"], rebases[site][0])
+    return bytes(data)
+
+
 def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     components, cpu = link_payload(report_path, original_kernel)
     raw = kernel.read_bytes()
@@ -240,8 +446,10 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
     require(not parsed["symbols"]["strong_undefined"] and not parsed["symbols"]["weak_undefined"],
             "linked macOS platform kernel has unresolved symbols")
     text, decoding = linker.decode_link_map(map_path.read_bytes())
-    result = linker.verify_link_map(text, components, parsed, raw)
-    result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed))
+    result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
+    result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
+                  spi_backend=spi_backend_definitions(text, components, parsed,
+                                                            runtime_link_record(report_path, original_kernel)))
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and
