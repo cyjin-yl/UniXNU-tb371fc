@@ -437,6 +437,278 @@ class OwnedSosettaTranscriptTests(unittest.TestCase):
             self.require_scope_false(result)
 
 
+    @staticmethod
+    def failure_serial(check=13, *, crlf=False, fallback=False):
+        # Authored source-shaped data, never an execution observation.
+        phase = 0 if check == 0 else 2 if check <= 12 else 3 if check == 13 else 4
+        prefix = [
+            b"ROUTE_A_OWN_INIT_EL0 getpid=0x0000000000000001",
+            b"ROUTE_A_SOSETTA_EL0_BEGIN checks=18",
+            b"ROUTE_A_SOSETTA_SELECT_BEGIN",
+            b"ROUTE_A_SOSETTA_SELECT_RETURN",
+        ][:phase]
+        if fallback and phase:
+            prefix.insert(1, b"ROUTE_A_OWN_INIT console_open_errno=0x0000000000000006")
+        expected = {0: 1, 3: 0x1000000, 5: 0x1000, 6: 0x1000000,
+                    8: 0x1000, 9: 0x1000000, 11: 0x1000000, 12: 0x1000,
+                    14: 0x1000000, 15: 0x1000, 16: 0x60000000, 19: 18}.get(check, 0)
+        records = prefix + [
+            f"ROUTE_A_SOSETTA_EL0_FAILED check=0x{check:016x}".encode("ascii"),
+            b"ROUTE_A_SOSETTA_EL0_ACTUAL value=0xffffffffffffffff",
+            f"ROUTE_A_SOSETTA_EL0_EXPECTED value=0x{expected:016x}".encode("ascii"),
+        ]
+        delimiter = b"\r\n" if crlf else b"\n"
+        return delimiter.join([b"unrelated private fixture", *records]) + delimiter
+
+    def original_failure(self, raw):
+        try:
+            self.observer.parse_transcript(raw)
+        except self.observer.TranscriptError as rejected:
+            return rejected
+        self.fail("authored failure unexpectedly accepted by the original parser")
+
+    def require_original_failure(self, result, rejected):
+        self.assertEqual(result["status"], "failed")
+        self.assertIs(result["transcript_complete"], False)
+        self.assertIs(result["inputs_retained"], False)
+        self.assertIs(result["sources_retained"], False)
+        self.assertIs(result["static_object_to_program_replayed"], False)
+        self.assertEqual(result["error"]["stage"], "transcript")
+        self.assertEqual(result["error"]["code"], rejected.code)
+        if rejected.location is not None:
+            self.assertEqual(result["error"]["location"], rejected.location)
+        self.require_scope_false(result)
+
+    def test_failed_triplet_is_finite_retained_data_and_never_a_success(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths, _built = self.inputs(directory)
+            for check in range(20):
+                for crlf in (False, True):
+                    with self.subTest(check=check, crlf=crlf):
+                        raw = self.failure_serial(check, crlf=crlf, fallback=check > 0)
+                        paths["serial"].write_bytes(raw)
+                        rejected = self.original_failure(raw)
+                        result = self.observer.inspect_transcript(**paths)
+                        self.require_original_failure(result, rejected)
+                        failure = result["failure_observation"]
+                        self.assertIs(failure["triplet_complete"], True, failure)
+                        self.assertIs(failure["inputs_retained"], True)
+                        self.assertIs(failure["sources_retained"], True)
+                        self.assertIs(failure["original_rejection_preserved"], True)
+                        observed = failure["observations"]
+                        self.assertEqual(observed["program_reported_check"], check)
+                        self.assertEqual(observed["program_reported_actual_hex"], "0xffffffffffffffff")
+                        declared_expected = raw.split(b"ROUTE_A_SOSETTA_EL0_EXPECTED value=")[1]
+                        self.assertEqual(observed["program_reported_expected_hex"],
+                                         declared_expected.rstrip(b"\r\n").decode("ascii"))
+                        self.assertEqual(observed["serial"], self.observer.identity(raw))
+                        self.assertEqual([r["kind"] for r in observed["records"]],
+                                         ["failed", "actual", "expected"])
+                        self.assertEqual(
+                            {k: observed["records"][0][k] for k in rejected.location},
+                            rejected.location)
+                        framed = raw.split(b"\n")[-4:-1]
+                        for record, original in zip(observed["records"], framed):
+                            self.assertEqual(record["line"], self.observer.identity(original + b"\n"))
+                        for key in ("reported_values_authenticated",
+                                    "failure_instruction_or_trap_observed", "failure_cause_proven"):
+                            self.assertIs(observed[key], False)
+                        encoded = json.dumps(result)
+                        self.assertNotIn("unrelated private fixture", encoded)
+                        self.assertLessEqual(len(encoded.encode()), self.observer.MAX_REPORT)
+
+    def test_failed_triplet_unknown_duplicate_missing_and_integer_forms_stay_incomplete(self):
+        raw = self.failure_serial()
+        lines = raw.splitlines(keepends=True)
+        failed, actual, expected = lines[-3:]
+        variants = [
+            raw.replace(failed, failed.replace(b"000000000000000d", b"0000000000000014")),
+            raw.replace(failed, failed.replace(b"000000000000000d", b"0000000000000001")),
+            raw.replace(failed, failed.replace(b"000000000000000d", b"000000000000000D")),
+            raw.replace(failed, failed.replace(b"000000000000000d", b"+00000000000000d")),
+            raw.replace(failed, failed.replace(b"000000000000000d", b"0000000000000000d")),
+            raw.replace(failed, b"quoted " + failed),
+            raw.replace(failed, failed.replace(b"check=", b"check=\x00")),
+            raw.replace(failed, failed.replace(b"FAILED", b"UNKNOWN")),
+            raw.replace(actual, b""), raw.replace(expected, b""),
+            raw.replace(failed, failed + failed),
+            raw.replace(actual, actual + actual),
+            raw.replace(actual + expected, expected + actual),
+            raw.replace(actual, actual.replace(b"ffffffffffffffff", b"0000000000000000")),
+            raw.replace(expected, expected.replace(b"0000000000000000", b"0000000000000001")),
+            raw.replace(actual, actual.replace(b"ffffffffffffffff", b"00000000000000-1")),
+            raw.replace(actual, actual.replace(b"value=", b"value=\r")),
+            raw + failed, raw + self.observer.HEARTBEAT + b"\n",
+            raw[:-1], actual + expected, self.serial() + failed + actual + expected,
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            paths, _built = self.inputs(directory)
+            for bad in variants:
+                with self.subTest(serial_sha=PROBE.sha(bad)):
+                    paths["serial"].write_bytes(bad)
+                    rejected = self.original_failure(bad)
+                    result = self.observer.inspect_transcript(**paths)
+                    self.require_original_failure(result, rejected)
+                    failure = result["failure_observation"]
+                    self.assertIs(failure["triplet_complete"], False)
+                    self.assertNotIn("observations", failure)
+                    self.assertIs(failure["inputs_retained"], True)
+                    self.assertIs(failure["sources_retained"], True)
+
+    def test_failure_diagnostic_requires_original_static_input_bindings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths, built = self.inputs(directory)
+            paths["serial"].write_bytes(self.failure_serial())
+            built["source_sha256"] = "0" * 64
+            paths["build_report"].write_text(json.dumps(built) + "\n")
+            result = self.observer.inspect_transcript(**paths)
+            self.assertEqual(result["error"]["code"], "build_source_identity_differs")
+            self.assertNotIn("failure_observation", result)
+            self.assertIs(result["transcript_complete"], False)
+            self.require_scope_false(result)
+
+    def test_failure_retention_detects_actual_input_writes_and_same_bytes_new_inode(self):
+        for field in ("serial", "build_report", "object_file", "program"):
+            for replace_inode in (False, True):
+                with self.subTest(field=field, replace_inode=replace_inode):
+                    with tempfile.TemporaryDirectory() as directory:
+                        paths, _built = self.inputs(directory)
+                        raw = self.failure_serial()
+                        paths["serial"].write_bytes(raw)
+                        rejected = self.original_failure(raw)
+                        parse, calls = self.observer.parse_transcript, []
+
+                        def mutate_after_actual_rejection(data):
+                            calls.append(self.observer.identity(data))
+                            try:
+                                return parse(data)
+                            finally:
+                                target = paths[field]
+                                content = target.read_bytes()
+                                if replace_inode:
+                                    replacement = target.with_name("failure-replacement")
+                                    replacement.write_bytes(content)
+                                    os.replace(replacement, target)
+                                else:
+                                    target.write_bytes(content + b"\n")
+
+                        # Instrument the real rejection; do not replace its
+                        # verdict, the triplet parser or any Snapshot recheck.
+                        with mock.patch.object(self.observer, "parse_transcript",
+                                               side_effect=mutate_after_actual_rejection):
+                            result = self.observer.inspect_transcript(**paths)
+                        self.assertEqual(calls, [self.observer.identity(raw)])
+                        self.require_original_failure(result, rejected)
+                        failure = result["failure_observation"]
+                        self.assertIs(failure["triplet_complete"], False)
+                        self.assertIs(failure["inputs_retained"], False)
+                        self.assertIs(failure["sources_retained"], False)
+                        self.assertIn("retention_error", failure)
+                        self.assertNotIn("observations", failure)
+
+    def test_failure_retention_rechecks_actual_copied_sources(self):
+        for replace_inode in (False, True):
+            with self.subTest(replace_inode=replace_inode), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                source_root = work / "source"
+                sources = {}
+                for name, source in self.observer.SOURCES.items():
+                    target = source_root / source.relative_to(ROOT)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(source.read_bytes())
+                    sources[name] = target
+                input_dir = work / "inputs"
+                input_dir.mkdir()
+                paths, _built = self.inputs(input_dir)
+                raw = self.failure_serial()
+                paths["serial"].write_bytes(raw)
+                rejected = self.original_failure(raw)
+                parse = self.observer.parse_transcript
+
+                def change_source_after_actual_rejection(data):
+                    try:
+                        return parse(data)
+                    finally:
+                        target = sources["assembly"]
+                        content = target.read_bytes()
+                        if replace_inode:
+                            replacement = target.with_name("source-replacement")
+                            replacement.write_bytes(content)
+                            os.replace(replacement, target)
+                        else:
+                            target.write_bytes(content + b"\n")
+
+                with mock.patch.object(self.observer, "ROOT", source_root), \
+                        mock.patch.dict(self.observer.SOURCES, sources, clear=True), \
+                        mock.patch.object(self.observer, "parse_transcript",
+                                          side_effect=change_source_after_actual_rejection):
+                    result = self.observer.inspect_transcript(**paths)
+                self.require_original_failure(result, rejected)
+                failure = result["failure_observation"]
+                self.assertIs(failure["triplet_complete"], False)
+                self.assertIs(failure["sources_retained"], False)
+                self.assertIn("retention_error", failure)
+                self.assertNotIn("observations", failure)
+
+    def test_missing_failure_input_preserves_first_error_and_separate_retention_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths, _built = self.inputs(directory)
+            raw = self.failure_serial()
+            paths["serial"].write_bytes(raw)
+            rejected = self.original_failure(raw)
+            parse = self.observer.parse_transcript
+
+            def unlink_after_actual_rejection(data):
+                try:
+                    return parse(data)
+                finally:
+                    paths["serial"].unlink()
+
+            with mock.patch.object(self.observer, "parse_transcript",
+                                   side_effect=unlink_after_actual_rejection):
+                result = self.observer.inspect_transcript(**paths)
+            self.require_original_failure(result, rejected)
+            failure = result["failure_observation"]
+            self.assertIs(failure["triplet_complete"], False)
+            self.assertIs(failure["inputs_retained"], False)
+            self.assertEqual(failure["retention_error"]["exception_type"], "FileNotFoundError")
+            self.assertEqual(failure["retention_error"]["errno"], 2)
+            self.assertNotIn("observations", failure)
+
+    def test_failed_triplet_cli_preserves_exit_one_in_normal_and_optimized_python(self):
+        verifier = ROOT / "scripts/route_a_sosetta_userspace/verify_transcript.py"
+        with tempfile.TemporaryDirectory() as directory:
+            paths, _built = self.inputs(directory)
+            for optimized in (False, True):
+                for complete in (False, True):
+                    with self.subTest(optimized=optimized, complete=complete):
+                        raw = self.failure_serial()
+                        if not complete:
+                            raw = raw[:raw.rfind(b"ROUTE_A_SOSETTA_EL0_EXPECTED")]
+                        paths["serial"].write_bytes(raw)
+                        output = Path(directory) / f"failure-{optimized}-{complete}.json"
+                        command = [sys.executable, "-B"]
+                        if optimized:
+                            command.append("-O")
+                        command += [
+                            str(verifier), "--serial", str(paths["serial"]),
+                            "--build-report", str(paths["build_report"]),
+                            "--object", str(paths["object_file"]),
+                            "--program", str(paths["program"]), "--output", str(output)]
+                        proc = subprocess.run(command, stdout=subprocess.PIPE,
+                                              stderr=subprocess.PIPE, timeout=30)
+                        self.assertEqual(proc.returncode, 1, proc.stderr)
+                        self.assertEqual(proc.stderr, b"")
+                        self.assertEqual(proc.stdout, output.read_bytes())
+                        result = json.loads(proc.stdout)
+                        self.require_original_failure(result, self.original_failure(raw))
+                        self.assertIs(result["failure_observation"]["triplet_complete"], complete)
+                        self.assertLessEqual(len(proc.stdout), self.observer.MAX_REPORT)
+                        self.assertNotIn(str(directory).encode(), proc.stdout)
+                        self.assertNotIn(b"unrelated private fixture", proc.stdout)
+
+
+
 
 if __name__ == "__main__":
     unittest.main()
