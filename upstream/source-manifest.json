@@ -4796,7 +4796,42 @@
         "reason": "Describe the existing entry-breakpoint fallback cleanup and the eight ordinary adapter contract methods, including fresh-process default-off import coverage.",
         "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
       }
+    },
+    {
+      "path": "scripts/route_a_sosetta_userspace/verify_transcript.py",
+      "bytes": 16034,
+      "sha256": "45b2efdce12764e82eb8e1d2f53992e1c86657a713bad2e1707c52bebb41a6c4",
+      "component": "route-a-owned-sosetta-transcript",
+      "source": "Repository-authored bounded, data-only verifier for the existing owned Sosetta PID1 protocol, with actual static object/program replay and final source/input retention. No guest, trap, pthread or macOS qualification."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_userspace.py",
+      "bytes": 23079,
+      "sha256": "9264e86dc0062e6dd52fad5f7b9eb78026df9ec69d95891605e648979ea87d68",
+      "component": "route-a-owned-sosetta-transcript",
+      "source": "Retain the original four methods and append twelve ordinary transcript/static-input/retention/CLI regressions; fixtures remain self-authored, while the existing optional compiler setting exercises real build artifacts.",
+      "local_revision": {
+        "derived_from_commit": "af203dd0320ac3ba72e9dfb298c2893ae12bbfd5",
+        "previous_bytes": 3304,
+        "previous_sha256": "819ec19026408177fe027518be5079fd7bc59c556424c88dd531a0e19eedcb81",
+        "reason": "Retain the original four methods and append twelve ordinary transcript/static-input/retention/CLI regressions; fixtures remain self-authored, while the existing optional compiler setting exercises real build artifacts.",
+        "validation": "Source-only candidate; no compiler, tests, QEMU, private input, device or CI executed during preparation. Existing source CI selects the same test file; normal published-head validation is required."
+      }
+    },
+    {
+      "path": "scripts/route_a_sosetta_userspace/README.md",
+      "bytes": 8036,
+      "sha256": "335a4200b423e2db59b6c3fafa9a73fb9ab1823ba49ef31d018052e11171a574",
+      "component": "route-a-owned-sosetta-transcript",
+      "source": "Document only the owned transcript verifier interface, input/source binding, original marker semantics, budgets, retention and explicit execution-scope limits.",
+      "local_revision": {
+        "derived_from_commit": "af203dd0320ac3ba72e9dfb298c2893ae12bbfd5",
+        "previous_bytes": 3807,
+        "previous_sha256": "778b74016b4014ebcd023b5256f445e7430857c89eed81d0dc2a86a41da9a19e",
+        "reason": "Document only the owned transcript verifier interface, input/source binding, original marker semantics, budgets, retention and explicit execution-scope limits.",
+        "validation": "Source-only candidate; no compiler, tests, QEMU, private input, device or CI executed during preparation. Existing source CI selects the same test file; normal published-head validation is required."
+      }
     }
   ],
-  "file_count": 746
+  "file_count": 749
 }

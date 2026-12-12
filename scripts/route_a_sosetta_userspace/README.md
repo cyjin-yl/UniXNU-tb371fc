@@ -68,3 +68,75 @@ or prove a particular scheduling/context-switch path.
 
 The next real experiment should run this input through the existing production
 XNU exception path. Assembly and a signed page do not demonstrate that execution.
+
+
+## Read a bounded owned transcript without running it
+
+The adjacent verify_transcript.py consumes the original init.o, launchd,
+builder report.json, and a supplied serial file. It does not start QEMU,
+connect to a debugger, change a root or trust cache, or execute the program.
+
+BUILD_DIR must refer to an existing output of the builder above; SERIAL_FILE
+must identify the original observation being reviewed. The output must be a new
+file outside this repository:
+
+```sh
+python3 -B scripts/route_a_sosetta_userspace/verify_transcript.py \
+  --object "$BUILD_DIR/init.o" \
+  --program "$BUILD_DIR/launchd" \
+  --build-report "$BUILD_DIR/report.json" \
+  --serial "$SERIAL_FILE" \
+  --output "$NEW_OBSERVATION_JSON"
+```
+
+The verifier checks the current public assembly/builder/static-writer/verifier
+identities against the build declaration. It reruns the existing object parser,
+instruction audit, static Mach-O writer and independent page-seal verifier on
+those data bytes, and requires the twelve protocol literals emitted by this
+source to occur once in the object payload. It neither reruns the assembler nor
+independently rechecks the recorded compiler binary. A matching source hash in a
+build declaration is not independent proof of that compilation.
+
+Protocol admission is deliberately local to this owned source: exact PID 1
+start, BEGIN checks=18, SELECT_BEGIN, SELECT_RETURN, the canonical
+sixteen-digit hexadecimal completion count 0x0000000000000012, and at least
+one subsequent PID 1 heartbeat, in that order. Fixed markers cannot repeat;
+additional canonical heartbeats may repeat. A single nonzero, canonical
+console_open_errno immediately after PID 1 start is allowed because the real
+source can continue on inherited stdout; this fallback is recorded, not hidden.
+A failed check, select/getpid failure, unknown owned marker, quoted or prefixed
+marker, reordered phase, noncanonical number, duplicate start/completion,
+missing heartbeat or truncated final line rejects the transcript. The count is
+the program's reported aggregate, not eighteen independently observed traps.
+
+The physical line delimiter is LF; one terminal CR is permitted for transport,
+while embedded CR, NUL and other control bytes in owned records are rejected.
+Unrelated lines are opaque and never echoed. The 16 MiB serial limit and
+256-record bound produce at most 128 KiB of JSON. Each selected record carries
+its one-based physical LF line, zero-based owned-record index, original framed
+line length/SHA-256 and normalized payload length/SHA-256. No raw serial line,
+arbitrary message or private input path is exported.
+
+Read-only no-follow descriptors stay open during inspection. Final rereads
+require every source and input path still names the same regular inode, with
+unchanged metadata and bytes, before transcript_complete is set. A byte-equal
+replacement inode fails. Existing output files are never overwritten. Failure
+returns a finite stage/category and, when available, the offending line's
+identity; it does not emit a successful child result first.
+
+A successful result grants **owned transcript completion only**. It leaves
+guest execution, full XNU runtime, production Sosetta traps, scheduling/context
+switches, pthread registration, Apple userspace, macOS boot, physical execution
+and the kernel/root/runtime binding explicitly false. CPU feature/trap evidence,
+the actual kernel/runtime/root identities, original runtime constraints and
+exit status still belong to the existing live-run admission. A text file cannot
+supply those facts. No b12 input or old observation is requalified by this tool.
+
+The existing test_route_a_sosetta_userspace.py entry retains its original four
+methods and adds twelve ordinary methods. These exercise canonical protocols,
+failures, actual temporary-file retention, normal/optimized CLI behavior and,
+when the existing compiler setting is present, real builder artifacts paired
+with an explicitly authored transcript. The latter still establishes no guest
+result. The existing source CI already selects this exact test entry and sets
+ROUTE_A_SOSETTA_INIT_CLANG; no workflow change is needed. These new methods are
+source-authored here and await their own published-head CI result.
