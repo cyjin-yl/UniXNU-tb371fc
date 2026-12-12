@@ -4799,36 +4799,50 @@
     },
     {
       "path": "scripts/route_a_sosetta_userspace/verify_transcript.py",
-      "bytes": 22655,
-      "sha256": "a5b65d99bfa9bf95828c1176ce610b68f56c4f389b1611b41e89ce6f8c5f75a9",
+      "bytes": 23583,
+      "sha256": "36d09310ff74466011630fc86f3d8cfc8d5fff67671495edd359cbb157f4cc24",
       "component": "route-a-owned-sosetta-transcript",
       "source": "Repository-authored bounded, data-only verifier for the existing owned Sosetta PID1 protocol, with actual static object/program replay and final source/input retention. No guest, trap, pthread or macOS qualification.",
       "local_revision": {
-        "derived_from_commit": "324993fe85f09d08458084f17b5b5b2ad4553f41",
-        "previous_bytes": 16034,
-        "previous_sha256": "45b2efdce12764e82eb8e1d2f53992e1c86657a713bad2e1707c52bebb41a6c4",
-        "reason": "Keep the original success parser and failure rejection; add bounded source-shaped failure-triplet data and final open-FD/path retention without promoting transcript or runtime qualification.",
-        "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged source workflow selects the existing targeted test entry; the new revision requires its own normal CI result."
+        "derived_from_commit": "34f40dd8329e415fd6cbd9bf621da1eadcfedfd2",
+        "previous_bytes": 22655,
+        "previous_sha256": "a5b65d99bfa9bf95828c1176ce610b68f56c4f389b1611b41e89ce6f8c5f75a9",
+        "reason": "Preserve the caller's filesystem path spelling before input selection, anchor all relative reads to the inspection's initial working directory, and retain the existing no-follow descriptor, inode, metadata, byte, protocol and original-error checks.",
+        "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged normal source workflow selects the existing test entry, whose new methods include ordinary and optimized CLI children; this revision requires its own published-head result.",
+        "previous_revision": {
+          "derived_from_commit": "324993fe85f09d08458084f17b5b5b2ad4553f41",
+          "previous_bytes": 16034,
+          "previous_sha256": "45b2efdce12764e82eb8e1d2f53992e1c86657a713bad2e1707c52bebb41a6c4",
+          "reason": "Keep the original success parser and failure rejection; add bounded source-shaped failure-triplet data and final open-FD/path retention without promoting transcript or runtime qualification.",
+          "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged source workflow selects the existing targeted test entry; the new revision requires its own normal CI result."
+        }
       }
     },
     {
       "path": "tests/test_route_a_sosetta_userspace.py",
-      "bytes": 39172,
-      "sha256": "15ec42a9a6d8ff885b7b1538c65837ffa7690d5c8c4bda68c211f38736907227",
+      "bytes": 51919,
+      "sha256": "a95fb52cfb5d9cfb01b7576a3fbf3544b05a70ed2f7d8127401be1740ec557f4",
       "component": "route-a-owned-sosetta-transcript",
       "source": "Retain the original four methods and append twelve ordinary transcript/static-input/retention/CLI regressions; fixtures remain self-authored, while the existing optional compiler setting exercises real build artifacts.",
       "local_revision": {
-        "derived_from_commit": "324993fe85f09d08458084f17b5b5b2ad4553f41",
-        "previous_bytes": 23079,
-        "previous_sha256": "9264e86dc0062e6dd52fad5f7b9eb78026df9ec69d95891605e648979ea87d68",
-        "reason": "Preserve all sixteen existing methods and append seven ordinary failure-diagnostic/real-file-retention/normal-and-optimized-CLI methods; temporary objects and serial data remain explicitly authored.",
-        "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged source workflow selects the existing targeted test entry; the new revision requires its own normal CI result.",
+        "derived_from_commit": "34f40dd8329e415fd6cbd9bf621da1eadcfedfd2",
+        "previous_bytes": 39172,
+        "previous_sha256": "15ec42a9a6d8ff885b7b1538c65837ffa7690d5c8c4bda68c211f38736907227",
+        "reason": "Preserve all twenty-three existing methods and add five owned-file path-selection methods: same-name parent-link traversal, fixed initial cwd, real link retarget retention, exact failed-triplet diagnostic codes, and normal/optimized CLI path spelling and refusal.",
+        "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged normal source workflow selects the existing test entry, whose new methods include ordinary and optimized CLI children; this revision requires its own published-head result.",
         "previous_revision": {
-          "derived_from_commit": "af203dd0320ac3ba72e9dfb298c2893ae12bbfd5",
-          "previous_bytes": 3304,
-          "previous_sha256": "819ec19026408177fe027518be5079fd7bc59c556424c88dd531a0e19eedcb81",
-          "reason": "Retain the original four methods and append twelve ordinary transcript/static-input/retention/CLI regressions; fixtures remain self-authored, while the existing optional compiler setting exercises real build artifacts.",
-          "validation": "Source-only candidate; no compiler, tests, QEMU, private input, device or CI executed during preparation. Existing source CI selects the same test file; normal published-head validation is required."
+          "derived_from_commit": "324993fe85f09d08458084f17b5b5b2ad4553f41",
+          "previous_bytes": 23079,
+          "previous_sha256": "9264e86dc0062e6dd52fad5f7b9eb78026df9ec69d95891605e648979ea87d68",
+          "reason": "Preserve all sixteen existing methods and append seven ordinary failure-diagnostic/real-file-retention/normal-and-optimized-CLI methods; temporary objects and serial data remain explicitly authored.",
+          "validation": "Source-only unreferenced candidate. No tests, compiler, guest, private b12 input, device or CI executed during preparation. The unchanged source workflow selects the existing targeted test entry; the new revision requires its own normal CI result.",
+          "previous_revision": {
+            "derived_from_commit": "af203dd0320ac3ba72e9dfb298c2893ae12bbfd5",
+            "previous_bytes": 3304,
+            "previous_sha256": "819ec19026408177fe027518be5079fd7bc59c556424c88dd531a0e19eedcb81",
+            "reason": "Retain the original four methods and append twelve ordinary transcript/static-input/retention/CLI regressions; fixtures remain self-authored, while the existing optional compiler setting exercises real build artifacts.",
+            "validation": "Source-only candidate; no compiler, tests, QEMU, private input, device or CI executed during preparation. Existing source CI selects the same test file; normal published-head validation is required."
+          }
         }
       }
     },

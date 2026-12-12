@@ -123,8 +123,20 @@ def json_object(raw):
 
 class Snapshot:
     """One owned read-only descriptor, retained until all final rereads finish."""
-    def __init__(self, path, limit):
-        self.path = Path(os.path.abspath(os.fspath(path)))
+    def __init__(self, path, limit, *, cwd=None):
+        supplied = os.fspath(path)
+        require(isinstance(supplied, str) and supplied and "\0" not in supplied,
+                "input_path_invalid")
+        # Keep dot segments, separators and the final component as supplied.
+        # In particular, link/../name must be traversed by the filesystem, not
+        # collapsed lexically. A string also preserves trailing / and /.
+        if os.path.isabs(supplied):
+            self.path = supplied
+        else:
+            base = os.getcwd() if cwd is None else cwd
+            require(isinstance(base, str) and os.path.isabs(base),
+                    "input_cwd_not_absolute")
+            self.path = os.path.join(base, supplied)
         self.fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         try:
             self.before = os.fstat(self.fd)
@@ -314,9 +326,12 @@ def inspect_transcript(*, serial, build_report, object_file, program):
     }
     stage = "snapshot"
     try:
+        # All relative inputs use the same initial directory, even if the
+        # process changes cwd between reads or before the final rechecks.
+        cwd = os.getcwd()
         with ExitStack() as stack:
             def read(path, limit):
-                item = Snapshot(path, limit)
+                item = Snapshot(path, limit, cwd=cwd)
                 stack.callback(item.close)
                 return item
 
@@ -458,10 +473,12 @@ def inspect_transcript(*, serial, build_report, object_file, program):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--serial", type=Path, required=True)
-    parser.add_argument("--build-report", type=Path, required=True)
-    parser.add_argument("--object", type=Path, required=True, dest="object_file")
-    parser.add_argument("--program", type=Path, required=True)
+    # Path() would discard trailing separators and dot components before the
+    # reader could preserve or reject their actual filesystem meaning.
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--build-report", required=True)
+    parser.add_argument("--object", required=True, dest="object_file")
+    parser.add_argument("--program", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     target = args.output.parent.resolve() / args.output.name
