@@ -228,6 +228,82 @@ def parse_transcript(raw):
     }
 
 
+def parse_failed_triplet(raw, first_location):
+    """Read only the owned source's failure fields; never qualify execution."""
+    require(type(raw) is bytes and 0 < len(raw) <= MAX_SERIAL,
+            "failure_serial_size_out_of_range")
+    require(raw.endswith(b"\n"), "failure_truncated_serial")
+    stage, selected, console_errno = 0, 0, None
+    records, values = [], []
+    patterns = (
+        rb"ROUTE_A_SOSETTA_EL0_FAILED check=0x([0-9a-f]{16})",
+        rb"ROUTE_A_SOSETTA_EL0_ACTUAL value=0x([0-9a-f]{16})",
+        rb"ROUTE_A_SOSETTA_EL0_EXPECTED value=0x([0-9a-f]{16})",
+    )
+    kinds = ("failed", "actual", "expected")
+    for physical_line, framed in enumerate(raw.split(b"\n")[:-1], 1):
+        payload = framed[:-1] if framed.endswith(b"\r") else framed
+        if not any(prefix in payload for prefix in PREFIXES):
+            continue
+        location = {
+            "physical_line": physical_line, "record_index": selected,
+            "line": identity(framed + b"\n"), "payload": identity(payload),
+        }
+        require(selected < MAX_RECORDS, "failure_record_budget", location)
+        selected += 1
+        require(any(payload.startswith(prefix) for prefix in PREFIXES)
+                and all(0x20 <= byte <= 0x7e for byte in payload),
+                "failure_marker_bytes", location)
+        if records or payload.startswith(b"ROUTE_A_SOSETTA_EL0_FAILED"):
+            require(len(records) < 3, "failure_extra_owned_record", location)
+            match = re.fullmatch(patterns[len(records)], payload)
+            require(match is not None, "failure_triplet_order_or_number", location)
+            if not records:
+                require(same_json(location, first_location),
+                        "failure_first_record_differs", location)
+                check = int(match[1], 16)
+                require(0 <= check <= 19, "failure_check_out_of_range", location)
+                # Check 0 precedes PID1 startup. Checks 1-12 precede select;
+                # 13 precedes SELECT_RETURN; 14-19 follow it, before COMPLETED.
+                required_stage = (0 if check == 0 else 2 if check <= 12
+                                  else 3 if check == 13 else 4)
+                require(stage == required_stage, "failure_phase_differs", location)
+            records.append({"kind": kinds[len(records)], **location})
+            values.append(match[1])
+            continue
+        open_error = OPEN_ERROR.fullmatch(payload)
+        if open_error:
+            require(stage == 1 and console_errno is None and int(open_error[1], 16) != 0,
+                    "failure_console_fallback_differs", location)
+            console_errno = int(open_error[1], 16)
+        elif stage < len(ORDERED) - 1 and payload == ORDERED[stage]:
+            stage += 1
+        else:
+            raise TranscriptError("failure_prefix_or_phase_differs", location)
+    require(len(records) == 3, "failure_triplet_incomplete")
+    require(values[1] != values[2], "failure_values_equal")
+    # x1 immediates at the adjacent source's check sites, including the
+    # non-PID1 and final-count guards. This checks a declaration, not execution.
+    expected = (1, 0, 0, 0x1000000, 0, 0x1000, 0x1000000, 0, 0x1000,
+                0x1000000, 0, 0x1000000, 0x1000, 0, 0x1000000, 0x1000,
+                0x60000000, 0, 0, 18)
+    require(int(values[2], 16) == expected[int(values[0], 16)],
+            "failure_expected_value_differs")
+    return {
+        "program_reported_check": int(values[0], 16),
+        "program_reported_actual_hex": "0x" + values[1].decode("ascii"),
+        "program_reported_expected_hex": "0x" + values[2].decode("ascii"),
+        "prefix_phase": {0: "before_pid1", 2: "before_select",
+                         3: "select_result", 4: "after_select"}[stage],
+        "console_open_fallback_reported": console_errno is not None,
+        "records": records, "serial": identity(raw),
+        "values_are_program_reports": True,
+        "reported_values_authenticated": False,
+        "failure_instruction_or_trap_observed": False,
+        "failure_cause_proven": False,
+    }
+
+
 def inspect_transcript(*, serial, build_report, object_file, program):
     report = {
         "schema": SCHEMA, "status": "failed", "transcript_complete": False,
@@ -299,7 +375,52 @@ def inspect_transcript(*, serial, build_report, object_file, program):
             require(same_json(built.get("verification"), verified),
                     "build_verification_differs")
             stage = "transcript"
-            observed = parse_transcript(inputs["serial"].raw)
+            try:
+                observed = parse_transcript(inputs["serial"].raw)
+            except TranscriptError as rejected:
+                # This remains a failed transcript. Diagnose only after all
+                # static/source bindings, and recheck while every FD is open.
+                failure = {
+                    "schema": "route-a-owned-sosetta-failure-observation-v1",
+                    "status": "unavailable", "triplet_complete": False,
+                    "inputs_retained": False, "sources_retained": False,
+                    "original_rejection_preserved": True,
+                    "guest_execution_verified": False,
+                    "failure_cause_proven": False,
+                }
+                parsed = None
+                if rejected.code == "program_reported_failure":
+                    try:
+                        parsed = parse_failed_triplet(inputs["serial"].raw, rejected.location)
+                    except Exception as secondary:
+                        failure["diagnostic_error"] = {
+                            "code": (secondary.code if isinstance(secondary, TranscriptError)
+                                     else "failure_diagnostic_unavailable"),
+                            "exception_type": type(secondary).__name__,
+                        }
+                else:
+                    failure["diagnostic_error"] = {
+                        "code": "original_rejection_not_failure_marker"}
+                try:
+                    for item in (*sources.values(), *inputs.values()):
+                        item.recheck()
+                except Exception as secondary:
+                    failure["retention_error"] = {
+                        "code": (secondary.code if isinstance(secondary, TranscriptError)
+                                 else "failure_retention_unavailable"),
+                        "exception_type": type(secondary).__name__,
+                    }
+                    if isinstance(secondary, OSError):
+                        failure["retention_error"]["errno"] = secondary.errno
+                else:
+                    failure.update(inputs_retained=True, sources_retained=True)
+                    if parsed is not None:
+                        failure.update(status="complete", triplet_complete=True,
+                                       observations=parsed)
+                report["failure_observation"] = failure
+                # The original rejection, its location and CLI exit 1 win over
+                # any diagnostic or final-retention error collected above.
+                raise
             # Do not publish a child success before the final open-FD and path
             # observations; same bytes at a substituted inode are not retention.
             stage = "retention"

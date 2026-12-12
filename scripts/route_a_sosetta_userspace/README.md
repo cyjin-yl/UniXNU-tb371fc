@@ -140,3 +140,53 @@ with an explicitly authored transcript. The latter still establishes no guest
 result. The existing source CI already selects this exact test entry and sets
 ROUTE_A_SOSETTA_INIT_CLANG; no workflow change is needed. These new methods are
 source-authored here and await their own published-head CI result.
+
+
+## Retain a finite observation of an owned failure
+
+A failed transcript still returns exit 1 and keeps its original error, physical
+line and record identity. The success parser, completion grammar and all ten
+runtime/guest qualifications are unchanged.
+
+After the original source/object/program/build checks have passed, a
+program_reported_failure may carry a separate failure_observation. This is a
+data-only reading of the three records that route_a_init.S writes at
+Lprobe_failed: FAILED check, ACTUAL value and EXPECTED value, in that order.
+All numbers must use the source's sixteen lowercase hexadecimal digits.
+The check must be 0 through 19, its prefix must agree with the source's phase,
+and its declared expected value must match that check site's x1 immediate.
+Check 0 precedes PID1 startup; checks 1–12 precede SELECT_BEGIN; check 13 is
+between SELECT_BEGIN and SELECT_RETURN; checks 14–19 precede COMPLETED.
+A single canonical console-open fallback is still permitted at its original
+position. Actual and expected must differ. A later owned marker, duplicate,
+missing field, unknown record, inconsistent phase, control byte or noncanonical
+integer prevents a complete triplet. Unrelated lines remain opaque.
+
+The finite fields contain the program-reported check, canonical hexadecimal
+actual/expected values, and three original line/payload identities. The values
+are declarations from the supplied text, not authenticated register values or
+evidence that an instruction, trap, scheduler, kernel or physical device ran.
+A source-shaped failure does not establish its cause. No raw serial line or
+private input path is exported.
+
+The same already-open source and input descriptors are rechecked before that
+failure observation can be marked triplet_complete. If a path changes inode,
+metadata or bytes, the observation remains unavailable and records a separate
+finite retention_error. Missing or malformed triplets likewise remain
+unavailable. A secondary diagnostic or retention error cannot replace the
+original transcript rejection. No observed values are published as a complete
+triplet before both parsing and final retention finish.
+
+The nested inputs_retained/sources_retained fields describe only this failed
+input inspection. The original top-level transcript_complete, inputs_retained,
+sources_retained and static_object_to_program_replayed remain false, and the
+CLI still exits 1. The existing 16 MiB/256-record/128 KiB budgets apply.
+
+This continuation keeps the original sixteen test methods and adds seven
+ordinary methods. Authored LF/CRLF data cover all twenty numbered failure sites,
+fallback and phase boundaries, missing/duplicate/malformed records, original
+static binding, real writes/replacements/removal of temporary input paths, real
+copied-source changes, and normal/optimized CLI exit 1. Mutation hooks invoke
+the real original parser and leave static verification and FD/path rechecks
+active. These are source-authored tests awaiting this revision's normal CI;
+they do not supply a b12 input or any new runtime observation.
