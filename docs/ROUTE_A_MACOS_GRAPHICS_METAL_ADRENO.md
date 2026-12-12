@@ -221,18 +221,23 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
   3. NativeMetal 的 Metal 捆绑包按 Route A 的普通指针 ABI 重建，接上 A650 后端。
   4. 系统 metallib 在镜像构建时直接编成 IR3。
 - 通过：Metal 列出这个设备，WindowServer 在其上合成，帧经 QEMU 模型真实执行后出现在显示上。
-- **CACHE_FLUSH_TS 节流：固定固件观察、协议假设与模型策略分开记录（2026-12-12 文档接续）。** 本段整合 [UniXNU #145 的固定说明](https://github.com/cyjin-yl/UniXNU-tb371fc/blob/063333410530e2e505fb6ec2939cf2f9feea4738/docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)与 [QEMU #169 的固定模型说明](https://github.com/cyjin-yl/qemu-tb371fc/blob/16c03139da90adc6fd85069b22ca149084fd8dfe/tb371fc/docs/a650-sqe-event-ts-throttle.md)，不改写原探针或运行证据。历史默认模型曾在公开 SQE 的未知 0x03b 处停下；后续显式参考模型不能将这一历史边界改写成实机寄存器已经测明。
-  - **观察 [公开]：** 固定公开 `a650_sqe.fw` 为 31,964 bytes、版本 `0x016dd112`、SHA-256 `c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b`。指令检查定位到唯一的 0x03b 读（PC 0x161）和 0x033 写（PC 0x16e）；循环在 `((stat >> 12) & 0xf) + ctrl[0x3b] >= 4` 时重复。该例程只有一个调用者，返回延迟槽 PC 0x170 设置 EVENT_CMD bit 4，调用者随后执行带 TS_WRITE 的时间戳事件，因此这个 CACHE_FLUSH_TS 路径使用 0x1d，而不是 0xd。
-  - **协议假设 [推断]：** 序列与 Mesa 已命名的第三对计数器（0x032 / 0x03a、EVENT_CMD bit 3）相似，支持把 0x033 / 0x03b 解释为第四对时间戳节流计数、由 bit 4 请求退休。这不证明实际硬件队列、递减时刻或复位值。
-  - **模型策略 [公开模型源码]：** 计数初值取 0；SQE 读取 `CP_SQE_STAT[0x2a]` 时返回整个 32 位零字；带 bit 4 的时间戳只在 DMA 写回成功后递减，失败不递减。公开固件仅使用 15:12 位，其余 28 位仍无硬件依据；零字、复位和退休点都是参考模型策略，不能标成测得的 silicon 行为。
-  - **固定作者运行范围 [第三方自述]：** #145 引用的 QEMU `16c03139da90adc6fd85069b22ca149084fd8dfe` 已接入 #143 的原生时间戳路径。作者报告该提交加上述公开固件的一次云端容器运行，覆盖 driver ring、Rust ring 与未映射时间戳目标：成功路径消费 ring 并写回序号、保持页内其他字节，观察 RBBM bit 20 和设备 IRQ；未映射目标没有时间戳写回、没有计数退休，也没有 fence IRQ。错误 IRQ 与 fence IRQ 分别判断。本轮没有复跑该作者输入，也不将这份报告转为其他组合提交、GIC/native FIQ、整板、物理设备或 macOS 的资格。
+- **CACHE_FLUSH_TS 节流：固定固件观察、协议假设与模型策略分开记录（2026-12-12 文档接续）。** 本段整合 [UniXNU #145 的固定说明](https://github.com/cyjin-yl/UniXNU-tb371fc/blob/3a9ab33fa829e828f9623f456e88338691063571/docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)与 [QEMU #169 的固定模型说明](https://github.com/cyjin-yl/qemu-tb371fc/blob/16c03139da90adc6fd85069b22ca149084fd8dfe/tb371fc/docs/a650-sqe-event-ts-throttle.md)，不改写原探针或运行证据。历史默认模型曾在公开 SQE 的未知 0x03b 处停下；后续显式参考模型不能将这一历史边界改写成实机寄存器已经测明。
+  - **观察 [公开静态报告]：** 固定公开 `a650_sqe.fw` 为 31,964 bytes、版本 `0x016dd112`、SHA-256 `c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b`。作者在以 `$00` 为基址的控制寄存器访问中定位到唯一的 0x03b 读（PC 0x161）和 0x033 写（PC 0x16e）；已定位的循环在 `((stat >> 12) & 0xf) + ctrl[0x3b] >= 4` 时重复。该例程只有一个直接调用者，返回延迟槽 PC 0x170 设置 EVENT_CMD bit 4，直接调用者随后执行带 TS_WRITE 的时间戳事件；这个已定位的 CACHE_FLUSH_TS 路径按该解码使用 0x1d，而不是 0xd。
+  - **静态覆盖边界 [检查器源码与作者报告]：** [外部 QEMU 检查器的固定版本](https://github.com/cyjin-yl/qemu-tb371fc/blob/41f051c6bc3c1bd429a040026764f08ac49b6674/tb371fc/scripts/inspect_a650_sqe_event_ts.py)只在 `$00` 基址控制访问、立即加载 `$addr = 0xe7 << 24` 后的 EVENT_CMD 指令形状、直接调用与相对分支范围内检查。立即数 MOV/OR 形式不证明所有 EVENT_CMD 的完整运行值或全镜像唯一性。固定作者报告列出的 123 处非零基址控制访问，以及取寄存器值的 EVENT_CMD 写入（PC 0x185、0x1ca2、0x1ca8）仍未判定；计算得到的 EVENT_CMD 地址和调用／跳转目标未搜索。这些数量与 PC 引自该报告，本次没有重读固件或复跑检查器。本仓库没有引入这份外部脚本，也不把它当作当前分支已运行的门。
+  - **协议假设 [推断]：** 序列与 Mesa 已命名的第三对计数器（0x032 / 0x03a、EVENT_CMD bit 3）相似，支持把 0x033 / 0x03b 解释为第四对时间戳节流计数、由 bit 4 请求退休。这不证明实际硬件队列、递减时刻或复位值。#145 所引用的 2026-10-24 平板模式 9–12 围栏连续完成记录只保留为当时循环没有卡住的历史推断依据，不能单独证明哪个计数器如何回落。
+  - **模型策略 [公开模型源码]：** 计数初值取 0；SQE 读取 `CP_SQE_STAT[0x2a]` 时返回整个 32 位零字；带 bit 4 的时间戳只在 DMA 写回成功后递减，失败不递减。已定位的这条固件读取路径使用 15:12 位，其余 28 位仍无硬件依据；零字、复位和退休点都是参考模型策略，不能标成测得的 silicon 行为。
+  - **固定作者运行范围 [第三方自述]：** #145 引用的 QEMU `16c03139da90adc6fd85069b22ca149084fd8dfe` 已接入 #143 的原生时间戳路径。作者报告该提交加上述公开固件的一次云端容器运行，三条路径与[该提交的测试源码](https://github.com/cyjin-yl/qemu-tb371fc/blob/16c03139da90adc6fd85069b22ca149084fd8dfe/tb371fc/tests/test_adreno_a650_native_ring_fence.py)对应：
+    - driver ring 全部消费，向 IOVA `0x20004` 写入围栏值 `1`，该页其他字节不变，观察 RBBM bit 20 和设备 IRQ 输出。
+    - driver 的 `CP_ME_INIT` 加 Rust `a650-pm4` 流全部消费，向同一 IOVA `0x20004` 写入围栏值 `2`，页内其他字节及完成状态的检查相同。
+    - 未映射时间戳目标没有围栏写回、没有计数退休，也没有 fence 完成状态（RBBM bit 20）。模型在 CP 故障路径置 `CP_HW_ERROR` bit 9；若对应中断掩码允许，错误仍可拉高设备 IRQ。测试只断言没有 fence 完成中断，不能把它改写为中断线为低。
+    - 本轮没有复跑该作者输入，也不将这份报告转为其他组合提交、GIC/native FIQ、整板、物理设备或 macOS 的资格。
   - 本台 SQE 镜像及这些寄存器的物理语义仍未由本片核实。固定镜像的指令形状不能替代另一镜像的身份检查；对另一个镜像使用指令检查器也只是建立其源码分析前提，不产生设备运行资格。
   - `GpuProbe.cpp` 加了默认关闭的 `tb371fc-gpu-sqe=1`（模式 9 及以上）。`NativeAdrenoRing` 的每个 `CP_RB_WPTR` 提交与探针共用同一把 `IOLock`；探针在锁内完成 CP 空闲检查（RPTR = WPTR，RBBM_STATUS 只剩第 0 位）、selector 写入和全部 data 读取，因此提交不能推进 SQE 共用的自动递增索引端口。读法与 Linux v6.12 的 `a6xx_get_indexed_registers` 相同：
     - 启动后、CP_ME_INIT 后、首个 CP_MEM_WRITE 后、secure/CP_NOP 后读第 0x2a 项、PC，以及采样前后 RPTR/WPTR/RBBM；模式 11 及以上每 2 s 再采一次，即使值未变化也记录。非稳定样本标为 `raced`，不作为有效时间序列点；忙时已识别的 0x03b 标为 `unsampled`，不误报为 `unmapped`。
     - 模式 9 在 CP_ME_INIT 后读全部 0x33 项（crashdec：第 0 项是 PC，1–0x20 是 GPR）；模式 10 及以上在 IRQ 初始化后再读一次。模式 9 不承诺第二次转储或 live 采样。
     - 模式 9 在 CP_ME_INIT 后读 `CP_SQE_UCODE_DBG` 第 1、2、3、5、6、7 段的前 0x80 项。只有当唯一一段的第 1、0x10、0x11 项分别匹配同一转储的 RPTR 和 IB1 基址时，才把它登记为控制寄存器镜像；后续样本在锁内读该段偏移 0x3b。否则时间序列明确写 `ctrl3b unmapped`，不把“六个前缀未匹配”写成已证明 A650 不可读。第 0、4 段是微码和跳转表，不读。
   - 为什么这样取：一次平板运行要拿到一组值，而不是一个空闲点，才能分清 0x03b 是常 0、随事件增减，还是尚未建立映射。
-  - 还没做：本片对应的平板运行和物理数值核对。既有探针保持默认关闭；显式参考模型的通过不能代替这个缺项，默认未知控制的拒绝边界也不因参考模型而放开。
+  - 还没做：本片对应的平板运行和物理数值核对。空闲读数为 0 只与零值策略相容；非零空闲读数提示相关状态假设需要复核，也不能单独确定复位值。判定复位语义须先确认同一寄存器映射，并有受控复位与采样阶段的证据。既有探针保持默认关闭；显式参考模型的通过不能代替这个缺项，默认未知控制的拒绝边界也不因参考模型而放开。
 
 以下仅保留 reims 参考通道的历史记录。reims 与宿主 Vulkan 等转发通道已经停用，不用于新实验或可选对照；现行约束是 QEMU 模拟设备自身行为，见本页开头与 [跨项目硬件合同](https://github.com/cyjin-yl/qemu-tb371fc/blob/7ea184a08af1d9184811b3979013f68da9827db1/tb371fc/docs/cross-project-hardware-contract.md)。已有 PCIe/MSI 记录仍按各自历史范围保留，不因此变成 A650 或 NativeMetal 的结果。
 
