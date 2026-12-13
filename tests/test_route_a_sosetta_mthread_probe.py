@@ -17,6 +17,51 @@ RUNNER_PATH = ROOT / "scripts/route_a_sosetta_mthread_probe/run.py"
 EVIDENCE_PATH = ROOT / "docs/evidence/sosetta-xnu-mthread-sleh-probe-20261204.json"
 
 
+# The 2026-12-04 receipt stays frozen. Only these two case6 source additions
+# are projected back to that receipt's exact source bytes; current identities
+# are checked separately against source-manifest.json. This is a source test,
+# not evidence that the new EL0 instructions have executed.
+FRINT_PROBE_SOURCES = {
+    "guest_c": {
+        "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
+        "historical": (43961, "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"),
+        "current": (47054, "3f838ceca90f0d08f372483286119f974e82846909c71d986778631865f9bfdb"),
+        "begin": b"        /* BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE */\n",
+        "end": b"        /* END FRINT32_NEGATIVE_BOUNDARY_PROBE */\n",
+        "predicate": b"(fo & SOSETTA_RT_FPSR_IXC) != 0u && boundary_ok, &pass_m, &fail_m);",
+    },
+    "el1_probe_rust_main": {
+        "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
+        "historical": (46309, "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"),
+        "current": (49332, "dbc4be591b6ffc236c95ba1c5cda7e2745de7e43f1fc1b04f99dbd6643bdcd13"),
+        "begin": b"        // BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
+        "end": b"        // END FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
+        "predicate": b"(fpsr_out as u32 & FPSR_IXC) != 0 && boundary_ok;",
+    },
+}
+
+
+def historical_frint_probe_bytes(key: str, raw: bytes) -> bytes:
+    """Undo only the pinned case6 addition; never update the historical receipt."""
+    pin = FRINT_PROBE_SOURCES[key]
+    if (len(raw), hashlib.sha256(raw).hexdigest()) != pin["current"]:
+        raise ValueError("current FRINT probe source identity differs")
+    begin, end = pin["begin"], pin["end"]
+    if raw.count(begin) != 1 or raw.count(end) != 1:
+        raise ValueError("FRINT boundary block markers differ")
+    start, stop = raw.index(begin), raw.index(end) + len(end)
+    if start >= stop:
+        raise ValueError("FRINT boundary block order differs")
+    historical = raw[:start] + raw[stop:]
+    predicate = pin["predicate"]
+    if historical.count(predicate) != 1:
+        raise ValueError("FRINT boundary predicate differs")
+    historical = historical.replace(predicate, predicate.replace(b" && boundary_ok", b""), 1)
+    if (len(historical), hashlib.sha256(historical).hexdigest()) != pin["historical"]:
+        raise ValueError("historical FRINT probe source identity differs")
+    return historical
+
+
 def load_runner():
     spec = importlib.util.spec_from_file_location("mthread_probe_run", RUNNER_PATH)
     assert spec and spec.loader
@@ -121,7 +166,12 @@ class SosettaMthreadProbeTests(unittest.TestCase):
         self.assertTrue(data["current_mthread_dit_ssbs_lifecycle_verified"])
         self.assertTrue(data["physical_tb371fc_el0_dit_ssbs_trap_verified"])
 
-        # Exact byte + SHA-256 bindings to tracked repository files
+        # Current manifest bindings do not turn the frozen receipt into a new run.
+        current_files = {
+            item["path"]: item
+            for item in json.loads((ROOT / "upstream/source-manifest.json").read_bytes())["files"]
+        }
+        # Frozen historical bindings; only the two pinned case6 additions are removed.
         tracked = {
             "pacga_patch": ROOT / "patches/route-a-pacga-svc-12377.patch",
             "sosetta_patch": ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch",
@@ -134,6 +184,11 @@ class SosettaMthreadProbeTests(unittest.TestCase):
         }
         for key, path in tracked.items():
             raw = path.read_bytes()
+            if key in FRINT_PROBE_SOURCES:
+                pin = FRINT_PROBE_SOURCES[key]
+                current = current_files[pin["path"]]
+                self.assertEqual((current["bytes"], current["sha256"]), pin["current"], key)
+                raw = historical_frint_probe_bytes(key, raw)
             rec = data["inputs"][key]
             self.assertEqual(rec["bytes"], len(raw), key)
             self.assertEqual(rec["sha256"], hashlib.sha256(raw).hexdigest(), key)

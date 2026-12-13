@@ -859,10 +859,76 @@ extern "C" fn el0_guest_entry(arena: usize) -> ! {
                 options(nostack),
             );
         }
+        // BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE
+        // Four real EL0 instructions check result bits and trap-restored FPSR.
+        // Restore this subprobe's entry FPCR/FPSR; the old case above is unchanged.
+        let boundary_in = [0xC1E0_0000_0008_0000u64, 0xC1E0_0000_0018_0000u64];
+        let mut boundary_out = [0u64; 10];
+        let saved_fpcr: u64;
+        let saved_fpsr: u64;
+        unsafe {
+            asm!(
+                ".arch armv8.2-a+fp",
+                "mrs {saved_fpcr}, fpcr",
+                "mrs {saved_fpsr}, fpsr",
+                "msr fpcr, xzr", // RN
+                "msr fpsr, xzr",
+                "ldr d1, [{pin}]",
+                ".inst 0x1E684020", // frint32z d0, d1: -2147483648.25
+                "str d0, [{pout}]",
+                "mrs {tmp}, fpsr",
+                "str {tmp}, [{pout}, #8]",
+                "msr fpcr, xzr", // RN
+                "msr fpsr, xzr",
+                "ldr d1, [{pin}]",
+                ".inst 0x1E68C020", // frint32x d0, d1: -2147483648.25
+                "str d0, [{pout}, #16]",
+                "mrs {tmp}, fpsr",
+                "str {tmp}, [{pout}, #24]",
+                "msr fpcr, xzr", // RN
+                "msr fpsr, xzr",
+                "ldr d1, [{pin}, #8]",
+                ".inst 0x1E68C020", // frint32x d0, d1: -2147483648.75
+                "str d0, [{pout}, #32]",
+                "mrs {tmp}, fpsr",
+                "str {tmp}, [{pout}, #40]",
+                "msr fpcr, xzr", // RN
+                "mov {tmp}, #0x12", // pre-existing IXC | DZC
+                "msr fpsr, {tmp}",
+                "ldr d1, [{pin}, #8]",
+                ".inst 0x1E68C020", // invalid must preserve sticky IXC | DZC
+                "str d0, [{pout}, #48]",
+                "mrs {tmp}, fpsr",
+                "str {tmp}, [{pout}, #56]",
+                "msr fpcr, {saved_fpcr}",
+                "msr fpsr, {saved_fpsr}",
+                "mrs {tmp}, fpcr",
+                "str {tmp}, [{pout}, #64]",
+                "mrs {tmp}, fpsr",
+                "str {tmp}, [{pout}, #72]",
+                pin = in(reg) boundary_in.as_ptr(),
+                pout = in(reg) boundary_out.as_mut_ptr(),
+                saved_fpcr = out(reg) saved_fpcr,
+                saved_fpsr = out(reg) saved_fpsr,
+                tmp = out(reg) _,
+                options(nostack),
+            );
+        }
+        let boundary_ok = boundary_out[0] == 0xC1E0_0000_0000_0000
+            && boundary_out[1] == 0x10 // valid Z: IXC, no IOC
+            && boundary_out[2] == 0xC1E0_0000_0000_0000
+            && boundary_out[3] == 0x10 // valid X RN: IXC, no IOC
+            && boundary_out[4] == 0xC1E0_0000_0000_0000
+            && boundary_out[5] == 0x01 // invalid X RN: IOC, no new IXC
+            && boundary_out[6] == 0xC1E0_0000_0000_0000
+            && boundary_out[7] == 0x13 // IOC plus the seeded IXC | DZC
+            && boundary_out[8] == saved_fpcr
+            && boundary_out[9] == saved_fpsr;
+        // END FRINT32_NEGATIVE_BOUNDARY_PROBE
         let ok = scalar_out == 0xC008_0000_0000_0000
             && vout[0] == 0xC010_0000_0000_0000
             && vout[1] == 0x4000_0000_0000_0000
-            && (fpsr_out as u32 & FPSR_IXC) != 0;
+            && (fpsr_out as u32 & FPSR_IXC) != 0 && boundary_ok;
         record(6, ok, &mut pass_mask, &mut fail_mask);
     }
 

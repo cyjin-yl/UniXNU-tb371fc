@@ -3314,8 +3314,8 @@
       "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
       "component": "route-a-sosetta-mthread-probe",
       "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
-      "bytes": 43961,
-      "sha256": "66b5583ff5eb6213f39d275c6fb2a0b3703e6df9ba6e17301d7be8765065bca5"
+      "bytes": 47054,
+      "sha256": "3f838ceca90f0d08f372483286119f974e82846909c71d986778631865f9bfdb"
     },
     {
       "path": "scripts/route_a_syscall38/entry.S",
@@ -4331,8 +4331,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
-      "bytes": 46309,
-      "sha256": "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"
+      "bytes": 49332,
+      "sha256": "dbc4be591b6ffc236c95ba1c5cda7e2745de7e43f1fc1b04f99dbd6643bdcd13"
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
