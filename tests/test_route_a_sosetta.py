@@ -146,6 +146,172 @@ class HardwareProbeTests(unittest.TestCase):
 
 
 class RealtimeRuntimeTests(unittest.TestCase):
+    def test_frintts_rounds_before_range_check_in_real_c_header(self):
+        # Native host calls to the production integer dispatcher; no Arm
+        # instruction execution or copied implementation is used as an oracle.
+        # Fixed QEMU 39d9bd999c5f126e6cd4b30dad0ec7a556c32c69,
+        # target/arm/tcg/vfp_helper.c:1294-1328, rounds then checks range.
+        compiler = shutil.which("cc") or shutil.which("clang")
+        self.assertIsNotNone(compiler, "a host C compiler is required")
+        source = r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "sosetta_rt_emulate.h"
+
+#define MIN32 UINT64_C(0xc1e0000000000000)
+#define MAX32 UINT64_C(0x41dfffffffc00000)
+#define I SOSETTA_RT_FPSR_IOC
+#define X SOSETTA_RT_FPSR_IXC
+struct boundary {
+    uint64_t bits;
+    uint64_t outputs[4];
+    uint32_t flags[4];
+};
+/* Columns are RN, RP, RM, RZ. These are authored mathematical bit patterns,
+   not outputs computed by the production implementation. */
+static const struct boundary cases[] = {
+    {MIN32, {MIN32, MIN32, MIN32, MIN32}, {0, 0, 0, 0}},
+    {UINT64_C(0xc1e0000000080000), {MIN32, MIN32, MIN32, MIN32}, {X, X, I, X}},
+    {UINT64_C(0xc1e0000000100000), {MIN32, MIN32, MIN32, MIN32}, {X, X, I, X}},
+    {UINT64_C(0xc1e0000000180000), {MIN32, MIN32, MIN32, MIN32}, {I, X, I, X}},
+    {UINT64_C(0xc1e0000000200000), {MIN32, MIN32, MIN32, MIN32}, {I, I, I, I}},
+    {MAX32, {MAX32, MAX32, MAX32, MAX32}, {0, 0, 0, 0}},
+    {UINT64_C(0x41dfffffffd00000), {MAX32, MIN32, MAX32, MAX32}, {X, I, X, X}},
+    {UINT64_C(0x41dfffffffe00000), {MIN32, MIN32, MAX32, MAX32}, {I, I, X, X}},
+    {UINT64_C(0x41dffffffff00000), {MIN32, MIN32, MAX32, MAX32}, {I, I, X, X}},
+    {UINT64_C(0x41e0000000000000), {MIN32, MIN32, MIN32, MIN32}, {I, I, I, I}},
+};
+static const uint32_t seeds[] = {0, SOSETTA_RT_FPSR_IDC | X | I | (1u << 3)};
+static unsigned checks;
+
+static void initial(struct sosetta_rt_state *st, uint64_t bits, unsigned mode,
+                    uint32_t sticky) {
+    memset(st, 0, sizeof(*st));
+    st->x[7] = UINT64_C(0x123456789abcdef0);
+    st->sp = UINT64_C(0x8000);
+    st->pc = UINT64_C(0x1000);
+    st->nzcv = UINT32_C(0xa0000000);
+    st->fpcr = (mode << 22) | (1u << 24);
+    st->fpsr = sticky;
+    st->virt_pstate = SOSETTA_RT_PSTATE_DIT_BIT | SOSETTA_RT_PSTATE_SSBS_BIT;
+    memset(st->v, 0xa5, sizeof(st->v));
+    sosetta_rt_vset64(st, 1, 0, bits);
+}
+
+static int check(struct sosetta_rt_state *st, const struct sosetta_rt_state *want,
+                 uint32_t word, uint32_t policy, int expected_rc) {
+    int rc = sosetta_rt_emulate(st, word, NULL, policy);
+    checks++;
+    if (rc != expected_rc || memcmp(st, want, sizeof(*st)) != 0) {
+        fprintf(stderr, "check=%u word=%08x rc=%d fpsr=%08x expected=%08x\n",
+                checks, word, rc, st->fpsr, want->fpsr);
+        return 0;
+    }
+    return 1;
+}
+
+int main(void) {
+    const uint32_t policy = SOSETTA_RT_FEAT_ALL & ~SOSETTA_RT_FEAT_FCMA;
+    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
+        for (unsigned mode = 0; mode < 4; mode++) {
+            for (unsigned is_x = 0; is_x < 2; is_x++) {
+                unsigned col = is_x ? mode : 3u;
+                for (unsigned rd = 0; rd < 2; rd++) {
+                    for (size_t s = 0; s < sizeof(seeds) / sizeof(seeds[0]); s++) {
+                        struct sosetta_rt_state st, want;
+                        initial(&st, cases[c].bits, mode, seeds[s]);
+                        memcpy(&want, &st, sizeof(want));
+                        sosetta_rt_vzero(&want, rd);
+                        sosetta_rt_vset64(&want, rd, 0, cases[c].outputs[col]);
+                        want.fpsr |= cases[c].flags[col];
+                        want.pc += 4;
+                        uint32_t word = UINT32_C(0x1e684020) | (is_x << 15) | rd;
+                        if (!check(&st, &want, word, policy, SOSETTA_RT_HANDLED)) {
+                            return 1;
+                        }
+
+                        initial(&st, cases[c].bits, mode, seeds[s]);
+                        sosetta_rt_vset64(&st, 1, 1, UINT64_C(0x401c000000000000));
+                        memcpy(&want, &st, sizeof(want));
+                        sosetta_rt_vset64(&want, rd, 0, cases[c].outputs[col]);
+                        sosetta_rt_vset64(&want, rd, 1, UINT64_C(0x401c000000000000));
+                        want.fpsr |= cases[c].flags[col];
+                        want.pc += 4;
+                        word = UINT32_C(0x4e61e820) | (is_x << 29) | rd;
+                        if (!check(&st, &want, word, policy, SOSETTA_RT_HANDLED)) {
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    struct sosetta_rt_state st, want;
+    initial(&st, UINT64_C(0x41e0000000000000), 0, SOSETTA_RT_FPSR_IDC);
+    sosetta_rt_vset64(&st, 1, 1, UINT64_C(0xc00a000000000000)); /* -3.25 */
+    memcpy(&want, &st, sizeof(want));
+    sosetta_rt_vset64(&want, 0, 0, MIN32);
+    sosetta_rt_vset64(&want, 0, 1, UINT64_C(0xc008000000000000)); /* -3 */
+    want.fpsr |= I | X;
+    want.pc += 4;
+    if (!check(&st, &want, UINT32_C(0x4e61e820), policy, SOSETTA_RT_HANDLED)) {
+        return 1;
+    }
+
+    static const struct {
+        uint32_t word;
+        uint64_t bits, output;
+        uint32_t flags;
+    } widths[] = {
+        {UINT32_C(0x1e284020), UINT64_C(0xcf000000), UINT64_C(0xcf000000), 0},
+        {UINT32_C(0x1e284020), UINT64_C(0xcf000001), UINT64_C(0xcf000000), I},
+        {UINT32_C(0x1e284020), UINT64_C(0x4f000000), UINT64_C(0xcf000000), I},
+        {UINT32_C(0x1e694020), UINT64_C(0xc3e0000000000000), UINT64_C(0xc3e0000000000000), 0},
+        {UINT32_C(0x1e694020), UINT64_C(0xc3e0000000000001), UINT64_C(0xc3e0000000000000), I},
+        {UINT32_C(0x1e694020), UINT64_C(0x43e0000000000000), UINT64_C(0xc3e0000000000000), I},
+    };
+    for (size_t n = 0; n < sizeof(widths) / sizeof(widths[0]); n++) {
+        initial(&st, widths[n].bits, 0, SOSETTA_RT_FPSR_IDC);
+        memcpy(&want, &st, sizeof(want));
+        sosetta_rt_vzero(&want, 0);
+        sosetta_rt_vset64(&want, 0, 0, widths[n].output);
+        want.fpsr |= widths[n].flags;
+        want.pc += 4;
+        if (!check(&st, &want, widths[n].word, policy, SOSETTA_RT_HANDLED)) {
+            return 1;
+        }
+    }
+
+    static const uint32_t words[] = {UINT32_C(0x1e684020), UINT32_C(0x4e61e820)};
+    for (size_t n = 0; n < sizeof(words) / sizeof(words[0]); n++) {
+        initial(&st, UINT64_C(0xc1e0000000080000), 0, X);
+        memcpy(&want, &st, sizeof(want));
+        if (!check(&st, &want, words[n], policy & ~SOSETTA_RT_FEAT_FRINTTS,
+                   SOSETTA_RT_UNHANDLED)) {
+            return 1;
+        }
+    }
+    printf("frint-boundary-checks=%u\n", checks);
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            src, exe = root / "frint-boundary.c", root / "frint-boundary"
+            src.write_text(source, encoding="utf-8")
+            compiled = subprocess.run([
+                compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                "-DSOSETTA_RT_NO_HW_FP=1", "-DSOSETTA_RT_REQUIRE_MEM_OPS=1",
+                "-I", str(ROOT / "scripts/sosetta_runtime"),
+                str(src), "-o", str(exe),
+            ], capture_output=True, text=True, timeout=60)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            checked = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertEqual(checked.stdout, "frint-boundary-checks=649\n")
+
     def test_xnu_undef_patch_targets_sleh_with_pan_safe_el1_guardrails(self):
         patch = (ROOT / "patches/route-a-sosetta-undef-12377.patch").read_text(encoding="utf-8")
         for marker in (

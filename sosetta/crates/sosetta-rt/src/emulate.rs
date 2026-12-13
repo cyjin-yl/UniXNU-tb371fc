@@ -553,8 +553,13 @@ fn frint_lane(bits: u64, is_double: bool, int_bits: i32, use_fpcr_rmode: bool, f
         if sign != 0 && uexp == limit_exp && frac == 0 {
             return bits & full_mask;
         }
-        *fpsr |= FPSR_IOC;
-        return neg_min_fp;
+        // A negative fractional value just below INT_MIN can round back into
+        // range. Keep it for the rounded-magnitude check below; larger exact
+        // values and the positive boundary cannot become representable.
+        if sign == 0 || uexp > limit_exp || uexp >= fbits as i32 {
+            *fpsr |= FPSR_IOC;
+            return neg_min_fp;
+        }
     }
 
     let fshift = fbits as i32 - uexp;

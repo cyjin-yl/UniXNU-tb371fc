@@ -4072,8 +4072,8 @@
     },
     {
       "path": "scripts/sosetta_runtime/sosetta_rt_emulate.h",
-      "sha256": "7f09440a990caa35bcffbfb351fe3610247575b95baff906c2fa98f71355b84e",
-      "bytes": 55420,
+      "sha256": "826345fc4bef068a71af09ed3f14bea523c10e3a8f1761edfabadcfba1381869",
+      "bytes": 55737,
       "component": "sosetta-realtime-runtime",
       "source": "Sosetta Tier 1 freestanding A64 instruction emulator"
     },
@@ -4336,8 +4336,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
-      "bytes": 51188,
-      "sha256": "29201b33d752d098359a883037990d453df80901c55fde3aed27cde34d330767"
+      "bytes": 51502,
+      "sha256": "90856a3aa0a80b87244d7acb5dd84ec2ab425f7d98010b16f1a3663f755d9129"
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/ffi.rs",
@@ -4351,8 +4351,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/lib.rs",
-      "bytes": 15347,
-      "sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
+      "bytes": 21040,
+      "sha256": "470513d84f37e13ef6732d5ede8aaf948c33f06cee875647e5c77fdda773e17d"
     },
     {
       "path": "tests/fixtures/route-a-syscall38-runtime.json",
