@@ -863,7 +863,8 @@ extern "C" fn el0_guest_entry(arena: usize) -> ! {
         // Four real EL0 instructions check result bits and trap-restored FPSR.
         // Restore this subprobe's entry FPCR/FPSR; the old case above is unchanged.
         let boundary_in = [0xC1E0_0000_0008_0000u64, 0xC1E0_0000_0018_0000u64];
-        let mut boundary_out = [0u64; 10];
+        // The assembly initializes every output slot; no zero-fill is needed.
+        let mut boundary_out = core::mem::MaybeUninit::<[u64; 10]>::uninit();
         let saved_fpcr: u64;
         let saved_fpsr: u64;
         unsafe {
@@ -914,6 +915,8 @@ extern "C" fn el0_guest_entry(arena: usize) -> ! {
                 options(nostack),
             );
         }
+        // SAFETY: All ten u64 slots are written above. Borrow without an array copy.
+        let boundary_out = unsafe { boundary_out.assume_init_ref() };
         let boundary_ok = boundary_out[0] == 0xC1E0_0000_0000_0000
             && boundary_out[1] == 0x10 // valid Z: IXC, no IOC
             && boundary_out[2] == 0xC1E0_0000_0000_0000

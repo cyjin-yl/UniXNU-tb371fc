@@ -33,7 +33,7 @@ FRINT_PROBE_SOURCES = {
     "el1_probe_rust_main": {
         "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
         "historical": (46309, "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"),
-        "current": (49332, "dbc4be591b6ffc236c95ba1c5cda7e2745de7e43f1fc1b04f99dbd6643bdcd13"),
+        "current": (49602, "83c17b2b7ce79f5bf8f2c4bb68a242645359d7ef762bd6e2d0e19364a699f365"),
         "begin": b"        // BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
         "end": b"        // END FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
         "predicate": b"(fpsr_out as u32 & FPSR_IXC) != 0 && boundary_ok;",
