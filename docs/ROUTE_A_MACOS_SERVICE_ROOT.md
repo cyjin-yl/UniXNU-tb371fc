@@ -40,7 +40,9 @@ python3 scripts/build_route_a_macos_service_root.py \
 
 ### 可选的 syslogd 请求与应答
 
-在独立装配的开发根上，可为同一次会话加入只读查询。根中须有同构建的 `/usr/bin/syslog`、`/usr/sbin/syslogd` 和声明 `com.apple.system.logger` 的原版作业。仅在离线装配时把下列归档放入尚无 sessioncheck 的根目录，核对作业后再生成最终镜像和 OwnerRootManifest。上面的默认装配命令已包含基础探针，不能叠加两个同名作业。
+在上面的 `build_route_a_macos_service_root.py` 命令中加 `--syslog-query` 即可装入带只读查询的作业。根中须有同构建的 `/usr/bin/syslog`、`/usr/sbin/syslogd` 和声明 `com.apple.system.logger` 的原版作业。两个程序都须是唯一的常规文件，单个不超过 32 MiB。装配器对照输入 tar 与卷内回读的大小和 SHA-256，将两个摘要写入 `syslog_query_sha256`。摘要描述镜像里的文件，运行时映射和来源需要单独核实。更改镜像后重新生成匹配的 OwnerRootManifest。
+
+也可单独生成下列作业归档，供其他离线装配流程使用。不要向已包含 sessioncheck 的镜像重复安装。
 
 ```sh
 python3 scripts/route_a_macos_service_probe.py --syslog-query --output "$OUTPUT/session.tar"

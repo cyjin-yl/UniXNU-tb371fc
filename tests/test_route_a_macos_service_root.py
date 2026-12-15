@@ -1,5 +1,6 @@
 """The --writer suite exercises real APFS images with authored data only."""
 import argparse
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -48,6 +49,32 @@ class Jobs(unittest.TestCase):
             with self.subTest(program=program), self.assertRaises(ValueError):
                 root.job_program(root.WINDOW, plistlib.dumps(dict(WINDOW_JOB, Program=program)))
 
+    def test_query_only_accepts_unique_regular_programs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "root.tar"
+            programs = ("/usr/bin/syslog", LOGGER)
+            for bad in ("missing", "repeat", "link", "empty"):
+                with self.subTest(bad=bad), tarfile.open(source, "w:") as tar:
+                    for name in (LOGGER, "/usr/bin/syslog"):
+                        if name != LOGGER and bad == "missing":
+                            continue
+                        member = tarfile.TarInfo(name[1:])
+                        member.size = 1
+                        if name != LOGGER and bad == "link":
+                            member.type, member.linkname, member.size = tarfile.SYMTYPE, LOGGER, 0
+                        if name != LOGGER and bad == "empty":
+                            member.size = 0
+                        tar.addfile(member, io.BytesIO(b"x"))
+                        if bad == "repeat":
+                            member.name = "./" + member.name
+                            tar.addfile(member, io.BytesIO(b"x"))
+                with self.assertRaisesRegex(ValueError, "query program"):
+                    root.check_daemon_names(source, set(), query_programs=programs)
+            authored_tar(source, extra={programs[0]: (b"client", 0o755)})
+            checked = root.check_daemon_names(source, set(), query_programs=programs)
+            self.assertEqual(checked[programs[0]], (6, hashlib.sha256(b"client").hexdigest()))
+            self.assertEqual(checked[LOGGER], (6, hashlib.sha256(b"inert\n").hexdigest()))
+
     def test_lookup_failure_is_not_permission_to_create(self):
         vol = root.Volume("test", "unused")
         for status in (1, 2, -1):
@@ -95,6 +122,32 @@ def writer_suite():
             return root.build(WRITER, self.source, self.log_job, self.image, 64, self.ws_job)
 
         def test_real_apfs_apple_job_layout_and_fresh_probe(self):
+            with self.subTest(syslog_query=True):
+                image = self.image.with_name("query.raw")
+                authored_tar(self.source)
+                def assemble():
+                    return root.build(WRITER, self.source, self.log_job, image, 64, syslog_query=True)
+                with self.assertRaisesRegex(ValueError, "missing query program"):
+                    assemble()
+                client = "/usr/bin/syslog"
+                authored_tar(self.source, extra={client: (b"client", 0o644)})
+                with self.assertRaisesRegex(ValueError, "missing execute permission"):
+                    assemble()
+                authored_tar(self.source, extra={client: (b"client", 0o755)})
+                original = root.Volume.run
+                def damaged(volume, *args, **kwargs):
+                    data = original(volume, *args, **kwargs)
+                    return bytes(len(data)) if args == ("cat", client) else data
+                with patch.object(root.Volume, "run", damaged), self.assertRaisesRegex(
+                        ValueError, "program readback mismatch"):
+                    assemble()
+                self.assertFalse(image.exists())
+                result = assemble()
+                self.assertEqual(result["syslog_query_sha256"],
+                                 {client: hashlib.sha256(b"client").hexdigest(),
+                                  LOGGER: hashlib.sha256(b"inert\n").hexdigest()})
+                probe = root.Volume(WRITER, image).inspect("/" + root.session.MEMBER)
+                self.assertEqual(plistlib.loads(probe)["ProgramArguments"][-1], root.session.QUERY_PROGRAM)
             existing = f"{root.DAEMONS}/{root.SYSLOG}.plist"
             with self.subTest(windowserver=False):
                 authored_tar(self.source, skip=COMPOSITOR)
@@ -107,6 +160,7 @@ def writer_suite():
                 self.assertIsNone(vol.inspect(f"{root.DAEMONS}/{root.WINDOW}.plist", optional=True))
             authored_tar(self.source, extra={existing: (self.log_job.read_bytes(), 0o644)})
             result = self.build()
+            self.assertNotIn("syslog_query_sha256", result)
             self.assertFalse(result["guest_executed"])
             self.assertFalse(result["sealed"])
             self.assertEqual(result["image_bytes"], 64 << 20)

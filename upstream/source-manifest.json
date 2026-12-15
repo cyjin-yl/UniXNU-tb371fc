@@ -5525,16 +5525,30 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 9265,
-      "sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e"
+      "bytes": 10905,
+      "sha256": "b5d1b2d24f5e5c533bf7e97b95f1cd53bcd03ee4721de8ac84aceecd08214843",
+      "local_revision": {
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 9265,
+        "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Check unique tar inputs, executable permissions, failed readback, both image digests and the embedded job with authored files."
+      }
     },
     {
       "path": "tests/test_route_a_macos_service_root.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 8942,
-      "sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e"
+      "bytes": 12279,
+      "sha256": "d8be21c0160aa473e09341dc9e4a9d335320bf895494bf0c9421d72960058052",
+      "local_revision": {
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 8942,
+        "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Check unique tar inputs, executable permissions, failed readback, both image digests and the embedded job with authored files."
+      }
     },
     {
       "path": ".github/workflows/source-check.yml",
