@@ -1,6 +1,7 @@
 """The --writer suite exercises real APFS images with authored data only."""
 import argparse
 import io
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -19,7 +20,7 @@ COMPOSITOR = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Re
 LOG_JOB = dict(Label=root.SYSLOG, ProgramArguments=[LOGGER, "-d"],
                MachServices={"com.apple.system.logger": True})
 WINDOW_JOB = dict(Label=root.WINDOW, Program=COMPOSITOR, RunAtLoad=False)
-WRITER = None
+WRITER = VERIFIED = None
 
 
 class Jobs(unittest.TestCase):
@@ -47,6 +48,19 @@ class Jobs(unittest.TestCase):
                         "/bin/xpcproxy", "/bin//WindowServer"):
             with self.subTest(program=program), self.assertRaises(ValueError):
                 root.job_program(root.WINDOW, plistlib.dumps(dict(WINDOW_JOB, Program=program)))
+
+    def test_require_one_exact_service_volume(self):
+        vol = root.Volume("test", "unused")
+        header = b"#   UUID Role Names Name\n"
+        expected = "5B8D33E2-AD83-454B-80CB-BE4396C25B79"
+        row = f"0 {expected} none case/normalization-sensitive RouteA\n".encode()
+        with patch.object(vol, "run", return_value=header + row):
+            vol.check_volume(expected)
+        for invalid in (row, header, header + row * 2, header + row.replace(b"0 ", b"1 ", 1),
+                        header + row.replace(b"5B8D", b"0000"), header + row.replace(b"none", b"system"),
+                        header + row.replace(b"RouteA", b"Other"), header + row + b"[sealed]"):
+            with patch.object(vol, "run", return_value=invalid), self.assertRaises(ValueError):
+                vol.check_volume(expected)
 
     def test_lookup_failure_is_not_permission_to_create(self):
         vol = root.Volume("test", "unused")
@@ -99,7 +113,7 @@ def writer_suite():
             with self.subTest(windowserver=False):
                 authored_tar(self.source, skip=COMPOSITOR)
                 minimal = self.image.with_name("minimal.raw")
-                root.build(WRITER, self.source, self.log_job, minimal, 64)
+                first = root.build(WRITER, self.source, self.log_job, minimal, 64)
                 vol = root.Volume(WRITER, minimal)
                 self.assertEqual(vol.inspect(existing), self.log_job.read_bytes())
                 self.assertEqual(plistlib.loads(vol.inspect("/" + root.session.MEMBER))["Label"],
@@ -110,6 +124,13 @@ def writer_suite():
             self.assertFalse(result["guest_executed"])
             self.assertFalse(result["sealed"])
             self.assertEqual(result["image_bytes"], 64 << 20)
+            self.assertNotEqual(result["volume_uuid"], first["volume_uuid"])
+            info = subprocess.check_output([WRITER, self.image, "info"], timeout=30).decode()
+            container, volume = [row.split()[1] for row in info.splitlines() if row.startswith("  uuid:")]
+            self.assertNotEqual(container, volume)
+            self.assertEqual(result["volume_uuid"], volume)
+            if VERIFIED:
+                self.check_manifest(result, container)
             self.assertEqual(self.image.stat().st_mode & 0o777, 0o600)
             self.assertEqual(root.sha(self.image), result["image_sha256"])
             def read(member):
@@ -121,6 +142,60 @@ def writer_suite():
             with self.assertRaisesRegex(ValueError, "new image"):
                 self.build()
             self.assertEqual(root.sha(self.image), result["image_sha256"])
+
+        def check_manifest(self, result, container):
+            # No production inputs. Keep the throwaway key, library and
+            # manifest beside this authored image in its private temp dir.
+            work = self.image.parent
+            private, public = work / "test.pem", work / "test.pub"
+            library, output = work / "provider.so", work / "owner"
+            tools = VERIFIED / "tools"
+
+            def invoke(*args):
+                subprocess.run(args, check=True, stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=60)
+
+            invoke("cc", "-std=c11", "-shared", "-fPIC", "-I", VERIFIED / "include",
+                   VERIFIED / "src/verified_root.c", VERIFIED / "tests/openssl_provider.c",
+                   "-lcrypto", "-o", library)
+            invoke("openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072",
+                   "-out", private)
+            invoke("openssl", "pkey", "-in", private, "-pubout", "-out", public)
+            invoke(sys.executable, "-I", tools / "manifest.py", "--image", self.image,
+                   "--private-key", private, "--public-key", public, "--volume-uuid",
+                   result["volume_uuid"], "--generation", "1", "--output", output)
+            private.unlink()
+            report = work / "check.json"
+            verify = [sys.executable, "-I", tools / "verify_image.py", "--library", library,
+                      "--image", self.image, "--manifest", output / "manifest.bin",
+                      "--trusted-key", output / "trusted-key.bin", "--minimum-generation", "1",
+                      "--output", report, "--volume-uuid"]
+            with self.assertRaises(subprocess.CalledProcessError) as rejection:
+                invoke(*verify, container)
+            self.assertIn(b"authorized volume identity failed", rejection.exception.stderr)
+            self.assertFalse(report.exists())
+            invoke(*verify, result["volume_uuid"])
+            checked = json.loads(report.read_bytes())
+            self.assertTrue(checked["real_c_signature_and_block_verification"])
+            self.assertEqual(checked["blocks_verified"], 16384)
+            for name in ("volume_uuid", "image_sha256", "image_bytes"):
+                self.assertEqual(checked[name], result[name])
+            self.assertEqual(root.sha(self.image), result["image_sha256"])
+            # Pass those same files through the entry adapter's geometry
+            # checks. Its admission alone is never an authenticity verdict.
+            import probe_route_a_qemu_entry as entry
+            platform = entry.platforms.select("tb371fc", memory_profile="896m-fb", native_devices=True)
+            args = argparse.Namespace(ufs_lun0=self.image, owner_root_manifest=output / "manifest.bin")
+            disk = dict(entry.identity(self.image), lun=0, logical_block_size=4096,
+                        read_only=True, format="raw", bus="ufs0")
+            plan = entry.plan_owner_root_manifest(args, platform, "tb371fc", True, [disk])
+            self.assertEqual(plan["input"], entry.identity(args.owner_root_manifest))
+            self.assertEqual(plan["geometry"]["block_count"], checked["blocks_verified"])
+            self.assertFalse(plan["geometry"]["authentication_performed"])
+            with self.assertRaisesRegex(entry.EntryError, "image identity"):
+                entry.plan_owner_root_manifest(args, platform, "tb371fc", True,
+                                               [dict(disk, sha256="0" * 64)])
+            print("Host fixture passed RSA, 16384 APFS blocks, wrong-volume rejection and UFS admission")
 
         def test_real_apfs_rejects_conflicts_before_publication(self):
             existing = f"{root.DAEMONS}/{root.SYSLOG}.plist"
@@ -144,14 +219,14 @@ def writer_suite():
         def test_real_apfs_refuses_corrupt_readback_or_failed_verify(self):
             authored_tar(self.source)
             original = root.Volume.run
-            for failure in ("cat", "verify"):
+            for failure in ("cat", "verify", "volumes"):
                 def damaged(volume, *args, **kwargs):
                     data = original(volume, *args, **kwargs)
                     if args[0] == failure and root.VERSION not in args:
                         return bytes(len(data))
                     return data
                 with self.subTest(failure=failure), patch.object(root.Volume, "run", damaged):
-                    with self.assertRaisesRegex(ValueError, "readback mismatch|verification failed"):
+                    with self.assertRaisesRegex(ValueError, "readback mismatch|verification failed|volume identity"):
                         self.build()
                     self.assertFalse(os.path.lexists(self.image))
 
@@ -161,6 +236,9 @@ def writer_suite():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--writer", type=Path, required=True)
-    WRITER = parser.parse_args().writer.resolve(strict=True)
+    parser.add_argument("--verified-root", type=Path, help="pinned public VerifiedRoot checkout")
+    args = parser.parse_args()
+    WRITER = args.writer.resolve(strict=True)
+    VERIFIED = args.verified_root.resolve(strict=True) if args.verified_root else None
     result = unittest.TextTestRunner(verbosity=2).run(writer_suite())
     raise SystemExit(0 if result.wasSuccessful() and result.testsRun == 3 and not result.skipped else 1)

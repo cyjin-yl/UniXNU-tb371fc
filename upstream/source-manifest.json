@@ -5483,16 +5483,30 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 9265,
-      "sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e"
+      "bytes": 9917,
+      "sha256": "977f4764c8397f31db2c069b114c31d3c45c0162efb8d1ba9b4fa8f893d64b39",
+      "local_revision": {
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 9265,
+        "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+      }
     },
     {
       "path": "tests/test_route_a_macos_service_root.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 8942,
-      "sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e"
+      "bytes": 14136,
+      "sha256": "96d56d9152a9378df707635fc454ac2beffbb9c506de89f73f35bdbcbf8d4d6e",
+      "local_revision": {
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 8942,
+        "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+      }
     },
     {
       "path": ".github/workflows/source-check.yml",
@@ -5500,14 +5514,21 @@
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
       "local_revision": {
-        "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
-        "previous_bytes": 25432,
-        "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
-        "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
-        "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 26905,
+        "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
+        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+        "previous_revision": {
+          "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
+          "previous_bytes": 25432,
+          "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
+          "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+          "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+        }
       },
-      "bytes": 26905,
-      "sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7"
+      "bytes": 27936,
+      "sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a"
     },
     {
       "path": "patches/route-a-macos-geni-console-12377.patch",
