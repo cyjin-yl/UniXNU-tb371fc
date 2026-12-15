@@ -5094,28 +5094,35 @@
       "source": "Project-owned source. Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
       "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites.",
       "local_revision": {
-        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-        "previous_bytes": 56244,
-        "previous_sha256": "3598915affa1d4f59b2b32db84fd21e6d1887b219c2fc18cba5562e000a11a08",
-        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+        "previous_bytes": 56458,
+        "previous_sha256": "d0a89f0bc85fb06a014d56f41cab0e83653ce1138378291652e213e956077c64",
+        "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+        "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
         "previous_revision": {
-          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-          "previous_bytes": 56209,
-          "previous_sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3",
-          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+          "previous_bytes": 56244,
+          "previous_sha256": "3598915affa1d4f59b2b32db84fd21e6d1887b219c2fc18cba5562e000a11a08",
+          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
           "previous_revision": {
-            "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
             "previous_bytes": 56209,
-            "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
-            "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
-            "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+            "previous_sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3",
+            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+            "previous_revision": {
+              "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+              "previous_bytes": 56209,
+              "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
+              "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+              "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+            }
           }
         }
       },
       "bytes": 56458,
-      "sha256": "d0a89f0bc85fb06a014d56f41cab0e83653ce1138378291652e213e956077c64"
+      "sha256": "5b3162b7c6e435ccfc59e09704391da2926d0247b4dc7ffd4e1321d164762f69"
     },
     {
       "path": "scripts/route_a_macos_service_probe.py",
@@ -5190,7 +5197,22 @@
       },
       "bytes": 34717,
       "sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a"
+    },
+    {
+      "path": "upstream/route-a-macos-build-fixes.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+      "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+        "previous_bytes": 6057,
+        "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
+        "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+        "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+      },
+      "bytes": 6057,
+      "sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
     }
   ],
-  "file_count": 755
+  "file_count": 756
 }
