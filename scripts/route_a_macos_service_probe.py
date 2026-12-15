@@ -44,6 +44,8 @@ job_pid() {
         [ "$3" = "$wanted" ] || continue
         [ "$found" = absent ] || { echo duplicate; return; }
         [ "$#" = 3 ] || { echo malformed; return; }
+        # The middle column describes the last exit, not the sampled process.
+        [[ "$2" =~ ^-?[0-9]+$ || "$2" = - ]] || { echo malformed; return; }
         case "$1" in
             -) found=inactive ;;
             ''|0*|*[!0-9]*) found=malformed ;;

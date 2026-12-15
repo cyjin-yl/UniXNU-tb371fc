@@ -103,6 +103,8 @@ class ServiceProbeTests(unittest.TestCase):
             ("inactive", dict(FIRST="- 0 com.apple.WindowServer", SECOND="- 0 com.apple.WindowServer")),
             ("duplicate", dict(FIRST=WS + "\n" + WS, SECOND=WS + "\n" + WS)),
             ("malformed", dict(FIRST=WS + " extra", SECOND=WS + " extra")),
+            ("malformed", dict(FIRST="22 bad com.apple.WindowServer", SECOND="22 bad com.apple.WindowServer")),
+            ("observed", dict(FIRST="22 -9 com.apple.WindowServer", SECOND="22 -9 com.apple.WindowServer")),
             ("changed", dict(SECOND="23 0 com.apple.WindowServer")),
             ("missing", dict(PROCESSES="222 1 WindowServer")),
             ("mismatch", dict(PROCESSES="22 1 WindowServerHelper")),
