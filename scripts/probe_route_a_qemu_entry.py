@@ -1015,10 +1015,10 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             report["exception"] = exception_summary(read_text(trace), console, strict, image, layout)
     if session:
         state = report["qemu"]
-        require(not state["panic_banner_observed"], "XNU panic banner during session")
         require(state["stop_reason"] == "launchd-session-sample" and state["termination"] == "SIGTERM"
                 and state["reaped"] and state["exit_code"] in (0, -15), "session QEMU did not stop cleanly")
         require((output / "qemu.stderr.log").stat().st_size < MAX_LOG, "session stderr log limit")
+        require(not state["panic_banner_observed"], "XNU panic banner during session")
         # Recheck the complete stream after reaping, including any late duplicates.
         retained = SessionSample()
         with serial.open("rb") as stream:

@@ -2428,7 +2428,7 @@
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 81763,
-      "sha256": "d5793e7178f744fbdd8488ef3685f82e0bc9f06b75e37fd5c52a4c37d75b8b37",
+      "sha256": "b6f736b4bcb643eaea2bcd2605398180e52fdb5cf2010518a37951963a830a0c",
       "local_revision": {
         "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
         "previous_bytes": 80959,
@@ -4864,8 +4864,8 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 96093,
-      "sha256": "4dcd1812da5873c645aaabcd8b71962aa7e6ef1516719501f7b7aa814e473ce7",
+      "bytes": 97038,
+      "sha256": "da3cc623e2f02473d43ad2cdb3a52564c91690fb3b49e5664eab176908d8aa75",
       "local_revision": {
         "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
         "previous_bytes": 94504,
