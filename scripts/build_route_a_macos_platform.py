@@ -439,7 +439,7 @@ def resolved_constructor_tables(raw, parsed):
     return bytes(data)
 
 
-def verify_linked_platform(kernel, map_path, report_path, original_kernel):
+def verify_linked_platform(kernel, map_path, report_path, original_kernel, expected_inventory=None):
     components, cpu = link_payload(report_path, original_kernel)
     raw = kernel.read_bytes()
     parsed = linker.macho(raw, 2)
@@ -447,9 +447,20 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel):
             "linked macOS platform kernel has unresolved symbols")
     text, decoding = linker.decode_link_map(map_path.read_bytes())
     result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
+    baseline = runtime_link_record(report_path, original_kernel)
+    spi = spi_backend_definitions(text, components, parsed, baseline)
+    inventory = baseline.get("prepared_inventory_sha256")
+    if inventory == runtime.DISPLAY_INVENTORY or expected_inventory == runtime.DISPLAY_INVENTORY:
+        require(spi["backend"] == "native-gicv3-fiq",
+                "display provider requires the native GIC FIQ controller")
+    if expected_inventory is not None:
+        require(inventory == expected_inventory, "fileset and runtime preparation differ")
+    if inventory == runtime.DISPLAY_INVENTORY:
+        build_root = Path(json.loads(report_path.read_text())["build_root"])
+        frozen = json.loads(verify_identity(baseline["frozen_inputs"]).read_text())
+        runtime.check_native_board(baseline, build_root, frozen)
     result.update(link_map_decoding=decoding, callback_definition=linker.hook_definition(parsed),
-                  spi_backend=spi_backend_definitions(text, components, parsed,
-                                                            runtime_link_record(report_path, original_kernel)))
+                  spi_backend=spi)
     if not cpu["already_in_runtime"]:
         objects, _ = linker.parse_link_map(text)
         require(str(Path(cpu["replacement_object"]["path"]).resolve()) in objects.values() and
@@ -517,7 +528,10 @@ def build(args):
         freeze(baseline_frozen_path)
         freeze(Path(environment["CROSS_CLANG"]))
         prep = json.loads((build_root / ".route-a/preparation-report.json").read_text())
-        require(prep["source_inventory_sha256"] == baseline["prepared_inventory_sha256"] == runtime.PREPARED_INVENTORY,
+        runtime.check_native_board(baseline, build_root, baseline_frozen)
+        if baseline.get("prepared_inventory_sha256") == runtime.DISPLAY_INVENTORY:
+            freeze(build_root / ".route-a/source-inventory.json")
+        require(prep["source_inventory_sha256"] == baseline["prepared_inventory_sha256"],
                 "platform recipes do not belong to the independently prepared macOS build")
         freeze(recipe_path)
         freeze(compiler)

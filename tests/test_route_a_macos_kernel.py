@@ -161,6 +161,42 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
                 "board_provider": {"status": "archive_built", "kernel_linked": True,
                                    "kernel_symbols": {"status": "verified", "kernels": [deepcopy(self.candidate)]}}}
 
+    def test_display_preparation_needs_native_gic_and_the_current_build_fixes(self):
+        raw, records, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
+        inventory = build.MACOS_SOURCE_INVENTORY_SHA256
+        self.assertEqual(inventory, runtime.DISPLAY_INVENTORY)
+        self.assertIn(inventory, runtime.BOARD_INVENTORIES)
+        self.assertEqual(runtime.required_board_symbols(inventory),
+                         {"_" + name for name in build.MACOS_BOARD_ARCHIVE_SYMBOLS | build.MACOS_BOARD_SYSCTL_SYMBOLS})
+        self.assertEqual(runtime.required_board_symbols(runtime.PREPARED_INVENTORY), runtime.BOARD_KERNEL_SYMBOLS)
+        self.assertEqual(runtime.required_board_symbols(runtime.TOPOLOGY_V3_INVENTORY),
+                         runtime.BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI)
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            runtime.required_board_symbols("e" * 64)
+        report = dict(self.current(), native_gicv3=True, xnu_commit=build.XNU_COMMIT,
+                      repository_base_commit="b" * 40, linked_candidates_have_no_undefined_symbols=True,
+                      build_fixes={"manifest_sha256": build.digest(raw), "applied": records})
+        self.assertEqual(runtime.bootstrap_contract(report, inventory), ("b" * 40, True))
+        runtime.check_display_fixes(report, raw)
+        with self.assertRaisesRegex(ValueError, "manifest changed"):
+            runtime.check_display_fixes(report, raw + b" ")
+        altered = deepcopy(records)
+        altered[-1]["patch_sha256"] = "d" * 64
+        for bad_plan in (records[:-1], list(reversed(records)), altered):
+            with self.assertRaisesRegex(ValueError, "native GIC build fixes"):
+                runtime.check_display_fixes(dict(report, build_fixes=dict(
+                    report["build_fixes"], applied=bad_plan)), raw)
+        for key, bad in (("kernel_profile", "ipados27"), ("native_gicv3", False), ("native_gicv3", 1),
+                         ("xnu_commit", "f" * 40), ("linked_candidates_have_no_undefined_symbols", False),
+                         ("repository_base_commit", None),
+                         ("build_fixes", dict(report["build_fixes"], manifest_sha256="0" * 64)),
+                         ("build_fixes", None)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                runtime.bootstrap_contract({**report, key: bad}, inventory)
+        with self.assertRaisesRegex(ValueError, "historical"):
+            runtime.check_native_board({"prepared_inventory_sha256": runtime.PREPARED_INVENTORY,
+                                        "board_preparation": {}}, ROOT, {})
+
     def test_historical_and_current_report_contracts_are_distinct_but_supported(self):
         self.assertEqual({symbol.removeprefix("_") for symbol in runtime.BOARD_KERNEL_SYMBOLS},
                          build.MACOS_BOARD_KERNEL_SYMBOLS)
@@ -387,6 +423,40 @@ class MacOSRecipeTests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("ROUTE_A_UNIXNU_REPOSITORY") and os.environ.get("ROUTE_A_XNU_REPOSITORY"),
                      "fixed upstream object stores not selected; source integration not exercised")
 class ActualPinnedSourceTests(unittest.TestCase):
+    def check_board_inventory(self, output, raw):
+        # Use the actual freshly prepared tree. Only the report envelope and
+        # symbol rows here are synthetic. No XNU kernel is linked by this test.
+        meta = output / ".route-a"
+        meta.mkdir()
+        inventory = meta / "source-inventory.json"
+        inventory.write_bytes(raw)
+        prep = meta / "preparation-report.json"
+        prep.write_text(json.dumps({"source_inventory_sha256": build.digest(raw)}))
+        rows = {name: ["fixture " + name] for name in runtime.DISPLAY_BOARD_SYMBOLS}
+        report = dict(prepared_inventory_sha256=build.digest(raw), board_provider_archive_linked=True,
+                      linked_board_symbols=rows, board_preparation={
+                          "inventory": runtime.identity(inventory), "preparation": runtime.identity(prep)})
+        frozen = {row["path"]: row for row in report["board_preparation"].values()}
+        runtime.check_native_board(report, output, frozen)
+        for path in frozen:
+            with self.assertRaisesRegex(ValueError, "missing from frozen inputs"):
+                runtime.check_native_board(report, output, {k: v for k, v in frozen.items() if k != path})
+        with self.assertRaisesRegex(ValueError, "missing display provider inventory"):
+            runtime.check_native_board(dict(report, board_preparation={"inventory": None}), output, frozen)
+        for name in ("_RouteAGicSpiControllerPublish", "_RouteATb371fcBoardHwReadDisplay"):
+            for wrong in ([], [name], rows[name] * 2):
+                with self.subTest(name=name, rows=wrong), self.assertRaisesRegex(ValueError, "linked board"):
+                    runtime.check_native_board(dict(report, linked_board_symbols={**rows, name: wrong}), output, frozen)
+        with self.assertRaisesRegex(ValueError, "linked board"):
+            runtime.check_native_board(dict(report, board_provider_archive_linked=False), output, frozen)
+        inventory.write_bytes(raw + b" ")
+        with self.assertRaisesRegex(ValueError, "preparation changed"):
+            runtime.check_native_board(report, output, frozen)
+        inventory.write_bytes(raw)
+        prep.write_text("{}")
+        with self.assertRaisesRegex(ValueError, "preparation changed"):
+            runtime.check_native_board(report, output, frozen)
+
     def check_optional_owner_hooks(self, original_init, tree, output):
         init = (tree / "bsd/kern/bsd_init.c").read_text()
         # All actual mount/authentication logic and its configuration guards
@@ -518,6 +588,7 @@ int main(void) {
             prepare.install_source_overlays(tree, config)
             raw = (json.dumps(build.inventory(tree), sort_keys=True, indent=2) + "\n").encode()
             self.assertEqual(build.digest(raw), build.MACOS_SOURCE_INVENTORY_SHA256)
+            self.check_board_inventory(output, raw)
             self.assertEqual(len(report["applied_patches"]), 133)
             original_init = (tree / "bsd/kern/bsd_init.c").read_text()
             metadata = output / "metadata"
