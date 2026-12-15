@@ -249,6 +249,7 @@ class MacOSRecipeTests(unittest.TestCase):
         self.assertNotIn("XNU_EXTRA_KERNEL_LINK_INPUTS", build.source_environment(Path("/owned/ios")))
         self.assertEqual(build.MACOS_BOARD_KERNEL_SYMBOLS,
                          build.MACOS_BOARD_EXPORTS | build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("RouteATb371fcBoardHwReadDisplay", build.MACOS_BOARD_EXPORTS)
         self.assertIn("sysctl__hw_tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
         self.assertIn("__startup_SYSCTL_entry_sysctl__hw__tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
 

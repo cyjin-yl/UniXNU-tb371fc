@@ -76,7 +76,7 @@ MACOS_BOARD_CFLAGS = (
     "-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
 )
 MACOS_BOARD_EXPORTS = {"RouteATb371fcBoardHwInitialize", "RouteATb371fcBoardHwRefreshLive",
-                       "RouteAGicSpiControllerPublish"}
+                       "RouteATb371fcBoardHwReadDisplay", "RouteAGicSpiControllerPublish"}
 MACOS_BOARD_SYSCTL_SYMBOLS = {"sysctl__hw_tb371fc", "__startup_SYSCTL_entry_sysctl__hw__tb371fc"}
 MACOS_BOARD_KERNEL_SYMBOLS = MACOS_BOARD_EXPORTS | MACOS_BOARD_SYSCTL_SYMBOLS
 

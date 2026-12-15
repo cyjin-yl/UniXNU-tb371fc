@@ -185,17 +185,17 @@
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
       "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
-      "sha256": "b8862d9e9a46847e9e5cf889f4a4a54065c2df99a29e01d2267582b7dbfaf387"
+      "sha256": "a97d77edff9ef3a3c08944261a135cfd5b0f83cc80e5a9ab71bd6692c591e28b"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
       "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
-      "sha256": "5d2f3adeffe27e7e2cc6e4e2d684547e470a7f7e40cb93605963fc36c8275fe6"
+      "sha256": "d2920683af32e2ce616fe574dd84200950d6fe369addda5aa72edd32aa617bf2"
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
       "destination": "route-a/scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
-      "sha256": "ef938f90a8318860191b0cad04b962930b3e29d169dccf5c958c64bbb63d555f"
+      "sha256": "cfcba040ebdb1538920840f65faf7ff3c8b40e8377c7ff288a382d87b44bb835"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",

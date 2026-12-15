@@ -39,3 +39,17 @@ macOS 27.3 (`26C5035r`) XNU kernel:
 When compiled without `-DXNU_ROUTE_A_TB371FC_BOARD_HW=1`, both
 `route_a_tb371fc_board_hw.cpp` and `route_a_tb371fc_board_sysctl.c` emit zero
 defined symbols.
+
+## Display observations
+
+Use `hw.tb371fc.fb_sampled_pixels` to distinguish an unavailable sample from
+a readable black region. The first 256 KiB bound includes row padding, which
+does not contribute to either pixel count. Each live sysctl samples independently.
+Reading geometry and metaclass fields no longer maps framebuffer pixels.
+
+The loaded and instance masks now separate `IODisplayWrangler` (bit 7) from
+`IOFramebuffer` (bit 3), and `IOCoreSurfaceRoot` (bit 8) from `IOSurfaceRoot`
+(bit 0). `IOGPU` has bit 9. A nonzero instance count alone gives no service
+registration or session guarantee. Correlate live evidence with the
+[guest launchd probe](../route_a_macos_service_probe.py) and independent
+frame and input observations from the same boot.
