@@ -556,6 +556,52 @@ class MacOSUserspaceHandoffTests(unittest.TestCase):
         obs.cleanup(remote)
         self.assertTrue(rec["breakpoints_removed"])
 
+    def test_unowned_stop_keeps_paused_state_for_breakpoint_cleanup(self):
+        raw, root, native, records, _syms = _build_collection()
+        contract = handoff.UserspaceHandoffContract(raw, root, native, records)
+        remote = _MockRemote()
+        record = {}
+        observer = handoff.UserspaceHandoffObserver(
+            contract, None, record, read=remote.read_memory, breakpoint_kind="Z1")
+        observer.install(remote)
+
+        # The surrounding dispatcher has a real stopped reply, but the stop
+        # belongs to its existing DebuggerTrap observer, not this helper.
+        self.assertFalse(observer.consume(remote, BASE + 0x2B00))
+        self.assertTrue(observer.paused)
+        self.assertEqual(record["events"], [])
+        observer.cleanup(remote)
+        self.assertEqual(remote.breakpoints, set())
+        self.assertTrue(record["breakpoints_removed"])
+        self.assertFalse(record["os_boot_verified"])
+        self.assertFalse(record["apple_userspace_verified"])
+
+    def test_repeated_el1_observations_are_bounded_and_keep_failure_cleanup(self):
+        raw, root, native, records, syms = _build_collection()
+        contract = handoff.UserspaceHandoffContract(raw, root, native, records)
+        saved = BASE + 0x4800
+        remote = _MockRemote(memory={
+            saved: _make_saved_state64(cpsr=0x05, pc=BASE + 0x2200)})
+        remote.regs.update(x0=saved, x1=(0x25 << 26) | 0x4F, x2=0x1000)
+        record = {}
+        observer = handoff.UserspaceHandoffObserver(
+            contract, None, record, read=remote.read_memory, breakpoint_kind="Z1")
+        observer.install(remote)
+
+        for _ in range(256):
+            self.assertTrue(observer.consume(remote, syms["_sleh_synchronous"]))
+        with self.assertRaisesRegex(entry.EntryError, "too many userspace handoff observations"):
+            observer.consume(remote, syms["_sleh_synchronous"])
+        self.assertEqual(len(record["events"]), 257)  # Last event retains the refusal.
+        self.assertEqual(record["el1_synchronous_skipped"], 256)
+        self.assertEqual(record["status"], "observation_failed")
+        self.assertIn("too many userspace handoff observations", record["error"])
+        observer.cleanup(remote)
+        self.assertEqual(remote.breakpoints, set())
+        self.assertTrue(record["breakpoints_removed"])
+        self.assertFalse(record["os_boot_verified"])
+        self.assertFalse(record["apple_userspace_verified"])
+
     def test_cli_audit_macho_with_trustcache(self):
         raw = _build_test_macho(dynamic=True, platform=1)
         rep = handoff.audit_macho_binary(raw, expected_role="launchd")

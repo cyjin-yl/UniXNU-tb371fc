@@ -755,7 +755,7 @@ class UserspaceHandoffContract:
 class UserspaceHandoffObserver:
     """Read-only GDB observer for `_vfs_mountroot` -> `load_init_program` -> EL0."""
 
-    def __init__(self, contract, window, record, read=entry.bounded_memory_read, *, breakpoint_kind="Z0"):
+    def __init__(self, contract, window, record, read=entry.bounded_memory_read, *, breakpoint_kind="Z0", reserved=()):
         entry.require(breakpoint_kind in ("Z0", "Z1"), "unsupported breakpoint kind: " + str(breakpoint_kind))
         self.contract = contract
         self.window = window
@@ -764,6 +764,7 @@ class UserspaceHandoffObserver:
         self.breakpoint_kind = breakpoint_kind
         self.installed = set()
         self.watches = {}
+        self.reserved = frozenset(reserved)
         self.paused = False
 
         # Install entry breakpoints for all bound symbols.
@@ -848,12 +849,13 @@ class UserspaceHandoffObserver:
         event.update(return_address=hex(returning), frame={k: hex(v) for k, v in frame.items()})
         self.contract.instruction(returning)
         ret_name = f"{name}.return"
-        if returning not in self.watches:
-            payload = {"name": ret_name, "frame": frame}
-            if extra:
-                payload.update(extra)
-            self.watches[returning] = payload
-            self._add(remote, returning)
+        entry.require(returning not in self.watches and returning not in self.reserved,
+                      "userspace handoff return watch conflicts: " + hex(returning))
+        payload = {"name": ret_name, "frame": frame}
+        if extra:
+            payload.update(extra)
+        self._add(remote, returning)
+        self.watches[returning] = payload
         return returning
 
     def _signed_i32(self, value):
@@ -861,16 +863,20 @@ class UserspaceHandoffObserver:
         return value - 0x100000000 if value >= 0x80000000 else value
 
     def consume(self, remote, pc):
+        # The dispatcher has already received a stopped-CPU reply, including
+        # when this observer does not own the stop.
+        self.paused = True
         target = self.watches.get(pc)
         if target is None:
             return False
-        self.paused = True
         name = target["name"]
         event = {"event": name, "pc": hex(pc), "cpsr": hex(register(remote, "cpsr"))}
         self.record["events"].append(event)
         rearm_after_step = False
 
         try:
+            entry.require(len(self.record["events"]) <= 256,
+                          "too many userspace handoff observations")
             if name == "_vfs_mountroot":
                 self._arm_return(remote, event, name)
                 self.record.update(
