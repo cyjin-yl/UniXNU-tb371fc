@@ -4976,7 +4976,23 @@
       },
       "bytes": 56209,
       "sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3"
+    },
+    {
+      "path": "scripts/route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 4947,
+      "sha256": "62325a5e7928fa0ba5f91b5d89fcf07c16bd98c260ae4e94f3f169130a14dfc6"
+    },
+    {
+      "path": "tests/test_route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 6088,
+      "sha256": "6eb4688e710aac4f6009b063c5406534fc5b93138b707ee76b731ab66ebb3f7a"
     }
   ],
-  "file_count": 751
+  "file_count": 753
 }
