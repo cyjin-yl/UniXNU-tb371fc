@@ -84,7 +84,7 @@ class MacOSFinalLinkSelection(unittest.TestCase):
         self.assertIs(relink.macos_link_command(record), record["commands"][1])
         self.reverify.assert_called_once_with(
             Path("/build/kernel.macho"), Path("/build/kernel.map"),
-            Path("/build/platform/report.json"), Path("/build/runtime/kernel.macho"))
+            Path("/build/platform/report.json"), Path("/build/runtime/kernel.macho"), runtime.PREPARED_INVENTORY)
 
     def test_missing_or_unlinked_platform_evidence_is_rejected(self):
         record = source_receipt()
@@ -266,6 +266,7 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         runtime = self._file("runtime-report.json", json.dumps({
             "schema": "route-a-macos-runtime-link-v1", "status": "linked-and-validated",
             "retained_inputs_unchanged": True, "kernel": relink.identity(self.candidate),
+            "prepared_inventory_sha256": runtime.PREPARED_INVENTORY,
             "objects": {"sleh": relink.identity(sleh)},
             "link_inputs": {"extra_kernel_link_inputs": {
                 "board_provider_archive": relink.identity(self.controller) if board else None}}}).encode())
@@ -396,6 +397,21 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         self.record["platform_link_verification"] = platform.verify_linked_platform(
             self.kernel_path, self.map_path, self.report_path, self.candidate)
         self.record["runtime_link_report"] = self.report["runtime_report"]
+        with self.assertRaisesRegex(ValueError, "fileset and runtime preparation differ"):
+            relink.macos_link_command(self.record)
+
+    def test_platform_runtime_cannot_be_relabelled_by_omitting_the_outer_report(self):
+        self._use_native_gicv3_controller()
+        self.record["platform_link_verification"] = platform.verify_linked_platform(
+            self.kernel_path, self.map_path, self.report_path, self.candidate)
+        self.record.pop("runtime_link_report", None)
+        path = Path(self.report["runtime_report"]["path"])
+        baseline = json.loads(path.read_text())
+        baseline["prepared_inventory_sha256"] = runtime.DISPLAY_INVENTORY
+        path.write_text(json.dumps(baseline))
+        self.report["runtime_report"] = relink.identity(path)
+        self._write_report()
+        self.record["platform_report"] = relink.identity(self.report_path)
         with self.assertRaisesRegex(ValueError, "fileset and runtime preparation differ"):
             relink.macos_link_command(self.record)
 

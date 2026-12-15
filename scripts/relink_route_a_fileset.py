@@ -96,24 +96,20 @@ def macos_platform_contract(source, argv):
     require(str(link_map) == maps[0], "macOS final link map differs from its recorded identity")
     platform_path = protected_path(source.get("platform_report"), "platform build report")
     candidate = protected_path(source.get("runtime_candidate"), "runtime candidate")
+    inventory = source["macos_prepared_inventory_sha256"]
     actual = verify_linked_platform(
-        protected_path(source.get("kernel"), "linked kernel"), link_map, platform_path, candidate)
+        protected_path(source.get("kernel"), "linked kernel"), link_map, platform_path, candidate, inventory)
     require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
             "platform link verification differs from the actual kernel, map and archives")
-    from build_route_a_macos_runtime import DISPLAY_INVENTORY, check_native_board
-    inventory = source.get("macos_prepared_inventory_sha256")
-    if inventory == DISPLAY_INVENTORY:
-        require(actual["spi_backend"]["backend"] == "native-gicv3-fiq",
-                "display provider requires the native GIC FIQ controller")
+    from build_route_a_macos_runtime import DISPLAY_INVENTORY
     if inventory == DISPLAY_INVENTORY or "runtime_link_report" in source:
-        from build_route_a_macos_platform import runtime_link_record
-        runtime = runtime_link_record(platform_path, candidate)
+        report = json.loads(platform_path.read_text())
         recorded = protected_path(source.get("runtime_link_report"), "runtime link report")
-        require(recorded.resolve() == Path(json.loads(platform_path.read_text())["runtime_report"]["path"]).resolve()
-                and runtime.get("prepared_inventory_sha256") == inventory,
-                "fileset and runtime preparation differ")
+        require(recorded.resolve() == Path(report["runtime_report"]["path"]).resolve(),
+                "platform and fileset name different runtime reports")
         if inventory == DISPLAY_INVENTORY:
-            check_native_board(runtime, source["build_root"])
+            require(Path(source["build_root"]).resolve() == Path(report["build_root"]).resolve(),
+                    "display provider platform and fileset build roots differ")
     controller = actual["spi_backend"].get("controller")
     if controller is not None:
         require(isinstance(controller, str) and controller.endswith(")"),

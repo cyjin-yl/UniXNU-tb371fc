@@ -195,7 +195,7 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
                 runtime.bootstrap_contract({**report, key: bad}, inventory)
         with self.assertRaisesRegex(ValueError, "historical"):
             runtime.check_native_board({"prepared_inventory_sha256": runtime.PREPARED_INVENTORY,
-                                        "board_preparation": {}}, ROOT)
+                                        "board_preparation": {}}, ROOT, {})
 
     def test_historical_and_current_report_contracts_are_distinct_but_supported(self):
         self.assertEqual({symbol.removeprefix("_") for symbol in runtime.BOARD_KERNEL_SYMBOLS},
@@ -436,22 +436,26 @@ class ActualPinnedSourceTests(unittest.TestCase):
         report = dict(prepared_inventory_sha256=build.digest(raw), board_provider_archive_linked=True,
                       linked_board_symbols=rows, board_preparation={
                           "inventory": runtime.identity(inventory), "preparation": runtime.identity(prep)})
-        runtime.check_native_board(report, output)
+        frozen = {row["path"]: row for row in report["board_preparation"].values()}
+        runtime.check_native_board(report, output, frozen)
+        for path in frozen:
+            with self.assertRaisesRegex(ValueError, "missing from frozen inputs"):
+                runtime.check_native_board(report, output, {k: v for k, v in frozen.items() if k != path})
         with self.assertRaisesRegex(ValueError, "missing display provider inventory"):
-            runtime.check_native_board(dict(report, board_preparation={"inventory": None}), output)
+            runtime.check_native_board(dict(report, board_preparation={"inventory": None}), output, frozen)
         for name in ("_RouteAGicSpiControllerPublish", "_RouteATb371fcBoardHwReadDisplay"):
             for wrong in ([], [name], rows[name] * 2):
                 with self.subTest(name=name, rows=wrong), self.assertRaisesRegex(ValueError, "linked board"):
-                    runtime.check_native_board(dict(report, linked_board_symbols={**rows, name: wrong}), output)
+                    runtime.check_native_board(dict(report, linked_board_symbols={**rows, name: wrong}), output, frozen)
         with self.assertRaisesRegex(ValueError, "linked board"):
-            runtime.check_native_board(dict(report, board_provider_archive_linked=False), output)
+            runtime.check_native_board(dict(report, board_provider_archive_linked=False), output, frozen)
         inventory.write_bytes(raw + b" ")
         with self.assertRaisesRegex(ValueError, "preparation changed"):
-            runtime.check_native_board(report, output)
+            runtime.check_native_board(report, output, frozen)
         inventory.write_bytes(raw)
         prep.write_text("{}")
         with self.assertRaisesRegex(ValueError, "preparation changed"):
-            runtime.check_native_board(report, output)
+            runtime.check_native_board(report, output, frozen)
 
     def check_optional_owner_hooks(self, original_init, tree, output):
         init = (tree / "bsd/kern/bsd_init.c").read_text()

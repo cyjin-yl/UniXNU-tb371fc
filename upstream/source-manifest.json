@@ -5182,28 +5182,35 @@
       "source": "Project-owned source. Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
       "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 34717,
-        "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 39415,
+        "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
         "previous_revision": {
-          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-          "previous_bytes": 34607,
-          "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
-          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 34717,
+          "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
           "previous_revision": {
-            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-            "previous_bytes": 34523,
-            "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
-            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+            "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+            "previous_bytes": 34607,
+            "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
+            "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+            "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+            "previous_revision": {
+              "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+              "previous_bytes": 34523,
+              "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
+              "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+              "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+            }
           }
         }
       },
-      "bytes": 39415,
-      "sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903"
+      "bytes": 39769,
+      "sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393"
     },
     {
       "path": "upstream/route-a-macos-build-fixes.json",
@@ -5226,14 +5233,21 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 34301,
-        "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 38898,
+        "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 34301,
+          "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
       },
-      "bytes": 38898,
-      "sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44"
+      "bytes": 39091,
+      "sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -5241,14 +5255,21 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 30524,
-        "previous_sha256": "17d11a9cf3f452f07c95d52a84e0202cc8d80f6bac6bd5b6652f2de22a880ec4",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 30417,
+        "previous_sha256": "db7764e74211e3a9749210487ffcb179daa928779aa8869308e0bc8d1ca362c0",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 30524,
+          "previous_sha256": "17d11a9cf3f452f07c95d52a84e0202cc8d80f6bac6bd5b6652f2de22a880ec4",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
       },
-      "bytes": 30417,
-      "sha256": "db7764e74211e3a9749210487ffcb179daa928779aa8869308e0bc8d1ca362c0"
+      "bytes": 30586,
+      "sha256": "6c6d71ad7eacfbb3bc8e57e994aadc10440a08e192fe6696ef16ce302a52d75a"
     },
     {
       "path": "scripts/build_route_a_macos_platform.py",
@@ -5256,14 +5277,21 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 34042,
-        "previous_sha256": "8651159ff5fc17c08241ec7edf394d5b784251a7ac69ff7af2253ba6dab0e2b5",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 34218,
+        "previous_sha256": "34776349572932928f080964e34acf0bcebf803f86247c2c659e5ca4325de9f5",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 34042,
+          "previous_sha256": "8651159ff5fc17c08241ec7edf394d5b784251a7ac69ff7af2253ba6dab0e2b5",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
       },
-      "bytes": 34218,
-      "sha256": "34776349572932928f080964e34acf0bcebf803f86247c2c659e5ca4325de9f5"
+      "bytes": 34926,
+      "sha256": "527e5c31ab3ea4473a77fdbe382eba998b71d5f7d259082367779dbb5a88513a"
     },
     {
       "path": "scripts/relink_route_a_fileset.py",
@@ -5271,14 +5299,21 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 18218,
-        "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 19251,
+        "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 18218,
+          "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
       },
-      "bytes": 19251,
-      "sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823"
+      "bytes": 18998,
+      "sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551"
     },
     {
       "path": "tests/test_route_a_macos_fileset.py",
@@ -5286,14 +5321,21 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-        "previous_bytes": 48087,
-        "previous_sha256": "927c592e238a066607424d8c7033407120669f7f0a2ce01c561f81c7e5400717",
-        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 48809,
+        "previous_sha256": "48edc0dd7ea6660bb0039dd1bf896c1427c071a7ffe4fdf7892c8f0cf6e588d6",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 48087,
+          "previous_sha256": "927c592e238a066607424d8c7033407120669f7f0a2ce01c561f81c7e5400717",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
       },
-      "bytes": 48809,
-      "sha256": "48edc0dd7ea6660bb0039dd1bf896c1427c071a7ffe4fdf7892c8f0cf6e588d6"
+      "bytes": 49790,
+      "sha256": "f167c574b3e73d03cccf6ea667945df77bf687e1c6d232484f13cc83a2f01840"
     }
   ],
   "file_count": 761

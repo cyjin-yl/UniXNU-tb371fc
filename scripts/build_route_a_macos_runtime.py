@@ -279,7 +279,7 @@ def required_board_symbols(inventory):
     return BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI
 
 
-def check_native_board(report, root):
+def check_native_board(report, root, frozen):
     """Keep subsequent platform and provider builds on the same preparation."""
     inventory = report.get("prepared_inventory_sha256")
     require(inventory in NATIVE_BOARD_INVENTORIES, "runtime did not use the independent macOS preparation")
@@ -295,6 +295,8 @@ def check_native_board(report, root):
                         "preparation": identity(metadata / "preparation-report.json")}
             and json.loads((metadata / "preparation-report.json").read_text())["source_inventory_sha256"] == inventory,
             "display provider preparation changed")
+    require(isinstance(frozen, dict) and all(frozen.get(row["path"]) == row for row in records.values()),
+            "display provider preparation missing from frozen inputs")
     symbols = report.get("linked_board_symbols", {})
     require(report.get("board_provider_archive_linked") is True
             and isinstance(symbols, dict) and set(symbols) == DISPLAY_BOARD_SYMBOLS
@@ -595,7 +597,7 @@ def run(args):
         report["pacga_descriptor_verification"] = pacga.runtime_kernel(kernel)
         report["board_provider_archive_linked"] = board_archive is not None
         if prepared_inventory == DISPLAY_INVENTORY:
-            check_native_board(report, build)
+            check_native_board(report, build, frozen)
         for path, before in frozen.items():
             require(identity(path) == before, "retained input changed: " + path)
         write_json(out / "inputs/frozen-inputs.json", frozen)
