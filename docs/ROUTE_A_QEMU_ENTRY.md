@@ -6,7 +6,7 @@
 
 ## TB371FC 启动画面
 
-通用入口和 fileset 入口可追加 `--machine tb371fc --tb371fc-native-devices --tb371fc-memory-profile 896m-fb`。使用包含 pixman 的板级 QEMU。该选项保留 GENI 串口，并为含 macOS 27.3 verbose text console 补丁的内核传入一次 `vc-text=1`。对含 `XNU_ROUTE_A_TB371FC_BOARD_HW` 的 fileset 还需显式传入 `--tb371fc-board-references`，否则内核访问未开启的 GENI、SPMI 或 QFPROM 模型会异常。该参数选择合成参考设备。内核、存储和探测终点仍按原入口显式选择。
+通用入口和 fileset 入口可追加 `--machine tb371fc --native-gicv3 --tb371fc-memory-profile 896m-fb`。使用包含 pixman 的板级 QEMU。该组合只添加显示，不向内核声明 GENI 串口。含 GENI 驱动的候选可以另加 `--tb371fc-native-devices`，沿用原来的串口符号检查和 UFS 准入要求。选择显示后，入口为含 macOS 27.3 verbose text console 补丁的内核传入一次 `vc-text=1`。对含 `XNU_ROUTE_A_TB371FC_BOARD_HW` 的 fileset 还需显式传入 `--tb371fc-board-references`，否则内核访问未开启的 GENI、SPMI 或 QFPROM 模型会异常。该参数选择合成参考设备。内核、存储和探测终点仍按原入口显式选择。
 
 - XNU 的 ADT 仍声明 896 MiB，所有载荷、启动参数和分配器边界都止于 `0xb8000000` 以内。额外 RAM 不进入 ADT。
 - 在 arm64 `boot_args` 的偏移 `0x28` 写入六个 64 位小端字段。物理地址带低位标记 `0xbe000001`，显示类型 1，行宽 11776 字节，2944 × 1840，32 位色深。参见 [XNU Boot_Video](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/pexpert/pexpert/arm64/boot.h) 和 [video_console.c](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/osfmk/console/video_console.c#L2842-L2848)。

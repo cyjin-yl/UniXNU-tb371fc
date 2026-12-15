@@ -2988,14 +2988,21 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
-      "bytes": 9837,
+      "sha256": "34f74581190071de4d056d017623bed0d0213e5fe95d63de4fea45b9a913f676",
+      "bytes": 9833,
       "local_revision": {
-        "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
-        "previous_bytes": 8625,
-        "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
-        "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
-        "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+        "previous_bytes": 9837,
+        "previous_sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
+        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "previous_revision": {
+          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+          "previous_bytes": 8625,
+          "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
+          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        }
       }
     },
     {
@@ -5378,14 +5385,21 @@
       "source": "Project-owned source. Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
       "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
       "local_revision": {
-        "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
-        "previous_bytes": 18082,
-        "previous_sha256": "c04e70f83b4698b0229e1388421d5e0127dfc5b0b08f534c0c75c6a73ba55546",
-        "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
-        "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+        "previous_bytes": 23894,
+        "previous_sha256": "4d6fb84bd7bc14916305a559e663ef1950688cc9e7d64c42fd28b2d263f70171",
+        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "previous_revision": {
+          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+          "previous_bytes": 18082,
+          "previous_sha256": "c04e70f83b4698b0229e1388421d5e0127dfc5b0b08f534c0c75c6a73ba55546",
+          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        }
       },
-      "bytes": 23894,
-      "sha256": "4d6fb84bd7bc14916305a559e663ef1950688cc9e7d64c42fd28b2d263f70171"
+      "bytes": 24703,
+      "sha256": "2009d2827a3a1cfbba3b301cb3cb9e2657a988b1a9b028caaf8a780dd1f9f433"
     }
   ],
   "file_count": 762

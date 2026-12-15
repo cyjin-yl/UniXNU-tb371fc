@@ -93,8 +93,8 @@ def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memor
         import route_a_tb371fc_boot as board
         video = memory_profile == "896m-fb"
         ram_size = board.memory_size("896m" if video else memory_profile)
-        if video and (not native_devices or paravirt_pcie):
-            raise ValueError("896m-fb requires native devices and excludes paravirt PCIe")
+        if video and (not native_gicv3 or paravirt_pcie):
+            raise ValueError("896m-fb requires native GICv3 and excludes paravirt PCIe")
         if paravirt_pcie and not (native_gicv3 and ram_size <= board.PV_PCIE_RAM_LIMIT):
             raise ValueError("paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
         options = [board.MACHINE, *(BOARD_REFERENCE_OPTIONS if board_references else ()),

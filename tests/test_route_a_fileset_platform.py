@@ -180,6 +180,19 @@ class FilesetPlatforms(unittest.TestCase):
                        "firmware-framebuffer-base=0xbe000000"):
             self.assertEqual(machine.count(option), 1)
 
+    def test_early_video_without_geni_keeps_serial_undeclared(self):
+        options = self.options("--machine=tb371fc", "--native-gicv3",
+                               "--tb371fc-memory-profile=896m-fb")
+        self.assertFalse(options["native_devices"])
+        profile = platforms.select(options["machine"], native_gicv3=options["native_gicv3"],
+                                   memory_profile=options["tb371fc_memory_profile"])
+        adt = platforms.make_adt(profile, self.SEED)
+        plain = platforms.select("tb371fc", native_gicv3=True, memory_profile="896m")
+        self.assertEqual(adt, platforms.make_adt(plain, self.SEED))
+        tree, _ = decode_adt(adt)
+        self.assertNotIn("serial-device", tree["children"]["defaults"]["properties"])
+        self.assertIn("boot_video", profile)
+
     def test_video_conflicts_rejected(self):
         fixed = ("--machine=tb371fc", "--tb371fc-native-devices")
         for args in ((), ("--machine=tb371fc",), (*fixed, "--paravirt-pcie"),
