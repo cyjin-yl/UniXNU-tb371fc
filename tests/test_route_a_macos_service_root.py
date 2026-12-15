@@ -1,0 +1,166 @@
+"""The --writer suite exercises real APFS images with authored data only."""
+import argparse
+import io
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import build_route_a_macos_service_root as root
+
+LOGGER = "/usr/sbin/syslogd"
+COMPOSITOR = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer"
+LOG_JOB = dict(Label=root.SYSLOG, ProgramArguments=[LOGGER, "-d"],
+               MachServices={"com.apple.system.logger": True})
+WINDOW_JOB = dict(Label=root.WINDOW, Program=COMPOSITOR, RunAtLoad=False)
+WRITER = None
+
+
+class Jobs(unittest.TestCase):
+    def test_program_arguments_and_program(self):
+        for job, expected in ((LOG_JOB, LOGGER), (WINDOW_JOB, COMPOSITOR)):
+            for fmt in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+                raw = plistlib.dumps(job, fmt=fmt)
+                self.assertEqual(root.job_program(job["Label"], raw), expected)
+
+    def test_logger_registration_requires_true_or_options(self):
+        for value in (False, 1, "", "true", []):
+            job = dict(LOG_JOB, MachServices={"com.apple.system.logger": value})
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                root.job_program(root.SYSLOG, plistlib.dumps(job))
+        options = {"com.apple.system.logger": {"ResetAtClose": True}}
+        raw = plistlib.dumps(dict(LOG_JOB, MachServices=options))
+        self.assertEqual(root.job_program(root.SYSLOG, raw), LOGGER)
+
+    def test_wrong_label_path_and_service(self):
+        for change in (dict(Label="another.job"), dict(Program=COMPOSITOR),
+                       dict(ProgramArguments=[]), dict(MachServices={})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                root.job_program(root.SYSLOG, plistlib.dumps(dict(LOG_JOB, **change)))
+        for program in ("WindowServer", "/tmp/../WindowServer", "//usr/WindowServer",
+                        "/bin/xpcproxy", "/bin//WindowServer"):
+            with self.subTest(program=program), self.assertRaises(ValueError):
+                root.job_program(root.WINDOW, plistlib.dumps(dict(WINDOW_JOB, Program=program)))
+
+    def test_lookup_failure_is_not_permission_to_create(self):
+        vol = root.Volume("test", "unused")
+        for status in (1, 2, -1):
+            failure = subprocess.CompletedProcess([], status, b"", b"error: cannot access\n")
+            with patch.object(subprocess, "run", return_value=failure), self.assertRaises(ValueError):
+                vol.run("stat", "/job", missing_ok=True)
+
+
+def authored_tar(path, *, version=root.BUILD, skip=None, extra=None, linked=False):
+    # No Apple code. The executable stand-ins are deliberately inert.
+    files = {name: (b"inert\n", 0o755) for name in (*root.REQUIRED, LOGGER, COMPOSITOR)}
+    files[root.VERSION] = (plistlib.dumps({"ProductBuildVersion": version}), 0o644)
+    if extra:
+        files.update(extra)
+    dirs = {parent for file in files for parent in Path(file).parents}
+    dirs.add(Path(root.DAEMONS))
+    with tarfile.open(path, "w:", format=tarfile.PAX_FORMAT) as tar:
+        for directory in sorted(dirs):
+            info = tarfile.TarInfo(str(directory.relative_to("/")))
+            info.type, info.mode = tarfile.DIRTYPE, 0o755
+            if linked and str(directory) == root.DAEMONS:
+                info.type, info.linkname = tarfile.SYMTYPE, "/bin"
+            tar.addfile(info)
+        for name, (data, mode) in files.items():
+            if name != skip:
+                info = tarfile.TarInfo(name[1:])
+                info.mode, info.size = mode, len(data)
+                tar.addfile(info, io.BytesIO(data))
+
+
+def writer_suite():
+    # Only selected by the explicit --writer invocation. The default unit
+    # suite exercises the parser and failure semantics without an external tool.
+    class Images(unittest.TestCase):
+        def setUp(self):
+            temp = tempfile.TemporaryDirectory()
+            self.addCleanup(temp.cleanup)
+            base = Path(temp.name)
+            self.source, self.image = base / "root.tar", base / "lun0.raw"
+            self.log_job, self.ws_job = base / "syslogd.plist", base / "ws.plist"
+            self.log_job.write_bytes(plistlib.dumps(LOG_JOB))
+            self.ws_job.write_bytes(plistlib.dumps(WINDOW_JOB, fmt=plistlib.FMT_BINARY))
+
+        def build(self):
+            return root.build(WRITER, self.source, self.log_job, self.image, 64, self.ws_job)
+
+        def test_real_apfs_apple_job_layout_and_fresh_probe(self):
+            existing = f"{root.DAEMONS}/{root.SYSLOG}.plist"
+            with self.subTest(windowserver=False):
+                authored_tar(self.source, skip=COMPOSITOR)
+                minimal = self.image.with_name("minimal.raw")
+                root.build(WRITER, self.source, self.log_job, minimal, 64)
+                vol = root.Volume(WRITER, minimal)
+                self.assertEqual(vol.inspect(existing), self.log_job.read_bytes())
+                self.assertEqual(plistlib.loads(vol.inspect("/" + root.session.MEMBER))["Label"],
+                                 root.session.LABEL)
+                self.assertIsNone(vol.inspect(f"{root.DAEMONS}/{root.WINDOW}.plist", optional=True))
+            authored_tar(self.source, extra={existing: (self.log_job.read_bytes(), 0o644)})
+            result = self.build()
+            self.assertFalse(result["guest_executed"])
+            self.assertFalse(result["sealed"])
+            self.assertEqual(result["image_bytes"], 64 << 20)
+            self.assertEqual(self.image.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(root.sha(self.image), result["image_sha256"])
+            def read(member):
+                return subprocess.check_output([WRITER, self.image, "cat", member], timeout=30)
+            self.assertEqual(read(existing), self.log_job.read_bytes())
+            self.assertEqual(read(f"{root.DAEMONS}/{root.WINDOW}.plist"), self.ws_job.read_bytes())
+            self.assertEqual(plistlib.loads(read("/" + root.session.MEMBER))["ProgramArguments"][-1],
+                             root.session.PROGRAM)
+            with self.assertRaisesRegex(ValueError, "new image"):
+                self.build()
+            self.assertEqual(root.sha(self.image), result["image_sha256"])
+
+        def test_real_apfs_rejects_conflicts_before_publication(self):
+            existing = f"{root.DAEMONS}/{root.SYSLOG}.plist"
+            for opts, message in ((dict(version="other"), "wrong root build"),
+                                  (dict(skip=COMPOSITOR), "APFS stat failed"),
+                                  (dict(linked=True), "invalid service directory"),
+                                  (dict(extra={existing: (plistlib.dumps(dict(LOG_JOB, Disabled=True)),
+                                                          0o644)}), "conflicting daemon"),
+                                  (dict(extra={root.DAEMONS + "/other.plist":
+                                               (self.log_job.read_bytes(), 0o644)}),
+                                   "duplicate daemon label"),
+                                  (dict(extra={"/" + root.session.MEMBER:
+                                               (plistlib.dumps(dict(Label=root.session.LABEL)), 0o644)}),
+                                   "conflicting daemon")):
+                with self.subTest(message=message):
+                    authored_tar(self.source, **opts)
+                    with self.assertRaisesRegex(ValueError, message):
+                        self.build()
+                    self.assertFalse(os.path.lexists(self.image))
+
+        def test_real_apfs_refuses_corrupt_readback_or_failed_verify(self):
+            authored_tar(self.source)
+            original = root.Volume.run
+            for failure in ("cat", "verify"):
+                def damaged(volume, *args, **kwargs):
+                    data = original(volume, *args, **kwargs)
+                    if args[0] == failure and root.VERSION not in args:
+                        return bytes(len(data))
+                    return data
+                with self.subTest(failure=failure), patch.object(root.Volume, "run", damaged):
+                    with self.assertRaisesRegex(ValueError, "readback mismatch|verification failed"):
+                        self.build()
+                    self.assertFalse(os.path.lexists(self.image))
+
+    return unittest.defaultTestLoader.loadTestsFromTestCase(Images)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--writer", type=Path, required=True)
+    WRITER = parser.parse_args().writer.resolve(strict=True)
+    result = unittest.TextTestRunner(verbosity=2).run(writer_suite())
+    raise SystemExit(0 if result.wasSuccessful() and result.testsRun == 3 and not result.skipped else 1)
