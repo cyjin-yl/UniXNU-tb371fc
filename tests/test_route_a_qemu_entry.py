@@ -1118,6 +1118,22 @@ class SeedAndReportTests(unittest.TestCase):
         with patch.object(M, "MAX_LOG", len(raw)), self.assertRaisesRegex(M.EntryError, "limit"):
             M.SessionSample().feed(raw)
 
+    PANIC = b"panic(cpu 0 caller 0xfffffff000ABC123): private panic detail"
+
+    def test_session_panic_banner_across_chunk_boundaries(self):
+        for banner in (self.PANIC, b"prefix panic(cpu 7 caller 0x0):\r\n"):
+            for i in range(len(banner) + 1):
+                sample = M.SessionSample()
+                with self.subTest(i=i), self.assertRaisesRegex(M.EntryError, "panic banner"):
+                    sample.feed(self.SESSION_DATA + banner[:i])
+                    sample.feed(banner[i:])
+                    sample.finish()
+        for line in (b"panic log unavailable", b"panic(cpu count unknown)",
+                     b"panic(cpu 1 caller 0xZZ):", b"panic(cpu 2 caller 0x0)"):
+            sample = M.SessionSample()
+            self.assertTrue(sample.feed(line + b"\n" + self.SESSION_DATA))
+            self.assertEqual(sample.finish()["probe_pid"], 28)
+
     def test_session_admission_and_deadline(self):
         for change in (dict(budget=60), dict(owner_manifest=False), dict(snapshot=True)):
             with tempfile.TemporaryDirectory() as folder:
@@ -1135,7 +1151,8 @@ class SeedAndReportTests(unittest.TestCase):
 
     def test_session_observes_serial_and_rechecks_after_reaping(self):
         driver = M.run_qemu
-        for fault in ("none", "late", "input", "error", "exit", "video", "damaged", "query", "old"):
+        for fault in ("none", "late", "input", "error", "exit", "video", "damaged", "query", "old",
+                      "panic", "panic-late", "panic-exit", "panic-exit-after-sample"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 calls = []
@@ -1144,16 +1161,21 @@ class SeedAndReportTests(unittest.TestCase):
                 if fault in ("query", "input", "late"):
                     data = data.replace(b"proxy", b"proxy syslogd_config=reply pid_syslogd=3")
                 video = fault in ("video", "damaged")
+                panic = self.PANIC
                 class Process:
                     pid, returncode = 123, None
                     def poll(self):
+                        if fault == "panic-exit-after-sample" and sample_read and self.returncode is None:
+                            with serial.open("ab") as stream:
+                                stream.write(panic)
+                            self.returncode = 1
                         return self.returncode
                     def terminate(self):
                         if fault == "damaged":
                             (serial.parent / "entry.ppm").write_bytes(b"changed")
-                        if fault == "late":
+                        if fault in ("late", "panic-late"):
                             with serial.open("ab") as stream:
-                                stream.write(data)
+                                stream.write(panic if fault == "panic-late" else data)
                         self.returncode = 0
                     def wait(self, timeout):
                         return self.returncode
@@ -1167,14 +1189,26 @@ class SeedAndReportTests(unittest.TestCase):
                                        (b"ROUTE_A_SESSION_V1 probe=error step=child\n" if fault == "error" else data))
                     if fault == "input":
                         (root / "inputs/seed.bin").write_bytes(b"changed")
-                    if fault == "exit":
+                    if fault in ("panic", "panic-exit"):
+                        with serial.open("ab") as stream:
+                            stream.write(panic)
+                    if fault in ("exit", "panic-exit"):
                         proc.returncode = 1
+
+                sample_read = False
+                wait = M.wait_session
+                def read_sample(*args):
+                    nonlocal sample_read
+                    observed = wait(*args)
+                    sample_read = True
+                    return observed
 
                 connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
                 options = dict(self.SESSION_OPTIONS, require_reply=fault in ("query", "old", "input", "late"),
                                scanout=video, memory_profile="896m-fb" if video else None)
                 connections = [connection, ScanoutPeer(calls)] if video else [connection]
-                with patch.object(M.subprocess, "Popen", return_value=proc) as launch, \
+                with patch.object(M, "wait_session", side_effect=read_sample), \
+                     patch.object(M.subprocess, "Popen", return_value=proc) as launch, \
                         patch.object(M.socket, "socket", side_effect=connections), \
                         patch.object(M, "Remote", return_value=SimpleNamespace(send=resume)), \
                         patch.object(M, "observe_entry", return_value={}):
@@ -1183,6 +1217,15 @@ class SeedAndReportTests(unittest.TestCase):
                             "query-status", "stop", "query-status", "screendump"] if video else ["c"]
                 self.assertEqual(calls, expected, report.get("error"))
                 self.assertTrue(report["qemu"]["reaped"])
+                self.assertEqual(report["qemu"]["panic_banner_observed"], fault.startswith("panic"))
+                if fault.startswith("panic"):
+                    expected_error = "exited" if fault == "panic-exit" else "panic banner"
+                    if fault == "panic-exit-after-sample":
+                        expected_error = "session QEMU did not stop cleanly"
+                        self.assertEqual(report["qemu"]["stop_reason"], "qemu-exit")
+                        self.assertEqual(report["qemu"]["exit_code"], 1)
+                    self.assertIn(expected_error, report["error"])
+                    self.assertNotIn("private panic detail", json.dumps(report))
                 self.assertFalse(report["os_boot_verified"])
                 argv = launch.call_args.args[0]
                 self.assertNotIn("-d", argv)

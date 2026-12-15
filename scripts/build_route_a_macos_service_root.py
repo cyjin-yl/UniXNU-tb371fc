@@ -17,6 +17,7 @@ import struct
 import subprocess
 import tarfile
 import tempfile
+import uuid
 
 import route_a_macos_service_probe as session
 
@@ -103,6 +104,14 @@ class Volume:
         require(proc.returncode == 0, f"APFS {args[0]} failed ({proc.returncode})")
         return proc.stdout
 
+    def check_volume(self, expected):
+        # "info" also prints the container UUID. Use only the volume table
+        # and require the single unsealed volume we asked the writer to make.
+        rows = [line.split() for line in self.run("volumes").splitlines()]
+        require(rows == [[b"#", b"UUID", b"Role", b"Names", b"Name"],
+                         [b"0", expected.encode("ascii"), b"none", b"case/normalization-sensitive", b"RouteA"]],
+                "APFS service volume identity mismatch")
+
     def inspect(self, name, *, optional=False, executable=False, expected_program=None):
         # stat checks the final component without following it. Walk each
         # ancestor before cat, which would otherwise follow symlinks.
@@ -175,7 +184,8 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None, *,
         scratch = Path(tmp)
         raw = scratch / "root.raw"
         vol = Volume(tool.resolve(strict=True), raw)
-        vol.run("create", f"{mib}m", "-f", "raw", "-b", "4096", "-n", "RouteA",
+        volume_uuid = str(uuid.uuid4()).upper()
+        vol.run("create", f"{mib}m", "-f", "raw", "-b", "4096", "-n", "RouteA", "-U", volume_uuid,
                 "-e", "-r", "none", "-O", "0:0", "-m", "0755")
         raw.chmod(0o600)
         vol.run("untar", root_tar.resolve(strict=True), "/")
@@ -189,6 +199,7 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None, *,
         vol.add(session.LABEL, probe, scratch)
         require(b"The container appears to be OK." in vol.run("verify").splitlines(),
                 "container verification failed")
+        vol.check_volume(volume_uuid)
         for name in (*REQUIRED, *programs):
             vol.inspect(name, executable=True, expected_program=identities.get(name))
         with raw.open("rb") as stream:
@@ -197,7 +208,7 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None, *,
                 struct.unpack_from("<4sIQ", header, 32) == (b"NXSB", 4096, mib * 256),
                 "APFS container does not span the raw image")
         report = {"root_build_field": BUILD, "input_sha256": pins, "image_sha256": sha(raw),
-                  "image_bytes": raw.stat().st_size, "guest_executed": False,
+                  "volume_uuid": volume_uuid, "image_bytes": raw.stat().st_size, "guest_executed": False,
                   "probe_sha256": hashlib.sha256(probe).hexdigest(), "sealed": False}
         if identities:
             report["syslog_query_sha256"] = {name: digest for name, (_, digest) in identities.items()}

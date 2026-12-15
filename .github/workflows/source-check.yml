@@ -22,7 +22,7 @@ jobs:
           printf '%s\n' 'deb https://archive.ubuntu.com/ubuntu resolute main universe' \
             | sudo tee /etc/apt/sources.list.d/route-a-llvm19.list
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes llvm-19 clang-21 libjson-c-dev zlib1g-dev
+          sudo apt-get install --no-install-recommends --yes llvm-19 clang-21 libjson-c-dev zlib1g-dev libssl-dev openssl
           mkdir -p "$RUNNER_TEMP/route-a-llvm-bin"
           ln -s /usr/bin/llvm-mc-19 "$RUNNER_TEMP/route-a-llvm-bin/llvm-mc"
           printf '%s\n' "$RUNNER_TEMP/route-a-llvm-bin" >> "$GITHUB_PATH"
@@ -55,7 +55,21 @@ jobs:
                   raise SystemExit("APFS writer source differs: " + name)
           PY
           make -s -C "$src" -j2 build/apfs-tool
-          python3 -B tests/test_route_a_macos_service_root.py --writer "$src/build/apfs-tool"
+          verified="$RUNNER_TEMP/route-a-verified-root"
+          pin=974f043d0c71ba2e60331483a41c6c6d35274ee3
+          git init -q "$verified"
+          git -C "$verified" fetch --quiet --depth=1 --no-tags https://github.com/UniXNU/VerifiedRoot.git "$pin"
+          git -C "$verified" checkout -q --detach "$pin"
+          test "$(git -C "$verified" rev-parse HEAD)" = "$pin"
+          (cd "$verified" && sha256sum --check -) <<'SHA'
+          707d0a4d967c2e8ab381bf1cc7eb760ec72f348d450b187a2bffa47988379354  tools/manifest.py
+          ba0fa6ba818f51767ed064a4d1f0e385809d7308cc3a738dc29486ad39bd2a20  tools/verify_image.py
+          06e3371366d92e5fe6723d7a5e7bcfaf5cb1a93437bc1c27451af45da389344f  tests/openssl_provider.c
+          9f61a30277c28eec8d11b4ac088275389917894349bb18e2cf09f697eec1e1e3  src/verified_root.c
+          f2adaf66667c291123b850564a778db1618f96cd8d5b3c0122ac7d9c3882da9b  include/verified_root.h
+          SHA
+          "$RUNNER_TEMP/route-a-venv/bin/python" -B tests/test_route_a_macos_service_root.py \
+            --writer "$src/build/apfs-tool" --verified-root "$verified"
       - name: Build and independently verify the owned Sosetta PID1 input without guest execution
         env:
           ROUTE_A_SOSETTA_INIT_CLANG: /usr/bin/clang-21

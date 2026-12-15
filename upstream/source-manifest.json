@@ -2427,32 +2427,39 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 80959,
-      "sha256": "783360f1fa2a7b2eee1d9523d4b19c4fd7ce1493f1d90599739ee58dba053a09",
+      "bytes": 81763,
+      "sha256": "b6f736b4bcb643eaea2bcd2605398180e52fdb5cf2010518a37951963a830a0c",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 80067,
-        "previous_sha256": "0c84cbd3ac4557276cbee622f4ffb7e88e1db973be86045801f491f2f668fedb",
-        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
-        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 80959,
+        "previous_sha256": "783360f1fa2a7b2eee1d9523d4b19c4fd7ce1493f1d90599739ee58dba053a09",
+        "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+        "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
         "previous_revision": {
-          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
-          "previous_bytes": 72892,
-          "previous_sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
-          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
-          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 80067,
+          "previous_sha256": "0c84cbd3ac4557276cbee622f4ffb7e88e1db973be86045801f491f2f668fedb",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
           "previous_revision": {
-            "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
-            "previous_bytes": 71864,
-            "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
-            "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
-            "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+            "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+            "previous_bytes": 72892,
+            "previous_sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
+            "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+            "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
             "previous_revision": {
-              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-              "previous_bytes": 69772,
-              "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
-              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+              "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+              "previous_bytes": 71864,
+              "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+              "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+              "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+              "previous_revision": {
+                "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                "previous_bytes": 69772,
+                "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+                "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+              }
             }
           }
         }
@@ -4857,26 +4864,33 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 94504,
-      "sha256": "f959ea0c0053860bf6292226c0f11e330069f8c1ed97961c551466a0114fe579",
+      "bytes": 97038,
+      "sha256": "da3cc623e2f02473d43ad2cdb3a52564c91690fb3b49e5664eab176908d8aa75",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 93179,
-        "previous_sha256": "36ec2672f71b8e7d39436ceb7dc2a4690c5fe73c44e2ca1dd1b8b8a1a943d5f2",
-        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
-        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 94504,
+        "previous_sha256": "f959ea0c0053860bf6292226c0f11e330069f8c1ed97961c551466a0114fe579",
+        "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+        "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
         "previous_revision": {
-          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
-          "previous_bytes": 81480,
-          "previous_sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
-          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
-          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 93179,
+          "previous_sha256": "36ec2672f71b8e7d39436ceb7dc2a4690c5fe73c44e2ca1dd1b8b8a1a943d5f2",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
           "previous_revision": {
-            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-            "previous_bytes": 77777,
-            "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
-            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+            "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+            "previous_bytes": 81480,
+            "previous_sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
+            "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+            "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+            "previous_revision": {
+              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+              "previous_bytes": 77777,
+              "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
+              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+            }
           }
         }
       }
@@ -5525,14 +5539,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 10905,
-      "sha256": "b5d1b2d24f5e5c533bf7e97b95f1cd53bcd03ee4721de8ac84aceecd08214843",
+      "bytes": 11557,
+      "sha256": "8830b17988971d6a41473fede899538535567ecbf90a376f39fb4244330d2b41",
       "local_revision": {
-        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
-        "previous_bytes": 9265,
-        "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 9917,
+        "previous_sha256": "977f4764c8397f31db2c069b114c31d3c45c0162efb8d1ba9b4fa8f893d64b39",
         "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
-        "validation": "Check unique tar inputs, executable permissions, failed readback, both image digests and the embedded job with authored files."
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 9265,
+          "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
       }
     },
     {
@@ -5540,14 +5561,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 12279,
-      "sha256": "d8be21c0160aa473e09341dc9e4a9d335320bf895494bf0c9421d72960058052",
+      "bytes": 17655,
+      "sha256": "f72cdc125012f389c90bb96392dd2759c78284cc256698f44248c66716410369",
       "local_revision": {
-        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
-        "previous_bytes": 8942,
-        "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 14136,
+        "previous_sha256": "96d56d9152a9378df707635fc454ac2beffbb9c506de89f73f35bdbcbf8d4d6e",
         "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
-        "validation": "Check unique tar inputs, executable permissions, failed readback, both image digests and the embedded job with authored files."
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 8942,
+          "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
       }
     },
     {
@@ -5556,14 +5584,21 @@
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
       "local_revision": {
-        "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
-        "previous_bytes": 25432,
-        "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
-        "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
-        "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 26905,
+        "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
+        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+        "previous_revision": {
+          "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
+          "previous_bytes": 25432,
+          "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
+          "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+          "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+        }
       },
-      "bytes": 26905,
-      "sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7"
+      "bytes": 27936,
+      "sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a"
     },
     {
       "path": "patches/route-a-macos-geni-console-12377.patch",
