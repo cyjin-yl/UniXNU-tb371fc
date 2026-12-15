@@ -5539,14 +5539,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 9917,
-      "sha256": "977f4764c8397f31db2c069b114c31d3c45c0162efb8d1ba9b4fa8f893d64b39",
+      "bytes": 11557,
+      "sha256": "8830b17988971d6a41473fede899538535567ecbf90a376f39fb4244330d2b41",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 9265,
-        "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
-        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
-        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 9917,
+        "previous_sha256": "977f4764c8397f31db2c069b114c31d3c45c0162efb8d1ba9b4fa8f893d64b39",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 9265,
+          "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
       }
     },
     {
@@ -5554,14 +5561,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
-      "bytes": 14136,
-      "sha256": "96d56d9152a9378df707635fc454ac2beffbb9c506de89f73f35bdbcbf8d4d6e",
+      "bytes": 17655,
+      "sha256": "f72cdc125012f389c90bb96392dd2759c78284cc256698f44248c66716410369",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 8942,
-        "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
-        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
-        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 14136,
+        "previous_sha256": "96d56d9152a9378df707635fc454ac2beffbb9c506de89f73f35bdbcbf8d4d6e",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 8942,
+          "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
       }
     },
     {

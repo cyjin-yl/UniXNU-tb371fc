@@ -1,5 +1,6 @@
 """The --writer suite exercises real APFS images with authored data only."""
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -62,6 +63,32 @@ class Jobs(unittest.TestCase):
             with patch.object(vol, "run", return_value=invalid), self.assertRaises(ValueError):
                 vol.check_volume(expected)
 
+    def test_query_only_accepts_unique_regular_programs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "root.tar"
+            programs = ("/usr/bin/syslog", LOGGER)
+            for bad in ("missing", "repeat", "link", "empty"):
+                with self.subTest(bad=bad), tarfile.open(source, "w:") as tar:
+                    for name in (LOGGER, "/usr/bin/syslog"):
+                        if name != LOGGER and bad == "missing":
+                            continue
+                        member = tarfile.TarInfo(name[1:])
+                        member.size = 1
+                        if name != LOGGER and bad == "link":
+                            member.type, member.linkname, member.size = tarfile.SYMTYPE, LOGGER, 0
+                        if name != LOGGER and bad == "empty":
+                            member.size = 0
+                        tar.addfile(member, io.BytesIO(b"x"))
+                        if bad == "repeat":
+                            member.name = "./" + member.name
+                            tar.addfile(member, io.BytesIO(b"x"))
+                with self.assertRaisesRegex(ValueError, "query program"):
+                    root.check_daemon_names(source, set(), query_programs=programs)
+            authored_tar(source, extra={programs[0]: (b"client", 0o755)})
+            checked = root.check_daemon_names(source, set(), query_programs=programs)
+            self.assertEqual(checked[programs[0]], (6, hashlib.sha256(b"client").hexdigest()))
+            self.assertEqual(checked[LOGGER], (6, hashlib.sha256(b"inert\n").hexdigest()))
+
     def test_lookup_failure_is_not_permission_to_create(self):
         vol = root.Volume("test", "unused")
         for status in (1, 2, -1):
@@ -109,6 +136,33 @@ def writer_suite():
             return root.build(WRITER, self.source, self.log_job, self.image, 64, self.ws_job)
 
         def test_real_apfs_apple_job_layout_and_fresh_probe(self):
+            with self.subTest(syslog_query=True):
+                image = self.image.with_name("query.raw")
+                authored_tar(self.source)
+                def assemble():
+                    return root.build(WRITER, self.source, self.log_job, image, 64, syslog_query=True)
+                with self.assertRaisesRegex(ValueError, "missing query program"):
+                    assemble()
+                client = "/usr/bin/syslog"
+                authored_tar(self.source, extra={client: (b"client", 0o644)})
+                with self.assertRaisesRegex(ValueError, "missing execute permission"):
+                    assemble()
+                authored_tar(self.source, extra={client: (b"client", 0o755)})
+                original = root.Volume.run
+                def damaged(volume, *args, **kwargs):
+                    data = original(volume, *args, **kwargs)
+                    return bytes(len(data)) if args == ("cat", client) else data
+                with patch.object(root.Volume, "run", damaged), self.assertRaisesRegex(
+                        ValueError, "program readback mismatch"):
+                    assemble()
+                self.assertFalse(image.exists())
+                result = assemble()
+                self.assertEqual(result["syslog_query_sha256"],
+                                 {client: hashlib.sha256(b"client").hexdigest(),
+                                  LOGGER: hashlib.sha256(b"inert\n").hexdigest()})
+                self.check_identity(image, result)
+                probe = root.Volume(WRITER, image).inspect("/" + root.session.MEMBER)
+                self.assertEqual(plistlib.loads(probe)["ProgramArguments"][-1], root.session.QUERY_PROGRAM)
             existing = f"{root.DAEMONS}/{root.SYSLOG}.plist"
             with self.subTest(windowserver=False):
                 authored_tar(self.source, skip=COMPOSITOR)
@@ -121,16 +175,12 @@ def writer_suite():
                 self.assertIsNone(vol.inspect(f"{root.DAEMONS}/{root.WINDOW}.plist", optional=True))
             authored_tar(self.source, extra={existing: (self.log_job.read_bytes(), 0o644)})
             result = self.build()
+            self.assertNotIn("syslog_query_sha256", result)
             self.assertFalse(result["guest_executed"])
             self.assertFalse(result["sealed"])
             self.assertEqual(result["image_bytes"], 64 << 20)
             self.assertNotEqual(result["volume_uuid"], first["volume_uuid"])
-            info = subprocess.check_output([WRITER, self.image, "info"], timeout=30).decode()
-            container, volume = [row.split()[1] for row in info.splitlines() if row.startswith("  uuid:")]
-            self.assertNotEqual(container, volume)
-            self.assertEqual(result["volume_uuid"], volume)
-            if VERIFIED:
-                self.check_manifest(result, container)
+            self.check_identity(self.image, result)
             self.assertEqual(self.image.stat().st_mode & 0o777, 0o600)
             self.assertEqual(root.sha(self.image), result["image_sha256"])
             def read(member):
@@ -143,10 +193,19 @@ def writer_suite():
                 self.build()
             self.assertEqual(root.sha(self.image), result["image_sha256"])
 
-        def check_manifest(self, result, container):
+        def check_identity(self, image, result):
+            info = subprocess.check_output([WRITER, image, "info"], timeout=30).decode()
+            container, volume = [row.split()[1] for row in info.splitlines() if row.startswith("  uuid:")]
+            self.assertNotEqual(container, volume)
+            self.assertEqual(result["volume_uuid"], volume)
+            if VERIFIED:
+                self.check_manifest(image, result, container)
+
+        def check_manifest(self, image, result, container):
             # No production inputs. Keep the throwaway key, library and
             # manifest beside this authored image in its private temp dir.
-            work = self.image.parent
+            work = image.with_suffix(".check")
+            work.mkdir(mode=0o700)
             private, public = work / "test.pem", work / "test.pub"
             library, output = work / "provider.so", work / "owner"
             tools = VERIFIED / "tools"
@@ -161,13 +220,13 @@ def writer_suite():
             invoke("openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072",
                    "-out", private)
             invoke("openssl", "pkey", "-in", private, "-pubout", "-out", public)
-            invoke(sys.executable, "-I", tools / "manifest.py", "--image", self.image,
+            invoke(sys.executable, "-I", tools / "manifest.py", "--image", image,
                    "--private-key", private, "--public-key", public, "--volume-uuid",
                    result["volume_uuid"], "--generation", "1", "--output", output)
             private.unlink()
             report = work / "check.json"
             verify = [sys.executable, "-I", tools / "verify_image.py", "--library", library,
-                      "--image", self.image, "--manifest", output / "manifest.bin",
+                      "--image", image, "--manifest", output / "manifest.bin",
                       "--trusted-key", output / "trusted-key.bin", "--minimum-generation", "1",
                       "--output", report, "--volume-uuid"]
             with self.assertRaises(subprocess.CalledProcessError) as rejection:
@@ -180,13 +239,13 @@ def writer_suite():
             self.assertEqual(checked["blocks_verified"], 16384)
             for name in ("volume_uuid", "image_sha256", "image_bytes"):
                 self.assertEqual(checked[name], result[name])
-            self.assertEqual(root.sha(self.image), result["image_sha256"])
+            self.assertEqual(root.sha(image), result["image_sha256"])
             # Pass those same files through the entry adapter's geometry
             # checks. Its admission alone is never an authenticity verdict.
             import probe_route_a_qemu_entry as entry
             platform = entry.platforms.select("tb371fc", memory_profile="896m-fb", native_devices=True)
-            args = argparse.Namespace(ufs_lun0=self.image, owner_root_manifest=output / "manifest.bin")
-            disk = dict(entry.identity(self.image), lun=0, logical_block_size=4096,
+            args = argparse.Namespace(ufs_lun0=image, owner_root_manifest=output / "manifest.bin")
+            disk = dict(entry.identity(image), lun=0, logical_block_size=4096,
                         read_only=True, format="raw", bus="ufs0")
             plan = entry.plan_owner_root_manifest(args, platform, "tb371fc", True, [disk])
             self.assertEqual(plan["input"], entry.identity(args.owner_root_manifest))

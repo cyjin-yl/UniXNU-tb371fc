@@ -27,6 +27,8 @@ SYSLOG = "com.apple.syslogd"
 WINDOW = "com.apple.WindowServer"
 BUILD = "26C5035r"
 MAX_PLIST = 1024 * 1024
+MAX_QUERY_PROGRAM = 32 * 1024 * 1024
+SYSLOG_CLIENT = "/usr/bin/syslog"
 REQUIRED = ("/sbin/launchd", "/usr/libexec/xpcproxy", "/bin/bash", "/bin/launchctl", "/bin/ps")
 
 
@@ -62,13 +64,20 @@ def job_program(label, raw):
     return path
 
 
-def check_daemon_names(source, labels):
+def check_daemon_names(source, labels, *, query_programs=()):
+    """Check label ownership and return input sizes and hashes for query executables."""
     # Check the prepared, uncompressed development tar before importing it.
     # launchd identifies a job by Label, independent of its file name.
+    identities = {}
     with tarfile.open(source, "r:") as archive:
         for member in archive:
             name = PurePosixPath("/", member.name)
             require(".." not in name.parts, "unexpected parent in root tar")
+            if str(name) in query_programs:
+                require(str(name) not in identities and member.isfile()
+                        and 0 < member.size <= MAX_QUERY_PROGRAM, "invalid or duplicate query program")
+                with archive.extractfile(member) as stream:
+                    identities[str(name)] = (member.size, hashlib.file_digest(stream, "sha256").hexdigest())
             if str(name.parent) != DAEMONS or name.suffix != ".plist":
                 continue
             require(member.isfile() and 0 < member.size <= MAX_PLIST, "invalid daemon member")
@@ -78,6 +87,8 @@ def check_daemon_names(source, labels):
             label = job["Label"]
             if label in labels:
                 require(name.name == label + ".plist", "duplicate daemon label")
+    require(identities.keys() == set(query_programs), "missing query program")
+    return identities
 
 
 class Volume:
@@ -101,7 +112,7 @@ class Volume:
                          [b"0", expected.encode("ascii"), b"none", b"case/normalization-sensitive", b"RouteA"]],
                 "APFS service volume identity mismatch")
 
-    def inspect(self, name, *, optional=False, executable=False):
+    def inspect(self, name, *, optional=False, executable=False, expected_program=None):
         # stat checks the final component without following it. Walk each
         # ancestor before cat, which would otherwise follow symlinks.
         path = PurePosixPath(name)
@@ -119,6 +130,12 @@ class Volume:
         require(not mode & 0o7022 and mode & 0o400, f"unsafe service mode {name}")
         if executable:
             require(mode & 0o100, f"missing execute permission {name}")
+            if expected_program is not None:
+                length, digest = expected_program
+                require(int(size[1]) == length, f"program size mismatch {name}")
+                raw = self.run("cat", name)
+                require(len(raw) == length and hashlib.sha256(raw).hexdigest() == digest,
+                        f"program readback mismatch {name}")
             return
         require(int(size[1]) <= MAX_PLIST, "oversized property list")
         raw = self.run("cat", name)
@@ -142,7 +159,7 @@ class Volume:
                 self.run("stat", target).splitlines(), "daemon metadata mismatch")
 
 
-def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None):
+def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None, *, syslog_query=False):
     target = image.parent.resolve(strict=True) / image.name
     require(not target.is_relative_to(session.ROOT) and not os.path.lexists(target),
             "use a new image outside the source tree")
@@ -159,7 +176,10 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None):
     require(all(hashlib.sha256(data).hexdigest() == pins[key] for key, data in jobs.items()),
             "daemon input changed")
     programs = [job_program(key, raw) for key, raw in jobs.items()]
-    check_daemon_names(root_tar, {*jobs, session.LABEL})
+    query_programs = (SYSLOG_CLIENT, "/usr/sbin/syslogd") if syslog_query else ()
+    identities = check_daemon_names(root_tar, {*jobs, session.LABEL}, query_programs=query_programs)
+    if syslog_query:
+        programs.append(SYSLOG_CLIENT)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         scratch = Path(tmp)
         raw = scratch / "root.raw"
@@ -172,16 +192,16 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None):
         version = plistlib.loads(vol.inspect(VERSION))
         require(isinstance(version, dict) and version.get("ProductBuildVersion") == BUILD,
                 "wrong root build")
-        for name in (*REQUIRED, *programs):
-            vol.inspect(name, executable=True)
         for label, data in jobs.items():
             vol.add(label, data, scratch)
-        with tarfile.open(fileobj=io.BytesIO(session.overlay()), mode="r:") as archive:
+        with tarfile.open(fileobj=io.BytesIO(session.overlay(syslog_query=syslog_query)), mode="r:") as archive:
             probe = archive.extractfile(session.MEMBER).read()
         vol.add(session.LABEL, probe, scratch)
         require(b"The container appears to be OK." in vol.run("verify").splitlines(),
                 "container verification failed")
         vol.check_volume(volume_uuid)
+        for name in (*REQUIRED, *programs):
+            vol.inspect(name, executable=True, expected_program=identities.get(name))
         with raw.open("rb") as stream:
             header = stream.read(48)
         require(raw.stat().st_size == mib << 20 and
@@ -190,6 +210,8 @@ def build(tool, root_tar, syslogd_plist, image, mib, windowserver_plist=None):
         report = {"root_build_field": BUILD, "input_sha256": pins, "image_sha256": sha(raw),
                   "volume_uuid": volume_uuid, "image_bytes": raw.stat().st_size, "guest_executed": False,
                   "probe_sha256": hashlib.sha256(probe).hexdigest(), "sealed": False}
+        if identities:
+            report["syslog_query_sha256"] = {name: digest for name, (_, digest) in identities.items()}
         require(all(sha(path) == pins[key] for key, path in paths.items()), "input changed")
         raw.chmod(0o600)
         os.link(raw, target)
@@ -200,5 +222,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     for option in ("tool", "root-tar", "syslogd-plist", "image", "windowserver-plist"):
         cli.add_argument("--" + option, type=Path, required=option != "windowserver-plist")
+    cli.add_argument("--syslog-query", action="store_true",
+                     help="require the guest syslog client and query syslogd in sessioncheck")
     cli.add_argument("--mib", type=int, required=True)
     print(json.dumps(build(**vars(cli.parse_args())), sort_keys=True))
