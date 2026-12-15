@@ -89,7 +89,21 @@ static void *worker(void *arg) {
 // and the first failure, "PX ..." when serving stops. Returns when serving stops.
 struct ScanoutContext {
     Gpu link;
-    Gpu *marker;
+    Gpu *marker = nullptr;
+
+    ScanoutContext() = default;
+    ScanoutContext(const ScanoutContext &) = delete;
+    ScanoutContext &operator=(const ScanoutContext &) = delete;
+    ~ScanoutContext() {
+        if (link.conn) link.closeFn(link.conn);
+    }
+    int openLink() {
+        if (!link.openFn || !link.closeFn || link.conn) return -1;
+        unsigned connection = 0;
+        const int result = link.openFn(link.port, mach_task_self(), 0x4148, &connection);
+        if (!result) link.conn = connection;
+        return result;
+    }
 };
 static void serveScanout(Gpu &gpu, id device) {
     // This thread carries every frame to the screen; at the default priority it waited behind the launching apps' threads.
@@ -101,7 +115,7 @@ static void serveScanout(Gpu &gpu, id device) {
     gpuscanout::Stats st = {};
     char line[64];
     gpu.mark(0x6700);
-    const int openResult = link.openFn ? link.openFn(link.port, mach_task_self(), 0x4148, &link.conn) : -1;
+    const int openResult = context.openLink();
     if (openResult != 0 || !link.conn) {
         snprintf(line, sizeof line, "P0 e%x", (unsigned)openResult);
     } else if (gpu.mark(0x6701), !link.probe()) {
