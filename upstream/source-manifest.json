@@ -4976,7 +4976,37 @@
       },
       "bytes": 56209,
       "sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3"
+    },
+    {
+      "path": "scripts/route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 5101,
+      "sha256": "bc82054537d7d51e4a5cad56c19f5bec591b068e5f769ac8f84682b725959d38",
+      "local_revision": {
+        "derived_from_commit": "dbacd9bdc880acbcf6195b1e782fc8d206c1dff9",
+        "previous_bytes": 4947,
+        "previous_sha256": "62325a5e7928fa0ba5f91b5d89fcf07c16bd98c260ae4e94f3f169130a14dfc6",
+        "reason": "Validate the launchctl status field before accepting a job row.",
+        "validation": "Cover an invalid status and an earlier signal exit for the same live PID."
+      }
+    },
+    {
+      "path": "tests/test_route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 6309,
+      "sha256": "7afb2ba6ac7c486cd74c0c98645d8be6a2ea8e095b79f3a09e18a46eaa2ff0ad",
+      "local_revision": {
+        "derived_from_commit": "dbacd9bdc880acbcf6195b1e782fc8d206c1dff9",
+        "previous_bytes": 6088,
+        "previous_sha256": "6eb4688e710aac4f6009b063c5406534fc5b93138b707ee76b731ab66ebb3f7a",
+        "reason": "Validate the launchctl status field before accepting a job row.",
+        "validation": "Cover an invalid status and an earlier signal exit for the same live PID."
+      }
     }
   ],
-  "file_count": 751
+  "file_count": 753
 }
