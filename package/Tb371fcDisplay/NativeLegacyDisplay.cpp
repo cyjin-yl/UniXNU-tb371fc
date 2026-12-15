@@ -37,8 +37,6 @@ extern "C" void native_legacy_retirement_observed(IOService *);
 // client reports the GPU copy done (native_legacy_gpu_complete). A refused offer or a failed copy uses the CPU copy below and is counted.
 extern "C" bool native_legacy_gpu_offer(void *display,IOMemoryDescriptor *,uint64_t stride,uint32_t width,uint32_t height);
 extern "C" void native_legacy_gpu_fallback_observed(int status);
-// Swaps retired when the GPU client took the frame (before its copy finished), and copies that then failed after such a retirement.
-extern "C" {volatile uint64_t native_legacy_early_retires,native_legacy_early_failures;}
 // Display refresh tick (boot-arg sheng-vsync=<Hz>, 0 or absent: off). The original family sends the compositor's vsync message (type 5)
 // through native_legacy_vsync_notify, the unchanged original sender, but only a platform subclass calls it from the panel's vblank and
 // that subclass is not part of this port: without it the render server never saw a vsync. The GOP scanout has no vblank interrupt, so a
@@ -78,9 +76,7 @@ class NativeLegacyDisplay : public IOMobileFramebufferLegacy {
     }
     const OriginalLegacySwapRequest *gpuRequest=nullptr;
     uint64_t gpuLength=0;
-    bool gpuBypass=false;
-    // The swap of the frame the GPU client is copying already retired (boot-arg sheng-early-retire, default 1).
-    bool gpuRetired=false;
+    const OriginalLegacySwapRequest *cpuRetry=nullptr;
     // The refresh tick runs on the family's work loop, the loop of the command gate that registers and removes the vsync clients, so the
     // client queue at +5592 never changes while the sender walks it.
     IOTimerEventSource *vsyncTimer=nullptr;
@@ -110,7 +106,6 @@ class NativeLegacyDisplay : public IOMobileFramebufferLegacy {
         // it cannot synchronously drain/reenter this copy. Failed copies do
         // not re-arm or report a successful retirement.
         display->kickOnce();
-        display->gpuBypass=false;
     }
     bool startCpuPresent() {
         unsigned enabled=0;PE_parse_boot_argn("offline-legacy-cpu-present",&enabled,sizeof(enabled));
@@ -189,7 +184,7 @@ public:
     void free() override {stopCpuPresent();stopVsync();if(logicalPM){PMstop();logicalPM=false;}primary=false;OSSafeReleaseNULL(bootMapping);IOMobileFramebufferLegacy::free();}
     void stop(IOService *provider) override {
         stopCpuPresent();stopVsync();
-        transferred=false;for(auto &entry: validated)entry=nullptr;gpuRequest=nullptr;gpuRetired=false;
+        transferred=false;for(auto &entry: validated)entry=nullptr;gpuRequest=nullptr;cpuRetry=nullptr;
         if(logicalPM){PMstop();logicalPM=false;}
         primary=false;IOMobileFramebufferLegacy::stop(provider);OSSafeReleaseNULL(bootMapping);
     }
@@ -279,7 +274,6 @@ public:
         do {
             rekick=false;
             kickOnce();
-            gpuBypass=false;
         } while(rekick && !transferred);
         kicking=false;
     }
@@ -338,22 +332,29 @@ public:
         }
         // The diagnostic renderer repaints the page over the scanout until it is told the system owns the display; the GPU path needs that as much
         // as the CPU copy (int-093: accepted swaps were GPU-copied under a page that kept drawing).
-        if(!gpuBypass) {
-            if(!native_legacy_prepare_scanout()) {native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;}
-        }
-        if(!gpuBypass && native_legacy_gpu_offer(this,memory,sourceStride,width,height)) {
-            // The GPU writes the scanout memory behind the CPU's back: the differential copy's picture of it is stale from now on.
-            native_legacy_swap_stage(1);
-            shadowValid=false;gpuRequest=request;gpuLength=length;transferred=true;
-            // The compositor renders the next frame only after this swap retires, so retiring at the end of the copy serialized render and
-            // copy (int-243: about 4.4 ms render then about 3 ms copy per frame). Retire now: the presenter holds its own reference to this
-            // frame's memory, the previous frame's copy has finished (transferred held this one back), and the next swap still waits for
-            // the copy because transferred stays set until finishGpuSwap.
-            unsigned early=1;PE_parse_boot_argn("sheng-early-retire",&early,sizeof(early));
-            if(early==1 && retireSwap(request,true)) {
-                gpuRetired=true;native_legacy_early_retires=native_legacy_early_retires+1;
+        const bool retryOnCpu = cpuRetry == request;
+        if (!retryOnCpu) cpuRetry = nullptr;
+        if (!retryOnCpu) {
+            if (!native_legacy_prepare_scanout()) {
+                native_legacy_transfer_observed(kIOReturnNotReady,request,0);
+                return;
             }
-            return;
+            // Publish the pending head before the offer wakes the client.
+            // The family owns this swap until a completed copy retires it.
+            gpuRequest = request;
+            gpuLength = length;
+            transferred = true;
+            const bool hadShadow = shadowValid;
+            shadowValid = false;
+            retain(); // Held until the presenter releases this offer.
+            if (native_legacy_gpu_offer(this,memory,sourceStride,width,height)) {
+                native_legacy_swap_stage(1);
+                return;
+            }
+            release();
+            gpuRequest = nullptr;
+            transferred = false;
+            shadowValid = hadShadow;
         }
         IOMemoryMap *source=memory->map(kIOMapAnywhere|kIOMapReadOnly);
         if(!source || !source->getVirtualAddress() || source->getLength()<allocation) {
@@ -397,27 +398,22 @@ public:
         {uint64_t copyEnd;__asm__ volatile("isb\n\tmrs %0, cntpct_el0":"=r"(copyEnd));native_legacy_copy_timing_observed(copyEnd-copyStart,stored);}
         OSSafeReleaseNULL(source);transferred=true;
         native_legacy_transfer_observed(kIOReturnSuccess,request,length);
-        finishTransfer(request);
+        // Only a successful retry of the same accepted offer inherits its
+        // retirement policy. Preserve the ordinary CPU diagnostic switches.
+        cpuRetry = nullptr;
+        finishTransfer(request, retryOnCpu);
     }
     // The GPU client reported its copy (status 0) or lost it. Success retires the swap like a finished copy; anything else uses the CPU copy.
     void finishGpuSwap(int status) {
         const OriginalLegacySwapRequest *request=gpuRequest;
         if(!request)return;
         gpuRequest=nullptr;
-        if(gpuRetired) {
-            // The swap retired when the client took it; its copy ending only releases the next frame. A failed copy loses this frame
-            // (the next one takes the CPU copy).
-            gpuRetired=false;
-            if(status==0)native_legacy_transfer_observed(kIOReturnSuccess,request,gpuLength);
-            else {native_legacy_early_failures=native_legacy_early_failures+1;native_legacy_gpu_fallback_observed(status);gpuBypass=true;}
-            transferred=false;kickSwapQueue();return;
-        }
         if(status==0) {
             native_legacy_transfer_observed(kIOReturnSuccess,request,gpuLength);
             finishTransfer(request,true);return;
         }
         native_legacy_gpu_fallback_observed(status);
-        transferred=false;gpuBypass=true;kickSwapQueue();
+        transferred=false;cpuRetry=request;kickSwapQueue();
     }
     // Hands the pending head to the unchanged family's completion. Leaves transferred alone: the callers decide when the next frame may go.
     bool retireSwap(const OriginalLegacySwapRequest *request,bool force) {
@@ -563,4 +559,9 @@ public:
 };
 OSDefineMetaClassAndStructors(NativeLegacyDisplay,IOMobileFramebufferLegacy)
 IOService *native_legacy_display_allocate(void) {return new NativeLegacyDisplay;}
-extern "C" void native_legacy_gpu_complete(void *display,int status) {if(display)static_cast<NativeLegacyDisplay *>(display)->gpuComplete(status);}
+extern "C" void native_legacy_gpu_complete(void *display,int status) {
+    if (!display) return;
+    auto *driver = static_cast<NativeLegacyDisplay *>(display);
+    driver->gpuComplete(status);
+    driver->release();
+}

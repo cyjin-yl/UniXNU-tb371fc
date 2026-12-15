@@ -951,9 +951,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
-      "bytes": 48729,
-      "component": "gpu-backend-v129"
+      "sha256": "32c4ea94e0ea93f27c67deba71790399dd1630ae40144fb34a269984231e028b",
+      "bytes": 49140,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+        "previous_bytes": 48729,
+        "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
+        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPwrup.h",
@@ -1989,9 +1996,16 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
-      "sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
-      "bytes": 21012,
-      "component": "gpu-display-v126"
+      "sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
+      "bytes": 23725,
+      "component": "gpu-display-v126",
+      "local_revision": {
+        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+        "previous_bytes": 21012,
+        "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
+        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/NativeGOPWire.h",
@@ -2001,9 +2015,16 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyDisplay.cpp",
-      "sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
-      "bytes": 37538,
-      "component": "display-v135"
+      "sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
+      "bytes": 36588,
+      "component": "display-v135",
+      "local_revision": {
+        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+        "previous_bytes": 37538,
+        "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
+        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyRequest.h",
@@ -5006,7 +5027,15 @@
         "reason": "Validate the launchctl status field before accepting a job row.",
         "validation": "Cover an invalid status and an earlier signal exit for the same live PID."
       }
+    },
+    {
+      "path": "tests/test_route_a_display_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+      "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows.",
+      "bytes": 12964,
+      "sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5"
     }
   ],
-  "file_count": 753
+  "file_count": 754
 }
