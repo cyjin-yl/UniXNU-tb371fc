@@ -517,7 +517,10 @@ def build(args):
         freeze(baseline_frozen_path)
         freeze(Path(environment["CROSS_CLANG"]))
         prep = json.loads((build_root / ".route-a/preparation-report.json").read_text())
-        require(prep["source_inventory_sha256"] == baseline["prepared_inventory_sha256"] == runtime.PREPARED_INVENTORY,
+        runtime.check_native_board(baseline, build_root)
+        if baseline.get("prepared_inventory_sha256") == runtime.DISPLAY_INVENTORY:
+            freeze(build_root / ".route-a/source-inventory.json")
+        require(prep["source_inventory_sha256"] == baseline["prepared_inventory_sha256"],
                 "platform recipes do not belong to the independently prepared macOS build")
         freeze(recipe_path)
         freeze(compiler)

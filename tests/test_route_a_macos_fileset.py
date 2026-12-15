@@ -388,6 +388,17 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
                              return_value=record["retained_startup"]):
             return build.admit_native(path)
 
+    def test_display_inventory_rejects_armcpu_and_unrelated_runtime_even_with_valid_map(self):
+        self.record["macos_prepared_inventory_sha256"] = runtime.DISPLAY_INVENTORY
+        with self.assertRaisesRegex(ValueError, "native GIC FIQ"):
+            relink.macos_link_command(self.record)
+        self._use_native_gicv3_controller()
+        self.record["platform_link_verification"] = platform.verify_linked_platform(
+            self.kernel_path, self.map_path, self.report_path, self.candidate)
+        self.record["runtime_link_report"] = self.report["runtime_report"]
+        with self.assertRaisesRegex(ValueError, "fileset and runtime preparation differ"):
+            relink.macos_link_command(self.record)
+
     def test_actual_strong_armcpu_artifacts_are_admitted(self):
         self.assertIs(relink.macos_link_command(self.record), self.record["commands"][1])
 

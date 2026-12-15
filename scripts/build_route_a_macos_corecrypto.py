@@ -103,8 +103,7 @@ def runtime_link_plan(report, root, journal):
             and report.get("retained_inputs_unchanged") is True
             and report.get("undefined_symbol_count") == 0,
             "macOS runtime link was not qualified")
-    require(report.get("prepared_inventory_sha256") == runtime.PREPARED_INVENTORY,
-            "runtime did not use the independent macOS preparation")
+    runtime.check_native_board(report, root)
     for unit in ("status", "sleh", "locore"):
         config = report.get("configurations", {}).get(unit, {})
         require(config.get("kernel_os") == "XNU_TARGET_OS_OSX"
