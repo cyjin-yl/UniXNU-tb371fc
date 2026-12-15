@@ -822,6 +822,94 @@ class DebuggerSnapshotTests(unittest.TestCase):
         self.assertEqual(remote.commands, [f"Z1,{remote.target['va'][2:]},4"])
 
 
+class ScanoutPeer:
+    """Authored QMP responses only. No live display or guest."""
+    def __init__(self, calls, *, same=False):
+        self.calls = calls
+        self.data = b'{"QMP":{}}\r\n'
+        self.same = same
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def settimeout(self, _):
+        pass
+
+    def connect(self, path):
+        assert Path(path).name == "qmp.sock"
+
+    def recv(self, limit):
+        n = min(limit, 13)
+        data, self.data = self.data[:n], self.data[n:]
+        return data
+
+    def sendall(self, raw):
+        packet = json.loads(raw)
+        name, arguments = packet["execute"], packet["arguments"]
+        self.calls.append(name)
+        reply = {}
+        if name == "query-status":
+            state = "paused" if "stop" in self.calls else "running" if "c" in self.calls else "debug"
+            reply = dict(status=state, running=state == "running")
+        elif name == "screendump":
+            filename = arguments.pop("filename")
+            assert arguments == dict(device="firmware-framebuffer", head=0, format="ppm")
+            with Path(filename).open("xb") as stream:
+                stream.write(b"P6\n2944 1840\n255\n")
+                value = b"\x20\xff\n" if "stop" in self.calls and not self.same else bytes(3)
+                stream.write(value)
+                stream.write(bytes(2944 * 1840 * 3 - 6))
+                stream.write(value)
+        elif name == "stop":
+            self.data += b'{"event":"STOP"}\r\n'
+        else:
+            assert name == "qmp_capabilities"
+        self.data += json.dumps({"return": reply, "id": packet["id"]}).encode() + b"\r\n"
+
+
+class FirmwareScanoutTests(unittest.TestCase):
+    def test_static_frame_is_preserved(self):
+        from route_a_session_scanout import Capture
+        with tempfile.TemporaryDirectory() as folder:
+            calls = []
+            capture = Capture(ScanoutPeer(calls, same=True), time.monotonic() + 5)
+            capture.frame(Path(folder), final=False)
+            calls.append("c")
+            capture.frame(Path(folder), final=True)
+            self.assertEqual(capture.compare()["changed_pixels"], 0)
+
+    def test_qmp_rejects_errors_wrong_id_events_eof_and_timeout(self):
+        from route_a_session_scanout import Capture
+        for wire in (b"", b"[]\n", b'{"QMP":{}}\n{"id":1,"error":{}}\n',
+                     b'{"QMP":{}}\n{"id":2,"return":{}}\n',
+                     b'{"QMP":{}}\n{"id":true,"return":{}}\n',
+                     b'{"QMP":{}}\n{"event":"STOP","id":1,"return":{}}\n',
+                     b'{"QMP":{}}\n' + b'{"event":"STOP"}\n' * 64):
+            peer = ScanoutPeer([])
+            peer.data = wire
+            peer.sendall = lambda _: None
+            with self.subTest(size=len(wire)), self.assertRaises(ValueError):
+                Capture(peer, time.monotonic() + 5)
+        with self.assertRaisesRegex(ValueError, "timed out"):
+            Capture(ScanoutPeer([]), time.monotonic() - 1)
+
+    def test_qmp_requires_a_paused_console_and_exact_ppm_geometry(self):
+        from route_a_session_scanout import Capture, HEADER, RAW_BYTES, pixels
+        with tempfile.TemporaryDirectory() as folder:
+            capture = Capture(ScanoutPeer(["c"]), time.monotonic() + 5)
+            with self.assertRaisesRegex(ValueError, "paused"):
+                capture.frame(Path(folder), final=False)
+            path = Path(folder) / "wrong.ppm"
+            with path.open("wb") as file:
+                file.write(HEADER.replace(b"2944", b"2943"))
+                file.truncate(len(HEADER) + RAW_BYTES)
+            with self.assertRaisesRegex(ValueError, "geometry"):
+                pixels(path)
+
+
 class SeedAndReportTests(unittest.TestCase):
     def test_exact_seed_rebuilds_identical_adt_and_boot_bytes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -863,7 +951,7 @@ class SeedAndReportTests(unittest.TestCase):
                            payloads=False, mutate_payload=False, storage=None, mutate_storage=False,
                            native_devices=False, command_line="-v", owner_manifest=False,
                            mutate_owner_manifest=False, memory_profile=None, native_gicv3=False,
-                           host_tool_timeout=None, timeout_calls=None):
+                           host_tool_timeout=None, timeout_calls=None, session=False, budget=60, scanout=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -881,6 +969,7 @@ class SeedAndReportTests(unittest.TestCase):
                                loader_report=folder / "loader.json", seed_file=folder / "seed.bin" if seed_file else None,
                                machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line=command_line, timeout=10, debugger_snapshot=snapshot,
+                               launchd_session=session, session_scanout=scanout, defer_report=scanout,
                                tb371fc_native_devices=native_devices,
                                tb371fc_memory_profile=memory_profile,
                                clock_mode=clock_mode,
@@ -961,9 +1050,144 @@ class SeedAndReportTests(unittest.TestCase):
                 patch.object(M, "select_tool", side_effect=fake_tool), \
                 patch.object(M.subprocess, "run", side_effect=fake_compile), \
                 patch.object(M, "run_qemu", side_effect=qemu_driver or fake_qemu):
-            report = M.run(args)
-        self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
+            report = M.run(args, timeout_limit=budget)
+        if scanout:
+            self.assertFalse((args.output / "report.json").exists())
+            self.assertEqual(args.output.stat().st_mode & 0o077, 0)
+        else:
+            self.assertEqual(report, json.loads((args.output / "report.json").read_text()))
         return report, observed
+
+    SESSION_DATA = (
+        b"ROUTE_A_SESSION_V1 probe=observed pid=28 syslogd=observed WindowServer=proxy\r\n"
+        b"ROUTE_A_SESSION_V1 class=IOFramebuffer query=observed\n"
+        b"ROUTE_A_SESSION_V1 class=IOMobileFramebuffer query=unavailable\n"
+        b"ROUTE_A_SESSION_V1 class=IOSurfaceRoot query=absent\n"
+        b"ROUTE_A_SESSION_V1 class=IOHIDSystem query=unrecognized\n"
+        b"ROUTE_A_SESSION_V1 class=IOGPU query=absent\r\r\n")
+    SESSION_OPTIONS = dict(machine="tb371fc", native_devices=True, storage="valid",
+                           command_line="rd=ufs0 native-ufs-apfs-root=1", snapshot=False,
+                           owner_manifest=True, session=True, budget=300)
+
+    def test_session_parser_across_every_console_boundary(self):
+        raw = b"boot log\n" + self.SESSION_DATA
+        for i in range(len(raw)):
+            sample = M.SessionSample()
+            self.assertFalse(sample.feed(raw[:i]))
+            self.assertTrue(sample.feed(raw[i:]))
+            result = sample.finish()
+            self.assertEqual(result["probe_pid"], 28)
+            self.assertEqual(result["services"], {"syslogd": "observed", "WindowServer": "proxy"})
+            self.assertEqual(result["registry"]["IOGPU"], "absent")
+
+    def test_session_handles_partial_unrelated_console_lines(self):
+        sample = M.SessionSample()
+        self.assertTrue(sample.feed(self.SESSION_DATA + b"ROUTE_A_DISP"))
+        observed = sample.result()
+        sample.feed(b"LAY_READY\n")
+        self.assertEqual(observed, sample.finish())
+        for i in (1, 65536, 65537):
+            sample = M.SessionSample()
+            data = b"x" * 65537 + b"\n"
+            with self.assertRaisesRegex(M.EntryError, "excessive"):
+                sample.feed(data[:i])
+                sample.feed(data[i:])
+
+    def test_session_rejects_ambiguous_missing_and_late_records(self):
+        raw = self.SESSION_DATA
+        for bad in (raw[:-1], raw + raw, raw + b"ROUTE_A_SESSION_V1 class=IO",
+                    raw.replace(b"pid=28", b"pid=1"), raw.replace(b"pid=28", b"pid=2147483648"),
+                    raw.replace(b"proxy", b"ok"), raw.replace(b"query=absent", b"query=running"),
+                    raw.replace(b"IOFramebuffer", b"IOHIDSystem"), b"noise" + raw,
+                    b"ROUTE_A_SESSION_V1 probe=error step=pid1\n", raw + b"ENTRY-PROBE: exception captured\n"):
+            with self.subTest(length=len(bad)), self.assertRaises(M.EntryError):
+                sample = M.SessionSample()
+                sample.feed(bad)
+                sample.finish()
+        with patch.object(M, "MAX_LOG", len(raw)), self.assertRaisesRegex(M.EntryError, "limit"):
+            M.SessionSample().feed(raw)
+
+    def test_session_admission_and_deadline(self):
+        for change in (dict(budget=60), dict(owner_manifest=False), dict(snapshot=True)):
+            with tempfile.TemporaryDirectory() as folder:
+                report, started = self.run_report_fixture(Path(folder), **dict(self.SESSION_OPTIONS, **change))
+                self.assertFalse(started)
+                self.assertIn("launchd session requires", report["error"])
+                self.assertNotIn("compile", report)
+        with tempfile.TemporaryDirectory() as folder:
+            serial = Path(folder) / "console"
+            serial.write_bytes(self.SESSION_DATA)
+            with self.assertRaisesRegex(M.EntryError, "timed out"):
+                M.wait_session(SimpleNamespace(poll=lambda: None), serial, time.monotonic() - 1)
+            with self.assertRaisesRegex(M.EntryError, "exited"):
+                M.wait_session(SimpleNamespace(poll=lambda: 0), serial, time.monotonic() + 1)
+
+    def test_session_observes_serial_and_rechecks_after_reaping(self):
+        driver = M.run_qemu
+        for fault in ("none", "late", "input", "error", "exit", "video", "damaged"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                calls = []
+                serial = root / "out/serial.log"
+                data = self.SESSION_DATA
+                video = fault in ("video", "damaged")
+                class Process:
+                    pid, returncode = 123, None
+                    def poll(self):
+                        return self.returncode
+                    def terminate(self):
+                        if fault == "damaged":
+                            (serial.parent / "entry.ppm").write_bytes(b"changed")
+                        if fault == "late":
+                            with serial.open("ab") as stream:
+                                stream.write(data)
+                        self.returncode = 0
+                    def wait(self, timeout):
+                        return self.returncode
+
+                proc = Process()
+                def resume(command):
+                    self.assertEqual(command, "c")
+                    calls.append(command)
+                    serial.write_bytes(b"ENTRY-PROBE: CurrentEL=0x4\nENTRY-PROBE: BootEL=0x8\n"
+                                       b"ENTRY-PROBE: CNTFRQ=0x124f800\n" +
+                                       (b"ROUTE_A_SESSION_V1 probe=error step=child\n" if fault == "error" else data))
+                    if fault == "input":
+                        (root / "inputs/seed.bin").write_bytes(b"changed")
+                    if fault == "exit":
+                        proc.returncode = 1
+
+                connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
+                options = dict(self.SESSION_OPTIONS, scanout=video, memory_profile="896m-fb" if video else None)
+                connections = [connection, ScanoutPeer(calls)] if video else [connection]
+                with patch.object(M.subprocess, "Popen", return_value=proc) as launch, \
+                        patch.object(M.socket, "socket", side_effect=connections), \
+                        patch.object(M, "Remote", return_value=SimpleNamespace(send=resume)), \
+                        patch.object(M, "observe_entry", return_value={}):
+                    report, _ = self.run_report_fixture(root, qemu_driver=driver, **options)
+                expected = ["qmp_capabilities", "query-status", "screendump", "c",
+                            "query-status", "stop", "query-status", "screendump"] if video else ["c"]
+                self.assertEqual(calls, expected, report.get("error"))
+                self.assertTrue(report["qemu"]["reaped"])
+                self.assertFalse(report["os_boot_verified"])
+                argv = launch.call_args.args[0]
+                self.assertNotIn("-d", argv)
+                self.assertNotIn("-D", argv)
+                self.assertEqual(argv.count("-blockdev"), 2)
+                self.assertEqual("-qmp" in argv, video)
+                if video:
+                    self.assertEqual(argv[argv.index("-qmp") + 1],
+                                     f"unix:{root / 'out' / 'qmp.sock'},server=on,wait=off")
+                if fault in ("none", "video"):
+                    self.assertEqual(report["status"], "launchd_session_sample_observed", report.get("error"))
+                    if video:
+                        frames = report["launchd_session"]["firmware_scanout"]
+                        self.assertEqual(frames["changed_pixels"], 2)
+                        self.assertNotEqual(frames["entry_rgb_sha256"], frames["session_rgb_sha256"])
+                    self.assertEqual(report["launchd_session"]["services"]["WindowServer"], "proxy")
+                else:
+                    self.assertEqual(report["status"], "failed")
+                    self.assertNotIn("launchd_session", report)
 
     def test_host_tool_budget_reaches_all_setup_commands_without_changing_guest_budget(self):
         for selected in (None, 0.5, 600):

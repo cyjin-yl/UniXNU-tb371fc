@@ -96,6 +96,12 @@ class ServiceProbeTests(unittest.TestCase):
         self.assertIn("class=IOHIDSystem query=absent", result.stdout)
         self.assertNotIn("unrelated", result.stdout)
         self.assertNotIn("do.not.print", result.stdout)
+        from probe_route_a_qemu_entry import SessionSample
+        stream = SessionSample()
+        self.assertTrue(stream.feed(result.stdout.encode()))
+        sample = stream.finish()
+        self.assertEqual(sample["services"], {"syslogd": "observed", "WindowServer": "observed"})
+        self.assertEqual(sample["registry"]["IOHIDSystem"], "absent")
 
     def test_observation_requires_stable_label_and_process(self):
         for expected, args in (

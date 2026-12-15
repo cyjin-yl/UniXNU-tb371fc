@@ -233,6 +233,25 @@ class FilesetPlatforms(unittest.TestCase):
                         entry.run_qemu(args, root, layout, {}, b"", {}, {})
                 launch.assert_called_once()
 
+    def test_launchd_session_requires_its_own_native_userspace_window(self):
+        options = ["--launchd-session", "--userspace-window", "--machine=tb371fc",
+                   "--tb371fc-native-devices", "--ufs-lun0=/unused/lun0",
+                   "--owner-root-manifest=/unused/manifest"]
+        profile = self.options(*options)
+        self.assertTrue(profile["native_devices"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options, "--session-scanout")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options[1:], "--session-scanout", "--tb371fc-memory-profile=896m-fb")
+        for args in ([x for x in options if x != drop] for drop in options[1:]):
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.options(*args)
+        for conflict in ("--observe-lifecycle", "--read-msgbuf", "--observe-userspace-handoff",
+                         "--observe-security-registration", "--observe-pthread-registration",
+                         "--observe-vm-finalize", "--paravirt-pcie", "--ramdisk=/unused/ramdisk"):
+            with self.subTest(conflict=conflict), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.options(*options, conflict)
+
     def test_observation_windows_are_explicit_and_mutually_exclusive(self):
         required = [f"--{name}=/unused/{name}" for name in
                     ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
@@ -258,8 +277,8 @@ class FilesetPlatforms(unittest.TestCase):
 
         # Only the adapter invocation is exercised. No collection validation,
         # host command or guest is represented as having succeeded.
-        for selected in (None, 600):
-            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as folder:
+        for selected, session in ((None, False), (600, False), (None, True)):
+            with self.subTest(selected=selected, session=session), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 candidate = root / "authored-collection"
                 candidate.write_bytes(b"authored adapter invocation fixture")
@@ -268,6 +287,11 @@ class FilesetPlatforms(unittest.TestCase):
                 arguments = ["--kernel", str(candidate), "--output", str(output),
                              "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
                              "--seed-file", "/unused/seed", "--timeout", "55"]
+                if session:
+                    arguments += ["--launchd-session", "--machine=tb371fc", "--tb371fc-native-devices",
+                                  "--userspace-window", "--ufs-lun0=/unused/lun0",
+                                  "--owner-root-manifest=/unused/manifest", "--tb371fc-memory-profile=896m-fb", "--session-scanout",
+                                  "--command-line=-v serial=3 rd=ufs0 native-ufs-apfs-root=1"]
                 if selected is not None:
                     arguments += ["--host-tool-timeout", str(selected)]
                 strict = {"metadata": {"load_contract": self.CONTRACT}}
@@ -283,7 +307,51 @@ class FilesetPlatforms(unittest.TestCase):
                 invoked = run.call_args.args[0]
                 self.assertEqual(invoked.host_tool_timeout, 30 if selected is None else selected)
                 self.assertEqual(invoked.timeout, 55)
-                self.assertEqual(run.call_args.kwargs["timeout_limit"], 60)
+                self.assertEqual(run.call_args.kwargs["timeout_limit"], 300 if session else 60)
+                self.assertIs(invoked.debugger_snapshot, not session)
+                self.assertIs(invoked.launchd_session, session)
+                self.assertIs(invoked.defer_report, session)
+                self.assertIs(invoked.session_scanout, session)
+                if session:
+                    for token in ("rd=ufs0", "native-ufs-apfs-root=1", "serial=3", "vc-text=1"):
+                        self.assertEqual(invoked.command_line.split().count(token), 1)
+                    self.assertEqual(invoked.tb371fc_memory_profile, "896m-fb")
+
+    def test_missing_adapter_input_invalidates_session_sample(self):
+        import load_route_a_fileset as fileset_loader
+
+        real_identity = entry.identity
+        def identity(path):
+            if finished:
+                raise FileNotFoundError("fixture")
+            return real_identity(path)
+
+        finished = []
+        def run(*_args, **_kwargs):
+            finished.append(True)
+            return dict(status="launchd_session_sample_observed", launchd_session={"probe_pid": 28},
+                        input_recheck={"unchanged": True})
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            candidate = root / "kernel"
+            candidate.write_bytes(b"authored")
+            argv = ["fileset-entry", "--kernel", str(candidate), "--output", str(root),
+                    "--loaded-image=/unused/image", "--loader-report=/unused/report",
+                    "--seed-file=/unused/seed", "--machine=tb371fc", "--tb371fc-native-devices",
+                    "--launchd-session", "--userspace-window", "--ufs-lun0=/unused/lun0",
+                    "--owner-root-manifest=/unused/manifest"]
+            strict = {"metadata": {"load_contract": self.CONTRACT}}
+            with patch.object(fileset_loader, "collection", return_value=(strict, [])), \
+                    patch.object(entry, "run", side_effect=run), patch.object(entry, "identity", identity), \
+                    patch.object(entry, "validate_inputs"), patch.object(entry, "debugger_target"), \
+                    patch.object(entry, "observe_debugger"), patch.object(entry, "STRING_LIMIT", entry.STRING_LIMIT), \
+                    patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(adapter.main(), 1)
+            report = json.loads((root / "report.json").read_text())
+        self.assertNotIn("launchd_session", report)
+        self.assertEqual(report["adapter_recheck_error"], "FileNotFoundError")
+        self.assertFalse(report["adapter_inputs_unchanged"])
 
     def test_paravirt_adt_helper_is_bound_and_a_change_to_it_is_detected(self):
         import load_route_a_fileset as fileset_loader
