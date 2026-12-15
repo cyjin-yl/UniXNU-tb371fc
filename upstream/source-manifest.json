@@ -5210,35 +5210,42 @@
       "source": "Project-owned source. Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
       "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
       "local_revision": {
-        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-        "previous_bytes": 39415,
-        "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
-        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+        "previous_bytes": 39769,
+        "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
+        "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+        "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
         "previous_revision": {
-          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-          "previous_bytes": 34717,
-          "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
-          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+          "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+          "previous_bytes": 39415,
+          "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
+          "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+          "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
           "previous_revision": {
-            "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-            "previous_bytes": 34607,
-            "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
-            "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-            "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+            "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+            "previous_bytes": 34717,
+            "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
+            "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+            "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
             "previous_revision": {
-              "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-              "previous_bytes": 34523,
-              "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
-              "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-              "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+              "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+              "previous_bytes": 34607,
+              "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
+              "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+              "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+              "previous_revision": {
+                "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+                "previous_bytes": 34523,
+                "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
+                "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+                "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+              }
             }
           }
         }
       },
-      "bytes": 39769,
-      "sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393"
+      "bytes": 46073,
+      "sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b"
     },
     {
       "path": "upstream/route-a-macos-build-fixes.json",
@@ -5246,14 +5253,21 @@
       "source": "Project-owned source. Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
       "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+        "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
         "previous_bytes": 6057,
-        "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
-        "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
-        "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+        "previous_sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
+        "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+        "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+        "previous_revision": {
+          "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+          "previous_bytes": 6057,
+          "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
+          "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+          "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+        }
       },
-      "bytes": 6057,
-      "sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
+      "bytes": 8127,
+      "sha256": "3d9816fd19072076dcdc82aafa67592077be11931d4fab198e76a98dbeec4dd9"
     },
     {
       "path": "scripts/build_route_a_macos_runtime.py",
@@ -5261,21 +5275,28 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-        "previous_bytes": 38898,
-        "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
-        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+        "previous_bytes": 39091,
+        "previous_sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad",
+        "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+        "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
         "previous_revision": {
-          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-          "previous_bytes": 34301,
-          "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
-          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+          "previous_bytes": 38898,
+          "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
+          "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+          "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+          "previous_revision": {
+            "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+            "previous_bytes": 34301,
+            "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
+            "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+            "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          }
         }
       },
-      "bytes": 39091,
-      "sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad"
+      "bytes": 40117,
+      "sha256": "cc96fd6c90b7e77debe42e2101f7c95a61b79117667e0de303d5399c274b7b49"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -5431,7 +5452,15 @@
       },
       "bytes": 26905,
       "sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7"
+    },
+    {
+      "path": "patches/route-a-macos-geni-console-12377.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+      "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+      "bytes": 861,
+      "sha256": "3d07b1b5aa3fe343fabdd095271ab5ede1358390f2c6995e3f7cae335273a5f5"
     }
   ],
-  "file_count": 765
+  "file_count": 766
 }

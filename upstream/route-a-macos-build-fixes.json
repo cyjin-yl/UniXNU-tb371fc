@@ -101,6 +101,50 @@
           "after_sha256": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28"
         }
       ]
+    },
+    {
+      "id": "native-geni-uart",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-native-geni-uart-12377.patch",
+      "patch_sha256": "1f02286cb88abcff8f6d1152b0dfc662d88595664446076adafaddf6e598c7da",
+      "reason": "Include the existing GENI backend and compatible entry in the native TB371FC macOS preparation.",
+      "files": [
+        {
+          "path": "pexpert/arm/pe_serial.c",
+          "before_sha256": "e603267e9b6948f8eedd59afb199d38a33621e44e91ba7a39f7aa42986cbd6b2",
+          "after_sha256": "e645614b875f65e1db144e82fb018f9335b2467aa60254d25dd3093af64a3fb9"
+        },
+        {
+          "path": "pexpert/pexpert/arm/protos.h",
+          "before_sha256": "b667af4a892e4ac96c76039a0e0771aa55c4ae80e6d065d4e11c36dedbf082cd",
+          "after_sha256": "7f9a18e48828791268f87a6c60d46d260df808e23d3861b3e3c1e3f0b64b8eb0"
+        },
+        {
+          "path": "pexpert/arm/pe_serial_geni.inc",
+          "before_sha256": null,
+          "after_sha256": "bf6d482ac3cd21e875287f322d6d10b2377a2c98e18f931165f8ff86785ff1e2",
+          "mode": 420
+        }
+      ]
+    },
+    {
+      "id": "macos-geni-console",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-macos-geni-console-12377.patch",
+      "patch_sha256": "3d07b1b5aa3fe343fabdd095271ab5ede1358390f2c6995e3f7cae335273a5f5",
+      "reason": "Enable GENI only in pe_serial.o. Bound the outer ready wait on this polling UART, keep the first error and do not enter WFE or report a successful transmission on timeout.",
+      "files": [
+        {
+          "path": "pexpert/conf/Makefile.template",
+          "before_sha256": "cf192ad08ff89e7e118cd1f59d3918d4334dd6ccf4c02cb684b8239abc31dc10",
+          "after_sha256": "8b663c0ea7d4da5cc17c622d6bc1922b17f35fbf74936ad88716d4d18e3259ee"
+        },
+        {
+          "path": "pexpert/arm/pe_serial.c",
+          "before_sha256": "e645614b875f65e1db144e82fb018f9335b2467aa60254d25dd3093af64a3fb9",
+          "after_sha256": "f01599234f9d215d85120a1f949d2e1c94cf2ccb910ebe53241112bd45c02d81"
+        }
+      ]
     }
   ]
 }
