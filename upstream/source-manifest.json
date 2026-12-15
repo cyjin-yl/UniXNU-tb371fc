@@ -2427,32 +2427,39 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 80959,
-      "sha256": "783360f1fa2a7b2eee1d9523d4b19c4fd7ce1493f1d90599739ee58dba053a09",
+      "bytes": 81763,
+      "sha256": "b6f736b4bcb643eaea2bcd2605398180e52fdb5cf2010518a37951963a830a0c",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 80067,
-        "previous_sha256": "0c84cbd3ac4557276cbee622f4ffb7e88e1db973be86045801f491f2f668fedb",
-        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
-        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 80959,
+        "previous_sha256": "783360f1fa2a7b2eee1d9523d4b19c4fd7ce1493f1d90599739ee58dba053a09",
+        "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+        "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
         "previous_revision": {
-          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
-          "previous_bytes": 72892,
-          "previous_sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
-          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
-          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 80067,
+          "previous_sha256": "0c84cbd3ac4557276cbee622f4ffb7e88e1db973be86045801f491f2f668fedb",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
           "previous_revision": {
-            "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
-            "previous_bytes": 71864,
-            "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
-            "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
-            "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+            "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+            "previous_bytes": 72892,
+            "previous_sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
+            "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+            "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
             "previous_revision": {
-              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-              "previous_bytes": 69772,
-              "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
-              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+              "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+              "previous_bytes": 71864,
+              "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+              "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+              "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+              "previous_revision": {
+                "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                "previous_bytes": 69772,
+                "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+                "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+              }
             }
           }
         }
@@ -4857,26 +4864,33 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 94504,
-      "sha256": "f959ea0c0053860bf6292226c0f11e330069f8c1ed97961c551466a0114fe579",
+      "bytes": 97038,
+      "sha256": "da3cc623e2f02473d43ad2cdb3a52564c91690fb3b49e5664eab176908d8aa75",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 93179,
-        "previous_sha256": "36ec2672f71b8e7d39436ceb7dc2a4690c5fe73c44e2ca1dd1b8b8a1a943d5f2",
-        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
-        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+        "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+        "previous_bytes": 94504,
+        "previous_sha256": "f959ea0c0053860bf6292226c0f11e330069f8c1ed97961c551466a0114fe579",
+        "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+        "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
         "previous_revision": {
-          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
-          "previous_bytes": 81480,
-          "previous_sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
-          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
-          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 93179,
+          "previous_sha256": "36ec2672f71b8e7d39436ceb7dc2a4690c5fe73c44e2ca1dd1b8b8a1a943d5f2",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
           "previous_revision": {
-            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-            "previous_bytes": 77777,
-            "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
-            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+            "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+            "previous_bytes": 81480,
+            "previous_sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
+            "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+            "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+            "previous_revision": {
+              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+              "previous_bytes": 77777,
+              "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
+              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+            }
           }
         }
       }

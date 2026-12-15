@@ -784,6 +784,9 @@ def native_device_option(args):
 
 
 SESSION_PREFIX = b"ROUTE_A_SESSION_V1"
+# XNU xnu-12377.121.6, osfmk/kern/debug.c, panic_debugger_log.
+# A matching serial marker disqualifies a sample. It cannot identify a sender.
+SESSION_PANIC = re.compile(rb"panic\(cpu [0-9]{1,10} caller 0x[0-9a-fA-F]{1,16}\):")
 SESSION_CLASSES = ("IOFramebuffer", "IOMobileFramebuffer", "IOSurfaceRoot", "IOHIDSystem", "IOGPU")
 SESSION_SERVICES = {"observed", "absent", "inactive", "duplicate", "malformed",
                     "changed", "missing", "mismatch", "proxy"}
@@ -808,6 +811,7 @@ class SessionSample:
         for line in lines:
             require(len(line) <= 65536, "excessive console line")
             line = line.removesuffix(b"\r").removesuffix(b"\r")
+            require(not SESSION_PANIC.search(line), "XNU panic banner during session")
             require(b"exception captured" not in line, "entry exception during session")
             if SESSION_PREFIX not in line:
                 continue
@@ -835,6 +839,8 @@ class SessionSample:
                 require(row and index < len(SESSION_CLASSES) and row[1].decode() == SESSION_CLASSES[index],
                         "unexpected or duplicate session record")
                 self.registry[SESSION_CLASSES[index]] = row[2].decode()
+        # A panic need not end in a newline, including during termination.
+        require(not SESSION_PANIC.search(self.tail), "XNU panic banner during session")
         return len(self.registry) == len(SESSION_CLASSES)
 
     def result(self):
@@ -1002,12 +1008,17 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
                     process.wait(timeout=2)
             report["qemu"].update(exit_code=process.returncode, reaped=process.poll() is not None,
                                    elapsed_seconds=round(time.monotonic() - started, 6))
-            report["exception"] = exception_summary(read_text(trace), read_text(serial), strict, image, layout)
+            console = read_text(serial)
+            if session:
+                # Preserve this observation even on timeout or early process exit.
+                report["qemu"]["panic_banner_observed"] = bool(SESSION_PANIC.search(console.encode()))
+            report["exception"] = exception_summary(read_text(trace), console, strict, image, layout)
     if session:
         state = report["qemu"]
         require(state["stop_reason"] == "launchd-session-sample" and state["termination"] == "SIGTERM"
                 and state["reaped"] and state["exit_code"] in (0, -15), "session QEMU did not stop cleanly")
         require((output / "qemu.stderr.log").stat().st_size < MAX_LOG, "session stderr log limit")
+        require(not state["panic_banner_observed"], "XNU panic banner during session")
         # Recheck the complete stream after reaping, including any late duplicates.
         retained = SessionSample()
         with serial.open("rb") as stream:
