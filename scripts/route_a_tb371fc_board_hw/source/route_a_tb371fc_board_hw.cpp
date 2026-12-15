@@ -105,6 +105,10 @@ void reset_telemetry_defaults(tb371fc_board_hw_telemetry_t *out) {
     out->kbd_hid_status = static_cast<int>(TB371FC_I2C_ERR_INVALID);
     out->kbd_hid_vid = 0u;
     out->kbd_hid_pid = 0u;
+    out->kbd_report_status = TB371FC_I2C_ERR_INVALID;
+    out->kbd_report_length = 0u;
+    out->kbd_max_input_length = 0u;
+    for (auto &byte : out->kbd_report_descriptor) byte = 0u;
 
     for (unsigned i = 0u; i < TB371FC_TFA9894_COUNT; ++i) {
         out->tfa9894_status[i] = static_cast<int>(TB371FC_I2C_ERR_INVALID);
@@ -342,6 +346,24 @@ void probe_board_hw_core(
                 out->i2c_slaves_present_mask |= TB371FC_SLAVE_BIT_KBD_HID;
                 out->kbd_hid_vid = desc.vendor_id;
                 out->kbd_hid_pid = desc.product_id;
+                out->kbd_max_input_length = desc.max_input_len;
+                // Read only the report map while the SE13 mapping is live.
+                // At 400 kHz a 604-byte map alone takes about 13.6 ms. Allow
+                // 9 clocks/byte plus four address/register bytes, rounded up
+                // in one-us poll steps, on this new transaction only.
+                size_t n = 0u;
+                if (desc.report_desc_length <= sizeof(out->kbd_report_descriptor)) {
+                    bus.poll_budget += ((desc.report_desc_length + 4u) * 45u + 1u) / 2u;
+                }
+                st = tb371fc_kbd_hid_read_report_descriptor(
+                    &bus, &desc, out->kbd_report_descriptor,
+                    sizeof(out->kbd_report_descriptor), &n);
+                out->kbd_report_status = static_cast<int>(st);
+                if (st == TB371FC_I2C_OK) {
+                    out->kbd_report_length = static_cast<unsigned int>(n);
+                } else {
+                    for (auto &byte : out->kbd_report_descriptor) byte = 0u;
+                }
             }
         }
     }
@@ -1076,7 +1098,7 @@ void tlmm_write32(void *ctx, uint32_t offset, uint32_t value) {
     __asm__ volatile("dmb sy" ::: "memory");
 }
 
-void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
+void publish_board_hw_service(tb371fc_board_hw_telemetry_t *t) {
     IOService *resources = IOService::getResourceService();
     if (resources == nullptr) {
         return;
@@ -1090,6 +1112,15 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     }
     svc->setName("RouteA TB371FC SM8250 Board Hardware");
     svc->setProperty("BoardModel", "lenovo,tb371fc");
+    if (t->kbd_hid_status == TB371FC_I2C_OK) {
+        svc->setProperty("KeyboardHIDMaxInputLength", static_cast<uint64_t>(t->kbd_max_input_length), 32);
+        if (t->kbd_report_status != TB371FC_I2C_OK) {
+            IOLog("RouteA SE13 HID report descriptor read failed (%d)\n", t->kbd_report_status);
+        } else if (!svc->setProperty("KeyboardHIDReportDescriptor",
+                                     t->kbd_report_descriptor, t->kbd_report_length)) {
+            IOLog("RouteA SE13 HID report descriptor publication failed\n");
+        }
+    }
     svc->setProperty("GCCClocksEnabledMask", static_cast<uint64_t>(t->gcc_clocks_mask), 32);
     svc->setProperty("TLMMReady", static_cast<uint64_t>(t->tlmm_ready), 32);
     svc->setProperty("PanelIDGPIO82", static_cast<uint64_t>(static_cast<uint32_t>(t->panel_id_gpio82)), 32);

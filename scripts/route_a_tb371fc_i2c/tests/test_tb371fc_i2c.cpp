@@ -283,6 +283,9 @@ struct FakeKbdHid : FakeSlave {
     uint8_t last_led_mask = 0u;
     uint8_t queued_report[10] = {10u, 0u, 0x02u, 0x00u, 0x04u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u};
 
+    std::vector<uint8_t> composite_frame;
+    unsigned int composite_reads = 0u;
+
     FakeKbdHid() {
         auto wr16 = [&](size_t off, uint16_t v) {
             hid_desc[off] = static_cast<uint8_t>(v & 0xffu);
@@ -315,6 +318,11 @@ struct FakeKbdHid : FakeSlave {
             uint16_t reg = static_cast<uint16_t>(tx[0]) | (static_cast<uint16_t>(tx[1]) << 8);
             if (reg == 0x0001u && rx_len == 30u) {
                 rx.assign(hid_desc, hid_desc + 30u);
+                return true;
+            }
+            if (reg == 0x0002u && rx_len == 604u) {
+                rx.resize(rx_len);
+                for (size_t j = 0; j < rx_len; ++j) rx[j] = static_cast<uint8_t>(j * 13u);
                 return true;
             }
             if (reg == 0x0002u && rx_len == 65u) {
@@ -350,6 +358,12 @@ struct FakeKbdHid : FakeSlave {
                 reset_pending = false;
                 rx.push_back(0x00u);
                 rx.push_back(0x00u);
+                return true;
+            }
+            if (rx_len == 32u && !composite_frame.empty()) {
+                ++composite_reads;
+                rx = composite_frame;
+                rx.resize(rx_len, 0xa5u);  // Padding belongs to the transport only.
                 return true;
             }
             if (rx_len == 10u) {
@@ -501,6 +515,46 @@ void test_lenovo_keyboard_cover_hid_over_i2c() {
           "CapsLock LED output written");
     CHECK(tb371fc_kbd_hid_write_led_output(&bus, &desc, 0x40u) == TB371FC_I2C_ERR_RANGE,
           "invalid LED bits rejected");
+
+    /* Larger descriptor, then a composite frame shorter than the read. */
+    desc.report_desc_length = 604u;
+    uint8_t composite_desc[604] = {};
+    CHECK(tb371fc_kbd_hid_read_report_descriptor(&bus, &desc, composite_desc, 603u, &rlen)
+              == TB371FC_I2C_ERR_RANGE && rlen == 0u, "clear length on report map overflow");
+    CHECK(tb371fc_kbd_hid_read_report_descriptor(&bus, &desc, composite_desc, sizeof(composite_desc), &rlen)
+              == TB371FC_I2C_OK && rlen == sizeof(composite_desc), "604-byte multi-FIFO map");
+    for (size_t j = 0; j < rlen; ++j) {
+        CHECK(composite_desc[j] == static_cast<uint8_t>(j * 13u), "map across FIFO boundaries");
+    }
+
+    desc.max_input_len = 32u;  // Authored capacity, distinct from the logical frame sizes.
+    uint8_t frame[32] = {};
+    size_t n = 99u;
+    kbd.composite_frame = {11u, 0u, 4u, 2u, 0u, 4u, 0u, 0u, 0u, 0u, 0u};
+    CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, 31u, &n) == TB371FC_I2C_ERR_RANGE
+              && n == 0u, "undersized input buffer");
+    CHECK(tb371fc_kbd_hid_read_boot_input(&bus, &desc, &rep, &is_sentinel)
+              == TB371FC_I2C_ERR_PROTOCOL && kbd.composite_reads == 0u, "do not consume composite input");
+    CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, sizeof(frame), &n) == TB371FC_I2C_OK
+              && n == 11u && frame[2] == 4u && frame[5] == 4u, "keep keyboard report ID");
+    kbd.composite_frame.assign(31u, 0u);
+    kbd.composite_frame[0] = 31u;
+    kbd.composite_frame[2] = 3u;
+    kbd.composite_frame[30] = 0x71u;
+    CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, sizeof(frame), &n) == TB371FC_I2C_OK
+              && n == 31u && frame[2] == 3u && frame[30] == 0x71u, "preserve touchpad tail");
+    kbd.composite_frame = {6u, 0u, 5u, 0u, 0u, 0u};
+    CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, sizeof(frame), &n) == TB371FC_I2C_OK
+              && n == 6u && frame[2] == 5u, "consumer frame excludes padding");
+    for (uint8_t invalid : {1u, 2u, 33u}) {
+        kbd.composite_frame = {invalid, 0u};
+        n = 99u;
+        CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, sizeof(frame), &n)
+                  == TB371FC_I2C_ERR_PROTOCOL && n == 0u, "invalid frame length");
+    }
+    kbd.composite_frame = {0u, 0u};
+    CHECK(tb371fc_kbd_hid_read_input(&bus, &desc, frame, sizeof(frame), &n) == TB371FC_I2C_OK
+              && n == 0u, "reset sentinel returns no report");
 
     /* Wrong VID fails closed. */
     kbd.hid_desc[20] = 0xffu;

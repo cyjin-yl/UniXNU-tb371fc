@@ -92,9 +92,14 @@ tb371fc_i2c_status_t geni_drain_rx(
     }
     uint32_t status = mmio_read(bus, GENI_SE_RX_FIFO_STATUS_OFF);
     uint32_t words = status & GENI_I2C_RX_FIFO_WC_MASK;
+    /* RX_LAST_BYTE_VALID == 0 denotes a full word. A word-aligned
+     * request can still end with padding after a short transfer. */
+    const uint32_t tail = (status & (1u << 31)) ? (status >> 28) & 7u : 0u;
     while (words > 0u && *rx_pos < rx_len) {
         uint32_t word = mmio_read(bus, GENI_SE_RX_FIFOn_OFF);
-        for (uint32_t b = 0; b < 4u && *rx_pos < rx_len; ++b) {
+        uint32_t valid = (words == 1u && tail != 0u) ? tail : 4u;
+        if (valid > 4u) valid = 0u;
+        for (uint32_t b = 0; b < valid && *rx_pos < rx_len; ++b) {
             rx[(*rx_pos)++] = static_cast<uint8_t>((word >> (b * 8u)) & 0xffu);
         }
         --words;
@@ -515,20 +520,47 @@ tb371fc_i2c_status_t tb371fc_kbd_hid_read_report_descriptor(
     uint8_t *out_buf,
     size_t out_cap,
     size_t *out_len) {
-    if (desc == nullptr || out_buf == nullptr || out_len == nullptr) {
+    if (out_len == nullptr) return TB371FC_I2C_ERR_INVALID;
+    *out_len = 0u;
+    if (desc == nullptr || out_buf == nullptr) {
         return TB371FC_I2C_ERR_INVALID;
     }
     if (desc->report_desc_length == 0u || desc->report_desc_length > out_cap) {
         return TB371FC_I2C_ERR_RANGE;
     }
+    /* Probing a report map must not consume an input or other register. */
+    const uint16_t reg = desc->report_desc_reg;
+    if (reg == TB371FC_KBD_HID_DESC_REG || reg == desc->input_reg ||
+        reg == desc->command_reg || reg == desc->data_reg ||
+        (desc->max_output_len != 0u && reg == desc->output_reg)) {
+        return TB371FC_I2C_ERR_PROTOCOL;
+    }
     uint8_t tx[2];
-    wr_le16(tx, desc->report_desc_reg);
+    wr_le16(tx, reg);
     tb371fc_i2c_status_t st = tb371fc_geni_i2c_write_read(
         bus, TB371FC_KBD_HID_I2C_ADDR, tx, sizeof(tx), out_buf, desc->report_desc_length);
     if (st != TB371FC_I2C_OK) {
         return st;
     }
     *out_len = desc->report_desc_length;
+    return TB371FC_I2C_OK;
+}
+
+tb371fc_i2c_status_t tb371fc_kbd_hid_read_input(
+    tb371fc_geni_i2c_t *bus,
+    const tb371fc_kbd_hid_desc_t *desc,
+    uint8_t *wire, size_t capacity, size_t *wire_len) {
+    if (wire_len == nullptr) return TB371FC_I2C_ERR_INVALID;
+    *wire_len = 0u;
+    if (desc == nullptr || wire == nullptr) return TB371FC_I2C_ERR_INVALID;
+    const size_t limit = desc->max_input_len;
+    if (limit < 3u) return TB371FC_I2C_ERR_PROTOCOL;
+    if (limit > capacity) return TB371FC_I2C_ERR_RANGE;
+    const auto st = tb371fc_geni_i2c_read(bus, TB371FC_KBD_HID_I2C_ADDR, wire, limit);
+    if (st != TB371FC_I2C_OK) return st;
+    const size_t n = rd_le16(wire);
+    if (n != 0u && (n < 3u || n > limit)) return TB371FC_I2C_ERR_PROTOCOL;
+    *wire_len = n;
     return TB371FC_I2C_OK;
 }
 
@@ -540,13 +572,12 @@ tb371fc_i2c_status_t tb371fc_kbd_hid_read_boot_input(
     if (desc == nullptr || out_report == nullptr || out_is_reset_sentinel == nullptr) {
         return TB371FC_I2C_ERR_INVALID;
     }
+    // Do not consume a report belonging to another collection.
     uint8_t raw[10] = {};
-    tb371fc_i2c_status_t st = tb371fc_geni_i2c_read(
-        bus, TB371FC_KBD_HID_I2C_ADDR, raw, sizeof(raw));
-    if (st != TB371FC_I2C_OK) {
-        return st;
-    }
-    uint16_t total_len = rd_le16(raw);
+    if (desc->max_input_len != sizeof(raw)) return TB371FC_I2C_ERR_PROTOCOL;
+    size_t total_len = 0u;
+    const auto st = tb371fc_kbd_hid_read_input(bus, desc, raw, sizeof(raw), &total_len);
+    if (st != TB371FC_I2C_OK) return st;
     if (total_len == 0x0000u) {
         *out_is_reset_sentinel = 1;
         *out_report = {};

@@ -3375,17 +3375,31 @@
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
-      "bytes": 62521,
-      "sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7",
+      "bytes": 64328,
+      "sha256": "b8862d9e9a46847e9e5cf889f4a4a54065c2df99a29e01d2267582b7dbfaf387",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 62521,
+        "previous_sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
-      "bytes": 14291,
-      "sha256": "2db2d2ad3bf56ace0726b4fead1c24aa73170570a45a636f3dc1bee487b1b849",
+      "bytes": 14514,
+      "sha256": "5d2f3adeffe27e7e2cc6e4e2d684547e470a7f7e40cb93605963fc36c8275fe6",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 14291,
+        "previous_sha256": "2db2d2ad3bf56ace0726b4fead1c24aa73170570a45a636f3dc1bee487b1b849",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
@@ -3396,10 +3410,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
-      "bytes": 30249,
-      "sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
+      "bytes": 32346,
+      "sha256": "0a1ca7ead4a797715d1790187416be38fa0145c29f4036d1338bb9edbf6712d7",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 31734,
+        "previous_sha256": "4e5a3ef2dcbe28af7447d22fcdafcebdb64676998bb239864227e34c7467bb4b",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 30249,
+          "previous_sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
@@ -3411,29 +3439,64 @@
       "path": "scripts/route_a_tb371fc_i2c/README.md",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C master and MM8013/KTZ8866/Lenovo Keyboard HID contract documentation.",
-      "bytes": 1640,
-      "sha256": "1c00a8123c5c72b68103b48d1f21d27e935d228768ecfa872261dc7c554238d6"
+      "bytes": 2864,
+      "sha256": "9288af823a8dbb4ccb1a4b49e364eb7a2546ae3b688557028e675e947e92b0d0",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 1640,
+        "previous_sha256": "1c00a8123c5c72b68103b48d1f21d27e935d228768ecfa872261dc7c554238d6",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID freestanding implementation.",
-      "bytes": 20681,
-      "sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8"
+      "bytes": 22270,
+      "sha256": "2a7618a986e8504b999d7fb01ccacd4d37bf7a782d1f100bceb87888dc1044be",
+      "local_revision": {
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 21603,
+        "previous_sha256": "a5f0728bcaa843079cb1f5225bc30c986eb1f756119021c827cf08dfa86a46c2",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 20681,
+          "previous_sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID C/C++17 header.",
-      "bytes": 9890,
-      "sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4"
+      "bytes": 10342,
+      "sha256": "91c499f2ca837d631360b80f740d8dd5d7aaef9c5000f5b69a6684b862936339",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 9890,
+        "previous_sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/tests/test_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Host C++17 unit tests with 16-word SM8250 GENI I2C FIFO double exercising MM8013, dual KTZ8866, and 65B HID-over-I2C.",
-      "bytes": 21584,
-      "sha256": "2b57f33bf38d0886735d4413a44bab57e897a5c55eab76999eb16fca68452878"
+      "bytes": 24584,
+      "sha256": "082d7d2a94e78d8cc73dad2a8ac9e319bac99ca6c5d1737f6f521d3d6856af4d",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 21584,
+        "previous_sha256": "2b57f33bf38d0886735d4413a44bab57e897a5c55eab76999eb16fca68452878",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
@@ -4876,7 +4939,44 @@
       "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
       "bytes": 21910,
       "sha256": "3ebde568374328763c9869186de57fb9a304d4858a16720e0f638055428da8d3"
+    },
+    {
+      "path": "configs/kernel-route-a-macos27.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+      "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing.",
+      "local_revision": {
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 10614,
+        "previous_sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 10614,
+          "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
+      },
+      "bytes": 10614,
+      "sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61"
+    },
+    {
+      "path": "scripts/run_route_a_kernel_build.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+      "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites.",
+      "local_revision": {
+        "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+        "previous_bytes": 56209,
+        "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
+        "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+        "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+      },
+      "bytes": 56209,
+      "sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3"
     }
   ],
-  "file_count": 749
+  "file_count": 751
 }

@@ -289,6 +289,12 @@ typedef struct tb371fc_board_hw_telemetry {
     unsigned int gpu_cx_probe_status;
     /* Stage 6F: PE_Video-to-QEMU firmware framebuffer scanout bridge. */
     unsigned int display_bridge_present;
+
+    /* Bounded SE13 report map. Its presence does not imply an input event. */
+    int kbd_report_status;
+    unsigned int kbd_report_length;
+    unsigned int kbd_max_input_length;
+    uint8_t kbd_report_descriptor[1024];
 } tb371fc_board_hw_telemetry_t;
 
 #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW

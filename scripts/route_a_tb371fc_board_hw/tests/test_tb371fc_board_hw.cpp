@@ -145,7 +145,9 @@ struct FakeGeniBus {
         if (off == GENI_SE_M_IRQ_STATUS_OFF) return b->irq_status;
         if (off == GENI_SE_RX_FIFO_STATUS_OFF) {
             size_t rem = (b->rx_cursor < b->rx_bytes.size()) ? (b->rx_bytes.size() - b->rx_cursor) : 0u;
-            return static_cast<uint32_t>((rem + 3u) / 4u);
+            const uint32_t tail = static_cast<uint32_t>(rem & 3u);
+            return static_cast<uint32_t>((rem + 3u) / 4u) |
+                   (rem ? (1u << 31) | (tail << 28) : 0u);
         }
         if (off == GENI_SE_RX_FIFOn_OFF) {
             uint32_t word = 0u;
@@ -339,6 +341,44 @@ void test_full_9bus_13slave_population() {
     assert(t.dio4480_status == TB371FC_I2C_OK && t.dio4480_device_id == TB371FC_DIO4480_DEVICE_ID);
     assert(t.ctn730_status == TB371FC_I2C_OK);
     assert(t.smb1396_status == TB371FC_I2C_OK && t.smb1396_subtype == 0x37u);
+    assert(t.kbd_report_status == TB371FC_I2C_ERR_NACK && t.kbd_report_length == 0u);
+
+    // Authored data exercises the length measured on the composite cover.
+    auto &kbd = buses[TB371FC_BUS_IDX_SE13];
+    std::vector<uint8_t> report(604u);
+    for (size_t j = 0; j < report.size(); ++j) report[j] = static_cast<uint8_t>(j * 37u);
+    hid_desc[4] = 0x5cu;
+    hid_desc[5] = 0x02u;
+    hid_desc[10] = 32u;
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_report_status == TB371FC_I2C_OK && t.kbd_report_length == report.size());
+    assert(t.kbd_max_input_length == 32u);
+    for (size_t j = 0; j < report.size(); ++j) assert(t.kbd_report_descriptor[j] == report[j]);
+
+    hid_desc[6] = hid_desc[8];  // Report register aliases the input register.
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL && t.kbd_report_length == 0u);
+    assert(kbd.rx_len == TB371FC_KBD_HID_DESC_LEN);
+    hid_desc[6] = 0x02u;
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+
+    for (size_t n = 600u; n < 604u; ++n) {
+        report.resize(n);
+        kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+        tb371fc_board_hw_probe_all(&all, &t);
+        assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL);
+        assert(t.kbd_report_length == 0u);
+        for (auto byte : t.kbd_report_descriptor) assert(byte == 0u);
+    }
+
+    hid_desc[5] = 4u;  // 1116 bytes exceeds the board buffer.
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_RANGE);
+    assert(t.kbd_report_length == 0u && kbd.rx_len == TB371FC_KBD_HID_DESC_LEN);
 }
 
 struct FakeSpmi {

@@ -257,6 +257,15 @@ tb371fc_i2c_status_t tb371fc_kbd_hid_read_report_descriptor(
     size_t out_cap,
     size_t *out_len);
 
+/* Read wMaxInputLength. On success the first *wire_len bytes contain the
+ * frame including its LE16 length and any Report ID. Zero means RESET.
+ * Never consume the buffer on error or treat transport padding as data. */
+tb371fc_i2c_status_t tb371fc_kbd_hid_read_input(
+    tb371fc_geni_i2c_t *bus,
+    const tb371fc_kbd_hid_desc_t *desc,
+    uint8_t *wire, size_t capacity, size_t *wire_len);
+
+/* Use only with an unnumbered boot keyboard layout. */
 tb371fc_i2c_status_t tb371fc_kbd_hid_read_boot_input(
     tb371fc_geni_i2c_t *bus,
     const tb371fc_kbd_hid_desc_t *desc,
