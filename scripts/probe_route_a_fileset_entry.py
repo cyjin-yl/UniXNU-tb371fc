@@ -70,6 +70,10 @@ def parse_args(argv=None):
                         help="observe the actual pthread provider table, init dispatch/return and BSD milestones")
     parser.add_argument("--observe-userspace-handoff", action="store_true",
                         help="observe dynamic init handoff and continue to the existing diagnostic stop/deadline; no boot-success claim")
+    parser.add_argument("--launchd-session", action="store_true",
+                        help="wait for one complete sessioncheck console sample on a native UFS root")
+    parser.add_argument("--session-scanout", action="store_true",
+                        help="sample the paused 896m-fb firmware display at entry and after sessioncheck")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
@@ -105,6 +109,15 @@ def parse_args(argv=None):
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     args = parser.parse_args(argv)
+    if args.session_scanout and not (args.launchd_session and args.tb371fc_memory_profile == "896m-fb"):
+        parser.error("--session-scanout requires --launchd-session and --tb371fc-memory-profile=896m-fb")
+    if args.launchd_session:
+        if not (args.userspace_window and args.machine == "tb371fc" and args.tb371fc_native_devices
+                and args.ufs_lun0 and args.owner_root_manifest and not args.ramdisk and not args.paravirt_pcie):
+            parser.error("--launchd-session needs --userspace-window and native TB371FC UFS with --owner-root-manifest")
+        if any((args.observe_lifecycle, args.observe_vm_finalize, args.observe_security_registration,
+                args.observe_pthread_registration, args.observe_userspace_handoff, args.read_msgbuf)):
+            parser.error("--launchd-session cannot share a debugger observer")
     if args.observe_pthread_registration and any((args.observe_lifecycle,
             args.observe_vm_finalize, args.observe_security_registration)):
         parser.error("--observe-pthread-registration cannot share breakpoint/return ownership with another observer")
@@ -517,7 +530,9 @@ def main():
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
         timeout=args.timeout, host_tool_timeout=args.host_tool_timeout,
-        seed_file=args.seed_file, debugger_snapshot=True,
+        seed_file=args.seed_file, debugger_snapshot=not args.launchd_session,
+        launchd_session=args.launchd_session, session_scanout=args.session_scanout,
+        defer_report=args.launchd_session,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
         owner_root_manifest=args.owner_root_manifest,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
@@ -526,13 +541,18 @@ def main():
     report = entry.run(invocation, timeout_limit=budget)
     report["schema"] = "route-a-fileset-runtime-v1"
     report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
-    report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,
-        unchanged=hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before)
+    report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before, unchanged=False)
     report["adapter_inputs"] = protected_adapters
-    report["adapter_inputs_unchanged"] = all(entry.identity(Path(record["path"])) == record
-                                              for record in protected_adapters)
+    report["adapter_inputs_unchanged"] = False
+    try:
+        report["adapter"]["unchanged"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before
+        report["adapter_inputs_unchanged"] = all(entry.identity(Path(record["path"])) == record
+                                                  for record in protected_adapters)
+    except OSError as exc:
+        report["adapter_recheck_error"] = type(exc).__name__
     if not report["adapter"]["unchanged"] or not report["adapter_inputs_unchanged"]:
         report.update(status="failed", error="collection adapter inputs changed during observation")
+        report.pop("launchd_session", None)
     report["kernel_executed"] = report.get("qemu_kernel_entry_executed", False)
     if args.observe_security_registration:
         observed = report.get("debugger_snapshot", {}).get("security_registration", {})
@@ -553,7 +573,7 @@ def main():
     report["userland_execution_observed"] = False
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({key: report.get(key) for key in
-        ("status", "error", "kernel_executed", "debugger_snapshot", "exception")}, indent=2))
+        ("status", "error", "kernel_executed", "debugger_snapshot", "exception", "launchd_session")}, indent=2))
     return int(report["status"] == "failed")
 
 

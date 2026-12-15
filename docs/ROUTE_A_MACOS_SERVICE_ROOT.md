@@ -23,3 +23,17 @@ python3 scripts/build_route_a_macos_service_root.py \
 卷内容变化后须用最终镜像重新生成匹配的 OwnerRootManifest。沿用 [fileset 路径](ROUTE_A_FILESET_NATIVE.md) 的 native GENI/GIC、只读 `--ufs-lun0` 和根参数要求。可选的 [896m-fb](ROUTE_A_QEMU_ENTRY.md) 提供早期显存。只启用 GIC 不能满足 UFS 的原生设备要求。
 
 启动时检查 `ROUTE_A_SESSION_V1` 记录，分别核实服务注册、进程、Mach 服务可达性及生命周期。单次采样可能早于 WindowServer 激活。该装配器不强制启动作业，不修改登录策略，也不证明首帧、输入或桌面已经工作。
+
+## 有界会话观察
+
+给既有 `probe_route_a_fileset_entry.py` 调用选择 `--launchd-session --userspace-window --timeout 300`。需要 `--machine tb371fc --tb371fc-native-devices`、只读的 `--ufs-lun0` 和对应的 `--owner-root-manifest`。保留已有签名、镜像、入口及参数要求，包括 `rd=ufs0 native-ufs-apfs-root=1`。该模式与 RAMDisk、半虚拟 PCIe、断点观察器和 msgbuf 采集互斥。
+
+入口检查后继续执行。该模式关闭逐次异常日志，避免普通系统调用及中断耗尽预算。串口仍受 16 MiB 上限约束。只接受此次运行的一条完整进程记录和五条有序的 IOKit 查询。超时、显式错误、重复记录、异常退出和输入变化都会使采样失败。收回 QEMU 进程后再次核对串口。
+
+`launchd_session_sample_observed` 只表示观察到该协议的一次完整样本。它保留 `proxy`、`inactive`、`absent` 等原始状态。串口文本无法认证发送方，也无法证明 Mach 服务可达、渲染成功或桌面存活。`os_boot_verified` 和 `userland_execution_observed` 均保持为假。
+
+### 可选的同次运行画面
+
+同时传入 `--tb371fc-memory-profile=896m-fb --session-scanout`，需支持 Pixman 和固件显示的 TB371FC QEMU。观察器通过同一进程的 QMP 在入口单步结束时和收到会话记录后分别暂停取样，指定 `firmware-framebuffer` 的第 0 个图形输出。两次采集共用原观察时限和 16 MiB 单文件限制。不连接宿主显示设备。
+
+采集时仅给目录所有者访问权限。输出目录的 `entry.ppm` 与 `session.ppm` 包含私有画面，勿提交或上传。按 2944 × 1840 的 RGB24 全帧计算摘要和变化像素数，退出后检查文件未变。零变化也是有效观测。内核文字也会改变画面，要确认交互式桌面还需验证合成来源和输入引起的后续帧。
