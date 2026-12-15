@@ -265,6 +265,69 @@ def build(output, clang):
     return guest, command
 
 
+def cssc_abs_cases(rng, count):
+    for sf in (0, 1):
+        sign = 1 << ((32 << sf) - 1)
+        upper = 0 if sf else 0xD15EA5ED00000000
+        for rn, rd in ((1, 0), (0, 0), (30, 30), (31, 2), (3, 31), (31, 31)):
+            word = 0x5AC02000 | sf << 31 | rn << 5 | rd
+            for nzcv in range(16):
+                for value in (0, 1, sign - 1, sign, sign + 1, 2 * sign - 1):
+                    case = dict(state(rng), nzcv=nzcv)
+                    if rn != 31:
+                        case["x"][rn] = upper | value
+                    yield word, case
+        for _ in range(count):
+            yield 0x5AC02000 | sf << 31 | register(rng) << 5 | register(rng), state(rng)
+
+
+def check_cssc_abs(qemu, guest, target, models, cases):
+    """Check the emitted instructions even on older QEMU builds lacking scalar ABS."""
+    rows = lowerings([word for word, _ in cases], target)
+    require(len(rows) == len(cases), "CSSC ABS cases omitted")
+    original, control, lowered = [], [], []
+    for (word, case), row in zip(cases, rows):
+        require(row["word"] == word and (row.get("lowering") or {}).get("rule") == "abs",
+                f"missing ABS lowering for {word:#010x}")
+        original.append(pack(case, [word, BRK]))
+        control.append(pack(case, [0xD503201F, BRK]))  # NOP captures unmodified guest state.
+        lowered.append(pack(case, *placed(row)))
+
+    # Model only the destination using Python integer arithmetic. The NOP control
+    # supplies the guest's unchanged vector, memory and FP state for comparison.
+    expected = []
+    for (word, case), baseline in zip(cases, execute(qemu, SOURCE_MODEL, guest, control)):
+        require(baseline[SIGNAL] == SIGTRAP and baseline[PC] == CODE_VA + 4 and
+                list(baseline[:31]) == case["x"] and baseline[NZCV] == case["nzcv"],
+                "unexpected ABS control state")
+        bits = 64 if word >> 31 else 32
+        mask = (1 << bits) - 1
+        rn, rd = (word >> 5) & 31, word & 31
+        value = (case["x"][rn] if rn != 31 else 0) & mask
+        want = list(baseline)
+        if rd != 31:
+            signed = value - (1 << bits) if value >> (bits - 1) else value
+            want[rd] = abs(signed) & mask
+        expected.append(want)
+
+    raw = execute(qemu, SOURCE_MODEL, guest, original)
+    unavailable = all(r[SIGNAL] == SIGILL and r[PC] == CODE_VA for r in raw)
+    if not unavailable:
+        require(all(not difference(want, got) for want, got in zip(expected, raw)),
+                "source ABS differs from integer semantics")
+    result = dict(cases=len(cases), oracle="integer_abs", source_abs_executed=not unavailable,
+                  models={}, passed=True)
+    for model in models:
+        actual = execute(qemu, model, guest, lowered)
+        trapped = execute(qemu, model, guest, original)
+        identical = sum(not difference(want, got) for want, got in zip(expected, actual))
+        undefined = sum(r[SIGNAL] == SIGILL and r[PC] == CODE_VA for r in trapped)
+        result["models"][model] = dict(identical=identical, original_raises_sigill=undefined)
+        result["passed"] &= identical == undefined == len(cases)
+    print("CSSC ABS integer oracle", json.dumps(result, sort_keys=True))
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
@@ -350,6 +413,10 @@ def main(argv=None):
         print(f"{feature}: {len(names)} cases, " + ", ".join(
             f"{model} identical {result['identical']} sigill {result['original_raises_sigill']}"
             for model, result in family["models"].items()) + ("" if not mismatched else "  FAILED"))
+    # Keep the legacy family counts, random sequence and original-word comparisons separate.
+    report["cssc_abs"] = check_cssc_abs(qemu["invocation"], guest, target.name, models,
+                                         list(cssc_abs_cases(rng, args.cases)))
+    failures += not report["cssc_abs"]["passed"]
     report.update(complete=True, passed=not failures,
                   source_model_sound=all(oracle.values()),
                   total_cases=sum(family["cases"] for family in report["families"]))

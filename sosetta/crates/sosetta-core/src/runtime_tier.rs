@@ -13,7 +13,7 @@
 //!    lowering rule, or rejected by red-zone stack constraints such as
 //!    `sp_relative_access_below_red_zone`), but implemented bit-for-bit by the
 //!    zero-FP `libsosetta_rt.a` EL1 trap emulator (`FEAT_SHA512`, `FEAT_FRINTTS`
-//!    softfloat, `FEAT_DIT`, `FEAT_SSBS`, non-`CTZ` `FEAT_CSSC`, and red-zone
+//!    softfloat, `FEAT_DIT`, `FEAT_SSBS`, `FEAT_CSSC` other than `CTZ` and `ABS`, and red-zone
 //!    `LDAPUR`/`STLUR`).
 //! 3. `exclusive_blocked` — has a static island lowering rule, but lies inside
 //!    a load-exclusive/store-exclusive window, or in an image whose live
