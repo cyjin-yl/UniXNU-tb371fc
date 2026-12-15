@@ -55,3 +55,9 @@ python3 scripts/route_a_macos_service_probe.py --syslog-query --output "$OUTPUT/
 查询依据为 Apple 公开的 [syslog-406 客户端](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/util.tproj/syslog.c)、[libsystem_asl](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/libsystem_asl.tproj/src/asl.c) 和 [syslogd](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/syslogd.tproj/dbserver.c)。无附加参数的 `syslog -config` 经 ASL 请求服务状态。客户端查询失败也可能退出 0，因此要求唯一的已知存储类型 `dbtype` 及无符号整数 `mps_limit`。拒绝空回复、未知存储类型和重复字段。目标构建是否保留这一接口仍需实测。
 
 探针在请求两侧核对 PID、父进程、活动状态、秒级启动时间和 `ps comm` 路径，再查一次服务和探针本身的作业。后两次进程采样只能排除可见的更换或退出。命令名可能来自 argv，无法认证 Mach-O、加载地址、回复发送者或排除同秒 PID 复用。此记录不授予持续运行、系统启动或桌面资格。
+
+### 查询期间的 WindowServer
+
+启用查询后，探针还会比对三次 `launchctl list` 中的 WindowServer 作业。若开始时已经看到该进程，则在 syslogd 查询前后分别检查父进程为 PID 1、进程状态、秒级启动时间和相同的 `/System/Library/…/WindowServer` 路径。依据 [Darwin ps 的 state 实现](https://github.com/apple-oss-distributions/adv_cmds/blob/6bed8737a34dbb54782a18f47dccf933a9967a12/ps/print.c#L450-L501)，两个服务的进程检查都拒绝带退出标记 `E` 的状态。
+
+只有这些观察相符时，串口才附加 `pid_windowserver`，报告才含有 `launchd_session.windowserver.pid` 和 `matched_across_query=true`。旧探针或默认探针的 `WindowServer=observed` 只描述初始快照。进程更替、消失或无法复核时保留独立的 syslogd 应答和五条设备查询，不授予跨查询匹配。探针不等待登录，也无法判断合成是否成功。

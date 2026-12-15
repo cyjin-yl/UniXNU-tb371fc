@@ -118,18 +118,41 @@ after=$(/bin/launchctl list 2>/dev/null) || fail second-list
 # fails. Require a structured reply from the no-argument query. Only emit
 # the sampled PID and outcome, never the configuration or process rows.
 SYSLOG_QUERY = r'''
-syslog_stamp() {
-    local row
+# service() already checked for a unique row. Compare its whole command
+# column here, without the basename matching used by the default sample.
+listed_command() {
+    local row pid="$1" IFS=$'\n'
+    for row in $procs; do
+        IFS=$' \t'
+        set -- $row
+        if [ "$1" = "$pid" ]; then
+            [ "$#" = 3 ] && [ "$2" = 1 ] || return 1
+            printf '%s' "$3"
+            return
+        fi
+    done
+    return 1
+}
+
+process_stamp() {
+    local row pid="$1" service="$2"
+    # Darwin ps (adv_cmds-237, ps/print.c state) appends E for P_WEXIT.
+    local active='^[RSIU][<N]?X?V?L?s?[+]?$'
     row=$(/bin/ps -ww -p "$1" -o pid=,ppid=,state=,lstart=,comm= 2>/dev/null) || return 1
     [[ "$row" != *$'\n'* ]] || return 1
     set -- $row
-    [ "$#" = 9 ] && [ "$1" = "$logger" ] && [ "$2" = 1 ] &&
-        [ "$9" = /usr/sbin/syslogd ] || return 1
-    case "$3" in R*|S*|I*|U*) ;; *) return 1 ;; esac
-    [[ "$4" =~ ^[A-Z][a-z][a-z]$ && "$5" =~ ^[A-Z][a-z][a-z]$ &&
-       "$6" =~ ^[0-9]{1,2}$ && "$7" =~ ^[0-9]{2}:[0-9]{2}:[0-9]{2}$ &&
+    [ "$#" = 9 ] && [ "$1" = "$pid" ] && [ "$2" = 1 ] && [[ "$3" =~ $active ]] || return 1
+    case "$service:$9" in
+        *//*|*/../*|*/./*) return 1 ;;
+        syslogd:/usr/sbin/syslogd|WindowServer:/System/Library/*/WindowServer) ;;
+        *) return 1 ;;
+    esac
+    [ "$(listed_command "$pid")" = "$9" ] || return 1
+    [[ "$4" =~ ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$ &&
+       "$5" =~ ^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$ &&
+       "$6" =~ ^(0?[1-9]|[12][0-9]|3[01])$ && "$7" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$ &&
        "$8" =~ ^[0-9]{4}$ ]] || return 1
-    printf '%s %s %s %s %s' "$4" "$5" "$6" "$7" "$8"
+    printf '%s %s %s %s %s %s' "$4" "$5" "$6" "$7" "$8" "$9"
 }
 
 config_reply() {
@@ -155,26 +178,37 @@ config_reply() {
 
 [ "$(service com.apple.syslogd syslogd)" = observed ] || fail syslog-job
 logger=$(job_pid "$after" com.apple.syslogd)
-stamp=$(syslog_stamp "$logger") || fail syslog-before
+window=$(service com.apple.WindowServer WindowServer)
+wid=$(job_pid "$after" com.apple.WindowServer)
+if [ "$window" = observed ]; then
+    wstamp=$(process_stamp "$wid" WindowServer) || window=mismatch
+fi
+stamp=$(process_stamp "$logger" syslogd) || fail syslog-before
 config=$(/usr/bin/syslog -config 2>/dev/null) || fail syslog-command
 config_reply "$config" || fail syslog-reply
 unset config
-later=$(syslog_stamp "$logger") || fail syslog-after
+later=$(process_stamp "$logger" syslogd) || fail syslog-after
 [ "$stamp" = "$later" ] || fail syslog-replaced
+if [ "$window" = observed ]; then
+    wlater=$(process_stamp "$wid" WindowServer) && [ "$wstamp" = "$wlater" ] || window=changed
+fi
 last=$(/bin/launchctl list 2>/dev/null) || fail final-list
 [ "$(job_pid "$last" com.apple.syslogd)" = "$logger" ] || fail syslog-changed
 [ "$(job_pid "$last" @LABEL@)" = "$$" ] || fail final-job
+[ "$(job_pid "$last" com.apple.WindowServer)" = "$wid" ] || window=changed
+window_field=
+if [ "$window" = observed ]; then window_field=" pid_windowserver=$wid"; fi
 '''.replace("@LABEL@", LABEL)
 
 SAMPLE = r'''printf 'ROUTE_A_SESSION_V1 probe=observed pid=%s syslogd=%s WindowServer=%s{fields}\n' \
-    "$$" "$(service com.apple.syslogd syslogd)" "$(service com.apple.WindowServer WindowServer)"{values}
+    "$$" "$(service com.apple.syslogd syslogd)" {window}{values}
 for class in IOFramebuffer IOMobileFramebuffer IOSurfaceRoot IOHIDSystem IOGPU; do
     printf 'ROUTE_A_SESSION_V1 class=%s query=%s\n' "$class" "$(registry "$class")"
 done
 '''
-PROGRAM = PREAMBLE + SAMPLE.format(fields="", values="")
+PROGRAM = PREAMBLE + SAMPLE.format(window='"$(service com.apple.WindowServer WindowServer)"', fields="", values="")
 QUERY_PROGRAM = PREAMBLE + SYSLOG_QUERY + SAMPLE.format(
-    fields=" syslogd_config=reply pid_syslogd=%s", values=' "$logger"')
+    window='"$window"', fields=" syslogd_config=reply pid_syslogd=%s%s", values=' "$logger" "$window_field"')
 
 
 def overlay(*, syslog_query=False) -> bytes:

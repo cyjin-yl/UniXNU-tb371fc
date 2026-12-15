@@ -799,6 +799,7 @@ class SessionSample:
         self.pid = None
         self.services = {}
         self.logger_pid = None
+        self.window_pid = None
         self.registry = {}
         self.tail = b""
         self.length = 0
@@ -823,7 +824,8 @@ class SessionSample:
             if self.pid is None:
                 match = re.fullmatch(rb"probe=observed pid=([1-9][0-9]{0,9}) "
                                      rb"syslogd=([a-z]+) WindowServer=([a-z]+)"
-                                     rb"(?: syslogd_config=reply pid_syslogd=([1-9][0-9]{0,9}))?", data)
+                                     rb"(?: syslogd_config=reply pid_syslogd=([1-9][0-9]{0,9})"
+                                     rb"(?: pid_windowserver=([1-9][0-9]{0,9}))?)?", data)
                 require(match and 1 < int(match[1]) <= 2147483647, "invalid session header")
                 self.pid = int(match[1])
                 self.services = {"syslogd": match[2].decode(), "WindowServer": match[3].decode()}
@@ -833,6 +835,11 @@ class SessionSample:
                     require(self.services["syslogd"] == "observed" and pid != self.pid
                             and 1 < pid <= 2147483647, "invalid syslogd reply sample")
                     self.logger_pid = pid
+                if match[5]:
+                    pid = int(match[5])
+                    require(self.services["WindowServer"] == "observed" and pid not in (self.pid, self.logger_pid)
+                            and 1 < pid <= 2147483647, "invalid WindowServer sample")
+                    self.window_pid = pid
             else:
                 row = re.fullmatch(rb"class=([A-Za-z]+) query=(observed|unavailable|absent|unrecognized)", data)
                 index = len(self.registry)
@@ -848,6 +855,8 @@ class SessionSample:
         sample = {"probe_pid": self.pid, "services": self.services, "registry": self.registry}
         if self.logger_pid is not None:
             sample["syslogd_config"] = {"pid": self.logger_pid, "reply_observed": True}
+        if self.window_pid is not None:
+            sample["windowserver"] = {"pid": self.window_pid, "matched_across_query": True}
         return sample
 
     def finish(self):
