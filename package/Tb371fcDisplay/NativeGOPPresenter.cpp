@@ -5,6 +5,7 @@
 #include <IOKit/IOUserClient.h>
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOLocks.h>
 #include <kern/task.h>
 #include <kern/clock.h>
 #include <pexpert/pexpert.h>
@@ -270,7 +271,8 @@ IOReturn NativeGOPPresenter::completeSwap(const bool *closed,uint64_t sequence,i
     else native_gop_gpu_completions=native_gop_gpu_completions+1;
     native_legacy_gpu_complete(done.display,status);return kIOReturnSuccess;
 }
-// The client went away with a frame outstanding: the display driver is told it failed, so it can use its own path instead of waiting forever.
+// No map means the frame never reached the client. A mapped frame may still
+// be in flight on a separate GPU connection when this connection closes.
 void NativeGOPPresenter::abandonSwap(const bool *closed) {
     if(!gate)return;
     Cached old[4];
@@ -284,9 +286,10 @@ void NativeGOPPresenter::abandonSwap(const bool *closed) {
     IOLockUnlock(gate);
     for(auto &entry:old)if(entry.map) {entry.map->release();entry.memory->release();}
     if(!done.offered)return;
+    const int status = done.map ? kIOReturnAborted : kIOReturnNotReady;
     OSSafeReleaseNULL(done.map);if(done.memory)done.memory->release();
     __atomic_fetch_add(&native_gop_gpu_abandoned,1,__ATOMIC_RELAXED);
-    native_legacy_gpu_complete(done.display,kIOReturnAborted);
+    native_legacy_gpu_complete(done.display,status);
 }
 extern "C" void native_gop_presenter_set_source(IOService *presenter,IOService *nub) {
     if(NativeGOPPresenter *p=OSDynamicCast(NativeGOPPresenter,presenter))p->setMemorySource(nub);

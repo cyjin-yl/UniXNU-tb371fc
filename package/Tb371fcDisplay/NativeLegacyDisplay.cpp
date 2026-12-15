@@ -403,11 +403,24 @@ public:
         cpuRetry = nullptr;
         finishTransfer(request, retryOnCpu);
     }
-    // The GPU client reported its copy (status 0) or lost it. Success retires the swap like a finished copy; anything else uses the CPU copy.
+    // Completed copies may retire. A lost acknowledgement after delivery
+    // cannot establish that the GPU has stopped using either buffer.
     void finishGpuSwap(int status) {
         const OriginalLegacySwapRequest *request=gpuRequest;
         if(!request)return;
         gpuRequest=nullptr;
+        if (status == kIOReturnAborted) {
+            // Keep the head latched. No CPU writes, retirement or reuse
+            // until a separately verified quiescence or display teardown.
+            native_legacy_transfer_observed(status,nullptr,0);
+            return;
+        }
+        if (pendingSwapRequest() != request) {
+            removeValidated(request);
+            transferred = false;
+            kickSwapQueue();
+            return;
+        }
         if(status==0) {
             native_legacy_transfer_observed(kIOReturnSuccess,request,gpuLength);
             finishTransfer(request,true);return;

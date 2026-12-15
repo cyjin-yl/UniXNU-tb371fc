@@ -1264,9 +1264,16 @@
     },
     {
       "path": "drivers/AdrenoMetal/NativeMetalBridgePhase.h",
-      "sha256": "d5c5c2624421233df876ee080fc6553dbbf7067ad8d73cefcb09104a882fe1fa",
-      "bytes": 10838,
-      "component": "pipa-metal-pinned"
+      "sha256": "8eb8515ac4b207a4ce8f8887438a7410f57d34ea561a79b7b31319455507599f",
+      "bytes": 11300,
+      "component": "pipa-metal-pinned",
+      "local_revision": {
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 10838,
+        "previous_sha256": "d5c5c2624421233df876ee080fc6553dbbf7067ad8d73cefcb09104a882fe1fa",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+      }
     },
     {
       "path": "drivers/AdrenoMetal/NativeOfflineAccelerator.cpp",
@@ -1996,15 +2003,22 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
-      "sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
-      "bytes": 23725,
+      "sha256": "a7055a0f4e36c6183678009c7c5e76560b1dd21ae977a1d5eba2145060eb17b1",
+      "bytes": 23822,
       "component": "gpu-display-v126",
       "local_revision": {
-        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-        "previous_bytes": 21012,
-        "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
-        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 23725,
+        "previous_sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "previous_revision": {
+          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+          "previous_bytes": 21012,
+          "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
+          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        }
       }
     },
     {
@@ -2015,15 +2029,22 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyDisplay.cpp",
-      "sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
-      "bytes": 36588,
+      "sha256": "c73b8faaa108209b814593eb34b7fe8fa6465774b3a6ac957a2160ea9655b87a",
+      "bytes": 37049,
       "component": "display-v135",
       "local_revision": {
-        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-        "previous_bytes": 37538,
-        "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
-        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 36588,
+        "previous_sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "previous_revision": {
+          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+          "previous_bytes": 37538,
+          "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
+          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        }
       }
     },
     {
@@ -5033,8 +5054,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
       "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows.",
-      "bytes": 12964,
-      "sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5"
+      "bytes": 14703,
+      "sha256": "8e0582e091ec2767b44df3bc7ef45c52a6fbf9928a8b5cea47e5fd0b20546371",
+      "local_revision": {
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 12964,
+        "previous_sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+      }
     }
   ],
   "file_count": 754

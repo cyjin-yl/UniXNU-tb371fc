@@ -20,10 +20,14 @@ def harness():
     gop = (DISPLAY / "NativeGOPPresenter.cpp").read_text()
     legacy = (DISPLAY / "NativeLegacyDisplay.cpp").read_text()
     adreno = (DISPLAY.parents[1] / "drivers/Adreno650/NativeAdrenoPublish.cpp").read_text()
+    bridge = (DISPLAY.parents[1] / "drivers/AdrenoMetal/NativeMetalBridgePhase.h").read_text()
     return r'''
 #include <cassert>
 #include <cstring>
+#include <cstddef>
+#include <strings.h>
 #include "NativeGOPWire.h"
+using std::size_t;
 using task_t = int;
 using IOReturn = int;
 enum { kIOReturnSuccess, kIOReturnUnsupported, kIOReturnNotReady,
@@ -95,12 +99,20 @@ struct Forwarder {
         }
     }
 } forwarder;
-struct OriginalLegacySwapRequest {} head;
-unsigned retired, fallback, kicks, observed;
+struct Gpu {
+    unsigned conn = 0, port = 0;
+    int (*openFn)(unsigned, unsigned, uint32_t, unsigned *) = nullptr;
+    int (*closeFn)(unsigned) = nullptr;
+};
+unsigned mach_task_self() {return 1;}
+''' + between(bridge, "struct ScanoutContext {", "static void serveScanout(") + r'''
+struct OriginalLegacySwapRequest {} head, replacement;
+unsigned retired, fallback, kicks, observed, lost, closedLinks, removed;
 void native_legacy_gpu_fallback_observed(int status) {assert(status); ++fallback;}
 void native_legacy_swap_stage(unsigned) {}
 bool native_legacy_prepare_scanout() {return true;}
 void native_legacy_transfer_observed(int status, const void *request, uint64_t bytes) {
+    if (status == kIOReturnAborted) {assert(!request && !bytes); ++lost; return;}
     assert(!status && request == &head && bytes == 64);
     ++observed;
 }
@@ -108,6 +120,9 @@ bool native_legacy_gpu_offer(void *d, IOMemoryDescriptor *m, uint64_t s, uint32_
     return presenter.offer(d, m, s, w, h);
 }
 struct Display : Ref {
+    const OriginalLegacySwapRequest *pending = &head;
+    const OriginalLegacySwapRequest *pendingSwapRequest() {return pending;}
+    void removeValidated(const OriginalLegacySwapRequest *r) {assert(r == &head); ++removed;}
     bool shadowValid = true, transferred = false;
 ''' + between(legacy, "    const OriginalLegacySwapRequest *gpuRequest=", "    // The refresh tick") + r'''
     void finishTransfer(const OriginalLegacySwapRequest *r, bool force) {
@@ -135,6 +150,18 @@ void native_legacy_gpu_complete(void *d, int status) {
 }
 bool client, other;
 int main() {
+    Gpu shared;
+    shared.conn = 41;
+    {
+        ScanoutContext context;
+        context.marker = &shared;
+        context.link.openFn = [](unsigned, unsigned, uint32_t, unsigned *c) { *c = 42; return 0; };
+        assert(context.openLink() != 0 && !context.link.conn);
+        context.link.closeFn = [](unsigned c) { assert(c == 42); ++closedLinks; return 0; };
+        assert(context.openLink() == 0 && context.link.conn == 42);
+        assert(context.openLink() != 0);
+    }
+    assert(closedLinks == 1 && shared.conn == 41);
     IOMemoryDescriptor frame;
     NGPSwap out = {};
     presenter.gpuMode = true;
@@ -202,8 +229,13 @@ int main() {
     assert(presenter.waitSwap(&other, 2, 0, &out) == 0 && out.reserved != first.reserved);
     presenter.abandonSwap(&client);
     assert(presenter.swap.offered && display.refs == 1);
+    display.pending = &replacement;
+    assert(presenter.completeSwap(&other, out.sequence, 0) == 0);
+    assert(retired == 5 && removed == 1 && !display.transferred);
+    display.pending = &head;
+    display.submit(&frame);
     other = true;
-    presenter.abandonSwap(&other);
+    presenter.abandonSwap(&other); // Offered but never mapped.
     assert(presenter.completeSwap(&other, out.sequence, 0) == kIOReturnBadArgument);
     assert(!frame.refs && !frame.map.refs && !display.refs && !presenter.gpuClient);
     assert(fallback == 5 && retired == 5);
@@ -221,7 +253,9 @@ int main() {
     display.submit(&frame);
     assert(next() == 0);
     forwarder.close(0);
-    assert(!presenter.swap.offered && forwarder.handoffClosed_ && fallback == 6);
+    assert(!presenter.swap.offered && forwarder.handoffClosed_ && fallback == 5);
+    assert(retired == 7 && lost == 1 && display.transferred && !display.cpuRetry);
+    assert(forwarder.run(0x7003, &ack, sizeof ack, nullptr, 0) == kIOReturnNotReady);
     assert(next() == kIOReturnNotReady);
     assert(!frame.refs && !frame.map.refs && !display.refs && !presenter.refs && !locked);
     return 0;
