@@ -22,7 +22,7 @@ jobs:
           printf '%s\n' 'deb https://archive.ubuntu.com/ubuntu resolute main universe' \
             | sudo tee /etc/apt/sources.list.d/route-a-llvm19.list
           sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes llvm-19 clang-21
+          sudo apt-get install --no-install-recommends --yes llvm-19 clang-21 libjson-c-dev zlib1g-dev
           mkdir -p "$RUNNER_TEMP/route-a-llvm-bin"
           ln -s /usr/bin/llvm-mc-19 "$RUNNER_TEMP/route-a-llvm-bin/llvm-mc"
           printf '%s\n' "$RUNNER_TEMP/route-a-llvm-bin" >> "$GITHUB_PATH"
@@ -30,6 +30,32 @@ jobs:
           clang-21 --version
           python3 -m venv "$RUNNER_TEMP/route-a-venv"
           "$RUNNER_TEMP/route-a-venv/bin/python" -m pip install --requirement requirements-route-a.txt
+      - name: Build pinned APFS writer and verify fresh service roots with authored inputs
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/route-a-apfs-source"
+          pins="$GITHUB_WORKSPACE/scripts/route_a_apfs_writer"
+          rev=66c4edaf50d24a5a94ed3a04bd5b421b8b4da330
+          mkdir "$src"
+          git -C "$src" init -q
+          git -C "$src" fetch --quiet --depth=1 --no-tags https://github.com/NSSpiral/libdmg-apfs.git "$rev"
+          git -C "$src" checkout -q --detach "$rev"
+          test "$(git -C "$src" rev-parse HEAD)" = "$rev"
+          git -C "$src" apply "$pins/patches/apfs-tar-root-metadata.patch"
+          git -C "$src" apply "$pins/patches/apfs-data-accounting-docid.patch"
+          python3 - "$src" "$pins/manifest.json" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          manifest = json.loads(Path(sys.argv[2]).read_text())
+          expected = dict(manifest["source_postimages"])
+          expected["apfs/tar.c"] = manifest["prerequisite_tar_source_sha256"]
+          for name, sha in expected.items():
+              if hashlib.sha256((Path(sys.argv[1]) / name).read_bytes()).hexdigest() != sha:
+                  raise SystemExit("APFS writer source differs: " + name)
+          PY
+          make -s -C "$src" -j2 build/apfs-tool
+          python3 -B tests/test_route_a_macos_service_root.py --writer "$src/build/apfs-tool"
       - name: Build and independently verify the owned Sosetta PID1 input without guest execution
         env:
           ROUTE_A_SOSETTA_INIT_CLANG: /usr/bin/clang-21
