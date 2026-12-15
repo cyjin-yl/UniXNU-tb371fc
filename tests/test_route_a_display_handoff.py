@@ -136,7 +136,7 @@ struct Display : Ref {
         ++cpuAttempts;
         if (retryOnCpu && cpuCopySucceeded) {
             transferred = true;
-''' + between(legacy, "        cpuRetry = nullptr;\n        finishTransfer", "    }\n    // The GPU client") + r'''
+''' + between(legacy, "        cpuRetry = nullptr;\n        finishTransfer", "    }\n") + r'''
         }
     }
     bool cpuCopySucceeded = false;

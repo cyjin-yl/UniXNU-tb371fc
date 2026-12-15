@@ -5054,14 +5054,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
       "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows.",
-      "bytes": 14703,
-      "sha256": "8e0582e091ec2767b44df3bc7ef45c52a6fbf9928a8b5cea47e5fd0b20546371",
+      "bytes": 14682,
+      "sha256": "21bd3fc737c81d489f8c969d4a3fab395d82be05d849f3f8b142b254270342be",
       "local_revision": {
-        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
-        "previous_bytes": 12964,
-        "previous_sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5",
-        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
-        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+        "derived_from_commit": "805e331b7c6ed0b898e7b8472d290d627a386e63",
+        "previous_bytes": 14703,
+        "previous_sha256": "8e0582e091ec2767b44df3bc7ef45c52a6fbf9928a8b5cea47e5fd0b20546371",
+        "reason": "Select the CPU-success code by its closing brace, independent of the following comment.",
+        "validation": "Build and run the handoff regression including canceled swaps and disconnects.",
+        "previous_revision": {
+          "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+          "previous_bytes": 12964,
+          "previous_sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5",
+          "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+          "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+        }
       }
     }
   ],
