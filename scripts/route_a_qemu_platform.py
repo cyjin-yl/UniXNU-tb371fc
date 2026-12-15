@@ -8,6 +8,12 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 MACHINES = ("virt", "tb371fc")
+TB371FC_PROFILES = ("512m", "896m", "896m-fb")
+# hw/display/tb371fc-firmware-fb.c validates all 35 MiB, not just one frame.
+# This reservation belongs to QEMU. It never expands XNU's allocator window.
+FB_BASE, FB_REGION = 0xbe000000, 0x02300000
+# arm64 Boot_Video, with bit zero marking a physical address (video_console.c).
+BOOT_VIDEO = (FB_BASE | 1, 1, 11776, 2944, 1840, 32)
 VIRT_CPUS = ("cortex-a53", "cortex-a57", "cortex-a72", "cortex-a76", "cortex-a710")
 VIRT_SOURCES = SCRIPTS / "route_a_qemu_entry"
 VIRT_RAM_BASE, VIRT_RAM_SIZE = 0x40000000, 0x20000000
@@ -85,16 +91,23 @@ def select(machine, *, cpu=None, native_gicv3=False, native_devices=False, memor
             raise ValueError("TB371FC fixes its CPU topology; --cpu is only supported with --machine virt")
         # Import only when selected: the board's ADT encoder uses entry helpers.
         import route_a_tb371fc_boot as board
-        ram_size = board.memory_size(memory_profile)
+        video = memory_profile == "896m-fb"
+        ram_size = board.memory_size("896m" if video else memory_profile)
+        if video and (not native_devices or paravirt_pcie):
+            raise ValueError("896m-fb requires native devices and excludes paravirt PCIe")
         if paravirt_pcie and not (native_gicv3 and ram_size <= board.PV_PCIE_RAM_LIMIT):
             raise ValueError("paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
         options = [board.MACHINE, *(BOARD_REFERENCE_OPTIONS if board_references else ()),
                    *(("paravirt-pcie=on",) if paravirt_pcie else ())]
+        if video:
+            options.extend(("firmware-framebuffer=on", f"firmware-framebuffer-base={FB_BASE:#x}"))
         return {"machine": machine, "sources": board.SOURCES, "cpu": "cortex-a55",
                 "native_gicv3": native_gicv3, "native_devices": native_devices,
                 "board_references": board_references, "paravirt_pcie": paravirt_pcie,
                 "pcie_endpoint": pcie_endpoint,
                 "ram_base": board.RAM_BASE, "ram_size": ram_size,
+                **({"qemu_ram_size": FB_BASE + FB_REGION - board.RAM_BASE,
+                    "boot_video": BOOT_VIDEO} if video else {}),
                 "stub_base": board.STUB_BASE, "stub_limit": board.STUB_LIMIT,
                 "physical_base": board.KERNEL_PA, "boot_args_pa": board.BOOT_ARGS_PA,
                 "counter_frequency": board.COUNTER_FREQUENCY, "boot_el": 8,
@@ -143,7 +156,13 @@ def boot_command_line(profile, command_line):
     if options and options != ["armcpu-skip-gic=1"]:
         raise ValueError("native GICv3 requires exactly one armcpu-skip-gic=1 boot argument")
     if not options:
-        return (command_line.rstrip() + " armcpu-skip-gic=1").lstrip()
+        command_line = (command_line.rstrip() + " armcpu-skip-gic=1").lstrip()
+    if "boot_video" in profile:
+        console = [v for v in command_line.split() if v.lstrip("-").split("=", 1)[0] == "vc-text"]
+        if console and console != ["vc-text=1"]:
+            raise ValueError("896m-fb requires exactly one vc-text=1 boot argument")
+        if not console:
+            command_line = command_line.rstrip() + " vc-text=1"
     return command_line
 
 

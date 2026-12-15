@@ -235,7 +235,8 @@ def make_adt(cpu, seed, *, memory_map=()):
 
 
 def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
-                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=()):
+                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=(),
+                   boot_video=None):
     base, span = contract["virtual_base"], contract["memory_span"]
     require(isinstance(ram_base, int) and isinstance(ram_size, int)
             and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
@@ -283,6 +284,11 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     boot = bytearray(BOOT_SIZE)
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
                      memory_size, top)
+    if boot_video is not None:
+        require(boot_video == platforms.BOOT_VIDEO and adt and ram_base == 0x80000000
+                and ram_size == 0x38000000 and ram_end <= platforms.FB_BASE,
+                "boot video requires the reserved TB371FC framebuffer profile")
+        struct.pack_into("<6Q", boot, 0x28, *boot_video)
     boot[0x6C:0x6C + len(encoded)] = encoded
     struct.pack_into("<Q", boot, 0x478, memory_size)
     if adt:
@@ -290,6 +296,8 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
         struct.pack_into("<QI", boot, 0x60, base + args_pa + 0x1000 - physical_base, len(adt))
     return bytes(boot), {
         "ram_base": ram_base, "ram_size": ram_size, "physical_base": physical_base,
+        **({"boot_video": list(boot_video), "video_boot_args_sha256": digest(boot)}
+           if boot_video is not None else {}),
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
@@ -790,6 +798,12 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
                 layout.get("physical_base") == platform["physical_base"] and
                 layout.get("memory_size") == platform["ram_base"] + platform["ram_size"] - platform["physical_base"],
                 "selected TB371FC memory profile differs from the boot layout")
+    qemu_ram = platform.get("qemu_ram_size", platform["ram_size"])
+    if "boot_video" in platform or "boot_video" in layout:
+        require("boot_video" in platform and layout.get("boot_video") == list(platform["boot_video"]),
+                "selected display profile differs from the boot layout")
+        require(identity(regular(output / "boot-args.bin"))["sha256"] == layout["video_boot_args_sha256"],
+                "boot video or managed memory changed before QEMU launch")
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = {"instruction-1ns": INSTRUCTION_CLOCK,
@@ -806,7 +820,7 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
         index = machine_args.index("-M") + 1
         machine_args[index] += ",ufs-embedded-ref-clock=on"
     argv = [args.qemu, *machine_args, "-accel", "tcg", *clock_args,
-            "-m", str(platform["ram_size"] // (1024 * 1024)), "-display", "none", "-monitor", "none",
+            "-m", str(qemu_ram // (1024 * 1024)), "-display", "none", "-monitor", "none",
             "-nic", "none", "-no-reboot", "-serial", f"file:{serial}", "-kernel", str(output / "entry.bin"),
             "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
             "-device", f"loader,file={args.loaded_image},addr={layout['physical_base']:#x},force-raw=on",
@@ -1050,7 +1064,8 @@ def run(args, *, timeout_limit=60):
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
                                       boot_args_pa, adt, command_line, payloads=payloads,
                                       ram_base=platform["ram_base"], ram_size=platform["ram_size"],
-                                      stub_limit=platform["stub_limit"])
+                                      stub_limit=platform["stub_limit"],
+                                      boot_video=platform.get("boot_video"))
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
                       boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
                       smp_boot_verified=False, native_kernel_console_verified=False,
@@ -1176,8 +1191,8 @@ def main():
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
-    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
-                        help="explicit fixed TB371FC RAM window below the firmware hole; omitted keeps the original 512 MiB")
+    parser.add_argument("--tb371fc-memory-profile", choices=platforms.TB371FC_PROFILES,
+                        help="896m-fb adds a reserved firmware display outside the 896 MiB ADT")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="advertise native GENI console/GICv3 to a kernel built with those drivers")
     parser.add_argument("--native-gicv3", action="store_true",

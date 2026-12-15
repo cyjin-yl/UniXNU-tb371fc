@@ -76,8 +76,8 @@ def parse_args(argv=None):
     parser.add_argument("--owner-root-manifest", type=Path,
                         help="explicit VROOT01 envelope; native TB371FC UFS only, never a firmware public key")
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
-    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
-                        help="explicit TB371FC RAM window below the firmware hole")
+    parser.add_argument("--tb371fc-memory-profile", choices=platforms.TB371FC_PROFILES,
+                        help="896m-fb adds a reserved firmware display outside the 896 MiB ADT")
     parser.add_argument("--native-gicv3", action="store_true")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
