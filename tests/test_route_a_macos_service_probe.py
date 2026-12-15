@@ -16,6 +16,12 @@ import route_a_macos_service_probe as probe
 FIXTURE = r'''
 mock_list() {
     [ "$*" = list ] || return 9
+    if [ -e queried ]; then
+        [ "$FAIL" != final-list ] || return 1
+        [ "$FAIL" = final-job ] || printf '%s 0 %s\n' "$$" "$LABEL"
+        printf '%s 0 com.apple.syslogd\n' "$FINAL_PID"
+        return 0
+    fi
     if [ -e first ]; then
         [ "$FAIL" != second-list ] || return 1
         printf '%s\t0\t%s\n' "$$" "$LABEL"
@@ -29,9 +35,19 @@ mock_list() {
     printf '3 0 com.apple.syslogd\n8 0 do.not.print\n'
 }
 mock_ps() {
+    if [ "$*" = "-ww -p 3 -o pid=,ppid=,state=,lstart=,comm=" ]; then
+        if [ -e queried ]; then echo "$POST"; else echo "$PRE"; fi
+        return 0
+    fi
     [ "$*" = "-axww -o pid=,ppid=,comm=" ] && [ "$FAIL" != ps ] || return 1
     printf '    1    0 %s\n  %s   %s /bin/bash\n' "$INIT" "$$" "$PARENT"
     printf '3 1 /usr/sbin/syslogd\n8 1 /tmp/unrelated\n%s\n' "$PROCESSES"
+}
+mock_syslog() {
+    [ "$#" = 1 ] && [ "$1" = -config ] && [ ! -e queried ] || return 9
+    : >queried
+    printf '%s\n' "$REPLY"
+    [ "$FAIL" != syslog-command ]
 }
 mock_ioreg() {
     case "$*" in
@@ -42,6 +58,10 @@ mock_ioreg() {
 }
 '''
 WS = "22 0 com.apple.WindowServer"
+
+
+LOGGER = "  3  1  Ss   Wed Dec  9 10:15:00 2026   /usr/sbin/syslogd"
+CONFIG = "debug 1 /private/never-print\ndbtype file memory\nmps_limit 500"
 
 
 class ServiceProbeTests(unittest.TestCase):
@@ -73,17 +93,63 @@ class ServiceProbeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 probe.write_overlay(link / "job.tar")
 
-    def sample(self, **updates):
+    def sample(self, *, query=False, **updates):
         env = dict(FIRST=WS, SECOND=WS, LABEL=probe.LABEL, INIT="/sbin/launchd",
                    PARENT="1", PROCESSES="22 1 /System/Library/WindowServer")
+        env.update(PRE=LOGGER, POST=LOGGER, FINAL_PID="3", REPLY=CONFIG, BASH_COMPAT="3.2")
         env.update(updates)
-        script = probe.PROGRAM
+        with tarfile.open(fileobj=io.BytesIO(probe.overlay(syslog_query=query))) as archive:
+            job = plistlib.loads(archive.extractfile(probe.MEMBER).read())
+        script = job["ProgramArguments"][-1]
         for path, command in (("/bin/launchctl", "mock_list"), ("/bin/ps", "mock_ps"),
-                              ("/usr/sbin/ioreg", "mock_ioreg")):
+                              ("/usr/sbin/ioreg", "mock_ioreg"), ("/usr/bin/syslog", "mock_syslog")):
             script = script.replace(path, command)
         with tempfile.TemporaryDirectory() as work:
             return subprocess.run(["/bin/bash", "--noprofile", "--norc", "-c", FIXTURE + script],
                                   cwd=work, capture_output=True, text=True, env=env, timeout=5)
+
+    def test_query_returns_only_the_bracketed_pid_and_outcome(self):
+        from probe_route_a_qemu_entry import SessionSample
+        for reply in (CONFIG, "mps_limit 0\ndbtype file", "dbtype memory\nmps_limit 4294967295"):
+            result = self.sample(query=True, POST=LOGGER.replace("Ss", "R"), REPLY=reply)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertNotIn("never-print", result.stdout + result.stderr)
+            self.assertNotIn("mps_limit", result.stdout + result.stderr)
+            self.assertNotIn("10:15", result.stdout + result.stderr)
+            stream = SessionSample()
+            for byte in result.stdout.encode():
+                stream.feed(bytes([byte]))
+            self.assertEqual(stream.finish()["syslogd_config"], {"pid": 3, "reply_observed": True})
+
+    def test_query_rejects_failed_ambiguous_and_restarted_service(self):
+        for step, changes in (
+            ("syslog-job", dict(SECOND=WS + "\n4 0 com.apple.syslogd")),
+            ("syslog-before", dict(PRE=LOGGER.replace("Ss", "Z"))),
+            ("syslog-before", dict(PRE=LOGGER.replace("/usr/sbin/", "/tmp/"))),
+            ("syslog-before", dict(PRE=LOGGER.replace("10:15:00", "-"))),
+            ("syslog-command", dict(FAIL="syslog-command")),
+            ("syslog-after", dict(POST=LOGGER + "\n" + LOGGER)),
+            ("syslog-after", dict(POST=LOGGER.replace("  1 ", "  2 "))),
+            ("syslog-after", dict(POST=LOGGER.replace("  3 ", "  4 "))),
+            ("syslog-after", dict(POST="")),
+            ("syslog-replaced", dict(POST=LOGGER.replace("10:15:00", "10:15:01"))),
+            ("final-list", dict(FAIL="final-list")), ("final-job", dict(FAIL="final-job")),
+            ("syslog-changed", dict(FINAL_PID="4")),
+        ):
+            with self.subTest(step=step, changes=changes):
+                result = self.sample(query=True, **changes)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, f"ROUTE_A_SESSION_V1 probe=error step={step}\n")
+
+    def test_zero_exit_is_not_a_reply(self):
+        for reply in ("", "usage", "dbtype file", "mps_limit 5", CONFIG + "\ndbtype memory",
+                      CONFIG + "\nmps_limit 0", CONFIG + "\n mps_limit 1",
+                      CONFIG.replace("file memory", "unknown"),
+                      *(CONFIG.replace("500", s) for s in ("-1", "0002", "4294967296", "5 6"))):
+            with self.subTest(reply=reply):
+                result = self.sample(query=True, REPLY=reply)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "ROUTE_A_SESSION_V1 probe=error step=syslog-reply\n")
 
     def test_process_and_registry_are_independent(self):
         result = self.sample()
@@ -100,6 +166,7 @@ class ServiceProbeTests(unittest.TestCase):
         stream = SessionSample()
         self.assertTrue(stream.feed(result.stdout.encode()))
         sample = stream.finish()
+        self.assertNotIn("syslogd_config", sample)
         self.assertEqual(sample["services"], {"syslogd": "observed", "WindowServer": "observed"})
         self.assertEqual(sample["registry"]["IOHIDSystem"], "absent")
 

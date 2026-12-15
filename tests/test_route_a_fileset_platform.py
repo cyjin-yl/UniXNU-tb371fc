@@ -240,6 +240,8 @@ class FilesetPlatforms(unittest.TestCase):
         profile = self.options(*options)
         self.assertTrue(profile["native_devices"])
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options[1:], "--require-syslog-reply")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.options(*options, "--session-scanout")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.options(*options[1:], "--session-scanout", "--tb371fc-memory-profile=896m-fb")
@@ -288,7 +290,7 @@ class FilesetPlatforms(unittest.TestCase):
                              "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
                              "--seed-file", "/unused/seed", "--timeout", "55"]
                 if session:
-                    arguments += ["--launchd-session", "--machine=tb371fc", "--tb371fc-native-devices",
+                    arguments += ["--launchd-session", "--require-syslog-reply", "--machine=tb371fc", "--tb371fc-native-devices",
                                   "--userspace-window", "--ufs-lun0=/unused/lun0",
                                   "--owner-root-manifest=/unused/manifest", "--tb371fc-memory-profile=896m-fb", "--session-scanout",
                                   "--command-line=-v serial=3 rd=ufs0 native-ufs-apfs-root=1"]
@@ -310,6 +312,7 @@ class FilesetPlatforms(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["timeout_limit"], 300 if session else 60)
                 self.assertIs(invoked.debugger_snapshot, not session)
                 self.assertIs(invoked.launchd_session, session)
+                self.assertIs(invoked.require_syslog_reply, session)
                 self.assertIs(invoked.defer_report, session)
                 self.assertIs(invoked.session_scanout, session)
                 if session:

@@ -7,8 +7,9 @@ the target LaunchDaemons directory and an unused job name. Never install on
 the host. The root supplies bash, launchctl, ps and (optionally) ioreg from
 the same build. No binaries, extra services or session settings are included.
 
-The job brackets one process sample with two system launchctl queries. Its
-exit status covers PID 1 and its own job only. Separate service and registry
+The default job brackets one process sample with two launchctl queries.
+The optional --syslog-query also requires a read-only syslog config response
+and matching process samples from the guest. Separate service and registry
 observations cannot prove executable identity, continuous PID ownership,
 WindowServer readiness, scanout or interactive input. An early sample may
 precede login or service activation. There is no retry or automatic restart.
@@ -25,7 +26,7 @@ MEMBER = f"System/Library/LaunchDaemons/{LABEL}.plist"
 
 # Bash 3.2 builtins only for parsing. Never send process listings, unrelated
 # job names, registry properties or command arguments to the serial console.
-PROGRAM = r'''
+PREAMBLE = r'''
 set -f
 export LC_ALL=C
 fail() {
@@ -111,18 +112,75 @@ after=$(/bin/launchctl list 2>/dev/null) || fail second-list
 [ "$(process "$$" 1 bash)" = observed ] || fail child
 [ "$(job_pid "$before" @LABEL@)" = "$$" ] || fail first-job
 [ "$(job_pid "$after" @LABEL@)" = "$$" ] || fail second-job
-printf 'ROUTE_A_SESSION_V1 probe=observed pid=%s syslogd=%s WindowServer=%s\n' \
-    "$$" "$(service com.apple.syslogd syslogd)" "$(service com.apple.WindowServer WindowServer)"
+'''.replace("@LABEL@", LABEL)
+
+# Apple syslog-406 util.tproj/syslog.c exits zero even if syslog_config()
+# fails. Require a structured reply from the no-argument query. Only emit
+# the sampled PID and outcome, never the configuration or process rows.
+SYSLOG_QUERY = r'''
+syslog_stamp() {
+    local row
+    row=$(/bin/ps -ww -p "$1" -o pid=,ppid=,state=,lstart=,comm= 2>/dev/null) || return 1
+    [[ "$row" != *$'\n'* ]] || return 1
+    set -- $row
+    [ "$#" = 9 ] && [ "$1" = "$logger" ] && [ "$2" = 1 ] &&
+        [ "$9" = /usr/sbin/syslogd ] || return 1
+    case "$3" in R*|S*|I*|U*) ;; *) return 1 ;; esac
+    [[ "$4" =~ ^[A-Z][a-z][a-z]$ && "$5" =~ ^[A-Z][a-z][a-z]$ &&
+       "$6" =~ ^[0-9]{1,2}$ && "$7" =~ ^[0-9]{2}:[0-9]{2}:[0-9]{2}$ &&
+       "$8" =~ ^[0-9]{4}$ ]] || return 1
+    printf '%s %s %s %s %s' "$4" "$5" "$6" "$7" "$8"
+}
+
+config_reply() {
+    local row db=0 limit=0
+    local IFS=$'\n'
+    for row in $1; do
+        case "$row" in
+            [[:space:]]*) return 1 ;;
+            dbtype|dbtype[[:space:]]*)
+                [ "$db" = 0 ] || return 1
+                case "$row" in
+                    'dbtype file'|'dbtype memory'|'dbtype file memory') db=1 ;;
+                    *) return 1 ;;
+                esac ;;
+            mps_limit|mps_limit[[:space:]]*)
+                [ "$limit" = 0 ] && [[ "$row" =~ ^mps_limit[[:blank:]](0|[1-9][0-9]{0,9})$ ]] &&
+                    [ "${BASH_REMATCH[1]}" -le 4294967295 ] || return 1
+                limit=1 ;;
+        esac
+    done
+    [ "$db" = 1 ] && [ "$limit" = 1 ]
+}
+
+[ "$(service com.apple.syslogd syslogd)" = observed ] || fail syslog-job
+logger=$(job_pid "$after" com.apple.syslogd)
+stamp=$(syslog_stamp "$logger") || fail syslog-before
+config=$(/usr/bin/syslog -config 2>/dev/null) || fail syslog-command
+config_reply "$config" || fail syslog-reply
+unset config
+later=$(syslog_stamp "$logger") || fail syslog-after
+[ "$stamp" = "$later" ] || fail syslog-replaced
+last=$(/bin/launchctl list 2>/dev/null) || fail final-list
+[ "$(job_pid "$last" com.apple.syslogd)" = "$logger" ] || fail syslog-changed
+[ "$(job_pid "$last" @LABEL@)" = "$$" ] || fail final-job
+'''.replace("@LABEL@", LABEL)
+
+SAMPLE = r'''printf 'ROUTE_A_SESSION_V1 probe=observed pid=%s syslogd=%s WindowServer=%s{fields}\n' \
+    "$$" "$(service com.apple.syslogd syslogd)" "$(service com.apple.WindowServer WindowServer)"{values}
 for class in IOFramebuffer IOMobileFramebuffer IOSurfaceRoot IOHIDSystem IOGPU; do
     printf 'ROUTE_A_SESSION_V1 class=%s query=%s\n' "$class" "$(registry "$class")"
 done
-'''.replace("@LABEL@", LABEL)
+'''
+PROGRAM = PREAMBLE + SAMPLE.format(fields="", values="")
+QUERY_PROGRAM = PREAMBLE + SYSLOG_QUERY + SAMPLE.format(
+    fields=" syslogd_config=reply pid_syslogd=%s", values=' "$logger"')
 
 
-def overlay() -> bytes:
+def overlay(*, syslog_query=False) -> bytes:
     data = plistlib.dumps({
         "Label": LABEL,
-        "ProgramArguments": ["/bin/bash", "--noprofile", "--norc", "-c", PROGRAM],
+        "ProgramArguments": ["/bin/bash", "--noprofile", "--norc", "-c", QUERY_PROGRAM if syslog_query else PROGRAM],
         "RunAtLoad": True,
         "StandardOutPath": "/dev/console",
         "StandardErrorPath": "/dev/console",
@@ -135,11 +193,11 @@ def overlay() -> bytes:
     return output.getvalue()
 
 
-def write_overlay(path: Path) -> None:
+def write_overlay(path: Path, *, syslog_query=False) -> None:
     dest = path.parent.resolve(strict=True) / path.name
     if dest.is_relative_to(ROOT):
         raise ValueError("place generated overlays outside the source tree")
-    data = overlay()
+    data = overlay(syslog_query=syslog_query)
     with dest.open("xb") as stream:
         stream.write(data)
 
@@ -147,4 +205,6 @@ def write_overlay(path: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    write_overlay(parser.parse_args().output)
+    parser.add_argument("--syslog-query", action="store_true")
+    args = parser.parse_args()
+    write_overlay(args.output, syslog_query=args.syslog_query)

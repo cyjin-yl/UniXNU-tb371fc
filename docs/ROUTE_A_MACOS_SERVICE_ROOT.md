@@ -37,3 +37,17 @@ python3 scripts/build_route_a_macos_service_root.py \
 同时传入 `--tb371fc-memory-profile=896m-fb --session-scanout`，需支持 Pixman 和固件显示的 TB371FC QEMU。观察器通过同一进程的 QMP 在入口单步结束时和收到会话记录后分别暂停取样，指定 `firmware-framebuffer` 的第 0 个图形输出。两次采集共用原观察时限和 16 MiB 单文件限制。不连接宿主显示设备。
 
 采集时仅给目录所有者访问权限。输出目录的 `entry.ppm` 与 `session.ppm` 包含私有画面，勿提交或上传。按 2944 × 1840 的 RGB24 全帧计算摘要和变化像素数，退出后检查文件未变。零变化也是有效观测。内核文字也会改变画面，要确认交互式桌面还需验证合成来源和输入引起的后续帧。
+
+### 可选的 syslogd 请求与应答
+
+在独立装配的开发根上，可为同一次会话加入只读查询。根中须有同构建的 `/usr/bin/syslog`、`/usr/sbin/syslogd` 和声明 `com.apple.system.logger` 的原版作业。仅在离线装配时把下列归档放入尚无 sessioncheck 的根目录，核对作业后再生成最终镜像和 OwnerRootManifest。上面的默认装配命令已包含基础探针，不能叠加两个同名作业。
+
+```sh
+python3 scripts/route_a_macos_service_probe.py --syslog-query --output "$OUTPUT/session.tar"
+```
+
+在原有 fileset 会话命令中加 `--require-syslog-reply`。只有基本样本的旧镜像会在此模式下失败。成功样本在 `launchd_session.syslogd_config` 给出 PID 和 `reply_observed`，不输出配置内容。阻塞仍受同一个客体观察时限约束。
+
+查询依据为 Apple 公开的 [syslog-406 客户端](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/util.tproj/syslog.c)、[libsystem_asl](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/libsystem_asl.tproj/src/asl.c) 和 [syslogd](https://github.com/apple-oss-distributions/syslog/blob/69d8586e9a599c304e1b702a9c2830e2f78126d5/syslogd.tproj/dbserver.c)。无附加参数的 `syslog -config` 经 ASL 请求服务状态。客户端查询失败也可能退出 0，因此要求唯一的已知存储类型 `dbtype` 及无符号整数 `mps_limit`。拒绝空回复、未知存储类型和重复字段。目标构建是否保留这一接口仍需实测。
+
+探针在请求两侧核对 PID、父进程、活动状态、秒级启动时间和 `ps comm` 路径，再查一次服务和探针本身的作业。后两次进程采样只能排除可见的更换或退出。命令名可能来自 argv，无法认证 Mach-O、加载地址、回复发送者或排除同秒 PID 复用。此记录不授予持续运行、系统启动或桌面资格。
