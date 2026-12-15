@@ -4961,7 +4961,22 @@
       },
       "bytes": 10614,
       "sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61"
+    },
+    {
+      "path": "scripts/run_route_a_kernel_build.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+      "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites.",
+      "local_revision": {
+        "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+        "previous_bytes": 56209,
+        "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
+        "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+        "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+      },
+      "bytes": 56209,
+      "sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3"
     }
   ],
-  "file_count": 750
+  "file_count": 751
 }
