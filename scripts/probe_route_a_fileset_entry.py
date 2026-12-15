@@ -72,6 +72,8 @@ def parse_args(argv=None):
                         help="observe dynamic init handoff and continue to the existing diagnostic stop/deadline; no boot-success claim")
     parser.add_argument("--launchd-session", action="store_true",
                         help="wait for one complete sessioncheck console sample on a native UFS root")
+    parser.add_argument("--require-syslog-reply", action="store_true",
+                        help="reject a launchd sample without a syslogd config reply")
     parser.add_argument("--session-scanout", action="store_true",
                         help="sample the paused 896m-fb firmware display at entry and after sessioncheck")
     parser.add_argument("--ramdisk", type=Path)
@@ -109,6 +111,8 @@ def parse_args(argv=None):
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     args = parser.parse_args(argv)
+    if args.require_syslog_reply and not args.launchd_session:
+        parser.error("--require-syslog-reply requires --launchd-session")
     if args.session_scanout and not (args.launchd_session and args.tb371fc_memory_profile == "896m-fb"):
         parser.error("--session-scanout requires --launchd-session and --tb371fc-memory-profile=896m-fb")
     if args.launchd_session:
@@ -532,7 +536,7 @@ def main():
         timeout=args.timeout, host_tool_timeout=args.host_tool_timeout,
         seed_file=args.seed_file, debugger_snapshot=not args.launchd_session,
         launchd_session=args.launchd_session, session_scanout=args.session_scanout,
-        defer_report=args.launchd_session,
+        defer_report=args.launchd_session, require_syslog_reply=args.require_syslog_reply,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
         owner_root_manifest=args.owner_root_manifest,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,

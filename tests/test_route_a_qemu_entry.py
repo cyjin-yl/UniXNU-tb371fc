@@ -951,7 +951,8 @@ class SeedAndReportTests(unittest.TestCase):
                            payloads=False, mutate_payload=False, storage=None, mutate_storage=False,
                            native_devices=False, command_line="-v", owner_manifest=False,
                            mutate_owner_manifest=False, memory_profile=None, native_gicv3=False,
-                           host_tool_timeout=None, timeout_calls=None, session=False, budget=60, scanout=False):
+                           host_tool_timeout=None, timeout_calls=None, session=False, budget=60, scanout=False,
+                           require_reply=False):
         """Exercise report/input invalidation with authored bytes and fake tools.
 
         Neither the compiler nor QEMU is executed. Real entry execution remains
@@ -970,6 +971,7 @@ class SeedAndReportTests(unittest.TestCase):
                                machine=machine, native_gicv3=native_gicv3, adt=adt, cpu=cpu, physical_base=physical_base, boot_args_pa=boot_args_pa,
                                command_line=command_line, timeout=10, debugger_snapshot=snapshot,
                                launchd_session=session, session_scanout=scanout, defer_report=scanout,
+                               require_syslog_reply=require_reply,
                                tb371fc_native_devices=native_devices,
                                tb371fc_memory_profile=memory_profile,
                                clock_mode=clock_mode,
@@ -1080,6 +1082,15 @@ class SeedAndReportTests(unittest.TestCase):
             self.assertEqual(result["services"], {"syslogd": "observed", "WindowServer": "proxy"})
             self.assertEqual(result["registry"]["IOGPU"], "absent")
 
+    def test_session_rejects_inconsistent_syslogd_samples(self):
+        raw = self.SESSION_DATA.replace(b"proxy", b"proxy syslogd_config=reply pid_syslogd=3")
+        for bad in (raw.replace(b"syslogd=observed", b"syslogd=proxy"),
+                    raw.replace(b"=reply ", b"=ok "), raw.replace(b" pid_syslogd=3", b""),
+                    *(raw.replace(b"pid_syslogd=3", b"pid_syslogd=" + p)
+                      for p in (b"1", b"28", b"03", b"2147483648", b"3 pid_syslogd=3"))):
+            with self.subTest(header=bad.splitlines()[0]), self.assertRaises(M.EntryError):
+                M.SessionSample().feed(bad)
+
     def test_session_handles_partial_unrelated_console_lines(self):
         sample = M.SessionSample()
         self.assertTrue(sample.feed(self.SESSION_DATA + b"ROUTE_A_DISP"))
@@ -1124,12 +1135,14 @@ class SeedAndReportTests(unittest.TestCase):
 
     def test_session_observes_serial_and_rechecks_after_reaping(self):
         driver = M.run_qemu
-        for fault in ("none", "late", "input", "error", "exit", "video", "damaged"):
+        for fault in ("none", "late", "input", "error", "exit", "video", "damaged", "query", "old"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 calls = []
                 serial = root / "out/serial.log"
                 data = self.SESSION_DATA
+                if fault in ("query", "input", "late"):
+                    data = data.replace(b"proxy", b"proxy syslogd_config=reply pid_syslogd=3")
                 video = fault in ("video", "damaged")
                 class Process:
                     pid, returncode = 123, None
@@ -1158,7 +1171,8 @@ class SeedAndReportTests(unittest.TestCase):
                         proc.returncode = 1
 
                 connection = SimpleNamespace(connect=lambda _: None, close=lambda: None)
-                options = dict(self.SESSION_OPTIONS, scanout=video, memory_profile="896m-fb" if video else None)
+                options = dict(self.SESSION_OPTIONS, require_reply=fault in ("query", "old", "input", "late"),
+                               scanout=video, memory_profile="896m-fb" if video else None)
                 connections = [connection, ScanoutPeer(calls)] if video else [connection]
                 with patch.object(M.subprocess, "Popen", return_value=proc) as launch, \
                         patch.object(M.socket, "socket", side_effect=connections), \
@@ -1178,7 +1192,12 @@ class SeedAndReportTests(unittest.TestCase):
                 if video:
                     self.assertEqual(argv[argv.index("-qmp") + 1],
                                      f"unix:{root / 'out' / 'qmp.sock'},server=on,wait=off")
-                if fault in ("none", "video"):
+                if fault == "old":
+                    self.assertIn("missing syslogd config reply", report["error"])
+                if fault in ("none", "video", "query"):
+                    if fault == "query":
+                        self.assertEqual(report["launchd_session"]["syslogd_config"],
+                                         {"pid": 3, "reply_observed": True})
                     self.assertEqual(report["status"], "launchd_session_sample_observed", report.get("error"))
                     if video:
                         frames = report["launchd_session"]["firmware_scanout"]

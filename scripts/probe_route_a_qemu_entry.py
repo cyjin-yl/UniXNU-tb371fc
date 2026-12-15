@@ -795,6 +795,7 @@ class SessionSample:
     def __init__(self):
         self.pid = None
         self.services = {}
+        self.logger_pid = None
         self.registry = {}
         self.tail = b""
         self.length = 0
@@ -817,11 +818,17 @@ class SessionSample:
                 raise EntryError("session probe failed at " + failure[1].decode("ascii"))
             if self.pid is None:
                 match = re.fullmatch(rb"probe=observed pid=([1-9][0-9]{0,9}) "
-                                     rb"syslogd=([a-z]+) WindowServer=([a-z]+)", data)
+                                     rb"syslogd=([a-z]+) WindowServer=([a-z]+)"
+                                     rb"(?: syslogd_config=reply pid_syslogd=([1-9][0-9]{0,9}))?", data)
                 require(match and 1 < int(match[1]) <= 2147483647, "invalid session header")
                 self.pid = int(match[1])
                 self.services = {"syslogd": match[2].decode(), "WindowServer": match[3].decode()}
                 require(set(self.services.values()) <= SESSION_SERVICES, "invalid session service state")
+                if match[4]:
+                    pid = int(match[4])
+                    require(self.services["syslogd"] == "observed" and pid != self.pid
+                            and 1 < pid <= 2147483647, "invalid syslogd reply sample")
+                    self.logger_pid = pid
             else:
                 row = re.fullmatch(rb"class=([A-Za-z]+) query=(observed|unavailable|absent|unrecognized)", data)
                 index = len(self.registry)
@@ -832,7 +839,10 @@ class SessionSample:
 
     def result(self):
         require(len(self.registry) == len(SESSION_CLASSES), "incomplete session sample")
-        return {"probe_pid": self.pid, "services": self.services, "registry": self.registry}
+        sample = {"probe_pid": self.pid, "services": self.services, "registry": self.registry}
+        if self.logger_pid is not None:
+            sample["syslogd_config"] = {"pid": self.logger_pid, "reply_observed": True}
+        return sample
 
     def finish(self):
         require(SESSION_PREFIX not in self.tail and b"exception captured" not in self.tail,
@@ -1146,6 +1156,8 @@ def run(args, *, timeout_limit=60):
             storage.append(dict(record, lun=0, logical_block_size=4096,
                                 read_only=True, format="raw", bus="ufs0"))
         owner_manifest = plan_owner_root_manifest(args, platform, adt_kind, native_devices, storage)
+        if getattr(args, "require_syslog_reply", False):
+            require(getattr(args, "launchd_session", False), "syslogd reply requires a launchd session")
         if getattr(args, "launchd_session", False):
             require(timeout_limit == 300 and owner_manifest is not None and
                     not getattr(args, "debugger_snapshot", False) and not platform.get("paravirt_pcie"),
@@ -1254,6 +1266,8 @@ def run(args, *, timeout_limit=60):
             require(report["qemu"]["stop_reason"] == "launchd-session-sample" and
                     "launchd_session" in report and not report["exception"].get("exception_observed"),
                     "launchd session sample missing or invalid")
+            if getattr(args, "require_syslog_reply", False):
+                require("syslogd_config" in report["launchd_session"], "missing syslogd config reply")
             report["status"] = "launchd_session_sample_observed"
         elif getattr(args, "debugger_snapshot", False):
             require(report["qemu_debugger_snapshot_verified"], "debugger snapshot was not complete; inspect partial evidence")
