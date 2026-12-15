@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 //! Lowering rules: one foreign instruction to target-native instructions.
 //!
-//! Exact port of the retired Python `scripts/sosetta/rules.py`, shared by static translation
+//! The original Python rules plus Rust-specific CSSC ABS, shared by static translation
 //! (`sosetta-cli`) and the real-time JIT (`sosetta-rt`). The contracts every
 //! island body keeps (final state, the 128-byte red zone, no calls) are
 //! documented there.
@@ -581,12 +581,30 @@ fn ecv(word: u32) -> Result<Option<Lowering>, RejectReason> {
     Ok(Some(Lowering::new("cntvctss", "FEAT_ECV", LoweringKind::Island, &words, "isb_mrs_cntvct", 0, &[])?))
 }
 
-/// Port of `rules._cssc` (FEAT_CSSC): CTZ Rd, Rn.
+/// Scalar CSSC. CTZ retains the original Python strategy.
 fn cssc(word: u32) -> Result<Option<Lowering>, RejectReason> {
-    if word & 0x7FFF_FC00 != 0x5AC0_1800 {
-        return Ok(None);
-    }
     let (sf, rn, rd) = ((word >> 31) as u8, (word >> 5 & 31) as u8, (word & 31) as u8);
+    match word & 0x7FFF_FC00 {
+        0x5AC0_2000 => {
+            if rd == 31 || rn == 31 {
+                let insn = if rd == 31 { e::NOP } else { encoded(e::mov_reg(rd, 31, sf))? };
+                return Ok(Some(Lowering::new("abs", "FEAT_CSSC", LoweringKind::Inline,
+                    &[insn], "zero_operand", 0, &[])?));
+            }
+            // Even Wd == Wn needs the MOV to clear the upper 32 bits.
+            // TBZ skips NEG to the common return branch. Neither sets flags.
+            // Plain NEG wraps on INT_MIN, as required by scalar ABS.
+            let words = [
+                encoded(e::mov_reg(rd, rn, sf))?,
+                encoded(e::tbz(rd, if sf == 1 { 63 } else { 31 }, 2, false))?,
+                encoded(e::neg(rd, rd, sf))?,
+            ];
+            return Ok(Some(Lowering::new("abs", "FEAT_CSSC", LoweringKind::Island,
+                &words, "mov_tbz_neg", 0, &[])?));
+        }
+        0x5AC0_1800 => {}
+        _ => return Ok(None),
+    }
     if rd == 31 {
         return Ok(Some(Lowering::new("ctz", "FEAT_CSSC", LoweringKind::Inline, &[e::NOP], "zero_destination", 0, &[])?));
     }
@@ -726,11 +744,35 @@ mod tests {
         );
     }
 
-    /// Outside the families Python returns None. All 2^32 words were checked once; this
-    /// keeps a stride sample and CNTPCTSS_EL0, which Python has no rule for.
+    // Keep the legacy eleven-family parity digest intact. ABS has a separate oracle.
+    #[test]
+    fn cssc_abs_all_registers_and_widths() {
+        for word in family(0x7FFF_FC00, 0x5AC0_2000) {
+            let l = lower_sm8250(word).unwrap().unwrap();
+            let (sf, rn, rd) = (word & 0x8000_0000, word >> 5 & 31, word & 31);
+            assert_eq!((l.rule, l.feature, l.stack_bytes), ("abs", "FEAT_CSSC", 0));
+            assert!(l.needs.is_empty());
+            assert!(shared_helper_slice(word, &l).unwrap().is_none());
+            let mov = sf | 0x2A00_03E0 | rn << 16 | rd;
+            if rn == 31 || rd == 31 {
+                assert_eq!(l.kind, LoweringKind::Inline);
+                assert_eq!(l.words().unwrap(), &[if rd == 31 { e::NOP } else { mov }]);
+            } else {
+                assert_eq!(l.kind, LoweringKind::Island);
+                let tbz = sf | 0x36F8_0040 | rd;
+                let neg = sf | 0x4B00_03E0 | rd << 16 | rd;
+                assert_eq!(l.words().unwrap(), &[mov, tbz, neg], "{word:#010x}");
+            }
+        }
+        for other in [0x5AC0_1C00, 0xDAC0_1C00, 0x5AC0_2400, 0xDAC0_2400] {
+            assert!(matches!(lower_sm8250(other), Ok(None)));
+        }
+    }
+
+    /// Keep the stride sample outside both the Python families and Rust ABS.
     #[test]
     fn words_outside_the_families_are_not_lowered() {
-        let outside = |w: u32| FAMILIES.iter().all(|&(_, m, v)| w & m != v);
+        let outside = |w: u32| w & 0x7FFF_FC00 != 0x5AC0_2000 && FAMILIES.iter().all(|&(_, m, v)| w & m != v);
         let mut word = 0u32;
         while let Some(next) = word.checked_add(7919) {
             if outside(word) {

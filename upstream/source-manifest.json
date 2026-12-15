@@ -4060,8 +4060,15 @@
       "path": "scripts/sosetta_probe/run.py",
       "component": "sosetta-main-integration-20261203",
       "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 17914,
-      "sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
+      "bytes": 21462,
+      "sha256": "38593e1636629b92dead014cfe0badb16d54ba624d8eac66db34db7c46746c13",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 17914,
+        "previous_sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "scripts/sosetta_probe/silicon_id.c",
@@ -4216,8 +4223,15 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 31405,
-      "sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9"
+      "bytes": 32803,
+      "sha256": "600e1342acd32625fe5740905b4151419be036d01320656342942576e7631651",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 31405,
+        "previous_sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
@@ -4246,15 +4260,29 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
-      "bytes": 34006,
-      "sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83"
+      "bytes": 36087,
+      "sha256": "2dde742cc70f941a4d69c6164c1e1ce96fdb33714e26c120b7c8a7a540c42001",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 34006,
+        "previous_sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/runtime_tier.rs",
-      "bytes": 9064,
-      "sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+      "bytes": 9081,
+      "sha256": "94f6f4087c340515f04d9259d498c501970cdee4cf64da0641293b53c9accda8",
       "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)"
+      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 9064,
+        "previous_sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/sha256.rs",
@@ -4358,8 +4386,15 @@
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/lib.rs",
-      "bytes": 15347,
-      "sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
+      "bytes": 17979,
+      "sha256": "32445788353af327615a72d846f0b6ca19e83df53222e82279d649250558e9ae",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 15347,
+        "previous_sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "tests/fixtures/route-a-syscall38-runtime.json",
