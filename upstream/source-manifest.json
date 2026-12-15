@@ -2358,38 +2358,45 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "895409fca95862a11e79b612a8e14b6179689f84718bfe33f2d66c4cb581b62d",
-      "bytes": 33414,
+      "sha256": "60ce86055e93ad3227bf4817a8125b777f1214d4d391691dcef4da841d7f13a4",
+      "bytes": 33437,
       "local_revision": {
-        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
-        "previous_bytes": 30219,
-        "previous_sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
-        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
-        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+        "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+        "previous_bytes": 33414,
+        "previous_sha256": "895409fca95862a11e79b612a8e14b6179689f84718bfe33f2d66c4cb581b62d",
+        "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+        "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
         "previous_revision": {
-          "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
-          "previous_bytes": 29323,
-          "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
-          "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
-          "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
+          "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+          "previous_bytes": 30219,
+          "previous_sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
+          "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+          "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
           "previous_revision": {
-            "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
-            "previous_bytes": 27263,
-            "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
-            "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
-            "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+            "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+            "previous_bytes": 29323,
+            "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
+            "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
+            "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
             "previous_revision": {
-              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-              "previous_bytes": 22906,
-              "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
-              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+              "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
+              "previous_bytes": 27263,
+              "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
+              "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
+              "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
               "previous_revision": {
-                "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
-                "previous_bytes": 21149,
-                "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-                "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
-                "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+                "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                "previous_bytes": 22906,
+                "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+                "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+                "previous_revision": {
+                  "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+                  "previous_bytes": 21149,
+                  "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+                  "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+                  "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+                }
               }
             }
           }
@@ -2406,14 +2413,21 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 71864,
-      "sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+      "bytes": 72892,
+      "sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
       "local_revision": {
-        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-        "previous_bytes": 69772,
-        "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
-        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+        "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+        "previous_bytes": 71864,
+        "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+        "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+        "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+        "previous_revision": {
+          "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+          "previous_bytes": 69772,
+          "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+          "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+          "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+        }
       }
     },
     {
@@ -2974,8 +2988,22 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
-      "bytes": 8625
+      "sha256": "34f74581190071de4d056d017623bed0d0213e5fe95d63de4fea45b9a913f676",
+      "bytes": 9833,
+      "local_revision": {
+        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+        "previous_bytes": 9837,
+        "previous_sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
+        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "previous_revision": {
+          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+          "previous_bytes": 8625,
+          "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
+          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        }
+      }
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -5350,7 +5378,29 @@
       },
       "bytes": 49863,
       "sha256": "e35e11f89d1e0503601366450c4075e6bc1befa34597ea0f6fadbe386a1ae668"
+    },
+    {
+      "path": "tests/test_route_a_fileset_platform.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+      "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+      "local_revision": {
+        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+        "previous_bytes": 23894,
+        "previous_sha256": "4d6fb84bd7bc14916305a559e663ef1950688cc9e7d64c42fd28b2d263f70171",
+        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "previous_revision": {
+          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+          "previous_bytes": 18082,
+          "previous_sha256": "c04e70f83b4698b0229e1388421d5e0127dfc5b0b08f534c0c75c6a73ba55546",
+          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        }
+      },
+      "bytes": 24703,
+      "sha256": "2009d2827a3a1cfbba3b301cb3cb9e2657a988b1a9b028caaf8a780dd1f9f433"
     }
   ],
-  "file_count": 761
+  "file_count": 762
 }

@@ -134,6 +134,105 @@ class FilesetPlatforms(unittest.TestCase):
                 ram_base=profile["ram_base"], ram_size=0x20000000,
                 stub_limit=profile["stub_limit"], payloads=[payload])
 
+    def video_inputs(self):
+        options = self.options("--machine=tb371fc", "--tb371fc-native-devices",
+                               "--tb371fc-memory-profile=896m-fb", "--userspace-window")
+        profile = platforms.select(options["machine"], memory_profile=options["tb371fc_memory_profile"],
+                                   native_devices=options["native_devices"])
+        adt = platforms.make_adt(profile, self.SEED)
+        boot, layout = entry.make_boot_args(self.CONTRACT, options["physical_base"],
+            options["boot_args_pa"], adt, options["command_line"],
+            ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+            stub_limit=profile["stub_limit"], boot_video=profile["boot_video"])
+        return options, profile, adt, boot, layout
+
+    def test_video_profile_keeps_ram_bounds_and_encodes_physical_boot_video(self):
+        options, profile, adt, boot, layout = self.video_inputs()
+        plain = platforms.select("tb371fc", native_devices=True, memory_profile="896m")
+        self.assertEqual(adt, platforms.make_adt(plain, self.SEED))
+        self.assertEqual(layout["ram_size"], 0x38000000)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x18)[0], 0x27ffc000)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x478)[0], 0x27ffc000)
+        self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
+                         (0xbe000001, 1, 11776, 2944, 1840, 32))
+        self.assertEqual(layout["boot_args_pa"], 0x95600000)
+        self.assertEqual(boot[0x58:0x60], bytes(8))
+        self.assertEqual(options["command_line"].split().count("vc-text=1"), 1)
+        self.assertEqual(platforms.boot_command_line(profile, options["command_line"]),
+                         options["command_line"])
+        self.assertEqual(boot[0x6c:].split(b"\0", 1)[0], options["command_line"].encode())
+        self.assertNotIn("boot_video", plain)
+        self.assertNotIn("firmware-framebuffer", ",".join(plain["qemu_args"]))
+        with self.assertRaisesRegex(entry.EntryError, "mapped fixture RAM"):
+            entry.make_boot_args(self.CONTRACT, options["physical_base"], options["boot_args_pa"],
+                adt, "", ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+                stub_limit=profile["stub_limit"], boot_video=profile["boot_video"],
+                payloads=[dict(name="TrustCache", physical_address=0xb8000000, size=16)])
+
+    def test_video_preserves_reference_devices_for_board_kernel(self):
+        options = self.options("--machine=tb371fc", "--tb371fc-native-devices",
+                               "--tb371fc-board-references", "--tb371fc-memory-profile=896m-fb")
+        profile = platforms.select(options["machine"], memory_profile=options["tb371fc_memory_profile"],
+                                   native_devices=options["native_devices"],
+                                   board_references=options["board_references"])
+        machine = profile["qemu_args"][1].split(",")
+        for option in (*platforms.BOARD_REFERENCE_OPTIONS, "firmware-framebuffer=on",
+                       "firmware-framebuffer-base=0xbe000000"):
+            self.assertEqual(machine.count(option), 1)
+
+    def test_early_video_without_geni_keeps_serial_undeclared(self):
+        options = self.options("--machine=tb371fc", "--native-gicv3",
+                               "--tb371fc-memory-profile=896m-fb")
+        self.assertFalse(options["native_devices"])
+        profile = platforms.select(options["machine"], native_gicv3=options["native_gicv3"],
+                                   memory_profile=options["tb371fc_memory_profile"])
+        adt = platforms.make_adt(profile, self.SEED)
+        plain = platforms.select("tb371fc", native_gicv3=True, memory_profile="896m")
+        self.assertEqual(adt, platforms.make_adt(plain, self.SEED))
+        tree, _ = decode_adt(adt)
+        self.assertNotIn("serial-device", tree["children"]["defaults"]["properties"])
+        self.assertIn("boot_video", profile)
+
+    def test_video_conflicts_rejected(self):
+        fixed = ("--machine=tb371fc", "--tb371fc-native-devices")
+        for args in ((), ("--machine=tb371fc",), (*fixed, "--paravirt-pcie"),
+                     (*fixed, "--command-line=vc-text=0"),
+                     (*fixed, "--command-line=vc-text=1 vc-text=1")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.options("--tb371fc-memory-profile=896m-fb", *args)
+        options, profile, adt, _, _ = self.video_inputs()
+        with self.assertRaisesRegex(entry.EntryError, "reserved TB371FC"):
+            entry.make_boot_args(self.CONTRACT, options["physical_base"], options["boot_args_pa"],
+                adt, "", ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+                stub_limit=profile["stub_limit"], boot_video=(0x90004001, 1, 11776, 2944, 1840, 32))
+
+    def test_video_launch_separates_machine_ram_and_rechecks_boot_bytes(self):
+        options, profile, _, boot, layout = self.video_inputs()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args = SimpleNamespace(**options, qemu="test-tool", loaded_image=root / "kernel", timeout=1)
+            process = SimpleNamespace(pid=1234, returncode=1, poll=lambda: 1)
+            path = root / "boot-args.bin"
+            path.write_bytes(boot)
+            with patch.object(entry.subprocess, "Popen", return_value=process) as launch, \
+                    patch.object(entry.socket, "socket", return_value=SimpleNamespace(close=lambda: None)):
+                with self.assertRaisesRegex(entry.EntryError, "exited before debugger attachment"):
+                    entry.run_qemu(args, root, layout, {}, b"", {}, {})
+                argv = launch.call_args.args[0]
+                self.assertEqual(argv[argv.index("-m") + 1], "1027")
+                self.assertEqual(0x80000000 + profile["qemu_ram_size"], 0xbe000000 + 0x02300000)
+                self.assertEqual(argv[argv.index("-M") + 1],
+                    "tb371fc,kernel-load-base=0x80000000,firmware-framebuffer=on,"
+                    "firmware-framebuffer-base=0xbe000000")
+                self.assertEqual(argv[argv.index("-accel") + 1], "tcg")
+                for offset in (0x18, 0x28, 0x478):
+                    corrupt = bytearray(boot)
+                    corrupt[offset] ^= 1
+                    path.write_bytes(corrupt)
+                    with self.assertRaisesRegex(entry.EntryError, "before QEMU launch"):
+                        entry.run_qemu(args, root, layout, {}, b"", {}, {})
+                launch.assert_called_once()
+
     def test_observation_windows_are_explicit_and_mutually_exclusive(self):
         required = [f"--{name}=/unused/{name}" for name in
                     ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
