@@ -263,14 +263,14 @@ class MacOSPlatformArtifactBinding(unittest.TestCase):
         if not sleh.exists():
             sleh.write_bytes(self.image([(platform.NATIVE_GICV3_SPI_SYMBOLS[0], 0xF, 0, 0x60, 3)],
                                         data_section=True))
-        runtime = self._file("runtime-report.json", json.dumps({
+        runtime_path = self._file("runtime-report.json", json.dumps({
             "schema": "route-a-macos-runtime-link-v1", "status": "linked-and-validated",
             "retained_inputs_unchanged": True, "kernel": relink.identity(self.candidate),
             "prepared_inventory_sha256": runtime.PREPARED_INVENTORY,
             "objects": {"sleh": relink.identity(sleh)},
             "link_inputs": {"extra_kernel_link_inputs": {
                 "board_provider_archive": relink.identity(self.controller) if board else None}}}).encode())
-        self.report["runtime_report"] = relink.identity(runtime)
+        self.report["runtime_report"] = relink.identity(runtime_path)
         self._write_report()
 
     def _use_native_gicv3_controller(self, hook_owner=None, hook_section=3):
