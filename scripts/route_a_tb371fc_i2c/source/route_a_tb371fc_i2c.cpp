@@ -92,9 +92,14 @@ tb371fc_i2c_status_t geni_drain_rx(
     }
     uint32_t status = mmio_read(bus, GENI_SE_RX_FIFO_STATUS_OFF);
     uint32_t words = status & GENI_I2C_RX_FIFO_WC_MASK;
+    /* RX_LAST_BYTE_VALID == 0 denotes a full word. A word-aligned
+     * request can still end with padding after a short transfer. */
+    const uint32_t tail = (status & (1u << 31)) ? (status >> 28) & 7u : 0u;
     while (words > 0u && *rx_pos < rx_len) {
         uint32_t word = mmio_read(bus, GENI_SE_RX_FIFOn_OFF);
-        for (uint32_t b = 0; b < 4u && *rx_pos < rx_len; ++b) {
+        uint32_t valid = (words == 1u && tail != 0u) ? tail : 4u;
+        if (valid > 4u) valid = 0u;
+        for (uint32_t b = 0; b < valid && *rx_pos < rx_len; ++b) {
             rx[(*rx_pos)++] = static_cast<uint8_t>((word >> (b * 8u)) & 0xffu);
         }
         --words;
@@ -523,8 +528,15 @@ tb371fc_i2c_status_t tb371fc_kbd_hid_read_report_descriptor(
     if (desc->report_desc_length == 0u || desc->report_desc_length > out_cap) {
         return TB371FC_I2C_ERR_RANGE;
     }
+    /* Probing a report map must not consume an input or other register. */
+    const uint16_t reg = desc->report_desc_reg;
+    if (reg == TB371FC_KBD_HID_DESC_REG || reg == desc->input_reg ||
+        reg == desc->command_reg || reg == desc->data_reg ||
+        (desc->max_output_len != 0u && reg == desc->output_reg)) {
+        return TB371FC_I2C_ERR_PROTOCOL;
+    }
     uint8_t tx[2];
-    wr_le16(tx, desc->report_desc_reg);
+    wr_le16(tx, reg);
     tb371fc_i2c_status_t st = tb371fc_geni_i2c_write_read(
         bus, TB371FC_KBD_HID_I2C_ADDR, tx, sizeof(tx), out_buf, desc->report_desc_length);
     if (st != TB371FC_I2C_OK) {

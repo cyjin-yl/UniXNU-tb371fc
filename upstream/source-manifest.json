@@ -3410,16 +3410,23 @@
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
-      "bytes": 31734,
-      "sha256": "4e5a3ef2dcbe28af7447d22fcdafcebdb64676998bb239864227e34c7467bb4b",
+      "bytes": 32346,
+      "sha256": "0a1ca7ead4a797715d1790187416be38fa0145c29f4036d1338bb9edbf6712d7",
       "component": "route-a-tb371fc-board-hw",
       "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
       "local_revision": {
-        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
-        "previous_bytes": 30249,
-        "previous_sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
-        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
-        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 31734,
+        "previous_sha256": "4e5a3ef2dcbe28af7447d22fcdafcebdb64676998bb239864227e34c7467bb4b",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 30249,
+          "previous_sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
       }
     },
     {
@@ -3446,14 +3453,21 @@
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID freestanding implementation.",
-      "bytes": 21603,
-      "sha256": "a5f0728bcaa843079cb1f5225bc30c986eb1f756119021c827cf08dfa86a46c2",
+      "bytes": 22270,
+      "sha256": "2a7618a986e8504b999d7fb01ccacd4d37bf7a782d1f100bceb87888dc1044be",
       "local_revision": {
-        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
-        "previous_bytes": 20681,
-        "previous_sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8",
-        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
-        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 21603,
+        "previous_sha256": "a5f0728bcaa843079cb1f5225bc30c986eb1f756119021c827cf08dfa86a46c2",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 20681,
+          "previous_sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
       }
     },
     {
@@ -4932,14 +4946,21 @@
       "source": "Project-owned source. Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
       "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing.",
       "local_revision": {
-        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
         "previous_bytes": 10614,
-        "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
-        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
-        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        "previous_sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 10614,
+          "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
       },
       "bytes": 10614,
-      "sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba"
+      "sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61"
     }
   ],
   "file_count": 750

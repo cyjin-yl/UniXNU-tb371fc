@@ -200,7 +200,7 @@
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
       "destination": "route-a/scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
-      "sha256": "a5f0728bcaa843079cb1f5225bc30c986eb1f756119021c827cf08dfa86a46c2"
+      "sha256": "2a7618a986e8504b999d7fb01ccacd4d37bf7a782d1f100bceb87888dc1044be"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",

@@ -145,7 +145,9 @@ struct FakeGeniBus {
         if (off == GENI_SE_M_IRQ_STATUS_OFF) return b->irq_status;
         if (off == GENI_SE_RX_FIFO_STATUS_OFF) {
             size_t rem = (b->rx_cursor < b->rx_bytes.size()) ? (b->rx_bytes.size() - b->rx_cursor) : 0u;
-            return static_cast<uint32_t>((rem + 3u) / 4u);
+            const uint32_t tail = static_cast<uint32_t>(rem & 3u);
+            return static_cast<uint32_t>((rem + 3u) / 4u) |
+                   (rem ? (1u << 31) | (tail << 28) : 0u);
         }
         if (off == GENI_SE_RX_FIFOn_OFF) {
             uint32_t word = 0u;
@@ -355,12 +357,22 @@ void test_full_9bus_13slave_population() {
     assert(t.kbd_max_input_length == 32u);
     for (size_t j = 0; j < report.size(); ++j) assert(t.kbd_report_descriptor[j] == report[j]);
 
-    report.resize(600u);
-    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+    hid_desc[6] = hid_desc[8];  // Report register aliases the input register.
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
     tb371fc_board_hw_probe_all(&all, &t);
-    assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL);
-    assert(t.kbd_report_length == 0u);
-    for (auto byte : t.kbd_report_descriptor) assert(byte == 0u);
+    assert(t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL && t.kbd_report_length == 0u);
+    assert(kbd.rx_len == TB371FC_KBD_HID_DESC_LEN);
+    hid_desc[6] = 0x02u;
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+
+    for (size_t n = 600u; n < 604u; ++n) {
+        report.resize(n);
+        kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+        tb371fc_board_hw_probe_all(&all, &t);
+        assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL);
+        assert(t.kbd_report_length == 0u);
+        for (auto byte : t.kbd_report_descriptor) assert(byte == 0u);
+    }
 
     hid_desc[5] = 4u;  // 1116 bytes exceeds the board buffer.
     kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
