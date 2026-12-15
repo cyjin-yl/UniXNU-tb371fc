@@ -20,6 +20,7 @@ mock_list() {
         [ "$FAIL" != final-list ] || return 1
         [ "$FAIL" = final-job ] || printf '%s 0 %s\n' "$$" "$LABEL"
         printf '%s 0 com.apple.syslogd\n' "$FINAL_PID"
+        printf '%s\n' "$FINAL_WS"
         return 0
     fi
     if [ -e first ]; then
@@ -35,6 +36,10 @@ mock_list() {
     printf '3 0 com.apple.syslogd\n8 0 do.not.print\n'
 }
 mock_ps() {
+    if [ "$*" = "-ww -p 22 -o pid=,ppid=,state=,lstart=,comm=" ]; then
+        if [ -e queried ]; then echo "$WS_POST"; else echo "$WS_PRE"; fi
+        return 0
+    fi
     if [ "$*" = "-ww -p 3 -o pid=,ppid=,state=,lstart=,comm=" ]; then
         if [ -e queried ]; then echo "$POST"; else echo "$PRE"; fi
         return 0
@@ -58,7 +63,8 @@ mock_ioreg() {
 }
 '''
 WS = "22 0 com.apple.WindowServer"
-
+COMPOSITOR = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer"
+WINDOW = " 22  1  Ss   Wed Dec  9 10:15:01 2026   " + COMPOSITOR
 
 LOGGER = "  3  1  Ss   Wed Dec  9 10:15:00 2026   /usr/sbin/syslogd"
 CONFIG = "debug 1 /private/never-print\ndbtype file memory\nmps_limit 500"
@@ -95,7 +101,7 @@ class ServiceProbeTests(unittest.TestCase):
 
     def sample(self, *, query=False, **updates):
         env = dict(FIRST=WS, SECOND=WS, LABEL=probe.LABEL, INIT="/sbin/launchd",
-                   PARENT="1", PROCESSES="22 1 /System/Library/WindowServer")
+                   PARENT="1", PROCESSES="22 1 " + COMPOSITOR, FINAL_WS=WS, WS_PRE=WINDOW, WS_POST=WINDOW)
         env.update(PRE=LOGGER, POST=LOGGER, FINAL_PID="3", REPLY=CONFIG, BASH_COMPAT="3.2")
         env.update(updates)
         with tarfile.open(fileobj=io.BytesIO(probe.overlay(syslog_query=query))) as archive:
@@ -120,11 +126,46 @@ class ServiceProbeTests(unittest.TestCase):
             for byte in result.stdout.encode():
                 stream.feed(bytes([byte]))
             self.assertEqual(stream.finish()["syslogd_config"], {"pid": 3, "reply_observed": True})
+            self.assertEqual(stream.finish()["windowserver"], {"pid": 22, "matched_across_query": True})
+            self.assertNotIn(COMPOSITOR, result.stdout + result.stderr)
+
+    def test_windowserver_changes_do_not_erase_an_independent_reply(self):
+        from probe_route_a_qemu_entry import SessionSample
+        for expected, changes in (
+            ("changed", dict(FINAL_WS="")),
+            ("changed", dict(FINAL_WS=WS.replace("22", "23"))),
+            ("changed", dict(FINAL_WS=WS.replace("22", "-"))),
+            ("changed", dict(FINAL_WS=WS + "\n" + WS)),
+            ("changed", dict(WS_POST=WINDOW.replace("10:15:01", "10:15:02"))),
+            ("changed", dict(WS_POST=WINDOW.replace("  1 ", "  2 "))),
+            ("changed", dict(WS_POST=WINDOW.replace(" 22 ", " 23 "))),
+            ("changed", dict(WS_POST=WINDOW.replace("/Versions/A/", "/Versions/B/"))),
+            ("changed", dict(WS_POST=WINDOW.replace("Ss", "R<Es"))),
+            ("changed", dict(WS_POST=WINDOW + "\n" + WINDOW)),
+            ("changed", dict(WS_POST="")),
+            ("mismatch", dict(WS_PRE=WINDOW.replace("Ss", "Z"))),
+            ("mismatch", dict(WS_PRE=WINDOW.replace(COMPOSITOR, "/tmp/WindowServer"))),
+            ("mismatch", dict(PROCESSES="22 1 /tmp/WindowServer")),
+            ("proxy", dict(PROCESSES="22 1 /usr/libexec/xpcproxy")),
+            ("absent", dict(FIRST="", SECOND="", FINAL_WS="")),
+        ):
+            with self.subTest(changes=changes):
+                result = self.sample(query=True, **changes)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                stream = SessionSample()
+                self.assertTrue(stream.feed(result.stdout.encode()))
+                sample = stream.finish()
+                self.assertEqual(sample["services"]["WindowServer"], expected)
+                self.assertNotIn("windowserver", sample)
+                self.assertTrue(sample["syslogd_config"]["reply_observed"])
+                self.assertEqual(len(sample["registry"]), 5)
 
     def test_query_rejects_failed_ambiguous_and_restarted_service(self):
         for step, changes in (
             ("syslog-job", dict(SECOND=WS + "\n4 0 com.apple.syslogd")),
             ("syslog-before", dict(PRE=LOGGER.replace("Ss", "Z"))),
+            ("syslog-before", dict(PRE=LOGGER.replace("Ss", "SE"))),
+            ("syslog-after", dict(POST=LOGGER.replace("Ss", "R<Es"))),
             ("syslog-before", dict(PRE=LOGGER.replace("/usr/sbin/", "/tmp/"))),
             ("syslog-before", dict(PRE=LOGGER.replace("10:15:00", "-"))),
             ("syslog-command", dict(FAIL="syslog-command")),

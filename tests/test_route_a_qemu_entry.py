@@ -1091,6 +1091,19 @@ class SeedAndReportTests(unittest.TestCase):
             with self.subTest(header=bad.splitlines()[0]), self.assertRaises(M.EntryError):
                 M.SessionSample().feed(bad)
 
+    def test_windowserver_pid_requires_distinct_process_and_syslog_query(self):
+        legacy = self.SESSION_DATA.replace(b"proxy", b"observed syslogd_config=reply pid_syslogd=3")
+        sample = M.SessionSample()
+        self.assertTrue(sample.feed(legacy))
+        self.assertNotIn("windowserver", sample.finish())
+        raw = legacy.replace(b"pid_syslogd=3", b"pid_syslogd=3 pid_windowserver=22")
+        for bad in (raw.replace(b"WindowServer=observed", b"WindowServer=proxy"),
+                    raw.replace(b" syslogd_config=reply pid_syslogd=3", b""),
+                    *(raw.replace(b"pid_windowserver=22", b"pid_windowserver=" + p)
+                      for p in (b"1", b"28", b"3", b"022", b"2147483648", b"22 pid_windowserver=22"))):
+            with self.subTest(header=bad.splitlines()[0]), self.assertRaises(M.EntryError):
+                M.SessionSample().feed(bad)
+
     def test_session_handles_partial_unrelated_console_lines(self):
         sample = M.SessionSample()
         self.assertTrue(sample.feed(self.SESSION_DATA + b"ROUTE_A_DISP"))
