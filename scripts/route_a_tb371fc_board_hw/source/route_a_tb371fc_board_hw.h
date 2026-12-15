@@ -170,6 +170,18 @@ extern "C" {
 #define TB371FC_APPLE_SUBSYS_IOMFB          (1u << 5)  /* IOMobileFramebuffer */
 #define TB371FC_APPLE_SUBSYS_IOUSBHOST      (1u << 6)  /* IOUSBHostController */
 
+#define TB371FC_APPLE_SUBSYS_WRANGLER       (1u << 7)  /* IODisplayWrangler */
+#define TB371FC_APPLE_SUBSYS_CORE_SURFACE   (1u << 8)  /* IOCoreSurfaceRoot */
+#define TB371FC_APPLE_SUBSYS_IOGPU          (1u << 9)  /* IOGPU */
+
+/* Per-reader storage. The original telemetry layout remains unchanged. */
+typedef struct tb371fc_live_display {
+    unsigned int fb_width, fb_height, fb_rowbytes, fb_depth;
+    unsigned int fb_nonzero_samples, fb_sampled_pixels;
+    unsigned int display_bridge_present;
+    unsigned int apple_subsystems_mask, apple_services_active_mask;
+} tb371fc_live_display_t;
+
 /* Board hardware bring-up state machine values. */
 #define RA_TB371FC_BOARD_HW_NOT_ATTEMPTED   0u
 #define RA_TB371FC_BOARD_HW_READY           1u
@@ -303,9 +315,16 @@ extern tb371fc_board_hw_telemetry_t g_route_a_tb371fc_board_hw;
 
 int RouteATb371fcBoardHwInitialize(void);
 void RouteATb371fcBoardHwRefreshLive(void);
+void RouteATb371fcBoardHwReadDisplay(tb371fc_live_display_t *sample, int read_pixels);
 
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 #include "../../route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
+
+unsigned int tb371fc_board_test_prefix(tb371fc_live_display_t *t, uint64_t address,
+                                       uint64_t offset, uint64_t length);
+void tb371fc_board_test_display(tb371fc_live_display_t *out, int (*instances)(const char *),
+                                const volatile uint32_t *words, unsigned int bytes,
+                                unsigned int width, unsigned int height, unsigned int stride);
 
 typedef struct tb371fc_board_hw_bus_ops {
     const tb371fc_mmio_ops_t *gcc;

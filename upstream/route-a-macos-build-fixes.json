@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "7d4dd88e2000ee84c4b444d13e93279f534e85d71c706157d5595eb5f4346c0c",
+  "base_source_inventory_sha256": "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1",
   "scope": "Source-bound repairs after the independent 133-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
     {

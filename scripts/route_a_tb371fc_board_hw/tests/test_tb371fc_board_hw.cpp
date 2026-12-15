@@ -697,9 +697,64 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     assert(kgsl_smmu.read_count == 0u);
 }
 
+void test_display_sample() {
+    tb371fc_live_display_t live = {};
+    live.fb_rowbytes = 11776;
+    live.fb_height = 1840;
+    constexpr uint64_t pa = TB371FC_MACOS_PE_VIDEO_FB_PA;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 0) == 262144 && live.display_bridge_present);
+    assert(tb371fc_board_test_prefix(&live, pa | 1, 0, 262144) == 262144);
+    assert(tb371fc_board_test_prefix(&live, pa | 3, 0, 0) == 262144);
+    assert(!tb371fc_board_test_prefix(&live, pa | 2, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 4, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 0, 262143));
+    assert(!tb371fc_board_test_prefix(&live, pa + 4097, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, 0xfffffff000008000ULL, 0, 0));
+    assert(!live.display_bridge_present);
+    live.fb_rowbytes = 2048;
+    live.fb_height = 3;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 6144) == 4096);
+
+    tb371fc_live_display_t sample = {};
+    const auto related = [](const char *name) {
+        if (!std::strcmp(name, "IODisplayWrangler") || !std::strcmp(name, "IOCoreSurfaceRoot")) return 1;
+        return !std::strcmp(name, "IOGPU") ? 0 : -1;
+    };
+    constexpr unsigned int related_bits = TB371FC_APPLE_SUBSYS_WRANGLER | TB371FC_APPLE_SUBSYS_CORE_SURFACE;
+    const uint32_t words[] = {0xff000000u, 0u, 0x00ffffffu, 1u, 0x00ffffffu, 0u};
+    tb371fc_board_test_display(&sample, related, words, 16u, 2u, 2u, 12u);
+    assert(sample.apple_subsystems_mask == (related_bits | TB371FC_APPLE_SUBSYS_IOGPU));
+    assert(sample.apple_services_active_mask == related_bits);
+    assert(sample.fb_sampled_pixels == 3u && sample.fb_nonzero_samples == 1u);
+
+    const auto actual = [](const char *name) {
+        if (!std::strcmp(name, "IOFramebuffer") || !std::strcmp(name, "IOSurfaceRoot")) return 1;
+        return !std::strcmp(name, "IOMobileFramebuffer") ? 0 : -1;
+    };
+    tb371fc_board_test_display(&sample, actual, words, 12u, 2u, 2u, 12u);
+    const unsigned int present = TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER | TB371FC_APPLE_SUBSYS_IOSURFACE;
+    assert(sample.apple_subsystems_mask == (present | TB371FC_APPLE_SUBSYS_IOMFB));
+    assert(sample.apple_services_active_mask == present);
+    assert(sample.fb_sampled_pixels == 2u && !sample.fb_nonzero_samples);
+    tb371fc_board_test_display(&sample, actual, nullptr, 12u, 2u, 2u, 12u);
+    assert(!sample.fb_sampled_pixels && !sample.fb_nonzero_samples);
+    tb371fc_board_test_display(&sample, actual, words, sizeof(words), 2u, 2u, 4u);
+    assert(!sample.fb_sampled_pixels && !sample.fb_nonzero_samples);
+
+    std::vector<uint32_t> full(65536u, 0xff000000u);
+    full.back() = 0xff000001u;
+    tb371fc_board_test_display(&sample, actual, full.data(), 262144u, 2944u, 1840u, 11776u);
+    assert(sample.fb_sampled_pixels == 65536u && sample.fb_nonzero_samples == 1u);
+    // Portrait scanout, padded to 1856 pixels. Word 1840 belongs to padding.
+    full[1840] = 1u;
+    tb371fc_board_test_display(&sample, actual, full.data(), 262144u, 1840u, 2944u, 7424u);
+    assert(sample.fb_sampled_pixels == 65536u - 35u * 16u && sample.fb_nonzero_samples == 1u);
+}
+
 }  // namespace
 
 int main() {
+    test_display_sample();
     test_partial_mm8013_only_honest_nack();
     test_full_9bus_13slave_population();
     test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu();

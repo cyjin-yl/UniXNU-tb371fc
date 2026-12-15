@@ -84,7 +84,7 @@ class MacOSBoardProviderTests(unittest.TestCase):
 
             with patch.object(build, "logged", side_effect=fake_logged), \
                     patch.object(build, "llvm_tool", side_effect=lambda prefix, tool: tool), \
-                    patch.object(build, "defined_symbols", return_value=set(build.MACOS_BOARD_EXPORTS)):
+                    patch.object(build, "defined_symbols", return_value=set(build.MACOS_BOARD_ARCHIVE_SYMBOLS)):
                 result = build.build_board_provider_archive(work, prefix, metadata, env=env)
             compiles = [call for call in calls if "-c" in call[0]]
             self.assertEqual(len(compiles), 7)
@@ -249,6 +249,8 @@ class MacOSRecipeTests(unittest.TestCase):
         self.assertNotIn("XNU_EXTRA_KERNEL_LINK_INPUTS", build.source_environment(Path("/owned/ios")))
         self.assertEqual(build.MACOS_BOARD_KERNEL_SYMBOLS,
                          build.MACOS_BOARD_EXPORTS | build.MACOS_BOARD_SYSCTL_SYMBOLS)
+        self.assertIn("RouteATb371fcBoardHwReadDisplay", build.MACOS_BOARD_ARCHIVE_SYMBOLS)
+        self.assertNotIn("RouteATb371fcBoardHwReadDisplay", build.MACOS_BOARD_KERNEL_SYMBOLS)
         self.assertIn("sysctl__hw_tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
         self.assertIn("__startup_SYSCTL_entry_sysctl__hw__tb371fc", build.MACOS_BOARD_SYSCTL_SYMBOLS)
 
