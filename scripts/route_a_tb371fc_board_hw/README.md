@@ -42,14 +42,16 @@ defined symbols.
 
 ## Display observations
 
-Use `hw.tb371fc.fb_sampled_pixels` to distinguish an unavailable sample from
-a readable black region. The first 256 KiB bound includes row padding, which
-does not contribute to either pixel count. Each live sysctl samples independently.
-Reading geometry and metaclass fields no longer maps framebuffer pixels.
+A positive `hw.tb371fc.fb_sampled_pixels` confirms a readable prefix for
+that query. Each live sysctl samples independently. Two reads cannot establish
+that a single frame was black. Only the known firmware base (including XNU's
+physical tag) with zero offset and sufficient backing is sampled. The first
+256 KiB bound includes row padding, which contributes to neither pixel count.
+Geometry and metaclass queries never map framebuffer pixels.
 
 The loaded and instance masks now separate `IODisplayWrangler` (bit 7) from
 `IOFramebuffer` (bit 3), and `IOCoreSurfaceRoot` (bit 8) from `IOSurfaceRoot`
-(bit 0). `IOGPU` has bit 9. A nonzero instance count alone gives no service
+(bit 0). `IOGPU` has bit 9. An instance count may include subclasses and gives no service
 registration or session guarantee. Correlate live evidence with the
 [guest launchd probe](../route_a_macos_service_probe.py) and independent
 frame and input observations from the same boot.

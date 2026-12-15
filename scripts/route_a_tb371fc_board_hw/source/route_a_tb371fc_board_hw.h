@@ -320,6 +320,8 @@ void RouteATb371fcBoardHwReadDisplay(tb371fc_live_display_t *sample, int read_pi
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 #include "../../route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
 
+unsigned int tb371fc_board_test_prefix(tb371fc_live_display_t *t, uint64_t address,
+                                       uint64_t offset, uint64_t length);
 void tb371fc_board_test_display(tb371fc_live_display_t *out, int (*instances)(const char *),
                                 const volatile uint32_t *words, unsigned int bytes,
                                 unsigned int width, unsigned int height, unsigned int stride);

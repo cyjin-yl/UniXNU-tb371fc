@@ -698,6 +698,23 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
 }
 
 void test_display_sample() {
+    tb371fc_live_display_t live = {};
+    live.fb_rowbytes = 11776;
+    live.fb_height = 1840;
+    constexpr uint64_t pa = TB371FC_MACOS_PE_VIDEO_FB_PA;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 0) == 262144 && live.display_bridge_present);
+    assert(tb371fc_board_test_prefix(&live, pa | 1, 0, 262144) == 262144);
+    assert(tb371fc_board_test_prefix(&live, pa | 3, 0, 0) == 262144);
+    assert(!tb371fc_board_test_prefix(&live, pa | 2, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 4, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 0, 262143));
+    assert(!tb371fc_board_test_prefix(&live, pa + 4097, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, 0xfffffff000008000ULL, 0, 0));
+    assert(!live.display_bridge_present);
+    live.fb_rowbytes = 2048;
+    live.fb_height = 3;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 6144) == 4096);
+
     tb371fc_live_display_t sample = {};
     const auto related = [](const char *name) {
         if (!std::strcmp(name, "IODisplayWrangler") || !std::strcmp(name, "IOCoreSurfaceRoot")) return 1;

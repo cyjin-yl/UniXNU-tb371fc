@@ -25,6 +25,7 @@ extern "C" {
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <libkern/c++/OSMetaClass.h>
 #include <libkern/c++/OSSymbol.h>
 #include <pexpert/device_tree.h>
 #include <pexpert/pexpert.h>
@@ -988,6 +989,20 @@ void query_subsystems(tb371fc_live_display_t *t, int (*instances)(const char *))
     t->apple_services_active_mask = active_mask;
 }
 
+// On arm64 a later console may report a virtual address. Map only the
+// established firmware buffer, either untagged at boot or explicitly
+// marked physical per initialize_screen() in XNU video_console.c.
+unsigned int scanout_prefix(tb371fc_live_display_t *t, uint64_t address, uint64_t offset,
+                            uint64_t length) {
+    const uint64_t base = (address & 1u) ? (address & ~3ULL) : address;
+    t->display_bridge_present = base == TB371FC_MACOS_PE_VIDEO_FB_PA;
+    if (!t->display_bridge_present || offset) return 0;
+    const uint64_t total = static_cast<uint64_t>(t->fb_rowbytes) * t->fb_height;
+    const unsigned int bytes = total > 262144ULL ? 262144u : static_cast<unsigned int>(total & ~4095ULL);
+    if (length && bytes > length) return 0;
+    return bytes;
+}
+
 void count_visible_pixels(tb371fc_live_display_t *t, const volatile uint32_t *pixels,
                           unsigned int bytes) {
     if (!pixels || !t->fb_width || !t->fb_height || (t->fb_rowbytes & 3u) ||
@@ -1212,8 +1227,11 @@ void publish_board_hw_service(tb371fc_board_hw_telemetry_t *t) {
 
 int instance_state(const char *name) {
     auto sym = OSSymbol::withCString(name);
-    const auto *meta = sym ? OSMetaClass::getMetaClassWithName(sym.get()) : nullptr;
-    return meta ? (meta->getInstanceCount() ? 1 : 0) : -1;
+    const auto *meta = sym ? OSMetaClass::copyMetaClassWithName(sym.get()) : nullptr;
+    if (!meta) return -1;
+    const int active = meta->getInstanceCount() ? 1 : 0;
+    meta->releaseMetaClass();
+    return active;
 }
 
 void read_live_display(tb371fc_live_display_t *t, bool read_pixels) {
@@ -1228,14 +1246,10 @@ void read_live_display(tb371fc_live_display_t *t, bool read_pixels) {
     t->fb_height = static_cast<unsigned int>(video.v_height);
     t->fb_rowbytes = static_cast<unsigned int>(video.v_rowBytes);
     t->fb_depth = 32u;
-    t->display_bridge_present = video.v_baseAddr == TB371FC_MACOS_PE_VIDEO_FB_PA;
-    if (!read_pixels) return;
-
-    const uint64_t total = static_cast<uint64_t>(t->fb_rowbytes) * t->fb_height;
-    const vm_size_t bytes = total > 262144ULL ? 262144u : static_cast<vm_size_t>(total & ~4095ULL);
-    if (!bytes || (video.v_baseAddr & 3u) || video.v_baseAddr > UINT64_MAX - bytes) return;
+    const unsigned int bytes = scanout_prefix(t, video.v_baseAddr, video.v_offset, video.v_length);
+    if (!read_pixels || !bytes) return;
     auto desc = IOMemoryDescriptor::withPhysicalAddress(
-        static_cast<IOPhysicalAddress>(video.v_baseAddr), bytes, kIODirectionIn);
+        static_cast<IOPhysicalAddress>(TB371FC_MACOS_PE_VIDEO_FB_PA), bytes, kIODirectionIn);
     auto map = desc ? desc->map(kIOMapInhibitCache) : OSPtr<IOMemoryMap>();
     if (map && map->getVirtualAddress() && map->getLength() == bytes) {
         count_visible_pixels(t, reinterpret_cast<const volatile uint32_t *>(map->getVirtualAddress()),
@@ -1264,6 +1278,11 @@ extern "C" {
 
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 void RouteATb371fcBoardHwRefreshLive(void) {}
+
+unsigned int tb371fc_board_test_prefix(tb371fc_live_display_t *t, uint64_t address,
+                                       uint64_t offset, uint64_t length) {
+    return scanout_prefix(t, address, offset, length);
+}
 
 void tb371fc_board_test_display(tb371fc_live_display_t *out, int (*instances)(const char *),
                                 const volatile uint32_t *words, unsigned int bytes,

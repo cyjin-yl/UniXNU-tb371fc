@@ -76,7 +76,10 @@ MACOS_BOARD_CFLAGS = (
     "-DXNU_ROUTE_A_TB371FC_BOARD_HW=1",
 )
 MACOS_BOARD_EXPORTS = {"RouteATb371fcBoardHwInitialize", "RouteATb371fcBoardHwRefreshLive",
-                       "RouteATb371fcBoardHwReadDisplay", "RouteAGicSpiControllerPublish"}
+                       "RouteAGicSpiControllerPublish"}
+# This helper connects two objects in the current archive. Historical linked
+# kernels and their runtime reports retain the same public export contract.
+MACOS_BOARD_ARCHIVE_SYMBOLS = MACOS_BOARD_EXPORTS | {"RouteATb371fcBoardHwReadDisplay"}
 MACOS_BOARD_SYSCTL_SYMBOLS = {"sysctl__hw_tb371fc", "__startup_SYSCTL_entry_sysctl__hw__tb371fc"}
 MACOS_BOARD_KERNEL_SYMBOLS = MACOS_BOARD_EXPORTS | MACOS_BOARD_SYSCTL_SYMBOLS
 
@@ -422,7 +425,7 @@ def build_board_provider_archive(work: Path, prefix: Path, metadata: Path, *, en
         raise BuildError("board-provider archive creation failed")
     nm = llvm_tool(prefix, "llvm-nm")
     symbols = defined_symbols([nm, str(archive)])
-    missing = MACOS_BOARD_EXPORTS - symbols
+    missing = MACOS_BOARD_ARCHIVE_SYMBOLS - symbols
     if missing:
         raise BuildError(f"board-provider archive lacks exports: {sorted(missing)}")
     return {"status": "archive_built", "archive": str(archive),
