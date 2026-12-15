@@ -56,6 +56,9 @@ PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d
 # Keep the published native GIC inventory reproducible on its own tree.
 DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
 DISPLAY_FIXES = "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
+GENI_FIXES = "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
+GENI_SYMBOLS = ("_geni_uart_init", "_geni_uart_transmit_data", "_geni_uart_serial_functions",
+                "__unsafe_kernel_text_initialized", "__unsafe_kernel_text")
 NATIVE_BOARD_INVENTORIES = (PREPARED_INVENTORY, DISPLAY_INVENTORY)
 DISPLAY_BOARD_SYMBOLS = BOARD_KERNEL_SYMBOLS | {"_RouteATb371fcBoardHwReadDisplay"}
 SUPPORTED_PREPARED_INVENTORIES = {
@@ -224,7 +227,7 @@ def bootstrap_contract(bootstrap, prepared_inventory):
         fixes = bootstrap.get("build_fixes")
         require(isinstance(fixes, dict) and bootstrap.get("kernel_profile") == "macos27" and bootstrap.get("native_gicv3") is True
                 and bootstrap.get("xnu_commit") == "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
-                and fixes.get("manifest_sha256") == DISPLAY_FIXES
+                and fixes.get("manifest_sha256") in (DISPLAY_FIXES, GENI_FIXES)
                 and isinstance(fixes.get("applied"), list) and fixes["applied"],
                 "display provider requires the pinned native GIC macOS bootstrap")
     expected_commit = SUPPORTED_PREPARED_INVENTORIES[prepared_inventory]
@@ -259,7 +262,9 @@ def bootstrap_contract(bootstrap, prepared_inventory):
 
 def check_display_fixes(bootstrap, manifest):
     """Compare the applied set with the source-bound native GIC plan, including both GIC fixes."""
-    require(hashlib.sha256(manifest).hexdigest() == DISPLAY_FIXES, "display build fix manifest changed")
+    version = hashlib.sha256(manifest).hexdigest()
+    require(version in (DISPLAY_FIXES, GENI_FIXES)
+            and version == bootstrap["build_fixes"]["manifest_sha256"], "display build fix manifest changed")
     spec = json.loads(manifest)
     expected = [{"id": fix["id"], "source_patch": fix["patch"],
                  "stored_patch": f"build-fixes/{index:03d}-{fix['id']}.patch",
@@ -268,6 +273,17 @@ def check_display_fixes(bootstrap, manifest):
     require(spec["base_source_inventory_sha256"] == DISPLAY_INVENTORY
             and bootstrap["build_fixes"]["applied"] == expected,
             "display provider did not apply the native GIC build fixes")
+
+
+def native_console_symbols(symbols):
+    """Require one definition per native entry point before the stricter Mach-O check at launch."""
+    found = {}
+    for name in GENI_SYMBOLS:
+        rows = [line for line in symbols if line.split()[-1:] == [name]]
+        require(len(rows) == 1 and re.fullmatch(r"[0-9a-fA-F]{16}\s+[TtDdSsBb]\s+" + re.escape(name), rows[0]),
+                "missing or duplicate native console definition: " + name)
+        found[name] = rows[0]
+    return found
 
 
 def required_board_symbols(inventory):
@@ -597,6 +613,8 @@ def run(args):
         report["pacga_descriptor_verification"] = pacga.runtime_kernel(kernel)
         report["board_provider_archive_linked"] = board_archive is not None
         if prepared_inventory == DISPLAY_INVENTORY:
+            if bootstrap["build_fixes"]["manifest_sha256"] == GENI_FIXES:
+                report["linked_native_console_symbols"] = native_console_symbols(symbols)
             check_native_board(report, build, frozen)
         for path, before in frozen.items():
             require(identity(path) == before, "retained input changed: " + path)

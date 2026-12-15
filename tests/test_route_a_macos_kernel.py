@@ -161,6 +161,17 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
                 "board_provider": {"status": "archive_built", "kernel_linked": True,
                                    "kernel_symbols": {"status": "verified", "kernels": [deepcopy(self.candidate)]}}}
 
+    def test_native_console_symbol_definitions(self):
+        names = ("_geni_uart_init", "_geni_uart_transmit_data", "_geni_uart_serial_functions",
+                 "__unsafe_kernel_text_initialized", "__unsafe_kernel_text")
+        rows = [f"{i:016x} {kind} {name}" for i, (kind, name) in enumerate(zip("ttsBD", names), 1)]
+        self.assertEqual(runtime.native_console_symbols(rows + ["00000000 T _other"]), dict(zip(names, rows)))
+        for i, name in enumerate(names):
+            rest = rows[:i] + rows[i + 1:]
+            for bad in (rest, rows + [rows[i]], rest + ["                 U " + name]):
+                with self.assertRaisesRegex(ValueError, "console definition"):
+                    runtime.native_console_symbols(bad)
+
     def test_display_preparation_needs_native_gic_and_the_current_build_fixes(self):
         raw, records, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         inventory = build.MACOS_SOURCE_INVENTORY_SHA256
@@ -178,6 +189,17 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
                       build_fixes={"manifest_sha256": build.digest(raw), "applied": records})
         self.assertEqual(runtime.bootstrap_contract(report, inventory), ("b" * 40, True))
         runtime.check_display_fixes(report, raw)
+        self.assertEqual(build.digest(raw), runtime.GENI_FIXES)
+        original = json.loads(raw)
+        original["fixes"] = original["fixes"][:-2]
+        old_raw = (json.dumps(original, indent=2) + "\n").encode()
+        self.assertEqual(build.digest(old_raw), runtime.DISPLAY_FIXES)
+        old = dict(report, build_fixes={"manifest_sha256": runtime.DISPLAY_FIXES, "applied": records[:-2]})
+        self.assertEqual(runtime.bootstrap_contract(old, inventory), ("b" * 40, True))
+        runtime.check_display_fixes(old, old_raw)
+        for contract, source in ((old, raw), (report, old_raw)):
+            with self.assertRaisesRegex(ValueError, "manifest changed"):
+                runtime.check_display_fixes(contract, source)
         with self.assertRaisesRegex(ValueError, "manifest changed"):
             runtime.check_display_fixes(report, raw + b" ")
         altered = deepcopy(records)
@@ -396,8 +418,9 @@ class MacOSRecipeTests(unittest.TestCase):
                          ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock", "macos-optional-owner-hooks"])
         self.assertEqual([entry["id"] for entry in native],
                          ["macos-extra-kernel-link-inputs", "macos-pfz-armv8-trylock",
-                          "macos-optional-owner-hooks", "native-gicv3-timer", "native-gicv3-fiq-spi"])
-        timer, fiq_spi = native[-2], native[-1]
+                          "macos-optional-owner-hooks", "native-gicv3-timer", "native-gicv3-fiq-spi",
+                          "native-geni-uart", "macos-geni-console"])
+        timer, fiq_spi = native[3:5]
         new_sleh = next(item for item in timer["files"] if item["path"] == "osfmk/arm64/sleh.c")
         # The FIQ SPI fix applies on top of the timer fix's sleh.c.
         spi_sleh = next(item for item in fiq_spi["files"] if item["path"] == new_sleh["path"])
@@ -572,6 +595,107 @@ int main(void) {
             else:
                 self.assertIn("native_exit_trace", result.stderr)
 
+    def check_geni_uart(self, tree, output):
+        pe = (tree / "pexpert/arm/pe_serial.c").read_text()
+        hdr = (tree / "pexpert/pexpert/arm/protos.h").read_text()
+        inc = (tree / "pexpert/arm/pe_serial_geni.inc").read_text()
+        self.assertIn('#include "pe_serial_geni.inc"', pe)
+        self.assertIn('"qcom,geni-debug-uart", .setup = geni_uart_setup', pe)
+        marker = "#if defined(XNU_NATIVE_GICV3) && XNU_NATIVE_GICV3 && !defined(GENI_UART)"
+        select = pe[pe.index(marker):pe.index('#include "pe_serial_geni.inc"')]
+
+        def through(text, start, end):
+            i = text.index(start)
+            return text[i:text.index(end, i) + len(end)]
+
+        types = through(hdr, "typedef enum serial_device {", "} serial_device_t;") + "\n"
+        types += through(pe, "struct pe_serial_functions {", "\n};")
+        putc = through(pe, "static inline void\nuart_putc_device(", "\n}")
+        preamble = """
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+typedef uintptr_t vm_offset_t;
+#define SECURITY_READ_ONLY_LATE(x) x
+"""
+        mmio = """
+static unsigned busy, before, after, fifo, reads, polls, writes;
+static uint32_t geni_read32(unsigned int reg) {
+    (void)geni_uart_base;
+    assert(++reads <= 3u * GENI_POLL_LIMIT + 16u);
+    if (reg == GENI_M_IRQ_STATUS) return fifo ? after : before;
+    assert(reg == GENI_STATUS);
+    if (busy) { --busy; return GENI_M_ACTIVE; }
+    return 0;
+}
+static void geni_write32(unsigned int reg, uint32_t value) {
+    switch (writes++) {
+    case 0: assert(reg == GENI_M_IRQ_CLEAR && value == GENI_DONE); break;
+    case 1: assert(reg == GENI_TX_LENGTH && value == 1); break;
+    case 2: assert(reg == GENI_M_COMMAND && value == GENI_COMMAND_START); break;
+    case 3: assert(reg == GENI_TX_FIFO && value == 'X'); ++fifo; break;
+    default: assert(0);
+    }
+}
+"""
+        # Use the staged callbacks and function table. Replace the ARM register
+        # primitives and omit the device-tree mapper for this host-only test.
+        body = inc[:inc.index("static uint32_t\ngeni_read32(")] + mmio
+        body += inc[inc.index("static unsigned int\ngeni_uart_transmit_ready("):
+                    inc.index("static void\ngeni_uart_setup(")] + "\n#endif\n"
+        shim = """
+static bool serial_do_transmit = true;
+static bool irq_available_and_ready(struct pe_serial_functions *p) { return p->has_irq; }
+static void serial_wait_for_interrupt(struct pe_serial_functions *p) { (void)p; assert(0); }
+static void serial_poll(void) { assert(++polls == 1); }
+"""
+        checks = """
+static void send_byte(void) {
+    uart_putc_device('X', true, false, &geni_uart_serial_functions);
+    assert(polls == 0);
+}
+static void reset_tx(void) {
+    busy = before = fifo = reads = polls = writes = 0;
+    after = GENI_DONE;
+    route_a_geni_tx_error = route_a_geni_tx_completed = 0;
+}
+static void failed(uint32_t error, unsigned sent) {
+    assert(route_a_geni_tx_error == error && !route_a_geni_tx_completed);
+    assert(fifo == sent && writes == 4 * sent);
+    unsigned prior = reads;
+    send_byte();
+    assert(reads == prior && fifo == sent && writes == 4 * sent);
+    assert(route_a_geni_tx_error == error && !route_a_geni_tx_completed);
+}
+static unsigned checks, bytes;
+static unsigned other_ready(void) { return ++checks > 1; }
+static void other_data(uint8_t c) { assert(c == 'X'); ++bytes; }
+int main(void) {
+    reset_tx(); busy = 2; send_byte();
+    assert(fifo == 1 && route_a_geni_tx_completed == 1 && !route_a_geni_tx_error);
+    reset_tx(); busy = GENI_POLL_LIMIT; send_byte();
+    assert(!busy); failed(1u << 30, 0);
+    reset_tx(); before = 2; send_byte(); failed(2, 0);
+    reset_tx(); after = 0; send_byte(); failed(1u << 30, 1);
+    reset_tx(); after = 2; send_byte(); failed(2, 1);
+    struct pe_serial_functions other = { .device = SERIAL_PL011_UART,
+        .transmit_ready = other_ready, .transmit_data = other_data };
+    uart_putc_device('X', true, false, &other);
+    assert(polls == 1 && checks == 2 && bytes == 1);
+    return 0;
+}
+"""
+        src, exe = output / "geni-tx.c", output / "geni-tx"
+        src.write_text("\n".join((preamble, types, select, body, shim, putc, checks)))
+        cc = shutil.which("cc")
+        self.assertIsNotNone(cc, "GENI integration requires a host C compiler")
+        result = subprocess.run([cc, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+                                 "-DXNU_NATIVE_GICV3=1", str(src), "-o", str(exe)],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_actual_complete_preparation_and_native_gic_application(self):
         config = json.loads(prepare.MACOS_CONFIG.read_text())
         unixnu = Path(os.environ["ROUTE_A_UNIXNU_REPOSITORY"])
@@ -596,6 +720,7 @@ int main(void) {
             receipt = build.apply_build_fixes(tree, metadata, kernel_profile="macos27", native_gicv3=True)
             build.verify_build_fixes(tree, metadata, receipt, kernel_profile="macos27", native_gicv3=True)
             self.check_optional_owner_hooks(original_init, tree, output)
+            self.check_geni_uart(tree, output)
             # The real selected series supplies macOS memory and machine semantics.
             machine = (tree / "config/MASTER.arm64.bcm2837").read_text()
             for option in ("sysv_sem", "config_firmlinks", "config_arm_pfz", "second_static_trust_cache"):
