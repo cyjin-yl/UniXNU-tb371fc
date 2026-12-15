@@ -118,6 +118,22 @@ after=$(/bin/launchctl list 2>/dev/null) || fail second-list
 # fails. Require a structured reply from the no-argument query. Only emit
 # the sampled PID and outcome, never the configuration or process rows.
 SYSLOG_QUERY = r'''
+# service() already checked for a unique row. Compare its whole command
+# column here, without the basename matching used by the default sample.
+listed_command() {
+    local row pid="$1" IFS=$'\n'
+    for row in $procs; do
+        IFS=$' \t'
+        set -- $row
+        if [ "$1" = "$pid" ]; then
+            [ "$#" = 3 ] && [ "$2" = 1 ] || return 1
+            printf '%s' "$3"
+            return
+        fi
+    done
+    return 1
+}
+
 process_stamp() {
     local row pid="$1" service="$2"
     # Darwin ps (adv_cmds-237, ps/print.c state) appends E for P_WEXIT.
@@ -131,9 +147,10 @@ process_stamp() {
         syslogd:/usr/sbin/syslogd|WindowServer:/System/Library/*/WindowServer) ;;
         *) return 1 ;;
     esac
-    [ "$(process "$pid" 1 "$9")" = observed ] || return 1
-    [[ "$4" =~ ^[A-Z][a-z][a-z]$ && "$5" =~ ^[A-Z][a-z][a-z]$ &&
-       "$6" =~ ^[0-9]{1,2}$ && "$7" =~ ^[0-9]{2}:[0-9]{2}:[0-9]{2}$ &&
+    [ "$(listed_command "$pid")" = "$9" ] || return 1
+    [[ "$4" =~ ^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$ &&
+       "$5" =~ ^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$ &&
+       "$6" =~ ^(0?[1-9]|[12][0-9]|3[01])$ && "$7" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$ &&
        "$8" =~ ^[0-9]{4}$ ]] || return 1
     printf '%s %s %s %s %s %s' "$4" "$5" "$6" "$7" "$8" "$9"
 }

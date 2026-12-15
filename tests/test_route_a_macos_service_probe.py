@@ -146,6 +146,9 @@ class ServiceProbeTests(unittest.TestCase):
             ("mismatch", dict(WS_PRE=WINDOW.replace("Ss", "Z"))),
             ("mismatch", dict(WS_PRE=WINDOW.replace(COMPOSITOR, "/tmp/WindowServer"))),
             ("mismatch", dict(PROCESSES="22 1 /tmp/WindowServer")),
+            ("mismatch", dict(PROCESSES="22 1 /tmp/" + COMPOSITOR)),
+            ("mismatch", dict(WS_PRE=WINDOW.replace("10:15:01", "26:92:90"),
+                              WS_POST=WINDOW.replace("10:15:01", "26:92:90"))),
             ("proxy", dict(PROCESSES="22 1 /usr/libexec/xpcproxy")),
             ("absent", dict(FIRST="", SECOND="", FINAL_WS="")),
         ):
@@ -168,6 +171,8 @@ class ServiceProbeTests(unittest.TestCase):
             ("syslog-after", dict(POST=LOGGER.replace("Ss", "R<Es"))),
             ("syslog-before", dict(PRE=LOGGER.replace("/usr/sbin/", "/tmp/"))),
             ("syslog-before", dict(PRE=LOGGER.replace("10:15:00", "-"))),
+            ("syslog-before", dict(PRE=LOGGER.replace("10:15:00", "24:00:00"))),
+            ("syslog-before", dict(PRE=LOGGER.replace("Dec  9", "Dec 32"))),
             ("syslog-command", dict(FAIL="syslog-command")),
             ("syslog-after", dict(POST=LOGGER + "\n" + LOGGER)),
             ("syslog-after", dict(POST=LOGGER.replace("  1 ", "  2 "))),

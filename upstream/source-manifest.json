@@ -5227,8 +5227,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
       "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
-      "bytes": 8639,
-      "sha256": "b08e7fdb4e61ec5fcb6964ca6887fd5fc4e4317c1243b3629cf418f2863985e0",
+      "bytes": 9153,
+      "sha256": "f746f361e9aed2d82c39ac78279004c6ab6d2b6e6917cef65da4a81597dd1dd4",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 7748,
@@ -5256,8 +5256,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
       "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
-      "bytes": 13021,
-      "sha256": "90b69e2d8834be8b93ea044ee6b3f00359f6e025ea5c6d17e41b02c76cebcb76",
+      "bytes": 13405,
+      "sha256": "b0aebe7affc1e5be46c99491ad478b73576a8a0f9692c6efedcab667a34c490b",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 10443,
