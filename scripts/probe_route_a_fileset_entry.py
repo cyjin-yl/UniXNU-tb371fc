@@ -68,6 +68,8 @@ def parse_args(argv=None):
                         help="observe real Image4/AMFI registration and trust-cache initialization without changing the guest")
     parser.add_argument("--observe-pthread-registration", action="store_true",
                         help="observe the actual pthread provider table, init dispatch/return and BSD milestones")
+    parser.add_argument("--observe-userspace-handoff", action="store_true",
+                        help="observe dynamic init handoff and continue to the existing diagnostic stop/deadline; no boot-success claim")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
@@ -106,6 +108,12 @@ def parse_args(argv=None):
     if args.observe_pthread_registration and any((args.observe_lifecycle,
             args.observe_vm_finalize, args.observe_security_registration)):
         parser.error("--observe-pthread-registration cannot share breakpoint/return ownership with another observer")
+    if args.observe_userspace_handoff:
+        if not args.userspace_window:
+            parser.error("--observe-userspace-handoff requires --userspace-window")
+        if any((args.observe_lifecycle, args.observe_vm_finalize,
+                args.observe_security_registration, args.observe_pthread_registration)):
+            parser.error("--observe-userspace-handoff cannot share breakpoint/return ownership with another observer")
     return args
 
 
@@ -156,6 +164,8 @@ def main():
     import route_a_security_registration as security_registration
     if args.observe_pthread_registration:
         import route_a_pthread_registration as pthread_registration
+    if args.observe_userspace_handoff:
+        import route_a_macos_userspace_handoff as userspace_handoff
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
@@ -164,6 +174,8 @@ def main():
                            security_registration)]
     if args.observe_pthread_registration:
         protected_adapters.append(entry.identity(Path(pthread_registration.__file__).resolve()))
+    if args.observe_userspace_handoff:
+        protected_adapters.append(entry.identity(Path(userspace_handoff.__file__).resolve()))
     # The firmware helpers of the selected machine, as the ordinary entry binds them.
     protected_adapters += [entry.identity(path) for path in platforms.source_files(args.machine)
                            if path != Path(platforms.__file__).resolve()]
@@ -174,9 +186,10 @@ def main():
     vm_code_ranges = []
     security_contract = None
     pthread_contract = None
+    userspace_contract = None
 
     def validate_collection(kernel, image, report, config):
-        nonlocal security_contract, pthread_contract
+        nonlocal security_contract, pthread_contract, userspace_contract
         strict, facts = collection(kernel)
         require = entry.require
         require(facts["ordinary_arm64"] and
@@ -228,6 +241,12 @@ def main():
             security_contract = security_registration.Contract(kernel, root, native, records)
         if args.observe_pthread_registration:
             pthread_contract = pthread_registration.Contract(kernel, root, native, records)
+        if args.observe_userspace_handoff:
+            userspace_contract = userspace_handoff.UserspaceHandoffContract(
+                kernel, root, native, records, require_dylinker=True)
+            require({"_panic", "_sleh_synchronous", "_unix_syscall"} <=
+                    userspace_contract.symbols.keys(),
+                    "userspace handoff requires panic, exception and syscall observation symbols")
         observer_names = ("_register_and_init_prng", "_prng_ready",
                           "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
@@ -301,6 +320,12 @@ def main():
             record.setdefault("security_registration", {}), actual_bounded_read) if args.observe_security_registration else None
         pthread = pthread_registration.Observer(pthread_contract, window,
             record.setdefault("pthread_registration", {}), actual_bounded_read) if args.observe_pthread_registration else None
+        userspace = userspace_handoff.UserspaceHandoffObserver(userspace_contract, window,
+            record.setdefault("userspace_handoff", {}), actual_bounded_read,
+            breakpoint_kind="Z1", reserved=(panic,)) if args.observe_userspace_handoff else None
+        if userspace is not None:
+            entry.require(panic not in userspace.watches,
+                          "userspace handoff watch aliases the existing debugger stop")
 
         def vm_readback(stage):
             evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
@@ -357,6 +382,14 @@ def main():
                             self.paused = pthread.paused
                         if handled:
                             continue
+                    if userspace is not None:
+                        pc = userspace_handoff.register(remote, "pc")
+                        try:
+                            handled = userspace.consume(remote, pc)
+                        finally:
+                            self.paused = userspace.paused
+                        if handled:
+                            continue
                     registers = remote.core_registers({})
                     pc = registers["pc"]
                     if pc not in watches:
@@ -411,6 +444,8 @@ def main():
                 security.install(remote)
             if pthread is not None:
                 pthread.install(remote)
+            if userspace is not None:
+                userspace.install(remote)
             for address in watches:
                 entry.require(remote.request(f"Z1,{address:x},4") == "OK",
                               "lifecycle breakpoint rejected")
@@ -427,7 +462,7 @@ def main():
                     saved = int.from_bytes(raw[24:32], "little")
                     record["exception_saved_state"] = diagnostic_read(
                         remote, saved, 384, window, alignment=16)
-            if args.read_msgbuf and proxy.paused:
+            if args.read_msgbuf and proxy.paused and not (userspace is not None and record.get("error")):
                 # Kernel log text, not proof of any device state: it is what
                 # XNU printed before the stop, read once at the stop.
                 text, evidence = read_message_buffer(remote, int(symbols["_msgbufp"], 16), entry.require)
@@ -435,9 +470,9 @@ def main():
                 record["message_buffer"] = dict(evidence, path="msgbuf.txt")
         finally:
             entry.bounded_memory_read = actual_bounded_read
-            # A pthread stop can fail inside request("c"), before the inner
+            # An owned stop can fail inside request("c"), before the inner
             # observer learns that the proxy is paused. Keep its failed receipt.
-            if (pthread is not None and proxy.paused
+            if ((pthread is not None or userspace is not None) and proxy.paused
                     and record.get("breakpoint_installed")
                     and not record.get("breakpoint_removed")
                     and "cleanup_error" not in record
@@ -456,6 +491,15 @@ def main():
                 if pthread is not None:
                     pthread.paused = proxy.paused
                     pthread.cleanup(remote)
+                if userspace is not None:
+                    userspace.paused = proxy.paused
+                    primary_error = sys.exc_info()[1]
+                    try:
+                        userspace.cleanup(remote)
+                    except (entry.EntryError, OSError, ValueError) as exc:
+                        record["userspace_cleanup_error"] = f"{type(exc).__name__}: {exc}"
+                        if primary_error is None and not record.get("error"):
+                            raise
             finally:
                 if proxy.paused and time.monotonic() < remote.deadline:
                     for address in sorted(installed):
@@ -500,6 +544,11 @@ def main():
         observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
             and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
         report["pthread_registration"] = observed
+    if args.observe_userspace_handoff:
+        observed = report.get("debugger_snapshot", {}).get("userspace_handoff", {})
+        observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
+            and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
+        report["userspace_handoff"] = observed
     report["os_boot_verified"] = False
     report["userland_execution_observed"] = False
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

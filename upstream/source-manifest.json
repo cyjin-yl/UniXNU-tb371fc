@@ -2316,32 +2316,39 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
-      "bytes": 30219,
+      "sha256": "895409fca95862a11e79b612a8e14b6179689f84718bfe33f2d66c4cb581b62d",
+      "bytes": 33414,
       "local_revision": {
-        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
-        "previous_bytes": 29323,
-        "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
-        "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
-        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
+        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+        "previous_bytes": 30219,
+        "previous_sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
+        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
         "previous_revision": {
-          "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
-          "previous_bytes": 27263,
-          "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
-          "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
-          "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+          "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+          "previous_bytes": 29323,
+          "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
+          "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
+          "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
           "previous_revision": {
-            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-            "previous_bytes": 22906,
-            "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
-            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+            "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
+            "previous_bytes": 27263,
+            "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
+            "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
+            "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
             "previous_revision": {
-              "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
-              "previous_bytes": 21149,
-              "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-              "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
-              "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+              "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+              "previous_bytes": 22906,
+              "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+              "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+              "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+              "previous_revision": {
+                "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+                "previous_bytes": 21149,
+                "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+                "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+                "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+              }
             }
           }
         }
@@ -4796,7 +4803,45 @@
         "reason": "Describe the existing entry-breakpoint fallback cleanup and the eight ordinary adapter contract methods, including fresh-process default-off import coverage.",
         "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
       }
+    },
+    {
+      "path": "scripts/route_a_macos_userspace_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "local_revision": {
+        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+        "previous_bytes": 49918,
+        "previous_sha256": "7f4434841008b31e1c42dc88b90c6ae8006a85e596a9ccb029075e901ec849fd",
+        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements."
+      },
+      "bytes": 50345,
+      "sha256": "8d132d5a019f50fc62721e665fc6b3c9c1e87836e5ab60da5f03dbdc5c23497d"
+    },
+    {
+      "path": "tests/test_route_a_macos_userspace_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "local_revision": {
+        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+        "previous_bytes": 26611,
+        "previous_sha256": "dc221340656b4e027d5c34443689f7774c5839379d09e7a73118132507c2bca0",
+        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements."
+      },
+      "bytes": 29063,
+      "sha256": "a870a5ba5aee4019f99699230f9a938699c949cd51f5d0d84a32d11f06541adc"
+    },
+    {
+      "path": "tests/test_route_a_userspace_handoff_adapter.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "bytes": 21910,
+      "sha256": "3ebde568374328763c9869186de57fb9a304d4858a16720e0f638055428da8d3"
     }
   ],
-  "file_count": 746
+  "file_count": 749
 }
