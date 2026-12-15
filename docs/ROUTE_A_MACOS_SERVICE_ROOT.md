@@ -20,7 +20,9 @@ python3 scripts/build_route_a_macos_service_root.py \
 
 卷使用 4096 字节块、区分大小写和规范化形式、无系统角色。装配后逐项核对原始 plist 字节和新增文件属主、模式，检查 APFS、容器范围及输入未变化，再无覆盖地发布到新路径。标准输出的 JSON 记录输入、探针与卷摘要，在代码仓库外保留。CI 用项目自编的惰性占位文件检查真实写入器，绝不把这种镜像用于启动。
 
-卷内容变化后须用最终镜像重新生成匹配的 OwnerRootManifest。沿用 [fileset 路径](ROUTE_A_FILESET_NATIVE.md) 的 native GENI/GIC、只读 `--ufs-lun0` 和根参数要求。可选的 [896m-fb](ROUTE_A_QEMU_ENTRY.md) 提供早期显存。只启用 GIC 不能满足 UFS 的原生设备要求。
+装配器为每个新卷分配 UUID，再从 `apfs-tool volumes` 回读，确认只有索引 0 的未封印 RouteA 卷。报告里的 `volume_uuid` 是该卷的大写标识。生成 OwnerRootManifest 时将此值用于 `--volume-uuid`，不要使用容器 UUID。卷内容变化后须用最终镜像重新生成匹配的 OwnerRootManifest。
+
+CI 用临时测试密钥、作者自制输入和 [VerifiedRoot 974f043d](https://github.com/UniXNU/VerifiedRoot/tree/974f043d0c71ba2e60331483a41c6c6d35274ee3) 验证 RSA 签名、逐块摘要和卷标识。真实部署还需要独立受信的公钥、授权签名和内核验证。历史 b012 检查只适用于原镜像。沿用 [fileset 路径](ROUTE_A_FILESET_NATIVE.md) 的 native GENI/GIC、只读 `--ufs-lun0` 和根参数要求。可选的 [896m-fb](ROUTE_A_QEMU_ENTRY.md) 提供早期显存。只启用 GIC 不能满足 UFS 的原生设备要求。
 
 启动时检查 `ROUTE_A_SESSION_V1` 记录，分别核实服务注册、进程、Mach 服务可达性及生命周期。单次采样可能早于 WindowServer 激活。该装配器不强制启动作业，不修改登录策略，也不证明首帧、输入或桌面已经工作。
 
