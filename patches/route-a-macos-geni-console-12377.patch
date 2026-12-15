@@ -1,15 +1,17 @@
---- a/pexpert/conf/Makefile.template
-+++ b/pexpert/conf/Makefile.template
-@@ -16,5 +16,6 @@
- #
- # CFLAGS
- #
-+pe_serial.o_CFLAGS_ADD += -DGENI_UART=1
- CFLAGS+= -include meta_features.h -DPEXPERT_KERNEL_PRIVATE
- SFLAGS+= -include meta_features.h
 --- a/pexpert/arm/pe_serial.c
 +++ b/pexpert/arm/pe_serial.c
-@@ -1065,7 +1065,22 @@
+@@ -731,7 +731,10 @@
+ 
+ #endif /* PL011_UART */
+ 
++#if defined(XNU_NATIVE_GICV3) && XNU_NATIVE_GICV3 && !defined(GENI_UART)
++#define GENI_UART 1
++#endif
+ #include "pe_serial_geni.inc"
+ 
+ /*****************************************************************************/
+ 
+@@ -1065,7 +1068,22 @@
  		return;
  	}
  

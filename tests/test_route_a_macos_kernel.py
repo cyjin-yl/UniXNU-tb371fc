@@ -601,8 +601,8 @@ int main(void) {
         inc = (tree / "pexpert/arm/pe_serial_geni.inc").read_text()
         self.assertIn('#include "pe_serial_geni.inc"', pe)
         self.assertIn('"qcom,geni-debug-uart", .setup = geni_uart_setup', pe)
-        self.assertIn("pe_serial.o_CFLAGS_ADD += -DGENI_UART=1",
-                      (tree / "pexpert/conf/Makefile.template").read_text().splitlines())
+        marker = "#if defined(XNU_NATIVE_GICV3) && XNU_NATIVE_GICV3 && !defined(GENI_UART)"
+        select = pe[pe.index(marker):pe.index('#include "pe_serial_geni.inc"')]
 
         def through(text, start, end):
             i = text.index(start)
@@ -686,11 +686,11 @@ int main(void) {
 }
 """
         src, exe = output / "geni-tx.c", output / "geni-tx"
-        src.write_text("\n".join((preamble, types, body, shim, putc, checks)))
+        src.write_text("\n".join((preamble, types, select, body, shim, putc, checks)))
         cc = shutil.which("cc")
         self.assertIsNotNone(cc, "GENI integration requires a host C compiler")
         result = subprocess.run([cc, "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
-                                 "-DGENI_UART=1", str(src), "-o", str(exe)],
+                                 "-DXNU_NATIVE_GICV3=1", str(src), "-o", str(exe)],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=5)

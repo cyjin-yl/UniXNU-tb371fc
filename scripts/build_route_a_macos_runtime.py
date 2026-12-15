@@ -56,7 +56,7 @@ PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d
 # Keep the published native GIC inventory reproducible on its own tree.
 DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
 DISPLAY_FIXES = "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
-GENI_FIXES = "3d9816fd19072076dcdc82aafa67592077be11931d4fab198e76a98dbeec4dd9"
+GENI_FIXES = "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
 GENI_SYMBOLS = ("_geni_uart_init", "_geni_uart_transmit_data", "_geni_uart_serial_functions",
                 "__unsafe_kernel_text_initialized", "__unsafe_kernel_text")
 NATIVE_BOARD_INVENTORIES = (PREPARED_INVENTORY, DISPLAY_INVENTORY)

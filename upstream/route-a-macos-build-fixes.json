@@ -131,18 +131,13 @@
       "id": "macos-geni-console",
       "feature": "native-gicv3",
       "patch": "patches/route-a-macos-geni-console-12377.patch",
-      "patch_sha256": "3d07b1b5aa3fe343fabdd095271ab5ede1358390f2c6995e3f7cae335273a5f5",
+      "patch_sha256": "0d2372aa8a89ac86e69e7d1d7e53817eab28141f67e348e6c8458a1e3cbe5d6d",
       "reason": "Enable GENI only in pe_serial.o. Bound the outer ready wait on this polling UART, keep the first error and do not enter WFE or report a successful transmission on timeout.",
       "files": [
         {
-          "path": "pexpert/conf/Makefile.template",
-          "before_sha256": "cf192ad08ff89e7e118cd1f59d3918d4334dd6ccf4c02cb684b8239abc31dc10",
-          "after_sha256": "8b663c0ea7d4da5cc17c622d6bc1922b17f35fbf74936ad88716d4d18e3259ee"
-        },
-        {
           "path": "pexpert/arm/pe_serial.c",
           "before_sha256": "e645614b875f65e1db144e82fb018f9335b2467aa60254d25dd3093af64a3fb9",
-          "after_sha256": "f01599234f9d215d85120a1f949d2e1c94cf2ccb910ebe53241112bd45c02d81"
+          "after_sha256": "2037333553583fa1234c227b8b6b6a69633334cd1ce90912ec6bb16846a1acc4"
         }
       ]
     }
