@@ -1,0 +1,146 @@
+# Route A: kexec first-light loader for the physical TB371FC
+
+Status on 2026-12-16: **the loader exists and its stub is verified on the QEMU board with a
+synthetic payload. No real XNU kernel has been run through it yet, on QEMU or on the tablet**,
+because no kernel binary existed on the build machine; the toolchain build was still running when
+this was written. Nothing here is a hardware result.
+
+Goal: one file that Linux `kexec` starts on the tablet and that enters the Route A XNU kernel, so
+the first XNU output appears on the panel. Entry facts come from the
+[kexec entry probe](evidence/tb371fc-kexec-entry-probe-20261216.json): EL1, MMU and caches off,
+x0 = FDT, a 2 MiB-aligned address chosen by kexec, no pointer authentication, panel framebuffer at
+`0x9c000000` (2944x1840, stride 11776, XRGB8888) as the only output.
+
+## What exists
+
+`scripts/route_a_tb371fc_hw_loader/`:
+
+| File | Role |
+| --- | --- |
+| `head.S`, `loader.c`, `link.ld` | Position-independent arm64 Image stub. Sets its own stack and fault vectors, enables FP/SIMD access, invalidates the data cache over the RAM window, copies the payload to its fixed address, verifies a checksum, paints one band per stage and branches to the XNU entry with x0 = boot_args. |
+| `pack.py` | Host packer. Output = 2 MiB stub slot + 4 KiB descriptor + payload (flat XNU image, then boot_args with the Apple device tree inside). |
+| `qemu_check.py` | Starts a packed file on QEMU's `tb371fc` board the way kexec would and saves CPU state and a framebuffer PNG. |
+
+The packer reuses the QEMU builders (`probe_route_a_loader.strict_kernel`,
+`probe_route_a_qemu_entry.make_boot_args`, `route_a_tb371fc_boot.make_adt`,
+`route_a_qemu_platform.boot_command_line` / `boot_addresses`). They were parametrised, not forked:
+`make_adt(hardware_ram_base=...)` and a second admitted video description `HW_BOOT_VIDEO`.
+
+### Layout
+
+| Item | Value |
+| --- | --- |
+| RAM given to XNU | `0xc0000000` + `--ram-size` (default 2 GiB; the real block is 7 GiB, to `0x27fffffff`) |
+| Kernel physical base | `0xc0000000` + low 21 bits of the kernel's virtual base (`0xc0004000` for the current link base) |
+| boot_args | next 2 MiB boundary after the image; device tree at +`0x1000`; `topOfKernelData` right after |
+| Boot video | base `0x9c000001` (bit 0 = physical), 2944x1840, stride 11776, depth 32 |
+| Default command line | `-v debug=0x14e -noprogress armcpu-skip-gic=1 vc-text=1` |
+
+The kernel is physically relocatable: the same candidate already runs at `0x50004000` (virt) and
+`0x90004000` (tb371fc) in QEMU, and the builders only require equal low 21 bits. Everything below
+`0xc0000000` (hyp, firmware, the framebuffer) is outside XNU's RAM window.
+
+### Device tree and early MMIO
+
+The tree is still the QEMU-reviewed synthetic tree with one CPU, not a real description of the
+tablet. Hardware differences, all deliberate:
+
+- **No UART node and no `serial-device`.** A GENI access to an unclocked QUP block can hang; the QUP
+  clock state after kexec is unknown. The default command line has no `serial=`.
+- **Root `compatible` is `lenovo,tb371fc-first-light`.** The Stage 6 board layer
+  (`RouteATb371fcBoardHwInitialize`, called from `IOKitInitializeTime`) matches `lenovo,tb371fc`
+  exactly and would write the real GCC clocks, TLMM pins and I2C devices. No hardware run has
+  reviewed that, so the first-light tree does not match it.
+- `dram-base` / `dram-size` name only the `0xc0000000` window.
+
+What XNU is expected to touch early with this tree (from reading the source, not observed on
+hardware): system registers; the GICv3 distributor `0x17a00000` and redistributor `0x17a60000`
+(always-on, used by Linux on the tablet); the architectural timer; the framebuffer RAM.
+
+## What was verified, and where
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Layout, boot_args fields, video, command line, device tree contents, packed header and descriptor | host, `tests/test_route_a_tb371fc_hw_loader.py` (3 tests) | pass |
+| Stub with a synthetic Mach-O whose entry is `b .` | QEMU 11.1.3 `tb371fc` board (`/home/user/qemu-build`), loaded at `0x93200000`, 3 GiB RAM, framebuffer at `0x9c000000` | PC = `0xc0006000` (the entry), x0 = `0xc0200000` (boot_args), EL1h; destination bytes equal the payload; 5 bands, 942,080 non-zero pixels |
+| Real XNU kernel through the loader | QEMU | **not run: no kernel binary yet** |
+| Anything | physical tablet | **not run** |
+
+QEMU differs from the tablet: it enters at EL2 (the stub's EL2 drop runs there and never on the
+tablet), models no caches (the invalidation loop is unverified), has no hypervisor or secure
+firmware, and its devices always answer.
+
+## Building the file
+
+```sh
+python3 scripts/route_a_tb371fc_hw_loader/pack.py \
+  --kernel /path/to/mach.development.bcm2837.unstripped \
+  --output /path/to/xnu-tb371fc-hw.img --report /path/to/xnu-tb371fc-hw.json
+python3 scripts/route_a_tb371fc_hw_loader/qemu_check.py \
+  --qemu /path/to/qemu-system-aarch64 --image /path/to/xnu-tb371fc-hw.img \
+  --output /path/to/new-dir --seconds 60
+```
+
+Needs `aarch64-linux-gnu-gcc`/binutils. The kernel must be the macos27 `--native-gicv3` build:
+only that profile carries the `vc-text=1` console. Kernel build steps are in
+[ROUTE_A_TOOLCHAIN.md](ROUTE_A_TOOLCHAIN.md), [ROUTE_A_KERNEL_BUILD.md](ROUTE_A_KERNEL_BUILD.md) and
+[ROUTE_A_FIRST_KERNEL_BUILD.md](ROUTE_A_FIRST_KERNEL_BUILD.md). The plain builder output uses
+public sources only. Going further than its first stop needs inputs this work did not fetch: Apple
+corecrypto source (Apple's internal-use licence) for the crypto provider, and Apple kexts and
+userland from an IPSW for the fileset and root volume.
+
+## Running it on the tablet
+
+From the Linux 6.12 shell, with the same precondition as the probe (all cpufreq policies set to
+`performance`, otherwise `kexec -e` fails to offline CPU7):
+
+```sh
+for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > $p/scaling_governor; done
+kexec -l xnu-tb371fc-hw.img --dtb /sys/firmware/fdt
+kexec -e
+```
+
+Nothing is written to storage. Every hang is recovered by a forced reboot (hold power).
+
+### What the panel should show
+
+Bands are 64 rows tall, full width, stacked from the top:
+
+| Band | Colour | Meaning when it is the last one drawn |
+| --- | --- | --- |
+| 1 | blue | stub entered at EL1; descriptor rejected or load overlap if red follows |
+| 2 | yellow | descriptor accepted; hang here = cache invalidation |
+| 3 | orange | invalidation done; hang here = copy |
+| 4 | cyan | copy done; red after it = checksum mismatch |
+| 5 | green | payload verified; XNU was entered next |
+| 6 | red | the stub refused to continue (see the band above it) |
+| 7 | magenta | a fault while the stub's vectors were still installed, i.e. very early in XNU with the MMU off |
+
+Five bands and nothing else means XNU was entered and stopped before its console came up. The
+console is created in `PE_init_iokit`, after VM and scheduler start; a panic before that point
+draws nothing. After that point `vc-text=1` replaces the bands with kernel text, and with
+`debug=0x14e` a panic is written to the screen.
+
+## Known risks (inferred, none observed on hardware)
+
+- **Stale cache lines.** The stub drops D-cache lines over the RAM window with `DC IVAC`. If the
+  hypervisor traps it, the tablet stops at the yellow band.
+- **kexec placement.** If kexec loads the file inside the destination range the stub stops with
+  blue + red. Last time kexec chose `0x93200000`.
+- **GIC groups.** The native GICv3 code routes the timer as Group 0/FIQ. With secure firmware
+  present, non-secure writes to Group 0 configuration are normally ignored, so the timer may never
+  fire or arrive as IRQ. Expect a possible stall once XNU waits on a timer.
+- **Hypervisor.** The tablet runs under Qualcomm's hypervisor at EL2; which EL1 timer and system
+  registers it permits is known only for what Linux uses.
+- **Watchdog.** If Linux armed the APSS watchdog before kexec, the tablet resets by itself after
+  the timeout. Check `/sys/class/watchdog/` first.
+- **One CPU, `vmm-present=1`.** Kept from the QEMU tree; not true of the tablet.
+
+## Remaining blockers to a real boot
+
+1. A kernel binary, then the QEMU run of the packed file (first honest "stops at X").
+2. A real device tree: memory map of all RAM blocks, all 8 CPUs, PSCI, real interrupt routing.
+3. Interrupt/timer delivery under the tablet's secure firmware and hypervisor.
+4. SMP start through PSCI.
+5. Storage and root (UFS with real clocks/PHY), crypto provider, kext set, userland.
+6. Reviewed hardware access for the board layer before the tree may say `lenovo,tb371fc`.
