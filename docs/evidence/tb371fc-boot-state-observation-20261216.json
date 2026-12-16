@@ -1,0 +1,47 @@
+{
+  "schema": "tb371fc-android-boot-state-observation-v1",
+  "date": "2026-12-16",
+  "timezone": "Asia/Shanghai",
+  "scope": "Android system properties read on the connected TB371FC, then a fastboot session the device owner allowed while present: getvar all, oem device-info, one header-only boot probe and fastboot reboot. Nothing was flashed or erased.",
+  "model": "TB371FC",
+  "build_display_id": "TB371FC_CN_OPEN_USER_Q00028.1_U_ZUI_16.0.474_ST_241129",
+  "android_reported_boot_state": {
+    "ro.boot.flash.locked": "0",
+    "ro.boot.vbmeta.device_state": "unlocked",
+    "ro.boot.verifiedbootstate": "orange",
+    "ro.boot.slot_suffix": "_a"
+  },
+  "fastboot_getvar": {
+    "unlocked": "yes",
+    "secure": "yes",
+    "product": "spinel",
+    "variant": "SM8 UFS",
+    "current-slot": "a",
+    "slot-successful:a": "yes",
+    "slot-unbootable:a": "no",
+    "slot-retry-count:a": "6",
+    "slot-successful:b": "yes",
+    "slot-unbootable:b": "yes",
+    "slot-retry-count:b": "5",
+    "max-download-size": "805306368"
+  },
+  "fastboot_oem_device_info": {
+    "Device unlocked": "true",
+    "Device critical unlocked": "false",
+    "Verity mode": "false"
+  },
+  "fastboot_boot_probe": {
+    "image": "4,096-byte ANDROID! v0 header, kernel and ramdisk size 0; no executable payload",
+    "image_sha256": "91ee011afcad3a345be76cd16ca84ad38e170a6b15fb5e3aaefb43b0d0ae39a8",
+    "result": "Sending OKAY; Booting FAILED (remote: 'unknown command')"
+  },
+  "interpretation": "The bootloader is now unlocked (the 2026-12-04 record saw it locked/green). The ABL still has no 'boot' command, matching the locked-state result recorded in TB371FC-6.12 docs/TESTING.md for 2026-08-10, so a RAM-only XNU or Linux image cannot be started with fastboot boot. A physical XNU entry would need a written partition (for example a recovery slot with a verified backup), which was not attempted.",
+  "fastboot_state_verified": true,
+  "bootloader_changed": false,
+  "partitions_written": false,
+  "device_rebooted": true,
+  "serial_collected": false,
+  "xnu_kernel_boot_verified": false,
+  "apple_userspace_verified": false,
+  "macos_boot_verified": false
+}
