@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Pack a Route A XNU kernel into one file Linux kexec can start on the tablet.
+
+Output layout: [2 MiB stub slot][4 KiB descriptor][payload]. The payload is
+the flat XNU load image followed by boot_args (Apple device tree inside), and
+is byte for byte what must sit at the fixed physical address in the
+descriptor. boot_args, the device tree and the command line come from the
+same builders the QEMU probes use; only the RAM window and the video
+description differ. Nothing here runs the kernel or touches a device.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import probe_route_a_loader as loader  # noqa: E402
+import probe_route_a_qemu_entry as entry  # noqa: E402
+import route_a_qemu_platform as platforms  # noqa: E402
+import route_a_tb371fc_boot as board  # noqa: E402
+
+STUB_SLOT, DESCRIPTOR_SIZE, BLOCK = 0x200000, 0x1000, 0x200000
+MAGIC = b"TBHWLDR1"
+DEFAULT_RAM_SIZE = 0x80000000
+# -v keeps the text console; the builders add armcpu-skip-gic=1 and vc-text=1.
+DEFAULT_COMMAND_LINE = "-v debug=0x100"
+CFLAGS = ("-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fpie",
+          "-mgeneral-regs-only", "-fno-jump-tables", "-mstrict-align")
+
+
+def flat_image(kernel):
+    """The kernel's segments at their link-time offsets, zero filled between."""
+    strict = loader.strict_kernel(kernel)
+    contract = strict["metadata"]["load_contract"]
+    image = bytearray(contract["memory_span"])
+    for segment in strict["segments"]:
+        at, size = segment["vmaddr"] - contract["virtual_base"], segment["filesize"]
+        image[at:at + size] = kernel[segment["fileoff"]:segment["fileoff"] + size]
+    return contract, bytes(image)
+
+
+def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE):
+    """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
+    contract, image = flat_image(kernel)
+    ram_base = platforms.HW_RAM_BASE
+    # XNU needs identical low 21 bits in the physical and virtual bases.
+    physical = ram_base + (contract["virtual_base"] % BLOCK or BLOCK)
+    profile = {"machine": "tb371fc", "native_gicv3": True, "physical_base": physical,
+               "boot_args_pa": 0, "ram_base": ram_base, "ram_size": ram_size,
+               "boot_video": platforms.HW_BOOT_VIDEO}
+    physical, args_pa = platforms.boot_addresses(profile, len(image))
+    command_line = platforms.boot_command_line(profile, command_line)
+    adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base)
+    boot, layout = entry.make_boot_args(
+        contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
+        stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO)
+    payload = image + bytes(args_pa - physical - len(image)) + boot
+    layout.update(command_line=command_line, adt_bytes=len(adt),
+                  adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
+                  synthetic_device_tree=True, payload_bytes=len(payload))
+    return payload, layout
+
+
+def descriptor(payload, layout, total):
+    words = struct.unpack(f"<{len(payload) // 8}Q", payload)
+    _, _, stride, _, height, _ = platforms.HW_BOOT_VIDEO
+    return struct.pack("<8s11Q", MAGIC, layout["physical_base"], len(payload), layout["entry_pa"],
+                       layout["boot_args_pa"], layout["ram_base"], layout["ram_size"],
+                       sum(words) & (2 ** 64 - 1), platforms.HW_FB_BASE, stride, height,
+                       total).ljust(DESCRIPTOR_SIZE, b"\0")
+
+
+def build_stub(cross, work):
+    """Compile the stub; refuse any output that would need load-time relocation."""
+    run = lambda *argv: subprocess.run(argv, check=True, capture_output=True, text=True).stdout
+    run(cross + "gcc", "-c", "-o", f"{work}/head.o", str(HERE / "head.S"))
+    run(cross + "gcc", "-c", *CFLAGS, "-o", f"{work}/loader.o", str(HERE / "loader.c"))
+    run(cross + "ld", "-T", str(HERE / "link.ld"), "-o", f"{work}/stub.elf",
+        f"{work}/head.o", f"{work}/loader.o")
+    if "R_AARCH64" in run(cross + "readelf", "-r", f"{work}/stub.elf"):
+        raise SystemExit("stub has relocations; it must be position independent")
+    run(cross + "objcopy", "-O", "binary", f"{work}/stub.elf", f"{work}/stub.bin")
+    return Path(f"{work}/stub.bin").read_bytes()
+
+
+def pack(kernel, seed, cross, **options):
+    payload, layout = build_payload(kernel, seed, **options)
+    total = STUB_SLOT + DESCRIPTOR_SIZE + len(payload)
+    with tempfile.TemporaryDirectory() as work:
+        stub = bytearray(build_stub(cross, work))
+    struct.pack_into("<Q", stub, 16, total)  # arm64 Image header: image_size
+    image = bytes(stub).ljust(STUB_SLOT, b"\0") + descriptor(payload, layout, total) + payload
+    assert len(image) == total
+    return image, layout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--kernel", type=Path, required=True, help="Route A XNU kernel Mach-O")
+    parser.add_argument("--output", type=Path, required=True, help="kexec-loadable file to create")
+    parser.add_argument("--report", type=Path, help="write the layout and digests as JSON")
+    parser.add_argument("--seed-file", type=Path, help="256 bytes of entropy; default os.urandom")
+    parser.add_argument("--ram-size", type=lambda v: int(v, 0), default=DEFAULT_RAM_SIZE,
+                        help="bytes of the 0xc0000000 block given to XNU (default 2 GiB)")
+    parser.add_argument("--command-line", default=DEFAULT_COMMAND_LINE)
+    parser.add_argument("--cross", default=os.environ.get("CROSS", "aarch64-linux-gnu-"))
+    args = parser.parse_args()
+    for path in (args.output, args.report):
+        if path is not None and path.exists():
+            raise SystemExit(f"refusing to overwrite {path}")
+    kernel = args.kernel.read_bytes()
+    seed = args.seed_file.read_bytes() if args.seed_file else os.urandom(256)
+    image, layout = pack(kernel, seed, args.cross, ram_size=args.ram_size,
+                         command_line=args.command_line)
+    args.output.write_bytes(image)
+    report = {"schema": "route-a-tb371fc-hw-loader-pack-v1",
+              "kernel_sha256": hashlib.sha256(kernel).hexdigest(),
+              "seed_sha256": hashlib.sha256(seed).hexdigest(),
+              "image_bytes": len(image), "image_sha256": hashlib.sha256(image).hexdigest(),
+              "layout": layout, "hardware_boot_verified": False}
+    if args.report is not None:
+        args.report.write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -2427,8 +2427,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 82320,
-      "sha256": "72c119ed3bf38e974002e4b320b510dc871025311f478bed834a88341e611d44",
+      "bytes": 82511,
+      "sha256": "000a17db1e68b4717eee53a71290881609ea419f0c13996b133c2d150cabd3e5",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 81763,
@@ -3030,8 +3030,8 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "34f74581190071de4d056d017623bed0d0213e5fe95d63de4fea45b9a913f676",
-      "bytes": 9833,
+      "sha256": "b628182933acb30e8d36efd023c2985ffd989c70b2033d6c28a4e5a2feed7e00",
+      "bytes": 10342,
       "local_revision": {
         "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
         "previous_bytes": 9837,
@@ -3607,8 +3607,8 @@
     {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "2e00e4f3c1be63a80948c3476b39dbc295909748b4941020257fb31f51fcdf0b",
-      "bytes": 5783
+      "sha256": "543e47243fd6307feb76d3227aead8b5b155a32f1b35be813b0e29502b40601a",
+      "bytes": 7001
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",
@@ -5682,7 +5682,39 @@
       "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
       "bytes": 1100,
       "sha256": "9c6c7778d3701a1274c4153f0901df3ea70fbbafd87dbb7e1f973b55fc0681a1"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/head.S",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Arm64 Image header, EL1 entry, fault vectors and the branch to the XNU entry with x0 = boot_args. The QEMU-only EL2 drop uses the register settings of scripts/route_a_tb371fc_entry/entry.S.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload and with the built kernel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 3219,
+      "sha256": "30bb7e0206f96a59edb1102ab119c35fea6816046f1160a6411cdf6c660b7d95"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/loader.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload and with the built kernel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 3325,
+      "sha256": "c87f0018ffee95fabced9e21562c475f7cbc4850701d1a4df64b4841337d6c72"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/link.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Linker script for the position-independent stub.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload and with the built kernel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 361,
+      "sha256": "6455c5ce479fb6ff20e902a5e4c68aa405b1c46fcd936647144875ab38be65ec"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload and with the built kernel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 6849,
+      "sha256": "d81eef500c2257beae980f78b99fa518f2d8f38c5aec026edcef88a20501f4f9"
     }
   ],
-  "file_count": 771
+  "file_count": 775
 }

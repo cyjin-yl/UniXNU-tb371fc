@@ -8,6 +8,7 @@ from pathlib import Path
 import struct
 
 import probe_route_a_qemu_entry as entry
+import route_a_qemu_platform as platforms
 import route_a_tb371fc_nvram as nvram
 
 
@@ -40,7 +41,7 @@ def memory_size(profile=None):
 
 
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
-             paravirt_pcie=False):
+             paravirt_pcie=False, hardware_ram_base=None):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -49,7 +50,16 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     not establish successful driver initialization, a console or SMP support.
     ArmCpu adds the arm-io physical base to child register offsets. A nonzero
     base is also required by pe_identify_machine before it reads CPU frequency.
+
+    hardware_ram_base selects the physical tablet's first-light tree for
+    scripts/route_a_tb371fc_hw_loader: RAM is the caller's window inside the
+    real 0xc0000000 block, and the GENI UART node is left out because its QUP
+    clock state after Linux kexec is unknown and an unclocked access can hang.
+    Everything else stays the QEMU-reviewed synthetic tree; it is not a
+    complete description of the tablet.
     """
+    hardware = hardware_ram_base is not None
+    ram_base = hardware_ram_base if hardware else RAM_BASE
     entry.require(type(native_gicv3) is bool, "native_gicv3 must be an explicit boolean")
     entry.require(type(native_devices) is bool, "native_devices must be an explicit boolean")
     entry.require(not native_devices or native_gicv3,
@@ -58,15 +68,23 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(not paravirt_pcie or (native_gicv3 and ram_size <= PV_PCIE_RAM_LIMIT),
                   "paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
     entry.require(len(seed) == 256, "unsupported entropy length")
-    entry.require(type(ram_size) is int and ram_size in RAM_PROFILES.values() and
-                  RAM_BASE + ram_size <= RAM_HOLE_BASE,
-                  "ADT RAM must use a reviewed TB371FC memory profile below the firmware hole")
+    if hardware:
+        entry.require(not (native_devices or paravirt_pcie) and native_gicv3 and
+                      ram_base == platforms.HW_RAM_BASE and type(ram_size) is int and
+                      ram_size > 0 and ram_size % 0x200000 == 0 and
+                      ram_base + ram_size <= platforms.HW_RAM_LIMIT,
+                      "hardware ADT needs native GICv3 only and RAM inside the real 0xc0000000 block")
+    else:
+        entry.require(type(ram_size) is int and ram_size in RAM_PROFILES.values() and
+                      RAM_BASE + ram_size <= RAM_HOLE_BASE,
+                      "ADT RAM must use a reviewed TB371FC memory profile below the firmware hole")
     u32 = lambda value: struct.pack("<I", value)
     u64 = lambda value: struct.pack("<Q", value)
     node = entry.adt_node
-    return node("device-tree", [("model", b"route-a-tb371fc-primary-probe\0"),
+    return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
+                                 else b"route-a-tb371fc-primary-probe\0"),
                 ("compatible", b"lenovo,tb371fc\0qcom,sm8250\0")], [
-        node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
+        node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
                         ("dram-size", u64(ram_size)),
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
@@ -80,7 +98,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
         node("defaults", [("vmm-present", u32(1)),
                           *([("serial-device", u32(1))] if native_devices else [])]),
         node("options"),
-        node("product", [("product-name", b"QEMU TB371FC primary CPU probe\0"),
+        node("product", [("product-name", b"TB371FC first-light probe\0" if hardware
+                          else b"QEMU TB371FC primary CPU probe\0"),
                          ("model", b"lenovo,tb371fc\0")]),
         node("arm-io", [("device_type", b"qcom,sm8250\0"),
                         ("ranges", struct.pack("<QQQ", 0, SOC_BASE, SOC_SIZE))], [
@@ -92,9 +111,10 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                           ("reg", struct.pack("<4Q", GIC_DISTRIBUTOR - SOC_BASE, 0x10000,
                                               GIC_REDISTRIBUTOR - SOC_BASE, 0x100000)),
                           ("redistributor-stride", u64(0x20000))]),
-            node("uart", [("compatible", b"qcom,geni-debug-uart\0"),
-                          ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000)),
-                          *([("AAPL,phandle", u32(1))] if native_devices else [])]),
+            *([] if hardware else [node("uart", [
+                ("compatible", b"qcom,geni-debug-uart\0"),
+                ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000)),
+                *([("AAPL,phandle", u32(1))] if native_devices else [])])]),
         ]),
         *([paravirt_pcie_node()] if paravirt_pcie else []),
     ])
