@@ -144,3 +144,45 @@ draws nothing. After that point `vc-text=1` replaces the bands with kernel text,
 4. SMP start through PSCI.
 5. Storage and root (UFS with real clocks/PHY), crypto provider, kext set, userland.
 6. Reviewed hardware access for the board layer before the tree may say `lenovo,tb371fc`.
+
+## Handoff state (2026-12-17, Asia/Shanghai)
+
+Nothing in this section was run on the tablet. No XNU kernel binary exists
+yet, so there is still no file to hand to `kexec`.
+
+- Loader, packer, QEMU check and tests are on branch
+  `claude/loving-albattani-29n7oo` (PR #167). Verified only as listed under
+  "What was verified, and where": host tests, and the stub on the QEMU board
+  with a synthetic payload.
+- The entry conditions the loader assumes were measured on the tablet with
+  `scripts/route_a_tb371fc_hw_entry_probe/`
+  ([readings](evidence/tb371fc-kexec-entry-probe-20261216.json)).
+- Kernel build, in the cloud container only, work directory
+  `/home/user/route-a-hw-work` (**not persistent**: it disappears with the
+  container and must then be redone from the documented steps):
+  - pinned sources fetched as bare repositories under `sources/`
+    (`unixnu.git` at `8542980d…`, `xnu.git` at `ac9718fb…`);
+  - host components (cctools, mig, iig, lzfse) built; kernel inputs staged
+    for the `macos27` profile with `--native-gicv3`;
+  - the custom Clang build was at 2731 of 3136 ninja steps when the session's
+    worker restarted and killed it; it was restarted with the same
+    `prepare_route_a_toolchain.py build-clang` command (incremental);
+  - after `toolchain-work/state.json` reports the Clang verified:
+    `prepare_route_a_toolchain.py host-tools …` and then
+    `run_route_a_kernel_build.py run --work-dir kernel-build
+    --toolchain-work toolchain-work`, as in
+    [ROUTE_A_FIRST_KERNEL_BUILD.md](ROUTE_A_FIRST_KERNEL_BUILD.md). The
+    `host-tools` step insists on running inside a container; a local Docker
+    image with the work directory bind-mounted was used for that. These two
+    steps have **not** been run yet.
+- Then: `scripts/route_a_tb371fc_hw_loader/pack.py --kernel <built Mach-O>
+  --output <file>`, `qemu_check.py` on the result, and only then the tablet,
+  with the kexec procedure in TB371FC-6.12
+  `docs/research/direct-abl-handoff-20261217.md` (cpufreq policies to
+  `performance` first; a failed or hung attempt needs a forced reboot and
+  writes nothing to storage).
+
+Expected first hardware outcome, stated as expectation and not as a result:
+the five stage bands from the loader, then either XNU video-console text or
+nothing further if the kernel stops before `PE_init_iokit` creates the
+console.
