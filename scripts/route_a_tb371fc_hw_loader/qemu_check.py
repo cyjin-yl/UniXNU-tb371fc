@@ -8,6 +8,12 @@ time budget the CPU state and the framebuffer are saved. Differences from the
 tablet: QEMU enters at EL2 (the stub drops to EL1), models no caches, exposes
 no hypervisor or secure firmware, and its devices answer where the tablet's
 may be unclocked. A result here is not a hardware result.
+
+--clock-mode instruction-1ns adds the same fixed -icount setting the other
+Route A QEMU probes use (one guest instruction = 1 ns). With the default host
+clock, TCG is slow enough that the development kernel's "interrupts/preemption
+disabled for too long" checks can panic before or right after EARLY_BOOT; the
+stop then depends on host speed and says nothing about the kernel.
 """
 import argparse
 import json
@@ -17,6 +23,7 @@ import struct
 import subprocess
 import zlib
 
+INSTRUCTION_CLOCK = "shift=0,align=off,sleep=on"  # same value as probe_route_a_qemu_entry
 WIDTH, HEIGHT, STRIDE, FB_BASE, FB_REGION = 2944, 1840, 11776, 0x9c000000, 0x2300000
 
 
@@ -43,6 +50,8 @@ def main():
     parser.add_argument("--load-address", type=lambda v: int(v, 0), default=0x93200000)
     parser.add_argument("--ram-mib", type=int, default=3072, help="RAM from 0x80000000")
     parser.add_argument("--seconds", type=int, default=60)
+    parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
+                        default="host-virtual")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
@@ -53,6 +62,8 @@ def main():
             "-nic", "none", "-no-reboot", "-serial", f"file:{args.output / 'serial.log'}",
             "-d", "int,guest_errors", "-D", str(args.output / "exceptions.log"),
             "-monitor", "stdio", "-kernel", str(args.image)]
+    if args.clock_mode == "instruction-1ns":
+        argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
     try:
@@ -64,7 +75,8 @@ def main():
     monitor = process.communicate(commands if not exited else None, timeout=120)[0]
     (args.output / "monitor.log").write_text(monitor)
     report = {"schema": "route-a-tb371fc-hw-loader-qemu-check-v1", "argv": argv,
-              "seconds": args.seconds, "qemu_exited_early": exited,
+              "seconds": args.seconds, "clock_mode": args.clock_mode,
+              "qemu_exited_early": exited,
               "hardware_boot_verified": False}
     for name, pattern in (("pc", r"PC=([0-9a-f]{16})"), ("x0", r"X00=([0-9a-f]{16})"),
                           ("pstate", r"PSTATE=([0-9a-f]+) \S+ (\S+)")):

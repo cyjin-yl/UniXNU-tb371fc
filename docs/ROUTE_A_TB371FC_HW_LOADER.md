@@ -221,3 +221,50 @@ enters at EL2, models no caches, and its GIC and timer always answer.
 
 `qemu_check.py` now quotes the `pmemsave` path (an absolute path was parsed by
 the monitor as a division and no framebuffer was saved).
+
+## Past the PRNG: source CoreCrypto kernel, stop at Image4 (QEMU only, 2026-12-16 21:40 UTC)
+
+No new PRNG was written. The repository already has a reviewed route for this stop
+([ROUTE_A_MACOS_CORECRYPTO.md](ROUTE_A_MACOS_CORECRYPTO.md)): link the real source CoreCrypto
+provider, whose start routine runs the POST and calls `register_and_init_prng`. That chain was run
+on top of the same kernel build, with the scripts at the build's `repository_base_commit`
+(`6ceb96b2…`), inside the same container:
+
+| Step | Result |
+| --- | --- |
+| `sosetta_runtime/build_macho_rt.py` | `libsosetta_rt.a`, sha256 `b643fa3b…9a451b78`, 0 FP/SIMD instructions |
+| `build_route_a_macos_runtime.py` | `linked-and-validated`; the bootstrap relink was byte-identical first; kernel `3c375f3e…881b37031` |
+| `build_route_a_macos_platform.py` | `archives-built` (ArmDTPlatform `417ff95d…`, ArmCpu `5f370269…`); needs Capstone 5.0.6 |
+| `build_route_a_macos_corecrypto.py` | `provider_built_linked_loaded`, 529 C units; kernel 23,179,232 bytes, sha256 `dca82f49…64cf8df5` |
+
+The CoreCrypto source archive is not downloadable as a GitHub tarball from this container, but
+`git archive --format=tar --prefix=corecrypto-2023-<commit>/ <commit> | gzip -n` on a clone of the
+pinned commit gives the pinned archive digest `fd04cb46…de7e688f`.
+
+Packed with `pack.py` (default command line, 2 GiB window): 27,267,072 bytes, sha256
+`5da28688…7f39602c`; entry PA 0xc0551008, boot_args 0xc1800000, ADT 0xc1801000.
+
+Observed on QEMU's `tb371fc` board, `qemu_check.py --clock-mode instruction-1ns`, 40 s:
+
+- the panel console shows `corecrypto_kext_start`, every `fipspost_post` line `PASSED`,
+  `all tests PASSED (491 ms)`, `corecrypto_kext_start completed successfully`, then IONVRAM,
+  the VM swap threads and `Security policy loaded: Guarded vnode policy (vnguard)`;
+- then `panic(cpu 0 caller 0xfffffff0078d207c): image4 interface not available
+  @kern_trustcache.c:559`. Frames: `kernel_bootstrap_thread+0x3b0` →
+  `trust_cache_runtime_init+0xac` → `panic`.
+
+So `read_random` now works and EARLY_BOOT completes. The new stop is the one the CoreCrypto
+document already records for this kind of kernel: nothing registers an Image4 interface. The
+repository's answer to it is the fileset route with Apple's own AppleImage4 from the 26C5035r
+kernel collection (startup increment, fileset relink and emission); that needs Apple inputs that
+are not on this machine and is not a loader or ADT gap.
+
+`--clock-mode` is new in `qemu_check.py`. With the default host clock the same file panicked
+earlier, at places that changed from run to run: `Interrupts held disabled for too long` in the
+first FIQ after EARLY_BOOT, and once a preemption-disable measurement panic in `sched_startup`.
+Both are the development kernel's time checks tripping on TCG speed. The earlier bootstrap run
+(previous section) used the host clock and happened not to hit them.
+
+Still QEMU only. Inferred for the tablet, not observed: the POST runs with interrupts masked, so
+the same time checks depend on how fast the tablet's cores run the C-only provider. The ADT already
+gives `timebase-frequency` 19.2 MHz, the value measured on the tablet.
