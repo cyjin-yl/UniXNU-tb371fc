@@ -5720,8 +5720,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 4238,
-      "sha256": "1fb6e141da954d211b8fde8af76542db42669a93a9035569c8ae5546c6ec3cab"
+      "bytes": 4242,
+      "sha256": "537538f8b53ce1fff3bd5bed54ae18e080b5a596f9883fd672b7ca1b576ff4c9"
     }
   ],
   "file_count": 776
