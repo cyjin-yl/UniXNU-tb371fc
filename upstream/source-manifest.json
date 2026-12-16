@@ -5650,7 +5650,39 @@
       "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
       "bytes": 4595,
       "sha256": "33db5246e4068dcf4bd7638d077542357d5d6bd89d751636ecfde4d99b3d8ba4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/head.S",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Arm64 Image header and entry: captures the CPU state received from Linux kexec, then chains to the appended Linux Image.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 2058,
+      "sha256": "00ce3f0050259cc182d624ea15e4f95ea9ef8abff937ae968b70ca1ee0e8bbf6"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/probe.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Writes the captured readings into the tbprobe= bootargs placeholder of the DTB and draws a marker band in the bootloader framebuffer.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 1209,
+      "sha256": "53650d26c9f52f121f893d72a6581c7d34b73c27862f4160bab379fa0eec28f5"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/link.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Linker script for the position-independent probe.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 150,
+      "sha256": "07ab6ada6980d3e7091b5fa4a6f2ac9eeeaf1c3745724809592ba8d19b214e27"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Builds the probe and prepends it to an uncompressed arm64 Linux Image.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 1100,
+      "sha256": "9c6c7778d3701a1274c4153f0901df3ea70fbbafd87dbb7e1f973b55fc0681a1"
     }
   ],
-  "file_count": 767
+  "file_count": 771
 }
