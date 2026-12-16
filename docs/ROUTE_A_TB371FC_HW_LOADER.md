@@ -191,3 +191,33 @@ Expected first hardware outcome, stated as expectation and not as a result:
 the five stage bands from the loader, then either XNU video-console text or
 nothing further if the kernel stops before `PE_init_iokit` creates the
 console.
+
+## First real XNU through the loader (QEMU only, 2026-12-16 21:05 UTC)
+
+The Route A kernel build finished in the session container (`macos27` profile,
+`--native-gicv3`, 1107 objects, no undefined symbols; stripped Mach-O
+`mach.development.bcm2837` sha256 `bd2ce1bf…51c6d25`, 17.86 MB). Packed with
+`pack.py` it gives a 23,072,768-byte kexec file (sha256 `a930bd9f…dc33b928`):
+kernel base 0xc0004000, entry PA 0xc0537008, boot_args 0xc1400000, ADT
+0xc1401000 (10,236 bytes). The top-level `kernel_compiled`/`kernel_linked`
+flags in the build report stay false by design; `board_provider.kernel_linked`
+is true.
+
+Observed on QEMU's `tb371fc` board with `qemu_check.py` (20 s): XNU runs through
+pmap/VM, zones, scheduler, IPC and `PE_init_iokit`, takes the panel as a verbose
+text console (Darwin banner, zone map, IONVRAM lines), and panics about 1.23 s
+into kernel time: instruction fetch abort at pc 0, lr `_read_random+0x38`
+(ESR 0x86000005). Frame chain: `kernel_bootstrap_thread` →
+`kernel_startup_initialize_upto(STARTUP_SUB_EARLY_BOOT)` →
+`exe_boothash_salt_generate` → `read_random` → `blr` NULL.
+
+Cause: `prng_funcs.refresh` is NULL because nothing calls
+`register_and_init_prng`; the build has no corecrypto provider. This is the
+"first stop" predicted above and is not a loader or ADT fault. Everything
+after `read_random` is unobserved.
+
+This is a QEMU result. On the tablet the same file has not been started; QEMU
+enters at EL2, models no caches, and its GIC and timer always answer.
+
+`qemu_check.py` now quotes the `pmemsave` path (an absolute path was parsed by
+the monitor as a division and no framebuffer was saved).

@@ -60,7 +60,7 @@ def main():
         exited = True
     except subprocess.TimeoutExpired:
         exited = False
-    commands = f"stop\ninfo registers\npmemsave {FB_BASE:#x} {FB_REGION:#x} {raw}\nquit\n"
+    commands = f"stop\ninfo registers\npmemsave {FB_BASE:#x} {FB_REGION:#x} \"{raw}\"\nquit\n"
     monitor = process.communicate(commands if not exited else None, timeout=120)[0]
     (args.output / "monitor.log").write_text(monitor)
     report = {"schema": "route-a-tb371fc-hw-loader-qemu-check-v1", "argv": argv,
