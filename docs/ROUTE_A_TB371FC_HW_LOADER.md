@@ -165,8 +165,13 @@ yet, so there is still no file to hand to `kexec`.
   - host components (cctools, mig, iig, lzfse) built; kernel inputs staged
     for the `macos27` profile with `--native-gicv3`;
   - the custom Clang build was at 2731 of 3136 ninja steps when the session's
-    worker restarted and killed it; it was restarted with the same
-    `prepare_route_a_toolchain.py build-clang` command (incremental);
+    worker restarted and killed it. Re-running the same
+    `prepare_route_a_toolchain.py build-clang` command on that work
+    directory was refused twice with `source, host tool or configuration
+    identity changed; use a new work directory`. The guard was not bypassed
+    and the cause was not investigated, so **no Clang build is running** and
+    the toolchain has to be rebuilt in a new work directory (or the identity
+    difference understood first);
   - after `toolchain-work/state.json` reports the Clang verified:
     `prepare_route_a_toolchain.py host-tools …` and then
     `run_route_a_kernel_build.py run --work-dir kernel-build
