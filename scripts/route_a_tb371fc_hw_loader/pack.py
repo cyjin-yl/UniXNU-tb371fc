@@ -29,8 +29,10 @@ import route_a_tb371fc_boot as board  # noqa: E402
 STUB_SLOT, DESCRIPTOR_SIZE, BLOCK = 0x200000, 0x1000, 0x200000
 MAGIC = b"TBHWLDR1"
 DEFAULT_RAM_SIZE = 0x80000000
-# -v keeps the text console; the builders add armcpu-skip-gic=1 and vc-text=1.
-DEFAULT_COMMAND_LINE = "-v debug=0x100"
+# The QEMU runs' line without serial=3: the hardware tree has no UART. 0x100
+# in debug= writes a panic to the screen. The builders add armcpu-skip-gic=1
+# and vc-text=1.
+DEFAULT_COMMAND_LINE = "-v debug=0x14e -noprogress"
 CFLAGS = ("-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fpie",
           "-mgeneral-regs-only", "-fno-jump-tables", "-mstrict-align")
 

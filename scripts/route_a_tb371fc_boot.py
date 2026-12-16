@@ -55,6 +55,9 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     scripts/route_a_tb371fc_hw_loader: RAM is the caller's window inside the
     real 0xc0000000 block, and the GENI UART node is left out because its QUP
     clock state after Linux kexec is unknown and an unclocked access can hang.
+    The root compatible is "lenovo,tb371fc-first-light": the Stage 6 board
+    layer matches "lenovo,tb371fc" exactly and would otherwise write the real
+    GCC clocks, TLMM pins and I2C devices, which no hardware run has reviewed.
     Everything else stays the QEMU-reviewed synthetic tree; it is not a
     complete description of the tablet.
     """
@@ -83,7 +86,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     node = entry.adt_node
     return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
                                  else b"route-a-tb371fc-primary-probe\0"),
-                ("compatible", b"lenovo,tb371fc\0qcom,sm8250\0")], [
+                ("compatible", (b"lenovo,tb371fc-first-light" if hardware else b"lenovo,tb371fc")
+                 + b"\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
                         ("dram-size", u64(ram_size)),
                         ("crypto-hash-method", b"sha2-384\0"),

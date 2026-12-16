@@ -36,7 +36,7 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
                          (0x9C000001, 1, 11776, 2944, 1840, 32))
         self.assertEqual(boot[0x6C:boot.index(b"\0", 0x6C)].decode().split(),
-                         ["-v", "debug=0x100", "armcpu-skip-gic=1", "vc-text=1"])
+                         ["-v", "debug=0x14e", "-noprogress", "armcpu-skip-gic=1", "vc-text=1"])
         # The image is the kernel's own segments at their link-time offsets.
         self.assertEqual(self.payload[0x2000:0x3000], self.kernel[0x1000:0x2000])
 
@@ -48,6 +48,9 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(struct.unpack("<QQ", chosen["dram-base"] + chosen["dram-size"]),
                          (0xC0000000, pack.DEFAULT_RAM_SIZE))
         self.assertEqual(set(root["children"]["arm-io"]["children"]), {"gic"})
+        # Not "lenovo,tb371fc": the board layer must not match on first light.
+        self.assertEqual(root["properties"]["compatible"],
+                         b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
         self.assertNotIn("serial-device", root["children"]["defaults"]["properties"])
         with self.assertRaises(Exception):  # RAM beyond the real block's end
             pack.build_payload(self.kernel, SEED, ram_size=0x200000000)
