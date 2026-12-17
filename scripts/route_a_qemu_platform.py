@@ -14,6 +14,14 @@ TB371FC_PROFILES = ("512m", "896m", "896m-fb")
 FB_BASE, FB_REGION = 0xbe000000, 0x02300000
 # arm64 Boot_Video, with bit zero marking a physical address (video_console.c).
 BOOT_VIDEO = (FB_BASE | 1, 1, 11776, 2944, 1840, 32)
+# Physical TB371FC, as read from Linux 6.12 on the tablet (docs/evidence/
+# tb371fc-kexec-entry-probe-20261216.json and docs/ROUTE_A_TB371FC_HW_LOADER.md).
+# The bootloader framebuffer lies below the only RAM block handed to XNU, so
+# it is never part of XNU's allocator window. scripts/route_a_tb371fc_hw_loader
+# is the only consumer; no QEMU profile above selects these.
+HW_RAM_BASE, HW_RAM_LIMIT = 0xc0000000, 0x280000000
+HW_FB_BASE = 0x9c000000
+HW_BOOT_VIDEO = (HW_FB_BASE | 1, 1, 11776, 2944, 1840, 32)
 VIRT_CPUS = ("cortex-a53", "cortex-a57", "cortex-a72", "cortex-a76", "cortex-a710")
 VIRT_SOURCES = SCRIPTS / "route_a_qemu_entry"
 VIRT_RAM_BASE, VIRT_RAM_SIZE = 0x40000000, 0x20000000

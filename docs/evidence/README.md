@@ -96,6 +96,10 @@
 
 [状态记录](tb371fc-boot-state-observation-20261204.json)来自在线 TB371FC 的 Android 属性：`flash.locked=1`、`vbmeta.device_state=locked`、verified boot 为 green。没有读取设备序列号，也没有执行 fastboot 查询、重启、解锁或刷写；这里只说明 Android 报告的状态，不据此推断一条可用的 XNU 实机入口。
 
+## 平板引导状态复查：2026-12-16
+
+[复查记录](tb371fc-boot-state-observation-20261216.json)：owner 在场并允许进入 fastboot。Android 现在报告 `flash.locked=0`、`vbmeta.device_state=unlocked`、verified boot 为 orange；`fastboot getvar all` 为 `unlocked:yes`，当前 slot `a`，slot B 标记 `unbootable:yes`。用只含头部、kernel 和 ramdisk 大小都为 0 的 4 KiB 镜像探测，`fastboot boot` 返回 `unknown command`：ABL 在解锁后仍然没有 RAM 启动命令。没有刷写或擦除任何分区，也没有读取序列号。12-04 的 locked/green 记录保留为当时的观察。
+
 ## Stub 所有权与重复处理：2026-12-04
 
 [新增真实回执](sosetta-cache-stub-replay-20261204.json)绑定 `ad32ba5` 的 CLI，使用原始 24A446 缓存，只选择 `libSystem.B.dylib` 并处理全部全局 stub 岛区。首次转换返回 **exit 0，34 个 stub 文件、10,044 处改写**；[独立 Python 验收器](sosetta-cache-stub-replay-20261204-verify.py)从原文件重建所有预期指令和 CodeDirectory 哈希，确认输出逐字节一致并复核 **589 个代码页**。将输出覆盖到只读输入视图后再次运行同一选择，返回 **exit 0、0 处 stub 改写**，报告中的原认证入口全部变为已识别的普通 `br` 入口。

@@ -93,6 +93,30 @@ pthread/provider 闭合、Apple dyld/launchd 与系统服务属于 XNU 自己的
 交接通过可访问的协调 PR 和相关实现 PR 完成，完成状态绑定实际结果，
 未执行、失败、跳过与仍依赖合成输入的项目继续分别保留。
 
+## 2026-12-16 实机共用事实（三仓库同一份）
+
+2026-12-16 在一台已解锁的零售 TB371FC 上，由原厂 ABL 直接启动 Linux 6.12.114 取得了一批与内核无关的板级事实。
+它们集中记录在 Linux 仓库的固定版本
+[`docs/evidence/2026-12-16-direct-abl-hardware-facts.json`](https://github.com/cyjin-yl/TB371FC-6.12/blob/a45ed63f0772f17c51e3e78f7909137f8260cadf/docs/evidence/2026-12-16-direct-abl-hardware-facts.json)
+（过程与原始日志见同一 commit 的 [`docs/research/direct-abl-boot-20261216.md`](https://github.com/cyjin-yl/TB371FC-6.12/blob/a45ed63f0772f17c51e3e78f7909137f8260cadf/docs/research/direct-abl-boot-20261216.md)）。
+每条带 `observed` / `inferred` 状态，以及 Linux、QEMU、XNU 三个消费者各自应对齐的内容；`inferred` 条目是待验证假设，不能当作事实引用。
+本节只建立引用关系，不表示本仓库的任何模型或驱动已按这些事实修改或通过验证。
+
+| 事实 id | 内容摘要 | 对本仓库的含义 |
+| --- | --- | --- |
+| `boot.abl-entry / boot.kexec-entry` | ABL 只能从分区启动 boot image，无 `fastboot boot`；入口为 EL1。Linux kexec 可把 arm64 Image 形式载荷以 EL1、MMU 关闭、x0=FDT 送入任意 2 MiB 对齐地址 | 实机入口只有 EL1；`scripts/route_a_tb371fc_entry/entry.S` 的 EL2 分支与 0x80080000 链接地址不适用，实机装载器须位置无关 |
+| `cpu.boot-core-id` | 启动核无指针认证，支持 4K/16K/64K 页，PARange 40 位，CNTFRQ 19.2 MHz（仅读了 CPU0） | arm64e 需走无 PAC 路径；16K 页可用 |
+| `cpu.firmware-interfaces` | PSCI 1.1（SMC）；GICv3，`GICD_CTRL.DS=0`、`SCR_EL3.FIQ=1`；进入后约 35 s 内不喂狗会被复位 | 只能使用 Group 1 中断；早期必须有看门狗喂狗 |
+| `mem.ram-map` | 真实 System RAM 分段；0x80000000 起始段属于固件／hyp，RAM 内容不跨复位保留 | ADT 内存图与物理基址不能沿用 QEMU 的 0x80000000 布局 |
+| `display.bootloader-framebuffer` | 引导程序留下点亮的面板，扫描 0x9c000000（2944×1840，stride 11776，XRGB8888） | boot_args Video 应指向 0x9c000000 才能在实机看到早期 video console |
+| `display.panel-pipeline` | 原生 DPU→DSI(DSC)→NT36532 可出图；首次使能后黑屏，需第二次使能；双 KTZ8866 背光 | 显示 bridge 需容忍首次使能无图并支持再次使能；背光寻址为两片 |
+| `gpu.a650` | A650 6.5.0.2；固件组合与 120 fps 实际渲染结果 | NativeAdreno 的芯片身份与固件选择依据 |
+| `tlmm.reserved` | GPIO 28–31 必须保留，否则探测 TLMM 即挂死 | GPIO provider 必须跳过 28–31 |
+| `storage.microsd / storage.ufs` | microSD 供电、卡检测极性；UFS 器件身份、原厂 HS-G4 Rate A，以及 6.12 下仅出现在启动最初几秒的链路错误 | 存储 provider 的板级参数；早期启动阶段不要对 UFS PHY 做门控／断电，直到根因明确 |
+| `input.touch / input.keys` | NT36532 触摸走 SE14 SPI，上电需下载固件；音量上键在 PMIC GPIO | SPI 触摸 provider 需实现固件下载；按键走 SPMI |
+
+更新规则：新的实机测量先写入 Linux 仓库的事实文件并提交，再在这里把固定 commit 前移；与本仓库现有假设冲突时保留两边并写明适用范围。
+
 ## 历史快照（2026-11-24）
 
 记录日期：2026-11-24（Asia/Shanghai）。本次核对的 UniXNU `main` 为 `573ea14a917648f38fd3f2f920020aaf7a28f6ff`。

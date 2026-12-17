@@ -2427,8 +2427,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 82320,
-      "sha256": "72c119ed3bf38e974002e4b320b510dc871025311f478bed834a88341e611d44",
+      "bytes": 82511,
+      "sha256": "000a17db1e68b4717eee53a71290881609ea419f0c13996b133c2d150cabd3e5",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 81763,
@@ -3030,8 +3030,8 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "34f74581190071de4d056d017623bed0d0213e5fe95d63de4fea45b9a913f676",
-      "bytes": 9833,
+      "sha256": "b628182933acb30e8d36efd023c2985ffd989c70b2033d6c28a4e5a2feed7e00",
+      "bytes": 10342,
       "local_revision": {
         "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
         "previous_bytes": 9837,
@@ -3607,8 +3607,8 @@
     {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "2e00e4f3c1be63a80948c3476b39dbc295909748b4941020257fb31f51fcdf0b",
-      "bytes": 5783
+      "sha256": "d139a9a74393e2a6868c4abab4842d2b1728629dab2a28b55debd28b05610812",
+      "bytes": 7305
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",
@@ -5650,7 +5650,79 @@
       "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
       "bytes": 4595,
       "sha256": "33db5246e4068dcf4bd7638d077542357d5d6bd89d751636ecfde4d99b3d8ba4"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/head.S",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Arm64 Image header and entry: captures the CPU state received from Linux kexec, then chains to the appended Linux Image.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 2058,
+      "sha256": "00ce3f0050259cc182d624ea15e4f95ea9ef8abff937ae968b70ca1ee0e8bbf6"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/probe.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Writes the captured readings into the tbprobe= bootargs placeholder of the DTB and draws a marker band in the bootloader framebuffer.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 1555,
+      "sha256": "26de00de9be1070248c23554527735deae48cdb85208343efb3e5e490f9572ec"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/link.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Linker script for the position-independent probe.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 150,
+      "sha256": "07ab6ada6980d3e7091b5fa4a6f2ac9eeeaf1c3745724809592ba8d19b214e27"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Builds the probe and prepends it to an uncompressed arm64 Linux Image.",
+      "validation": "Executed once on the physical tablet on 2026-12-16 through Linux 6.12 kexec; readings in docs/evidence/tb371fc-kexec-entry-probe-20261216.json. No host test.",
+      "bytes": 1100,
+      "sha256": "9c6c7778d3701a1274c4153f0901df3ea70fbbafd87dbb7e1f973b55fc0681a1"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/head.S",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Arm64 Image header, EL1 entry, fault vectors and the branch to the XNU entry with x0 = boot_args. The QEMU-only EL2 drop uses the register settings of scripts/route_a_tb371fc_entry/entry.S.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 3219,
+      "sha256": "30bb7e0206f96a59edb1102ab119c35fea6816046f1160a6411cdf6c660b7d95"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/loader.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 4512,
+      "sha256": "c65ac6f6c7482ceda70a60347f664266b64cac40685f6dd65280781f1e6a593d"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/link.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Linker script for the position-independent stub.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 361,
+      "sha256": "6455c5ce479fb6ff20e902a5e4c68aa405b1c46fcd936647144875ab38be65ec"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 6953,
+      "sha256": "a60c26b0eda549740061354b87dfc296ab4efcad13605afddc46ab3add815546"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 4985,
+      "sha256": "04b3d23acea04babf4fa1434bccb8dab0f37b2d23d96d649ce4b76c131d8bb30"
     }
   ],
-  "file_count": 767
+  "file_count": 776
 }

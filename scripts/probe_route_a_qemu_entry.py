@@ -285,8 +285,11 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
                      memory_size, top)
     if boot_video is not None:
-        require(boot_video == platforms.BOOT_VIDEO and adt and ram_base == 0x80000000
-                and ram_size == 0x38000000 and ram_end <= platforms.FB_BASE,
+        qemu = (boot_video == platforms.BOOT_VIDEO and ram_base == 0x80000000
+                and ram_size == 0x38000000 and ram_end <= platforms.FB_BASE)
+        hardware = (boot_video == platforms.HW_BOOT_VIDEO and ram_base == platforms.HW_RAM_BASE
+                    and ram_end <= platforms.HW_RAM_LIMIT)
+        require(adt and (qemu or hardware),
                 "boot video requires the reserved TB371FC framebuffer profile")
         struct.pack_into("<6Q", boot, 0x28, *boot_video)
     boot[0x6C:0x6C + len(encoded)] = encoded
