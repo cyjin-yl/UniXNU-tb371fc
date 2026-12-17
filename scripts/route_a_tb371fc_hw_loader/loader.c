@@ -5,8 +5,9 @@ typedef unsigned long u64;
 typedef unsigned int u32;
 
 #define STUB_SLOT 0x200000UL
+#define DESCRIPTOR_BYTES 4096UL
 #define MAGIC 0x3152444c57484254UL	/* "TBHWLDR1", little endian */
-#define BAND_ROWS 64
+#define BAND_ROWS 64UL
 
 /* Written by pack.py at STUB_SLOT; the payload follows at STUB_SLOT + 4096. */
 struct descriptor {
@@ -27,15 +28,26 @@ struct descriptor {
 /* One band per stage, stacked from the top of the panel. */
 enum { ENTERED, ACCEPTED, INVALIDATED, COPIED, VERIFIED, FAILED, FAULTED };
 
+static int add_overflow(u64 a, u64 b, u64 *out)
+{
+	*out = a + b;
+	return *out < a;
+}
+
 static void band(const struct descriptor *d, u32 index, u32 colour)
 {
 	volatile u32 *row;
-	u64 i, words;
+	u64 i, words, row_offset, fb_addr;
 
-	if (d->magic != MAGIC || (index + 1) * BAND_ROWS > d->fb_height)
+	if (d->magic != MAGIC || !d->fb_base || !d->fb_stride || (d->fb_stride & 3))
 		return;
-	row = (volatile u32 *)(d->fb_base + index * BAND_ROWS * d->fb_stride);
-	words = BAND_ROWS * d->fb_stride / 4;
+	if (((u64)index + 1UL) * BAND_ROWS > d->fb_height)
+		return;
+	row_offset = (u64)index * BAND_ROWS * d->fb_stride;
+	if (add_overflow(d->fb_base, row_offset, &fb_addr))
+		return;
+	row = (volatile u32 *)fb_addr;
+	words = BAND_ROWS * (d->fb_stride / 4UL);
 	for (i = 0; i < words; i++)
 		row[i] = colour;
 }
@@ -48,41 +60,67 @@ static void stop(const struct descriptor *d)
 }
 
 /*
- * Linux leaves the data cache holding lines for memory it used. With the
- * cache off they are not consulted, but XNU would see them once it turns the
- * cache on. Drop every line covering the window XNU is given. DC IVAC
- * discards without writing back, so it cannot overwrite what is copied next.
+ * Linux may leave stale data-cache lines covering the payload destination.
+ * With SCTLR_EL1.M/C off our uncached stores go straight to DRAM, and XNU
+ * would otherwise observe stale cached lines once it turns caches on.
+ * Invalidate only the destination payload span (already verified disjoint
+ * from the running stub/source image) rather than issuing tens of millions of
+ * uncached DC IVAC operations across the full multi-GiB RAM window.
  */
 static void invalidate(u64 start, u64 size)
 {
-	u64 ctr, line, at;
+	u64 ctr, line, at, end;
 
+	if (!size || add_overflow(start, size, &end))
+		return;
 	__asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
 	line = 4UL << ((ctr >> 16) & 15);
-	for (at = start & ~(line - 1); at < start + size; at += line)
+	at = start & ~(line - 1UL);
+	for (;;) {
 		__asm__ volatile("dc ivac, %0" : : "r"(at));
+		if (end - at <= line)
+			break;
+		at += line;
+	}
 	__asm__ volatile("dsb sy");
 }
 
 struct descriptor *loader_main(u64 base)
 {
-	struct descriptor *d = (struct descriptor *)(base + STUB_SLOT);
-	const u64 *from = (const u64 *)(base + STUB_SLOT + 4096);
+	u64 desc_addr, payload_addr, stub_end, dst_end, ram_end, min_total;
+	struct descriptor *d;
+	const u64 *from;
 	volatile u64 *to;
 	u64 i, words, sum = 0;
 
+	if (add_overflow(base, STUB_SLOT, &desc_addr) ||
+	    add_overflow(desc_addr, DESCRIPTOR_BYTES, &payload_addr)) {
+		for (;;)
+			__asm__ volatile("wfi");
+	}
+	d = (struct descriptor *)desc_addr;
+	from = (const u64 *)payload_addr;
+
 	band(d, ENTERED, 0xff2060ff);		/* blue */
-	if (d->magic != MAGIC || (d->size & 7))
+	if (d->magic != MAGIC || !d->size || (d->size & 7) || !d->ram_size)
+		stop(d);
+	if (add_overflow(STUB_SLOT + DESCRIPTOR_BYTES, d->size, &min_total) ||
+	    d->total < min_total ||
+	    add_overflow(base, d->total, &stub_end) ||
+	    add_overflow(d->destination, d->size, &dst_end) ||
+	    add_overflow(d->ram_base, d->ram_size, &ram_end))
 		stop(d);
 	/* The copy must not run over this stub or its own source. */
-	if (base < d->destination + d->size && d->destination < base + d->total)
+	if (base < dst_end && d->destination < stub_end)
 		stop(d);
-	if (d->destination < d->ram_base ||
-	    d->destination + d->size > d->ram_base + d->ram_size)
+	if (d->destination < d->ram_base || dst_end > ram_end)
+		stop(d);
+	if (d->entry < d->destination || d->entry >= dst_end || (d->entry & 3) ||
+	    d->boot_args < d->destination || d->boot_args >= dst_end)
 		stop(d);
 	band(d, ACCEPTED, 0xffffd000);		/* yellow */
 
-	invalidate(d->ram_base, d->ram_size);
+	invalidate(d->destination, d->size);
 	band(d, INVALIDATED, 0xffff8000);	/* orange */
 
 	to = (volatile u64 *)d->destination;
@@ -101,5 +139,8 @@ struct descriptor *loader_main(u64 base)
 
 void loader_fault(u64 base)
 {
-	band((struct descriptor *)(base + STUB_SLOT), FAULTED, 0xffff00ff);	/* magenta */
+	u64 desc_addr;
+
+	if (!add_overflow(base, STUB_SLOT, &desc_addr))
+		band((struct descriptor *)desc_addr, FAULTED, 0xffff00ff);	/* magenta */
 }

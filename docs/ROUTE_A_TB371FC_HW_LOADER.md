@@ -17,7 +17,7 @@ x0 = FDT, a 2 MiB-aligned address chosen by kexec, no pointer authentication, pa
 
 | File | Role |
 | --- | --- |
-| `head.S`, `loader.c`, `link.ld` | Position-independent arm64 Image stub. Sets its own stack and fault vectors, enables FP/SIMD access, invalidates the data cache over the RAM window, copies the payload to its fixed address, verifies a checksum, paints one band per stage and branches to the XNU entry with x0 = boot_args. |
+| `head.S`, `loader.c`, `link.ld` | Position-independent arm64 Image stub. Sets its own stack and fault vectors, enables FP/SIMD access, invalidates the data cache over the payload destination range, copies the payload to its fixed address, verifies a checksum, paints one band per stage and branches to the XNU entry with x0 = boot_args. |
 | `pack.py` | Host packer. Output = 2 MiB stub slot + 4 KiB descriptor + payload (flat XNU image, then boot_args with the Apple device tree inside). |
 | `qemu_check.py` | Starts a packed file on QEMU's `tb371fc` board the way kexec would and saves CPU state and a framebuffer PNG. |
 
@@ -123,7 +123,7 @@ draws nothing. After that point `vc-text=1` replaces the bands with kernel text,
 
 ## Known risks (inferred, none observed on hardware)
 
-- **Stale cache lines.** The stub drops D-cache lines over the RAM window with `DC IVAC`. If the
+- **Stale cache lines.** The stub drops D-cache lines over the payload destination range with `DC IVAC`. If the
   hypervisor traps it, the tablet stops at the yellow band.
 - **kexec placement.** If kexec loads the file inside the destination range the stub stops with
   blue + red. Last time kexec chose `0x93200000`.

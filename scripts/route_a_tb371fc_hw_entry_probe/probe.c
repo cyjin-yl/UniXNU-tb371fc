@@ -5,6 +5,9 @@ typedef unsigned int u32;
 typedef unsigned char u8;
 
 #define NVALUES 16
+#define FDT_HEADER_SIZE 40U
+#define FDT_MAX_SIZE (16U << 20)
+#define PAYLOAD_CHARS (NVALUES * 17U - 1U)
 #define FB_BASE 0x9c000000UL	/* bootloader framebuffer, 2944x1840 XRGB */
 #define FB_STRIDE 11776UL
 
@@ -17,17 +20,24 @@ void probe_main(const u64 *values, u8 *dtb)
 {
 	/* "tbprobe=" built on the stack so no rodata relocation is needed. */
 	const u8 key[8] = { 't', 'b', 'p', 'r', 'o', 'b', 'e', '=' };
-	u32 size, i, j, v;
+	u32 size, limit, i, j, v;
 	volatile u32 *fb = (volatile u32 *)FB_BASE;
 
 	/* Visible proof of execution: a green band across rows 0..47. */
 	for (i = 0; i < 48 * (FB_STRIDE / 4); i++)
 		fb[i] = 0xff00c040;
 
+	if (!values || !dtb || ((u64)dtb + FDT_HEADER_SIZE < (u64)dtb))
+		return;
 	if (be32(dtb) != 0xd00dfeed)
 		return;
 	size = be32(dtb + 4);
-	for (i = 0; i + 8 + NVALUES * 17 <= size; i++) {
+	if (size < FDT_HEADER_SIZE + 8U + PAYLOAD_CHARS || size > FDT_MAX_SIZE)
+		return;
+	if ((u64)dtb + size < (u64)dtb)
+		return;
+	limit = size - (8U + PAYLOAD_CHARS);
+	for (i = FDT_HEADER_SIZE; i <= limit; i++) {
 		for (j = 0; j < 8 && dtb[i + j] == key[j]; j++)
 			;
 		if (j != 8)
