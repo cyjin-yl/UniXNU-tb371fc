@@ -52,7 +52,8 @@ enum : UInt32 {NativeAdrenoHandoffBase=0x7000,NativeAdrenoHandoffLast=0x7003,Nat
                NativeAdrenoHandoffOpenType=0x4148};
 /* Open type 0x4148 is a connection that serves only the hand-off: it does not mount a GPU core, so it does not need (or take) a
  * GPU connection slot (the Vulkan driver holds one for as long as the Metal device lives). Same class, so the same sandbox admission. */
-extern "C" IOReturn native_gop_handoff_call(uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize);
+extern "C" void native_gop_handoff_close(const bool *closed);
+extern "C" IOReturn native_gop_handoff_call(const bool *closed,uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize);
 /* Export (int-147): method NativeAdrenoExportMethod hands one in-order piece of a blob to the board's UFS log (kits/sheng/BootLog.c), which writes
  * the newest complete blob to its export area. The render server sends its pipeline caches this way, so a later image can be built with them.
  * Input: {generation, total, offset, bytes} then the bytes. No GPU state is touched; any connection of the render server may send it. */
@@ -148,6 +149,7 @@ class AGXDeviceUserClient : public IOUserClient {
     OSDeclareDefaultStructors(AGXDeviceUserClient)
     bool live_=false;
     bool handoffOnly_=false;
+    bool handoffClosed_=false;
     bool kernel_=false;
     NativeAdrenoUserClient *core_=nullptr;   /* own core; deleted in free(), so a call that raced the close sees live_ false, never freed memory */
     unsigned slot_=NativeAdrenoMaxClients;
@@ -311,7 +313,13 @@ IOReturn AGXDeviceUserClient::clientClose()
     }
     IOLockUnlock(g.lock);
     if(mailbox)mailbox->release();
-    if(!status)terminate();
+    if (!status) {
+        // Release the scanout offer only after a successful teardown.
+        // The callback can enter the display work loop, so g.lock is free.
+        __atomic_store_n(&handoffClosed_, true, __ATOMIC_RELEASE);
+        native_gop_handoff_close(&handoffClosed_);
+        terminate();
+    }
     return status;
 }
 void AGXDeviceUserClient::free()
@@ -459,7 +467,7 @@ static IOReturn runCore(AGXDeviceUserClient *connection,uint32_t method,const vo
 IOReturn AGXDeviceUserClient::run(uint32_t method,const void *input,size_t input_size,void *output,size_t output_size)
 {
     if(method>=NativeAdrenoHandoffBase && method<=NativeAdrenoHandoffLast)
-        return native_gop_handoff_call(method-NativeAdrenoHandoffBase,current_task(),input,input_size,output,output_size);
+        return native_gop_handoff_call(&handoffClosed_,method-NativeAdrenoHandoffBase,current_task(),input,input_size,output,output_size);
     if(method==NativeAdrenoExportMethod) {
         struct Piece {uint32_t generation,total,offset,bytes;};
         char caller[20]={};proc_selfname(caller,sizeof caller);

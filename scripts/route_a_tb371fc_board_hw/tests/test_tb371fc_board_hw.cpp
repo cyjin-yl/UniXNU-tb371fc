@@ -145,7 +145,9 @@ struct FakeGeniBus {
         if (off == GENI_SE_M_IRQ_STATUS_OFF) return b->irq_status;
         if (off == GENI_SE_RX_FIFO_STATUS_OFF) {
             size_t rem = (b->rx_cursor < b->rx_bytes.size()) ? (b->rx_bytes.size() - b->rx_cursor) : 0u;
-            return static_cast<uint32_t>((rem + 3u) / 4u);
+            const uint32_t tail = static_cast<uint32_t>(rem & 3u);
+            return static_cast<uint32_t>((rem + 3u) / 4u) |
+                   (rem ? (1u << 31) | (tail << 28) : 0u);
         }
         if (off == GENI_SE_RX_FIFOn_OFF) {
             uint32_t word = 0u;
@@ -339,6 +341,44 @@ void test_full_9bus_13slave_population() {
     assert(t.dio4480_status == TB371FC_I2C_OK && t.dio4480_device_id == TB371FC_DIO4480_DEVICE_ID);
     assert(t.ctn730_status == TB371FC_I2C_OK);
     assert(t.smb1396_status == TB371FC_I2C_OK && t.smb1396_subtype == 0x37u);
+    assert(t.kbd_report_status == TB371FC_I2C_ERR_NACK && t.kbd_report_length == 0u);
+
+    // Authored data exercises the length measured on the composite cover.
+    auto &kbd = buses[TB371FC_BUS_IDX_SE13];
+    std::vector<uint8_t> report(604u);
+    for (size_t j = 0; j < report.size(); ++j) report[j] = static_cast<uint8_t>(j * 37u);
+    hid_desc[4] = 0x5cu;
+    hid_desc[5] = 0x02u;
+    hid_desc[10] = 32u;
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_report_status == TB371FC_I2C_OK && t.kbd_report_length == report.size());
+    assert(t.kbd_max_input_length == 32u);
+    for (size_t j = 0; j < report.size(); ++j) assert(t.kbd_report_descriptor[j] == report[j]);
+
+    hid_desc[6] = hid_desc[8];  // Report register aliases the input register.
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL && t.kbd_report_length == 0u);
+    assert(kbd.rx_len == TB371FC_KBD_HID_DESC_LEN);
+    hid_desc[6] = 0x02u;
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+
+    for (size_t n = 600u; n < 604u; ++n) {
+        report.resize(n);
+        kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0200u, report);
+        tb371fc_board_hw_probe_all(&all, &t);
+        assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_PROTOCOL);
+        assert(t.kbd_report_length == 0u);
+        for (auto byte : t.kbd_report_descriptor) assert(byte == 0u);
+    }
+
+    hid_desc[5] = 4u;  // 1116 bytes exceeds the board buffer.
+    kbd.add_resp(TB371FC_KBD_HID_I2C_ADDR, 0x0100u, hid_desc);
+    tb371fc_board_hw_probe_all(&all, &t);
+    assert(t.kbd_hid_status == TB371FC_I2C_OK && t.kbd_report_status == TB371FC_I2C_ERR_RANGE);
+    assert(t.kbd_report_length == 0u && kbd.rx_len == TB371FC_KBD_HID_DESC_LEN);
 }
 
 struct FakeSpmi {
@@ -657,9 +697,64 @@ void test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu() {
     assert(kgsl_smmu.read_count == 0u);
 }
 
+void test_display_sample() {
+    tb371fc_live_display_t live = {};
+    live.fb_rowbytes = 11776;
+    live.fb_height = 1840;
+    constexpr uint64_t pa = TB371FC_MACOS_PE_VIDEO_FB_PA;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 0) == 262144 && live.display_bridge_present);
+    assert(tb371fc_board_test_prefix(&live, pa | 1, 0, 262144) == 262144);
+    assert(tb371fc_board_test_prefix(&live, pa | 3, 0, 0) == 262144);
+    assert(!tb371fc_board_test_prefix(&live, pa | 2, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 4, 0));
+    assert(!tb371fc_board_test_prefix(&live, pa, 0, 262143));
+    assert(!tb371fc_board_test_prefix(&live, pa + 4097, 0, 0));
+    assert(!tb371fc_board_test_prefix(&live, 0xfffffff000008000ULL, 0, 0));
+    assert(!live.display_bridge_present);
+    live.fb_rowbytes = 2048;
+    live.fb_height = 3;
+    assert(tb371fc_board_test_prefix(&live, pa, 0, 6144) == 4096);
+
+    tb371fc_live_display_t sample = {};
+    const auto related = [](const char *name) {
+        if (!std::strcmp(name, "IODisplayWrangler") || !std::strcmp(name, "IOCoreSurfaceRoot")) return 1;
+        return !std::strcmp(name, "IOGPU") ? 0 : -1;
+    };
+    constexpr unsigned int related_bits = TB371FC_APPLE_SUBSYS_WRANGLER | TB371FC_APPLE_SUBSYS_CORE_SURFACE;
+    const uint32_t words[] = {0xff000000u, 0u, 0x00ffffffu, 1u, 0x00ffffffu, 0u};
+    tb371fc_board_test_display(&sample, related, words, 16u, 2u, 2u, 12u);
+    assert(sample.apple_subsystems_mask == (related_bits | TB371FC_APPLE_SUBSYS_IOGPU));
+    assert(sample.apple_services_active_mask == related_bits);
+    assert(sample.fb_sampled_pixels == 3u && sample.fb_nonzero_samples == 1u);
+
+    const auto actual = [](const char *name) {
+        if (!std::strcmp(name, "IOFramebuffer") || !std::strcmp(name, "IOSurfaceRoot")) return 1;
+        return !std::strcmp(name, "IOMobileFramebuffer") ? 0 : -1;
+    };
+    tb371fc_board_test_display(&sample, actual, words, 12u, 2u, 2u, 12u);
+    const unsigned int present = TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER | TB371FC_APPLE_SUBSYS_IOSURFACE;
+    assert(sample.apple_subsystems_mask == (present | TB371FC_APPLE_SUBSYS_IOMFB));
+    assert(sample.apple_services_active_mask == present);
+    assert(sample.fb_sampled_pixels == 2u && !sample.fb_nonzero_samples);
+    tb371fc_board_test_display(&sample, actual, nullptr, 12u, 2u, 2u, 12u);
+    assert(!sample.fb_sampled_pixels && !sample.fb_nonzero_samples);
+    tb371fc_board_test_display(&sample, actual, words, sizeof(words), 2u, 2u, 4u);
+    assert(!sample.fb_sampled_pixels && !sample.fb_nonzero_samples);
+
+    std::vector<uint32_t> full(65536u, 0xff000000u);
+    full.back() = 0xff000001u;
+    tb371fc_board_test_display(&sample, actual, full.data(), 262144u, 2944u, 1840u, 11776u);
+    assert(sample.fb_sampled_pixels == 65536u && sample.fb_nonzero_samples == 1u);
+    // Portrait scanout, padded to 1856 pixels. Word 1840 belongs to padding.
+    full[1840] = 1u;
+    tb371fc_board_test_display(&sample, actual, full.data(), 262144u, 1840u, 2944u, 7424u);
+    assert(sample.fb_sampled_pixels == 65536u - 35u * 16u && sample.fb_nonzero_samples == 1u);
+}
+
 }  // namespace
 
 int main() {
+    test_display_sample();
     test_partial_mm8013_only_honest_nack();
     test_full_9bus_13slave_population();
     test_stage6e_spmi_buttons_adc5_spi_touch_smmu_gpu();

@@ -30,7 +30,7 @@ UNIXNU_COMMIT = toolchain.UNIXNU_COMMIT
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
 SOURCE_INVENTORY_SHA256 = "16aed427ee21f60f7e8697dbd21f1fce75db653749e677a787c4844c44a438b8"
 PROFILE_PATH = "profiles/os/ipados-27.0.1-24A446/profile.toml"
-MACOS_SOURCE_INVENTORY_SHA256 = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25"
+MACOS_SOURCE_INVENTORY_SHA256 = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
 MACOS_PROFILE_PATH = "profiles/os/macos-27.3-26C5035r/profile.toml"
 XNU_URL = "https://github.com/apple-oss-distributions/xnu.git"
 PUBLIC_REFERENCES = {
@@ -77,6 +77,9 @@ MACOS_BOARD_CFLAGS = (
 )
 MACOS_BOARD_EXPORTS = {"RouteATb371fcBoardHwInitialize", "RouteATb371fcBoardHwRefreshLive",
                        "RouteAGicSpiControllerPublish"}
+# This helper connects two objects in the current archive. Historical linked
+# kernels and their runtime reports retain the same public export contract.
+MACOS_BOARD_ARCHIVE_SYMBOLS = MACOS_BOARD_EXPORTS | {"RouteATb371fcBoardHwReadDisplay"}
 MACOS_BOARD_SYSCTL_SYMBOLS = {"sysctl__hw_tb371fc", "__startup_SYSCTL_entry_sysctl__hw__tb371fc"}
 MACOS_BOARD_KERNEL_SYMBOLS = MACOS_BOARD_EXPORTS | MACOS_BOARD_SYSCTL_SYMBOLS
 
@@ -422,7 +425,7 @@ def build_board_provider_archive(work: Path, prefix: Path, metadata: Path, *, en
         raise BuildError("board-provider archive creation failed")
     nm = llvm_tool(prefix, "llvm-nm")
     symbols = defined_symbols([nm, str(archive)])
-    missing = MACOS_BOARD_EXPORTS - symbols
+    missing = MACOS_BOARD_ARCHIVE_SYMBOLS - symbols
     if missing:
         raise BuildError(f"board-provider archive lacks exports: {sorted(missing)}")
     return {"status": "archive_built", "archive": str(archive),

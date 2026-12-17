@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25",
+  "base_source_inventory_sha256": "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1",
   "scope": "Source-bound repairs after the independent 133-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
     {
@@ -99,6 +99,45 @@
           "path": "osfmk/arm64/sleh.c",
           "before_sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9",
           "after_sha256": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28"
+        }
+      ]
+    },
+    {
+      "id": "native-geni-uart",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-native-geni-uart-12377.patch",
+      "patch_sha256": "1f02286cb88abcff8f6d1152b0dfc662d88595664446076adafaddf6e598c7da",
+      "reason": "Include the existing GENI backend and compatible entry in the native TB371FC macOS preparation.",
+      "files": [
+        {
+          "path": "pexpert/arm/pe_serial.c",
+          "before_sha256": "e603267e9b6948f8eedd59afb199d38a33621e44e91ba7a39f7aa42986cbd6b2",
+          "after_sha256": "e645614b875f65e1db144e82fb018f9335b2467aa60254d25dd3093af64a3fb9"
+        },
+        {
+          "path": "pexpert/pexpert/arm/protos.h",
+          "before_sha256": "b667af4a892e4ac96c76039a0e0771aa55c4ae80e6d065d4e11c36dedbf082cd",
+          "after_sha256": "7f9a18e48828791268f87a6c60d46d260df808e23d3861b3e3c1e3f0b64b8eb0"
+        },
+        {
+          "path": "pexpert/arm/pe_serial_geni.inc",
+          "before_sha256": null,
+          "after_sha256": "bf6d482ac3cd21e875287f322d6d10b2377a2c98e18f931165f8ff86785ff1e2",
+          "mode": 420
+        }
+      ]
+    },
+    {
+      "id": "macos-geni-console",
+      "feature": "native-gicv3",
+      "patch": "patches/route-a-macos-geni-console-12377.patch",
+      "patch_sha256": "0d2372aa8a89ac86e69e7d1d7e53817eab28141f67e348e6c8458a1e3cbe5d6d",
+      "reason": "Enable GENI only in pe_serial.o. Bound the outer ready wait on this polling UART, keep the first error and do not enter WFE or report a successful transmission on timeout.",
+      "files": [
+        {
+          "path": "pexpert/arm/pe_serial.c",
+          "before_sha256": "e645614b875f65e1db144e82fb018f9335b2467aa60254d25dd3093af64a3fb9",
+          "after_sha256": "2037333553583fa1234c227b8b6b6a69633334cd1ce90912ec6bb16846a1acc4"
         }
       ]
     }

@@ -103,7 +103,7 @@ def runtime_link_plan(report, root, journal):
             and report.get("retained_inputs_unchanged") is True
             and report.get("undefined_symbol_count") == 0,
             "macOS runtime link was not qualified")
-    require(report.get("prepared_inventory_sha256") == runtime.PREPARED_INVENTORY,
+    require(report.get("prepared_inventory_sha256") in runtime.NATIVE_BOARD_INVENTORIES,
             "runtime did not use the independent macOS preparation")
     for unit in ("status", "sleh", "locore"):
         config = report.get("configurations", {}).get(unit, {})
@@ -123,6 +123,7 @@ def runtime_link_plan(report, root, journal):
     protect_record(journal, frozen)
     inventory = json.loads(Path(frozen["path"]).read_text())
     require(isinstance(inventory, dict) and inventory, "empty runtime input inventory")
+    runtime.check_native_board(report, root, inventory)
     for path, record in inventory.items():
         require(path == record["path"], "runtime inventory path differs")
         protect_record(journal, record)

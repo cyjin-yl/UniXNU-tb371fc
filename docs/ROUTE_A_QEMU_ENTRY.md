@@ -4,6 +4,16 @@
 
 这是针对内核早期代码的实验入口。默认 `--machine virt` 保留单核 TCG、512 MiB RAM、GICv3 配置；`--machine tb371fc` 使用 board 的八核模型，只启动 CPU0，其余七核保持关闭。两者不挂载存储镜像或网络设备，不接触物理平板，也不提供完整 Darwin 用户态。真实设备启动、UEFI 所有权、完整板级驱动、iPadOS／macOS 启动都继续独立验收。
 
+## TB371FC 启动画面
+
+通用入口和 fileset 入口可追加 `--machine tb371fc --native-gicv3 --tb371fc-memory-profile 896m-fb`。使用包含 pixman 的板级 QEMU。该组合只添加显示，保留 UART 节点，但不把它指定为默认串口。含 GENI 驱动的候选可以另加 `--tb371fc-native-devices`，沿用原来的串口符号检查和 UFS 准入要求。选择显示后，入口为含 macOS 27.3 verbose text console 补丁的内核传入一次 `vc-text=1`。对含 `XNU_ROUTE_A_TB371FC_BOARD_HW` 的 fileset 还需显式传入 `--tb371fc-board-references`，否则内核访问未开启的 GENI、SPMI 或 QFPROM 模型会异常。该参数选择合成参考设备。内核、存储和探测终点仍按原入口显式选择。
+
+- XNU 的 ADT 仍声明 896 MiB，所有载荷、启动参数和分配器边界都止于 `0xb8000000` 以内。额外 RAM 不进入 ADT。
+- 在 arm64 `boot_args` 的偏移 `0x28` 写入六个 64 位小端字段。物理地址带低位标记 `0xbe000001`，显示类型 1，行宽 11776 字节，2944 × 1840，32 位色深。参见 [XNU Boot_Video](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/pexpert/pexpert/arm64/boot.h) 和 [video_console.c](https://github.com/apple-oss-distributions/xnu/blob/ac9718fb1af618d5ce8678d0dc6e8a58f252216f/osfmk/console/video_console.c#L2842-L2848)。
+- QEMU 以无标记地址 `0xbe000000` 观察线性显存。可见区域共 21667840 字节。[当前设备](https://github.com/cyjin-yl/qemu-tb371fc/blob/4406e5e8a8433890fdd4d94e8448ddcb0361bbad/hw/display/tb371fc-firmware-fb.c#L88-L95) 要求整个 35 MiB 保留区有 RAM 支撑，故虚拟机需 1027 MiB。此配置超出 paravirt PCIe 的 1 GiB 上限，两者互斥。
+
+入口保持无窗口运行。报告中的 `boot_video` 和启动参数摘要只标识固件输入。要判断出帧，仍需确认客体写入和实际像素变化。控制台文字、WindowServer 的合成输出、硬件扫描与交互分别验收。
+
 ## 机器选择与迁移范围
 
 通用入口与 `probe_route_a_corecrypto.py` 共用 `scripts/route_a_qemu_platform.py`，从同一 profile 选择 RAM、加载地址、trampoline 源码、ADT、CPU 拓扑和计数器频率。通用入口继续只接受 loader 配置中固定的原平台候选；CoreCrypto/PACGA 新候选须使用专用 build-report 入口，不能互换输入或取消原校验。

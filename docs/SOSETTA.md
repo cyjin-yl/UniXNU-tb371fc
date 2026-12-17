@@ -10,7 +10,7 @@
 | --- | --- |
 | 目标 CPU 档案 `sm8250-kryo585` | 已实现并经实机 8 核 CPUID 校验；声明的特性同时等于实机 `AT_HWCAP`、实机 EL0 可见 ID 寄存器（58/58 字段一致）与 Arm 文档里两种核心的交集，否则拒绝加载 |
 | 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条全部得到结论。只读审计记录覆盖完整共享缓存 4,654 个映像，按整份缓存代码范围证明 **906,503,130 条指令**（未证明的字由 35,468,945 降至 2,640,147；参照模式 873,674,332 条）；另一次严格写入记录选择 4,652 个映像、873,393,074 条已证明指令，各记录绑定各自执行版本 |
-| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）及可选 4 字共享跳板（`--share-helpers`）；12 月 1 日旧证明路径的 8 框架规划 1,232 处跳岛，12 月 3 日全量只读审计规划 1,248 处（27,060 B）并在缓存级代码覆盖下增至 **1,704 处（35,256 B）**，严格写入的限定运行实际生成 985 处（21,584 B）。真实 standalone `dyld` 已直接下沉 3 处跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，36 B） |
+| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ/ABS`）及可选 4 字共享跳板（`--share-helpers`）；12 月 1 日旧证明路径的 8 框架规划 1,232 处跳岛，12 月 3 日全量只读审计规划 1,248 处（27,060 B）并在缓存级代码覆盖下增至 **1,704 处（35,256 B）**，严格写入的限定运行实际生成 985 处（21,584 B）。真实 standalone `dyld` 已直接下沉 3 处跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，36 B） |
 | macOS 静态转译适配 | 已支持 4 KiB 与 16 KiB CodeDirectory 重算与独立校验、`--universal-slice` 通用二进制切片提取，以及 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存（不改动固定的 `rewrite-zeta-userland.py`） |
 | QEMU 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
 | 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败；真实共享缓存缓存级覆盖规划用到的全部 **133 种指令字**另在 3 簇各执行 **2,704 例（共 8,112 例）**，全部位级一致（初版 128 种 / 每簇 2,544 例记录同步保留） |
@@ -65,6 +65,9 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | FEAT_SB | `SB` | 岛 2 条：`DSB SY ; ISB`（Arm DDI 0487 投机屏障回退，消除 macOS/iPadOS `dyld` 无能力位保护的 `SB`） |
 | FEAT_ECV | `MRS Xt, CNTVCTSS_EL0` | 岛 2 条：`ISB ; MRS Xt, CNTVCT_EL0`，自动在 `native_requires` 记录 `CNTKCTL_EL1.EL0VCTEN` |
 | FEAT_CSSC | `CTZ Rd, Rn`（32/64 位） | 岛 2 条：`RBIT ; CLZ`；目的为 ZR 时 inline 成 NOP |
+| FEAT_CSSC | `ABS Rd, Rn`（32/64 位，Rust AOT 和 Rust Tier 2） | `MOV`、`TBZ`、`NEG` 后回跳。零源或零目标单字处理。保留 NZCV，负数分支依赖数据，无等时性声明 |
+
+`scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 
 `LDAPUR` 换成 `LDUR` 是不对的：普通读取没有 acquire 顺序保证，所以规则一律落到目标已有的 `LDAPR` / `STLR` 上。
 
@@ -80,7 +83,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
    - 覆盖全部 14 类 macOS 缺失特性：`FEAT_LRCPC2`、`FEAT_JSCVT`（纯整数 IEEE-754）、`FEAT_FlagM`、`FEAT_FlagM2`、`FEAT_SHA3`、`FEAT_SHA512`、`FEAT_FRINTTS`（标量 S/D 与向量 2S/4S/2D 纯整数 IEEE-754）、`FEAT_FCMA`（FP16/FP32/FP64 向量与索引，EL0 硬件 FP 精确 FMA）、`FEAT_SB`、`FEAT_ECV`、`FEAT_DIT`（每线程虚拟位 24）、`FEAT_SSBS`（每线程虚拟位 12）、`FEAT_CSSC` 全算子（`ABS`/`CNT`/`CTZ`/`SMAX`/`SMIN`/`UMAX`/`UMIN` 寄存器与立即数），以及 `SIGBUS`/`FSC_ALIGNMENT_FAULT` 下的 `FEAT_LSE2` 未对齐 `LDAR*`/`STLR*`/`LDAPR*`/`CAS*` 回退。
    - 抽象出 `sosetta_rt_ops` 内存与锁回调，开启 `-DSOSETTA_RT_NO_HW_FP -DSOSETTA_RT_REQUIRE_MEM_OPS` 时完全不触碰硬件 FP/NEON 寄存器，已在 [`patches/route-a-sosetta-undef-12377.patch`](../patches/route-a-sosetta-undef-12377.patch) 中通过 PAN 安全的 `copyin`/`copyout` 接入 XNU 12377.121.6 `osfmk/arm64/sleh.c`（独立应用或叠在 `route-a-pacga-svc-12377.patch` 之后均零模糊通过）。
 2. **Tier 2：懒自修补 JIT 跳岛翻译器（[`sosetta_rt_jit.h`](../scripts/sosetta_runtime/sosetta_rt_jit.h)）**
-   - 对可写 JIT 代码区首次触发 `SIGILL` 的可下沉指令（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`）实时生成原生代码（单字 inline、直接跳岛或 4 字共享 helper 跳板）。
+   - 对可写 JIT 代码区首次触发 `SIGILL` 的可下沉指令（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ`，另有 Rust 版 `ABS`）实时生成原生代码（单字 inline、直接跳岛或 4 字共享 helper 跳板）。
    - **严格发布顺序**：先写出跳岛与共享 helper，执行 `DC CVAU; DSB ISH; IC IVAU; DSB ISH; ISB` 完成指令缓存同步，再原子写入原站点的 `B island` 并同步站点缓存，恢复在原 PC 继续执行——此后每次执行均为 **0 陷阱原生速度**。
    - **安全护栏**：扫描站点前后窗口的 `LDXR`/`STXR` 独占序列，命中时拒绝自修补并无感回退至 Tier 1；所有借栈跳岛与共享跳板均下移 `SP - 0xA0`，完整保留 128 字节 XNU 信号红区。
 

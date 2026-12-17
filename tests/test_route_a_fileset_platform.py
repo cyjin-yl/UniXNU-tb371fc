@@ -134,6 +134,126 @@ class FilesetPlatforms(unittest.TestCase):
                 ram_base=profile["ram_base"], ram_size=0x20000000,
                 stub_limit=profile["stub_limit"], payloads=[payload])
 
+    def video_inputs(self):
+        options = self.options("--machine=tb371fc", "--tb371fc-native-devices",
+                               "--tb371fc-memory-profile=896m-fb", "--userspace-window")
+        profile = platforms.select(options["machine"], memory_profile=options["tb371fc_memory_profile"],
+                                   native_devices=options["native_devices"])
+        adt = platforms.make_adt(profile, self.SEED)
+        boot, layout = entry.make_boot_args(self.CONTRACT, options["physical_base"],
+            options["boot_args_pa"], adt, options["command_line"],
+            ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+            stub_limit=profile["stub_limit"], boot_video=profile["boot_video"])
+        return options, profile, adt, boot, layout
+
+    def test_video_profile_keeps_ram_bounds_and_encodes_physical_boot_video(self):
+        options, profile, adt, boot, layout = self.video_inputs()
+        plain = platforms.select("tb371fc", native_devices=True, memory_profile="896m")
+        self.assertEqual(adt, platforms.make_adt(plain, self.SEED))
+        self.assertEqual(layout["ram_size"], 0x38000000)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x18)[0], 0x27ffc000)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x478)[0], 0x27ffc000)
+        self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
+                         (0xbe000001, 1, 11776, 2944, 1840, 32))
+        self.assertEqual(layout["boot_args_pa"], 0x95600000)
+        self.assertEqual(boot[0x58:0x60], bytes(8))
+        self.assertEqual(options["command_line"].split().count("vc-text=1"), 1)
+        self.assertEqual(platforms.boot_command_line(profile, options["command_line"]),
+                         options["command_line"])
+        self.assertEqual(boot[0x6c:].split(b"\0", 1)[0], options["command_line"].encode())
+        self.assertNotIn("boot_video", plain)
+        self.assertNotIn("firmware-framebuffer", ",".join(plain["qemu_args"]))
+        with self.assertRaisesRegex(entry.EntryError, "mapped fixture RAM"):
+            entry.make_boot_args(self.CONTRACT, options["physical_base"], options["boot_args_pa"],
+                adt, "", ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+                stub_limit=profile["stub_limit"], boot_video=profile["boot_video"],
+                payloads=[dict(name="TrustCache", physical_address=0xb8000000, size=16)])
+
+    def test_video_preserves_reference_devices_for_board_kernel(self):
+        options = self.options("--machine=tb371fc", "--tb371fc-native-devices",
+                               "--tb371fc-board-references", "--tb371fc-memory-profile=896m-fb")
+        profile = platforms.select(options["machine"], memory_profile=options["tb371fc_memory_profile"],
+                                   native_devices=options["native_devices"],
+                                   board_references=options["board_references"])
+        machine = profile["qemu_args"][1].split(",")
+        for option in (*platforms.BOARD_REFERENCE_OPTIONS, "firmware-framebuffer=on",
+                       "firmware-framebuffer-base=0xbe000000"):
+            self.assertEqual(machine.count(option), 1)
+
+    def test_early_video_without_geni_keeps_serial_undeclared(self):
+        options = self.options("--machine=tb371fc", "--native-gicv3",
+                               "--tb371fc-memory-profile=896m-fb")
+        self.assertFalse(options["native_devices"])
+        profile = platforms.select(options["machine"], native_gicv3=options["native_gicv3"],
+                                   memory_profile=options["tb371fc_memory_profile"])
+        adt = platforms.make_adt(profile, self.SEED)
+        plain = platforms.select("tb371fc", native_gicv3=True, memory_profile="896m")
+        self.assertEqual(adt, platforms.make_adt(plain, self.SEED))
+        tree, _ = decode_adt(adt)
+        self.assertNotIn("serial-device", tree["children"]["defaults"]["properties"])
+        self.assertIn("boot_video", profile)
+
+    def test_video_conflicts_rejected(self):
+        fixed = ("--machine=tb371fc", "--tb371fc-native-devices")
+        for args in ((), ("--machine=tb371fc",), (*fixed, "--paravirt-pcie"),
+                     (*fixed, "--command-line=vc-text=0"),
+                     (*fixed, "--command-line=vc-text=1 vc-text=1")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.options("--tb371fc-memory-profile=896m-fb", *args)
+        options, profile, adt, _, _ = self.video_inputs()
+        with self.assertRaisesRegex(entry.EntryError, "reserved TB371FC"):
+            entry.make_boot_args(self.CONTRACT, options["physical_base"], options["boot_args_pa"],
+                adt, "", ram_base=profile["ram_base"], ram_size=profile["ram_size"],
+                stub_limit=profile["stub_limit"], boot_video=(0x90004001, 1, 11776, 2944, 1840, 32))
+
+    def test_video_launch_separates_machine_ram_and_rechecks_boot_bytes(self):
+        options, profile, _, boot, layout = self.video_inputs()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args = SimpleNamespace(**options, qemu="test-tool", loaded_image=root / "kernel", timeout=1)
+            process = SimpleNamespace(pid=1234, returncode=1, poll=lambda: 1)
+            path = root / "boot-args.bin"
+            path.write_bytes(boot)
+            with patch.object(entry.subprocess, "Popen", return_value=process) as launch, \
+                    patch.object(entry.socket, "socket", return_value=SimpleNamespace(close=lambda: None)):
+                with self.assertRaisesRegex(entry.EntryError, "exited before debugger attachment"):
+                    entry.run_qemu(args, root, layout, {}, b"", {}, {})
+                argv = launch.call_args.args[0]
+                self.assertEqual(argv[argv.index("-m") + 1], "1027")
+                self.assertEqual(0x80000000 + profile["qemu_ram_size"], 0xbe000000 + 0x02300000)
+                self.assertEqual(argv[argv.index("-M") + 1],
+                    "tb371fc,kernel-load-base=0x80000000,firmware-framebuffer=on,"
+                    "firmware-framebuffer-base=0xbe000000")
+                self.assertEqual(argv[argv.index("-accel") + 1], "tcg")
+                for offset in (0x18, 0x28, 0x478):
+                    corrupt = bytearray(boot)
+                    corrupt[offset] ^= 1
+                    path.write_bytes(corrupt)
+                    with self.assertRaisesRegex(entry.EntryError, "before QEMU launch"):
+                        entry.run_qemu(args, root, layout, {}, b"", {}, {})
+                launch.assert_called_once()
+
+    def test_launchd_session_requires_its_own_native_userspace_window(self):
+        options = ["--launchd-session", "--userspace-window", "--machine=tb371fc",
+                   "--tb371fc-native-devices", "--ufs-lun0=/unused/lun0",
+                   "--owner-root-manifest=/unused/manifest"]
+        profile = self.options(*options)
+        self.assertTrue(profile["native_devices"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options[1:], "--require-syslog-reply")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options, "--session-scanout")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.options(*options[1:], "--session-scanout", "--tb371fc-memory-profile=896m-fb")
+        for args in ([x for x in options if x != drop] for drop in options[1:]):
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.options(*args)
+        for conflict in ("--observe-lifecycle", "--read-msgbuf", "--observe-userspace-handoff",
+                         "--observe-security-registration", "--observe-pthread-registration",
+                         "--observe-vm-finalize", "--paravirt-pcie", "--ramdisk=/unused/ramdisk"):
+            with self.subTest(conflict=conflict), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.options(*options, conflict)
+
     def test_observation_windows_are_explicit_and_mutually_exclusive(self):
         required = [f"--{name}=/unused/{name}" for name in
                     ("kernel", "loaded-image", "loader-report", "seed-file", "output")]
@@ -159,8 +279,8 @@ class FilesetPlatforms(unittest.TestCase):
 
         # Only the adapter invocation is exercised. No collection validation,
         # host command or guest is represented as having succeeded.
-        for selected in (None, 600):
-            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as folder:
+        for selected, session in ((None, False), (600, False), (None, True)):
+            with self.subTest(selected=selected, session=session), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 candidate = root / "authored-collection"
                 candidate.write_bytes(b"authored adapter invocation fixture")
@@ -169,6 +289,11 @@ class FilesetPlatforms(unittest.TestCase):
                 arguments = ["--kernel", str(candidate), "--output", str(output),
                              "--loaded-image", "/unused/image", "--loader-report", "/unused/report",
                              "--seed-file", "/unused/seed", "--timeout", "55"]
+                if session:
+                    arguments += ["--launchd-session", "--require-syslog-reply", "--machine=tb371fc", "--tb371fc-native-devices",
+                                  "--userspace-window", "--ufs-lun0=/unused/lun0",
+                                  "--owner-root-manifest=/unused/manifest", "--tb371fc-memory-profile=896m-fb", "--session-scanout",
+                                  "--command-line=-v serial=3 rd=ufs0 native-ufs-apfs-root=1"]
                 if selected is not None:
                     arguments += ["--host-tool-timeout", str(selected)]
                 strict = {"metadata": {"load_contract": self.CONTRACT}}
@@ -184,7 +309,52 @@ class FilesetPlatforms(unittest.TestCase):
                 invoked = run.call_args.args[0]
                 self.assertEqual(invoked.host_tool_timeout, 30 if selected is None else selected)
                 self.assertEqual(invoked.timeout, 55)
-                self.assertEqual(run.call_args.kwargs["timeout_limit"], 60)
+                self.assertEqual(run.call_args.kwargs["timeout_limit"], 300 if session else 60)
+                self.assertIs(invoked.debugger_snapshot, not session)
+                self.assertIs(invoked.launchd_session, session)
+                self.assertIs(invoked.require_syslog_reply, session)
+                self.assertIs(invoked.defer_report, session)
+                self.assertIs(invoked.session_scanout, session)
+                if session:
+                    for token in ("rd=ufs0", "native-ufs-apfs-root=1", "serial=3", "vc-text=1"):
+                        self.assertEqual(invoked.command_line.split().count(token), 1)
+                    self.assertEqual(invoked.tb371fc_memory_profile, "896m-fb")
+
+    def test_missing_adapter_input_invalidates_session_sample(self):
+        import load_route_a_fileset as fileset_loader
+
+        real_identity = entry.identity
+        def identity(path):
+            if finished:
+                raise FileNotFoundError("fixture")
+            return real_identity(path)
+
+        finished = []
+        def run(*_args, **_kwargs):
+            finished.append(True)
+            return dict(status="launchd_session_sample_observed", launchd_session={"probe_pid": 28},
+                        input_recheck={"unchanged": True})
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            candidate = root / "kernel"
+            candidate.write_bytes(b"authored")
+            argv = ["fileset-entry", "--kernel", str(candidate), "--output", str(root),
+                    "--loaded-image=/unused/image", "--loader-report=/unused/report",
+                    "--seed-file=/unused/seed", "--machine=tb371fc", "--tb371fc-native-devices",
+                    "--launchd-session", "--userspace-window", "--ufs-lun0=/unused/lun0",
+                    "--owner-root-manifest=/unused/manifest"]
+            strict = {"metadata": {"load_contract": self.CONTRACT}}
+            with patch.object(fileset_loader, "collection", return_value=(strict, [])), \
+                    patch.object(entry, "run", side_effect=run), patch.object(entry, "identity", identity), \
+                    patch.object(entry, "validate_inputs"), patch.object(entry, "debugger_target"), \
+                    patch.object(entry, "observe_debugger"), patch.object(entry, "STRING_LIMIT", entry.STRING_LIMIT), \
+                    patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(adapter.main(), 1)
+            report = json.loads((root / "report.json").read_text())
+        self.assertNotIn("launchd_session", report)
+        self.assertEqual(report["adapter_recheck_error"], "FileNotFoundError")
+        self.assertFalse(report["adapter_inputs_unchanged"])
 
     def test_paravirt_adt_helper_is_bound_and_a_change_to_it_is_detected(self):
         import load_route_a_fileset as fileset_loader

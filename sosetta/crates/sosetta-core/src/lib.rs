@@ -553,6 +553,32 @@ mod tests {
     }
 
     #[test]
+    fn cssc_abs_aot_returns_to_the_next_site() {
+        let image = signed_fixture(&[0x5AC0_2000, 0xDAC0_2020, 0xDAC0_23E2, RET], 14, 1, &[]);
+        let (out, report) = post_riir(&image);
+        assert_eq!(tiers(&report), [0; 4]);
+        assert_eq!(field(&report, &["sosetta", "lowered", "by_rule", "abs"]), &Json::Int(3));
+        let read = |p: usize| u32::from_le_bytes(out[p..p + 4].try_into().unwrap());
+        for (site, body) in [
+            (0x400usize, [0x2A00_03E0, 0x36F8_0040, 0x4B00_03E0]),
+            (0x404usize, [0xAA01_03E0, 0xB6F8_0040, 0xCB00_03E0]),
+        ] {
+            let island = encode::branch_target(read(site), site as u64).unwrap() as usize;
+            assert_eq!([read(island), read(island + 4), read(island + 8)], body);
+            let skip = ((read(island + 4) >> 5) & 0x3FFF) as usize;
+            assert_eq!(island + 4 + 4 * skip, island + 12);
+            assert_eq!(encode::branch_target(read(island + 12), (island + 12) as u64),
+                       Some((site + 4) as u64));
+        }
+        assert_eq!(read(0x408), 0xAA1F_03E2);
+        assert_eq!(read(0x40C), RET);
+        let locked = signed_fixture(&[LDXR_X0_X1, 0xDAC0_2063, STXR_W2_X0_X1, RET], 14, 1, &[]);
+        let (out, report) = post_riir(&locked);
+        assert_eq!(tiers(&report), [0, 0, 1, 0]);
+        assert_eq!(&out[0x404..0x408], &locked[0x404..0x408]);
+    }
+
+    #[test]
     fn post_riir_lets_a_closed_image_keep_its_islands_and_pools_only_unowned_bytes() {
         let image = reservation_fixture(&[], &[0x400, 0x418, 0x480]);
 

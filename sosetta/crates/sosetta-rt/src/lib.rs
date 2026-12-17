@@ -171,6 +171,56 @@ mod tests {
     }
 
     #[test]
+    fn cssc_abs_jit_policy_and_fallback() {
+        use sosetta_core::encode::{branch_target, NOP};
+        for (policy, capacity, locked, expected) in [
+            (FEAT_ALL & !FEAT_CSSC, 16, false, JIT_UNHANDLED),
+            (FEAT_CSSC, 12, false, JIT_EMULATED),
+            (FEAT_CSSC, 16, true, JIT_EMULATED),
+            (FEAT_CSSC, 16, false, JIT_PATCHED),
+        ] {
+            let mut buf = [NOP, 0x5AC0_2000, NOP, 0, 0, 0, 0];
+            if locked { buf[0] = 0xC85F_7C20; buf[2] = 0xC802_7C20; }
+            let initial = buf;
+            let base = buf.as_mut_ptr() as usize as u64;
+            let mut mem = MemCtx { base, buf: [0; 256] };
+            for (slot, word) in mem.buf.chunks_exact_mut(4).zip(initial) {
+                slot.copy_from_slice(&word.to_le_bytes());
+            }
+            let ops = SosettaRtOps {
+                ctx: (&mut mem as *mut MemCtx).cast(), read_mem: Some(test_read),
+                ..SosettaRtOps::default()
+            };
+            let mut pool = SosettaJitPool {
+                base: buf.as_mut_ptr().wrapping_add(3).cast(), capacity, used: 0,
+                code_lo: base, code_hi: base + 12, share_helpers: 1,
+                helpers: [HelperEntry::default(); HELPER_SLOTS], stats: SosettaJitStats::default(),
+            };
+            let mut st = SosettaRtState { pc: base + 4, nzcv: 0xA000_0000, ..Default::default() };
+            st.x[0] = 0xABCD_EF01_FFFF_FFD6;
+            let mut want = st;
+            assert_eq!(handle_sigill(Some(&mut pool), &mut st, Some(&ops), policy), expected);
+            if expected == JIT_PATCHED {
+                assert_eq!((pool.used, pool.stats.patched_island), (16, 1));
+                assert_eq!(branch_target(buf[1], base + 4), Some(base + 12));
+                assert_eq!(&buf[3..6], &[0x2A00_03E0, 0x36F8_0040, 0x4B00_03E0]);
+                assert_eq!(branch_target(buf[6], base + 24), Some(base + 8));
+            } else {
+                assert_eq!(buf, initial);
+                assert_eq!(pool.used, 0);
+                if expected == JIT_EMULATED {
+                    want.x[0] = 42;
+                    want.pc += 4;
+                    assert_eq!(pool.stats.emulated_fallback, 1);
+                    assert_eq!(pool.stats.rejected_exclusive, u64::from(locked));
+                    assert_eq!(pool.stats.rejected_pool_full, u64::from(!locked));
+                }
+            }
+            assert_eq!(st, want);
+        }
+    }
+
+    #[test]
     fn tier2_jit_patches_shared_and_rejects_exclusive() {
         let mut code = [0u32; 16];
         let mut pool_buf = [0u8; 4096];
@@ -300,6 +350,8 @@ mod tests {
         // Every word classified as Tier2JitEligible, Tier1EmulateOnly, or ExclusiveBlocked
         // must be handled by the zero-FP EL1 emulator when valid registers/addresses are supplied:
         let handled_cases: &[(u32, &str, RuntimeTier)] = &[
+            (0xDAC0_2020, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
+            (0x5AC0_2000, "inside_exclusive_sequence", RuntimeTier::ExclusiveBlocked),
             (0x1E7E_0000, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
             (0xCE00_0000, "island_pool_exhausted", RuntimeTier::Tier2JitEligible),
             (0xD503_30FF, "no_island_pool", RuntimeTier::Tier2JitEligible),

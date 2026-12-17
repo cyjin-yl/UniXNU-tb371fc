@@ -1,0 +1,270 @@
+# Route A: kexec first-light loader for the physical TB371FC
+
+Status on 2026-12-16: **the loader exists and its stub is verified on the QEMU board with a
+synthetic payload. No real XNU kernel has been run through it yet, on QEMU or on the tablet**,
+because no kernel binary existed on the build machine; the toolchain build was still running when
+this was written. Nothing here is a hardware result.
+
+Goal: one file that Linux `kexec` starts on the tablet and that enters the Route A XNU kernel, so
+the first XNU output appears on the panel. Entry facts come from the
+[kexec entry probe](evidence/tb371fc-kexec-entry-probe-20261216.json): EL1, MMU and caches off,
+x0 = FDT, a 2 MiB-aligned address chosen by kexec, no pointer authentication, panel framebuffer at
+`0x9c000000` (2944x1840, stride 11776, XRGB8888) as the only output.
+
+## What exists
+
+`scripts/route_a_tb371fc_hw_loader/`:
+
+| File | Role |
+| --- | --- |
+| `head.S`, `loader.c`, `link.ld` | Position-independent arm64 Image stub. Sets its own stack and fault vectors, enables FP/SIMD access, invalidates the data cache over the payload destination range, copies the payload to its fixed address, verifies a checksum, paints one band per stage and branches to the XNU entry with x0 = boot_args. |
+| `pack.py` | Host packer. Output = 2 MiB stub slot + 4 KiB descriptor + payload (flat XNU image, then boot_args with the Apple device tree inside). |
+| `qemu_check.py` | Starts a packed file on QEMU's `tb371fc` board the way kexec would and saves CPU state and a framebuffer PNG. |
+
+The packer reuses the QEMU builders (`probe_route_a_loader.strict_kernel`,
+`probe_route_a_qemu_entry.make_boot_args`, `route_a_tb371fc_boot.make_adt`,
+`route_a_qemu_platform.boot_command_line` / `boot_addresses`). They were parametrised, not forked:
+`make_adt(hardware_ram_base=...)` and a second admitted video description `HW_BOOT_VIDEO`.
+
+### Layout
+
+| Item | Value |
+| --- | --- |
+| RAM given to XNU | `0xc0000000` + `--ram-size` (default 2 GiB; the real block is 7 GiB, to `0x27fffffff`) |
+| Kernel physical base | `0xc0000000` + low 21 bits of the kernel's virtual base (`0xc0004000` for the current link base) |
+| boot_args | next 2 MiB boundary after the image; device tree at +`0x1000`; `topOfKernelData` right after |
+| Boot video | base `0x9c000001` (bit 0 = physical), 2944x1840, stride 11776, depth 32 |
+| Default command line | `-v debug=0x14e -noprogress armcpu-skip-gic=1 vc-text=1` |
+
+The kernel is physically relocatable: the same candidate already runs at `0x50004000` (virt) and
+`0x90004000` (tb371fc) in QEMU, and the builders only require equal low 21 bits. Everything below
+`0xc0000000` (hyp, firmware, the framebuffer) is outside XNU's RAM window.
+
+### Device tree and early MMIO
+
+The tree is still the QEMU-reviewed synthetic tree with one CPU, not a real description of the
+tablet. Hardware differences, all deliberate:
+
+- **No UART node and no `serial-device`.** A GENI access to an unclocked QUP block can hang; the QUP
+  clock state after kexec is unknown. The default command line has no `serial=`.
+- **Root `compatible` is `lenovo,tb371fc-first-light`.** The Stage 6 board layer
+  (`RouteATb371fcBoardHwInitialize`, called from `IOKitInitializeTime`) matches `lenovo,tb371fc`
+  exactly and would write the real GCC clocks, TLMM pins and I2C devices. No hardware run has
+  reviewed that, so the first-light tree does not match it.
+- `dram-base` / `dram-size` name only the `0xc0000000` window.
+
+What XNU is expected to touch early with this tree (from reading the source, not observed on
+hardware): system registers; the GICv3 distributor `0x17a00000` and redistributor `0x17a60000`
+(always-on, used by Linux on the tablet); the architectural timer; the framebuffer RAM.
+
+## What was verified, and where
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Layout, boot_args fields, video, command line, device tree contents, packed header and descriptor | host, `tests/test_route_a_tb371fc_hw_loader.py` (3 tests) | pass |
+| Stub with a synthetic Mach-O whose entry is `b .` | QEMU 11.1.3 `tb371fc` board (`/home/user/qemu-build`), loaded at `0x93200000`, 3 GiB RAM, framebuffer at `0x9c000000` | PC = `0xc0006000` (the entry), x0 = `0xc0200000` (boot_args), EL1h; destination bytes equal the payload; 5 bands, 942,080 non-zero pixels |
+| Real XNU kernel through the loader | QEMU | **not run: no kernel binary yet** |
+| Anything | physical tablet | **not run** |
+
+QEMU differs from the tablet: it enters at EL2 (the stub's EL2 drop runs there and never on the
+tablet), models no caches (the invalidation loop is unverified), has no hypervisor or secure
+firmware, and its devices always answer.
+
+## Building the file
+
+```sh
+python3 scripts/route_a_tb371fc_hw_loader/pack.py \
+  --kernel /path/to/mach.development.bcm2837.unstripped \
+  --output /path/to/xnu-tb371fc-hw.img --report /path/to/xnu-tb371fc-hw.json
+python3 scripts/route_a_tb371fc_hw_loader/qemu_check.py \
+  --qemu /path/to/qemu-system-aarch64 --image /path/to/xnu-tb371fc-hw.img \
+  --output /path/to/new-dir --seconds 60
+```
+
+Needs `aarch64-linux-gnu-gcc`/binutils. The kernel must be the macos27 `--native-gicv3` build:
+only that profile carries the `vc-text=1` console. Kernel build steps are in
+[ROUTE_A_TOOLCHAIN.md](ROUTE_A_TOOLCHAIN.md), [ROUTE_A_KERNEL_BUILD.md](ROUTE_A_KERNEL_BUILD.md) and
+[ROUTE_A_FIRST_KERNEL_BUILD.md](ROUTE_A_FIRST_KERNEL_BUILD.md). The plain builder output uses
+public sources only. Going further than its first stop needs inputs this work did not fetch: Apple
+corecrypto source (Apple's internal-use licence) for the crypto provider, and Apple kexts and
+userland from an IPSW for the fileset and root volume.
+
+## Running it on the tablet
+
+From the Linux 6.12 shell, with the same precondition as the probe (all cpufreq policies set to
+`performance`, otherwise `kexec -e` fails to offline CPU7):
+
+```sh
+for p in /sys/devices/system/cpu/cpufreq/policy*; do echo performance > $p/scaling_governor; done
+kexec -l xnu-tb371fc-hw.img --dtb /sys/firmware/fdt
+kexec -e
+```
+
+Nothing is written to storage. Every hang is recovered by a forced reboot (hold power).
+
+### What the panel should show
+
+Bands are 64 rows tall, full width, stacked from the top:
+
+| Band | Colour | Meaning when it is the last one drawn |
+| --- | --- | --- |
+| 1 | blue | stub entered at EL1; descriptor rejected or load overlap if red follows |
+| 2 | yellow | descriptor accepted; hang here = cache invalidation |
+| 3 | orange | invalidation done; hang here = copy |
+| 4 | cyan | copy done; red after it = checksum mismatch |
+| 5 | green | payload verified; XNU was entered next |
+| 6 | red | the stub refused to continue (see the band above it) |
+| 7 | magenta | a fault while the stub's vectors were still installed, i.e. very early in XNU with the MMU off |
+
+Five bands and nothing else means XNU was entered and stopped before its console came up. The
+console is created in `PE_init_iokit`, after VM and scheduler start; a panic before that point
+draws nothing. After that point `vc-text=1` replaces the bands with kernel text, and with
+`debug=0x14e` a panic is written to the screen.
+
+## Known risks (inferred, none observed on hardware)
+
+- **Stale cache lines.** The stub drops D-cache lines over the payload destination range with `DC IVAC`. If the
+  hypervisor traps it, the tablet stops at the yellow band.
+- **kexec placement.** If kexec loads the file inside the destination range the stub stops with
+  blue + red. Last time kexec chose `0x93200000`.
+- **GIC groups.** The native GICv3 code routes the timer as Group 0/FIQ. With secure firmware
+  present, non-secure writes to Group 0 configuration are normally ignored, so the timer may never
+  fire or arrive as IRQ. Expect a possible stall once XNU waits on a timer.
+- **Hypervisor.** The tablet runs under Qualcomm's hypervisor at EL2; which EL1 timer and system
+  registers it permits is known only for what Linux uses.
+- **Watchdog.** If Linux armed the APSS watchdog before kexec, the tablet resets by itself after
+  the timeout. Check `/sys/class/watchdog/` first.
+- **One CPU, `vmm-present=1`.** Kept from the QEMU tree; not true of the tablet.
+
+## Remaining blockers to a real boot
+
+1. A kernel binary, then the QEMU run of the packed file (first honest "stops at X").
+2. A real device tree: memory map of all RAM blocks, all 8 CPUs, PSCI, real interrupt routing.
+3. Interrupt/timer delivery under the tablet's secure firmware and hypervisor.
+4. SMP start through PSCI.
+5. Storage and root (UFS with real clocks/PHY), crypto provider, kext set, userland.
+6. Reviewed hardware access for the board layer before the tree may say `lenovo,tb371fc`.
+
+## Handoff state (2026-12-17, Asia/Shanghai)
+
+Nothing in this section was run on the tablet. No XNU kernel binary exists
+yet, so there is still no file to hand to `kexec`.
+
+- Loader, packer, QEMU check and tests are on branch
+  `claude/loving-albattani-29n7oo` (PR #167). Verified only as listed under
+  "What was verified, and where": host tests, and the stub on the QEMU board
+  with a synthetic payload.
+- The entry conditions the loader assumes were measured on the tablet with
+  `scripts/route_a_tb371fc_hw_entry_probe/`
+  ([readings](evidence/tb371fc-kexec-entry-probe-20261216.json)).
+- Kernel build, in the cloud container only, work directory
+  `/home/user/route-a-hw-work` (**not persistent**: it disappears with the
+  container and must then be redone from the documented steps):
+  - pinned sources fetched as bare repositories under `sources/`
+    (`unixnu.git` at `8542980d…`, `xnu.git` at `ac9718fb…`);
+  - host components (cctools, mig, iig, lzfse) built; kernel inputs staged
+    for the `macos27` profile with `--native-gicv3`;
+  - the custom Clang build was at 2731 of 3136 ninja steps when the session's
+    worker restarted and killed it. Two attempts to resume were refused with
+    `source, host tool or configuration identity changed`; the cause was the
+    resume command itself, which omitted `--prefix
+    /home/user/route-a-hw-work/toolchain --host-cc /usr/bin/clang --host-cxx
+    /usr/bin/clang++` and so described a different configuration. With the
+    original arguments the build resumed incrementally (406 steps left) on
+    2026-12-16 20:50 UTC. The resume guard was never bypassed;
+  - after `toolchain-work/state.json` reports the Clang verified:
+    `prepare_route_a_toolchain.py host-tools …` and then
+    `run_route_a_kernel_build.py run --work-dir kernel-build
+    --toolchain-work toolchain-work`, as in
+    [ROUTE_A_FIRST_KERNEL_BUILD.md](ROUTE_A_FIRST_KERNEL_BUILD.md). The
+    `host-tools` step insists on running inside a container; a local Docker
+    image with the work directory bind-mounted was used for that. These two
+    steps have **not** been run yet.
+- Then: `scripts/route_a_tb371fc_hw_loader/pack.py --kernel <built Mach-O>
+  --output <file>`, `qemu_check.py` on the result, and only then the tablet,
+  with the kexec procedure in TB371FC-6.12
+  `docs/research/direct-abl-handoff-20261217.md` (cpufreq policies to
+  `performance` first; a failed or hung attempt needs a forced reboot and
+  writes nothing to storage).
+
+Expected first hardware outcome, stated as expectation and not as a result:
+the five stage bands from the loader, then either XNU video-console text or
+nothing further if the kernel stops before `PE_init_iokit` creates the
+console.
+
+## First real XNU through the loader (QEMU only, 2026-12-16 21:05 UTC)
+
+The Route A kernel build finished in the session container (`macos27` profile,
+`--native-gicv3`, 1107 objects, no undefined symbols; stripped Mach-O
+`mach.development.bcm2837` sha256 `bd2ce1bf…51c6d25`, 17.86 MB). Packed with
+`pack.py` it gives a 23,072,768-byte kexec file (sha256 `a930bd9f…dc33b928`):
+kernel base 0xc0004000, entry PA 0xc0537008, boot_args 0xc1400000, ADT
+0xc1401000 (10,236 bytes). The top-level `kernel_compiled`/`kernel_linked`
+flags in the build report stay false by design; `board_provider.kernel_linked`
+is true.
+
+Observed on QEMU's `tb371fc` board with `qemu_check.py` (20 s): XNU runs through
+pmap/VM, zones, scheduler, IPC and `PE_init_iokit`, takes the panel as a verbose
+text console (Darwin banner, zone map, IONVRAM lines), and panics about 1.23 s
+into kernel time: instruction fetch abort at pc 0, lr `_read_random+0x38`
+(ESR 0x86000005). Frame chain: `kernel_bootstrap_thread` →
+`kernel_startup_initialize_upto(STARTUP_SUB_EARLY_BOOT)` →
+`exe_boothash_salt_generate` → `read_random` → `blr` NULL.
+
+Cause: `prng_funcs.refresh` is NULL because nothing calls
+`register_and_init_prng`; the build has no corecrypto provider. This is the
+"first stop" predicted above and is not a loader or ADT fault. Everything
+after `read_random` is unobserved.
+
+This is a QEMU result. On the tablet the same file has not been started; QEMU
+enters at EL2, models no caches, and its GIC and timer always answer.
+
+`qemu_check.py` now quotes the `pmemsave` path (an absolute path was parsed by
+the monitor as a division and no framebuffer was saved).
+
+## Past the PRNG: source CoreCrypto kernel, stop at Image4 (QEMU only, 2026-12-16 21:40 UTC)
+
+No new PRNG was written. The repository already has a reviewed route for this stop
+([ROUTE_A_MACOS_CORECRYPTO.md](ROUTE_A_MACOS_CORECRYPTO.md)): link the real source CoreCrypto
+provider, whose start routine runs the POST and calls `register_and_init_prng`. That chain was run
+on top of the same kernel build, with the scripts at the build's `repository_base_commit`
+(`6ceb96b2…`), inside the same container:
+
+| Step | Result |
+| --- | --- |
+| `sosetta_runtime/build_macho_rt.py` | `libsosetta_rt.a`, sha256 `b643fa3b…9a451b78`, 0 FP/SIMD instructions |
+| `build_route_a_macos_runtime.py` | `linked-and-validated`; the bootstrap relink was byte-identical first; kernel `3c375f3e…881b37031` |
+| `build_route_a_macos_platform.py` | `archives-built` (ArmDTPlatform `417ff95d…`, ArmCpu `5f370269…`); needs Capstone 5.0.6 |
+| `build_route_a_macos_corecrypto.py` | `provider_built_linked_loaded`, 529 C units; kernel 23,179,232 bytes, sha256 `dca82f49…64cf8df5` |
+
+The CoreCrypto source archive is not downloadable as a GitHub tarball from this container, but
+`git archive --format=tar --prefix=corecrypto-2023-<commit>/ <commit> | gzip -n` on a clone of the
+pinned commit gives the pinned archive digest `fd04cb46…de7e688f`.
+
+Packed with `pack.py` (default command line, 2 GiB window): 27,267,072 bytes, sha256
+`5da28688…7f39602c`; entry PA 0xc0551008, boot_args 0xc1800000, ADT 0xc1801000.
+
+Observed on QEMU's `tb371fc` board, `qemu_check.py --clock-mode instruction-1ns`, 40 s:
+
+- the panel console shows `corecrypto_kext_start`, every `fipspost_post` line `PASSED`,
+  `all tests PASSED (491 ms)`, `corecrypto_kext_start completed successfully`, then IONVRAM,
+  the VM swap threads and `Security policy loaded: Guarded vnode policy (vnguard)`;
+- then `panic(cpu 0 caller 0xfffffff0078d207c): image4 interface not available
+  @kern_trustcache.c:559`. Frames: `kernel_bootstrap_thread+0x3b0` →
+  `trust_cache_runtime_init+0xac` → `panic`.
+
+So `read_random` now works and EARLY_BOOT completes. The new stop is the one the CoreCrypto
+document already records for this kind of kernel: nothing registers an Image4 interface. The
+repository's answer to it is the fileset route with Apple's own AppleImage4 from the 26C5035r
+kernel collection (startup increment, fileset relink and emission); that needs Apple inputs that
+are not on this machine and is not a loader or ADT gap.
+
+`--clock-mode` is new in `qemu_check.py`. With the default host clock the same file panicked
+earlier, at places that changed from run to run: `Interrupts held disabled for too long` in the
+first FIQ after EARLY_BOOT, and once a preemption-disable measurement panic in `sched_startup`.
+Both are the development kernel's time checks tripping on TCG speed. The earlier bootstrap run
+(previous section) used the host clock and happened not to hit them.
+
+Still QEMU only. Inferred for the tablet, not observed: the POST runs with interrupts masked, so
+the same time checks depend on how fast the tablet's cores run the C-only provider. The ADT already
+gives `timebase-frequency` 19.2 MHz, the value measured on the tablet.

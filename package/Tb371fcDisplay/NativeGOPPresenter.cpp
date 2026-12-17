@@ -5,6 +5,7 @@
 #include <IOKit/IOUserClient.h>
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOLocks.h>
 #include <kern/task.h>
 #include <kern/clock.h>
 #include <pexpert/pexpert.h>
@@ -25,6 +26,9 @@ void native_legacy_gpu_complete(void *display,int status);
 class NativeGOPClient;
 class NativeGOPPresenter;
 static NativeGOPPresenter *gHandoff;   // the presenter in GPU mode: the hand-off entry points below reach it without the registry
+// One lock for the lifetime of the built-in presenter registry. Hold it
+// only to acquire a reference or to publish/withdraw the provider.
+static IOLock *handoffGate;
 class NativeGOPPresenter : public IOService {
     OSDeclareDefaultStructors(NativeGOPPresenter)
     friend class NativeGOPClient;
@@ -35,7 +39,10 @@ class NativeGOPPresenter : public IOService {
     bool online=false;
     IOService *memorySource=nullptr;
     // GPU hand-off (sheng-fb-gpu=1): one offered frame at a time, from the display driver to the privileged client.
-    bool gpuMode=false,gpuClient=false;
+    bool gpuMode=false;
+    // Identity belongs to the open connection, including forwarded calls.
+    const bool *gpuClient=nullptr;
+    bool accepting=false;
     struct {bool offered,delivered;uint64_t sequence;void *display;IOMemoryDescriptor *memory;IOMemoryMap *map;
             uint64_t stride;uint32_t width,height;} swap={};
     uint64_t swapSequence=0;
@@ -46,14 +53,13 @@ class NativeGOPPresenter : public IOService {
     Cached cached[4]={};
     uint32_t cacheGeneration=0;
     uint64_t cacheUse=0;
-    void flushCache();
-    IOReturn waitSwap(task_t,uint64_t timeoutMs,NGPSwap *);
-    IOReturn completeSwap(uint64_t sequence,int status);
-    void abandonSwap();
+    IOReturn waitSwap(const bool *,task_t,uint64_t timeoutMs,NGPSwap *);
+    IOReturn completeSwap(const bool *,uint64_t sequence,int status);
 public:
     void setMemorySource(IOService *source) {memorySource=source;}
-    static IOReturn handoffCall(uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize);
-    static IOMemoryDescriptor *handoffMemory();
+    void abandonSwap(const bool *closed=nullptr);
+    IOReturn handoffCall(const bool *closed,uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize);
+    IOMemoryDescriptor *handoffMemory();
     bool offer(void *display,IOMemoryDescriptor *,uint64_t stride,uint32_t width,uint32_t height);
 private:
     IOReturn transfer(task_t,const NGPPresent &,NGPTransfer *);
@@ -71,6 +77,7 @@ class NativeGOPClient : public IOUserClient {
     NativeGOPPresenter *controller=nullptr;
     task_t task=TASK_NULL;
     bool opened=false;
+    bool handoffClosed=false;
     static IOReturn modeAction(OSObject *,void *,IOExternalMethodArguments *);
     static IOReturn presentAction(OSObject *,void *,IOExternalMethodArguments *);
     static IOReturn waitAction(OSObject *,void *,IOExternalMethodArguments *);
@@ -102,16 +109,42 @@ bool NativeGOPPresenter::start(IOService *provider) {
     {unsigned v=0;PE_parse_boot_argn("sheng-fb-gpu",&v,sizeof v);gpuMode=(v==1);}
     mode={NGP_VERSION,NGP_BGRX8888,video.v_width,video.v_height,video.v_rowBytes,mapping->getLength()};
     native_gop_physical=mapping->getPhysicalAddress();native_gop_virtual=mapping->getVirtualAddress();
-    online=true;native_gop_ready=1;if(gpuMode)gHandoff=this;registerService();return true;
+    if (gpuMode) {
+        IOLock *lock = __atomic_load_n(&handoffGate, __ATOMIC_ACQUIRE);
+        if (!lock) {
+            IOLock *fresh = IOLockAlloc();
+            if (!fresh) return false;
+            if (__atomic_compare_exchange_n(&handoffGate, &lock, fresh, false,
+                                            __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+                lock = fresh;
+            else
+                IOLockFree(fresh);
+        }
+        IOLockLock(lock);
+        if (gHandoff) {IOLockUnlock(lock);return false;}
+        online = true;
+        gHandoff = this;
+        IOLockUnlock(lock);
+    } else {
+        online = true;
+    }
+    native_gop_ready=1;registerService();return true;
 }
 void NativeGOPPresenter::stop(IOService *provider) {
-    if(gHandoff==this)gHandoff=nullptr;
+    if (gpuMode) {
+        IOLock *lock = __atomic_load_n(&handoffGate, __ATOMIC_ACQUIRE);
+        if (lock) {
+            IOLockLock(lock);
+            if (gHandoff == this) gHandoff = nullptr;
+            IOLockUnlock(lock);
+        }
+    }
     if(gate)IOLockLock(gate);online=false;native_gop_ready=0;if(gate){IOLockWakeup(gate,&swap,false);IOLockUnlock(gate);}
     abandonSwap();
     IOService::stop(provider);
 }
 void NativeGOPPresenter::free() {
-    flushCache();
+    abandonSwap();
     OSSafeReleaseNULL(mapping);if(gate){IOLockFree(gate);gate=nullptr;}IOService::free();
 }
 IOReturn NativeGOPPresenter::transfer(task_t task,const NGPPresent &q,NGPTransfer *result) {
@@ -140,7 +173,7 @@ IOReturn NativeGOPPresenter::transfer(task_t task,const NGPPresent &q,NGPTransfe
 bool NativeGOPPresenter::offer(void *display,IOMemoryDescriptor *memory,uint64_t stride,uint32_t width,uint32_t height) {
     if(!gpuMode || !memory || !display || !gate)return false;
     IOLockLock(gate);
-    bool accepted=online && gpuClient && !swap.offered;
+    bool accepted=online && accepting && gpuClient && !swap.offered;
     if(accepted) {
         memory->retain();
         swap={true,false,++swapSequence,display,memory,nullptr,stride,width,height};
@@ -149,15 +182,21 @@ bool NativeGOPPresenter::offer(void *display,IOMemoryDescriptor *memory,uint64_t
     }
     IOLockUnlock(gate);return accepted;
 }
-IOReturn NativeGOPPresenter::waitSwap(task_t task,uint64_t timeoutMs,NGPSwap *out) {
+IOReturn NativeGOPPresenter::waitSwap(const bool *closed,task_t task,uint64_t timeoutMs,NGPSwap *out) {
     if(!gpuMode)return kIOReturnUnsupported;
     if(timeoutMs>1000)timeoutMs=1000;
     uint64_t deadline;clock_interval_to_deadline((uint32_t)timeoutMs,kMillisecondScale,&deadline);
     const uint64_t began=mach_absolute_time();
     native_gop_wait_stats[0]=native_gop_wait_stats[0]+1;native_gop_wait_stats[2]=timeoutMs;
     IOLockLock(gate);
-    gpuClient=true;
-    while(online && (!swap.offered || swap.delivered)) {
+    if (!closed || __atomic_load_n(closed, __ATOMIC_ACQUIRE) ||
+        (gpuClient && gpuClient != closed) || !online) {
+        IOLockUnlock(gate);
+        return kIOReturnNotReady;
+    }
+    gpuClient = closed;
+    accepting = true;
+    while(online && gpuClient == closed && (!swap.offered || swap.delivered)) {
         if(IOLockSleepDeadline(gate,&swap,deadline,THREAD_ABORTSAFE)!=THREAD_AWAKENED) {
             IOLockUnlock(gate);
             uint64_t ns=0;absolutetime_to_nanoseconds(mach_absolute_time()-began,&ns);
@@ -168,7 +207,7 @@ IOReturn NativeGOPPresenter::waitSwap(task_t task,uint64_t timeoutMs,NGPSwap *ou
             return kIOReturnTimeout;
         }
     }
-    if(!online) {IOLockUnlock(gate);return kIOReturnNotReady;}
+    if(!online || gpuClient != closed) {IOLockUnlock(gate);return kIOReturnNotReady;}
     swap.delivered=true;
     IOMemoryDescriptor *memory=swap.memory;memory->retain();
     const uint64_t sequence=swap.sequence,stride=swap.stride;const uint32_t width=swap.width,height=swap.height;
@@ -177,34 +216,54 @@ IOReturn NativeGOPPresenter::waitSwap(task_t task,uint64_t timeoutMs,NGPSwap *ou
         map=cached[i].map;map->retain();cached[i].used=++cacheUse;tag=0x80|i|(cached[i].generation<<8);break;
     }
     IOLockUnlock(gate);
-    // The frame's pages go into the client's task here, writable like any import (the GPU maps them for reading; the kernel pins and maintains them).
-    if(!map) {
-        map=memory->createMappingInTask(task,0,kIOMapAnywhere);
-        if(map) {
-            IOLockLock(gate);
-            unsigned slot=0;
-            for(unsigned i=0;i<4;++i) {if(!cached[i].map){slot=i;break;} if(cached[i].used<cached[slot].used)slot=i;}
-            const Cached old=cached[slot];
-            memory->retain();map->retain();
-            cached[slot]={memory,map,task,++cacheGeneration,++cacheUse};
-            tag=0x80|slot|(cached[slot].generation<<8);
-            IOLockUnlock(gate);
-            if(old.map) {old.map->release();old.memory->release();}
-        }
+    const bool cacheHit = map != nullptr;
+    if (!cacheHit) {
+        map = memory->createMappingInTask(task, 0, kIOMapAnywhere);
     }
     memory->release();
     IOLockLock(gate);
-    if(!map || !map->getVirtualAddress() || !swap.offered || swap.sequence!=sequence) {
-        IOLockUnlock(gate);OSSafeReleaseNULL(map);__atomic_fetch_add(&native_gop_gpu_failures,1,__ATOMIC_RELAXED);return kIOReturnNoMemory;
+    // Mapping ran unlocked. An abandoned offer may have been replaced.
+    if (!swap.offered || swap.sequence != sequence || !online) {
+        IOLockUnlock(gate);
+        OSSafeReleaseNULL(map);
+        return kIOReturnAborted;
+    }
+    if (!map || !map->getVirtualAddress()) {
+        // No sequence was delivered to the client. Return the same pending
+        // frame for CPU presentation instead of waiting for an impossible ACK.
+        accepting = false; // The client exits its serve loop on mapping failure.
+        auto failed = swap;
+        swap = {};
+        IOLockUnlock(gate);
+        OSSafeReleaseNULL(map);
+        failed.memory->release();
+        __atomic_fetch_add(&native_gop_gpu_failures, 1, __ATOMIC_RELAXED);
+        native_legacy_gpu_complete(failed.display, kIOReturnNoMemory);
+        return kIOReturnNoMemory;
+    }
+    Cached old = {};
+    if (!cacheHit) {
+        unsigned slot = 0;
+        for (unsigned i = 0; i < 4; ++i) {
+            if (!cached[i].map) {slot = i; break;}
+            if (cached[i].used < cached[slot].used) slot = i;
+        }
+        old = cached[slot];
+        swap.memory->retain();
+        map->retain();
+        cached[slot] = {swap.memory, map, task, ++cacheGeneration, ++cacheUse};
+        tag = 0x80 | slot | (cached[slot].generation << 8);
     }
     swap.map=map;
     out->sequence=sequence;out->address=map->getVirtualAddress();out->bytes=map->getLength();out->stride=stride;
     out->width=width;out->height=height;out->format=NGP_BGRX8888;out->reserved=tag;
-    IOLockUnlock(gate);return kIOReturnSuccess;
+    IOLockUnlock(gate);
+    if (old.map) {old.map->release();old.memory->release();}
+    return kIOReturnSuccess;
 }
-IOReturn NativeGOPPresenter::completeSwap(uint64_t sequence,int status) {
+IOReturn NativeGOPPresenter::completeSwap(const bool *closed,uint64_t sequence,int status) {
     IOLockLock(gate);
-    if(!swap.offered || !swap.delivered || swap.sequence!=sequence) {IOLockUnlock(gate);return kIOReturnBadArgument;}
+    if(gpuClient != closed || !swap.offered || !swap.delivered || !swap.map || swap.sequence!=sequence) {IOLockUnlock(gate);return kIOReturnBadArgument;}
     auto done=swap;swap={};
     IOLockUnlock(gate);
     OSSafeReleaseNULL(done.map);done.memory->release();
@@ -212,26 +271,25 @@ IOReturn NativeGOPPresenter::completeSwap(uint64_t sequence,int status) {
     else native_gop_gpu_completions=native_gop_gpu_completions+1;
     native_legacy_gpu_complete(done.display,status);return kIOReturnSuccess;
 }
-// The client went away with a frame outstanding: the display driver is told it failed, so it can use its own path instead of waiting forever.
-void NativeGOPPresenter::abandonSwap() {
-    if(!gate)return;
-    IOLockLock(gate);
-    gpuClient=false;
-    auto done=swap;swap={};
-    IOLockUnlock(gate);
-    flushCache();   // the client's task is gone with it
-    if(!done.offered)return;
-    OSSafeReleaseNULL(done.map);if(done.memory)done.memory->release();
-    __atomic_fetch_add(&native_gop_gpu_abandoned,1,__ATOMIC_RELAXED);
-    native_legacy_gpu_complete(done.display,kIOReturnAborted);
-}
-void NativeGOPPresenter::flushCache() {
+// No map means the frame never reached the client. A mapped frame may still
+// be in flight on a separate GPU connection when this connection closes.
+void NativeGOPPresenter::abandonSwap(const bool *closed) {
     if(!gate)return;
     Cached old[4];
     IOLockLock(gate);
+    if (closed && gpuClient != closed) {IOLockUnlock(gate);return;}
+    accepting = false;
+    gpuClient = nullptr;
+    auto done=swap;swap={};
     memcpy(old,cached,sizeof old);bzero(cached,sizeof cached);
+    IOLockWakeup(gate,&swap,false);
     IOLockUnlock(gate);
     for(auto &entry:old)if(entry.map) {entry.map->release();entry.memory->release();}
+    if(!done.offered)return;
+    const int status = done.map ? kIOReturnAborted : kIOReturnNotReady;
+    OSSafeReleaseNULL(done.map);if(done.memory)done.memory->release();
+    __atomic_fetch_add(&native_gop_gpu_abandoned,1,__ATOMIC_RELAXED);
+    native_legacy_gpu_complete(done.display,status);
 }
 extern "C" void native_gop_presenter_set_source(IOService *presenter,IOService *nub) {
     if(NativeGOPPresenter *p=OSDynamicCast(NativeGOPPresenter,presenter))p->setMemorySource(nub);
@@ -243,39 +301,63 @@ extern "C" bool native_gop_gpu_offer(IOService *presenter,void *display,IOMemory
 // Entry points for the GPU client that reaches the hand-off through an already admitted connection (the Adreno accelerator's user client, which
 // the original sandbox profiles allow where they do not allow this service): op 0 mode, 2 wait for a frame, 3 complete it (the NGP_METHOD_*
 // numbers). Same checks as the service's own methods; sizes are the wire records'.
-IOReturn NativeGOPPresenter::handoffCall(uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize) {
-    NativeGOPPresenter *p=gHandoff;
-    if(!p || !p->gpuMode || !p->online)return kIOReturnNotReady;
+IOReturn NativeGOPPresenter::handoffCall(const bool *closed,uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize) {
+    if (!closed || __atomic_load_n(closed, __ATOMIC_ACQUIRE)) return kIOReturnNotReady;
     switch(op) {
     case NGP_METHOD_MODE:
         if(inSize || !out || outSize!=sizeof(NGPMode))return kIOReturnBadArgument;
-        memcpy(out,&p->mode,sizeof(NGPMode));return kIOReturnSuccess;
+        memcpy(out,&mode,sizeof(NGPMode));return kIOReturnSuccess;
     case NGP_METHOD_WAIT_SWAP: {
         if(!in || inSize!=sizeof(NGPWait) || !out || outSize!=sizeof(NGPSwap))return kIOReturnBadArgument;
         NGPWait q={};NGPSwap swap={};memcpy(&q,in,sizeof(q));
-        IOReturn status=p->waitSwap(task,q.timeout_ms,&swap);
-        if(status==kIOReturnSuccess)memcpy(out,&swap,sizeof(swap));return status;
+        IOReturn status=waitSwap(closed,task,q.timeout_ms,&swap);
+        if(status==kIOReturnSuccess)memcpy(out,&swap,sizeof(swap));
+        return status;
     }
     case NGP_METHOD_COMPLETE_SWAP: {
         if(!in || inSize!=sizeof(NGPComplete) || outSize)return kIOReturnBadArgument;
         NGPComplete q={};memcpy(&q,in,sizeof(q));
-        return p->completeSwap(q.sequence,(int)q.status);
+        return completeSwap(closed,q.sequence,(int)q.status);
     }
     default:return kIOReturnUnsupported;
     }
 }
 // The scanout as a writable, retained descriptor (GPU mode only); the caller maps it into its task.
 IOMemoryDescriptor *NativeGOPPresenter::handoffMemory() {
-    NativeGOPPresenter *p=gHandoff;
-    if(!p || !p->gpuMode || !p->online || !p->mapping)return nullptr;
-    IOMemoryDescriptor *memory=p->mapping->getMemoryDescriptor();
+    if(!mapping)return nullptr;
+    IOMemoryDescriptor *memory=mapping->getMemoryDescriptor();
     if(memory)memory->retain();
     return memory;
 }
-extern "C" IOReturn native_gop_handoff_call(uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize) {
-    return NativeGOPPresenter::handoffCall(op,task,in,inSize,out,outSize);
+static NativeGOPPresenter *copyHandoff() {
+    IOLock *lock = __atomic_load_n(&handoffGate, __ATOMIC_ACQUIRE);
+    if (!lock) return nullptr;
+    IOLockLock(lock);
+    auto *p = gHandoff;
+    if (p) p->retain();
+    IOLockUnlock(lock);
+    return p;
 }
-extern "C" IOMemoryDescriptor *native_gop_handoff_memory(void) {return NativeGOPPresenter::handoffMemory();}
+extern "C" IOReturn native_gop_handoff_call(const bool *closed,uint32_t op,task_t task,const void *in,size_t inSize,void *out,size_t outSize) {
+    auto *p = copyHandoff();
+    if (!p) return kIOReturnNotReady;
+    IOReturn result = p->handoffCall(closed,op,task,in,inSize,out,outSize);
+    p->release();
+    return result;
+}
+extern "C" void native_gop_handoff_close(const bool *closed) {
+    if (auto *p = copyHandoff()) {
+        p->abandonSwap(closed);
+        p->release();
+    }
+}
+extern "C" IOMemoryDescriptor *native_gop_handoff_memory(void) {
+    auto *p = copyHandoff();
+    if (!p) return nullptr;
+    auto *memory = p->handoffMemory();
+    p->release();
+    return memory;
+}
 IOReturn NativeGOPPresenter::newUserClient(task_t task,void *security,UInt32 type,OSDictionary *properties,IOUserClient **out) {
     if(!out || type)return kIOReturnBadArgument;
     *out=nullptr;NativeGOPClient *client=new NativeGOPClient;if(!client)return kIOReturnNoMemory;
@@ -296,7 +378,9 @@ bool NativeGOPClient::start(IOService *provider) {
     opened=controller->open(this);return opened;
 }
 void NativeGOPClient::stop(IOService *provider) {
-    if(opened){if(controller)controller->abandonSwap();controller->close(this);opened=false;}controller=nullptr;IOUserClient::stop(provider);
+    __atomic_store_n(&handoffClosed,true,__ATOMIC_RELEASE);
+    if(opened && controller){controller->abandonSwap(&handoffClosed);controller->close(this);opened=false;}
+    controller=nullptr;IOUserClient::stop(provider);
 }
 void NativeGOPClient::free() {if(task){task_deallocate(task);task=TASK_NULL;}IOUserClient::free();}
 IOReturn NativeGOPClient::modeAction(OSObject *target,void *,IOExternalMethodArguments *a) {
@@ -318,7 +402,7 @@ IOReturn NativeGOPClient::waitAction(OSObject *target,void *,IOExternalMethodArg
     if(!client || !client->opened || !client->controller)return kIOReturnNotOpen;
     if(a->structureInputDescriptor || a->structureOutputDescriptor || !a->structureInput || !a->structureOutput)return kIOReturnUnsupported;
     NGPWait q={};NGPSwap swap={};memcpy(&q,a->structureInput,sizeof(q));
-    IOReturn status=client->controller->waitSwap(client->task,q.timeout_ms,&swap);
+    IOReturn status=client->controller->waitSwap(&client->handoffClosed,client->task,q.timeout_ms,&swap);
     if(status==kIOReturnSuccess)memcpy(a->structureOutput,&swap,sizeof(swap));return status;
 }
 IOReturn NativeGOPClient::completeAction(OSObject *target,void *,IOExternalMethodArguments *a) {
@@ -326,7 +410,7 @@ IOReturn NativeGOPClient::completeAction(OSObject *target,void *,IOExternalMetho
     if(!client || !client->opened || !client->controller)return kIOReturnNotOpen;
     if(a->structureInputDescriptor || a->structureOutputDescriptor || !a->structureInput)return kIOReturnUnsupported;
     NGPComplete q={};memcpy(&q,a->structureInput,sizeof(q));
-    return client->controller->completeSwap(q.sequence,(int)q.status);
+    return client->controller->completeSwap(&client->handoffClosed,q.sequence,(int)q.status);
 }
 IOReturn NativeGOPClient::externalMethod(uint32_t selector,IOExternalMethodArguments *a,IOExternalMethodDispatch *,OSObject *,void *) {
     static const IOExternalMethodDispatch methods[]={{modeAction,0,0,0,sizeof(NGPMode)},
