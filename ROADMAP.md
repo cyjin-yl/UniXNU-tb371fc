@@ -75,11 +75,13 @@ SMMU 16／64 KiB granule 与迁移兼容工作已通过[最终 CI](https://githu
 | M1：可审计的离线用户空间 | A01、A03 的输入与范围完整 | 全部文件／缓存来源、改写报告、剩余 ISA 清单与运行路径约定 |
 | M2：可重现的内核与加载链 | A02、A04 具备匹配配置 | 干净构建日志、工具和源码版本、内核及配套产物哈希；构建与启动状态分开 |
 | M3：内核和首批进程 | 设备启动与恢复方案已具体落实 | TB371FC 上的内核、存储、根卷、`launchd`、`dyld` 日志；能定位首个失败点 |
-| M4：图形与输入 | 系统服务能稳定启动 | 图形服务、桌面、Adreno 650 提交／完成、显示和触摸证据 |
+| M4：图形与输入 | 系统服务能稳定启动 | NativeMetal 的 A650 IR3、A6xx 提交／完成、macOS Metal/IOGPU 发现、实际帧输出、桌面和触摸分别验收 |
 | M5：硬件完整与性能 | M4 可稳定复现 | 以下硬件矩阵全部验收；记录稳定性、性能和电源管理 |
 | M6：macOS 27 独立适配 | 可复用的构建、加载与驱动基础 | macOS 自己的输入、ABI、服务、UI 和硬件证据 |
 
 阶段可交叉推进；每项完成以证据为准。**M4 进入桌面只算中间里程碑。** M2 已有通用、当前线程状态和独立 macOS bootstrap 的编译／链接记录，以及板级 QEMU 的自写 PID1；macOS runtime/providers 与实机加载链仍未完成。M3—M6 仍无物理设备上的 27 或 Apple 用户空间启动结果。2026-12-04 的[只读状态记录](docs/evidence/tb371fc-boot-state-observation-20261204.json)显示 Android 报告引导锁定，未进行 fastboot 查询、解锁或刷写。
+
+图形主线为 **NativeMetal AIR→NIR→IR3→A6xx PM4→NativeAdreno→Adreno 650**，具体顺序和接口见[图形设计 N0–N5](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)。QEMU 今后禁止图形及其他硬件透传、禁止宿主 API 转发；所有设备必须模拟自身的硬件行为，A650 必须执行命令、着色器和内存/fence/IRQ，未实现的行为不得伪造完成。reims/宿主 Vulkan 为历史停用路线，不再用于实验或对照；旧 metal2vulkan/Turnip 结果只保留历史。A650 离线编译目标不会自动放开 runtime 设备支持，任何默认后端切换都要等对应执行和设备发现条件成立。
 
 ## 整机硬件验收矩阵
 
