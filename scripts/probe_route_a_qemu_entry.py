@@ -235,7 +235,8 @@ def make_adt(cpu, seed, *, memory_map=()):
 
 
 def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
-                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=()):
+                   ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=(),
+                   boot_video=None):
     base, span = contract["virtual_base"], contract["memory_span"]
     require(isinstance(ram_base, int) and isinstance(ram_size, int)
             and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
@@ -283,6 +284,11 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     boot = bytearray(BOOT_SIZE)
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
                      memory_size, top)
+    if boot_video is not None:
+        require(boot_video == platforms.BOOT_VIDEO and adt and ram_base == 0x80000000
+                and ram_size == 0x38000000 and ram_end <= platforms.FB_BASE,
+                "boot video requires the reserved TB371FC framebuffer profile")
+        struct.pack_into("<6Q", boot, 0x28, *boot_video)
     boot[0x6C:0x6C + len(encoded)] = encoded
     struct.pack_into("<Q", boot, 0x478, memory_size)
     if adt:
@@ -290,6 +296,8 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
         struct.pack_into("<QI", boot, 0x60, base + args_pa + 0x1000 - physical_base, len(adt))
     return bytes(boot), {
         "ram_base": ram_base, "ram_size": ram_size, "physical_base": physical_base,
+        **({"boot_video": list(boot_video), "video_boot_args_sha256": digest(boot)}
+           if boot_video is not None else {}),
         "entry_pa": physical_base + contract["entry_offset"], "boot_args_pa": args_pa,
         "device_tree_pa": args_pa + 0x1000 if adt else None,
         "device_tree_va": base + args_pa + 0x1000 - physical_base if adt else None,
@@ -775,6 +783,102 @@ def native_device_option(args):
     return values[0] if values else False
 
 
+SESSION_PREFIX = b"ROUTE_A_SESSION_V1"
+# XNU xnu-12377.121.6, osfmk/kern/debug.c, panic_debugger_log.
+# A matching serial marker disqualifies a sample. It cannot identify a sender.
+SESSION_PANIC = re.compile(rb"panic\(cpu [0-9]{1,10} caller 0x[0-9a-fA-F]{1,16}\):")
+SESSION_CLASSES = ("IOFramebuffer", "IOMobileFramebuffer", "IOSurfaceRoot", "IOHIDSystem", "IOGPU")
+SESSION_SERVICES = {"observed", "absent", "inactive", "duplicate", "malformed",
+                    "changed", "missing", "mismatch", "proxy"}
+
+
+class SessionSample:
+    """Collect one complete console sample from route_a_macos_service_probe."""
+
+    def __init__(self):
+        self.pid = None
+        self.services = {}
+        self.logger_pid = None
+        self.window_pid = None
+        self.registry = {}
+        self.tail = b""
+        self.length = 0
+
+    def feed(self, chunk):
+        self.length += len(chunk)
+        require(self.length < MAX_LOG, "session serial log limit")
+        *lines, self.tail = (self.tail + chunk).split(b"\n")
+        require(len(self.tail) <= 65536, "excessive unterminated console line")
+        for line in lines:
+            require(len(line) <= 65536, "excessive console line")
+            line = line.removesuffix(b"\r").removesuffix(b"\r")
+            require(not SESSION_PANIC.search(line), "XNU panic banner during session")
+            require(b"exception captured" not in line, "entry exception during session")
+            if SESSION_PREFIX not in line:
+                continue
+            require(line.startswith(SESSION_PREFIX + b" "), "interleaved session record")
+            data = line[len(SESSION_PREFIX) + 1:]
+            failure = re.fullmatch(rb"probe=error step=([a-z0-9-]{1,32})", data)
+            if failure:
+                raise EntryError("session probe failed at " + failure[1].decode("ascii"))
+            if self.pid is None:
+                match = re.fullmatch(rb"probe=observed pid=([1-9][0-9]{0,9}) "
+                                     rb"syslogd=([a-z]+) WindowServer=([a-z]+)"
+                                     rb"(?: syslogd_config=reply pid_syslogd=([1-9][0-9]{0,9})"
+                                     rb"(?: pid_windowserver=([1-9][0-9]{0,9}))?)?", data)
+                require(match and 1 < int(match[1]) <= 2147483647, "invalid session header")
+                self.pid = int(match[1])
+                self.services = {"syslogd": match[2].decode(), "WindowServer": match[3].decode()}
+                require(set(self.services.values()) <= SESSION_SERVICES, "invalid session service state")
+                if match[4]:
+                    pid = int(match[4])
+                    require(self.services["syslogd"] == "observed" and pid != self.pid
+                            and 1 < pid <= 2147483647, "invalid syslogd reply sample")
+                    self.logger_pid = pid
+                if match[5]:
+                    pid = int(match[5])
+                    require(self.services["WindowServer"] == "observed" and pid not in (self.pid, self.logger_pid)
+                            and 1 < pid <= 2147483647, "invalid WindowServer sample")
+                    self.window_pid = pid
+            else:
+                row = re.fullmatch(rb"class=([A-Za-z]+) query=(observed|unavailable|absent|unrecognized)", data)
+                index = len(self.registry)
+                require(row and index < len(SESSION_CLASSES) and row[1].decode() == SESSION_CLASSES[index],
+                        "unexpected or duplicate session record")
+                self.registry[SESSION_CLASSES[index]] = row[2].decode()
+        # A panic need not end in a newline, including during termination.
+        require(not SESSION_PANIC.search(self.tail), "XNU panic banner during session")
+        return len(self.registry) == len(SESSION_CLASSES)
+
+    def result(self):
+        require(len(self.registry) == len(SESSION_CLASSES), "incomplete session sample")
+        sample = {"probe_pid": self.pid, "services": self.services, "registry": self.registry}
+        if self.logger_pid is not None:
+            sample["syslogd_config"] = {"pid": self.logger_pid, "reply_observed": True}
+        if self.window_pid is not None:
+            sample["windowserver"] = {"pid": self.window_pid, "matched_across_query": True}
+        return sample
+
+    def finish(self):
+        require(SESSION_PREFIX not in self.tail and b"exception captured" not in self.tail,
+                "incomplete session sample")
+        return self.result()
+
+
+def wait_session(process, serial, deadline):
+    sample = SessionSample()
+    with serial.open("rb") as stream:
+        while process.poll() is None and time.monotonic() < deadline:
+            chunk = stream.read(65536)
+            if not chunk:
+                time.sleep(0.05)
+            elif sample.feed(chunk):
+                require(time.monotonic() < deadline, "session observation timed out")
+                return sample.result()
+    raise EntryError("QEMU exited before session sample" if process.poll() is not None
+                     else "session observation timed out")
+
+
 def run_qemu(args, output, layout, symbols, image, strict, report):
     memory_profile = getattr(args, "tb371fc_memory_profile", None)
     platform = platforms.select(getattr(args, "machine", "virt"), cpu=getattr(args, "cpu", None),
@@ -790,6 +894,12 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
                 layout.get("physical_base") == platform["physical_base"] and
                 layout.get("memory_size") == platform["ram_base"] + platform["ram_size"] - platform["physical_base"],
                 "selected TB371FC memory profile differs from the boot layout")
+    qemu_ram = platform.get("qemu_ram_size", platform["ram_size"])
+    if "boot_video" in platform or "boot_video" in layout:
+        require("boot_video" in platform and layout.get("boot_video") == list(platform["boot_video"]),
+                "selected display profile differs from the boot layout")
+        require(identity(regular(output / "boot-args.bin"))["sha256"] == layout["video_boot_args_sha256"],
+                "boot video or managed memory changed before QEMU launch")
     clock_mode = getattr(args, "clock_mode", "host-virtual")
     require(clock_mode in CLOCK_MODES, "unsupported clock mode")
     icount = {"instruction-1ns": INSTRUCTION_CLOCK,
@@ -798,6 +908,17 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
     endpoint = output / "gdb.sock"
     require(len(os.fsencode(endpoint)) <= 100, "output path is too long for the local GDB socket")
     serial, trace = output / "serial.log", output / "exceptions.log"
+    session = getattr(args, "launchd_session", False)
+    if session:
+        require(not os.path.lexists(serial), "session requires fresh serial output")
+    scanout = getattr(args, "session_scanout", False)
+    qmp_path = output / "qmp.sock"
+    if scanout:
+        require(session and memory_profile == "896m-fb" and "boot_video" in platform,
+                "scanout requires a 896m-fb launchd session")
+        from route_a_session_scanout import Capture
+    qmp_args = ["-qmp", f"unix:{qmp_path},server=on,wait=off"] if scanout else []
+    trace_options = [] if session else ["-d", "int", "-D", str(trace)]
     machine_args = list(platform["qemu_args"])
     storage = layout.get("storage_devices", [])
     if storage:
@@ -806,9 +927,9 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
         index = machine_args.index("-M") + 1
         machine_args[index] += ",ufs-embedded-ref-clock=on"
     argv = [args.qemu, *machine_args, "-accel", "tcg", *clock_args,
-            "-m", str(platform["ram_size"] // (1024 * 1024)), "-display", "none", "-monitor", "none",
+            "-m", str(qemu_ram // (1024 * 1024)), "-display", "none", "-monitor", "none",
             "-nic", "none", "-no-reboot", "-serial", f"file:{serial}", "-kernel", str(output / "entry.bin"),
-            "-d", "int", "-D", str(trace), "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
+            *trace_options, *qmp_args, "-S", "-gdb", f"unix:{endpoint},server=on,wait=off",
             "-device", f"loader,file={args.loaded_image},addr={layout['physical_base']:#x},force-raw=on",
             "-device", f"loader,file={output / 'boot-args.bin'},addr={layout['boot_args_pa']:#x},force-raw=on"]
     for payload in layout.get("firmware_payloads", ()):
@@ -847,7 +968,23 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
             report["entry_observation"] = observe_entry(remote, layout, symbols)
             report["qemu_kernel_entry_executed"] = True
             report["qemu_early_cpu_entry_observed"] = True
-            if getattr(args, "debugger_snapshot", False):
+            if session:
+                report["qemu"]["stop_reason"] = "session-incomplete"
+                if scanout:
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as qmp:
+                        require(time.monotonic() < deadline, "session scanout timed out")
+                        qmp.settimeout(max(0.0, deadline - time.monotonic()))
+                        qmp.connect(str(qmp_path))
+                        capture = Capture(qmp, deadline)
+                        capture.frame(output, final=False)
+                        remote.send("c")
+                        observed = wait_session(process, serial, deadline)
+                        capture.frame(output, final=True)
+                else:
+                    remote.send("c")
+                    observed = wait_session(process, serial, deadline)
+                reason = "launchd-session-sample"
+            elif getattr(args, "debugger_snapshot", False):
                 snapshot = report["debugger_snapshot"]
                 observe_debugger(remote, snapshot["target"], debugger_read_window(strict, layout), snapshot)
                 report["qemu_debugger_snapshot_verified"] = snapshot["verified"]
@@ -880,7 +1017,26 @@ def run_qemu(args, output, layout, symbols, image, strict, report):
                     process.wait(timeout=2)
             report["qemu"].update(exit_code=process.returncode, reaped=process.poll() is not None,
                                    elapsed_seconds=round(time.monotonic() - started, 6))
-            report["exception"] = exception_summary(read_text(trace), read_text(serial), strict, image, layout)
+            console = read_text(serial)
+            if session:
+                # Preserve this observation even on timeout or early process exit.
+                report["qemu"]["panic_banner_observed"] = bool(SESSION_PANIC.search(console.encode()))
+            report["exception"] = exception_summary(read_text(trace), console, strict, image, layout)
+    if session:
+        state = report["qemu"]
+        require(state["stop_reason"] == "launchd-session-sample" and state["termination"] == "SIGTERM"
+                and state["reaped"] and state["exit_code"] in (0, -15), "session QEMU did not stop cleanly")
+        require((output / "qemu.stderr.log").stat().st_size < MAX_LOG, "session stderr log limit")
+        require(not state["panic_banner_observed"], "XNU panic banner during session")
+        # Recheck the complete stream after reaping, including any late duplicates.
+        retained = SessionSample()
+        with serial.open("rb") as stream:
+            while chunk := stream.read(65536):
+                retained.feed(chunk)
+        require(retained.finish() == observed, "session sample changed during termination")
+        if scanout:
+            observed["firmware_scanout"] = capture.compare()
+        report["launchd_session"] = observed
 
 
 def validate_observation_timeout(timeout, limit=60):
@@ -922,7 +1078,8 @@ def run(args, *, timeout_limit=60):
     require(not any(c in str(output) for c in ",\r\n"), "QEMU output path contains a delimiter")
     output = output.resolve()
     require(ROOT not in output.parents and output != ROOT, "write generated outputs outside the repository")
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(mode=0o700 if getattr(args, "session_scanout", False) else 0o777,
+                 parents=True, exist_ok=False)
     report = {"schema": "route-a-qemu-entry-v1", "status": "failed", **QUALIFICATION,
               "started_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "machine": getattr(args, "machine", "virt"),
@@ -1019,6 +1176,12 @@ def run(args, *, timeout_limit=60):
             storage.append(dict(record, lun=0, logical_block_size=4096,
                                 read_only=True, format="raw", bus="ufs0"))
         owner_manifest = plan_owner_root_manifest(args, platform, adt_kind, native_devices, storage)
+        if getattr(args, "require_syslog_reply", False):
+            require(getattr(args, "launchd_session", False), "syslogd reply requires a launchd session")
+        if getattr(args, "launchd_session", False):
+            require(timeout_limit == 300 and owner_manifest is not None and
+                    not getattr(args, "debugger_snapshot", False) and not platform.get("paravirt_pcie"),
+                    "launchd session requires a native UFS userspace window and OwnerRootManifest")
         next_payload = boot_args_pa + BOOT_SIZE
         for option, name in (("trust_cache", "TrustCache"), ("ramdisk", "RAMDisk"),
                              ("owner_root_manifest", "OwnerRootManifest")):
@@ -1050,7 +1213,8 @@ def run(args, *, timeout_limit=60):
         boot, layout = make_boot_args(strict["metadata"]["load_contract"], physical_base,
                                       boot_args_pa, adt, command_line, payloads=payloads,
                                       ram_base=platform["ram_base"], ram_size=platform["ram_size"],
-                                      stub_limit=platform["stub_limit"])
+                                      stub_limit=platform["stub_limit"],
+                                      boot_video=platform.get("boot_video"))
         layout.update(machine=platform["machine"], modeled_cpus=platform["modeled_cpus"],
                       boot_cpus=platform["boot_cpus"], counter_frequency=platform["counter_frequency"],
                       smp_boot_verified=False, native_kernel_console_verified=False,
@@ -1070,6 +1234,11 @@ def run(args, *, timeout_limit=60):
             loader.verify_bytes(path.read_bytes(), record, str(path))
             inputs.append(identity(path))
         report["entry_source"] = manifest
+        if getattr(args, "session_scanout", False):
+            require(getattr(args, "launchd_session", False) and "boot_video" in platform,
+                    "scanout requires a 896m-fb launchd session")
+            import route_a_session_scanout
+            inputs.append(identity(Path(route_a_session_scanout.__file__).resolve()))
         for path in (Path(__file__).resolve(), sources / "sources.json", loader.CONFIG,
                      Path(loader.__file__), Path(loader.platform_link.__file__), Path(nvram.__file__)):
             inputs.append(identity(path))
@@ -1113,7 +1282,14 @@ def run(args, *, timeout_limit=60):
             require(report["exception"].get("BootEL") == platform["boot_el"],
                     "TB371FC EL2 firmware entry was not observed")
         require(report["qemu"]["stop_reason"] != "qemu-exit", "QEMU exited unexpectedly; inspect logs")
-        if getattr(args, "debugger_snapshot", False):
+        if getattr(args, "launchd_session", False):
+            require(report["qemu"]["stop_reason"] == "launchd-session-sample" and
+                    "launchd_session" in report and not report["exception"].get("exception_observed"),
+                    "launchd session sample missing or invalid")
+            if getattr(args, "require_syslog_reply", False):
+                require("syslogd_config" in report["launchd_session"], "missing syslogd config reply")
+            report["status"] = "launchd_session_sample_observed"
+        elif getattr(args, "debugger_snapshot", False):
             require(report["qemu_debugger_snapshot_verified"], "debugger snapshot was not complete; inspect partial evidence")
             report["status"] = "qemu_debugger_snapshot_observed"
         else:
@@ -1144,7 +1320,9 @@ def run(args, *, timeout_limit=60):
                           qemu_debugger_snapshot_verified=False, tb371fc_primary_entry_verified=False)
             if "debugger_snapshot" in report:
                 report["debugger_snapshot"].update(verified=False, status="invalidated-input-change")
-        if "debugger_snapshot" in report:
+        if report["status"] == "failed":
+            report.pop("launchd_session", None)
+        if "debugger_snapshot" in report or getattr(args, "launchd_session", False):
             # The opt-in report uses strings for legacy address/register fields
             # too, so JavaScript readers cannot round high virtual addresses.
             # Keep the default execution/report path compatible with run003.
@@ -1165,7 +1343,9 @@ def run(args, *, timeout_limit=60):
                     report["exception"][name] = hex(value)
         report["outputs"] = [identity(p) for p in sorted(output.iterdir()) if p.is_file() and not p.is_symlink()]
         report["finished_at_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        (output / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        # In session mode the fileset wrapper still has to recheck its own inputs.
+        if not getattr(args, "defer_report", False):
+            (output / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return report
 
 
@@ -1176,8 +1356,8 @@ def main():
     parser.add_argument("--loader-report", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
-    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
-                        help="explicit fixed TB371FC RAM window below the firmware hole; omitted keeps the original 512 MiB")
+    parser.add_argument("--tb371fc-memory-profile", choices=platforms.TB371FC_PROFILES,
+                        help="896m-fb adds a reserved firmware display outside the 896 MiB ADT")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="advertise native GENI console/GICv3 to a kernel built with those drivers")
     parser.add_argument("--native-gicv3", action="store_true",

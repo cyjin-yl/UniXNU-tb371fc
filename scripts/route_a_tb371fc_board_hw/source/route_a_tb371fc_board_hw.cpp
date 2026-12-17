@@ -25,6 +25,7 @@ extern "C" {
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <libkern/c++/OSMetaClass.h>
 #include <libkern/c++/OSSymbol.h>
 #include <pexpert/device_tree.h>
 #include <pexpert/pexpert.h>
@@ -105,6 +106,10 @@ void reset_telemetry_defaults(tb371fc_board_hw_telemetry_t *out) {
     out->kbd_hid_status = static_cast<int>(TB371FC_I2C_ERR_INVALID);
     out->kbd_hid_vid = 0u;
     out->kbd_hid_pid = 0u;
+    out->kbd_report_status = TB371FC_I2C_ERR_INVALID;
+    out->kbd_report_length = 0u;
+    out->kbd_max_input_length = 0u;
+    for (auto &byte : out->kbd_report_descriptor) byte = 0u;
 
     for (unsigned i = 0u; i < TB371FC_TFA9894_COUNT; ++i) {
         out->tfa9894_status[i] = static_cast<int>(TB371FC_I2C_ERR_INVALID);
@@ -342,6 +347,24 @@ void probe_board_hw_core(
                 out->i2c_slaves_present_mask |= TB371FC_SLAVE_BIT_KBD_HID;
                 out->kbd_hid_vid = desc.vendor_id;
                 out->kbd_hid_pid = desc.product_id;
+                out->kbd_max_input_length = desc.max_input_len;
+                // Read only the report map while the SE13 mapping is live.
+                // At 400 kHz a 604-byte map alone takes about 13.6 ms. Allow
+                // 9 clocks/byte plus four address/register bytes, rounded up
+                // in one-us poll steps, on this new transaction only.
+                size_t n = 0u;
+                if (desc.report_desc_length <= sizeof(out->kbd_report_descriptor)) {
+                    bus.poll_budget += ((desc.report_desc_length + 4u) * 45u + 1u) / 2u;
+                }
+                st = tb371fc_kbd_hid_read_report_descriptor(
+                    &bus, &desc, out->kbd_report_descriptor,
+                    sizeof(out->kbd_report_descriptor), &n);
+                out->kbd_report_status = static_cast<int>(st);
+                if (st == TB371FC_I2C_OK) {
+                    out->kbd_report_length = static_cast<unsigned int>(n);
+                } else {
+                    for (auto &byte : out->kbd_report_descriptor) byte = 0u;
+                }
             }
         }
     }
@@ -934,6 +957,71 @@ restore_final_on:
     }
 }
 
+/* A metaclass can be loaded with zero instances. Neither fact establishes
+ * IOService registration, a working framebuffer or a logged-in session. */
+void query_subsystems(tb371fc_live_display_t *t, int (*instances)(const char *)) {
+    struct SubsysProbe {
+        const char *primary;
+        const char *active_class;
+        unsigned int bit;
+    };
+    static const SubsysProbe kProbes[] = {
+        { "IOSurfaceRoot",       nullptr,                 TB371FC_APPLE_SUBSYS_IOSURFACE },
+        { "IOHIDSystem",         nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_SYSTEM },
+        { "IOHIDResource",       nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_RESOURCE },
+        { "IOFramebuffer",       nullptr,                 TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER },
+        { "IOAudioEngine",       "IOAudioDevice",         TB371FC_APPLE_SUBSYS_IOAUDIO },
+        { "IOMobileFramebuffer", nullptr,                 TB371FC_APPLE_SUBSYS_IOMFB },
+        { "IOUSBHostController", "AppleUSBHostResources", TB371FC_APPLE_SUBSYS_IOUSBHOST },
+        { "IODisplayWrangler",   nullptr,                 TB371FC_APPLE_SUBSYS_WRANGLER },
+        { "IOCoreSurfaceRoot",   nullptr,                 TB371FC_APPLE_SUBSYS_CORE_SURFACE },
+        { "IOGPU",                nullptr,                 TB371FC_APPLE_SUBSYS_IOGPU },
+    };
+    unsigned int loaded_mask = 0u;
+    unsigned int active_mask = 0u;
+    for (const auto &p : kProbes) {
+        const int primary = instances(p.primary);
+        const int alternate = p.active_class ? instances(p.active_class) : -1;
+        if (primary >= 0 || alternate >= 0) loaded_mask |= p.bit;
+        if (primary > 0 || alternate > 0) active_mask |= p.bit;
+    }
+    t->apple_subsystems_mask = loaded_mask;
+    t->apple_services_active_mask = active_mask;
+}
+
+// On arm64 a later console may report a virtual address. Map only the
+// established firmware buffer, either untagged at boot or explicitly
+// marked physical per initialize_screen() in XNU video_console.c.
+unsigned int scanout_prefix(tb371fc_live_display_t *t, uint64_t address, uint64_t offset,
+                            uint64_t length) {
+    const uint64_t base = (address & 1u) ? (address & ~3ULL) : address;
+    t->display_bridge_present = base == TB371FC_MACOS_PE_VIDEO_FB_PA;
+    if (!t->display_bridge_present || offset) return 0;
+    const uint64_t total = static_cast<uint64_t>(t->fb_rowbytes) * t->fb_height;
+    const unsigned int bytes = total > 262144ULL ? 262144u : static_cast<unsigned int>(total & ~4095ULL);
+    if (length && bytes > length) return 0;
+    return bytes;
+}
+
+void count_visible_pixels(tb371fc_live_display_t *t, const volatile uint32_t *pixels,
+                          unsigned int bytes) {
+    if (!pixels || !t->fb_width || !t->fb_height || (t->fb_rowbytes & 3u) ||
+        t->fb_rowbytes / 4u < t->fb_width) return;
+    const unsigned int pitch = t->fb_rowbytes / 4u;
+    const unsigned int words = bytes / 4u;
+    /* Include the visible prefix of a partial final row. Ignore alpha and padding. */
+    for (unsigned int y = 0u; y < t->fb_height; ++y) {
+        const uint64_t start = static_cast<uint64_t>(y) * pitch;
+        if (start >= words) break;
+        const unsigned int remaining = words - static_cast<unsigned int>(start);
+        const unsigned int visible = remaining < t->fb_width ? remaining : t->fb_width;
+        for (unsigned int x = 0u; x < visible; ++x) {
+            if (pixels[start + x] & 0x00ffffffu) ++t->fb_nonzero_samples;
+        }
+        t->fb_sampled_pixels += visible;
+    }
+}
+
 #if !defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 
 bool prop_equals(DTEntry entry, const char *name, const char *expected, unsigned int expected_size) {
@@ -1076,7 +1164,7 @@ void tlmm_write32(void *ctx, uint32_t offset, uint32_t value) {
     __asm__ volatile("dmb sy" ::: "memory");
 }
 
-void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
+void publish_board_hw_service(tb371fc_board_hw_telemetry_t *t) {
     IOService *resources = IOService::getResourceService();
     if (resources == nullptr) {
         return;
@@ -1090,6 +1178,15 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     }
     svc->setName("RouteA TB371FC SM8250 Board Hardware");
     svc->setProperty("BoardModel", "lenovo,tb371fc");
+    if (t->kbd_hid_status == TB371FC_I2C_OK) {
+        svc->setProperty("KeyboardHIDMaxInputLength", static_cast<uint64_t>(t->kbd_max_input_length), 32);
+        if (t->kbd_report_status != TB371FC_I2C_OK) {
+            IOLog("RouteA SE13 HID report descriptor read failed (%d)\n", t->kbd_report_status);
+        } else if (!svc->setProperty("KeyboardHIDReportDescriptor",
+                                     t->kbd_report_descriptor, t->kbd_report_length)) {
+            IOLog("RouteA SE13 HID report descriptor publication failed\n");
+        }
+    }
     svc->setProperty("GCCClocksEnabledMask", static_cast<uint64_t>(t->gcc_clocks_mask), 32);
     svc->setProperty("TLMMReady", static_cast<uint64_t>(t->tlmm_ready), 32);
     svc->setProperty("PanelIDGPIO82", static_cast<uint64_t>(static_cast<uint32_t>(t->panel_id_gpio82)), 32);
@@ -1128,85 +1225,49 @@ void publish_board_hw_service(const tb371fc_board_hw_telemetry_t *t) {
     }
 }
 
-const OSMetaClass *lookup_metaclass(const char *name) {
+int instance_state(const char *name) {
     auto sym = OSSymbol::withCString(name);
-    if (!sym) {
-        return nullptr;
+    const auto *meta = sym ? OSMetaClass::copyMetaClassWithName(sym.get()) : nullptr;
+    if (!meta) return -1;
+    const int active = meta->getInstanceCount() ? 1 : 0;
+    meta->releaseMetaClass();
+    return active;
+}
+
+void read_live_display(tb371fc_live_display_t *t, bool read_pixels) {
+    *t = {};
+    query_subsystems(t, instance_state);
+    PE_Video video = {};
+    if (PE_current_console(&video) || !video.v_baseAddr || !video.v_width || !video.v_height ||
+        video.v_width > 16384u || video.v_height > 16384u || video.v_depth != 32u ||
+        video.v_rowBytes < video.v_width * 4u || (video.v_rowBytes & 3u) ||
+        static_cast<uint64_t>(video.v_rowBytes) > UINT32_MAX) return;
+    t->fb_width = static_cast<unsigned int>(video.v_width);
+    t->fb_height = static_cast<unsigned int>(video.v_height);
+    t->fb_rowbytes = static_cast<unsigned int>(video.v_rowBytes);
+    t->fb_depth = 32u;
+    const unsigned int bytes = scanout_prefix(t, video.v_baseAddr, video.v_offset, video.v_length);
+    if (!read_pixels || !bytes) return;
+    auto desc = IOMemoryDescriptor::withPhysicalAddress(
+        static_cast<IOPhysicalAddress>(TB371FC_MACOS_PE_VIDEO_FB_PA), bytes, kIODirectionIn);
+    auto map = desc ? desc->map(kIOMapInhibitCache) : OSPtr<IOMemoryMap>();
+    if (map && map->getVirtualAddress() && map->getLength() == bytes) {
+        count_visible_pixels(t, reinterpret_cast<const volatile uint32_t *>(map->getVirtualAddress()),
+                             static_cast<unsigned int>(bytes));
     }
-    return OSMetaClass::getMetaClassWithName(sym.get());
 }
 
 void refresh_live_fb_and_subsystems(tb371fc_board_hw_telemetry_t *t) {
-    if (t == nullptr) {
-        return;
-    }
-
-    /* 1. Inspect live PE_Video boot framebuffer and sample lit RGB pixels. */
-    PE_Video video = {};
-    if (PE_current_console(&video) == 0 &&
-        video.v_baseAddr != 0u &&
-        video.v_width > 0u && video.v_width <= 16384u &&
-        video.v_height > 0u && video.v_height <= 16384u &&
-        video.v_depth == 32u &&
-        video.v_rowBytes >= video.v_width * 4u) {
-        t->fb_width = static_cast<unsigned int>(video.v_width);
-        t->fb_height = static_cast<unsigned int>(video.v_height);
-        t->fb_rowbytes = static_cast<unsigned int>(video.v_rowBytes);
-        t->fb_depth = static_cast<unsigned int>(video.v_depth);
-
-        uint64_t total_bytes = static_cast<uint64_t>(video.v_rowBytes) * static_cast<uint64_t>(video.v_height);
-        vm_size_t sample_bytes = (total_bytes > 262144ULL) ? 262144u : static_cast<vm_size_t>(total_bytes & ~4095ULL);
-        if (sample_bytes >= 4096u) {
-            auto desc = IOMemoryDescriptor::withPhysicalAddress(
-                static_cast<IOPhysicalAddress>(video.v_baseAddr), sample_bytes, kIODirectionIn);
-            auto mapping = desc ? desc->map(kIOMapInhibitCache) : OSPtr<IOMemoryMap>();
-            if (mapping && mapping->getVirtualAddress() != 0u && mapping->getLength() == sample_bytes) {
-                const volatile uint32_t *px = reinterpret_cast<const volatile uint32_t *>(mapping->getVirtualAddress());
-                unsigned int lit = 0u;
-                const size_t count = sample_bytes / sizeof(uint32_t);
-                for (size_t i = 0u; i < count; ++i) {
-                    if ((px[i] & 0x00ffffffu) != 0u) {
-                        ++lit;
-                    }
-                }
-                t->fb_nonzero_samples = lit;
-            }
-        }
-        if (video.v_baseAddr == TB371FC_MACOS_PE_VIDEO_FB_PA) {
-            t->display_bridge_present = 1u;
-        }
-    }
-
-    /* 2. Query loaded macOS 27.3 Apple IOKit subsystem metaclasses & active instance counts. */
-    struct SubsysProbe {
-        const char *primary;
-        const char *active_class;
-        unsigned int bit;
-    };
-    static const SubsysProbe kProbes[] = {
-        { "IOSurfaceRoot",       "IOCoreSurfaceRoot",     TB371FC_APPLE_SUBSYS_IOSURFACE },
-        { "IOHIDSystem",         nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_SYSTEM },
-        { "IOHIDResource",       nullptr,                 TB371FC_APPLE_SUBSYS_IOHID_RESOURCE },
-        { "IOFramebuffer",       "IODisplayWrangler",     TB371FC_APPLE_SUBSYS_IOFRAMEBUFFER },
-        { "IOAudioEngine",       "IOAudioDevice",         TB371FC_APPLE_SUBSYS_IOAUDIO },
-        { "IOMobileFramebuffer", nullptr,                 TB371FC_APPLE_SUBSYS_IOMFB },
-        { "IOUSBHostController", "AppleUSBHostResources", TB371FC_APPLE_SUBSYS_IOUSBHOST },
-    };
-    unsigned int loaded_mask = 0u;
-    unsigned int active_mask = 0u;
-    for (const auto &p : kProbes) {
-        const OSMetaClass *m = lookup_metaclass(p.primary);
-        const OSMetaClass *ma = (p.active_class != nullptr) ? lookup_metaclass(p.active_class) : nullptr;
-        if (m != nullptr || ma != nullptr) {
-            loaded_mask |= p.bit;
-            if ((m != nullptr && m->getInstanceCount() > 0u) ||
-                (ma != nullptr && ma->getInstanceCount() > 0u)) {
-                active_mask |= p.bit;
-            }
-        }
-    }
-    t->apple_subsystems_mask = loaded_mask;
-    t->apple_services_active_mask = active_mask;
+    tb371fc_live_display_t live = {};
+    read_live_display(&live, true);
+    t->fb_width = live.fb_width;
+    t->fb_height = live.fb_height;
+    t->fb_rowbytes = live.fb_rowbytes;
+    t->fb_depth = live.fb_depth;
+    t->fb_nonzero_samples = live.fb_nonzero_samples;
+    t->display_bridge_present = live.display_bridge_present;
+    t->apple_subsystems_mask = live.apple_subsystems_mask;
+    t->apple_services_active_mask = live.apple_services_active_mask;
 }
 
 #endif /* !ROUTE_A_TB371FC_BOARD_HW_HOST_TEST */
@@ -1217,6 +1278,22 @@ extern "C" {
 
 #if defined(ROUTE_A_TB371FC_BOARD_HW_HOST_TEST)
 void RouteATb371fcBoardHwRefreshLive(void) {}
+
+unsigned int tb371fc_board_test_prefix(tb371fc_live_display_t *t, uint64_t address,
+                                       uint64_t offset, uint64_t length) {
+    return scanout_prefix(t, address, offset, length);
+}
+
+void tb371fc_board_test_display(tb371fc_live_display_t *out, int (*instances)(const char *),
+                                const volatile uint32_t *words, unsigned int bytes,
+                                unsigned int width, unsigned int height, unsigned int stride) {
+    *out = {};
+    out->fb_width = width;
+    out->fb_height = height;
+    out->fb_rowbytes = stride;
+    query_subsystems(out, instances);
+    count_visible_pixels(out, words, bytes);
+}
 
 void tb371fc_board_hw_probe_all(
     const tb371fc_board_hw_bus_ops_t *bus_ops,
@@ -1256,6 +1333,10 @@ void tb371fc_board_hw_probe_all(
     out->init_state = RA_TB371FC_BOARD_HW_READY;
 }
 #else
+void RouteATb371fcBoardHwReadDisplay(tb371fc_live_display_t *sample, int read_pixels) {
+    read_live_display(sample, read_pixels != 0);
+}
+
 void RouteATb371fcBoardHwRefreshLive(void) {
     refresh_live_fb_and_subsystems(&g_route_a_tb371fc_board_hw);
 }

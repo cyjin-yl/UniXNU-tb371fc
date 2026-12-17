@@ -28,7 +28,7 @@
 | 内核 OS 选择 | `UNIXNU_XNU_TARGET=macosx` → `XNU_TARGET_OS_OSX` |
 | 编译架构和平台 | `arm64-apple-ios27.0`、`-march=armv8-a`、普通指针 ABI |
 | 准备结果 | 133 个补丁、15 个固定摘要 overlay、6,135 个源码清单项 |
-| 源码清单 SHA-256 | `8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25`（启动 b6 用的是 `bc3da78d…`；Stage 6F 发布的 131 补丁清单为 `86d4883b…`） |
+| 源码清单 SHA-256 | `db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1`。旧 native GIC 使用 `8d27a15f…`，b6 使用 `bc3da78d…`，Stage 6F 使用 `86d4883b…`。 |
 
 平台三元组沿用固定上游 [`build-xnu-4k-baseline.sh`](https://github.com/UniXNU/UniXNU/blob/8542980d02b4d2cc5c32ee3542de1760b2562aac/scripts/build-xnu-4k-baseline.sh) 的 iOS-platform kernel 约定；`macosx` 选择实际 macOS KPI、IOKit vtable、容器布局和 OS 条件路径。把三元组任意换成 macOS 会改变另一个维度，不能代替内核 OS 选择。构建器依据独立源码摘要拒绝把旧 iPadOS 准备目录重新命名后当作 macOS。
 
@@ -180,11 +180,19 @@ python3 scripts/run_route_a_kernel_build.py run \
 
 两份清单都记录每个文件的权限位，已记录的基线（`86d4883b…` 及其 staged `66054254…`）都在 umask 022 下生成。所以 `prepare_route_a_kernel.py` 和 `run_route_a_kernel_build.py` 的命令行入口都先把 umask 固定为 022（2026-12-10）。为什么：在默认 umask 为 0 的新 Ubuntu 24.04 构建容器里，同一批源码字节得到的文件是 0666／0777，清单摘要变成 `d43319e1…`，`stage` 因此拒绝。只把权限位换成 0644／0755，摘要就正好回到 `86d4883b…`；修正后在 umask 0 下重新准备，也直接得到 `86d4883b…`。
 
-macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的额外内核链接输入、PFZ try-lock 与可选 owner/trace hook 修复。额外链接修复只修改 XNU `makedefs/MakeInc.kernel`，把 `XNU_EXTRA_KERNEL_LINK_INPUTS` 追加到全部内核链接配方；它不修改 pinned UniXNU 构建脚本，也不改变 macOS 不选择 source corecrypto archive 分支的现状。`--native-gicv3` 可省略；选用时还应用现有 Group 0 architectural timer 修复，核验新的 macOS/PACGA/FFI 源码 before/after 摘要。fileset intrinsic 修复已在 133 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
+macOS 的 `stage` 会按 `upstream/route-a-macos-build-fixes.json` 应用固定摘要的额外内核链接输入、PFZ try-lock 与可选 owner/trace hook 修复。额外链接修复只修改 XNU `makedefs/MakeInc.kernel`，把 `XNU_EXTRA_KERNEL_LINK_INPUTS` 追加到全部内核链接配方；它不修改 pinned UniXNU 构建脚本，也不改变 macOS 不选择 source corecrypto archive 分支的现状。当前显示驱动的 runtime 需要 `--native-gicv3`，由此依次应用 Group 0 定时器、FIQ SPI、GENI 串口和控制台修复。单独准备源码时仍可省略这个选项。fileset intrinsic 修复已在 133 个准备补丁中，不会重复应用。省略 `--profile` 仍选择原有 iPadOS 71 补丁入口。
 
-`stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。macOS profile 还会先用只含链接桩的 archive 完成这次 bootstrap，再按 XNU 自己生成的 compile recipes 编译 Stage 6F 的 6 个 provider 单元，创建 `libRouteATb371fcBoardHw.a`，通过 `XNU_EXTRA_KERNEL_LINK_INPUTS` 重新链接并检查最终内核符号。6 个 provider 子进程显式接收与主 XNU 构建相同的清洗后环境；每个对象的 `-MF`/`-MJ` sidecar 都重定向到 board archive 目录，原 recipe 在编译前哈希、编译后复核。链接桩不会进入交付内核。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。包含逗号的 work 路径会被拒绝，避免 make 展开后把 `-Wl,-force_load,<path>` 拆成多个链接参数；其余路径用 `shlex.quote()` 包住完整参数，防止空格、引号或其他 shell 元字符被 make 的链接 shell 拆词或解释，公开 runtime 端仍用 `shlex.split()` 还原为单个参数。
+在此原生配置下，在 `pe_serial.c` 内根据 `XNU_NATIVE_GICV3` 局部启用 `GENI_UART`，设备树仍决定是否选择 `qcom,geni-debug-uart`。该串口不依赖中断唤醒。发送前和发送后的轮询均受 `GENI_POLL_LIMIT` 限制，首次错误或超时保留在 `route_a_geni_tx_error` 中，丢弃后续字节，完成计数只在硬件报告完成且不忙时递增。其他串口沿用原等待逻辑。运行时按精确清单分别核对旧版和新增 GENI 的应用顺序。新版链接需提供三项 GENI 和两项 XNU 符号，启动器另行检查 Mach-O 节定义。宿主测试用寄存器替身运行选定的 XNU 发送代码，完整内核的编译配方、符号和实际输出仍需独立验证。
+
+`stage` 固定公开头文件和构建输入；`run` 的首轮采用 `XNU_BOOTSTRAP=1`，从本次源码生成 headers、assym、对象和链接清单。macOS profile 还会先用只含链接桩的 archive 完成这次 bootstrap，再按 XNU 自己生成的 compile recipes 编译 当前的 7 个 provider 单元，创建 `libRouteATb371fcBoardHw.a`，通过 `XNU_EXTRA_KERNEL_LINK_INPUTS` 重新链接并检查最终内核符号。7 个 provider 子进程显式接收与主 XNU 构建相同的清洗后环境；每个对象的 `-MF`/`-MJ` sidecar 都重定向到 board archive 目录，原 recipe 在编译前哈希、编译后复核。链接桩不会进入交付内核。它记录实际退出状态、首批编译错误及产物摘要，不能将 linker candidate 自动提升为完整内核或启动成功。包含逗号的 work 路径会被拒绝，避免 make 展开后把 `-Wl,-force_load,<path>` 拆成多个链接参数；其余路径用 `shlex.quote()` 包住完整参数，防止空格、引号或其他 shell 元字符被 make 的链接 shell 拆词或解释，公开 runtime 端仍用 `shlex.split()` 还原为单个参数。
 
 当前 macOS profile 在准备阶段启用 `XNU_ROUTE_A_TB371FC_BOARD_HW=1` 并注入 board provider archive；PACGA/Sosetta runtime 的独立补链仍由下一节描述。Stage 6F 的 `hw.tb371fc.*` sysctl 随 board sysctl translation unit 强制载入，但完整 live boot、SMMU clock on/off 和像素通路仍分别受后续验收约束。2026-12-10 的[真实构建与内核符号记录](evidence/route-a-macos27-stage6f-profile-wiring-20261210.json)绑定本次 131-patch prepared tree、staged build、1,107 个对象和最终内核摘要；完整内核资格与启动状态仍为 false。
+
+## 新显示与输入驱动的链接条件
+
+使用上面的命令重新准备源码，在同一份干净 checkout 下构建内核和运行时。保留构建目录下的 `.route-a/source-inventory.json`、`preparation-report.json` 和构建报告。新清单要求实际启用 native GICv3，按顺序应用五个修复，并验证驱动脚本和修复清单与构建提交一致。补链后的内核中，原有五个板级符号和 `_RouteATb371fcBoardHwReadDisplay` 须各出现一次。
+
+平台、CoreCrypto 和 fileset 必须沿用同一份准备输入。最终 fileset 还要从实际内核、链接映射和归档复核由 `sleh.o` 提供的 FIQ hook。历史材料须保留各自的源码树和冻结文件。旧报告不能证明新驱动已编译、已启动或能供 WindowServer 使用。
 
 ## PACGA 与 Rust FFI 的独立补链
 
@@ -205,7 +213,7 @@ PACGA 描述符使用 `pacga.implementation()` 的复合摘要 **`bed008530e4f96
 
 两次候选均为 22,646,008 字节，`nm -u` 为空；五个 Rust 导出及 PACGA 描述符、ready 状态各有唯一符号，严格描述符检查通过。它们使用不同输出目录，分别绑定各自产物与报告摘要，不合并身份。全部 retained 输入在执行前后保持相同。
 
-公开入口支持两组已发布的 macOS 输入：历史 `fa3f24f1…` inventory 对应 `owner-repair002/report.json` 与合同 checkout `ad32ba53b89f1409c798f069db95c6013fb1dfc5`；当前 `86d4883b…` inventory 对应 Stage 6F `work-007/.route-a/build-report.json` 与合同 checkout `ca24347947311a10cd3e8693dd55b8dc274c84af`。`BOOTSTRAP_CONTRACT_REPOSITORY` 必须与报告的固定合同 commit 一致：历史输入为 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，已发布的 `work-007` 为 `ca24347947311a10cd3e8693dd55b8dc274c84af`，新 driver 报告则使用其记录的 `repository_base_commit`。工具从该目录加载并逐字节核对合同和验证器，允许 runner 本身位于新 main。历史报告必须保留 `linked_candidates_have_no_undefined_symbols=true`；`work-007` 的旧报告没有该字段，因此公开入口先核验 board archive／候选符号绑定，再对候选实际执行 `nm -u` 并要求输出为空，之后仍须通过整文件 byte-identical baseline relink。`MACOS_BOOTSTRAP_LINK_REPORT` 不再是任意文件，`SOSETTA_RUNTIME_REPORT` 必须与实际归档匹配；输入不是任意旧 iPadOS build。新 driver 生成的报告会直接记录项目仓库的 `repository_base_commit`、`linked_candidates_have_no_undefined_symbols` 及逐候选证据；该字段与上游 `unixnu_commit` 分开，不能把构建器源码 commit 当作 runtime 合同 checkout。
+已发布的两组早期 macOS 输入仍可使用。历史 `fa3f24f1…` inventory 对应 `owner-repair002/report.json` 与合同 checkout `ad32ba53b89f1409c798f069db95c6013fb1dfc5`；当时的 `86d4883b…` inventory 对应 Stage 6F `work-007/.route-a/build-report.json` 与合同 checkout `ca24347947311a10cd3e8693dd55b8dc274c84af`。`BOOTSTRAP_CONTRACT_REPOSITORY` 必须与报告的固定合同 commit 一致：历史输入为 `ad32ba53b89f1409c798f069db95c6013fb1dfc5`，已发布的 `work-007` 为 `ca24347947311a10cd3e8693dd55b8dc274c84af`，新 driver 报告则使用其记录的 `repository_base_commit`。工具从该目录加载并逐字节核对合同和验证器，允许 runner 本身位于新 main。历史报告必须保留 `linked_candidates_have_no_undefined_symbols=true`；`work-007` 的旧报告没有该字段，因此公开入口先核验 board archive／候选符号绑定，再对候选实际执行 `nm -u` 并要求输出为空，之后仍须通过整文件 byte-identical baseline relink。`MACOS_BOOTSTRAP_LINK_REPORT` 不再是任意文件，`SOSETTA_RUNTIME_REPORT` 必须与实际归档匹配；输入不是任意旧 iPadOS build。新 driver 生成的报告会直接记录项目仓库的 `repository_base_commit`、`linked_candidates_have_no_undefined_symbols` 及逐候选证据；该字段与上游 `unixnu_commit` 分开，不能把构建器源码 commit 当作 runtime 合同 checkout。
 
 ```sh
 python3 scripts/build_route_a_macos_runtime.py \

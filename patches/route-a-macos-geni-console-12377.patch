@@ -1,0 +1,36 @@
+--- a/pexpert/arm/pe_serial.c
++++ b/pexpert/arm/pe_serial.c
+@@ -731,7 +731,10 @@
+ 
+ #endif /* PL011_UART */
+ 
++#if defined(XNU_NATIVE_GICV3) && XNU_NATIVE_GICV3 && !defined(GENI_UART)
++#define GENI_UART 1
++#endif
+ #include "pe_serial_geni.inc"
+ 
+ /*****************************************************************************/
+ 
+@@ -1065,7 +1068,22 @@
+ 		return;
+ 	}
+ 
++#if defined(GENI_UART) && GENI_UART
++	unsigned int geni_polls = 0;
++#endif
+ 	while (!fns->transmit_ready()) {
++#if defined(GENI_UART) && GENI_UART
++		if (fns->device == SERIAL_GENI_UART) {
++			if (route_a_geni_tx_error != 0) {
++				return;
++			}
++			if (++geni_polls == GENI_POLL_LIMIT) {
++				route_a_geni_tx_error = 1u << 30;
++				return;
++			}
++			continue; /* No interrupt to wake serial_poll's WFE. */
++		}
++#endif
+ 		if (irq_available_and_ready(fns) && !poll) {
+ 			serial_wait_for_interrupt(fns);
+ 		} else {

@@ -47,19 +47,29 @@ STAGE6F_INVENTORY = "86d4883b9368f2323808b101da79339700cf7d530113fe581d2fbcc1378
 # check (AppleARMGIC panics on version 2), and the first
 # route-a-dt-interrupt-controller-name-12377.patch (OSSymbol controller names).
 TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050de5534f239"
-# Current preparation: that patch also registers the board-provider archive's
+# First native GIC preparation: that patch also registers the board-provider archive's
 # GIC SPI controller (scripts/route_a_gic_spi) for non-master GIC nodes, now on
 # the native Group 0 FIQ path;
 # that source also holds the boot-arg MSI self-test.
 PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25"
+# The SE13 report map and bounded firmware scanout use a new board archive.
+# Keep the published native GIC inventory reproducible on its own tree.
+DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
+DISPLAY_FIXES = "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
+GENI_FIXES = "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
+GENI_SYMBOLS = ("_geni_uart_init", "_geni_uart_transmit_data", "_geni_uart_serial_functions",
+                "__unsafe_kernel_text_initialized", "__unsafe_kernel_text")
+NATIVE_BOARD_INVENTORIES = (PREPARED_INVENTORY, DISPLAY_INVENTORY)
+DISPLAY_BOARD_SYMBOLS = BOARD_KERNEL_SYMBOLS | {"_RouteATb371fcBoardHwReadDisplay"}
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
         "ad32ba53b89f1409c798f069db95c6013fb1dfc5",
     STAGE6F_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
     TOPOLOGY_V3_INVENTORY: None,
     PREPARED_INVENTORY: None,
+    DISPLAY_INVENTORY: None,
 }
-BOARD_INVENTORIES = {STAGE6F_INVENTORY, TOPOLOGY_V3_INVENTORY, PREPARED_INVENTORY}
+BOARD_INVENTORIES = {STAGE6F_INVENTORY, TOPOLOGY_V3_INVENTORY, *NATIVE_BOARD_INVENTORIES}
 STAGE6F_UNIXNU_COMMIT = "8542980d02b4d2cc5c32ee3542de1760b2562aac"
 
 
@@ -213,6 +223,13 @@ def bootstrap_contract(bootstrap, prepared_inventory):
             "unsupported macOS preparation inventory")
     require(bootstrap.get("status") == "builder_completed" and bootstrap.get("exit_code") == 0,
             "bootstrap link is not qualified")
+    if prepared_inventory == DISPLAY_INVENTORY:
+        fixes = bootstrap.get("build_fixes")
+        require(isinstance(fixes, dict) and bootstrap.get("kernel_profile") == "macos27" and bootstrap.get("native_gicv3") is True
+                and bootstrap.get("xnu_commit") == "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
+                and fixes.get("manifest_sha256") in (DISPLAY_FIXES, GENI_FIXES)
+                and isinstance(fixes.get("applied"), list) and fixes["applied"],
+                "display provider requires the pinned native GIC macOS bootstrap")
     expected_commit = SUPPORTED_PREPARED_INVENTORIES[prepared_inventory]
     repository_commit = bootstrap.get("repository_base_commit")
     if repository_commit is None:
@@ -241,6 +258,67 @@ def bootstrap_contract(bootstrap, prepared_inventory):
     else:
         require(qualification is True, "bootstrap link is not qualified")
     return repository_commit or expected_commit, qualification is True
+
+
+def check_display_fixes(bootstrap, manifest):
+    """Compare the applied set with the source-bound native GIC plan, including both GIC fixes."""
+    version = hashlib.sha256(manifest).hexdigest()
+    require(version in (DISPLAY_FIXES, GENI_FIXES)
+            and version == bootstrap["build_fixes"]["manifest_sha256"], "display build fix manifest changed")
+    spec = json.loads(manifest)
+    expected = [{"id": fix["id"], "source_patch": fix["patch"],
+                 "stored_patch": f"build-fixes/{index:03d}-{fix['id']}.patch",
+                 "patch_sha256": fix["patch_sha256"], "files": fix["files"]}
+                for index, fix in enumerate(spec["fixes"], 1)]
+    require(spec["base_source_inventory_sha256"] == DISPLAY_INVENTORY
+            and bootstrap["build_fixes"]["applied"] == expected,
+            "display provider did not apply the native GIC build fixes")
+
+
+def native_console_symbols(symbols):
+    """Require one definition per native entry point before the stricter Mach-O check at launch."""
+    found = {}
+    for name in GENI_SYMBOLS:
+        rows = [line for line in symbols if line.split()[-1:] == [name]]
+        require(len(rows) == 1 and re.fullmatch(r"[0-9a-fA-F]{16}\s+[TtDdSsBb]\s+" + re.escape(name), rows[0]),
+                "missing or duplicate native console definition: " + name)
+        found[name] = rows[0]
+    return found
+
+
+def required_board_symbols(inventory):
+    require(inventory in SUPPORTED_PREPARED_INVENTORIES, "unsupported macOS preparation inventory")
+    if inventory == DISPLAY_INVENTORY:
+        return DISPLAY_BOARD_SYMBOLS
+    if inventory == PREPARED_INVENTORY:
+        return BOARD_KERNEL_SYMBOLS
+    return BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI
+
+
+def check_native_board(report, root, frozen):
+    """Keep subsequent platform and provider builds on the same preparation."""
+    inventory = report.get("prepared_inventory_sha256")
+    require(inventory in NATIVE_BOARD_INVENTORIES, "runtime did not use the independent macOS preparation")
+    if inventory == PREPARED_INVENTORY:
+        require("board_preparation" not in report, "display provider cannot use the historical inventory")
+        return
+    metadata = Path(root) / ".route-a"
+    records = report.get("board_preparation")
+    require(isinstance(records, dict) and isinstance(records.get("inventory"), dict)
+            and records["inventory"].get("sha256") == inventory,
+            "missing display provider inventory")
+    require(records == {"inventory": identity(metadata / "source-inventory.json"),
+                        "preparation": identity(metadata / "preparation-report.json")}
+            and json.loads((metadata / "preparation-report.json").read_text())["source_inventory_sha256"] == inventory,
+            "display provider preparation changed")
+    require(isinstance(frozen, dict) and all(frozen.get(row["path"]) == row for row in records.values()),
+            "display provider preparation missing from frozen inputs")
+    symbols = report.get("linked_board_symbols", {})
+    require(report.get("board_provider_archive_linked") is True
+            and isinstance(symbols, dict) and set(symbols) == DISPLAY_BOARD_SYMBOLS
+            and all(isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], str)
+                    and rows[0].endswith(" " + name) for name, rows in symbols.items()),
+            "display provider runtime lacks its linked board symbols")
 
 
 def board_provider_link_inputs(build, bootstrap, candidate, *, require_board=False):
@@ -326,9 +404,15 @@ def run(args):
         report["contract_source_root"] = str(contract_root)
         bootstrap = json.loads(args.bootstrap_report.read_text())
         report["bootstrap_report"] = freeze(args.bootstrap_report)
-        prep = json.loads((build / ".route-a/preparation-report.json").read_text())
+        metadata = build / ".route-a"
+        prep_record = freeze(metadata / "preparation-report.json")
+        prep = json.loads((metadata / "preparation-report.json").read_text())
         prepared_inventory = prep.get("source_inventory_sha256")
         repository_commit, recorded_undefined_check = bootstrap_contract(bootstrap, prepared_inventory)
+        if prepared_inventory == DISPLAY_INVENTORY:
+            inventory = freeze(metadata / "source-inventory.json")
+            require(inventory["sha256"] == DISPLAY_INVENTORY, "display provider inventory bytes differ")
+            report["board_preparation"] = {"inventory": inventory, "preparation": prep_record}
         report["repository_base_commit"] = repository_commit
         report["bootstrap_link_qualification"] = {
             "linked_candidates_have_no_undefined_symbols_recorded": recorded_undefined_check,
@@ -341,6 +425,11 @@ def run(args):
         contract_sources = [pacga.HEADER, pacga.PATCH, pacga.ABI_HEADER,
                             "scripts/arm64_lowering/pacga.py", "scripts/arm64_lowering/macho.py",
                             "scripts/sosetta_runtime/build_macho_rt.py", "scripts/route_a_pacga_probe/run.py"]
+        if prepared_inventory == DISPLAY_INVENTORY:
+            contract_sources.extend(["scripts/run_route_a_kernel_build.py", "upstream/route-a-macos-build-fixes.json"])
+            require(digest(contract_root / "scripts/run_route_a_kernel_build.py") == bootstrap.get("driver_sha256"),
+                    "display provider driver differs from the bootstrap")
+            check_display_fixes(bootstrap, (contract_root / "upstream/route-a-macos-build-fixes.json").read_bytes())
         report["contract_sources"] = {}
         for relative in contract_sources:
             raw = subprocess.check_output(["git", "-C", str(pacga.ROOT), "show", runtime_source_commit + ":" + relative])
@@ -515,20 +604,23 @@ def run(args):
         if board_archive:
             report["linked_board_symbols"] = {
                 name: [line for line in symbols if line.endswith(" " + name)]
-                for name in sorted(BOARD_KERNEL_SYMBOLS if prepared_inventory == PREPARED_INVENTORY
-                                   else BOARD_KERNEL_SYMBOLS_BEFORE_GIC_SPI)}
+                for name in sorted(required_board_symbols(prepared_inventory))}
             require(all(len(lines) == 1 for lines in report["linked_board_symbols"].values()),
                     "board-provider symbol missing or duplicate after runtime link")
         members = [line for line in (out / "kernel.map").read_text(errors="surrogateescape").splitlines() if str(out / "libsosetta_rt.a") + "(" in line]
         require(any("sosetta_rt.o" in line for line in members) and any("sosetta_core.o" in line for line in members), "ordinary archive lookup did not load both Rust members")
         require(struct.unpack_from("<4I", kernel.read_bytes()) == (0xFEEDFACF, 0x100000C, 0, 2), "runtime kernel is not ordinary arm64 MH_EXECUTE")
         report["pacga_descriptor_verification"] = pacga.runtime_kernel(kernel)
+        report["board_provider_archive_linked"] = board_archive is not None
+        if prepared_inventory == DISPLAY_INVENTORY:
+            if bootstrap["build_fixes"]["manifest_sha256"] == GENI_FIXES:
+                report["linked_native_console_symbols"] = native_console_symbols(symbols)
+            check_native_board(report, build, frozen)
         for path, before in frozen.items():
             require(identity(path) == before, "retained input changed: " + path)
         write_json(out / "inputs/frozen-inputs.json", frozen)
         report.update(status="linked-and-validated", kernel=identity(kernel), undefined_symbol_count=0,
                       runtime_linked_members=members, retained_inputs_unchanged=True,
-                      board_provider_archive_linked=board_archive is not None,
                       frozen_inputs=identity(out / "inputs/frozen-inputs.json"))
     except Exception as error:
         report.update(status="failed", error=f"{type(error).__name__}: {error}")

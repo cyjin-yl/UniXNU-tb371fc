@@ -951,9 +951,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
-      "bytes": 48729,
-      "component": "gpu-backend-v129"
+      "sha256": "32c4ea94e0ea93f27c67deba71790399dd1630ae40144fb34a269984231e028b",
+      "bytes": 49140,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+        "previous_bytes": 48729,
+        "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
+        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPwrup.h",
@@ -1257,9 +1264,16 @@
     },
     {
       "path": "drivers/AdrenoMetal/NativeMetalBridgePhase.h",
-      "sha256": "d5c5c2624421233df876ee080fc6553dbbf7067ad8d73cefcb09104a882fe1fa",
-      "bytes": 10838,
-      "component": "pipa-metal-pinned"
+      "sha256": "8eb8515ac4b207a4ce8f8887438a7410f57d34ea561a79b7b31319455507599f",
+      "bytes": 11300,
+      "component": "pipa-metal-pinned",
+      "local_revision": {
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 10838,
+        "previous_sha256": "d5c5c2624421233df876ee080fc6553dbbf7067ad8d73cefcb09104a882fe1fa",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+      }
     },
     {
       "path": "drivers/AdrenoMetal/NativeOfflineAccelerator.cpp",
@@ -1989,9 +2003,23 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
-      "sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
-      "bytes": 21012,
-      "component": "gpu-display-v126"
+      "sha256": "a7055a0f4e36c6183678009c7c5e76560b1dd21ae977a1d5eba2145060eb17b1",
+      "bytes": 23822,
+      "component": "gpu-display-v126",
+      "local_revision": {
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 23725,
+        "previous_sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "previous_revision": {
+          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+          "previous_bytes": 21012,
+          "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
+          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        }
+      }
     },
     {
       "path": "package/Tb371fcDisplay/NativeGOPWire.h",
@@ -2001,9 +2029,23 @@
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyDisplay.cpp",
-      "sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
-      "bytes": 37538,
-      "component": "display-v135"
+      "sha256": "c73b8faaa108209b814593eb34b7fe8fa6465774b3a6ac957a2160ea9655b87a",
+      "bytes": 37049,
+      "component": "display-v135",
+      "local_revision": {
+        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+        "previous_bytes": 36588,
+        "previous_sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
+        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "previous_revision": {
+          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+          "previous_bytes": 37538,
+          "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
+          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        }
+      }
     },
     {
       "path": "package/Tb371fcDisplay/NativeLegacyRequest.h",
@@ -2316,32 +2358,60 @@
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
-      "bytes": 30219,
+      "sha256": "e653b05874ac1100a48a7ddf445f04cc50e77a458a220ede7974754a0d25afa2",
+      "bytes": 35381,
       "local_revision": {
-        "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
-        "previous_bytes": 29323,
-        "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
-        "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
-        "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 35038,
+        "previous_sha256": "6e5238fcaf1a8722b4bf2f265389c7e1b2335e8753e2d5f77a2c78b49f0466f2",
+        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
         "previous_revision": {
-          "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
-          "previous_bytes": 27263,
-          "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
-          "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
-          "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+          "previous_bytes": 33437,
+          "previous_sha256": "60ce86055e93ad3227bf4817a8125b777f1214d4d391691dcef4da841d7f13a4",
+          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
           "previous_revision": {
-            "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-            "previous_bytes": 22906,
-            "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
-            "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-            "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+            "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+            "previous_bytes": 33414,
+            "previous_sha256": "895409fca95862a11e79b612a8e14b6179689f84718bfe33f2d66c4cb581b62d",
+            "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+            "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
             "previous_revision": {
-              "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
-              "previous_bytes": 21149,
-              "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
-              "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
-              "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+              "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+              "previous_bytes": 30219,
+              "previous_sha256": "f5ff5a1cae9e6c219bc526254969d294265d5c3e74c923c392161f99c6ecfc48",
+              "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+              "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+              "previous_revision": {
+                "derived_from_commit": "9a8d1604a8cb9dfd97246bd56daf1c899c241d0b",
+                "previous_bytes": 29323,
+                "previous_sha256": "7531ada6a3289bbfafcf262a58feda23f30b9341fcd7d39fa1e186ec197d2101",
+                "reason": "Clean the existing entry debugger breakpoint after pthread observation fails inside continue, using the wrapper's known paused state and original flags/deadline while preserving failed qualification and the original error.",
+                "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result.",
+                "previous_revision": {
+                  "derived_from_commit": "4e081e95f2c8b38b1c403bc0518090d267c4e16c",
+                  "previous_bytes": 27263,
+                  "previous_sha256": "ed92983144357d1bbfb5de1fb3f2c2a97e1583b5795b6ecdd5178cb0eafc6026",
+                  "reason": "Connect the existing pthread Contract/Observer to an explicit default-off fileset-adapter option, preserving original admission, dispatch, paused cleanup, message-buffer handling and identity checks.",
+                  "validation": "Source-only candidate: five authored adapter transcript/contract methods added; no tests, QEMU, Apple inputs or devices executed during candidate preparation. Normal host CI and any real-artifact guest result must be recorded separately.",
+                  "previous_revision": {
+                    "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                    "previous_bytes": 22906,
+                    "previous_sha256": "982b2fb9248aafb6fa551d53a4b807252ee7708060221f68547333195a59b5da",
+                    "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                    "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt.",
+                    "previous_revision": {
+                      "derived_from_commit": "6bac251d513cbc4595b3d1a02fe99dcc98f96339",
+                      "previous_bytes": 21149,
+                      "previous_sha256": "af252769016d24f04918ca6587d547bd4c645dbfcd4435f9a9408757b718ab7b",
+                      "reason": "Extend the owned collection observer with actual Image4/AMFI entry-return and trust-cache observations; original execution and cleanup paths are retained.",
+                      "validation": "tests/test_route_a_security_registration.py plus existing fileset platform/board tests; runtime registration is qualified only by the separate actual guest receipt."
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -2357,14 +2427,49 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 71864,
-      "sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+      "bytes": 82320,
+      "sha256": "72c119ed3bf38e974002e4b320b510dc871025311f478bed834a88341e611d44",
       "local_revision": {
-        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-        "previous_bytes": 69772,
-        "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
-        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+        "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
+        "previous_bytes": 81763,
+        "previous_sha256": "b6f736b4bcb643eaea2bcd2605398180e52fdb5cf2010518a37951963a830a0c",
+        "reason": "Recheck WindowServer and reject exiting processes across the optional syslogd query.",
+        "validation": "Run the job with authored command responses and verify changed processes, late job loss, legacy receipts and distinct PIDs.",
+        "previous_revision": {
+          "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+          "previous_bytes": 80959,
+          "previous_sha256": "783360f1fa2a7b2eee1d9523d4b19c4fd7ce1493f1d90599739ee58dba053a09",
+          "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+          "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
+          "previous_revision": {
+            "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+            "previous_bytes": 80067,
+            "previous_sha256": "0c84cbd3ac4557276cbee622f4ffb7e88e1db973be86045801f491f2f668fedb",
+            "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+            "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+            "previous_revision": {
+              "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+              "previous_bytes": 72892,
+              "previous_sha256": "7d8f1f01f984b4cb7b438e901d5efeff973bd7ae6b0a7806a3b79941faee14f5",
+              "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+              "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+              "previous_revision": {
+                "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+                "previous_bytes": 71864,
+                "previous_sha256": "2ac33fa88ab7ea96fed664ce5eca499fc51f96433c4a56b9b5b9d595531be945",
+                "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+                "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+                "previous_revision": {
+                  "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                  "previous_bytes": 69772,
+                  "previous_sha256": "f6782b01f4760def197e1b3c7a8943f24dafb852972ad1d3bbe91b2b9dde8056",
+                  "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                  "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+                }
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -2925,8 +3030,22 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
-      "bytes": 8625
+      "sha256": "34f74581190071de4d056d017623bed0d0213e5fe95d63de4fea45b9a913f676",
+      "bytes": 9833,
+      "local_revision": {
+        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+        "previous_bytes": 9837,
+        "previous_sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
+        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "previous_revision": {
+          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+          "previous_bytes": 8625,
+          "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
+          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+        }
+      }
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -3356,8 +3475,22 @@
       "path": "scripts/route_a_tb371fc_board_hw/README.md",
       "component": "route-a-tb371fc-board-hw",
       "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
-      "bytes": 2690,
-      "sha256": "362cbeb6902ef30175f8b1e2ddd3a97d16f583867d62d0530526ccfdfe5b0c6c"
+      "bytes": 3595,
+      "sha256": "a41ad6e7538d6711cf71e67e6ddc914e7d0d34ba4adf49fd6280488176773c05",
+      "local_revision": {
+        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+        "previous_bytes": 3447,
+        "previous_sha256": "83c3f316aa52a0ee98e008cea9f95c133063afdd48c274c4b775af8c1c9aa4e7",
+        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "previous_revision": {
+          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "previous_bytes": 2690,
+          "previous_sha256": "362cbeb6902ef30175f8b1e2ddd3a97d16f583867d62d0530526ccfdfe5b0c6c",
+          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+        }
+      }
     },
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
@@ -3368,31 +3501,108 @@
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp",
-      "bytes": 62521,
-      "sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7",
+      "bytes": 67109,
+      "sha256": "4a18d9b58c628cc4414bf618c231cb418285e8e9c20fad2758e4c4193c03a4e1",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+        "previous_bytes": 66220,
+        "previous_sha256": "a97d77edff9ef3a3c08944261a135cfd5b0f83cc80e5a9ab71bd6692c591e28b",
+        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "previous_revision": {
+          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "previous_bytes": 64328,
+          "previous_sha256": "b8862d9e9a46847e9e5cf889f4a4a54065c2df99a29e01d2267582b7dbfaf387",
+          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "previous_revision": {
+            "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+            "previous_bytes": 62521,
+            "previous_sha256": "a1dd9cdb2fef8e5b442366c06f3a4052215e8a6348adccb48712c4ec5fe820c7",
+            "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+            "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+          }
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.h",
-      "bytes": 14291,
-      "sha256": "2db2d2ad3bf56ace0726b4fead1c24aa73170570a45a636f3dc1bee487b1b849",
+      "bytes": 15624,
+      "sha256": "b2c206d8af32a1e979a1d94c64556ac4304db8de2258ffb87f7cc218c828db6f",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+        "previous_bytes": 15466,
+        "previous_sha256": "d2920683af32e2ce616fe574dd84200950d6fe369addda5aa72edd32aa617bf2",
+        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "previous_revision": {
+          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "previous_bytes": 14514,
+          "previous_sha256": "5d2f3adeffe27e7e2cc6e4e2d684547e470a7f7e40cb93605963fc36c8275fe6",
+          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "previous_revision": {
+            "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+            "previous_bytes": 14291,
+            "previous_sha256": "2db2d2ad3bf56ace0726b4fead1c24aa73170570a45a636f3dc1bee487b1b849",
+            "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+            "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+          }
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_sysctl.c",
-      "bytes": 9245,
-      "sha256": "ef938f90a8318860191b0cad04b962930b3e29d169dccf5c958c64bbb63d555f",
+      "bytes": 9765,
+      "sha256": "cfcba040ebdb1538920840f65faf7ff3c8b40e8377c7ff288a382d87b44bb835",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+        "previous_bytes": 9245,
+        "previous_sha256": "ef938f90a8318860191b0cad04b962930b3e29d169dccf5c958c64bbb63d555f",
+        "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+        "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_board_hw/tests/test_tb371fc_board_hw.cpp",
-      "bytes": 30249,
-      "sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
+      "bytes": 35490,
+      "sha256": "6d81adfd590bd925d3ac9c209364a6b8dd6670b70f33e6551b24fd6d45e9db74",
       "component": "route-a-tb371fc-board-hw",
-      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md."
+      "source": "Project-owned Route A TB371FC board hardware implementation; Stage 6F changes documented in docs/ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md.",
+      "local_revision": {
+        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+        "previous_bytes": 34612,
+        "previous_sha256": "bd9d7eca1eddd5ac20abc3482a1c28f6807c3c1a1d9749e6e6d0936dbd503acf",
+        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "previous_revision": {
+          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "previous_bytes": 32346,
+          "previous_sha256": "0a1ca7ead4a797715d1790187416be38fa0145c29f4036d1338bb9edbf6712d7",
+          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "previous_revision": {
+            "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+            "previous_bytes": 31734,
+            "previous_sha256": "4e5a3ef2dcbe28af7447d22fcdafcebdb64676998bb239864227e34c7467bb4b",
+            "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+            "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+            "previous_revision": {
+              "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+              "previous_bytes": 30249,
+              "previous_sha256": "bf970a48176c93106092d4e3bc9a46c66de54ce9cee36b1b4207becc8be8bc2e",
+              "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+              "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+            }
+          }
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_boot.py",
@@ -3404,29 +3614,64 @@
       "path": "scripts/route_a_tb371fc_i2c/README.md",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C master and MM8013/KTZ8866/Lenovo Keyboard HID contract documentation.",
-      "bytes": 1640,
-      "sha256": "1c00a8123c5c72b68103b48d1f21d27e935d228768ecfa872261dc7c554238d6"
+      "bytes": 2864,
+      "sha256": "9288af823a8dbb4ccb1a4b49e364eb7a2546ae3b688557028e675e947e92b0d0",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 1640,
+        "previous_sha256": "1c00a8123c5c72b68103b48d1f21d27e935d228768ecfa872261dc7c554238d6",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID freestanding implementation.",
-      "bytes": 20681,
-      "sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8"
+      "bytes": 22270,
+      "sha256": "2a7618a986e8504b999d7fb01ccacd4d37bf7a782d1f100bceb87888dc1044be",
+      "local_revision": {
+        "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+        "previous_bytes": 21603,
+        "previous_sha256": "a5f0728bcaa843079cb1f5225bc30c986eb1f756119021c827cf08dfa86a46c2",
+        "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+        "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+        "previous_revision": {
+          "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+          "previous_bytes": 20681,
+          "previous_sha256": "1a143fb4bee77f399ddc406f0c17532937a9e8df91798ea24d29dc3fc7546be8",
+          "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+          "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+        }
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID C/C++17 header.",
-      "bytes": 9890,
-      "sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4"
+      "bytes": 10342,
+      "sha256": "91c499f2ca837d631360b80f740d8dd5d7aaef9c5000f5b69a6684b862936339",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 9890,
+        "previous_sha256": "cd97766e7ed7e43ade3f8faa84f869f8ad41c80484c67b69255af301b07227d4",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/tests/test_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Host C++17 unit tests with 16-word SM8250 GENI I2C FIFO double exercising MM8013, dual KTZ8866, and 65B HID-over-I2C.",
-      "bytes": 21584,
-      "sha256": "2b57f33bf38d0886735d4413a44bab57e897a5c55eab76999eb16fca68452878"
+      "bytes": 24584,
+      "sha256": "082d7d2a94e78d8cc73dad2a8ac9e319bac99ca6c5d1737f6f521d3d6856af4d",
+      "local_revision": {
+        "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+        "previous_bytes": 21584,
+        "previous_sha256": "2b57f33bf38d0886735d4413a44bab57e897a5c55eab76999eb16fca68452878",
+        "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+        "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_owner_root/NOTICE",
@@ -4053,8 +4298,15 @@
       "path": "scripts/sosetta_probe/run.py",
       "component": "sosetta-main-integration-20261203",
       "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
-      "bytes": 17914,
-      "sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069"
+      "bytes": 21462,
+      "sha256": "38593e1636629b92dead014cfe0badb16d54ba624d8eac66db34db7c46746c13",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 17914,
+        "previous_sha256": "5dcf8ba47f58074c45fb14565c253637695fb8408999a782c602b80b16da4069",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "scripts/sosetta_probe/silicon_id.c",
@@ -4209,8 +4461,15 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 31405,
-      "sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9"
+      "bytes": 32803,
+      "sha256": "600e1342acd32625fe5740905b4151419be036d01320656342942576e7631651",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 31405,
+        "previous_sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/macho.rs",
@@ -4239,15 +4498,29 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/rules.rs",
-      "bytes": 34006,
-      "sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83"
+      "bytes": 36087,
+      "sha256": "2dde742cc70f941a4d69c6164c1e1ce96fdb33714e26c120b7c8a7a540c42001",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 34006,
+        "previous_sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/runtime_tier.rs",
-      "bytes": 9064,
-      "sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+      "bytes": 9081,
+      "sha256": "94f6f4087c340515f04d9259d498c501970cdee4cf64da0641293b53c9accda8",
       "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)"
+      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 9064,
+        "previous_sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "sosetta/crates/sosetta-core/src/sha256.rs",
@@ -4351,8 +4624,15 @@
     },
     {
       "path": "sosetta/crates/sosetta-rt/src/lib.rs",
-      "bytes": 15347,
-      "sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5"
+      "bytes": 17979,
+      "sha256": "32445788353af327615a72d846f0b6ca19e83df53222e82279d649250558e9ae",
+      "local_revision": {
+        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
+        "previous_bytes": 15347,
+        "previous_sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5",
+        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
+        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
+      }
     },
     {
       "path": "tests/fixtures/route-a-syscall38-runtime.json",
@@ -4591,14 +4871,42 @@
     {
       "path": "tests/test_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 81480,
-      "sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
+      "bytes": 97927,
+      "sha256": "55c753f83ce74af72003cf67d2a89a7d3e0d91bc761304479a9e308f0efeb05b",
       "local_revision": {
-        "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
-        "previous_bytes": 77777,
-        "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
-        "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
-        "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+        "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
+        "previous_bytes": 97038,
+        "previous_sha256": "da3cc623e2f02473d43ad2cdb3a52564c91690fb3b49e5664eab176908d8aa75",
+        "reason": "Recheck WindowServer and reject exiting processes across the optional syslogd query.",
+        "validation": "Run the job with authored command responses and verify changed processes, late job loss, legacy receipts and distinct PIDs.",
+        "previous_revision": {
+          "derived_from_commit": "fc180b833688a54e950da00e491d18ef65ba275a",
+          "previous_bytes": 94504,
+          "previous_sha256": "f959ea0c0053860bf6292226c0f11e330069f8c1ed97961c551466a0114fe579",
+          "reason": "Reject XNU panic banners in live and retained session streams without replacing the original exit error.",
+          "validation": "Check split and unterminated banners, late writes, early exit and near matches using authored serial data.",
+          "previous_revision": {
+            "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+            "previous_bytes": 93179,
+            "previous_sha256": "36ec2672f71b8e7d39436ceb7dc2a4690c5fe73c44e2ca1dd1b8b8a1a943d5f2",
+            "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+            "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+            "previous_revision": {
+              "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+              "previous_bytes": 81480,
+              "previous_sha256": "4c9f2781cb327dc6d6520a0d030773448091f0f2fc2b78b6968496d4f5495274",
+              "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+              "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+              "previous_revision": {
+                "derived_from_commit": "a2fe4ec93dae11e6506893c47dea4ce033f459a6",
+                "previous_bytes": 77777,
+                "previous_sha256": "435668dd4cd786bb95d29faaf1845d59e230b7ba93e614a5806b0a7e2f54317e",
+                "reason": "Give real host version and entry build commands an explicit bounded timeout after two cold-host setup failures, preserving the existing guest observation deadline and default 30-second host budget.",
+                "validation": "122 tests across qemu_entry, fileset_platform, native_gicv3 and security_registration passed with no skips; default, bounds, actual subprocess/adapter argument forwarding and unchanged guest budget verified. Actual guest registration requires the separately recorded runtime004 receipt."
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -4644,8 +4952,15 @@
     },
     {
       "path": "tests/test_route_a_tb371fc_board_hw.py",
-      "bytes": 3253,
-      "sha256": "875427142c3179036169c50022f367eeacf6d69ba51861cb4de013a91df9e8e5"
+      "bytes": 5647,
+      "sha256": "3900ea3896b36b1a5659d9cc2c44ded88f31d66a27b52fa7c6d9acf44f307182",
+      "local_revision": {
+        "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+        "previous_bytes": 3253,
+        "previous_sha256": "875427142c3179036169c50022f367eeacf6d69ba51861cb4de013a91df9e8e5",
+        "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+        "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+      }
     },
     {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
@@ -4796,7 +5111,546 @@
         "reason": "Describe the existing entry-breakpoint fallback cleanup and the eight ordinary adapter contract methods, including fresh-process default-off import coverage.",
         "validation": "API-only source candidate. Existing five adapter methods and nine pthread module methods are retained; three new ordinary methods cover actual nested cleanup and fresh isolated-process imports. No tests, compiler, QEMU, Apple input or device executed during preparation; normal published-head host CI must supply its own result."
       }
+    },
+    {
+      "path": "scripts/route_a_macos_userspace_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "local_revision": {
+        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+        "previous_bytes": 49918,
+        "previous_sha256": "7f4434841008b31e1c42dc88b90c6ae8006a85e596a9ccb029075e901ec849fd",
+        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements."
+      },
+      "bytes": 50345,
+      "sha256": "8d132d5a019f50fc62721e665fc6b3c9c1e87836e5ab60da5f03dbdc5c23497d"
+    },
+    {
+      "path": "tests/test_route_a_macos_userspace_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "local_revision": {
+        "derived_from_commit": "f865f282d63ab23b27a4e33cff3ba6b6e70f8321",
+        "previous_bytes": 26611,
+        "previous_sha256": "dc221340656b4e027d5c34443689f7774c5839379d09e7a73118132507c2bca0",
+        "reason": "Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+        "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements."
+      },
+      "bytes": 29063,
+      "sha256": "a870a5ba5aee4019f99699230f9a938699c949cd51f5d0d84a32d11f06541adc"
+    },
+    {
+      "path": "tests/test_route_a_userspace_handoff_adapter.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Connect the default-off dynamic-init handoff observer to the existing fileset diagnostic and isolate return watches from other stops.",
+      "validation": "Use the ordinary host suite and authored fileset transcripts, including pending returns, initial symbol conflicts and error cleanup. Guest handoff, process identity and desktop boot require separate measurements.",
+      "bytes": 21910,
+      "sha256": "3ebde568374328763c9869186de57fb9a304d4858a16720e0f638055428da8d3"
+    },
+    {
+      "path": "configs/kernel-route-a-macos27.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+      "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing.",
+      "local_revision": {
+        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+        "previous_bytes": 10614,
+        "previous_sha256": "c0af6d693542ff9c0f12587cab66a2ce8fb4e307b25544b4d8221b788313d134",
+        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "previous_revision": {
+          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "previous_bytes": 10614,
+          "previous_sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61",
+          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "previous_revision": {
+            "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+            "previous_bytes": 10614,
+            "previous_sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba",
+            "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+            "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+            "previous_revision": {
+              "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+              "previous_bytes": 10614,
+              "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
+              "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+              "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+            }
+          }
+        }
+      },
+      "bytes": 10614,
+      "sha256": "b8bfbdad9c5f51bb8fa2fd412b28a462d99980b1cd4274103306770f88069660"
+    },
+    {
+      "path": "scripts/run_route_a_kernel_build.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+      "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites.",
+      "local_revision": {
+        "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+        "previous_bytes": 56458,
+        "previous_sha256": "d0a89f0bc85fb06a014d56f41cab0e83653ce1138378291652e213e956077c64",
+        "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+        "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
+        "previous_revision": {
+          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+          "previous_bytes": 56244,
+          "previous_sha256": "3598915affa1d4f59b2b32db84fd21e6d1887b219c2fc18cba5562e000a11a08",
+          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+          "previous_revision": {
+            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+            "previous_bytes": 56209,
+            "previous_sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3",
+            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+            "previous_revision": {
+              "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+              "previous_bytes": 56209,
+              "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
+              "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+              "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+            }
+          }
+        }
+      },
+      "bytes": 56458,
+      "sha256": "5b3162b7c6e435ccfc59e09704391da2926d0247b4dc7ffd4e1321d164762f69"
+    },
+    {
+      "path": "scripts/route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 9153,
+      "sha256": "f746f361e9aed2d82c39ac78279004c6ab6d2b6e6917cef65da4a81597dd1dd4",
+      "local_revision": {
+        "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
+        "previous_bytes": 7748,
+        "previous_sha256": "ebb78fc23f1ac9aaad692c5e7fc1a3e791208d975e7193bc3bee2802375ada52",
+        "reason": "Recheck WindowServer and reject exiting processes across the optional syslogd query.",
+        "validation": "Run the job with authored command responses and verify changed processes, late job loss, legacy receipts and distinct PIDs.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 5101,
+          "previous_sha256": "bc82054537d7d51e4a5cad56c19f5bec591b068e5f769ac8f84682b725959d38",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+          "previous_revision": {
+            "derived_from_commit": "dbacd9bdc880acbcf6195b1e782fc8d206c1dff9",
+            "previous_bytes": 4947,
+            "previous_sha256": "62325a5e7928fa0ba5f91b5d89fcf07c16bd98c260ae4e94f3f169130a14dfc6",
+            "reason": "Validate the launchctl status field before accepting a job row.",
+            "validation": "Cover an invalid status and an earlier signal exit for the same live PID."
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/test_route_a_macos_service_probe.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Author an opt-in offline system launch daemon to correlate system jobs with processes and query display services.",
+      "validation": "Check the USTAR and plist, then exercise the Bash body with authored service, process and registry responses.",
+      "bytes": 13405,
+      "sha256": "b0aebe7affc1e5be46c99491ad478b73576a8a0f9692c6efedcab667a34c490b",
+      "local_revision": {
+        "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
+        "previous_bytes": 10443,
+        "previous_sha256": "b2963ba334d20d79746ec04ff383843ab4f8719dd5e91f77fc47d5a116e9b940",
+        "reason": "Recheck WindowServer and reject exiting processes across the optional syslogd query.",
+        "validation": "Run the job with authored command responses and verify changed processes, late job loss, legacy receipts and distinct PIDs.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 6663,
+          "previous_sha256": "972c0d853a55ccc385f121bad49a5db9c456ab72a276cbe5875f826c40c921aa",
+          "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+          "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+          "previous_revision": {
+            "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+            "previous_bytes": 6309,
+            "previous_sha256": "7afb2ba6ac7c486cd74c0c98645d8be6a2ea8e095b79f3a09e18a46eaa2ff0ad",
+            "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+            "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+            "previous_revision": {
+              "derived_from_commit": "dbacd9bdc880acbcf6195b1e782fc8d206c1dff9",
+              "previous_bytes": 6088,
+              "previous_sha256": "6eb4688e710aac4f6009b063c5406534fc5b93138b707ee76b731ab66ebb3f7a",
+              "reason": "Validate the launchctl status field before accepting a job row.",
+              "validation": "Cover an invalid status and an earlier signal exit for the same live PID."
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "tests/test_route_a_display_handoff.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+      "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows.",
+      "bytes": 14682,
+      "sha256": "21bd3fc737c81d489f8c969d4a3fab395d82be05d849f3f8b142b254270342be",
+      "local_revision": {
+        "derived_from_commit": "805e331b7c6ed0b898e7b8472d290d627a386e63",
+        "previous_bytes": 14703,
+        "previous_sha256": "8e0582e091ec2767b44df3bc7ef45c52a6fbf9928a8b5cea47e5fd0b20546371",
+        "reason": "Select the CPU-success code by its closing brace, independent of the following comment.",
+        "validation": "Build and run the handoff regression including canceled swaps and disconnects.",
+        "previous_revision": {
+          "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+          "previous_bytes": 12964,
+          "previous_sha256": "22c3834213573e3ae3879c49df0e4ef37eaf8642d4e1710758e7f5de02e5d0d5",
+          "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+          "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers."
+        }
+      }
+    },
+    {
+      "path": "tests/test_route_a_macos_kernel.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+      "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+      "local_revision": {
+        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+        "previous_bytes": 46073,
+        "previous_sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b",
+        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+        "previous_revision": {
+          "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+          "previous_bytes": 39769,
+          "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
+          "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+          "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+          "previous_revision": {
+            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+            "previous_bytes": 39415,
+            "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
+            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "previous_revision": {
+              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+              "previous_bytes": 34717,
+              "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
+              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+              "previous_revision": {
+                "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+                "previous_bytes": 34607,
+                "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
+                "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+                "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+                "previous_revision": {
+                  "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+                  "previous_bytes": 34523,
+                  "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
+                  "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+                  "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+                }
+              }
+            }
+          }
+        }
+      },
+      "bytes": 46105,
+      "sha256": "e31ca333a5f6eee18bb63e34add3b331dfdba6de8fbb90ee1745b1581c3e5b76"
+    },
+    {
+      "path": "upstream/route-a-macos-build-fixes.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+      "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+        "previous_bytes": 8127,
+        "previous_sha256": "3d9816fd19072076dcdc82aafa67592077be11931d4fab198e76a98dbeec4dd9",
+        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+        "previous_revision": {
+          "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+          "previous_bytes": 6057,
+          "previous_sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
+          "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+          "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+          "previous_revision": {
+            "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+            "previous_bytes": 6057,
+            "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
+            "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+            "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+          }
+        }
+      },
+      "bytes": 7866,
+      "sha256": "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
+    },
+    {
+      "path": "scripts/build_route_a_macos_runtime.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+        "previous_bytes": 40117,
+        "previous_sha256": "cc96fd6c90b7e77debe42e2101f7c95a61b79117667e0de303d5399c274b7b49",
+        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+        "previous_revision": {
+          "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+          "previous_bytes": 39091,
+          "previous_sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad",
+          "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+          "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+          "previous_revision": {
+            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+            "previous_bytes": 38898,
+            "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
+            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "previous_revision": {
+              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+              "previous_bytes": 34301,
+              "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
+              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+            }
+          }
+        }
+      },
+      "bytes": 40117,
+      "sha256": "d3ff7f39802e358e4971097b9109c22524e458c2a4784d0bf042f697b30d5f41"
+    },
+    {
+      "path": "scripts/build_route_a_macos_corecrypto.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 30417,
+        "previous_sha256": "db7764e74211e3a9749210487ffcb179daa928779aa8869308e0bc8d1ca362c0",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 30524,
+          "previous_sha256": "17d11a9cf3f452f07c95d52a84e0202cc8d80f6bac6bd5b6652f2de22a880ec4",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
+      },
+      "bytes": 30586,
+      "sha256": "6c6d71ad7eacfbb3bc8e57e994aadc10440a08e192fe6696ef16ce302a52d75a"
+    },
+    {
+      "path": "scripts/build_route_a_macos_platform.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 34218,
+        "previous_sha256": "34776349572932928f080964e34acf0bcebf803f86247c2c659e5ca4325de9f5",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 34042,
+          "previous_sha256": "8651159ff5fc17c08241ec7edf394d5b784251a7ac69ff7af2253ba6dab0e2b5",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
+      },
+      "bytes": 34926,
+      "sha256": "527e5c31ab3ea4473a77fdbe382eba998b71d5f7d259082367779dbb5a88513a"
+    },
+    {
+      "path": "scripts/relink_route_a_fileset.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+        "previous_bytes": 19251,
+        "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
+        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "previous_revision": {
+          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+          "previous_bytes": 18218,
+          "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
+          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+        }
+      },
+      "bytes": 18998,
+      "sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551"
+    },
+    {
+      "path": "tests/test_route_a_macos_fileset.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+      "local_revision": {
+        "derived_from_commit": "a03531b16ee35e224cce73c57cc67e488a9cf258",
+        "previous_bytes": 49800,
+        "previous_sha256": "aa38831bc280a593df186256d62d4cf493faba3c634dae42c10d772c76c6c0a0",
+        "reason": "Assert the precise platform exception raised by native backend and inventory checks.",
+        "validation": "Keep all three diagnostic matches and run both mixed-version tests with the other fileset regressions.",
+        "previous_revision": {
+          "derived_from_commit": "cc9b4aeda49ef3f1c70367881b790e886f89b5b2",
+          "previous_bytes": 49790,
+          "previous_sha256": "f167c574b3e73d03cccf6ea667945df77bf687e1c6d232484f13cc83a2f01840",
+          "reason": "Avoid shadowing the runtime module while constructing the native link fixture.",
+          "validation": "Execute the platform ownership, mixed-version and retained link tests in ordinary CI.",
+          "previous_revision": {
+            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+            "previous_bytes": 48809,
+            "previous_sha256": "48edc0dd7ea6660bb0039dd1bf896c1427c071a7ffe4fdf7892c8f0cf6e588d6",
+            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "previous_revision": {
+              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+              "previous_bytes": 48087,
+              "previous_sha256": "927c592e238a066607424d8c7033407120669f7f0a2ce01c561f81c7e5400717",
+              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+            }
+          }
+        }
+      },
+      "bytes": 49863,
+      "sha256": "e35e11f89d1e0503601366450c4075e6bc1befa34597ea0f6fadbe386a1ae668"
+    },
+    {
+      "path": "tests/test_route_a_fileset_platform.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+      "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection.",
+      "local_revision": {
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 29239,
+        "previous_sha256": "3c9a6150791e83978847c205d86b9c72c0d9072aa089b8d1e1050d1de556b6fd",
+        "reason": "Bracket a read-only syslogd configuration request with guest process samples and allow the fileset observer to require its reply.",
+        "validation": "Exercise the shipped job with authored commands, invalid replies, PID changes, streamed console, reaping and input invalidation.",
+        "previous_revision": {
+          "derived_from_commit": "ad7355a32f59fa0c805520930d7d2d0bdbfc1038",
+          "previous_bytes": 24703,
+          "previous_sha256": "2009d2827a3a1cfbba3b301cb3cb9e2657a988b1a9b028caaf8a780dd1f9f433",
+          "reason": "Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+          "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+          "previous_revision": {
+            "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+            "previous_bytes": 23894,
+            "previous_sha256": "4d6fb84bd7bc14916305a559e663ef1950688cc9e7d64c42fd28b2d263f70171",
+            "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+            "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+            "previous_revision": {
+              "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+              "previous_bytes": 18082,
+              "previous_sha256": "c04e70f83b4698b0229e1388421d5e0127dfc5b0b08f534c0c75c6a73ba55546",
+              "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+              "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+            }
+          }
+        }
+      },
+      "bytes": 29486,
+      "sha256": "dad7c5173ad5290baa22db4a1ba3c6d8b41704cc790ee2da9c5dd973d229ee71"
+    },
+    {
+      "path": "scripts/build_route_a_macos_service_root.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+      "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
+      "bytes": 11557,
+      "sha256": "8830b17988971d6a41473fede899538535567ecbf90a376f39fb4244330d2b41",
+      "local_revision": {
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 9917,
+        "previous_sha256": "977f4764c8397f31db2c069b114c31d3c45c0162efb8d1ba9b4fa8f893d64b39",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 9265,
+          "previous_sha256": "24f87fb50ac527732a5fa3068f9db20cb7cd6f11ece8ba5f3aea86255c6ef78e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
+      }
+    },
+    {
+      "path": "tests/test_route_a_macos_service_root.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+      "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
+      "bytes": 17655,
+      "sha256": "f72cdc125012f389c90bb96392dd2759c78284cc256698f44248c66716410369",
+      "local_revision": {
+        "derived_from_commit": "fcea6aada271299ef7259a7abc55388614ce9a06",
+        "previous_bytes": 14136,
+        "previous_sha256": "96d56d9152a9378df707635fc454ac2beffbb9c506de89f73f35bdbcbf8d4d6e",
+        "reason": "Select the syslog query job during APFS assembly and bind the guest client and daemon bytes.",
+        "validation": "Verify both APFS fixture variants through the C verifier and UFS adapter, plus tar identity, executable and readback failures.",
+        "previous_revision": {
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 8942,
+          "previous_sha256": "7d0eea4756e34f5965eb17cd9ac6b00fae2a7bd43ce373b4175e0b3e5bc6dd1e",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs."
+        }
+      }
+    },
+    {
+      "path": ".github/workflows/source-check.yml",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+      "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
+      "local_revision": {
+        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+        "previous_bytes": 26905,
+        "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
+        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+        "previous_revision": {
+          "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
+          "previous_bytes": 25432,
+          "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
+          "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+          "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+        }
+      },
+      "bytes": 27936,
+      "sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a"
+    },
+    {
+      "path": "patches/route-a-macos-geni-console-12377.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+      "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+      "bytes": 886,
+      "sha256": "0d2372aa8a89ac86e69e7d1d7e53817eab28141f67e348e6c8458a1e3cbe5d6d",
+      "local_revision": {
+        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+        "previous_bytes": 861,
+        "previous_sha256": "3d07b1b5aa3fe343fabdd095271ab5ede1358390f2c6995e3f7cae335273a5f5",
+        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host."
+      }
+    },
+    {
+      "path": "scripts/route_a_session_scanout.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Collect a bounded launchd sample and optional paired native TB371FC firmware scanouts from one fileset run.",
+      "validation": "Exercise the shipped job with authored commands, native UFS admission, streamed console and QMP doubles, exact RGB comparisons and post-run invalidation.",
+      "bytes": 4595,
+      "sha256": "33db5246e4068dcf4bd7638d077542357d5d6bd89d751636ecfde4d99b3d8ba4"
     }
   ],
-  "file_count": 746
+  "file_count": 767
 }

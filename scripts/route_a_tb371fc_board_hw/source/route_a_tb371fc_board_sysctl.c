@@ -71,27 +71,33 @@ TB371FC_SYSCTL_RO_UINT(smb1396_subtype, smb1396_subtype, "SMB1396 QPNP REVID sub
 static int
 sysctl_tb371fc_live_uint(
     struct sysctl_oid *oidp,
-    void *arg1,
-    __unused int arg2,
+    __unused void *arg1,
+    int arg2,
     struct sysctl_req *req)
 {
-    RouteATb371fcBoardHwRefreshLive();
-    unsigned int val = *(unsigned int *)arg1;
+    tb371fc_live_display_t sample = {0};
+    const int pixels = arg2 == __builtin_offsetof(tb371fc_live_display_t, fb_nonzero_samples) ||
+        arg2 == __builtin_offsetof(tb371fc_live_display_t, fb_sampled_pixels);
+    RouteATb371fcBoardHwReadDisplay(&sample, pixels);
+    unsigned int val;
+    /* arg2 is the offset of a fixed unsigned field supplied by SYSCTL_PROC. */
+    memcpy(&val, (const unsigned char *)&sample + arg2, sizeof(val));
     return sysctl_handle_int(oidp, &val, 0, req);
 }
 
 #define TB371FC_SYSCTL_LIVE_UINT(name, field, desc) \
     SYSCTL_PROC(_hw_tb371fc, OID_AUTO, name, \
         CTLTYPE_INT | CTLFLAG_RD | CTLFLAG_LOCKED | CTLFLAG_ANYBODY, \
-        &g_route_a_tb371fc_board_hw.field, 0, sysctl_tb371fc_live_uint, "IU", desc)
+        NULL, __builtin_offsetof(tb371fc_live_display_t, field), sysctl_tb371fc_live_uint, "IU", desc)
 
 TB371FC_SYSCTL_LIVE_UINT(fb_width, fb_width, "PE_Video boot framebuffer width (pixels)");
 TB371FC_SYSCTL_LIVE_UINT(fb_height, fb_height, "PE_Video boot framebuffer height (pixels)");
 TB371FC_SYSCTL_LIVE_UINT(fb_rowbytes, fb_rowbytes, "PE_Video boot framebuffer stride (bytes)");
 TB371FC_SYSCTL_LIVE_UINT(fb_depth, fb_depth, "PE_Video boot framebuffer bits per pixel");
-TB371FC_SYSCTL_LIVE_UINT(fb_nonzero_samples, fb_nonzero_samples, "Live non-zero RGB pixels sampled from top 256 KiB of PE_Video");
+TB371FC_SYSCTL_LIVE_UINT(fb_nonzero_samples, fb_nonzero_samples, "Visible non-zero RGB pixels within the first 256 KiB of PE_Video");
+TB371FC_SYSCTL_LIVE_UINT(fb_sampled_pixels, fb_sampled_pixels, "Visible pixels sampled on this read (zero if unavailable)");
 TB371FC_SYSCTL_LIVE_UINT(apple_subsystems_mask, apple_subsystems_mask, "Loaded Apple macOS 27.3 IOKit subsystem metaclass bitmask");
-TB371FC_SYSCTL_LIVE_UINT(apple_services_active_mask, apple_services_active_mask, "Active Apple macOS 27.3 IOKit subsystem service bitmask");
+TB371FC_SYSCTL_LIVE_UINT(apple_services_active_mask, apple_services_active_mask, "Apple IOKit class instance bitmask, independent of service readiness");
 
 TB371FC_SYSCTL_RO_UINT(spmi_arb_version, spmi_arb_version, "SM8250 SPMI PMIC Arbiter v5 version register");
 TB371FC_SYSCTL_RO_UINT(spmi_max_apids, spmi_max_apids, "SM8250 SPMI PMIC Arbiter APID count");
@@ -127,6 +133,6 @@ TB371FC_SYSCTL_RO_UINT(rpmh_cx_vote_ok, rpmh_cx_vote_ok, "GPU DRV TCS0 AMC vote 
 TB371FC_SYSCTL_RO_UINT(gpu_cx_off_verified, gpu_cx_off_verified, "CX GDSC power-off sampled after zero ARC vote");
 TB371FC_SYSCTL_RO_UINT(gpu_cx_final_on, gpu_cx_final_on, "CX GDSC and SMMU clock verified ON after final restore");
 TB371FC_SYSCTL_RO_UINT(gpu_cx_probe_status, gpu_cx_probe_status, "Stage 6F GPU probe status (1=OK, negative=errno, 0=not attempted)");
-TB371FC_SYSCTL_RO_UINT(display_bridge_present, display_bridge_present, "PE_Video base matches QEMU firmware framebuffer at 0xbe000000");
+TB371FC_SYSCTL_LIVE_UINT(display_bridge_present, display_bridge_present, "PE_Video base matches QEMU firmware framebuffer at 0xbe000000");
 
 #endif /* XNU_ROUTE_A_TB371FC_BOARD_HW */

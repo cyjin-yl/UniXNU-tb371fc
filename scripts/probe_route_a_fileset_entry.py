@@ -68,14 +68,22 @@ def parse_args(argv=None):
                         help="observe real Image4/AMFI registration and trust-cache initialization without changing the guest")
     parser.add_argument("--observe-pthread-registration", action="store_true",
                         help="observe the actual pthread provider table, init dispatch/return and BSD milestones")
+    parser.add_argument("--observe-userspace-handoff", action="store_true",
+                        help="observe dynamic init handoff and continue to the existing diagnostic stop/deadline; no boot-success claim")
+    parser.add_argument("--launchd-session", action="store_true",
+                        help="wait for one complete sessioncheck console sample on a native UFS root")
+    parser.add_argument("--require-syslog-reply", action="store_true",
+                        help="reject a launchd sample without a syslogd config reply")
+    parser.add_argument("--session-scanout", action="store_true",
+                        help="sample the paused 896m-fb firmware display at entry and after sessioncheck")
     parser.add_argument("--ramdisk", type=Path)
     parser.add_argument("--ufs-lun0", type=Path)
     parser.add_argument("--trust-cache", type=Path)
     parser.add_argument("--owner-root-manifest", type=Path,
                         help="explicit VROOT01 envelope; native TB371FC UFS only, never a firmware public key")
     parser.add_argument("--machine", choices=platforms.MACHINES, default="virt")
-    parser.add_argument("--tb371fc-memory-profile", choices=("512m", "896m"),
-                        help="explicit TB371FC RAM window below the firmware hole")
+    parser.add_argument("--tb371fc-memory-profile", choices=platforms.TB371FC_PROFILES,
+                        help="896m-fb adds a reserved firmware display outside the 896 MiB ADT")
     parser.add_argument("--native-gicv3", action="store_true")
     parser.add_argument("--tb371fc-native-devices", action="store_true",
                         help="opt into native GIC, GENI console and absent-CTRR firmware; requires matching kernel drivers")
@@ -103,9 +111,26 @@ def parse_args(argv=None):
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     args = parser.parse_args(argv)
+    if args.require_syslog_reply and not args.launchd_session:
+        parser.error("--require-syslog-reply requires --launchd-session")
+    if args.session_scanout and not (args.launchd_session and args.tb371fc_memory_profile == "896m-fb"):
+        parser.error("--session-scanout requires --launchd-session and --tb371fc-memory-profile=896m-fb")
+    if args.launchd_session:
+        if not (args.userspace_window and args.machine == "tb371fc" and args.tb371fc_native_devices
+                and args.ufs_lun0 and args.owner_root_manifest and not args.ramdisk and not args.paravirt_pcie):
+            parser.error("--launchd-session needs --userspace-window and native TB371FC UFS with --owner-root-manifest")
+        if any((args.observe_lifecycle, args.observe_vm_finalize, args.observe_security_registration,
+                args.observe_pthread_registration, args.observe_userspace_handoff, args.read_msgbuf)):
+            parser.error("--launchd-session cannot share a debugger observer")
     if args.observe_pthread_registration and any((args.observe_lifecycle,
             args.observe_vm_finalize, args.observe_security_registration)):
         parser.error("--observe-pthread-registration cannot share breakpoint/return ownership with another observer")
+    if args.observe_userspace_handoff:
+        if not args.userspace_window:
+            parser.error("--observe-userspace-handoff requires --userspace-window")
+        if any((args.observe_lifecycle, args.observe_vm_finalize,
+                args.observe_security_registration, args.observe_pthread_registration)):
+            parser.error("--observe-userspace-handoff cannot share breakpoint/return ownership with another observer")
     return args
 
 
@@ -156,6 +181,8 @@ def main():
     import route_a_security_registration as security_registration
     if args.observe_pthread_registration:
         import route_a_pthread_registration as pthread_registration
+    if args.observe_userspace_handoff:
+        import route_a_macos_userspace_handoff as userspace_handoff
     collection = fileset_loader.collection
     header, member = fileset_image.header, fileset_image.member
     candidate = args.kernel
@@ -164,6 +191,8 @@ def main():
                            security_registration)]
     if args.observe_pthread_registration:
         protected_adapters.append(entry.identity(Path(pthread_registration.__file__).resolve()))
+    if args.observe_userspace_handoff:
+        protected_adapters.append(entry.identity(Path(userspace_handoff.__file__).resolve()))
     # The firmware helpers of the selected machine, as the ordinary entry binds them.
     protected_adapters += [entry.identity(path) for path in platforms.source_files(args.machine)
                            if path != Path(platforms.__file__).resolve()]
@@ -174,9 +203,10 @@ def main():
     vm_code_ranges = []
     security_contract = None
     pthread_contract = None
+    userspace_contract = None
 
     def validate_collection(kernel, image, report, config):
-        nonlocal security_contract, pthread_contract
+        nonlocal security_contract, pthread_contract, userspace_contract
         strict, facts = collection(kernel)
         require = entry.require
         require(facts["ordinary_arm64"] and
@@ -228,6 +258,12 @@ def main():
             security_contract = security_registration.Contract(kernel, root, native, records)
         if args.observe_pthread_registration:
             pthread_contract = pthread_registration.Contract(kernel, root, native, records)
+        if args.observe_userspace_handoff:
+            userspace_contract = userspace_handoff.UserspaceHandoffContract(
+                kernel, root, native, records, require_dylinker=True)
+            require({"_panic", "_sleh_synchronous", "_unix_syscall"} <=
+                    userspace_contract.symbols.keys(),
+                    "userspace handoff requires panic, exception and syscall observation symbols")
         observer_names = ("_register_and_init_prng", "_prng_ready",
                           "_source_corecrypto14_start_once", "_source_corecrypto14_original_kmod",
                           "_source_corecrypto14_original_state", "_source_corecrypto14_status") if args.observe_lifecycle else ()
@@ -301,6 +337,12 @@ def main():
             record.setdefault("security_registration", {}), actual_bounded_read) if args.observe_security_registration else None
         pthread = pthread_registration.Observer(pthread_contract, window,
             record.setdefault("pthread_registration", {}), actual_bounded_read) if args.observe_pthread_registration else None
+        userspace = userspace_handoff.UserspaceHandoffObserver(userspace_contract, window,
+            record.setdefault("userspace_handoff", {}), actual_bounded_read,
+            breakpoint_kind="Z1", reserved=(panic,)) if args.observe_userspace_handoff else None
+        if userspace is not None:
+            entry.require(panic not in userspace.watches,
+                          "userspace handoff watch aliases the existing debugger stop")
 
         def vm_readback(stage):
             evidence = record.setdefault("vm_finalization", {}).setdefault(stage, {"reads": []})
@@ -357,6 +399,14 @@ def main():
                             self.paused = pthread.paused
                         if handled:
                             continue
+                    if userspace is not None:
+                        pc = userspace_handoff.register(remote, "pc")
+                        try:
+                            handled = userspace.consume(remote, pc)
+                        finally:
+                            self.paused = userspace.paused
+                        if handled:
+                            continue
                     registers = remote.core_registers({})
                     pc = registers["pc"]
                     if pc not in watches:
@@ -411,6 +461,8 @@ def main():
                 security.install(remote)
             if pthread is not None:
                 pthread.install(remote)
+            if userspace is not None:
+                userspace.install(remote)
             for address in watches:
                 entry.require(remote.request(f"Z1,{address:x},4") == "OK",
                               "lifecycle breakpoint rejected")
@@ -427,7 +479,7 @@ def main():
                     saved = int.from_bytes(raw[24:32], "little")
                     record["exception_saved_state"] = diagnostic_read(
                         remote, saved, 384, window, alignment=16)
-            if args.read_msgbuf and proxy.paused:
+            if args.read_msgbuf and proxy.paused and not (userspace is not None and record.get("error")):
                 # Kernel log text, not proof of any device state: it is what
                 # XNU printed before the stop, read once at the stop.
                 text, evidence = read_message_buffer(remote, int(symbols["_msgbufp"], 16), entry.require)
@@ -435,9 +487,9 @@ def main():
                 record["message_buffer"] = dict(evidence, path="msgbuf.txt")
         finally:
             entry.bounded_memory_read = actual_bounded_read
-            # A pthread stop can fail inside request("c"), before the inner
+            # An owned stop can fail inside request("c"), before the inner
             # observer learns that the proxy is paused. Keep its failed receipt.
-            if (pthread is not None and proxy.paused
+            if ((pthread is not None or userspace is not None) and proxy.paused
                     and record.get("breakpoint_installed")
                     and not record.get("breakpoint_removed")
                     and "cleanup_error" not in record
@@ -456,6 +508,15 @@ def main():
                 if pthread is not None:
                     pthread.paused = proxy.paused
                     pthread.cleanup(remote)
+                if userspace is not None:
+                    userspace.paused = proxy.paused
+                    primary_error = sys.exc_info()[1]
+                    try:
+                        userspace.cleanup(remote)
+                    except (entry.EntryError, OSError, ValueError) as exc:
+                        record["userspace_cleanup_error"] = f"{type(exc).__name__}: {exc}"
+                        if primary_error is None and not record.get("error"):
+                            raise
             finally:
                 if proxy.paused and time.monotonic() < remote.deadline:
                     for address in sorted(installed):
@@ -473,7 +534,9 @@ def main():
     invocation = SimpleNamespace(output=args.output, kernel=candidate,
         loaded_image=args.loaded_image, loader_report=args.loader_report,
         timeout=args.timeout, host_tool_timeout=args.host_tool_timeout,
-        seed_file=args.seed_file, debugger_snapshot=True,
+        seed_file=args.seed_file, debugger_snapshot=not args.launchd_session,
+        launchd_session=args.launchd_session, session_scanout=args.session_scanout,
+        defer_report=args.launchd_session, require_syslog_reply=args.require_syslog_reply,
         ramdisk=args.ramdisk, trust_cache=args.trust_cache, ufs_lun0=args.ufs_lun0,
         owner_root_manifest=args.owner_root_manifest,
         clang=args.clang, linker=args.linker, objcopy=args.objcopy, qemu=args.qemu,
@@ -482,13 +545,18 @@ def main():
     report = entry.run(invocation, timeout_limit=budget)
     report["schema"] = "route-a-fileset-runtime-v1"
     report["scope"] = f"ordinary MH_FILESET execution in QEMU {runtime['machine']} with synthetic firmware inputs"
-    report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before,
-        unchanged=hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before)
+    report["adapter"] = dict(path=str(Path(__file__).resolve()), sha256=before, unchanged=False)
     report["adapter_inputs"] = protected_adapters
-    report["adapter_inputs_unchanged"] = all(entry.identity(Path(record["path"])) == record
-                                              for record in protected_adapters)
+    report["adapter_inputs_unchanged"] = False
+    try:
+        report["adapter"]["unchanged"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest() == before
+        report["adapter_inputs_unchanged"] = all(entry.identity(Path(record["path"])) == record
+                                                  for record in protected_adapters)
+    except OSError as exc:
+        report["adapter_recheck_error"] = type(exc).__name__
     if not report["adapter"]["unchanged"] or not report["adapter_inputs_unchanged"]:
         report.update(status="failed", error="collection adapter inputs changed during observation")
+        report.pop("launchd_session", None)
     report["kernel_executed"] = report.get("qemu_kernel_entry_executed", False)
     if args.observe_security_registration:
         observed = report.get("debugger_snapshot", {}).get("security_registration", {})
@@ -500,11 +568,16 @@ def main():
         observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
             and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
         report["pthread_registration"] = observed
+    if args.observe_userspace_handoff:
+        observed = report.get("debugger_snapshot", {}).get("userspace_handoff", {})
+        observed["input_identity_valid"] = bool(report.get("input_recheck", {}).get("unchanged")
+            and report["adapter"]["unchanged"] and report["adapter_inputs_unchanged"])
+        report["userspace_handoff"] = observed
     report["os_boot_verified"] = False
     report["userland_execution_observed"] = False
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({key: report.get(key) for key in
-        ("status", "error", "kernel_executed", "debugger_snapshot", "exception")}, indent=2))
+        ("status", "error", "kernel_executed", "debugger_snapshot", "exception", "launchd_session")}, indent=2))
     return int(report["status"] == "failed")
 
 
