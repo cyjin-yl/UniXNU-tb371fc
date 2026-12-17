@@ -850,10 +850,74 @@ EL0_SEC void el0_mthread_entry(uintptr_t arena) {
             : "r"(vin), "r"(vout)
             : "v0", "v1", "v2", "memory"
         );
+        /* BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE */
+        /* Four real EL0 instructions check result bits and trap-restored FPSR.
+         * Restore this subprobe's entry FPCR/FPSR; the old case above is unchanged. */
+        uint64_t *boundary_in = (uint64_t *)(arena + 544u);
+        uint64_t *boundary_out = (uint64_t *)(arena + 560u);
+        boundary_in[0] = UINT64_C(0xC1E0000000080000);
+        boundary_in[1] = UINT64_C(0xC1E0000000180000);
+        for (unsigned i = 0; i < 10u; ++i) boundary_out[i] = 0;
+        uint64_t saved_fpcr = 0, saved_fpsr = 0, scratch = 0;
+        __asm__ volatile(
+            "mrs %[saved_fpcr], fpcr\n"
+            "mrs %[saved_fpsr], fpsr\n"
+            "msr fpcr, xzr\n" /* RN */
+            "msr fpsr, xzr\n"
+            "ldr d1, [%[pin]]\n"
+            ".inst 0x1E684020\n" /* frint32z: -2147483648.25 */
+            "str d0, [%[pout]]\n"
+            "mrs %[tmp], fpsr\n"
+            "str %[tmp], [%[pout], #8]\n"
+            "msr fpcr, xzr\n" /* RN */
+            "msr fpsr, xzr\n"
+            "ldr d1, [%[pin]]\n"
+            ".inst 0x1E68C020\n" /* frint32x: -2147483648.25 */
+            "str d0, [%[pout], #16]\n"
+            "mrs %[tmp], fpsr\n"
+            "str %[tmp], [%[pout], #24]\n"
+            "msr fpcr, xzr\n" /* RN */
+            "msr fpsr, xzr\n"
+            "ldr d1, [%[pin], #8]\n"
+            ".inst 0x1E68C020\n" /* frint32x: -2147483648.75 */
+            "str d0, [%[pout], #32]\n"
+            "mrs %[tmp], fpsr\n"
+            "str %[tmp], [%[pout], #40]\n"
+            "msr fpcr, xzr\n" /* RN */
+            "mov %[tmp], #0x12\n" /* pre-existing IXC | DZC */
+            "msr fpsr, %[tmp]\n"
+            "ldr d1, [%[pin], #8]\n"
+            ".inst 0x1E68C020\n" /* preserve sticky IXC | DZC */
+            "str d0, [%[pout], #48]\n"
+            "mrs %[tmp], fpsr\n"
+            "str %[tmp], [%[pout], #56]\n"
+            "msr fpcr, %[saved_fpcr]\n"
+            "msr fpsr, %[saved_fpsr]\n"
+            "mrs %[tmp], fpcr\n"
+            "str %[tmp], [%[pout], #64]\n"
+            "mrs %[tmp], fpsr\n"
+            "str %[tmp], [%[pout], #72]\n"
+            : [saved_fpcr] "=&r"(saved_fpcr), [saved_fpsr] "=&r"(saved_fpsr),
+              [tmp] "=&r"(scratch)
+            : [pin] "r"(boundary_in), [pout] "r"(boundary_out)
+            : "v0", "v1", "memory"
+        );
+        (void)scratch;
+        int boundary_ok = boundary_out[0] == UINT64_C(0xC1E0000000000000) &&
+                boundary_out[1] == 0x10u && /* valid Z: IXC, no IOC */
+                boundary_out[2] == UINT64_C(0xC1E0000000000000) &&
+                boundary_out[3] == 0x10u && /* valid X RN: IXC, no IOC */
+                boundary_out[4] == UINT64_C(0xC1E0000000000000) &&
+                boundary_out[5] == 0x01u && /* invalid X RN: IOC, no new IXC */
+                boundary_out[6] == UINT64_C(0xC1E0000000000000) &&
+                boundary_out[7] == 0x13u && /* IOC plus seeded IXC | DZC */
+                boundary_out[8] == saved_fpcr &&
+                boundary_out[9] == saved_fpsr;
+        /* END FRINT32_NEGATIVE_BOUNDARY_PROBE */
         mark(6, so == UINT64_C(0xC008000000000000) &&
                 vout[0] == UINT64_C(0xC010000000000000) &&
                 vout[1] == UINT64_C(0x4000000000000000) &&
-                (fo & SOSETTA_RT_FPSR_IXC) != 0u, &pass_m, &fail_m);
+                (fo & SOSETTA_RT_FPSR_IXC) != 0u && boundary_ok, &pass_m, &fail_m);
     }
 
     /* 7. FEAT_SB */

@@ -388,4 +388,115 @@ mod tests {
             assert_eq!(emulate(&mut st, word, Some(&ops), el1_policy), RT_UNHANDLED, "{word:#010x}");
         }
     }
+
+    #[test]
+    fn frintts_rounds_before_range_check_and_preserves_state() {
+        // Authored IEEE-754 bit patterns, not results from this implementation.
+        // Fixed QEMU 39d9bd999c5f126e6cd4b30dad0ec7a556c32c69
+        // target/arm/tcg/vfp_helper.c: frint_d rounds first, then checks the
+        // signed range; overflow adds IOC without adding this operation's IXC.
+        const MIN: u64 = 0xc1e0_0000_0000_0000; // -2^31
+        const MAX: u64 = 0x41df_ffff_ffc0_0000; // 2^31 - 1
+        const I: u32 = FPSR_IOC;
+        const X: u32 = FPSR_IXC;
+        // Expected columns: nearest-even, +infinity, -infinity, toward zero.
+        let cases: &[(u64, [u64; 4], [u32; 4])] = &[
+            (MIN, [MIN; 4], [0; 4]),
+            (0xc1e0_0000_0008_0000, [MIN; 4], [X, X, I, X]), // MIN - .25
+            (0xc1e0_0000_0010_0000, [MIN; 4], [X, X, I, X]), // MIN - .5
+            (0xc1e0_0000_0018_0000, [MIN; 4], [I, X, I, X]), // MIN - .75
+            (0xc1e0_0000_0020_0000, [MIN; 4], [I; 4]),       // MIN - 1
+            (MAX, [MAX; 4], [0; 4]),
+            (0x41df_ffff_ffd0_0000, [MAX, MIN, MAX, MAX], [X, I, X, X]),
+            (0x41df_ffff_ffe0_0000, [MIN, MIN, MAX, MAX], [I, I, X, X]),
+            (0x41df_ffff_fff0_0000, [MIN, MIN, MAX, MAX], [I, I, X, X]),
+            (0x41e0_0000_0000_0000, [MIN; 4], [I; 4]),       // +2^31
+        ];
+
+        fn initial(bits: u64, rmode: u32, sticky: u32) -> SosettaRtState {
+            let mut st = SosettaRtState::default();
+            st.x[7] = 0x1234_5678_9abc_def0;
+            st.sp = 0x8000;
+            st.pc = 0x1000;
+            st.nzcv = 0xa000_0000;
+            st.fpcr = (rmode << 22) | (1 << 24);
+            st.fpsr = sticky;
+            st.virt_pstate = PSTATE_DIT_BIT | PSTATE_SSBS_BIT;
+            st.v.0 = [[0xa5; 16]; 32];
+            st.vset64(1, 0, bits);
+            st
+        }
+        fn call(st: &mut SosettaRtState, word: u32, policy: u32) -> i32 {
+            unsafe { super::ffi::sosetta_rt_emulate_rs(st, word, core::ptr::null(), policy) }
+        }
+
+        for &(bits, outputs, flags) in cases {
+            for rmode in 0..4u32 {
+                for is_x in [false, true] {
+                    let col = if is_x { rmode as usize } else { 3 };
+                    for rd in [0usize, 1] { // distinct and aliased destination
+                        for sticky in [0, FPSR_IDC | FPSR_IXC | FPSR_IOC | (1 << 3)] {
+                            let mut scalar = initial(bits, rmode, sticky);
+                            let mut want = scalar;
+                            want.vzero(rd);
+                            want.vset64(rd, 0, outputs[col]);
+                            want.fpsr |= flags[col];
+                            want.pc += 4;
+                            let word = 0x1e68_4020 | ((is_x as u32) << 15) | rd as u32;
+                            assert_eq!(call(&mut scalar, word, FEAT_ALL & !FEAT_FCMA), RT_HANDLED);
+                            assert_eq!(scalar, want, "scalar {bits:016x} mode={rmode} X={is_x}");
+
+                            let mut vector = initial(bits, rmode, sticky);
+                            vector.vset64(1, 1, 0x401c_0000_0000_0000); // exact +7
+                            let mut want = vector;
+                            want.vset64(rd, 0, outputs[col]);
+                            want.vset64(rd, 1, 0x401c_0000_0000_0000);
+                            want.fpsr |= flags[col];
+                            want.pc += 4;
+                            let word = 0x4e61_e820 | ((is_x as u32) << 29) | rd as u32;
+                            assert_eq!(call(&mut vector, word, FEAT_ALL & !FEAT_FCMA), RT_HANDLED);
+                            assert_eq!(vector, want, "vector {bits:016x} mode={rmode} X={is_x}");
+                        }
+                    }
+                }
+            }
+        }
+
+        // An invalid lane must not erase inexact contributed by another lane.
+        let mut mixed = initial(0x41e0_0000_0000_0000, 0, FPSR_IDC);
+        mixed.vset64(1, 1, 0xc00a_0000_0000_0000); // -3.25
+        let mut want = mixed;
+        want.vset64(0, 0, MIN);
+        want.vset64(0, 1, 0xc008_0000_0000_0000); // -3
+        want.fpsr |= FPSR_IOC | FPSR_IXC;
+        want.pc += 4;
+        assert_eq!(call(&mut mixed, 0x4e61_e820, FEAT_ALL & !FEAT_FCMA), RT_HANDLED);
+        assert_eq!(mixed, want);
+
+        // At these other precision/width boundaries the adjacent value is
+        // already an integer. It must remain invalid, without a new IXC.
+        for &(word, bits, output, flags) in &[
+            (0x1e28_4020, 0x0000_0000_cf00_0000, 0x0000_0000_cf00_0000, 0),
+            (0x1e28_4020, 0x0000_0000_cf00_0001, 0x0000_0000_cf00_0000, FPSR_IOC),
+            (0x1e28_4020, 0x0000_0000_4f00_0000, 0x0000_0000_cf00_0000, FPSR_IOC),
+            (0x1e69_4020, 0xc3e0_0000_0000_0000, 0xc3e0_0000_0000_0000, 0),
+            (0x1e69_4020, 0xc3e0_0000_0000_0001, 0xc3e0_0000_0000_0000, FPSR_IOC),
+            (0x1e69_4020, 0x43e0_0000_0000_0000, 0xc3e0_0000_0000_0000, FPSR_IOC),
+        ] {
+            let mut st = initial(bits, 0, FPSR_IDC);
+            let mut want = st;
+            want.vzero(0);
+            want.vset64(0, 0, output);
+            want.fpsr |= flags;
+            want.pc += 4;
+            assert_eq!(call(&mut st, word, FEAT_ALL & !FEAT_FCMA), RT_HANDLED);
+            assert_eq!(st, want, "width guard {word:08x} {bits:016x}");
+        }
+        for word in [0x1e68_4020, 0x4e61_e820] {
+            let mut st = initial(0xc1e0_0000_0008_0000, 0, FPSR_IXC);
+            let before = st;
+            assert_eq!(call(&mut st, word, FEAT_ALL & !FEAT_FRINTTS), RT_UNHANDLED);
+            assert_eq!(st, before);
+        }
+    }
 }

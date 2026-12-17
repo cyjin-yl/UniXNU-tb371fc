@@ -567,8 +567,13 @@ static inline uint64_t sosetta_frint_lane(uint64_t bits, int is_double, int int_
         if (sign && uexp == limit_exp && frac == 0u) {
             return bits & full_mask;
         }
-        *fpsr |= SOSETTA_RT_FPSR_IOC;
-        return neg_min_fp;
+        /* A negative fractional value just below INT_MIN can round back into
+           range. Keep it for the rounded-magnitude check below; larger exact
+           values and the positive boundary cannot become representable. */
+        if (!sign || uexp > limit_exp || uexp >= (int32_t)fbits) {
+            *fpsr |= SOSETTA_RT_FPSR_IOC;
+            return neg_min_fp;
+        }
     }
 
     int32_t fshift = (int32_t)fbits - uexp;
