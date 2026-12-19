@@ -111,7 +111,7 @@ def _build_synthetic_16k_macho(
             ">9IBBBBI", r4k.CSMAGIC_CODEDIRECTORY, alt_cd_len, 0x20400, 0x2,
             alt_hash_off, ident_off, nspec, ncode, cs_off, 48, 4, 1, page_shift, 0,
         ))
-        alt_cd.extend(struct.pack(">IIIQQQQ", 0, team_off, 0, 0, 0, 0, 0x4000, 0x1))
+        alt_cd.extend(struct.pack(">IIIQQQQ", 0, team_off, 0, 0, 0, 0x4000, 0x1))
         alt_cd.extend(ident)
         alt_cd.extend(team)
         alt_specials = bytearray(nspec * 48)
