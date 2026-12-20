@@ -7,6 +7,7 @@ import hashlib
 from pathlib import Path
 import struct
 import sys
+import tempfile
 import unittest
 import uuid
 
@@ -22,6 +23,7 @@ def _build_synthetic_16k_macho(
     ident: bytes = b"com.apple.test.probe\x00",
     team: bytes = b"APPLETEST1\x00",
     include_cms: bool = True,
+    alternate_slot: int | None = None,
 ) -> bytes:
     """Create a minimal valid thin 64-bit Mach-O carrying a 16 KiB CodeDirectory."""
     le_fileoff = 0x4000
@@ -47,8 +49,11 @@ def _build_synthetic_16k_macho(
     hash_off = ident_off + len(ident) + len(team) + len(spec_hashes)
     cd_len = hash_off + ncode * 32
 
-    sb_hdr_len = 12 + 8 * (1 + len(extra_slots))
-    sb_len = sb_hdr_len + cd_len + sum(len(b) for _, b in extra_slots)
+    # A SHA-384 alternate has a different rank from the SHA-256 primary in XNU.
+    alt_hash_off = ident_off + len(ident) + len(team) + nspec * 48
+    alt_cd_len = alt_hash_off + ncode * 48 if alternate_slot is not None else 0
+    sb_hdr_len = 12 + 8 * (1 + len(extra_slots) + (alternate_slot is not None))
+    sb_len = sb_hdr_len + cd_len + alt_cd_len + sum(len(b) for _, b in extra_slots)
     cs_sz = r4k.align_up(sb_len, 16)
     le_filesize = (cs_off - le_fileoff) + cs_sz
     le_vmsize = r4k.align_up(le_filesize, 0x4000)
@@ -100,7 +105,26 @@ def _build_synthetic_16k_macho(
     cd.extend(spec_hashes)
     cd.extend(code_hashes)
 
-    all_slots = [(0, bytes(cd)), *extra_slots]
+    all_slots = [(0, bytes(cd))]
+    if alternate_slot is not None:
+        alt_cd = bytearray(struct.pack(
+            ">9IBBBBI", r4k.CSMAGIC_CODEDIRECTORY, alt_cd_len, 0x20400, 0x2,
+            alt_hash_off, ident_off, nspec, ncode, cs_off, 48, 4, 1, page_shift, 0,
+        ))
+        alt_cd.extend(struct.pack(">IIIQQQQ", 0, team_off, 0, 0, 0, 0x4000, 0x1))
+        alt_cd.extend(ident)
+        alt_cd.extend(team)
+        alt_specials = bytearray(nspec * 48)
+        for slot_id, blob in ((5, ent_xml), (9, lc_blob)):
+            start = (nspec - slot_id) * 48
+            alt_specials[start : start + 48] = hashlib.sha384(blob).digest()
+        alt_cd.extend(alt_specials)
+        for idx in range(ncode):
+            start = idx * page_bytes
+            end = min(start + page_bytes, cs_off)
+            alt_cd.extend(hashlib.sha384(code_region[start:end]).digest())
+        all_slots.append((alternate_slot, bytes(alt_cd)))
+    all_slots.extend(extra_slots)
     sb = bytearray(struct.pack(">3I", r4k.CSMAGIC_EMBEDDED_SIGNATURE, sb_len, len(all_slots)))
     cur = sb_hdr_len
     for slot_id, blob in all_slots:
@@ -159,6 +183,54 @@ class Resign4KTests(unittest.TestCase):
         src = _build_synthetic_16k_macho(include_cms=True)
         _out, meta = r4k.resign_macho_bytes(src, page_shift=12, strip_cms_slot=True)
         self.assertEqual(meta["preserved_slot_ids"], [5, 9])
+
+    def test_rejects_alternate_code_directories_with_and_without_cms_stripping(self) -> None:
+        # Literal XNU slot range, independent of the production constants.
+        for slot_id in (0x1000, 0x1001, 0x1002, 0x1003, 0x1004):
+            src = _build_synthetic_16k_macho(alternate_slot=slot_id)
+            cs_off = struct.unpack_from("<I", src, 32 + 72 + 8)[0]
+            # Both input CodeDirectories cover the final header and code pages.
+            for idx, hasher in enumerate((hashlib.sha256, hashlib.sha384)):
+                _, offset = struct.unpack_from(">2I", src, cs_off + 12 + idx * 8)
+                fields = struct.unpack_from(">9IBBBBI", src, cs_off + offset)
+                hash_off, ncode, hash_size, page_shift = fields[4], fields[7], fields[9], fields[12]
+                for page in range(ncode):
+                    start = page << page_shift
+                    end = min(start + (1 << page_shift), cs_off)
+                    digest_off = cs_off + offset + hash_off + page * hash_size
+                    self.assertEqual(src[digest_off : digest_off + hash_size], hasher(src[start:end]).digest())
+            for strip_cms in (False, True):
+                with self.subTest(slot=hex(slot_id), strip_cms=strip_cms):
+                    with self.assertRaisesRegex(
+                        ValueError, f"alternate CodeDirectory slot {slot_id:#x} is not supported",
+                    ):
+                        r4k.resign_macho_bytes(src, strip_cms_slot=strip_cms)
+
+    def test_cli_rejects_alternate_before_writing_output_or_report(self) -> None:
+        src = _build_synthetic_16k_macho(alternate_slot=0x1000)
+        for strip_cms in (False, True):
+            for preexisting in (False, True):
+                with self.subTest(strip_cms=strip_cms, preexisting=preexisting), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    source = root / "input"
+                    source.write_bytes(src)
+                    output = root / "outputs" / "resigned"
+                    report = root / "outputs" / "report.json"
+                    if preexisting:
+                        output.parent.mkdir()
+                        output.write_bytes(b"retained output\n")
+                        report.write_bytes(b"retained report\n")
+                    argv = ["--input", str(source), "--output", str(output), "--report", str(report)]
+                    if strip_cms:
+                        argv.append("--strip-cms")
+                    with self.assertRaisesRegex(ValueError, "alternate CodeDirectory slot 0x1000"):
+                        r4k.main(argv)
+                    if preexisting:
+                        self.assertEqual(output.read_bytes(), b"retained output\n")
+                        self.assertEqual(report.read_bytes(), b"retained report\n")
+                    else:
+                        self.assertFalse(output.parent.exists())
+                    self.assertEqual(source.read_bytes(), src)
 
     def test_rejects_bad_magic_and_page_shift(self) -> None:
         with self.assertRaises(ValueError):

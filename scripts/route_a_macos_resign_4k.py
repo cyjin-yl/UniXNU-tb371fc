@@ -11,6 +11,8 @@ requested power-of-two page shift (default 12 = 4096 B), preserves all non-CodeD
 SuperBlob slots (Requirements, Entitlements XML/DER, Launch Constraints, etc.) verbatim,
 updates __LINKEDIT and LC_CODE_SIGNATURE sizes before computing page digests, and builds
 sorted v1 TrustCache image bundles containing the resulting 20-byte SHA-256 CDHashes.
+Inputs with alternate CodeDirectory slots are rejected: this tool rebuilds only the
+primary CodeDirectory, so preserving alternates would leave their page hashes stale.
 """
 
 from __future__ import annotations
@@ -29,6 +31,12 @@ LC_CODE_SIGNATURE = 0x1D
 CSMAGIC_EMBEDDED_SIGNATURE = 0xFADE0CC0
 CSMAGIC_CODEDIRECTORY = 0xFADE0C02
 CSSLOT_CODEDIRECTORY = 0
+# XNU ac9718fb1af618d5ce8678d0dc6e8a58f252216f, osfmk/kern/cs_blobs.h.
+CSSLOT_ALTERNATE_CODEDIRECTORIES = 0x1000
+CSSLOT_ALTERNATE_CODEDIRECTORY_MAX = 5
+CSSLOT_ALTERNATE_CODEDIRECTORY_LIMIT = (
+    CSSLOT_ALTERNATE_CODEDIRECTORIES + CSSLOT_ALTERNATE_CODEDIRECTORY_MAX
+)
 CS_HASH_TYPE_SHA256 = 2
 CS_HASH_SIZE_SHA256 = 32
 CS_VERSION_MIN = 0x20400
@@ -136,6 +144,14 @@ def resign_macho_bytes(
         blob = macho_bytes[cs_off + blob_off : cs_off + blob_off + blob_len]
         if slot_id == CSSLOT_CODEDIRECTORY:
             orig_cd = blob
+        elif (
+            CSSLOT_ALTERNATE_CODEDIRECTORIES
+            <= slot_id
+            < CSSLOT_ALTERNATE_CODEDIRECTORY_LIMIT
+        ):
+            raise ValueError(
+                f"alternate CodeDirectory slot {slot_id:#x} is not supported for re-signing"
+            )
         elif strip_cms_slot and slot_id == 0x10000:
             continue
         else:
