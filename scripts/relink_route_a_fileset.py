@@ -55,6 +55,7 @@ def relink_command(command, output):
 
 def macos_platform_contract(source, argv):
     """Recompute the GIC SPI backend's provider ownership from the admitted artifacts."""
+    from build_route_a_macos_startup import recompiled_sleh
     from build_route_a_macos_platform import SPI_BACKENDS, SPI_CONTROLLER_MEMBER, verify_linked_platform
     require(source.get("platform_archives_linked") is True,
             "macOS fileset requires linked ArmCpu and ArmDTPlatform archives")
@@ -98,7 +99,8 @@ def macos_platform_contract(source, argv):
     candidate = protected_path(source.get("runtime_candidate"), "runtime candidate")
     inventory = source["macos_prepared_inventory_sha256"]
     actual = verify_linked_platform(
-        protected_path(source.get("kernel"), "linked kernel"), link_map, platform_path, candidate, inventory)
+        protected_path(source.get("kernel"), "linked kernel"), link_map, platform_path, candidate, inventory,
+        recompiled_sleh=recompiled_sleh(source))
     require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
             "platform link verification differs from the actual kernel, map and archives")
     from build_route_a_macos_runtime import DISPLAY_INVENTORY
@@ -218,6 +220,9 @@ def verify_macos_link_contract(source, journal):
     if source.get("native_pan") is not None:
         from build_route_a_macos_startup import verify_native_pan
         verify_native_pan(source, checked)
+    if source.get("launchd") is not None:
+        from build_route_a_macos_startup import verify_launchd
+        verify_launchd(source, checked)
     return command, actual_owner
 
 
@@ -296,9 +301,10 @@ def run(build_report, output):
                       metadata=metadata(kernel.read_bytes()))
         if is_macos:
             from build_route_a_macos_platform import verify_linked_platform
+            from build_route_a_macos_startup import recompiled_sleh
             result["platform_link_verification"] = verify_linked_platform(
                 kernel, Path(link_map["path"]), Path(source["platform_report"]["path"]),
-                Path(source["runtime_candidate"]["path"]))
+                Path(source["runtime_candidate"]["path"]), recompiled_sleh=recompiled_sleh(source))
             result["retained_startup"] = corecrypto.retained_startup_native_contract(kernel.read_bytes())
     except Exception as exc:
         result.update(status="failed", error=f"{type(exc).__name__}: {exc}")

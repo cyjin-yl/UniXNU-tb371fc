@@ -71,6 +71,75 @@ PAN_UNITS = {
                      sha256="8dc6ab51fdf2689afd8071df7ddf7f9a063fd0da41cf15163e16b79cf5f2ff50",
                      recipes={"stage6f-131-patch": "d2f0f2313a7d9bc33e5940e241fb47f55e388046e8b2324d0e8093b0aab8ca0c"}),
 }
+# Apple's launchd needs three more reviewed source changes (docs/
+# ROUTE_A_MACOS_STAGE4_APPLE_DYLD_LAUNCHD.md and ..._STAGE5_...): a 39-bit user
+# address space, the public lockdown sysctl, and an IOAESAccelerator so that
+# AppleImage4 can finish. The first changes two headers. They are compiled from
+# an overlay directory. Recompiled are the units that use the address-space
+# sizes and those that refer to native_pt_attr, which adds pmap_data and
+# pmap_tests to the six of Stage 4. Most other units differ in one expression
+# only, the mask that VM_KERNEL_STRIP_PTR applies to user pointers. They keep
+# the 38-bit mask.
+LAUNCHD_BUILD_KIND = "retained-startup-amfi-stack-vm-hint-native-pan-and-launchd-increment"
+LAUNCHD_PATCHES = {
+    "va": ("patches/route-a-macos-t0sz25-independent-user-va-12377.patch",
+           "95528fa8bd2634baf33f0c3fb4ae1e40ae4453af9e69a96551cd9ca6919605fa"),
+    "lockdown": ("patches/route-a-macos27-lockdown-mode-public-sysctl-12377.patch",
+                 "33674e5791bf48893238654eefedde171199314208b05058d47bb93a0347feb7"),
+    "aes": ("patches/route-a-macos-dev-aes-provider-board-hw-12377.patch",
+            "946ce4b9d4226a8aa33cee25e889dd96f1dd3d2adc408e66eb8ff556950fce04"),
+}
+# overlay include path: source, its digest, digest after the patch
+LAUNCHD_HEADERS = {
+    "arm/pmap/pmap_pt_geometry.h": ("osfmk/arm/pmap/pmap_pt_geometry.h",
+        "907e6976800f9fcc205590df56676861ab465bf05e75d0cc8b04923403de082a",
+        "6c06ac1ae4d6688b9ec9401f525c03dae051409b9d6057b7c6a48456bd0b9914"),
+    "pexpert/arm64/BCM2837.h": ("pexpert/pexpert/arm64/BCM2837.h",
+        "753d8288358b8fcaff64b1435b3c1fe7f94a03a497d81d24a2b68797f40b5b1d",
+        "bc93d1b39d8675a01a79b678ebd7968918e6222d0e45e3465baa1923a4c08399"),
+}
+OBJECTS = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/"
+PACGA_UNITS = ("sleh", "locore")  # these take the runtime builder's recorded command
+# object: source, its digest, recipe arguments digest, patch, digest after the patch
+LAUNCHD_UNITS = {
+    "osfmk/DEVELOPMENT/pmap.o": ("osfmk/arm/pmap/pmap.c",
+        "a907fc74b9c2b2deeb46efa46f06f01a78098bd6a97b750c2a9a23d314c0d541",
+        "8e878653c03a100a3af7b348fce2c56390599b81f947393dcf45f392f0237337",
+        "va", "3fc495483b78c41426d09542a7523f035f2da4c5a67797c2df0ca7774d608bc8"),
+    "osfmk/DEVELOPMENT/pmap_data.o": ("osfmk/arm/pmap/pmap_data.c",
+        "aabf378bb1c2e8bd73a46443397422e50e5b1687aaf71ab8b501d710b5f5717d",
+        "c3e0bcdc0546c681f0437c3c3ef87e32a831a6a938f7d0b3e5430fe598eb8629",
+        None, None),
+    "osfmk/DEVELOPMENT/pmap_tests.o": ("osfmk/tests/pmap_tests.c",
+        "c0cd53b492ad492f84e070034f98e7fe79c1f185edd5ee62eb0fb40f2f98812a",
+        "484b51435e0f740bbf7c771aee22b4b81eea9e1a34c60dcbfdc539f71df3d0f5",
+        None, None),
+    "osfmk/DEVELOPMENT/sleh.o": ("osfmk/arm64/sleh.c",
+        "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28",
+        "a803f2e8975311ecfe5e35013f595ea5d1da31e60963f23d29b0acd44a495dd6",
+        None, None),
+    "osfmk/DEVELOPMENT/start.o": ("osfmk/arm64/start.s",
+        "115d15ee67b62c480b2122ced06bfd64e0151c514cf63a2cd578a1feff19548d",
+        "951f933e5a807e2e7deac8ea279febbdc400bd72f8fc75e6b01dc5383c0a505b",
+        None, None),
+    "osfmk/DEVELOPMENT/locore.o": ("osfmk/arm64/locore.s",
+        "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
+        "04adc31c20574ffcc8f2fcdad34d2f4a57f62a0faeeda46f914e63a54c8e52d6",
+        None, None),
+    "bsd/DEVELOPMENT/sysctl.o": ("bsd/dev/arm64/sysctl.c",
+        "9ecd7b1ed4fa73509d4b1cb005b9d1c977106c30514cde21b32285283e4f4b03",
+        "df6b1f9f8aaa74cdb700e7ec062723193ca695780f5d21c9e733537f6ce5278d",
+        None, None),
+    "bsd/DEVELOPMENT/lockdown_mode.o": ("bsd/kern/lockdown_mode.c",
+        "9c04766eec41ae0ee8749ab698d605604f600ccb37f6d181e2d673f3fba04dcf",
+        "0a4f026922e8c59e7dd982e18ff4c6d46a4f0de1189bf1f95c510012ef6e9175",
+        "lockdown", "0b5cb40b8194281879bfceb36fd955af4e7c14557c173f598510b5575b0ad686"),
+    "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
+        "7ec28ed1bae153bbcd9dc9b5724115375c3ae8f8417f0c5baf6baa6eb827d924",
+        "0c6430a6817e86ce625dc456cddc2cf97896bbadd6707f423222301bdd56bca8",
+        "aes", "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17"),
+}
+LAUNCHD_DEFINES = {"IOStartIOKit": ("-DXNU_ROUTE_A_TB371FC_NATIVE_AES=1",)}
 STACK_PINS = {
     "source": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
     "patch": "523b5fc41eadf8f616116ee5ae9f1ef3ee3a28d3c3f7e93e8f1cbfdd575b7ae1",
@@ -115,6 +184,33 @@ def apply_stack_patch(original, patch):
     result = b"".join(output)
     require(hunks == 2 and crypto.sha(result) == STACK_PINS["derived"], "patched stack allocator identity differs")
     return result
+
+
+def replay_patch(original, patch, name):
+    """Apply one file's hunks of a unified diff without fuzz, offset or tools."""
+    lines = patch.decode().splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line == f"--- a/{name}\n"]
+    require(len(starts) == 1 and lines[starts[0] + 1] == f"+++ b/{name}\n", "patch does not name " + name + " once")
+    source, output, cursor, index = original.decode().splitlines(keepends=True), [], 0, starts[0] + 2
+    while index < len(lines) and not lines[index].startswith("--- a/"):
+        match = re.fullmatch(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@.*\n", lines[index])
+        require(match is not None, "unsupported hunk header in the patch for " + name)
+        old_start, old_count, new_start, new_count = map(int, match.groups())
+        index += 1
+        old, new = [], []
+        while (len(old), len(new)) != (old_count, new_count):
+            require(index < len(lines) and lines[index][:1] in " +-" and len(old) <= old_count
+                    and len(new) <= new_count, "malformed hunk in the patch for " + name)
+            kind, text = lines[index][:1], lines[index][1:]
+            old += [text] if kind != "+" else []
+            new += [text] if kind != "-" else []
+            index += 1
+        start = old_start - 1
+        require(cursor <= start and source[start:start + old_count] == old
+                and len(output) + start - cursor == new_start - 1, "patch context differs in " + name)
+        output += source[cursor:start] + new
+        cursor = start + old_count
+    return "".join(output + source[cursor:]).encode()
 
 
 def unit_recipe(record, root, source_rel, recipe_rel, derived, output, label):
@@ -165,8 +261,14 @@ def stack_recipe(record, root, derived, output):
     return unit_recipe(record, root, STACK_SOURCE, STACK_RECIPE, derived, output, "stack")
 
 
-def vm_hint_recipe(record, root, derived, output):
-    return unit_recipe(record, root, VM_SOURCE, VM_RECIPE, derived, output, "VM hint")
+def vm_hint_recipe(record, root, derived, output, overlay=None):
+    argv = unit_recipe(record, root, VM_SOURCE, VM_RECIPE, derived, output, "VM hint")
+    return argv if overlay is None else with_overlay(argv, overlay)
+
+
+def with_overlay(argv, overlay):
+    """Find the patched headers before the build's own copies."""
+    return [argv[0], "-I", str(overlay), *argv[1:]]
 
 
 def stack_kernel_contract(data):
@@ -401,7 +503,7 @@ def source_link_plan(source, root, journal):
                 runtime_report=runtime_report)
 
 
-def compile_vm_hint(journal, root, environment, kernel_compiler_sha256):
+def compile_vm_hint(journal, root, environment, kernel_compiler_sha256, overlay=None):
     """Recompile arm_vm_init.c with the reviewed no-hint-before-activation fix.
 
     The 2026-12-05 kernel got this object from a compile outside the public
@@ -422,7 +524,7 @@ def compile_vm_hint(journal, root, environment, kernel_compiler_sha256):
     recipe_path = root / VM_RECIPE
     recipe = macos.pin_recipe(recipe_path, root, environment["UNIXNU_TOOLCHAIN"], VM_RECIPE_DIGESTS)
     recipe_identity = journal.protect(recipe_path)
-    argv = vm_hint_recipe(recipe, root, derived, out)
+    argv = vm_hint_recipe(recipe, root, derived, out, overlay)
     compiler = journal.protect(argv[0], tool=True)
     require(compiler["sha256"] == kernel_compiler_sha256, "VM hint compiler identity differs")
     raw = journal.execute(macos.macro_command(argv), "vm-hint-macros", cwd=Path(recipe["directory"]), env=environment)
@@ -457,7 +559,8 @@ def verify_vm_hint(source, checked):
     recipe = macos.pin_recipe(Path(vm["recipe"]["path"]), root, source["environment"]["UNIXNU_TOOLCHAIN"],
                               VM_RECIPE_DIGESTS)
     obj = Path(vm["object"]["path"])
-    expected = vm_hint_recipe(recipe, root, derived, obj.parent)
+    launchd = source.get("launchd")
+    expected = vm_hint_recipe(recipe, root, derived, obj.parent, launchd and Path(launchd["overlay"]))
     require(vm["compiler"]["path"] == expected[0]
             and vm["compiler"]["sha256"] == kernel_compiler_sha256(source), "VM hint compiler receipt differs")
     expected += ["-MD", "-MF", str(obj.parent.parent / "vm-hint.d")]
@@ -472,8 +575,12 @@ def verify_vm_hint(source, checked):
 
 
 def native_pan_shape(source):
+    launchd = source.get("launchd")
+    kind, count = ((PAN_BUILD_KIND, 5) if launchd is None
+                   else (LAUNCHD_BUILD_KIND, 5 + len(LAUNCHD_UNITS)))
     return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
-            and source.get("build_kind") == PAN_BUILD_KIND and source.get("compiled_translation_units") == 5)
+            and (launchd is None or set(launchd["units"]) == set(LAUNCHD_UNITS))
+            and source.get("build_kind") == kind and source.get("compiled_translation_units") == count)
 
 
 def native_pan_recipe(record, root, name, output):
@@ -560,6 +667,155 @@ def verify_native_pan(source, checked):
         require(native_pan_object(name, Path(unit["original_object"]["path"]), obj) == unit["pan_functions"],
                 name + " PAN object differs from its receipt")
     return dict(verified=True, guest_execution_qualified=False)
+
+
+def arguments_digest(argv, roots):
+    """Digest a compile command with this build's own directories replaced."""
+    text = json.dumps(argv)
+    for path, name in sorted(roots.items(), key=lambda item: len(item[0]), reverse=True):
+        text = text.replace(path, name)
+    return crypto.sha(text.encode())
+
+
+def launchd_sources(root):
+    """Replay the reviewed patches: {overlay path or object: patched bytes or None}."""
+    tree = root / ".cache/xnu-work"
+    patches = {key: crypto.pin(crypto.ROOT / path, digest) for key, (path, digest) in LAUNCHD_PATCHES.items()}
+    results = {}
+    for name, (relative, digest, derived) in LAUNCHD_HEADERS.items():
+        results[name] = replay_patch(crypto.pin(tree / relative, digest), patches["va"], relative)
+        require(crypto.sha(results[name]) == derived, "patched header identity differs: " + name)
+    for name, (relative, digest, _, patch, derived) in LAUNCHD_UNITS.items():
+        original = crypto.pin(tree / relative, digest)
+        results[name] = None
+        if patch is not None:
+            results[name] = replay_patch(original, patches[patch], relative)
+            require(crypto.sha(results[name]) == derived, "patched source identity differs: " + relative)
+    return results
+
+
+def write_launchd_overlay(journal, root):
+    for path, _ in LAUNCHD_PATCHES.values():
+        journal.protect(crypto.ROOT / path)
+    out = journal.out / "launchd"
+    for name, data in launchd_sources(root).items():
+        path = out / "overlay" / name if name in LAUNCHD_HEADERS else launchd_derived(out, name)
+        if data is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            journal.protect(path)
+    return out / "overlay"
+
+
+def launchd_derived(out, name):
+    return out / "source" / Path(LAUNCHD_UNITS[name][0]).name
+
+
+def launchd_command(root, runtime_path, runtime, toolchain, name, out):
+    """The unit's own compile command with the overlay, its source and its output changed."""
+    relative, _, digest, patch, _ = LAUNCHD_UNITS[name]
+    source, stem = root / ".cache/xnu-work" / relative, Path(name).stem
+    roots = {str(root): "$BUILD", str(toolchain): "$TOOLCHAIN"}
+    if stem in PACGA_UNITS:
+        # The linked objects are the runtime builder's, with its PACGA options.
+        commands = [c for c in runtime["commands"] if c.get("label") == "compile-" + stem]
+        require(len(commands) == 1, "runtime build has no unique command for " + stem)
+        argv, directory = list(commands[0]["argv"]), commands[0]["cwd"]
+        argv = argv[:argv.index("-MD")]
+        roots[str(runtime_path.parent)] = "$RUNTIME"
+    else:
+        record = json.loads((root / OBJECTS / (name + ".json")).read_text().strip().rstrip(","))
+        argv, directory = list(record["arguments"]), record["directory"]
+    require(arguments_digest(argv, roots) == digest, "unreviewed compile command: " + name)
+    require(argv.count(str(source)) == argv.count("-o") == 1, "ambiguous compile command: " + name)
+    argv[argv.index(str(source))] = str(source if patch is None else launchd_derived(out, name))
+    argv[argv.index("-o") + 1] = str(out / Path(name).name)
+    argv[1:1] = ["--no-default-config", "-iquote", str(source.parent)]
+    return with_overlay(argv, out / "overlay") + list(LAUNCHD_DEFINES.get(stem, ())), directory
+
+
+def launchd_kernel_contract(data):
+    """Read the address-space sizes and the new owners back from the linked kernel."""
+    strict = crypto.loader.strict_kernel(data)
+    value = lambda name: int.from_bytes(
+        data[(at := crypto.symbol_span(strict, data, name, 8)["file_offset"]):at + 8], "little")
+    contract = {"user_tnsz": value("_gT0Sz"), "kernel_tnsz": value("_gT1Sz"),
+                "user_va_limit": value("_arm64_pmap_max_offset_default")}
+    require(contract == {"user_tnsz": 25, "kernel_tnsz": 26, "user_va_limit": 1 << 39},
+            f"linked kernel has another address-space layout: {contract}")
+    crypto.symbol_span(strict, data, "_sysctl__security_mac_lockdown_mode_state_public", 8)
+    require(b"RouteA: registered IOAESAccelerator provider natively" in data, "linked kernel lacks the AES provider")
+    return contract
+
+
+def compile_launchd(journal, root, environment, kernel_compiler_sha256, runtime_record, rows):
+    out = journal.out / "launchd"
+    runtime_path = Path(runtime_record["path"])
+    runtime = json.loads(runtime_path.read_text())
+    units = {}
+    for name in LAUNCHD_UNITS:
+        object_name, stem = Path(name).name, Path(name).stem
+        argv, directory = launchd_command(root, runtime_path, runtime, environment["UNIXNU_TOOLCHAIN"], name, out)
+        compiler = journal.protect(argv[0], tool=True)
+        require(compiler["sha256"] == kernel_compiler_sha256, stem + " compiler identity differs")
+        journal.protect(root / ".cache/xnu-work" / LAUNCHD_UNITS[name][0])
+        dependencies = macos.compile_command(journal, argv, "launchd-" + stem, cwd=Path(directory),
+                                             env=environment, timeout=300)
+        require_overlay(Path(dependencies["dependency_file"]["path"]), out / "overlay")
+        originals = [row for row in rows if Path(row).name == object_name]
+        require(len(originals) == 1, "original object is ambiguous: " + object_name)
+        rows = macos.replace_object(rows, object_name, str(out / object_name), expected=originals[0])
+        units[name] = dict(compiler=compiler, object=journal.protect(out / object_name),
+                           original_object=journal.protect(originals[0]), dependencies=dependencies)
+    return dict(overlay=str(out / "overlay"), runtime_report=runtime_record, units=units,
+                stand_in="performAES of the IOAESAccelerator is a software placeholder, not AES and not a GID key",
+                unchanged_objects="VM_KERNEL_STRIP_PTR still masks user pointers to 38 bits elsewhere"), rows
+
+
+def require_overlay(dependency_file, overlay):
+    """The compiler must have read every patched header it used from the overlay."""
+    paths = dependency_file.read_text().replace("\\\n", " ").split()
+    for name in LAUNCHD_HEADERS:
+        used = [path for path in paths if path.rstrip(":").endswith("/" + name)]
+        require(all(path.rstrip(":") == str(overlay / name) for path in used),
+                "compiler read an unpatched " + name)
+    require(any(path.startswith(str(overlay)) for path in paths), "compiler did not use the overlay")
+
+
+def recompiled_sleh(source):
+    """The sleh.o identity that replaced the runtime builder's, if any."""
+    launchd = source.get("launchd")
+    return None if launchd is None else launchd["units"]["osfmk/DEVELOPMENT/sleh.o"]["object"]
+
+
+def verify_launchd(source, checked):
+    """Independently admit the launchd objects during relinking."""
+    require(source.get("launchd") is not None and native_pan_shape(source),
+            "launchd receipt does not extend the PAN increment")
+    launchd, root = source["launchd"], Path(source["build_root"])
+    overlay = Path(launchd["overlay"])
+    out, runtime_path = overlay.parent, Path(checked(launchd["runtime_report"])["path"])
+    runtime = json.loads(runtime_path.read_text())
+    for name, data in launchd_sources(root).items():
+        path = overlay / name if name in LAUNCHD_HEADERS else launchd_derived(out, name)
+        require(data is None or path.read_bytes() == data, "launchd source no longer reproduces its patch: " + name)
+    rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
+    for name, unit in launchd["units"].items():
+        stem = Path(name).stem
+        for key in ("compiler", "object", "original_object"):
+            checked(unit[key])
+        expected, directory = launchd_command(root, runtime_path, runtime,
+                                              source["environment"]["UNIXNU_TOOLCHAIN"], name, out)
+        require(unit["compiler"]["path"] == expected[0]
+                and unit["compiler"]["sha256"] == kernel_compiler_sha256(source), stem + " compiler differs")
+        dependency_file = out.parent / ("launchd-" + stem + ".d")
+        completed_compile(source, expected + ["-MD", "-MF", str(dependency_file)], directory, stem)
+        require_overlay(dependency_file, overlay)
+        require([row for row in rows if Path(row).name == Path(name).name] == [unit["object"]["path"]]
+                == [str(out / Path(name).name)], "macOS final link does not select its unique " + stem + " object")
+    actual = launchd_kernel_contract(Path(source["kernel"]["path"]).read_bytes())
+    require(actual == source.get("launchd_kernel"), "linked kernel differs from the launchd receipt")
+    return actual
 
 
 def compile_startup(journal, root, environment, kernel_compiler_sha256):
@@ -652,9 +908,13 @@ def build(args):
             report.update(amfi_stack=stack, compiled_translation_units=2,
                           build_kind="retained-startup-and-amfi-stack-increment",
                           qualification_scope="two macOS C/C++ compiles and relink/load; provider registration requires runtime observation")
+        overlay = None
+        if getattr(args, "with_launchd", False):
+            require(getattr(args, "with_native_pan", False), "--with-launchd extends the PAN increment")
+            overlay = write_launchd_overlay(journal, root)
         if getattr(args, "with_vm_hint", False):
             require(getattr(args, "with_amfi_stack", False), "--with-vm-hint extends the AMFI stack increment")
-            vm = compile_vm_hint(journal, root, environment, compiler_sha256)
+            vm = compile_vm_hint(journal, root, environment, compiler_sha256, overlay)
             originals = [row for row in rows if Path(row).name == "arm_vm_init.o"]
             require(len(originals) == 1, "original VM object is ambiguous")
             vm["original_object"] = journal.protect(originals[0])
@@ -668,6 +928,12 @@ def build(args):
             units, rows = compile_native_pan(journal, root, environment, compiler_sha256, rows)
             report.update(native_pan=units, compiled_translation_units=5, build_kind=PAN_BUILD_KIND,
                           qualification_scope="five macOS C/C++ compiles and relink/load; user copies require runtime observation")
+        if overlay is not None:
+            launchd, rows = compile_launchd(journal, root, environment, compiler_sha256,
+                                            source["runtime_link_report"], rows)
+            report.update(launchd=launchd, compiled_translation_units=5 + len(LAUNCHD_UNITS),
+                          build_kind=LAUNCHD_BUILD_KIND,
+                          qualification_scope="macOS C/C++ and assembly compiles and relink/load; launchd requires runtime observation")
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -688,10 +954,13 @@ def build(args):
         report["retained_startup_kernel"] = crypto.retained_startup_kernel_calls(strict, data)
         if report.get("amfi_stack") is not None:
             report["amfi_stack_kernel"] = stack_kernel_contract(data)
+        if report.get("launchd") is not None:
+            report["launchd_kernel"] = launchd_kernel_contract(data)
         if plan["platform_report"] is not None:
             import build_route_a_macos_platform as platform
             report["platform_link_verification"] = platform.verify_linked_platform(
-                kernel, out / "kernel.map", Path(source["platform_report"]["path"]), Path(plan["runtime_candidate"]["path"]))
+                kernel, out / "kernel.map", Path(source["platform_report"]["path"]), Path(plan["runtime_candidate"]["path"]),
+                recompiled_sleh=recompiled_sleh(report))
         config = json.loads(crypto.loader.CONFIG.read_text())
         journal.protect(crypto.loader.CONFIG)
         symbols = crypto.loader.check_entry_symbols(strict, config, data)
@@ -734,6 +1003,9 @@ def main():
     parser.add_argument("--with-native-pan", action="store_true",
                         help="also recompile copyio.c and arm_init.c with their existing PAN code, which "
                              "the A77/A55 cores need for every user copy")
+    parser.add_argument("--with-launchd", action="store_true",
+                        help="also apply the reviewed changes Apple's launchd needs: 39-bit user addresses, "
+                             "the public lockdown sysctl and the software IOAESAccelerator stand-in")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))
