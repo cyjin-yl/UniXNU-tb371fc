@@ -41,7 +41,7 @@ def memory_size(profile=None):
 
 
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
-             paravirt_pcie=False, hardware_ram_base=None):
+             paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -62,6 +62,10 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     engine, and ml_unsafe_kernel_text_init needs the value before sdt_init.
     Everything else stays the QEMU-reviewed synthetic tree; it is not a
     complete description of the tablet.
+
+    boot_manifest_hash (48 bytes, hardware tree only) also declares the local
+    boot policy of route_a_macos_adt.py: SIP on, unauthenticated root allowed.
+    Apple's Image4 kext needs both before it finishes AppleImage4's start.
     """
     hardware = hardware_ram_base is not None
     ram_base = hardware_ram_base if hardware else RAM_BASE
@@ -73,6 +77,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(not paravirt_pcie or (native_gicv3 and ram_size <= PV_PCIE_RAM_LIMIT),
                   "paravirt PCIe needs the native GICv3 and RAM of at most 1 GiB")
     entry.require(len(seed) == 256, "unsupported entropy length")
+    entry.require(boot_manifest_hash is None or hardware and len(boot_manifest_hash) == 48,
+                  "a boot manifest hash is 48 bytes and belongs to the hardware tree")
     if hardware:
         entry.require(not (native_devices or paravirt_pcie) and native_gicv3 and
                       ram_base == platforms.HW_RAM_BASE and type(ram_size) is int and
@@ -96,8 +102,11 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                         ("amfi-only-platform-code", u32(1)),
                         *([("kernel-ctrr-to-be-enabled", u32(0))]
                           if native_devices or hardware else []),
+                        *([("boot-manifest-hash", boot_manifest_hash)] if boot_manifest_hash else []),
                         *nvram.empty_nvram_proxy()],
-             [node("memory-map", memory_map), node("manifest-properties")]),
+             [node("memory-map", memory_map), node("manifest-properties"),
+              *([node("asmb", [("lp-sip0", u64(0)), ("lp-sip1", u32(1))])]
+                if boot_manifest_hash else [])]),
         node("cpus", children=[node("cpu0", [
             ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
             ("compatible", b"arm,cortex-a55\0"),

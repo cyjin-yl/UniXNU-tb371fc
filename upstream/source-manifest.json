@@ -2482,21 +2482,28 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-        "previous_bytes": 34218,
-        "previous_sha256": "34776349572932928f080964e34acf0bcebf803f86247c2c659e5ca4325de9f5",
-        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 34926,
+        "previous_sha256": "527e5c31ab3ea4473a77fdbe382eba998b71d5f7d259082367779dbb5a88513a",
+        "reason": "Accept the identity of a later reviewed compile of sleh.c as the owner of the GIC FIQ hook; the startup receipt that names it verifies that compile.",
+        "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
         "previous_revision": {
-          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-          "previous_bytes": 34042,
-          "previous_sha256": "8651159ff5fc17c08241ec7edf394d5b784251a7ac69ff7af2253ba6dab0e2b5",
-          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+          "previous_bytes": 34218,
+          "previous_sha256": "34776349572932928f080964e34acf0bcebf803f86247c2c659e5ca4325de9f5",
+          "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+          "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+          "previous_revision": {
+            "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+            "previous_bytes": 34042,
+            "previous_sha256": "8651159ff5fc17c08241ec7edf394d5b784251a7ac69ff7af2253ba6dab0e2b5",
+            "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+            "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          }
         }
       },
-      "bytes": 34926,
-      "sha256": "527e5c31ab3ea4473a77fdbe382eba998b71d5f7d259082367779dbb5a88513a"
+      "bytes": 35469,
+      "sha256": "ade19615f068220d5235499295be7ad53a76e8403b20d9a01bb29036229d8092"
     },
     {
       "path": "scripts/build_route_a_macos_runtime.py",
@@ -2751,28 +2758,35 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "96f16ad40421be4ebca14fc4d669408b98ed80aa",
-        "previous_bytes": 18998,
-        "previous_sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551",
-        "reason": "Admit the optional native PAN increment (copyio.c and arm_init.c recompiled with their existing PAN code) by checking its recipes, compile receipts and emitted PAN writes.",
-        "validation": "A real kernel built with --with-native-pan passed this check, was relinked, emitted into a collection and ran the owned init on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 19152,
+        "previous_sha256": "1a70b1bdf9ee47d24cb076c6536f9ea7419cac8e60a3e6957c592295d6868301",
+        "reason": "Admit the optional launchd increment (39-bit user addresses, public lockdown sysctl, software AES stand-in) by replaying its patches and checking its recipes, compile receipts and linked values.",
+        "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
         "previous_revision": {
-          "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-          "previous_bytes": 19251,
-          "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
-          "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-          "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+          "derived_from_commit": "96f16ad40421be4ebca14fc4d669408b98ed80aa",
+          "previous_bytes": 18998,
+          "previous_sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551",
+          "reason": "Admit the optional native PAN increment (copyio.c and arm_init.c recompiled with their existing PAN code) by checking its recipes, compile receipts and emitted PAN writes.",
+          "validation": "A real kernel built with --with-native-pan passed this check, was relinked, emitted into a collection and ran the owned init on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
           "previous_revision": {
-            "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-            "previous_bytes": 18218,
-            "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
-            "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-            "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+            "previous_bytes": 19251,
+            "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
+            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "previous_revision": {
+              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+              "previous_bytes": 18218,
+              "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
+              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+            }
           }
         }
       },
-      "bytes": 19152,
-      "sha256": "1a70b1bdf9ee47d24cb076c6536f9ea7419cac8e60a3e6957c592295d6868301"
+      "bytes": 19515,
+      "sha256": "e267fb5ea2932bea3e0b6a03484e0cd19e5900ca2ad0462be3e5bc9f6cc63df1"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -3369,22 +3383,29 @@
     {
       "path": "scripts/route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "b628182933acb30e8d36efd023c2985ffd989c70b2033d6c28a4e5a2feed7e00",
-      "bytes": 10342,
       "local_revision": {
-        "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
-        "previous_bytes": 9837,
-        "previous_sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
-        "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
-        "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 10342,
+        "previous_sha256": "b628182933acb30e8d36efd023c2985ffd989c70b2033d6c28a4e5a2feed7e00",
+        "reason": "Record the tablet's reserved physical ranges for the hardware loader's load window.",
+        "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
         "previous_revision": {
-          "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
-          "previous_bytes": 8625,
-          "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
-          "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
-          "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+          "derived_from_commit": "8e7cb5ade94814d656ca1f88c85a3a9729b458ed",
+          "previous_bytes": 9837,
+          "previous_sha256": "1e6054cb41416b6fc3f297203c5ef77c479e8d9b21318fc0804b5dfffd0655df",
+          "reason": "Keep early display available to GIC-only candidates without advertising an absent serial driver.",
+          "validation": "Compare the GIC-only ADT byte for byte and verify the serial phandle stays absent.",
+          "previous_revision": {
+            "derived_from_commit": "0e584c3ea83bbc042af1b20ca7f6db149ed032bd",
+            "previous_bytes": 8625,
+            "previous_sha256": "ee2be4cb1c9dcb199cd8e5c6b6679d87b3aabc9799266120a843425fc026e117",
+            "reason": "Bind the optional TB371FC Boot_Video handoff to a reserved machine RAM range outside XNU managed memory.",
+            "validation": "Fileset platform tests validate boot bytes, unchanged ADT, launcher argv, invalid combinations and prelaunch rejection."
+          }
         }
-      }
+      },
+      "bytes": 10881,
+      "sha256": "b0230a5c7aa0cf96571fe024a9fffccfe75d986b4c687aecf21f5be18d595dcd"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -3989,8 +4010,15 @@
     {
       "path": "scripts/route_a_tb371fc_boot.py",
       "component": "route-a-qemu-platform-20261129",
-      "sha256": "6d7b43cd067788cebfa926c1a397cfab822c6891b8ff93ee83533b90486b0d2a",
-      "bytes": 7497
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 7497,
+        "previous_sha256": "6d7b43cd067788cebfa926c1a397cfab822c6891b8ff93ee83533b90486b0d2a",
+        "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
+        "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
+      },
+      "bytes": 8160,
+      "sha256": "9aa2fc86a55ab5895bcb563e710778b38fc3df7dc120ccf084d75d9e8a23ee69"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4053,16 +4081,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 9711,
-      "sha256": "050ed93dc7ac2f33a38de18d9e401ec4c4f412d202c7e229853f647320008a3e"
+      "bytes": 11128,
+      "sha256": "29ad56a8db6d39c2ee600631b2539138751c0bd970b247a47e6614cfeb605a6c"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 9103,
-      "sha256": "31075b99a23a42c96df1d0d9bc9895272543b1e6fc0ea9be48bf4a14d8a871cc"
+      "bytes": 10184,
+      "sha256": "6c894303dfc19aa1246e74271dd7b54880b29d4b7a7b03f1001a20163ac76e9b"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",

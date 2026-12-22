@@ -21,6 +21,14 @@ BOOT_VIDEO = (FB_BASE | 1, 1, 11776, 2944, 1840, 32)
 # is the only consumer; no QEMU profile above selects these.
 HW_RAM_BASE, HW_RAM_LIMIT = 0xc0000000, 0x280000000
 HW_FB_BASE = 0x9c000000
+# Ranges a file for kexec must not occupy, from the tablet's /proc/iomem and its
+# 6.12 device tree: firmware and holes, panel and ramdump, Android's kernel, the
+# end of the first RAM block with the hole after it, a CMA pool, and the top of
+# RAM that Android reserves at boot.
+HW_RESERVED = ((0, 0x90500000), (0x9c000000, 0x9e400000), (0xa0080000, 0xa2b36000),
+               (0xafcc1000, 0xb0080000), (0xbbaff000, 0xc0000000),
+               (0xea000000, 0xffc20000), (0x1f8c00000, 0x200000000),
+               (HW_RAM_LIMIT, 1 << 64))
 HW_BOOT_VIDEO = (HW_FB_BASE | 1, 1, 11776, 2944, 1840, 32)
 VIRT_CPUS = ("cortex-a53", "cortex-a57", "cortex-a72", "cortex-a76", "cortex-a710")
 VIRT_SOURCES = SCRIPTS / "route_a_qemu_entry"
