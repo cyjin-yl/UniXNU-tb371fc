@@ -52,6 +52,27 @@ static void band(const struct descriptor *d, u32 index, u32 colour)
 		row[i] = colour;
 }
 
+static int overlaps(u64 start, u64 end, u64 other_start, u64 other_end)
+{
+	return start < other_end && other_start < end;
+}
+
+/*
+ * kexec knows nothing about the framebuffer, and painting a band into this
+ * file would destroy the stub or its payload. Only the red band is drawn, and
+ * only where it misses the running stub, its stack and the descriptor.
+ */
+static void stop_overlap(const struct descriptor *d, u64 base)
+{
+	u64 red = d->fb_base + (u64)FAILED * BAND_ROWS * d->fb_stride;
+
+	if (!overlaps(red, red + BAND_ROWS * d->fb_stride,
+		      base, base + STUB_SLOT + DESCRIPTOR_BYTES))
+		band(d, FAILED, 0xffff0000);
+	for (;;)
+		__asm__ volatile("wfi");
+}
+
 static void stop(const struct descriptor *d)
 {
 	band(d, FAILED, 0xffff0000);	/* red */
@@ -91,7 +112,7 @@ struct descriptor *loader_main(u64 base)
 	struct descriptor *d;
 	const u64 *from;
 	volatile u64 *to;
-	u64 i, words, sum = 0;
+	u64 i, words, fb_size, fb_end, sum = 0;
 
 	if (add_overflow(base, STUB_SLOT, &desc_addr) ||
 	    add_overflow(desc_addr, DESCRIPTOR_BYTES, &payload_addr)) {
@@ -100,6 +121,19 @@ struct descriptor *loader_main(u64 base)
 	}
 	d = (struct descriptor *)desc_addr;
 	from = (const u64 *)payload_addr;
+
+	/* Before the first band: neither this file nor the payload's place may be on the panel. */
+	if (d->magic == MAGIC && d->fb_base) {
+		if (__builtin_mul_overflow(d->fb_stride, d->fb_height, &fb_size) ||
+		    add_overflow(d->fb_base, fb_size, &fb_end) ||
+		    add_overflow(base, d->total, &stub_end) ||
+		    add_overflow(d->destination, d->size, &dst_end))
+			for (;;)
+				__asm__ volatile("wfi");
+		if (overlaps(base, stub_end, d->fb_base, fb_end) ||
+		    overlaps(d->destination, dst_end, d->fb_base, fb_end))
+			stop_overlap(d, base);
+	}
 
 	band(d, ENTERED, 0xff2060ff);		/* blue */
 	if (d->magic != MAGIC || !d->size || (d->size & 7) || !d->ram_size)

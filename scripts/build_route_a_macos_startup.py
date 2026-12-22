@@ -20,6 +20,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
 import verify_route_a_macos_vm_hint as vm_hint
+from route_a_arm_init_pan import verify_arm_init_pan as arm_init_pan
+from route_a_copyio_pan import verify_copyio_pan as copyio_pan
 
 crypto = macos.crypto
 pacga = macos.pacga
@@ -54,6 +56,20 @@ VM_RECIPE = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/arm_v
 VM_RECIPE_DIGESTS = {
     "130-patch": "0af7441273223847393499e5953be0ad5d6ba345b6e3cafe6cfc2de201cec757",
     "stage6f-131-patch": "dd5f9c32b3f0d2e4068f3ad3deb1fc1d8e9204b3075974564587da00851b0262",
+}
+# copyio.c and arm_init.c carry PAN code that BCM2837.h compiles out by default.
+# A77/A55 take SPAN=0 exceptions with PAN set, so the default objects fault
+# forever on the first copyout. The change is one macro plus the assembler
+# feature the generic CPU lacks; both sources stay byte for byte unmodified.
+PAN_BUILD_KIND = "retained-startup-amfi-stack-vm-hint-and-native-pan-increment"
+PAN_ARGUMENTS = ("-Xclang", "-target-feature", "-Xclang", "+pan")
+PAN_UNITS = {
+    "copyio": dict(source="osfmk/arm64/copyio.c", object="copyio.o",
+                   sha256="3be70427aebd03f130de44ca06db5adcbf16a9576fa43b9ccc47a50f29930456",
+                   recipes={"stage6f-131-patch": "f3747a4146bf9f7924c974c14d5eb842c431bdcb5218e454cb3840c10f9a2174"}),
+    "arm_init": dict(source="osfmk/arm/arm_init.c", object="arm_init.o",
+                     sha256="8dc6ab51fdf2689afd8071df7ddf7f9a063fd0da41cf15163e16b79cf5f2ff50",
+                     recipes={"stage6f-131-patch": "d2f0f2313a7d9bc33e5940e241fb47f55e388046e8b2324d0e8093b0aab8ca0c"}),
 }
 STACK_PINS = {
     "source": "c1bfddf91ec4fcdc982f0edee755aaf1f384f7faa4b09f064131d124b439befe",
@@ -236,7 +252,7 @@ def verify_stack_increment(source, checked):
                 "VM hint receipt does not identify all three real macOS translation units")
     elif source.get("vm_hint") is not None:
         require(source.get("compiled_translation_units") == 3 and
-                source.get("build_kind") == VM_HINT_BUILD_KIND,
+                source.get("build_kind") == VM_HINT_BUILD_KIND or native_pan_shape(source),
                 "VM hint receipt does not identify all three real macOS translation units")
     else:
         require(source.get("compiled_translation_units") == 2 and
@@ -424,7 +440,8 @@ def verify_vm_hint(source, checked):
     """Independently admit the built VM hint object during relinking."""
     vm = source.get("vm_hint")
     require(isinstance(vm, dict) and source.get("amfi_stack") is not None and
-            source.get("build_kind") == VM_HINT_BUILD_KIND and source.get("compiled_translation_units") == 3,
+            (source.get("build_kind") == VM_HINT_BUILD_KIND and source.get("compiled_translation_units") == 3
+             or native_pan_shape(source)),
             "VM hint receipt does not extend the stack increment")
     for key in ("original_source", "patch", "derived_source", "recipe", "compiler", "object", "original_object"):
         checked(vm[key])
@@ -452,6 +469,97 @@ def verify_vm_hint(source, checked):
     macros = macos.macos_macros(Path(vm["configuration"]["macros"]["path"]).read_text(), source_crypto=False)
     require(all(vm["configuration"].get(k) == v for k, v in macros.items()), "VM hint preprocessing ABI differs")
     return dict(verified=True, object=vm["object"], guest_execution_qualified=False)
+
+
+def native_pan_shape(source):
+    return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
+            and source.get("build_kind") == PAN_BUILD_KIND and source.get("compiled_translation_units") == 5)
+
+
+def native_pan_recipe(record, root, name, output):
+    """The unit's own recipe with its existing PAN path selected, nothing else."""
+    unit = PAN_UNITS[name]
+    source = root / ".cache/xnu-work" / unit["source"]
+    recipe_rel = str(Path(VM_RECIPE).parent / (unit["object"] + ".json"))
+    argv = unit_recipe(record, root, unit["source"], recipe_rel, source, output, name + " PAN")
+    require(argv.count("XNU_NATIVE_PAN=0") == 1 and argv[argv.index("XNU_NATIVE_PAN=0") - 1] == "-D",
+            name + " recipe has no unique disabled PAN selection")
+    argv[argv.index("XNU_NATIVE_PAN=0")] = "XNU_NATIVE_PAN=1"
+    return argv + list(PAN_ARGUMENTS)
+
+
+def native_pan_object(name, baseline, candidate):
+    """Check the emitted PAN writes, not only the flags that asked for them.
+
+    arm_init: each boot, secondary and idle entry sets PAN once and never clears
+    it. copyio: every wrapper clears PAN right before its one low-level copy and
+    sets it again right after.
+    """
+    reader = copyio_pan if name == "copyio" else arm_init_pan
+    zero, one = copyio_pan.PAN_ZERO, copyio_pan.PAN_ONE
+    _, before, _ = reader.read_object(baseline, crypto.sha(baseline.read_bytes()))
+    _, after, _ = reader.read_object(candidate, crypto.sha(candidate.read_bytes()))
+    for function, unit in after.items():
+        words = unit["words"]
+        require(not {zero, one} & set(before[function]["words"]), function + " baseline already writes PAN")
+        if name == "arm_init":
+            require(words.count(one) == 1 and zero not in words, function + " does not set PAN exactly once")
+            continue
+        calls = [i for i, target in unit["relocations"].items() if target == (copyio_pan.CALLS[function], 2)]
+        require(len(calls) == 1 and words.count(zero) == words.count(one) == 1
+                and words[calls[0] - 1] == zero and words[calls[0] + 1] == one,
+                function + " PAN window does not bracket its low-level copy")
+    return sorted(after)
+
+
+def compile_native_pan(journal, root, environment, kernel_compiler_sha256, rows):
+    units = {}
+    for name, unit in PAN_UNITS.items():
+        source = root / ".cache/xnu-work" / unit["source"]
+        crypto.pin(source, unit["sha256"])
+        source_identity = journal.protect(source)
+        recipe_path = root / Path(VM_RECIPE).parent / (unit["object"] + ".json")
+        recipe = macos.pin_recipe(recipe_path, root, environment["UNIXNU_TOOLCHAIN"], unit["recipes"])
+        out = journal.out / ("native-pan-" + name)
+        out.mkdir()
+        argv = native_pan_recipe(recipe, root, name, out)
+        compiler = journal.protect(argv[0], tool=True)
+        require(compiler["sha256"] == kernel_compiler_sha256, name + " PAN compiler identity differs")
+        dependencies = macos.compile_command(journal, argv, out.name, cwd=Path(recipe["directory"]),
+                                             env=environment, timeout=120)
+        originals = [row for row in rows if Path(row).name == unit["object"]]
+        require(len(originals) == 1, "original " + name + " object is ambiguous")
+        obj = out / unit["object"]
+        functions = native_pan_object(name, Path(originals[0]), obj)
+        rows = macos.replace_object(rows, unit["object"], str(obj), expected=originals[0])
+        units[name] = dict(source=source_identity, recipe=journal.protect(recipe_path), compiler=compiler,
+                           object=journal.protect(obj), original_object=journal.protect(originals[0]),
+                           dependencies=dependencies, pan_functions=functions)
+    return units, rows
+
+
+def verify_native_pan(source, checked):
+    """Independently admit the PAN objects during relinking."""
+    require(native_pan_shape(source), "PAN receipt does not extend the VM hint increment")
+    root = Path(source["build_root"])
+    for name, unit in source["native_pan"].items():
+        for key in ("source", "recipe", "compiler", "object", "original_object"):
+            checked(unit[key])
+        require(unit["source"]["sha256"] == PAN_UNITS[name]["sha256"], name + " PAN source differs")
+        recipe = macos.pin_recipe(Path(unit["recipe"]["path"]), root, source["environment"]["UNIXNU_TOOLCHAIN"],
+                                  PAN_UNITS[name]["recipes"])
+        obj = Path(unit["object"]["path"])
+        expected = native_pan_recipe(recipe, root, name, obj.parent)
+        require(unit["compiler"]["path"] == expected[0]
+                and unit["compiler"]["sha256"] == kernel_compiler_sha256(source), name + " PAN compiler differs")
+        expected += ["-MD", "-MF", str(obj.parent.parent / (obj.parent.name + ".d"))]
+        completed_compile(source, expected, recipe["directory"], name + " PAN")
+        rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
+        require([row for row in rows if Path(row).name == obj.name] == [str(obj)],
+                "macOS final link does not select its unique " + name + " PAN object")
+        require(native_pan_object(name, Path(unit["original_object"]["path"]), obj) == unit["pan_functions"],
+                name + " PAN object differs from its receipt")
+    return dict(verified=True, guest_execution_qualified=False)
 
 
 def compile_startup(journal, root, environment, kernel_compiler_sha256):
@@ -553,6 +661,13 @@ def build(args):
             rows = macos.replace_object(rows, "arm_vm_init.o", vm["object"]["path"], expected=originals[0])
             report.update(vm_hint=vm, compiled_translation_units=3, build_kind=VM_HINT_BUILD_KIND,
                           qualification_scope="three macOS C/C++ compiles and relink/load; provider registration requires runtime observation")
+        if getattr(args, "with_native_pan", False):
+            require(getattr(args, "with_vm_hint", False), "--with-native-pan extends the VM hint increment")
+            for module in (copyio_pan, arm_init_pan):
+                journal.protect(Path(module.__file__))
+            units, rows = compile_native_pan(journal, root, environment, compiler_sha256, rows)
+            report.update(native_pan=units, compiled_translation_units=5, build_kind=PAN_BUILD_KIND,
+                          qualification_scope="five macOS C/C++ compiles and relink/load; user copies require runtime observation")
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -616,6 +731,9 @@ def main():
     parser.add_argument("--with-vm-hint", action="store_true",
                         help="also recompile arm_vm_init.c without contiguous hints on pages that overlap "
                              "__PRELINK_TEXT before the page tables are active")
+    parser.add_argument("--with-native-pan", action="store_true",
+                        help="also recompile copyio.c and arm_init.c with their existing PAN code, which "
+                             "the A77/A55 cores need for every user copy")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))

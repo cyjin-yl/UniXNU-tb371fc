@@ -14,6 +14,10 @@ Route A QEMU probes use (one guest instruction = 1 ns). With the default host
 clock, TCG is slow enough that the development kernel's "interrupts/preemption
 disabled for too long" checks can panic before or right after EARLY_BOOT; the
 stop then depends on host speed and says nothing about the kernel.
+
+--kernel decodes the panel back into text: the board has no UART in the
+first-light tree, so XNU's video console is the only place where kernel and
+user output appear together. The glyphs come from that kernel's own iso_font.
 """
 import argparse
 import json
@@ -21,7 +25,11 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
+import time
 import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 INSTRUCTION_CLOCK = "shift=0,align=off,sleep=on"  # same value as probe_route_a_qemu_entry
 WIDTH, HEIGHT, STRIDE, FB_BASE, FB_REGION = 2944, 1840, 11776, 0x9c000000, 0x2300000
@@ -42,21 +50,77 @@ def png(raw, scale):
             + chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + chunk(b"IEND", b""))
 
 
+GLYPH_WIDTH, GLYPH_HEIGHT = 8, 16
+# hw/arm/boot.c puts its own boot code at the load base and, because pack.py's
+# header has text_offset 0, moves the Image up by 2 MiB.
+QEMU_IMAGE_OFFSET = 0x200000
+
+
+def console_font(kernel):
+    """Map each iso_font glyph (16 rows of 8 bits, bit 0 leftmost) to its character."""
+    import route_a_fileset_image as images
+    root = images.header(kernel)
+    native = images.member(kernel, root, "com.apple.kernel") if root.entries else root
+    symbols, count, strings, size = struct.unpack_from("<4I", kernel, native.commands[2][0][0] + 8)
+    name = kernel.find(b"\0_iso_font\0", strings, strings + size) + 1 - strings
+    found = [value for string, kind, value in
+             ((*struct.unpack_from("<IB", kernel, at), struct.unpack_from("<Q", kernel, at + 8)[0])
+              for at in range(symbols, symbols + 16 * count, 16))
+             if name > 0 and string == name and not kind & 0xe0]
+    if len(found) != 1:
+        raise SystemExit("the kernel has no unique iso_font symbol")
+    at = root.offset(found[0], 256 * GLYPH_HEIGHT)
+    glyphs = {}
+    for code in range(32, 127):
+        rows = kernel[at + code * GLYPH_HEIGHT:at + (code + 1) * GLYPH_HEIGHT]
+        glyphs.setdefault(bytes(rows), chr(code))
+    return glyphs
+
+
+def console_text(raw, glyphs):
+    """Read the unscaled text console; a cell that is no exact glyph becomes '?'."""
+    lines = []
+    for top in range(0, HEIGHT - GLYPH_HEIGHT + 1, GLYPH_HEIGHT):
+        rows = [raw[(top + y) * STRIDE:(top + y) * STRIDE + WIDTH * 4] for y in range(GLYPH_HEIGHT)]
+        if not any(any(row) for row in rows):
+            lines.append("")
+            continue
+        lit = [[pixel & 0xffffff != 0 for (pixel,) in struct.iter_unpack("<I", row)] for row in rows]
+        line = ""
+        for left in range(0, WIDTH, GLYPH_WIDTH):
+            cell = bytes(sum(row[left + bit] << bit for bit in range(GLYPH_WIDTH)) for row in lit)
+            line += glyphs.get(cell, "?")
+        lines.append(line.rstrip())
+    return "\n".join(lines).strip("\n") + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--qemu", required=True, help="qemu-system-aarch64 with the tb371fc board")
     parser.add_argument("--image", type=Path, required=True, help="file produced by pack.py")
     parser.add_argument("--output", type=Path, required=True, help="new directory for results")
-    parser.add_argument("--load-address", type=lambda v: int(v, 0), default=0x93200000)
+    parser.add_argument("--load-address", type=lambda v: int(v, 0), default=0x93200000,
+                        help="where the file itself starts")
     parser.add_argument("--ram-mib", type=int, default=3072, help="RAM from 0x80000000")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
                         default="host-virtual")
+    parser.add_argument("--kernel", type=Path,
+                        help="the packed kernel; writes the decoded panel text to console.txt")
+    parser.add_argument("--until", help="with --kernel: stop early once the panel shows this text")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
     args = parser.parse_args()
+    if args.until and not args.kernel:
+        parser.error("--until needs --kernel")
+    glyphs = console_font(args.kernel.read_bytes()) if args.kernel else None
+    # The stub refuses this too; say so before spending the time budget.
+    end = args.load_address + args.image.stat().st_size
+    if args.load_address < FB_BASE + HEIGHT * STRIDE and FB_BASE < end:
+        parser.error(f"the file would occupy {args.load_address:#x}..{end:#x}, "
+                     f"over the framebuffer at {FB_BASE:#x}")
     args.output.mkdir(parents=True)
     raw = args.output / "framebuffer.raw"
-    argv = [args.qemu, "-M", f"tb371fc,kernel-load-base={args.load_address:#x},"
+    argv = [args.qemu, "-M", f"tb371fc,kernel-load-base={args.load_address - QEMU_IMAGE_OFFSET:#x},"
             f"firmware-framebuffer=on,firmware-framebuffer-base={FB_BASE:#x}",
             "-smp", "8", "-m", str(args.ram_mib), "-accel", "tcg", "-display", "none",
             "-nic", "none", "-no-reboot", "-serial", f"file:{args.output / 'serial.log'}",
@@ -66,16 +130,26 @@ def main():
         argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
-    try:
-        process.wait(timeout=args.seconds)
-        exited = True
-    except subprocess.TimeoutExpired:
-        exited = False
+    started, exited, seen = time.monotonic(), False, False
+    peek = args.output / "peek.raw"
+    while not (exited or seen) and (left := args.seconds - (time.monotonic() - started)) > 0:
+        try:
+            process.wait(timeout=min(left, 15) if args.until else left)
+            exited = True
+        except subprocess.TimeoutExpired:
+            if args.until:  # the guest keeps running while the monitor copies the panel
+                process.stdin.write(f"pmemsave {FB_BASE:#x} {HEIGHT * STRIDE:#x} \"{peek}\"\n")
+                process.stdin.flush()
+                time.sleep(1)
+                if peek.exists() and peek.stat().st_size == HEIGHT * STRIDE:
+                    seen = args.until in console_text(peek.read_bytes(), glyphs)
+    elapsed = time.monotonic() - started
     commands = f"stop\ninfo registers\npmemsave {FB_BASE:#x} {FB_REGION:#x} \"{raw}\"\nquit\n"
     monitor = process.communicate(commands if not exited else None, timeout=120)[0]
     (args.output / "monitor.log").write_text(monitor)
     report = {"schema": "route-a-tb371fc-hw-loader-qemu-check-v1", "argv": argv,
-              "seconds": args.seconds, "clock_mode": args.clock_mode,
+              "seconds": args.seconds, "elapsed_seconds": round(elapsed, 1),
+              "until": args.until, "until_seen": seen if args.until else None, "clock_mode": args.clock_mode,
               "qemu_exited_early": exited,
               "hardware_boot_verified": False}
     for name, pattern in (("pc", r"PC=([0-9a-f]{16})"), ("x0", r"X00=([0-9a-f]{16})"),
@@ -85,8 +159,11 @@ def main():
     if raw.exists():
         data = raw.read_bytes()
         (args.output / "framebuffer.png").write_bytes(png(data, args.scale))
+        if glyphs:
+            (args.output / "console.txt").write_text(console_text(data, glyphs))
         report["framebuffer_nonzero_pixels"] = sum(
             1 for (pixel,) in struct.iter_unpack("<I", data[:HEIGHT * STRIDE]) if pixel & 0xffffff)
+    peek.unlink(missing_ok=True)
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 

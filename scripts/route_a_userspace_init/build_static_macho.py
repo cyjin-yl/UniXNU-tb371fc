@@ -13,6 +13,9 @@ import struct
 BASE = 0x100000000
 CODE_OFFSET = 0x4000
 PAGE = 0x4000
+# LC_BUILD_VERSION platform, minimum OS and SDK. macOS 27.3 kills a PID 1 that names iOS
+# (EXEC_EXIT_REASON_WRONG_PLATFORM), so each kernel needs its own value.
+PLATFORMS = {'ios27': (2, 27 << 16, 27 << 16), 'macos27.3': (1, 27 << 16 | 3 << 8, 27 << 16 | 3 << 8)}
 
 
 def aligned(n, a):
@@ -81,7 +84,7 @@ def segment(name, va, vmsize, fileoff, filesize, prot, sections=()):
                        prot, prot, len(sections), 0) + b''.join(sections)
 
 
-def build(raw, identifier):
+def build(raw, identifier, platform='ios27'):
     payload, code_size = text_from_object(raw)
     text_size = aligned(CODE_OFFSET + len(payload), PAGE)
     identity = identifier.encode('ascii') + b'\0'
@@ -102,7 +105,7 @@ def build(raw, identifier):
         segment('__TEXT', BASE, text_size, 0, text_size, 5, [section]),
         segment('__LINKEDIT', BASE + text_size, PAGE, text_size, signature_length, 1),
         thread,
-        struct.pack('<6I', 0x32, 24, 2, 27 << 16, 27 << 16, 0),
+        struct.pack('<6I', 0x32, 24, *PLATFORMS[platform], 0),
         struct.pack('<4I', 0x1d, 16, text_size, signature_length),
     ]
     loads = b''.join(commands)
@@ -139,11 +142,12 @@ def main():
     p.add_argument('object', type=Path)
     p.add_argument('output', type=Path)
     p.add_argument('--identifier', default='org.route-a.owner.init.11e00')
+    p.add_argument('--platform', choices=PLATFORMS, default='ios27')
     a = p.parse_args()
     if a.output.exists():
         p.error('Output exists; preserve the previous candidate')
     raw = a.object.read_bytes()
-    out, report = build(raw, a.identifier)
+    out, report = build(raw, a.identifier, a.platform)
     a.output.write_bytes(out)
     a.output.chmod(0o755)
     report.update({'object_sha256': hashlib.sha256(raw).hexdigest(),

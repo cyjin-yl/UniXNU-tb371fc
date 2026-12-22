@@ -215,6 +215,9 @@ def verify_macos_link_contract(source, journal):
     if source.get("vm_hint") is not None:
         from build_route_a_macos_startup import verify_vm_hint
         verify_vm_hint(source, checked)
+    if source.get("native_pan") is not None:
+        from build_route_a_macos_startup import verify_native_pan
+        verify_native_pan(source, checked)
     return command, actual_owner
 
 
