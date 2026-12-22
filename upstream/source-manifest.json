@@ -841,15 +841,29 @@
     },
     {
       "path": "drivers/A650Gmu/A650Gmu.c",
-      "sha256": "65fe38759188e65de9da700146339f8498116e94b05fcc17202d939dc43c4646",
-      "bytes": 25532,
-      "component": "gpu-backend-v129"
+      "sha256": "86492eab6943e53dc38ac57cd957de91305bd1f678d8b54f42841f2fbb795f9d",
+      "bytes": 26328,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 25532,
+        "previous_sha256": "65fe38759188e65de9da700146339f8498116e94b05fcc17202d939dc43c4646",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
     },
     {
       "path": "drivers/A650Gmu/A650Gmu.h",
-      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
-      "bytes": 5816,
-      "component": "gpu-backend-v129"
+      "sha256": "591ff41adcb7babf8487f4ad1558cb68adc6c0e544672127ffc050eb6543d7e9",
+      "bytes": 6815,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 5816,
+        "previous_sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
     },
     {
       "path": "drivers/A650Gmu/BootUiTraceCore.h",
@@ -2207,9 +2221,16 @@
     },
     {
       "path": "package/Tb371fcGpu/A650Gmu.h",
-      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
-      "bytes": 5816,
-      "component": "gpu-board-v126"
+      "sha256": "591ff41adcb7babf8487f4ad1558cb68adc6c0e544672127ffc050eb6543d7e9",
+      "bytes": 6815,
+      "component": "gpu-board-v126",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 5816,
+        "previous_sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
     },
     {
       "path": "package/Tb371fcGpu/GpuPowerBoard.h",
@@ -2219,26 +2240,33 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
-      "bytes": 99423,
+      "sha256": "841b36ea635d15ce94cd9b0a9b13a8b639f85ceaaf180555a15ffe19ac28b0cf",
+      "bytes": 100423,
       "component": "gpu-board-v126",
       "local_revision": {
-        "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
-        "previous_bytes": 93433,
-        "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-        "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
-        "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
-        "followup": {
-          "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
-          "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
-          "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
-        },
-        "review_fix": {
-          "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
-          "previous_bytes": 99423,
-          "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
-          "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
-          "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 99423,
+        "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured.",
+        "previous_revision": {
+          "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+          "previous_bytes": 93433,
+          "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+          "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+          "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
+          "followup": {
+            "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+            "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
+            "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+          },
+          "review_fix": {
+            "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+            "previous_bytes": 99423,
+            "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+            "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+            "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+          }
         }
       }
     },

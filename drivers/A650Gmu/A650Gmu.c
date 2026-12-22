@@ -358,12 +358,26 @@ A650GmuStatus A650GmuPowerGx(A650GmuDevice *d, unsigned perf_index, A650GmuGxRes
     return status;
 }
 
+/* The GPU's performance table, slowest first, and sm8250.dtsi's opp-supported-hw of each level: bit n is speed bin n. */
+#define GPU_LEVELS 8u
+static const uint64_t gpu_hz[GPU_LEVELS] = {0, 305000000, 400000000, 441600000, 490000000, 525000000, 587000000, 670000000};
+static const uint8_t gpu_bins[GPU_LEVELS] = {0, 0xf, 0xf, 0xf, 0xf, 0xf, 0xb, 0xa};
+uint64_t A650GmuGpuHz(unsigned level) {return level < GPU_LEVELS ? gpu_hz[level] : 0;}
+unsigned A650GmuGpuLevel(uint32_t fuse, unsigned requested)
+{
+    /* a6xx_catalog.c's A650 speedbins: fuse 2 is bin 3 and fuse 3 is bin 2. */
+    static const uint8_t bin_of_fuse[4] = {0, 1, 3, 2};
+    const uint8_t need = fuse == A650_GPU_FUSE_UNREAD ? 0xf : (uint8_t)(1u << (fuse < 4 ? bin_of_fuse[fuse] : 0));
+    unsigned top = GPU_LEVELS - 1;
+    while (top > 1 && (gpu_bins[top] & need) != need) --top;
+    return requested >= 1 && requested < top ? requested : top;
+}
+
 AdrenoHfiStartupStatus A650GmuBuildStartup(const uint8_t *gfx, size_t gfx_bytes, const uint8_t *mx, size_t mx_bytes,
     const uint8_t *cx, size_t cx_bytes, uint32_t mc0, uint32_t sh0, uint32_t acv, uint32_t cn0, AdrenoHfiStartupConfig *out)
 {
     /* DTS gpu-opp-table_v2 (opp-hz, opp-microvolt = RPMh level), with the off entry Linux's a6xx_gmu_pwrlevels_probe adds;
      * the GMU's single OPP of sm8250.dtsi gmu_opp_table (200 MHz, RPMH_REGULATOR_LEVEL_MIN_SVS = 48). */
-    static const uint64_t gpu_hz[8] = {0, 305000000, 400000000, 441600000, 490000000, 525000000, 587000000, 670000000};
     static const uint32_t gpu_level[8] = {0, 64, 128, 144, 192, 224, 256, 320};
     static const uint64_t gmu_hz[2] = {0, 200000000};
     static const uint32_t gmu_level[2] = {0, 48};

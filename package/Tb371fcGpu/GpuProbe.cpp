@@ -15,8 +15,9 @@
 //      two exact routes, 5 on SMR 2 and 0x405 on SMR 3), a write-combined CPU view of its five regions, and the A650 cold start
 //      (package/A650Gmu.c) with the embedded a650_gmu.bin and the HFI tables built from the command DB. GX stays off.
 //   8  as 7, then, only after a complete cold start: GX power through the GMU (A650GmuPowerGx: the GX_BW_PERF_VOTE for the GPU
-//      level `tb371fc-gpu-perf=<1..7>`, default 7 = 670 MHz, the top one, where Linux starts too; then the OOB GPU_SET request), and
-//      with GX on the GX GDSC, RBBM_STATUS and both GBIF halt registers, read only.
+//      level `tb371fc-gpu-perf=<1..7>`, 1 = 305 MHz to 7 = 670 MHz; the default and the limit is the highest level the GPU's speed
+//      fuse allows, where Linux starts too; then the OOB GPU_SET request), and with GX on the GX GDSC, RBBM_STATUS and both GBIF
+//      halt registers, read only.
 //   9  as 8, then, with GX on, the first GPU command, after UniXNU-tb128fu's GPU probe mode 7 (naContext, naHwInit, naCp): the
 //      GPU's own SMMU context through NativeAdreno (bank 0 / ASID 2, the GPU's streams 0, 1, 0x400 and 0x401 of its DT iommus
 //      <0 0x401> on SMR 0, 1, 4 and 5; non-coherent table walks), Linux v6.6 hw_init for the A650 (clock gating and APRIV),
@@ -440,10 +441,25 @@ void rpmhVoteDdr() {
     changed();
 }
 
+// The GPU's speed fuse (A650Gmu.h), read only.
+uint32_t gpuSpeedFuse() {
+    IODeviceMemory *memory = IODeviceMemory::withRange(A650_GPU_FUSE_BASE, 0x1000);
+    if (!memory) return A650_GPU_FUSE_UNREAD;
+    OSSharedPtr<IOMemoryMap> map(memory->map(kIOMapAnywhere | kIOMapInhibitCache | kIOMapReadOnly), OSNoRetain);
+    memory->release();
+    if (!map) return A650_GPU_FUSE_UNREAD;
+    return A650_GPU_FUSE(*reinterpret_cast<const volatile uint32_t *>(map->getVirtualAddress() + A650_GPU_FUSE_WORD));
+}
+
 void gxOn() {
-    unsigned perf = 1;   // 670 MHz, the top level (it was board.toml's tb371fc-gpu-perf=7 until 2026-10-25)
-    PE_parse_boot_argn("tb371fc-gpu-perf", &perf, sizeof perf);
-    if (perf < 1 || perf > 7) perf = 1;
+    // The default was level 1, 305 MHz, under a comment that said 670 MHz, from 2026-10-25 (when board.toml's
+    // tb371fc-gpu-perf=7 went away) to 2026-12-22.
+    unsigned requested = 0;   // 0: the highest level the fuse allows
+    PE_parse_boot_argn("tb371fc-gpu-perf", &requested, sizeof requested);
+    const uint32_t fuse = gpuSpeedFuse();
+    const unsigned perf = A650GmuGpuLevel(fuse, requested);
+    IOLog("Tb371fcGpu: speed fuse %d, asked level %u, voting level %u (%u kHz)\n",
+          fuse == A650_GPU_FUSE_UNREAD ? -1 : static_cast<int>(fuse), requested, perf, static_cast<unsigned>(A650GmuGpuHz(perf) / 1000));
     native_gpu_step = 100;
     A650GmuGxResult &g = native_gpu_gx;
     const A650GmuStatus status = A650GmuPowerGx(&gDevice, perf, &g);
