@@ -32,6 +32,9 @@
 //      every 2 s with the interrupts, fence waits, submissions and user clients, and the CP's state once it stops moving.
 //  12  as 11, then the staged accelerator for the original Metal discovery (UniXNU-sheng's publishMetal, UniXNU-tb128fu's
 //      naMetal); the Metal plugin and Turnip come from the GPU addon (sheng-gpu-addon=1) and the owner trust module.
+// tb371fc-gpu-model=1, with mode 9 or higher, is for the QEMU model only: it has no GMU firmware, GX domain, zap shader or GPU
+// interrupt route. The GPU's clocks, the GMU, GX, the DDR vote and the zap shader are skipped, the SMMU's global enable is set here
+// as the tablet's firmware sets it, and fences are polled if the interrupt cannot be attached. The log says so in its first row.
 // The rows below go to the kernel log whenever they change (BootRamoops.c). The sequence starts 5 s after the late probe, so the
 // display and the log thread already run if a read hangs the bus. Modes 1-12 ran on the tablet on 2026-10-24; until APRIV was set
 // every UCHE read ended in UCHE_OOB_ACCESS and Metal's frames were all zero (see the README).
@@ -86,6 +89,7 @@ volatile uint64_t native_gpu_idle_sleeps, native_gpu_idle_spins;
 #include "NativeAdrenoABI.h"
 #include "NativeAdrenoUserClient.h"
 #include "GpuSqeProbe.h"
+#include "GpuN2Test.h"
 extern "C" {
 NativeAdrenoVm *NativeAdrenoGpuContextVm();
 IOReturn native_adreno_publish(NativeAdrenoVm *, NativeAdrenoSubmit *, NativeAdrenoRing *, const NativeAdrenoRingClock *,
@@ -115,6 +119,7 @@ struct gpb_gmu_state native_gpu_gmu_state;
 
 namespace {
 unsigned gMode;
+unsigned gModel;
 constexpr uint64_t kPhys[GPB_WINDOWS] = {GPB_GCC_GPU_PAGE, GPB_GCC_VOTE_PAGE, GPB_GPUCC_BASE, GPB_SMMU_BASE, GPB_GPU_BASE,
                                          GPB_GMU_BASE, GPB_RSCC_BASE};
 constexpr uint64_t kLen[GPB_WINDOWS] = {0x1000, 0x1000, GPB_GPUCC_SIZE, GPB_SMMU_GR0_SIZE, GPB_GPU_WINDOW, GPB_GMU_SIZE,
@@ -271,6 +276,14 @@ int gmuNow(void *, uint64_t *us) {
     return 0;
 }
 int gmuWait(void *, unsigned us) {IODelay(us); return 0;}
+bool mapSmmu() {
+    IODeviceMemory *memory = IODeviceMemory::withRange(GPB_SMMU_BASE, kSmmuWindow);
+    if (memory) {
+        gSmmuMap = OSSharedPtr<IOMemoryMap>(memory->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
+        memory->release();
+    }
+    return bool(gSmmuMap);
+}
 void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     char *ctx = native_gpu_rows[kRowContext], *load = native_gpu_rows[kRowLoad];
     const size_t cap = sizeof native_gpu_rows[0];
@@ -286,12 +299,7 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
         changed();
         return;
     }
-    IODeviceMemory *memory = IODeviceMemory::withRange(GPB_SMMU_BASE, kSmmuWindow);
-    if (memory) {
-        gSmmuMap = OSSharedPtr<IOMemoryMap>(memory->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
-        memory->release();
-    }
-    if (!gSmmuMap) {snprintf(ctx, cap, "GMUCTX nomap"); changed(); return;}
+    if (!mapSmmu()) {snprintf(ctx, cap, "GMUCTX nomap"); changed(); return;}
     NativeAdrenoGmuContextReport &g = native_gpu_gmu_context;
     const IOReturn status = NativeAdrenoGmuContextBringupRoutes(reinterpret_cast<volatile uint8_t *>(gSmmuMap->getVirtualAddress()),
         kSmmuWindow, kGmuBank, kGmuAsid, kGmuSlots, kGmuSids, 2, contextProgress, &g);
@@ -525,6 +533,19 @@ uint32_t smmuBank0() {
     // IDR1: PAGESIZE (bit 31) and NUMPAGENDXB (bits 30:28): the context banks start after 2^(NUMPAGENDXB + 1) pages (0x8000 here).
     const uint32_t id1 = smmuRead(0x24);
     return ((id1 >> 31) ? 0x10000u : 0x1000u) << (((id1 >> 28) & 7) + 1);
+}
+
+// tb371fc-gpu-model=1: what stands in for modes 1 to 8 on the QEMU model. sCR0 gets what the driver requires of the firmware
+// (ArmSmmu4KStreams.c global()): client port on, global faults reported, unmatched streams faulted.
+bool modelStart() {
+    char *row = native_gpu_rows[kRowSummary];
+    const size_t cap = sizeof native_gpu_rows[0];
+    if (!gVa[GPB_WIN_GPU] || !mapSmmu()) {snprintf(row, cap, "GPU m%u MODEL nomap", gMode); changed(); return false;}
+    const uint32_t before = smmuRead(0);
+    smmuWrite(0, (before & ~1u) | 0x406);
+    snprintf(row, cap, "GPU m%u MODEL ONLY: clocks, GMU, GX, DDR vote and zap skipped; SMMU cr0 %08x>%08x", gMode, before, smmuRead(0));
+    changed();
+    return true;
 }
 
 // The GPU's context: bank 0 (arm-smmu-qcom gives the GPU bank 0), the four streams of iommus <0 0x401> (stream 0 under the mask
@@ -842,20 +863,24 @@ void sqeDump(const char *when, bool ucode) {
         IOLog("gpu sqe %s ctrl3b unmapped: no unique RPTR/IB1 match\n", when);
 }
 
+// RBBM_STATUS, CP_RB_RPTR, CP_RB_WPTR, CP_HW_FAULT, CP_INTERRUPT_STATUS, RBBM_INT_0_STATUS, SMMU CB0 FSR and FAR.
+void cpStateRow() {
+    const uint32_t bank0 = smmuBank0();
+    snprintf(native_gpu_rows[kRowCpState], sizeof native_gpu_rows[0],
+             "CPSTATE rbbm %08x rptr %x wptr %x hwfault %x cpint %x int0 %08x cb0 fsr %08x far %08x%08x",
+             gpuRead(0x210), gpuRead(0x806), gpuRead(0x807), gpuRead(0x821), gpuRead(0x823), gpuRead(0x201),
+             smmuRead(bank0 + 0x58), smmuRead(bank0 + 0x64), smmuRead(bank0 + 0x60));
+    changed();
+}
 // SQE, hw_init, ring 0, CP_ME_INIT, then a CP_MEM_WRITE into the scratch page that the CPU reads back.
 bool cpStart() {
     uint32_t *n = native_gpu_cp;
-    char *row = native_gpu_rows[kRowCp], *state = native_gpu_rows[kRowCpState];
+    char *row = native_gpu_rows[kRowCp];
     const size_t cap = sizeof native_gpu_rows[0];
     auto report = [&](const char *what) {
         snprintf(row, cap, "CP %s step %u sqe %u/%u ring %x init %x fence %x/%u write %x marker %08x | hwcg %x>%x sptp %x>%x", what, n[0],
                  n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[12], n[10], n[11]);
-        // RBBM_STATUS, CP_RB_RPTR, CP_RB_WPTR, CP_HW_FAULT, CP_INTERRUPT_STATUS, RBBM_INT_0_STATUS, SMMU CB0 FSR and FAR
-        const uint32_t bank0 = smmuBank0();
-        snprintf(state, cap, "CPSTATE rbbm %08x rptr %x wptr %x hwfault %x cpint %x int0 %08x cb0 fsr %08x far %08x%08x",
-                 gpuRead(0x210), gpuRead(0x806), gpuRead(0x807), gpuRead(0x821), gpuRead(0x823), gpuRead(0x201),
-                 smmuRead(bank0 + 0x58), smmuRead(bank0 + 0x64), smmuRead(bank0 + 0x60));
-        changed();
+        cpStateRow();
     };
     native_gpu_step = 120;
     n[0] = 1;
@@ -1113,7 +1138,8 @@ bool gpuInterrupt() {
              static_cast<unsigned>(attached), readback, static_cast<unsigned long long>(router), first, gIrqCount, fenced, gIrqSeen,
              gpuRead(0x201), gIrqMasked);
     changed();
-    return gIrqAttached && fenced;
+    if (!gIrqAttached && gModel) IOLog("TB GPU: IRQ not attached (%x): fences are polled\n", static_cast<unsigned>(attached));
+    return (gIrqAttached || gModel) && fenced;
 }
 
 // Mode 11. Facts for the Vulkan driver: chip id 0x06050002 (Linux adreno_device.c; Turnip's Darwin backend makes GPU id 650 of
@@ -1403,7 +1429,7 @@ void hangRows(unsigned t) {
         lastBusy = busy; lastNs = ns;
         const NativeAdrenoSubmitStats st = gSubmit->stats();
         const uint32_t rptr = gpuRead(0x806), ib1 = gpuRead(0x928), rem1 = gpuRead(0x92a);
-        if (st.submissions != st.completed && rptr == lastRptr && ib1 == lastIb1 && rem1 == lastRem1) hangRows(t);
+        if (st.submissions != st.completed && rptr == lastRptr && ib1 == lastIb1 && rem1 == lastRem1 && !gModel) hangRows(t);
         lastRptr = rptr; lastIb1 = ib1; lastRem1 = rem1;
         if (tb371fcSqeLiveSampleEnabled(gMode) && gSqeTrace && st.submissions == st.completed) {
             char when[40];
@@ -1440,7 +1466,7 @@ void hangRows(unsigned t) {
         ucheRow();
         submitRow();
         static bool oobDumped;
-        if (!oobDumped && (gIrqSeen & (1u << 24))) {oobDumped = true; regDump("oob");}   // RBBM_INT_0 UCHE_OOB_ACCESS
+        if (!oobDumped && !gModel && (gIrqSeen & (1u << 24))) {oobDumped = true; regDump("oob");}   // RBBM_INT_0 UCHE_OOB_ACCESS
         IOSleep(2000);
     }
 }
@@ -1475,6 +1501,24 @@ void memBench() {
     }
 }
 
+// Modes 9 to 12, once the GPU can be programmed.
+void runGpu(bool powered) {
+    const bool cp = powered && gpuContext() && cpStart();
+    const bool irq = gMode >= 10 && cp && (gModel || leaveSecure()) && gpuInterrupt();
+    if (irq) {
+        if (!gModel) regDump("init");   // it reads registers the model refuses with a bus error
+        sqeSample("init");
+        if (tb371fcSqeInitDumpEnabled(gMode)) sqeDump("init", false);
+    }
+    if (gMode >= 11 && irq && publish()) {
+        const bool passed = selfTest() && native_gpu_n2_test(native_adreno_published_service());
+        if (!passed) cpStateRow();
+        if (passed && gMode >= 12) metal();
+        native_gpu_step = 99;
+        heartbeat();
+    }
+}
+
 void gpuThread(void *, wait_result_t) {
     IOSleep(5000);
     // No startup memory benchmark on the target.
@@ -1484,6 +1528,11 @@ void gpuThread(void *, wait_result_t) {
     const gpb_io io = {nullptr, rd, wr, delayUs};
     gpb_result &r = native_gpu_result;
     native_gpu_step = 10;
+    if (gModel) {
+        runGpu(modelStart());
+        native_gpu_step = 99;
+        return;
+    }
     gpb_run(&io, gMode, have, &r);
     rowsBasic(r);
     if (gMode < 5) {native_gpu_step = 99; return;}
@@ -1504,18 +1553,7 @@ void gpuThread(void *, wait_result_t) {
     gmuState(io, r, cx_gmu, ahb);
     if (gMode >= 7) gmuColdStart(r, native_gpu_clocks);
     if (gMode >= 8 && gColdOk) gxOn();
-    const bool cp = gMode >= 9 && native_gpu_gx.gx_on && gpuContext() && cpStart();
-    const bool irq = gMode >= 10 && cp && leaveSecure() && gpuInterrupt();
-    if (irq) {
-        regDump("init");
-        sqeSample("init");
-        if (tb371fcSqeInitDumpEnabled(gMode)) sqeDump("init", false);
-    }
-    if (gMode >= 11 && irq && publish()) {
-        if (selfTest() && gMode >= 12) metal();
-        native_gpu_step = 99;
-        heartbeat();
-    }
+    runGpu(gMode >= 9 && native_gpu_gx.gx_on);
     native_gpu_step = 99;
 }
 }  // namespace
@@ -1524,6 +1562,8 @@ extern "C" void native_gpu_probe(void) {
     unsigned mode = 0;
     if (gMode || !PE_parse_boot_argn("tb371fc-gpu", &mode, sizeof mode) || !mode) return;
     gMode = mode > 12 ? 12 : mode;
+    PE_parse_boot_argn("tb371fc-gpu-model", &gModel, sizeof gModel);
+    if (gMode < 9) gModel = 0;
     thread_t thread = nullptr;
     if (kernel_thread_start(gpuThread, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
