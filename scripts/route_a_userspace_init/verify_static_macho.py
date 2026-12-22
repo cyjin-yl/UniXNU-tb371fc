@@ -10,7 +10,7 @@ from pathlib import Path
 import struct
 
 
-def verify(b):
+def verify(b, build_version=(2, 27 << 16, 27 << 16), owner='org.route-a.owner.init.11e00'):
     def u32(off):
         return struct.unpack_from('<I', b, off)[0]
 
@@ -46,7 +46,7 @@ def verify(b):
             entry = regs[32]
         elif tag == 0x32:
             need(size == 24 and struct.unpack_from('<4I', b, pos + 8) ==
-                 (2, 27 << 16, 27 << 16, 0), 'iOS 27 build version')
+                 (*build_version, 0), 'platform and OS build version')
         elif tag == 0x1d:
             need(size == 16, 'signature command')
             sigoff, siglen = u32(pos + 8), u32(pos + 12)
@@ -75,7 +75,7 @@ def verify(b):
     need(limit == sigoff and count == (limit + 4095) // 4096, 'code coverage')
     need(ident == 88 and ident < ho and ho + 32 * count == len(cd), 'signature offsets')
     identity = cd[ident:ho]
-    need(identity == b'org.route-a.owner.init.11e00\0', 'explicit owner identity')
+    need(identity == owner.encode() + b'\0', 'explicit owner identity')
     for page in range(count):
         expected = cd[ho + page * 32:ho + (page + 1) * 32]
         actual = hashlib.sha256(b[page * 4096:min((page + 1) * 4096, limit)]).digest()

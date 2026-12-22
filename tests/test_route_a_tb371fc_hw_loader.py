@@ -5,11 +5,16 @@ import shutil
 import struct
 import sys
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/route_a_tb371fc_hw_loader"))
+sys.path.insert(0, str(ROOT / "scripts/route_a_userspace_init"))
+import build_static_macho
 import pack
+import qemu_check
+import verify_static_macho
 from test_route_a_tb371fc_boot import decode_adt
 
 SPEC = importlib.util.spec_from_file_location("loader_fixture", ROOT / "tests/test_route_a_loader.py")
@@ -73,6 +78,25 @@ class HardwarePayload(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "ordinary-pointer collection"):
             pack.build_payload(bytes(original), SEED)
 
+    def test_root_and_trust_cache_follow_boot_args_where_the_device_tree_says(self):
+        cache, disk = b"trust cache" * 3, bytes(range(256)) * 32
+        payload, layout = pack.build_payload(self.kernel, SEED, trust_cache=cache, ramdisk=disk)
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        described = root["children"]["chosen"]["children"]["memory-map"]["properties"]
+        end = layout["boot_args_pa"] + 0x4000
+        for name, data in (("TrustCache", cache), ("RAMDisk", disk)):
+            address, size = struct.unpack("<QQ", described[name])
+            self.assertEqual((address, size), (end, len(data)))
+            start = address - layout["physical_base"]
+            self.assertEqual(payload[start:start + size], data)
+            end = (address + size + 0x3fff) & -0x4000
+        # XNU frees everything above this address.
+        self.assertEqual(struct.unpack_from("<Q", payload, at + 0x20)[0], end)
+        self.assertEqual(len(payload) % 8, 0)
+        self.assertEqual(pack.highest_load_address(0x8E00000), 0x93200000)
+        self.assertEqual(pack.highest_load_address(0x8E00001), 0x93000000)
+
     @unittest.skipUnless(shutil.which("aarch64-linux-gnu-gcc"), "needs the aarch64 GNU toolchain")
     def test_packed_file_is_an_arm64_image_with_a_consistent_descriptor(self):
         image, layout = pack.pack(self.kernel, SEED, "aarch64-linux-gnu-")
@@ -87,6 +111,35 @@ class HardwarePayload(unittest.TestCase):
         words = struct.unpack(f"<{len(payload) // 8}Q", payload)
         self.assertEqual(fields[7], sum(words) % 2 ** 64)
         self.assertEqual(fields[8:], (0x9C000000, 11776, 1840, len(image)))
+
+
+class OwnedInit(unittest.TestCase):
+    def test_each_kernel_gets_its_own_build_version_and_seals(self):
+        with unittest.mock.patch.object(build_static_macho, "text_from_object",
+                                        return_value=(b"\x1f\x20\x03\xd5" * 4, 16)):
+            for name, version in build_static_macho.PLATFORMS.items():
+                image, _ = build_static_macho.build(b"", "org.example.init", name)
+                facts = verify_static_macho.verify(image, version, "org.example.init")
+                self.assertTrue(facts["passed"])
+                other = next(v for v in build_static_macho.PLATFORMS.values() if v != version)
+                with self.assertRaisesRegex(ValueError, "build version"):
+                    verify_static_macho.verify(image, other, "org.example.init")
+
+
+class PanelText(unittest.TestCase):
+    def test_exact_glyphs_become_text_and_anything_else_a_question_mark(self):
+        glyphs = {bytes(16): " ", bytes([0x81] * 16): "H", bytes([0x01] * 16): "l"}
+        raw = bytearray(qemu_check.HEIGHT * qemu_check.STRIDE)
+
+        def draw(column, row, bits):
+            for y in range(16):
+                for x in range(8):
+                    if bits >> x & 1:
+                        at = (row * 16 + y) * qemu_check.STRIDE + (column * 8 + x) * 4
+                        raw[at:at + 4] = b"\xff\xff\xff\0"
+        for column, bits in ((0, 0x81), (1, 0x01), (3, 0xff)):
+            draw(column, 2, bits)
+        self.assertEqual(qemu_check.console_text(bytes(raw), glyphs), "Hl ?\n")
 
 
 if __name__ == "__main__":

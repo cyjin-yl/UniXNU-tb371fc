@@ -2751,21 +2751,28 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-        "previous_bytes": 19251,
-        "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
-        "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-        "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+        "derived_from_commit": "96f16ad40421be4ebca14fc4d669408b98ed80aa",
+        "previous_bytes": 18998,
+        "previous_sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551",
+        "reason": "Admit the optional native PAN increment (copyio.c and arm_init.c recompiled with their existing PAN code) by checking its recipes, compile receipts and emitted PAN writes.",
+        "validation": "A real kernel built with --with-native-pan passed this check, was relinked, emitted into a collection and ran the owned init on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
         "previous_revision": {
-          "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-          "previous_bytes": 18218,
-          "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
-          "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-          "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+          "previous_bytes": 19251,
+          "previous_sha256": "1dee9cbc85b89e1faa16febfbe8dfdac26fe6c877521864b3cadd3421b02e823",
+          "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+          "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+          "previous_revision": {
+            "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+            "previous_bytes": 18218,
+            "previous_sha256": "205119f1974da41ff50947008bbbe28d815018f254514ee29a895567e7469c7a",
+            "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+            "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+          }
         }
       },
-      "bytes": 18998,
-      "sha256": "278a9615751c1941a0c29f07db33c57b622776d8fd94bd8e53cc852bbb903551"
+      "bytes": 19152,
+      "sha256": "1a70b1bdf9ee47d24cb076c6536f9ea7419cac8e60a3e6957c592295d6868301"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -4037,25 +4044,25 @@
       "path": "scripts/route_a_tb371fc_hw_loader/loader.c",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
-      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 4512,
-      "sha256": "c65ac6f6c7482ceda70a60347f664266b64cac40685f6dd65280781f1e6a593d"
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads, including the refusal of a file that overlaps the panel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 5738,
+      "sha256": "af7bda661353fdec380347d393d6640550abea75d46757d0d9ab961c2d8117f0"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
-      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 7799,
-      "sha256": "464a3ec0a56cb8766e136f8ab6b60810f5683c51fea0cb03b1e46a7afc5450af"
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 9711,
+      "sha256": "050ed93dc7ac2f33a38de18d9e401ec4c4f412d202c7e229853f647320008a3e"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
-      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 4985,
-      "sha256": "04b3d23acea04babf4fa1434bccb8dab0f37b2d23d96d649ce4b76c131d8bb30"
+      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 9103,
+      "sha256": "31075b99a23a42c96df1d0d9bc9895272543b1e6fc0ea9be48bf4a14d8a871cc"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",

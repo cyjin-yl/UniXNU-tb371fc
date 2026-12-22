@@ -3,8 +3,9 @@
 """Pack a Route A XNU kernel into one file Linux kexec can start on the tablet.
 
 Output layout: [2 MiB stub slot][4 KiB descriptor][payload]. The payload is
-the flat XNU load image followed by boot_args (Apple device tree inside), and
-is byte for byte what must sit at the fixed physical address in the
+the flat XNU load image followed by boot_args (Apple device tree inside) and
+the optional trust cache and RAM disk that the device tree points to, and is
+byte for byte what must sit at the fixed physical address in the
 descriptor. boot_args, the device tree and the command line come from the
 same builders the QEMU probes use; only the RAM window and the video
 description differ. Nothing here runs the kernel or touches a device.
@@ -61,7 +62,25 @@ def flat_image(kernel):
     return contract, bytes(image)
 
 
-def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE):
+def place(first, trust_cache, ramdisk):
+    """Descriptors for the /chosen/memory-map inputs, each on a 16 KiB boundary."""
+    placed = []
+    for name, data in (("TrustCache", trust_cache), ("RAMDisk", ramdisk)):
+        if data is not None:
+            entry.require(len(data) > 0, f"{name} is empty")
+            placed.append({"name": name, "physical_address": first, "size": len(data),
+                           "sha256": hashlib.sha256(data).hexdigest()})
+            first = (first + len(data) + 0x3fff) & -0x4000
+    return placed
+
+
+def highest_load_address(total):
+    """Last 2 MiB aligned load address that keeps the file below the panel."""
+    return (platforms.HW_FB_BASE - total) & -BLOCK
+
+
+def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
+                  trust_cache=None, ramdisk=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
     ram_base = platforms.HW_RAM_BASE
@@ -72,11 +91,20 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                "boot_video": platforms.HW_BOOT_VIDEO}
     physical, args_pa = platforms.boot_addresses(profile, len(image))
     command_line = platforms.boot_command_line(profile, command_line)
-    adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base)
+    placed = place(args_pa + entry.BOOT_SIZE, trust_cache, ramdisk)
+    memory_map = [(item["name"], struct.pack("<QQ", item["physical_address"], item["size"]))
+                  for item in placed]
+    adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
+                         memory_map=memory_map)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
-        stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO)
-    payload = image + bytes(args_pa - physical - len(image)) + boot
+        stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed)
+    payload = bytearray(image + bytes(args_pa - physical - len(image)) + boot)
+    contents = {"TrustCache": trust_cache, "RAMDisk": ramdisk}
+    for item in placed:
+        payload.extend(bytes(item["physical_address"] - physical - len(payload)))
+        payload.extend(contents[item["name"]])
+    payload = bytes(payload) + bytes(-len(payload) % 8)  # the stub copies 64-bit words
     layout.update(command_line=command_line, adt_bytes=len(adt),
                   adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
                   synthetic_device_tree=True, payload_bytes=len(payload))
@@ -125,6 +153,8 @@ def main():
     parser.add_argument("--seed-file", type=Path, help="256 bytes of entropy; default os.urandom")
     parser.add_argument("--ram-size", type=lambda v: int(v, 0), default=DEFAULT_RAM_SIZE,
                         help="bytes of the 0xc0000000 block given to XNU (default 2 GiB)")
+    parser.add_argument("--ramdisk", type=Path, help="root filesystem image for /chosen/memory-map RAMDisk")
+    parser.add_argument("--trust-cache", type=Path, help="XNU trust cache container for /chosen/memory-map TrustCache")
     parser.add_argument("--command-line", default=DEFAULT_COMMAND_LINE)
     parser.add_argument("--cross", default=os.environ.get("CROSS", "aarch64-linux-gnu-"))
     args = parser.parse_args()
@@ -134,12 +164,15 @@ def main():
     kernel = args.kernel.read_bytes()
     seed = args.seed_file.read_bytes() if args.seed_file else os.urandom(256)
     image, layout = pack(kernel, seed, args.cross, ram_size=args.ram_size,
-                         command_line=args.command_line)
+                         command_line=args.command_line,
+                         trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
+                         ramdisk=args.ramdisk.read_bytes() if args.ramdisk else None)
     args.output.write_bytes(image)
     report = {"schema": "route-a-tb371fc-hw-loader-pack-v1",
               "kernel_sha256": hashlib.sha256(kernel).hexdigest(),
               "seed_sha256": hashlib.sha256(seed).hexdigest(),
               "image_bytes": len(image), "image_sha256": hashlib.sha256(image).hexdigest(),
+              "highest_load_address_below_panel": hex(highest_load_address(len(image))),
               "layout": layout, "hardware_boot_verified": False}
     if args.report is not None:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
