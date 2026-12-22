@@ -1,0 +1,115 @@
+{
+  "schema": "route-a-tb371fc-hw-loader-image4-v1",
+  "date_utc": "2026-12-22",
+  "scope": "Hardware-loader files packed from an ordinary-pointer macOS 27.3 kernel collection and started on QEMU's tb371fc board. QEMU only; nothing was run on the tablet.",
+  "previous_stop": "panic: image4 interface not available @kern_trustcache.c:559",
+  "method": "Existing fileset route, unchanged: build_route_a_macos_startup.py --with-amfi-stack --with-vm-hint, relink_route_a_fileset.py, build_route_a_macos_fileset.py --early-amfi, run from the kernel build's own checkout.",
+  "build": {
+    "repository_base_commit": "6ceb96b2bb3ff83f6b800f12123bc7e8546dbe34",
+    "xnuprelink_commit": "34c80648e10bb08c13c44502e165fab37342049f",
+    "corecrypto_kernel_sha256": "dca82f49575e391f603e3c7a882358e108b6a3149b8565fdec86e28564cf8df5",
+    "startup_kernel_sha256": "dc14c7aca1639c23ec3702e84aab520d7cb3d4d2aa78c09cf80eafd4e02927db",
+    "native_fileset_input_sha256": "b13e2d63e6d34db5f5342a7fd82bcdf600eca70320b231de9ade80005f41597e",
+    "original_kernelcache_sha256": "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9",
+    "original_kernelcache_source": "docs/evidence/route-a-macos-provider-input-20261204.json: same CDN archive, same ranges, same digests",
+    "pairing": {
+      "functions": 3430,
+      "data": 287,
+      "conflicts": 0
+    },
+    "collections": [
+      {
+        "sha256": "490ac3bdd2a5eb175fdcbc3cf878deadb06087cd289244cf86c1dc931a8e34fb",
+        "bytes": 142082048,
+        "roots": [
+          "com.apple.security.AppleImage4",
+          "com.apple.driver.AppleMobileFileIntegrity"
+        ],
+        "authenticated_sites_left": 0
+      },
+      {
+        "sha256": "13c8d52e6ba36c09bee33ebbca7979f60842c4e638cfa524e7f118be99f10aea",
+        "bytes": 142082048,
+        "roots": [
+          "com.apple.security.AppleImage4",
+          "com.apple.driver.AppleMobileFileIntegrity",
+          "com.apple.kec.pthread"
+        ],
+        "authenticated_sites_left": 0
+      }
+    ]
+  },
+  "loader_check": "For the first file, the packed kernel bytes equal the DarwinBoot C loader output (kernel.load.bin) for the same collection.",
+  "qemu": {
+    "sha256": "341b8c5fa0e1020fca09db36ca95487a214cff4f31ef2702e85f349b73e417eb",
+    "load_address": "0x93200000",
+    "ram_mib": 3072
+  },
+  "runs": [
+    {
+      "packed_image_sha256": "3f9b82564ec82f1e5e925c3591279e9276e24597a0cf9600ed2423395740b064",
+      "collection_sha256": "490ac3bdd2a5eb175fdcbc3cf878deadb06087cd289244cf86c1dc931a8e34fb",
+      "host_seconds": 90,
+      "clock_mode": "instruction-1ns",
+      "final_pc": "0xfffffff00bb74718",
+      "framebuffer_sha256": "2839a5e82cb3f82c299550ec9458acb39b8c89622508e8bb32badba2b269743c",
+      "panel_console_lines": [
+        "Darwin Image4 Extension Version 7.0.0",
+        "Security policy loaded: AppleImage4 hooks (AppleImage4)",
+        "Security policy loaded: Apple Mobile File Integrity (AMFI)",
+        "no external trust caches found (segment length is zero)",
+        "MAC Framework successfully initialized"
+      ],
+      "stop": "Not a stop: idle inside IOKitInitializeTime (inferred from source and the next run), which waits up to 30 guest seconds for IORTC."
+    },
+    {
+      "packed_image_sha256": "3f9b82564ec82f1e5e925c3591279e9276e24597a0cf9600ed2423395740b064",
+      "collection_sha256": "490ac3bdd2a5eb175fdcbc3cf878deadb06087cd289244cf86c1dc931a8e34fb",
+      "host_seconds": 400,
+      "clock_mode": "instruction-1ns",
+      "final_pc": "0xfffffff00bb71e2c",
+      "framebuffer_sha256": "79cd3f2d0a250418dbeb1f8b1059458293666f82e7836c3427469662d223d90c",
+      "panel_console_lines": [
+        "New aio workqueue implementation selected"
+      ],
+      "stop": "panic: pthread kernel extension not loaded (function table is NULL). @pthread_shims.c:319"
+    },
+    {
+      "packed_image_sha256": "145144920b8b75aa18d7188f803b649b2254d06d2153d9661446b8c08461cc01",
+      "collection_sha256": "13c8d52e6ba36c09bee33ebbca7979f60842c4e638cfa524e7f118be99f10aea",
+      "host_seconds": 560,
+      "clock_mode": "instruction-1ns",
+      "final_pc": "0xfffffff00bb71e2c",
+      "framebuffer_sha256": "f05eccdd045701b92d82a4615e585019de82fd8db27c9957de2fd802585336d5",
+      "panel_console_lines": [
+        "dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding."
+      ],
+      "stop": "panic: machine_routines.c:3691 Assertion failed: _unsafe_kernel_text_initialized"
+    },
+    {
+      "packed_image_sha256": "3280b3449c29d1a1e34f748ecd1f23702ea0987d3e791942447faa8a03f60416",
+      "collection_sha256": "13c8d52e6ba36c09bee33ebbca7979f60842c4e638cfa524e7f118be99f10aea",
+      "host_seconds": 900,
+      "clock_mode": "instruction-1ns",
+      "final_pc": "0xfffffff00bb74718",
+      "framebuffer_sha256": "a265e5bf90adf287366cbfc4efc070b32c761ec6a4aa4d4ecd8d9e0df7822f93",
+      "panel_console_lines": [
+        "skip attaching fsw to lo0 using legacy TX model",
+        "Waiting on <dict ID=\"0\"><key>IOProviderClass</key><string ID=\"1\">IOMedia</string><key>Content</key><string ID=\"2\">Apple_HFS</string></dict>"
+      ],
+      "stop": "No panic. Waiting for a root device; the loader supplies no RAM disk or storage node."
+    }
+  ],
+  "repeat_count": 1,
+  "not_verified": [
+    "No Image4 manifest, ticket or signature was evaluated; provider registration is all the run shows. AppleImage4 logged that it could not read its nonce slots (error 2).",
+    "No trust cache was supplied or checked, and AMFI logged that developer mode is force enabled.",
+    "The providers are Apple's code converted to ordinary pointers; their pointer authentication is not preserved.",
+    "No register or memory observer was attached: progress is read from the panel console, final PC and exception log.",
+    "The physical tablet, caches, its hypervisor and secure firmware, root mount and userspace."
+  ],
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "physical_device_boot_verified": false,
+  "apple_binaries_committed": false
+}

@@ -47,6 +47,8 @@ class HardwarePayload(unittest.TestCase):
         chosen = root["children"]["chosen"]["properties"]
         self.assertEqual(struct.unpack("<QQ", chosen["dram-base"] + chosen["dram-size"]),
                          (0xC0000000, pack.DEFAULT_RAM_SIZE))
+        # Without it DTrace's sdt_init asserts in ml_unsafe_kernel_text.
+        self.assertEqual(chosen["kernel-ctrr-to-be-enabled"], bytes(4))
         self.assertEqual(set(root["children"]["arm-io"]["children"]), {"gic"})
         # Not "lenovo,tb371fc": the board layer must not match on first light.
         self.assertEqual(root["properties"]["compatible"],
@@ -54,6 +56,22 @@ class HardwarePayload(unittest.TestCase):
         self.assertNotIn("serial-device", root["children"]["defaults"]["properties"])
         with self.assertRaises(Exception):  # RAM beyond the real block's end
             pack.build_payload(self.kernel, SEED, ram_size=0x200000000)
+
+    def test_collection_keeps_its_own_placement_and_encoded_fixups(self):
+        import test_route_a_fileset_collection as COLLECTION  # needs capstone and numpy
+        data = bytes(COLLECTION.fixture())
+        payload, layout = pack.build_payload(data, SEED)
+        self.assertEqual(payload[:0x5000], data)
+        # The one chained pointer stays encoded; XNU's arm_init owns the fixups.
+        self.assertEqual(struct.unpack_from("<Q", payload, 0x3000)[0], 0x2000)
+        self.assertEqual(layout["entry_pa"], layout["physical_base"] + 0x2000)
+        # An arm64e collection cannot run on cores without pointer authentication.
+        original = bytearray(data)
+        root = COLLECTION.image.header(data)
+        for at in (0, *(COLLECTION.image.member(data, root, name).at for name in root.entries)):
+            struct.pack_into("<I", original, at + 8, 0xC0000002)
+        with self.assertRaisesRegex(Exception, "ordinary-pointer collection"):
+            pack.build_payload(bytes(original), SEED)
 
     @unittest.skipUnless(shutil.which("aarch64-linux-gnu-gcc"), "needs the aarch64 GNU toolchain")
     def test_packed_file_is_an_arm64_image_with_a_consistent_descriptor(self):

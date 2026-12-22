@@ -1,9 +1,9 @@
 # Route A: kexec first-light loader for the physical TB371FC
 
-Status on 2026-12-16: **the loader exists and its stub is verified on the QEMU board with a
-synthetic payload. No real XNU kernel has been run through it yet, on QEMU or on the tablet**,
-because no kernel binary existed on the build machine; the toolchain build was still running when
-this was written. Nothing here is a hardware result.
+Status on 2026-12-22: **on QEMU, a packed file now passes the Image4 stop, finishes the early BSD
+initialization and waits for a root device** ([latest run](#past-image4-kernel-collection-through-the-loader-qemu-only-2026-12-22)).
+Nothing has been started on the tablet, and nothing here is a hardware result. The sections below
+are kept in the order they were written; "no kernel yet" statements describe 2026-12-16.
 
 Goal: one file that Linux `kexec` starts on the tablet and that enters the Route A XNU kernel, so
 the first XNU output appears on the panel. Entry facts come from the
@@ -268,3 +268,70 @@ Both are the development kernel's time checks tripping on TCG speed. The earlier
 Still QEMU only. Inferred for the tablet, not observed: the POST runs with interrupts masked, so
 the same time checks depend on how fast the tablet's cores run the C-only provider. The ADT already
 gives `timebase-frequency` 19.2 MHz, the value measured on the tablet.
+
+## Past Image4: kernel collection through the loader (QEMU only, 2026-12-22)
+
+The owned-root path never replaced Image4: it links Apple's own AppleImage4 and AMFI, converted to
+ordinary pointers, into one `MH_FILESET` collection
+([ROUTE_A_MACOS_SECURITY_REGISTRATION.md](ROUTE_A_MACOS_SECURITY_REGISTRATION.md)). The same tools
+work here unchanged, so no Image4 stand-in was written. A source stub would also have had to supply
+an AMFI interface, because `trust_cache_runtime_init` requires both. Two changes were needed:
+
+- `pack.py` accepts an ordinary-pointer collection as `--kernel`, using the geometry checks of
+  `load_route_a_fileset.py`. It refuses arm64e collections and any authenticated pointer.
+- The first-light device tree declares `/chosen/kernel-ctrr-to-be-enabled = 0`, as the QEMU native
+  device tree already does. The SoC has no Apple CTRR engine.
+
+| Run | Collection roots | Where it got |
+| --- | --- | --- |
+| 1, 400 s | AppleImage4, AMFI | Both register and trust-cache initialization passes; panic `pthread kernel extension not loaded` (`pthread_shims.c:319`) |
+| 2, 560 s | plus `com.apple.kec.pthread` | Panic `_unsafe_kernel_text_initialized` (`machine_routines.c:3691`), the missing CTRR declaration |
+| 3, 900 s | same, with the declaration | No panic. Loopback interface attached, then `Waiting on … IOMedia … Apple_HFS`: no root device exists |
+
+Each run was done once, with `--clock-mode instruction-1ns`. Every run spends 30 guest seconds in
+`IOKitInitializeTime`, because no driver publishes `IORTC`. Before that deadline the console looks
+stuck after `IOCPUInterruptController: not registry member`; a 90 s run ended there.
+Digests and console lines: [evidence](evidence/route-a-tb371fc-hw-loader-image4-20261222.json).
+
+**What this does not show.** No Image4 manifest or signature was evaluated; only registration
+happened. AppleImage4 reported that it cannot read its nonce slots. There was no trust cache, and
+AMFI reported developer mode as force enabled. Root mount and userspace were not reached.
+
+**The packed file now contains Apple code** (144.7 MB). Like the kernel, it must stay out of the
+repository and must not be shared. Loaded at `0x93200000` it ends at `0x9bc01000`, 4 MiB below the
+framebuffer. The stub does not check for that overlap, so a larger file needs another address.
+
+### Commands
+
+`$S` is a checkout at the kernel build's `repository_base_commit`, `$W` the build work directory,
+and `$R` this checkout. `$KC` and `$MANIFEST` are the two pinned inputs from the
+[provider input receipt](evidence/route-a-macos-provider-input-20261204.json). The first three
+commands run in the kernel build container with the packages of `requirements-route-a.txt`.
+
+```sh
+python3 $S/scripts/build_route_a_macos_startup.py --build-root $W/kernel-build \
+  --build-report $W/chain/corecrypto/report.json --loader-sources $W/chain/loader-src \
+  --nm /usr/bin/llvm-nm --with-amfi-stack --with-vm-hint --output $W/chain2/startup
+python3 $S/scripts/relink_route_a_fileset.py --build-report $W/chain2/startup/report.json \
+  --output $W/chain2/native
+python3 $S/scripts/build_route_a_macos_fileset.py --native-report $W/chain2/native/report.json \
+  --kernelcache $KC --build-manifest $MANIFEST --xnuprelink $W/chain2/XnuPrelink \
+  --loader-sources $W/chain/loader-src --root com.apple.security.AppleImage4 \
+  --root com.apple.driver.AppleMobileFileIntegrity --root com.apple.kec.pthread --early-amfi \
+  --output $W/chain2/collection-pthread
+python3 $R/scripts/route_a_tb371fc_hw_loader/pack.py \
+  --kernel $W/chain2/collection-pthread/kernelcache.macos.plain.macho \
+  --output $W/hw-pack/NEW.img --report $W/hw-pack/NEW.json
+python3 $R/scripts/route_a_tb371fc_hw_loader/qemu_check.py --qemu $QEMU \
+  --image $W/hw-pack/NEW.img --output $W/hw-pack/NEW-run \
+  --clock-mode instruction-1ns --seconds 900
+```
+
+XnuPrelink is commit `34c80648` with the five patches in the order given in
+[ROUTE_A_FILESET_PIPELINE.md](ROUTE_A_FILESET_PIPELINE.md#inputs-and-fixed-source-preparation).
+
+Next: give the loader a root. `make_boot_args` already accepts a RAM disk, and the owned APFS root
+with its static init has run on the other QEMU path; it also needs the storage and APFS providers in
+the collection. A first line of output on the tablet needs none of this: the 27 MB file of the
+previous section already writes to the panel before its Image4 stop in QEMU, contains no Apple
+kext, and is the simpler file to try first.
