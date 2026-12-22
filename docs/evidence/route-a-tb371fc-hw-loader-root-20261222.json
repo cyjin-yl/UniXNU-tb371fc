@@ -1,0 +1,260 @@
+{
+  "schema": "route-a-tb371fc-hw-loader-root-v1",
+  "date_utc": "2026-12-22",
+  "scope": "A hardware-loader file with an owned APFS RAM disk root and an owned static init, started on QEMU's tb371fc board. QEMU only; nothing was run on the tablet.",
+  "previous_stop": "Waiting on <dict ...>IOProviderClass IOMedia, Content Apple_HFS: no root device",
+  "build": {
+    "startup_kernel_sha256": "61b67f8343f4ab3835a7ba3c13bae0aa16a4570cb742048f18274bd5471466da",
+    "native_fileset_input_sha256": "c2380f2a70b40acd50e11536fc52989546ec7f2d0a7ca4f81772e01a6d34e42d",
+    "native_pan_objects": {
+      "arm_init": {
+        "source_sha256": "8dc6ab51fdf2689afd8071df7ddf7f9a063fd0da41cf15163e16b79cf5f2ff50",
+        "original_object_sha256": "5c876b409674fa68d3bfecbe0810a672f4bcf3356e2150385df349a052eccaad",
+        "object_sha256": "78515f15b427f384d62e1c4b29f87a83916579b6c4fb75857f53f1e2213bb00c",
+        "functions_checked": [
+          "_arm_init",
+          "_arm_init_cpu",
+          "_arm_init_idle_cpu"
+        ]
+      },
+      "copyio": {
+        "source_sha256": "3be70427aebd03f130de44ca06db5adcbf16a9576fa43b9ccc47a50f29930456",
+        "original_object_sha256": "05e02cd107b27e1f843eba9d7ed45a1de40e5466b83b23b87e40c8dec8d372d6",
+        "object_sha256": "a5f50885d8493c4b454222d367adefce449935e165f56e5895f54afc2182787e",
+        "functions_checked": [
+          "_copyin",
+          "_copyin_atomic32",
+          "_copyin_atomic32_wait_if_equals",
+          "_copyin_atomic64",
+          "_copyinstr",
+          "_copyout",
+          "_copyout_atomic32",
+          "_copyout_atomic64"
+        ]
+      }
+    },
+    "collections": [
+      {
+        "name": "collection-apfs",
+        "sha256": "6fd7ef372138fd3f806f39726d968035b8363f8c0a3ebdc5d2e242359029eb4a",
+        "bytes": 142082048,
+        "native_pan": false
+      },
+      {
+        "name": "collection-pan",
+        "sha256": "f7266313ca352bfd8e01da55dc53afb2c28b32fddc3b20e77d0df82b3609002b",
+        "bytes": 142082048,
+        "native_pan": true
+      }
+    ],
+    "roots": [
+      "com.apple.security.AppleImage4",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.kec.pthread",
+      "com.apple.filesystems.apfs"
+    ],
+    "closure": [
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.corecrypto",
+      "com.apple.kec.pthread",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4"
+    ]
+  },
+  "owned_inputs": {
+    "schema": "route-a-tb371fc-hw-loader-root-v1",
+    "apple_files": false,
+    "init": {
+      "format": "ordinary ARM64 static MH_EXECUTE / LC_UNIXTHREAD",
+      "entry": "0x100004000",
+      "code_bytes": 472,
+      "payload_bytes": 653,
+      "text_segment_bytes": 32768,
+      "signature": "ad-hoc SHA-256 CodeDirectory v0x20400; no CMS identity",
+      "code_directory_sha256": "fb703480e25be3bcc751cb527bee655d6e1f7fc16aef536f559c58fea1571870",
+      "cdhash": "fb703480e25be3bcc751cb527bee655d6e1f7fc1",
+      "platform": 0,
+      "entitlements": [],
+      "trust_cache_created": false,
+      "amfi_acceptance_verified": false,
+      "guest_executed": false,
+      "sha256": "cea2252c075224fda70604579d7cf4eede71a684e6568147bc4075351eb8140d",
+      "bytes": 33163,
+      "build_version": [
+        1,
+        1770240,
+        1770240
+      ]
+    },
+    "root": {
+      "filesystem": "APFS, unsealed, one volume",
+      "bytes": 3145728,
+      "sha256": "730c9f58c860d9861fcc44226d6d95a43964d0d32c05da85aa6403fe4a383439",
+      "writer_sha256": "4124da6598d816f22c86a085b4d0d99004029f6c2c8398274b37dbb46e385a00"
+    },
+    "trust_cache": {
+      "sha256": "bb6692ce60f224a14235c4e4f2783835a2b0c123779886674d159fd7f559be65",
+      "bytes": 64,
+      "modules": 1,
+      "entries": 1,
+      "slot": "static, in place of Apple's"
+    },
+    "guest_executed": false
+  },
+  "layout": {
+    "load_address": "0x93200000",
+    "file_bytes": 147869696,
+    "file_end": "0x9bf05000",
+    "framebuffer": "0x9c000000",
+    "firmware_payloads": [
+      {
+        "name": "TrustCache",
+        "physical_address": 3363848192,
+        "size": 64,
+        "sha256": "bb6692ce60f224a14235c4e4f2783835a2b0c123779886674d159fd7f559be65"
+      },
+      {
+        "name": "RAMDisk",
+        "physical_address": 3363864576,
+        "size": 3145728,
+        "sha256": "730c9f58c860d9861fcc44226d6d95a43964d0d32c05da85aa6403fe4a383439"
+      }
+    ],
+    "command_line": "-v debug=0x14e -noprogress rd=md0 launchdsuffix=release armcpu-skip-gic=1 vc-text=1"
+  },
+  "qemu": {
+    "sha256": "341b8c5fa0e1020fca09db36ca95487a214cff4f31ef2702e85f349b73e417eb",
+    "clock_mode": "instruction-1ns",
+    "ram_mib": 3072
+  },
+  "final_configuration_runs": [
+    {
+      "run": "root-run2",
+      "packed_image_sha256": "c778048581aa83a57f6ed586bbc96b86553e87feb98eddd9c595fa85b5fc7f01",
+      "seconds": 134.5,
+      "stopped_on_text": "HEARTBEAT getpid=0x",
+      "init_lines": 1,
+      "heartbeat_lines": 1,
+      "panic": false,
+      "el0_svc_exceptions": 9,
+      "other_el0_exceptions": 0,
+      "final_pc": "0xfffffff00bb74718",
+      "framebuffer_sha256": "76f6d2aaaa15a2fb03b8528ae25920244c758fc63f51af65387d678294eee9b8",
+      "note": "first pass"
+    },
+    {
+      "run": "root-run4",
+      "packed_image_sha256": "c778048581aa83a57f6ed586bbc96b86553e87feb98eddd9c595fa85b5fc7f01",
+      "seconds": 116.4,
+      "stopped_on_text": "HEARTBEAT getpid=0x",
+      "init_lines": 1,
+      "heartbeat_lines": 2,
+      "panic": false,
+      "el0_svc_exceptions": 13,
+      "other_el0_exceptions": 0,
+      "final_pc": "0xfffffff00bb74718",
+      "framebuffer_sha256": "f67a36257c14a466cd2afe757734dd49cede07caabbc792e73d6dd327ce6d15a",
+      "note": "repeat"
+    },
+    {
+      "run": "root-run5",
+      "packed_image_sha256": "c778048581aa83a57f6ed586bbc96b86553e87feb98eddd9c595fa85b5fc7f01",
+      "seconds": 117.2,
+      "stopped_on_text": "HEARTBEAT getpid=0x",
+      "init_lines": 1,
+      "heartbeat_lines": 2,
+      "panic": false,
+      "el0_svc_exceptions": 13,
+      "other_el0_exceptions": 0,
+      "final_pc": "0xfffffff00bb74660",
+      "framebuffer_sha256": "ed24cc4926d486b47a6c83a8c7254d8d04793769c0fb395ffb09563584a23f09",
+      "note": "repeat"
+    },
+    {
+      "run": "root-run6",
+      "packed_image_sha256": "c778048581aa83a57f6ed586bbc96b86553e87feb98eddd9c595fa85b5fc7f01",
+      "seconds": 400.0,
+      "stopped_on_text": null,
+      "init_lines": 1,
+      "heartbeat_lines": 20,
+      "panic": false,
+      "el0_svc_exceptions": 85,
+      "other_el0_exceptions": 0,
+      "final_pc": "0xfffffff00bb74718",
+      "framebuffer_sha256": "4da5e10f3a953160f78c1af1ce9e3817404f17e93b6a79b7150752d437b26d51",
+      "note": "repeat, fixed time budget"
+    }
+  ],
+  "final_configuration_console_tail": [
+    "vm: initializing swap",
+    "vm: starting swapout thread",
+    "vm: starting swapfile creation thread",
+    "vm: starting swapfile GC thread",
+    "VM Swap Subsystem is ON",
+    "No POST boot-arg set.",
+    "load_init_program: attempting to load /sbin/launchd",
+    "ROUTE_A_OWN_INIT_EL0 getpid=0x0000000000000001",
+    "ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x0000000000000001"
+  ],
+  "other_runs": [
+    {
+      "run": "without native PAN",
+      "packed_image_sha256": "ebab2ecc0f4b5d0e77bc6cb0f7e61b24edf90f3e5ca71ddd5f39481ce121a09c",
+      "repeat_count": 1,
+      "last_console_line": "load_init_program: attempting to load /sbin/launchd",
+      "stop": "The root mounts and the init enters EL0. Its first SVC (init entry + 0x2c, open) leads to an endless EL1 data abort on the path string: ESR 0x9600000f, SPSR 0x60400204 (PAN set).",
+      "note": "QEMU was killed once its exception log had passed 1.8 GB, so no final report exists."
+    },
+    {
+      "run": "root-run3-othercache",
+      "packed_image_sha256": "bc4764269ececb94617d7f1ae66b8ec27962215a189accbf3d4a228f90baf831",
+      "seconds": 260.0,
+      "stopped_on_text": null,
+      "init_lines": 0,
+      "heartbeat_lines": 0,
+      "panic": true,
+      "el0_svc_exceptions": 0,
+      "other_el0_exceptions": 0,
+      "final_pc": "0xfffffff00bb71e2c",
+      "framebuffer_sha256": "1101f2d22c25c8df0e11ddcd8478b28d7f2aaa5087589ffaa3a8a74b8592632e",
+      "note": "Negative control: the static trust cache module names another hash.",
+      "stop": "AMFI: code signature validation failed; panic: unexpected SIGKILL of launchd with reason, namespace 9 code 0x8. No exception from EL0 was logged."
+    },
+    {
+      "run": "overlap refusal",
+      "packed_image_sha256": "c778048581aa83a57f6ed586bbc96b86553e87feb98eddd9c595fa85b5fc7f01",
+      "repeat_count": 1,
+      "actual_file_address": "0x93400000",
+      "result": "Only the red band was painted, no blue band, and XNU was not entered.",
+      "note": "Unintended: qemu_check.py asked for 0x93200000, but QEMU moves an Image whose text_offset is 0 up by 2 MiB. Corrected afterwards."
+    }
+  ],
+  "stood_in": [
+    "/sbin/launchd is the project probe, not Apple launchd; no dyld, shared cache or Apple executable ran.",
+    "The static trust cache module holds only the probe hash and takes the place of Apple's.",
+    "The root is an unsealed volume in RAM without a role or snapshot."
+  ],
+  "not_verified": [
+    "Image4 manifests or signatures, a sealed root, UFS, any Apple userspace.",
+    "The physical tablet, its caches, hypervisor, secure firmware and interrupt routing.",
+    "Longer stability than the longest run listed."
+  ],
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "owned_static_init_el0_verified": true,
+  "physical_device_boot_verified": false,
+  "apple_binaries_committed": false
+}

@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 硬件装载器挂载根卷并运行自有 init（仅 QEMU）：2026-12-22
+
+[本轮记录](route-a-tb371fc-hw-loader-root-20261222.json)给 kexec 装载器加上自有 APFS RAMDisk 根卷和 trust cache。内核挂载根卷，项目自己的静态 init 以 PID 1 在 EL0 运行，最终配置重复 4 次均通过。缺少 PAN 增量时，第一次系统调用会无限缺页。trust cache 换成别的摘要时，AMFI 拒绝该 init。这个 init 不是 Apple launchd，没有运行任何 Apple 用户态，也没有在平板上运行。步骤见[装载器说明](../ROUTE_A_TB371FC_HW_LOADER.md#root-and-owned-pid-1-qemu-only-2026-12-22)。
+
 ## 硬件装载器越过 Image4（仅 QEMU）：2026-12-22
 
 [本轮记录](route-a-tb371fc-hw-loader-image4-20261222.json)把既有 fileset 路线产出的普通指针集合交给 kexec 装载器，在 QEMU `tb371fc` 上运行。原停点 `image4 interface not available` 已越过；加入 `com.apple.kec.pthread` 并在首亮 ADT 声明无 CTRR 后，内核无 panic 地走到等待根设备。只证明 provider 注册和初始化控制流：没有验证任何 Image4 签名或 trust cache，没有挂载根卷，没有在平板上运行。步骤见 [装载器说明](../ROUTE_A_TB371FC_HW_LOADER.md)。

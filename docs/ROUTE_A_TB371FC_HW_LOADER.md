@@ -1,7 +1,8 @@
 # Route A: kexec first-light loader for the physical TB371FC
 
-Status on 2026-12-22: **on QEMU, a packed file now passes the Image4 stop, finishes the early BSD
-initialization and waits for a root device** ([latest run](#past-image4-kernel-collection-through-the-loader-qemu-only-2026-12-22)).
+Status on 2026-12-22: **on QEMU, a packed file now mounts an owned APFS RAM disk root and runs the
+project's own static init as PID 1** ([latest run](#root-and-owned-pid-1-qemu-only-2026-12-22)). That
+init is not Apple's launchd, and no Apple userspace has run on this path.
 Nothing has been started on the tablet, and nothing here is a hardware result. The sections below
 are kept in the order they were written; "no kernel yet" statements describe 2026-12-16.
 
@@ -299,7 +300,8 @@ AMFI reported developer mode as force enabled. Root mount and userspace were not
 
 **The packed file now contains Apple code** (144.7 MB). Like the kernel, it must stay out of the
 repository and must not be shared. Loaded at `0x93200000` it ends at `0x9bc01000`, 4 MiB below the
-framebuffer. The stub does not check for that overlap, so a larger file needs another address.
+framebuffer. (Correction: until the next section `qemu_check.py` really loaded files 2 MiB higher
+than it reported, so these runs had only 2 MiB to spare. None of them overlapped the panel.)
 
 ### Commands
 
@@ -330,8 +332,99 @@ python3 $R/scripts/route_a_tb371fc_hw_loader/qemu_check.py --qemu $QEMU \
 XnuPrelink is commit `34c80648` with the five patches in the order given in
 [ROUTE_A_FILESET_PIPELINE.md](ROUTE_A_FILESET_PIPELINE.md#inputs-and-fixed-source-preparation).
 
-Next: give the loader a root. `make_boot_args` already accepts a RAM disk, and the owned APFS root
-with its static init has run on the other QEMU path; it also needs the storage and APFS providers in
-the collection. A first line of output on the tablet needs none of this: the 27 MB file of the
+A first line of output on the tablet needs none of this: the 27 MB file of the
 previous section already writes to the panel before its Image4 stop in QEMU, contains no Apple
 kext, and is the simpler file to try first.
+
+## Root and owned PID 1 (QEMU only, 2026-12-22)
+
+The approach is the one that already worked on the other QEMU path
+([Stage 3](ROUTE_A_MACOS_STAGE3_APFS_EL0.md)), and the init built here is byte for byte the same file.
+The root is smaller, and the trust cache omits the Apple module that Stage 3 kept in front. Four things were needed on the loader path:
+
+- **Storage and APFS providers.** `--root com.apple.filesystems.apfs` adds Apple's APFS and, through
+  its dependencies, IOStorageFamily to the collection. The collection size does not change.
+- **RAM disk and trust cache.** `pack.py --ramdisk --trust-cache` places them after boot_args and
+  names them in `/chosen/memory-map`. `make_root.py` builds both. The root is a 3 MiB volume, because
+  only about 4 MiB are free between the packed file and the framebuffer.
+- **PAN.** The kernel build compiles PAN handling out. Without it, the init's first system call
+  (`open("/dev/console")`) faults forever in `copyinstr`: ESR `0x9600000f`, with PAN set in SPSR.
+  `build_route_a_macos_startup.py --with-native-pan` recompiles `copyio.c` and `arm_init.c`,
+  unmodified, with their existing PAN code. This is the fix from Stage 3, now built by the public
+  scripts and checked in the emitted instructions.
+- **An overlap check.** The stub compares its own range and the destination with the framebuffer
+  before it paints anything. On an overlap it draws only the red band, without the blue one.
+
+The check paid off at once. The first file with a root stopped on a lone red band: QEMU moves an arm64
+Image whose `text_offset` is 0 up by 2 MiB, so the file ran into the panel. `qemu_check.py` now
+compensates, and `--load-address` is where the file really starts.
+
+### Runs
+
+All with `--clock-mode instruction-1ns`; the file is at `0x93200000` except in the overlap run (`0x93400000`).
+
+| Run | Difference | Where it got |
+| --- | --- | --- |
+| Final configuration, 4 runs (116 to 400 s) | none; the same file each time | Root mounted, init runs as PID 1. The 400 s run printed 20 heartbeats over 85 system calls; no panic in any run |
+| 1 run | kernel without the PAN increment | Root mounted, init entered EL0, endless fault in its first system call |
+| 1 run | trust cache names another hash | Root mounted, then AMFI rejects the init and the kernel panics |
+| 1 run | file over the panel | Red band only; XNU not entered |
+
+The last console lines of the final configuration:
+
+```text
+load_init_program: attempting to load /sbin/launchd
+ROUTE_A_OWN_INIT_EL0 getpid=0x0000000000000001
+ROUTE_A_OWN_INIT_HEARTBEAT getpid=0x0000000000000001
+```
+
+`qemu_check.py --kernel` decodes these lines from the framebuffer with the kernel's own font.
+QEMU's exception log independently shows the system calls arriving from EL0.
+Digests and details: [evidence](evidence/route-a-tb371fc-hw-loader-root-20261222.json).
+
+### What is stood in for, and what this does not show
+
+- **Init.** `/sbin/launchd` is the project's 472-byte probe, which prints and sleeps. Apple's dyld,
+  launchd and shared cache were not used.
+- **Trust cache.** One module with one entry, the init's own hash. XNU loads the first module as the
+  static trust cache, so it sits where Apple's would be. The check itself is real: with another hash
+  in that module, AMFI refuses the init and the kernel panics (`unexpected SIGKILL of launchd`).
+- **Root.** An unsealed volume without a role in RAM. No seal, snapshot or Image4 manifest was
+  verified. UFS was not touched, and nothing persists.
+- **Clock.** No `IORTC` provider exists, so boot still waits 30 guest seconds and the date is wrong.
+- **Hardware.** Nothing ran on the tablet.
+
+### Commands
+
+Variables as in the previous section. `$APFS` is the patched writer from
+[its README](../scripts/route_a_apfs_writer/README.md). `$R` replaces `$S` in the first three commands,
+because the PAN increment is new; those scripts are otherwise unchanged since `$S`.
+
+```sh
+python3 $R/scripts/build_route_a_macos_startup.py --build-root $W/kernel-build \
+  --build-report $W/chain/corecrypto/report.json --loader-sources $W/chain/loader-src \
+  --nm /usr/bin/llvm-nm --with-amfi-stack --with-vm-hint --with-native-pan --output $W/chain2/startup-pan
+python3 $R/scripts/relink_route_a_fileset.py --build-report $W/chain2/startup-pan/report.json \
+  --output $W/chain2/native-pan
+python3 $R/scripts/build_route_a_macos_fileset.py --native-report $W/chain2/native-pan/report.json \
+  --kernelcache $KC --build-manifest $MANIFEST --xnuprelink $W/chain2/XnuPrelink \
+  --loader-sources $W/chain/loader-src --root com.apple.security.AppleImage4 \
+  --root com.apple.driver.AppleMobileFileIntegrity --root com.apple.kec.pthread \
+  --root com.apple.filesystems.apfs --early-amfi --output $W/chain2/collection-pan
+KERNEL=$W/chain2/collection-pan/kernelcache.macos.plain.macho
+python3 $R/scripts/route_a_tb371fc_hw_loader/make_root.py --apfs-tool $APFS --output $W/root1
+python3 $R/scripts/route_a_tb371fc_hw_loader/pack.py --kernel $KERNEL \
+  --ramdisk $W/root1/root.raw --trust-cache $W/root1/TrustCache.bin \
+  --command-line "-v debug=0x14e -noprogress rd=md0 launchdsuffix=release" \
+  --output $W/hw-pack/root.img --report $W/hw-pack/root.json
+python3 $R/scripts/route_a_tb371fc_hw_loader/qemu_check.py --qemu $QEMU --kernel $KERNEL \
+  --image $W/hw-pack/root.img --output $W/hw-pack/root-run --clock-mode instruction-1ns \
+  --until "HEARTBEAT getpid=0x" --seconds 600
+```
+
+A kernel that loops on faults writes about 2 GB of `exceptions.log` per minute; do not leave such a
+run unattended.
+
+Next: Apple's own dyld and launchd, as in [Stage 4](ROUTE_A_MACOS_STAGE4_APPLE_DYLD_LAUNCHD.md). That
+root was 48 MiB, so the file must first be able to load somewhere other than below the panel, or the
+root must come from UFS.
