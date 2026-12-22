@@ -4,7 +4,9 @@
 
 ## 平板首次点亮镜像（仅 QEMU）：2026-12-22
 
-[本轮记录](route-a-tb371fc-first-light-20261222.json)对应[首次点亮手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)。镜像写入 `recovery_a`，从 EL1、`0xa0080000` 进入，GIC 有两个安全状态。启动到预期的 Image4 panic 后，看门狗在 33 秒时复位；强制卡死和载荷损坏的运行也都由看门狗复位。面板色块、文字和复位用时是证据来源；此前两次测量显示平板复位后 RAM 内容不保留，所以 RAM 日志不可依赖。没有在平板上运行。
+[从启动菜单启动的记录](route-a-tb371fc-first-light-kexec-20261222.json)对应同一[手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)的第二版镜像：Linux 7.3.10、真实的 `tb-bootmenu`、exFAT 卡、kexec、XNU 预期的 panic、看门狗复位，再回到菜单；另有强制卡死、Linux 关机时卡死或崩溃，以及 `arm_vm_init` 内 panic 的运行。只在 QEMU 上运行，没有在平板上运行。
+
+[第一版镜像的记录](route-a-tb371fc-first-light-20261222.json)对应[首次点亮手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)。镜像写入 `recovery_a`，从 EL1、`0xa0080000` 进入，GIC 有两个安全状态。启动到预期的 Image4 panic 后，看门狗在 33 秒时复位；强制卡死和载荷损坏的运行也都由看门狗复位。面板色块、文字和复位用时是证据来源；此前两次测量显示平板复位后 RAM 内容不保留，所以 RAM 日志不可依赖。没有在平板上运行。
 
 ## 硬件装载器运行 Apple dyld 与 launchd（仅 QEMU）：2026-12-22
 

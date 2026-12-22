@@ -66,6 +66,7 @@ static const struct { char stage[24]; uint32_t colour; unsigned seconds; } level
 
 static struct {
 	uintptr_t fb, log, wdt;
+	uint64_t identity;              /* TTBR0_EL1 while the three addresses are physical */
 	bool on, panicked;
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
@@ -77,7 +78,8 @@ extern unsigned int kernel_debugger_entry_count;
 
 /*
  * The addresses change when arm_vm_init replaces the bootstrap tables, and a
- * panic in between must not fault again. AT only asks the MMU.
+ * panic in between must not fault again. AT only asks the MMU. The separators must
+ * be newlines: Darwin's assembler takes ';' as the start of a comment.
  */
 static bool
 writable(uintptr_t va)
@@ -87,8 +89,24 @@ writable(uintptr_t va)
 	if (!va) {
 		return false;
 	}
-	__asm__ volatile ("at s1e1w, %1; isb; mrs %0, par_el1" : "=r" (par) : "r" (va) : "memory");
+	__asm__ volatile ("at s1e1w, %1\n\tisb\n\tmrs %0, par_el1" : "=r" (par) : "r" (va) : "memory");
 	return !(par & 1);
+}
+
+/*
+ * arm_vm_init replaces the identity map long before it returns; pmap_bootstrap
+ * runs in between. A panic there gets the map back, or nobody would see it.
+ */
+static void
+restore_identity(void)
+{
+	if (progress.fb != FB_PHYS || writable(progress.fb)) {
+		return;
+	}
+	__builtin_arm_dsb(DSB_ISH);
+	__builtin_arm_wsr64("TTBR0_EL1", progress.identity);
+	__builtin_arm_isb(ISB_SY);
+	__asm__ volatile ("tlbi vmalle1\n\tdsb ish\n\tisb");
 }
 
 static inline uint32_t
@@ -354,6 +372,7 @@ boot_progress_early(const void *boot_arguments)
 	progress.fb = FB_PHYS;
 	progress.log = LOG_PHYS;
 	progress.wdt = WDT_PHYS;
+	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
 	progress.on = true;
 	rectangle(0, TEXT_TOP, FB_WIDTH, FB_HEIGHT - TEXT_TOP, 0);
@@ -366,6 +385,44 @@ boot_progress_active(void)
 	return progress.on;
 }
 
+static void
+panicked(void)
+{
+	progress.panicked = true;
+	restore_identity();
+	watchdog(PANIC_SECONDS);
+	draw_levels();
+	stamp();
+	emit("PANIC\n");
+}
+
+/*
+ * XNU keeps a panic to itself until PE_init_printf, that is during all of
+ * arm_vm_init: it stores the text and spins.
+ */
+void
+boot_progress_early_panic(const char *text, unsigned long caller)
+{
+	static const char digit[] = "0123456789abcdef";
+	char hex[17];
+
+	if (!progress.on || progress.panicked) {
+		return;
+	}
+	panicked();
+	for (int i = 0; i < 16; i++) {
+		hex[i] = digit[(caller >> (60 - 4 * i)) & 15];
+	}
+	hex[16] = 0;
+	emit("early panic, caller 0x");
+	emit(hex);
+	emit(": ");
+	for (; *text; text++) {
+		boot_progress_putc(*text);
+	}
+	emit("\n");
+}
+
 void
 boot_progress_putc(char c)
 {
@@ -373,11 +430,7 @@ boot_progress_putc(char c)
 		return;
 	}
 	if (kernel_debugger_entry_count > 0 && !progress.panicked) {
-		progress.panicked = true;
-		watchdog(PANIC_SECONDS);
-		draw_levels();
-		stamp();
-		emit("PANIC\n");
+		panicked();
 	}
 	if (c == '\r') {
 		return;

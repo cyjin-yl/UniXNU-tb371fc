@@ -4057,8 +4057,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Arm64 Image header, EL1 entry, fault vectors and the branch to the XNU entry with x0 = boot_args. The QEMU-only EL2 drop uses the register settings of scripts/route_a_tb371fc_entry/entry.S.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 3333,
-      "sha256": "6c1d4071f2b7d839ee25faf3604cb1475aa0c9a2d35af82fa042fe480871dcfc"
+      "bytes": 3912,
+      "sha256": "914f4adac4051df3bdd53d081ed7bb8e0d4455a5e061d9a866ad1a72d9c51eb5"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/link.ld",
@@ -4073,8 +4073,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads, including the refusal of a file that overlaps the panel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 7314,
-      "sha256": "93088337d4bf6873cac5672d44dd71b03e794b0b43634541ddc84e127bc88d57"
+      "bytes": 10063,
+      "sha256": "fdba804bfb4a2b0c0f0c4d985374daef7b74b904914742e579b074e4df4ace81"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
@@ -4097,24 +4097,24 @@
       "component": "route-a-macos",
       "source": "Project-owned patch to XNU 12377: early panel mapping call, Group 1 virtual timer on a GIC with two Security states, no EL1 physical timer write on GICv3 targets.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 6944,
-      "sha256": "63a9176d8b10c2a6e92d4a1194f3affefc2dd32b3df650f3cdd044a15e41068e"
+      "bytes": 8665,
+      "sha256": "177e579ce942293b47dc74b485f76771c46d61e32368ec9c94c18ee339053536"
     },
     {
       "path": "scripts/build_route_a_first_light.py",
       "component": "route-a-macos",
-      "source": "Project-owned source. Recompiles eight XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
+      "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 11854,
-      "sha256": "81082bbc1e1e219913bf5affe24c0ef8ccffb89b135e3d7c2bed1958dcc43306"
+      "bytes": 12877,
+      "sha256": "3115782b3d2a37930249c55e07b32b47672882bfae7654605b1f32a689acaea3"
     },
     {
       "path": "scripts/route_a_first_light/boot_progress.c",
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 12194,
-      "sha256": "bec84e70cae7f1a7b4d163356fd5c0f5e2a893529c94145d9186e5fc0696023a"
+      "bytes": 13496,
+      "sha256": "0cc2d93312fbf56739bb220fede70a00dfdfacb1abae63abbf64ff59bdb58f4b"
     },
     {
       "path": "scripts/route_a_first_light/recovery_image.py",
@@ -4153,8 +4153,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 2649,
-      "sha256": "e978ff599620315f5287509c2cfe8ad5201d4e8fd845a510c9d9c1e2681b59a8"
+      "bytes": 3197,
+      "sha256": "86d57155a5094b6602d1d385c5394afbf210bcb64b9a0424467024d7f56a82d9"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",
