@@ -1,0 +1,21 @@
+[package]
+name = "a650-pm4-ffi"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "C interface of the A650 encoder's N2 job for the kernel driver"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[dependencies]
+a650-pm4 = { path = ".." }
+
+[profile.release]
+panic = "abort"
+lto = "fat"
+codegen-units = 1
