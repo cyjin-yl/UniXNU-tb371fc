@@ -3,8 +3,12 @@
 //!
 //! Register order and field values follow Mesa's a6xx path (`fd6_compute.cc`, `fd6_program.cc`,
 //! `fd6_image.cc`, `fd6_view.cc`) at the revision named in `tables`; the limits are those of the
-//! A650 entry in `freedreno_devices.py`. State this module does not emit (constants, private
-//! memory, 128-thread waves) is refused, never left to whatever an earlier job programmed.
+//! A650 entry in `freedreno_devices.py`. Shaders that need constants, private memory or 128-thread
+//! waves are refused, because this module does not emit that state.
+//!
+//! Precondition: Mesa also writes `SP_MODE_CNTL` (0xab00) and `TPL1_MODE_CNTL` (0xb309) for every
+//! shader. This module neither writes nor checks them, so the values of driver initialisation or of
+//! an earlier job stay in effect. The caller must have set both.
 
 use crate::tables::{op, reg};
 use crate::{Error, Stream, address, split};
@@ -117,7 +121,9 @@ impl Shader {
     }
 }
 
-/// A buffer the shader loads and stores in 4-byte units (`ldib`/`stib` untyped `u32`).
+/// A buffer the shader loads and stores in 4-byte units (`ldib`/`stib` untyped `u32`). Only `stib`
+/// has been executed: `ldib` is a valid a6xx instruction, but the QEMU model does not implement it
+/// and faults.
 #[derive(Clone, Copy, Debug)]
 pub struct StorageBuffer {
     pub address: u64,
@@ -181,7 +187,8 @@ impl Dispatch<'_> {
 }
 
 impl Stream<'_> {
-    /// Program the whole compute state and start `job`. A refused job leaves the stream unchanged.
+    /// Program the compute state, except the two registers named as a precondition of this module,
+    /// and start `job`. A refused job leaves the stream unchanged.
     /// This does not wait for the job or flush caches: a fence has to follow.
     pub fn dispatch(&mut self, job: &Dispatch) -> Result<(), Error> {
         let start = self.len;

@@ -2004,8 +2004,8 @@
     },
     {
       "path": "drivers/a650-pm4/src/compute.rs",
-      "sha256": "8450f62b167bac9f107511ca2b4dd8908a6e4f247c200a33ad78a824599215a0",
-      "bytes": 10797,
+      "sha256": "9e4ddb5022eea3d386f5d5da35542c3267f4548000b80ca5648e81199742417c",
+      "bytes": 11246,
       "component": "a650-pm4",
       "source": "Repository-authored no_std A650 compute state, storage-buffer descriptor and direct dispatch encoder; register order and limits follow Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d (MIT) fd6_compute.cc, fd6_program.cc, fd6_image.cc, fd6_view.cc and freedreno_devices.py."
     },
