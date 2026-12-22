@@ -58,6 +58,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     The root compatible is "lenovo,tb371fc-first-light": the Stage 6 board
     layer matches "lenovo,tb371fc" exactly and would otherwise write the real
     GCC clocks, TLMM pins and I2C devices, which no hardware run has reviewed.
+    kernel-ctrr-to-be-enabled = 0 is also declared: the SoC has no Apple CTRR
+    engine, and ml_unsafe_kernel_text_init needs the value before sdt_init.
     Everything else stays the QEMU-reviewed synthetic tree; it is not a
     complete description of the tablet.
     """
@@ -92,7 +94,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                         ("dram-size", u64(ram_size)),
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
-                        *([("kernel-ctrr-to-be-enabled", u32(0))] if native_devices else []),
+                        *([("kernel-ctrr-to-be-enabled", u32(0))]
+                          if native_devices or hardware else []),
                         *nvram.empty_nvram_proxy()],
              [node("memory-map", memory_map), node("manifest-properties")]),
         node("cpus", children=[node("cpu0", [

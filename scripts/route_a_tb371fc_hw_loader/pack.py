@@ -8,6 +8,10 @@ is byte for byte what must sit at the fixed physical address in the
 descriptor. boot_args, the device tree and the command line come from the
 same builders the QEMU probes use; only the RAM window and the video
 description differ. Nothing here runs the kernel or touches a device.
+
+--kernel may be a plain Route A kernel or the ordinary-pointer MH_FILESET
+collection of build_route_a_macos_fileset.py. A collection is placed by its own
+segments; its chained fixups stay encoded because XNU's arm_init applies them.
 """
 import argparse
 import hashlib
@@ -21,6 +25,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+import load_route_a_fileset as fileset  # noqa: E402
 import probe_route_a_loader as loader  # noqa: E402
 import probe_route_a_qemu_entry as entry  # noqa: E402
 import route_a_qemu_platform as platforms  # noqa: E402
@@ -28,6 +33,7 @@ import route_a_tb371fc_boot as board  # noqa: E402
 
 STUB_SLOT, DESCRIPTOR_SIZE, BLOCK = 0x200000, 0x1000, 0x200000
 MAGIC = b"TBHWLDR1"
+MH_FILESET = 12
 DEFAULT_RAM_SIZE = 0x80000000
 # The QEMU runs' line without serial=3: the hardware tree has no UART. 0x100
 # in debug= writes a panic to the screen. The builders add armcpu-skip-gic=1
@@ -39,7 +45,14 @@ CFLAGS = ("-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fpi
 
 def flat_image(kernel):
     """The kernel's segments at their link-time offsets, zero filled between."""
-    strict = loader.strict_kernel(kernel)
+    if len(kernel) >= 16 and struct.unpack_from("<I", kernel, 12)[0] == MH_FILESET:
+        strict, facts = fileset.collection(kernel)
+        # The A77/A55 cores have no pointer authentication: an original arm64e
+        # collection, or one with authenticated chains left, cannot run here.
+        entry.require(facts["ordinary_arm64"] and facts["authenticated_pointer_count"] == 0,
+                      "the hardware loader needs an ordinary-pointer collection")
+    else:
+        strict = loader.strict_kernel(kernel)
     contract = strict["metadata"]["load_contract"]
     image = bytearray(contract["memory_span"])
     for segment in strict["segments"]:
@@ -105,7 +118,8 @@ def pack(kernel, seed, cross, **options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--kernel", type=Path, required=True, help="Route A XNU kernel Mach-O")
+    parser.add_argument("--kernel", type=Path, required=True,
+                        help="Route A XNU kernel Mach-O or ordinary-pointer kernel collection")
     parser.add_argument("--output", type=Path, required=True, help="kexec-loadable file to create")
     parser.add_argument("--report", type=Path, help="write the layout and digests as JSON")
     parser.add_argument("--seed-file", type=Path, help="256 bytes of entropy; default os.urandom")

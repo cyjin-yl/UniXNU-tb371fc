@@ -28,10 +28,13 @@ Use XnuPrelink revision `34c80648e10bb08c13c44502e165fab37342049f` with these
 repository patches applied without fuzz:
 
 1. `patches/xnuprelink-native-arm64-offset.patch`
-2. `patches/xnuprelink-entry-bti-identity.patch`
+2. `patches/xnuprelink-reference-vtable-identity.patch`
 3. `patches/xnuprelink-fileset-reference-view.patch`
-4. `patches/xnuprelink-reference-vtable-identity.patch`
+4. `patches/xnuprelink-entry-bti-identity.patch`
 5. `patches/xnuprelink-route-a-reviewed-symbols.patch`
+
+The order matters: the reference-view patch does not apply before the
+vtable-identity patch.
 
 The builder verifies the resulting source and fixture inventory against its
 fixed SHA-256 pins. It also verifies the pairing map's exact original/native
