@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
+import route_a_native_adreno as native_adreno
 import verify_route_a_macos_vm_hint as vm_hint
 from route_a_arm_init_pan import verify_arm_init_pan as arm_init_pan
 from route_a_copyio_pan import verify_copyio_pan as copyio_pan
@@ -578,6 +579,10 @@ def native_pan_shape(source):
     launchd = source.get("launchd")
     kind, count = ((PAN_BUILD_KIND, 5) if launchd is None
                    else (LAUNCHD_BUILD_KIND, 5 + len(LAUNCHD_UNITS)))
+    native = source.get("native_adreno")
+    if native is not None:
+        require(launchd is not None, "the driver increment does not extend the launchd increment")
+        count += len(native["units"])
     return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
             and (launchd is None or set(launchd["units"]) == set(LAUNCHD_UNITS))
             and source.get("build_kind") == kind and source.get("compiled_translation_units") == count)
@@ -934,6 +939,13 @@ def build(args):
             report.update(launchd=launchd, compiled_translation_units=5 + len(LAUNCHD_UNITS),
                           build_kind=LAUNCHD_BUILD_KIND,
                           qualification_scope="macOS C/C++ and assembly compiles and relink/load; launchd requires runtime observation")
+        if getattr(args, "with_native_adreno", False):
+            require(overlay is not None and args.adreno_sqe and args.adreno_encoder,
+                    "--with-native-adreno extends --with-launchd and needs --adreno-sqe and --adreno-encoder")
+            native, rows = native_adreno.compile_units(journal, root, environment, compiler_sha256, args.adreno_sqe,
+                                                       args.adreno_encoder, args.nm.with_name(args.nm.name.replace("nm", "ar")), rows)
+            report.update(native_adreno=native,
+                          compiled_translation_units=report["compiled_translation_units"] + len(native["units"]))
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -956,6 +968,8 @@ def build(args):
             report["amfi_stack_kernel"] = stack_kernel_contract(data)
         if report.get("launchd") is not None:
             report["launchd_kernel"] = launchd_kernel_contract(data)
+        if report.get("native_adreno") is not None:
+            report["native_adreno_kernel"] = native_adreno.kernel_contract(data)
         if plan["platform_report"] is not None:
             import build_route_a_macos_platform as platform
             report["platform_link_verification"] = platform.verify_linked_platform(
@@ -1006,6 +1020,10 @@ def main():
     parser.add_argument("--with-launchd", action="store_true",
                         help="also apply the reviewed changes Apple's launchd needs: 39-bit user addresses, "
                              "the public lockdown sysctl and the software IOAESAccelerator stand-in")
+    parser.add_argument("--with-native-adreno", action="store_true",
+                        help="also link the A650 driver (route_a_native_adreno.py); it runs only with the tb371fc-gpu boot-arg")
+    parser.add_argument("--adreno-sqe", type=Path, help="local copy of the public linux-firmware a650_sqe.fw")
+    parser.add_argument("--adreno-encoder", type=Path, help="static library of drivers/a650-pm4/ffi")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))
