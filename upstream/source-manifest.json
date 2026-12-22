@@ -8,21 +8,28 @@
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 26905,
-        "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
-        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
-        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 27936,
+        "previous_sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a",
+        "reason": "Run the NativeAdreno fence host tests in CI, next to the A650 PM4 encoder tests.",
+        "validation": "The added command was run on a Linux host: 5 of 5 tests pass. The workflow itself was not run.",
         "previous_revision": {
-          "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
-          "previous_bytes": 25432,
-          "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
-          "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
-          "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 26905,
+          "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+          "previous_revision": {
+            "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
+            "previous_bytes": 25432,
+            "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
+            "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+            "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+          }
         }
       },
-      "bytes": 27936,
-      "sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a"
+      "bytes": 28117,
+      "sha256": "b023c235132ec42ab804e4d667d6d4f4ac92808a2b19da78e7a976aba98cdcc9"
     },
     {
       "path": "LICENSE",
@@ -5567,15 +5574,22 @@
     {
       "path": "tests/test_route_a_native_adreno_fence.py",
       "component": "native-adreno-fence-contract-host-tests",
-      "bytes": 24544,
-      "sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+      "bytes": 25740,
+      "sha256": "aa5897f925355604061a62797775195bf3833d316f81b316a8b09052303201d1",
       "source": "Authored ordinary host boundary/rollback conformance tests; runtime source copies come from this checked-out tree. Test-only adapters do not qualify native memory ordering or hardware behavior.",
       "local_revision": {
-        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
-        "previous_bytes": 18462,
-        "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
-        "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
-        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 24544,
+        "previous_sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+        "reason": "Compare the ring that the real NativeAdrenoSubmit and NativeAdrenoRing sources write for a650-pm4's N2 indirect buffer with the ring-n2 vector; the VM and fence addresses of the fixture become variable.",
+        "validation": "Run on a Linux host: 5 of 5 tests pass, including the four earlier ones.",
+        "previous_revision": {
+          "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+          "previous_bytes": 18462,
+          "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
+          "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
+          "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        }
       }
     },
     {
