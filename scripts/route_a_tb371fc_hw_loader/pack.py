@@ -130,13 +130,21 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     return payload, layout
 
 
-def descriptor(payload, layout, total):
+# Used by --first-light only; the addresses are those of
+# route_a_first_light/boot_progress.c, and the RAM is inside a reserved range
+# that no XNU window can contain.
+WATCHDOG, WATCHDOG_HZ, WATCHDOG_SECONDS = 0x17c10000, 32765, 8
+RAM_LOG, RAM_LOG_BYTES = 0x1f9000000, 0x40000
+
+
+def descriptor(payload, layout, total, first_light=False):
     words = struct.unpack(f"<{len(payload) // 8}Q", payload)
     _, _, stride, _, height, _ = platforms.HW_BOOT_VIDEO
-    return struct.pack("<8s11Q", MAGIC, layout["physical_base"], len(payload), layout["entry_pa"],
+    extra = (WATCHDOG, WATCHDOG_SECONDS * WATCHDOG_HZ, RAM_LOG) if first_light else (0, 0, 0)
+    return struct.pack("<8s14Q", MAGIC, layout["physical_base"], len(payload), layout["entry_pa"],
                        layout["boot_args_pa"], layout["ram_base"], layout["ram_size"],
                        sum(words) & (2 ** 64 - 1), platforms.HW_FB_BASE, stride, height,
-                       total).ljust(DESCRIPTOR_SIZE, b"\0")
+                       total, *extra).ljust(DESCRIPTOR_SIZE, b"\0")
 
 
 def build_stub(cross, work):
@@ -152,13 +160,13 @@ def build_stub(cross, work):
     return Path(f"{work}/stub.bin").read_bytes()
 
 
-def pack(kernel, seed, cross, **options):
+def pack(kernel, seed, cross, *, first_light=False, **options):
     payload, layout = build_payload(kernel, seed, **options)
     total = STUB_SLOT + DESCRIPTOR_SIZE + len(payload)
     with tempfile.TemporaryDirectory() as work:
         stub = bytearray(build_stub(cross, work))
     struct.pack_into("<Q", stub, 16, total)  # arm64 Image header: image_size
-    image = bytes(stub).ljust(STUB_SLOT, b"\0") + descriptor(payload, layout, total) + payload
+    image = bytes(stub).ljust(STUB_SLOT, b"\0") + descriptor(payload, layout, total, first_light) + payload
     assert len(image) == total
     return image, layout
 
@@ -177,6 +185,9 @@ def main():
     parser.add_argument("--placeholder-boot-policy", action="store_true",
                         help="declare a placeholder boot-manifest-hash and the local SIP policy, which "
                              "Apple's Image4 kext and launchd need")
+    parser.add_argument("--first-light", action="store_true",
+                        help="let the loader arm the APSS watchdog and start the RAM log, for the kernel of "
+                             "build_route_a_first_light.py; every boot then ends in a reset")
     parser.add_argument("--command-line", default=DEFAULT_COMMAND_LINE)
     parser.add_argument("--cross", default=os.environ.get("CROSS", "aarch64-linux-gnu-"))
     args = parser.parse_args()
@@ -185,7 +196,7 @@ def main():
             raise SystemExit(f"refusing to overwrite {path}")
     kernel = args.kernel.read_bytes()
     seed = args.seed_file.read_bytes() if args.seed_file else os.urandom(256)
-    image, layout = pack(kernel, seed, args.cross, ram_size=args.ram_size,
+    image, layout = pack(kernel, seed, args.cross, first_light=args.first_light, ram_size=args.ram_size,
                          command_line=args.command_line,
                          manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
                          trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
@@ -197,7 +208,7 @@ def main():
               "seed_sha256": hashlib.sha256(seed).hexdigest(),
               "image_bytes": len(image), "image_sha256": hashlib.sha256(image).hexdigest(),
               "kexec_options": [f"--mem-min={window[0]:#x}", f"--mem-max={window[1] - 1:#x}"],
-              "layout": layout, "hardware_boot_verified": False}
+              "first_light": args.first_light, "layout": layout, "hardware_boot_verified": False}
     if args.report is not None:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))

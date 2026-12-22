@@ -4,7 +4,8 @@ Status on 2026-12-22: **on QEMU, a packed file now runs Apple's dyld and launchd
 launchd starts four Apple command-line tools through xpcproxy**
 ([latest run](#apples-dyld-and-launchd-qemu-only-2026-12-22)). Their code is Apple's, but converted
 for these cores and signed again, and several inputs around them are stand-ins listed there.
-Nothing has been started on the tablet, and nothing here is a hardware result. The sections below
+Nothing has been started on the tablet, and nothing here is a hardware result. The image for
+the first try on the tablet has its own page: [first light](ROUTE_A_TB371FC_FIRST_LIGHT.md). The sections below
 are kept in the order they were written; "no kernel yet" statements describe 2026-12-16.
 
 Goal: one file that Linux `kexec` starts on the tablet and that enters the Route A XNU kernel, so

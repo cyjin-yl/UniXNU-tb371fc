@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Physical TB371FC first-light loader for the Route A XNU kernel.
 //
-// Linux kexec loads this file as an arm64 "Image" and enters _start at EL1
-// with the MMU and caches off, interrupts masked and x0 = FDT, at a 2 MiB
-// aligned address of its choosing. The stub occupies the first 2 MiB (code,
-// then stack); pack.py appends a descriptor page and the payload: the flat
+// Linux kexec or the tablet's bootloader loads this file as an arm64 "Image"
+// and enters _start at EL1 with the MMU and caches off, interrupts masked and
+// x0 = FDT. kexec chooses a 2 MiB aligned address. The bootloader uses
+// 0xa0080000, so nothing here may assume more than 4 KiB alignment.
+//
+// The stub occupies the first 2 MiB (code, then stack); pack.py appends a descriptor page and the payload: the flat
 // XNU load image followed by boot_args with the Apple device tree inside.
 // loader.c moves the payload to its fixed physical address and this file
 // branches to the XNU entry with x0 = boot_args.

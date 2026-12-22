@@ -4057,8 +4057,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Arm64 Image header, EL1 entry, fault vectors and the branch to the XNU entry with x0 = boot_args. The QEMU-only EL2 drop uses the register settings of scripts/route_a_tb371fc_entry/entry.S.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with a synthetic payload only: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 3219,
-      "sha256": "30bb7e0206f96a59edb1102ab119c35fea6816046f1160a6411cdf6c660b7d95"
+      "bytes": 3333,
+      "sha256": "6c1d4071f2b7d839ee25faf3604cb1475aa0c9a2d35af82fa042fe480871dcfc"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/link.ld",
@@ -4073,16 +4073,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads, including the refusal of a file that overlaps the panel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 5738,
-      "sha256": "af7bda661353fdec380347d393d6640550abea75d46757d0d9ab961c2d8117f0"
+      "bytes": 7314,
+      "sha256": "93088337d4bf6873cac5672d44dd71b03e794b0b43634541ddc84e127bc88d57"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 11128,
-      "sha256": "29ad56a8db6d39c2ee600631b2539138751c0bd970b247a47e6614cfeb605a6c"
+      "bytes": 11893,
+      "sha256": "ca79f3ad684e8733a0aad9ee96992fc37e3010b58bac5d7a5ac3da472f391388"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -4091,6 +4091,70 @@
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
       "bytes": 10588,
       "sha256": "371a0c862cee0b65749ad1723d97d42c865ba1419a15b29e8d9765ec2581c874"
+    },
+    {
+      "path": "patches/route-a-first-light-evidence-12377.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned patch to XNU 12377: early panel mapping call, Group 1 virtual timer on a GIC with two Security states, no EL1 physical timer write on GICv3 targets.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 6944,
+      "sha256": "63a9176d8b10c2a6e92d4a1194f3affefc2dd32b3df650f3cdd044a15e41068e"
+    },
+    {
+      "path": "scripts/build_route_a_first_light.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Recompiles eight XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 11854,
+      "sha256": "81082bbc1e1e219913bf5affe24c0ef8ccffb89b135e3d7c2bed1958dcc43306"
+    },
+    {
+      "path": "scripts/route_a_first_light/boot_progress.c",
+      "component": "route-a-macos",
+      "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 12194,
+      "sha256": "bec84e70cae7f1a7b4d163356fd5c0f5e2a893529c94145d9186e5fc0696023a"
+    },
+    {
+      "path": "scripts/route_a_first_light/recovery_image.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Wraps a packed file as an Android boot image version 2 and checks it against the size of recovery_a.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 4692,
+      "sha256": "fc5e2c3f429ac620ec23d654abeaca54de24087eaadb195325e9f4f44c80e636"
+    },
+    {
+      "path": "scripts/route_a_first_light/first_light_check.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Runs a finished recovery image on QEMU and reads the evidence after the watchdog reset.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 10184,
+      "sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e"
+    },
+    {
+      "path": "scripts/route_a_first_light/qemu_firmware.S",
+      "component": "route-a-macos",
+      "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 4972,
+      "sha256": "2b17f6242c2a546450f1431189e2213ed2a20d4dcf143feab5ff42eea0228035"
+    },
+    {
+      "path": "scripts/route_a_first_light/qemu_firmware.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned linker script of the synthetic QEMU fixture.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 310,
+      "sha256": "2a7703a3bcc14ebc8da0c37aec0d568cea88101082bf46beda0aca7d435bb81f"
+    },
+    {
+      "path": "tests/test_route_a_first_light.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host tests of the first-light image contracts.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 2649,
+      "sha256": "e978ff599620315f5287509c2cfe8ad5201d4e8fd845a510c9d9c1e2681b59a8"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",

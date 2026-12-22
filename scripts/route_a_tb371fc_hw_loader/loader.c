@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 // Runs at EL1 with the MMU and caches off. No globals, no relocations.
-// The only device touched is the bootloader framebuffer, which is RAM.
+// It writes the bootloader framebuffer, which is RAM, and, if the descriptor
+// asks for it, the APSS watchdog and a RAM log.
 typedef unsigned long u64;
 typedef unsigned int u32;
 
@@ -23,6 +24,9 @@ struct descriptor {
 	u64 fb_stride;		/* bytes per row */
 	u64 fb_height;
 	u64 total;		/* stub slot + descriptor page + payload */
+	u64 watchdog;		/* APSS watchdog registers, or 0 to leave it alone */
+	u64 watchdog_ticks;	/* time each loader stage gets, at most 0xfffff */
+	u64 log;		/* persistent_ram console zone, or 0 */
 };
 
 /* One band per stage, stacked from the top of the panel. */
@@ -52,6 +56,56 @@ static void band(const struct descriptor *d, u32 index, u32 colour)
 		row[i] = colour;
 }
 
+/* qcom,apss-wdt-sm8250: RST 0x04, EN 0x08, BARK 0x10, BITE 0x14. */
+static void watchdog(const struct descriptor *d)
+{
+	volatile u32 *reg = (volatile u32 *)d->watchdog;
+
+	if (d->magic != MAGIC || !reg || !d->watchdog_ticks || d->watchdog_ticks > 0xfffffUL)
+		return;
+	reg[0x08 / 4] = 0;
+	reg[0x04 / 4] = 1;
+	reg[0x10 / 4] = (u32)d->watchdog_ticks;
+	reg[0x14 / 4] = (u32)d->watchdog_ticks;
+	reg[0x08 / 4] = 1;
+	__asm__ volatile("dsb sy");
+}
+
+/*
+ * The zone layout is Linux's persistent_ram_buffer: signature, start, size,
+ * data. ENTERED empties it, and every stage adds one line that
+ * scripts/route_a_first_light/boot_progress.c continues.
+ */
+static void log_stage(const struct descriptor *d, u32 stage)
+{
+	volatile u32 *head = (volatile u32 *)d->log;
+	volatile unsigned char *text;
+	u32 at;
+
+	if (d->magic != MAGIC || !d->log)
+		return;
+	if (stage == ENTERED) {
+		head[0] = 0x43474244U;	/* "DBGC" */
+		head[1] = head[2] = 0;
+	}
+	at = head[2];
+	if (head[0] != 0x43474244U || at > 0x100U)
+		return;
+	text = (volatile unsigned char *)(d->log + 12UL) + at;
+	text[0] = 'S';
+	text[1] = (unsigned char)('0' + stage);
+	text[2] = '\n';
+	head[1] = head[2] = at + 3;
+	__asm__ volatile("dsb sy");
+}
+
+static void mark(const struct descriptor *d, u32 stage, u32 colour)
+{
+	watchdog(d);
+	log_stage(d, stage);
+	band(d, stage, colour);
+}
+
 static int overlaps(u64 start, u64 end, u64 other_start, u64 other_end)
 {
 	return start < other_end && other_start < end;
@@ -75,7 +129,7 @@ static void stop_overlap(const struct descriptor *d, u64 base)
 
 static void stop(const struct descriptor *d)
 {
-	band(d, FAILED, 0xffff0000);	/* red */
+	mark(d, FAILED, 0xffff0000);	/* red */
 	for (;;)
 		__asm__ volatile("wfi");
 }
@@ -135,7 +189,7 @@ struct descriptor *loader_main(u64 base)
 			stop_overlap(d, base);
 	}
 
-	band(d, ENTERED, 0xff2060ff);		/* blue */
+	mark(d, ENTERED, 0xff2060ff);		/* blue */
 	if (d->magic != MAGIC || !d->size || (d->size & 7) || !d->ram_size)
 		stop(d);
 	if (add_overflow(STUB_SLOT + DESCRIPTOR_BYTES, d->size, &min_total) ||
@@ -152,22 +206,22 @@ struct descriptor *loader_main(u64 base)
 	if (d->entry < d->destination || d->entry >= dst_end || (d->entry & 3) ||
 	    d->boot_args < d->destination || d->boot_args >= dst_end)
 		stop(d);
-	band(d, ACCEPTED, 0xffffd000);		/* yellow */
+	mark(d, ACCEPTED, 0xffffd000);		/* yellow */
 
 	invalidate(d->destination, d->size);
-	band(d, INVALIDATED, 0xffff8000);	/* orange */
+	mark(d, INVALIDATED, 0xffff8000);	/* orange */
 
 	to = (volatile u64 *)d->destination;
 	words = d->size / 8;
 	for (i = 0; i < words; i++)
 		to[i] = from[i];
-	band(d, COPIED, 0xff00d0d0);		/* cyan */
+	mark(d, COPIED, 0xff00d0d0);		/* cyan */
 
 	for (i = 0; i < words; i++)
 		sum += to[i];
 	if (sum != d->checksum)
 		stop(d);
-	band(d, VERIFIED, 0xff00c040);		/* green: entering XNU next */
+	mark(d, VERIFIED, 0xff00c040);		/* green: entering XNU next */
 	return d;
 }
 
@@ -176,5 +230,5 @@ void loader_fault(u64 base)
 	u64 desc_addr;
 
 	if (!add_overflow(base, STUB_SLOT, &desc_addr))
-		band((struct descriptor *)desc_addr, FAULTED, 0xffff00ff);	/* magenta */
+		mark((struct descriptor *)desc_addr, FAULTED, 0xffff00ff);	/* magenta */
 }
