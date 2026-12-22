@@ -62,9 +62,11 @@ def admit_native(path):
     relink.verify(source["platform_report"])
     relink.verify(source["runtime_candidate"])
     from build_route_a_macos_platform import verify_linked_platform
+    from build_route_a_macos_startup import recompiled_sleh
     actual_platform = verify_linked_platform(
         Path(record["kernel"]["path"]), Path(record["link_map"]["path"]),
-        Path(source["platform_report"]["path"]), Path(source["runtime_candidate"]["path"]))
+        Path(source["platform_report"]["path"]), Path(source["runtime_candidate"]["path"]),
+        recompiled_sleh=recompiled_sleh(source))
     require(crypto.safe_json(actual_platform) == crypto.safe_json(record.get("platform_link_verification")),
             "native fileset kernel differs from its verified platform artifacts")
     raw = Path(record["kernel"]["path"]).read_bytes()

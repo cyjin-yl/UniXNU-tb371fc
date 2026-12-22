@@ -380,7 +380,10 @@ def bind_spi_controller(controller, runtime):
             "GIC SPI controller is not the recorded board archive's member")
 
 
-def spi_backend_definitions(text, components, linked, runtime):
+def spi_backend_definitions(text, components, linked, runtime, recompiled_sleh=None):
+    """recompiled_sleh is the identity of a later reviewed compile of the same
+    sleh.c. The startup receipt that names it must verify that compile itself
+    (build_route_a_macos_startup.verify_launchd)."""
     objects, symbols = linker.parse_link_map(text)
     controller, backend = spi_controller(objects)
     cpu = [c for c in components if c["name"] == "ArmCpu"]
@@ -397,6 +400,10 @@ def spi_backend_definitions(text, components, linked, runtime):
         else:
             sleh = runtime.get("objects", {}).get(Path(NATIVE_GICV3_SPI_OWNER).stem)
             require(isinstance(sleh, dict), f"runtime link report names no {NATIVE_GICV3_SPI_OWNER}")
+            if recompiled_sleh is not None:
+                require(str(verify_identity(sleh)) not in objects.values(),
+                        f"link still contains the replaced {NATIVE_GICV3_SPI_OWNER}")
+                sleh = recompiled_sleh
             sleh_path = verify_identity(sleh)
             strong_spi_definition(linker.macho(sleh_path.read_bytes(), 1), name,
                                   executable=False, owner=NATIVE_GICV3_SPI_OWNER,
@@ -439,7 +446,8 @@ def resolved_constructor_tables(raw, parsed):
     return bytes(data)
 
 
-def verify_linked_platform(kernel, map_path, report_path, original_kernel, expected_inventory=None):
+def verify_linked_platform(kernel, map_path, report_path, original_kernel, expected_inventory=None,
+                           recompiled_sleh=None):
     components, cpu = link_payload(report_path, original_kernel)
     raw = kernel.read_bytes()
     parsed = linker.macho(raw, 2)
@@ -448,7 +456,7 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel, expec
     text, decoding = linker.decode_link_map(map_path.read_bytes())
     result = linker.verify_link_map(text, components, parsed, resolved_constructor_tables(raw, parsed))
     baseline = runtime_link_record(report_path, original_kernel)
-    spi = spi_backend_definitions(text, components, parsed, baseline)
+    spi = spi_backend_definitions(text, components, parsed, baseline, recompiled_sleh)
     inventory = baseline.get("prepared_inventory_sha256")
     if inventory == runtime.DISPLAY_INVENTORY or expected_inventory == runtime.DISPLAY_INVENTORY:
         require(spi["backend"] == "native-gicv3-fiq",

@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: MIT
+/*
+ * First-light evidence for a TB371FC without a serial port.
+ *
+ * The bootloader leaves its framebuffer on the panel. This file writes the
+ * kernel console there in 16x32 cells, one coloured block per boot level, and
+ * keeps the same text in RAM. Each new level gives the APSS watchdog a new,
+ * finite time. Nothing ever feeds it periodically, so every boot ends in a
+ * reset, and the length of the boot tells the level even without a picture.
+ *
+ * Nothing here runs unless boot_args describes exactly the TB371FC panel.
+ */
+#include <kern/boot_progress.h>
+#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
+#include <stdbool.h>
+#include <machine/atomic.h>
+#include <arm64/proc_reg.h>
+#include <machine/machine_routines.h>
+#include <pexpert/pexpert.h>
+#include <pexpert/boot.h>
+
+#define FB_PHYS         0x9c000000UL
+#define FB_WIDTH        2944u
+#define FB_HEIGHT       1840u
+#define FB_STRIDE       11776u
+#define FB_BYTES        (((unsigned long)FB_HEIGHT * FB_STRIDE + 0xfff) & ~0xfffUL)
+
+/* A persistent_ram console zone, the layout Linux ramoops writes and reads. */
+#define LOG_PHYS        0x1f9000000UL
+#define LOG_BYTES       0x40000u
+#define LOG_SIGNATURE   0x43474244u     /* "DBGC" */
+#define LOG_DATA        12u
+#define LOG_CAPACITY    (LOG_BYTES - LOG_DATA)
+
+/* qcom,apss-wdt-sm8250: Linux drivers/watchdog/qcom-wdt.c, reg_offset_data_kpss. */
+#define WDT_PHYS        0x17c10000UL
+#define WDT_RST         0x04
+#define WDT_EN          0x08
+#define WDT_BARK        0x10
+#define WDT_BITE        0x14
+#define WDT_HZ          32765u          /* bite is 20 bits wide: 32 s at most */
+
+#define LEVEL_TOP    448u            /* the row of level blocks, below the loader's bands */
+#define PANIC_TOP       384u
+#define BLOCK_ROWS      64u
+#define TEXT_TOP        512u
+#define CELL_W          16u
+#define CELL_H          32u
+#define COLUMNS         (FB_WIDTH / CELL_W)
+#define LINES           ((FB_HEIGHT - TEXT_TOP) / CELL_H)
+
+#define LEVELS          8
+#define LEVEL_TIMER     5
+/* Characters, not pointers: level 0 is drawn before arm_init applies any fixup. */
+static const struct { char stage[24]; uint32_t colour; unsigned seconds; } levels[LEVELS] = {
+	{ "arm_init entered", 0xff2060ff, 16 },
+	{ "arm_vm_init enter", 0xffffd000, 16 },
+	{ "arm_vm_init returned", 0xffff8000, 16 },
+	{ "vm_mem_bootstrap", 0xff00d0d0, 16 },
+	{ "load_context - done", 0xff00c040, 24 },
+	{ "first timer interrupt", 0xffffffff, 24 },
+	{ "PE_init_iokit", 0xffa040ff, 24 },
+	{ "bsd_init enter", 0xffff80c0, 24 },
+};
+#define PANIC_SECONDS   32
+
+static struct {
+	uintptr_t fb, log, wdt;
+	bool on, panicked;
+	unsigned x, y, reached;         /* reached: one bit per level */
+	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
+} progress = { .hang = -1 };
+
+extern uint8_t bootstrap_pagetables[];
+extern unsigned char iso_font[];                /* video_console.c: 16 rows of 8 bits, bit 0 leftmost */
+extern unsigned int kernel_debugger_entry_count;
+
+/*
+ * The addresses change when arm_vm_init replaces the bootstrap tables, and a
+ * panic in between must not fault again. AT only asks the MMU.
+ */
+static bool
+writable(uintptr_t va)
+{
+	uint64_t par;
+
+	if (!va) {
+		return false;
+	}
+	__asm__ volatile ("at s1e1w, %1; isb; mrs %0, par_el1" : "=r" (par) : "r" (va) : "memory");
+	return !(par & 1);
+}
+
+static inline uint32_t
+read32(uintptr_t at)
+{
+	return *(volatile uint32_t *)at;
+}
+
+static inline void
+write32(uintptr_t at, uint32_t value)
+{
+	*(volatile uint32_t *)at = value;
+}
+
+static void
+watchdog(unsigned seconds)
+{
+	if (!writable(progress.wdt)) {
+		return;
+	}
+	write32(progress.wdt + WDT_EN, 0);
+	write32(progress.wdt + WDT_RST, 1);
+	write32(progress.wdt + WDT_BARK, seconds * WDT_HZ);
+	write32(progress.wdt + WDT_BITE, seconds * WDT_HZ);
+	write32(progress.wdt + WDT_EN, 1);
+	__builtin_arm_dsb(DSB_SY);
+}
+
+static void
+log_byte(char c)
+{
+	uint32_t start, size;
+
+	if (!writable(progress.log)) {
+		return;
+	}
+	start = read32(progress.log + 4);
+	size = read32(progress.log + 8);
+	if (read32(progress.log) != LOG_SIGNATURE || size > LOG_CAPACITY || start > size) {
+		write32(progress.log, LOG_SIGNATURE);
+		start = size = 0;
+	}
+	if (start == LOG_CAPACITY) {
+		start = 0;
+	}
+	*(volatile char *)(progress.log + LOG_DATA + start) = c;
+	write32(progress.log + 4, start + 1);
+	write32(progress.log + 8, size < LOG_CAPACITY ? size + 1 : size);
+}
+
+static void
+rectangle(unsigned left, unsigned top, unsigned width, unsigned height, uint32_t colour)
+{
+	if (!writable(progress.fb)) {
+		return;
+	}
+	for (unsigned row = top; row < top + height; row++) {
+		volatile uint32_t *pixel = (volatile uint32_t *)(progress.fb + (uintptr_t)row * FB_STRIDE) + left;
+		for (unsigned i = 0; i < width; i++) {
+			pixel[i] = colour;
+		}
+	}
+}
+
+static void
+panel_line(void)
+{
+	/* Wrap instead of scrolling: moving 20 MB of uncached memory per line is slow. */
+	progress.x = 0;
+	progress.y = (progress.y + 1) % LINES;
+	rectangle(0, TEXT_TOP + progress.y * CELL_H, FB_WIDTH, CELL_H, 0);
+	rectangle(0, TEXT_TOP + (progress.y + 1) % LINES * CELL_H, FB_WIDTH, CELL_H, 0);
+}
+
+static void
+panel_char(char c)
+{
+	const unsigned char *glyph;
+	uintptr_t cell;
+
+	if (!writable(progress.fb)) {
+		return;
+	}
+	if (c == '\n') {
+		panel_line();
+		return;
+	}
+	if (c == '\t') {
+		c = ' ';
+	}
+	if (c < 32 || c > 126) {
+		return;
+	}
+	if (progress.x == COLUMNS) {
+		panel_line();
+	}
+	glyph = iso_font + (unsigned)c * (CELL_H / 2);
+	cell = progress.fb + (uintptr_t)(TEXT_TOP + progress.y * CELL_H) * FB_STRIDE + progress.x * CELL_W * 4;
+	for (unsigned row = 0; row < CELL_H; row++) {
+		volatile uint32_t *pixel = (volatile uint32_t *)(cell + (uintptr_t)row * FB_STRIDE);
+		for (unsigned i = 0; i < CELL_W; i++) {
+			pixel[i] = (glyph[row / 2] >> (i / 2)) & 1 ? 0xffffffff : 0xff000000;
+		}
+	}
+	progress.x++;
+}
+
+static void
+emit(const char *text)
+{
+	for (; *text; text++) {
+		log_byte(*text);
+		panel_char(*text);
+	}
+}
+
+static void
+emit_number(unsigned long value, unsigned digits)
+{
+	char text[24];
+	unsigned at = sizeof(text) - 1;
+
+	text[at] = 0;
+	do {
+		text[--at] = (char)('0' + value % 10);
+		value /= 10;
+	} while (at > 0 && (value || sizeof(text) - 1 - at < digits));
+	emit(text + at);
+}
+
+static void
+draw_levels(void)
+{
+	for (unsigned i = 0; i < LEVELS; i++) {
+		rectangle(i * (FB_WIDTH / LEVELS) + 8, LEVEL_TOP + 4, FB_WIDTH / LEVELS - 16, BLOCK_ROWS - 8,
+		    progress.reached & (1u << i) ? levels[i].colour : 0xff303030);
+	}
+	if (progress.panicked) {
+		rectangle(0, PANIC_TOP, FB_WIDTH, BLOCK_ROWS, 0xffff0000);
+	}
+}
+
+static void
+stamp(void)
+{
+	unsigned long ms = __builtin_arm_rsr64("CNTVCT_EL0") / (__builtin_arm_rsr64("CNTFRQ_EL0") / 1000);
+
+	if (progress.x) {
+		emit("\n");
+	}
+	emit("[");
+	emit_number(ms / 1000, 1);
+	emit(".");
+	emit_number(ms % 1000, 3);
+	emit("] ");
+}
+
+static void
+reach(int level)
+{
+	if (progress.reached & (1u << level)) {
+		return;
+	}
+	progress.reached |= 1u << level;
+	watchdog(levels[level].seconds);
+	draw_levels();
+	stamp();
+	emit("LEVEL ");
+	emit_number((unsigned long)level, 1);
+	emit(" ");
+	emit(levels[level].stage);
+	emit("\n");
+	if (progress.hang == level) {
+		emit("first-light-hang: stopping here; the watchdog must end this boot\n");
+		__builtin_arm_wsr("DAIFSet", 0xf);
+		for (;;) {
+			__asm__ volatile ("nop");
+		}
+	}
+}
+
+/*
+ * This kernel ends at trust_cache_init without Apple's Image4 kext, a moment
+ * before its first timer deadline. Wait for that deadline, because the timer
+ * interrupt is what differs most between QEMU and the tablet.
+ */
+static void
+wait_for_timer(void)
+{
+	uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + 3 * __builtin_arm_rsr64("CNTFRQ_EL0");
+
+	while (!(*(volatile unsigned *)&progress.reached & (1u << LEVEL_TIMER))) {
+		if (__builtin_arm_rsr64("CNTVCT_EL0") > end) {
+			stamp();
+			emit("NO TIMER INTERRUPT within 3 s; DAIF ");
+			emit_number(__builtin_arm_rsr64("DAIF") >> 6, 1);
+			emit(", CNTV_CTL ");
+			emit_number(__builtin_arm_rsr64("CNTV_CTL_EL0"), 1);
+			emit(", ISR ");
+			emit_number(__builtin_arm_rsr64("ISR_EL1") >> 6, 1);
+			emit(", PMR ");  /* 0: EL3 left the priority mask closed */
+			emit_number(__builtin_arm_rsr64("ICC_PMR_EL1"), 1);
+			emit("\n");
+			return;
+		}
+	}
+}
+
+static bool
+same(const char *a, const char *b)
+{
+	while (*a && *a == *b) {
+		a++;
+		b++;
+	}
+	return *a == *b;
+}
+
+static int
+hang_level(const char *line)
+{
+	static const char name[] = "first-light-hang=";
+
+	for (; *line; line++) {
+		unsigned i = 0;
+		while (name[i] && line[i] == name[i]) {
+			i++;
+		}
+		if (!name[i] && line[i] >= '0' && line[i] < '0' + LEVELS) {
+			return line[i] - '0';
+		}
+	}
+	return -1;
+}
+
+/*
+ * First statement of arm_init: only the bootstrap tables of start.s exist. Its
+ * identity map gets three 1 GiB device blocks for the panel, the RAM log and
+ * the watchdog. Device memory is never read speculatively, so the secure
+ * ranges inside those blocks stay untouched. arm_vm_init drops the map.
+ */
+void
+boot_progress_early(const void *boot_arguments)
+{
+	const boot_args *args = boot_arguments;
+	volatile uint64_t *l1 = (volatile uint64_t *)(uintptr_t)bootstrap_pagetables;
+	const uintptr_t blocks[] = { WDT_PHYS, FB_PHYS, LOG_PHYS };
+
+	/* Bit 0 of the address only says that it is physical. */
+	if ((args->Video.v_baseAddr & ~3UL) != FB_PHYS || args->Video.v_rowBytes != FB_STRIDE ||
+	    args->Video.v_width != FB_WIDTH || args->Video.v_height != FB_HEIGHT) {
+		return;
+	}
+	for (unsigned i = 0; i < sizeof(blocks) / sizeof(blocks[0]); i++) {
+		if (l1[blocks[i] >> 30] == 0) {
+			l1[blocks[i] >> 30] = (blocks[i] & ~0x3fffffffUL) | ARM_TTE_TYPE_BLOCK | ARM_TTE_VALID |
+			    ARM_TTE_BLOCK_AF | ARM_TTE_BLOCK_AP(AP_RWNA) | ARM_TTE_BLOCK_NX | ARM_TTE_BLOCK_PNX |
+			    ARM_TTE_BLOCK_ATTRINDX(CACHE_ATTRINDX_DISABLE);
+		}
+	}
+	__builtin_arm_dsb(DSB_ISH);
+	__builtin_arm_isb(ISB_SY);
+	progress.fb = FB_PHYS;
+	progress.log = LOG_PHYS;
+	progress.wdt = WDT_PHYS;
+	progress.hang = hang_level(args->CommandLine);
+	progress.on = true;
+	rectangle(0, TEXT_TOP, FB_WIDTH, FB_HEIGHT - TEXT_TOP, 0);
+	reach(0);
+}
+
+int
+boot_progress_active(void)
+{
+	return progress.on;
+}
+
+void
+boot_progress_putc(char c)
+{
+	if (!progress.on) {
+		return;
+	}
+	if (kernel_debugger_entry_count > 0 && !progress.panicked) {
+		progress.panicked = true;
+		watchdog(PANIC_SECONDS);
+		draw_levels();
+		stamp();
+		emit("PANIC\n");
+	}
+	if (c == '\r') {
+		return;
+	}
+	log_byte(c);
+	panel_char(c);
+}
+
+void
+boot_progress_stage(const char *stage)
+{
+	if (!progress.on) {
+		return;
+	}
+	if (same(stage, "arm_vm_init returned")) {
+		/* The identity map is gone; these are the kernel's own mappings. */
+		progress.fb = ml_io_map_wcomb(FB_PHYS, FB_BYTES);
+		progress.log = ml_io_map(LOG_PHYS, LOG_BYTES);
+		progress.wdt = ml_io_map(WDT_PHYS, 0x1000);
+	}
+	for (int i = 0; i < LEVELS; i++) {
+		if (same(stage, levels[i].stage)) {
+			reach(i);
+			return;
+		}
+	}
+	stamp();
+	emit(stage);
+	if (progress.x) {
+		emit("\n");
+	}
+	if (same(stage, "trust_cache_init")) {
+		wait_for_timer();
+	}
+}
+
+void
+boot_progress_init(void)
+{
+	boot_progress_stage("PE_init_platform returned");
+}
+
+void
+boot_progress_start(void)
+{
+	boot_progress_stage("clock service ready");
+}
+
+void
+boot_progress_bind(uintptr_t base, unsigned width, unsigned height, unsigned row_bytes, unsigned depth)
+{
+	(void)base; (void)width; (void)height; (void)row_bytes; (void)depth;
+	if (progress.on) {
+		/* The video console has just cleared the panel through its own mapping. */
+		draw_levels();
+	}
+}
+
+void
+boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
+{
+	(void)pc; (void)cpsr; (void)sp;
+	if (progress.on) {
+		reach(LEVEL_TIMER);
+	}
+}
+
+void boot_progress_poll(void) { }
+void boot_progress_user_breakpoint(void *state, unsigned esr) { (void)state; (void)esr; }
+void boot_progress_user_abort(void *state, unsigned esr, uint64_t far) { (void)state; (void)esr; (void)far; }
+void boot_progress_critical_exit(int pid, char *name, unsigned long code) { (void)pid; (void)name; (void)code; }
+void boot_progress_process_stage(int pid, const char *name, const char *stage) { (void)pid; (void)name; (void)stage; }
+void
+boot_progress_exit(int pid, const char *name, int code, unsigned namespace, uint64_t reason)
+{
+	(void)pid; (void)name; (void)code; (void)namespace; (void)reason;
+}
+#endif

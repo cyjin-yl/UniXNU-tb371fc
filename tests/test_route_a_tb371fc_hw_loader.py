@@ -94,8 +94,25 @@ class HardwarePayload(unittest.TestCase):
         # XNU frees everything above this address.
         self.assertEqual(struct.unpack_from("<Q", payload, at + 0x20)[0], end)
         self.assertEqual(len(payload) % 8, 0)
-        self.assertEqual(pack.highest_load_address(0x8E00000), 0x93200000)
-        self.assertEqual(pack.highest_load_address(0x8E00001), 0x93000000)
+
+    def test_load_window_is_above_xnu_and_misses_every_reserved_range(self):
+        # A 142 MB collection with a 64 MiB root does not fit below the panel.
+        total = 142 * 10 ** 6 + (64 << 20)
+        start, end = pack.load_window(total)
+        self.assertEqual((start, end), (0x140000000, 0x1F8C00000))
+        self.assertIsNone(pack.reserved_overlap(start, end))
+        self.assertEqual(pack.reserved_overlap(0x93200000, 0x93200000 + total),
+                         (0x9C000000, 0x9E400000))
+        with self.assertRaisesRegex(Exception, "reduce --ram-size"):
+            pack.load_window(total, 0x138000000)  # would reach the reserved top
+
+    def test_boot_policy_is_declared_only_on_request(self):
+        for digest in (None, pack.PLACEHOLDER_MANIFEST_HASH):
+            payload, layout = pack.build_payload(self.kernel, SEED, manifest_hash=digest)
+            at = layout["boot_args_pa"] - layout["physical_base"] + 0x1000
+            chosen = decode_adt(payload[at:at + layout["adt_bytes"]])[0]["children"]["chosen"]
+            self.assertEqual(chosen["properties"].get("boot-manifest-hash"), digest)
+            self.assertEqual("asmb" in chosen["children"], digest is not None)
 
     @unittest.skipUnless(shutil.which("aarch64-linux-gnu-gcc"), "needs the aarch64 GNU toolchain")
     def test_packed_file_is_an_arm64_image_with_a_consistent_descriptor(self):
