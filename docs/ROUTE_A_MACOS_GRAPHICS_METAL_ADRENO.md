@@ -21,7 +21,7 @@ reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得
 | macOS 设备发现 | 仓库内 [旧插件](../drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm)走 iOS `IOAcceleratorES`/`_MTLDevice`，后端仍是 metal2vulkan/Turnip | 固定 `26C5035r` 的 IOGPU/Metal/显示 ABI，实际加载 NativeMetal 插件和正确用户客户端；不能复用 iOS 17 的类大小或仅更换类名 |
 | QEMU 与显示 | [Stage 6C/6D](ROUTE_A_MACOS_STAGE6C_FULL_9BUS_19KEXT_FRAMEBUFFER.md)有 Apple CLI、部分 IOKit 服务和 `2944×1840×32` PE_Video 控制台运行摘要；[Stage 6F](ROUTE_A_MACOS_STAGE6F_GPU_CX_DISPLAY_BRIDGE.md)有有限 CX/GDSCR 探针与内核构建 | A650 命令/IR3 实际执行、fence/IRQ、像素写回与 WindowServer；PE_Video 非零像素、19 个 kext roots 和 synthetic I2C fixtures 均不替代这些结果 |
 
-`drivers/a650-pm4/` 已有 A6xx 包头、内存写及序号 fence 编码；`drivers/AdrenoPM4/` 的通用 Type4/Type7 header 也可作为旧实现参考；`AdrenoShader.h`、`AdrenoRaster.h`、`AdrenoVPC.h`、`AdrenoConstants.h` 中的图形接口明确面向 A740，不能用它们声明 A650 pipeline 已实现。既有 `drivers/Adreno650` 和板级源码受 [来源清单](../upstream/source-manifest.json)保护；修改前需注明来源和验证范围，保留原始摘要，不通过重算清单隐藏上游语义变化。
+`drivers/a650-pm4/` 已有 A6xx 包头、内存写、序号 fence、compute state、storage buffer 描述符与直接 dispatch 编码（只编码，未由客户机提交）；`drivers/AdrenoPM4/` 的通用 Type4/Type7 header 也可作为旧实现参考；`AdrenoShader.h`、`AdrenoRaster.h`、`AdrenoVPC.h`、`AdrenoConstants.h` 中的图形接口明确面向 A740，不能用它们声明 A650 pipeline 已实现。既有 `drivers/Adreno650` 和板级源码受 [来源清单](../upstream/source-manifest.json)保护；修改前需注明来源和验证范围，保留原始摘要，不通过重算清单隐藏上游语义变化。
 
 ## 证据标记
 
@@ -53,7 +53,13 @@ reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得
 
 - [`drivers/a650-pm4`](../drivers/a650-pm4) 已有 `no_std` Rust 编码核心，不分配，向调用方缓冲区写包；容量或字段无效时不改变已写流。Type4/Type7 包头有 Mesa `pm4_pkt4_hdr`/`pm4_pkt7_hdr` 生成的 **60 组向量逐字对照**，并有越界拒绝测试。
 - `CP_MEM_WRITE` 和 A6xx `CP_EVENT_WRITE` + `CACHE_FLUSH_TS` 已能编码地址、提交序号及可选 IRQ。后者对应下文 NativeAdreno fence 的五个 event dword；完整 ring 的 `CP_SCRATCH(2)`/序号和三个前导事件仍按下文合同组合。已有包头和序号 fence 编码，不代表 Gen3 compute pipeline 或该 Rust 流已被客户机提交执行。
-- [表生成器](../scripts/gen_a650_pm4_tables.py) 从 **Mesa 26.3.1** 的 XML 取对 A6XX 有效的操作码、事件与寄存器值，`--check` 可复核。该来源与下节固定 Mesa `85fda3b3` 的编译器测试分别管理；规划器还需采用 A650 设备表的 3 CCU、96×16 tile 对齐、1024×1024 上限、32 个 VSC pipe 和 32 KiB compute shared memory。这些是目录参数，不是本轮实机测量。
+- **compute 编码（[`compute.rs`](../drivers/a650-pm4/src/compute.rs)）**：`Stream::dispatch` 写出一次直接 dispatch 的全部 A6xx 状态，`StorageBuffer`/`write_descriptors` 写 bindless 描述符，`indirect_buffer` 写 IB 跳转。均不分配，被拒绝的作业不改变流或描述符表。
+  - 编码器无法从着色器得知访问范围，所以调用方必须给出 `used_bytes`；超出缓冲区时返回 `Bounds`，不依赖 GPU 对越界写的处理。
+  - 需要常量、私有内存、128 线程 wave、绑定式 UAV 或超过 127 个指令单元的着色器尚无对应状态，返回明确错误。
+  - 整条流和描述符与 Mesa `85fda3b3` 生成的宏逐字对照（[`mesa_compute.cpp`](../drivers/a650-pm4/tests/mesa_compute.cpp)），一组是下文的 2×64 作业，另一组给每个可变字段不同的值。
+  - Mesa 还会写 `SP_MODE_CNTL` 和 `TPL1_MODE_CNTL`，并在上下文初始化时写 `SP_CHICKEN_BITS` 等一次性寄存器；本编码器都不写，实机提交前须由驱动初始化负责。
+  - `cargo run --example n2_job -- [--inline] 新目录` 把这份作业写成 ring、IB、着色器、描述符、输出页初值与期望值文件，`job.json` 给出 GPU 地址和访问权限，供联合测试装载。它只编码，不执行；A650 runtime 门仍关闭，N2 未完成。
+- [表生成器](../scripts/gen_a650_pm4_tables.py) 从固定 Mesa `85fda3b36405bcaea8bffc64aa4f2651dc90770d`（与 N0 编译器同一修订）的 XML 取对 A6XX 有效的操作码、事件与寄存器值，`--check` 可复核。此前用的是 26.3.1；改换来源后，原有操作码、事件和寄存器值全部不变；规划器还需采用 A650 设备表的 3 CCU、96×16 tile 对齐、1024×1024 上限、32 个 VSC pipe 和 32 KiB compute shared memory。这些是目录参数，不是本轮实机测量。
 - **native Group 0 FIQ**：主线 [b10/b11 记录](evidence/route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)保留了从 ArmCpu SPI 失败到 native FIQ 的实际改道。b10 已验证 edu BAR，MSI attach 返回 `kIOReturnNotReady`；b11 在 build029 中验证 CPU0 的 INTID928 边沿送达及软禁用后的单次重放。native 通道的 `armcpu-skip-gic=1` 意味着不能借用未初始化的 ArmCpu GIC 路径。控制器当前覆盖非 master GIC 节点，GPU 的主 GIC SPI 还须按同一机制接入，参见 [内核中断设计](ROUTE_A_MACOS_KERNEL.md#谁送达中断native-gicv3-的-group-0--fiq)。这不证明 GPU IRQ、电平/共享中断、其他 CPU 或完整 macOS 用户态。
 
 QEMU 原生模型的结构记录也保留：板上地址的 A650 接 GIC input300，GMU 接304/305；SQE 执行客户机加载的 AFUC，ring/内存事务经 GPU SMMU，GMU 是 Cortex-M3 固件模型；3D G1–G5 切片默认关闭。存在这些接口不等于本轮 OEM SQE/GMU 整驱动启动通过。原 `qcom-adreno-vulkan` 的整数 IR3 ALU 前缀同样由宿主 API 代办，即使没有转发 Metal，也违反当前禁令；它与 reims 均为历史停用。PCIe/MSI 的模拟研究记录保留，但不授权硬件透传或宿主执行替代。
@@ -116,7 +122,7 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 
 已有的 PM4 codec 是起点，不能再把下一步写成“从零做包头”。本轮实际编出的整数 SSBO shader 首条是写共享寄存器 `r48.x` 的位移，第5条是 `stib.b.untyped.1d.u32.1.imm.base0`；reflection 给出 local size64、WGID寄存器192、LOCALID寄存器0。与当前模型和 emitter 的静态对照还缺：
 
-- **Gen3 compute state**：A650 的 `CONST_CONFIG` 为 `0xb987`，`NDRANGE` 为 `0xb990..0xb996`，WGID/LOCALID 为 `0xb997`，WGE 为 `0xb998`、threadsize bit9；不能复用 A7xx 的 `0xa9cd`/`0xa9d4..0xa9da` 或在 A6xx gen4 才新增的 `0xa9c2`。
+- **Gen3 compute state（编码已有，见上文 `compute.rs`；尚未由客户机提交）**：A650 的 `CONST_CONFIG` 为 `0xb987`，`NDRANGE` 为 `0xb990..0xb996`，WGID/LOCALID 为 `0xb997`，WGE 为 `0xb998`、threadsize bit9；不能复用 A7xx 的 `0xa9cd`/`0xa9d4..0xa9da` 或在 A6xx gen4 才新增的 `0xa9c2`。
 - **shared/scalar 执行语义**：当前 QEMU IR3 可读共享 GPR，却没有相应写分支；SP 逐 fiber 运行到结束/屏障。仅开放数组写入会使多个 fiber 重复修改共享值，须按实际 wave/workgroup 执行域实现。
 - **STIB 与 SSBO 描述符**：当前 cat6 的 raw-address LDG/STG 和 STL 不覆盖该 bindless store；需要 descriptor base/index、地址范围、权限和 SMMU 写入合同，然后验证真正提交与完成。
 
@@ -328,7 +334,7 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 ## 来源与固定入口
 
 - NativeMetal AIR→NIR→IR3：[固定基线 e6fc4808](https://github.com/UniXNU/NativeMetal/tree/e6fc48081f8ccf01c17d11fe4aabb98128549158/cpp/air-to-nir)；A650 增量以其独立提交和实际测试为准。
-- Mesa 26.3.1 的 A650 设备/寄存器参数和主线 probe：[表生成器](../scripts/gen_a650_pm4_tables.py)、[系统 AIR 探针](../scripts/probe_route_a_air_direct.py)；与 N0 固定 Mesa `85fda3b36405bcaea8bffc64aa4f2651dc90770d` 分别记录。
+- A650 寄存器表：[表生成器](../scripts/gen_a650_pm4_tables.py)，与 N0 同为固定 Mesa `85fda3b36405bcaea8bffc64aa4f2651dc90770d`。[系统 AIR 探针](../scripts/probe_route_a_air_direct.py)用 Mesa 26.3.1，分别记录。
 - NativeAdreno：[固定来源](../upstream/sources.lock.json)、[原始源码摘要](../upstream/source-manifest.json)。
 - qemu-tb371fc：[固定基线 b5620e37](https://github.com/cyjin-yl/qemu-tb371fc/tree/b5620e3756b90c91b6a11f00e4906d591116d09a)；模型测试、客户机驱动启动和整机启动分别验收。
 - reims-vgpu：https://github.com/steelbrain/reims-vgpu（README、`docs/graphics-kext/design.md`、`docs/qemu.md`）

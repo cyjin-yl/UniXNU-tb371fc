@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 use a650_pm4::{Error, Stream, pkt4, pkt7, tables};
 
-/// Header words printed by Mesa 26.3.1's own `pm4_pkt4_hdr` / `pm4_pkt7_hdr`
+/// Header words printed by Mesa's own `pm4_pkt4_hdr` / `pm4_pkt7_hdr`
 /// (src/freedreno/common/freedreno_pm4.h); `mesa_pm4_headers.c` prints them.
 const MESA_VECTORS: &str = include_str!("mesa_pm4_headers.txt");
 
