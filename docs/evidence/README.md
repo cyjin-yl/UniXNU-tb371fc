@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 硬件装载器运行 Apple dyld 与 launchd（仅 QEMU）：2026-12-22
+
+[本轮记录](route-a-tb371fc-hw-loader-launchd-20261222.json)把装载地址移到 XNU 内存窗口之上的 `0x140000000`，因此可以放下 64 MiB 根卷。Apple 的 dyld 和 launchd 以 PID 1 运行，launchd 经 xpcproxy 启动 `id`、`uname`、`sysctl`、`ls`，全部以 0 退出，最终配置重复 6 次均通过，没有使用调试器。去掉启动策略节点时，Apple 的 Image4 kext 会 panic。这些 Apple 程序经 Sosetta 转换并重新 ad-hoc 签名；AES 加速器、启动清单摘要和 trust cache 都是替代品。没有验证任何 Image4 签名，没有运行 Apple 守护进程，也没有在平板上运行。步骤见[装载器说明](../ROUTE_A_TB371FC_HW_LOADER.md#apples-dyld-and-launchd-qemu-only-2026-12-22)。
+
 ## 硬件装载器挂载根卷并运行自有 init（仅 QEMU）：2026-12-22
 
 [本轮记录](route-a-tb371fc-hw-loader-root-20261222.json)给 kexec 装载器加上自有 APFS RAMDisk 根卷和 trust cache。内核挂载根卷，项目自己的静态 init 以 PID 1 在 EL0 运行，最终配置重复 4 次均通过。缺少 PAN 增量时，第一次系统调用会无限缺页。trust cache 换成别的摘要时，AMFI 拒绝该 init。这个 init 不是 Apple launchd，没有运行任何 Apple 用户态，也没有在平板上运行。步骤见[装载器说明](../ROUTE_A_TB371FC_HW_LOADER.md#root-and-owned-pid-1-qemu-only-2026-12-22)。

@@ -1,8 +1,9 @@
 # Route A: kexec first-light loader for the physical TB371FC
 
-Status on 2026-12-22: **on QEMU, a packed file now mounts an owned APFS RAM disk root and runs the
-project's own static init as PID 1** ([latest run](#root-and-owned-pid-1-qemu-only-2026-12-22)). That
-init is not Apple's launchd, and no Apple userspace has run on this path.
+Status on 2026-12-22: **on QEMU, a packed file now runs Apple's dyld and launchd as PID 1, and
+launchd starts four Apple command-line tools through xpcproxy**
+([latest run](#apples-dyld-and-launchd-qemu-only-2026-12-22)). Their code is Apple's, but converted
+for these cores and signed again, and several inputs around them are stand-ins listed there.
 Nothing has been started on the tablet, and nothing here is a hardware result. The sections below
 are kept in the order they were written; "no kernel yet" statements describe 2026-12-16.
 
@@ -425,6 +426,120 @@ python3 $R/scripts/route_a_tb371fc_hw_loader/qemu_check.py --qemu $QEMU --kernel
 A kernel that loops on faults writes about 2 GB of `exceptions.log` per minute; do not leave such a
 run unattended.
 
-Next: Apple's own dyld and launchd, as in [Stage 4](ROUTE_A_MACOS_STAGE4_APPLE_DYLD_LAUNCHD.md). That
-root was 48 MiB, so the file must first be able to load somewhere other than below the panel, or the
-root must come from UFS.
+## Apple's dyld and launchd (QEMU only, 2026-12-22)
+
+### Where the file loads now
+
+The collection (142 MB) with a 64 MiB root makes a 212 MB file. The tablet's own memory map leaves
+these places for it:
+
+| Place | Free | Verdict |
+| --- | --- | --- |
+| `0x90500000` to the panel at `0x9c000000` | 187 MiB | too small |
+| `0x9e400000` to `0xafcc1000` | 280 MiB | fits, but Android's kernel sits inside it |
+| above XNU's 2 GiB window, `0x140000000` to `0x1f8c00000` | 2.9 GiB | **used** |
+
+- `HW_RESERVED` in `route_a_qemu_platform.py` lists the reserved ranges. The panel, firmware memory
+  and the payload destination are all outside the chosen place, and XNU never owns it.
+- **On the tablet** `kexec` picks the address itself. Its `--mem-min` and `--mem-max` limit that choice;
+  this was read in the kexec-tools 2.0.30 source, not tried. `pack.py` reports the two values.
+- **In QEMU** `qemu_check.py` loads at `0x140000000` with 4 GiB of RAM and refuses every reserved range.
+- **A UFS root was not chosen.** It needs working UFS clocks and PHY in XNU, which no hardware run has
+  shown, and it would have to be written to a tablet partition.
+
+### What it took
+
+- **Kernel, `--with-launchd`.** Three patches from Stages 4 and 5: 39-bit user addresses
+  (`libsystem_malloc` reserves memory above the old limit), the public lockdown sysctl that launchd reads
+  before its first spawn, and the software `IOAESAccelerator`. Eight files are recompiled for the first patch
+  and one for each of the others. In all other files `VM_KERNEL_STRIP_PTR` still masks user pointers to 38 bits.
+- **Kexts.** The 13 roots of Stage 5, which bring in 25 kexts.
+- **Device tree, `--placeholder-boot-policy`.** `/chosen/boot-manifest-hash` and `/chosen/asmb`, without
+  which Apple's Image4 kext does not finish.
+- **Root.** `make_launchd_root.py` takes 67 Apple files (dyld, launchd, xpcproxy, four tools and
+  their libraries) from the restore RAM disk of build 26C5035r. Sosetta replaces the instructions these
+  cores lack (`pacga` becomes a call into the kernel), and each file gets a new ad-hoc signature. The code hashes of the files that Stages 4 and 5
+  recorded are the same here.
+
+No debugger was attached at any point.
+
+### Runs
+
+All with `--clock-mode instruction-1ns` and the file at `0x140000000`.
+
+| Run | Difference | Where it got |
+| --- | --- | --- |
+| Final configuration, 6 runs (400 to 1200 s) | none; the same file each time | launchd starts `id`, `uname`, `sysctl` and `ls`; all four exit with 0; no panic in any run. Four runs also kept the tools' output; in the other two it had scrolled away before the panel was read |
+| 1 run | without the boot policy nodes | Panic in Apple's Image4 kext: `unable to initialize magazine` |
+| 1 run | kernel and kext set of the previous section | dyld and launchd start, then a system call in libignition never returns |
+
+The tools' own output, read from the panel:
+
+```text
+Darwin localhost 25.5.0 Darwin Kernel Version 25.5.0: Wed Dec 16 20:59:57 UTC 2026; root:ios-obj/DEVELOPMENT_ARM64_BCM2837 arm64
+kern.ostype: Darwin
+hw.memsize: 2147467264
+uid=0 gid=0 groups=0
+-rwxr-xr-x   1 0  0  71088 Jan  1 00:00 ls
+```
+
+The last lines on the panel, shortened:
+
+```text
+(system/org.route-a.ls [4]) <Notice>: exited due to exit(0), ran for 2216ms
+(system/org.route-a.ls [4]) <Notice>: service state: not running
+(system) <Notice>: removing child: pid/4
+```
+
+After that the kernel is idle and launchd waits for events. The panel scrolls, so
+`qemu_check.py --panel-history` keeps every line that was ever on it.
+Digests and details: [evidence](evidence/route-a-tb371fc-hw-loader-launchd-20261222.json).
+
+### What is stood in for, and what this does not show
+
+- **AES.** The `IOAESAccelerator` is a software placeholder. It is not AES and holds no device key; nothing
+  encrypted with it is secure.
+- **Boot policy.** The manifest hash is the digest of a fixed text, not of a manifest. The policy allows an
+  unauthenticated root. No Image4 manifest or signature was verified.
+- **Signatures.** The trust cache lists our new hashes and takes the place of Apple's static one. Apple's own
+  signatures on these files were not checked by the running system.
+- **Jobs.** The four launchd jobs are ours. No Apple daemon runs: launchd reports that it has no task-access
+  server, and lookups for `notifyd` and `opendirectoryd` fail.
+- **Root.** An unsealed RAM volume, no shared cache, no data volume. Nothing persists.
+- **Clock.** Still no `IORTC` provider: a 30 guest-second wait and a 1970 date.
+- **Hardware.** Nothing ran on the tablet, and `kexec` has not been tried with a file at this address.
+
+### Commands
+
+Variables as before. `$DMG` is the restore RAM disk of the pinned build (`BuildManifest.plist` names it),
+fetched with `scripts/route_a_rootfs/fetch_member.py`; `$DMG_SHA256` is in the evidence. `$SOSETTA` is the
+CLI of [`sosetta/`](../sosetta) (`cargo build --release`), and `$PACGA` the kernel of the `startup-pan` build. The first two
+kernel commands are those of the previous section with `--with-launchd` added, writing `startup-launchd` and
+`native-launchd`.
+
+```sh
+python3 $R/scripts/build_route_a_macos_fileset.py --native-report $W/chain2/native-launchd/report.json \
+  --kernelcache $KC --build-manifest $MANIFEST --xnuprelink $W/chain2/XnuPrelink \
+  --loader-sources $W/chain/loader-src --early-amfi \
+  $(for r in security.AppleImage4 security.Image4 iokit.IOCryptoAcceleratorFamily \
+      driver.AppleMobileFileIntegrity kec.pthread iokit.IOStorageFamily filesystems.apfs \
+      AppleFSCompression.AppleFSCompressionTypeZlib AppleFSCompression.AppleFSCompressionTypeDataless \
+      kec.Libm security.sandbox security.quarantine AppleSystemPolicy; do echo "--root com.apple.$r"; done) \
+  --output $W/chain2/collection-launchd
+KERNEL=$W/chain2/collection-launchd/kernelcache.macos.plain.macho
+python3 $R/scripts/route_a_tb371fc_hw_loader/make_launchd_root.py --image $DMG --image-sha256 $DMG_SHA256 \
+  --apfs-tool $APFS --sosetta $SOSETTA --pacga-kernel $PACGA --output $W/launchd-root
+python3 $R/scripts/route_a_tb371fc_hw_loader/pack.py --kernel $KERNEL \
+  --ramdisk $W/launchd-root/root.raw --trust-cache $W/launchd-root/TrustCache.bin --placeholder-boot-policy \
+  --command-line "-v debug=0x14e -noprogress rd=md0 launchdsuffix=release ignition_level=0 ignition_force_dylib_root=rootfs" \
+  --output $W/hw-pack/launchd.img --report $W/hw-pack/launchd.json
+python3 $R/scripts/route_a_tb371fc_hw_loader/qemu_check.py --qemu $QEMU --kernel $KERNEL \
+  --image $W/hw-pack/launchd.img --output $W/hw-pack/launchd-run --clock-mode instruction-1ns \
+  --panel-history 5 --seconds 420
+```
+
+The packed file and the root contain Apple code. They must stay out of the repository and must not be shared.
+
+Next: an interactive session. The first-light tree has no UART or keyboard, so nothing can type into a
+shell yet; [Stage 5B](ROUTE_A_MACOS_STAGE5B_GENI_UART_BASH_SYSLOGD.md) used the GENI UART, which this tree
+leaves out until its clocks on the tablet are known.

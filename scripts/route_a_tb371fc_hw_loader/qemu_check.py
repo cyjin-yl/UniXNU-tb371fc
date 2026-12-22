@@ -20,6 +20,7 @@ first-light tree, so XNU's video console is the only place where kernel and
 user output appear together. The glyphs come from that kernel's own iso_font.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -78,13 +79,20 @@ def console_font(kernel):
     return glyphs
 
 
-def console_text(raw, glyphs):
-    """Read the unscaled text console; a cell that is no exact glyph becomes '?'."""
-    lines = []
+def console_text(raw, glyphs, known=None):
+    """Read the unscaled text console; a cell that is no exact glyph becomes '?'.
+
+    known keeps decoded rows between calls, because scrolling only moves them."""
+    lines, known = [], {} if known is None else known
     for top in range(0, HEIGHT - GLYPH_HEIGHT + 1, GLYPH_HEIGHT):
+        slab = hashlib.sha256(raw[top * STRIDE:(top + GLYPH_HEIGHT) * STRIDE]).digest()
+        if slab in known:
+            lines.append(known[slab])
+            continue
         rows = [raw[(top + y) * STRIDE:(top + y) * STRIDE + WIDTH * 4] for y in range(GLYPH_HEIGHT)]
         if not any(any(row) for row in rows):
             lines.append("")
+            known[slab] = ""
             continue
         lit = [[pixel & 0xffffff != 0 for (pixel,) in struct.iter_unpack("<I", row)] for row in rows]
         line = ""
@@ -92,6 +100,7 @@ def console_text(raw, glyphs):
             cell = bytes(sum(row[left + bit] << bit for bit in range(GLYPH_WIDTH)) for row in lit)
             line += glyphs.get(cell, "?")
         lines.append(line.rstrip())
+        known[slab] = lines[-1]
     return "\n".join(lines).strip("\n") + "\n"
 
 
@@ -139,6 +148,7 @@ def main():
                                stderr=subprocess.STDOUT, text=True)
     started, exited, seen = time.monotonic(), False, False
     interval, history = args.panel_history or (15 if args.until else args.seconds), {}
+    known = {}
     peek = args.output / "peek.raw"
     while not (exited or seen) and (left := args.seconds - (time.monotonic() - started)) > 0:
         try:
@@ -148,9 +158,9 @@ def main():
             if args.until or args.panel_history:  # the guest keeps running while the monitor copies the panel
                 process.stdin.write(f"pmemsave {FB_BASE:#x} {HEIGHT * STRIDE:#x} \"{peek}\"\n")
                 process.stdin.flush()
-                time.sleep(1)
+                time.sleep(0.5)
                 if peek.exists() and peek.stat().st_size == HEIGHT * STRIDE:
-                    text = console_text(peek.read_bytes(), glyphs)
+                    text = console_text(peek.read_bytes(), glyphs, known)
                     history.update(dict.fromkeys(text.splitlines()))
                     seen = bool(args.until) and args.until in text
     elapsed = time.monotonic() - started

@@ -30,6 +30,14 @@ class MacOSStartup(unittest.TestCase):
         self.assertEqual(argv[argv.index("-include") + 1], "meta_features.h")
         self.assertEqual(self.recipe["arguments"][-1], "OSKext.cpo")
 
+    def test_launchd_patches_replay_only_on_the_reviewed_text(self):
+        patch = b"--- a/x.h\n+++ b/x.h\n@@ -2,2 +2,2 @@\n two\n-three\n+3\n--- a/y.h\n+++ b/y.h\n@@ -1,1 +1,1 @@\n-a\n+b\n"
+        self.assertEqual(B.replay_patch(b"one\ntwo\nthree\nfour\n", patch, "x.h"), b"one\ntwo\n3\nfour\n")
+        self.assertEqual(B.replay_patch(b"a\n", patch, "y.h"), b"b\n")
+        for text, name in ((b"zero\none\ntwo\nthree\n", "x.h"), (b"one\ntwo\nTHREE\n", "x.h"), (b"a\n", "z.h")):
+            with self.subTest(text=text, name=name), self.assertRaises(B.crypto.BuildError):
+                B.replay_patch(text, patch, name)
+
     def test_foreign_recipe_and_prior_provider_are_rejected(self):
         for field, value in (("file", "/ios/OSKext.cpp"), ("directory", "/ios/libkern"), ("output", "other.o")):
             recipe = copy.deepcopy(self.recipe)

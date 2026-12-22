@@ -4089,8 +4089,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 10184,
-      "sha256": "6c894303dfc19aa1246e74271dd7b54880b29d4b7a7b03f1001a20163ac76e9b"
+      "bytes": 10588,
+      "sha256": "371a0c862cee0b65749ad1723d97d42c865ba1419a15b29e8d9765ec2581c874"
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",
@@ -5397,35 +5397,42 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "a03531b16ee35e224cce73c57cc67e488a9cf258",
-        "previous_bytes": 49800,
-        "previous_sha256": "aa38831bc280a593df186256d62d4cf493faba3c634dae42c10d772c76c6c0a0",
-        "reason": "Assert the precise platform exception raised by native backend and inventory checks.",
-        "validation": "Keep all three diagnostic matches and run both mixed-version tests with the other fileset regressions.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 49863,
+        "previous_sha256": "e35e11f89d1e0503601366450c4075e6bc1befa34597ea0f6fadbe386a1ae668",
+        "reason": "Expect the recompiled sleh.o identity argument of the platform link check.",
+        "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md.",
         "previous_revision": {
-          "derived_from_commit": "cc9b4aeda49ef3f1c70367881b790e886f89b5b2",
-          "previous_bytes": 49790,
-          "previous_sha256": "f167c574b3e73d03cccf6ea667945df77bf687e1c6d232484f13cc83a2f01840",
-          "reason": "Avoid shadowing the runtime module while constructing the native link fixture.",
-          "validation": "Execute the platform ownership, mixed-version and retained link tests in ordinary CI.",
+          "derived_from_commit": "a03531b16ee35e224cce73c57cc67e488a9cf258",
+          "previous_bytes": 49800,
+          "previous_sha256": "aa38831bc280a593df186256d62d4cf493faba3c634dae42c10d772c76c6c0a0",
+          "reason": "Assert the precise platform exception raised by native backend and inventory checks.",
+          "validation": "Keep all three diagnostic matches and run both mixed-version tests with the other fileset regressions.",
           "previous_revision": {
-            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-            "previous_bytes": 48809,
-            "previous_sha256": "48edc0dd7ea6660bb0039dd1bf896c1427c071a7ffe4fdf7892c8f0cf6e588d6",
-            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "derived_from_commit": "cc9b4aeda49ef3f1c70367881b790e886f89b5b2",
+            "previous_bytes": 49790,
+            "previous_sha256": "f167c574b3e73d03cccf6ea667945df77bf687e1c6d232484f13cc83a2f01840",
+            "reason": "Avoid shadowing the runtime module while constructing the native link fixture.",
+            "validation": "Execute the platform ownership, mixed-version and retained link tests in ordinary CI.",
             "previous_revision": {
-              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-              "previous_bytes": 48087,
-              "previous_sha256": "927c592e238a066607424d8c7033407120669f7f0a2ce01c561f81c7e5400717",
-              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+              "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+              "previous_bytes": 48809,
+              "previous_sha256": "48edc0dd7ea6660bb0039dd1bf896c1427c071a7ffe4fdf7892c8f0cf6e588d6",
+              "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+              "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+              "previous_revision": {
+                "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+                "previous_bytes": 48087,
+                "previous_sha256": "927c592e238a066607424d8c7033407120669f7f0a2ce01c561f81c7e5400717",
+                "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+                "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+              }
             }
           }
         }
       },
-      "bytes": 49863,
-      "sha256": "e35e11f89d1e0503601366450c4075e6bc1befa34597ea0f6fadbe386a1ae668"
+      "bytes": 49902,
+      "sha256": "95afc0503663fb3d9dadca1d2c7e804236cc690deab0b2d67401c72fd0ff1ab6"
     },
     {
       "path": "tests/test_route_a_macos_kernel.py",
