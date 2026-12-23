@@ -1,8 +1,12 @@
-# TB371FC first light: XNU from `recovery_a`
+# TB371FC first light: XNU on the tablet's panel
 
 Status on 2026-12-22: **ready for a first try on the tablet; checked on QEMU only.** Nothing in this
 file has run on hardware. The image is private (it contains corecrypto); this repository holds the
-source, the checks and the digests ([evidence](evidence/route-a-tb371fc-first-light-20261222.json)).
+source, the checks and the digests ([second image](evidence/route-a-tb371fc-first-light-kexec-20261222.json),
+[first image](evidence/route-a-tb371fc-first-light-20261222.json)).
+
+**First try: [start it from the boot menu](#start-from-the-boot-menu).** That writes one file to the
+card and flashes nothing. Flashing `recovery_a` is the second choice, further down.
 
 The image is the smallest one that shows a full XNU start: kernel, corecrypto self-tests, IOKit,
 IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant to end in a panic**,
@@ -12,11 +16,11 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 
 | Topic | Behaviour |
 | --- | --- |
-| Entry | The bootloader enters the loader stub at EL1 near `0xa0080000`. The stub needs only 4 KiB alignment, copies XNU to `0xc0004000` and checks the sum. |
+| Entry | The boot menu's kexec enters the loader stub at EL1 near `0x90600000`; the bootloader would near `0xa0080000`. The stub needs only 4 KiB alignment, copies XNU to `0xc0004000` and checks the sum. |
 | RAM given to XNU | `0xc0000000`-`0xe8000000` (640 MiB). It ends below the reserved `0xea000000` and touches no range of the tablet's reserved map. |
 | Panel | Writes to the framebuffer the bootloader left on: `0x9c000000`, 2944x1840, stride 11776. No display, clock or SMMU register is written. |
-| Watchdog | The APSS watchdog (`0x17c10000`) gets 8 s per loader stage, 16 s from kernel entry, 24 s from the first kernel thread, 32 s from a panic. **Nothing feeds it periodically**, so every boot ends in a reset. |
-| Interrupts | Only the virtual timer, PPI 27, as a Group 1 IRQ. All others, including those the bootloader left enabled, are disabled first. |
+| Watchdog | The APSS watchdog (`0x17c10000`) gets 8 s per loader stage, 16 s from kernel entry, 24 s from the first kernel thread, 32 s from a panic. The stub renews its 8 s for every MiB it copies. **Nothing feeds it periodically**, so every boot ends in a reset, unless the bus itself is wedged ([limits](#not-verified)). |
+| Interrupts | Only the virtual timer, PPI 27, as a Group 1 IRQ. All others, including those the bootloader or Linux left enabled, active or pending, are cleared first. |
 | Storage | Impossible by construction: the device tree has a CPU and a GIC only, and the kernel has no UFS, SD or NVMe driver and no `IOStorageFamily`. |
 | CPUs, idle | One CPU. No PSCI call is made before the expected panic, no CPU idle state is used. |
 
@@ -27,22 +31,24 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 | Entry level | EL1; QEMU's default is EL2 | Checked with an EL3 fixture that enters at EL1, `SCTLR_EL1=0x30500800`, address `0xa0080000`. |
 | GIC | Two Security states (`DS=0`), Group 0 belongs to EL3 | XNU's GICv3 code used Group 0 and FIQ. **That could not have worked on the tablet.** `pe_fiq.c` and `sleh.c` now detect `DS` and use Group 1 and IRQ. |
 | Refusable registers | A hypervisor may trap the EL1 physical timer, `ACTLR_EL1`, set/way cache operations, IMPDEF registers; EL3 traps Group 0 registers | The fixture traps and records all of them. The previous kernel made 3 such accesses, this one makes none. |
-| Watchdog | Left armed by the bootloader, about 35 s | Re-armed by the stub's first statement. |
-| Caches | Real; QEMU has none | The stub invalidates the destination. Not testable on QEMU. |
+| Watchdog | Left armed by the bootloader, about 35 s; by Linux, 30 s | Re-armed by the stub's first statement. |
+| Caches | Real; QEMU has none | The stub invalidates the destination and the RAM log, and copies with the instruction cache on. Not testable on QEMU. |
 | RAM after a reset | **Lost**, see below | The panel and the time to reset carry the evidence. |
 
 ## Evidence without a serial port
 
 1. **The panel**, the main source. Film it from before the reboot until Android appears.
    - Rows 0-448, one band per loader stage: blue entered, yellow accepted, orange invalidated, cyan
-     copied, green verified. Red in the sixth place: refused. Magenta in the seventh: fault in the stub.
-     The kernel's console clears these bands when it starts.
+     copied, green verified. Cyan and green grow from the left, one step per MiB. Red in the sixth
+     place: refused. Magenta in the seventh: fault in the stub; the three rows of squares below it are
+     `ESR_EL1`, the offset of the instruction in the stub, and `FAR_EL1`, bit 63 on the left, the colour
+     changing every four bits. The kernel's console clears these bands when it starts.
    - Below them, eight blocks, one per kernel level (table below), grey until reached. A full red row
-     above the blocks means panic.
+     above the blocks means panic, also for one inside `arm_vm_init`, before XNU has a console.
    - Below the blocks, the kernel's text in 16x32 characters. It wraps to the top instead of scrolling;
      two blank lines follow the newest line.
-2. **The time until the reset.** The image runs about 8 s if the loader stops, 16 s at levels 0-3,
-   24-27 s at levels 4-7, 33-36 s after a panic. Add the bootloader and shutdown time.
+2. **The time from the last change on the panel to the reset.** 8 s: the loader. 16 s: levels 0-3.
+   24 s: levels 4-7. 32 s: a panic.
 3. **A RAM log** at physical `0x1f9000000`, 256 KiB, in Linux's `persistent_ram` format (`DBGC`, start,
    size, text). **Do not count on it.** On this tablet RAM did not keep its content across a reset in
    either earlier test: a ramoops zone at this same address came back empty, and sixteen sampled blocks
@@ -62,7 +68,99 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 | 6 | purple | `PE_init_iokit` | corecrypto self-tests done, IOKit starts |
 | 7 | pink | `bsd_init enter` | not expected with this image |
 
-## Runbook
+## Start from the boot menu
+
+`tb-bootmenu`, the menu in `recovery_a`, starts any Android boot image on the card with kexec. The
+flashable image is one. Nothing on the tablet's own storage changes, and Fedora stays available.
+
+There are two versions of the menu. **The installed one is enough for the first try.** The newer one
+(TB371FC-6.12, branch `claude/bootmenu-kexec-guard-1797979800`) makes a failure inside Linux end by itself and
+needs a new recovery image; use it if one is being flashed anyway.
+
+| | Installed menu (PR 177) | Newer menu |
+| --- | --- | --- |
+| Linux hangs while shutting down | **No reset, ever.** Linux keeps feeding the watchdog | Reset within 30 s |
+| Linux crashes while shutting down | Falls into the diagnostic shell on half a machine | Reboot 10 s after the panic text |
+| Kernel text on the panel | Only errors, and only with `bootmenu.once` (`loglevel=4`) | Always |
+| Addresses on the card | Usually lost | `tb371fc-linux/logs/last-kexec.txt` |
+| XNU's own place in RAM | Not known; the stub would refuse with the red band | Kept free |
+| Started after the display driver loaded | Starts, with a dark panel | Refused with a message |
+
+**1. Copy, from Fedora or a PC.** The card's exFAT partition is `/mnt/sd` in Fedora. Keep a second copy of
+the image elsewhere.
+
+```sh
+C=/mnt/sd/tb371fc-linux; mkdir -p $C/images
+cp xnu-first-light.recovery.img $C/images/ && sync
+sha256sum $C/images/xnu-first-light.recovery.img      # b37c1256..., see "Runs"
+echo xnu-first-light.recovery.img > $C/bootmenu.once && sync && cat $C/bootmenu.once
+```
+
+`bootmenu.once` starts the image without a key press, once: the menu deletes the file before it starts.
+With the installed menu it is also the only way to see Linux's last lines, so use it for the first try.
+
+**2. Prepare.** Battery above half, charger attached. Unplug USB devices and the PC. Put the tablet in
+front of a second device that films the whole panel, 60 frames per second if possible, with a clock or
+sound in the recording. Start filming **before** the reboot and stop only when Android is up.
+
+**3. Start.** `systemctl reboot --reboot-argument=recovery` in Fedora. From Android, `reboot recovery`
+works too, but it writes `misc`, so the reset at the end may lead back to the menu instead of Android. Never start the image from the diagnostic shell or from Fedora with
+`tb-bootmenu kexec`: the display driver is loaded there, turns the panel off on the way out, and XNU
+would run unseen.
+
+Without `bootmenu.once`: wait until the menu is visible, press Volume Down until `xnu-first-ligh...` is
+marked, then Power. The first press stops the countdown. If Fedora starts instead, the
+countdown ran out; nothing is lost, try again.
+
+**4. Watch.** T is the first blue band. The seconds are QEMU's, where the copy costs nothing.
+
+| Time | Panel |
+| --- | --- |
+| T - 5 s to T - 1 s | the menu says that it starts the image, and this picture stays until the first band, at most with a few error lines over it. Images with `loglevel=4` (since `perf1`) do **not** print `Starting new kernel`, `CPUn killed` or `Bye!`; older ones with `ignore_loglevel` do |
+| T | blue, yellow, orange bands from the top |
+| T + 0-6 s | cyan grows, then green. Real memory with caches off is slow; how slow is unknown. As long as a band grows, all is well |
+| then + 0.5 s | black below the bands, kernel text, blocks 0-3 light up |
+| + 1-2 s | block 4, FIPS lines, blocks 6 and 5, red row, `image4 interface not available`, `MACH Reboot` |
+| + 32 s | reset; then **Android** starts by itself |
+
+**5. If nothing resets.** 60 s after the last change on the panel, hold Power + Volume Down for about 12 s.
+Note that you did it, and when.
+
+**6. Record.** The film. From the film: the time of the menu's `starting` line, of the first blue band, of the last
+change, and of the reset. In Android: `getprop | grep -i bootreason`. From the card:
+`tb371fc-linux/logs/last-kexec.txt` and `bootmenu.log`. The `initramfs-dmesg.txt` next to them holds the
+serial number: keep it on the card.
+
+**7. Get back.** There is nothing to restore. After the reset Android starts; go to the menu as always. The
+next start of the menu shows its normal countdown. Delete `images/xnu-first-light.recovery.img` when done. The
+installed menu leaves the card mounted when it starts another kernel, so check the exFAT partition once
+(`fsck.exfat -n` on the unmounted partition).
+
+### What each outcome means
+
+| Last thing seen | Then | Meaning | Next step |
+| --- | --- | --- | --- |
+| Red row and `image4 interface not available` | reset 32 s later | **First light reached** | Next, the collection with Apple's Image4 kext |
+| The menu picture, with or without error lines, no band | no reset (installed menu); reset within 30 s (newer) | Linux hung while shutting down; XNU never ran | Read the last line: it names the driver or the CPU. Try once more, then use the newer menu |
+| `Kernel panic`, `Rebooting in 10 seconds` | reboot | Linux crashed on the way out (newer menu) | Same |
+| The menu picture, no band | reset about 8 s after the jump | The stub ran, but its writes are not on the panel | Run the control below |
+| The menu picture, no band | reset 15-30 s after the jump | Lost between Linux and the stub | Run the control below |
+| Black or frozen at the jump, no band | reset about 34 s later | XNU probably reached its panic; the panel lost its picture when Linux turned the SMMU off | Run the control below; it draws on the same framebuffer |
+| Magenta band | reset 8 s later | Fault in the stub | Read the three rows of squares from the film |
+| Anything with a blue band | | As with a flashed image | [Reading the result](#reading-the-result) |
+
+**The control.** Neither the menu's kexec nor any kexec from Linux 7.3.10 has a recorded run on this tablet.
+Linux 6.12 has (TB371FC-6.12, `docs/research/direct-abl-boot-20261216.md`): with the `schedutil` governor it died with
+`Failed to offline CPU7 error=-16`; with `performance` it worked. The installed menu does not change the governor, and
+7.3.10 still has the check behind that error, so this is the likeliest failure. In QEMU 7.3.10 passes with `schedutil`.
+If XNU shows no band, spend the next run on a copy of the *working* recovery image in
+`tb371fc-linux/images/`, started the same way. If its menu appears, kexec and the panel are fine and
+the fault is in the stub. If not, it is on the Linux side.
+
+## Flash `recovery_a` instead
+
+Use this only if the boot menu cannot start the image: it takes the menu and Fedora away until
+`recovery_a` is restored.
 
 **Before.** Battery well charged. Tell the user, and start filming. Know this: `recovery_a` also holds
 the menu that starts Fedora. **After the flash Fedora does not start until `recovery_a` is restored**,
@@ -109,22 +207,21 @@ dd if=$B of=$P bs=1M conv=fsync && blockdev --flushbufs $P && sha256sum $P $B
 **5. Record.** The film; the time of the reboot command and Android's start (`date` minus
 `/proc/uptime`); `getprop | grep -i bootreason`. Remove serial numbers before anything is committed.
 
-**Without flashing.** `tb-bootmenu` can kexec an Android boot image from the card, and this file is
-one. That would leave `recovery_a` and Fedora untouched. It was not tested with this image. After
-kexec, devices Linux used may still be active, and a load address that overlaps XNU's destination
-ends in the red band and a reset after 8 s. It is a reasonable first try, but a failure there says less.
-
 ## Reading the result
+
+The times count from the last change on the panel. They hold for both ways to start.
 
 | Last thing seen | Likely fault | Next step |
 | --- | --- | --- |
 | Bootloader logo, no band, Android or fastboot follows at once | The bootloader refused the image (header, size, device tree) | Compare with the last image that booted; try the same device tree with a Linux kernel |
 | Unchanged panel, reset after about 8 s | The stub ran and stopped before it could draw | Overlap with the framebuffer: compare its address in the bootloader's device tree |
-| Unchanged or black panel, reset after 33-36 s | Ambiguous: the stub never ran (the bootloader's own watchdog, about 35 s), or everything ran with the framebuffer elsewhere | Boot the entry probe with this packaging |
+| Flashed: unchanged or black panel, reset after 33-36 s | Ambiguous: the stub never ran (the bootloader's own watchdog, about 35 s), or everything ran with the framebuffer elsewhere | Boot the entry probe with this packaging |
+| Cyan or green band stops half way | One MiB took more than 8 s, or the bus stopped | Compare the speed of the steps in the film |
 | Red band after yellow or cyan | Overlap or checksum: something else wrote to the image or to `0xc0004000` | Move the window (`pack.py --ram-size`, base); note which bands were lit |
-| Magenta band | Fault in the stub | Entry state differs from EL1 with the MMU off |
+| Magenta band | Fault in the stub; [the squares](#evidence-without-a-serial-port) hold `ESR`, offset, `FAR` | Look the offset up in the disassembly of `loader.c` |
 | Five bands, no block | Fault between XNU's entry and `arm_init`: MMU setup, translation registers, cache state | Add bands to `start.s` before and after `SCTLR_EL1` |
-| Block 1 last | `arm_vm_init`; a panic there may be silent | Smaller window; check the RAM map |
+| Block 1 last, red row, `early panic` | A panic or fault in `arm_vm_init`; the line has caller, `pc` and `lr` | Symbolise them with the private kernel |
+| Block 1 last, no red row, reset after 16 s | `arm_vm_init` hung, or the switch to its page tables failed | That switch does not follow break-before-make; see [Not verified](#not-verified) |
 | Blocks 2-3 last, red row with text | Read the panic. `far` near a device address: a mapping; `SError`: a protected range was touched | Symbolise `pc` and `lr` with the private kernel |
 | Blocks 2-3 last, no red row | GIC access hung or trapped (`pe_init_fiq` runs just before level 3) | Print the GIC registers from the entry probe |
 | `NO TIMER INTERRUPT` | Interrupt path. `ISR` 2: masked in the CPU. `ISR` 0 with `PMR` 0: EL3 keeps the mask closed. `ISR` 0 with `PMR` above 0: group or enable bit | Correct `pe_init_group1` |
@@ -151,9 +248,45 @@ python3 $R/scripts/route_a_first_light/first_light_check.py --qemu $QEMU --recov
 `first_light_check.py` runs the kernel taken out of the finished recovery image. `--hang N` and
 `--corrupt` change one place in the copy in memory; the file stays as it is.
 
-### Runs
+### The second image
 
-All on the final image, `sha256 5a952b1a88ad3f0405c969e8a00ff435c622207c5a8d9a6a56c698431ae5b30f`,
+`sha256 b37c125638a4c4dbb610fac85255a31ce88d9679d77c17970f776209e2aa0456`, 7,610,368 bytes. **Use this
+one**; the first image, `5a952b1a...`, has the defects below. They were found by reading the binary and by
+rehearsing the start from the menu.
+
+| Defect of the first image | Now |
+| --- | --- |
+| `boot_progress.c` asked the MMU with `"at ...; isb; mrs ..."`. Darwin's assembler takes `;` as a comment, so the answer was never read and every address counted as writable | Newlines; the build checks the object code |
+| XNU keeps a panic to itself until `PE_init_printf`, so nothing in `arm_vm_init` could be seen | `debug.c` hands the text to the panel, and the identity map comes back for it |
+| The stub had 8 s for the whole copy, with the instruction cache off. Its real speed is unknown | Instruction cache on, pairs of registers, 8 s for each MiB, the band shows the progress |
+| If the RAM log could not be written, the fault handler faulted again, re-armed the watchdog each time and hid everything: no band, no reset | The log comes last; a second fault stops without touching the watchdog |
+| Linux's cache lines could be written back over the RAM log | Invalidated first |
+| PPI state left active or pending by Linux stayed; with one Security state nothing was disabled at all, and a start by kexec ended in a wrong panic or a hang | `gic_quiesce` for both cases |
+
+**The whole path on QEMU:** Linux 7.3.10, the real `tb-bootmenu` and `/init`, an exFAT card, kexec, this
+image, the reset, and Linux back at its menu. Seconds count from the jump.
+
+| Run | Result | Reset |
+| --- | --- | --- |
+| Chosen with the keys; `bootmenu.once` (newer menu) | expected panic, then the menu again | 34.2 s; 35.1 s |
+| The same two with the installed menu's source | expected panic | 34.0 s; 34.4 s |
+| Forced hang at level 2 | `LEVEL 2`, then the menu again | 15.9 s |
+| Entered at EL2; one Security state; loaded above the panel | expected panic each time | 33.8 s; 34.3 s; 34.5 s |
+| 4 GiB of RAM, so that the log does not exist | blue, magenta, readable `ESR` and `FAR` | 8 s |
+| Linux hangs in `device_shutdown`, newer menu | text stays on the panel | 30 s after the last feed |
+| The same, installed menu | nothing more happens | none in 75 s |
+| Linux crashes while it stops the CPUs, newer menu | `Kernel panic` | 10 s |
+| The same, installed menu | diagnostic shell, no reset | none |
+| Panic, and a jump to an unmapped address, forced inside `arm_vm_init` | red row, `early panic`, `pc` and `lr` | 32 s; first image: silent, 16 s |
+
+Directly at `0xa0080000`, as in the table below: normal boot 32.9 s, hang at level 0 16.3 s, at level 5 25.0 s,
+damaged payload 8.0 s; no refusable access and no guest error. The Linux kernel of these runs is a
+reduced build; its device tree lacks the L3 votes and the card's SMMU link, and UFS is off. QEMU had a
+local change for two Security states below a directly started Linux.
+
+### Runs of the first image
+
+`sha256 5a952b1a88ad3f0405c969e8a00ff435c622207c5a8d9a6a56c698431ae5b30f`,
 7,610,368 bytes (`recovery_a` limit 103,809,024), entered at EL1 at `0xa0080000` with `DS=0`:
 
 | Run | Last level | Reset at (guest time) |
@@ -174,8 +307,16 @@ separate packer of `tb371fc-mainline`, and writing it over a 100 MiB file left t
 ### Not verified
 
 - Anything on the tablet, including that the watchdog resets it from this state. Linux programs the same
-  registers there successfully, but notes from other work mention cases in which it did not bite.
+  registers there, and the watchdog has reset the tablet several times while the SoC still worked. It did
+  **not** when the whole bus was wedged. An access to a protected or unclocked address may end like that:
+  hence the power key after 60 s. A reset on time is itself a result worth recording.
+- Kexec from Linux 7.3.10 on the tablet, and that the panel keeps its picture when Linux puts the SMMU
+  into bypass. Both are read from source only.
+- The speed of the stub's copy, and what the squares below a magenta band look like on film.
+- `arm_vm_init` installs new page tables that map the same addresses with other block sizes before it
+  invalidates the TLB. The architecture allows a conflict abort there (`ID_AA64MMFR2_EL1.BBM` is 0). It
+  is XNU's own code, unchanged; a fault there now shows as `early panic` unless the handler hits it too.
 - That a watchdog reset boots Android. This was seen after other kinds of reset.
-- That the bootloader accepts this image. The header and the device tree follow images that booted.
+- That the bootloader accepts this image when it is flashed. The header and the device tree follow images that booted.
 - Cache behaviour, and whether the tablet's hypervisor refuses something the fixture does not model.
 - The watchdog's real clock. 32765 Hz is the vendor driver's number.

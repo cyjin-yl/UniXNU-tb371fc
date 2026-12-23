@@ -113,11 +113,11 @@ Bands are 64 rows tall, full width, stacked from the top:
 | --- | --- | --- |
 | 1 | blue | stub entered at EL1; descriptor rejected or load overlap if red follows |
 | 2 | yellow | descriptor accepted; hang here = cache invalidation |
-| 3 | orange | invalidation done; hang here = copy |
-| 4 | cyan | copy done; red after it = checksum mismatch |
-| 5 | green | payload verified; XNU was entered next |
+| 3 | orange | invalidation done; no cyan after it = the first MiB of the copy |
+| 4 | cyan | grows with each MiB copied; complete = copy done; red after it = checksum mismatch |
+| 5 | green | grows with each MiB checked; complete = payload verified; XNU was entered next |
 | 6 | red | the stub refused to continue (see the band above it) |
-| 7 | magenta | a fault while the stub's vectors were still installed, i.e. very early in XNU with the MMU off |
+| 7 | magenta | a fault while the stub's vectors were still installed, i.e. very early in XNU with the MMU off. The three rows of squares below it are `ESR_EL1`, the instruction's offset in the stub and `FAR_EL1` |
 
 Five bands and nothing else means XNU was entered and stopped before its console came up. The
 console is created in `PE_init_iokit`, after VM and scheduler start; a panic before that point

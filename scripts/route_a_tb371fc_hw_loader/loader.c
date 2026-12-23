@@ -9,6 +9,8 @@ typedef unsigned int u32;
 #define DESCRIPTOR_BYTES 4096UL
 #define MAGIC 0x3152444c57484254UL	/* "TBHWLDR1", little endian */
 #define BAND_ROWS 64UL
+#define CHUNK 0x100000UL
+#define LOG_BYTES 0x40000UL
 
 /* Written by pack.py at STUB_SLOT; the payload follows at STUB_SLOT + 4096. */
 struct descriptor {
@@ -38,22 +40,33 @@ static int add_overflow(u64 a, u64 b, u64 *out)
 	return *out < a;
 }
 
-static void band(const struct descriptor *d, u32 index, u32 colour)
+static void rectangle(const struct descriptor *d, u64 left, u64 right, u64 top, u64 rows, u32 colour)
 {
-	volatile u32 *row;
-	u64 i, words, row_offset, fb_addr;
+	u64 x, y, pixels = d->fb_stride / 4UL, end;
 
 	if (d->magic != MAGIC || !d->fb_base || !d->fb_stride || (d->fb_stride & 3))
 		return;
-	if (((u64)index + 1UL) * BAND_ROWS > d->fb_height)
+	if (right > pixels || top + rows > d->fb_height ||
+	    __builtin_mul_overflow(d->fb_stride, d->fb_height, &end) || add_overflow(d->fb_base, end, &end))
 		return;
-	row_offset = (u64)index * BAND_ROWS * d->fb_stride;
-	if (add_overflow(d->fb_base, row_offset, &fb_addr))
-		return;
-	row = (volatile u32 *)fb_addr;
-	words = BAND_ROWS * (d->fb_stride / 4UL);
-	for (i = 0; i < words; i++)
-		row[i] = colour;
+	for (y = top; y < top + rows; y++)
+		for (x = left; x < right; x++)
+			((volatile u32 *)(d->fb_base + y * d->fb_stride))[x] = colour;
+}
+
+static void band(const struct descriptor *d, u32 index, u32 colour)
+{
+	rectangle(d, 0, d->fb_stride / 4UL, index * BAND_ROWS, BAND_ROWS, colour);
+}
+
+/* 64 cells, bit 63 first: lit or grey, white and yellow by turns every four bits. */
+static void bits(const struct descriptor *d, u64 top, u64 value)
+{
+	u64 i, cell = d->fb_stride / 4UL / 64UL;
+
+	for (i = 0; i < 64; i++)
+		rectangle(d, i * cell, i * cell + cell - 6UL, top, 40,
+			  !((value >> (63 - i)) & 1) ? 0xff303030 : (i & 4) ? 0xffffd000 : 0xffffffff);
 }
 
 /* qcom,apss-wdt-sm8250: RST 0x04, EN 0x08, BARK 0x10, BITE 0x14. */
@@ -74,8 +87,11 @@ static void watchdog(const struct descriptor *d)
 /*
  * The zone layout is Linux's persistent_ram_buffer: signature, start, size,
  * data. ENTERED empties it, and every stage adds one line that
- * scripts/route_a_first_light/boot_progress.c continues.
+ * scripts/route_a_first_light/boot_progress.c continues. Linux used this RAM,
+ * so its dirty cache lines go first: written back later they would cover the text.
  */
+static void invalidate(u64 start, u64 size);
+
 static void log_stage(const struct descriptor *d, u32 stage)
 {
 	volatile u32 *head = (volatile u32 *)d->log;
@@ -85,6 +101,7 @@ static void log_stage(const struct descriptor *d, u32 stage)
 	if (d->magic != MAGIC || !d->log)
 		return;
 	if (stage == ENTERED) {
+		invalidate(d->log, LOG_BYTES);
 		head[0] = 0x43474244U;	/* "DBGC" */
 		head[1] = head[2] = 0;
 	}
@@ -101,9 +118,65 @@ static void log_stage(const struct descriptor *d, u32 stage)
 
 static void mark(const struct descriptor *d, u32 stage, u32 colour)
 {
+	/* The log last: it is the least useful, and the only one that may not be RAM. */
 	watchdog(d);
-	log_stage(d, stage);
 	band(d, stage, colour);
+	log_stage(d, stage);
+}
+
+/*
+ * One MiB at a time: with the data cache off the whole payload may take seconds,
+ * so the watchdog limits each piece and the band grows with it.
+ */
+static void progress(const struct descriptor *d, u32 stage, u64 done, u64 step, u32 colour)
+{
+	u64 pixels = d->fb_stride / 4UL;
+
+	watchdog(d);
+	rectangle(d, pixels * done / d->size, pixels * (done + step) / d->size, stage * BAND_ROWS,
+		  BAND_ROWS, colour);
+}
+
+static void copy(const struct descriptor *d, u64 from)
+{
+	u64 done, step, at, end, a, b, to = d->destination;
+
+	for (done = 0; done < d->size; done += step) {
+		step = d->size - done < CHUNK ? d->size - done : CHUNK;
+		at = from + done;
+		end = at + (step & ~15UL);
+		if (at != end)
+			__asm__ volatile("1: ldp %2, %3, [%0], #16\n"
+					 "   stp %2, %3, [%1], #16\n"
+					 "   cmp %0, %4\n"
+					 "   b.ne 1b"
+					 : "+r"(at), "+r"(to), "=&r"(a), "=&r"(b) : "r"(end)
+					 : "cc", "memory");
+		if (step & 8) {
+			*(volatile u64 *)to = *(const volatile u64 *)at;
+			to += 8;
+		}
+		progress(d, COPIED, done, step, 0xff00d0d0);
+	}
+}
+
+static u64 checksum(const struct descriptor *d)
+{
+	u64 done, step, at, end, a, b, sum = 0;
+
+	for (done = 0; done < d->size; done += step) {
+		step = d->size - done < CHUNK ? d->size - done : CHUNK;
+		at = d->destination + done;
+		end = at + (step & ~15UL);
+		while (at != end) {
+			__asm__ volatile("ldp %0, %1, [%2], #16" : "=r"(a), "=r"(b), "+r"(at) : : "memory");
+			sum += a + b;
+		}
+		if (step & 8)
+			sum += *(const volatile u64 *)at;
+		progress(d, VERIFIED, done, step, 0xff00c040);
+	}
+	return sum;
 }
 
 static int overlaps(u64 start, u64 end, u64 other_start, u64 other_end)
@@ -164,9 +237,7 @@ struct descriptor *loader_main(u64 base)
 {
 	u64 desc_addr, payload_addr, stub_end, dst_end, ram_end, min_total;
 	struct descriptor *d;
-	const u64 *from;
-	volatile u64 *to;
-	u64 i, words, fb_size, fb_end, sum = 0;
+	u64 fb_size, fb_end;
 
 	if (add_overflow(base, STUB_SLOT, &desc_addr) ||
 	    add_overflow(desc_addr, DESCRIPTOR_BYTES, &payload_addr)) {
@@ -174,7 +245,7 @@ struct descriptor *loader_main(u64 base)
 			__asm__ volatile("wfi");
 	}
 	d = (struct descriptor *)desc_addr;
-	from = (const u64 *)payload_addr;
+	watchdog(d);	/* first, so that every way to stop below ends in a reset */
 
 	/* Before the first band: neither this file nor the payload's place may be on the panel. */
 	if (d->magic == MAGIC && d->fb_base) {
@@ -211,24 +282,30 @@ struct descriptor *loader_main(u64 base)
 	invalidate(d->destination, d->size);
 	mark(d, INVALIDATED, 0xffff8000);	/* orange */
 
-	to = (volatile u64 *)d->destination;
-	words = d->size / 8;
-	for (i = 0; i < words; i++)
-		to[i] = from[i];
+	copy(d, payload_addr);
 	mark(d, COPIED, 0xff00d0d0);		/* cyan */
 
-	for (i = 0; i < words; i++)
-		sum += to[i];
-	if (sum != d->checksum)
+	if (checksum(d) != d->checksum)
 		stop(d);
 	mark(d, VERIFIED, 0xff00c040);		/* green: entering XNU next */
 	return d;
 }
 
+/*
+ * Below the magenta band: ESR_EL1, the faulting instruction's offset in the stub
+ * and FAR_EL1, one row of bits each.
+ */
 void loader_fault(u64 base)
 {
-	u64 desc_addr;
+	const struct descriptor *d = (const struct descriptor *)(base + STUB_SLOT);
+	u64 esr, elr, far;
 
-	if (!add_overflow(base, STUB_SLOT, &desc_addr))
-		mark((struct descriptor *)desc_addr, FAULTED, 0xffff00ff);	/* magenta */
+	__asm__ volatile("mrs %0, esr_el1\n mrs %1, elr_el1\n mrs %2, far_el1"
+			 : "=r"(esr), "=r"(elr), "=r"(far));
+	watchdog(d);
+	band(d, FAULTED, 0xffff00ff);	/* magenta */
+	bits(d, (FAULTED + 1) * BAND_ROWS + 8, esr);
+	bits(d, (FAULTED + 1) * BAND_ROWS + 56, elr - base);
+	bits(d, (FAULTED + 1) * BAND_ROWS + 104, far);
+	log_stage(d, FAULTED);	/* last: the log itself may be what faulted */
 }
