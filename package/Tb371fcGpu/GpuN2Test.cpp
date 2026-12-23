@@ -133,7 +133,7 @@ bool run(IOService *service, unsigned failure) {
     }
     const IOReturn closed = client->clientClose();
     // An outstanding job keeps its objects: the close must refuse to free what the GPU may still use.
-    IOLog("TB GPU: N2 KERNEL %s: close %x (%s)\n", name, closed, failure ? "refused while the job is outstanding" : "all freed");
+    IOLog("TB GPU: N2 KERNEL %s: close %x (%s)\n", name, closed, closed ? "refused, the job is outstanding" : "all freed");
     client->release();
     return ok && (failure ? closed != kIOReturnSuccess : closed == kIOReturnSuccess);
 }
