@@ -52,13 +52,13 @@ reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得
 ### A6xx PM4 编码与 native FIQ 接入基础
 
 - [`drivers/a650-pm4`](../drivers/a650-pm4) 已有 `no_std` Rust 编码核心，不分配，向调用方缓冲区写包；容量或字段无效时不改变已写流。Type4/Type7 包头有 Mesa `pm4_pkt4_hdr`/`pm4_pkt7_hdr` 生成的 **60 组向量逐字对照**，并有越界拒绝测试。
-- `CP_MEM_WRITE` 和 A6xx `CP_EVENT_WRITE` + `CACHE_FLUSH_TS` 已能编码地址、提交序号及可选 IRQ。后者对应下文 NativeAdreno fence 的五个 event dword；完整 ring 的 `CP_SCRATCH(2)`/序号和三个前导事件仍按下文合同组合。已有包头和序号 fence 编码，不代表 Gen3 compute pipeline 或该 Rust 流已被客户机提交执行。
+- `CP_MEM_WRITE` 和 A6xx `CP_EVENT_WRITE` + `CACHE_FLUSH_TS` 已能编码地址、提交序号及可选 IRQ。后者对应下文 NativeAdreno fence 的五个 event dword；完整 ring 的 `CP_SCRATCH(2)`/序号和三个前导事件仍按下文合同组合。已有包头和序号 fence 编码，本身不证明执行；客户机提交这段 Rust 流的 QEMU 结果见[下文](#n2-的-compute-接合客户机已在模型上提交blit-仍缺)。
 - **compute 编码（[`compute.rs`](../drivers/a650-pm4/src/compute.rs)）**：`Stream::dispatch` 写出一次直接 dispatch 的全部 A6xx 状态，`StorageBuffer`/`write_descriptors` 写 bindless 描述符，`indirect_buffer` 写 IB 跳转。均不分配，被拒绝的作业不改变流或描述符表。
   - 编码器无法从着色器得知访问范围，所以调用方必须给出 `used_bytes`；超出缓冲区时返回 `Bounds`，不依赖 GPU 对越界写的处理。
   - 需要常量、私有内存、128 线程 wave、绑定式 UAV 或超过 127 个指令单元的着色器尚无对应状态，返回明确错误。
   - 整条流和描述符与 Mesa `85fda3b3` 生成的宏逐字对照（[`mesa_compute.cpp`](../drivers/a650-pm4/tests/mesa_compute.cpp)），一组是下文的 2×64 作业，另一组给每个可变字段不同的值。
   - Mesa 还会为每个着色器写 `SP_MODE_CNTL`（`0xab00`）和 `TPL1_MODE_CNTL`（`0xb309`），并在上下文初始化时写 `SP_CHICKEN_BITS` 等一次性寄存器；本编码器都不写，也不检查，先前作业留下的值会继续生效。这是 `dispatch` 的前置条件，实机提交前须由驱动初始化负责。
-  - `cargo run --example n2_job -- [--inline] 新目录` 把这份作业写成 ring、IB、着色器、描述符、输出页初值与期望值文件，`job.json` 给出 GPU 地址和访问权限，供联合测试装载。其中的 ring 与真实 `NativeAdrenoSubmit`/`NativeAdrenoRing` 源码为同一 IB 写出的 17 个 dword 逐字相同（[主机测试](../tests/test_route_a_native_adreno_fence.py)）。执行结果见[下文](#n2-的-compute-接合模型已执行客户机提交仍缺)；A650 runtime 门仍关闭，N2 未完成。
+  - `cargo run --example n2_job -- [--inline] 新目录` 把这份作业写成 ring、IB、着色器、描述符、输出页初值与期望值文件，`job.json` 给出 GPU 地址和访问权限，供联合测试装载。其中的 ring 与真实 `NativeAdrenoSubmit`/`NativeAdrenoRing` 源码为同一 IB 写出的 17 个 dword 逐字相同（[主机测试](../tests/test_route_a_native_adreno_fence.py)）。执行结果见[下文](#n2-的-compute-接合客户机已在模型上提交blit-仍缺)；A650 runtime 门仍关闭，N2 未完成。
 - [表生成器](../scripts/gen_a650_pm4_tables.py) 从固定 Mesa `85fda3b36405bcaea8bffc64aa4f2651dc90770d`（与 N0 编译器同一修订）的 XML 取对 A6XX 有效的操作码、事件与寄存器值，`--check` 可复核。此前用的是 26.3.1；改换来源后，原有操作码、事件和寄存器值全部不变；规划器还需采用 A650 设备表的 3 CCU、96×16 tile 对齐、1024×1024 上限、32 个 VSC pipe 和 32 KiB compute shared memory。这些是目录参数，不是本轮实机测量。
 - **native Group 0 FIQ**：主线 [b10/b11 记录](evidence/route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)保留了从 ArmCpu SPI 失败到 native FIQ 的实际改道。b10 已验证 edu BAR，MSI attach 返回 `kIOReturnNotReady`；b11 在 build029 中验证 CPU0 的 INTID928 边沿送达及软禁用后的单次重放。native 通道的 `armcpu-skip-gic=1` 意味着不能借用未初始化的 ArmCpu GIC 路径。控制器当前覆盖非 master GIC 节点，GPU 的主 GIC SPI 还须按同一机制接入，参见 [内核中断设计](ROUTE_A_MACOS_KERNEL.md#谁送达中断native-gicv3-的-group-0--fiq)。这不证明 GPU IRQ、电平/共享中断、其他 CPU 或完整 macOS 用户态。
 
