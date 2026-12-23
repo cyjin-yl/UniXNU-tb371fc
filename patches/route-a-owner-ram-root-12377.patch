@@ -1,0 +1,114 @@
+Owner-verified RAM root, rootdev=md0. See scripts/route_a_owner_ram_root/ram_root.c.
+
+- memdev.c: a memory device can be made read-only for good. mdRO existed, but
+  nothing set it, and only open() looked at it.
+- IOKitBSDInit.cpp: rootdev=md0 checks the RAM disk against the owner's signed
+  manifest and then roots on md0. It also starts the tmpfs kext.
+- bsd_init.c: report what Apple's root check and the owner policy answered.
+
+The base is the prepared xnu-12377.121.6 tree of the Route A build.
+--- a/bsd/dev/memdev.c
++++ b/bsd/dev/memdev.c
+@@ -181,6 +181,7 @@
+ dev_t           mdevlookup(int devid);
+ void            mdevremoveall(void);
+ int             mdevgetrange(int devid, uint64_t *base, uint64_t *size);
++int             mdevprotect(int devid);
+ 
+ static  int
+ mdevclose(__unused dev_t dev, __unused int flags,
+@@ -222,6 +223,9 @@
+ 	if (!(mdev[devid].mdFlags & mdInited)) {
+ 		return ENXIO;                                 /* Have we actually been defined yet? */
+ 	}
++	if ((mdev[devid].mdFlags & mdRO) && uio_rw(uio) == UIO_WRITE) {
++		return EROFS;                                 /* Protected after an earlier open */
++	}
+ 	if (uio->uio_offset < 0) {
+ 		return EINVAL;  /* invalid offset */
+ 	}
+@@ -271,6 +275,12 @@
+ 		return;
+ 	}
+ 
++	if ((mdev[devid].mdFlags & mdRO) && !(buf_flags(bp) & B_READ)) {
++		buf_seterror(bp, EROFS);
++		buf_biodone(bp);
++		return;
++	}
++
+ 	buf_setresid(bp, buf_count(bp));                                                /* Set byte count */
+ 
+ 	blkoff = buf_blkno(bp) * mdev[devid].mdSecsize;         /* Get offset into file */
+@@ -427,7 +437,7 @@
+ 		break;
+ 
+ 	case DKIOCISWRITABLE:
+-		*f = 1;
++		*f = (mdev[devid].mdFlags & mdRO) ? 0 : 1;
+ 		break;
+ 
+ 	case DKIOCGETBLOCKCOUNT:
+@@ -743,6 +753,17 @@
+ 	}
+ }
+ 
++/* Refuse writes from now on. There is no way back. */
++int
++mdevprotect(int devid)
++{
++	if ((devid < 0) || (devid >= NB_MAX_MDEVICES) || !(mdev[devid].mdFlags & mdInited)) {
++		return ENXIO;
++	}
++	mdev[devid].mdFlags |= mdRO;
++	return 0;
++}
++
+ int
+ mdevgetrange(int devid, uint64_t *base, uint64_t *size)
+ {
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1092,6 +1092,10 @@
+ 				owner_authorized = owner;
+ #endif
+ 				native_owner_root_checkpoint(autherr, owner, device);
++				{
++					extern void native_owner_root_report(int, int);
++					native_owner_root_report(autherr, owner_authorized);
++				}
+ 			}
+ #endif
+ 			if (autherr && !owner_authorized) {
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -55,6 +55,8 @@
+ #include <kdp/sk_core.h>
+ #include <pexpert/device_tree.h>
+ #include <kern/startup.h>
++#include <libkern/c++/OSKext.h>
++#include "ram_root.h"
+ 
+ // how long to wait for matching root device, secs
+ #if DEBUG
+@@ -859,6 +861,20 @@
+ 	}
+ 
+ //
++//	rootdev=md0: the RAM disk is the root only after the owner's signed manifest
++//	matches all of it. There is no fallback. The tmpfs kext has no personality
++//	and nothing in this userland can load it, so it is started here.
++//
++	if (route_a_ram_root_requested()) {
++		int refused = route_a_ram_root_verify(0);
++		if (refused) {
++			panic("IOFindBSDRoot: rootdev=md0 is not the owner's root, error %d", refused);
++		}
++		OSReturn started = OSKext::loadKextWithIdentifier("com.apple.filesystems.tmpfs", false);
++		IOLog("RouteA: tmpfs kext start returned %#x\n", (unsigned int)started);
++	}
++
++//
+ //	Now check if we are trying to root on a memory device
+ //
+ 

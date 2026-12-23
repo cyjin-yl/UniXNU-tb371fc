@@ -236,7 +236,7 @@ def make_adt(cpu, seed, *, memory_map=()):
 
 def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
                    ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=(),
-                   boot_video=None):
+                   boot_video=None, signed_ramdisk=False):
     base, span = contract["virtual_base"], contract["memory_span"]
     require(isinstance(ram_base, int) and isinstance(ram_size, int)
             and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
@@ -265,7 +265,8 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
         require(name in ("RAMDisk", "TrustCache", "OwnerRootManifest") and name not in names,
                 "unknown or duplicate firmware payload")
         names.add(name)
-        require(not {"RAMDisk", "OwnerRootManifest"}.issubset(names),
+        # Only a kernel with rootdev=md0 (route_a_owner_ram_root) checks a RAM disk against a manifest.
+        require(signed_ramdisk or not {"RAMDisk", "OwnerRootManifest"}.issubset(names),
                 "OwnerRootManifest cannot share a RAMDisk firmware layout")
         require(type(address) is int and type(size) is int and size > 0,
                 "invalid firmware payload address or size")

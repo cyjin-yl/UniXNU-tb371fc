@@ -62,10 +62,10 @@ def flat_image(kernel):
     return contract, bytes(image)
 
 
-def place(first, trust_cache, ramdisk):
+def place(first, contents):
     """Descriptors for the /chosen/memory-map inputs, each on a 16 KiB boundary."""
     placed = []
-    for name, data in (("TrustCache", trust_cache), ("RAMDisk", ramdisk)):
+    for name, data in contents.items():
         if data is not None:
             entry.require(len(data) > 0, f"{name} is empty")
             placed.append({"name": name, "physical_address": first, "size": len(data),
@@ -99,7 +99,8 @@ def reserved_overlap(start, end):
 
 
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
-                  trust_cache=None, ramdisk=None, manifest_hash=None, boot_uuid=None):
+                  trust_cache=None, ramdisk=None, owner_manifest=None, qemu_serial=False,
+                  manifest_hash=None, boot_uuid=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
     ram_base = platforms.HW_RAM_BASE
@@ -109,17 +110,22 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                "boot_args_pa": 0, "ram_base": ram_base, "ram_size": ram_size,
                "boot_video": platforms.HW_BOOT_VIDEO}
     physical, args_pa = platforms.boot_addresses(profile, len(image))
+    entry.require(owner_manifest is None or ramdisk is not None, "an owner manifest signs a RAM disk")
+    if qemu_serial:
+        command_line += " serial=3"
     command_line = platforms.boot_command_line(profile, command_line)
-    placed = place(args_pa + entry.BOOT_SIZE, trust_cache, ramdisk)
+    contents = {"TrustCache": trust_cache, "OwnerRootManifest": owner_manifest, "RAMDisk": ramdisk}
+    placed = place(args_pa + entry.BOOT_SIZE, contents)
     memory_map = [(item["name"], struct.pack("<QQ", item["physical_address"], item["size"]))
                   for item in placed]
     adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
-                         memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid)
+                         memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
+                         qemu_serial=qemu_serial)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
-        stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed)
+        stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed,
+        signed_ramdisk=owner_manifest is not None)
     payload = bytearray(image + bytes(args_pa - physical - len(image)) + boot)
-    contents = {"TrustCache": trust_cache, "RAMDisk": ramdisk}
     for item in placed:
         payload.extend(bytes(item["physical_address"] - physical - len(payload)))
         payload.extend(contents[item["name"]])
@@ -186,6 +192,11 @@ def main():
                         help="declare a placeholder boot-manifest-hash and the local SIP policy, which "
                              "Apple's Image4 kext and launchd need")
     parser.add_argument("--boot-uuid", help="UUID of the root volume, upper case, for kern.bootuuid")
+    parser.add_argument("--owner-manifest", type=Path,
+                        help="signed manifest of the RAM disk (route_a_owner_ram_root/sign_root.py) for rootdev=md0")
+    parser.add_argument("--qemu-serial", action="store_true",
+                        help="make the GENI UART the console. For QEMU only: on the tablet its clocks are "
+                             "unknown after kexec, and an access may hang")
     parser.add_argument("--first-light", action="store_true",
                         help="let the loader arm the APSS watchdog and start the RAM log, for the kernel of "
                              "build_route_a_first_light.py; every boot then ends in a reset")
@@ -200,7 +211,8 @@ def main():
     image, layout = pack(kernel, seed, args.cross, first_light=args.first_light, ram_size=args.ram_size,
                          command_line=args.command_line,
                          manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
-                         boot_uuid=args.boot_uuid,
+                         boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
+                         owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
                          trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
                          ramdisk=args.ramdisk.read_bytes() if args.ramdisk else None)
     args.output.write_bytes(image)
@@ -210,7 +222,7 @@ def main():
               "seed_sha256": hashlib.sha256(seed).hexdigest(),
               "image_bytes": len(image), "image_sha256": hashlib.sha256(image).hexdigest(),
               "kexec_options": [f"--mem-min={window[0]:#x}", f"--mem-max={window[1] - 1:#x}"],
-              "first_light": args.first_light, "layout": layout, "hardware_boot_verified": False}
+              "first_light": args.first_light, "qemu_only": args.qemu_serial, "layout": layout, "hardware_boot_verified": False}
     if args.report is not None:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))

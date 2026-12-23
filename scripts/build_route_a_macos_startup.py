@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
+import route_a_owner_ram_root as owner_ram_root
 import verify_route_a_macos_vm_hint as vm_hint
 from route_a_arm_init_pan import verify_arm_init_pan as arm_init_pan
 from route_a_copyio_pan import verify_copyio_pan as copyio_pan
@@ -578,6 +579,10 @@ def native_pan_shape(source):
     launchd = source.get("launchd")
     kind, count = ((PAN_BUILD_KIND, 5) if launchd is None
                    else (LAUNCHD_BUILD_KIND, 5 + len(LAUNCHD_UNITS)))
+    owner = source.get("owner_ram_root")
+    if owner is not None:
+        require(launchd is not None, "the owner RAM root does not extend the launchd increment")
+        count += len(owner["units"])
     return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
             and (launchd is None or set(launchd["units"]) == set(LAUNCHD_UNITS))
             and source.get("build_kind") == kind and source.get("compiled_translation_units") == count)
@@ -934,6 +939,13 @@ def build(args):
             report.update(launchd=launchd, compiled_translation_units=5 + len(LAUNCHD_UNITS),
                           build_kind=LAUNCHD_BUILD_KIND,
                           qualification_scope="macOS C/C++ and assembly compiles and relink/load; launchd requires runtime observation")
+        if getattr(args, "owner_ram_root_key", None) is not None:
+            require(overlay is not None and args.verified_root is not None,
+                    "--owner-ram-root-key extends --with-launchd and needs --verified-root")
+            owner, rows = owner_ram_root.compile_units(journal, root, environment, compiler_sha256, replay_patch,
+                                                       overlay, args.verified_root.resolve(), args.owner_ram_root_key, rows)
+            report.update(owner_ram_root=owner,
+                          compiled_translation_units=report["compiled_translation_units"] + len(owner["units"]))
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -956,6 +968,8 @@ def build(args):
             report["amfi_stack_kernel"] = stack_kernel_contract(data)
         if report.get("launchd") is not None:
             report["launchd_kernel"] = launchd_kernel_contract(data)
+        if report.get("owner_ram_root") is not None:
+            report["owner_ram_root_kernel"] = owner_ram_root.kernel_contract(data)
         if plan["platform_report"] is not None:
             import build_route_a_macos_platform as platform
             report["platform_link_verification"] = platform.verify_linked_platform(
@@ -1006,6 +1020,10 @@ def main():
     parser.add_argument("--with-launchd", action="store_true",
                         help="also apply the reviewed changes Apple's launchd needs: 39-bit user addresses, "
                              "the public lockdown sysctl and the software IOAESAccelerator stand-in")
+    parser.add_argument("--owner-ram-root-key", type=Path,
+                        help="also accept, with rootdev=md0 only, a RAM root signed by the owner of this VerifiedRoot "
+                             "public key file (route_a_owner_ram_root); this switches on the development owner policy")
+    parser.add_argument("--verified-root", type=Path, help="checkout of UniXNU/VerifiedRoot at the pinned revision")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))
