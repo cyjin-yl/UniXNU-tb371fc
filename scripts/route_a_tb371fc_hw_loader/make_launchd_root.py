@@ -50,6 +50,7 @@ VERSION = "/System/Library/CoreServices/SystemVersion.plist"
 # LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB
 LOADS = {0xc: False, 0x80000018: True, 0x8000001f: False, 0x80000023: False}
 MAX_LINKS = 8
+SERVICE_CACHE = "/System/Library/xpc/launchd.plist"
 
 
 def sha(data):
@@ -103,6 +104,28 @@ class Image:
         return done.stdout
 
 
+class Overlay:
+    """A directory of files of the installed system in front of the restore image.
+
+    The restore image has no notifyd, logd or taskgated. route_a_extraction reads
+    them from the OS image of the same build. Only regular files are looked up here.
+    """
+
+    def __init__(self, image, directory):
+        self.image, self.directory = image, directory.resolve(strict=True)
+
+    def _own(self, name):
+        path = self.directory / name.lstrip("/")
+        return path if path.is_file() and path.resolve() == path else None
+
+    def links(self, name):
+        return ({}, name) if self._own(name) else self.image.links(name)
+
+    def read(self, name):
+        path = self._own(name)
+        return path.read_bytes() if path else self.image.read(name)
+
+
 def _normal(path):
     parts = []
     for part in path.parts[1:]:
@@ -113,10 +136,52 @@ def _normal(path):
     return parts
 
 
+def one_directory(macho):
+    """Drop a SHA-1 CodeDirectory that stands in front of a SHA-256 one.
+
+    libxar carries both, and Sosetta and the re-signer accept one directory only.
+    The SHA-256 directory is Apple's own and is kept as it is; only the index of
+    the signature changes. The file gets a new ad-hoc signature later anyway.
+    """
+    count, at = struct.unpack_from("<I", macho, 16)[0], 32
+    for _ in range(count):
+        command, size, offset = struct.unpack_from("<3I", macho, at)
+        if command == 0x1d:  # LC_CODE_SIGNATURE
+            break
+        at += size
+    else:
+        return macho
+    slots = struct.unpack_from(">I", macho, offset + 8)[0]
+    index = [struct.unpack_from(">2I", macho, offset + 12 + 8 * i) for i in range(slots)]
+    directories = [(slot, blob, macho[offset + blob + 37]) for slot, blob in index
+                   if slot == 0 or 0x1000 <= slot < 0x1005]
+    if [(slot, kind) for slot, _, kind in directories] != [(0, 1), (0x1000, 2)]:
+        return macho
+    kept = [(0, directories[1][1])] + [entry for entry in index if entry[0] not in (0, 0x1000)]
+    result = bytearray(macho)
+    struct.pack_into(">I", result, offset + 8, len(kept))
+    for i, entry in enumerate(kept):
+        struct.pack_into(">2I", result, offset + 12 + 8 * i, *entry)
+    return bytes(result)
+
+
+def thin(data):
+    """The arm64 slice of a universal file; other files unchanged."""
+    if data[:4] != b"\xca\xfe\xba\xbe":
+        return data
+    for i in range(struct.unpack_from(">I", data, 4)[0]):
+        cpu, _, offset, size, _ = struct.unpack_from(">5I", data, 8 + 20 * i)
+        if cpu == 0x100000c:
+            return data[offset:offset + size]
+    raise SystemExit("universal file without an arm64 slice")
+
+
 def lower(sosetta, kernel, data, work):
     """One Apple Mach-O to an ordinary-pointer one with 4 KiB code pages."""
     source, target, report = (Path(work) / name for name in ("in", "out", "report.json"))
-    source.write_bytes(data)
+    single = one_directory(thin(data))
+    # Pass the original bytes unless the second directory had to go.
+    source.write_bytes(data if single == thin(data) else single)
     subprocess.run([sosetta, "translate", "--target", "sm8250-kryo585", "--plain-pointer-abi",
                     "--input", source, "--output", target, "--report", report, "--universal-slice",
                     "--strip-cms-to-adhoc", "--pacga-policy", "qarma5-svc-v1", "--pacga-kernel", kernel],
@@ -155,6 +220,32 @@ def closure(image, sosetta, kernel, programs):
                         "original_sha256": sha(original), "original_cdhash": original_cdhash})
         waiting += [(library, is_weak, actual) for library, is_weak in loaded_libraries(program)]
     return files, links, records, sorted(absent)
+
+
+def apple_job(image, label):
+    """An unchanged LaunchDaemons plist of the image, and the program it starts."""
+    name = f"/System/Library/LaunchDaemons/{label}.plist"
+    data = image.read(name)
+    value = plistlib.loads(data)
+    if value.get("Label") != label:
+        raise SystemExit(f"{name} carries another label")
+    program = value.get("Program") or value["ProgramArguments"][0]
+    return name, data, program
+
+
+def service_cache(image, paths):
+    """Apple's launchd service cache, cut down to the jobs that this root has.
+
+    launchd treats a job as a system service only if this file lists it. Each kept
+    entry is Apple's, unchanged. Jobs written here are never added.
+    """
+    cache = plistlib.loads(image.read(SERVICE_CACHE))
+    for path in paths:
+        if cache["LaunchDaemons"].get(path) != plistlib.loads(image.read(path)):
+            raise SystemExit(f"the service cache and {path} differ")
+    return plistlib.dumps({**cache, "AppExtensions": {}, "SystemLibraryTreeState": {}, "Symlinks": {},
+                           "LaunchDaemons": {path: cache["LaunchDaemons"][path] for path in paths}},
+                          fmt=plistlib.FMT_BINARY)
 
 
 def job(name, arguments):
@@ -201,6 +292,18 @@ def main():
     parser.add_argument("--pacga-kernel", type=Path, required=True,
                         help="the MH_EXECUTE kernel whose PACGA service the lowered code calls")
     parser.add_argument("--no-jobs", action="store_true", help="only dyld, launchd and xpcproxy; no launchd job")
+    parser.add_argument("--program", action="append", default=[], metavar="PATH",
+                        help="also take this program of the image, with everything it loads")
+    parser.add_argument("--copy", action="append", default=[], metavar="PATH",
+                        help="also take this file of the image unchanged, for example /private/etc/group")
+    parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
+                        help="also take this LaunchDaemons plist unchanged, with its program")
+    parser.add_argument("--service-cache", action="store_true",
+                        help="also take launchd's service cache, with only the --apple-job entries")
+    parser.add_argument("--overlay", type=Path, metavar="DIR",
+                        help="files of the installed system of the same build, by their path; used first")
+    parser.add_argument("--script", type=Path,
+                        help="a bash script to run as one more launchd job, with its output on the console")
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
@@ -213,12 +316,27 @@ def main():
     out.chmod(0o700)
     tool = args.apfs_tool.resolve(strict=True)
     image = Image(tool, args.image.resolve(strict=True))
+    if args.overlay:
+        image = Overlay(image, args.overlay)
+        builds = [plistlib.loads(source.read(VERSION))["ProductBuildVersion"] for source in (image, image.image)]
+        if builds[0] != builds[1]:
+            raise SystemExit("the overlay is not from the build of the restore image")
     programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
+    apple = [apple_job(image, label) for label in args.apple_job]
+    programs = [*programs, *args.program, *(program for _, _, program in apple)]
+    if args.script:
+        programs.append("/bin/bash")
     files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
                                             args.pacga_kernel.resolve(strict=True), programs)
-    jobs = {} if args.no_jobs else JOBS
+    jobs = {} if args.no_jobs else dict(JOBS)
+    if args.script:
+        jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
     plain = {f"/System/Library/LaunchDaemons/org.route-a.{name}.plist": job(name, arguments)
              for name, arguments in jobs.items()}
+    plain.update((name, data) for name, data, _ in apple)
+    plain.update((name, image.read(name)) for name in args.copy)
+    if args.service_cache:
+        plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
     if image.links(VERSION) is not None:
         plain[VERSION] = image.read(VERSION)
     (out / "root.tar").write_bytes(root_tar(files, links, plain))
@@ -237,6 +355,9 @@ def main():
               "source_image": {"name": args.image.name, "sha256": args.image_sha256},
               "programs": records, "absent_weak_libraries": absent,
               "jobs": {name: value for name, value in jobs.items()},
+              "apple_jobs": {label: sha(data) for label, (_, data, _) in zip(args.apple_job, apple)},
+              "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
+              "copied": {name: sha(plain[name]) for name in args.copy},
               "root": {"filesystem": "APFS, unsealed, one volume", "bytes": len(root), "sha256": sha(root),
                        "writer_sha256": sha(tool.read_bytes())},
               "trust_cache": {"sha256": sha(cache), "bytes": len(cache), "modules": 1,
