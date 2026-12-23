@@ -6,6 +6,7 @@ not the physical tablet's complete memory map or an Apple device identity.
 """
 from pathlib import Path
 import struct
+import uuid
 
 import probe_route_a_qemu_entry as entry
 import route_a_qemu_platform as platforms
@@ -41,7 +42,8 @@ def memory_size(profile=None):
 
 
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
-             paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None):
+             paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None,
+             boot_uuid=None):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -66,6 +68,9 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     boot_manifest_hash (48 bytes, hardware tree only) also declares the local
     boot policy of route_a_macos_adt.py: SIP on, unauthenticated root allowed.
     Apple's Image4 kext needs both before it finishes AppleImage4's start.
+
+    boot_uuid (hardware tree only) names the root volume. kern.bootuuid reads it,
+    and launchd and syslogd ask for that value. rd= still selects the root.
     """
     hardware = hardware_ram_base is not None
     ram_base = hardware_ram_base if hardware else RAM_BASE
@@ -79,6 +84,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(len(seed) == 256, "unsupported entropy length")
     entry.require(boot_manifest_hash is None or hardware and len(boot_manifest_hash) == 48,
                   "a boot manifest hash is 48 bytes and belongs to the hardware tree")
+    entry.require(boot_uuid is None or hardware and str(uuid.UUID(boot_uuid)).upper() == boot_uuid,
+                  "a boot UUID is upper case and belongs to the hardware tree")
     if hardware:
         entry.require(not (native_devices or paravirt_pcie) and native_gicv3 and
                       ram_base == platforms.HW_RAM_BASE and type(ram_size) is int and
@@ -103,6 +110,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                         *([("kernel-ctrr-to-be-enabled", u32(0))]
                           if native_devices or hardware else []),
                         *([("boot-manifest-hash", boot_manifest_hash)] if boot_manifest_hash else []),
+                        *([("boot-uuid", boot_uuid.encode() + b"\0")] if boot_uuid else []),
                         *nvram.empty_nvram_proxy()],
              [node("memory-map", memory_map), node("manifest-properties"),
               *([node("asmb", [("lp-sip0", u64(0)), ("lp-sip1", u32(1))])]

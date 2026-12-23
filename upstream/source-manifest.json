@@ -4017,8 +4017,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 8160,
-      "sha256": "9aa2fc86a55ab5895bcb563e710778b38fc3df7dc120ccf084d75d9e8a23ee69"
+      "bytes": 8633,
+      "sha256": "03347af8ba4ba9add88529ff220fd69b934c3f66012a13d526cd7434505d5368"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4081,8 +4081,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 11893,
-      "sha256": "ca79f3ad684e8733a0aad9ee96992fc37e3010b58bac5d7a5ac3da472f391388"
+      "bytes": 12083,
+      "sha256": "f72b3df1b924048c3323d9524263d031335ec7dc2d0f95c01081649d3f6d2663"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",

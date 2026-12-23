@@ -99,7 +99,7 @@ def reserved_overlap(start, end):
 
 
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
-                  trust_cache=None, ramdisk=None, manifest_hash=None):
+                  trust_cache=None, ramdisk=None, manifest_hash=None, boot_uuid=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
     ram_base = platforms.HW_RAM_BASE
@@ -114,7 +114,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     memory_map = [(item["name"], struct.pack("<QQ", item["physical_address"], item["size"]))
                   for item in placed]
     adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
-                         memory_map=memory_map, boot_manifest_hash=manifest_hash)
+                         memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
         stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed)
@@ -185,6 +185,7 @@ def main():
     parser.add_argument("--placeholder-boot-policy", action="store_true",
                         help="declare a placeholder boot-manifest-hash and the local SIP policy, which "
                              "Apple's Image4 kext and launchd need")
+    parser.add_argument("--boot-uuid", help="UUID of the root volume, upper case, for kern.bootuuid")
     parser.add_argument("--first-light", action="store_true",
                         help="let the loader arm the APSS watchdog and start the RAM log, for the kernel of "
                              "build_route_a_first_light.py; every boot then ends in a reset")
@@ -199,6 +200,7 @@ def main():
     image, layout = pack(kernel, seed, args.cross, first_light=args.first_light, ram_size=args.ram_size,
                          command_line=args.command_line,
                          manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
+                         boot_uuid=args.boot_uuid,
                          trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
                          ramdisk=args.ramdisk.read_bytes() if args.ramdisk else None)
     args.output.write_bytes(image)
