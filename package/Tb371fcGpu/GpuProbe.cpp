@@ -120,6 +120,7 @@ struct gpb_gmu_state native_gpu_gmu_state;
 namespace {
 unsigned gMode;
 unsigned gModel;
+extern "C" uint32_t native_adreno_stall_handling;
 constexpr uint64_t kPhys[GPB_WINDOWS] = {GPB_GCC_GPU_PAGE, GPB_GCC_VOTE_PAGE, GPB_GPUCC_BASE, GPB_SMMU_BASE, GPB_GPU_BASE,
                                          GPB_GMU_BASE, GPB_RSCC_BASE};
 constexpr uint64_t kLen[GPB_WINDOWS] = {0x1000, 0x1000, GPB_GPUCC_SIZE, GPB_SMMU_GR0_SIZE, GPB_GPU_WINDOW, GPB_GMU_SIZE,
@@ -543,7 +544,8 @@ bool modelStart() {
     if (!gVa[GPB_WIN_GPU] || !mapSmmu()) {snprintf(row, cap, "GPU m%u MODEL nomap", gMode); changed(); return false;}
     const uint32_t before = smmuRead(0);
     smmuWrite(0, (before & ~1u) | 0x406);
-    snprintf(row, cap, "GPU m%u MODEL ONLY: clocks, GMU, GX, DDR vote and zap skipped; SMMU cr0 %08x>%08x", gMode, before, smmuRead(0));
+    native_adreno_stall_handling = 0;
+    snprintf(row, cap, "GPU m%u MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 %08x>%08x", gMode, before, smmuRead(0));
     changed();
     return true;
 }

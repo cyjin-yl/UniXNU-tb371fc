@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 28117,
-      "sha256": "b023c235132ec42ab804e4d667d6d4f4ac92808a2b19da78e7a976aba98cdcc9"
+      "bytes": 28237,
+      "sha256": "6ee915e9ebaab99d9f74918b1b9172663d8a5947d324a04f6c7e57bc1601f779"
     },
     {
       "path": "LICENSE",
@@ -1172,15 +1172,15 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.cpp",
-      "sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
-      "bytes": 25352,
+      "sha256": "0b4126e59bf2ae693b126d43632ee99e90f80eb205f3d0053517ae16ede6b99c",
+      "bytes": 25659,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
-        "previous_bytes": 25208,
-        "previous_sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
-        "reason": "Account for a verified completed timestamp when automatically retiring a job, using the existing ring wait with a null clock and zero timeout. Preserve the pure observer, pending/poison handling and every other wait path.",
-        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        "derived_from_commit": "c614b80c647af3ca5b86beaeda034154db0b16b8",
+        "previous_bytes": 25352,
+        "previous_sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
+        "reason": "native_adreno_stall_handling (1 by default): 0 only counts a stalled fence, for the QEMU model, which refuses the registers of the stall snapshot and the GBIF halt.",
+        "validation": "Route A macOS kernel in QEMU only; not run on the tablet."
       }
     },
     {
@@ -2024,6 +2024,20 @@
       "source": "Repository-authored C interface of the N2 job for the kernel."
     },
     {
+      "path": "drivers/a650-pm4/guest/src/mach.rs",
+      "sha256": "a442969e62867ab671043790e9251d5d7188a73c44ad62e6f6c579dfb3b8a21e",
+      "bytes": 10395,
+      "component": "a650-pm4",
+      "source": "Repository-authored Darwin system calls and IOKit MIG messages, written from the public XNU device.defs."
+    },
+    {
+      "path": "drivers/a650-pm4/guest/src/main.rs",
+      "sha256": "22d3837be95ddeac0bf99e03b2b99ce2f31e33adaf47d2590516941fce92ef2a",
+      "bytes": 8316,
+      "component": "a650-pm4",
+      "source": "Repository-authored PID 1 that runs the N2 compute job through the NativeAdreno user client."
+    },
+    {
       "path": "drivers/a650-pm4/src/compute.rs",
       "sha256": "9e4ddb5022eea3d386f5d5da35542c3267f4548000b80ca5648e81199742417c",
       "bytes": 11246,
@@ -2303,8 +2317,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "01b0c50e4b07d7f4da004c479d5207648906234a68bc71e422c1441528758611",
-      "bytes": 101328,
+      "sha256": "ce82557f02ae36a8f074a2a98ab6df3b638c688c07c44f5a65a51d7defb639b8",
+      "bytes": 101432,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
