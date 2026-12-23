@@ -146,6 +146,7 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 | 内核客户端，`tb371fc-gpu-n2=1` | 两轮，fence 4 和 5，128/128 个字正确，896/896 个 guard 字未变，关闭时全部释放 |
 | **用户进程**（PID 1，`drivers/a650-pm4/guest`，经 Mach 消息和 `IOServiceOpen`） | 两轮，fence 4 和 5，128/128 与 896/896；`BoAlloc`、`BoMap`、`BoCpuMap`、`Submit`、`WaitFence`、`BoFree` 均为真实外部方法；命令缓冲区地址写错的提交被拒绝（`0xe00002c2`） |
 | 用户进程，重复一次启动 | 与上一行相同 |
+| 用户进程，着色器的乘数由 3 改为 5，期望值不变（复核，内核和 QEMU 均重新构建） | fence 正常完成，只有第 0 个字相符（1/128），末字 642 = 5×127+7，896/896 个 guard 字未变，客户端报 FAIL：输出确由客户机给出的着色器算出 |
 | 内核客户端，输出页对 GPU 只读（`=2`） | 模型在 `0x60001120` 报写错误；等待超时（`0xe00002d6`），输出页 1024 个字全部未变；作业未完成时关闭被拒绝，资源不释放 |
 | 内核客户端，描述符表地址未映射（`=3`） | 模型在 `0x60100000` 报错；其余同上 |
 | 关闭 `ib-submit-reference`（内核客户端、用户进程各一次） | 等待超时，0/128，输出页未变 |
@@ -158,7 +159,7 @@ QEMU 须为本仓库对应分支 `a650-n2-guest`（在 `39fbe750a6` 之上，把
 **这条路径是模型专用的**，`tb371fc-gpu-model=1` 打开，默认关闭，日志首行写明所跳过的部分：
 
 - 时钟、GMU、GX、DDR 投票、zap 着色器和停顿恢复都没有运行；`sCR0` 由驱动代替固件设置（`0x101`→`0x506`）。
-- 中断没有接上（`registerInterrupt` 返回 `0xe00002d8`），fence 靠轮询。N1 要求的 IRQ、mask/clear 和回绕边界都没有因此通过，N1 状态不变。
+- 中断没有接上，fence 靠轮询。`armcpu_spi_attach` 返回 `0xe00002d8`，因为命令行带 `armcpu-skip-gic=1`，[ArmCpu 不映射 GIC](ROUTE_A_MACOS_KERNEL.md#谁送达中断native-gicv3-的-group-0--fiq)；要接上须走那里的 Group 0 FIQ 路径。N1 要求的 IRQ、mask/clear 和回绕边界都没有因此通过，N1 状态不变。
 - 用户进程不是 Metal 客户端，也不是 Apple 的 launchd；没有 `MTLDevice`、IOGPU 或沙盒内的进程。N3 不变。
 - 着色器仍是编译器切片产生后写在 `n2.rs` 里的机器码；客户机内没有编译。
 

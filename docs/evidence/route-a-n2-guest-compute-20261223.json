@@ -238,6 +238,24 @@
    "console_sha256": "1000928df02f054b292de579266ed86ca9b5a0d0316f1bd0816a0b6a75611ee5"
   }
  ],
+ "review_runs": {
+  "build": "UniXNU 3ba3b61 sources exported and rebuilt, QEMU 15e0017 rebuilt; hashes differ from the first build because build paths are embedded",
+  "collection_sha256": "cdff9342d8524f54808c131532254d945c3fd36332ced567e3876d3a8da2dc5d",
+  "qemu_sha256": "2899e739a0ef15f637539560645c6feab8d799074704d1c18d31f9b3b4e5c760",
+  "policies": "event-ts-reference=on, ib-submit-reference=on",
+  "same_rows_as_above": [
+   "pos",
+   "user",
+   "ro"
+  ],
+  "changed_shader": {
+   "change": "PID 1 client whose shader multiplies by 5 instead of 3; expected values unchanged",
+   "rows": [
+    "N2 USER round 1: fence 4 wait 0 words 1/128 guard 896/896 first 7 last 642 ib 60 foreign-address e00002c2",
+    "N2 USER COMPUTE FAIL"
+   ]
+  }
+ },
  "skipped_by_the_model_only_path": [
   "clocks",
   "GMU",
