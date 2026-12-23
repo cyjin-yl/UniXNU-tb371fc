@@ -51,6 +51,8 @@ VERSION = "/System/Library/CoreServices/SystemVersion.plist"
 LOADS = {0xc: False, 0x80000018: True, 0x8000001f: False, 0x80000023: False}
 MAX_LINKS = 8
 SERVICE_CACHE = "/System/Library/xpc/launchd.plist"
+# xpcproxy opens this one at run time for a job with a sandbox profile, so no load command names it.
+SANDBOX_LIBRARY = "/usr/lib/libsandbox.1.dylib"
 
 
 def sha(data):
@@ -227,7 +229,8 @@ def apple_job(image, label):
     name = f"/System/Library/LaunchDaemons/{label}.plist"
     data = image.read(name)
     value = plistlib.loads(data)
-    if value.get("Label") != label:
+    # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.
+    if not str(value.get("Label")).startswith(label):
         raise SystemExit(f"{name} carries another label")
     program = value.get("Program") or value["ProgramArguments"][0]
     return name, data, program
@@ -248,15 +251,23 @@ def service_cache(image, paths):
                           fmt=plistlib.FMT_BINARY)
 
 
-def job(name, arguments):
+def job(name, arguments, **more):
     return plistlib.dumps({"Label": "org.route-a." + name, "ProgramArguments": arguments, "RunAtLoad": True,
-                           "StandardOutPath": "/dev/console", "StandardErrorPath": "/dev/console"})
+                           "StandardOutPath": "/dev/console", "StandardErrorPath": "/dev/console", **more})
 
 
-def root_tar(files, links, plain):
+def shell_job():
+    """An interactive bash on the console, started again when it exits."""
+    return job("shell", ["/bin/bash", "--noprofile", "--norc", "-i"], StandardInPath="/dev/console",
+               KeepAlive=True, WorkingDirectory="/", ProcessType="Interactive",
+               EnvironmentVariables={"PS1": "route-a# ", "TERM": "dumb", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"})
+
+
+def root_tar(files, links, plain, scripts=None):
     """A tar whose directories and files are all owned by root; no Apple metadata is copied."""
     directories = {"private": 0o755, **DIRECTORIES}
-    for name in (*files, *links, *plain):
+    scripts = scripts or {}
+    for name in (*files, *links, *plain, *scripts):
         for parent in PurePosixPath(name[1:]).parents:
             directories.setdefault(str(parent), 0o755)
     for name in DIRECTORIES:
@@ -275,6 +286,8 @@ def root_tar(files, links, plain):
         for name, target in sorted({**LINKS, **{k[1:]: v for k, v in links.items()}}.items()):
             add(name, tarfile.SYMTYPE, 0o755, target=target)
         for name, data in sorted(files.items()):
+            add(name[1:], tarfile.REGTYPE, 0o755, data)
+        for name, data in sorted(scripts.items()):
             add(name[1:], tarfile.REGTYPE, 0o755, data)
         for name, data in sorted(plain.items()):
             add(name[1:], tarfile.REGTYPE, 0o644, data)
@@ -304,6 +317,10 @@ def main():
                         help="files of the installed system of the same build, by their path; used first")
     parser.add_argument("--script", type=Path,
                         help="a bash script to run as one more launchd job, with its output on the console")
+    parser.add_argument("--shell", action="store_true",
+                        help="an interactive bash on /dev/console; it needs a console with input")
+    parser.add_argument("--boot-script", type=Path,
+                        help="a script of ours as /usr/libexec/rc.temporaryDataVolume, which launchd runs early in the boot; Apple leaves it out")
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
@@ -324,8 +341,10 @@ def main():
     programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
     apple = [apple_job(image, label) for label in args.apple_job]
     programs = [*programs, *args.program, *(program for _, _, program in apple)]
-    if args.script:
+    if args.script or args.shell or args.boot_script:
         programs.append("/bin/bash")
+    if apple:
+        programs.append(SANDBOX_LIBRARY)
     files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
                                             args.pacga_kernel.resolve(strict=True), programs)
     jobs = {} if args.no_jobs else dict(JOBS)
@@ -333,19 +352,22 @@ def main():
         jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
     plain = {f"/System/Library/LaunchDaemons/org.route-a.{name}.plist": job(name, arguments)
              for name, arguments in jobs.items()}
+    if args.shell:
+        plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
     plain.update((name, data) for name, data, _ in apple)
     plain.update((name, image.read(name)) for name in args.copy)
     if args.service_cache:
         plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
     if image.links(VERSION) is not None:
         plain[VERSION] = image.read(VERSION)
-    (out / "root.tar").write_bytes(root_tar(files, links, plain))
+    scripts = {"/usr/libexec/rc.temporaryDataVolume": args.boot_script.read_bytes()} if args.boot_script else {}
+    (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):
         done = volume.run(*command)
         if done.returncode:
             raise SystemExit(f"apfs-tool {command[0]} failed: {done.stderr.decode()}")
-    for name, data in {**files, **plain}.items():
+    for name, data in {**files, **plain, **scripts}.items():
         if volume.read(name) != data:
             raise SystemExit(f"{name} read back from the volume differs")
     cache = bundle_trustcaches([build_trustcache_v1([r["cdhash"] for r in records], cache_uuid=CACHE_UUID)])
@@ -354,7 +376,8 @@ def main():
     report = {"schema": "route-a-tb371fc-hw-loader-launchd-root-v1", "apple_files": True, "private": True,
               "source_image": {"name": args.image.name, "sha256": args.image_sha256},
               "programs": records, "absent_weak_libraries": absent,
-              "jobs": {name: value for name, value in jobs.items()},
+              "jobs": {name: value for name, value in jobs.items()}, "shell": args.shell,
+              "boot_script": args.boot_script.read_text() if args.boot_script else None,
               "apple_jobs": {label: sha(data) for label, (_, data, _) in zip(args.apple_job, apple)},
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
               "copied": {name: sha(plain[name]) for name in args.copy},
