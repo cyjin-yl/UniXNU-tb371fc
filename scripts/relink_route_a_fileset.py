@@ -223,6 +223,9 @@ def verify_macos_link_contract(source, journal):
     if source.get("launchd") is not None:
         from build_route_a_macos_startup import verify_launchd
         verify_launchd(source, checked)
+    if source.get("native_adreno") is not None:
+        from route_a_native_adreno import verify as verify_native_adreno
+        verify_native_adreno(source, checked)
     return command, actual_owner
 
 

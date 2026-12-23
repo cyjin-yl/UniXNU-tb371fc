@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 use a650_pm4::compute::{Dispatch, Feature, NO_REGISTER, Shader, StorageBuffer, write_descriptors};
-use a650_pm4::{Error, Stream, tables};
+use a650_pm4::{Error, Stream, n2, tables};
 
 #[path = "../examples/n2_job/job.rs"]
 mod job;
@@ -35,21 +35,38 @@ const WIDE: Dispatch = Dispatch {
 
 #[test]
 fn n2_job_matches_mesa() {
-    let split = job::build(false).unwrap();
+    let split = job::build(job::BASE, false).unwrap();
     assert_eq!(split.indirect_buffer, mesa("dispatch-n2"));
     assert_eq!(split.descriptors[..], mesa("descriptor-n2"));
     assert_eq!(split.ring, mesa("ring-n2"));
     // Inline: the same commands where the ring otherwise has the 4-dword jump.
-    let inline = job::build(true).unwrap().ring;
+    let inline = job::build(job::BASE, true).unwrap().ring;
     assert_eq!(inline, [&split.ring[..6], &split.indirect_buffer, &split.ring[10..]].concat());
 
     assert_eq!(split.shader.len(), 128);
-    let (start, end) = (job::OUTPUT_OFFSET, job::OUTPUT_OFFSET + 4 * job::OUTPUT_WORDS);
+    let (start, end) = (n2::OUTPUT_OFFSET, n2::OUTPUT_OFFSET + 4 * n2::OUTPUT_WORDS);
     assert_eq!(split.output_expected.len(), job::PAGE_BYTES);
     assert_eq!(split.output_expected[..start], split.output_before[..start]);
     assert_eq!(split.output_expected[end..], split.output_before[end..]);
     assert_eq!(split.output_expected[start..start + 8], [7, 0, 0, 0, 10, 0, 0, 0]);
     assert_eq!(split.output_expected[end - 4..end], [0x84, 1, 0, 0]); // 388
+}
+
+/// Another base changes the addresses the job names and nothing else.
+#[test]
+fn n2_job_moves_to_another_window() {
+    const WINDOW: u64 = 0x6000_0000;
+    let (low, high) = (job::build(job::BASE, false).unwrap(), job::build(WINDOW, false).unwrap());
+    let moved = |low: &[u32], high: &[u32]| {
+        assert_eq!(low.len(), high.len());
+        let changed: Vec<u32> = low.iter().zip(high).filter(|(a, b)| a != b).map(|(a, b)| b - a).collect();
+        assert!(changed.iter().all(|&by| by == (WINDOW - job::BASE) as u32));
+        changed.len()
+    };
+    assert_eq!(moved(&low.ring, &high.ring), 2); // the jump and the fence
+    assert_eq!(moved(&low.descriptors, &high.descriptors), 1);
+    assert!(moved(&low.indirect_buffer, &high.indirect_buffer) >= 3); // code twice, descriptor set twice
+    assert_eq!((low.shader, low.output_expected), (high.shader, high.output_expected));
 }
 
 #[test]

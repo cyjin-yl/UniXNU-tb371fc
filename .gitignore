@@ -24,3 +24,5 @@
 __pycache__/
 *.pyc
 .DS_Store
+/drivers/a650-pm4/ffi/target/
+/drivers/a650-pm4/guest/target/

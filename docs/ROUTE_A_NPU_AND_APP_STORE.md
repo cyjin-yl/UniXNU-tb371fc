@@ -1,0 +1,106 @@
+# NPU and App Store on macOS 27.3: what is possible
+
+Record of two read-only studies from 2026-12-22. Nothing here was run on macOS or on the tablet.
+"Inferred" marks our own reasoning. Statements about Apple's private parts come from third parties.
+
+## Conclusions
+
+1. **NPU.** No public Apple API lets us add a compute device to Core ML, Core AI, MPSGraph or Accelerate.
+   Unmodified apps get their first real speed-up from the GPU, through Metal (N2, N3 of the
+   [graphics plan](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md)). The NPU can only serve programs that opt in.
+2. **App Store.** Plan sign-in, purchase and download as not achievable. They depend on an Apple device
+   identity that this tablet does not have. Porting work cannot supply it.
+3. **Other apps are realistic later:** our own builds, Homebrew, and notarized downloads from developers.
+
+## NPU
+
+| Framework | Devices it uses | Can we add one? |
+|---|---|---|
+| Core ML | CPU, GPU, Neural Engine [1] | No. `MLCustomLayer` [2] is a hook for an app's own models only |
+| Core AI | CPU, GPU, Neural Engine [3] | No documented way |
+| MPSGraph, MPS | a Metal device [4] | Only by being a good Metal device. Acceptance of a non-Apple GPU is not known |
+| Accelerate, BNNS | CPU | No hook found |
+
+State of the NPU itself (Linux, `docs/npu.md` in tb371fc-mainline): the firmware starts and answers, and buffers
+work. **No network has run.** The firmware takes only compiled networks, the format is not public, and there is no
+open compiler.
+
+### Planned
+
+1. Check the CPU path first. Apple's math libraries contain AMX and SVE/SME code ([Sosetta](SOSETTA.md)), which
+   this CPU does not have. If that code runs, every ML framework breaks.
+2. Metal compute, then MPS, MPSGraph and Core ML on the GPU.
+3. A LiteRT delegate on Linux, once a compiled network exists.
+4. The same delegate on macOS, over a separate IOKit service with its own user client. It shares IOSurface
+   memory and events with Metal, and it does not appear in the list of Metal devices.
+5. A `MLCustomLayer` wrapper for our own models.
+
+An operator that the NPU cannot run is declined when the network is split. A failed run returns an error.
+
+Licence: the Linux driver is GPL-2.0-only and NativeAdreno is MIT. Shared code needs a clean rewrite from a written
+description, or a decision by the rights holders, before any coding.
+
+## App Store
+
+Apple's own macOS virtual machines run on real Macs and get an identity from the host's Secure Enclave [5]. Even
+there Apple lists media content and services, such as apps, as not available [6]. We have less than such a machine.
+
+| Part | Kind |
+|---|---|
+| Network, clock, TLS trust, software keychain, WindowServer, Gatekeeper | Ordinary porting work |
+| Starting the App Store app and its daemons | Ordinary porting work; not tried |
+| Account sign-in and purchase accepted by Apple | Needs Apple device identity (inferred) |
+| Secure Enclave keys and attestation [7] | Needs Apple hardware |
+| Store receipts [8] and FairPlay licences | Issued by Apple only |
+
+XNU has a hook for encrypted binaries that a separate provider must install. Without it the load fails. That
+failure is correct and stays.
+
+### Planned
+
+1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.
+2. Real clock, writable data volume, network link, then one HTTPS request with certificate checks.
+3. Our own command-line builds, then a Homebrew package [9]. Homebrew would treat this as unsupported hardware.
+4. A notarized app [10] that starts with its files and signature unchanged. Rewriting an app breaks its signature,
+   so use the run-time instruction path, not a rewritten copy.
+5. Optional: open the App Store and write down the first failure. This is not a milestone.
+
+Owner's note: Apple's macOS Tahoe licence limits use to Apple-branded computers [11]. The macOS 27 licence was not
+read. This page makes no claim of licence compliance.
+
+## What we will not do
+
+- Imitate an Apple device identity: no invented serial or chip number, no copied identity, no forged attestation.
+- Publish a Neural Engine service, or describe the NPU as one.
+- Forge receipts, decrypt FairPlay content, or replace its provider.
+- Present the NPU as a Metal device.
+- Forward ML work from QEMU to the host.
+- Report a completion for work that did not run.
+
+## Next checks
+
+| Check | Answers |
+|---|---|
+| `MLModel.availableComputeDevices` on 27.3 with no Neural Engine present | Does Core ML report only what exists? |
+| Fixed BLAS, BNNS and CPU-only Core ML set, counting illegal instructions | Is the CPU path safe? |
+| The N0 metallib probe on the MPS and MPSGraph libraries | Do their shaders compile for A650? |
+| `MPSSupportsMTLDevice` with our device | Do MPS and MPSGraph accept it? |
+| One compiled network from a legitimate source, on Linux | Can the NPU do useful work at all? |
+| One HTTPS GET with certificate checks on 27.3 | Are network, clock and trust working? |
+| One unmodified notarized command-line tool | Do third-party signatures pass? |
+
+## Sources
+
+Read on 2026-12-22 by the study.
+
+1. <https://developer.apple.com/documentation/coreml/mlcomputedevice>
+2. <https://developer.apple.com/documentation/coreml/mlcustomlayer>
+3. <https://developer.apple.com/documentation/CoreAI/ComputeUnitKind>
+4. <https://developer.apple.com/documentation/metalperformanceshadersgraph/mpsgraphoptimization>
+5. <https://developer.apple.com/documentation/virtualization/using-icloud-with-macos-virtual-machines>
+6. <https://support.apple.com/en-us/120468>
+7. <https://support.apple.com/guide/security/sec8a37b4cb2/web>
+8. <https://developer.apple.com/documentation/appstorereceipts/validating-receipts-on-the-device>
+9. <https://docs.brew.sh/Installation>
+10. <https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution>
+11. <https://www.apple.com/legal/sla/docs/macOSTahoe.pdf>

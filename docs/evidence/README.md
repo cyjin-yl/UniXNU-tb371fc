@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 客户机提交 A650 compute 作业（仅 QEMU 模型）：2026-12-23
+
+[本轮记录](route-a-n2-guest-compute-20261223.json)把 NativeAdreno 链接进由公开 XNU 源码构建的内核（Darwin 25.5.0，配 26C5035r 的 Apple kext）。内核客户端和自有的 PID 1 用户进程各自分配、映射、编码、提交、等待并回读，128 个字全部正确，其余 896 个字未变。只读输出、未映射描述符和关闭任一模型策略时，作业都不完成。这是跳过时钟、GMU、GX、zap 和中断的模型专用路径，fence 靠轮询。没有 blit、没有 Metal，也没有在平板上运行，N2 仍未完成。步骤见[计划](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#客户机提交2026-12-23本地-qemu-运行不是-ci)。
+
 ## 平板首次点亮镜像（仅 QEMU）：2026-12-22
 
 [从启动菜单启动的记录](route-a-tb371fc-first-light-kexec-20261222.json)对应同一[手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)的第二版镜像：Linux 7.3.10、真实的 `tb-bootmenu`、exFAT 卡、kexec、XNU 预期的 panic、看门狗复位，再回到菜单；另有强制卡死、Linux 关机时卡死或崩溃，以及 `arm_vm_init` 内 panic 的运行。只在 QEMU 上运行，没有在平板上运行。

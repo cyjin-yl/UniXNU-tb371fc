@@ -52,13 +52,13 @@ reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得
 ### A6xx PM4 编码与 native FIQ 接入基础
 
 - [`drivers/a650-pm4`](../drivers/a650-pm4) 已有 `no_std` Rust 编码核心，不分配，向调用方缓冲区写包；容量或字段无效时不改变已写流。Type4/Type7 包头有 Mesa `pm4_pkt4_hdr`/`pm4_pkt7_hdr` 生成的 **60 组向量逐字对照**，并有越界拒绝测试。
-- `CP_MEM_WRITE` 和 A6xx `CP_EVENT_WRITE` + `CACHE_FLUSH_TS` 已能编码地址、提交序号及可选 IRQ。后者对应下文 NativeAdreno fence 的五个 event dword；完整 ring 的 `CP_SCRATCH(2)`/序号和三个前导事件仍按下文合同组合。已有包头和序号 fence 编码，不代表 Gen3 compute pipeline 或该 Rust 流已被客户机提交执行。
+- `CP_MEM_WRITE` 和 A6xx `CP_EVENT_WRITE` + `CACHE_FLUSH_TS` 已能编码地址、提交序号及可选 IRQ。后者对应下文 NativeAdreno fence 的五个 event dword；完整 ring 的 `CP_SCRATCH(2)`/序号和三个前导事件仍按下文合同组合。已有包头和序号 fence 编码，本身不证明执行；客户机提交这段 Rust 流的 QEMU 结果见[下文](#n2-的-compute-接合客户机已在模型上提交blit-仍缺)。
 - **compute 编码（[`compute.rs`](../drivers/a650-pm4/src/compute.rs)）**：`Stream::dispatch` 写出一次直接 dispatch 的全部 A6xx 状态，`StorageBuffer`/`write_descriptors` 写 bindless 描述符，`indirect_buffer` 写 IB 跳转。均不分配，被拒绝的作业不改变流或描述符表。
   - 编码器无法从着色器得知访问范围，所以调用方必须给出 `used_bytes`；超出缓冲区时返回 `Bounds`，不依赖 GPU 对越界写的处理。
   - 需要常量、私有内存、128 线程 wave、绑定式 UAV 或超过 127 个指令单元的着色器尚无对应状态，返回明确错误。
   - 整条流和描述符与 Mesa `85fda3b3` 生成的宏逐字对照（[`mesa_compute.cpp`](../drivers/a650-pm4/tests/mesa_compute.cpp)），一组是下文的 2×64 作业，另一组给每个可变字段不同的值。
   - Mesa 还会为每个着色器写 `SP_MODE_CNTL`（`0xab00`）和 `TPL1_MODE_CNTL`（`0xb309`），并在上下文初始化时写 `SP_CHICKEN_BITS` 等一次性寄存器；本编码器都不写，也不检查，先前作业留下的值会继续生效。这是 `dispatch` 的前置条件，实机提交前须由驱动初始化负责。
-  - `cargo run --example n2_job -- [--inline] 新目录` 把这份作业写成 ring、IB、着色器、描述符、输出页初值与期望值文件，`job.json` 给出 GPU 地址和访问权限，供联合测试装载。其中的 ring 与真实 `NativeAdrenoSubmit`/`NativeAdrenoRing` 源码为同一 IB 写出的 17 个 dword 逐字相同（[主机测试](../tests/test_route_a_native_adreno_fence.py)）。执行结果见[下文](#n2-的-compute-接合模型已执行客户机提交仍缺)；A650 runtime 门仍关闭，N2 未完成。
+  - `cargo run --example n2_job -- [--inline] 新目录` 把这份作业写成 ring、IB、着色器、描述符、输出页初值与期望值文件，`job.json` 给出 GPU 地址和访问权限，供联合测试装载。其中的 ring 与真实 `NativeAdrenoSubmit`/`NativeAdrenoRing` 源码为同一 IB 写出的 17 个 dword 逐字相同（[主机测试](../tests/test_route_a_native_adreno_fence.py)）。执行结果见[下文](#n2-的-compute-接合客户机已在模型上提交blit-仍缺)；A650 runtime 门仍关闭，N2 未完成。
 - [表生成器](../scripts/gen_a650_pm4_tables.py) 从固定 Mesa `85fda3b36405bcaea8bffc64aa4f2651dc90770d`（与 N0 编译器同一修订）的 XML 取对 A6XX 有效的操作码、事件与寄存器值，`--check` 可复核。此前用的是 26.3.1；改换来源后，原有操作码、事件和寄存器值全部不变；规划器还需采用 A650 设备表的 3 CCU、96×16 tile 对齐、1024×1024 上限、32 个 VSC pipe 和 32 KiB compute shared memory。这些是目录参数，不是本轮实机测量。
 - **native Group 0 FIQ**：主线 [b10/b11 记录](evidence/route-a-macos27-vma2-m1-msi-fiq-boot-20261210.json)保留了从 ArmCpu SPI 失败到 native FIQ 的实际改道。b10 已验证 edu BAR，MSI attach 返回 `kIOReturnNotReady`；b11 在 build029 中验证 CPU0 的 INTID928 边沿送达及软禁用后的单次重放。native 通道的 `armcpu-skip-gic=1` 意味着不能借用未初始化的 ArmCpu GIC 路径。控制器当前覆盖非 master GIC 节点，GPU 的主 GIC SPI 还须按同一机制接入，参见 [内核中断设计](ROUTE_A_MACOS_KERNEL.md#谁送达中断native-gicv3-的-group-0--fiq)。这不证明 GPU IRQ、电平/共享中断、其他 CPU 或完整 macOS 用户态。
 
@@ -104,7 +104,7 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 | --- | --- | --- | --- |
 | N0：自编译 A650 IR3 | NativeMetal AIR→NIR→Mesa IR3；以 A650 完整芯片身份生成机器码及 reflection | 从自写 AIR/合成 MTLB 产生可由固定 Mesa `ir3-disasm` 以 A650 身份解码的 IR3；记录输入、工具、flags、输出身份；核对 A650/A740 cache 隔离及不支持形式的明确拒绝 | IR3 执行、PM4 正确性、Metal runtime、Apple 系统着色器覆盖率 |
 | N1：A6xx 提交与完成 | NativeAdreno generation 6 包形状，QEMU SQE/event 管线、SMMU 写回、RBBM IRQ | 客户机 PM4 经 SQE 设置事件寄存器，成功写回提交的 32 位序号后才置 bit 20；mask/clear、连续序号、地址翻译失败、未完成/超时均有正负例；成功提交必须返回非零 fence，连续序号还须包含 `UINT32_MAX→0` 回绕的确定性边界测试，覆盖主线已选定的耗尽拒绝策略以及旧 fence 的等待、retire 和资源释放边界；边界须确定性到达，不得以实际跑满 2^32 次提交到达，也不得因难以测到而跳过（见下文 fence 合同节的旧基线说明与 #142 主线策略）；区分自写 AFUC fixture 与原厂 SQE | N0 编译产物的执行、整套驱动启动、渲染、Metal 设备 |
-| N2：最小 compute / blit（**未完成**） | 包头、序号 fence、Gen3 compute state 与 SSBO 描述符已编码，compute 作业已由 QTest 在 QEMU 模型上执行（[范围](#n2-的-compute-接合模型已执行客户机提交仍缺)）；待接真实 BO/IOVA/submit/fence 由客户机提交，并补 blit | 运行 N0 生成的 IR3，完成小尺寸 compute 的逐元素回读；blit 覆盖不同 stride/offset、目标边界和未覆盖区域，输出与独立预期一致；命令由客户机生成，fence 完成前资源保持有效 | 静态反汇编、宿主 Vulkan 渲染、CPU 填充目标像素；完整 WindowServer |
+| N2：最小 compute / blit（**未完成**） | 包头、序号 fence、Gen3 compute state 与 SSBO 描述符已编码，compute 作业已由客户机自己的驱动和用户进程在 QEMU 模型上提交并回读（[范围](#n2-的-compute-接合客户机已在模型上提交blit-仍缺)）；待补 blit | 运行 N0 生成的 IR3，完成小尺寸 compute 的逐元素回读；blit 覆盖不同 stride/offset、目标边界和未覆盖区域，输出与独立预期一致；命令由客户机生成，fence 完成前资源保持有效 | 静态反汇编、宿主 Vulkan 渲染、CPU 填充目标像素；完整 WindowServer |
 | N3：macOS 发现与 IOGPU | `26C5035r` 的 `IOAccelerator`、Metal bundle、`IOGPUMetalDevice`、实际需要的 user-client 与 IOSurface 合同 | 在真实 macOS 用户空间记录 bundle 加载、MTLDevice/IORegistry 对应身份、准确能力和真实外部方法；从 Metal API 到 N2 的 A650 提交与回读成功；观察所需的 type 5 调用后按固定 ABI 实现 | 仅注册服务/方法桩、借用 iOS 17 ABI、只返回非空设备对象 |
 | N4：帧输出与 WindowServer | 最小 render pipeline、IOSurface、IOMobileFramebuffer、显示完成生命周期 | 用自编译 shader 渲染可比较的小帧；记录 A650 提交、fence、IOSurface 内容和 scanout 输出；再运行真实 WindowServer 合成。PE_Video RAM scanout 和 DPU/双 DSI/DSC 输出分别验收，最后覆盖目标 `2944×1840` 模式 | 非零控制台像素、仅设备枚举、reims 桌面、宿主 API 转发 |
 | N5：物理 TB371FC | 经模型验证的同一驱动与真实供电/时钟/GMU/SMMU/IRQ/显示路径 | 在获准且可恢复的实机引导条件下复验 N1–N4，另测持续负载、帧时间、功耗/温度、故障恢复与休眠唤醒；持续负载必须记录每次 attach 的成功提交预算并留裕量，在到达预算前停止提交、等待并 retire 全部 job，确认 BO/IOVA 可释放后再 detach/attach；按主线 #142 的耗尽拒绝策略，单次 attach 的成功提交上限为 2^32−1；持续负载须在该预算内排空并 detach/attach，若未排空而撞上 `kIOReturnNoResources` 或发生回绕则不算长期运行通过（见下文 fence 合同节） | QEMU 通过自动转为实机完成 |
@@ -118,11 +118,11 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 
 **N1 的 ET01 独立模型片（待本组合运行资格）：** [QEMU #173 固定 `7ea184a08af1d9184811b3979013f68da9827db1`](https://github.com/cyjin-yl/qemu-tb371fc/tree/7ea184a08af1d9184811b3979013f68da9827db1)将下文的固件推断限制在默认关闭的 `event-ts-reference` / ET01 身份内，保留默认 0x033 / 0x03b 未知控制拒绝和原 #143 不带 bit 4 的时间戳路径；只有显式打开后才采用整字 STAT=0 与 bit 4 退休策略。源码合同包括固定公开固件的成功写回和未映射拒绝、冷态迁移身份相等及不同身份拒绝；活动 SQE 迁移仍拒绝。设备 IRQ 输出线观察不等于 GIC/native FIQ 送达。该组合的 [正常 CI `48888271563`](https://github.com/cyjin-yl/qemu-tb371fc/actions/runs/48888271563)尚待终态主日志核验，本段不预记通过数量，也不继承固定 16c 作者报告的资格；物理设备、整板、stock Android 与 macOS 四项资格均保持 false。其结果即使通过，也只补充 N1 的有限模型行为，不能替代 N0–N5 的其余验收。
 
-### N2 的 compute 接合：模型已执行，客户机提交仍缺
+### N2 的 compute 接合：客户机已在模型上提交，blit 仍缺
 
 作业是两个 64 线程 workgroup，`SSBO[j]=3*j+7`（0≤j<128）。着色器是 N0 编出的 IR3：首条写共享寄存器 `r48.x`，第 5 条是 `stib.b.untyped.1d.u32.1.imm.base0`；reflection 给出 local size 64、WGID 寄存器 192、LOCALID 寄存器 0。命令由上文 `n2_job` 写出，文件未经修改。
 
-**已在 qemu-tb371fc 模型上执行（2026-12-22，本地运行，不是 CI）**，入口是该仓库的 `tb371fc/tests/test_adreno_a650_driver_job.py`。运行绑定：
+**先由 QTest 在 qemu-tb371fc 模型上执行（2026-12-22，本地运行，不是 CI）**，入口是该仓库的 `tb371fc/tests/test_adreno_a650_driver_job.py`。运行绑定：
 
 - QEMU 提交 `39fbe750a6c7fec734febcc77212e2328bb94041`（基于默认分支 `4d0ac01b7d`），由它构建的 `qemu-system-aarch64` SHA-256 为 `be849f6b21b33850e6186646ba66841b0945dc6bacfc8e81fc403b4115e3cfaa`。测试和模型改动都随该提交提供，所以它必须先进入 QEMU 默认分支，本段才可在那里复现。
 - 作业文件 SHA-256：`ring.bin` `d63258abb8127dff8a182b9de85eececbe9cf7a3580c11b323cf196adb62cdc5`，`ib.bin` `449b14854a4af105d7bc1f92f548e99ba20140c78ee0c536309c3c91b4bcff5b`，`shader.bin` `dafa26fa0ef52004950b17c41312c60cfdb77bb15a34de4817d330fa29f05707`；重新运行 `n2_job` 得到逐字节相同的文件。
@@ -137,10 +137,37 @@ NativeMetal 固定基线 `e6fc48081f8ccf01c17d11fe4aabb98128549158` 的 Cargo �
 - 只执行过 `stib` 写。`ldib` 是有效的 A6xx 指令，但模型没有实现，读缓冲区的着色器目前会在模型上报错。
 - 模型须显式打开默认关闭的 `event-ts-reference` 和 `ib-submit-reference`。这两项策略是由固件反汇编推断的，没有实机测量。
 
+#### 客户机提交（2026-12-23，本地 QEMU 运行，不是 CI）
+
+由公开 XNU 源码构建的 macOS 目标内核（自报 Darwin 25.5.0，`--with-native-adreno` 把驱动链接在内核里），与 26C5035r 的 Apple kext 组成集合。它启动后，由客户机完成分配、映射、编码、提交、等待和回读；QTest 不参与。同一段 Rust 编码器（`a650_pm4::n2`）在客户机内运行，地址为 `0x60001000..0x60004fff`。
+
+| 运行 | 结果（取自面板日志） |
+| --- | --- |
+| 内核客户端，`tb371fc-gpu-n2=1` | 两轮，fence 4 和 5，128/128 个字正确，896/896 个 guard 字未变，关闭时全部释放 |
+| **用户进程**（PID 1，`drivers/a650-pm4/guest`，经 Mach 消息和 `IOServiceOpen`） | 两轮，fence 4 和 5，128/128 与 896/896；`BoAlloc`、`BoMap`、`BoCpuMap`、`Submit`、`WaitFence`、`BoFree` 均为真实外部方法；命令缓冲区地址写错的提交被拒绝（`0xe00002c2`） |
+| 用户进程，重复一次启动 | 与上一行相同 |
+| 用户进程，着色器的乘数由 3 改为 5，期望值不变（复核，内核和 QEMU 均重新构建） | fence 正常完成，只有第 0 个字相符（1/128），末字 642 = 5×127+7，896/896 个 guard 字未变，客户端报 FAIL：输出确由客户机给出的着色器算出 |
+| 内核客户端，输出页对 GPU 只读（`=2`） | 模型在 `0x60001120` 报写错误；等待超时（`0xe00002d6`），输出页 1024 个字全部未变；作业未完成时关闭被拒绝，资源不释放 |
+| 内核客户端，描述符表地址未映射（`=3`） | 模型在 `0x60100000` 报错；其余同上 |
+| 关闭 `ib-submit-reference`（内核客户端、用户进程各一次） | 等待超时，0/128，输出页未变 |
+| 关闭 `event-ts-reference`（内核客户端、用户进程各一次） | CP 初始化的 fence 不到，驱动不发布服务，没有提交作业 |
+
+运行绑定、日志行和输入摘要见[本轮记录](evidence/route-a-n2-guest-compute-20261223.json)。
+
+QEMU 须为本仓库对应分支 `a650-n2-guest`（在 `39fbe750a6` 之上，把驱动 `hw_init` 写的 67 个寄存器改为只存储、无效果；此前重放同样的 141 次写，有 69 次以总线错误告终，现为 0 次），并显式打开 `event-ts-reference` 和 `ib-submit-reference`。
+
+**这条路径是模型专用的**，`tb371fc-gpu-model=1` 打开，默认关闭，日志首行写明所跳过的部分：
+
+- 时钟、GMU、GX、DDR 投票、zap 着色器和停顿恢复都没有运行；`sCR0` 由驱动代替固件设置（`0x101`→`0x506`）。
+- 中断没有接上，fence 靠轮询。`armcpu_spi_attach` 返回 `0xe00002d8`，因为命令行带 `armcpu-skip-gic=1`，[ArmCpu 不映射 GIC](ROUTE_A_MACOS_KERNEL.md#谁送达中断native-gicv3-的-group-0--fiq)；要接上须走那里的 Group 0 FIQ 路径。N1 要求的 IRQ、mask/clear 和回绕边界都没有因此通过，N1 状态不变。
+- 用户进程不是 Metal 客户端，也不是 Apple 的 launchd；没有 `MTLDevice`、IOGPU 或沙盒内的进程。N3 不变。
+- 着色器仍是编译器切片产生后写在 `n2.rs` 里的机器码；客户机内没有编译。
+
+重现：先在 `drivers/a650-pm4/ffi` 按 `scripts/route_a_native_adreno.py` 的说明构建静态库，再给 `build_route_a_macos_startup.py --with-launchd` 加上 `--with-native-adreno --adreno-sqe a650_sqe.fw --adreno-encoder liba650_pm4_ffi.a`，其余步骤同[硬件加载器文档](ROUTE_A_TB371FC_HW_LOADER.md)；`drivers/a650-pm4/guest/build.sh client.o` 与 `make_root.py --init client.o` 产生用户进程的根。`pack.py` 须带 `--placeholder-boot-policy`，命令行加 `tb371fc-gpu=11 tb371fc-gpu-model=1 tb371fc-gpu-pool=16`（内核自测再加 `tb371fc-gpu-n2=1`）；`qemu_check.py` 用 `--qemu-arg=-global --qemu-arg=qcom-adreno-a650.event-ts-reference=on` 和 `ib-submit-reference` 打开两项策略。
+
 **仍缺，N2 因此未完成：**
 
-- **客户机提交**：以上内存和门铃由 QTest 写入。命令须由客户机里的 NativeMetal/NativeAdreno 产生，经真实 BO/IOVA/submit/wait 完成；`compute.rs` 尚未接入两者。
-- **blit**：没有编码，也没有执行。
+- **blit**：没有编码，也没有执行；QEMU 模型没有 2D 引擎，须先补模型。
 - **驱动初始化寄存器**：Mesa 为每个着色器写的 `SP_MODE_CNTL`、`TPL1_MODE_CNTL` 及一次性寄存器没有写；模型不需要它们，不能由此推断实机也不需要。
 - **等待与 cache**：A650 上 dispatch 是异步的，写入经过 cache。`CACHE_FLUSH_TS` 确实等待着色器并刷出 UCHE、三个前导事件确实足够，都须在实机上证明；模型结果不能代替。
 - **读缓冲区**：`ldib` 须先在模型中实现，再执行带读取的着色器。

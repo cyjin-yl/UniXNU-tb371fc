@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod compute;
+pub mod n2;
 pub mod tables;
 
 /// Why a packet was refused.

@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 28117,
-      "sha256": "b023c235132ec42ab804e4d667d6d4f4ac92808a2b19da78e7a976aba98cdcc9"
+      "bytes": 28237,
+      "sha256": "6ee915e9ebaab99d9f74918b1b9172663d8a5947d324a04f6c7e57bc1601f779"
     },
     {
       "path": "LICENSE",
@@ -848,15 +848,29 @@
     },
     {
       "path": "drivers/A650Gmu/A650Gmu.c",
-      "sha256": "65fe38759188e65de9da700146339f8498116e94b05fcc17202d939dc43c4646",
-      "bytes": 25532,
-      "component": "gpu-backend-v129"
+      "sha256": "86492eab6943e53dc38ac57cd957de91305bd1f678d8b54f42841f2fbb795f9d",
+      "bytes": 26328,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 25532,
+        "previous_sha256": "65fe38759188e65de9da700146339f8498116e94b05fcc17202d939dc43c4646",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
     },
     {
       "path": "drivers/A650Gmu/A650Gmu.h",
-      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
-      "bytes": 5816,
-      "component": "gpu-backend-v129"
+      "sha256": "591ff41adcb7babf8487f4ad1558cb68adc6c0e544672127ffc050eb6543d7e9",
+      "bytes": 6815,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 5816,
+        "previous_sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
     },
     {
       "path": "drivers/A650Gmu/BootUiTraceCore.h",
@@ -1172,15 +1186,15 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSubmit.cpp",
-      "sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
-      "bytes": 25352,
+      "sha256": "0b4126e59bf2ae693b126d43632ee99e90f80eb205f3d0053517ae16ede6b99c",
+      "bytes": 25659,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
-        "previous_bytes": 25208,
-        "previous_sha256": "3d6a2f858c1f19a26e1acaf30ad714af621915c41418aecbf1475e39feba5ba0",
-        "reason": "Account for a verified completed timestamp when automatically retiring a job, using the existing ring wait with a null clock and zero timeout. Preserve the pure observer, pending/poison handling and every other wait path.",
-        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        "derived_from_commit": "c614b80c647af3ca5b86beaeda034154db0b16b8",
+        "previous_bytes": 25352,
+        "previous_sha256": "6e1fbbe55c2d93c013c7beabf454e6a40dd341d30f8027f4a364cd4d2316b2ff",
+        "reason": "native_adreno_stall_handling (1 by default): 0 only counts a stalled fence, for the QEMU model, which refuses the registers of the stall snapshot and the GBIF halt.",
+        "validation": "Route A macOS kernel in QEMU only; not run on the tablet."
       }
     },
     {
@@ -1912,9 +1926,16 @@
     },
     {
       "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.c",
-      "sha256": "b8e32e32d1f07e71de65f31b12963ab8b01c05755f8c60c2d6f40cb03fe4eca8",
-      "bytes": 4753,
-      "component": "gpu-backend-v129"
+      "sha256": "134a58e95f2f891947fb57a07e28393e04417f98c536ffe61494814d1981e8c9",
+      "bytes": 4882,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "37218dbe4cff68fedd95b5ffceea2dcf431dba13",
+        "previous_bytes": 4753,
+        "previous_sha256": "b8e32e32d1f07e71de65f31b12963ab8b01c05755f8c60c2d6f40cb03fe4eca8",
+        "reason": "Accept SMMUv2 ID2.UBS=15 (64-bit upstream bus) as 48 bits of stage-1 input; the encoder refused every context on such an SMMU.",
+        "validation": "Route A macOS kernel in QEMU only; not run on the tablet."
+      }
     },
     {
       "path": "drivers/ArmSmmu4K/ArmSmmu4KContext.h",
@@ -1990,17 +2011,45 @@
     },
     {
       "path": "drivers/a650-pm4/examples/n2_job/job.rs",
-      "sha256": "aacbc1db3470f41e59d58577bce6733ee61c52935ad5720c321a367d9b467ef6",
-      "bytes": 3840,
+      "sha256": "ec065e0ad7bcad3552fbab70ae544c0cede2a9cb57e85b8e23e0579b26b7c657",
+      "bytes": 2437,
       "component": "a650-pm4",
       "source": "Repository-authored N2 compute job. The seven shader instructions are the output of NativeMetal's AIR reader and Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d for NativeMetal's own a650_compute.bc."
     },
     {
       "path": "drivers/a650-pm4/examples/n2_job/main.rs",
-      "sha256": "93a47746df56f17ced1f893d68d5e170aa23d5f0d715157eb5a5c90202e04664",
-      "bytes": 2419,
+      "sha256": "f2c251912e9500b268bbf87047b65c4b8c87768d9c48af39ec08c5ef32bf4cfb",
+      "bytes": 2757,
       "component": "a650-pm4",
       "source": "Repository-authored tool that writes the N2 compute job as files; it executes nothing."
+    },
+    {
+      "path": "drivers/a650-pm4/ffi/a650_pm4_n2.h",
+      "sha256": "0983ca61af221eecd5b2af88c4d0d539a1a572bbd309501bfba56fdab37b3371",
+      "bytes": 845,
+      "component": "a650-pm4",
+      "source": "Repository-authored C interface of the N2 job for the kernel."
+    },
+    {
+      "path": "drivers/a650-pm4/ffi/src/lib.rs",
+      "sha256": "bb1b79aff40e468fb163a103a097fa833c9c018fe2b0892ef8ff1893a2916004",
+      "bytes": 1827,
+      "component": "a650-pm4",
+      "source": "Repository-authored C interface of the N2 job for the kernel."
+    },
+    {
+      "path": "drivers/a650-pm4/guest/src/mach.rs",
+      "sha256": "a442969e62867ab671043790e9251d5d7188a73c44ad62e6f6c579dfb3b8a21e",
+      "bytes": 10395,
+      "component": "a650-pm4",
+      "source": "Repository-authored Darwin system calls and IOKit MIG messages, written from the public XNU device.defs."
+    },
+    {
+      "path": "drivers/a650-pm4/guest/src/main.rs",
+      "sha256": "22d3837be95ddeac0bf99e03b2b99ce2f31e33adaf47d2590516941fce92ef2a",
+      "bytes": 8316,
+      "component": "a650-pm4",
+      "source": "Repository-authored PID 1 that runs the N2 compute job through the NativeAdreno user client."
     },
     {
       "path": "drivers/a650-pm4/src/compute.rs",
@@ -2011,10 +2060,17 @@
     },
     {
       "path": "drivers/a650-pm4/src/lib.rs",
-      "sha256": "c7aabfa8de04a27f949408baf7463595e52c45a72de92949f0e0f4dd7b1a7668",
-      "bytes": 6236,
+      "sha256": "02467e0ad98b75def4afa4bbad5d7064912ac01c2cea2271ad4575c4e046e9f8",
+      "bytes": 6248,
       "component": "a650-pm4",
       "source": "Repository-authored no_std Adreno 650 PM4 encoder: type-4/type-7 headers, a bounded caller-owned stream, CP_MEM_WRITE, CP_INDIRECT_BUFFER and the a6xx CP_EVENT_WRITE CACHE_FLUSH_TS timestamp. Documented in docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md."
+    },
+    {
+      "path": "drivers/a650-pm4/src/n2.rs",
+      "sha256": "76ed660ea022e38677c1f3910bb721313fe803a1bc7a3c11e4c37fa0ced152d4",
+      "bytes": 2939,
+      "component": "a650-pm4",
+      "source": "Repository-authored N2 compute job, moved from examples/n2_job/job.rs. The seven shader instructions are the output of NativeMetal's AIR reader and Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d for NativeMetal's own a650_compute.bc."
     },
     {
       "path": "drivers/a650-pm4/src/tables.rs",
@@ -2025,8 +2081,8 @@
     },
     {
       "path": "drivers/a650-pm4/tests/compute.rs",
-      "sha256": "0a73e98f01a658c5d2f9521cc4508f79fdfe800b4cb7e37ee050079382ff5bd2",
-      "bytes": 6500,
+      "sha256": "4f1f3aa38988246bced62196f07456580f04f9ce5babc11059c9a043c6ebd8f8",
+      "bytes": 7415,
       "component": "a650-pm4",
       "source": "Repository-authored tests: compute streams, descriptors and the N2 job against the Mesa vectors, refused dispatches and refused buffers."
     },
@@ -2249,9 +2305,30 @@
     },
     {
       "path": "package/Tb371fcGpu/A650Gmu.h",
-      "sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
-      "bytes": 5816,
-      "component": "gpu-board-v126"
+      "sha256": "591ff41adcb7babf8487f4ad1558cb68adc6c0e544672127ffc050eb6543d7e9",
+      "bytes": 6815,
+      "component": "gpu-board-v126",
+      "local_revision": {
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 5816,
+        "previous_sha256": "33a1f59f6ab2cdfb593df5b8a2839640c96a7d6ee02b8b3593447dcb985f2f9d",
+        "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+        "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured."
+      }
+    },
+    {
+      "path": "package/Tb371fcGpu/GpuN2Test.cpp",
+      "sha256": "a01a3bd77e8b21f8a35ebcca6295f7521604156490417b51813a860dd545d2ef",
+      "bytes": 7783,
+      "component": "gpu-n2-test",
+      "source": "Repository-authored kernel self test of the N2 compute job."
+    },
+    {
+      "path": "package/Tb371fcGpu/GpuN2Test.h",
+      "sha256": "2cf1360790a06fcbef5a3898e8c52f9e456dbff615cbf0903d139213aed2a8fc",
+      "bytes": 211,
+      "component": "gpu-n2-test",
+      "source": "Repository-authored kernel self test of the N2 compute job."
     },
     {
       "path": "package/Tb371fcGpu/GpuPowerBoard.h",
@@ -2261,8 +2338,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
-      "bytes": 99423,
+      "sha256": "44bd0bd64499ab0fa5a26cae0efcd3ef28fed3433a5e8a9b6a900032d17f546c",
+      "bytes": 102432,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
@@ -2281,6 +2358,39 @@
           "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
           "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
           "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+        },
+        "model_path": {
+          "derived_from_commit": "37218dbe4cff68fedd95b5ffceea2dcf431dba13",
+          "previous_bytes": 99423,
+          "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+          "reason": "Add tb371fc-gpu-model=1 (off by default): on the QEMU model only, skip the clocks, GMU, GX, DDR vote and zap shader, set the SMMU global enable that firmware sets on the tablet, and poll fences if the interrupt cannot be attached. Add the tb371fc-gpu-n2 self test.",
+          "validation": "Linked into the Route A macOS kernel and run in QEMU only; not run on the tablet."
+        },
+        "clock_level": {
+          "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+          "previous_bytes": 99423,
+          "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+          "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+          "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured.",
+          "previous_revision": {
+            "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+            "previous_bytes": 93433,
+            "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+            "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+            "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
+            "followup": {
+              "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+              "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
+              "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+            },
+            "review_fix": {
+              "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+              "previous_bytes": 99423,
+              "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+              "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+              "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+            }
+          }
         }
       }
     },
@@ -2296,6 +2406,13 @@
       "sha256": "5b1d3d911103cb0f41641ec0964c5ac1f7e229f57aa072b6ac38bae913a1307b",
       "bytes": 2673,
       "component": "upstream-license"
+    },
+    {
+      "path": "package/Tb371fcGpu/RouteAGlue.c",
+      "sha256": "44c393c812b612eaac031d3e11b473b4d98ae77546e0d64092e585a484ef9711",
+      "bytes": 2281,
+      "component": "gpu-n2-test",
+      "source": "Repository-authored stand-ins for parts of the port that the Route A kernel does not have."
     },
     {
       "path": "package/Tb371fcInput/Tb371fcHidLifecycle.cpp",
@@ -2827,8 +2944,8 @@
           }
         }
       },
-      "bytes": 19515,
-      "sha256": "e267fb5ea2932bea3e0b6a03484e0cd19e5900ca2ad0462be3e5bc9f6cc63df1"
+      "bytes": 19682,
+      "sha256": "8213580521c7aaca4fdb2970af053121cd4a03b094ea499a50bad5d3ac478b8e"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -4131,8 +4248,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 10588,
-      "sha256": "371a0c862cee0b65749ad1723d97d42c865ba1419a15b29e8d9765ec2581c874"
+      "bytes": 10796,
+      "sha256": "253f60f73aa00756b7285ca5f12fc3ff8eb111e55870fc393a60907552b77413"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",

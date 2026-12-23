@@ -9,6 +9,9 @@ Apple file. It is a few MiB so that the packed file still ends below the panel.
 The trust cache has one module with one entry, the init's own CDHash. XNU loads
 the first module as the static trust cache, so this file takes the place of
 Apple's; no Apple executable would be trusted by it.
+
+--init puts another owned program in the init's place, as one relocation-free
+Mach-O object (drivers/a650-pm4/guest/build.sh makes one).
 """
 import argparse
 import hashlib
@@ -53,13 +56,17 @@ def main():
     parser.add_argument("--apfs-tool", type=Path, required=True,
                         help="patched writer, see scripts/route_a_apfs_writer/README.md")
     parser.add_argument("--clang", default="clang", help="a clang that can assemble arm64-apple targets")
+    parser.add_argument("--init", type=Path, help="Mach-O object to use in place of the project's init")
     parser.add_argument("--mib", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True, help="new directory")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     out = args.output
     run = lambda *argv: subprocess.run([str(a) for a in argv], check=True, capture_output=True).stdout
-    run(args.clang, "--target=arm64-apple-macos27.3", "-mcpu=generic", "-c", SOURCE, "-o", out / "init.o")
+    if args.init:
+        (out / "init.o").write_bytes(args.init.read_bytes())
+    else:
+        run(args.clang, "--target=arm64-apple-macos27.3", "-mcpu=generic", "-c", SOURCE, "-o", out / "init.o")
     program, artifact = build((out / "init.o").read_bytes(), IDENTIFIER, "macos27.3")
     checked = verify(program, PLATFORMS["macos27.3"], IDENTIFIER)
     (out / "launchd").write_bytes(program)

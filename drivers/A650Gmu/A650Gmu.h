@@ -77,7 +77,8 @@ A650GmuStatus A650GmuColdStart(A650GmuDevice *, const A650GmuConfig *, const Adr
  * a6xx_hfi_set_freq sends GX_BW_PERF_VOTE {ack_type 1 (blocking), perf_index, bandwidth 0}; hw_init's
  * a6xx_gmu_set_oob(GMU_OOB_GPU_SET) sets HOST2GMU bit 30 and waits for GMU2HOST bit 31 (100 us apart, 10 ms), then clears it.
  * GX is on when SPTPRAC_PWR_CLK_STATUS shows neither GX_HM_GDSC_POWER_OFF (bit 6) nor GX_HM_CLK_OFF (bit 7)
- * (a6xx_gmu_gx_is_on). perf_index 1..7 picks the GPU level of A650GmuBuildStartup's table (305 to 670 MHz). */
+ * (a6xx_gmu_gx_is_on). perf_index is the row of the performance table sent to the GMU, slowest first: 0 off, 1 = 305 MHz ...
+ * 7 = 670 MHz (a6xx_gmu_build_freq_table orders it the same way). Get it from A650GmuGpuLevel. */
 typedef struct {
     uint32_t vote_status, vote_error, oob_polls, oob_info, gx_before, gx_after;
     uint32_t gx_on;
@@ -85,6 +86,18 @@ typedef struct {
 /* Nonzero: the bandwidth table gets a top DDR level and GX power votes it (A650Gmu.c). Set before A650GmuBuildStartup. */
 extern unsigned A650GmuDdrVote;
 A650GmuStatus A650GmuPowerGx(A650GmuDevice *, unsigned perf_index, A650GmuGxResult *);
+/* The GPU speed bin: sm8250.dtsi gpu-speed-bin@19b is bits 7:5 of byte 0x19b of QFPROM (0x784000), so bits 31:29 of the word at
+ * 0x198. Not every SM8250 may run the two top levels. */
+#define A650_GPU_FUSE_BASE 0x00784000ull
+#define A650_GPU_FUSE_WORD 0x198u
+#define A650_GPU_FUSE(word) ((uint32_t)(word) >> 29)
+#define A650_GPU_FUSE_UNREAD 0xffffffffu
+/* The level to vote: `requested` (1..7), but never above the highest one the fuse allows; any other `requested` asks for that
+ * highest one, where Linux starts too. A fuse value Linux does not know counts as bin 0, as in a6xx_set_supported_hw; a fuse that
+ * could not be read (A650_GPU_FUSE_UNREAD) gives only the levels every bin has. */
+unsigned A650GmuGpuLevel(uint32_t fuse, unsigned requested);
+/* The clock of a level in Hz; 0 for level 0 and for levels the table does not have. */
+uint64_t A650GmuGpuHz(unsigned level);
 /* The HFI tables for pipa: the GPU levels of the DTS gpu-opp-table_v2 (305 to 670 MHz, RPMh levels 64 to 320) and the GMU's
  * 200 MHz at MIN_SVS (48), each with an off entry, voted from the command DB's gfx/mx and cx/mx level lists (16-bit words);
  * the bandwidth table is a650_build_bw_table's single "off" level, with the BCM addresses from the command DB instead of
