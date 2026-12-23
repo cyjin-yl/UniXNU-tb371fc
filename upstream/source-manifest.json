@@ -8,21 +8,28 @@
       "source": "Project-owned source. Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
       "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images.",
       "local_revision": {
-        "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
-        "previous_bytes": 26905,
-        "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
-        "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
-        "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 27936,
+        "previous_sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a",
+        "reason": "Run the NativeAdreno fence host tests in CI, next to the A650 PM4 encoder tests.",
+        "validation": "The added command was run on a Linux host: 5 of 5 tests pass. The workflow itself was not run.",
         "previous_revision": {
-          "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
-          "previous_bytes": 25432,
-          "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
-          "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
-          "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+          "derived_from_commit": "735d824cee36aaedfb0f0fd77f0d05236140884f",
+          "previous_bytes": 26905,
+          "previous_sha256": "fe4cb4c1d7475f6b7a9e67213ce433ef73b78d0bc484d95e046110f06a635ad7",
+          "reason": "Read back the identity of the newly assembled service volume for the matching owner manifest.",
+          "validation": "Check the actual pinned APFS writer and signed host-only block verification with disposable inputs.",
+          "previous_revision": {
+            "derived_from_commit": "1894acea0641924aa5e4618afd9d6555bb0eb725",
+            "previous_bytes": 25432,
+            "previous_sha256": "af77a65b387b824eba79f4ee97654906e386a8fbd1287c8538f13ec514e96e06",
+            "reason": "Assemble unsealed APFS service roots with the pinned Route A writer and read back original daemon plists.",
+            "validation": "Root preparation unit tests and an authored-file integration suite on real 64 MiB APFS images."
+          }
         }
       },
-      "bytes": 27936,
-      "sha256": "d2954c4b364a501056f25b147dfa3761eccd5f76dfe04402e83510836df2ea8a"
+      "bytes": 28117,
+      "sha256": "b023c235132ec42ab804e4d667d6d4f4ac92808a2b19da78e7a976aba98cdcc9"
     },
     {
       "path": "LICENSE",
@@ -1982,32 +1989,67 @@
       "component": "upstream-license"
     },
     {
-      "path": "drivers/a650-pm4/src/lib.rs",
-      "sha256": "3ae385750e4d116deb203f11626321ab78e860a04034e44cf5ab039bf487f8a5",
-      "bytes": 4316,
+      "path": "drivers/a650-pm4/examples/n2_job/job.rs",
+      "sha256": "aacbc1db3470f41e59d58577bce6733ee61c52935ad5720c321a367d9b467ef6",
+      "bytes": 3840,
       "component": "a650-pm4",
-      "source": "Repository-authored no_std Adreno 650 PM4 encoder: type-4/type-7 headers, a bounded caller-owned stream, CP_MEM_WRITE and the a6xx CP_EVENT_WRITE CACHE_FLUSH_TS timestamp. Documented in docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md."
+      "source": "Repository-authored N2 compute job. The seven shader instructions are the output of NativeMetal's AIR reader and Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d for NativeMetal's own a650_compute.bc."
+    },
+    {
+      "path": "drivers/a650-pm4/examples/n2_job/main.rs",
+      "sha256": "93a47746df56f17ced1f893d68d5e170aa23d5f0d715157eb5a5c90202e04664",
+      "bytes": 2419,
+      "component": "a650-pm4",
+      "source": "Repository-authored tool that writes the N2 compute job as files; it executes nothing."
+    },
+    {
+      "path": "drivers/a650-pm4/src/compute.rs",
+      "sha256": "9e4ddb5022eea3d386f5d5da35542c3267f4548000b80ca5648e81199742417c",
+      "bytes": 11246,
+      "component": "a650-pm4",
+      "source": "Repository-authored no_std A650 compute state, storage-buffer descriptor and direct dispatch encoder; register order and limits follow Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d (MIT) fd6_compute.cc, fd6_program.cc, fd6_image.cc, fd6_view.cc and freedreno_devices.py."
+    },
+    {
+      "path": "drivers/a650-pm4/src/lib.rs",
+      "sha256": "c7aabfa8de04a27f949408baf7463595e52c45a72de92949f0e0f4dd7b1a7668",
+      "bytes": 6236,
+      "component": "a650-pm4",
+      "source": "Repository-authored no_std Adreno 650 PM4 encoder: type-4/type-7 headers, a bounded caller-owned stream, CP_MEM_WRITE, CP_INDIRECT_BUFFER and the a6xx CP_EVENT_WRITE CACHE_FLUSH_TS timestamp. Documented in docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md."
     },
     {
       "path": "drivers/a650-pm4/src/tables.rs",
-      "sha256": "9fbcdb49c4a59bb6bc1510b6002d8aac50baf57c0b8fd018b0397e3991e6f82e",
-      "bytes": 5513,
+      "sha256": "fad0479f90e4a238901d52d4004f810ffbf21599c272316f0ba8be12d31bc3dd",
+      "bytes": 6523,
       "component": "a650-pm4",
-      "source": "Generated by scripts/gen_a650_pm4_tables.py from Mesa 26.3.1 src/freedreno/registers/adreno/{adreno_pm4,a6xx}.xml (MIT); the file records both XML digests and --check compares it with a Mesa checkout."
+      "source": "Generated by scripts/gen_a650_pm4_tables.py from Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d src/freedreno/registers/adreno/{adreno_pm4,a6xx}.xml (MIT); the file records both XML digests and --check compares it with a Mesa checkout."
+    },
+    {
+      "path": "drivers/a650-pm4/tests/compute.rs",
+      "sha256": "0a73e98f01a658c5d2f9521cc4508f79fdfe800b4cb7e37ee050079382ff5bd2",
+      "bytes": 6500,
+      "component": "a650-pm4",
+      "source": "Repository-authored tests: compute streams, descriptors and the N2 job against the Mesa vectors, refused dispatches and refused buffers."
     },
     {
       "path": "drivers/a650-pm4/tests/encode.rs",
-      "sha256": "68e2b5ea4b0bbc3e6d41c77fdc020535dceb8cf579978de4034ffd236d1e52b8",
-      "bytes": 1971,
+      "sha256": "df03b84b2371ef9aaffb401ab5ef569ecde266c7b7bceaee6b744dabee3d69a4",
+      "bytes": 1964,
       "component": "a650-pm4",
       "source": "Repository-authored tests: headers against Mesa's own encoder output, refused packets, and the a6xx timestamp and memory-write forms used by Mesa's tu_cmd_buffer.cc."
     },
     {
-      "path": "drivers/a650-pm4/tests/mesa_pm4_headers.c",
-      "sha256": "bcdfca8142376061b75b64808ffa3aaa957bd6273f68a85f25b60ae60642c097",
-      "bytes": 1031,
+      "path": "drivers/a650-pm4/tests/mesa_compute.cpp",
+      "sha256": "ceef13de7c6f350a731292f8a3c321e1eca0ab98df42a642104463224b1dd648",
+      "bytes": 7393,
       "component": "a650-pm4",
-      "source": "Repository-authored vector printer that calls Mesa 26.3.1's pm4_pkt4_hdr and pm4_pkt7_hdr (freedreno_pm4.h, MIT) to produce tests/mesa_pm4_headers.txt."
+      "source": "Repository-authored vector printer that uses the C macros Mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d generates from its register XML (MIT) to produce tests/mesa_compute.txt."
+    },
+    {
+      "path": "drivers/a650-pm4/tests/mesa_pm4_headers.c",
+      "sha256": "718fa01921d8969fde44d5dd9e878577d2ccd6596d85a30e03b6ff18de6a1121",
+      "bytes": 1080,
+      "component": "a650-pm4",
+      "source": "Repository-authored vector printer that calls Mesa's pm4_pkt4_hdr and pm4_pkt7_hdr (freedreno_pm4.h, MIT) to produce tests/mesa_pm4_headers.txt; the output is identical for Mesa 26.3.1 and 85fda3b36405bcaea8bffc64aa4f2651dc90770d."
     },
     {
       "path": "package/NovatekProtocol/LICENSE",
@@ -5631,15 +5673,22 @@
     {
       "path": "tests/test_route_a_native_adreno_fence.py",
       "component": "native-adreno-fence-contract-host-tests",
-      "bytes": 24544,
-      "sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+      "bytes": 25740,
+      "sha256": "aa5897f925355604061a62797775195bf3833d316f81b316a8b09052303201d1",
       "source": "Authored ordinary host boundary/rollback conformance tests; runtime source copies come from this checked-out tree. Test-only adapters do not qualify native memory ordering or hardware behavior.",
       "local_revision": {
-        "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
-        "previous_bytes": 18462,
-        "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
-        "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
-        "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+        "previous_bytes": 24544,
+        "previous_sha256": "4cb9e6754c19e8a6f72d8da0bb1ec7820f6ac32371bdf385617b9ea2ac07a9e4",
+        "reason": "Compare the ring that the real NativeAdrenoSubmit and NativeAdrenoRing sources write for a650-pm4's N2 indirect buffer with the ring-n2 vector; the VM and fence addresses of the fixture become variable.",
+        "validation": "Run on a Linux host: 5 of 5 tests pass, including the four earlier ones.",
+        "previous_revision": {
+          "derived_from_commit": "27f99e66a77672542f6b14b5cba37fd97b42b2bd",
+          "previous_bytes": 18462,
+          "previous_sha256": "7eaf482d1539291bdb48b72acd9efaa20e193dbe1c59e902495c9ecd263cbc46",
+          "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
+          "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
+        }
       }
     },
     {

@@ -64,6 +64,7 @@ VM = r'''
 enum : unsigned { ArmSmmu4KRead = 1 };
 class NativeAdrenoVm {
 public:
+    uint64_t base = 0x400000;
     std::array<unsigned, 3> held{};
     unsigned hold_calls = 0, retire_calls = 0, publish_calls = 0;
     unsigned acquire_calls = 0;
@@ -71,7 +72,7 @@ public:
     IOReturn describe(uint64_t handle, uint64_t *iova, size_t *bytes,
                       unsigned *permissions) const {
         if (handle < 1 || handle > 2) return kIOReturnBadArgument;
-        *iova = 0x400000 + handle * 0x1000;
+        *iova = base + handle * 0x1000;
         *bytes = 4096;
         *permissions = ArmSmmu4KRead;
         return kIOReturnSuccess;
@@ -160,6 +161,7 @@ struct Fixture {
     unsigned reads = 0, writes = 0, barriers = 0, publishes = 0, acquires = 0;
     uint32_t rptr = 0, wptr = 0;
     bool fail_wptr = false;
+    uint64_t fence_iova;
     NativeAdrenoRingIo io{};
     NativeAdrenoRingCache cache{};
 
@@ -185,7 +187,8 @@ struct Fixture {
     static int acquire(void *cookie, volatile uint32_t *, size_t) {
         ++static_cast<Fixture *>(cookie)->acquires; return 0;
     }
-    explicit Fixture(unsigned generation) {
+    explicit Fixture(unsigned generation, uint64_t fence_iova = 0x300000)
+        : fence_iova(fence_iova) {
         io.cookie = this; io.write32 = write; io.read32 = read; io.barrier = barrier;
         cache.cookie = this; cache.publish = publish; cache.acquire = acquire;
         assert(ring.setGeneration(generation) == kIOReturnSuccess);
@@ -194,7 +197,7 @@ struct Fixture {
     }
     void attach() {
         assert(ring.attach(&io, &cache, words.data(), sizeof(words), 0x200000,
-                           fence_words.data(), sizeof(fence_words), 0x300000)
+                           fence_words.data(), sizeof(fence_words), fence_iova)
                == kIOReturnSuccess);
     }
     void clear_counts() { reads = writes = barriers = publishes = acquires = 0; }
@@ -494,9 +497,29 @@ static void uncertain_commit_retains_references(unsigned generation)
     assert(submit.detach() == kIOReturnBusy && f.ring.detach() == kIOReturnBusy);
 }
 
+/* The 240-byte indirect buffer of a650-pm4's n2_job example, as submission 42. */
+static void print_n2_ring()
+{
+    Fixture f(6, 0x20000);
+    f.seed_completed(41);
+    NativeAdrenoVm vm;
+    vm.base = 0x23000;
+    NativeAdrenoSubmit submit;
+    assert(submit.attach(&vm, &f.ring) == kIOReturnSuccess);
+    const NativeAdrenoSubmitBuffer buffer = {1, 0x24000, 240};
+    uint32_t fence = 0;
+    assert(submit.submit(&buffer, 1, 1, &fence) == kIOReturnSuccess && fence == 42);
+    for (uint32_t i = 0; i < f.wptr; ++i)
+        std::printf("%08x%c", f.words[i], i + 1 == f.wptr ? '\n' : ' ');
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
+    if (std::strcmp(argv[1], "n2-ring") == 0) {
+        print_n2_ring();
+        return 0;
+    }
     if (std::strcmp(argv[1], "boundary") == 0) {
         for (unsigned generation : {6u, 7u}) {
             boundary(generation, false);
@@ -580,6 +603,12 @@ class NativeAdrenoFenceTest(unittest.TestCase):
 
     def test_uncertain_commit_still_retains_references(self):
         subprocess.run([str(self.binary), "uncertain"], check=True, timeout=10)
+
+    def test_driver_writes_the_ring_of_the_n2_job(self):
+        """a650-pm4's own tests compare its n2_job ring with the same line."""
+        ring = subprocess.check_output([str(self.binary), "n2-ring"], text=True, timeout=10)
+        vectors = (ROOT / "drivers/a650-pm4/tests/mesa_compute.txt").read_text()
+        self.assertIn("ring-n2 " + ring, vectors.splitlines(keepends=True))
 
 
 if __name__ == "__main__":
