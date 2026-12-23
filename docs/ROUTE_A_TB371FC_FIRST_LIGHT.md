@@ -81,7 +81,7 @@ needs a new recovery image; use it if one is being flashed anyway.
 | --- | --- | --- |
 | Linux hangs while shutting down | **No reset, ever.** Linux keeps feeding the watchdog | Reset within 30 s |
 | Linux crashes while shutting down | Falls into the diagnostic shell on half a machine | Reboot 10 s after the panic text |
-| Kernel text on the panel | Only with `bootmenu.once` | Always |
+| Kernel text on the panel | Only errors, and only with `bootmenu.once` (`loglevel=4`) | Always |
 | Addresses on the card | Usually lost | `tb371fc-linux/logs/last-kexec.txt` |
 | XNU's own place in RAM | Not known; the stub would refuse with the red band | Kept free |
 | Started after the display driver loaded | Starts, with a dark panel | Refused with a message |
@@ -116,7 +116,7 @@ countdown ran out; nothing is lost, try again.
 
 | Time | Panel |
 | --- | --- |
-| T - 5 s to T - 1 s | the menu says that it starts the image; then kernel text: `tb-bootmenu kexec: kernel 0x90600000 ...`, `Starting new kernel`, `CPU1 killed` to `CPU7 killed`, `Bye!` |
+| T - 5 s to T - 1 s | the menu says that it starts the image, and this picture stays until the first band, at most with a few error lines over it. Images with `loglevel=4` (since `perf1`) do **not** print `Starting new kernel`, `CPUn killed` or `Bye!`; older ones with `ignore_loglevel` do |
 | T | blue, yellow, orange bands from the top |
 | T + 0-6 s | cyan grows, then green. Real memory with caches off is slow; how slow is unknown. As long as a band grows, all is well |
 | then + 0.5 s | black below the bands, kernel text, blocks 0-3 light up |
@@ -126,7 +126,7 @@ countdown ran out; nothing is lost, try again.
 **5. If nothing resets.** 60 s after the last change on the panel, hold Power + Volume Down for about 12 s.
 Note that you did it, and when.
 
-**6. Record.** The film. From the film: the time of `Bye!`, of the first blue band, of the last
+**6. Record.** The film. From the film: the time of the menu's `starting` line, of the first blue band, of the last
 change, and of the reset. In Android: `getprop | grep -i bootreason`. From the card:
 `tb371fc-linux/logs/last-kexec.txt` and `bootmenu.log`. The `initramfs-dmesg.txt` next to them holds the
 serial number: keep it on the card.
@@ -141,15 +141,18 @@ installed menu leaves the card mounted when it starts another kernel, so check t
 | Last thing seen | Then | Meaning | Next step |
 | --- | --- | --- | --- |
 | Red row and `image4 interface not available` | reset 32 s later | **First light reached** | Next, the collection with Apple's Image4 kext |
-| The menu, or kernel text without `Bye!` | no reset (installed menu); reset within 30 s (newer) | Linux hung while shutting down; XNU never ran | Read the last line: it names the driver or the CPU. Try once more, then use the newer menu |
+| The menu picture, with or without error lines, no band | no reset (installed menu); reset within 30 s (newer) | Linux hung while shutting down; XNU never ran | Read the last line: it names the driver or the CPU. Try once more, then use the newer menu |
 | `Kernel panic`, `Rebooting in 10 seconds` | reboot | Linux crashed on the way out (newer menu) | Same |
-| `Bye!`, no band | reset 8 s later | The stub ran, but its writes are not on the panel | Run the control below |
-| `Bye!`, no band | reset 15-30 s later | Lost between Linux and the stub | Run the control below |
+| The menu picture, no band | reset about 8 s after the jump | The stub ran, but its writes are not on the panel | Run the control below |
+| The menu picture, no band | reset 15-30 s after the jump | Lost between Linux and the stub | Run the control below |
 | Black or frozen at the jump, no band | reset about 34 s later | XNU probably reached its panic; the panel lost its picture when Linux turned the SMMU off | Run the control below; it draws on the same framebuffer |
 | Magenta band | reset 8 s later | Fault in the stub | Read the three rows of squares from the film |
 | Anything with a blue band | | As with a flashed image | [Reading the result](#reading-the-result) |
 
 **The control.** Neither the menu's kexec nor any kexec from Linux 7.3.10 has a recorded run on this tablet.
+Linux 6.12 has (TB371FC-6.12, `docs/research/direct-abl-boot-20261216.md`): with the `schedutil` governor it died with
+`Failed to offline CPU7 error=-16`; with `performance` it worked. The installed menu does not change the governor, and
+7.3.10 still has the check behind that error, so this is the likeliest failure. In QEMU 7.3.10 passes with `schedutil`.
 If XNU shows no band, spend the next run on a copy of the *working* recovery image in
 `tb371fc-linux/images/`, started the same way. If its menu appears, kexec and the panel are fine and
 the fault is in the stub. If not, it is on the Linux side.
