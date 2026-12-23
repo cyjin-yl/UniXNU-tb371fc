@@ -1,0 +1,226 @@
+{
+  "schema": "route-a-tb371fc-first-light-v1",
+  "date": "2026-12-22",
+  "scope": "QEMU only; no hardware run",
+  "private_artifacts": {
+    "recovery_image": {
+      "bytes": 7610368,
+      "limit": 103809024,
+      "partition": 104857600,
+      "sha256": "5a952b1a88ad3f0405c969e8a00ff435c622207c5a8d9a6a56c698431ae5b30f",
+      "kernel_gzip_bytes": 7464196,
+      "kernel_bytes": 27267072,
+      "kernel_sha256": "9f860b9ad21ff3f1c68f5b2df3a0b61c3a9e388c2b15ca49c6e53a9b407b3366",
+      "text_offset": 0,
+      "dtb_sha256": "cb34c6ec137f7148dc8a9d0b632e757f9929cb5e724b730fac53851847dc4904"
+    },
+    "packed_image_sha256": "9f860b9ad21ff3f1c68f5b2df3a0b61c3a9e388c2b15ca49c6e53a9b407b3366",
+    "kernel": {
+      "sha256": "155f0048290a634e8c60da1ff9489653962552d1740a48f18db2fb779ffc8675",
+      "size": 23199536
+    },
+    "reason_private": "contains corecrypto"
+  },
+  "kernel_build": {
+    "source_report_sha256": "5067a5bf8805d5bb45397bd2cd40ea0b16315843e315e709d1b9765c5371dce2",
+    "baseline_relink_identical": true,
+    "recompiled": [
+      "osfmk/arm/arm_init.c",
+      "osfmk/console/video_console.c",
+      "bsd/kern/bsd_init.c",
+      "osfmk/arm64/machine_routines.c",
+      "pexpert/arm/pe_fiq.c",
+      "osfmk/console/serial_console.c",
+      "osfmk/arm64/sleh.c",
+      "osfmk/kern/startup.c",
+      "osfmk/console/video_console.c"
+    ],
+    "command_line": "-v debug=0x144 -noprogress wdt=-1 first-light-hang=- armcpu-skip-gic=1 vc-text=1",
+    "ram_base": "0xc0000000",
+    "ram_size": "0x28000000"
+  },
+  "qemu": {
+    "binary_sha256": "341b8c5fa0e1020fca09db36ca95487a214cff4f31ef2702e85f349b73e417eb",
+    "entry": "EL1 at 0xa0080000, GIC with two Security states",
+    "clock": "one instruction = 1 ns"
+  },
+  "runs": [
+    {
+      "run": "normal boot",
+      "hang_level": null,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 33.011,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        5
+      ],
+      "last_log_time": "1.011",
+      "guest_error_lines": 0,
+      "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+      "refusable_accesses": 0,
+      "log_bytes": 12309
+    },
+    {
+      "run": "normal boot, repeated",
+      "hang_level": null,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 33.01,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        5
+      ],
+      "last_log_time": "1.011",
+      "guest_error_lines": 0,
+      "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+      "refusable_accesses": 0,
+      "log_bytes": 12309
+    },
+    {
+      "run": "forced hang at level 0",
+      "hang_level": 0,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 16.167,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0
+      ],
+      "last_log_time": "0.167",
+      "guest_error_lines": 0,
+      "panic": null,
+      "refusable_accesses": 0,
+      "log_bytes": 113
+    },
+    {
+      "run": "forced hang at level 2",
+      "hang_level": 2,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 16.175,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2
+      ],
+      "last_log_time": "0.175",
+      "guest_error_lines": 0,
+      "panic": null,
+      "refusable_accesses": 0,
+      "log_bytes": 266
+    },
+    {
+      "run": "forced hang at level 5, inside the timer interrupt",
+      "hang_level": 5,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 24.993,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        5
+      ],
+      "last_log_time": "0.993",
+      "guest_error_lines": 0,
+      "panic": null,
+      "refusable_accesses": 0,
+      "log_bytes": 12056
+    },
+    {
+      "run": "one payload byte flipped",
+      "hang_level": null,
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 8.054,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "5"
+      ],
+      "levels": [],
+      "last_log_time": null,
+      "guest_error_lines": 0,
+      "panic": null,
+      "refusable_accesses": 0,
+      "log_bytes": 15
+    }
+  ],
+  "controls": {
+    "previous kernel (no first-light changes), same fixture": {
+      "refusable_accesses": {
+        "count": 3,
+        "seen": {
+          "MSR S3_0_C12_C8_3": [
+            "0xfffffff007b57824"
+          ],
+          "MSR S3_0_C12_C12_6": [
+            "0xfffffff007b5784c"
+          ],
+          "MSR S3_3_C14_C2_1": [
+            "0xfffffff007559a3c"
+          ]
+        }
+      }
+    },
+    "ordinary board, GIC with one Security state, same image": "levels 0-6, timer as FIQ, same panic; read from the panel picture",
+    "fixture that leaves ICC_PMR_EL1 at 0, earlier build of the image": "the kernel reports NO TIMER INTERRUPT after 3 s and still ends in the panic and the reset"
+  },
+  "ram_after_reset": "QEMU keeps RAM. The tablet did not in both earlier measurements.",
+  "storage": {
+    "device_tree_nodes": [
+      "chosen",
+      "cpus/cpu0",
+      "defaults",
+      "options",
+      "product",
+      "arm-io/gic"
+    ],
+    "kernel_symbols_matching_sdhci_sdhc_emmc_nvme_IOStorage": 0
+  },
+  "hardware_boot_verified": false
+}

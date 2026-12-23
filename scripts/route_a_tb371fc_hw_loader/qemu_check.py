@@ -20,6 +20,7 @@ first-light tree, so XNU's video console is the only place where kernel and
 user output appear together. The glyphs come from that kernel's own iso_font.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -29,7 +30,8 @@ import sys
 import time
 import zlib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pack  # noqa: E402  also puts scripts/ on the path
 
 INSTRUCTION_CLOCK = "shift=0,align=off,sleep=on"  # same value as probe_route_a_qemu_entry
 WIDTH, HEIGHT, STRIDE, FB_BASE, FB_REGION = 2944, 1840, 11776, 0x9c000000, 0x2300000
@@ -77,13 +79,20 @@ def console_font(kernel):
     return glyphs
 
 
-def console_text(raw, glyphs):
-    """Read the unscaled text console; a cell that is no exact glyph becomes '?'."""
-    lines = []
+def console_text(raw, glyphs, known=None):
+    """Read the unscaled text console; a cell that is no exact glyph becomes '?'.
+
+    known keeps decoded rows between calls, because scrolling only moves them."""
+    lines, known = [], {} if known is None else known
     for top in range(0, HEIGHT - GLYPH_HEIGHT + 1, GLYPH_HEIGHT):
+        slab = hashlib.sha256(raw[top * STRIDE:(top + GLYPH_HEIGHT) * STRIDE]).digest()
+        if slab in known:
+            lines.append(known[slab])
+            continue
         rows = [raw[(top + y) * STRIDE:(top + y) * STRIDE + WIDTH * 4] for y in range(GLYPH_HEIGHT)]
         if not any(any(row) for row in rows):
             lines.append("")
+            known[slab] = ""
             continue
         lit = [[pixel & 0xffffff != 0 for (pixel,) in struct.iter_unpack("<I", row)] for row in rows]
         line = ""
@@ -91,6 +100,7 @@ def console_text(raw, glyphs):
             cell = bytes(sum(row[left + bit] << bit for bit in range(GLYPH_WIDTH)) for row in lit)
             line += glyphs.get(cell, "?")
         lines.append(line.rstrip())
+        known[slab] = lines[-1]
     return "\n".join(lines).strip("\n") + "\n"
 
 
@@ -99,25 +109,31 @@ def main():
     parser.add_argument("--qemu", required=True, help="qemu-system-aarch64 with the tb371fc board")
     parser.add_argument("--image", type=Path, required=True, help="file produced by pack.py")
     parser.add_argument("--output", type=Path, required=True, help="new directory for results")
-    parser.add_argument("--load-address", type=lambda v: int(v, 0), default=0x93200000,
-                        help="where the file itself starts")
-    parser.add_argument("--ram-mib", type=int, default=3072, help="RAM from 0x80000000")
+    parser.add_argument("--load-address", type=lambda v: int(v, 0), default=0x140000000,
+                        help="where the file itself starts; default: above XNU's 2 GiB window, "
+                             "where kexec --mem-min puts it on the tablet")
+    parser.add_argument("--ram-mib", type=int, default=4096, help="RAM from 0x80000000")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--clock-mode", choices=("host-virtual", "instruction-1ns"),
                         default="host-virtual")
     parser.add_argument("--kernel", type=Path,
                         help="the packed kernel; writes the decoded panel text to console.txt")
     parser.add_argument("--until", help="with --kernel: stop early once the panel shows this text")
+    parser.add_argument("--panel-history", type=int, metavar="SECONDS",
+                        help="with --kernel: read the panel this often and keep every line that was "
+                             "ever on it in history.txt, because the console scrolls")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
     args = parser.parse_args()
-    if args.until and not args.kernel:
-        parser.error("--until needs --kernel")
+    if (args.until or args.panel_history) and not args.kernel:
+        parser.error("--until and --panel-history need --kernel")
     glyphs = console_font(args.kernel.read_bytes()) if args.kernel else None
     # The stub refuses this too; say so before spending the time budget.
     end = args.load_address + args.image.stat().st_size
-    if args.load_address < FB_BASE + HEIGHT * STRIDE and FB_BASE < end:
-        parser.error(f"the file would occupy {args.load_address:#x}..{end:#x}, "
-                     f"over the framebuffer at {FB_BASE:#x}")
+    if (hit := pack.reserved_overlap(args.load_address, end)) is not None:
+        parser.error(f"the file would occupy {args.load_address:#x}..{end:#x}, over "
+                     f"{hit[0]:#x}..{hit[1]:#x}, which the tablet reserves")
+    if end > 0x80000000 + (args.ram_mib << 20):
+        parser.error("the file would end above the emulated RAM")
     args.output.mkdir(parents=True)
     raw = args.output / "framebuffer.raw"
     argv = [args.qemu, "-M", f"tb371fc,kernel-load-base={args.load_address - QEMU_IMAGE_OFFSET:#x},"
@@ -131,18 +147,22 @@ def main():
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
     started, exited, seen = time.monotonic(), False, False
+    interval, history = args.panel_history or (15 if args.until else args.seconds), {}
+    known = {}
     peek = args.output / "peek.raw"
     while not (exited or seen) and (left := args.seconds - (time.monotonic() - started)) > 0:
         try:
-            process.wait(timeout=min(left, 15) if args.until else left)
+            process.wait(timeout=min(left, interval))
             exited = True
         except subprocess.TimeoutExpired:
-            if args.until:  # the guest keeps running while the monitor copies the panel
+            if args.until or args.panel_history:  # the guest keeps running while the monitor copies the panel
                 process.stdin.write(f"pmemsave {FB_BASE:#x} {HEIGHT * STRIDE:#x} \"{peek}\"\n")
                 process.stdin.flush()
-                time.sleep(1)
+                time.sleep(0.5)
                 if peek.exists() and peek.stat().st_size == HEIGHT * STRIDE:
-                    seen = args.until in console_text(peek.read_bytes(), glyphs)
+                    text = console_text(peek.read_bytes(), glyphs, known)
+                    history.update(dict.fromkeys(text.splitlines()))
+                    seen = bool(args.until) and args.until in text
     elapsed = time.monotonic() - started
     commands = f"stop\ninfo registers\npmemsave {FB_BASE:#x} {FB_REGION:#x} \"{raw}\"\nquit\n"
     monitor = process.communicate(commands if not exited else None, timeout=120)[0]
@@ -160,7 +180,11 @@ def main():
         data = raw.read_bytes()
         (args.output / "framebuffer.png").write_bytes(png(data, args.scale))
         if glyphs:
-            (args.output / "console.txt").write_text(console_text(data, glyphs))
+            text = console_text(data, glyphs)
+            (args.output / "console.txt").write_text(text)
+            if args.panel_history:  # each distinct line once, in the order first seen
+                history.update(dict.fromkeys(text.splitlines()))
+                (args.output / "history.txt").write_text("\n".join(history) + "\n")
         report["framebuffer_nonzero_pixels"] = sum(
             1 for (pixel,) in struct.iter_unpack("<I", data[:HEIGHT * STRIDE]) if pixel & 0xffffff)
     peek.unlink(missing_ok=True)

@@ -56,7 +56,7 @@ def source_receipt():
 
 class MacOSFinalLinkSelection(unittest.TestCase):
     def setUp(self):
-        verifier = patch.object(platform, "verify_linked_platform", side_effect=lambda *args:
+        verifier = patch.object(platform, "verify_linked_platform", side_effect=lambda *args, **_:
                                 deepcopy(source_receipt()["platform_link_verification"]))
         self.reverify = verifier.start()
         self.addCleanup(verifier.stop)
@@ -84,7 +84,8 @@ class MacOSFinalLinkSelection(unittest.TestCase):
         self.assertIs(relink.macos_link_command(record), record["commands"][1])
         self.reverify.assert_called_once_with(
             Path("/build/kernel.macho"), Path("/build/kernel.map"),
-            Path("/build/platform/report.json"), Path("/build/runtime/kernel.macho"), runtime.PREPARED_INVENTORY)
+            Path("/build/platform/report.json"), Path("/build/runtime/kernel.macho"), runtime.PREPARED_INVENTORY,
+            recompiled_sleh=None)
 
     def test_missing_or_unlinked_platform_evidence_is_rejected(self):
         record = source_receipt()

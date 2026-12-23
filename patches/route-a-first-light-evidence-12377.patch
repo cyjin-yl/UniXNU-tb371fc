@@ -1,0 +1,222 @@
+--- a/osfmk/kern/boot_progress.h
++++ b/osfmk/kern/boot_progress.h
+@@ -3,6 +3,7 @@
+ #define XNU_BOOT_PROGRESS_H
+ #include <stdint.h>
+ #if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++void boot_progress_early(const void *);
+ void boot_progress_init(void);
+ void boot_progress_start(void);
+ int boot_progress_active(void);
+@@ -17,6 +18,7 @@
+ void boot_progress_process_stage(int, const char *, const char *);
+ void boot_progress_exit(int, const char *, int, unsigned, uint64_t);
+ #else
++#define boot_progress_early(...) ((void)0)
+ #define boot_progress_init() ((void)0)
+ #define boot_progress_start() ((void)0)
+ #define boot_progress_active() 0
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -357,6 +357,7 @@
+ 	DTEntry chosen = NULL;
+ 	unsigned int dt_entry_size = 0;
+ 
++	boot_progress_early(args);
+ 	arm_slide_rebase_and_sign_image();
+ 
+ 	arm_static_if_init(args);
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -3020,8 +3020,15 @@
+ 	uint64_t cntvctl = CNTV_CTL_EL0_ENABLE; /* One wants to use 32 bits, but "mrs" prefers it this way */
+ 
+ 	__builtin_arm_wsr64(KERNEL_CNTV_CTL_EL0, cntvctl);
++#if !HAS_GIC_V3
+ 	/* disable the physical timer as a precaution, as its registers reset to architecturally unknown values */
+ 	__builtin_arm_wsr64("CNTP_CTL_EL0", CNTP_CTL_EL0_IMASKED);
++#else
++	/*
++	 * A hypervisor may keep the EL1 physical timer to itself (CNTHCTL_EL2.EL1PCEN),
++	 * and the write would then trap. pe_init_fiq leaves its PPI disabled instead.
++	 */
++#endif
+ #if HAS_APPLE_GENERIC_TIMER
+ 	__builtin_arm_wsr64("S3_1_C15_C13_4", CNTP_CTL_EL0_IMASKED);
+ #endif
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -3346,6 +3346,32 @@
+ 	__builtin_unreachable();
+ }
+ 
++#if HAS_GIC_V3
++/* pe_init_fiq: the kernel is Non-secure below a GIC with two Security states. */
++extern bool gic_v3_nonsecure;
++
++/*
++ * Group 0 belongs to EL3 there, so the virtual timer arrives as a Group 1 IRQ.
++ * No other interrupt is enabled; an unexpected one is only completed.
++ */
++static void
++sleh_irq_gic_group1(void)
++{
++	uint64_t iar = __builtin_arm_rsr64("ICC_IAR1_EL1") & 0xffffff;
++
++	if (iar == 27) {
++		getCpuDatap()->cpu_decrementer = -1; /* Large */
++		ml_interrupt_masked_debug_start(rtclock_intr, DBG_INTR_TYPE_TIMER);
++		rtclock_intr(TRUE);
++		ml_interrupt_masked_debug_end();
++	}
++	if (iar < 1020) {
++		__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
++		__builtin_arm_isb(ISB_SY);
++	}
++}
++#endif /* HAS_GIC_V3 */
++
+ void
+ sleh_irq(arm_saved_state_t *state)
+ {
+@@ -3355,12 +3381,17 @@
+ #endif
+ 
+ 
+-	sleh_interrupt_handler_prologue(state, DBG_INTR_TYPE_OTHER);
++	sleh_interrupt_handler_prologue(state, ml_get_timer_pending() ? DBG_INTR_TYPE_TIMER : DBG_INTR_TYPE_OTHER);
+ 	boot_progress_irq(get_saved_state_pc(state), get_saved_state_cpsr(state), get_saved_state_sp(state));
+ 
+ #if USE_APPLEARMSMP
+ 	PE_handle_ext_interrupt();
+ #else
++#if HAS_GIC_V3
++	if (gic_v3_nonsecure) {
++		sleh_irq_gic_group1();
++	} else
++#endif /* HAS_GIC_V3 */
+ 	/* Run the registered interrupt handler. */
+ 	cdp->interrupt_handler(cdp->interrupt_target,
+ 	    cdp->interrupt_refCon,
+@@ -3470,6 +3501,7 @@
+ 
+ 		cpu_data_t *cdp = getCpuDatap();
+ 
++		boot_progress_irq(get_saved_state_pc(state), get_saved_state_cpsr(state), get_saved_state_sp(state));
+ 		cdp->cpu_decrementer = -1; /* Large */
+ 
+ 		/*
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -2,6 +2,7 @@
+  * Copyright (c) 2021 Apple Inc. All rights reserved.
+  */
+ 
++#include <stdbool.h>
+ #include <stdint.h>
+ #include <arm64/proc_reg.h>
+ #include <kern/clock.h>
+@@ -38,6 +39,26 @@
+ 	*((volatile uint32_t *) addr) = value;
+ }
+ 
++/*
++ * GICD_CTLR as software sees it. DS reads as zero from Non-secure state while the
++ * GIC has two Security states; the Group 1 enables below are that same view.
++ */
++#define GICD_CTLR_DS                0x40
++#define GICD_CTLR_RWP               0x80000000
++#define GICD_CTLR_NS_ENABLE         0x13    // ARE_NS | EnableGrp1A | EnableGrp1
++#define GICD_TYPER                  0x4
++#define GICD_ICENABLER              0x180
++#define GICD_ICACTIVER              0x380
++#define GICR_CTLR                   0x0
++#define GICR_CTLR_RWP               0x8
++#define GICR_ICENABLER0             0x10180
++#define GICR_IPRIORITYR6            0x10418  // INTID 24-27
++#define TIMER_PRIORITY              0xa0
++
++/* Read by sleh_irq. True means the timer is Group 1 and arrives as an IRQ. */
++extern bool gic_v3_nonsecure;
++bool gic_v3_nonsecure;
++
+ #define gicd_read32(offset) (_gic_read32(gicd_base + (offset)))
+ #define gicd_write32(offset, data) (_gic_write32(gicd_base + (offset), (data)))
+ #define gicr_read32(offset) (_gic_read32(gicr_pe_base + (offset)))
+@@ -67,6 +88,56 @@
+ 	panic("%s: cannot find GICR base for core %u", __func__, ml_get_cpu_number(phys_id));
+ }
+ 
++static void
++gic_wait(vm_offset_t reg, uint32_t busy)
++{
++	uint64_t deadline;
++
++	nanoseconds_to_deadline(GICR_WAKE_TIMEOUT_NS, &deadline);
++	while (_gic_read32(reg) & busy) {
++		if (mach_absolute_time() > deadline) {
++			panic("%s: GIC register write still pending", __func__);
++		}
++	}
++}
++
++/*
++ * Firmware at EL3 owns Group 0 and has put every Non-secure interrupt in Group 1.
++ * Group 0 registers are read-as-zero or trap to EL3 here and are not touched.
++ * The bootloader's own interrupts are disabled first: nothing would handle them.
++ */
++static void
++pe_init_group1(vm_offset_t gicr_pe_base)
++{
++	uint32_t lines = ((gicd_read32(GICD_TYPER) & 0x1f) + 1) * 32;
++
++	if (lines > 1020) {
++		lines = 1020;
++	}
++	gicd_write32(GICD_CTLR, 0);
++	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
++	for (uint32_t first = 32; first < lines; first += 32) {
++		gicd_write32(GICD_ICENABLER + first / 8, 0xffffffff);
++		gicd_write32(GICD_ICACTIVER + first / 8, 0xffffffff);
++	}
++	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
++	gicr_write32(GICR_ICENABLER0, 0xffffffff);
++	gic_wait(gicr_pe_base + GICR_CTLR, GICR_CTLR_RWP);
++	gicr_write32(GICR_IPRIORITYR6, (gicr_read32(GICR_IPRIORITYR6) & 0x00ffffff) | ((uint32_t)TIMER_PRIORITY << 24));
++
++	__builtin_arm_wsr64("ICC_SRE_EL1", __builtin_arm_rsr64("ICC_SRE_EL1") | ICC_SRE_SRE);
++	__builtin_arm_isb(ISB_SY);
++	__builtin_arm_wsr64("ICC_BPR1_EL1", 0);
++	__builtin_arm_wsr64("ICC_PMR_EL1", 0xFF);
++	__builtin_arm_wsr64("ICC_CTLR_EL1", __builtin_arm_rsr64("ICC_CTLR_EL1") & ~(uint64_t)ICC_CTLR_EOIMODE);
++
++	gicr_write32(GICR_ISENABLER0, 1 << 27);
++	gicd_write32(GICD_CTLR, GICD_CTLR_NS_ENABLE);
++	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
++	__builtin_arm_wsr64("ICC_IGRPEN1_EL1", 1);
++	__builtin_arm_isb(ISB_SY);
++}
++
+ void
+ pe_init_fiq()
+ {
+@@ -118,6 +189,7 @@
+ 		}
+ 
+ 		gicr_size = gicr_size_prop;
++		gic_v3_nonsecure = !(gicd_read32(GICD_CTLR) & GICD_CTLR_DS);
+ 	}
+ 
+ 	// Find the redistributor for this processor
+@@ -141,6 +213,11 @@
+ 		}
+ 	}
+ 
++	if (gic_v3_nonsecure) {
++		pe_init_group1(gicr_pe_base);
++		return;
++	}
++
+ 	// Configure timers and legacy FIQ to be group 0
+ 	gicr_write32(GICR_IGROUPR0, 0x81FFFFFF);
+ 

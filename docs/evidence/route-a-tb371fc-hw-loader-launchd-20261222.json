@@ -1,0 +1,896 @@
+{
+  "schema": "route-a-tb371fc-hw-loader-launchd-v1",
+  "date_utc": "2026-12-22",
+  "scope": "A hardware-loader file with a RAM disk root that holds Apple's dyld, launchd, xpcproxy and four tools, started on QEMU's tb371fc board without a debugger. QEMU only; nothing was run on the tablet.",
+  "apple_inputs": [
+    {
+      "name": "141-22079-021.dmg",
+      "bytes": 385875995,
+      "sha256": "c1a9ff0be65d2ed6f272ee5a285b97be0a6d5413906a997a6a784fab29f8b897"
+    },
+    {
+      "name": "141-22079-021.dmg.trustcache",
+      "bytes": 23323,
+      "sha256": "a4f40c7897ae30aefdcce74a0444bd27918dbe79eea0c5e244ce7c46d22634f0"
+    }
+  ],
+  "apple_inputs_note": "Fetched from the pinned updates.cdn-apple.com restore archive of build 26C5035r and checked against BuildManifest.plist. Apple's trust cache was only fetched, not used.",
+  "load_address": {
+    "chosen": "0x140000000",
+    "kexec_options": [
+      "--mem-min=0x140000000",
+      "--mem-max=0x1f8bfffff"
+    ],
+    "file_bytes": 211832832,
+    "file_end": "0x14ca05000",
+    "reason": "The free RAM below the panel is 187 MiB. The gap above the panel fits but holds Android's kernel. The RAM above XNU's 2 GiB window is unreserved up to 0x1f8c00000.",
+    "map_source": "Android /proc/iomem and the 6.12 device tree of the tablet, read earlier; kexec option semantics read in kexec-tools 2.0.30 source, not tried"
+  },
+  "build": {
+    "startup_kernel_sha256": "44e6771d961a096c3504225f2c90d89f6c1430f2b188a502e6ba683921799528",
+    "address_space": {
+      "kernel_tnsz": 26,
+      "user_tnsz": 25,
+      "user_va_limit": 549755813888
+    },
+    "recompiled_units": {
+      "bsd/DEVELOPMENT/lockdown_mode.o": "bbf78e937e9530ad01751aa0b5e975192543d58094d842f188e37978825a396f",
+      "bsd/DEVELOPMENT/sysctl.o": "b67cd7a828b8c8e5780447889e9f03365694a346581cc1fbf815e4d38ea1c625",
+      "iokit/DEVELOPMENT/IOStartIOKit.cpo": "0506a530d277b2c31ddde059dec3aa241ca9a3f27c05fc72d5898e281efd79a1",
+      "osfmk/DEVELOPMENT/locore.o": "a873a71919c8c2c602cb5e8c1792d97a664423785d1fcaeaf87df7bb7bba570e",
+      "osfmk/DEVELOPMENT/pmap.o": "65df8ea3bd16f8742bd570edb63188694825792a5aa52f5dd153632beb83f5dd",
+      "osfmk/DEVELOPMENT/pmap_data.o": "d10a6b453a0f94eff59d68863a52208c88e58706309c79f2dbc3f4a2cbfc1607",
+      "osfmk/DEVELOPMENT/pmap_tests.o": "f517b583a1abe919abb23f98919a6f89fa1eb0737696aa325d8aad67a49fa4c8",
+      "osfmk/DEVELOPMENT/sleh.o": "a4b63796b6cd24d00ba9bb38823f2b5296977554ab6eb846db013b8dafc301b3",
+      "osfmk/DEVELOPMENT/start.o": "26168b2a3b52eb0de1c50c5f4bdbd94f65b78eb52d45cf15a7c3653e993a0dc3"
+    },
+    "native_fileset_input_sha256": "6955d66dcafd22fb30682147e6d8cd2377d09c95a858b07bb13bb1078648740f",
+    "collection": {
+      "sha256": "3f89735f4ca1c078da857b04c7b4e4014def67ad531b1b8b03db03ead4dacc06",
+      "bytes": 142082048
+    },
+    "closure": [
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeDataless",
+      "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+      "com.apple.AppleSystemPolicy",
+      "com.apple.driver.AppleEffaceableStorage",
+      "com.apple.driver.AppleMobileFileIntegrity",
+      "com.apple.filesystems.apfs",
+      "com.apple.iokit.CoreAnalyticsFamily",
+      "com.apple.iokit.IOCryptoAcceleratorFamily",
+      "com.apple.iokit.IOStorageFamily",
+      "com.apple.kec.Libm",
+      "com.apple.kec.corecrypto",
+      "com.apple.kec.pthread",
+      "com.apple.kext.AppleMatch",
+      "com.apple.kext.CoreTrust",
+      "com.apple.kpi.bsd",
+      "com.apple.kpi.dsep",
+      "com.apple.kpi.iokit",
+      "com.apple.kpi.libkern",
+      "com.apple.kpi.mach",
+      "com.apple.kpi.private",
+      "com.apple.kpi.unsupported",
+      "com.apple.security.AppleImage4",
+      "com.apple.security.Image4",
+      "com.apple.security.quarantine",
+      "com.apple.security.sandbox"
+    ]
+  },
+  "root": {
+    "source_image": {
+      "name": "141-22079-021.dmg",
+      "sha256": "c1a9ff0be65d2ed6f272ee5a285b97be0a6d5413906a997a6a784fab29f8b897"
+    },
+    "programs": [
+      {
+        "path": "/usr/lib/dyld",
+        "bytes": 1482912,
+        "sha256": "ae80d1773a3ba8cbc380b6902df7f628c1c6f80887b057152c44937a04ad4090",
+        "cdhash": "e51cd6503e28dc76755258deb86e12f8e7dd5d62",
+        "original_sha256": "30fb98fa50c144d3242f7461f06be7c1db353391afd4fe2c316ca821732ff58f",
+        "original_cdhash": "d03bc6f380521d92606a1674e6d672d84a847473"
+      },
+      {
+        "path": "/sbin/launchd",
+        "bytes": 633280,
+        "sha256": "cd78220e2cfec320f2dec389736d5e5cd5b2f7b2c16cba3a1ee48234eaf5eda0",
+        "cdhash": "7dafa3867549037a9160f0b7f82226428c8e5982",
+        "original_sha256": "33cb5981d59aa60db3c27fd309a9aa95bf77ae1bef8369beffa3e9ba37f926bc",
+        "original_cdhash": "532b39b778e1592388217069dcd499b4d0d1913b"
+      },
+      {
+        "path": "/usr/libexec/xpcproxy",
+        "bytes": 134080,
+        "sha256": "8a95fd1d1699f8dd51f8852ec85711d10767d53f90428cba7731e4888362fc5f",
+        "cdhash": "83c48513bb76bcee6ddfd0344848c0c7e81877bf",
+        "original_sha256": "6c5fc5a90b23325fc1b672e9f1753bd7f3a22355e15dcc9e829b72bfc99446c1",
+        "original_cdhash": "da8b1355386bde1083631fe9b8bedb55a567134f"
+      },
+      {
+        "path": "/usr/bin/id",
+        "bytes": 35024,
+        "sha256": "cb27b5a2af3b8af2eb66fc98474e940b73882baa2968580d48fc3a671d8397b8",
+        "cdhash": "d94caffe29a690ee7d8b0822020b45fd5e0959ce",
+        "original_sha256": "99aefcfe326d89149dc61c5465e36e54c6a064b9c137817f869f5f3f95a5ade9",
+        "original_cdhash": "a85264a526013b45e2cd57958eb4a832059d5570"
+      },
+      {
+        "path": "/usr/bin/uname",
+        "bytes": 34304,
+        "sha256": "7df51cccf624dac34a8fd221298f5287a620c25d7214af6250b9d57124bbf785",
+        "cdhash": "88238ef8a31065b564032ff6709bcef92e8419b1",
+        "original_sha256": "500e6d7bd3e81f53869a03341cdc3be157e8bab92137551c053bde315e459239",
+        "original_cdhash": "57e2201d8f2cfcce449fce37e2972237390b2fc9"
+      },
+      {
+        "path": "/usr/sbin/sysctl",
+        "bytes": 35744,
+        "sha256": "bc5814dfe06033ce4e137ea77558e6f9dd5b5a902251975434390b27bb81843b",
+        "cdhash": "674f2eaa0fc078f57e0727afe8bbc84d3c84712e",
+        "original_sha256": "f36a17c8960bb224eeea4262d06f371f3755d80a7c720e8a6cc02d303d68f862",
+        "original_cdhash": "ca719bb13efc4a978920c6fe8fbf7929e94f7f9b"
+      },
+      {
+        "path": "/bin/ls",
+        "bytes": 71088,
+        "sha256": "96d4bcacadfaf334822506254ac6285c37d64f57236f9fa24db22144739c2024",
+        "cdhash": "efddcfe69eaef04ee7890246e2eb1b586eac9769",
+        "original_sha256": "d6ebe8dc1df46d0f9f88051e3492ab0a768b5cbd4bc34edddfe8f172db11375c",
+        "original_cdhash": "13c6d5a2898db230f11854afe6c26da31faaa8fb"
+      },
+      {
+        "path": "/usr/lib/libSystem.B.dylib",
+        "bytes": 74752,
+        "sha256": "6b6d4f91a362107c128c1da4b26f75218def7660ce837682b695c22ef1ad4291",
+        "cdhash": "46d0da73c54f4519e1a3e003abdbf6e89732cc63",
+        "original_sha256": "ef006f67762178b0eda25c699488c46b959a53516a45c16ec5a88e3f3c9ca43d",
+        "original_cdhash": "44bf192637c47ab59129f632484a544bd3cc132c"
+      },
+      {
+        "path": "/usr/lib/libobjc.A.dylib",
+        "bytes": 554352,
+        "sha256": "9db1f135d756dd96381ece6bf2ee63e42ff72be79ee0bb448e23ed617e5eb47d",
+        "cdhash": "78a9e8264110534c97c568dec951dd7f7a0e7343",
+        "original_sha256": "9e75422ce1831b16472fa48b8581e512588f8cec519d887612858871003b8c56",
+        "original_cdhash": "67fbbeee7375619b9421f29d8cf78007dde18295"
+      },
+      {
+        "path": "/usr/lib/libc++.1.dylib",
+        "bytes": 1157760,
+        "sha256": "b3a4bd7366fc24774fde7a57a87c5bdb85d200db663e89ff62ea215fcf910289",
+        "cdhash": "b3ef9d7ab686f1d6aa718ce20d3ffa31556e89e5",
+        "original_sha256": "c9ca9be02e7305ee7a96cbc29e979bbae08ef9b5a15199daaffe6d913315d5b5",
+        "original_cdhash": "a7edc4fbfa19068d40c626362984d8b95a5bc01b"
+      },
+      {
+        "path": "/usr/lib/libauditd.0.dylib",
+        "bytes": 73856,
+        "sha256": "dff7f4d6b77f723733f29d02752c0ff8d3521d24d5e292ed3d0a4c146d4add08",
+        "cdhash": "5eccb5d10ebb000673458f5f4585b66292cc4a24",
+        "original_sha256": "545f411a22546b20c40b624c84b8ed928086b6bc661bc46e66966cf1282702e5",
+        "original_cdhash": "f602bd8ec5eee28a3a70038560d00c53c345be36"
+      },
+      {
+        "path": "/usr/lib/libbsm.0.dylib",
+        "bytes": 157728,
+        "sha256": "05dfd94d52f0a390cebc7fff0b0305514a663f2ab99b14978e7cd685ca05368e",
+        "cdhash": "a834806f91ca91b1797700472b90cbdc3c1e6b6e",
+        "original_sha256": "ea4849f5c4b330b4906f02b34155b8c97169cad05d87bc62e10e00824f6dac84",
+        "original_cdhash": "5e25591cff52cf8e6c70cb997af3539b6813f4a7"
+      },
+      {
+        "path": "/usr/lib/swift/libswiftCore.dylib",
+        "bytes": 9955264,
+        "sha256": "0bf46b31efec6b478e0e8c1f69117d294dc5c1700a3c0f020c3e46b37ea716a2",
+        "cdhash": "a8639e457a88c52e9cb5267409c3ab65761d150e",
+        "original_sha256": "ee23a08814d2487dee55b6ba1baf7dcfc6ef6bebd89f5589fd9c290e383c1257",
+        "original_cdhash": "5a4e7b00ef8b7a9ccce94a66dca3a48441401e9f"
+      },
+      {
+        "path": "/usr/lib/swift/libswiftDarwin.dylib",
+        "bytes": 92016,
+        "sha256": "394792cb1d9652de2bf204cf50eae2458a7323b070a9e3bab398f901a0810304",
+        "cdhash": "74bb4267c0b771d7619f7d58b59ff0da54e39043",
+        "original_sha256": "4604a96088050a7a73493fb7de35a9d144234a72b7f74c56af301d5c85157d08",
+        "original_cdhash": "cd44c2b11bf6718616ba58fbb47960339b09ee5b"
+      },
+      {
+        "path": "/usr/lib/swift/libswiftDispatch.dylib",
+        "bytes": 451120,
+        "sha256": "565bc513f6a66012df9156de063bc4b009ac57a8b29760f9a2c8bb6d111e880f",
+        "cdhash": "de3112f4d2ecece7a0eab17f0e53fff9833152fa",
+        "original_sha256": "22915e5865f4ba5cc3e9a5c670c31030e338e7a95d26d4ddd89214427d5c8baa",
+        "original_cdhash": "7888fb882516ceae4c376882dbd2250720481b2f"
+      },
+      {
+        "path": "/usr/lib/swift/libswiftObjectiveC.dylib",
+        "bytes": 132048,
+        "sha256": "35ba61d70e21dce8b251bbb956409b89e9662e1d290cda40f03bdbd1fcef5bf5",
+        "cdhash": "beb33497e174dd188ea51282fb83b1b4255d798d",
+        "original_sha256": "19fba317fe014dc31ae1098bfa36707310f1632f02f32013d44fcff160717753",
+        "original_cdhash": "bca5970ff384e9e13d7c24e392caa34ccd625c2a"
+      },
+      {
+        "path": "/usr/lib/swift/libswift_Builtin_float.dylib",
+        "bytes": 36496,
+        "sha256": "cfd3501b53a371c66e222218fa14cfcb8e3de6b3a1f3a1dab97e365aab8ef840",
+        "cdhash": "f7d091bcbafce28b38bb1aca2fa8c34055ca5ae2",
+        "original_sha256": "1627cc1f2bd544b8c7125ddb9470b18daf026e5518f8a1e072a70fc975e63740",
+        "original_cdhash": "4372f414ebcb4f487d1957b76c83e7202911c91b"
+      },
+      {
+        "path": "/usr/lib/swift/libswift_DarwinFoundation1.dylib",
+        "bytes": 100528,
+        "sha256": "b82119a720df9ba83e6b12cd5012cb4976b5a4958252508ae5eaccf54adaf6f2",
+        "cdhash": "f018afe0b174111f8cb1c6cfedfaa0671acbca8b",
+        "original_sha256": "567c20332d9c9b0f0840f010851c53005903e8c11a383ca0206934a9bc248251",
+        "original_cdhash": "610b528078c186c7a45d17502c748e8d313d1f3c"
+      },
+      {
+        "path": "/usr/lib/libutil.dylib",
+        "bytes": 59904,
+        "sha256": "8a3e13bd767fc82c3f24dfeb0e50f33d4a46c8aea3ad9e20d07e77dfbeafab25",
+        "cdhash": "af02ad651f83b74ac1a182a31853f020e4c090b5",
+        "original_sha256": "1803bfd77389b60332757c2c63ee4a7d3d3b4e9c7fcc640bc6d0590b569ea90b",
+        "original_cdhash": "7e054bf3b52a242d8ae6ac363c6aa74204484df1"
+      },
+      {
+        "path": "/usr/lib/libncurses.5.4.dylib",
+        "bytes": 421280,
+        "sha256": "a2c237daee50f89fa424acb1c94541b80161c027741fe662bfe2a8f7f6fde612",
+        "cdhash": "caa59f58a1625c3a1b3669996a6395d2bf2a9297",
+        "original_sha256": "039377aabce2f127259f0f00652a4941aefe3c60fdc24dc1dafb075162b2e9b4",
+        "original_cdhash": "9e9f74e78d7f445358bb87dd0d18979d2f0f132d"
+      },
+      {
+        "path": "/usr/lib/system/libcache.dylib",
+        "bytes": 72864,
+        "sha256": "a67bfd1cf9e510cae4f76bd050a777bbe76925c80c578e1263aecc73109a9ab1",
+        "cdhash": "767a7fb5eb12d282e59ae2b9b9bf201b1ecc469b",
+        "original_sha256": "62ba77230a5bdb1c3cae9281b6953b3970a83b3caeed950b78a866487ba6880e",
+        "original_cdhash": "f9c509aa2c27f10ff838f7197c91faf63fa19ced"
+      },
+      {
+        "path": "/usr/lib/system/libcommonCrypto.dylib",
+        "bytes": 144656,
+        "sha256": "f12036f36515dfb589b2d86ffbe1900eec60e97fb8fe961766ce841c9fef9288",
+        "cdhash": "905779ec4d443ce9b0da14fbd41045f10844e09b",
+        "original_sha256": "ef555a2f15e8b270bf7a867fab6756d063c5aa763b5d1c7e72ea98179adeea78",
+        "original_cdhash": "43ecfd3083e3fcf7ac6d0cf7518ba7ab35f49c68"
+      },
+      {
+        "path": "/usr/lib/system/libcompiler_rt.dylib",
+        "bytes": 59488,
+        "sha256": "911acc67962f9de3d932723c4b592c8535e5b07e80db2f3d22c57bc182873a53",
+        "cdhash": "b196c308b2df0537ab621e8eec74ed38b19357b9",
+        "original_sha256": "b425f301e9a152782f7abf925f74093f3f053f1e3145917a4bcca960dfc27ae6",
+        "original_cdhash": "c359e4bee1ad38d1aa4116ba55add3f4ecbd2884"
+      },
+      {
+        "path": "/usr/lib/system/libcopyfile.dylib",
+        "bytes": 98432,
+        "sha256": "c684969d38b8279ef564b9fc3764ef92cab10bc0f1c29cc2979cdfacde9a40e8",
+        "cdhash": "ca05f887a2a4e4139627c065596d99753b84334d",
+        "original_sha256": "762359faf247241216edc0edb9d5cc5f0911c6fb69da24e5a859b2a41f144cc0",
+        "original_cdhash": "7da46debf7c52fb0dfab5c573d000cbc7797fb72"
+      },
+      {
+        "path": "/usr/lib/system/libcorecrypto.dylib",
+        "bytes": 1044336,
+        "sha256": "e4edc21f66ebe6c6f23660b81df4b942d16bbba8b2eff6eb84ed49e8b0d5313f",
+        "cdhash": "64889cb5368da6aa58d4228ab61ed2e253d67bd3",
+        "original_sha256": "2c2d3a20f7ec255a75da155221abbc595564f5746cb0634295043140b011a1a7",
+        "original_cdhash": "24380dd0a4894da21d00d691d007ef2372878de9"
+      },
+      {
+        "path": "/usr/lib/system/libdispatch.dylib",
+        "bytes": 622720,
+        "sha256": "e97cf383d2393fd08dd4d1a2866ceae6535796dc5046f52005c3adf5b69dc4b7",
+        "cdhash": "f111d52cd313911e07fb427437b09a870a53f517",
+        "original_sha256": "0c6f8f74ae17309c5f6304185980b4c10c3c53251abaa80c4bd2e4cbd79976a8",
+        "original_cdhash": "000caec2b97282a28d7f3d5ccac368066cb4b20f"
+      },
+      {
+        "path": "/usr/lib/system/libdyld.dylib",
+        "bytes": 368624,
+        "sha256": "601c104eb05f14eb818bb6c740f4a3781e7097731a1c51a6af4489ce55ad91fe",
+        "cdhash": "743fab06174db0e3b72d196d1ac184f294beed7f",
+        "original_sha256": "e5f9e503785e83ef8fb44d57aa2697468f513e1f32b6c179df9e9291acd9710d",
+        "original_cdhash": "dd18a90a8143c09ba4b876be66320afffa57c163"
+      },
+      {
+        "path": "/usr/lib/system/libkeymgr.dylib",
+        "bytes": 52592,
+        "sha256": "5cf987171e7e5e9b944b31dbef6704330e64da37c9c25b2636c8d2ea0438f0ba",
+        "cdhash": "339a24ce87bff5d3b3dfd8621e2c64c80d21764f",
+        "original_sha256": "878f2f9b3896f7c5d409497a6dc09ce3f67f1ecaaf18b990f4fa9a6e5547d041",
+        "original_cdhash": "abd536ad4d927c2bd89c5863bc9dd9e43c39dd03"
+      },
+      {
+        "path": "/usr/lib/system/libmacho.dylib",
+        "bytes": 67024,
+        "sha256": "dfee065d2d0055598e0dec5c38396c9f16d84e44343d83e8e08220cd8570fada",
+        "cdhash": "846136b262a45ea2b62434352c2d02b3e97e9eeb",
+        "original_sha256": "f2112182abf9305201aa6fca02131bae362677dc552a7345543200af68c413f3",
+        "original_cdhash": "730a20f9c630e75365618a458e61b40f87dca8bb"
+      },
+      {
+        "path": "/usr/lib/system/libquarantine.dylib",
+        "bytes": 60752,
+        "sha256": "d3203eaee01770dcd313184716b7aa3f95cb6e8cd5b25afb352669c4a0930c2f",
+        "cdhash": "05343e716b34fa37a86971a1efcfac0916704a93",
+        "original_sha256": "7213ca41e548ab967ce943016d2afce252426ccb819837b75ba40c17f0749684",
+        "original_cdhash": "bf08646181cd56b153f7c2c720be9dc741b6b70c"
+      },
+      {
+        "path": "/usr/lib/system/libremovefile.dylib",
+        "bytes": 55920,
+        "sha256": "85aad8e06cf2e7cb27810ee01cd90ce73780fa355b44326b492cd569778611ea",
+        "cdhash": "18b39453162185215a21f5ebbb40f5a739b01339",
+        "original_sha256": "c83a7fa0a771b8ba239c9f5c1224aeae39a4064f7a8672ddd965cb132f5356e4",
+        "original_cdhash": "4eb78a92f29b3b64686e49f4ea97c2d23eaf9579"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_asl.dylib",
+        "bytes": 211088,
+        "sha256": "c71104e5690d38b5e66cd79189834672506d0ec40871556f168fe4ea8ea7cd89",
+        "cdhash": "5440c6aa94b51330e348bb5902a702daf1815776",
+        "original_sha256": "ad96cfc60f945cc7d3d7a504558a8c5315201a6a46e18efc8ea5577aa8b96d09",
+        "original_cdhash": "636b883642f367b3e969c6ede4991068a25458c5"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_blocks.dylib",
+        "bytes": 98816,
+        "sha256": "57ea41c6d55005b40a9d672efdf7034c24d6a0e19eec0d88f033cdcaf9ce7a99",
+        "cdhash": "a8ac2e7a7e1a72f3964fbf1798bef2a7a2b451bc",
+        "original_sha256": "1fb0a0294a6d027f515b9fb6006b2ab430b86e645d7db51dfccf30737e914c8a",
+        "original_cdhash": "403a0887ebe950a273da2a9bdb47958e22fd9c6d"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_c.dylib",
+        "bytes": 775424,
+        "sha256": "ce9d142bed8a0cd6cc4b20cec8b3642e1f3acfab7199aa9c86939a78cd19276b",
+        "cdhash": "27561c538394760ba788410dbe64cde6a1e58ad4",
+        "original_sha256": "065e24a1843d19d4c06d0646f8068babcf91c2bab6aa3a3357175cef657e9fae",
+        "original_cdhash": "5991b141000c5281bcbf0919bbb5e5fb8aa94365"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_collections.dylib",
+        "bytes": 89936,
+        "sha256": "e5e446a9c3d934779067a4cb497e0a3cee55eb2811172b0222ca0d7f39308d64",
+        "cdhash": "81b940039a83a794e54eb1c9998ee61361712ef5",
+        "original_sha256": "23dcca9cdab7c38e6998c5c902fdd4548fd1ddb59cfa8898336fcafc8be32937",
+        "original_cdhash": "b70d5b0f60656b260373984b90587d63d269b08a"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_configuration.dylib",
+        "bytes": 96848,
+        "sha256": "e74c7de4cc5e7e0c1f488a9b6b3003e2ed4273495025417d4f50b078c0abdd9d",
+        "cdhash": "74dc54ca8769496d172923b1d9a855b4d563f85c",
+        "original_sha256": "c50814c3ce83815be1a2b52a4715ce9791af74a46cf2ff0bc7bab3525a0b02a1",
+        "original_cdhash": "9d3ac6ed2741fc0fa4367b3ca844dcbbf0e2a887"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_containermanager.dylib",
+        "bytes": 462256,
+        "sha256": "4b8cb6b430817f9539f5317d65534bacf4180e4ab7fbafeae6c965baddf23f13",
+        "cdhash": "49ff58bfc214a27b7469d010c345909805ff737e",
+        "original_sha256": "2b8e3c77da043bbb2b5d62c62c29cdea92e9fe66df023b28b05cf0dcaf5ad9b5",
+        "original_cdhash": "9bc8b89954a742bdd65f060015488a2c6a32dc5b"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_coreservices.dylib",
+        "bytes": 110288,
+        "sha256": "46e11c7d965a075541f453de71ff57b0f6af088d851bab52b50654ed9f1cb23d",
+        "cdhash": "4024f79e4324c749d4b25ff9bba93ad28a45e88f",
+        "original_sha256": "10306c060b1f0fc7d2cc184aa7fcadac612d817038aab720aab3929aa4cc0ba8",
+        "original_cdhash": "b2b37c73c4b9772d0d2a0a743c5abaac9e3e6ba4"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_darwin.dylib",
+        "bytes": 143136,
+        "sha256": "ed74e698919a60da2b1c24cf177eea976519bdc00059dc2e73703736e1a8a4b0",
+        "cdhash": "3fade525ee610fb881bfb0d5eb54303f499331ca",
+        "original_sha256": "fc1cf38cdb1e657ed6624d5a87b974c297fe91731eae8feb43096bed4bea2097",
+        "original_cdhash": "badfc46ded175dd2714af3b488bf18dc2513e89a"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_darwindirectory.dylib",
+        "bytes": 78496,
+        "sha256": "1b2be08f0647e5d3459c406666331b68610c9f67fc8be2473bdf9c8982e87c61",
+        "cdhash": "7152a4b50182441ac83eb195c5f611698bf874cb",
+        "original_sha256": "1d35c8be8d62b60fe425c145c45cbc0f5eaf1b0085c69079e9639594471e5430",
+        "original_cdhash": "5c8ee2f0ca803bf2c0c1fcf613470f861d13c0d7"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_dnssd.dylib",
+        "bytes": 96576,
+        "sha256": "c4e1d4f7c98a5bc8c3eeac84e3619d4a7a9cbd21b952065766d3c7213f9dccb9",
+        "cdhash": "240668d5da780c07bf0368aa0c268ce3d41c7648",
+        "original_sha256": "7779e314453cf905f1d36aa5db0780548fe73612ededf4300b294379d4d88f59",
+        "original_cdhash": "e51b724ce93a9b8934ef156045bae07ef937cab7"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_eligibility.dylib",
+        "bytes": 97248,
+        "sha256": "14f3ab44ce6569764ebdc469e7a9ccc95a0b4f38bdf2ef023937ba2b4c90fb90",
+        "cdhash": "87b00dd80f9da52c8e613f8737131dc8a0e56d4c",
+        "original_sha256": "23a0c4c43a3b601d47cb793b8426c5b3cd8d25f92d9ca5df8ec0450c7771973b",
+        "original_cdhash": "4aebac012f5d2f467f33b797b09f5aed84fa15c5"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_featureflags.dylib",
+        "bytes": 72640,
+        "sha256": "d7868929a42ed9b7ff9ce118944336e61c22c7e376fd06704301d489e11d4459",
+        "cdhash": "afa2edad82fede4f42583ba593549d226ed1d96c",
+        "original_sha256": "9032b10c219e755ff951cd8a739471c1f6eb5d31c20300c90c2cf6840fe31740",
+        "original_cdhash": "b7d68e537e7bec046b136dec2f74edb6115e663d"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_info.dylib",
+        "bytes": 370976,
+        "sha256": "a46ac1c8ab129454e5077b2e62349ce7662d81ef0038b10441cca168c003e6be",
+        "cdhash": "1c025d50871f183b6a5f1263437751c701ca090e",
+        "original_sha256": "23ec85df45224331153e2bc6db70ffcc10c06d961c1c09e18d0aed4d79560037",
+        "original_cdhash": "bd30714c7a8dc88a26c81bf70bb3f015fb9efbde"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_m.dylib",
+        "bytes": 306368,
+        "sha256": "04cbe83a7e28c15755ee87ccd682d86a9f34e670efc5b566d008b062e13a177f",
+        "cdhash": "1f08a378b215faa9d075ebe457cdac7594782cba",
+        "original_sha256": "968307a9a65f12d8034fb69c20c42f87716ec9983e256a5ddc331474c16e1df3",
+        "original_cdhash": "a9d7bee8831cfde25601e9e1bdd3d06dbbacf70a"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_malloc.dylib",
+        "bytes": 562080,
+        "sha256": "fc607a4fa6f6e3548ae2622dea4c8635b45b5647c827c53d758c689de34b07dc",
+        "cdhash": "c24d1bc7ab2b2c80f2882b479fa09958cff37b0c",
+        "original_sha256": "fcb22f15d70d01299612a08b367e0fc5bc304bd288c109551601d84221a4d3df",
+        "original_cdhash": "5fe4a0b7176279004ce56b0065c66623f8c5c37d"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_networkextension.dylib",
+        "bytes": 237696,
+        "sha256": "3f5580b23cb7dc6b2c21bce21a8d3a30fb2d76cb1e24f5256e50d1f350a8e80a",
+        "cdhash": "f1d5a58cf5626a8eaaa87fcf096959f2a7282446",
+        "original_sha256": "1cc42da4ca4e2ee77798599d0849d91c83e8342f317c015249f651b7988e2e47",
+        "original_cdhash": "580d353e4ee00d7875efe1923cb7b6e10dd0e615"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_notify.dylib",
+        "bytes": 150080,
+        "sha256": "684e38515652a6e37c81b2ba3d92f2129c9bc9d6d03b5b14097a241fbe197acf",
+        "cdhash": "5d472cc4fbfcbd0276b23a286d38070135989649",
+        "original_sha256": "5966909b96a999c769c2f3238230044aa51760e6579df9c9550d96edad706c7b",
+        "original_cdhash": "f9879d5cd55c13c1fdbbb2ba82f00d25202e356e"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_sandbox.dylib",
+        "bytes": 107088,
+        "sha256": "36577b21b277dd37b0d832d2f0a9da27b0a128f734b1f6a0bfbb36f085398700",
+        "cdhash": "fdd19050e5b127371f472cb707b3aa800da8589c",
+        "original_sha256": "ad75057d72a53318b8d0d48d3327cc83b933aa02d616707474372883929c757e",
+        "original_cdhash": "3305cf740aac7ad177a4d1480ecca69cad3014df"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_sanitizers.dylib",
+        "bytes": 147472,
+        "sha256": "05d7c9e149d1d7b3bed08bcf3d98f6006f720238458489bff715c32db34d28a7",
+        "cdhash": "c68a07c85c368c2c5d06c7d10d1960a9fd9a1090",
+        "original_sha256": "a4bc88023de8fdc8d4ba0d4aaff11097cd7a3f833d50f7b675e98eadabe3f79c",
+        "original_cdhash": "622348b7ee6f15b7299c3f54ce2549c90d9a97c9"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_secinit.dylib",
+        "bytes": 77408,
+        "sha256": "55aad04364ff1f6b341b2eead7bae819203142f6f4ef0124b07aa259103205fb",
+        "cdhash": "89fc15607205bae80ffa19f1ba7500f55abb4cea",
+        "original_sha256": "f6cf2699bf1334c13905d95ba23ab42168b2bf3fe108516af1405d77d0a5067d",
+        "original_cdhash": "14d62667c8e2064a9d4762a75d4c1f82353434f5"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_kernel.dylib",
+        "bytes": 448736,
+        "sha256": "a8f26a93a7134cd94e5b34e4ce96402e7ffad3f611269147b007934409baa322",
+        "cdhash": "2bf7ff18f5117e956c3901fff0dddeb7182f6f9e",
+        "original_sha256": "f6a8903669a49d22b35bf181f6de346368fc37666b1985ca277f808dc8e4ba01",
+        "original_cdhash": "e9ab321bdffb9e3c454488c48a8d9679cf803d8f"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_platform.dylib",
+        "bytes": 169328,
+        "sha256": "887ce504a791a68e0ca09953b73588815735f37bcc084267d588bb569688c980",
+        "cdhash": "218920c06c9fadfe02a6d59f1001dc7e510a07db",
+        "original_sha256": "750584363932d64d92417a714524036a3bd91cc5e902dc020328798569e50738",
+        "original_cdhash": "bee45bcd30ab0bf99bed4b26fc1105084776cd39"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_pthread.dylib",
+        "bytes": 164976,
+        "sha256": "df84ccced0ee817b8a679100d83b4e035defb491eaf1dc5c149b9bc11e4e9d78",
+        "cdhash": "2a2b96700a88651e9cb50def10755cc7026fb4aa",
+        "original_sha256": "65f1d6ca8fb99209509862189dfbadac21ba13173ac0a43badc2a4dbf1bcf501",
+        "original_cdhash": "df2c621fb8d3d821c7bdc5d542b098e3a040f16b"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_symptoms.dylib",
+        "bytes": 128944,
+        "sha256": "bbff44282ac7815ca8a54c185cc49b3ed0295daf8a21e1c1cb11724bb3e315a0",
+        "cdhash": "a524b8b895c5ca53c0bc208784c43981e194639f",
+        "original_sha256": "f8d676197ed6c5b7b57d3bbc180e766b05d24acb2f37f065c5e12302877f6ba4",
+        "original_cdhash": "7ce51fbf0fdd84b98a53ff9bdbcdef9d7fd62628"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_trace.dylib",
+        "bytes": 308112,
+        "sha256": "ca350c8d8a6ea3491bea8aeb93432ebf6100aa8efbfc2f2993ba43c3101bbeeb",
+        "cdhash": "cf3cbf8b32124d3635fea0f9a66b3f6ebca32acd",
+        "original_sha256": "5fa51ad0199dc36b60df6e123c58ee6f9a80b9a3f5c92eb1033981c8e3430f18",
+        "original_cdhash": "5c9c4cb3b1a8a9d2eee33440fa48afb2d543be0e"
+      },
+      {
+        "path": "/usr/lib/system/libsystem_trial.dylib",
+        "bytes": 34416,
+        "sha256": "9d8cc1d76ffd85705fd951e5c7d2ba393f4cb1193f15bdaccfeea9e6493279b2",
+        "cdhash": "24eb132a83e3d171cfce04e0af362126fe9036de",
+        "original_sha256": "6002cfdae44db4439049f9b066f76a56fbf69e4ded82c4a02a73592864713c04",
+        "original_cdhash": "4670fcc1e2b5db032a30b0f0d12b45275d17de5c"
+      },
+      {
+        "path": "/usr/lib/system/libunwind.dylib",
+        "bytes": 111024,
+        "sha256": "9c56ed001e3d7a35792d82cd6891ef7e9eb3d5618d28ac6ee72e0951f31bf688",
+        "cdhash": "d061c0e523e4ded7db1537d6b833d56b873f728a",
+        "original_sha256": "642a5ec0371a81d7869a61bc069ba5b0fab40c30ec569bb1a84f937ebdb9796b",
+        "original_cdhash": "eec52db6818d4131dcd41e7bd814a1608fb91d7d"
+      },
+      {
+        "path": "/usr/lib/system/libxpc.dylib",
+        "bytes": 665200,
+        "sha256": "9160c2b5ca270b2ed76ebed5344f73565f24c9684d083d86af1efae20b9dcbf8",
+        "cdhash": "30ed29b3f7ace3db7554d0f294d423b64d177b22",
+        "original_sha256": "5de151d4412c2fc4f2a2c6f4272ec1b20453d6e60d06b3f18f778bb22bae5126",
+        "original_cdhash": "99bfed3003621484d141af81a3d7f7db9ce414fc"
+      },
+      {
+        "path": "/usr/lib/objc/libobjcMsgSend.dylib",
+        "bytes": 68048,
+        "sha256": "fff87a9fe603741e716065f6ab4b365c2a45b8f679fc4551851fe0c644c46335",
+        "cdhash": "73f65f9eb661bb8231a374c6d3dd441fc502ae13",
+        "original_sha256": "58ae5dae1b8ef07ccd517df41a4f1a29d47713b389a0f54dc1ce2607fade33ac",
+        "original_cdhash": "e4bd5d1498df9f1e603de64210aae01a8fcca578"
+      },
+      {
+        "path": "/usr/lib/libc++abi.dylib",
+        "bytes": 322560,
+        "sha256": "56eb1f8803269d58f1c370cac02a4aadd766af96c9e7bd14bebf0d5d5410c237",
+        "cdhash": "82a80e08635182f3f16ff79b624488147b6bad6d",
+        "original_sha256": "a798f4531b93161af18f32ff07d4b117d17729ba0d763169a3cb195d35c512e3",
+        "original_cdhash": "e45296f11ef80d46be284dc9e7aab0688e4634f4"
+      },
+      {
+        "path": "/usr/lib/libRosetta.dylib",
+        "bytes": 95184,
+        "sha256": "d2ea76000477ad94beed54bb5c9be005bf2c7850529b21a4f1fdc1e54fc337b4",
+        "cdhash": "3cc7d7ec76d7ea3f043aa2d36b86d71f5234bee7",
+        "original_sha256": "e87bdfe4d727377cfca5fd5bb722dd23620d0483b44011d121dc402f0209500f",
+        "original_cdhash": "3a8b3d696ba0d5af7c674df8cae891c040551e38"
+      },
+      {
+        "path": "/usr/lib/swift/libswift_DarwinFoundation2.dylib",
+        "bytes": 57040,
+        "sha256": "06a7898f77efbe53b661bcf1fbdb1cec1a25eaf99691f626c54aaf2039fd5406",
+        "cdhash": "1179e7203b39949c3f9774d61b0d14e3aeef0107",
+        "original_sha256": "a6c36ef50a158d81e25d3cbda6d66346d944de4b8794bbe66ae42192de4e24f0",
+        "original_cdhash": "3d64334f1c5173a2678cc5dcdc906fbcd64b6628"
+      },
+      {
+        "path": "/usr/lib/swift/libswift_DarwinFoundation3.dylib",
+        "bytes": 52704,
+        "sha256": "cddf6b780281fb5928cd394a5898bab2a21765381af872dbd735187076124537",
+        "cdhash": "c70b5ce840af72512498bcf85f3d4aa8b56588f2",
+        "original_sha256": "1baec040d0bd20af2f67756574f575e20e5bf912867401e54ec34c4643d59c4e",
+        "original_cdhash": "5aa239a8ffe247925c1d5393807cfe19bf46773c"
+      },
+      {
+        "path": "/System/Library/Frameworks/Combine.framework/Versions/A/Combine",
+        "bytes": 2400864,
+        "sha256": "bb6640704369185e0bae34957b9c0b05cc477fad66e4e97ef9839bed4e48fa6c",
+        "cdhash": "2395433a65df5a6aad4b2635491ec4c217601ed6",
+        "original_sha256": "da8a02e8c3a704ea13094b67ae93b9458cc09b5d4a17fe6376c7525d7f6b357d",
+        "original_cdhash": "bea4a2498c111a920b167a6360daaffbb3a2b180"
+      },
+      {
+        "path": "/usr/lib/swift/libswift_Concurrency.dylib",
+        "bytes": 1213440,
+        "sha256": "a107ebacd6e07f477cce77568e04c66eebf7e5f59a112ffd57a5f6ecd5b7687a",
+        "cdhash": "a9f1a6087e9c69df8f6e7d4561c2f3418f68c388",
+        "original_sha256": "1ad7f6046eb89bf705c7f3ce840fbced8db9d9dc10c443f64c22bf006b148564",
+        "original_cdhash": "f53c2c50cd6817608c48c16c36cf9daf8b6d04e7"
+      },
+      {
+        "path": "/usr/lib/swift/libswiftObservation.dylib",
+        "bytes": 354784,
+        "sha256": "8ab98f688e78677a0986de483912701aa7138cc7f124530eda4353321e057d4d",
+        "cdhash": "0c5f3a30aa93083b60efaa43df8dce58f9249023",
+        "original_sha256": "07cd238ad98d44977b55e4dee4532f327ec994de621614494072ecde883ebabb",
+        "original_cdhash": "a53e10ed396da2059cbc00bad38b576b0b26af48"
+      }
+    ],
+    "absent_weak_libraries": [
+      "/usr/lib/libobjc-env.dylib"
+    ],
+    "jobs": {
+      "id": [
+        "/usr/bin/id"
+      ],
+      "uname": [
+        "/usr/bin/uname",
+        "-a"
+      ],
+      "sysctl": [
+        "/usr/sbin/sysctl",
+        "kern.ostype",
+        "kern.osrelease",
+        "hw.machine",
+        "hw.pagesize",
+        "hw.memsize"
+      ],
+      "ls": [
+        "/bin/ls",
+        "-la",
+        "/bin"
+      ]
+    },
+    "root": {
+      "filesystem": "APFS, unsealed, one volume",
+      "bytes": 67108864,
+      "sha256": "bfac55a6423dd6ed9a08c5723b5c86470231876599ef658e70a18d41ea64100a",
+      "writer_sha256": "4124da6598d816f22c86a085b4d0d99004029f6c2c8398274b37dbb46e385a00"
+    },
+    "trust_cache": {
+      "sha256": "0b3d5c0778f54b3dfadf14caa1d310368059c12af89cf52d4d435309b2ea8457",
+      "bytes": 1520,
+      "modules": 1,
+      "entries": 67,
+      "slot": "static, in place of Apple's"
+    },
+    "sosetta_sha256": "e0faab8327ee75a5e26894567855099b47bf29793f0375d5c671699bd9c5703f",
+    "pacga_kernel_sha256": "61b67f8343f4ab3835a7ba3c13bae0aa16a4570cb742048f18274bd5471466da"
+  },
+  "command_line": "-v debug=0x14e -noprogress rd=md0 launchdsuffix=release ignition_level=0 ignition_force_dylib_root=rootfs armcpu-skip-gic=1 vc-text=1",
+  "qemu": {
+    "sha256": "341b8c5fa0e1020fca09db36ca95487a214cff4f31ef2702e85f349b73e417eb",
+    "clock_mode": "instruction-1ns",
+    "ram_mib": 4096
+  },
+  "final_configuration_runs": [
+    {
+      "run": "ld1-a",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 420.0,
+      "panel_text_kept": false,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": false,
+        "sysctl": false,
+        "id": false,
+        "ls": false
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75718",
+      "framebuffer_sha256": "6c0fad00e50c75959cb17be08a1ac6f443824f6d7325a9b5f6556eae991a39e3",
+      "note": "First boot of this configuration. Only the last panel was kept, so the tool output had scrolled away."
+    },
+    {
+      "run": "ld1-b",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 421.2,
+      "panel_text_kept": true,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": true,
+        "sysctl": true,
+        "id": true,
+        "ls": true
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75660",
+      "framebuffer_sha256": "4feaad361f806c00c656d80e13fa61db322583c39738be2d21df373e90784800",
+      "note": "Panel sampled every 4 s."
+    },
+    {
+      "run": "ld1-c",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 481.7,
+      "panel_text_kept": true,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": false,
+        "sysctl": false,
+        "id": false,
+        "ls": false
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75718",
+      "framebuffer_sha256": "96933d335f53f77b18d988826484e55406939d8d9c532e6d6655b437cb1f1495",
+      "note": "Panel sampled every 5 s beside two other guests. The samples missed the tool output; launchd records the four exits."
+    },
+    {
+      "run": "ld1-d",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 1201.8,
+      "panel_text_kept": true,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": true,
+        "sysctl": true,
+        "id": true,
+        "ls": true
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75660",
+      "framebuffer_sha256": "275c0e45f513ed7c1500041c4a97723b668d23853e5aa6ac130f07fdf4ce2fac",
+      "note": "Long run, panel sampled every 10 s beside two other guests."
+    },
+    {
+      "run": "ld1-e",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 400.5,
+      "panel_text_kept": true,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": true,
+        "sysctl": true,
+        "id": true,
+        "ls": true
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75660",
+      "framebuffer_sha256": "83e0362cda9a67dca9fa9622e5335adc6f906547b9466c0de564fbee97237884",
+      "note": "Panel sampled about once a second."
+    },
+    {
+      "run": "ld1-f",
+      "packed_image_sha256": "34f0472398e4925abb79b605a5474be370d3231c2dd4937c730aa0dc07df4d38",
+      "seconds": 480.5,
+      "panel_text_kept": true,
+      "jobs_exited_0": [
+        "id",
+        "ls",
+        "sysctl",
+        "uname"
+      ],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": true,
+        "sysctl": true,
+        "id": true,
+        "ls": true
+      },
+      "panic": false,
+      "final_pc": "0xfffffff00bb75718",
+      "framebuffer_sha256": "d77941e2ff5838600c1d25af091cc68b8a20dbfca603a65ee8d1a6808ef58813",
+      "note": "Panel sampled about once a second."
+    }
+  ],
+  "tool_output": [
+    "Darwin localhost 25.5.0 Darwin Kernel Version 25.5.0: Wed Dec 16 20:59:57 UTC 2026; root:ios-obj/DEVELOPMENT_ARM64_BCM2837 arm64",
+    "kern.ostype: Darwin",
+    "kern.osrelease: 25.5.0",
+    "hw.machine: arm64",
+    "uid=0 gid=0 groups=0",
+    "hw.pagesize: 4096",
+    "hw.memsize: 2147467264",
+    "total 144",
+    "drwxr-xr-x   3 0  0     96 Jan  1 00:00 .",
+    "drwxr-xr-x  11 0  0    352 Jan  1 00:00 ..",
+    "-rwxr-xr-x   1 0  0  71088 Jan  1 00:00 ls"
+  ],
+  "console_tail": [
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889056 (system/org.route-a.ls [4]) <Notice>: internal event: EXITED, code = 0",
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889061 (system) <Notice>: service inactive: org.route-a.ls",
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889070 (system/org.route-a.ls [4]) <Notice>: service state: not running",
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889174 (pid/4 [ls]) <Notice>: shutting down",
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889181 (pid/4 [ls]) <Notice>: cleaning up",
+    "com.apple.xpc.launchd|1970-01-01 00:00:34.889193 (system) <Notice>: removing child: pid/4"
+  ],
+  "controls": [
+    {
+      "run": "ld-nopol-a",
+      "packed_image_sha256": "e6b94180f2aea747fddb3c3ad51a216373422c921cde5a6b39485f99c7282a7e",
+      "seconds": 420.5,
+      "panel_text_kept": true,
+      "jobs_exited_0": [],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": false,
+        "sysctl": false,
+        "id": false,
+        "ls": false
+      },
+      "panic": true,
+      "final_pc": "0xfffffff00bb72e2c",
+      "framebuffer_sha256": "2e7aa7dbe93e19ed64e90e0cc73341284bb340f17aa9a02f355116e7d670a067",
+      "note": "Same kernel and root, without the boot-manifest-hash and asmb nodes.",
+      "repeat_count": 1,
+      "stop": "Image4: unable to update boot manifest hash; panic: Image4: unable to initialize magazine"
+    },
+    {
+      "run": "ld-oldk-a",
+      "packed_image_sha256": "8ff21dd0657a63d5ab41c460ee3d58fee30dd4ce5c2c0fce4b34ba088cc5934b",
+      "seconds": 302.2,
+      "panel_text_kept": true,
+      "jobs_exited_0": [],
+      "other_exits": 0,
+      "tool_output_seen": {
+        "uname": false,
+        "sysctl": false,
+        "id": false,
+        "ls": false
+      },
+      "panic": false,
+      "final_pc": null,
+      "framebuffer_sha256": "2286762bbaff54f6a0da557c7e0df60a4828f74325527c98e8cd33522d1ff4df",
+      "note": "Same root and device tree with the kernel and four kext roots of the previous stage. Both differ, so this does not name one cause.",
+      "repeat_count": 1,
+      "stop": "The last line is from libignition in launchd. Its last system call does not return and the kernel idles."
+    }
+  ],
+  "failures_on_the_way": [
+    "Two builds of the kernel increment stopped: one source was not declared, and pmap_cs.c does not compile with the new header. It and three others that do not use the changed values were left out.",
+    "One build was refused by the platform link check because sleh.o had a new owner. The check now takes the identity of the verified recompile."
+  ],
+  "stood_in": [
+    "IOAESAccelerator is a software placeholder, not AES and without a device key.",
+    "boot-manifest-hash is the SHA-384 of a fixed text; asmb allows an unauthenticated root.",
+    "The trust cache lists our re-signed hashes in the static slot, in place of Apple's.",
+    "Apple's programs were converted by Sosetta and re-signed ad hoc; they are not the original bytes.",
+    "The four launchd jobs are ours.",
+    "The root is an unsealed volume in RAM."
+  ],
+  "not_verified": [
+    "Image4 manifests or signatures, Apple's own code signatures on these files, a sealed root, UFS, a shared cache, any Apple daemon.",
+    "kexec with this file or address.",
+    "The physical tablet, its caches, hypervisor, secure firmware and interrupt routing."
+  ],
+  "os_boot_verified": false,
+  "apple_userspace_verified": false,
+  "apple_launchd_and_children_ran_on_qemu": true,
+  "debugger_attached": false,
+  "physical_device_boot_verified": false,
+  "apple_binaries_committed": false
+}
