@@ -162,7 +162,9 @@ def run(args):
         report["mapping_source"] = "target collection's own named kernel and kexts; no external reference image"
         print("Converting and emitting the selected macOS provider closure", flush=True)
         candidate, emission = fileset.emit(raw, native, mapping, report["roots"], args.xnuprelink,
-                                           early_security_init=early)
+                                           early_security_init=early,
+                                           native_provider_contract=(args.native_provider_contract.read_bytes()
+                                                                     if args.native_provider_contract else None))
         crypto.save(out / "emission.json", emission)
         report["emission"] = relink.identity(out / "emission.json")
         report["status"] = emission["status"]
@@ -213,6 +215,8 @@ def main():
                         help="reuse a fixed-matcher name map for these exact original and native images")
     parser.add_argument("--early-amfi", action="store_true",
                         help="invoke the reviewed macOS AMFI int wrapper through the existing security startup owner")
+    parser.add_argument("--native-provider-contract", type=Path,
+                        help="contract.json of the native display increment (route_a_native_display.py)")
     parser.add_argument("--memory-limit-mib", type=int, default=6144)
     parser.add_argument("--cc", default="cc")
     report = run(parser.parse_args())

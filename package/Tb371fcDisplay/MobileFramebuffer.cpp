@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// The panel as macOS sees it. The arm64 WindowServer drives IOMobileFramebuffer services, so this is a platform subclass of the
+// unchanged IOMobileFramebufferLegacy from the user's own IOMobileGraphicsFamily: Apple's class keeps the swap queue, fences, user
+// clients and notifications, and this class does what a display pipe driver does for it. It has one mode, says when a swap is on the
+// screen, and puts the displayed layers there.
+// There is no display pipe driver yet. The panel stays as the boot loader lit it, and each frame is copied by the CPU to the boot
+// framebuffer on a work-loop timer that stands in for the vertical blank: no tearing control, no real vsync, no panel power switch.
+// The class declaration is made from the kernelcache by scripts/route_a_native_display.py and stays in the private build output.
+#include "LegacyFramebuffer.generated.h"
+#include <IOKit/IODeviceMemory.h>
+#include <IOKit/IOLib.h>
+#include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOTimerEventSource.h>
+#include <IOKit/IOWorkLoop.h>
+#include <kern/clock.h>
+#include <kern/startup.h>
+#include <libkern/c++/OSKext.h>
+#include <pexpert/pexpert.h>
+
+#include "MobileFramebufferCopy.h"
+
+namespace {
+constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
+constexpr unsigned kLayers = 4;
+
+// Fields of the family's object that a platform subclass owns or reads.
+enum Field : unsigned {
+    kDisplayedSourceRects = 0x18c9, kDisplayedTargetRects = 0x1909, kDisplayedSurfaces = 0x1bf0,
+    kCurrentSwap = 0x2000, kSwapQueue = 0x2008, kVsyncClients = 0x2078, kWorkLoop = 0x2110,
+    kWidth = 0x21b0, kHeight = 0x21b4, kPowerTarget = 0x21d0, kPowerState = 0x21d4, kDefaultFormat = 0x2200,
+    kMainDisplay = 0x2282, kConnected = 0x2284,
+};
+// Links of a queued IOMFBSwapIORequest (a BSD tail queue).
+enum RequestField : unsigned { kSwapID = 0x474, kEnabledLayers = 0x478, kNext = 0xfc8, kPrevious = 0xfd0 };
+
+template <typename T> T load(const void *object, unsigned offset) {
+    T value; memcpy(&value, static_cast<const uint8_t *>(object) + offset, sizeof(value)); return value;
+}
+template <typename T> void store(void *object, unsigned offset, T value) {
+    memcpy(static_cast<uint8_t *>(object) + offset, &value, sizeof(value));
+}
+
+class LateMetaClass final : public OSMetaClass {
+public:
+    LateMetaClass(const OSMetaClass *parent, unsigned size) : OSMetaClass(kClass, parent, size) {}
+    OSObject *alloc() const override;
+    static void *operator new(size_t, void *storage) {return storage;}
+};
+alignas(LateMetaClass) uint8_t metaStorage[sizeof(LateMetaClass)];
+LateMetaClass *lateMeta;
+
+class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
+    IOMemoryMap *panel;
+    IOTimerEventSource *blank;
+    uint64_t interval, next;
+    uint32_t width, height, panelStride, reported;
+    bool armed;
+
+    void arm() {
+        if (!blank || armed) return;
+        const uint64_t now = mach_absolute_time();
+        next = next + interval > now ? next + interval : now + interval;
+        armed = true;
+        blank->wakeAtTime(next);
+    }
+    static void blankFired(OSObject *owner, IOTimerEventSource *) {static_cast<Tb371fcMobileFramebuffer *>(owner)->verticalBlank();}
+    bool ready(void *request) {return request && load<uint32_t>(this, kPowerState) && check_swap_unblocked_gated(request);}
+
+    void verticalBlank() {
+        armed = false;
+        if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
+            void *following = load<void *>(request, kNext);
+            void **link = load<void **>(request, kPrevious);
+            if (following) store(following, kPrevious, link); else store(this, kSwapQueue + 8, link);
+            *link = following;
+            store(this, kCurrentSwap, request);
+            const uint32_t swap = load<uint32_t>(request, kSwapID), layers = load<uint32_t>(request, kEnabledLayers);
+            // The family records the layers as displayed and holds their surfaces until a later swap replaces them.
+            legacy_swap_complete(this, true);
+            const unsigned shown = present();
+            if (reported < 8) {++reported; IOLog("TB FB: swap %u layers %x shown %x\n", swap, layers, shown);}
+        }
+        const bool clients = load<void *>(this, kVsyncClients) != nullptr;
+        if (clients) legacy_vsync(this, mach_absolute_time(), mach_continuous_time(), interval);
+        if (clients || ready(load<void *>(this, kSwapQueue))) arm();
+    }
+
+    // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
+    unsigned present() {
+        unsigned shown = 0;
+        for (unsigned layer = 0; layer < kLayers; ++layer) {
+            auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
+            if (!surface) continue;
+            const auto source = load<Tb371fcRect>(this, kDisplayedSourceRects + 16 * layer);
+            const auto target = load<Tb371fcRect>(this, kDisplayedTargetRects + 16 * layer);
+            const uint32_t format = surface_format(surface), stride = surface_stride(surface);
+            const uint64_t size = surface_size(surface), offset = surface_offset(surface);
+            IOMemoryDescriptor *memory = surface_memory(surface);
+            IOMemoryMap *map = memory ? memory->map(kIOMapAnywhere | kIOMapReadOnly) : nullptr;
+            const bool copied = map && map->getLength() >= size && size >= offset &&
+                tb371fc_copy_layer(reinterpret_cast<uint32_t *>(panel->getVirtualAddress()), panelStride, width, height,
+                    reinterpret_cast<const uint8_t *>(map->getVirtualAddress()) + offset, size - offset, stride,
+                    surface_width(surface), surface_height(surface), format, &source, &target, layer != 0);
+            if (copied) shown |= 1u << layer;
+            if (reported < 8) IOLog("TB FB: layer %u surface %ux%u format %08x stride %u offset %llu size %llu source %u,%u %ux%u target %u,%u %ux%u %s\n",
+                layer, surface_width(surface), surface_height(surface), format, stride, offset, size, source.x, source.y, source.width,
+                source.height, target.x, target.y, target.width, target.height, copied ? "copied" : "not shown");
+            OSSafeReleaseNULL(map);
+        }
+        __asm__ volatile("dsb sy" ::: "memory");
+        return shown;
+    }
+
+public:
+    Tb371fcMobileFramebuffer() : IOMobileFramebufferLegacy(lateMeta) {lateMeta->instanceConstructed();}
+    ~Tb371fcMobileFramebuffer() override = default;
+    static void *operator new(size_t size);
+    static void operator delete(void *memory, size_t size);
+    const OSMetaClass *getMetaClass() const override {return lateMeta;}
+
+    bool start_hardware() override {
+        PE_Video video = {};
+        if (PE_current_console(&video)) return false;
+        const uint64_t base = video.v_baseAddr & ~3ull;
+        if (!base || video.v_depth != 32 || video.v_width > 16384 || video.v_height > 16384 || !video.v_width || !video.v_height ||
+            video.v_rowBytes < video.v_width * 4 || video.v_rowBytes % 4) return false;
+        width = static_cast<uint32_t>(video.v_width);
+        height = static_cast<uint32_t>(video.v_height);
+        panelStride = static_cast<uint32_t>(video.v_rowBytes);
+        // tb371fc-display=WIDTH<<16|HEIGHT uses the top left part of the panel; the QEMU GPU model draws every pixel in software.
+        uint32_t mode = 0;
+        PE_parse_boot_argn("tb371fc-display", &mode, sizeof(mode));
+        if (mode >> 16 && mode >> 16 <= width && (mode & 0xffff) && (mode & 0xffff) <= height) {
+            width = mode >> 16;
+            height = mode & 0xffff;
+        }
+        IODeviceMemory *memory = IODeviceMemory::withRange(base, video.v_rowBytes * video.v_height);
+        if (memory) panel = memory->map(kIOMapAnywhere | kIOMapWriteCombineCache);
+        OSSafeReleaseNULL(memory);
+        auto *loop = load<IOWorkLoop *>(this, kWorkLoop);
+        blank = IOTimerEventSource::timerEventSource(this, &Tb371fcMobileFramebuffer::blankFired);
+        if (!panel || !loop || !blank || loop->addEventSource(blank) != kIOReturnSuccess) return false;
+        clock_interval_to_absolutetime_interval(1000000000 / 60, 1, &interval);
+        store(this, kWidth, width);
+        store(this, kHeight, height);
+        store(this, kDefaultFormat, uint32_t('BGRA'));
+        store(this, kMainDisplay, uint8_t(1));
+        store(this, kConnected, uint8_t(1));
+        IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);
+        return true;
+    }
+    int stop_hardware_gated() override {
+        if (blank) {
+            blank->cancelTimeout();
+            load<IOWorkLoop *>(this, kWorkLoop)->removeEventSource(blank);
+            OSSafeReleaseNULL(blank);
+        }
+        OSSafeReleaseNULL(panel);
+        return 0;
+    }
+    // The CPU reads the surfaces through their descriptors: there is no display MMU to map them for.
+    int swap_layer_map(void *, unsigned) override {return kIOReturnSuccess;}
+    int surface_layer_map(void *, unsigned, IOSurface *) override {return kIOReturnSuccess;}
+    bool verify_swap(void *) override {return true;}
+    void swap_begin_gated() override {arm();}
+    int do_power_state_change_gated() override {
+        store(this, kPowerState, load<uint32_t>(this, kPowerTarget));
+        arm();
+        return kIOReturnSuccess;
+    }
+    bool timing_enabled() override {return load<uint32_t>(this, kPowerState) != 0;}
+    // Pipe features that do not exist here.
+    int set_notify_tag_mask_gated(unsigned, void *, unsigned) override {return kIOReturnUnsupported;}
+    int supported_frame_info(unsigned, unsigned *count, char (*)[64], unsigned *) override {
+        if (count) *count = 0;
+        return kIOReturnUnsupported;
+    }
+    int factory_portal(void *, task_t) override {return kIOReturnUnsupported;}
+    int executeFactoryConfigurations_gated() override {return kIOReturnUnsupported;}
+    int set_frame_info_notification_state_gated(void *, bool) override {return kIOReturnUnsupported;}
+    void frame_info_dispatch(void *, void *) override {}
+    void swap_frame_info(unsigned, uint64_t, uint64_t, unsigned) override {}
+    void notify_crc_ready_gated(unsigned) override {}
+
+    // The panel is already lit: say so once, as a power-up of the pipe would.
+    void announcePower() {
+        load<IOWorkLoop *>(this, kWorkLoop)->runAction([](OSObject *owner, void *, void *, void *, void *) -> IOReturn {
+            struct {uint32_t keepRequest, request, keepTarget, target; uint8_t onlyIfChanged, pad[15];} change = {0, 1, 0, 1, 0, {}};
+            static_cast<Tb371fcMobileFramebuffer *>(owner)->do_power_state_change_action_gated(&change, false);
+            return kIOReturnSuccess;
+        }, this);
+    }
+};
+OSDefineOperatorMethods(Tb371fcMobileFramebuffer)
+OSObject *LateMetaClass::alloc() const {return new Tb371fcMobileFramebuffer;}
+
+// The parent class exists only once the family has been started, so the class cannot be registered by a static constructor.
+bool registerClass() {
+    if (OSKext::loadKextWithIdentifier(kFamily, false, true, kOSKextExcludeNone, kOSKextExcludeNone) != kOSReturnSuccess) return false;
+    const OSSymbol *parentName = OSSymbol::withCString("IOMobileFramebufferLegacy");
+    void *handle = OSMetaClass::preModLoad(IOService::metaClass->getKmodName()->getCStringNoCopy());
+    if (!handle || !parentName) return false;
+    const OSMetaClass *parent = OSMetaClass::getMetaClassWithName(parentName);
+    if (parent && parent->getClassSize() == sizeof(IOMobileFramebufferLegacy))
+        lateMeta = new (metaStorage) LateMetaClass(parent, sizeof(Tb371fcMobileFramebuffer));
+    parentName->release();
+    return OSMetaClass::postModLoad(handle) == kOSReturnSuccess && lateMeta;
+}
+
+void publish(void *, wait_result_t) {
+    while (!IOService::getPlatform()) IOSleep(100);
+    OSDictionary *matching = IOService::serviceMatching("IOSurfaceRoot");
+    IOService *surfaces = matching ? IOService::waitForMatchingService(matching) : nullptr;
+    OSSafeReleaseNULL(matching);
+    const bool registered = surfaces && registerClass();
+    OSSafeReleaseNULL(surfaces);
+    IOService *platform = IOService::getPlatform();
+    auto *display = registered ? static_cast<Tb371fcMobileFramebuffer *>(lateMeta->alloc()) : nullptr;
+    bool started = false;
+    if (display && display->init(nullptr) && display->attach(platform)) {
+        started = display->start(platform);
+        if (started) display->announcePower(); else display->detach(platform);
+    }
+    IOLog("TB FB: class %s, display %s\n", registered ? "registered" : "not registered", started ? "started" : "not started");
+    if (!started && display) display->release();
+}
+} // namespace
+
+// Off without the tb371fc-display boot-arg (1: the panel's own size).
+static void native_display_start(void) {
+    uint32_t mode = 0;
+    thread_t thread;
+    if (PE_parse_boot_argn("tb371fc-display", &mode, sizeof(mode)) && mode &&
+        kernel_thread_start(publish, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
+}
+STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, native_display_start);

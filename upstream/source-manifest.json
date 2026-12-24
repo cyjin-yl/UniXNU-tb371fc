@@ -2944,8 +2944,8 @@
           }
         }
       },
-      "bytes": 19853,
-      "sha256": "49e4d043bccbf358005548a9845872b03992ad35aa01d37cddce676f6b8d630e"
+      "bytes": 20024,
+      "sha256": "7bf92ede86949bcf0619539acf525a4679890940dea6460fd6c33746dcbbdcd3"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -3480,8 +3480,8 @@
     {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 27803,
-      "sha256": "eba7d273b264346607f52684d8f5a1f270cbc9176abac8a72e6ebdcf6620c2d6"
+      "bytes": 29318,
+      "sha256": "761a2e277fce62b336b523c54c19052dbdd09381deb2364cf350222bc5c43c41"
     },
     {
       "path": "scripts/route_a_ordinary_error.py",
@@ -6160,7 +6160,31 @@
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 1644,
       "sha256": "efa2d456217b078fe491ea70cd098fa6c77f434256c03119c6352e1ac10d9e0c"
+    },
+    {
+      "path": "package/Tb371fcDisplay/MobileFramebuffer.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 13226,
+      "sha256": "224fd52b186f3b7ea321fd06ba47bf6a0792b03cf5b72c5ad3219a38a612fdd0"
+    },
+    {
+      "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2141,
+      "sha256": "8b0cacdf384f3cb150dbf201741871438ad45e7ee096d97b7f3b71eb974e8f14"
+    },
+    {
+      "path": "scripts/route_a_native_display.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 16949,
+      "sha256": "8d2121860d0262930d3e4515dd7c9b84724fcd000e8277e7069ba590a79c7dad"
     }
   ],
-  "file_count": 779
+  "file_count": 815
 }
