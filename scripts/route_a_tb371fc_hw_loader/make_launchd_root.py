@@ -17,6 +17,7 @@ The output contains Apple code. Keep it outside the repository and private.
 """
 import argparse
 import hashlib
+import hmac
 import io
 import json
 from pathlib import Path, PurePosixPath
@@ -43,16 +44,23 @@ JOBS = {
     "sysctl": ["/usr/sbin/sysctl", "kern.ostype", "kern.osrelease", "hw.machine", "hw.pagesize", "hw.memsize"],
     "ls": ["/bin/ls", "-la", "/bin"],
 }
-DIRECTORIES = {"dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
+DIRECTORIES = {"Library": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
                "private/var/log": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
 LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var"}
 VERSION = "/System/Library/CoreServices/SystemVersion.plist"
 # LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB
 LOADS = {0xc: False, 0x80000018: True, 0x8000001f: False, 0x80000023: False}
 MAX_LINKS = 8
+# Apple's own list of the paths that System Integrity Protection covers.
+PROTECTED_PATHS = "/System/Library/Sandbox/rootless.conf"
 SERVICE_CACHE = "/System/Library/xpc/launchd.plist"
 # xpcproxy opens this one at run time for a job with a sandbox profile, so no load command names it.
 SANDBOX_LIBRARY = "/usr/lib/libsandbox.1.dylib"
+# Two of our scripts for a normal boot from a RAM root (rootdev=md0). launchd stops without either program.
+RAM_ROOT_SCRIPTS = {"/sbin/fsck_apfs": "ram_fsck.sh",
+                    "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs_boot_util": "ram_volumes.sh"}
+RAM_ROOT_PROGRAMS = ("/bin/bash", "/sbin/fsck", "/sbin/mount", "/bin/mkdir", "/bin/chmod", "/usr/bin/grep",
+                     "/usr/libexec/dirs_cleaner", "/usr/libexec/cc_fips_test")
 
 
 def sha(data):
@@ -178,6 +186,44 @@ def thin(data):
     raise SystemExit("universal file without an arm64 slice")
 
 
+def fips_seal(macho):
+    """Offset of the 32-byte __fips_hmacs seal and the value corecrypto's self-test computes, or None.
+
+    The self-test takes HMAC-SHA256 with a zero key over __text."""
+    found, offset = {}, 32
+    for _ in range(struct.unpack_from("<I", macho, 16)[0]):
+        command, size = struct.unpack_from("<2I", macho, offset)
+        if command == 0x19:
+            for i in range(struct.unpack_from("<I", macho, offset + 64)[0]):
+                at = offset + 72 + 80 * i
+                name = macho[at:at + 16].rstrip(b"\0")
+                if name in (b"__text", b"__fips_hmacs"):
+                    found.setdefault(name, []).append(struct.unpack_from("<QI", macho, at + 40))
+        offset += size
+    if b"__fips_hmacs" not in found:
+        return None
+    ((size, seal),), ((length, text),) = found[b"__fips_hmacs"], found[b"__text"]
+    if size != 32:
+        raise SystemExit("unexpected FIPS seal size")
+    return seal, hmac.digest(bytes(32), macho[text:text + length], "sha256")
+
+
+def reseal(original, lowered):
+    """Seal the lowered text the way dyld's cache builder does (docs/SOSETTA_FIPS_POLICY.md).
+
+    Only a library whose own seal holds is sealed again. The self-test then shows that the
+    loaded text is the one written here; it does not make the module Apple's validated one."""
+    before, after = fips_seal(original), fips_seal(lowered)
+    if before is None:
+        return lowered
+    at, value = before
+    if original[at:at + 32] != value:
+        raise SystemExit("the original FIPS seal does not match its text")
+    result = bytearray(lowered)
+    result[after[0]:after[0] + 32] = after[1]
+    return bytes(result)
+
+
 def lower(sosetta, kernel, data, work):
     """One Apple Mach-O to an ordinary-pointer one with 4 KiB code pages."""
     source, target, report = (Path(work) / name for name in ("in", "out", "report.json"))
@@ -188,7 +234,7 @@ def lower(sosetta, kernel, data, work):
                     "--input", source, "--output", target, "--report", report, "--universal-slice",
                     "--strip-cms-to-adhoc", "--pacga-policy", "qarma5-svc-v1", "--pacga-kernel", kernel],
                    check=True, stdout=subprocess.DEVNULL)
-    program, signature = resign_macho_bytes(target.read_bytes())
+    program, signature = resign_macho_bytes(reseal(thin(data), target.read_bytes()))
     return program, signature["cdhash"], json.loads(report.read_text())["original_cdhash"]
 
 
@@ -219,7 +265,8 @@ def closure(image, sosetta, kernel, programs):
             program, cdhash, original_cdhash = lower(sosetta, kernel, original, work)
         files[actual] = program
         records.append({"path": actual, "bytes": len(program), "sha256": sha(program), "cdhash": cdhash,
-                        "original_sha256": sha(original), "original_cdhash": original_cdhash})
+                        "original_sha256": sha(original), "original_cdhash": original_cdhash,
+                        **({"fips_resealed": True} if fips_seal(program) else {})})
         waiting += [(library, is_weak, actual) for library, is_weak in loaded_libraries(program)]
     return files, links, records, sorted(absent)
 
@@ -239,8 +286,8 @@ def apple_job(image, label):
 def service_cache(image, paths):
     """Apple's launchd service cache, cut down to the jobs that this root has.
 
-    launchd treats a job as a system service only if this file lists it. Each kept
-    entry is Apple's, unchanged. Jobs written here are never added.
+    Each kept entry is Apple's, unchanged. Jobs written here are never added. This file does
+    not decide what a system service is: see protect().
     """
     cache = plistlib.loads(image.read(SERVICE_CACHE))
     for path in paths:
@@ -261,6 +308,37 @@ def shell_job():
     return job("shell", ["/bin/bash", "--noprofile", "--norc", "-i"], StandardInPath="/dev/console",
                KeepAlive=True, WorkingDirectory="/", ProcessType="Interactive",
                EnvironmentVariables={"PS1": "route-a# ", "TERM": "dumb", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"})
+
+
+def protected(rules, name):
+    """Whether Apple's list protects this path. The longest matching path decides.
+
+    A line is an optional class and a path. "*" as the class takes a path out again; another
+    class names the one program group that may still write there, which this root does not need."""
+    decision, length = False, -1
+    for line in rules.splitlines():
+        fields = line.split()
+        if not fields or fields[0].startswith("#"):
+            continue
+        group, path = ("", line.strip()) if line[0].isspace() else line.split(None, 1)
+        path = path.strip().removesuffix("/*")
+        if len(path) >= length and (name == path or name.startswith(path + "/")):
+            decision, length = group == "", len(path)
+    return decision
+
+
+def protect(volume, rules, names):
+    """Set the "restricted" file flag where Apple's list asks for it, as Apple's installer does.
+
+    The volume has no Apple seal, so nothing else tells the kernel's sandbox that these files are
+    protected. It then refuses writes to them, and launchd asks it exactly that before it treats a
+    job as a system service. Files written here are never passed in, so they stay ordinary jobs."""
+    chosen = sorted(name for name in names if protected(rules, name))
+    for name in chosen:
+        done = volume.run("chflags", "restricted", name)
+        if done.returncode:
+            raise SystemExit(f"cannot protect {name}: {done.stderr.decode()}")
+    return chosen
 
 
 def root_tar(files, links, plain, scripts=None):
@@ -319,8 +397,10 @@ def main():
                         help="a bash script to run as one more launchd job, with its output on the console")
     parser.add_argument("--shell", action="store_true",
                         help="an interactive bash on /dev/console; it needs a console with input")
-    parser.add_argument("--boot-script", type=Path,
-                        help="a script of ours as /usr/libexec/rc.temporaryDataVolume, which launchd runs early in the boot; Apple leaves it out")
+    parser.add_argument("--normal-boot", action="store_true",
+                        help="what launchd requires outside its restore environment (rootdev=md0): Apple's fsck, mount, "
+                             "dirs_cleaner and cc_fips_test, our two scripts for a RAM root, and the restricted flag "
+                             "on Apple's files as rootless.conf lists them (needs --overlay)")
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
@@ -341,8 +421,10 @@ def main():
     programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
     apple = [apple_job(image, label) for label in args.apple_job]
     programs = [*programs, *args.program, *(program for _, _, program in apple)]
-    if args.script or args.shell or args.boot_script:
+    if args.script or args.shell:
         programs.append("/bin/bash")
+    if args.normal_boot:
+        programs += RAM_ROOT_PROGRAMS
     if apple:
         programs.append(SANDBOX_LIBRARY)
     files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
@@ -360,13 +442,21 @@ def main():
         plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
     if image.links(VERSION) is not None:
         plain[VERSION] = image.read(VERSION)
-    scripts = {"/usr/libexec/rc.temporaryDataVolume": args.boot_script.read_bytes()} if args.boot_script else {}
+    here = Path(__file__).resolve().parent
+    scripts = {name: (here / source).read_bytes() for name, source in RAM_ROOT_SCRIPTS.items()} if args.normal_boot else {}
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):
         done = volume.run(*command)
         if done.returncode:
             raise SystemExit(f"apfs-tool {command[0]} failed: {done.stderr.decode()}")
+    restricted = []
+    if args.normal_boot:
+        apple_files = {*files, *(name for name in plain if not PurePosixPath(name).name.startswith("org.route-a."))}
+        directories = {str(parent) for name in apple_files for parent in PurePosixPath(name).parents} - {"/"}
+        restricted = protect(volume, image.read(PROTECTED_PATHS).decode(), apple_files | directories)
+        if volume.run("verify").returncode:
+            raise SystemExit("the volume does not verify after its file flags were set")
     for name, data in {**files, **plain, **scripts}.items():
         if volume.read(name) != data:
             raise SystemExit(f"{name} read back from the volume differs")
@@ -377,8 +467,9 @@ def main():
               "source_image": {"name": args.image.name, "sha256": args.image_sha256},
               "programs": records, "absent_weak_libraries": absent,
               "jobs": {name: value for name, value in jobs.items()}, "shell": args.shell,
-              "boot_script": args.boot_script.read_text() if args.boot_script else None,
+              "own_scripts": {name: sha(data) for name, data in scripts.items()},
               "apple_jobs": {label: sha(data) for label, (_, data, _) in zip(args.apple_job, apple)},
+              "restricted_paths": len(restricted),
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
               "copied": {name: sha(plain[name]) for name in args.copy},
               "root": {"filesystem": "APFS, unsealed, one volume", "bytes": len(root), "sha256": sha(root),
