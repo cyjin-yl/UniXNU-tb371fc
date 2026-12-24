@@ -282,7 +282,7 @@ fill_data_volume(vfs_context_t context)
 }
 
 /* A RAM root is read-only and has no Data volume, but every service needs a
- * writable /private/var, and some a writable /Library: logd stops when it cannot
+ * writable /private/var, and some a writable /Library or /Volumes: logd stops when it cannot
  * make /Library/Preferences/Logging. The mounts are made here, before launchd: with System
  * Integrity Protection on, the sandbox refuses them to any process. */
 void
@@ -296,6 +296,7 @@ route_a_ram_root_volumes(void)
 		{ "/private/var", 256ULL << 20, 0755 },
 		{ "/private/tmp", 32ULL << 20, 01777 },
 		{ "/Library", 32ULL << 20, 0755 },
+		{ "/Volumes", 4ULL << 20, 0755 },  /* diskarbitrationd makes its mount points here */
 	};
 	vfs_context_t context = vfs_context_kernel();
 	extern volatile int native_owner_rosv_state;
@@ -324,4 +325,5 @@ route_a_ram_root_volumes(void)
 		printf("RouteA owner root: memory volume on %s: error %d\n", volumes[i].path, error);
 	}
 	fill_data_volume(context);
+	route_a_publish_machine_uuid(authenticated.volume_uuid);
 }

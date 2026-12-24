@@ -6070,16 +6070,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 11272,
-      "sha256": "06fa37813e26e9adb5ee779f110b28e2b86380d3376e28d1238f26e637c8eae8"
+      "bytes": 11430,
+      "sha256": "a7871d4f157810c445bfafbf915d273150ad172f92fd4b699d68c99ecc6b0967"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",
       "component": "route-a-macos",
       "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 524,
-      "sha256": "c14728d8f1fb2ccd3548da8c07c8e7cdcce045b20a711c5d9c4b59dd8e411d70"
+      "bytes": 687,
+      "sha256": "66cd115f3eb0199ea1fa99140c2a5674d5af7a42435ccc3ead8088de8d5a271e"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py",
@@ -6088,6 +6088,14 @@
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
       "bytes": 20697,
       "sha256": "36458b71dde85dbaefd1fe623a7fc9f62c2197e9542d7249302c9e0076fe32cf"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Publishes a machine UUID of our own for a RAM root, made from the UUID of the signed root volume.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 1518,
+      "sha256": "79b0e36f86419330ebfd982572b9e7ba085ab2a3b5bb661ed25aae289fe41eb9"
     }
   ],
   "file_count": 779

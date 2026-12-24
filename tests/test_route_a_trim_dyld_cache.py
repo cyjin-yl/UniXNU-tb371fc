@@ -49,9 +49,16 @@ class TrimTest(unittest.TestCase):
         text = make_launchd_root.data_list({base + "dslocal/nodes/Default/users/root.plist": b"", "/etc/hosts": b"",
                                             base + "other": b""})
         self.assertEqual(text.decode().splitlines(), [
-            "755 private/var/db/", "700 private/var/db/dslocal/", "700 private/var/db/dslocal/nodes/",
+            "555 private/var/empty/", "755 private/var/db/", "700 private/var/db/dslocal/", "700 private/var/db/dslocal/nodes/",
             "700 private/var/db/dslocal/nodes/Default/", "700 private/var/db/dslocal/nodes/Default/users/",
             "600 private/var/db/dslocal/nodes/Default/users/root.plist", "644 private/var/db/other"])
+
+    def test_a_framework_whose_library_is_in_the_cache_keeps_its_links(self):
+        base = "/System/Library/Frameworks/Security.framework"
+        self.assertEqual(make_launchd_root.cached_links([f"{base}/Versions/A/Security", "/usr/lib/libz.1.dylib"],
+                                                        [f"{base}/Versions/A/Resources/csp.mdsinfo"]),
+                         {f"{base}/Security": "Versions/Current/Security", f"{base}/Versions/Current": "A",
+                          f"{base}/Resources": "Versions/Current/Resources"})
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ JOBS = {
     "sysctl": ["/usr/sbin/sysctl", "kern.ostype", "kern.osrelease", "hw.machine", "hw.pagesize", "hw.memsize"],
     "ls": ["/bin/ls", "-la", "/bin"],
 }
-DIRECTORIES = {"Library": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
+DIRECTORIES = {"Library": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
                "private/var/log": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
 LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var"}
 VERSION = "/System/Library/CoreServices/SystemVersion.plist"
@@ -270,8 +270,10 @@ def framework_links(image, name):
     return found[0] if found and found[1] == name else {}
 
 
-def cached_links(images):
-    """The links that an installed framework has although its library is only in the shared cache."""
+def cached_links(images, names=()):
+    """The links that an installed framework has although its library is only in the shared cache.
+
+    `names` are the files taken from such frameworks: their Resources are looked for without the version."""
     links = {}
     for name in images:
         found = re.fullmatch(r"(.*/([^/]+)\.framework)/Versions/([^/]+)/\2", name)
@@ -283,6 +285,8 @@ def cached_links(images):
         outer = re.fullmatch(r"(.*\.framework)/Versions/[^/]+/Frameworks/[^/]+", base)
         if outer:
             links[f"{outer[1]}/Frameworks"] = "Versions/Current/Frameworks"
+        if any(name.startswith(f"{base}/Versions/{version}/Resources/") for name in names):
+            links[f"{base}/Resources"] = "Versions/Current/Resources"
     return links
 
 
@@ -394,7 +398,7 @@ def protect(volume, rules, names):
 
 def data_list(names):
     """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line."""
-    lines = {}
+    lines = {"private/var/empty/": 0o555}  # the home directory of many services, WindowServer for one
     for name in sorted(name for name in names if name.startswith(DATA_TEMPLATE)):
         path = PurePosixPath(name[len(DATA_TEMPLATE):])
         private = "private/var/db/dslocal"
@@ -507,7 +511,7 @@ def main():
     files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
                                             args.pacga_kernel.resolve(strict=True),
                                             [name for name in programs if name not in cached], cached)
-    links.update(cached_links(cached))
+    links.update(cached_links(cached, [*files, *args.copy]))
     jobs = {} if args.no_jobs else dict(JOBS)
     if args.script:
         jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
@@ -523,8 +527,8 @@ def main():
         plain[VERSION] = image.read(VERSION)
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in RAM_ROOT_SCRIPTS.items()} if args.normal_boot else {}
-    if args.normal_boot and (listed := data_list(plain)):
-        plain["/usr/libexec/route-a/data.list"] = listed
+    if args.normal_boot:
+        plain["/usr/libexec/route-a/data.list"] = data_list(plain)
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):

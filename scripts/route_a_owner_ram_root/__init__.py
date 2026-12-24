@@ -2,8 +2,8 @@
 """The owner-verified RAM root (rootdev=md0) as an increment of the Route A macOS kernel.
 
 Five prepared XNU files are patched and compiled with their recorded commands,
-bsd_init.c with its existing owner-root gate switched on. Three units are added:
-ram_root.c, and the parser and XNU crypto adapter of UniXNU VerifiedRoot at the
+bsd_init.c with its existing owner-root gate switched on. Four units are added:
+ram_root.c, machine_uuid.cpp, and the parser and XNU crypto adapter of UniXNU VerifiedRoot at the
 revision the UFS owner root is pinned to. The owner's public key is an input of
 the build and becomes read-only kernel data; a private key is never read here.
 
@@ -32,6 +32,7 @@ UNITS = {
     "security/DEVELOPMENT/mac_base.o": ("security/mac_base.c",
         "b50b830ede821960d7e6dbfaea851af6ebdbccbcd097f1f7a161a43f08ced37d"),
 }
+CXX = "iokit/DEVELOPMENT/IOKitBSDInit.cpo"  # lends its command to the added C++ unit
 GATE = "bsd/DEVELOPMENT/bsd_init.o"  # also lends its command to the added C units
 VERIFIED_ROOT = {
     "include/verified_root.h": "f2adaf66667c291123b850564a778db1618f96cd8d5b3c0122ac7d9c3882da9b",
@@ -41,7 +42,7 @@ VERIFIED_ROOT = {
 KEY_BYTES = 395
 KEY_SYMBOL = "_route_a_owner_root_public_key"
 SYMBOLS = ("_route_a_ram_root_verify", "_native_verified_block_root_authorized", "_vr_open", "_vr_verify_block",
-           "_mdevprotect", "_native_owner_root_trust_enabled")
+           "_mdevprotect", "_native_owner_root_trust_enabled", "_route_a_publish_machine_uuid")
 
 
 def unit_command(record, source, compiled, output, includes, gate):
@@ -107,6 +108,9 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch, ove
         output = out / (source.stem + ".owner.o")
         compile_unit(record, UNITS[GATE][0], source, output)
         rows = [*rows, str(output)]
+    output = out / "machine_uuid.owner.o"
+    compile_unit(recipe(CXX), UNITS[CXX][0], HERE / "machine_uuid.cpp", output)
+    rows = [*rows, str(output)]
     assembly, output = out / "key.S", out / "key.owner.o"
     assembly.write_text(key_source(public["path"]))
     journal.protect(assembly)
