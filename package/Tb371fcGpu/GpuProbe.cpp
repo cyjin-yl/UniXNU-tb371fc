@@ -118,6 +118,7 @@ struct gpb_gmu_clock_on native_gpu_clocks;
 struct gpb_gmu_state native_gpu_gmu_state;
 }
 
+extern "C" IOReturn native_adreno_macos_accelerator_publish(void) __attribute__((weak));
 namespace {
 unsigned gMode;
 unsigned gModel;
@@ -1318,9 +1319,16 @@ bool selfTest() {
 // Mode 12: the staged AGXAccelerator for the original Metal discovery (sheng publishMetal, UniXNU-tb128fu naMetal). The plugin
 // bundle arrives through the boot-time addon mount (sheng-gpu-addon=1) and the owner trust module; the render server is the one
 // process granted its client, with the two that crashed in CoreImage's OpenGL ES path without a Metal device on UniXNU-tb128fu.
+// The macOS kernel has its own accelerator class (RouteAAccelerator.cpp) and no IOGPUFamily.
 bool metal() {
     char *row = native_gpu_rows[kRowMetal];
     const size_t cap = sizeof native_gpu_rows[0];
+    if (native_adreno_macos_accelerator_publish) {
+        const IOReturn published = native_adreno_macos_accelerator_publish();
+        snprintf(row, cap, "METAL macOS accelerator: %x", static_cast<unsigned>(published));
+        changed();
+        return published == kIOReturnSuccess;
+    }
     unsigned stage = 0;
     auto stop = [&](IOReturn why) {
         snprintf(row, cap, "METAL stopped at %u: %x", stage, static_cast<unsigned>(why));

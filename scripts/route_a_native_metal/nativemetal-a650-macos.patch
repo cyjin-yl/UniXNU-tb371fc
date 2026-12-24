@@ -1,0 +1,184 @@
+diff --git a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
+index 830255f..fcd4376 100644
+--- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
++++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
+@@ -1194,7 +1194,7 @@ static const char *nm_v2_fetch_dev_err(NmV2Device *dev, char *buf, size_t bufLen
+ 
+ // Mesa tu_shader.cc:2867-2898 / freedreno_devices.py:1078-1087 exact Adreno 740 (0x43050a01)
+ // PVT_MEM sizing: 6 SP cores (num_ccu=6), 4096 fibers/SP (128 * 2 * 16).
+-static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t rawBytes,
++static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t chipId, uint32_t rawBytes,
+                                                     uint32_t *outPerItem,
+                                                     uint32_t *outPerSp,
+                                                     uint64_t *outTotalBo) {
+@@ -1219,7 +1219,8 @@ static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t rawBytes,
+         return NO;
+     }
+     const uint32_t perSp = (uint32_t)perSp64;
+-    const uint64_t totalBo = 6ULL * (uint64_t)perSp; // A740 num_sp_cores = 6
++    // freedreno_devices.py: num_sp_cores 3 on the A650 and 6 on the A740/A750; 4096 fibers per SP on both.
++    const uint64_t totalBo = (chipId == NM_ADRENO650_CHIP_ID ? 3ULL : 6ULL) * (uint64_t)perSp;
+     // Cap per-process PVT_MEM scratch BO to 256 MiB (8192 B/fiber * 4096 fibers * 6 SPs = 192 MiB
+     // required by Cyberpunk 2077's max-spill compute shader at 6656 B/fiber on 14 GiB OPD2404).
+     // Cap per-process PVT_MEM scratch BO to 256 MiB on >=10 GiB visible RAM systems (matching
+@@ -30032,6 +30033,7 @@ static inline Class nm_v2_device_superclass(void) {
+ 
+ - (NSString *)name {
+     NMV2DeviceState *st = nm_v2_state(self);
++    if (st && st->_devInfo.chip_id == NM_ADRENO650_CHIP_ID) return @"Qualcomm Adreno 650 (NativeMetal V2)";
+     return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID)
+         ? @"Qualcomm Adreno 750 (NativeMetal V2)"
+         : @"Qualcomm Adreno 740 (NativeMetal V2)";
+@@ -30080,11 +30082,15 @@ static inline Class nm_v2_device_superclass(void) {
+ - (uint64_t)featureProfile { return 10002; }
+ - (NSString *)productName {
+     NMV2DeviceState *st = nm_v2_state(self);
++    if (st && st->_devInfo.chip_id == NM_ADRENO650_CHIP_ID) return @"Qualcomm Adreno 650";
+     return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID)
+         ? @"Qualcomm Adreno 750"
+         : @"Qualcomm Adreno 740";
+ }
+-- (NSString *)vendorName { return @"Qualcomm (NVIDIA-compat)"; }
++- (NSString *)vendorName {
++    NMV2DeviceState *st = nm_v2_state(self);
++    return (st && st->_devInfo.chip_id == NM_ADRENO650_CHIP_ID) ? @"Qualcomm" : @"Qualcomm (NVIDIA-compat)";
++}
+ - (id)newGLDrawable {
+     return [[NMV2GLDrawable alloc] initWithDevice:self];
+ }
+@@ -30107,6 +30113,7 @@ static inline Class nm_v2_device_superclass(void) {
+ - (void)setQosLevel:(NSUInteger)level { (void)level; }
+ - (NSString *)familyName {
+     NMV2DeviceState *st = nm_v2_state(self);
++    if (st && st->_devInfo.chip_id == NM_ADRENO650_CHIP_ID) return @"Adreno650";
+     return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID) ? @"Adreno750" : @"Adreno740";
+ }
+ - (BOOL)supportsFeatureSet:(NSUInteger)featureSet {
+@@ -34770,7 +34777,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+     uint32_t pvtPerItem = 0u, pvtPerSp = 0u;
+     if (fn->_pvtmemSizeBytes > 0u) {
+         uint64_t pvtTotalBo = 0ULL;
+-        if (!nm_v2_compute_a740_pvtmem_layout(fn->_pvtmemSizeBytes, &pvtPerItem, &pvtPerSp, &pvtTotalBo)) {
++        if (!nm_v2_compute_a740_pvtmem_layout(st->_devInfo.chip_id, fn->_pvtmemSizeBytes, &pvtPerItem, &pvtPerSp, &pvtTotalBo)) {
+             if (error) *error = nm_make_error(NM_V2_ERR_UNSUPPORTED, @"compute shader pvtmem size exceeds Adreno 740 limit");
+             return nil;
+         }
+@@ -35587,7 +35594,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+     if (vsFn->_pvtmemSizeBytes > 0u) {
+         uint32_t perItem = 0u, perSp = 0u;
+         uint64_t totalBo = 0ULL;
+-        if (!nm_v2_compute_a740_pvtmem_layout(vsFn->_pvtmemSizeBytes, &perItem, &perSp, &totalBo) ||
++        if (!nm_v2_compute_a740_pvtmem_layout(st->_devInfo.chip_id, vsFn->_pvtmemSizeBytes, &perItem, &perSp, &totalBo) ||
+             !(vsPvtBO = [st _ensurePvtMemBOForTotalBytes:totalBo perItem:perItem perWave:vsFn->_pvtmemPerWave])) {
+             nm_v2_resource_destroy(st->_dev, vsInfo.token_id, vsInfo.token_generation, vsInfo.token_kind, vsInfo.token_flags);
+             nm_v2_resource_destroy(st->_dev, fsInfo.token_id, fsInfo.token_generation, fsInfo.token_kind, fsInfo.token_flags);
+@@ -35602,7 +35609,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+     if (fsFn->_pvtmemSizeBytes > 0u) {
+         uint32_t perItem = 0u, perSp = 0u;
+         uint64_t totalBo = 0ULL;
+-        if (!nm_v2_compute_a740_pvtmem_layout(fsFn->_pvtmemSizeBytes, &perItem, &perSp, &totalBo) ||
++        if (!nm_v2_compute_a740_pvtmem_layout(st->_devInfo.chip_id, fsFn->_pvtmemSizeBytes, &perItem, &perSp, &totalBo) ||
+             !(fsPvtBO = [st _ensurePvtMemBOForTotalBytes:totalBo perItem:perItem perWave:fsFn->_pvtmemPerWave])) {
+             nm_v2_resource_destroy(st->_dev, vsInfo.token_id, vsInfo.token_generation, vsInfo.token_kind, vsInfo.token_flags);
+             nm_v2_resource_destroy(st->_dev, fsInfo.token_id, fsInfo.token_generation, fsInfo.token_kind, fsInfo.token_flags);
+diff --git a/rust/metal-plan/src/layout.rs b/rust/metal-plan/src/layout.rs
+index 886ad76..43a854b 100644
+--- a/rust/metal-plan/src/layout.rs
++++ b/rust/metal-plan/src/layout.rs
+@@ -918,6 +918,10 @@ pub fn decide_render_mode_for_pass_mrt_checked_for_chip(
+     allow_gmem_flag: bool,
+     has_self_feedback: bool,
+ ) -> RenderModeDecision {
++    // The A6xx emitter (a650-metal) renders to system memory only.
++    if chip_id == native_metal_schema::ADRENO650_CHIP_ID {
++        return RenderModeDecision::Sysmem { reason: "a6xx_sysmem_only" };
++    }
+     if !allow_gmem_flag {
+         return RenderModeDecision::Sysmem {
+             reason: "gmem_disabled_by_batch_flag",
+diff --git a/rust/native-metal-v2-ffi/src/lib.rs b/rust/native-metal-v2-ffi/src/lib.rs
+index 232b495..2c2dfd1 100644
+--- a/rust/native-metal-v2-ffi/src/lib.rs
++++ b/rust/native-metal-v2-ffi/src/lib.rs
+@@ -2695,6 +2695,10 @@ pub extern "C" fn nm_v2_compile_pso_draw_state(
+         let mrt_pl = ext.map(|e| e.to_payload());
+         drop(g);
+ 
++        // A precompiled state group is a7xx PM4; without one the emitter writes the state with each bind.
++        if d.chip_id == native_metal_schema::ADRENO650_CHIP_ID {
++            return NM_V2_ERR_EMIT;
++        }
+         #[cfg(all(target_os = "macos", not(test), not(feature = "host-mock")))]
+         {
+             let st = unsafe {
+@@ -7943,8 +7947,23 @@ fn batch_commit_impl(
+                 _pad6: 0,
+             };
+             let oq_cfg = build_nm_pm4_oq_config(oq_scratch);
++            let mut a650_detail = String::new();
+             let rc = unsafe {
+-                if let Some(ref oq) = oq_cfg {
++                if d.chip_id == native_metal_schema::ADRENO650_CHIP_ID {
++                    match a650_metal::emit(&frozen.batch_bytes, as_gen) {
++                        Ok((words, count, segments, segment_count)) => {
++                            seg_res.words = words;
++                            seg_res.word_count = count as u32;
++                            seg_res.segments = segments;
++                            seg_res.segment_count = segment_count as u32;
++                            0
++                        }
++                        Err((status, detail)) => {
++                            a650_detail = detail;
++                            status
++                        }
++                    }
++                } else if let Some(ref oq) = oq_cfg {
+                     nm_pm4_a740_emit_batch_inprocess_borrowed_with_oq(
+                         frozen.batch_bytes.as_ptr(),
+                         frozen.batch_bytes.len(),
+@@ -7965,9 +7984,13 @@ fn batch_commit_impl(
+             };
+             if rc != 0 {
+                 let pm4_detail = unsafe {
+-                    let p = nm_pm4_a740_last_error_detail();
++                    let p = if a650_detail.is_empty() {
++                        nm_pm4_a740_last_error_detail()
++                    } else {
++                        core::ptr::null()
++                    };
+                     if p.is_null() {
+-                        ""
++                        a650_detail.as_str()
+                     } else {
+                         core::ffi::CStr::from_ptr(p).to_str().unwrap_or("")
+                     }
+diff --git a/schema/include/native_metal/resource_contract.h b/schema/include/native_metal/resource_contract.h
+index f16b81c..06f6615 100644
+--- a/schema/include/native_metal/resource_contract.h
++++ b/schema/include/native_metal/resource_contract.h
+@@ -12,6 +12,7 @@ extern "C" {
+ 
+ /* Locked Adreno 740 / 750 hardware constants */
+ #define NM_ADRENO740_CHIP_ID              UINT32_C(0x43050a01)
++#define NM_ADRENO650_CHIP_ID              UINT32_C(0x06050002)
+ #define NM_ADRENO750_CHIP_ID              UINT32_C(0x43051401)
+ #define NM_ADRENO740_GMEM_BASE            UINT64_C(0x0000000001000000)
+ #define NM_ADRENO740_GMEM_BYTES           UINT32_C(3145728)
+diff --git a/schema/rust/src/resource.rs b/schema/rust/src/resource.rs
+index f62b67e..dc32882 100644
+--- a/schema/rust/src/resource.rs
++++ b/schema/rust/src/resource.rs
+@@ -1,11 +1,12 @@
+ use core::mem::{align_of, offset_of, size_of};
+ 
++pub const ADRENO650_CHIP_ID: u32 = 0x0605_0002;
+ pub const ADRENO740_CHIP_ID: u32 = 0x4305_0A01;
+ pub const ADRENO750_CHIP_ID: u32 = 0x4305_1401;
+ 
+ #[inline]
+ pub const fn is_supported_adreno_chip(chip_id: u32) -> bool {
+-    chip_id == ADRENO740_CHIP_ID || chip_id == ADRENO750_CHIP_ID
++    chip_id == ADRENO740_CHIP_ID || chip_id == ADRENO750_CHIP_ID || chip_id == ADRENO650_CHIP_ID
+ }
+ pub const ADRENO740_GMEM_BASE: u64 = 0x0000_0000_0100_0000;
+ pub const ADRENO740_GMEM_BYTES: u32 = 3_145_728;

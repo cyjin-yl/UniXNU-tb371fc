@@ -214,6 +214,11 @@ void nativeAdrenoMailboxPoller(void *,wait_result_t)
 }
 
 /* The client log row of name (created for the first eight names); null when the table is full. Under g.lock. */
+/* The process that composes the screen: WindowServer on macOS, backboardd on iPadOS. */
+static const char *renderServer(const char *name)
+{
+    return strncmp(name,"WindowServer",13)?"backboardd":"WindowServer";
+}
 static NativeAdrenoClientRecord *clientRecord(const char *name)
 {
     for(auto &record:native_adreno_client_log) {
@@ -233,7 +238,7 @@ bool AGXDeviceUserClient::mount(bool kernel)
     unsigned slot=NativeAdrenoMaxClients;
     if(kernel)slot=g.kernel_client?NativeAdrenoMaxClients:0;
     else {
-        if(!strncmp(name_,"backboardd",sizeof name_) && !g.slots[0])slot=0;
+        if(!strncmp(name_,renderServer(name_),sizeof name_) && !g.slots[0])slot=0;
         for(unsigned i=1;slot==NativeAdrenoMaxClients && i<NativeAdrenoMaxClients;++i)if(!g.slots[i])slot=i;
     }
     const IOReturn opened=slot<NativeAdrenoMaxClients?core->open(NativeAdrenoAbiVersion,g.vm,g.submit,g.ring,g.input_bits,g.output_bits):kIOReturnNoSpace;
@@ -254,7 +259,7 @@ bool AGXDeviceUserClient::mount(bool kernel)
         }
     }
     /* The mailbox page and its poller serve the render server's connection only. */
-    if(ok && !kernel && slot==0 && !strncmp(name_,"backboardd",sizeof name_)) {
+    if(ok && !kernel && slot==0 && !strncmp(name_,renderServer(name_),sizeof name_)) {
         if(!gMailbox) {
             gMailbox=IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task,kIODirectionInOut,4096,4096);
             if(gMailbox) {gMailboxWords=static_cast<volatile uint32_t *>(gMailbox->getBytesNoCopy());memset(const_cast<uint32_t *>(gMailboxWords),0,4096);}
@@ -474,7 +479,7 @@ IOReturn AGXDeviceUserClient::run(uint32_t method,const void *input,size_t input
         Piece piece{};
         if(input && input_size>=sizeof(piece))memcpy(&piece,input,sizeof(piece));
         const bool valid=!output_size && input && input_size>=sizeof(piece) && piece.bytes && piece.bytes<=NativeAdrenoExportMaxPiece &&
-            input_size==sizeof(piece)+piece.bytes && !strncmp(caller,"backboardd",sizeof caller);
+            input_size==sizeof(piece)+piece.bytes && !strncmp(caller,renderServer(caller),sizeof caller);
         const int stored=valid && boot_log_export_put?boot_log_export_put(piece.generation,piece.total,piece.offset,
             static_cast<const uint8_t *>(input)+sizeof(piece),piece.bytes):-1;
         if(stored) {native_adreno_export_stats[1]=native_adreno_export_stats[1]+1;return kIOReturnBadArgument;}
@@ -609,7 +614,7 @@ extern "C" IOReturn native_adreno_new_user_client(IOService *provider,task_t own
                  * rewrites report2 every ten seconds, so the reason another process's device failed would be gone from it. */
                 char who[20]={};
                 proc_selfname(who,sizeof who);
-                if(value==0x7fff && strncmp(who,"backboardd",sizeof who)) {
+                if(value==0x7fff && strncmp(who,renderServer(who),sizeof who)) {
                     for(auto &entry:native_adreno_client_text) {
                         if(!entry.name[0]) strlcpy(entry.name,who,sizeof entry.name);
                         if(!strncmp(entry.name,who,sizeof entry.name)) {line=entry.text;break;}
@@ -694,7 +699,7 @@ extern "C" IOReturn native_adreno_new_user_client(IOService *provider,task_t own
     }
     /* limit caps the connections granted to each process name, so one process that crashes on every launch cannot loop forever, and cannot use
      * up the others' opens; a process other than the render server gets at most eight per boot. */
-    const unsigned cap=strncmp(opener,"backboardd",sizeof opener)?(limit && limit<8?limit:8):limit;
+    const unsigned cap=strncmp(opener,renderServer(opener),sizeof opener)?(limit && limit<8?limit:8):limit;
     IOLockLock(g.lock);
     NativeAdrenoClientRecord *record=kernel?nullptr:clientRecord(opener);
     const bool capped=cap && record && record->opens>=cap;

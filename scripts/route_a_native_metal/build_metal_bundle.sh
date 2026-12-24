@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Build NativeMetal's Metal bundle for the A650 and macOS 27 on Linux.
+#
+#   build_metal_bundle.sh NATIVEMETAL SDK CLANG OUT
+#
+# NATIVEMETAL  a checkout of cyjin-yl/NativeMetal at NATIVEMETAL_REVISION with nativemetal-a650-macos.patch applied
+# SDK          a macOS 27.3 SDK (private); stubs that name an architecture this lld does not know must have it removed
+# CLANG        the project's clang (its lib/clang holds the compiler headers)
+# OUT          a new directory; OUT/tree is what make_launchd_root.py takes as --own-tree
+# MESA         optional environment: a Mesa source with a build in ../build (build_mesa_ir3.sh); without it the
+#              bundle has no shader compiler and refuses to make pipelines
+#
+# The code is plain arm64 for the Armv8.2 cores of the SM8250: no pointer authentication, no instruction newer than
+# the CPU. make_launchd_root.py gives the file its arm64e header and an ad hoc signature.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
+nm=$(cd "$1" && pwd); sdk=$(cd "$2" && pwd); clang=$3; mkdir -p "$4"; out=$(cd "$4" && pwd)
+resources=$(ls -d "$(dirname "$clang")"/../lib/clang/* | head -1)
+cc() { "$clang" -target arm64-apple-macos27.0 -mcpu=apple-a11 -isysroot "$sdk" -resource-dir "$resources" "$@"; }
+p=$nm/cpp/pm4-a740
+air=${MESA:+$nm/cpp/air-to-nir}
+[ -n "${MESA:-}" ] && flags= || flags=-DNM_V2_NO_AIR_COMPILER=1
+if [ ! "$out/front.o" -nt "$nm/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm" ] || [ "$(cat "$out/front.flags" 2>/dev/null)" != "$flags" ]; then
+  cc -std=c++20 -stdlib=libc++ -fobjc-arc -fblocks -O2 -w $flags -I"$nm/schema/include" -I"$p/include" -I"$nm/cpp/air-to-nir/include" \
+    -I"$nm/cpp/compiler-shim/include" -c "$nm/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm" -o "$out/front.o"
+  echo "$flags" > "$out/front.flags"
+fi
+objects=$out/front.o
+for f in ib_writer emitter sysmem_3d gmem_a740 ubwc_a740 descriptors_a740; do
+  [ "$out/$f.o" -nt "$p/src/$f.cpp" ] || cc -std=c++20 -stdlib=libc++ -O2 -w -I"$p/include" -I"$nm/schema/include" \
+    -I"$p/third_party/mesa-registers/generated" -c "$p/src/$f.cpp" -o "$out/$f.o"
+  objects="$objects $out/$f.o"
+done
+libraries=
+if [ -n "${MESA:-}" ]; then
+  . "$here/mesa_ir3.env"
+fi
+CARGO_TARGET_DIR=$out/cargo cargo build --quiet --release --manifest-path "$nm/Cargo.toml" -p native-metal-v2-ffi --target aarch64-apple-darwin
+bundle=$out/tree/System/Library/Extensions/NativeAdrenoMetal.bundle/Contents
+mkdir -p "$bundle/MacOS"
+${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -bundle -undefined error -dead_strip \
+  -o "$bundle/MacOS/NativeAdrenoMetal" $objects "$out/cargo/aarch64-apple-darwin/release/libnative_metal_v2_ffi.a" $libraries \
+  -F"$sdk/System/Library/PrivateFrameworks" -framework Foundation -framework CoreFoundation -framework Metal \
+  -framework IOSurface -framework IOKit -framework IOGPU -lobjc -lc++ -lSystem
+cp "$here/Info.plist" "$bundle/Info.plist"
+# the bundle publishes its device only beside this file
+echo publish > "$out/tree/System/Library/Extensions/NativeAdrenoMetal.publish"
