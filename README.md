@@ -4,6 +4,15 @@
 
 开发仓库：[cyjin-yl/UniXNU-tb371fc](https://github.com/cyjin-yl/UniXNU-tb371fc)。`main` 保存已合并的开发成果；`route-a/arm64e-27` 用于路线 A 集成。设备移植原始来源为 [xiuyityer/UniXNU-tb371fc](https://github.com/xiuyityer/UniXNU-tb371fc)，来源和许可证持续保留。
 
+## 现状（2026-12-24）
+
+- **QEMU：Apple 的 dyld 和 launchd 已作为 PID 1 运行**（[#171](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/171)）。更多系统程序和守护进程在 [#176](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/176)。
+- **平板实机：只跑过入口探针。** 从启动菜单进入、不需要刷机的首次点亮见 [runbook](docs/ROUTE_A_TB371FC_FIRST_LIGHT.md)。
+- **Metal：** 我们的编码器生成的计算任务已在 QEMU 的 GPU 模型上执行（[#172](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/172)、[#175](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/175)），真实 GPU 还没有跑过。
+- 平板上的 Linux 在 [tb371fc-mainline](https://github.com/cyjin-yl/tb371fc-mainline#status)，所有仓库的总览在 [tb371fc-index](https://github.com/cyjin-yl/tb371fc-index)。
+
+下面是按时间积累的记录和证据，个别句子写于更早的阶段，与本节不一致时以本节为准。
+
 ## 当前目标与进度
 
 采用 **离线 arm64e → 普通 arm64 转换、CPU 原生执行**的路线 A，先推进 **iPadOS 27.0.1 / 24A446**，再验证 macOS 27。转换采用普通指针 ABI，不保留 PAC 认证；加载器、内核 pager 和指针生产者必须遵守同一约定。
