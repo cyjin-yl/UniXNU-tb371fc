@@ -86,26 +86,41 @@ class Image:
     """Read-only access to the restore RAM disk through apfs-tool."""
 
     def __init__(self, tool, path):
-        self.tool, self.path = tool, path
+        self.tool, self.path, self.targets = tool, path, {}
 
     def run(self, *args):
         return subprocess.run([self.tool, self.path, *args], capture_output=True, check=False)
 
-    def links(self, name):
-        """The symbolic links to follow from name, and the file they end at; None if absent."""
-        crossed = {}
-        for _ in range(MAX_LINKS):
+    def target(self, name):
+        """What a link at this path points to, "" if it is no link, None if nothing is there."""
+        if name not in self.targets:
             state = self.run("stat", name)
-            if state.returncode:
-                if b"no such file" not in state.stderr:
-                    raise SystemExit(f"cannot examine {name}: {state.stderr.decode()}")
+            if state.returncode and b"no such file" not in state.stderr:
+                raise SystemExit(f"cannot examine {name}: {state.stderr.decode()}")
+            link = re.search(rb"^  Type: l ", state.stdout, re.M)
+            self.targets[name] = (None if state.returncode else
+                                  self.run("readlink", name).stdout.decode().strip() if link else "")
+        return self.targets[name]
+
+    def links(self, name):
+        """Every symbolic link on the way from name, and the path without links; None if absent.
+
+        A link is recorded where it really is, so no directory of the root takes the place of one."""
+        crossed, waiting, path, followed = {}, _normal(PurePosixPath(name)), PurePosixPath("/"), 0
+        while waiting:
+            here = path / waiting.pop(0)
+            target = self.target(str(here))
+            if target is None:
                 return None
-            if not re.search(rb"^  Type: l ", state.stdout, re.M):
-                return crossed, name
-            target = self.run("readlink", name).stdout.decode().strip()
-            crossed[name] = target
-            name = str(PurePosixPath("/", *_normal(PurePosixPath(name).parent / target)))
-        raise SystemExit(f"too many links from {name}")
+            if not target:
+                path = here
+                continue
+            followed += 1
+            if followed > MAX_LINKS:
+                raise SystemExit(f"too many links from {name}")
+            crossed[str(here)] = target
+            waiting, path = _normal(PurePosixPath("/", path, target, *waiting)), PurePosixPath("/")
+        return crossed, str(path)
 
     def read(self, name):
         done = self.run("cat", name)
@@ -238,6 +253,13 @@ def lower(sosetta, kernel, data, work):
     return program, signature["cdhash"], json.loads(report.read_text())["original_cdhash"]
 
 
+def framework_links(image, name):
+    """The links behind the short path of a framework's library (X.framework/X), as CoreFoundation opens it."""
+    short = re.sub(r"(\.framework)/Versions/[^/]+", r"\1", name)
+    found = image.links(short) if short != name else None
+    return found[0] if found and found[1] == name else {}
+
+
 def closure(image, sosetta, kernel, programs):
     """Lower the programs and everything they load. Returns files, links, records, absent weak names."""
     files, links, records, absent = {}, {}, [], set()
@@ -258,6 +280,7 @@ def closure(image, sosetta, kernel, programs):
         present.add(name)
         crossed, actual = found
         links.update(crossed)
+        links.update(framework_links(image, actual))
         if actual in files:
             continue
         original = image.read(actual)

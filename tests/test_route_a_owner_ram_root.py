@@ -95,6 +95,22 @@ class OwnerRamRoot(unittest.TestCase):
                                ("/System/Library/Kernels/k", False), ("/SystemX", False), ("/usr/local/a", False)):
             self.assertEqual(launchd_root.protected(rules, name), expected, name)
 
+    def test_a_framework_keeps_the_short_path_that_programs_open(self):
+        real = "/F/A.framework/Versions/A/Frameworks/B.framework/Versions/A/B"
+        tree = launchd_root.Image("unused", "unused")
+        tree.targets = {"/F/A.framework/Frameworks": "Versions/Current/Frameworks",
+                        "/F/A.framework/Versions/Current": "A",
+                        "/F/A.framework/Versions/A/Frameworks/B.framework/B": "Versions/Current/B",
+                        "/F/A.framework/Versions/A/Frameworks/B.framework/Versions/Current": "A", "/usr/lib/none": None}
+        links = dict(tree.targets)
+        links.pop("/usr/lib/none")
+        for path in (real, "/usr/lib/libz.1.dylib"):
+            for name in (path, *map(str, Path(path).parents)):
+                tree.targets.setdefault(name, "")
+        self.assertEqual(launchd_root.framework_links(tree, real), links)
+        self.assertEqual(launchd_root.framework_links(tree, "/usr/lib/libz.1.dylib"), {})
+        self.assertIsNone(tree.links("/usr/lib/none"))
+
     def test_guest_output_is_read_while_a_long_line_is_typed(self):
         with tempfile.TemporaryDirectory() as directory:
             path, log = Path(directory) / "serial", Path(directory) / "serial.log"
