@@ -6126,8 +6126,8 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 187051,
-      "sha256": "340a1af4801ffe539a8048c622dc8677b3ba58c0ef13026cb7ffb443c1c23286"
+      "bytes": 197965,
+      "sha256": "236598def741e8f68d3a77b869f763cd13b08857d68485e7ceefcc85178cd078"
     },
     {
       "path": "scripts/route_a_native_metal/metal_check.mm",

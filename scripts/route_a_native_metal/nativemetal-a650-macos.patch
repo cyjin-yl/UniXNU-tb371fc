@@ -24,6 +24,104 @@ index 3acd609..4911350 100644
      //    (Mesa tu_pipeline.cc:837-886)
      if ((vs->vs_layer_regid & 0xFFu) != NM_AIR_INVALID_REGID) {
          out_link->layer_loc = max_loc;
+diff --git a/cpp/air-to-nir/src/ir3_pipeline.cpp b/cpp/air-to-nir/src/ir3_pipeline.cpp
+index b983991..e02c5ef 100644
+--- a/cpp/air-to-nir/src/ir3_pipeline.cpp
++++ b/cpp/air-to-nir/src/ir3_pipeline.cpp
+@@ -606,6 +606,38 @@ void mark_nonuniform_bindless_accesses(nir_shader *nir) {
+     }
+ }
+ 
++// The A650 has no isam.v. A 32-bit load that may be reordered becomes isam, and isam reads 32 bits only through a
++// descriptor with a 32-bit format: NativeMetal writes it at slot 200 + N for [[buffer(N)]] (Turnip:
++// lower_ssbo_descriptor_instr() in tu_shader.cc). Other slots have no such descriptor and stay with ldib.
++void use_a650_buffer32_descriptors(nir_shader *nir) {
++    nir_foreach_function_impl (impl, nir) {
++        bool changed = false;
++        nir_builder b = nir_builder_create(impl);
++        nir_foreach_block (block, impl) {
++            nir_foreach_instr_safe (instr, block) {
++                if (instr->type != nir_instr_type_intrinsic) continue;
++                nir_intrinsic_instr *intr = nir_instr_as_intrinsic(instr);
++                if (intr->intrinsic != nir_intrinsic_load_ssbo || intr->def.bit_size <= 16u) continue;
++                const unsigned access = static_cast<unsigned>(nir_intrinsic_access(intr));
++                if (!(access & ACCESS_CAN_REORDER)) continue;
++                nir_intrinsic_instr *res = ir3_bindless_resource(intr->src[0]);
++                if (res && nir_src_is_const(res->src[0]) && nir_src_as_uint(res->src[0]) < 31u) {
++                    struct _nir_bindless_resource_ir3_indices idx{};
++                    idx.desc_set = nir_intrinsic_desc_set(res);
++                    b.cursor = nir_before_instr(instr);
++                    nir_def *slot = nir_imm_int(&b, static_cast<int>(200u + nir_src_as_uint(res->src[0])));
++                    nir_src_rewrite(&intr->src[0], _nir_build_bindless_resource_ir3(&b, 32, slot, idx));
++                } else {
++                    nir_intrinsic_set_access(
++                        intr, static_cast<enum gl_access_qualifier>(access & ~unsigned(ACCESS_CAN_REORDER)));
++                }
++                changed = true;
++            }
++        }
++        nir_progress(changed, impl, nir_metadata_control_flow);
++    }
++}
++
+ // Detect Adreno cat1 relative GPR mov (`mov-relgpr`: `r<a0.x+k>` src or DST_REL dst) in
+ // encoded 64-bit IR3 machine code (exact bit layout from Mesa ir3-cat1.xml:125-400).
+ bool ir3_bin_uses_relgpr_a0(const uint32_t *bin, uint32_t sizedwords) {
+@@ -684,6 +716,10 @@ LoweringResult compile_air_entry_to_ir3(void *mesa_ir3_compiler,
+     ir3_finalize_nir(compiler, &ir3_nir_opts, nir);
+     mark_nonuniform_bindless_accesses(nir);
+ 
++    if (chip_id == NM_AIR_CHIP_ADRENO_650) {
++        use_a650_buffer32_descriptors(nir);
++    }
++
+     // Hard compile-time safety invariant (v9): ensure no 8-bit or align-1 SSBO intrinsic reaches
+     // ir3_shader_from_nir / ir3_mem_access_size_align (which would emit ldib/stib.b.typed.1d.u16
+     // expecting a dedicated FMT6_8_UINT descriptor that NativeMetal does not pack).
+diff --git a/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h b/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h
+index 1f8acad..0314853 100644
+--- a/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h
++++ b/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h
+@@ -7,6 +7,7 @@
+  *   160..175: [[sampler(0..15)]]
+  *   176..191: inline constexpr samplers
+  *   192..199: framebuffer fetch [[color(0..7)]]
++ *   200..230: A650 only: [[buffer(0..30)]] again as FMT6_32_UINT, for 32-bit isam loads
+  */
+ #ifndef NATIVE_METAL_DESCRIPTORS_A740_H
+ #define NATIVE_METAL_DESCRIPTORS_A740_H
+@@ -22,8 +23,8 @@ extern "C" {
+ 
+ #define NM_A740_BINDLESS_DESC_DWORDS         UINT32_C(16)
+ #define NM_A740_BINDLESS_DESC_BYTES          UINT32_C(64)
+-#define NM_A740_BINDLESS_SLOT_COUNT          UINT32_C(200)
+-#define NM_A740_BINDLESS_TABLE_BYTES         UINT32_C(16384) /* 4 pages >= 200 * 64B (12,800B) */
++#define NM_A740_BINDLESS_SLOT_COUNT          UINT32_C(231)
++#define NM_A740_BINDLESS_TABLE_BYTES         UINT32_C(16384) /* 4 pages >= 231 * 64B (14,784B) */
+ /* Stage 2 Wave B (#204/#206): Argument buffer fields map to desc_slot = 256 + B*32 + field_id. */
+ #define NM_A740_SLOT_ARGBUF_BASE             UINT32_C(256)
+ #define NM_A740_SLOT_ARGBUF_STRIDE           UINT32_C(32)
+@@ -41,6 +42,7 @@ extern "C" {
+ #define NM_A740_SLOT_INLINE_SAMP_MAX     UINT32_C(16)
+ #define NM_A740_SLOT_FB_FETCH_BASE       UINT32_C(192)
+ #define NM_A740_SLOT_FB_FETCH_MAX        UINT32_C(8)
++#define NM_A650_SLOT_BUFFER32_BASE       UINT32_C(200)
+ 
+ enum NmA740TexType {
+     NM_A740_TEX_1D       = 0,
+@@ -146,6 +148,12 @@ typedef struct NmA740SamplerDescParams {
+ NmEmitStatus nm_a740_pack_buffer_descriptor(uint64_t gpu_va, uint64_t size_bytes,
+                                             uint32_t out_dwords[16]);
+ 
++/* The A650 has no isam.v: isam reads 32 bits only through a descriptor with a 32-bit format (Mesa
++ * tu_descriptor_set.cc write_buffer_descriptor_addr() writes it behind the 16-bit one). An address that is not a
++ * multiple of four gets an empty descriptor: Metal has no 32-bit constant data there. */
++NmEmitStatus nm_a650_pack_buffer32_descriptor(uint64_t gpu_va, uint64_t size_bytes,
++                                              uint32_t out_dwords[16]);
++
+ /* Pack a 64B A740 UBO descriptor (2-dword A6XX_UBO_0/1 for constant buffers / ldc.u / ldc.k
+  * per Mesa tu_descriptor_set.cc:1170-1186, words 2..15 zeroed). */
+ NmEmitStatus nm_a740_pack_ubo_descriptor(uint64_t gpu_va, uint64_t size_bytes,
 diff --git a/cpp/pm4-a740/include/pm4_a740/ib_writer.hpp b/cpp/pm4-a740/include/pm4_a740/ib_writer.hpp
 index 7127a0b..81553c9 100644
 --- a/cpp/pm4-a740/include/pm4_a740/ib_writer.hpp
@@ -140,6 +238,48 @@ index 0000000..db9335c
 +#define nm_pm4_a740_write_rd nm_pm4_a650_write_rd
 +#define nm_pm4_a740_last_error_detail nm_pm4_a650_last_error_detail
 +#endif
+diff --git a/cpp/pm4-a740/src/descriptors_a740.cpp b/cpp/pm4-a740/src/descriptors_a740.cpp
+index 73bf20e..20faa3c 100644
+--- a/cpp/pm4-a740/src/descriptors_a740.cpp
++++ b/cpp/pm4-a740/src/descriptors_a740.cpp
+@@ -677,6 +677,37 @@ NmEmitStatus nm_a740_pack_buffer_descriptor(uint64_t gpu_va, uint64_t size_bytes
+     return NM_EMIT_OK;
+ }
+ 
++NmEmitStatus nm_a650_pack_buffer32_descriptor(uint64_t gpu_va, uint64_t size_bytes,
++                                              uint32_t out_dwords[16]) {
++    if (!out_dwords || gpu_va == 0 || size_bytes == 0 || size_bytes > UINT32_MAX) {
++        return NM_EMIT_ERR_INVALID_ARGUMENT;
++    }
++    std::memset(out_dwords, 0, NM_A740_BINDLESS_DESC_BYTES);
++    if ((gpu_va & 3ULL) != 0) {
++        return NM_EMIT_OK;
++    }
++    const uint64_t base_iova = gpu_va & ~0x3FULL;
++    const uint32_t elements = static_cast<uint32_t>((size_bytes + 3ULL) / 4ULL);
++    out_dwords[0] =
++        A6XX_TEX_MEMOBJ_0_TILE_MODE(TILE6_LINEAR) |
++        A6XX_TEX_MEMOBJ_0_SWAP(WZYX) |
++        A6XX_TEX_MEMOBJ_0_FMT(FMT6_32_UINT) |
++        A6XX_TEX_MEMOBJ_0_SWIZ_X(A6XX_TEX_X) |
++        A6XX_TEX_MEMOBJ_0_SWIZ_Y(A6XX_TEX_Y) |
++        A6XX_TEX_MEMOBJ_0_SWIZ_Z(A6XX_TEX_Z) |
++        A6XX_TEX_MEMOBJ_0_SWIZ_W(A6XX_TEX_W);
++    out_dwords[1] =
++        A6XX_TEX_MEMOBJ_1_WIDTH(elements & 0x7FFFu) |
++        A6XX_TEX_MEMOBJ_1_HEIGHT(elements >> 15u);
++    out_dwords[2] =
++        A6XX_TEX_MEMOBJ_2_STRUCTSIZETEXELS(1) |
++        A6XX_TEX_MEMOBJ_2_STARTOFFSETTEXELS(static_cast<uint32_t>(gpu_va & 0x3FULL) / 4u) |
++        A6XX_TEX_MEMOBJ_2_TYPE(A6XX_TEX_BUFFER);
++    out_dwords[4] = static_cast<uint32_t>(base_iova & 0xFFFFFFFFULL);
++    out_dwords[5] = static_cast<uint32_t>((base_iova >> 32u) & 0x1FFFFULL);
++    return NM_EMIT_OK;
++}
++
+ NmEmitStatus nm_a740_pack_ubo_descriptor(uint64_t gpu_va, uint64_t size_bytes,
+                                          uint32_t out_dwords[16]) {
+     if (!out_dwords || gpu_va == 0 || size_bytes == 0) {
 diff --git a/cpp/pm4-a740/src/emitter.cpp b/cpp/pm4-a740/src/emitter.cpp
 index 66fd222..936e39a 100644
 --- a/cpp/pm4-a740/src/emitter.cpp
@@ -2885,11 +3025,19 @@ index c66ac25..a07f49d 100644
      }
  
 diff --git a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
-index 830255f..fcd4376 100644
+index 830255f..418ed23 100644
 --- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
 +++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
-@@ -1194,7 +1194,7 @@ static const char *nm_v2_fetch_dev_err(NmV2Device *dev, char *buf, size_t bufLen
+@@ -1192,9 +1192,15 @@ static const char *nm_v2_fetch_dev_err(NmV2Device *dev, char *buf, size_t bufLen
+     return buf;
+ }
  
++// Slots 200..230 are in the reflected mask of A650 shaders only.
++static inline BOOL nm_v2_wants_buffer32(BOOL isUbo, BOOL hasSlotMask, const uint64_t *slotMask, uint32_t slot) {
++    const uint32_t s = NM_A650_SLOT_BUFFER32_BASE + slot;
++    return !isUbo && hasSlotMask && slotMask && slot < NM_A740_SLOT_BUFFER_MAX && ((slotMask[s >> 6u] >> (s & 63u)) & 1ULL);
++}
++
  // Mesa tu_shader.cc:2867-2898 / freedreno_devices.py:1078-1087 exact Adreno 740 (0x43050a01)
  // PVT_MEM sizing: 6 SP cores (num_ccu=6), 4096 fibers/SP (128 * 2 * 16).
 -static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t rawBytes,
@@ -2897,7 +3045,7 @@ index 830255f..fcd4376 100644
                                                      uint32_t *outPerItem,
                                                      uint32_t *outPerSp,
                                                      uint64_t *outTotalBo) {
-@@ -1219,7 +1219,8 @@ static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t rawBytes,
+@@ -1219,7 +1225,8 @@ static inline BOOL nm_v2_compute_a740_pvtmem_layout(uint32_t rawBytes,
          return NO;
      }
      const uint32_t perSp = (uint32_t)perSp64;
@@ -2907,7 +3055,49 @@ index 830255f..fcd4376 100644
      // Cap per-process PVT_MEM scratch BO to 256 MiB (8192 B/fiber * 4096 fibers * 6 SPs = 192 MiB
      // required by Cyberpunk 2077's max-spill compute shader at 6656 B/fiber on 14 GiB OPD2404).
      // Cap per-process PVT_MEM scratch BO to 256 MiB on >=10 GiB visible RAM systems (matching
-@@ -30032,6 +30033,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -16101,6 +16108,10 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
+             } else {
+                 noteReflectedSlot(b.desc_slot);
+             }
++            if (r.chip_id == NM_AIR_CHIP_ADRENO_650 && b.kind == NM_AIR_BIND_BUFFER_DEVICE &&
++                b.desc_slot < NM_A740_SLOT_BUFFER_MAX) {
++                noteReflectedSlot(NM_A650_SLOT_BUFFER32_BASE + b.desc_slot);
++            }
+             if (b.desc_slot == NM_A740_SLOT_BUF_VA_TABLE &&
+                 strcmp(b.name, "__nm_buf_va_table") == 0) {
+                 fn->_usesBufferVaTable = YES;
+@@ -26094,6 +26105,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+                         ? nm_v2_pack_ubo_or_stage(_cmdBuf->_device, _cmdBuf, b, _boundOffsets[slot], sz,
+                                                   slotPtr(NM_A740_SLOT_BUFFER_BASE + slot), &boundRes, &boundOff)
+                         : nm_a740_pack_buffer_descriptor(va, sz, slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
++                    if (nm_v2_wants_buffer32(isUbo, _pipeline->_hasReflectedSlotMask, _pipeline->_reflectedSlotMask, slot)) {
++                        (void)nm_a650_pack_buffer32_descriptor(va, sz, slotPtr(NM_A650_SLOT_BUFFER32_BASE + slot));
++                    }
+                     if (pst != NM_EMIT_OK) {
+                         NMV2_LOCK(_cmdBuf) {
+                             _cmdBuf->_error = nm_make_error(
+@@ -26159,6 +26173,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+                                                       slotPtr(NM_A740_SLOT_BUFFER_BASE + slot))
+                         : nm_a740_pack_buffer_descriptor(tbVa, sz,
+                                                          slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
++                    if (nm_v2_wants_buffer32(isUbo, _pipeline->_hasReflectedSlotMask, _pipeline->_reflectedSlotMask, slot)) {
++                        (void)nm_a650_pack_buffer32_descriptor(tbVa, sz, slotPtr(NM_A650_SLOT_BUFFER32_BASE + slot));
++                    }
+                     if (pst != NM_EMIT_OK) {
+                         NMV2_LOCK(_cmdBuf) {
+                             _cmdBuf->_error = nm_make_error(
+@@ -28125,6 +28142,10 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+                         return NO;
+                     }
+                     markWritten(NM_A740_SLOT_BUFFER_BASE + slot);
++                    if (nm_v2_wants_buffer32(isUbo, hasReflSlotMask, reflSlotMask, slot)) {
++                        (void)nm_a650_pack_buffer32_descriptor(va, sz, slotPtr(NM_A650_SLOT_BUFFER32_BASE + slot));
++                        markWritten(NM_A650_SLOT_BUFFER32_BASE + slot);
++                    }
+                     if (hasChosenRes) {
+                         if (chosenBuf && chosenBuf->_physRange.byteExtent != 0ULL) {
+                             nm_v2_append_buffer_subrange_access(_scratchPhysAcc, chosenBuf, chosenOff, sz, (slotIsWrite != 0u));
+@@ -30032,6 +30053,7 @@ static inline Class nm_v2_device_superclass(void) {
  
  - (NSString *)name {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -2915,7 +3105,7 @@ index 830255f..fcd4376 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID)
          ? @"Qualcomm Adreno 750 (NativeMetal V2)"
          : @"Qualcomm Adreno 740 (NativeMetal V2)";
-@@ -30080,11 +30082,15 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30080,11 +30102,15 @@ static inline Class nm_v2_device_superclass(void) {
  - (uint64_t)featureProfile { return 10002; }
  - (NSString *)productName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -2932,7 +3122,7 @@ index 830255f..fcd4376 100644
  - (id)newGLDrawable {
      return [[NMV2GLDrawable alloc] initWithDevice:self];
  }
-@@ -30107,6 +30113,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30107,6 +30133,7 @@ static inline Class nm_v2_device_superclass(void) {
  - (void)setQosLevel:(NSUInteger)level { (void)level; }
  - (NSString *)familyName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -2940,7 +3130,7 @@ index 830255f..fcd4376 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID) ? @"Adreno750" : @"Adreno740";
  }
  - (BOOL)supportsFeatureSet:(NSUInteger)featureSet {
-@@ -34770,7 +34777,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -34770,7 +34797,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      uint32_t pvtPerItem = 0u, pvtPerSp = 0u;
      if (fn->_pvtmemSizeBytes > 0u) {
          uint64_t pvtTotalBo = 0ULL;
@@ -2949,7 +3139,7 @@ index 830255f..fcd4376 100644
              if (error) *error = nm_make_error(NM_V2_ERR_UNSUPPORTED, @"compute shader pvtmem size exceeds Adreno 740 limit");
              return nil;
          }
-@@ -35587,7 +35594,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35587,7 +35614,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (vsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;
@@ -2958,7 +3148,7 @@ index 830255f..fcd4376 100644
              !(vsPvtBO = [st _ensurePvtMemBOForTotalBytes:totalBo perItem:perItem perWave:vsFn->_pvtmemPerWave])) {
              nm_v2_resource_destroy(st->_dev, vsInfo.token_id, vsInfo.token_generation, vsInfo.token_kind, vsInfo.token_flags);
              nm_v2_resource_destroy(st->_dev, fsInfo.token_id, fsInfo.token_generation, fsInfo.token_kind, fsInfo.token_flags);
-@@ -35602,7 +35609,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35602,7 +35629,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (fsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;
