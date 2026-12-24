@@ -76,6 +76,10 @@ INHERITED = {
 FUNCTIONS = {
     PREFIX + "19swap_complete_gatedEb": "void legacy_swap_complete(void *, bool)",
     PREFIX + "26swap_notify_dispatch_gatedEyyy": "void legacy_vsync(void *, uint64_t, uint64_t, uint64_t)",
+    "__ZN9IOSurface17deviceLockSurfaceEj": "int surface_lock(IOSurface *, unsigned)",
+    "__ZN9IOSurface19deviceUnlockSurfaceEj": "int surface_unlock(IOSurface *, unsigned)",
+    "__ZN9IOSurface7prepareEv": "int surface_prepare(IOSurface *)",
+    "__ZN9IOSurface8completeEv": "int surface_done(IOSurface *)",
     "__ZNK9IOSurface8getWidthEv": "uint32_t surface_width(const IOSurface *)",
     "__ZNK9IOSurface9getHeightEv": "uint32_t surface_height(const IOSurface *)",
     "__ZNK9IOSurface14getBytesPerRowEv": "uint32_t surface_stride(const IOSurface *)",

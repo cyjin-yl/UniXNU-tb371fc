@@ -26,12 +26,12 @@ constexpr unsigned kLayers = 4;
 // Fields of the family's object that a platform subclass owns or reads.
 enum Field : unsigned {
     kDisplayedSourceRects = 0x18c9, kDisplayedTargetRects = 0x1909, kDisplayedSurfaces = 0x1bf0,
-    kCurrentSwap = 0x2000, kSwapQueue = 0x2008, kVsyncClients = 0x2078, kWorkLoop = 0x2110,
+    kCurrentSwap = 0x2000, kSwapQueue = 0x2008, kVsyncClients = 0x2078, kWorkLoop = 0x2110, kDefaultSurface = 0x2118,
     kWidth = 0x21b0, kHeight = 0x21b4, kPowerTarget = 0x21d0, kPowerState = 0x21d4, kDefaultFormat = 0x2200,
     kMainDisplay = 0x2282, kConnected = 0x2284,
 };
 // Links of a queued IOMFBSwapIORequest (a BSD tail queue).
-enum RequestField : unsigned { kSwapID = 0x474, kEnabledLayers = 0x478, kNext = 0xfc8, kPrevious = 0xfd0 };
+enum RequestField : unsigned { kSwapID = 0x474, kEnabledLayers = 0x478, kRequestSurfaces = 0xd08, kNext = 0xfc8, kPrevious = 0xfd0 };
 
 template <typename T> T load(const void *object, unsigned offset) {
     T value; memcpy(&value, static_cast<const uint8_t *>(object) + offset, sizeof(value)); return value;
@@ -158,9 +158,25 @@ public:
         OSSafeReleaseNULL(panel);
         return 0;
     }
-    // The CPU reads the surfaces through their descriptors: there is no display MMU to map them for.
-    int swap_layer_map(void *, unsigned) override {return kIOReturnSuccess;}
-    int surface_layer_map(void *, unsigned, IOSurface *) override {return kIOReturnSuccess;}
+    // The CPU reads the surfaces through their descriptors: there is no display MMU to map them for. The family's unmap, which
+    // this class keeps, ends what the family's map begins: the device lock, the surface's own hold and the wiring of its
+    // descriptor.
+    int hold(IOSurface *surface) {
+        if (int status = surface_lock(surface, 1)) return status;
+        int status = surface_prepare(surface);
+        if (!status) {
+            IOMemoryDescriptor *memory = surface_memory(surface);
+            status = memory ? memory->prepare() : kIOReturnNoMemory;
+            if (status) surface_done(surface);
+        }
+        if (status) surface_unlock(surface, 1);
+        return status;
+    }
+    int swap_layer_map(void *request, unsigned layer) override {
+        auto *surface = load<IOSurface *>(request, kRequestSurfaces + 8 * layer);
+        return surface == load<IOSurface *>(this, kDefaultSurface) ? kIOReturnSuccess : hold(surface);
+    }
+    int surface_layer_map(void *, unsigned, IOSurface *surface) override {return hold(surface);}
     // The family reads this from the device node of an Apple display pipe. The panel is 12.7 inches, 2944x1840.
     int get_dot_pitch(unsigned *pixelsPerInch) override {
         if (!pixelsPerInch) return kIOReturnBadArgument;

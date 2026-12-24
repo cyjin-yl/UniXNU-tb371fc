@@ -6166,8 +6166,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 13523,
-      "sha256": "d1f2018736ec587aba1c3c20034ab43ccced2f38ffc7c5b33cf9770e83e60a09"
+      "bytes": 14365,
+      "sha256": "c5e56ab8ddfd369ab6501c37ca0e512c4c2f0754a07e56ade98559c11f04a761"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -6182,8 +6182,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17017,
-      "sha256": "032b3422ba85ddf2f7211637f24793fb131d2342b31688e7459c35f8e0792897"
+      "bytes": 17327,
+      "sha256": "f291c99f838408613c3cd27f3ed816bb221df0fa77f3fe94c8c60385a31eeb12"
     },
     {
       "path": "scripts/route_a_native_metal/window_check.c",
