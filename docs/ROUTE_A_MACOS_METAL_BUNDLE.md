@@ -30,19 +30,23 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 - The A650 path refuses, rather than fakes: tiled rendering, LRZ, occlusion queries and timestamps, clearing of a
   multisampled target.
 
-## State on 2026-12-24 (work paused here)
+## State on 2026-12-25
 
-**WindowServer does not yet have a Metal device.** What ran in QEMU, in order:
+**Metal has a device; WindowServer has not drawn with it yet.** What ran in QEMU, in order:
 
 1. The bundle loads in WindowServer and opens the driver's user client. It closed it again, because `GetStatus`
    returned `e00002c7`: no status object was attached on this board. `drivers/Adreno650/NativeAdrenoPublish.cpp`
    now has one, and it counts real faults of the GPU SMMU and jobs that were given up.
 2. With that kernel `metal_check` passes service, open, selector, query, device info, queue and status. Metal then
-   goes on to `IOSurfaceClientCopyGPUPolicies` and waits for the `IOSurfaceRoot` service for ever. The kernel
-   collection did not hold Apple's IOSurface kext. No result of the step "device" exists yet.
-3. Two collections with `--root com.apple.iokit.IOSurface` were built. The one that also has
-   `com.apple.iokit.IOMobileGraphicsFamily` and `com.apple.iokit.IOHIDFamily` booted to launchd's `rc.server` task
-   before it was stopped. The one with IOSurface alone was stopped during its boot. Neither has run `metal_check`.
+   goes on to `IOSurfaceClientCopyGPUPolicies` and waits for the `IOSurfaceRoot` service for ever, because the
+   kernel collection did not hold Apple's IOSurface kext.
+3. The collection needs `--root com.apple.iokit.IOSurface --root com.apple.iokit.IOMobileGraphicsFamily
+   --root com.apple.iokit.IOHIDFamily`. With it, Metal in the guest reports the device
+   **"Qualcomm Adreno 650 (NativeMetal V2)"**, a 64 KiB buffer copy on the GPU model arrives byte for byte, and
+   the three kernels of `a650_compute.metallib` compile to pipelines. This is QEMU, not the tablet.
+4. The first render pass (a plain clear) was refused by our own emitter with status -1: it put `SP_WINDOW_OFFSET`
+   (0xb4d1) into `CP_CONTEXT_REG_BUNCH`, but on A6xx that register is outside the context bank. The patch writes such
+   registers with a type 4 packet. It also leaves out `GRAS_LRZ_CNTL2`, which the A650 does not have.
 
 **The A650 model.** NativeMetal's emitter test writes about 110 registers that the model refused, and `CP_BLIT` was not
 modelled. `patches/qemu-tb371fc-a650-metal-state.patch` (base `9db0d4bc1f` of qemu-tb371fc) adds, behind
@@ -54,12 +58,19 @@ modelled. `patches/qemu-tb371fc-a650-metal-state.patch` (base `9db0d4bc1f` of qe
   `CP_BLIT` as `CP_2D_EVENT_START`, event 0x2a and event 0x2b (each to HLSQ and PC), `CP_2D_EVENT_END`, with an
   alternating state id. `tb371fc/tests/test_adreno_a650_2d_blit.py` passes with it.
 
+**Finding the next gap in seconds.** A start of macOS in QEMU takes about four minutes. Two things avoid it:
+
+- An emitter error does not need a guest: compile `cpp/pm4-a740` on the host with `-DNM_PM4_A6XX`, build the same batch as
+  the pass in question and let every `return NM_EMIT_ERR_...` print its line.
+- QEMU can save the guest at its shell prompt and resume it in 6 s (`migrate "exec:zstd ..."`, then `-incoming defer`).
+  The A650 model refuses this once the GPU has started, because its microcode processor has no saved state yet. A
+  local debug patch that writes the structure as it is was enough; it is not fit for the model's repository.
+
 **Next steps**
 
-1. Boot the IOSurface collection with a root that has the present bundle, and run
-   `/usr/local/bin/metal_check /usr/local/share/a650_compute.metallib`. Use the patched QEMU with
-   `extended-3d-g6=on` and `-d guest_errors,unimp`: the log names each register or value that is still missing.
-2. Likely gaps of the 3D model: BGRA8 (color swap), sRGB, RGBA16F and 10-bit targets, vertex formats other than
+1. Run `metal_check` again with the corrected bundle, then look at WindowServer. The QEMU log names each register or
+   value that is still missing (`extended-3d-g6=on`, `-d guest_errors`).
+2. Likely gaps of the 3D model: sRGB, RGBA16F and 10-bit targets, vertex formats other than
    F32, positions off the 1/256 grid, UBWC.
 3. When clear, copy, compute and render steps pass, look at WindowServer again, and give it an IOMobileFramebuffer service with
    one mode that copies the swapped surface to the boot framebuffer.

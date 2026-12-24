@@ -1226,7 +1226,7 @@ index e8f875b..35733d2 100644
      st = writer.emit_reg32(ccu_sys);
      if (st != NM_EMIT_OK) return st;
 diff --git a/cpp/pm4-a740/src/ib_writer.cpp b/cpp/pm4-a740/src/ib_writer.cpp
-index 4b93e44..de386fe 100644
+index 4b93e44..9140cbe 100644
 --- a/cpp/pm4-a740/src/ib_writer.cpp
 +++ b/cpp/pm4-a740/src/ib_writer.cpp
 @@ -189,18 +189,13 @@ NmEmitStatus IbWriter::open_segment(bool is_continuation) {
@@ -1278,7 +1278,7 @@ index 4b93e44..de386fe 100644
      if (!in_barrier_emit_) {
          switch (opcode) {
              case CP_NOP:
-@@ -652,7 +661,71 @@ NmEmitStatus IbWriter::emit_pkt7(enum adreno_pm4_type3_packets opcode,
+@@ -652,7 +661,78 @@ NmEmitStatus IbWriter::emit_pkt7(enum adreno_pm4_type3_packets opcode,
      return NM_EMIT_OK;
  }
  
@@ -1339,7 +1339,14 @@ index 4b93e44..de386fe 100644
 +        thread_local std::vector<std::pair<uint32_t, uint32_t>> kept;
 +        kept.clear();
 +        for (size_t i = 0; i < count; ++i) {
-+            if (reg_vals[i].first != NM_NO_REG) kept.push_back(reg_vals[i]);
++            const auto &[reg, value] = reg_vals[i];
++            if (reg == NM_NO_REG) continue;
++            if ((reg & 0x0400u) != 0u) { // SP_WINDOW_OFFSET is outside the context bank on A6xx; Turnip uses PKT4 too
++                const NmEmitStatus st = emit_pkt4(reg, &value, 1);
++                if (st != NM_EMIT_OK) return st;
++                continue;
++            }
++            kept.push_back(reg_vals[i]);
 +        }
 +        return kept.empty() ? NM_EMIT_OK : emit_context_reg_bunch_checked(kept.data(), kept.size());
 +    }
@@ -1350,7 +1357,7 @@ index 4b93e44..de386fe 100644
      if (!reg_vals || count == 0 || count * 2 > 0x3FFFu) {
          return NM_EMIT_ERR_INVALID_ARGUMENT;
      }
-@@ -1149,7 +1222,7 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1149,7 +1229,7 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      dirty_domains_ = 0u;
  
      st = emit_reg32(SP_UPDATE_CNTL(
@@ -1359,7 +1366,7 @@ index 4b93e44..de386fe 100644
          .vs_state = true,
          .hs_state = true,
          .ds_state = true,
-@@ -1160,57 +1233,62 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1160,57 +1240,62 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
          .gfx_uav = true,
          .cs_shared_const = true,
          .gfx_shared_const = true,
@@ -1450,7 +1457,7 @@ index 4b93e44..de386fe 100644
      };
      for (const auto &r : static_pkt4) {
          st = emit_reg32(r);
-@@ -1226,11 +1304,11 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1226,11 +1311,11 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      if (st != NM_EMIT_OK) return st;
  
      if (a750) {
@@ -1465,7 +1472,7 @@ index 4b93e44..de386fe 100644
          if (st != NM_EMIT_OK) return st;
      }
  
-@@ -1239,29 +1317,31 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1239,29 +1324,31 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      if (st != NM_EMIT_OK) return st;
  
      const uint32_t bicubic_weights[5] = {
@@ -1509,7 +1516,7 @@ index 4b93e44..de386fe 100644
              .isammode = ISAMMODE_GL,
              .texcoordroundmode = COORD_TRUNCATE,
              .arraycoordroundmode = COORD_TRUNCATE,
-@@ -1271,55 +1351,55 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1271,55 +1358,55 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
          A6XX_TPL1_PS_ROTATION_CNTL(.dword = 0u),
          A6XX_TPL1_PS_SWIZZLE_CNTL(.dword = 0u),
          A6XX_RB_MODE_CNTL(.dword = 0x00000010u),
@@ -1607,7 +1614,7 @@ index 4b93e44..de386fe 100644
      };
      for (const auto &r : static_ctx) {
          st = emit_reg32(r);
-@@ -1327,7 +1407,7 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1327,7 +1414,7 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      }
      const auto qbuf_base = __GRAS_QUALITY_BUFFER_BASE<A7XX>({.qword = 0u});
      const uint32_t qbuf_zero[2] = {0u, 0u};
@@ -1616,7 +1623,7 @@ index 4b93e44..de386fe 100644
      if (st != NM_EMIT_OK) return st;
      // Zero VFD_VERTEX_BUFFER[0..31].SIZE to prevent fetching inherited stale VFD bases (fd6_emit.cc:1017).
      for (uint32_t i = 0; i < 32u; ++i) {
-@@ -1358,16 +1438,16 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1358,16 +1445,16 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      // On Adreno 750 (a7xx_gen3, has_gmem_vpc_attr_buf = true), initialize Sysmem CCU + VPC
      // attribute buffer registers on CP_SET_THREAD_BOTH before switching to BR-only
      // (Mesa 85fda3b36405 tu_cmd_buffer.cc:2501-2502).
@@ -1637,7 +1644,7 @@ index 4b93e44..de386fe 100644
          st = emit_reg32(ccu_sys);
          if (st != NM_EMIT_OK) return st;
          st = emit_a750_vpc_attr_buf(false, true);
-@@ -1386,6 +1466,56 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
+@@ -1386,6 +1473,56 @@ NmEmitStatus IbWriter::ensure_a740_3d_static_init() {
      return NM_EMIT_OK;
  }
  
@@ -1694,7 +1701,7 @@ index 4b93e44..de386fe 100644
  NmEmitStatus IbWriter::emit_a750_vpc_attr_buf(bool gmem, bool already_both_threads) {
      if (!is_a750()) {
          return NM_EMIT_OK;
-@@ -1398,9 +1528,9 @@ NmEmitStatus IbWriter::emit_a750_vpc_attr_buf(bool gmem, bool already_both_threa
+@@ -1398,9 +1535,9 @@ NmEmitStatus IbWriter::emit_a750_vpc_attr_buf(bool gmem, bool already_both_threa
          st = emit_pkt7(CP_THREAD_CONTROL, &both_threads, 1);
          if (st != NM_EMIT_OK) return st;
      }
@@ -1707,7 +1714,7 @@ index 4b93e44..de386fe 100644
      const std::pair<uint32_t, uint32_t> bunch[3] = {
          {r_vpc_sz.reg, static_cast<uint32_t>(r_vpc_sz.value)},
          {r_vpc_base.reg, static_cast<uint32_t>(r_vpc_base.value)},
-@@ -1454,12 +1584,12 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
+@@ -1454,12 +1591,12 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
          .isammode = ISAMMODE_GL,
      );
      const auto sp_update = SP_UPDATE_CNTL(
@@ -1722,7 +1729,7 @@ index 4b93e44..de386fe 100644
          .constlen = state.constlen_vec4s,
          .enabled = true,
          .read_imm_shared_consts = true,
-@@ -1503,19 +1633,23 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
+@@ -1503,19 +1640,23 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
      const auto cs_pvt_stack = A6XX_SP_CS_PVT_MEM_STACK_OFFSET(
          .offset = state.pvtmem_stack_offset,
      );
@@ -1748,7 +1755,7 @@ index 4b93e44..de386fe 100644
      // #237.5 (Mesa tu_shader.cc:2227-2230): SP_CS_WIE_CNTL_0 targets shared GPRs (r48..r55 = 0xC0..0xDF)
      // or disabled sentinel r63.x (0xFC) — NEVER c[] driver-param offsets (e.g. 0x00/0x08), which would
      // overwrite LOCALIDREGID (r0.x) and r2.x on real Adreno 740 silicon!
-@@ -1527,28 +1661,32 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
+@@ -1527,28 +1668,32 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
          !is_valid_wie_shared_gpr(state.wgoffset_constid)) {
          return NM_EMIT_ERR_INVALID_ARGUMENT;
      }
@@ -1790,7 +1797,7 @@ index 4b93e44..de386fe 100644
      const std::pair<uint32_t, uint32_t> bunch[20] = {
          {sp_mode.reg, static_cast<uint32_t>(sp_mode.value)},
 diff --git a/cpp/pm4-a740/src/sysmem_3d.cpp b/cpp/pm4-a740/src/sysmem_3d.cpp
-index c66ac25..99df733 100644
+index c66ac25..a07f49d 100644
 --- a/cpp/pm4-a740/src/sysmem_3d.cpp
 +++ b/cpp/pm4-a740/src/sysmem_3d.cpp
 @@ -939,14 +939,14 @@ NmEmitStatus emit_sysmem_render_pass_begin_mrt(IbWriter &writer, const NmRenderP
@@ -2611,7 +2618,7 @@ index c66ac25..99df733 100644
 +        st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .enable = false));
          if (st != NM_EMIT_OK) return st;
 -        st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .dword = 0u));
-+        st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u));
++        st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u)));
          if (st != NM_EMIT_OK) return st;
          st = writer.emit_reg32(A6XX_RB_LRZ_CNTL(.enable = false));
          if (st != NM_EMIT_OK) return st;
@@ -2661,7 +2668,7 @@ index c66ac25..99df733 100644
 +        st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .enable = true));
          if (st != NM_EMIT_OK) return st;
 -        st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .disable_on_wrong_dir = true, .fc_enable = true));
-+        st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .disable_on_wrong_dir = true, .fc_enable = true));
++        st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .disable_on_wrong_dir = true, .fc_enable = true)));
          if (st != NM_EMIT_OK) return st;
          st = writer.emit_reg32(GRAS_LRZ_DEPTH_CLEAR(
 -            A7XX, .gras_lrz_depth_clear = std::bit_cast<float>(ds.clear_value[0])));
@@ -2696,15 +2703,21 @@ index c66ac25..99df733 100644
                  .enable = true,
                  .lrz_write = lrz_write,
                  .greater = greater,
-@@ -3548,7 +3560,7 @@ NmEmitStatus emit_sysmem_lrz_update_for_draw(IbWriter &writer, NmSysmemLrzState
+@@ -3547,11 +3559,11 @@ NmEmitStatus emit_sysmem_lrz_update_for_draw(IbWriter &writer, NmSysmemLrzState
+                 .dir_write = sDisableLrzV126 ? true : z_write,
                  .z_func = hw_zfunc,
              );
-             const auto g_cntl2 = GRAS_LRZ_CNTL2(
+-            const auto g_cntl2 = GRAS_LRZ_CNTL2(
 -                A7XX,
++            const auto g_cntl2 = NM_A7(GRAS_LRZ_CNTL2(
 +                NM_CHIP,
                  .disable_on_wrong_dir = true,
                  .fc_enable = true,
-             );
+-            );
++            ));
+             const auto r_cntl = A6XX_RB_LRZ_CNTL(.enable = true);
+             cntl_val = static_cast<uint32_t>(g_cntl.value);
+             cntl2_val = static_cast<uint32_t>(g_cntl2.value);
 @@ -3588,7 +3600,7 @@ NmEmitStatus emit_sysmem_lrz_update_for_draw(IbWriter &writer, NmSysmemLrzState
              lrz.last_z_mode = want_z_u32;
              NmEmitStatus zst = writer.emit_reg32(A6XX_RB_DEPTH_PLANE_CNTL(.z_mode = want_z_mode));
@@ -2722,7 +2735,7 @@ index c66ac25..99df733 100644
 +    NmEmitStatus st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .dword = cntl_val));
      if (st != NM_EMIT_OK) return st;
 -    st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .dword = cntl2_val));
-+    st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .dword = cntl2_val));
++    st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .dword = cntl2_val)));
      if (st != NM_EMIT_OK) return st;
      return writer.emit_reg32(A6XX_RB_LRZ_CNTL(.dword = rb_val));
  }
@@ -2734,7 +2747,7 @@ index c66ac25..99df733 100644
 +        st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .enable = true));
          if (st != NM_EMIT_OK) return st;
 -        st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .disable_on_wrong_dir = true, .fc_enable = true));
-+        st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .disable_on_wrong_dir = true, .fc_enable = true));
++        st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .disable_on_wrong_dir = true, .fc_enable = true)));
          if (st != NM_EMIT_OK) return st;
          const auto ev_flush = CP_EVENT_WRITE7_0(
              .event = LRZ_FLUSH_INVALIDATE, .write_src = EV_WRITE_USER_32B, .write_dst = EV_DST_RAM);
@@ -2745,7 +2758,7 @@ index c66ac25..99df733 100644
 +        st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .enable = false));
          if (st != NM_EMIT_OK) return st;
 -        st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .dword = 0u));
-+        st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u));
++        st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u)));
          if (st != NM_EMIT_OK) return st;
          return writer.emit_reg32(A6XX_RB_LRZ_CNTL(.enable = false));
      }
@@ -2754,7 +2767,7 @@ index c66ac25..99df733 100644
 +    st = writer.emit_reg32(GRAS_LRZ_CNTL(NM_CHIP, .enable = false));
      if (st != NM_EMIT_OK) return st;
 -    st = writer.emit_reg32(GRAS_LRZ_CNTL2(A7XX, .dword = 0u));
-+    st = writer.emit_reg32(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u));
++    st = writer.emit_reg32(NM_A7(GRAS_LRZ_CNTL2(NM_CHIP, .dword = 0u)));
      if (st != NM_EMIT_OK) return st;
      st = writer.emit_reg32(A6XX_RB_LRZ_CNTL(.enable = false));
      if (st != NM_EMIT_OK) return st;
