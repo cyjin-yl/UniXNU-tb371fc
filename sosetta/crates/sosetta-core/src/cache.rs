@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
-use std::io::Write;
+use std::io::{Seek, Write};
 use std::path::Path;
 
 use crate::cache_audit::{holds_stub_island, island_entries, subcache_pool, Links};
@@ -16,6 +16,7 @@ use crate::dyld_cache::{Cache, CacheError, Image, INSTRUCTIONS};
 use crate::json::Json;
 use crate::islands::{exclusive_live, proof_consumer_closure, Allocator, IslandError, PlacedIsland};
 use crate::macho::{read_u32_le, resign_code_pages, validated_code_directory, verify_code_pages, CodeDirectory, CodeSigRange, MachOError, VerifiedSignature};
+use crate::pacga::{exclusive_analysis, is_pacga, Policy};
 use crate::pauth;
 use crate::rules::{lower_sm8250, shared_helper_slice, LoweringKind, FRAME};
 use crate::runtime_tier::{classify_retained, RuntimeTier};
@@ -68,6 +69,7 @@ pub struct SubcacheTranslateSummary {
 
 #[derive(Debug, Clone)]
 pub struct CacheTranslateReport {
+    pub pacga_policy: &'static str,
     pub subcache_count: usize,
     pub total_images: usize,
     pub selected_images: usize,
@@ -279,7 +281,7 @@ fn close_file(
     }
     let mut stub_edits = 0;
     if island_stubs.contains_key(&file) {
-        let (branch, blocker) = post_pauth(BRAA_X16_X17, true);
+        let (branch, blocker) = post_pauth(BRAA_X16_X17, true, Policy::Reject);
         if blocker.is_some() || branch == BRAA_X16_X17 || verdict::classify(branch).status != Status::Native {
             return Err(MachOError(format!("no native replacement for the stub island branch {BRAA_X16_X17:#010x}")));
         }
@@ -323,7 +325,13 @@ fn close_file(
         let dest = dir.join(&cache_file.name);
         let mut target = fs::OpenOptions::new().write(true).create_new(true).open(&dest)
             .map_err(|error| MachOError(format!("create {}: {error}", dest.display())))?;
-        target.write_all(output).map_err(|error| MachOError(format!("write {}: {error}", dest.display())))?;
+        // Blocks of zeros become holes: a cut-down cache is mostly holes.
+        let written = output.chunks(4096).try_for_each(|block| if block.iter().any(|&byte| byte != 0) {
+            target.write_all(block)
+        } else {
+            target.seek_relative(block.len() as i64)
+        }).and_then(|()| target.set_len(output.len() as u64));
+        written.map_err(|error| MachOError(format!("write {}: {error}", dest.display())))?;
     }
     totals.islands += this.islands;
     totals.inline += this.inline;
@@ -355,11 +363,11 @@ fn record_retained(summary: &mut ImagePlanSummary, feature: &str, word: u32, rea
 const AUTHENTICATED_STUB: &str = "adrp_add_ldr_braa";
 const BRAA_X16_X17: u32 = 0xD71F_0A11;
 
-fn post_pauth(word: u32, apply: bool) -> (u32, Option<&'static str>) {
+fn post_pauth(word: u32, apply: bool, pacga: Policy) -> (u32, Option<&'static str>) {
     if !apply {
         return (word, None);
     }
-    match pauth::lower(word) {
+    match pauth::lower_with(word, pacga) {
         Ok(Some((_, replacement))) => (replacement, None),
         Ok(None) => (word, None),
         Err(failure) => (word, Some(failure.reason)),
@@ -604,6 +612,24 @@ pub fn translate_cache_with_policies(
     unproven_pac_policy: UnprovenPac,
     unsealed_fips_policy: UnsealedFips,
 ) -> Result<CacheTranslateReport, MachOError> {
+    translate_cache_with_pacga(cache, output_dir, image_filters, share_helpers, apply_pauth, unproven_pac_policy,
+        unsealed_fips_policy, Policy::Reject)
+}
+
+/// The same writer with a PACGA policy. Under `qarma5-svc-v1` a proven PACGA becomes the call of
+/// the matching kernel's PACGA service, as in a standalone file. It stays unchanged, and is recorded
+/// as retained, where the call could clear a live load-exclusive reservation.
+#[allow(clippy::too_many_arguments)]
+pub fn translate_cache_with_pacga(
+    cache: &Cache,
+    output_dir: Option<&Path>,
+    image_filters: &[String],
+    share_helpers: bool,
+    apply_pauth: bool,
+    unproven_pac_policy: UnprovenPac,
+    unsealed_fips_policy: UnsealedFips,
+    pacga: Policy,
+) -> Result<CacheTranslateReport, MachOError> {
     let wanted: BTreeSet<&str> = image_filters.iter().map(String::as_str).collect();
     let known: BTreeSet<&str> = cache.images.iter().map(|(_, path)| path.as_str()).collect();
     if let Some(path) = wanted.difference(&known).next() {
@@ -667,7 +693,7 @@ pub fn translate_cache_with_policies(
         if share_helpers {
             let counts = helper_counts.entry(file).or_default();
             for (index, _) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
-                let (word, blocker) = post_pauth(proof.insns.word(index), apply_pauth);
+                let (word, blocker) = post_pauth(proof.insns.word(index), apply_pauth, pacga);
                 if blocker.is_none() && verdict::classify(word).status == Status::Foreign
                     && lower_sm8250(word).ok().flatten().is_some_and(|lowering| lowering.kind == LoweringKind::Island)
                 {
@@ -805,6 +831,12 @@ pub fn translate_cache_with_policies(
                 return Err(MachOError(format!("{path}: instruction subcache changed in cache snapshot")));
             }
             let exclusive = exclusive_live(&proof);
+            // The service that stands for PACGA enters the kernel, which clears a reservation.
+            let (pacga_live, pacga_escapes) = if pacga == Policy::Qarma5Svc {
+                exclusive_analysis(&proof)
+            } else {
+                Default::default()
+            };
             let mut summary = image_summary(path, file);
             summary.proven_instructions = proof.proven();
             if let Some(seal) = seals.get(&file).and_then(|seals| seals.iter().find(|seal| seal.path == path)) {
@@ -817,7 +849,12 @@ pub fn translate_cache_with_policies(
             for (index, va) in proof.insns.iter().filter(|&(index, _)| proof.code[index].is_some()) {
                 let original_word = proof.insns.word(index);
                 let offset = proof.insns.offset(index);
-                let (word, blocker) = post_pauth(original_word, apply_pauth);
+                let (word, blocker) = match post_pauth(original_word, apply_pauth, pacga) {
+                    (word, None) if word != original_word && is_pacga(original_word)
+                        && (!pacga_escapes.is_empty() || pacga_live.contains(&va)) =>
+                        (original_word, Some("pacga_service_would_clear_a_live_reservation")),
+                    outcome => outcome,
+                };
                 if word != original_word {
                     write_word(&mut this.output, offset, word)?;
                     summary.pauth_edits += 1;
@@ -947,6 +984,7 @@ pub fn translate_cache_with_policies(
     let Totals { islands: total_islands, inline: total_inline, pauth: total_pauth, pool_used: total_pool_used,
         fips: total_fips, stubs: total_stubs } = totals;
     Ok(CacheTranslateReport {
+        pacga_policy: pacga.name(),
         subcache_count: cache.files.len(), total_images: cache.images.len(), selected_images: selected.len(),
         modified_subcaches, image_summaries, total_sosetta_islands: total_islands,
         total_sosetta_inline: total_inline, total_pauth_edits: total_pauth, total_stub_island_edits: total_stubs,

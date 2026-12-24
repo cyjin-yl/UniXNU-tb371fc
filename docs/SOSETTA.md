@@ -519,6 +519,12 @@ python3 scripts/sosetta_probe/replay.py verify \
 
 需要批量转换 standalone Mach-O 时，按 [批处理文档](ROUTE_A_BATCH.md) 在 manifest 的 `options` 中选择 `sosetta_target` 和 `sosetta_retained`。恢复成功项会重新转换原输入，核对完整产物和核心报告；这一入口仍不处理共享缓存。
 
+### 裁剪后的共享缓存与 `cache-translate` 的 PACGA 策略（2026-12-24）
+
+`cache-translate` 现在接受与单文件 `translate` 相同的 `--pacga-policy reject|qarma5-svc-v1 --pacga-kernel <内核>`（需要 `--apply-pauth`）。默认仍是 `reject`，旧命令的结果不变。原因：macOS 的 libdispatch、libobjc 等只存在于缓存里，PACGA 若保留就会在骁龙 870 上触发非法指令。替换后的调用会进入内核并清除独占标记，所以映像有逃逸或站点位于活动的 load-exclusive 区间时，该站点保持原样并在报告中记为 `pacga_service_would_clear_a_live_reservation`。
+
+输入快照和输出文件把全零的 4 KiB 块写成空洞，因为裁剪后的缓存大部分是空洞。裁剪方法和它在正常 launchd 启动中的用法见 [硬件加载器文档](ROUTE_A_TB371FC_HW_LOADER.md#the-trimmed-shared-cache)。26C5035r 裁剪缓存的一次转换选取 537 个映像，没有未证明的 PAC 形字；仍保留的 AMX、SVE/SME、FCMA 等指令在有对应能力检查的路径之外执行会失败，QEMU 启动中目前没有遇到。
+
 ## 已知限制
 
 - **FEAT_LSE2 是行为差异，静态审计看不到。** 没有 LSE2 的 CPU 上，`LDAR`、`STLR`、`LDAPR`、`CAS` 这类指令访问未对齐地址会产生对齐异常（已在 TB371FC 实机 3 簇实测触发 `SIGBUS`），Apple 芯片上不会。指令本身是原生的，不会出现在静态保留清单里；运行时由 `sosetta_rt_emulate_align`（EL0 `SIGBUS` 与 XNU `sleh.c` `handle_alignment_fault_from_user`）兜底仿真。

@@ -1,0 +1,104 @@
+{
+  "schema": "route-a-tb371fc-services-v1",
+  "date_utc": "2026-12-24",
+  "scope": "A normal launchd boot from an owner-signed RAM root (rootdev=md0) on QEMU's tb371fc board, up to WindowServer. QEMU only; nothing was run on the tablet.",
+  "apple_build": "macOS 27.3 26C5035r",
+  "artifacts": {
+    "root_image": {
+      "filesystem": "APFS, unsealed, one volume",
+      "bytes": 996147200,
+      "sha256": "6f8501c187b10a681bb4076f3e7e0c963ea6f0a1fe7d8693f4592b69637a29ee",
+      "writer_sha256": "4124da6598d816f22c86a085b4d0d99004029f6c2c8398274b37dbb46e385a00"
+    },
+    "trust_cache": {
+      "sha256": "6b2698ca85abbd4d4a46491c8fddd9fb1c90a47259abf03dc326ce9dbfc7ad93",
+      "bytes": 3728,
+      "modules": 1,
+      "entries": 167,
+      "slot": "static, in place of Apple's"
+    },
+    "kernel_collection_sha256": "bb19af1837472b953c59cb5fbdcf9eb289db12d2bb12e1b86dc8a60c228fba82",
+    "kernel_sha256": "d6a890183fdb7a19fbdff76e4b5657794e9567a21d424dd1479ceaab180fe9a3",
+    "sosetta_note": "the cache was converted with the sosetta of this branch, single files with the earlier build named here",
+    "single_file_sosetta_sha256": "e0faab8327ee75a5e26894567855099b47bf29793f0375d5c671699bd9c5703f",
+    "note": "the digests are those of run 2"
+  },
+  "trimmed_cache": {
+    "files": 82,
+    "images_kept": 537,
+    "images_total": 4142,
+    "stored_bytes": 836558848,
+    "pauth_edits": 1642618,
+    "stub_island_edits": 573853,
+    "unproven_pac_candidates": 0,
+    "complete": false
+  },
+  "runs": [
+    {
+      "run": 1,
+      "observed": "all daemons below running; WindowServer running at guest second 52"
+    },
+    {
+      "run": 2,
+      "observed": "same kernel, root rebuilt with /private/var/empty added; at guest second 165 every daemon below still has its first process number and launchd logged no daemon exit but WindowServer's, which aborts and is restarted every 31 s"
+    }
+  ],
+  "running_without_restart": [
+    "launchd",
+    "logd",
+    "logd_helper",
+    "syslogd",
+    "notifyd",
+    "cfprefsd",
+    "distnoted",
+    "fseventsd",
+    "dirhelper",
+    "UserEventAgent",
+    "configd",
+    "opendirectoryd",
+    "usermanagerd",
+    "securityd",
+    "diskarbitrationd",
+    "launchservicesd",
+    "coreservicesd",
+    "runningboardd",
+    "hidd"
+  ],
+  "loaded_not_started": [
+    "taskgated",
+    "trustd",
+    "lsd",
+    "secinitd",
+    "xpcroleaccountd",
+    "trustdFileHelper"
+  ],
+  "windowserver_log": [
+    "1970-01-01 00:00:45.143 Df WindowServer[64:13b] [com.apple.SkyLight:default] Server is starting up",
+    "1970-01-01 00:00:47.774 Df WindowServer[64:13b] [com.apple.SkyLight:default] initialization complete, enrolling watchdog endpoints in monitoring",
+    "1970-01-01 00:00:47.774 Df WindowServer[64:13b] [com.apple.SkyLight:display] [ Display:Config     ]     we are headless.",
+    "1970-01-01 00:00:47.901 Df WindowServer[64:13b] [com.apple.SkyLight:default] Metal device initially absent.",
+    "1970-01-01 00:01:17.902 E  WindowServer[64:13b] [com.apple.SkyLight:default] No suitable Metal devices present after 30 seconds.",
+    "1970-01-01 00:01:17.906 Df launchd[1:189] [system/com.apple.WindowServer [64]:] exited due to SIGABRT | sent by WindowServer[64], ran for 36409ms",
+    "1970-01-01 00:01:17.906 Df launchd[1:189] [system/com.apple.WindowServer [64]:] service state: exited",
+    "1970-01-01 00:01:17.906 Df launchd[1:189] [system/com.apple.WindowServer [64]:] job state = exited"
+  ],
+  "windowserver_abort_backtrace": [
+    "libsystem_c abort",
+    "SkyLight ___WSSystemCanCompositeWithMetal_block_invoke+0x1dc",
+    "SkyLight activate_compositor_default",
+    "SkyLight _WSCompositorActivateDefault+0x9c",
+    "SkyLight _WSInitialize+0x2b60",
+    "SkyLight _SLXServer+0x440"
+  ],
+  "missing_for_windowserver": [
+    "a Metal device (IOAccelerator service with a Metal driver): the cause of the abort",
+    "a display service (IOMobileFramebuffer): it reports itself headless"
+  ],
+  "debugger": "A gdbserver connection with one hardware breakpoint, at the kernel's exception_triage_thread, was attached in both runs. It stops the guest at an exception and lets it continue; it writes no guest memory. No run without it was made with this root.",
+  "not_shown": [
+    "a visible frame",
+    "persistence",
+    "the physical tablet",
+    "Apple root or launch-constraint enforcement"
+  ]
+}

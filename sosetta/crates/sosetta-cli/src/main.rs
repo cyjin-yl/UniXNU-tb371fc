@@ -46,6 +46,7 @@ fn usage() -> ! {
                                    [--image <install-name>]... [--share-helpers]\n\
                                    [--apply-pauth] [--report <json>] [--complete-cache]\n\
                                    [--leave-unproven-pac] [--preserve-unsealed-fips]\n\
+                                   [--pacga-policy reject|qarma5-svc-v1 [--pacga-kernel <kernel>]]\n\
            sosetta lower --target sm8250-kryo585 [--site-va VA --pool-va VA --pool-bytes N] < words\n\
            sosetta classify --target sm8250-kryo585 < words\n\
            sosetta rt-bench [--tier1-iters N] [--tier2-iters N]\n\
@@ -440,6 +441,8 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let mut complete_cache = false;
     let mut unproven_pac = cache::UnprovenPac::Refuse;
     let mut unsealed_fips = cache::UnsealedFips::Refuse;
+    let mut pacga = sosetta_core::pacga::Policy::Reject;
+    let mut pacga_kernel: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -453,11 +456,20 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
             "--no-share-helpers" => share_helpers = false,
             "--apply-pauth" => apply_pauth = true,
             "--complete-cache" => complete_cache = true,
+            "--pacga-policy" => pacga = sosetta_core::pacga::Policy::parse(&next_arg(args, &mut i, "--pacga-policy"))?,
+            "--pacga-kernel" => pacga_kernel = Some(next_arg(args, &mut i, "--pacga-kernel")),
             other => return Err(format!("unknown cache-translate argument: {}", other)),
         }
         i += 1;
     }
     let cache_path = cache_path.ok_or("cache-translate requires --cache <path>")?;
+    // As for a standalone file: the calls only mean something to a kernel that carries this service.
+    let pacga_runtime = match (pacga, &pacga_kernel) {
+        (sosetta_core::pacga::Policy::Reject, None) => Json::Null,
+        (sosetta_core::pacga::Policy::Qarma5Svc, Some(kernel)) if apply_pauth =>
+            sosetta_core::pacga::runtime_kernel(&fs::read(kernel).map_err(|error| format!("read {kernel}: {error}"))?)?,
+        _ => return Err("--pacga-policy qarma5-svc-v1 needs --apply-pauth and --pacga-kernel".into()),
+    };
     if complete_cache && (output_dir.is_none() || !images.is_empty()) {
         return Err("--complete-cache requires --output-dir and processes every image (no --image filters)".into());
     }
@@ -475,7 +487,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     } else { None };
     let t0 = Instant::now();
     let snapshot = dyld_cache::Cache::open(Path::new(&cache_path)).map_err(|error| error.to_string())?;
-    let r = cache::translate_cache_with_policies(
+    let r = cache::translate_cache_with_pacga(
         &snapshot,
         stage.as_ref().map(|stage| stage.path()).or_else(|| output_dir.as_deref().map(Path::new)),
         &images,
@@ -483,6 +495,7 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
         apply_pauth,
         unproven_pac,
         unsealed_fips,
+        pacga,
     )
     .map_err(|e| e.to_string())?;
     let complete = if let Some(stage) = &stage {
@@ -516,6 +529,8 @@ fn cmd_cache_translate(args: &[String]) -> Result<(), String> {
     let _ = writeln!(out, "  \"subcaches_modified\": {},", r.modified_subcaches.len());
     let _ = writeln!(out, "  \"share_helpers\": {},", r.share_helpers);
     let _ = writeln!(out, "  \"apply_pauth\": {},", r.apply_pauth);
+    let _ = writeln!(out, "  \"pacga_policy\": {},", json::escape(r.pacga_policy));
+    let _ = writeln!(out, "  \"pacga_runtime\": {},", pacga_runtime.compact());
     let _ = writeln!(out, "  \"total_pauth_edits\": {},", r.total_pauth_edits);
     let _ = writeln!(out, "  \"total_stub_island_edits\": {},", r.total_stub_island_edits);
     let _ = writeln!(out, "  \"total_sosetta_inline\": {},", r.total_sosetta_inline);

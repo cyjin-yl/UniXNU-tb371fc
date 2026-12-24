@@ -10,11 +10,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sosetta_core::cache::{translate_cache_subcaches, translate_cache_with, translate_cache_with_policies,
+use sosetta_core::cache::{translate_cache_subcaches, translate_cache_with, translate_cache_with_pacga, translate_cache_with_policies,
     CacheTranslateReport, FipsTreatment, UnprovenPac, UnsealedFips};
 use sosetta_core::cache_audit::audit_cache;
 use sosetta_core::dyld_cache::{Cache, CacheError};
 use sosetta_core::json::Json;
+use sosetta_core::pacga::Policy;
+use sosetta_core::pauth;
 use sosetta_core::macho::{verify_code_pages, CodeSigRange};
 use sosetta_core::sha256::{hmac_sha256, sha256};
 
@@ -1017,5 +1019,25 @@ fn an_island_without_room_in_its_own_file_borrows_what_a_neighbour_has_left() {
     assert_eq!(borrowed, main.borrowed_islands);
     for bytes in [&main_out, &lender_out] {
         verify_code_pages(bytes, CodeSigRange { offset: u64le(bytes, 0x28), size: u64le(bytes, 0x30) }).unwrap();
+    }
+}
+
+#[test]
+fn pacga_becomes_the_kernel_call_only_under_its_policy() {
+    const PACGA: u32 = 0x9AC2_3020; // pacga x0, x1, x2
+    let mut files = fixture("rich");
+    put32(files.get_mut("").unwrap(), 0x1404, PACGA);
+    sign_all(&mut files);
+    let service = pauth::lower_with(PACGA, Policy::Qarma5Svc).unwrap().unwrap().1;
+    assert_ne!(service, PACGA);
+    for (policy, expected) in [(Policy::Reject, PACGA), (Policy::Qarma5Svc, service)] {
+        let disk = Disk::new(&files);
+        let output = disk.0.join("translated");
+        translate_cache_with_pacga(&Cache::open(&disk.main()).unwrap(), Some(&output), &["/usr/lib/liblower.dylib".into()],
+            true, true, UnprovenPac::Leave, UnsealedFips::Refuse, policy).unwrap();
+        let translated = fs::read(output.join(NAME)).unwrap();
+        assert_eq!(u32le(&translated, 0x1404), expected);
+        let signature = CodeSigRange { offset: u64le(&translated, 0x28), size: u64le(&translated, 0x30) };
+        verify_code_pages(&translated, signature).unwrap();
     }
 }

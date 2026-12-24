@@ -43,7 +43,7 @@ reims-vgpu 与宿主 Vulkan/lavapipe 转发路线现为**历史停用**，不得
   - 有设备时它把设备标志 `0x1eb1b7638` 置 1，这是该标志唯一的写入点。
   - 启动时的软件合成标志 `0x1eb1b6fb0` 只在设备标志为 0 时置 1，所以这条路径走不到。
   
-  “Software compositor activated.” 的函数另有一个调用点，在类型 `0x800000fe` 的通知处理中，含义未定，可能是运行中失去设备后的切换。证据与复现脚本见 [SkyLight Metal 门](evidence/route-a-macos27-skylight-metal-gate-20261209.json) 和 `scripts/probe_route_a_skylight_metal_gate.py`。这是读码结论，进程没有运行。
+  “Software compositor activated.” 的函数另有一个调用点，在类型 `0x800000fe` 的通知处理中，含义未定，可能是运行中失去设备后的切换。证据与复现脚本见 [SkyLight Metal 门](evidence/route-a-macos27-skylight-metal-gate-20261209.json) 和 `scripts/probe_route_a_skylight_metal_gate.py`。这是读码结论，当时进程没有运行。**2026-12-24 的 QEMU 运行证实了它**：“Metal device initially absent.” 之后 30.0 秒记录 “No suitable Metal devices present after 30 seconds.” 并 `abort()`，见[运行回执](evidence/route-a-tb371fc-services-20261224.json)。
 
 ## 改走直路（2026-12-10 决定）
 
@@ -265,7 +265,7 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 
 - 写 `Tb371fcMobileFramebuffer`（`IOMobileFramebufferLegacy` 子类），参照 reims 记录的 AppleParavirtDisplay 行为：单一模式（先用小分辨率，再到 `2944x1840`），swap 层 0 由 CPU 拷贝到现有 `PE_Video` 帧缓冲，启动时 `hotPlug_notify`，光标在层 1。
 - 翻译并加入 WindowServer、SkyLight、CoreDisplay、QuartzCore、CoreGraphics、Metal、IOGPU、CoreImage、loginwindow。
-- 先在无加速器时运行一次，留下运行回执，核对读码结论：日志应出现 “Metal device initially absent.”，约 30 秒后 abort。
+- 已完成（2026-12-24，[回执](evidence/route-a-tb371fc-services-20261224.json)）：先在无加速器时运行一次，留下运行回执，核对读码结论：日志应出现 “Metal device initially absent.”，约 30 秒后 abort。
 - 通过：WindowServer 找到 IOMobileFramebuffer 并走到 Metal 设备等待，不在更早的显示路径上失败。
 
 ### M1：QEMU 中的加速桌面（2026-12-10 起：原生 A650 模型上的直路驱动）

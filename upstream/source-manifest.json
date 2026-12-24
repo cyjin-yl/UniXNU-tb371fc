@@ -2838,8 +2838,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 82511,
-      "sha256": "000a17db1e68b4717eee53a71290881609ea419f0c13996b133c2d150cabd3e5",
+      "bytes": 82655,
+      "sha256": "00927aec7ecf08de0ad7a2bf9da2356379f16c30b238a54f8207ebae43b54be4",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 81763,
@@ -2944,8 +2944,8 @@
           }
         }
       },
-      "bytes": 19682,
-      "sha256": "8213580521c7aaca4fdb2970af053121cd4a03b094ea499a50bad5d3ac478b8e"
+      "bytes": 19853,
+      "sha256": "49e4d043bccbf358005548a9845872b03992ad35aa01d37cddce676f6b8d630e"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -4176,8 +4176,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 8160,
-      "sha256": "9aa2fc86a55ab5895bcb563e710778b38fc3df7dc120ccf084d75d9e8a23ee69"
+      "bytes": 8942,
+      "sha256": "df09217665f56c85d22f98a123507537cb442282b456e3f09d404ddcb685ad29"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4240,16 +4240,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 11893,
-      "sha256": "ca79f3ad684e8733a0aad9ee96992fc37e3010b58bac5d7a5ac3da472f391388"
+      "bytes": 13028,
+      "sha256": "0c9571c43679f4ae0b389c681f00d9ab377336be9546412c847652ea80c5bdec"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 10796,
-      "sha256": "253f60f73aa00756b7285ca5f12fc3ff8eb111e55870fc393a60907552b77413"
+      "bytes": 13799,
+      "sha256": "307e08697a76df4281e5114767187c215d88eb59f6a1fa1a2036842e20c707a6"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",
@@ -5103,8 +5103,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 35737,
-      "sha256": "90979e953403e1ffbbba3fdb15afa8d85d750516c46c9a3d700ff5c8dca6a6bc",
+      "bytes": 36872,
+      "sha256": "04109d8f8e6238dd36972316fa6ffffceb4d6c92c4053db6f4e49c0881c6d688",
       "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
     },
     {
@@ -5143,8 +5143,8 @@
     },
     {
       "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 46568,
-      "sha256": "b56e8f241f38a004bc4f1d3e5a439dcfd043700041ee0b88bbe63abde75f25f4",
+      "bytes": 48501,
+      "sha256": "b9a7d450f1db5008ea614f47a08f2c82edba74564f8894e821a1124f6b21ec2b",
       "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
     },
     {
@@ -5187,8 +5187,8 @@
       "path": "sosetta/crates/sosetta-core/src/input.rs",
       "component": "sosetta-rust",
       "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 19338,
-      "sha256": "55892d9e7675f8242865bc7c9194d09726bd5182366a6c00a37bd42c73756ac7"
+      "bytes": 19978,
+      "sha256": "fb0add5e3d90ca694acb938a1dceb8e2de0a74542f4f1d2f6053edc58502b61e"
     },
     {
       "path": "sosetta/crates/sosetta-core/src/islands.rs",
@@ -5312,8 +5312,8 @@
       "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
       "component": "sosetta-rust",
       "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
-      "bytes": 50581,
-      "sha256": "da3a534c437568b6ca1d2d2ec073d18cf5e6dee8916b37c2ce95ef466ea75089"
+      "bytes": 51701,
+      "sha256": "49fb82ecbac0999a0b45e9e03a1d174536c9208eda5999ebba09fad6b299d25a"
     },
     {
       "path": "sosetta/crates/sosetta-core/tests/corpus/pool-ownership-tightening-v1.json",
@@ -6064,6 +6064,38 @@
       "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
       "bytes": 1929,
       "component": "ufs-upstream-pin"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/ram_root.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 11430,
+      "sha256": "a7871d4f157810c445bfafbf915d273150ad172f92fd4b699d68c99ecc6b0967"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/ram_root.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 687,
+      "sha256": "66cd115f3eb0199ea1fa99140c2a5674d5af7a42435ccc3ead8088de8d5a271e"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Cuts a private copy of Apple's dyld shared cache down to what the programs of a RAM root load, and signs the result ad hoc.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 20697,
+      "sha256": "36458b71dde85dbaefd1fe623a7fc9f62c2197e9542d7249302c9e0076fe32cf"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Publishes a machine UUID of our own for a RAM root, made from the UUID of the signed root volume.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 1518,
+      "sha256": "79b0e36f86419330ebfd982572b9e7ba085ab2a3b5bb661ed25aae289fe41eb9"
     }
   ],
   "file_count": 779

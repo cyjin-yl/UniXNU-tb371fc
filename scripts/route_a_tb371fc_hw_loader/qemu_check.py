@@ -15,18 +15,27 @@ clock, TCG is slow enough that the development kernel's "interrupts/preemption
 disabled for too long" checks can panic before or right after EARLY_BOOT; the
 stop then depends on host speed and says nothing about the kernel.
 
+--dialogue is for files packed with --qemu-serial, whose console is the board's
+GENI UART. It is a JSON list of [text to wait for, text to type then]. What the
+guest prints goes to serial.log either way; the typed text is only there if the
+guest echoes it.
+
 --kernel decodes the panel back into text: the board has no UART in the
 first-light tree, so XNU's video console is the only place where kernel and
 user output appear together. The glyphs come from that kernel's own iso_font.
 """
 import argparse
+import codecs
 import hashlib
 import json
 from pathlib import Path
+import queue
 import re
+import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 import zlib
 
@@ -104,6 +113,59 @@ def console_text(raw, glyphs, known=None):
     return "\n".join(lines).strip("\n") + "\n"
 
 
+def received(link):
+    try:
+        return link.recv(4096)
+    except ConnectionResetError:  # QEMU ended with typed bytes still unread
+        return b""
+
+
+class Serial(threading.Thread):
+    """Keep the UART's output, and type each line once its prompt has appeared.
+
+    Reading never waits for typing. The guest sends single bytes, so the socket is full after
+    a few hundred of them; the UART then reports no completed byte, and XNU panics while it
+    waits for one with interrupts off."""
+
+    def __init__(self, path, log, dialogue):
+        super().__init__(daemon=True)
+        self.path, self.log, self.waiting, self.typed, self.text = path, log, list(dialogue), 0, ""
+        self.lines = queue.Queue()
+
+    def type_lines(self, link):
+        # XNU polls the UART; a line typed at once would overrun its FIFO.
+        while (line := self.lines.get()) is not None:
+            try:
+                for byte in line.encode():
+                    link.send(bytes([byte]))
+                    time.sleep(0.02)
+            except OSError:  # the guest has stopped
+                return
+            self.typed += 1
+
+    def run(self):
+        while True:
+            try:
+                link = socket.socket(socket.AF_UNIX)
+                link.connect(str(self.path))
+                break
+            except OSError:
+                time.sleep(0.05)
+        decoder, seen = codecs.getincrementaldecoder("utf-8")("replace"), 0
+        typist = threading.Thread(target=self.type_lines, args=(link,), daemon=True)
+        typist.start()
+        with link, self.log.open("wb") as log:
+            while data := received(link):
+                log.write(data)
+                log.flush()
+                self.text += decoder.decode(data)
+                while self.waiting and (at := self.text.find(self.waiting[0][0], seen)) >= 0:
+                    seen = at + len(self.waiting[0][0])
+                    self.lines.put(self.waiting.pop(0)[1])
+            self.lines.put(None)
+            typist.join()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--qemu", required=True, help="qemu-system-aarch64 with the tb371fc board")
@@ -122,12 +184,13 @@ def main():
     parser.add_argument("--panel-history", type=int, metavar="SECONDS",
                         help="with --kernel: read the panel this often and keep every line that was "
                              "ever on it in history.txt, because the console scrolls")
+    parser.add_argument("--dialogue", type=Path, help="JSON list of [wait for, type] for the serial console")
     parser.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
                         help="one more QEMU argument, e.g. --qemu-arg=-global --qemu-arg=DEVICE.PROPERTY=on")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
     args = parser.parse_args()
-    if (args.until or args.panel_history) and not args.kernel:
-        parser.error("--until and --panel-history need --kernel")
+    if args.panel_history and not args.kernel or args.until and not (args.kernel or args.dialogue):
+        parser.error("--panel-history needs --kernel; --until needs --kernel or --dialogue")
     glyphs = console_font(args.kernel.read_bytes()) if args.kernel else None
     # The stub refuses this too; say so before spending the time budget.
     end = args.load_address + args.image.stat().st_size
@@ -138,16 +201,21 @@ def main():
         parser.error("the file would end above the emulated RAM")
     args.output.mkdir(parents=True)
     raw = args.output / "framebuffer.raw"
+    serial, socket_path = None, args.output / "serial.socket"
+    if args.dialogue:
+        serial = Serial(socket_path, args.output / "serial.log", json.loads(args.dialogue.read_text()))
     argv = [args.qemu, "-M", f"tb371fc,kernel-load-base={args.load_address - QEMU_IMAGE_OFFSET:#x},"
             f"firmware-framebuffer=on,firmware-framebuffer-base={FB_BASE:#x}",
             "-smp", "8", "-m", str(args.ram_mib), "-accel", "tcg", "-display", "none",
-            "-nic", "none", "-no-reboot", "-serial", f"file:{args.output / 'serial.log'}",
+            "-nic", "none", "-no-reboot", "-serial", f"unix:{socket_path},server=on,wait=on" if serial else f"file:{args.output / 'serial.log'}",
             "-d", "int,guest_errors", "-D", str(args.output / "exceptions.log"),
             "-monitor", "stdio", "-kernel", str(args.image), *args.qemu_arg]
     if args.clock_mode == "instruction-1ns":
         argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
+    if serial:
+        serial.start()
     started, exited, seen = time.monotonic(), False, False
     interval, history = args.panel_history or (15 if args.until else args.seconds), {}
     known = {}
@@ -157,14 +225,16 @@ def main():
             process.wait(timeout=min(left, interval))
             exited = True
         except subprocess.TimeoutExpired:
-            if args.until or args.panel_history:  # the guest keeps running while the monitor copies the panel
+            if serial and args.until and args.until in serial.text:
+                seen = True
+            elif glyphs and (args.until or args.panel_history):  # the guest keeps running while the monitor copies the panel
                 process.stdin.write(f"pmemsave {FB_BASE:#x} {HEIGHT * STRIDE:#x} \"{peek}\"\n")
                 process.stdin.flush()
                 time.sleep(0.5)
                 if peek.exists() and peek.stat().st_size == HEIGHT * STRIDE:
                     text = console_text(peek.read_bytes(), glyphs, known)
                     history.update(dict.fromkeys(text.splitlines()))
-                    seen = bool(args.until) and args.until in text
+                    seen = not serial and bool(args.until) and args.until in text
     elapsed = time.monotonic() - started
     commands = f"stop\ninfo registers\npmemsave {FB_BASE:#x} {FB_REGION:#x} \"{raw}\"\nquit\n"
     monitor = process.communicate(commands if not exited else None, timeout=120)[0]
@@ -172,7 +242,7 @@ def main():
     report = {"schema": "route-a-tb371fc-hw-loader-qemu-check-v1", "argv": argv,
               "seconds": args.seconds, "elapsed_seconds": round(elapsed, 1),
               "until": args.until, "until_seen": seen if args.until else None, "clock_mode": args.clock_mode,
-              "qemu_exited_early": exited,
+              "qemu_exited_early": exited, "lines_typed": serial.typed if serial else None,
               "hardware_boot_verified": False}
     for name, pattern in (("pc", r"PC=([0-9a-f]{16})"), ("x0", r"X00=([0-9a-f]{16})"),
                           ("pstate", r"PSTATE=([0-9a-f]+) \S+ (\S+)")):
@@ -190,6 +260,7 @@ def main():
         report["framebuffer_nonzero_pixels"] = sum(
             1 for (pixel,) in struct.iter_unpack("<I", data[:HEIGHT * STRIDE]) if pixel & 0xffffff)
     peek.unlink(missing_ok=True)
+    socket_path.unlink(missing_ok=True)
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 

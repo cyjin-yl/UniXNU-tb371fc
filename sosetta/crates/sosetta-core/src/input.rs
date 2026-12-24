@@ -250,6 +250,21 @@ mod snapshot {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     fn reflink(_: &File, _: &File) -> bool { false }
 
+    /// Leaves out blocks of zeros, which then read as zeros from a hole. A cache cut
+    /// down to a few images is mostly holes, and its snapshot stays as small.
+    struct Holes<'a>(&'a mut File);
+
+    impl Write for Holes<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.iter().any(|&byte| byte != 0) {
+                return self.0.write(bytes);
+            }
+            self.0.seek(SeekFrom::Current(bytes.len() as i64))?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> { self.0.flush() }
+    }
+
     pub(super) fn freeze(source: &mut File, before: &SourceIdentity, scratch: &Path) -> io::Result<FileMap> {
         let (mut writer, reader) = Pending::new(scratch).and_then(Pending::open_unlinked)
             .map_err(|error| io::Error::new(error.kind(), format!("snapshot directory {}: {error}", scratch.display())))?;
@@ -258,7 +273,8 @@ mod snapshot {
             writer.set_len(0)?;
             writer.seek(SeekFrom::Start(0))?;
             source.seek(SeekFrom::Start(0))?;
-            copy_bounded(source, &mut writer, before.length)?;
+            copy_bounded(source, &mut Holes(&mut writer), before.length)?;
+            writer.set_len(before.length)?;
         }
         before.check(source)?;
         if writer.metadata()?.len() != before.length {
