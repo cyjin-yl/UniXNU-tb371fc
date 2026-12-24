@@ -32,7 +32,7 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 
 ## State on 2026-12-25
 
-**Metal copies, clears, computes and draws a triangle in QEMU; WindowServer has not drawn with it yet.** What ran in QEMU, in order:
+**Metal copies, clears, computes and draws a triangle in QEMU; WindowServer composes with it and does not reach a screen yet.** What ran in QEMU, in order:
 
 1. The bundle loads in WindowServer and opens the driver's user client. It closed it again, because `GetStatus`
    returned `e00002c7`: no status object was attached on this board. `drivers/Adreno650/NativeAdrenoPublish.cpp`
@@ -56,6 +56,18 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
    16-bit buffer elements, constants of compute shaders, `shfl.xor` and the queue of draw-state groups. The driver had
    one fault: it set `READ_IMM_SHARED_CONSTS` (bit 9 of `SP_CS_CONST_CONFIG`), which exists from A7xx on.
 
+7. **WindowServer accepts the device and logs "Metal compositor activated".** It then died of an undefined instruction,
+   `paciza x16` in `libCGInterfaces.dylib`: vImage opens that library at run time, so it was not in the set of
+   libraries that the shared cache is converted for. A library that is opened with `dlopen` must be named with `--image`
+   for `trim_dyld_cache.py cut`. Strings that are paths of cache images in the converted libraries show the candidates.
+8. CoreAnimation needs QuartzCore's own `default.metallib` in the root. It holds one slice for each GPU family; the
+   slice with the plain AIR (CPU subtype 0x1000017) is enough, 2.8 MB instead of 188 MB.
+9. **WindowServer composes.** A 2D fill of a 1920 pixel wide UBWC target, textured draws, the tone curve and dither
+   shaders all run on the model without a fault (qemu-tb371fc pull request 265). QuartzCore's shaders brought one real
+   fault of the driver to light: a 32-bit `isam` through a 16-bit descriptor reads 32 bits only with `isam.v`, which
+   the A650 does not have. Mesa gives such a buffer a second descriptor with `FMT6_32_UINT` (`lower_ssbo_descriptor_instr`),
+   and the patch now does the same (slots 200 to 230).
+
 **The A650 model.** NativeMetal's emitter test writes about 110 registers that the model refused, and `CP_BLIT` was not
 modelled. qemu-tb371fc has both since its pull request 263 (merge 1298893044), behind
 `qcom-adreno-a650.extended-3d-g6=on` (needs g1 to g5 too):
@@ -76,13 +88,10 @@ modelled. qemu-tb371fc has both since its pull request 263 (merge 1298893044), b
 
 **Next steps**
 
-1. Look at WindowServer again. The QEMU log names each register or value that is still missing
-   (`extended-3d-g6=on`, `-d guest_errors`).
-2. Likely gaps of the 3D model: sRGB, RGBA16F and 10-bit targets, vertex formats other than
-   F32, positions off the 1/256 grid, UBWC.
-3. Give WindowServer an IOMobileFramebuffer service with one mode that copies the swapped surface to the boot
+1. Give WindowServer an IOMobileFramebuffer service with one mode that copies the swapped surface to the boot
    framebuffer.
-4. CoreAnimation's own `default.metallib` (QuartzCore) is not in the root yet.
+2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
+   RGBA16F and 10-bit targets, tiled half float textures, mipmaps with derivatives.
 
 **Options for a disk-backed root (needed for loginwindow, not started).** The RAM root is near the 2 GiB window of the
 kernel's memory device, and loginwindow needs about 890 MB more libraries. Options: the UFS model with the APFS root
