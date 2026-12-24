@@ -56,6 +56,8 @@ PROTECTED_PATHS = "/System/Library/Sandbox/rootless.conf"
 SERVICE_CACHE = "/System/Library/xpc/launchd.plist"
 # xpcproxy opens this one at run time for a job with a sandbox profile, so no load command names it.
 SANDBOX_LIBRARY = "/usr/lib/libsandbox.1.dylib"
+SHARED_CACHE = "/System/Library/dyld"
+DATA_TEMPLATE = "/System/Library/Templates/Data/"
 # Two of our scripts for a normal boot from a RAM root (rootdev=md0). launchd stops without either program.
 RAM_ROOT_SCRIPTS = {"/sbin/fsck_apfs": "ram_fsck.sh",
                     "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs_boot_util": "ram_volumes.sh"}
@@ -129,26 +131,34 @@ class Image:
         return done.stdout
 
 
-class Overlay:
+class Overlay(Image):
     """A directory of files of the installed system in front of the restore image.
 
     The restore image has no notifyd, logd or taskgated. route_a_extraction reads
-    them from the OS image of the same build. Only regular files are looked up here.
+    them from the OS image of the same build. It leaves out symbolic links, so those
+    that a program is started through are made by hand in the directory.
     """
 
     def __init__(self, image, directory):
+        super().__init__(image.tool, image.path)
         self.image, self.directory = image, directory.resolve(strict=True)
 
-    def _own(self, name):
+    def target(self, name):
         path = self.directory / name.lstrip("/")
-        return path if path.is_file() and path.resolve() == path else None
-
-    def links(self, name):
-        return ({}, name) if self._own(name) else self.image.links(name)
+        if path.is_symlink():
+            return str(path.readlink())
+        return "" if path.exists() else self.image.target(name)
 
     def read(self, name):
-        path = self._own(name)
-        return path.read_bytes() if path else self.image.read(name)
+        path = self.directory / name.lstrip("/")
+        return path.read_bytes() if path.is_file() and path.resolve() == path else self.image.read(name)
+
+    def tree(self, name):
+        """Every regular file below a directory of the overlay."""
+        found = [path for path in sorted((self.directory / name.lstrip("/")).rglob("*")) if path.is_file()]
+        if not found:
+            raise SystemExit(f"{name} is not a directory of the overlay")
+        return ["/" + str(path.relative_to(self.directory)) for path in found if not path.is_symlink()]
 
 
 def _normal(path):
@@ -260,14 +270,32 @@ def framework_links(image, name):
     return found[0] if found and found[1] == name else {}
 
 
-def closure(image, sosetta, kernel, programs):
-    """Lower the programs and everything they load. Returns files, links, records, absent weak names."""
+def cached_links(images):
+    """The links that an installed framework has although its library is only in the shared cache."""
+    links = {}
+    for name in images:
+        found = re.fullmatch(r"(.*/([^/]+)\.framework)/Versions/([^/]+)/\2", name)
+        if not found:
+            continue
+        base, short, version = found.groups()
+        links[f"{base}/{short}"] = f"Versions/Current/{short}"
+        links[f"{base}/Versions/Current"] = version
+        outer = re.fullmatch(r"(.*\.framework)/Versions/[^/]+/Frameworks/[^/]+", base)
+        if outer:
+            links[f"{outer[1]}/Frameworks"] = "Versions/Current/Frameworks"
+    return links
+
+
+def closure(image, sosetta, kernel, programs, cached=()):
+    """Lower the programs and everything they load. Returns files, links, records, absent weak names.
+
+    dyld takes a library from the shared cache without looking for a file, so the root has none for `cached`."""
     files, links, records, absent = {}, {}, [], set()
     waiting = [(name, False, "requested") for name in programs]
     present = set()
     while waiting:
         name, weak, user = waiting.pop(0)
-        if name in present or weak and name in absent:
+        if name in present or name in cached or weak and name in absent:
             continue
         if not name.startswith("/"):
             raise SystemExit(f"{user} loads {name}, which is not an absolute path")
@@ -364,6 +392,19 @@ def protect(volume, rules, names):
     return chosen
 
 
+def data_list(names):
+    """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line."""
+    lines = {}
+    for name in sorted(name for name in names if name.startswith(DATA_TEMPLATE)):
+        path = PurePosixPath(name[len(DATA_TEMPLATE):])
+        private = "private/var/db/dslocal"
+        for parent in list(path.parents)[-2::-1]:
+            if str(parent) not in ("private", "private/var"):  # there already
+                lines[f"{parent}/"] = 0o700 if str(parent).startswith(private) else 0o755
+        lines[str(path)] = 0o600 if str(path).startswith(private) else 0o644
+    return "".join(f"{mode:o} {path}\n" for path, mode in lines.items()).encode()
+
+
 def root_tar(files, links, plain, scripts=None):
     """A tar whose directories and files are all owned by root; no Apple metadata is copied."""
     directories = {"private": 0o755, **DIRECTORIES}
@@ -376,7 +417,7 @@ def root_tar(files, links, plain, scripts=None):
             directories.setdefault(str(parent), 0o755)
     directories.pop(".")
     stream = io.BytesIO()
-    with tarfile.open(fileobj=stream, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+    with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT) as tar:
         def add(name, kind, mode, data=b"", target=""):
             item = tarfile.TarInfo(name)
             item.type, item.mode, item.size, item.linkname = kind, mode, len(data), target
@@ -410,6 +451,9 @@ def main():
                         help="also take this program of the image, with everything it loads")
     parser.add_argument("--copy", action="append", default=[], metavar="PATH",
                         help="also take this file of the image unchanged, for example /private/etc/group")
+    parser.add_argument("--tree", action="append", default=[], metavar="PATH",
+                        help="also take this directory of the overlay: programs and bundles like --program, "
+                             "the rest like --copy")
     parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
                         help="also take this LaunchDaemons plist unchanged, with its program")
     parser.add_argument("--service-cache", action="store_true",
@@ -424,6 +468,9 @@ def main():
                         help="what launchd requires outside its restore environment (rootdev=md0): Apple's fsck, mount, "
                              "dirs_cleaner and cc_fips_test, our two scripts for a RAM root, and the restricted flag "
                              "on Apple's files as rootless.conf lists them (needs --overlay)")
+    parser.add_argument("--shared-cache", type=Path, metavar="DIR",
+                        help="output of trim_dyld_cache.py seal; libraries in it are not taken as files")
+    parser.add_argument("--shared-cache-report", type=Path, help="the report of the same command")
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
@@ -441,6 +488,10 @@ def main():
         builds = [plistlib.loads(source.read(VERSION))["ProductBuildVersion"] for source in (image, image.image)]
         if builds[0] != builds[1]:
             raise SystemExit("the overlay is not from the build of the restore image")
+    for name in args.tree:
+        for file in image.tree(name):
+            code = image.read(file)[:4] in (b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe")
+            (args.program if code else args.copy).append(file)
     programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
     apple = [apple_job(image, label) for label in args.apple_job]
     programs = [*programs, *args.program, *(program for _, _, program in apple)]
@@ -450,8 +501,13 @@ def main():
         programs += RAM_ROOT_PROGRAMS
     if apple:
         programs.append(SANDBOX_LIBRARY)
+    shared = json.loads(args.shared_cache_report.read_text()) if args.shared_cache else {"files": [], "images": [],
+                                                                                         "delayed_images": []}
+    cached = {*shared["images"], *shared["delayed_images"]}
     files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
-                                            args.pacga_kernel.resolve(strict=True), programs)
+                                            args.pacga_kernel.resolve(strict=True),
+                                            [name for name in programs if name not in cached], cached)
+    links.update(cached_links(cached))
     jobs = {} if args.no_jobs else dict(JOBS)
     if args.script:
         jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
@@ -467,15 +523,24 @@ def main():
         plain[VERSION] = image.read(VERSION)
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in RAM_ROOT_SCRIPTS.items()} if args.normal_boot else {}
+    if args.normal_boot and (listed := data_list(plain)):
+        plain["/usr/libexec/route-a/data.list"] = listed
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):
         done = volume.run(*command)
         if done.returncode:
             raise SystemExit(f"apfs-tool {command[0]} failed: {done.stderr.decode()}")
+    for item in shared["files"]:
+        for command in (("mkdir", "-p", SHARED_CACHE), ("add", "-s", "-m", "644", args.shared_cache / item["file"],
+                                                        f"{SHARED_CACHE}/{item['file']}"),
+                        ("chown", "0:0", f"{SHARED_CACHE}/{item['file']}")):
+            done = volume.run(*command)
+            if done.returncode:
+                raise SystemExit(f"apfs-tool {command[0]} failed: {done.stderr.decode()}")
     restricted = []
     if args.normal_boot:
-        apple_files = {*files, *(name for name in plain if not PurePosixPath(name).name.startswith("org.route-a."))}
+        apple_files = {*files, *(f"{SHARED_CACHE}/{item['file']}" for item in shared["files"]), *(name for name in plain if not PurePosixPath(name).name.startswith("org.route-a."))}
         directories = {str(parent) for name in apple_files for parent in PurePosixPath(name).parents} - {"/"}
         restricted = protect(volume, image.read(PROTECTED_PATHS).decode(), apple_files | directories)
         if volume.run("verify").returncode:
@@ -483,7 +548,7 @@ def main():
     for name, data in {**files, **plain, **scripts}.items():
         if volume.read(name) != data:
             raise SystemExit(f"{name} read back from the volume differs")
-    cache = bundle_trustcaches([build_trustcache_v1([r["cdhash"] for r in records], cache_uuid=CACHE_UUID)])
+    cache = bundle_trustcaches([build_trustcache_v1([r["cdhash"] for r in (*records, *shared["files"])], cache_uuid=CACHE_UUID)])
     (out / "TrustCache.bin").write_bytes(cache)
     root = (out / "root.raw").read_bytes()
     report = {"schema": "route-a-tb371fc-hw-loader-launchd-root-v1", "apple_files": True, "private": True,
@@ -492,13 +557,14 @@ def main():
               "jobs": {name: value for name, value in jobs.items()}, "shell": args.shell,
               "own_scripts": {name: sha(data) for name, data in scripts.items()},
               "apple_jobs": {label: sha(data) for label, (_, data, _) in zip(args.apple_job, apple)},
+              "shared_cache": shared["files"], "shared_cache_images": len(shared["images"]),
               "restricted_paths": len(restricted),
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
               "copied": {name: sha(plain[name]) for name in args.copy},
               "root": {"filesystem": "APFS, unsealed, one volume", "bytes": len(root), "sha256": sha(root),
                        "writer_sha256": sha(tool.read_bytes())},
               "trust_cache": {"sha256": sha(cache), "bytes": len(cache), "modules": 1,
-                              "entries": len({r["cdhash"] for r in records}), "slot": "static, in place of Apple's"},
+                              "entries": len({r["cdhash"] for r in (*records, *shared["files"])}), "slot": "static, in place of Apple's"},
               "sosetta_sha256": sha(args.sosetta.read_bytes()),
               "pacga_kernel_sha256": sha(args.pacga_kernel.read_bytes()), "guest_executed": False}
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")

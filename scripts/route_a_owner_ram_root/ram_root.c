@@ -15,6 +15,8 @@
 #include <sys/mount_internal.h>
 #include <sys/vnode_internal.h>
 #include <sys/kauth.h>
+#include <sys/namei.h>
+#include <sys/fcntl.h>
 #include <kern/kalloc.h>
 #include <pexpert/pexpert.h>
 #include <pexpert/device_tree.h>
@@ -152,6 +154,133 @@ native_owner_root_report(int apple_error, int owner)
 	    owner ? "accepts this root" : "does not accept this root");
 }
 
+static int
+read_root_file(const char *path, uint8_t **data, size_t *bytes, vfs_context_t context)
+{
+	vnode_t file = NULLVP;
+	off_t size = 0;
+	int left = 0;
+	int error = vnode_lookup(path, 0, &file, context);
+	if (error != 0) {
+		return error;
+	}
+	*data = NULL;
+	error = vnode_vtype(file) == VREG ? vnode_size(file, &size, context) : EISDIR;
+	if (error == 0 && size > (1 << 20)) {
+		error = EFBIG;
+	}
+	if (error == 0) {
+		*bytes = (size_t)size;
+		*data = kalloc_data(*bytes + 1, Z_WAITOK | Z_ZERO | Z_NOFAIL);
+		error = vn_rdwr(UIO_READ, file, (caddr_t)*data, (int)size, 0, UIO_SYSSPACE, IO_NOAUTH,
+		    vfs_context_ucred(context), &left, vfs_context_proc(context));
+		if (error == 0 && left != 0) {
+			error = EIO;
+		}
+		if (error != 0) {
+			kfree_data(*data, *bytes + 1);
+		}
+	}
+	vnode_put(file);
+	return error;
+}
+
+static int
+make_node(char *path, mode_t mode, const uint8_t *data, size_t bytes, vfs_context_t context)
+{
+	struct nameidata *name = kalloc_type(struct nameidata, Z_WAITOK | Z_ZERO | Z_NOFAIL);
+	struct vnode_attr attributes;
+	vnode_t node = NULLVP;
+	int left = 0;
+
+	NDINIT(name, CREATE, data ? OP_LINK : OP_MKDIR, LOCKPARENT | AUDITVNPATH1, UIO_SYSSPACE,
+	    CAST_USER_ADDR_T(path), context);
+	if (data == NULL) {
+		name->ni_cnd.cn_flags |= WILLBEDIR;
+	}
+	int error = namei(name);
+	if (error == 0) {
+		vnode_t parent = name->ni_dvp;
+		node = name->ni_vp;
+		if (node != NULLVP) {
+			error = EEXIST;
+		} else {
+			VATTR_INIT(&attributes);
+			VATTR_SET(&attributes, va_type, data ? VREG : VDIR);
+			VATTR_SET(&attributes, va_mode, mode);
+			VATTR_SET(&attributes, va_uid, 0);
+			VATTR_SET(&attributes, va_gid, 0);
+			error = vn_create(parent, &node, name, &attributes, VN_CREATE_NOAUTH, 0, NULL, context);
+		}
+		nameidone(name);
+		vnode_put(parent);
+	}
+	if (error == 0 && bytes != 0) {
+		error = vn_rdwr(UIO_WRITE, node, __DECONST(caddr_t, data), (int)bytes, 0, UIO_SYSSPACE, IO_NOAUTH,
+		    vfs_context_ucred(context), &left, vfs_context_proc(context));
+		if (error == 0 && left != 0) {
+			error = EIO;
+		}
+	}
+	if (node != NULLVP) {
+		vnode_put(node);
+	}
+	kfree_type(struct nameidata, name);
+	return error;
+}
+
+/* An installed Mac starts with a Data volume that Apple's installer filled from
+ * /System/Library/Templates/Data; without the account records there opendirectoryd
+ * stops the machine. The root builder lists what it took, one "mode path" a line,
+ * a directory with a final slash. It is copied here for the reason given for the
+ * mounts below: the sandbox lets no process write the account records. */
+static void
+fill_data_volume(vfs_context_t context)
+{
+#define DATA_TEMPLATE "/System/Library/Templates/Data/"
+	uint8_t *list = NULL;
+	size_t list_bytes = 0, made = 0;
+	int error = read_root_file("/usr/libexec/route-a/data.list", &list, &list_bytes, context);
+	if (error == ENOENT) {
+		return;
+	}
+	char *from = kalloc_data(MAXPATHLEN, Z_WAITOK | Z_ZERO | Z_NOFAIL);
+	char *next = (char *)list, *line;
+	while (error == 0 && (line = strsep(&next, "\n")) != NULL && *line != '\0') {
+		char *path = NULL;
+		uint8_t *data = NULL;
+		size_t bytes = 0;
+		mode_t mode = (mode_t)strtoul(line, &path, 8);
+		size_t length = strlen(path);
+		if (length < 3 || path[0] != ' ' || snprintf(from, MAXPATHLEN, DATA_TEMPLATE "%s", path + 1) >= MAXPATHLEN) {
+			error = EINVAL;
+			break;
+		}
+		const bool directory = path[length - 1] == '/';
+		if (directory) {
+			path[length - 1] = '\0';
+		} else {
+			error = read_root_file(from, &data, &bytes, context);
+		}
+		if (error == 0) {
+			path[0] = '/';
+			error = make_node(path, mode, data, bytes, context);
+			made += error == 0;
+		}
+		if (data != NULL) {
+			kfree_data(data, bytes + 1);
+		}
+		if (error != 0) {
+			printf("RouteA owner root: %s: error %d\n", path, error);
+		}
+	}
+	printf("RouteA owner root: %zu files and directories of the data volume made: error %d\n", made, error);
+	kfree_data(from, MAXPATHLEN);
+	if (list != NULL) {
+		kfree_data(list, list_bytes + 1);
+	}
+}
+
 /* A RAM root is read-only and has no Data volume, but every service needs a
  * writable /private/var, and some a writable /Library: logd stops when it cannot
  * make /Library/Preferences/Logging. The mounts are made here, before launchd: with System
@@ -194,4 +323,5 @@ route_a_ram_root_volumes(void)
 		}
 		printf("RouteA owner root: memory volume on %s: error %d\n", volumes[i].path, error);
 	}
+	fill_data_volume(context);
 }

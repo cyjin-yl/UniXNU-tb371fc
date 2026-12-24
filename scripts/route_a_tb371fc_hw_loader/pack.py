@@ -129,7 +129,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     for item in placed:
         payload.extend(bytes(item["physical_address"] - physical - len(payload)))
         payload.extend(contents[item["name"]])
-    payload = bytes(payload) + bytes(-len(payload) % 8)  # the stub copies 64-bit words
+    payload.extend(bytes(-len(payload) % 8))  # the stub copies 64-bit words
     layout.update(command_line=command_line, adt_bytes=len(adt),
                   adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
                   synthetic_device_tree=True, payload_bytes=len(payload))
@@ -172,7 +172,8 @@ def pack(kernel, seed, cross, *, first_light=False, **options):
     with tempfile.TemporaryDirectory() as work:
         stub = bytearray(build_stub(cross, work))
     struct.pack_into("<Q", stub, 16, total)  # arm64 Image header: image_size
-    image = bytes(stub).ljust(STUB_SLOT, b"\0") + descriptor(payload, layout, total, first_light) + payload
+    # One copy: the payload can hold a RAM disk of a gigabyte.
+    image = b"".join((bytes(stub).ljust(STUB_SLOT, b"\0"), descriptor(payload, layout, total, first_light), payload))
     assert len(image) == total
     return image, layout
 
