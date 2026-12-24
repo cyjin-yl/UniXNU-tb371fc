@@ -1,0 +1,417 @@
+{
+  "schema": "route-a-tb371fc-first-light-kexec-v1",
+  "date": "2026-12-22",
+  "scope": "QEMU only; no hardware run",
+  "private_artifacts": {
+    "recovery_image": {
+      "bytes": 7610368,
+      "limit": 103809024,
+      "partition": 104857600,
+      "sha256": "b37c125638a4c4dbb610fac85255a31ce88d9679d77c17970f776209e2aa0456",
+      "kernel_gzip_bytes": 7463761,
+      "kernel_bytes": 27267072,
+      "kernel_sha256": "d957a717c5ddf4275872c6094e7bd7db0b5eb31cb5b2bb41598e1b5c51ccfe84",
+      "text_offset": 0,
+      "dtb_sha256": "cb34c6ec137f7148dc8a9d0b632e757f9929cb5e724b730fac53851847dc4904"
+    },
+    "packed_image_sha256": "d957a717c5ddf4275872c6094e7bd7db0b5eb31cb5b2bb41598e1b5c51ccfe84",
+    "kernel": {
+      "sha256": "44a94629ef5089a98728a26b01fccf5572fe422423c773c9ba48d5f5430d5f33",
+      "size": 23199840
+    },
+    "reason_private": "contains corecrypto"
+  },
+  "kernel_build": {
+    "source_report_sha256": "5067a5bf8805d5bb45397bd2cd40ea0b16315843e315e709d1b9765c5371dce2",
+    "baseline_relink_identical": true,
+    "mmu_probes_checked": 40,
+    "recompiled": [
+      "osfmk/arm/arm_init.c",
+      "osfmk/console/video_console.c",
+      "bsd/kern/bsd_init.c",
+      "osfmk/kern/debug.c",
+      "osfmk/arm64/machine_routines.c",
+      "pexpert/arm/pe_fiq.c",
+      "osfmk/console/serial_console.c",
+      "osfmk/arm64/sleh.c",
+      "osfmk/kern/startup.c",
+      "osfmk/console/video_console.c"
+    ],
+    "rebuilt_twice_identical": true
+  },
+  "kexec_path": {
+    "qemu": "tb371fc branch 4d0ac01b7d plus a local change: two Security states below a directly started Linux, GPLL9 boot value, one SD capability bit",
+    "qemu_binary_sha256": "9e7074c3c14eb00e71d4bf1cf737bfc270d39a1de48d24d53957debc71a2c567",
+    "linux": "7.3.10, reduced configuration without modules",
+    "linux_image_sha256": "a82e69fd537571b415e5dd55426223edd2fc6ee32c611db216a33c69bb3d4c03",
+    "initramfs_init": "tb371fc-mainline boot/init",
+    "placement": "kernel 0x90600000, dtb 0x92200000, initrd 0x92400000, entry 0x92401000",
+    "not_exercised": [
+      "caches",
+      "the hypervisor",
+      "DMA still in flight",
+      "the real module set",
+      "USB gadget shutdown",
+      "the card behind the SMMU",
+      "UFS and OSM L3 drivers"
+    ],
+    "runs": [
+      {
+        "run": "menu",
+        "what": "newer menu, chosen with volume down and power",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 34.21,
+        "linux_menu_again": true
+      },
+      {
+        "run": "once",
+        "what": "newer menu, bootmenu.once",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 35.12,
+        "linux_menu_again": true
+      },
+      {
+        "run": "menu-oldmenu",
+        "what": "installed menu (PR 177), keys",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 33.95,
+        "linux_menu_again": null
+      },
+      {
+        "run": "once-oldmenu",
+        "what": "installed menu (PR 177), bootmenu.once",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 34.39,
+        "linux_menu_again": null
+      },
+      {
+        "run": "xnu-hang2",
+        "what": "XNU forced to hang at level 2",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2"
+        ],
+        "panic": null,
+        "reset_seconds_after_jump": 15.9,
+        "linux_menu_again": true
+      },
+      {
+        "run": "el2-ds0",
+        "what": "entered at EL2",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 33.78,
+        "linux_menu_again": null
+      },
+      {
+        "run": "el1-ds1",
+        "what": "one Security state",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 34.25,
+        "linux_menu_again": null
+      },
+      {
+        "run": "place-high",
+        "what": "low memory reserved, so loaded above the panel",
+        "loader_stages": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "levels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "6",
+          "5"
+        ],
+        "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+        "reset_seconds_after_jump": 34.48,
+        "linux_menu_again": null
+      },
+      {
+        "run": "mem4g",
+        "what": "4 GiB of RAM: the RAM log does not exist",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": 7.99,
+        "linux_menu_again": null
+      },
+      {
+        "run": "lin-hang",
+        "what": "Linux hangs in device_shutdown, newer menu",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": null,
+        "reset_seconds_after_injection_host": 30.1,
+        "observed_seconds_after_injection": 30.4,
+        "image": "not reached",
+        "linux_menu_again": null
+      },
+      {
+        "run": "menu-hang",
+        "what": "the same, chosen with the keys",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": null,
+        "reset_seconds_after_injection_host": 30.3,
+        "observed_seconds_after_injection": 30.8,
+        "image": "not reached",
+        "linux_menu_again": null
+      },
+      {
+        "run": "lin-hang-oldmenu",
+        "what": "Linux hangs in device_shutdown, installed menu",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": null,
+        "reset_seconds_after_injection_host": null,
+        "observed_seconds_after_injection": 77.0,
+        "image": "not reached",
+        "linux_menu_again": null
+      },
+      {
+        "run": "lin-oops",
+        "what": "Linux crashes in smp_shutdown_nonboot_cpus, newer menu",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": null,
+        "reset_seconds_after_injection_host": 11.5,
+        "observed_seconds_after_injection": 11.5,
+        "image": "not reached",
+        "linux_menu_again": null
+      },
+      {
+        "run": "lin-oops-oldmenu",
+        "what": "the same, installed menu",
+        "loader_stages": [],
+        "levels": [],
+        "panic": null,
+        "reset_seconds_after_jump": null,
+        "reset_seconds_after_injection_host": null,
+        "observed_seconds_after_injection": 49.5,
+        "image": "not reached",
+        "linux_menu_again": null
+      }
+    ]
+  },
+  "direct_entry_at_0xa0080000": [
+    {
+      "run": "normal",
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 32.904,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        5
+      ],
+      "panic": "panic(cpu 0 caller 0xfffffff0078d3288): image4 interface not available @kern_trustcache.c:592",
+      "guest_error_lines": 0,
+      "refusable_accesses": 0
+    },
+    {
+      "run": "hang0",
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 16.268,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0
+      ],
+      "panic": null,
+      "guest_error_lines": 0,
+      "refusable_accesses": 0
+    },
+    {
+      "run": "hang5",
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 24.978,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "levels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        5
+      ],
+      "panic": null,
+      "guest_error_lines": 0,
+      "refusable_accesses": 0
+    },
+    {
+      "run": "corrupt",
+      "watchdog_reset": true,
+      "guest_seconds_at_next_boot": 8.039,
+      "loader_stages": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "5"
+      ],
+      "levels": [],
+      "panic": null,
+      "guest_error_lines": 0,
+      "refusable_accesses": 0
+    }
+  ],
+  "panic_inside_arm_vm_init": [
+    {
+      "run": "second image, panic forced at pmap_bootstrap",
+      "early_panic_shown": true,
+      "line": "early panic, caller 0xfffffff007547c04: rehearsal: panic inside arm_vm_init"
+    },
+    {
+      "run": "second image, jump to 0x10 at pmap_bootstrap",
+      "early_panic_shown": true,
+      "line": "early panic, caller 0xfffffff007bd59f0: Kernel instruction fetch abort at pc 0x0000000000000010, lr 0xfffffff007547c04 (saved state: 0xfffffff007e13a30)"
+    },
+    {
+      "run": "first image, the same panic",
+      "early_panic_shown": false,
+      "line": null
+    },
+    {
+      "run": "first image, the same jump",
+      "early_panic_shown": false,
+      "line": null
+    }
+  ],
+  "old_boot_progress_object": "first image: 0 reads of PAR_EL1 in boot_progress.o; refused by check_mmu_probe"
+}

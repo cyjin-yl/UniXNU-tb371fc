@@ -8,6 +8,8 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod compute;
+pub mod n2;
 pub mod tables;
 
 /// Why a packet was refused.
@@ -19,8 +21,30 @@ pub enum Error {
     Register,
     /// Type-7 opcodes are 7 bits.
     Opcode,
-    /// The buffer has no room for the whole packet.
+    /// The buffer has no room for the whole packet, dispatch or descriptor table.
     Full,
+    /// A GPU address is 0, misaligned, or the object does not end within 49 bits.
+    Address,
+    /// An indirect buffer holds 1 to 0xfffff dwords.
+    IndirectBufferSize,
+    /// Shader code is 1 to 127 units of 128 bytes.
+    ShaderSize,
+    /// A register footprint, branch stack or input register is out of range.
+    ShaderRegisters,
+    /// A workgroup is 1 to 1024 threads in each dimension and in total.
+    LocalSize,
+    /// A workgroup has at most 32 KiB of shared memory.
+    SharedMemory,
+    /// The shader needs state the encoder does not emit.
+    Unsupported(compute::Feature),
+    /// A dispatch has at least one group, and its size in threads fits 32 bits per dimension.
+    Groups,
+    /// A dispatch has 1 to 5 descriptor sets.
+    DescriptorSets,
+    /// A storage buffer is a multiple of 4 bytes, up to 128 MiB, and not empty.
+    BufferSize,
+    /// The dispatch reaches beyond the end of a storage buffer.
+    Bounds,
 }
 
 /// Odd parity of `value`, as Mesa's `pm4_odd_parity_bit`.
@@ -52,6 +76,19 @@ pub const fn pkt7(opcode: u8, count: u32) -> Result<u32, Error> {
     }
     let opcode = opcode as u32;
     Ok(TYPE7 | count | (odd_parity(count) << 15) | (opcode << 16) | (odd_parity(opcode) << 23))
+}
+
+/// Low and high dword of a GPU address.
+const fn split(address: u64) -> [u32; 2] {
+    [address as u32, (address >> 32) as u32]
+}
+
+/// Check that an object of `bytes` at `address` is aligned and ends within the 49-bit space.
+fn address(address: u64, align: u64, bytes: u64) -> Result<(), Error> {
+    match address.checked_add(bytes) {
+        Some(end) if address != 0 && address.is_multiple_of(align) && end <= 1 << 49 => Ok(()),
+        _ => Err(Error::Address),
+    }
 }
 
 /// A command stream over a caller-owned buffer of dwords.
@@ -103,6 +140,16 @@ impl<'a> Stream<'a> {
         payload[1] = (address >> 32) as u32;
         payload[2..2 + values.len()].copy_from_slice(values);
         self.op(tables::op::CP_MEM_WRITE, &payload[..2 + values.len()])
+    }
+
+    /// Run the `dwords` dwords of commands at `iova`, then continue here (`CP_INDIRECT_BUFFER`).
+    pub fn indirect_buffer(&mut self, iova: u64, dwords: u32) -> Result<(), Error> {
+        if dwords == 0 || dwords > 0xf_ffff {
+            return Err(Error::IndirectBufferSize);
+        }
+        address(iova, 4, dwords as u64 * 4)?;
+        let [low, high] = split(iova);
+        self.op(tables::op::CP_INDIRECT_BUFFER, &[low, high, dwords])
     }
 
     /// Write `value` to `address` once all earlier work has finished and the caches are flushed

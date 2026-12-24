@@ -49,10 +49,21 @@ el1_entry:
   msr vbar_el1, x1
   mov x1, #0x00300000           // FP/SIMD not trapped: XNU uses them early
   msr cpacr_el1, x1
+  msr tpidr_el1, xzr            // no fault so far; see fault below
+  ic iallu
+  dsb sy
+  isb
+  mrs x1, sctlr_el1
+  orr x1, x1, #0x1000           // I: without it every loop instruction is a DRAM read
+  msr sctlr_el1, x1
   isb
   mov x0, x19
   bl loader_main                // returns the descriptor, or does not return
   mov x20, x0
+  mrs x1, sctlr_el1
+  bic x1, x1, #0x1000           // XNU gets the state kexec and the bootloader give
+  msr sctlr_el1, x1
+  isb
   ic iallu                      // the kernel text was just written
   dsb sy
   isb
@@ -93,8 +104,15 @@ el2_to_el1:                     // QEMU only; see the header comment
   eret
 
 // Reached only if something faults before XNU installs its own vectors while
-// the MMU is still off. loader_fault paints the fault band and returns.
+// the MMU is still off. loader_fault reports it and returns. If the report
+// itself faults, stop without touching anything: a second report would fault
+// again, and re-arming the watchdog each time would prevent the reset.
 fault:
+  mrs x1, tpidr_el1
+  cbnz x1, park
+  mov x1, #1
+  msr tpidr_el1, x1
+  isb
   adr x1, _start
   add x1, x1, #STACK_TOP
   mov sp, x1

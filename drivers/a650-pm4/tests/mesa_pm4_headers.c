@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Prints tests/mesa_pm4_headers.txt with Mesa's own encoders. Mesa's pm4_pkt4_hdr takes a 16-bit
-// register index, so the vectors stay within 16 bits. Built against a Mesa 26.3.1 checkout:
+// register index, so the vectors stay within 16 bits. The output is
+// the same for Mesa 26.3.1 and for the revision named in src/tables.rs:
 //   cc -I$MESA/src/freedreno/common -I$BUILD/src/freedreno/registers/adreno -I$MESA/src \
 //      -I$MESA/include -I$BUILD/src mesa_pm4_headers.c && ./a.out > mesa_pm4_headers.txt
 #include <stdio.h>

@@ -31,7 +31,8 @@ ArmSmmu4KStatus ArmSmmu4KEncodeContext(const ArmSmmu4KContextConfig *c,
     if(!c || (!c->lower && !c->upper) || c->asid>65535 || c->coherent_walk>1 ||
         c->stall_on_fault>1 || c->continue_after_fault>1 ||
         !region_valid(c->lower,c->lower_tables,0) || !region_valid(c->upper,c->upper_tables,1))return ArmSmmu4KArgument;
-    unsigned va=width_bits((c->id2>>8)&15),pa=width_bits((c->id2>>4)&15);
+    /* ID2.UBS 15 is a 64-bit upstream bus; one stage-1 region then translates 48 bits, as for 5 (49 bits). */
+    unsigned ubs=(c->id2>>8)&15,va=width_bits(ubs==15?5:ubs),pa=width_bits((c->id2>>4)&15);
     if(!(c->id0&(UINT32_C(1)<<30)) || !(c->id2&(1u<<12)) || !va || !pa)return ArmSmmu4KUnsupported;
     const ArmSmmu4KConfig *basis=c->lower?c->lower:c->upper;
     if(basis->output_bits>pa || (c->lower && c->lower->input_bits>va) ||

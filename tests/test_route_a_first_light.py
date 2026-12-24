@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/route_a_tb371fc_hw_loader"),
                 str(ROOT / "scripts/route_a_first_light")]
+import build_route_a_first_light
 import first_light_check
 import pack
 import recovery_image
@@ -45,6 +46,14 @@ class FirstLight(unittest.TestCase):
             recovery_image.check(boot + bytes(recovery_image.LIMIT))
         with self.assertRaisesRegex(ValueError, "own size"):
             recovery_image.wrap(bytes(image) + bytes(8), dtb)
+
+    def test_build_refuses_an_mmu_probe_whose_answer_is_not_read(self):
+        # at s1e1w, x8; isb; mrs x8, par_el1
+        good = struct.pack("<4I", 0xD5087828, 0xD5033FDF, 0xD5387408, 0xD65F03C0)
+        self.assertEqual(build_route_a_first_light.check_mmu_probe(good), 1)
+        # what Darwin's assembler made of "at ...; isb; mrs ...": the tbnz follows at once
+        with self.assertRaises(Exception):
+            build_route_a_first_light.check_mmu_probe(struct.pack("<4I", 0xD5087828, 0x370001E8, 0, 0))
 
     def test_ram_log_is_read_in_order_after_it_wrapped(self):
         zone = struct.pack("<3I", 0x43474244, 3, 8) + b"fghabcde"

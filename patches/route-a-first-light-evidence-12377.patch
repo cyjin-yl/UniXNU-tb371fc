@@ -1,18 +1,20 @@
 --- a/osfmk/kern/boot_progress.h
 +++ b/osfmk/kern/boot_progress.h
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,8 @@
  #define XNU_BOOT_PROGRESS_H
  #include <stdint.h>
  #if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
 +void boot_progress_early(const void *);
++void boot_progress_early_panic(const char *, unsigned long);
  void boot_progress_init(void);
  void boot_progress_start(void);
  int boot_progress_active(void);
-@@ -17,6 +18,7 @@
+@@ -17,6 +19,8 @@
  void boot_progress_process_stage(int, const char *, const char *);
  void boot_progress_exit(int, const char *, int, unsigned, uint64_t);
  #else
 +#define boot_progress_early(...) ((void)0)
++#define boot_progress_early_panic(...) ((void)0)
  #define boot_progress_init() ((void)0)
  #define boot_progress_start() ((void)0)
  #define boot_progress_active() 0
@@ -106,6 +108,24 @@
  		cdp->cpu_decrementer = -1; /* Large */
  
  		/*
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -60,6 +60,7 @@
+ #include <kdp/kdp_core.h>
+ #include <kdp/kdp_internal.h>
+ #include <kdp/kdp_callout.h>
++#include <kern/boot_progress.h>
+ #include <kern/cpu_number.h>
+ #include <kern/kalloc.h>
+ #include <kern/percpu.h>
+@@ -1263,6 +1264,7 @@ panic_trap_to_debugger(const char *panic
+ 		vsnprintf(buf, EARLY_PANIC_BUFLEN, panic_format_str, *panic_args);
+ 		paniclog_append_noflush("panic: %s\n", buf);
+ 		paniclog_append_noflush("Kernel panicked very early before serial init, spinning forever...\n");
++		boot_progress_early_panic(buf, panic_caller);
+ 		panic_spin_forever();
+ 	}
+ 
 --- a/pexpert/arm/pe_fiq.c
 +++ b/pexpert/arm/pe_fiq.c
 @@ -2,6 +2,7 @@
@@ -116,7 +136,7 @@
  #include <stdint.h>
  #include <arm64/proc_reg.h>
  #include <kern/clock.h>
-@@ -38,6 +39,26 @@
+@@ -38,6 +39,28 @@ _gic_write32(vm_offset_t addr, uint32_t
  	*((volatile uint32_t *) addr) = value;
  }
  
@@ -133,6 +153,8 @@
 +#define GICR_CTLR                   0x0
 +#define GICR_CTLR_RWP               0x8
 +#define GICR_ICENABLER0             0x10180
++#define GICR_ICPENDR0               0x10280
++#define GICR_ICACTIVER0             0x10380
 +#define GICR_IPRIORITYR6            0x10418  // INTID 24-27
 +#define TIMER_PRIORITY              0xa0
 +
@@ -143,7 +165,7 @@
  #define gicd_read32(offset) (_gic_read32(gicd_base + (offset)))
  #define gicd_write32(offset, data) (_gic_write32(gicd_base + (offset), (data)))
  #define gicr_read32(offset) (_gic_read32(gicr_pe_base + (offset)))
-@@ -67,6 +88,56 @@
+@@ -67,11 +90,77 @@ find_gicr_pe_base()
  	panic("%s: cannot find GICR base for core %u", __func__, ml_get_cpu_number(phys_id));
  }
  
@@ -161,27 +183,42 @@
 +}
 +
 +/*
++ * The bootloader, or a Linux that started this kernel with kexec, leaves its own
++ * interrupts enabled, and nothing here would handle them. Only the boot processor
++ * resets the distributor; every processor resets its own SGIs and PPIs. An active
++ * PPI 27 would never fire again.
++ */
++static void
++gic_quiesce(vm_offset_t gicr_pe_base, bool distributor)
++{
++	if (distributor) {
++		uint32_t lines = ((gicd_read32(GICD_TYPER) & 0x1f) + 1) * 32;
++
++		if (lines > 1020) {
++			lines = 1020;
++		}
++		/* The enable bits of both groups; changing the others here is not allowed. */
++		gicd_write32(GICD_CTLR, gicd_read32(GICD_CTLR) & ~(uint32_t)0x3);
++		gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
++		for (uint32_t first = 32; first < lines; first += 32) {
++			gicd_write32(GICD_ICENABLER + first / 8, 0xffffffff);
++			gicd_write32(GICD_ICACTIVER + first / 8, 0xffffffff);
++		}
++		gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
++	}
++	gicr_write32(GICR_ICENABLER0, 0xffffffff);
++	gic_wait(gicr_pe_base + GICR_CTLR, GICR_CTLR_RWP);
++	gicr_write32(GICR_ICACTIVER0, 0xffffffff);
++	gicr_write32(GICR_ICPENDR0, 0xffffffff);
++}
++
++/*
 + * Firmware at EL3 owns Group 0 and has put every Non-secure interrupt in Group 1.
 + * Group 0 registers are read-as-zero or trap to EL3 here and are not touched.
-+ * The bootloader's own interrupts are disabled first: nothing would handle them.
 + */
 +static void
 +pe_init_group1(vm_offset_t gicr_pe_base)
 +{
-+	uint32_t lines = ((gicd_read32(GICD_TYPER) & 0x1f) + 1) * 32;
-+
-+	if (lines > 1020) {
-+		lines = 1020;
-+	}
-+	gicd_write32(GICD_CTLR, 0);
-+	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
-+	for (uint32_t first = 32; first < lines; first += 32) {
-+		gicd_write32(GICD_ICENABLER + first / 8, 0xffffffff);
-+		gicd_write32(GICD_ICACTIVER + first / 8, 0xffffffff);
-+	}
-+	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
-+	gicr_write32(GICR_ICENABLER0, 0xffffffff);
-+	gic_wait(gicr_pe_base + GICR_CTLR, GICR_CTLR_RWP);
 +	gicr_write32(GICR_IPRIORITYR6, (gicr_read32(GICR_IPRIORITYR6) & 0x00ffffff) | ((uint32_t)TIMER_PRIORITY << 24));
 +
 +	__builtin_arm_wsr64("ICC_SRE_EL1", __builtin_arm_rsr64("ICC_SRE_EL1") | ICC_SRE_SRE);
@@ -200,7 +237,13 @@
  void
  pe_init_fiq()
  {
-@@ -118,6 +189,7 @@
+ 	int error;
+ 	DTEntry entry;
++	const bool boot_processor = !gicd_base;
+ 
+ 	// gicd_base is 0x0 only before it's initialized by the boot processor.
+ 	// Avoid calling SecureDT* routines on secondary processors to avoid
+@@ -118,6 +207,7 @@ pe_init_fiq()
  		}
  
  		gicr_size = gicr_size_prop;
@@ -208,10 +251,11 @@
  	}
  
  	// Find the redistributor for this processor
-@@ -141,6 +213,11 @@
+@@ -141,6 +231,12 @@ pe_init_fiq()
  		}
  	}
  
++	gic_quiesce(gicr_pe_base, boot_processor);
 +	if (gic_v3_nonsecure) {
 +		pe_init_group1(gicr_pe_base);
 +		return;

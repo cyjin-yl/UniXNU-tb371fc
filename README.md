@@ -4,6 +4,15 @@
 
 开发仓库：[cyjin-yl/UniXNU-tb371fc](https://github.com/cyjin-yl/UniXNU-tb371fc)。`main` 保存已合并的开发成果；`route-a/arm64e-27` 用于路线 A 集成。设备移植原始来源为 [xiuyityer/UniXNU-tb371fc](https://github.com/xiuyityer/UniXNU-tb371fc)，来源和许可证持续保留。
 
+## 现状（2026-12-24）
+
+- **QEMU：Apple 的 dyld 和 launchd 已作为 PID 1 运行**（[#171](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/171)）。更多系统程序和守护进程在 [#176](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/176)。
+- **平板实机：只跑过入口探针。** 从启动菜单进入、不需要刷机的首次点亮见 [runbook](docs/ROUTE_A_TB371FC_FIRST_LIGHT.md)。
+- **Metal：** 我们的编码器生成的计算任务已在 QEMU 的 GPU 模型上执行（[#172](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/172)、[#175](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/175)），真实 GPU 还没有跑过。
+- 平板上的 Linux 在 [tb371fc-mainline](https://github.com/cyjin-yl/tb371fc-mainline#status)，所有仓库的总览在 [tb371fc-index](https://github.com/cyjin-yl/tb371fc-index)。
+
+下面是按时间积累的记录和证据，个别句子写于更早的阶段，与本节不一致时以本节为准。
+
 ## 当前目标与进度
 
 采用 **离线 arm64e → 普通 arm64 转换、CPU 原生执行**的路线 A，先推进 **iPadOS 27.0.1 / 24A446**，再验证 macOS 27。转换采用普通指针 ABI，不保留 PAC 认证；加载器、内核 pager 和指针生产者必须遵守同一约定。
@@ -65,6 +74,7 @@ TB371FC 的 native GICv3 / architectural timer 使用显式 `--native-gicv3` 源
 | [macOS 27 独立内核准备](docs/ROUTE_A_MACOS_KERNEL.md) | 独立 OS/KPI 配置、130 项补丁、当前运行时头文件与 macOS native GIC staging |
 | [macOS 距离平板启动的缺口](docs/ROUTE_A_MACOS_BOOT_GAPS.md) | 独立内核、Apple 用户空间、实机入口与桌面的当前证据和验收条件 |
 | [NativeMetal 直驱 Adreno 650](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) | AIR→NIR→IR3、A6xx PM4 与 NativeAdreno 接入；QEMU 全硬件禁止透传/宿主 API 转发，真实 A650 模型、macOS 发现和帧输出分别验收 |
+| [NPU 与 App Store 评估](docs/ROUTE_A_NPU_AND_APP_STORE.md) | macOS 27.3 上可行与不可行的部分、来源、不做的事与下一步检查 |
 | [定制 Clang 与主机工具](docs/ROUTE_A_TOOLCHAIN.md) | 固定编译器、19 项语义断言、主机组件和实际验收 |
 | [第一次完整内核编译入口](docs/ROUTE_A_FIRST_KERNEL_BUILD.md) | 固定 source/header staging、真实 builder、失败与产物记录 |
 | [通用内核编译／链接结果](docs/ROUTE_A_GENERIC_KERNEL_RESULT.md) | 第二轮成功候选、实际 helper 代码、有限编码核对和剩余资格 |

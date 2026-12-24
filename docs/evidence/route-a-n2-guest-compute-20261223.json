@@ -1,0 +1,281 @@
+{
+ "schema": "route-a-n2-guest-compute-v1",
+ "date": "2026-12-23",
+ "scope": "QEMU only, model-only bring-up path; no hardware run, not CI",
+ "sources": {
+  "unixnu_commit": "3ba3b61b7d20ccf20433aed994902fdfbdae0366",
+  "qemu_commit": "15e001706eeb5fd7d3bd223085baad9e3f419ecf"
+ },
+ "private_artifacts": {
+  "kernel": {
+   "sha256": "0872fa3f26a0836b0f11a93aba9f541b223cdb90bb2f3c49c111ef85ce531ecf",
+   "bytes": 23452256
+  },
+  "collection": {
+   "sha256": "ffaf921121398ee225e04ca96c5cbfbfda31d999e20044a1b346abdd61efec1b",
+   "bytes": 142196736
+  },
+  "guest_client_object": {
+   "sha256": "6d7f331792edc0361a1d33c71f1d5b70c0bdf58aa3c1e3abdfefca97f6f9e603",
+   "bytes": 13448
+  },
+  "guest_root": {
+   "sha256": "8031222188e5b3daa77ca082eae893b1a906e5867432364d0d0a1605b09e0457",
+   "bytes": 3145728
+  },
+  "reason_private": "the collection contains Apple content",
+  "kernel_origin": "public XNU source, Darwin 25.5.0; Apple kexts from build 26C5035r"
+ },
+ "inputs": {
+  "sqe_firmware": {
+   "sha256": "c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b",
+   "bytes": 31964
+  },
+  "encoder_library": {
+   "sha256": "2f2dab6700aa70f99bde378867004db67df54ac9037b5e4efc3d69252382cceb",
+   "bytes": 3410120
+  }
+ },
+ "qemu": {
+  "binary": {
+   "sha256": "b543e84d6c8db72cbadfa95627fa312e3ee3925043152a0fe5b3b7f5f29a5b68",
+   "bytes": 70274280
+  },
+  "clock": "one instruction = 1 ns"
+ },
+ "job": {
+  "shader": "SSBO[j] = 3*j + 7, 0 <= j < 128",
+  "window": "0x60001000..0x60004fff",
+  "output_words": 128,
+  "guard_words": 896
+ },
+ "runs": [
+  {
+   "run": "pos",
+   "client": "kernel client, tb371fc-gpu-n2=1",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "on",
+   "expected": "pass",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 4 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 5 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL COMPUTE PASS (mode 1, kernel client)"
+   ],
+   "model_faults": [],
+   "end_row_seen": true,
+   "host_seconds": 23.0,
+   "console_sha256": "5bb11d10bdf7e5ba84c44c09b53f05187df44207e7c23ffde35a098ee107817b"
+  },
+  {
+   "run": "user",
+   "client": "PID 1 client",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "on",
+   "expected": "pass",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "N2 USER: PID 1 started",
+    "N2 USER: service found after 0 s, user client open",
+    "N2 USER round 1: fence 4 wait 0 words 128/128 guard 896/896 first 7 last 388 ib 60 foreign-address e00002c2",
+    "N2 USER round 2: fence 5 wait 0 words 128/128 guard 896/896 first 7 last 388 ib 60 foreign-address e00002c2",
+    "N2 USER COMPUTE PASS"
+   ],
+   "model_faults": [],
+   "end_row_seen": true,
+   "host_seconds": 108.7,
+   "console_sha256": "eceb7d11d019a3f44ce2c44ee482cc3ab70431fa3c28295ad4e04ae37039230b"
+  },
+  {
+   "run": "user2",
+   "client": "PID 1 client, repeated",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "on",
+   "expected": "pass",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "N2 USER: PID 1 started",
+    "N2 USER: service found after 0 s, user client open",
+    "N2 USER round 1: fence 4 wait 0 words 128/128 guard 896/896 first 7 last 388 ib 60 foreign-address e00002c2",
+    "N2 USER round 2: fence 5 wait 0 words 128/128 guard 896/896 first 7 last 388 ib 60 foreign-address e00002c2",
+    "N2 USER COMPUTE PASS"
+   ],
+   "model_faults": [],
+   "end_row_seen": true,
+   "host_seconds": 102.2,
+   "console_sha256": "4e872fc526c12a5552e868fb4cae847a69a71791c67c09b6806fb892fd927254"
+  },
+  {
+   "run": "ro",
+   "client": "kernel client, tb371fc-gpu-n2=2: output page read-only for the GPU",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "on",
+   "expected": "job times out, page unchanged",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 4 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 5 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL read-only output PASS at result: status 0 fence 6 wait e00002d6 words 0/128 guard 896/896 changed 0 first 2779096485 ib 60",
+    "TB GPU: N2 KERNEL read-only output: close e00002d6 (refused, the job is outstanding)",
+    "TB GPU: N2 KERNEL COMPUTE PASS (mode 2, kernel client)"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x4ca insn=0x2a7f00ff: GPU register write fault at DWORD 0x9841",
+    "adreno-a650: CP fault pc=0x4ca insn=0x2a7f00ff: SP ir3-fault: reg=0x0 va=0x60001120 pc=0x5 instruction=0xc026000300674100"
+   ],
+   "end_row_seen": true,
+   "host_seconds": 51.3,
+   "console_sha256": "11574eaf8d257cddb70ac7e42c6df985e44c04b40286f0302fdb21c4a1f47a40"
+  },
+  {
+   "run": "unmapped",
+   "client": "kernel client, tb371fc-gpu-n2=3: descriptor table not mapped",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "on",
+   "expected": "job times out, page unchanged",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 4 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL job PASS at result: status 0 fence 5 wait 0 words 128/128 guard 896/896 changed 128 first 7 ib 60",
+    "TB GPU: N2 KERNEL job: close 0 (all freed)",
+    "TB GPU: N2 KERNEL unmapped descriptors PASS at result: status 0 fence 6 wait e00002d6 words 0/128 guard 896/896 changed 0 first 2779096485 ib 60",
+    "TB GPU: N2 KERNEL unmapped descriptors: close e00002d6 (refused, the job is outstanding)",
+    "TB GPU: N2 KERNEL COMPUTE PASS (mode 3, kernel client)"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x4ca insn=0x2a7f00ff: GPU register write fault at DWORD 0x9841",
+    "adreno-a650: CP fault pc=0x4ca insn=0x2a7f00ff: SP ir3-fault: reg=0x0 va=0x60100000 pc=0x5 instruction=0xc026000300674100"
+   ],
+   "end_row_seen": true,
+   "host_seconds": 50.6,
+   "console_sha256": "e2e26ef77c2583742f8a42fe89ee7aaea3334bc7011d9c2ee5411e84b9e8416a"
+  },
+  {
+   "run": "no-event",
+   "client": "kernel client",
+   "event_ts_reference": "off",
+   "ib_submit_reference": "on",
+   "expected": "CP init fence never arrives, no job",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: CP cp init fence step 5 sqe 31960/0 ring 0 init 0 fence 1/0 write 0 marker 00000000 | hwcg 0>8aa8aa82 sptp 0>0"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x161 insn=0xb80a003b: unimplemented hardware control read 0x3b"
+   ],
+   "end_row_seen": false,
+   "host_seconds": 300.5,
+   "console_sha256": "08c33681f6f8772a46b78a4aced7b240df23b945b3a4cdb606ced074eb139fa8"
+  },
+  {
+   "run": "no-ib",
+   "client": "kernel client",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "off",
+   "expected": "job times out, page unchanged",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "TB GPU: N2 KERNEL job FAIL at result: status 0 fence 4 wait e00002d6 words 0/128 guard 896/896 changed 0 first 2779096485 ib 60",
+    "TB GPU: N2 KERNEL job: close e00002d6 (refused, the job is outstanding)",
+    "TB GPU: N2 KERNEL COMPUTE FAIL (mode 1, kernel client)"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x1a5 insn=0xa80500ad: unimplemented hardware control write 0xad"
+   ],
+   "end_row_seen": true,
+   "host_seconds": 44.9,
+   "console_sha256": "3d59cfd505bb9f18592772ec236826f6708e270d019c3878ee0c19ba06e435e4"
+  },
+  {
+   "run": "user-no-event",
+   "client": "PID 1 client",
+   "event_ts_reference": "off",
+   "ib_submit_reference": "on",
+   "expected": "no service published, no job",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: CP cp init fence step 5 sqe 31960/0 ring 0 init 0 fence 1/0 write 0 marker 00000000 | hwcg 0>8aa8aa82 sptp 0>0",
+    "N2 USER: PID 1 started",
+    "N2 USER COMPUTE FAIL at IOServiceGetMatchingService: e00002f0"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x161 insn=0xb80a003b: unimplemented hardware control read 0x3b"
+   ],
+   "end_row_seen": true,
+   "host_seconds": 249.5,
+   "console_sha256": "3dc13ab69bf141ac0ffe7d6e63c65266c9e8949a6ab83828151088c62cfe50b2"
+  },
+  {
+   "run": "user-no-ib",
+   "client": "PID 1 client",
+   "event_ts_reference": "on",
+   "ib_submit_reference": "off",
+   "expected": "job times out, page unchanged",
+   "rows": [
+    "TB GPU: GPU m11 MODEL ONLY: clocks, GMU, GX, DDR vote, zap and stall recovery skipped; SMMU cr0 00000101>00000506",
+    "TB GPU: IRQ not attached (e00002d8): fences are polled",
+    "N2 USER: PID 1 started",
+    "N2 USER: service found after 0 s, user client open",
+    "N2 USER round 1: fence 4 wait e00002d6 words 0/128 guard 896/896 first 2779096485 last 2779096485 ib 60 foreign-address e00002c2",
+    "N2 USER COMPUTE FAIL at WaitFence: e00002d6"
+   ],
+   "model_faults": [
+    "adreno-a650: CP fault pc=0x1a5 insn=0xa80500ad: unimplemented hardware control write 0xad"
+   ],
+   "end_row_seen": true,
+   "host_seconds": 89.3,
+   "console_sha256": "1000928df02f054b292de579266ed86ca9b5a0d0316f1bd0816a0b6a75611ee5"
+  }
+ ],
+ "review_runs": {
+  "build": "UniXNU 3ba3b61 sources exported and rebuilt, QEMU 15e0017 rebuilt; hashes differ from the first build because build paths are embedded",
+  "collection_sha256": "cdff9342d8524f54808c131532254d945c3fd36332ced567e3876d3a8da2dc5d",
+  "qemu_sha256": "2899e739a0ef15f637539560645c6feab8d799074704d1c18d31f9b3b4e5c760",
+  "policies": "event-ts-reference=on, ib-submit-reference=on",
+  "same_rows_as_above": [
+   "pos",
+   "user",
+   "ro"
+  ],
+  "changed_shader": {
+   "change": "PID 1 client whose shader multiplies by 5 instead of 3; expected values unchanged",
+   "rows": [
+    "N2 USER round 1: fence 4 wait 0 words 1/128 guard 896/896 first 7 last 642 ib 60 foreign-address e00002c2",
+    "N2 USER COMPUTE FAIL"
+   ]
+  }
+ },
+ "skipped_by_the_model_only_path": [
+  "clocks",
+  "GMU",
+  "GX",
+  "DDR vote",
+  "zap shader",
+  "stall recovery"
+ ],
+ "not_shown": [
+  "GPU interrupt (fences are polled)",
+  "blit",
+  "fence wrap",
+  "Metal, IOGPU or any Apple client",
+  "a sandboxed process",
+  "shader compilation in the guest",
+  "any physical behaviour"
+ ],
+ "gates": {
+  "N1": "unchanged",
+  "N2": "open: blit missing",
+  "N3": "unchanged"
+ }
+}

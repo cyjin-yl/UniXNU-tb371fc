@@ -3,13 +3,14 @@
 """Add the TB371FC first-light evidence to an already verified Route A kernel.
 
 The input is a finished build_route_a_macos_startup.py report. Its kernel is
-relinked byte for byte first. Then eight units are compiled with their own
+relinked byte for byte first. Then nine units are compiled with their own
 recorded commands, plus one new unit, and the kernel is linked again:
 
 - boot_progress.c (new): console text and level blocks on the bootloader's
   panel, the same text in RAM, and a finite APSS watchdog time per level;
 - pe_fiq.c, sleh.c: the virtual timer as a Group 1 interrupt when the GIC has
   two Security states, where Group 0 belongs to EL3;
+- debug.c: a panic before the console exists goes to the panel, not only to memory;
 - machine_routines.c: no write to the EL1 physical timer on GICv3 targets;
 - arm_init.c, startup.c, bsd_init.c, video_console.c, serial_console.c: the
   existing XNU_BOOT_PROGRESS calls, compiled in.
@@ -21,6 +22,7 @@ import argparse
 import datetime
 import json
 from pathlib import Path
+import struct
 
 import build_route_a_corecrypto as crypto
 import build_route_a_macos_corecrypto as macos
@@ -35,6 +37,8 @@ HEADER = "osfmk/kern/boot_progress.h"
 UNITS = {
     "osfmk/DEVELOPMENT/arm_init.o": ("osfmk/arm/arm_init.c",
         "8dc6ab51fdf2689afd8071df7ddf7f9a063fd0da41cf15163e16b79cf5f2ff50", True),
+    "osfmk/DEVELOPMENT/debug.o": ("osfmk/kern/debug.c",
+        "061de685fab552a0031ab547d75600a16b9d993a54740b461760ebf038b8b5be", True),
     "osfmk/DEVELOPMENT/machine_routines.o": ("osfmk/arm64/machine_routines.c",
         "9eda506bb12eb80516987b3c75d27ecd7113684650fd7a7895052e32fb3bb4a0", True),
     "osfmk/DEVELOPMENT/sleh.o": ("osfmk/arm64/sleh.c",
@@ -86,6 +90,20 @@ def first_light_command(argv, tree, relative, compiled, output, overlays):
     for overlay in reversed(overlays):  # the first one is searched first
         argv = startup.with_overlay(argv, overlay)
     return argv
+
+
+def check_mmu_probe(data):
+    """boot_progress.c must read PAR_EL1 after every AT.
+
+    Darwin's assembler takes ';' as a comment, so an earlier version lost the
+    read and called every address writable. The compiler said nothing.
+    """
+    words = [value & ~0x1f for value in struct.unpack(f"<{len(data) // 4}I", data[:len(data) & ~3])]
+    probes = [at for at, word in enumerate(words) if word == 0xd5087820]  # at s1e1w, xN
+    require(probes, "boot_progress.o does not probe the MMU")
+    require(all(words[at + 1] == 0xd5033fdf & ~0x1f and words[at + 2] == 0xd5387400 for at in probes),
+            "boot_progress.o has an AT without ISB and PAR_EL1 read")
+    return len(probes)
 
 
 def build(args):
@@ -164,6 +182,7 @@ def build(args):
                 # The new unit has no recipe of its own; the console is its closest neighbour.
                 compile_unit(name, relative, NEW_SOURCE, linked[0], out / "boot_progress.o")
                 rows.append(str(out / "boot_progress.o"))
+                report["mmu_probes"] = check_mmu_probe((out / "boot_progress.o").read_bytes())
 
         final = out / "link.filelist"
         final.write_text("\n".join(rows) + "\n")

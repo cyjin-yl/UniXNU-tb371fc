@@ -185,6 +185,8 @@ def main():
                         help="with --kernel: read the panel this often and keep every line that was "
                              "ever on it in history.txt, because the console scrolls")
     parser.add_argument("--dialogue", type=Path, help="JSON list of [wait for, type] for the serial console")
+    parser.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
+                        help="one more QEMU argument, e.g. --qemu-arg=-global --qemu-arg=DEVICE.PROPERTY=on")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
     args = parser.parse_args()
     if args.panel_history and not args.kernel or args.until and not (args.kernel or args.dialogue):
@@ -207,7 +209,7 @@ def main():
             "-smp", "8", "-m", str(args.ram_mib), "-accel", "tcg", "-display", "none",
             "-nic", "none", "-no-reboot", "-serial", f"unix:{socket_path},server=on,wait=on" if serial else f"file:{args.output / 'serial.log'}",
             "-d", "int,guest_errors", "-D", str(args.output / "exceptions.log"),
-            "-monitor", "stdio", "-kernel", str(args.image)]
+            "-monitor", "stdio", "-kernel", str(args.image), *args.qemu_arg]
     if args.clock_mode == "instruction-1ns":
         argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

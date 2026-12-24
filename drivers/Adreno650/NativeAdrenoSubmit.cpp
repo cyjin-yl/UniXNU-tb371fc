@@ -47,6 +47,9 @@ static void peekFetch(const NativeAdrenoVm *vm,uint64_t fetch,volatile uint32_t 
     slot[0]=0xffff0000u+before;
     for(unsigned i=0;i<16;++i)slot[1+i]=words[i];
 }
+/* 0 = only count a stall: no recovery step and no register snapshot. The board clears it on the QEMU model, which refuses the
+ * snapshot's registers and a GBIF halt with a bus error. */
+extern "C" {uint32_t native_adreno_stall_handling=1;}
 static uint32_t stall_fence,stall_timeouts,stall_stage;   /* stage: 0 none yet, 1 write pointer given again, 2 translations dropped, 3 bus drained */
 static uint64_t stall_began_us,stall_last_us;   /* the fence's first and latest timed-out wait */
 /* How long fences stayed pending from their first timed-out wait to their last: [i] under 1 << i ms for i < 7, [7] 64 ms or more. */
@@ -285,6 +288,7 @@ static bool snapshot_due(uint32_t *taken,uint64_t pending)
 }
 void NativeAdrenoSubmit::noteStall(uint32_t observed,const NativeAdrenoRingClock *clock)
 {
+    if(!native_adreno_stall_handling) {++stall_timeouts;return;}
     const uint32_t next=observed+1;   /* the fence the CP is working on */
     const uint64_t now=clock && clock->now_us?clock->now_us(clock->cookie):0;
     if(next!=stall_fence) {

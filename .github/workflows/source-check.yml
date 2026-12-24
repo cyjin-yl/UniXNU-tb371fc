@@ -410,6 +410,9 @@ jobs:
         run: |
           cargo test -- --nocapture
           cargo build --release --target aarch64-unknown-none-softfloat
+          RUSTFLAGS="-C no-redzone=yes" cargo build --release --target aarch64-apple-ios --manifest-path ffi/Cargo.toml
+      - name: Test the NativeAdreno ring, including the ring of the encoder's N2 job
+        run: python3 -B -m unittest discover -s tests -p test_route_a_native_adreno_fence.py -v
       - name: Test pure-Rust workspace and verify zero FP/SIMD in libsosetta_rt.a
         working-directory: sosetta
         run: |
