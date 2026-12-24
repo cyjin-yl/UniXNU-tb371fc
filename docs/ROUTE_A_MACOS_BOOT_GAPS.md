@@ -1,8 +1,10 @@
 # macOS 距离在 TB371FC 启动还有哪些关口
 
-更新：2026-12-15，Asia/Shanghai。本次仅校正状态与接续方向，2026-12-04 起的分段历史及各自条件保留。目标设备为 Lenovo TB371FC / Snapdragon 870 / Adreno 650。
+更新：2026-12-24（仅 QEMU 结果与 G1 关口；其余内容为 2026-12-15 版），Asia/Shanghai。本次仅校正状态与接续方向，2026-12-04 起的分段历史及各自条件保留。目标设备为 Lenovo TB371FC / Snapdragon 870 / Adreno 650。
 
 ## 当前结论
+
+**2026-12-24（仅 QEMU）：** 从所有者签名的内存根卷做正常 launchd 启动，不用 `rd=md0`（两次运行都连着 GDB，只在内核异常处设一个硬件断点，不写客户机内存）。26C5035r 的 launchd、logd、configd、opendirectoryd、securityd、diskarbitrationd、coreservicesd、launchservicesd、runningboardd 和 hidd 持续运行；库来自裁剪并转换过的 26C5035r 共享缓存。WindowServer 能启动，自报 `we are headless`，等 Metal 设备 30 秒后在 `WSSystemCanCompositeWithMetal` 中 `abort()` 并被 launchd 反复重启：缺的是带 Metal 驱动的 `IOAccelerator`；显示服务 `IOMobileFramebuffer` 也没有，但不是中止原因。没有可见画面，也没有在平板上运行。过程、替代品清单和命令见[硬件加载器文档](ROUTE_A_TB371FC_HW_LOADER.md#a-normal-launchd-boot-up-to-windowserver-qemu-only-2026-12-24)。以下是此前的结论。
 
 已有 Apple 用户空间的分阶段历史运行记录：[Stage 4](ROUTE_A_MACOS_STAGE4_APPLE_DYLD_LAUNCHD.md) 记录真实 dyld、59 个依赖和 launchd 事件循环，但使用诊断 GDB uncork；[Stage 5](ROUTE_A_MACOS_STAGE5_ZEROGDB_MULTIPROCESS.md) 记录 launchd → xpcproxy → Apple 子进程，仍有只读 GDB 观察，[Stage 5B](ROUTE_A_MACOS_STAGE5B_GENI_UART_BASH_SYSLOGD.md) 才记录无 GDB 连接的 bash/syslogd。Stage 5/5B 仍使用 dev-only 非 GID AES placeholder 和 standalone dylibs，不是完整 shared cache 启动。[Stage 6C](ROUTE_A_MACOS_STAGE6C_FULL_9BUS_19KEXT_FRAMEBUFFER.md) 又记录 UFS 根卷、Apple CLI、IOSurface/IOHID 实例及 PE_Video console；其模型夹具、GID、shared cache、整机和物理设备限制保持。**不能再概括为“尚未启动 Apple 用户空间”；这些历史记录也不授予当前完整 macOS 启动或桌面资格。**
 
@@ -50,7 +52,7 @@
 | U1：macOS 完整用户空间输入 | standalone macOS launchd/dyld 已有离线审计、转换及上述历史执行；iPadOS 完整缓存转换器已实跑 | 锁定 macOS 自己的主/子缓存、版本、UUID 和根卷布局，完整输出并独立验签；为实际选择的 retained 和 FIPS 消费者路径取得证据 |
 | U2：当前真实 launchd 服务闭包 | Stage 4/5/5B/6 记录 Apple launchd、xpcproxy、CLI 和 syslogd 的历史进展 | 使用当前匹配的 kernel/root/runtime 启动真实 launchd，闭合实际选定的服务依赖、MachService 与子进程生命周期；记录下一真实失败点，不复用旧诊断条件授予当前通过 |
 | D1：物理 TB371FC 内核入口 | 有原厂 Android 指令级测试和旧 V135 移植材料；历史只读观测曾报告设备引导锁定 | 准备可重现的目标启动镜像、根卷及具体恢复方案，再核实可用入口；实际取得 XNU 早期、存储、根卷和 PID1 日志；模型设备状态不能代替实机 |
-| G1：WindowServer target adapter | 有 NativeMetal/A650 源码与模型组件、Stage 6C 的 IOSurface/IOHID 实例及 console；旧 display-v135 ABI 仅作历史参考 | 先接通 26C5035r 的真实 WindowServer 进程、MTLDevice、IOUserClient 和 IOSurface 互操作；再分别验收真实 GPU 完成后的首帧/scanout、IOHID 输入消费，物理面板单独验收。见 [NativeMetal 路线](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) |
+| G1：WindowServer target adapter | 2026-12-24 起 WindowServer 进程在 QEMU 上启动，因没有 Metal 设备 30 秒后中止；有 NativeMetal/A650 源码与模型组件、Stage 6C 的 IOSurface/IOHID 实例及 console；旧 display-v135 ABI 仅作历史参考 | 先给 WindowServer 一个 MTLDevice，再接通显示服务、IOUserClient 和 IOSurface 互操作；再分别验收真实 GPU 完成后的首帧/scanout、IOHID 输入消费，物理面板单独验收。见 [NativeMetal 路线](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) |
 
 K1/K2 与 U1 可以并行；U2 必须使用彼此匹配的内核和用户空间。D1 需要具体可恢复的产物和实际引导条件。G1 依赖真实系统服务与驱动，不由串口上的 PID1 心跳授予资格。完整验收定义见 [ROADMAP](../ROADMAP.md)。
 

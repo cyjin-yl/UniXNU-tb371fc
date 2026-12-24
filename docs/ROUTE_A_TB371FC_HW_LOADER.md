@@ -1,8 +1,8 @@
 # Route A: kexec first-light loader for the physical TB371FC
 
-Status on 2026-12-22: **on QEMU, a packed file now runs Apple's dyld and launchd as PID 1, and
-launchd starts four Apple command-line tools through xpcproxy**
-([latest run](#apples-dyld-and-launchd-qemu-only-2026-12-22)). Their code is Apple's, but converted
+Status on 2026-12-24: **on QEMU, a packed file now makes a normal launchd boot from a RAM root that the
+owner signed. Apple's system daemons stay up. WindowServer starts, finds no display, waits 30 seconds for a
+Metal device and aborts** ([latest run](#a-normal-launchd-boot-up-to-windowserver-qemu-only-2026-12-24)). Their code is Apple's, but converted
 for these cores and signed again, and several inputs around them are stand-ins listed there.
 Nothing has been started on the tablet, and nothing here is a hardware result. The image for
 the first try on the tablet has its own page: [first light](ROUTE_A_TB371FC_FIRST_LIGHT.md). The sections below
@@ -544,3 +544,119 @@ The packed file and the root contain Apple code. They must stay out of the repos
 Next: an interactive session. The first-light tree has no UART or keyboard, so nothing can type into a
 shell yet; [Stage 5B](ROUTE_A_MACOS_STAGE5B_GENI_UART_BASH_SYSLOGD.md) used the GENI UART, which this tree
 leaves out until its clocks on the tablet are known.
+
+## A normal launchd boot up to WindowServer (QEMU only, 2026-12-24)
+
+`rd=md0` puts Apple's launchd into its restore mode, where it refuses event streams and task ports to most
+daemons. This section replaces it with `rootdev=md0` and a root that the owner signed.
+
+### Result
+
+| Service | State after the boot settles |
+| --- | --- |
+| launchd | normal boot; its boot tasks run, the optional ones that this root lacks are skipped |
+| syslogd, logd, logd_helper, notifyd, cfprefsd, distnoted, fseventsd, dirhelper, UserEventAgent | running, first process still there at guest second 165 |
+| configd, opendirectoryd, usermanagerd, securityd, diskarbitrationd, launchservicesd, coreservicesd, runningboardd, hidd | running, first process still there at guest second 165 |
+| WindowServer | starts, then aborts after 31 seconds, again and again. Its log: `Server is starting up`, `initialization complete`, `we are headless`, `Metal device initially absent.`, `No suitable Metal devices present after 30 seconds.` |
+| taskgated, trustd, lsd, secinitd, xpcroleaccountd | loaded, not asked for yet |
+
+`log show` answers with the unified log of all of them. Digests, log lines and the state list are in the
+[evidence](evidence/route-a-tb371fc-services-20261224.json).
+
+**What WindowServer lacks is a Metal device.** The abort is in SkyLight's `WSSystemCanCompositeWithMetal`, called from
+`WSCompositorActivateDefault`. This confirms by a run what the [graphics page](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) had
+read from the code on 2026-12-09: the arm64 WindowServer has no software fallback. It also has no display service
+(`IOMobileFramebuffer`), but it does not stop for that. The commit that added `machine_uuid.cpp` says that WindowServer
+completes its first start; that was written before the 30 seconds were over and is wrong.
+
+### What it took
+
+Each row was found from the guest's own log or from the stopped guest, and fixed at its cause.
+
+| Seen | Cause | Fix |
+| --- | --- | --- |
+| launchd in restore mode | `rd=md0` | `rootdev=md0`; the kernel checks every block against the owner's signed manifest before the root is mounted (`route_a_owner_ram_root/`) |
+| configd, opendirectoryd, trustd, WindowServer cannot be linked | their libraries exist only in the dyld shared cache | a trimmed shared cache, next section |
+| logd, securityd: illegal instruction in `objc_msgSend` | the cache has 35 copies of it, one per code region; no image names them as a dependency, so they were not converted | the cut keeps and converts them all |
+| kernel panic by opendirectoryd: no `/var/db/dslocal/nodes` | a RAM root has no data volume filled by Apple's installer. No process may write there with System Integrity Protection on | the root builder lists what it takes from `/System/Library/Templates/Data`, and the kernel copies it before launchd starts |
+| opendirectoryd: NULL number formatter | ICU's data file `/usr/share/icu/icudt78l.dat` was missing | `--tree /usr/share/icu` |
+| WindowServer, distnoted, `id` wait for ever | all wait for opendirectoryd, which waits in `gethostuuid`. XNU makes `IOPlatformUUID` from an Apple chip number | the kernel publishes a UUID of our own (version 8), made from the signed root volume's UUID. It is not an Apple identifier and does not look like one of Apple's |
+| logd_helper aborts | it opens `Dyld.framework` at run time | `trim_dyld_cache.py cut --image` for libraries that are opened by name |
+| securityd: `load cssm failed` | cached frameworks had no `Resources` link | the root builder adds it |
+| diskarbitrationd exits with 70: `could not create mount point folder` | `/Volumes` was missing and read-only | a memory volume there |
+| WindowServer exits with 1: `IOHIDSystem not found` | IOHIDFamily was not in the kernel collection | `--root com.apple.iokit.IOHIDFamily`; IOSurface was added in the same step |
+
+### The trimmed shared cache
+
+The cache of build 26C5035r has 82 files and 7.2 GB. A root in RAM must stay near 1 GB, because it shares XNU's
+2 GiB window with the running system. Taking single libraries out of a cache would mean undoing dyld's work on them. So
+`trim_dyld_cache.py` keeps every address and offset, and turns the parts of images that the chosen programs do not
+load into holes. A hole costs nothing in the APFS root.
+
+1. `cut` follows the load commands of the programs, punches the holes, and corrects slide info and page hashes. 537 of
+   4,142 images stay.
+2. `sosetta cache-translate --pacga-policy qarma5-svc-v1` converts the code of the kept images.
+3. `seal` drops symbol names, and signs each file ad hoc with 4 KiB pages. The root builder puts the hashes in the trust
+   cache.
+
+837 MB remain. An image outside the list cannot be loaded, so this is for bring-up and is not a complete cache. The limits of the
+conversion are in [SOSETTA.md](SOSETTA.md): instructions that these cores lack and that have no conversion stay in the file.
+loginwindow with its libraries would add about 890 MB, which this root cannot hold.
+
+### What is stood in for, and what this does not show
+
+- **Root trust.** The manifest is signed with the owner's development key. Apple's own root check still runs and still fails
+  (its error is printed); the owner policy then accepts the root.
+- **Boot policy and AES** are the placeholders of the section before.
+- **Launch constraints** are reported by AMFI and not enforced.
+- **Storage.** `/private/var`, `/private/tmp`, `/Library` and `/Volumes` are memory. Nothing persists.
+- **Display.** WindowServer drew nothing that can be seen. The panel shows the kernel console.
+- **Two of our scripts** stand for `fsck_apfs` and `apfs_boot_util`, as the root has no volume group.
+- **Hardware.** Nothing ran on the tablet.
+
+### Commands
+
+`$P` is a private directory. `$CACHE` is the directory of the original cache files, from the SystemOS image of the same
+restore archive; `cut` changes them in place, so give it a copy. `$OVERLAY` holds files of the installed system by path
+(`route_a_extraction` reads them from the OS image). A program or bundle for `cut` is every one that the root will run.
+
+```sh
+T=$R/scripts/route_a_tb371fc_hw_loader O=$R/scripts/route_a_owner_ram_root
+# the kernel: --with-launchd as before, and the owner's public key and VerifiedRoot sources
+python3 $R/scripts/build_route_a_macos_startup.py ... --with-launchd \
+  --owner-ram-root-key $P/owner.vrkey --verified-root $VERIFIED_ROOT --output $P/startup
+# the collection: the roots as before, and com.apple.filesystems.tmpfs,
+# com.apple.iokit.IOHIDFamily and com.apple.iokit.IOSurface
+
+# the cache
+python3 $T/trim_dyld_cache.py cut --cache $CACHE --plan $P/plan.json \
+  --program $OVERLAY/usr/libexec/configd ... --image /System/Library/PrivateFrameworks/Dyld.framework/Versions/A/Dyld
+$SOSETTA cache-translate --cache $CACHE/dyld_shared_cache_arm64e --apply-pauth --leave-unproven-pac \
+  --preserve-unsealed-fips --pacga-policy qarma5-svc-v1 --pacga-kernel $PACGA \
+  $(python3 -c "import json;[print('--image', i) for i in json.load(open('$P/plan.json'))['images']]") \
+  --output-dir $P/converted --report $P/converted.json
+python3 $T/trim_dyld_cache.py seal --cache $CACHE --translated $P/converted --plan $P/plan.json \
+  --output $P/cache --report $P/cache.json
+
+# the root, its signature, and the packed file
+python3 $T/make_launchd_root.py --image $DMG --image-sha256 $DMG_SHA256 --overlay $OVERLAY \
+  --apfs-tool $APFS --sosetta $SOSETTA --pacga-kernel $PACGA --mib 950 --normal-boot --shell --service-cache \
+  --shared-cache $P/cache --shared-cache-report $P/cache.json \
+  --apple-job com.apple.notifyd --apple-job com.apple.logd ... --apple-job com.apple.WindowServer \
+  --tree /usr/share/icu --tree /System/Library/OpenDirectory --tree /System/Library/Templates/Data/private/var/db/dslocal \
+  --tree /System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources --output $P/root
+VOLUME=$($APFS $P/root/root.raw volumes | awk 'NR==2{print $2}')
+python3 $O/sign_root.py sign --private $OWNER_KEY --image $P/root/root.raw --volume-uuid $VOLUME --output $P/root/root.vroot
+python3 $T/pack.py --kernel $KERNEL --ramdisk $P/root/root.raw --owner-manifest $P/root/root.vroot \
+  --trust-cache $P/root/TrustCache.bin --placeholder-boot-policy --boot-uuid $VOLUME --qemu-serial \
+  --command-line "-v debug=0x14e -noprogress rootdev=md0 launchdsuffix=release ignition_level=0 ignition_force_dylib_root=rootfs" \
+  --output $P/boot.img --report $P/boot.json
+python3 $T/qemu_check.py --qemu $QEMU --kernel $KERNEL --image $P/boot.img --output $P/run \
+  --ram-mib 6144 --clock-mode instruction-1ns --dialogue $P/dialogue.json --seconds 420
+```
+
+A boot takes about four minutes to the shell. A service that waits without a message is best found from the stopped
+guest: QEMU's gdbserver (attached in these runs, with one breakpoint on exceptions) reads the kernel's task list, and each thread's saved user registers and frame chain name the
+library call it is in. That is how the wait in `gethostuuid` was found.
+
+Next: the project's A650 Metal driver in this root and collection, then a display service, then a visible frame.
