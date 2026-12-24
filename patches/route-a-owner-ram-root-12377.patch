@@ -4,7 +4,12 @@ Owner-verified RAM root, rootdev=md0. See scripts/route_a_owner_ram_root/ram_roo
   nothing set it, and only open() looked at it.
 - IOKitBSDInit.cpp: rootdev=md0 checks the RAM disk against the owner's signed
   manifest and then roots on md0. It also starts the tmpfs kext.
-- bsd_init.c: report what Apple's root check and the owner policy answered.
+- bsd_init.c: report what Apple's root check and the owner policy answered, and
+  mount memory over /private/var, /private/tmp and /Library of an accepted root.
+- mac_base.c, bootargs.c: with rootdev=md0, "rd" answers md0 while the Sandbox
+  policy initializes, and only to it. Sandbox knows a RAM root by rd=md0 alone;
+  otherwise it refuses every read of a device node, and launchd can start no job,
+  for want of /dev/null. launchd takes rd=md0 for a restore environment.
 
 The base is the prepared xnu-12377.121.6 tree of the Route A build.
 --- a/bsd/dev/memdev.c
@@ -80,6 +85,23 @@ The base is the prepared xnu-12377.121.6 tree of the Route A build.
  			}
  #endif
  			if (autherr && !owner_authorized) {
+@@ -1161,6 +1165,16 @@
+ 	}
+ #endif /* DEVFS */
+ 
++#if defined(XNU_OWNER_ROOT_TRUST) && XNU_OWNER_ROOT_TRUST
++	{
++		extern volatile int native_owner_root_accepted;
++		extern void route_a_ram_root_volumes(void);
++		if (native_owner_root_accepted) {
++			route_a_ram_root_volumes();
++		}
++	}
++#endif
++
+ #if CONFIG_BASESYSTEMROOT
+ #if CONFIG_IMAGEBOOT
+ 	if (bsdmgroot_bootable()) {
 --- a/iokit/bsddev/IOKitBSDInit.cpp
 +++ b/iokit/bsddev/IOKitBSDInit.cpp
 @@ -55,6 +55,8 @@
@@ -112,3 +134,64 @@ The base is the prepared xnu-12377.121.6 tree of the Route A build.
  //	Now check if we are trying to root on a memory device
  //
  
+--- a/pexpert/gen/bootargs.c
++++ b/pexpert/gen/bootargs.c
+@@ -30,6 +30,7 @@
+ 
+ #if defined(CONFIG_XNUPOST)
+ #include <tests/xnupost.h>
++#include <kern/thread.h>
+ #endif
+ 
+ typedef boolean_t (*argsep_func_t) (char c);
+@@ -188,6 +189,9 @@
+ 	return arg_found;
+ }
+ 
++/* The thread that runs the Sandbox policy's init function (mac_base.c). */
++thread_t route_a_ram_root_asker;
++
+ boolean_t
+ PE_parse_boot_argn(
+ 	const char      *arg_string,
+@@ -214,7 +218,23 @@
+ 	char            *arg_ptr,
+ 	int                     strlen)
+ {
+-	return PE_parse_boot_argn_internal(PE_boot_args(), arg_string, arg_ptr, strlen, TRUE);
++	if (PE_parse_boot_argn_internal(PE_boot_args(), arg_string, arg_ptr, strlen, TRUE)) {
++		return TRUE;
++	}
++	/*
++	 * Sandbox asks for rd=md0 to learn that the root is a RAM disk. It then
++	 * protects md0 itself; without that it refuses to read any device node.
++	 * rootdev=md0 says the same, so answer from it, but only to Sandbox: others
++	 * use rd to skip checks, bsd_init.c the one of the root.
++	 */
++	char root[8] = {0};
++	if (route_a_ram_root_asker != THREAD_NULL && route_a_ram_root_asker == current_thread() &&
++	    strncmp(arg_string, "rd", sizeof("rd")) == 0 &&
++	    PE_parse_boot_argn_internal(PE_boot_args(), "rootdev", root, sizeof(root), TRUE) &&
++	    strncmp(root, "md0", sizeof("md0")) == 0) {
++		return PE_parse_boot_argn_internal(PE_boot_args(), "rootdev", arg_ptr, strlen, TRUE);
++	}
++	return FALSE;
+ }
+ 
+ #if defined(CONFIG_XNUPOST)
+--- a/security/mac_base.c
++++ b/security/mac_base.c
+@@ -746,7 +746,13 @@
+ 	/* Per-policy initialization. */
+ 	printf("calling mpo_policy_init for %s\n", mpc->mpc_name);
+ 	if (mpc->mpc_ops->mpo_policy_init != NULL) {
++		/* For this one call, bootargs.c answers "rd" from rootdev=md0. */
++		extern thread_t route_a_ram_root_asker;
++		if (strcmp(mpc->mpc_name, "Sandbox") == 0) {
++			route_a_ram_root_asker = current_thread();
++		}
+ 		(*(mpc->mpc_ops->mpo_policy_init))(mpc);
++		route_a_ram_root_asker = THREAD_NULL;
+ 	}
+ 
+ 	if (mac_late && mpc->mpc_ops->mpo_policy_initbsd != NULL) {

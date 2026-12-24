@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """The owner-verified RAM root (rootdev=md0) as an increment of the Route A macOS kernel.
 
-Three prepared XNU files are patched and compiled with their recorded commands,
+Five prepared XNU files are patched and compiled with their recorded commands,
 bsd_init.c with its existing owner-root gate switched on. Three units are added:
 ram_root.c, and the parser and XNU crypto adapter of UniXNU VerifiedRoot at the
 revision the UFS owner root is pinned to. The owner's public key is an input of
@@ -27,6 +27,10 @@ UNITS = {
         "d12a88ac0a47d1748dd87b8c0650b685c362062f95352775a59baf216b3650ed"),
     "iokit/DEVELOPMENT/IOKitBSDInit.cpo": ("iokit/bsddev/IOKitBSDInit.cpp",
         "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd"),
+    "pexpert/DEVELOPMENT/bootargs.o": ("pexpert/gen/bootargs.c",
+        "d1e3aba9f4e36ae257b1c034be43aa7b0f5d132be9b10ea615c59b25fde47abf"),
+    "security/DEVELOPMENT/mac_base.o": ("security/mac_base.c",
+        "b50b830ede821960d7e6dbfaea851af6ebdbccbcd097f1f7a161a43f08ced37d"),
 }
 GATE = "bsd/DEVELOPMENT/bsd_init.o"  # also lends its command to the added C units
 VERIFIED_ROOT = {

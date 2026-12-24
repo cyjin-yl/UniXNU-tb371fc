@@ -151,3 +151,47 @@ native_owner_root_report(int apple_error, int owner)
 	printf("RouteA owner root: Apple's root check returned %d; owner policy %s\n", apple_error,
 	    owner ? "accepts this root" : "does not accept this root");
 }
+
+/* A RAM root is read-only and has no Data volume, but every service needs a
+ * writable /private/var, and some a writable /Library: logd stops when it cannot
+ * make /Library/Preferences/Logging. The mounts are made here, before launchd: with System
+ * Integrity Protection on, the sandbox refuses them to any process. */
+void
+route_a_ram_root_volumes(void)
+{
+	static const struct {
+		const char *path;
+		uint64_t bytes;
+		mode_t mode;
+	} volumes[] = {
+		{ "/private/var", 256ULL << 20, 0755 },
+		{ "/private/tmp", 32ULL << 20, 01777 },
+		{ "/Library", 32ULL << 20, 0755 },
+	};
+	vfs_context_t context = vfs_context_kernel();
+	extern volatile int native_owner_rosv_state;
+
+	/* vfs.generic.apfs.rosp, 1: a read-only system volume without a mounted Data
+	 * volume. APFS takes that from the volume group, which this root does not
+	 * have (kern_newsysctl.c). With 0, mount(8) would try to make / writable. */
+	native_owner_rosv_state = 1;
+
+	for (size_t i = 0; i < sizeof(volumes) / sizeof(volumes[0]); i++) {
+		/* The argument record of Apple's mount_tmpfs: pages, nodes, case-insensitive. */
+		uint64_t arguments[3] = { volumes[i].bytes / PAGE_SIZE, 65536, 1 };
+		vnode_t top = NULLVP;
+		struct vnode_attr attributes;
+		int error = kernel_mount("tmpfs", NULLVP, NULLVP, volumes[i].path, arguments, sizeof(arguments),
+		    MNT_NOSUID | MNT_NODEV, 0, context);
+		if (error == 0) {
+			error = vnode_lookup(volumes[i].path, 0, &top, context);
+		}
+		if (error == 0) {
+			VATTR_INIT(&attributes);
+			VATTR_SET(&attributes, va_mode, volumes[i].mode);
+			error = vnode_setattr(top, &attributes, context);
+			vnode_put(top);
+		}
+		printf("RouteA owner root: memory volume on %s: error %d\n", volumes[i].path, error);
+	}
+}
