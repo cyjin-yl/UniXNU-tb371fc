@@ -12,7 +12,7 @@
 #              bundle has no shader compiler and refuses to make pipelines
 #
 # The code is plain arm64 for the Armv8.2 cores of the SM8250: no pointer authentication, no instruction newer than
-# the CPU. make_launchd_root.py gives the file its arm64e header and an ad hoc signature.
+# the CPU. make_launchd_root.py signs it ad hoc.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 nm=$(cd "$1" && pwd); sdk=$(cd "$2" && pwd); clang=$3; mkdir -p "$4"; out=$(cd "$4" && pwd)
@@ -32,6 +32,13 @@ for f in ib_writer emitter sysmem_3d gmem_a740 ubwc_a740 descriptors_a740; do
     -I"$p/third_party/mesa-registers/generated" -c "$p/src/$f.cpp" -o "$out/$f.o"
   objects="$objects $out/$f.o"
 done
+# the emitter once more for the registers and packets of the A650
+for f in ib_writer emitter sysmem_3d gmem_a740; do
+  [ "$out/a650_$f.o" -nt "$p/src/$f.cpp" ] || cc -std=c++20 -stdlib=libc++ -O2 -w -DNM_PM4_A6XX -I"$p/include" \
+    -I"$nm/schema/include" -I"$p/third_party/mesa-registers/generated" -include pm4_a740/nm_pm4_a650_names.h \
+    -c "$p/src/$f.cpp" -o "$out/a650_$f.o"
+  objects="$objects $out/a650_$f.o"
+done
 libraries=
 if [ -n "${MESA:-}" ]; then
   . "$here/mesa_ir3.env"
@@ -44,5 +51,10 @@ ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk"
   -F"$sdk/System/Library/PrivateFrameworks" -framework Foundation -framework CoreFoundation -framework Metal \
   -framework IOSurface -framework IOKit -framework IOGPU -lobjc -lc++ -lSystem
 cp "$here/Info.plist" "$bundle/Info.plist"
+# the step by step check of the whole path, run by hand in the guest
+mkdir -p "$out/tree/usr/local/bin"
+cc -std=c++20 -stdlib=libc++ -fobjc-arc -fblocks -O1 -w -I"$root/drivers" -c "$here/metal_check.mm" -o "$out/metal_check.o"
+${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/metal_check" \
+  "$out/metal_check.o" -framework Foundation -framework Metal -framework IOKit -lobjc -lc++ -lSystem
 # the bundle publishes its device only beside this file
 echo publish > "$out/tree/System/Library/Extensions/NativeAdrenoMetal.publish"

@@ -397,8 +397,8 @@ def protect(volume, rules, names):
 
 
 def own_tree(directory):
-    """Our own files by their path in the root. Code is built for plain pointers (arm64), like everything here after
-    sosetta, but dyld loads only an arm64e file into an arm64e process, so the header says arm64e; then sign ad hoc."""
+    """Our own files by their path in the root. Code is plain arm64: that is what dyld asks for in these processes,
+    whose own code is converted to plain pointers. It gets an ad hoc signature with 4 KiB pages."""
     files, records = {}, []
     for path in sorted(directory.rglob("*")):
         if not path.is_file():
@@ -406,7 +406,6 @@ def own_tree(directory):
         name, data = "/" + str(path.relative_to(directory)), path.read_bytes()
         if data[:4] == b"\xcf\xfa\xed\xfe":
             source = sha(data)
-            data = data[:8] + struct.pack("<I", 0x80000002) + data[12:]
             data, signature = resign_macho_bytes(data)
             records.append({"path": name, "bytes": len(data), "sha256": sha(data), "cdhash": signature["cdhash"],
                             "own_source_sha256": source})

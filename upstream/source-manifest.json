@@ -6110,8 +6110,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3145,
-      "sha256": "03aa2cc8b353c9549fa9fc24f4f882e05007ab7b39565a9774acc562ffe4c8a1"
+      "bytes": 3994,
+      "sha256": "5dfe5d8b7247999ef202609c2ca174758182bd90ddb95fc117d5fd07429a0450"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -6126,8 +6126,8 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10171,
-      "sha256": "c6f5b4fe67661d67317a3d430fd644adfb22a57c5b8d36ec0a8c62e1ffb7c57b"
+      "bytes": 180585,
+      "sha256": "6ec0d052288e97b814954f2b9f5c659d953fe79777cb7108fe94ffa0ec23006b"
     }
   ],
   "file_count": 779
