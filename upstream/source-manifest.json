@@ -6110,8 +6110,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3994,
-      "sha256": "5dfe5d8b7247999ef202609c2ca174758182bd90ddb95fc117d5fd07429a0450"
+      "bytes": 4531,
+      "sha256": "d85d01992844a4f054d4136a7e1d9e09646bce05fb2140d5569bda1418cc7838"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -6126,16 +6126,16 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 186879,
-      "sha256": "5f6c1c67fa5206d4d2823b469b3958c3c83204c65b190c7537e782607c88249b"
+      "bytes": 187051,
+      "sha256": "340a1af4801ffe539a8048c622dc8677b3ba58c0ef13026cb7ffb443c1c23286"
     },
     {
       "path": "scripts/route_a_native_metal/metal_check.mm",
       "component": "route-a-macos",
       "source": "Project-owned source. Guest program that checks the A650 Metal path step by step.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 5758,
-      "sha256": "8ac3a5dea4b1fcab76cfcbc0e3869c6dc66fd0bd51a7129e44070e019c582e54"
+      "bytes": 10181,
+      "sha256": "99732e17cd71f2e00c7b350e66a102eb7175f31443efde0618d225693be10652"
     },
     {
       "path": "scripts/route_a_native_metal/mesa_ir3.env",
@@ -6146,12 +6146,20 @@
       "sha256": "59f29c8e018b851eae3549c74cf3599343a01935074877bcf60cfa694034ec2b"
     },
     {
-      "path": "patches/qemu-tb371fc-a650-metal-state.patch",
+      "path": "scripts/route_a_native_metal/a650_draw.ll",
       "component": "route-a-macos",
-      "source": "Project-owned change to cyjin-yl/qemu-tb371fc (GPL-2.0-or-later, MIT in hw/display/qcom-adreno-*): driver state and the 2D engine of the A650 model.",
+      "source": "Project-owned AIR, written by hand. Vertex and fragment function of metal_check.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 33718,
-      "sha256": "14c6fc5a359bfc5a6157062cf9fd15c1d9bbb8cb227d34d7c0816016bf95433b"
+      "bytes": 2235,
+      "sha256": "a0c774a5de7ec24140e32bb1ce6c2d2992045cb77c57fee02c19c77626e724e8"
+    },
+    {
+      "path": "scripts/route_a_native_metal/make_metallib.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Writes a Metal library file around AIR bitcode.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1644,
+      "sha256": "efa2d456217b078fe491ea70cd098fa6c77f434256c03119c6352e1ac10d9e0c"
     }
   ],
   "file_count": 779

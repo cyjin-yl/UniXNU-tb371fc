@@ -48,6 +48,72 @@ static BOOL finish(id<MTLCommandBuffer> commands, const char *name) {
     return ok;
 }
 
+// The three kernels of NativeMetal's a650_compute.ll. Each says 64x1x1 threads for a group; two groups run.
+static void dispatch(id<MTLDevice> device, id<MTLCommandQueue> queue, id<MTLComputePipelineState> pipeline, NSString *name) {
+    enum { kThreads = 128 };
+    const BOOL half = [name isEqualToString:@"a650_half_fma"], group = [name isEqualToString:@"a650_subgroup"];
+    if (!half && !group && ![name isEqualToString:@"a650_compute"]) return;
+    id<MTLBuffer> output = [device newBufferWithLength:4096 options:MTLResourceStorageModeShared];
+    id<MTLBuffer> input = [device newBufferWithLength:4096 options:MTLResourceStorageModeShared];
+    memset(output.contents, 0xA5, 4096);
+    for (int i = 0; i < kThreads; ++i) static_cast<__fp16 *>(input.contents)[i] = i;
+    id<MTLCommandBuffer> commands = [queue commandBuffer];
+    id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
+    [encoder setComputePipelineState:pipeline];
+    [encoder setBuffer:output offset:0 atIndex:0];
+    [encoder setBuffer:input offset:0 atIndex:1];
+    [encoder dispatchThreadgroups:MTLSizeMake(kThreads / 64, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+    [encoder endEncoding];
+    if (!finish(commands, "dispatch")) return;
+    int wrong = 0, first = -1;
+    const uint32_t width = uint32_t(pipeline.threadExecutionWidth), *words = static_cast<uint32_t *>(output.contents);
+    for (int i = 0; i < kThreads; ++i) {
+        const BOOL good = half ? static_cast<__fp16 *>(output.contents)[i] == i * 2 + 1
+                               : words[i] == (group ? (i ^ 1) + width : i * 3u + 7);
+        if (!good && !wrong++) first = i;
+    }
+    for (int i = half ? kThreads / 2 : kThreads; i < 1024; ++i) wrong += words[i] != 0xA5A5A5A5; // nothing beyond the threads
+    step("dispatch result", !wrong, [NSString stringWithFormat:@"%@: %d wrong, first %d, words %08x %08x, width %u",
+                                     name, wrong, first, words[0], words[1], width]);
+}
+
+// a650_draw.ll: a triangle over the lower left half, red, green and blue at the corners.
+static void draw(id<MTLDevice> device, id<MTLCommandQueue> queue, id<MTLLibrary> library, MTLRenderPassDescriptor *pass) {
+    NSError *error = nil;
+    MTLRenderPipelineDescriptor *descriptor = [MTLRenderPipelineDescriptor new];
+    descriptor.vertexFunction = [library newFunctionWithName:@"a650_vertex"];
+    descriptor.fragmentFunction = [library newFunctionWithName:@"a650_fragment"];
+    descriptor.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+    id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
+    step("render pipeline", pipeline != nil, error.description);
+    if (!pipeline) return;
+    id<MTLCommandBuffer> commands = [queue commandBuffer];
+    id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
+    [encoder setRenderPipelineState:pipeline];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [encoder endEncoding];
+    if (!finish(commands, "draw")) return;
+    static uint32_t pixels[32][64];
+    [pass.colorAttachments[0].texture getBytes:pixels bytesPerRow:256 fromRegion:MTLRegionMake2D(0, 0, 64, 32) mipmapLevel:0];
+    int covered = 0, wrong = 0;
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            // weights of the corners at the pixel center; those of the upper right half stay the clear color
+            const float g = (x + 0.5f) / 64, b = 1 - (y + 0.5f) / 32, r = 1 - g - b;
+            const uint32_t p = pixels[y][x];
+            covered += p != 0xffff8040;
+            if (fabsf(r) < 0.001f) continue; // on the edge
+            if (r < 0) { wrong += p != 0xffff8040; continue; }
+            const float want[3] = {b, g, r};
+            BOOL good = p >> 24 == 255;
+            for (int c = 0; c < 3; ++c) good &= fabsf((p >> (8 * c) & 255) - want[c] * 255) <= 1.5f;
+            wrong += !good;
+        }
+    }
+    step("draw result", !wrong, [NSString stringWithFormat:@"%d pixels wrong, %d covered, corners %08x %08x %08x %08x",
+                                 wrong, covered, pixels[0][0], pixels[0][63], pixels[31][0], pixels[31][63]]);
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         userClient();
@@ -96,10 +162,12 @@ int main(int argc, char **argv) {
                 if (function.functionType == MTLFunctionTypeKernel) {
                     id<MTLComputePipelineState> pipeline = [device newComputePipelineStateWithFunction:function error:&error];
                     step("kernel", pipeline != nil, pipeline ? name : [name stringByAppendingFormat:@" %@", error]);
+                    if (pipeline) dispatch(device, queue, pipeline, name);
                 } else {
                     step("function", function != nil, name);
                 }
             }
+            if ([library.functionNames containsObject:@"a650_vertex"]) draw(device, queue, library, pass);
         }
         return failures != 0;
     }

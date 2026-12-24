@@ -32,7 +32,7 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 
 ## State on 2026-12-25
 
-**Metal has a device; WindowServer has not drawn with it yet.** What ran in QEMU, in order:
+**Metal copies, clears, computes and draws a triangle in QEMU; WindowServer has not drawn with it yet.** What ran in QEMU, in order:
 
 1. The bundle loads in WindowServer and opens the driver's user client. It closed it again, because `GetStatus`
    returned `e00002c7`: no status object was attached on this board. `drivers/Adreno650/NativeAdrenoPublish.cpp`
@@ -47,13 +47,21 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 4. The first render pass (a plain clear) was refused by our own emitter with status -1: it put `SP_WINDOW_OFFSET`
    (0xb4d1) into `CP_CONTEXT_REG_BUNCH`, but on A6xx that register is outside the context bank. The patch writes such
    registers with a type 4 packet. It also leaves out `GRAS_LRZ_CNTL2`, which the A650 does not have.
+5. The clear then reached the model, which had two faults of its own (fixed in qemu-tb371fc): the A650 firmware's
+   `CP_CONTEXT_REG_BUNCH` takes its words from the *first* source of `(rep)(xmov3)or $usraddr, $data, $02`, and 16
+   registers of a sysmem pass were unknown. **Now the clear arrives in memory with its color.**
+6. **All of `metal_check` passes** with qemu-tb371fc pull request 264: the kernels `a650_half_fma`, `a650_subgroup`
+   and `a650_compute` with 0 wrong words each (64 threads wide), and a triangle with interpolated colors into BGRA8
+   (`a650_draw.ll`: 0 wrong pixels, 1024 covered, the rest keeps the clear color). The model was missing buffer loads,
+   16-bit buffer elements, constants of compute shaders, `shfl.xor` and the queue of draw-state groups. The driver had
+   one fault: it set `READ_IMM_SHARED_CONSTS` (bit 9 of `SP_CS_CONST_CONFIG`), which exists from A7xx on.
 
 **The A650 model.** NativeMetal's emitter test writes about 110 registers that the model refused, and `CP_BLIT` was not
-modelled. `patches/qemu-tb371fc-a650-metal-state.patch` (base `9db0d4bc1f` of qemu-tb371fc) adds, behind
+modelled. qemu-tb371fc has both since its pull request 263 (merge 1298893044), behind
 `qcom-adreno-a650.extended-3d-g6=on` (needs g1 to g5 too):
 
 - the driver state: it is stored, and a draw stops with the register's name if a value selects something that the
-  model lacks. No draw has run with this property yet;
+  model lacks;
 - the 2D engine: solid fills and unscaled copies, linear or TILE6_3, no UBWC. The unchanged SQE microcode runs
   `CP_BLIT` as `CP_2D_EVENT_START`, event 0x2a and event 0x2b (each to HLSQ and PC), `CP_2D_EVENT_END`, with an
   alternating state id. `tb371fc/tests/test_adreno_a650_2d_blit.py` passes with it.
@@ -68,12 +76,12 @@ modelled. `patches/qemu-tb371fc-a650-metal-state.patch` (base `9db0d4bc1f` of qe
 
 **Next steps**
 
-1. Run `metal_check` again with the corrected bundle, then look at WindowServer. The QEMU log names each register or
-   value that is still missing (`extended-3d-g6=on`, `-d guest_errors`).
+1. Look at WindowServer again. The QEMU log names each register or value that is still missing
+   (`extended-3d-g6=on`, `-d guest_errors`).
 2. Likely gaps of the 3D model: sRGB, RGBA16F and 10-bit targets, vertex formats other than
    F32, positions off the 1/256 grid, UBWC.
-3. When clear, copy, compute and render steps pass, look at WindowServer again, and give it an IOMobileFramebuffer service with
-   one mode that copies the swapped surface to the boot framebuffer.
+3. Give WindowServer an IOMobileFramebuffer service with one mode that copies the swapped surface to the boot
+   framebuffer.
 4. CoreAnimation's own `default.metallib` (QuartzCore) is not in the root yet.
 
 **Options for a disk-backed root (needed for loginwindow, not started).** The RAM root is near the 2 GiB window of the
