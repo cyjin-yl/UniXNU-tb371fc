@@ -656,7 +656,7 @@ python3 $T/qemu_check.py --qemu $QEMU --kernel $KERNEL --image $P/boot.img --out
 ```
 
 A boot takes about four minutes to the shell. A service that waits without a message is best found from the stopped
-guest: QEMU's gdbserver (attached in these runs, with one breakpoint on exceptions) reads the kernel's task list, and each thread's saved user registers and frame chain name the
+guest: QEMU's gdbserver (attached in the first two runs, with one breakpoint on exceptions; a third run without any debugger gave the same result) reads the kernel's task list, and each thread's saved user registers and frame chain name the
 library call it is in. That is how the wait in `gethostuuid` was found.
 
 Next: the project's A650 Metal driver in this root and collection, then a display service, then a visible frame.

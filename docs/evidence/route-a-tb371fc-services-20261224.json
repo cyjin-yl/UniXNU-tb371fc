@@ -41,6 +41,10 @@
     {
       "run": 2,
       "observed": "same kernel, root rebuilt with /private/var/empty added; at guest second 165 every daemon below still has its first process number and launchd logged no daemon exit but WindowServer's, which aborts and is restarted every 31 s"
+    },
+    {
+      "run": 3,
+      "observed": "same root and kernel as run 2, no debugger and no gdbserver: same daemons, none exits; WindowServer (pid 63) logs the missing Metal device at 00:01:17.513, aborts after 35.9 s, starts again as pid 70 and aborts again"
     }
   ],
   "running_without_restart": [
@@ -94,7 +98,7 @@
     "a Metal device (IOAccelerator service with a Metal driver): the cause of the abort",
     "a display service (IOMobileFramebuffer): it reports itself headless"
   ],
-  "debugger": "A gdbserver connection with one hardware breakpoint, at the kernel's exception_triage_thread, was attached in both runs. It stops the guest at an exception and lets it continue; it writes no guest memory. No run without it was made with this root.",
+  "debugger": "Runs 1 and 2: a gdbserver connection with one hardware breakpoint, at the kernel's exception_triage_thread; it stops the guest at an exception and lets it continue, and writes no guest memory. Run 3 had no debugger at all and gave the same result.",
   "not_shown": [
     "a visible frame",
     "persistence",

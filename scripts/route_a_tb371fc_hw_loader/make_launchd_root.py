@@ -396,6 +396,23 @@ def protect(volume, rules, names):
     return chosen
 
 
+def own_tree(directory):
+    """Our own files by their path in the root. Code is plain arm64: that is what dyld asks for in these processes,
+    whose own code is converted to plain pointers. It gets an ad hoc signature with 4 KiB pages."""
+    files, records = {}, []
+    for path in sorted(directory.rglob("*")):
+        if not path.is_file():
+            continue
+        name, data = "/" + str(path.relative_to(directory)), path.read_bytes()
+        if data[:4] == b"\xcf\xfa\xed\xfe":
+            source = sha(data)
+            data, signature = resign_macho_bytes(data)
+            records.append({"path": name, "bytes": len(data), "sha256": sha(data), "cdhash": signature["cdhash"],
+                            "own_source_sha256": source})
+        files[name] = data
+    return files, records
+
+
 def data_list(names):
     """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line."""
     lines = {"private/var/empty/": 0o555}  # the home directory of many services, WindowServer for one
@@ -464,6 +481,8 @@ def main():
                         help="also take launchd's service cache, with only the --apple-job entries")
     parser.add_argument("--overlay", type=Path, metavar="DIR",
                         help="files of the installed system of the same build, by their path; used first")
+    parser.add_argument("--own-tree", type=Path, metavar="DIR",
+                        help="our own files by their path in the root, for example the Metal bundle of build_metal_bundle.sh")
     parser.add_argument("--script", type=Path,
                         help="a bash script to run as one more launchd job, with its output on the console")
     parser.add_argument("--shell", action="store_true",
@@ -512,6 +531,11 @@ def main():
                                             args.pacga_kernel.resolve(strict=True),
                                             [name for name in programs if name not in cached], cached)
     links.update(cached_links(cached, [*files, *args.copy]))
+    own, own_records = own_tree(args.own_tree) if args.own_tree else ({}, [])
+    if own.keys() & files.keys():
+        raise SystemExit("--own-tree would replace a file of Apple's")
+    records += own_records
+    files.update((record["path"], own.pop(record["path"])) for record in own_records)
     jobs = {} if args.no_jobs else dict(JOBS)
     if args.script:
         jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
@@ -521,6 +545,7 @@ def main():
         plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
     plain.update((name, data) for name, data, _ in apple)
     plain.update((name, image.read(name)) for name in args.copy)
+    plain.update(own)
     if args.service_cache:
         plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
     if image.links(VERSION) is not None:
