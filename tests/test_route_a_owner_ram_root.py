@@ -17,6 +17,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/route_a_tb371fc_hw_loader"))
+import make_launchd_root as launchd_root
 import pack
 import qemu_check
 import route_a_owner_ram_root as owner
@@ -87,6 +88,30 @@ class OwnerRamRoot(unittest.TestCase):
         self.assertIn(b"geni", root["children"]["arm-io"]["children"]["uart"]["properties"]["compatible"])
         self.assertIn("serial-device", root["children"]["defaults"]["properties"])
         self.assertIn(b" serial=3", payload[at + 0x6C:payload.index(b"\0", at + 0x6C)])
+
+    def test_the_longest_path_in_the_sip_list_decides_what_is_protected(self):
+        rules = "# comment\n\t\t\t\t/System\n*\t\t\t\t/System/Library/Caches\nKernel\t\t\t\t/System/Library/Kernels\n"
+        for name, expected in (("/System/Library/LaunchDaemons/a.plist", True), ("/System/Library/Caches/a", False),
+                               ("/System/Library/Kernels/k", False), ("/SystemX", False), ("/usr/local/a", False)):
+            self.assertEqual(launchd_root.protected(rules, name), expected, name)
+
+    def test_guest_output_is_read_while_a_long_line_is_typed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, log = Path(directory) / "serial", Path(directory) / "serial.log"
+            with socket.socket(socket.AF_UNIX) as server:
+                server.bind(str(path))
+                server.listen()
+                server.settimeout(10)
+                serial = qemu_check.Serial(path, log, [["# ", "x" * 100 + "\n"]])
+                serial.start()
+                guest, _ = server.accept()
+                with guest:
+                    guest.sendall(b"# ")
+                    guest.settimeout(1)  # the line takes two seconds
+                    for _ in range(3000):  # XNU sends byte by byte
+                        guest.sendall(b".")
+                serial.join(10)
+            self.assertEqual(log.read_bytes(), b"# " + b"." * 3000)
 
     def test_dialogue_types_each_line_only_after_its_prompt(self):
         with tempfile.TemporaryDirectory() as directory:

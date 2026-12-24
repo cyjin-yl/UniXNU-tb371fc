@@ -29,6 +29,7 @@ import codecs
 import hashlib
 import json
 from pathlib import Path
+import queue
 import re
 import socket
 import struct
@@ -112,12 +113,35 @@ def console_text(raw, glyphs, known=None):
     return "\n".join(lines).strip("\n") + "\n"
 
 
+def received(link):
+    try:
+        return link.recv(4096)
+    except ConnectionResetError:  # QEMU ended with typed bytes still unread
+        return b""
+
+
 class Serial(threading.Thread):
-    """Keep the UART's output, and type each line once its prompt has appeared."""
+    """Keep the UART's output, and type each line once its prompt has appeared.
+
+    Reading never waits for typing. The guest sends single bytes, so the socket is full after
+    a few hundred of them; the UART then reports no completed byte, and XNU panics while it
+    waits for one with interrupts off."""
 
     def __init__(self, path, log, dialogue):
         super().__init__(daemon=True)
         self.path, self.log, self.waiting, self.typed, self.text = path, log, list(dialogue), 0, ""
+        self.lines = queue.Queue()
+
+    def type_lines(self, link):
+        # XNU polls the UART; a line typed at once would overrun its FIFO.
+        while (line := self.lines.get()) is not None:
+            try:
+                for byte in line.encode():
+                    link.send(bytes([byte]))
+                    time.sleep(0.02)
+            except OSError:  # the guest has stopped
+                return
+            self.typed += 1
 
     def run(self):
         while True:
@@ -128,18 +152,18 @@ class Serial(threading.Thread):
             except OSError:
                 time.sleep(0.05)
         decoder, seen = codecs.getincrementaldecoder("utf-8")("replace"), 0
+        typist = threading.Thread(target=self.type_lines, args=(link,), daemon=True)
+        typist.start()
         with link, self.log.open("wb") as log:
-            while data := link.recv(4096):
+            while data := received(link):
                 log.write(data)
                 log.flush()
                 self.text += decoder.decode(data)
                 while self.waiting and (at := self.text.find(self.waiting[0][0], seen)) >= 0:
                     seen = at + len(self.waiting[0][0])
-                    # XNU polls the UART; a line typed at once would overrun its FIFO.
-                    for byte in self.waiting.pop(0)[1].encode():
-                        link.send(bytes([byte]))
-                        time.sleep(0.02)
-                    self.typed += 1
+                    self.lines.put(self.waiting.pop(0)[1])
+            self.lines.put(None)
+            typist.join()
 
 
 def main():

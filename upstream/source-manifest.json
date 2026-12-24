@@ -4089,8 +4089,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 12804,
-      "sha256": "e802ef9848a33d6aacf4592425dc50199ec63a60c3aad65f5128038231ed0b77"
+      "bytes": 13591,
+      "sha256": "79309286c34fef5fd03ce930426998ce88599d8e5caa73287a2269920c2a47fe"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",
@@ -5904,8 +5904,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 5547,
-      "sha256": "495d000d66047fd5a1347dec245efaf570dac9127c30b2d17aa259ee7b2d4847"
+      "bytes": 7261,
+      "sha256": "5df701d91178237db95199ab2083cc67fffedf842275fca1f06891027d71ec99"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",
