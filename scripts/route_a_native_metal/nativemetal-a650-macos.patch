@@ -1226,7 +1226,7 @@ index e8f875b..35733d2 100644
      st = writer.emit_reg32(ccu_sys);
      if (st != NM_EMIT_OK) return st;
 diff --git a/cpp/pm4-a740/src/ib_writer.cpp b/cpp/pm4-a740/src/ib_writer.cpp
-index 4b93e44..9140cbe 100644
+index 4b93e44..8f22bcd 100644
 --- a/cpp/pm4-a740/src/ib_writer.cpp
 +++ b/cpp/pm4-a740/src/ib_writer.cpp
 @@ -189,18 +189,13 @@ NmEmitStatus IbWriter::open_segment(bool is_continuation) {
@@ -1714,7 +1714,7 @@ index 4b93e44..9140cbe 100644
      const std::pair<uint32_t, uint32_t> bunch[3] = {
          {r_vpc_sz.reg, static_cast<uint32_t>(r_vpc_sz.value)},
          {r_vpc_base.reg, static_cast<uint32_t>(r_vpc_base.value)},
-@@ -1454,12 +1591,12 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
+@@ -1454,15 +1591,15 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
          .isammode = ISAMMODE_GL,
      );
      const auto sp_update = SP_UPDATE_CNTL(
@@ -1728,7 +1728,11 @@ index 4b93e44..9140cbe 100644
 +        NM_CHIP,
          .constlen = state.constlen_vec4s,
          .enabled = true,
-         .read_imm_shared_consts = true,
+-        .read_imm_shared_consts = true,
++        .read_imm_shared_consts = !kA6xx, // bit 9 exists from A7xx on
+     );
+     const auto cs_config = A6XX_SP_CS_CONFIG(
+         .bindless_tex = state.bindless_tex,
 @@ -1503,19 +1640,23 @@ NmEmitStatus IbWriter::emit_compute_pipeline_state(const PersistentComputeState
      const auto cs_pvt_stack = A6XX_SP_CS_PVT_MEM_STACK_OFFSET(
          .offset = state.pvtmem_stack_offset,

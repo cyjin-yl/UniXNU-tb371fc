@@ -56,5 +56,11 @@ mkdir -p "$out/tree/usr/local/bin"
 cc -std=c++20 -stdlib=libc++ -fobjc-arc -fblocks -O1 -w -I"$root/drivers" -c "$here/metal_check.mm" -o "$out/metal_check.o"
 ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/metal_check" \
   "$out/metal_check.o" -framework Foundation -framework Metal -framework IOKit -lobjc -lc++ -lSystem
+# its shaders: metal_check /usr/local/share/a650_compute.metallib /usr/local/share/a650_draw.metallib
+mkdir -p "$out/tree/usr/local/share"
+${LLVM_AS:-llvm-as} "$here/a650_draw.ll" -o "$out/a650_draw.bc"
+python3 "$here/make_metallib.py" "$out/tree/usr/local/share/a650_draw.metallib" "$out/a650_draw.bc" a650_vertex:vertex a650_fragment:fragment
+python3 "$here/make_metallib.py" "$out/tree/usr/local/share/a650_compute.metallib" "$nm/cpp/air-to-nir/tests/a650_compute.bc" \
+  a650_compute:kernel a650_half_fma:kernel a650_subgroup:kernel
 # the bundle publishes its device only beside this file
 echo publish > "$out/tree/System/Library/Extensions/NativeAdrenoMetal.publish"
