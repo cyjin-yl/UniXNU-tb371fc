@@ -6126,8 +6126,8 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 181961,
-      "sha256": "49564f84547508225dc1a9806857180d97065b651cc0f00aad02547bc1da539f"
+      "bytes": 186165,
+      "sha256": "445a39e35af8ab04a097a87954063720f8c6f4c38cd98569daf95985dd1de477"
     },
     {
       "path": "scripts/route_a_native_metal/metal_check.mm",
@@ -6144,6 +6144,14 @@
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 1327,
       "sha256": "59f29c8e018b851eae3549c74cf3599343a01935074877bcf60cfa694034ec2b"
+    },
+    {
+      "path": "patches/qemu-tb371fc-a650-metal-state.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned change to cyjin-yl/qemu-tb371fc (GPL-2.0-or-later, MIT in hw/display/qcom-adreno-*): driver state and the 2D engine of the A650 model.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 33718,
+      "sha256": "14c6fc5a359bfc5a6157062cf9fd15c1d9bbb8cb227d34d7c0816016bf95433b"
     }
   ],
   "file_count": 779
