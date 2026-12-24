@@ -37,6 +37,7 @@ OWN = 272
 METHODS = {
     PREFIX + "14start_hardwareEv": "bool start_hardware()",
     PREFIX + "19stop_hardware_gatedEv": "int stop_hardware_gated()",
+    PREFIX + "13get_dot_pitchEPj": "int get_dot_pitch(unsigned *)",
     PREFIX + "16swap_begin_gatedEv": "void swap_begin_gated()",
     PREFIX + "11verify_swapEP18IOMFBSwapIORequest": "bool verify_swap(void *)",
     PREFIX + "14swap_layer_mapEP18IOMFBSwapIORequestj": "int swap_layer_map(void *, unsigned)",

@@ -31,6 +31,11 @@ int main(void) {
     assert(COPY(BGRA, 12, 24, one, one, true) && screen[1] == 0x00803020);
     assert(!COPY(BGRA, 12, 24, all, outside, false) && !COPY(BGRA, 12, 24, all, scaled, false));
     assert(!COPY(BGRA, 12, 23, all, all, false) && !COPY(BGRA, 8, 24, all, all, false) && !COPY(BGRA + 1, 12, 24, all, all, false));
+    /* half floats, red first: 0, 0.5, 1 and 2 */
+    const uint64_t half[1] = {0x3c00400038000000ull};
+    const Tb371fcRect pixel = {0, 0, 1, 1};
+    assert(tb371fc_copy_layer(screen, 16, 4, 3, (const uint8_t *)half, 8, 8, 1, 1, 0x52476841, &pixel, &pixel, false));
+    assert(screen[0] == 0xff0080ff && tb371fc_half(0x3bff) == 255 && tb371fc_half(0x1c04) == 1 && tb371fc_half(0xbc00) == 0);
     return 0;
 }
 """

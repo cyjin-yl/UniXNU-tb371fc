@@ -30,9 +30,9 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 - The A650 path refuses, rather than fakes: tiled rendering, LRZ, occlusion queries and timestamps, clearing of a
   multisampled target.
 
-## State on 2026-12-25
+## State on 2026-12-24
 
-**Metal copies, clears, computes and draws a triangle in QEMU; WindowServer composes with it and does not reach a screen yet.** What ran in QEMU, in order:
+**Metal copies, clears, computes and draws a triangle in QEMU; WindowServer's first frame reaches the boot framebuffer.** What ran in QEMU, in order:
 
 1. The bundle loads in WindowServer and opens the driver's user client. It closed it again, because `GetStatus`
    returned `e00002c7`: no status object was attached on this board. `drivers/Adreno650/NativeAdrenoPublish.cpp`
@@ -86,12 +86,34 @@ modelled. qemu-tb371fc has both since its pull request 263 (merge 1298893044), b
   The A650 model refuses this once the GPU has started, because its microcode processor has no saved state yet. A
   local debug patch that writes the structure as it is was enough; it is not fit for the model's repository.
 
+**The display service.** `package/Tb371fcDisplay/MobileFramebuffer.cpp`, on with the boot-arg `tb371fc-display=1` or
+`=0xWWWWHHHH` (a smaller mode in the top left corner; QEMU draws every pixel in software). It is a subclass of the
+unchanged `IOMobileFramebufferLegacy` of the user's kernelcache, which keeps the swap queue, the power states and the
+user client. Ours takes a swap at a 60 Hz timer and copies its layers to the boot framebuffer: BGRA or half float RGBA,
+no scaling. What it took:
+
+- `scripts/route_a_native_display.py` makes the class declaration from the kernelcache's symbols and vtable and compares
+  the compiled vtable with the original, slot by slot. The generated files hold Apple's names and stay private.
+- **WindowServer counts displays in the device tree.** It wants as many IOMobileFramebuffer services as `/arm-io` has
+  children with `device_type` `display-subsystem`. With none it makes a virtual display and is content: no error, no
+  frame. `route_a_tb371fc_boot.py` adds the node when the boot-arg is there.
+- The family reads the pixel density from an `AppleARMIODevice` provider without a check, so the driver answers it itself.
+- CoreAnimation first compiles a generic fragment shader with nearly all features: 380 KB of code, because one `noinline`
+  function is called 12 times and ir3 has no calls. That takes 7 s and 230 MB on a PC and did not finish in the guest. The bundle can hold a pack of compiled shaders
+  (`Contents/Resources/air-cache.nmpack`), made on the host with NativeMetal's `nm_air_precompile` and
+  `pack_air_cache.py` from the user's own `default.metallib`. It is derived from Apple's shaders: never publish it.
+- The same shader used all 512 constants that both stages share, and QuartzCore aborts when a pipeline cannot be linked
+  (the reason is in the abort payload). A shader over 384 vectors is compiled again with fewer, as Turnip does.
+
+**2026-12-24: the first frame of WindowServer is on the screen of the QEMU model**: black, with the pointer of macOS (one
+full-screen half float layer; needs the half float render targets of qemu-tb371fc after pull request 265). This is QEMU, not the tablet.
+
 **Next steps**
 
-1. Give WindowServer an IOMobileFramebuffer service with one mode that copies the swapped surface to the boot
-   framebuffer.
+1. Something to show: a window of a small client, then loginwindow (needs the disk-backed root below).
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
-   RGBA16F and 10-bit targets, tiled half float textures, mipmaps with derivatives.
+   10-bit targets, tiled half float textures, mipmaps with derivatives.
+3. On the tablet: a real page flip of the display pipe in place of the CPU copy.
 
 **Options for a disk-backed root (needed for loginwindow, not started).** The RAM root is near the 2 GiB window of the
 kernel's memory device, and loginwindow needs about 890 MB more libraries. Options: the UFS model with the APFS root

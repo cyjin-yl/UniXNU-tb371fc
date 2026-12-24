@@ -4176,8 +4176,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 8942,
-      "sha256": "df09217665f56c85d22f98a123507537cb442282b456e3f09d404ddcb685ad29"
+      "bytes": 9594,
+      "sha256": "3ddb128c6617326453c238e14f00040b595021b3ac19da1baaca684a8835d299"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4240,8 +4240,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 13028,
-      "sha256": "0c9571c43679f4ae0b389c681f00d9ab377336be9546412c847652ea80c5bdec"
+      "bytes": 13148,
+      "sha256": "6c0838ad8d76ed45fe3446ae13a6c6c95f730b4e253f01de4e2a33d719ea8cf4"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6110,8 +6110,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 4531,
-      "sha256": "d85d01992844a4f054d4136a7e1d9e09646bce05fb2140d5569bda1418cc7838"
+      "bytes": 4934,
+      "sha256": "437a2cb9b7f0115a711e402488ae48ac02d8e32277ee1f7cd802fa452b8028a8"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -6166,25 +6166,33 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 13226,
-      "sha256": "224fd52b186f3b7ea321fd06ba47bf6a0792b03cf5b72c5ad3219a38a612fdd0"
+      "bytes": 13523,
+      "sha256": "d1f2018736ec587aba1c3c20034ab43ccced2f38ffc7c5b33cf9770e83e60a09"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2141,
-      "sha256": "8b0cacdf384f3cb150dbf201741871438ad45e7ee096d97b7f3b71eb974e8f14"
+      "bytes": 2993,
+      "sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b"
     },
     {
       "path": "scripts/route_a_native_display.py",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 16949,
-      "sha256": "8d2121860d0262930d3e4515dd7c9b84724fcd000e8277e7069ba590a79c7dad"
+      "bytes": 17017,
+      "sha256": "032b3422ba85ddf2f7211637f24793fb131d2342b31688e7459c35f8e0792897"
+    },
+    {
+      "path": "scripts/route_a_native_metal/window_check.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2566,
+      "sha256": "eee365389e1958b8fd590ab4d74ada9404f01b756b84874dda1cafaa89f1f1e1"
     }
   ],
-  "file_count": 815
+  "file_count": 816
 }

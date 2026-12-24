@@ -161,6 +161,12 @@ public:
     // The CPU reads the surfaces through their descriptors: there is no display MMU to map them for.
     int swap_layer_map(void *, unsigned) override {return kIOReturnSuccess;}
     int surface_layer_map(void *, unsigned, IOSurface *) override {return kIOReturnSuccess;}
+    // The family reads this from the device node of an Apple display pipe. The panel is 12.7 inches, 2944x1840.
+    int get_dot_pitch(unsigned *pixelsPerInch) override {
+        if (!pixelsPerInch) return kIOReturnBadArgument;
+        *pixelsPerInch = 273;
+        return kIOReturnSuccess;
+    }
     bool verify_swap(void *) override {return true;}
     void swap_begin_gated() override {arm();}
     int do_power_state_change_gated() override {
