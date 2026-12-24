@@ -128,6 +128,8 @@ struct Published {
     NativeAdrenoRingClock clock{};
     const NativeAdrenoTimer *timer=nullptr;
     const NativeAdrenoAbiDeviceInfo *info=nullptr;
+    NativeAdrenoStatus status{};      /* what GetStatus reports to every client: all share one ring and one GPU context */
+    uint32_t status_jobs=0;           /* poisoned jobs already counted in it */
     IOLock *lock=nullptr;
     IOService *service=nullptr;
     bool slots[NativeAdrenoMaxClients]{};
@@ -246,6 +248,7 @@ bool AGXDeviceUserClient::mount(bool kernel)
     if(opened==kIOReturnSuccess) {
         if(g.timer)core->attachTimer(g.timer);
         if(g.info)core->attachDeviceInfo(g.info);
+        core->attachStatus(&g.status);
         /* Queue ranges: the kernel client keeps range 0 alone (no user slot is live while the board's self-test runs); users get their slot's. */
         const IOReturn scoped=kernel?core->setScope(0,0,0):core->setScope(slot*NativeAdrenoAbiMaxQueues,kClientWindows[slot].start,kClientWindows[slot].bytes);
         if(scoped==kIOReturnSuccess) {
@@ -457,6 +460,9 @@ static IOReturn runCore(AGXDeviceUserClient *connection,uint32_t method,const vo
         if(waited>native_adreno_wait_outer[3])native_adreno_wait_outer[3]=waited;
     } else {
         IOLockLock(g.lock);
+        /* Jobs that the submit object gave up on are faults for every client. */
+        if(method==NativeAdrenoMethodGetStatus)
+            for(const uint32_t jobs=g.submit->stats().poisoned_jobs;g.status_jobs!=jobs;++g.status_jobs)g.status.noteFault();
         status=connection->live_?connection->core_->dispatch(method,input,input_size,output,output_size,&g.clock):kIOReturnNotReady;
         if(method==NativeAdrenoMethodBoMap && !status && connection->live_ && !connection->kernel_)
             if(NativeAdrenoClientRecord *record=clientRecord(connection->name_))
@@ -762,6 +768,14 @@ extern "C" IOReturn native_adreno_publish(NativeAdrenoVm *vm,NativeAdrenoSubmit 
     service->setName("NativeAdrenoGpu");
     service->registerService();
     return kIOReturnSuccess;
+}
+/* A context fault of the GPU SMMU, seen by the board's watch loop: every client's work may be lost. */
+extern "C" void native_adreno_note_fault(void)
+{
+    if(!g.published)return;
+    IOLockLock(g.lock);
+    g.status.noteFault();
+    IOLockUnlock(g.lock);
 }
 extern "C" uint32_t native_adreno_publish_stats(uint32_t *closed)
 {

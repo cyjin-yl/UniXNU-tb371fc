@@ -141,7 +141,7 @@ index 0000000..db9335c
 +#define nm_pm4_a740_last_error_detail nm_pm4_a650_last_error_detail
 +#endif
 diff --git a/cpp/pm4-a740/src/emitter.cpp b/cpp/pm4-a740/src/emitter.cpp
-index 66fd222..15d0490 100644
+index 66fd222..936e39a 100644
 --- a/cpp/pm4-a740/src/emitter.cpp
 +++ b/cpp/pm4-a740/src/emitter.cpp
 @@ -1001,7 +1001,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
@@ -171,7 +171,27 @@ index 66fd222..15d0490 100644
                      if (rs != NM_EMIT_OK) return rs;
                  }
                  // The SP_UPDATE_CNTL(.fs_state = 1) just written (inline in both the SDS and the
-@@ -4572,15 +4572,10 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -1955,6 +1955,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+                         if ((src_rp.sample_count ? src_rp.sample_count : 1u) <= 1u) {
+                             return NM_EMIT_OK;
+                         }
++                        if (kA6xx) return NM_EMIT_ERR_UNSUPPORTED_FEATURE; // clears through tiles
+                         uint32_t cleared_atts = 0u;
+                         out->rp = src_rp;
+                         out->rp.render_mode = NM_RENDER_MODE_GMEM;
+@@ -2117,6 +2118,11 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+ 
+                     NmA740GmemTilePlan plan{};
+                     uint32_t gmem_end_ci = hdr.command_count;
++                    if (kA6xx && rp.render_mode == NM_RENDER_MODE_GMEM) {
++                        // The tile path is written for the A7xx resolve and cache registers only.
++                        if (!can_fallback_to_sysmem(rp)) return NM_EMIT_ERR_UNSUPPORTED_FEATURE;
++                        rp.render_mode = NM_RENDER_MODE_SYSMEM;
++                    }
+                     if (rp.render_mode == NM_RENDER_MODE_GMEM) {
+                         // Phase 3 Layer 2/5/7: A740 GMEM Binning & Resolve multi-tile pass (1..8 MRTs,
+                         // MSAA 2x/4x with BLIT_EVENT_STORE fast resolve OR Mesa store_cp_blit)!
+@@ -4572,15 +4578,10 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  }
  
                  if (bindless_va != 0) {
@@ -189,7 +209,7 @@ index 66fd222..15d0490 100644
                      st = writer.emit_reg32(upd);
                      if (st != NM_EMIT_OK) return st;
                      writer.set_compute_bindless(0u, bindless_va, find_token_for_va(ci, bindless_va));
-@@ -4610,7 +4605,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4610,7 +4611,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
  
                  // SP_CS_NDRANGE_0..6 (A7XX: 0xa9d4..0xa9da)
                  const auto nd0 = SP_CS_NDRANGE_0(
@@ -198,7 +218,7 @@ index 66fd222..15d0490 100644
                      .kerneldim = 3,
                      .localsizex = lx - 1,
                      .localsizey = ly - 1,
-@@ -4629,12 +4624,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4629,12 +4630,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  if (st != NM_EMIT_OK) return st;
  
                  // SP_CS_NDRANGE_7 (A7XX: 0xa9df): last workgroup size for unaligned dispatchThreads.
@@ -214,7 +234,7 @@ index 66fd222..15d0490 100644
                  st = writer.emit_reg32(nd7);
                  if (st != NM_EMIT_OK) return st;
  
-@@ -4813,14 +4808,9 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4813,14 +4814,9 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  }
  
                  if (bindless_va != 0) {
@@ -231,7 +251,7 @@ index 66fd222..15d0490 100644
                      if (st != NM_EMIT_OK) return st;
                      writer.set_compute_bindless(0u, bindless_va, find_token_for_va(ci, bindless_va));
                  }
-@@ -4844,7 +4834,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4844,7 +4840,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  if (st != NM_EMIT_OK) return st;
  
                  const auto nd0 = SP_CS_NDRANGE_0(
@@ -240,7 +260,7 @@ index 66fd222..15d0490 100644
                      .kerneldim = 3,
                      .localsizex = lx - 1,
                      .localsizey = ly - 1,
-@@ -4857,12 +4847,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4857,12 +4853,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(nd0.reg, ndrange, 7);
                  if (st != NM_EMIT_OK) return st;
  
@@ -256,7 +276,7 @@ index 66fd222..15d0490 100644
                  st = writer.emit_reg32(nd7);
                  if (st != NM_EMIT_OK) return st;
  
-@@ -4988,7 +4978,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -4988,7 +4984,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      st = writer.emit_reg32(rb_blt);
                      if (st != NM_EMIT_OK) return st;
                      const auto gras_blt = GRAS_A2D_BLT_CNTL(
@@ -265,7 +285,7 @@ index 66fd222..15d0490 100644
                          .rotate = ROTATE_0,
                          .solid_color = true,
                          .color_format = FMT6_32_UINT,
-@@ -5001,11 +4991,11 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5001,11 +4997,11 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      // Adreno 7xx A2D contract (Mesa tu_clear_blit.cc r2d_setup_common):
                      // TPL1_A2D_BLT_CNTL and SP_A2D_OUTPUT_INFO MUST be programmed on every CP_BLIT
                      // including solid_color clears, otherwise TPL1/SP/VPC stall with RBBM 0x810d0206.
@@ -280,7 +300,7 @@ index 66fd222..15d0490 100644
                          .half_precision = false,
                          .ifmt_type = OUTPUT_IFMT_2D_UINT,
                          .color_format = map_a2d_sp_fmt(FMT6_32_UINT),
-@@ -5035,15 +5025,15 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5035,15 +5031,15 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      const uint32_t zero_flags[3] = {0u, 0u, 0u};
                      st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, zero_flags, 3);
                      if (st != NM_EMIT_OK) return st;
@@ -302,7 +322,7 @@ index 66fd222..15d0490 100644
                      const uint32_t src_win[4] = {
                          static_cast<uint32_t>(sx0.value),
                          static_cast<uint32_t>(sx1.value),
-@@ -5052,8 +5042,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5052,8 +5048,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      };
                      st = writer.emit_pkt4(sx0.reg, src_win, 4);
                      if (st != NM_EMIT_OK) return st;
@@ -313,7 +333,7 @@ index 66fd222..15d0490 100644
                      const uint32_t scissor[2] = {static_cast<uint32_t>(sc_tl.value), static_cast<uint32_t>(sc_br.value)};
                      st = writer.emit_pkt4(sc_tl.reg, scissor, 2);
                      if (st != NM_EMIT_OK) return st;
-@@ -5235,7 +5225,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5235,7 +5231,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          if (st != NM_EMIT_OK) return st;
  
                          const auto gras_blt = GRAS_A2D_BLT_CNTL(
@@ -322,7 +342,7 @@ index 66fd222..15d0490 100644
                              .rotate = ROTATE_0,
                              .color_format = FMT6_32_32_32_32_UINT,
                              .mask = 0xFu,
-@@ -5245,12 +5235,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5245,12 +5241,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_reg32(gras_blt);
                          if (st != NM_EMIT_OK) return st;
  
@@ -337,7 +357,7 @@ index 66fd222..15d0490 100644
                              .half_precision = false,
                              .ifmt_type = OUTPUT_IFMT_2D_UINT,
                              .color_format = FMT6_32_32_32_32_UINT,
-@@ -5261,7 +5251,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5261,7 +5257,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          if (st != NM_EMIT_OK) return st;
  
                          const auto src_info = TPL1_A2D_SRC_TEXTURE_INFO(
@@ -346,7 +366,7 @@ index 66fd222..15d0490 100644
                              .color_format = FMT6_32_32_32_32_UINT,
                              .tile_mode = TILE6_LINEAR,
                              .color_swap = WZYX,
-@@ -5271,8 +5261,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5271,8 +5267,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                              .unk20 = true,
                              .unk22 = true,
                          );
@@ -357,7 +377,7 @@ index 66fd222..15d0490 100644
                          const uint32_t src_regs[5] = {
                              static_cast<uint32_t>(src_info.value),
                              static_cast<uint32_t>(src_size.value),
-@@ -5283,7 +5273,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5283,7 +5279,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(src_info.reg, src_regs, 5);
                          if (st != NM_EMIT_OK) return st;
  
@@ -366,7 +386,7 @@ index 66fd222..15d0490 100644
                          const uint32_t zero_flags[3] = {0u, 0u, 0u};
                          st = writer.emit_pkt4(src_flag_reg, zero_flags, 3);
                          if (st != NM_EMIT_OK) return st;
-@@ -5309,13 +5299,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5309,13 +5305,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, zero_flags, 3);
                          if (st != NM_EMIT_OK) return st;
  
@@ -383,7 +403,7 @@ index 66fd222..15d0490 100644
                          const uint32_t src_win[4] = {
                              0u,
                              static_cast<uint32_t>((width - 1) << 8),
-@@ -5325,8 +5315,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5325,8 +5321,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(sx0.reg, src_win, 4);
                          if (st != NM_EMIT_OK) return st;
  
@@ -394,7 +414,7 @@ index 66fd222..15d0490 100644
                          const uint32_t scissor[2] = {static_cast<uint32_t>(sc_tl.value), static_cast<uint32_t>(sc_br.value)};
                          st = writer.emit_pkt4(sc_tl.reg, scissor, 2);
                          if (st != NM_EMIT_OK) return st;
-@@ -5515,7 +5505,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5515,7 +5511,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  if (st != NM_EMIT_OK) return st;
  
                  const auto gras_blt = GRAS_A2D_BLT_CNTL(
@@ -403,7 +423,7 @@ index 66fd222..15d0490 100644
                      .rotate = ROTATE_0,
                      .solid_color = true,
                      .color_format = hw_fmt,
-@@ -5526,12 +5516,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5526,12 +5522,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_reg32(gras_blt);
                  if (st != NM_EMIT_OK) return st;
  
@@ -419,7 +439,7 @@ index 66fd222..15d0490 100644
                      .half_precision = map_a2d_is_half_precision(fmt),
                      .ifmt_type = map_a2d_output_ifmt_type(fmt),
                      .color_format = map_a2d_sp_fmt(hw_fmt),
-@@ -5573,8 +5563,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5573,8 +5569,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, dst_flag_regs, 3);
                  if (st != NM_EMIT_OK) return st;
  
@@ -430,7 +450,7 @@ index 66fd222..15d0490 100644
                  const uint32_t rect[2] = {
                      static_cast<uint32_t>(tl.value),
                      static_cast<uint32_t>(br.value),
-@@ -5582,10 +5572,10 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5582,10 +5578,10 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(tl.reg, rect, 2);
                  if (st != NM_EMIT_OK) return st;
  
@@ -445,7 +465,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_win[4] = {
                      static_cast<uint32_t>(sx0.value),
                      static_cast<uint32_t>(sx1.value),
-@@ -5595,8 +5585,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5595,8 +5591,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(sx0.reg, src_win, 4);
                  if (st != NM_EMIT_OK) return st;
  
@@ -456,7 +476,7 @@ index 66fd222..15d0490 100644
                  const uint32_t scissor[2] = {
                      static_cast<uint32_t>(sc_tl.value),
                      static_cast<uint32_t>(sc_br.value),
-@@ -5915,13 +5905,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5915,13 +5911,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      .ifmt = raw_ifmt, .raster_mode = TYPE_TILED));
                  if (st != NM_EMIT_OK) return st;
                  st = writer.emit_reg32(GRAS_A2D_BLT_CNTL(
@@ -473,7 +493,7 @@ index 66fd222..15d0490 100644
                      .half_precision = map_a2d_is_half_precision(cp.pixel_format),
                      .ifmt_type = map_a2d_output_ifmt_type(cp.pixel_format),
                      .color_format = map_a2d_sp_fmt(copy_hw_fmt),
-@@ -5933,7 +5923,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5933,7 +5929,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  const enum a6xx_format tpl_src_fmt =
                      map_a2d_src_fmt(cp.pixel_format, src_tile, copy_hw_fmt, tpl_src_swap);
                  const auto src_info = TPL1_A2D_SRC_TEXTURE_INFO(
@@ -482,7 +502,7 @@ index 66fd222..15d0490 100644
                      .color_format = tpl_src_fmt,
                      .tile_mode = src_tile,
                      .color_swap = tpl_src_swap,
-@@ -5943,8 +5933,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5943,8 +5939,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      .unk20 = true,
                      .unk22 = true,
                  );
@@ -493,7 +513,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_regs[5] = {
                      static_cast<uint32_t>(src_info.value),
                      static_cast<uint32_t>(src_size.value),
-@@ -5955,7 +5945,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5955,7 +5951,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(src_info.reg, src_regs, 5);
                  if (st != NM_EMIT_OK) return st;
  
@@ -502,7 +522,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_flag_words[3] = {
                      src_ubwc ? static_cast<uint32_t>(cp.tex_va & 0xFFFFFFFFu) : 0u,
                      src_ubwc ? static_cast<uint32_t>((cp.tex_va >> 32u) & 0xFFFFFFFFu) : 0u,
-@@ -5990,16 +5980,16 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -5990,16 +5986,16 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, dst_flag_words, 3);
                  if (st != NM_EMIT_OK) return st;
  
@@ -525,7 +545,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_win[4] = {
                      static_cast<uint32_t>(sx0.value),
                      static_cast<uint32_t>(sx1.value),
-@@ -6009,8 +5999,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6009,8 +6005,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(sx0.reg, src_win, 4);
                  if (st != NM_EMIT_OK) return st;
  
@@ -536,7 +556,7 @@ index 66fd222..15d0490 100644
                  const uint32_t scissor[2] = {static_cast<uint32_t>(sc_tl.value), static_cast<uint32_t>(sc_br.value)};
                  st = writer.emit_pkt4(sc_tl.reg, scissor, 2);
                  if (st != NM_EMIT_OK) return st;
-@@ -6116,7 +6106,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6116,7 +6112,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  if (st != NM_EMIT_OK) return st;
  
                  const auto gras_blt = GRAS_A2D_BLT_CNTL(
@@ -545,7 +565,7 @@ index 66fd222..15d0490 100644
                      .rotate = ROTATE_0,
                      .color_format = hw_dst_fmt,
                      .mask = 0xFu,
-@@ -6126,12 +6116,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6126,12 +6122,12 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_reg32(gras_blt);
                  if (st != NM_EMIT_OK) return st;
  
@@ -560,7 +580,7 @@ index 66fd222..15d0490 100644
                      .half_precision = map_a2d_is_half_precision(dst_fmt),
                      .ifmt_type = map_a2d_output_ifmt_type(dst_fmt),
                      .color_format = map_a2d_sp_fmt(hw_dst_fmt),
-@@ -6149,7 +6139,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6149,7 +6145,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      map_a2d_src_fmt(src_fmt, src_tile, hw_src_fmt, eff_src_swap);
  
                  const auto src_info = TPL1_A2D_SRC_TEXTURE_INFO(
@@ -569,7 +589,7 @@ index 66fd222..15d0490 100644
                      .color_format = tpl_src_fmt,
                      .tile_mode = src_tile,
                      .color_swap = eff_src_swap,
-@@ -6159,8 +6149,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6159,8 +6155,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                      .unk20 = true,
                      .unk22 = true,
                  );
@@ -580,7 +600,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_regs[5] = {
                      static_cast<uint32_t>(src_info.value),
                      static_cast<uint32_t>(src_size.value),
-@@ -6173,7 +6163,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6173,7 +6169,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
  
                  // Hardware A2D layout transition (LINEAR <-> UBWC_4 / UBWC_4 -> UBWC_4):
                  // Match golden 07_api_boundary__pid2909__sub6.txt:780-783 & Mesa tu_clear_blit.cc:513.
@@ -589,7 +609,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_flag_words[3] = {
                      src_ubwc ? static_cast<uint32_t>(src_va & 0xFFFFFFFFu) : 0u,
                      src_ubwc ? static_cast<uint32_t>((src_va >> 32) & 0xFFFFFFFFu) : 0u,
-@@ -6208,8 +6198,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6208,8 +6204,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, dst_flag_words, 3);
                  if (st != NM_EMIT_OK) return st;
  
@@ -600,7 +620,7 @@ index 66fd222..15d0490 100644
                  const uint32_t rect[2] = {
                      static_cast<uint32_t>(tl.value),
                      static_cast<uint32_t>(br.value),
-@@ -6217,7 +6207,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6217,7 +6213,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(tl.reg, rect, 2);
                  if (st != NM_EMIT_OK) return st;
  
@@ -609,7 +629,7 @@ index 66fd222..15d0490 100644
                  const uint32_t src_win[4] = {
                      0,
                      static_cast<uint32_t>((width - 1) << 8),
-@@ -6227,8 +6217,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6227,8 +6223,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                  st = writer.emit_pkt4(sx0.reg, src_win, 4);
                  if (st != NM_EMIT_OK) return st;
  
@@ -620,7 +640,7 @@ index 66fd222..15d0490 100644
                  const uint32_t scissor[2] = {
                      static_cast<uint32_t>(sc_tl.value),
                      static_cast<uint32_t>(sc_br.value),
-@@ -6322,13 +6312,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6322,13 +6318,13 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                              .mask = 0xFu, .ifmt = ifmt, .raster_mode = TYPE_TILED));
                          if (st != NM_EMIT_OK) return st;
                          st = writer.emit_reg32(GRAS_A2D_BLT_CNTL(
@@ -637,7 +657,7 @@ index 66fd222..15d0490 100644
                              .half_precision = map_a2d_is_half_precision(mp.pixel_format),
                              .ifmt_type = map_a2d_output_ifmt_type(mp.pixel_format),
                              .color_format = hw_sp_fmt,
-@@ -6338,7 +6328,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6338,7 +6334,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
  
                          // TPL1 A2D source with bilinear FILTER=true!
                          const auto src_info = TPL1_A2D_SRC_TEXTURE_INFO(
@@ -646,7 +666,7 @@ index 66fd222..15d0490 100644
                              .color_format = hw_src_fmt,
                              .tile_mode = TILE6_LINEAR,
                              .color_swap = src_sw,
-@@ -6349,8 +6339,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6349,8 +6345,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                              .unk20 = true,
                              .unk22 = true,
                          );
@@ -657,7 +677,7 @@ index 66fd222..15d0490 100644
                          const uint32_t src_regs[5] = {
                              static_cast<uint32_t>(src_info.value),
                              static_cast<uint32_t>(src_size.value),
-@@ -6361,7 +6351,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6361,7 +6357,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(src_info.reg, src_regs, 5);
                          if (st != NM_EMIT_OK) return st;
  
@@ -666,7 +686,7 @@ index 66fd222..15d0490 100644
                          const uint32_t zero_flags[3] = {0u, 0u, 0u};
                          st = writer.emit_pkt4(src_flag_reg, zero_flags, 3);
                          if (st != NM_EMIT_OK) return st;
-@@ -6386,16 +6376,16 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6386,16 +6382,16 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(REG_A6XX_RB_A2D_DEST_FLAG_BUFFER_BASE, zero_flags, 3);
                          if (st != NM_EMIT_OK) return st;
  
@@ -689,7 +709,7 @@ index 66fd222..15d0490 100644
                          const uint32_t src_win[4] = {
                              static_cast<uint32_t>(sx0.value),
                              static_cast<uint32_t>(sx1.value),
-@@ -6405,8 +6395,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
+@@ -6405,8 +6401,8 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                          st = writer.emit_pkt4(sx0.reg, src_win, 4);
                          if (st != NM_EMIT_OK) return st;
  
@@ -700,7 +720,7 @@ index 66fd222..15d0490 100644
                          const uint32_t scissor[2] = {static_cast<uint32_t>(sc_tl.value), static_cast<uint32_t>(sc_br.value)};
                          st = writer.emit_pkt4(sc_tl.reg, scissor, 2);
                          if (st != NM_EMIT_OK) return st;
-@@ -6821,6 +6811,13 @@ NmEmitStatus emit_batch_cabi_impl(const uint8_t *batch_bytes, size_t batch_len,
+@@ -6821,6 +6817,13 @@ NmEmitStatus emit_batch_cabi_impl(const uint8_t *batch_bytes, size_t batch_len,
              limits.lrz_tracker = config->lrz_tracker;
              limits.vsc_bo_va = config->vsc_bo_va;
              limits.vsc_bo_bytes = config->vsc_bo_bytes;

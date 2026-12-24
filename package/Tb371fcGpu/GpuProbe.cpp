@@ -96,6 +96,7 @@ NativeAdrenoVm *NativeAdrenoGpuContextVm();
 IOReturn native_adreno_publish(NativeAdrenoVm *, NativeAdrenoSubmit *, NativeAdrenoRing *, const NativeAdrenoRingClock *,
                                const NativeAdrenoTimer *, const NativeAdrenoAbiDeviceInfo *, uint32_t, uint32_t);
 uint32_t native_adreno_publish_stats(uint32_t *);
+void native_adreno_note_fault();
 IOService *native_adreno_published_service();
 extern volatile uint32_t native_adreno_pool_stats[8];
 }
@@ -1437,6 +1438,7 @@ void hangRows(unsigned t) {
 // the log. (The fence waits that slept or spun, native_gpu_idle_sleeps/spins, made way for the pool's figures.)
 [[noreturn]] void heartbeat() {
     uint32_t lastRptr = ~0u, lastIb1 = ~0u, lastRem1 = ~0u;
+    uint32_t lastFsr = 0;
     uint64_t lastBusy = 0, lastNs = 0;
     for (unsigned t = 0;; t += 2) {
         // The GMU's busy counter as Linux's a6xx_gpu_busy reads it: GMU_CX_GMU_POWER_COUNTER_XOCLK_0 (0x5044/0x5045), 19.2 MHz
@@ -1482,6 +1484,10 @@ void hangRows(unsigned t) {
         // bank 0's FSR (0x58), FSYNR0 (0x68) and FAR. A stream of the GPU outside its four routes would read and write without a
         // fault of its context bank.
         const uint32_t bank0 = smmuBank0();
+        // Translation, access flag, permission or external fault, or a stalled transaction: count each new one once for the clients.
+        const uint32_t fsr = smmuRead(bank0 + 0x58) & 0xc000003eu;
+        if (fsr && fsr != lastFsr) native_adreno_note_fault();
+        lastFsr = fsr;
         snprintf(line, sizeof line, "FAULTS cr0 %x gfsr %x syn %x/%x/%x | cb0 fsr %x syn %x far %x%08x", smmuRead(0x0), smmuRead(0x48),
                  smmuRead(0x50), smmuRead(0x54), smmuRead(0x58), smmuRead(bank0 + 0x58), smmuRead(bank0 + 0x68),
                  smmuRead(bank0 + 0x64), smmuRead(bank0 + 0x60));
