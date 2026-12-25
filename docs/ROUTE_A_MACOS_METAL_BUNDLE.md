@@ -119,15 +119,52 @@ Later that day all frames of that test ran, 8 swaps without a GPU fault, until t
 frame on, the compositor uses its general fragment shader (48,577 instructions, compiled in the image). It needed storage
 buffers in the vertex stage, registers r48 to r55 for values that are equal in a wave, and lookups in 3D textures.
 
+**2026-12-25, later: loginwindow runs.** launchd starts logind and loginwindow of the image from a larger RAM root, and
+loginwindow opens its windows through WindowServer (black background, 8 swaps, no GPU fault). There is no login screen
+yet: a Mac without `/var/db/.AppleSetupDone` starts Setup Assistant instead, which this root does not have. This is QEMU,
+not the tablet.
+
+What that took:
+
+- **A larger RAM root, not a disk.** The 2 GiB were only the default of `pack.py`. With `--ram-size 0x100000000` XNU gets
+  4 GiB from 0xc0000000, and a root of 2.1 GB with a shared cache of 1.77 GB fits. In QEMU the file is loaded at
+  0x1c0000000 with 7936 MiB of RAM. That lies over memory that the tablet reserves, so `pack.py` and `qemu_check.py`
+  refuse it; the experiment lifts the check for QEMU only. The tablet needs a disk-backed root (UFS) or a smaller cache.
+- `pack.py` no longer holds several copies of the image, so a 2.1 GB root packs in under 6 GB of memory.
+- `/usr/lib/libobjc-trampolines.dylib` and `libffi-trampolines.dylib` are not part of the dyld cache. Without the first,
+  the first `imp_implementationWithBlock` aborts the program (libobjc: `_objc_fatal`).
+- OpenDirectory: opendirectoryd ends the system with a userspace panic if a file in `Configurations` names a module that
+  is not there. Ship a configuration only with its module (here without Active Directory, NetLogon and PlatformSSO).
+
+- XPC services of a framework: libxpc looks for them through the link `X.framework/XPCServices`. An extracted tree has no
+  symbolic links, so `make_launchd_root.py` makes it now. Without it `com.apple.authd` is not found, AuthorizationCreate
+  fails with -60008, and loginwindow ends and starts again for ever.
+- A password set with `dscl -passwd` crashes opendirectoryd: its PlistFile module creates a SecureToken credential, which
+  needs the key store of a Secure Enclave, and then locks a context that is NULL. A user record in the data template
+  (`System/Library/Templates/Data/private/var/db/dslocal/nodes/Default/users/`) avoids that for making the account.
+
+- Libraries that are loaded at the first call: newer images have `LC_LAZY_LOAD_DYLIB_INFO` (0x3a), and in the shared
+  cache such a call goes straight into the other library. `trim_dyld_cache.py` now follows it. Before, authd crashed in
+  `xpc_connection_set_peer_code_signing_requirement`, because XPCSupport had been cut away. In this root 11 libraries
+  were missing that way. `--without-lazy` leaves out the two large ones (MediaAnalysis, Translation); a call into them
+  crashes. A jump to an address of zeros inside the cache is the sign of this fault.
+
+- State at the end of this step: with `.AppleSetupDone` and a local user, loginwindow takes the normal login path, finds
+  authd, and authd starts to evaluate the login right. authd then ends in `_xpc_api_misuse`: libxpc cannot use the
+  requirement `identifier "com.apple.SecurityAgent" and anchor apple` (`xpc_support_check_token`, status -50, result 22),
+  and authd releases a connection that was never activated. Suspected, not yet tested: the requirement parser, the plug-in
+  `csparser.bundle` of Security.framework, is not in the root. Open after that: whether the converted SecurityAgent, which
+  has an ad hoc signature, can meet `anchor apple` at all.
+- `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
+  password login does not work yet either.
+
+**How to find out what a program is waiting for:** `log show` works in this root. For example
+`log show --info --debug --style compact --predicate 'process == "loginwindow"'`, without the subsystems
+`com.apple.xpc` and `com.apple.launchservices`. It named the Setup Assistant at once; backtraces of blocked threads did not.
+
 **Next steps**
 
-1. loginwindow (needs the disk-backed root below).
+1. The login screen: get authd to start SecurityAgent (see above), then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, tiled half float textures, mipmaps with derivatives.
-3. On the tablet: a real page flip of the display pipe in place of the CPU copy.
-
-**Options for a disk-backed root (needed for loginwindow, not started).** The RAM root is near the 2 GiB window of the
-kernel's memory device, and loginwindow needs about 890 MB more libraries. Options: the UFS model with the APFS root
-from the earlier stages (real path, also the tablet's; slower boot and needs the UFS driver in this kernel); a
-virtio-block or similar QEMU-only disk (fast, but of no use on the tablet); or a trimmed second shared cache in the RAM root
-(no new driver, but it only delays the limit). The first is the one that also serves the tablet.
+3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.

@@ -273,7 +273,8 @@ def framework_links(image, name):
 def cached_links(images, names=()):
     """The links that an installed framework has although its library is only in the shared cache.
 
-    `names` are the files taken from such frameworks: their Resources are looked for without the version."""
+    `names` are the files taken from such frameworks. Their Resources, their XPCServices (where libxpc looks for a
+    service of a loaded framework) and their Support programs are looked for without the version."""
     links = {}
     for name in images:
         found = re.fullmatch(r"(.*/([^/]+)\.framework)/Versions/([^/]+)/\2", name)
@@ -285,8 +286,9 @@ def cached_links(images, names=()):
         outer = re.fullmatch(r"(.*\.framework)/Versions/[^/]+/Frameworks/[^/]+", base)
         if outer:
             links[f"{outer[1]}/Frameworks"] = "Versions/Current/Frameworks"
-        if any(name.startswith(f"{base}/Versions/{version}/Resources/") for name in names):
-            links[f"{base}/Resources"] = "Versions/Current/Resources"
+        for part in ("Resources", "Support", "XPCServices"):
+            if any(name.startswith(f"{base}/Versions/{version}/{part}/") for name in names):
+                links[f"{base}/{part}"] = f"Versions/Current/{part}"
     return links
 
 
@@ -327,8 +329,10 @@ def closure(image, sosetta, kernel, programs, cached=()):
 
 
 def apple_job(image, label):
-    """An unchanged LaunchDaemons plist of the image, and the program it starts."""
-    name = f"/System/Library/LaunchDaemons/{label}.plist"
+    """An unchanged launchd plist of the image, daemon or agent, and the program it starts."""
+    name = next((f"/System/Library/{kind}/{label}.plist" for kind in ("LaunchDaemons", "LaunchAgents")
+                 if image.links(f"/System/Library/{kind}/{label}.plist") is not None),
+                f"/System/Library/LaunchDaemons/{label}.plist")
     data = image.read(name)
     value = plistlib.loads(data)
     # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.

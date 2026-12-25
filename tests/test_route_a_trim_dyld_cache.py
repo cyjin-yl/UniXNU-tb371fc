@@ -34,6 +34,10 @@ class TrimTest(unittest.TestCase):
         pages = [hashlib.sha256(data[i:i + 0x1000]).digest() for i in range(0, len(data), 0x1000)]
         self.assertEqual(directory[table:], b"".join(pages))
 
+    def test_the_library_of_a_lazy_load_command(self):
+        data = struct.pack("<8I", 0x20, 0, 0, 1, 0x18, 0x40, 0, 0) + b"/usr/lib/libz.1.dylib\0_inflate\0\0\0"
+        self.assertEqual(trim.lazy_library(data), "/usr/lib/libz.1.dylib")
+
     def test_punched_pages_read_as_zeros(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "file"
@@ -56,9 +60,11 @@ class TrimTest(unittest.TestCase):
     def test_a_framework_whose_library_is_in_the_cache_keeps_its_links(self):
         base = "/System/Library/Frameworks/Security.framework"
         self.assertEqual(make_launchd_root.cached_links([f"{base}/Versions/A/Security", "/usr/lib/libz.1.dylib"],
-                                                        [f"{base}/Versions/A/Resources/csp.mdsinfo"]),
+                                                        [f"{base}/Versions/A/Resources/csp.mdsinfo",
+                                                         f"{base}/Versions/A/XPCServices/authd.xpc/Contents/MacOS/authd"]),
                          {f"{base}/Security": "Versions/Current/Security", f"{base}/Versions/Current": "A",
-                          f"{base}/Resources": "Versions/Current/Resources"})
+                          f"{base}/Resources": "Versions/Current/Resources",
+                          f"{base}/XPCServices": "Versions/Current/XPCServices"})
 
 
 if __name__ == "__main__":
