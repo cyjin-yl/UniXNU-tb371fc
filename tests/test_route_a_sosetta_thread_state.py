@@ -14,10 +14,13 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import sosetta_cli
 PATCH = ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch"
 LEGACY_PATCH = ROOT / "patches/route-a-sosetta-undef-12377.patch"
 XNU_COMMIT = "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
@@ -445,18 +448,19 @@ class SosettaThreadStateC(unittest.TestCase):
             binary = artifacts() / name
             command = [compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                        f"-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI={option}",
-                       "-I", str(ROOT / "scripts/sosetta_runtime"), str(cpath), "-o", str(binary)]
+                       "-I", str(sosetta_cli.include_dir()), str(cpath), "-o", str(binary)]
             result = run(command, name + "-compile")
             if result.returncode:
                 raise AssertionError(result.stderr.decode(errors="replace"))
             cls.binaries[name] = binary
             hashes[name] = {"c_sha256": hashlib.sha256(cpath.read_bytes()).hexdigest(),
                             "executable_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
-        inputs = [PATCH, LEGACY_PATCH, ROOT / "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+        sroot = sosetta_cli.sosetta_root()
+        inputs = [PATCH, LEGACY_PATCH, sosetta_cli.include_dir() / "sosetta_rt_ffi.h",
                   Path(__file__).resolve()]
         with (artifacts() / "source-identity.json").open("x") as stream:
             json.dump({"production_inputs": {
-                str(p.relative_to(ROOT)): {"bytes": len(p.read_bytes()),
+                sosetta_cli._source_key(p, sroot): {"bytes": len(p.read_bytes()),
                     "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in inputs},
                 "compiled": hashes, "target_layout_verified": False,
                 "kernel_boot_verified": False}, stream, indent=2)

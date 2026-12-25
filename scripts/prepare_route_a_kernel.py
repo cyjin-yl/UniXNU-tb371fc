@@ -40,7 +40,7 @@ MACOS_LOCAL_PATCHES = (
 MACOS_SOURCE_OVERLAYS = {
     "scripts/arm64_lowering/runtime/pacga_qarma5.h": "osfmk/arm64/route_a_pacga_qarma5.h",
     "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "osfmk/arm64/route_a_pacga_abi.h",
-    "scripts/sosetta_runtime/sosetta_rt_ffi.h": "osfmk/arm64/sosetta_rt_ffi.h",
+    "sosetta/crates/sosetta-rt/include/sosetta_rt_ffi.h": "osfmk/arm64/sosetta_rt_ffi.h",
     "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp":
         "route-a/scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
     "scripts/route_a_tb371fc_board_hw/source/route_a_tb371fc_board_hw.cpp":
@@ -419,7 +419,13 @@ def apply_series(tree: Path, patches: list[dict], patch_dir: Path, report: dict)
 def install_source_overlays(tree: Path, config: dict, repo_root=ROOT) -> list[dict]:
     records = []
     for entry in config.get("source_overlays", []):
-        source = repo_root / safe_path(entry["path"])
+        rel_path = entry["path"]
+        if rel_path.startswith("sosetta/"):
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import sosetta_cli
+            source = sosetta_cli.sosetta_root() / safe_path(rel_path.removeprefix("sosetta/"))
+        else:
+            source = repo_root / safe_path(rel_path)
         target = tree / safe_path(entry["destination"])
         if source.is_symlink() or not source.is_file() or os.path.lexists(target):
             raise PreparationError("header overlay must be a regular source and a new destination")

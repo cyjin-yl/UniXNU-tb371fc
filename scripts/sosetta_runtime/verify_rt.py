@@ -127,6 +127,7 @@ def build_guest(output: Path, clang_path: str) -> tuple[Path, list[str]]:
         "-fno-builtin", "-fno-stack-protector", "-mgeneral-regs-only",
         "-nostdlib", "-static", "-fuse-ld=lld", "-Wl,-e,_start",
         "-Wl,--build-id=none", "-Wall", "-Wextra", "-Werror",
+        "-I", str(sosetta_cli.include_dir()),
         "-o", str(guest), str(HERE / "rt_guest.c"),
     ]
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
@@ -810,8 +811,10 @@ def main(argv=None) -> int:
             qemu_version=qemu["version"],
         ),
         sources_sha256={
-            name: sha256(HERE / name)
-            for name in ("sosetta_rt_emulate.h", "sosetta_rt_jit.h", "rt_guest.c", "verify_rt.py")
+            "sosetta_rt_emulate.h": sha256(sosetta_cli.include_dir() / "sosetta_rt_emulate.h"),
+            "sosetta_rt_jit.h": sha256(sosetta_cli.include_dir() / "sosetta_rt_jit.h"),
+            "rt_guest.c": sha256(HERE / "rt_guest.c"),
+            "verify_rt.py": sha256(HERE / "verify_rt.py"),
         },
         guest_elf_sha256=sha256(guest),
         qemu_targets=qemu_results,

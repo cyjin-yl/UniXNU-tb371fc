@@ -395,10 +395,17 @@ def run(args):
         sys.path.insert(0, str(contract_root / "scripts"))
         from arm64_lowering import pacga
         from route_a_pacga_probe.run import dependency_paths
-        from sosetta_runtime.build_macho_rt import inspect_macho_object
+        legacy_builder = contract_root / "scripts/sosetta_runtime/build_macho_rt.py"
+        if legacy_builder.is_file():
+            from sosetta_runtime.build_macho_rt import inspect_macho_object
+            verifier_rel = "scripts/sosetta_runtime/build_macho_rt.py"
+        else:
+            import sosetta_cli as contract_sosetta_cli
+            inspect_macho_object = contract_sosetta_cli.inspect_macho_object
+            verifier_rel = "scripts/sosetta_cli.py"
         module_files = {Path(pacga.__file__).resolve(): "scripts/arm64_lowering/pacga.py",
             Path(dependency_paths.__code__.co_filename).resolve(): "scripts/route_a_pacga_probe/run.py",
-            Path(inspect_macho_object.__code__.co_filename).resolve(): "scripts/sosetta_runtime/build_macho_rt.py"}
+            Path(inspect_macho_object.__code__.co_filename).resolve(): verifier_rel}
         require(all(path == contract_root / relative for path, relative in module_files.items()),
                 "imported contract/verifier came from another source directory")
         report["contract_source_root"] = str(contract_root)
@@ -424,7 +431,7 @@ def run(args):
                 "runtime contract must come from the bootstrap's fixed repository commit")
         contract_sources = [pacga.HEADER, pacga.PATCH, pacga.ABI_HEADER,
                             "scripts/arm64_lowering/pacga.py", "scripts/arm64_lowering/macho.py",
-                            "scripts/sosetta_runtime/build_macho_rt.py", "scripts/route_a_pacga_probe/run.py"]
+                            verifier_rel, "scripts/route_a_pacga_probe/run.py"]
         if prepared_inventory == DISPLAY_INVENTORY:
             contract_sources.extend(["scripts/run_route_a_kernel_build.py", "upstream/route-a-macos-build-fixes.json"])
             require(digest(contract_root / "scripts/run_route_a_kernel_build.py") == bootstrap.get("driver_sha256"),

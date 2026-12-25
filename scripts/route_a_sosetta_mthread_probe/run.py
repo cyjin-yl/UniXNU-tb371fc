@@ -39,7 +39,8 @@ XNU_SOURCES = {
 }
 PACGA_PATCH = ROOT / "patches/route-a-pacga-svc-12377.patch"
 SOSETTA_PATCH = ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch"
-FFI_HEADER = ROOT / "scripts/sosetta_runtime/sosetta_rt_ffi.h"
+SOSETTA_INCLUDE_DIR = (Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")) / "crates/sosetta-rt/include"
+FFI_HEADER = SOSETTA_INCLUDE_DIR / "sosetta_rt_ffi.h"
 
 
 def sha256_bytes(raw: bytes) -> str:
@@ -568,7 +569,7 @@ def main() -> None:
         "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fno-pie",
         "-mgeneral-regs-only", "-O2", "-Wall", "-Wextra", "-Werror",
         "-DCONFIG_ROUTE_A_SOSETTA_RUST_FFI=1",
-        "-I", str(ROOT / "scripts/sosetta_runtime"),
+        "-I", str(SOSETTA_INCLUDE_DIR),
     ]
     entry_o = out / "entry.o"
     xnu_o = out / "xnu_extracted.o"
@@ -583,7 +584,7 @@ def main() -> None:
         clang, "--target=aarch64-unknown-none-elf", "-march=armv8.2-a+fp+simd", "-std=c11",
         "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fno-pie",
         "-O2", "-Wall", "-Wextra", "-Werror", "-DMTHREAD_ROLE_EL0=1",
-        "-I", str(ROOT / "scripts/sosetta_runtime"),
+        "-I", str(SOSETTA_INCLUDE_DIR),
         "-c", str(HERE / "guest.c"), "-o", str(el0_o),
     ], check=True)
 

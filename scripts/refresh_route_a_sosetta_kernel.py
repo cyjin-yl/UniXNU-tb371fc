@@ -32,7 +32,9 @@ PATCHES = ["route-a-pacga-svc-12377.patch", "route-a-sosetta-rust-ffi-12377.patc
 HEADERS = {
     "scripts/arm64_lowering/runtime/pacga_qarma5.h": "route_a_pacga_qarma5.h",
     "scripts/arm64_lowering/runtime/route_a_pacga_abi.h": "route_a_pacga_abi.h",
-    "scripts/sosetta_runtime/sosetta_rt_ffi.h": "sosetta_rt_ffi.h",
+}
+SOSETTA_HEADERS = {
+    "sosetta_rt_ffi.h": "sosetta_rt_ffi.h",
 }
 GIC_PATCH = "route-a-native-gicv3-timer-12377.patch"
 GIC_SOURCES = ["pexpert/pexpert/arm64/BCM2837.h", "pexpert/pexpert/arm64/VMAPPLE.h",
@@ -187,6 +189,11 @@ def run(args):
             execute("apply-" + name, ["git", "apply", patch], out / "source")
         for relative, name in HEADERS.items():
             shutil.copy2(snapshot(relative), out / "source/osfmk/arm64" / name)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import sosetta_cli
+        inc = sosetta_cli.include_dir()
+        for src_name, dst_name in SOSETTA_HEADERS.items():
+            shutil.copy2(inc / src_name, out / "source/osfmk/arm64" / dst_name)
         report["pacga_identity_sources"] = {name: identity(snapshot(name)) for name in PACGA_IDENTITY_FILES}
         pacga_implementation = frozen_pacga_identity(out / "snapshot")
         report["pacga_implementation"] = pacga_implementation

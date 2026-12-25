@@ -135,7 +135,7 @@ CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch �
 | `scripts/check_route_a_host_tools.py` | 已构建主机工具的实际语义小样本 |
 | `scripts/sosetta_cli.py`（`SOSETTA_ROOT` → [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)） | Sosetta 独立纯 Rust 工作区客户端（版本锁定在 `upstream/sources.lock.json`） |
 | `scripts/sosetta_probe/` | 转译序列与原指令的 QEMU 差分执行 |
-| `configs/sosetta-targets.json` | 目标 CPU 的特性、实机观察与文档来源 |
+| `$SOSETTA_ROOT/configs/sosetta-targets.json` | 目标 CPU 的特性、实机观察与文档来源（由独立仓库 `cyjin-yl/sosetta` 提供） |
 | `tests/test_route_a_*.py` | 回归检查；由统一入口发现 |
 | `patches/route-a-*.patch` | 本轮提取工具与内核补丁 |
 | `configs/` | 实验目标及准备配置 |
