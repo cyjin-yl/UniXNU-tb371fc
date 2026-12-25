@@ -185,6 +185,47 @@ def source_version(raw):
     return versions[0]
 
 
+def capture_external_sosetta_verifier(contract_sosetta_cli, contract_root: Path, freeze_fn) -> dict:
+    """Freeze and bind the external SOSETTA_BIN verifier and pinned sources.lock.json."""
+    lock_path = (contract_root / "upstream/sources.lock.json").resolve()
+    require(Path(contract_sosetta_cli.SOURCES_LOCK).resolve() == lock_path,
+            "external Sosetta client does not read contract_root/upstream/sources.lock.json")
+    pin = contract_sosetta_cli.pinned_source()
+    lock_record = freeze_fn(lock_path)
+    bin_path = Path(contract_sosetta_cli.binary()).resolve()
+    bin_record = freeze_fn(bin_path)
+    return {
+        "kind": "sosetta-cli-binary",
+        "binary": bin_record,
+        "sources_lock": lock_record,
+        "pinned_source": {
+            "name": pin["name"],
+            "repository": pin["repository"],
+            "commit": pin["commit"],
+        },
+    }
+
+
+def verify_external_sosetta_verifier(bound: dict, contract_sosetta_cli, contract_root: Path) -> None:
+    """Re-verify that SOSETTA_BIN and pinned sources.lock.json did not change."""
+    lock_path = (contract_root / "upstream/sources.lock.json").resolve()
+    require(Path(contract_sosetta_cli.SOURCES_LOCK).resolve() == lock_path,
+            "external Sosetta client lockfile path changed")
+    require(identity(lock_path) == bound["sources_lock"],
+            "external Sosetta sources.lock.json changed during runtime verification")
+    pin = contract_sosetta_cli.pinned_source()
+    expected_pin = bound["pinned_source"]
+    require(
+        pin.get("name") == expected_pin["name"]
+        and pin.get("repository") == expected_pin["repository"]
+        and pin.get("commit") == expected_pin["commit"],
+        "external Sosetta pinned source changed during runtime verification",
+    )
+    bin_path = Path(contract_sosetta_cli.binary()).resolve()
+    require(identity(bin_path) == bound["binary"],
+            "external Sosetta verifier binary changed during runtime verification")
+
+
 def verify_runtime(archive, receipt, inspect_object):
     expected = json.loads(receipt.read_text())
     require(expected["target"] == "aarch64-apple-ios" and expected["zero_fp_verified"],
@@ -395,10 +436,18 @@ def run(args):
         sys.path.insert(0, str(contract_root / "scripts"))
         from arm64_lowering import pacga
         from route_a_pacga_probe.run import dependency_paths
-        from sosetta_runtime.build_macho_rt import inspect_macho_object
+        legacy_builder = contract_root / "scripts/sosetta_runtime/build_macho_rt.py"
+        contract_sosetta_cli = None
+        if legacy_builder.is_file():
+            from sosetta_runtime.build_macho_rt import inspect_macho_object
+            verifier_rel = "scripts/sosetta_runtime/build_macho_rt.py"
+        else:
+            import sosetta_cli as contract_sosetta_cli
+            inspect_macho_object = contract_sosetta_cli.inspect_macho_object
+            verifier_rel = "scripts/sosetta_cli.py"
         module_files = {Path(pacga.__file__).resolve(): "scripts/arm64_lowering/pacga.py",
             Path(dependency_paths.__code__.co_filename).resolve(): "scripts/route_a_pacga_probe/run.py",
-            Path(inspect_macho_object.__code__.co_filename).resolve(): "scripts/sosetta_runtime/build_macho_rt.py"}
+            Path(inspect_macho_object.__code__.co_filename).resolve(): verifier_rel}
         require(all(path == contract_root / relative for path, relative in module_files.items()),
                 "imported contract/verifier came from another source directory")
         report["contract_source_root"] = str(contract_root)
@@ -424,7 +473,9 @@ def run(args):
                 "runtime contract must come from the bootstrap's fixed repository commit")
         contract_sources = [pacga.HEADER, pacga.PATCH, pacga.ABI_HEADER,
                             "scripts/arm64_lowering/pacga.py", "scripts/arm64_lowering/macho.py",
-                            "scripts/sosetta_runtime/build_macho_rt.py", "scripts/route_a_pacga_probe/run.py"]
+                            verifier_rel, "scripts/route_a_pacga_probe/run.py"]
+        if contract_sosetta_cli is not None:
+            contract_sources.append("upstream/sources.lock.json")
         if prepared_inventory == DISPLAY_INVENTORY:
             contract_sources.extend(["scripts/run_route_a_kernel_build.py", "upstream/route-a-macos-build-fixes.json"])
             require(digest(contract_root / "scripts/run_route_a_kernel_build.py") == bootstrap.get("driver_sha256"),
@@ -446,7 +497,13 @@ def run(args):
         report["source_files"] = {name: freeze(source / name) for name in SOURCE_HASHES}
         for name, expected in SOURCE_HASHES.items():
             require(report["source_files"][name]["sha256"] == expected, "prepared source changed: " + name)
+        external_verifier = None
+        if contract_sosetta_cli is not None:
+            external_verifier = capture_external_sosetta_verifier(contract_sosetta_cli, contract_root, freeze)
+            report["macho_verifier"] = external_verifier
         report["runtime"] = verify_runtime(args.runtime_archive, args.runtime_report, inspect_macho_object)
+        if external_verifier is not None:
+            verify_external_sosetta_verifier(external_verifier, contract_sosetta_cli, contract_root)
         freeze(args.runtime_archive)
         freeze(args.runtime_report)
         shutil.copy2(args.runtime_archive, out / "libsosetta_rt.a")
@@ -616,6 +673,8 @@ def run(args):
             if bootstrap["build_fixes"]["manifest_sha256"] == GENI_FIXES:
                 report["linked_native_console_symbols"] = native_console_symbols(symbols)
             check_native_board(report, build, frozen)
+        if external_verifier is not None:
+            verify_external_sosetta_verifier(external_verifier, contract_sosetta_cli, contract_root)
         for path, before in frozen.items():
             require(identity(path) == before, "retained input changed: " + path)
         write_json(out / "inputs/frozen-inputs.json", frozen)

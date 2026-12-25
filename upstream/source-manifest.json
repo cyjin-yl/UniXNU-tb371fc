@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 31145,
-      "sha256": "beab50465db66bd4a0a28832a94ca21640b04a2f4c90cfd68f94d48d7e8972cf"
+      "bytes": 32123,
+      "sha256": "184e925715c48b89eea6641b276c9ac52311f869a3103ed23f278c6dc19c8f48"
     },
     {
       "path": "LICENSE",
@@ -82,8 +82,8 @@
           }
         }
       },
-      "bytes": 10614,
-      "sha256": "b8bfbdad9c5f51bb8fa2fd412b28a462d99980b1cd4274103306770f88069660"
+      "bytes": 10624,
+      "sha256": "5db01f2531bcd8d4b5b07df10f9a014a7d691dc738b426e3f3834112bcec15bd"
     },
     {
       "path": "docs/ROUTE_A_MACOS_STAGE6B_LIVE_SM8250_BOARD_HW.md",
@@ -2697,8 +2697,8 @@
           }
         }
       },
-      "bytes": 40117,
-      "sha256": "d3ff7f39802e358e4971097b9109c22524e458c2a4784d0bf042f697b30d5f41"
+      "bytes": 43117,
+      "sha256": "b3edcf261a52a4540bf545fc23ca657aa6a94b43ed8e8ce5e865668e0191a620"
     },
     {
       "path": "scripts/build_route_a_macos_service_root.py",
@@ -5064,27 +5064,6 @@
       "source": "Sosetta real-time translation differential execution guest"
     },
     {
-      "path": "scripts/sosetta_runtime/sosetta_rt_emulate.h",
-      "sha256": "826345fc4bef068a71af09ed3f14bea523c10e3a8f1761edfabadcfba1381869",
-      "bytes": 55737,
-      "component": "sosetta-realtime-runtime",
-      "source": "Sosetta Tier 1 freestanding A64 instruction emulator"
-    },
-    {
-      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
-      "bytes": 3033,
-      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta C-ABI FFI header)"
-    },
-    {
-      "path": "scripts/sosetta_runtime/sosetta_rt_jit.h",
-      "sha256": "848d19bbc1c4865fc2a372b33073f3179fef268fc70c695f521667f6fe13c74c",
-      "bytes": 39426,
-      "component": "sosetta-realtime-runtime",
-      "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
-    },
-    {
       "path": "tests/fixtures/route-a-syscall38-runtime.json",
       "component": "route-a-owned-syscall38-runtime-20261201",
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
@@ -5413,8 +5392,8 @@
           }
         }
       },
-      "bytes": 46105,
-      "sha256": "e31ca333a5f6eee18bb63e34add3b331dfdba6de8fbb90ee1745b1581c3e5b76"
+      "bytes": 49812,
+      "sha256": "9e982717d7f5b4ce2d624413c2e3ce584acc2bf87fb247b86e8db705842f7b6f"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",

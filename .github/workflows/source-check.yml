@@ -290,6 +290,18 @@ jobs:
           git -C "$RUNNER_TEMP/route-a-sources/xnu.git" fetch --depth 1 \
             https://github.com/apple-oss-distributions/xnu.git \
             ac9718fb1af618d5ce8678d0dc6e8a58f252216f
+      - name: Checkout pinned standalone cyjin-yl/sosetta repository (for headers)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOSETTA_REV=$(python3 -c 'import json; print(next(s["commit"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          SOSETTA_URL=$(python3 -c 'import json; print(next(s["repository"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          dest="$RUNNER_TEMP/standalone-sosetta"
+          git init -q "$dest"
+          git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
+          git -C "$dest" checkout -q --detach "$SOSETTA_REV"
+          test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
+          printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
       - name: Verify Sosetta thread state and pinned XNU patch lifecycle
         shell: bash
         run: |
@@ -491,11 +503,13 @@ jobs:
           assert not bad, f"FP/SIMD instructions leaked into softfloat kernel runtime: {bad[:5]}"
           print("Verified 0 FP/SIMD instructions across sosetta_rt, sosetta_core, and core in libsosetta_rt.a")
           PY
-          python3 scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
-          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
           cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli --target aarch64-unknown-linux-musl --features hw-fp
           "$SOSETTA_BIN" targets | grep -q "sm8250-kryo585"
+          "$SOSETTA_BIN" targets-path | grep -q "configs/sosetta-targets.json"
+          "$SOSETTA_BIN" include-dir | grep -q "crates/sosetta-rt/include"
+          "$SOSETTA_BIN" build-macho-rt --output "$RUNNER_TEMP/macho-rt" --jobs 2
+          python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli --target aarch64-unknown-linux-musl --features hw-fp
       - name: Run bare-metal EL0->EL1->EL0 per-thread TPIDR_EL1 Rust exception probe in QEMU
         run: |
           cargo build --manifest-path "$SOSETTA_ROOT/crates/sosetta-el1-probe/Cargo.toml" --target aarch64-unknown-none-softfloat --release

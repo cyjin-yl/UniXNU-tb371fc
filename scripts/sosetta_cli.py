@@ -27,7 +27,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_LOCK = ROOT / "upstream/sources.lock.json"
 SOSETTA_REPO_URL = "https://github.com/cyjin-yl/sosetta"
-CATALOG = ROOT / "configs/sosetta-targets.json"
 BUILD = (
     "cargo build --release -p sosetta-cli "
     "(in https://github.com/cyjin-yl/sosetta; set SOSETTA_ROOT)"
@@ -89,6 +88,30 @@ def default_binary() -> Path:
     return sosetta_root(require_exists=False) / "target/release/sosetta"
 
 
+def catalog_path() -> Path:
+    """Return the single-source-of-truth target catalog inside ``SOSETTA_ROOT``."""
+    path = sosetta_root() / "configs/sosetta-targets.json"
+    if not path.is_file():
+        raise SosettaError(f"Sosetta target catalog missing at {path}")
+    return path
+
+
+def include_dir() -> Path:
+    """Return the single-source-of-truth ``sosetta-rt`` C header directory inside ``SOSETTA_ROOT``."""
+    path = sosetta_root() / "crates/sosetta-rt/include"
+    if not (path / "sosetta_rt_ffi.h").is_file():
+        raise SosettaError(f"sosetta-rt public headers missing at {path}")
+    return path
+
+
+def inspect_macho_object(name: str, data: bytes) -> dict:
+    """Audit a plain-arm64 Mach-O relocatable object via ``sosetta build-macho-rt --inspect-object``."""
+    with tempfile.TemporaryDirectory(prefix="sosetta-inspect-obj-") as directory:
+        obj = Path(directory) / Path(name).name
+        obj.write_bytes(data)
+        return json.loads(run("build-macho-rt", "--inspect-object", obj, "--name", name))
+
+
 def binary() -> Path:
     env_bin = os.environ.get("SOSETTA_BIN")
     path = Path(env_bin).expanduser() if env_bin else (sosetta_root() / "target/release/sosetta")
@@ -113,7 +136,7 @@ def sha256(path: Path) -> str:
 def sources() -> list[Path]:
     """Every file the binary's build reads, plus this client and lockfile, in a stable order."""
     sroot = sosetta_root()
-    found = [CATALOG, SOURCES_LOCK, Path(__file__).resolve()]
+    found = [SOURCES_LOCK, Path(__file__).resolve()]
     for directory, folders, files in os.walk(sroot):
         folders[:] = sorted(name for name in folders if name not in ("target", ".git"))
         found.extend(Path(directory) / name for name in sorted(files))
@@ -156,10 +179,11 @@ def load(name: str) -> Target:
     summaries = targets()
     if name not in summaries:
         raise SosettaError(f"unknown Sosetta target {name!r}; known: {', '.join(sorted(summaries))}")
-    record = json.loads(CATALOG.read_text(encoding="utf-8"))["targets"].get(name)
+    catalog = catalog_path()
+    record = json.loads(catalog.read_text(encoding="utf-8"))["targets"].get(name)
     digest = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if digest != summaries[name]["sha256"]:
-        raise SosettaError(f"{CATALOG.relative_to(ROOT)} differs from the catalog built into {binary()}; "
+        raise SosettaError(f"{catalog} differs from the catalog built into {binary()}; "
                            f"run `{BUILD}`")
     return Target(name, summaries[name], record)
 

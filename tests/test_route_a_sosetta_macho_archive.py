@@ -1,18 +1,31 @@
-"""Darwin ranlib lookup must resolve symbols across all Rust archive members."""
+"""Darwin ranlib lookup must resolve symbols across all Rust archive members (via pure-Rust sosetta CLI)."""
 from __future__ import annotations
 
 import bisect
-import importlib.util
 from pathlib import Path
 import struct
+import sys
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location(
-    "sosetta_macho_archive", ROOT / "scripts/sosetta_runtime/build_macho_rt.py")
-BUILDER = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(BUILDER)
+sys.path.insert(0, str(ROOT / "scripts"))
+import sosetta_cli
+
+
+def build_darwin_archive(members: list[tuple[str, bytes, list[str]]]) -> bytes:
+    """Invoke standalone pure-Rust `sosetta build-macho-rt --pack-archive`."""
+    with tempfile.TemporaryDirectory(prefix="sosetta-macho-ar-") as directory:
+        tmp = Path(directory)
+        out_path = tmp / "out.a"
+        args = ["build-macho-rt", "--pack-archive", str(out_path)]
+        for idx, (name, payload, syms) in enumerate(members):
+            blob = tmp / f"member-{idx}.bin"
+            blob.write_bytes(payload)
+            args.extend(["--raw-member", f"{name}={blob}:{','.join(syms)}"])
+        sosetta_cli.run(*args)
+        return out_path.read_bytes()
 
 
 def read_archive(raw):
@@ -51,15 +64,15 @@ def read_archive(raw):
 
 
 class DarwinArchiveLookupTests(unittest.TestCase):
+    def test_legacy_python_builder_is_retired(self):
+        self.assertFalse((ROOT / "scripts/sosetta_runtime/build_macho_rt.py").exists())
+
     def test_sorted_index_resolves_interleaved_symbols_to_their_members(self):
-        # Rust core symbols sort before runtime symbols, while the externally
-        # named C functions interleave across the two objects. Member-local
-        # sorting produces a misleading SORTED index and binary lookup misses.
         source = [
             ("sosetta_rt.o", b"runtime-object\0", ["_z_runtime", "_m_runtime", "_sosetta_rt_emulate_rs"]),
             ("sosetta_core.o", b"core-object", ["_b_core", "_a_core", "_n_core"]),
         ]
-        members, symbols = read_archive(BUILDER.build_darwin_archive(source))
+        members, symbols = read_archive(build_darwin_archive(source))
         keys = [name for name, _ in symbols]
         self.assertEqual(len(symbols), 6)
         for member_name, payload, definitions in source:
@@ -73,10 +86,10 @@ class DarwinArchiveLookupTests(unittest.TestCase):
     def test_index_does_not_depend_on_symbol_enumeration_order(self):
         first = [("rt.o", b"123", ["_z", "_a"]), ("core.o", b"4567", ["_y", "_b"])]
         second = [(name, data, list(reversed(symbols))) for name, data, symbols in first]
-        self.assertEqual(BUILDER.build_darwin_archive(first), BUILDER.build_darwin_archive(second))
+        self.assertEqual(build_darwin_archive(first), build_darwin_archive(second))
 
     def test_no_symbols_keeps_each_object_and_valid_offsets(self):
-        members, symbols = read_archive(BUILDER.build_darwin_archive([
+        members, symbols = read_archive(build_darwin_archive([
             ("no_exports.o", b"odd", []), ("another.o", b"even", []),
         ]))
         self.assertEqual(symbols, [])

@@ -406,7 +406,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(bound["options"]["sosetta_retained"], "report")
         sources = bound["execution"]["sosetta_cli"]["sources_sha256"]
         self.assertIn("sosetta/crates/sosetta-core/src/rules.rs", sources)
-        self.assertIn("configs/sosetta-targets.json", sources)
+        self.assertIn("sosetta/configs/sosetta-targets.json", sources)
         self.assertEqual(bound["execution"]["sosetta_target"]["name"], "sm8250-kryo585")
         import sosetta_cli
         self.assertIn("upstream/sources.lock.json", sources)
@@ -415,7 +415,7 @@ class BatchTests(unittest.TestCase):
         digest = sosetta_cli.sha256
         for name, target_path in (
             ("sosetta/crates/sosetta-core/src/rules.rs", sosetta_cli.sosetta_root() / "crates/sosetta-core/src/rules.rs"),
-            ("configs/sosetta-targets.json", ROOT / "configs/sosetta-targets.json"),
+            ("sosetta/configs/sosetta-targets.json", sosetta_cli.catalog_path()),
         ):
             def changed(path, target=target_path):
                 return "0" * 64 if Path(path).resolve() == target.resolve() else digest(path)

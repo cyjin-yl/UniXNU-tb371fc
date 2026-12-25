@@ -173,7 +173,7 @@
       "sha256": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782"
     },
     {
-      "path": "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+      "path": "sosetta/crates/sosetta-rt/include/sosetta_rt_ffi.h",
       "destination": "osfmk/arm64/sosetta_rt_ffi.h",
       "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
     },

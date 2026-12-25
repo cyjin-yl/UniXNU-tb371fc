@@ -68,27 +68,41 @@ def historical_frint_probe_bytes(key: str, raw: bytes) -> bytes:
 
 RUNNER_SOSETTA_ROOT_PIN = {
     "historical": (29079, '955ff484eae76bead26d21f272de3aa27f9ea7f721c70e70cb395fceda050b09'),
-    "current": (29212, '461e988ab6958f5cd15f16b6e4cdbaec1f83235b6a531fd37db08074f4297cc3'),
-    "current_block": (
-        b'    default_sosetta_root = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")\n'
-        b'    parser.add_argument("--rust-archive", type=Path,\n'
-        b'                        default=default_sosetta_root / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")'
-    ),
-    "historical_block": (
-        b'    parser.add_argument("--rust-archive", type=Path,\n'
-        b'                        default=ROOT / "sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")'
+    "current": (29329, 'de7286291175292589c4dadbfa3dd3410d23308eb091134d2ae60b4b3cdee743'),
+    "replacements": (
+        (
+            b'SOSETTA_INCLUDE_DIR = (Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")) / "crates/sosetta-rt/include"\n'
+            b'FFI_HEADER = SOSETTA_INCLUDE_DIR / "sosetta_rt_ffi.h"',
+            b'FFI_HEADER = ROOT / "scripts/sosetta_runtime/sosetta_rt_ffi.h"',
+            1,
+        ),
+        (
+            b'"-I", str(SOSETTA_INCLUDE_DIR),',
+            b'"-I", str(ROOT / "scripts/sosetta_runtime"),',
+            2,
+        ),
+        (
+            b'    default_sosetta_root = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")\n'
+            b'    parser.add_argument("--rust-archive", type=Path,\n'
+            b'                        default=default_sosetta_root / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")',
+            b'    parser.add_argument("--rust-archive", type=Path,\n'
+            b'                        default=ROOT / "sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")',
+            1,
+        ),
     ),
 }
 
 
 def historical_runner_bytes(raw: bytes) -> bytes:
-    """Undo only the SOSETTA_ROOT default-path migration; never update the historical receipt."""
+    """Undo only the SOSETTA_ROOT path/include migration; never update the historical receipt."""
     pin = RUNNER_SOSETTA_ROOT_PIN
     if (len(raw), hashlib.sha256(raw).hexdigest()) != pin["current"]:
         raise ValueError("current runner source identity differs")
-    if raw.count(pin["current_block"]) != 1:
-        raise ValueError("runner SOSETTA_ROOT default block differs")
-    historical = raw.replace(pin["current_block"], pin["historical_block"], 1)
+    historical = raw
+    for current_block, historical_block, expected_count in pin["replacements"]:
+        if historical.count(current_block) != expected_count:
+            raise ValueError("runner SOSETTA_ROOT migration block differs")
+        historical = historical.replace(current_block, historical_block, expected_count)
     if (len(historical), hashlib.sha256(historical).hexdigest()) != pin["historical"]:
         raise ValueError("historical runner source identity differs")
     return historical
@@ -207,7 +221,7 @@ class SosettaMthreadProbeTests(unittest.TestCase):
         tracked = {
             "pacga_patch": ROOT / "patches/route-a-pacga-svc-12377.patch",
             "sosetta_patch": ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch",
-            "ffi_header": ROOT / "scripts/sosetta_runtime/sosetta_rt_ffi.h",
+            "ffi_header": sosetta_cli.include_dir() / "sosetta_rt_ffi.h",
             "entry_asm": ROOT / "scripts/route_a_sosetta_mthread_probe/entry.S",
             "guest_c": ROOT / "scripts/route_a_sosetta_mthread_probe/guest.c",
             "linker_script": ROOT / "scripts/route_a_sosetta_mthread_probe/link.ld",

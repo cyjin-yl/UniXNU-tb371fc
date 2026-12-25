@@ -304,7 +304,7 @@ int main(void) {
             compiled = subprocess.run([
                 compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                 "-DSOSETTA_RT_NO_HW_FP=1", "-DSOSETTA_RT_REQUIRE_MEM_OPS=1",
-                "-I", str(ROOT / "scripts/sosetta_runtime"),
+                "-I", str(sosetta_cli.include_dir()),
                 str(src), "-o", str(exe),
             ], capture_output=True, text=True, timeout=60)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
@@ -332,6 +332,7 @@ int main(void) {
                          "clang and ld.lld are required for freestanding AArch64 runtime compilation")
     def test_realtime_runtime_compiles_for_el0_jit_and_el1_kernel_modes(self):
         rt_dir = ROOT / "scripts/sosetta_runtime"
+        inc_dir = sosetta_cli.include_dir()
         clang = shutil.which("clang")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -341,6 +342,7 @@ int main(void) {
                 "-fno-builtin", "-fno-stack-protector", "-mgeneral-regs-only",
                 "-nostdlib", "-static", "-fuse-ld=lld", "-Wl,-e,_start",
                 "-Wl,--build-id=none", "-Wall", "-Wextra", "-Werror",
+                "-I", str(inc_dir),
                 "-o", str(el0_bin), str(rt_dir / "rt_guest.c"),
             ], capture_output=True, text=True, timeout=120)
             self.assertEqual(el0.returncode, 0, el0.stderr)
@@ -359,7 +361,7 @@ int main(void) {
                 clang, "--target=aarch64-linux-gnu", "-O2", "-ffreestanding",
                 "-fno-builtin", "-mgeneral-regs-only",
                 "-DSOSETTA_RT_NO_HW_FP=1", "-DSOSETTA_RT_REQUIRE_MEM_OPS=1",
-                "-I", str(rt_dir), "-Wall", "-Wextra", "-Werror",
+                "-I", str(inc_dir), "-Wall", "-Wextra", "-Werror",
                 "-c", "-o", str(root / "el1.o"), str(el1_src),
             ], capture_output=True, text=True, timeout=120)
             self.assertEqual(el1.returncode, 0, el1.stderr)
@@ -403,7 +405,7 @@ int main(void) {
 
     @unittest.skipUnless(shutil.which("clang"), "clang is required for C11 FFI ABI static assertions")
     def test_sosetta_rt_ffi_header_passes_c11_abi_static_assertions(self):
-        rt_dir = ROOT / "scripts/sosetta_runtime"
+        rt_dir = sosetta_cli.include_dir()
         clang = shutil.which("clang")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -666,16 +668,18 @@ class PostRiirUpgradeContractTests(unittest.TestCase):
             self.assertEqual((run["checks_passed"], run["checks_failed"]), (15, 0))
 
         manifest = json.loads((ROOT / "upstream/source-manifest.json").read_text(encoding="utf-8"))
-        self.assertGreaterEqual(len(manifest["files"]), 671)
+        self.assertGreaterEqual(len(manifest["files"]), 668)
         self.assertFalse(any(entry["path"].startswith("sosetta/") for entry in manifest["files"]))
+        self.assertFalse((ROOT / "configs/sosetta-targets.json").exists())
+        self.assertFalse((ROOT / "scripts/sosetta_runtime/build_macho_rt.py").exists())
+        for hdr in ("sosetta_rt_emulate.h", "sosetta_rt_ffi.h", "sosetta_rt_jit.h"):
+            self.assertFalse((ROOT / "scripts/sosetta_runtime" / hdr).exists())
+            self.assertTrue((sosetta_cli.include_dir() / hdr).is_file())
         pin = sosetta_cli.pinned_source()
         self.assertEqual(pin["repository"], sosetta_cli.SOSETTA_REPO_URL)
         sroot = sosetta_cli.sosetta_root()
         self.assertTrue((sroot / "crates/sosetta-core/src/runtime_tier.rs").is_file())
-        self.assertEqual(
-            (sroot / "configs/sosetta-targets.json").read_bytes(),
-            (ROOT / "configs/sosetta-targets.json").read_bytes(),
-        )
+        self.assertTrue(sosetta_cli.catalog_path().is_file())
 
 
 if __name__ == "__main__":

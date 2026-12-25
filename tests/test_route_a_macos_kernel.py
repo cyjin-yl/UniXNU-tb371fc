@@ -755,5 +755,90 @@ int main(void) {
                 self.assertIn("clrex", body)
 
 
+
+class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
+    def _make_fake_contract(self, base: Path):
+        (base / "upstream").mkdir(parents=True)
+        lock = base / "upstream/sources.lock.json"
+        lock.write_text(json.dumps({
+            "schema_version": 1,
+            "sources": [{
+                "name": "sosetta",
+                "repository": "https://github.com/cyjin-yl/sosetta",
+                "commit": "4d9576c58c05d5be826aea37d8932178f92e9f42",
+                "role": "standalone pure-Rust Sosetta workspace (v0.4.0)",
+            }],
+        }, indent=2) + "\n")
+        fake_bin = base / "sosetta"
+        fake_bin.write_bytes(b"#!/bin/sh\nexit 0\n")
+        fake_bin.chmod(0o755)
+
+        class FakeCli:
+            SOURCES_LOCK = lock
+            _bin = fake_bin
+
+            @classmethod
+            def binary(cls):
+                return cls._bin
+
+            @classmethod
+            def pinned_source(cls):
+                data = json.loads(cls.SOURCES_LOCK.read_text())
+                return dict(data["sources"][0])
+
+        return FakeCli, lock, fake_bin
+
+    def test_capture_and_verify_external_sosetta_verifier_rejects_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            fake_cli, lock, fake_bin = self._make_fake_contract(base)
+            frozen = {}
+
+            def freeze(path):
+                rec = runtime.identity(path)
+                prev = frozen.setdefault(rec["path"], rec)
+                runtime.require(prev == rec, "input changed during capture: " + str(path))
+                return rec
+
+            bound = runtime.capture_external_sosetta_verifier(fake_cli, base, freeze)
+            self.assertEqual(bound["kind"], "sosetta-cli-binary")
+            self.assertEqual(bound["binary"]["path"], str(fake_bin.resolve()))
+            self.assertEqual(bound["sources_lock"]["path"], str(lock.resolve()))
+            self.assertEqual(bound["pinned_source"]["commit"], "4d9576c58c05d5be826aea37d8932178f92e9f42")
+            self.assertIn(str(fake_bin.resolve()), frozen)
+            self.assertIn(str(lock.resolve()), frozen)
+
+            # Unchanged binary + lockfile passes re-verification.
+            runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+
+            # Mutating SOSETTA_BIN bytes must fail provenance check.
+            fake_bin.write_bytes(b"#!/bin/sh\n# tampered\nexit 0\n")
+            with self.assertRaisesRegex(ValueError, "verifier binary changed"):
+                runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+
+            # Restoring bytes, then retargeting SOSETTA_BIN to another file must fail.
+            fake_bin.write_bytes(b"#!/bin/sh\nexit 0\n")
+            other_bin = base / "sosetta-other"
+            other_bin.write_bytes(b"#!/bin/sh\nexit 0\n")
+            other_bin.chmod(0o755)
+            fake_cli._bin = other_bin
+            with self.assertRaisesRegex(ValueError, "verifier binary changed"):
+                runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+
+            # Restoring binary, then mutating sources.lock.json must fail.
+            fake_cli._bin = fake_bin
+            lock.write_text(json.dumps({
+                "schema_version": 1,
+                "sources": [{
+                    "name": "sosetta",
+                    "repository": "https://github.com/cyjin-yl/sosetta",
+                    "commit": "0" * 40,
+                    "role": "tampered",
+                }],
+            }, indent=2) + "\n")
+            with self.assertRaisesRegex(ValueError, "sources\.lock\.json changed"):
+                runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+
+
 if __name__ == "__main__":
     unittest.main()
