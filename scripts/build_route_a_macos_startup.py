@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
 import route_a_owner_ram_root as owner_ram_root
 import route_a_native_adreno as native_adreno
+import route_a_native_display as native_display
 import verify_route_a_macos_vm_hint as vm_hint
 from route_a_arm_init_pan import verify_arm_init_pan as arm_init_pan
 from route_a_copyio_pan import verify_copyio_pan as copyio_pan
@@ -588,6 +589,9 @@ def native_pan_shape(source):
     if native is not None:
         require(launchd is not None, "the driver increment does not extend the launchd increment")
         count += len(native["units"])
+    if source.get("native_display") is not None:
+        require(launchd is not None, "the display increment does not extend the launchd increment")
+        count += 1
     return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
             and (launchd is None or set(launchd["units"]) == set(LAUNCHD_UNITS))
             and source.get("build_kind") == kind and source.get("compiled_translation_units") == count)
@@ -958,6 +962,11 @@ def build(args):
                                                        args.adreno_encoder, args.nm.with_name(args.nm.name.replace("nm", "ar")), rows)
             report.update(native_adreno=native,
                           compiled_translation_units=report["compiled_translation_units"] + len(native["units"]))
+        if getattr(args, "display_kernelcache", None) is not None:
+            require(overlay is not None, "--display-kernelcache extends --with-launchd")
+            display, rows = native_display.compile_units(journal, root, environment, compiler_sha256, args.display_kernelcache,
+                                                         baseline.read_bytes(), rows)
+            report.update(native_display=display, compiled_translation_units=report["compiled_translation_units"] + 1)
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -1042,6 +1051,9 @@ def main():
                         help="also link the A650 driver (route_a_native_adreno.py); it runs only with the tb371fc-gpu boot-arg")
     parser.add_argument("--adreno-sqe", type=Path, help="local copy of the public linux-firmware a650_sqe.fw")
     parser.add_argument("--adreno-encoder", type=Path, help="static library of drivers/a650-pm4/ffi")
+    parser.add_argument("--display-kernelcache", type=Path,
+                        help="also link the macOS display service (route_a_native_display.py) against the display family of this "
+                             "decompressed kernelcache; it runs only with the tb371fc-display boot-arg")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))

@@ -1,8 +1,39 @@
 diff --git a/cpp/air-to-nir/src/air_to_nir_cabi.cpp b/cpp/air-to-nir/src/air_to_nir_cabi.cpp
-index 3acd609..4911350 100644
+index 3acd609..109287c 100644
 --- a/cpp/air-to-nir/src/air_to_nir_cabi.cpp
 +++ b/cpp/air-to-nir/src/air_to_nir_cabi.cpp
-@@ -2277,12 +2277,6 @@ NmAirStatus nm_air_link_vs_fs(const NmAirReflection *vs,
+@@ -36,13 +36,13 @@ bool preamble_consts_disabled() {
+ }
+ 
+ constexpr const char *kRevisionAliasRtPre =
+-    "air-to-nir-v33-a750r3-up66-aliasrt-preimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-aliasrt-preimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
+ constexpr const char *kRevisionNoAliasRtPre =
+-    "air-to-nir-v33-a750r3-up66-noaliasrt-preimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-noaliasrt-preimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
+ constexpr const char *kRevisionAliasRtNoPre =
+-    "air-to-nir-v33-a750r3-up66-aliasrt-nopreimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-aliasrt-nopreimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
+ constexpr const char *kRevisionNoAliasRtNoPre =
+-    "air-to-nir-v33-a750r3-up66-noaliasrt-nopreimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-noaliasrt-nopreimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
+ 
+ char *dup_string(const std::string &s, size_t *out_len = nullptr) {
+     if (s.empty()) {
+@@ -297,6 +297,12 @@ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compile
+             return NM_AIR_ERR_IR3_COMPILE_FAILED;
+         }
+     }
++    // Mesa's limit shares the constants among up to five stages; a pipeline here has two. Leave 128
++    // vectors to the vertex shader. With less, large fragment shaders keep constants in registers and
++    // spill (CoreAnimation's generic fragment shader: 2 GB of compiler memory instead of 230 MB).
++    for (struct ir3_compiler *c : {ctx->ir3, ctx->ir3_safe, ctx->ir3_gfx, ctx->ir3_gfx_safe}) {
++        if (c) c->max_const_safe = c->max_const_pipeline - 128;
++    }
+     if (ctx->ir3->gen >= 7) {
+         // Adreno 750 (0x43051401) selective hardware hazard workaround:
+         // Mesa's native Gen7 delay_slots (non_alu=5, cat3_src2_read=1) only corrupts
+@@ -2277,12 +2283,6 @@ NmAirStatus nm_air_link_vs_fs(const NmAirReflection *vs,
          return NM_AIR_ERR_INVALID_ARGUMENT;
      }
      std::memset(out_link, 0, sizeof(*out_link));
@@ -15,7 +46,7 @@ index 3acd609..4911350 100644
      out_link->pos_loc = 0xFFu;
      out_link->psize_loc = 0xFFu;
      out_link->layer_loc = 0xFFu;
-@@ -2442,7 +2436,7 @@ NmAirStatus nm_air_link_vs_fs(const NmAirReflection *vs,
+@@ -2442,7 +2442,7 @@ NmAirStatus nm_air_link_vs_fs(const NmAirReflection *vs,
          max_loc = fs->total_in;
      }
  
@@ -25,7 +56,7 @@ index 3acd609..4911350 100644
      if ((vs->vs_layer_regid & 0xFFu) != NM_AIR_INVALID_REGID) {
          out_link->layer_loc = max_loc;
 diff --git a/cpp/air-to-nir/src/ir3_pipeline.cpp b/cpp/air-to-nir/src/ir3_pipeline.cpp
-index b983991..e02c5ef 100644
+index b983991..3cf8104 100644
 --- a/cpp/air-to-nir/src/ir3_pipeline.cpp
 +++ b/cpp/air-to-nir/src/ir3_pipeline.cpp
 @@ -606,6 +606,38 @@ void mark_nonuniform_bindless_accesses(nir_shader *nir) {
@@ -78,6 +109,23 @@ index b983991..e02c5ef 100644
      // Hard compile-time safety invariant (v9): ensure no 8-bit or align-1 SSBO intrinsic reaches
      // ir3_shader_from_nir / ir3_mem_access_size_align (which would emit ldib/stib.b.typed.1d.u16
      // expecting a dedicated FMT6_8_UINT descriptor that NativeMetal does not pack).
+@@ -882,6 +918,16 @@ LoweringResult compile_air_entry_to_ir3(void *mesa_ir3_compiler,
+         }
+     }
+ 
++    // The constants of a vertex and a fragment shader share max_const_pipeline. A shader that takes nearly
++    // all of them finds no partner, so compile it again with fewer (ir3_shader_key::safe_constlen, what
++    // Turnip does in ir3_trim_constlen).
++    if (entry.stage != AirStage::Compute && v->constlen > shader->compiler->max_const_safe) {
++        key.safe_constlen = true;
++        struct ir3_shader_variant *small =
++            ir3_shader_get_variant(shader, &key, false, opts.capture_disasm, nullptr, nullptr);
++        if (small && small->bin && small->info.size > 0 && small->constlen < v->constlen) v = small;
++    }
++
+     res.ir3_bytes.resize(v->info.size);
+     std::memcpy(res.ir3_bytes.data(), v->bin, v->info.size);
+ 
 diff --git a/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h b/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h
 index 1f8acad..0314853 100644
 --- a/cpp/pm4-a740/include/pm4_a740/descriptors_a740.h

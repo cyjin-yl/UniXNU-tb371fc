@@ -14,7 +14,9 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pinned_download
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_RECORD = ROOT / "upstream/route-a-kernel-sources.json"
@@ -78,8 +80,7 @@ def prepare(output: Path, record: dict, record_digest: str, local_patch: Path) -
     def fetch(url: str, entry: dict, destination: Path) -> bytes:
         require(type(entry["bytes"]) is int and 0 < entry["bytes"] <= 2 * 1024 * 1024,
                 "invalid source size: " + url)
-        with urllib.request.urlopen(url, timeout=45) as response:
-            data = response.read(entry["bytes"] + 1)
+        data = pinned_download.read(url, entry["bytes"] + 1)
         verify_bytes(data, entry, url)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)

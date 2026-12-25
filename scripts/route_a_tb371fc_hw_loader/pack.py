@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -120,7 +121,8 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                   for item in placed]
     adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
                          memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
-                         qemu_serial=qemu_serial)
+                         qemu_serial=qemu_serial,
+                         display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
         stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed,

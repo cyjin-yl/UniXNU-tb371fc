@@ -43,7 +43,7 @@ def memory_size(profile=None):
 
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
              paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None,
-             boot_uuid=None, qemu_serial=False):
+             boot_uuid=None, qemu_serial=False, display=False):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -74,6 +74,12 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
 
     qemu_serial (hardware tree only) adds the GENI UART as the console. It is for
     QEMU, where the block always answers; the tablet must not get this tree.
+
+    display (hardware tree only) states that there is a display. WindowServer waits
+    for as many IOMobileFramebuffer services as /arm-io has children with the device
+    type display-subsystem, and makes a virtual display when there is none. The node
+    has no registers: the service (package/Tb371fcDisplay/MobileFramebuffer.cpp)
+    writes to the framebuffer of the boot loader.
     """
     hardware = hardware_ram_base is not None
     ram_base = hardware_ram_base if hardware else RAM_BASE
@@ -90,6 +96,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(boot_uuid is None or hardware and str(uuid.UUID(boot_uuid)).upper() == boot_uuid,
                   "a boot UUID is upper case and belongs to the hardware tree")
     entry.require(not qemu_serial or hardware, "qemu_serial extends the hardware tree")
+    entry.require(not display or hardware, "display extends the hardware tree")
     serial = native_devices or qemu_serial
     if hardware:
         entry.require(not (native_devices or paravirt_pcie) and native_gicv3 and
@@ -144,6 +151,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                 ("compatible", b"qcom,geni-debug-uart\0"),
                 ("reg", struct.pack("<QQ", UART_BASE - SOC_BASE, 0x4000)),
                 *([("AAPL,phandle", u32(1))] if serial else [])])]),
+            *([node("disp0", [("device_type", b"display-subsystem\0"),
+                              ("compatible", b"tb371fc,boot-framebuffer\0")])] if display else []),
         ]),
         *([paravirt_pcie_node()] if paravirt_pcie else []),
     ])

@@ -22,10 +22,10 @@ import shutil
 import struct
 import subprocess
 import sys
-import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import link_route_a_platform as platform_link
+import pinned_download
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/route-a-loader-probe.json"
@@ -120,8 +120,7 @@ def prepare_sources(output, config):
             require(not relative.is_absolute() and ".." not in relative.parts, "unsafe source path")
             url = (source["repository"].replace("https://github.com/", "https://raw.githubusercontent.com/")
                    + "/" + source["commit"] + "/" + record["path"])
-            with urllib.request.urlopen(url, timeout=45) as response:
-                data = response.read(record["size"] + 1)
+            data = pinned_download.read(url, record["size"] + 1)
             verify_bytes(data, record, url)
             path = output / component / relative
             path.parent.mkdir(parents=True, exist_ok=True)

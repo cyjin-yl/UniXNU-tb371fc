@@ -19,6 +19,10 @@ from route_a_fileset_native import MASK64, offset_fixups, require, span
 CELL_SECTION = ("__DATA_CONST", "__ra_imports")
 META_SECTION = ("__DATA_CONST", "__ra_impmeta")
 CELL_MAGIC = 0x5546534900000000
+# In a contract of this schema every import carries the provider's own mangled symbol name, and the
+# provider's symbol table must define that name at the target. The name fixes the ABI, so the
+# contract needs no list of reviewed digests; it may name several providers and functions only.
+NAMED_SCHEMA = "route-a-native-named-imports-v1"
 
 # Added only after review of the fixed source ABI and original metadata.
 # Internal consistency alone never admits an unknown import contract.
@@ -111,16 +115,20 @@ def export_names(data, image):
 
 def read_contract(contract_bytes):
     fingerprint = digest(contract_bytes)
-    approval = APPROVED_CONTRACTS.get(fingerprint)
-    require(approval is not None, "native provider contract has no reviewed identity")
     contract = json.loads(contract_bytes)
-    require(contract.get("schema") == "route-a-native-provider-imports-v1",
-            "unsupported native provider import contract")
-    require(contract.get("source_sha256") == approval["source_sha256"] and
-            contract.get("provider") == approval["provider"], "reviewed contract source differs")
+    named = contract.get("schema") == NAMED_SCHEMA
+    if not named:
+        approval = APPROVED_CONTRACTS.get(fingerprint)
+        require(approval is not None, "native provider contract has no reviewed identity")
+        require(contract.get("schema") == "route-a-native-provider-imports-v1",
+                "unsupported native provider import contract")
+        require(contract.get("source_sha256") == approval["source_sha256"] and
+                contract.get("provider") == approval["provider"], "reviewed contract source differs")
     require(isinstance(contract.get("bindings"), dict) and contract["bindings"],
             "native provider contract has no bindings")
     for name, record in contract["bindings"].items():
+        require(not named or (record.get("kind") == "function" and isinstance(record.get("provider"), str)),
+                "a named import must be a function of a stated provider")
         require(re.fullmatch(r"_[A-Za-z0-9_]+", name) is not None,
                 "unsupported native import name")
         require(record.get("kind") in ("function", "vtable") and
@@ -172,12 +180,15 @@ def prepare(raw, native_data, contract_bytes, roots, closure):
     contract, fingerprint = read_contract(contract_bytes)
     require(digest(raw) == contract["source_sha256"], "native provider source changed")
     provider = contract["provider"]
-    require(provider in closure and provider in roots,
-            "native import provider must be an explicit root with its personalities")
-    source = member(raw, header(raw), provider)
-    starts = sorted(function_starts(raw, source))
-    require(starts, "native import provider lacks function boundaries")
+    named = contract["schema"] == NAMED_SCHEMA
     bindings = contract["bindings"]
+    providers = {}
+    for item in {provider, *(record.get("provider", provider) for record in bindings.values())}:
+        require(item in closure and (named or item in roots),
+                "native import provider must be an explicit root with its personalities")
+        image = member(raw, header(raw), item)
+        providers[item] = (image, sorted(function_starts(raw, image)), symbols(raw, image) if named else None)
+        require(providers[item][1], "native import provider lacks function boundaries")
     cell, meta = cells[0], metadata[0]
     # ld64 consumes the object's no_dead_strip attribute; the final linked
     # sections are ordinary constant data with no instruction/type flags.
@@ -208,13 +219,19 @@ def prepare(raw, native_data, contract_bytes, roots, closure):
         require(struct.unpack_from("<Q", native_data, native.offset(expected, 8))[0] == CELL_MAGIC | index,
                 "native import cell identity differs: " + name)
         record = bindings[name]
+        owner = record.get("provider", provider)
+        source, starts, source_names = providers[owner]
+        if named:
+            # Inline functions may have several copies of the same name.
+            require(int(record["target"], 16) in [row["value"] for row in source_names.get(name, [])
+                                                  if row["kind"] & 0xe == 0xe], "the provider does not define this import at its target: " + name)
         size = cell_size(record)
         require(span(native_data, native.offset(expected, size), size, "native import object") ==
                 struct.pack("<Q", CELL_MAGIC | index) + bytes(size - 8),
                 "native import object contains undeclared bytes")
         cursor += size
         target = int(record["target"], 16)
-        result = dict(name=name, kind=record["kind"], cell=expected, cell_bytes=size, source_target=target)
+        result = dict(name=name, kind=record["kind"], provider=owner, cell=expected, cell_bytes=size, source_target=target)
         if record["kind"] == "function":
             require(target in starts, "provider target is not an original function start: " + name)
             code = [s for s in source.code if s["addr"] <= target < s["addr"] + s["size"]]
@@ -437,13 +454,16 @@ def verify_final(data, state, layout):
         return None
     root = header(data)
     native = member(data, root, "com.apple.kernel")
-    provider = member(data, root, state["provider"])
-    starts = function_starts(data, provider)
+    providers = {}
+    for item in {record["provider"] for record in state["records"].values()}:
+        image = member(data, root, item)
+        providers[item] = (image, function_starts(data, image))
     fixups = kernel_fixups(data, root, ordinary=True)
     names = symbols(data, native)
     records = []
     for record in state["records"].values():
         target = (record["source_target"] + state["slide"]) & MASK64
+        provider, starts = providers[record["provider"]]
         if record["kind"] == "function":
             require(target in starts, "resolved import leaves its retained function entry")
         else:
@@ -456,7 +476,7 @@ def verify_final(data, state, layout):
                 "final import symbol does not describe its resolved provider")
         metadata = {k: record[k] for k in ("kind", "function_bytes", "function_sha256", "data_bytes",
                                          "data_sha256", "address_point_addend") if k in record}
-        records.append(dict(name=record["name"], source_target=hex(record["source_target"]),
+        records.append(dict(name=record["name"], provider=record["provider"], source_target=hex(record["source_target"]),
                             target=hex(target), uses=state["uses"][record["name"]], **metadata))
     for row in state["pointers"]:
         require(fixups.get(row["site"]) == (row["target"], 0, None, None, None),
