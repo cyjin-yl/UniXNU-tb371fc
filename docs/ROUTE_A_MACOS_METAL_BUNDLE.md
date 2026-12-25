@@ -136,6 +136,13 @@ What that took:
 - OpenDirectory: opendirectoryd ends the system with a userspace panic if a file in `Configurations` names a module that
   is not there. Ship a configuration only with its module (here without Active Directory, NetLogon and PlatformSSO).
 
+- XPC services of a framework: libxpc looks for them through the link `X.framework/XPCServices`. An extracted tree has no
+  symbolic links, so `make_launchd_root.py` makes it now. Without it `com.apple.authd` is not found, AuthorizationCreate
+  fails with -60008, and loginwindow ends and starts again for ever.
+- A password set with `dscl -passwd` crashes opendirectoryd: its PlistFile module creates a SecureToken credential, which
+  needs the key store of a Secure Enclave, and then locks a context that is NULL. Put a user record with
+  `ShadowHashData` (SALTED-SHA512-PBKDF2) into the data template instead.
+
 **How to find out what a program is waiting for:** `log show` works in this root. For example
 `log show --info --debug --style compact --predicate 'process == "loginwindow"'`, without the subsystems
 `com.apple.xpc` and `com.apple.launchservices`. It named the Setup Assistant at once; backtraces of blocked threads did not.
