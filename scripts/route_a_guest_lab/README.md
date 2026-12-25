@@ -1,0 +1,34 @@
+# Guest lab: the loop for macOS user space in QEMU
+
+The scripts with which loginwindow and SecurityAgent were brought up on 2026-12-25. They are the working copy of one
+machine, not a product: short, with fixed names, and without tests. They hold no Apple file and nothing derived from one.
+Published so that somebody else can take over ([handoff](https://github.com/cyjin-yl/tb371fc-index/issues/1)).
+
+Set two variables first: `LAB` is a working directory with `unixnu/` (this repository), `qemu/`, `qbuild/`, `ext/`
+(extractor and extracted files) and `work/` (copy these scripts there); `HWWORK` holds the kernel and toolchain builds of
+[ROUTE_A_TB371FC_HW_LOADER.md](../../docs/ROUTE_A_TB371FC_HW_LOADER.md). The Apple inputs you extract yourself, and they
+stay private. Needed: 16 GB of memory, 25 GB of disk, Docker, `envsubst`, `zstd`.
+
+## The loop (about 8 minutes)
+
+1. `bundle.sh` builds the Metal bundle and the check programs.
+2. `l1.env` lists launchd jobs, trees, files and links of the root. `b16.sh` builds the root (`r11.sh`, `rootc.sh`,
+   `mlr.py`), packs it (`repack.sh`, `packq.py`), boots it (`gpuk.sh`, `lbk.sh`, `live.py`) and saves the guest at the
+   shell prompt (`cycle3.sh`). It ends with `CYCLE-OK`.
+3. `go.sh` resumes that guest in about 10 s and types one command (`mc.sh`, `snap.py`). While it runs, write text to
+   `/dev/shm/snaprun/type` to type it; the serial log is `/dev/shm/snaprun/serial.log`. `shot.py` takes the panel.
+
+A new dyld cache (about 10 minutes): extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`, then `dsc/cut.sh` (cut with
+`images.txt` and `progs2.txt`, translate with `tr.sh`, seal with `seal.sh`, symbols with `syms.py`).
+
+## Finding out why a program stops, in this order
+
+1. **`log show` inside the guest.** It names most causes at once.
+2. **`crashw.py PORT SECONDS`**: waits at the kernel's exception entry and prints user faults with symbols and a backtrace.
+   An `abort` below a function `get…Class_block_invoke` means a soft link: the library is not in the cut cache.
+3. **`dsc/soft2.py`**: paths of libraries that stand as text in the images of the login programs but are not in the cache.
+   `libswiftPrespecialized.dylib` names over a thousand; ignore it.
+4. `ps.py`, `psb.py` list the processes and their stacks. `cdis.py` and `sel.py` disassemble a function of the cache with
+   names and Objective-C selectors; the output stays private.
+
+User breakpoints (`bp.py`) slow the guest so much that a small check program is the better way.

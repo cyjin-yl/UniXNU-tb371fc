@@ -479,6 +479,8 @@ def main():
     parser.add_argument("--tree", action="append", default=[], metavar="PATH",
                         help="also take this directory of the overlay: programs and bundles like --program, "
                              "the rest like --copy")
+    parser.add_argument("--link", action="append", default=[], metavar="PATH",
+                        help="also make this symbolic link of the overlay, for a path that a library opens by itself")
     parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
                         help="also take this LaunchDaemons plist unchanged, with its program")
     parser.add_argument("--service-cache", action="store_true",
@@ -535,6 +537,11 @@ def main():
                                             args.pacga_kernel.resolve(strict=True),
                                             [name for name in programs if name not in cached], cached)
     links.update(cached_links(cached, [*files, *args.copy]))
+    for name in args.link:
+        found = image.links(name)
+        if not found or name not in found[0]:
+            raise SystemExit(f"{name} is not a symbolic link to something in the overlay or the image")
+        links.update(found[0])
     own, own_records = own_tree(args.own_tree) if args.own_tree else ({}, [])
     if own.keys() & files.keys():
         raise SystemExit("--own-tree would replace a file of Apple's")

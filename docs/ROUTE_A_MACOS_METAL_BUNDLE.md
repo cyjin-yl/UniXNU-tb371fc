@@ -154,8 +154,22 @@ What that took:
   `Security.framework/Versions/A/PlugIns/csparser.bundle`, and it is found through the link `PlugIns` of the framework
   (`cached_links` makes it). With it the check passes and **SecurityAgent starts and loads its window**. That a converted
   program with an ad hoc signature meets `anchor apple` is probably due to the trust cache of the root (not checked).
-- SecurityAgent then stops in `NSImageSymbolRepProvider`: AppKit aborts when a system symbol has no picture. The symbols
-  are in `SFSymbols.framework/Versions/A/Resources` (`CoreGlyphs.bundle` 120 MB, `CoreGlyphsPrivate.bundle` 26 MB).
+- SecurityAgent then stopped in `NSImageSymbolRepProvider` with "a symbol that wasn't found in the asset catalog". The
+  symbols are in `SFSymbols.framework/Versions/A/Resources` (`CoreGlyphs.bundle` 120 MB, `CoreGlyphsPrivate.bundle`
+  26 MB), but AppKit opens them as `/System/Library/CoreServices/CoreGlyphs.bundle` and `CoreGlyphsPrivate.bundle`.
+  These are links, which the extractor does not give, and `--link` of `make_launchd_root.py` makes them. Without them
+  AppKit has no system catalog, takes the missing catalog of any program for it and ends that program.
+  `symbol_check` asks CoreUI and AppKit for symbols step by step and tells the two cases apart.
+- With the links the symbols are drawn, and SecurityAgent gets as far as its panel. The panel draws the caution icon
+  through IconServices, and AppKit ends the program in `_NSISIconImageRepGetCGImage` when that gives no picture
+  (`symbol_check` shows the same for `NSCaution`). `iconservicesagent` and `iconservicesd` run and are not
+  enough: the icons are in `CoreServices/CoreTypes.bundle` (`Assets.car` 21 MB and the small icons; the folder icons are
+  left out). With it `NSCaution` gives a picture of 32x32.
+- SecurityAgent then builds the windows of the login screen and shows them (`LUI2MultiWindowController`). It aborts in
+  `LUI2StatusViewController viewWillAppear`, in `getMBLockScreenMenuBarConfigurationClass`: LoginUIKit opens
+  `MenuBarClientCore` by its path at run time, and the cut cache does not have it. **Such soft links are in no load
+  command**, so `trim_dyld_cache.py` cannot see them; they must be named with `--image`.
+  `scripts/route_a_guest_lab/dsc/soft2.py` lists the candidates. Result of a new cut: open.
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
   password login does not work yet either.
 
@@ -163,9 +177,12 @@ What that took:
 `log show --info --debug --style compact --predicate 'process == "loginwindow"'`, without the subsystems
 `com.apple.xpc` and `com.apple.launchservices`. It named the Setup Assistant at once; backtraces of blocked threads did not.
 
+The scripts of the whole loop, from the root to the backtrace of a fault, are in
+[`scripts/route_a_guest_lab`](../scripts/route_a_guest_lab/README.md).
+
 **Next steps**
 
-1. The login screen: the system symbols for SecurityAgent (see above), then password checks without a Secure Enclave.
+1. The login screen: soft-linked libraries in the cache (see above), then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, tiled half float textures, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.

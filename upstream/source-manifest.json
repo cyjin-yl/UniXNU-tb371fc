@@ -6110,8 +6110,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 4934,
-      "sha256": "437a2cb9b7f0115a711e402488ae48ac02d8e32277ee1f7cd802fa452b8028a8"
+      "bytes": 5320,
+      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -6200,7 +6200,375 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 849,
       "sha256": "7db529abad899127ba8e70c76ea7385918277cc3c7f134554d6e6d7e3d24d128"
+    },
+    {
+      "path": "scripts/route_a_native_metal/symbol_check.m",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 6581,
+      "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/README.md",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2512,
+      "sha256": "e0a569262403dade0121e9922d10efbc6059bdb467ef46477b74863d12656168"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/args1",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 463,
+      "sha256": "8eb6e5db39c6516f0f5ed4848b20a454c8d2e763419506cc017caed8a23d75f7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/b16.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 226,
+      "sha256": "967816c9e34e6814c96fcb52f4b9571132f0d5d453ca360068923012bc0dc582"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/bp.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1917,
+      "sha256": "3b2bfc808d33b3398fb2b2ad50be20cd5a41fcf380926f8d62fd83e02fc46eca"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/bundle.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 352,
+      "sha256": "98162b26207dc5b061af6ee86183bc1a78f934933a49c7ab97aacad6c1bd18b7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/cdis.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1587,
+      "sha256": "d9f88e27046c2ea5b771bf1377dee92bb36700fd4d35511c31fddbac90853f05"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/coll.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1079,
+      "sha256": "fbaa9ca1dc6e4515eef2209399fc48ece0908bcd293883767ea749b11316869a"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/crashw.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3862,
+      "sha256": "d617e47537a2cbee3b5140fbacf2e3d446f871780aa58f17a278add4278690ae"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/cycle3.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1326,
+      "sha256": "a25a2d488a0991f0ee1c057bc4450230d0d8702012bb7b973d6f92685345765f"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/d0.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 21,
+      "sha256": "f96c3803df6829d622ea5696cc09bf5632eb583ef153428491c01de4cabf01ea"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/cut.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 519,
+      "sha256": "fc3301fc5e9724ebe30bc93b4c638d25dc4d57781df8aca4f9956e9688a365fb"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/dsc.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2527,
+      "sha256": "f4f6edc233900137d53e63229e326b73af4d66479cbd449d1b1843d7dbd6cc55"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/images.txt",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3281,
+      "sha256": "8231979101fd567af93abe0a524342c3926f8545af550594e37df64e7f557bf4"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 9626,
+      "sha256": "cb0133a2b80dd85710ada379da047fced3dc10a5e0ec55de0ac1b35ab690a857"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/seal.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 280,
+      "sha256": "9d340c80f06b68b7301cfa2f1e5dbd96625c7699bfec870a5fc23f691fab869e"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/soft2.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1521,
+      "sha256": "bcdee77bcf034e0cc0d297e8d94f145407db58e6ee5eb3bd28dfc4871ac7556d"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/syms.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 929,
+      "sha256": "9be0080cb0960e502ed5917cf96c3ba3ee1f90e4fded9bea3b1ed90ea1bbc5c2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/tr.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 565,
+      "sha256": "f848d86b5b43862f9eeba2454748ac7b50ae882e562ad1d252fab59c606fc88d"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/go.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 111,
+      "sha256": "fe13e52a2e999d0d06645b47a3711d53be99329aa084cc144c405d3eec9073a9"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/gpu.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 574,
+      "sha256": "104fc4ef7a787260274c485692ac9cffa0f1618c444e82c77a53712bd0910599"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/gpuk.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 578,
+      "sha256": "ead55dff6b015faa1b9409d365bcd3fd44dca388339dd8e693c80795fa15791a"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/incontainer.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 240,
+      "sha256": "d7dea63cd003ea15a24359558f6c880e195d1577b05722394f0d4fccfc65fc87"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/kbuild.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 946,
+      "sha256": "27f401c2c7658f11147246b7776cfc6763bd9a71a1ff0f344aa09d07698feeca"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ksym.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1681,
+      "sha256": "460b7107a1811c4442d233dfa61a1df83d2f26814bd831ee67888ec3b141a83b"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/l1.env",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1817,
+      "sha256": "54774ad7a3047f8559807eeca908ddf35c5b7fe8604f98468b57277e28cb53b4"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/lbk.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1105,
+      "sha256": "3d680e4468d8c792638466d1b20f9bca213502e08bf9ddab571bafc654d85029"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/live.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1129,
+      "sha256": "aa31e87c65eacbac1c8909bd7a36ce2c89479f52cd429639c189bf3e9335aa9a"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/mc.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 312,
+      "sha256": "a25178ed4e44026fcc630317a7dcdb5c5e846a64215a8600acc2339fd579ae86"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/mlr.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 761,
+      "sha256": "252aafe5e9c75604ad4d0be13813eb13edcc07c6e0e13d72d956fe843a2b2377"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/none.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 7,
+      "sha256": "28d3b9e880a77975493dc7e359144c0295a4f694cfe0af4f928c22307bc5c320"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/packq.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 297,
+      "sha256": "53f42d5c8203cddb503e5368cc411e1f61ab874c1768fdadb1228d7cef4be7cb"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ps.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3689,
+      "sha256": "6c008ba8086e3756b6028ab7f15054b0c20111a6d0c3aad4b22aa80af798fde7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/psb.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 4079,
+      "sha256": "636ec2c57cba4153915a86c15db7adff7e7c5e2cf6ef0d00eab1d2aea46974d0"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/r11.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2377,
+      "sha256": "3942295cab049ed055245d897e5d12c3265ce002a7242124d193ef28c9397791"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ramboot.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1388,
+      "sha256": "2d25cfd7ca98ac03024cdcccdae7c4f6d1672f6dcd15d986cf50451a7f6d87e6"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/rb2.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 485,
+      "sha256": "0f90c9aa81fe1049b2004dc01443d1b15deb7758ea269e1dae0e32c97d6a602d"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/repack.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1235,
+      "sha256": "45181dc191ba9e4f9ef4c8811f2a7cae930c71dc3227df696a96d52b63b77c7c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/root.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 665,
+      "sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/rootc.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 615,
+      "sha256": "fee69185401d8a27f31a65c0b65a727ce4c72a66f45ccc42be2c56f0e101465f"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sel.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1623,
+      "sha256": "11329693349be9f22cfc2c3c62303e5d7cafcbad8cb700d5801b3f6728bebfb2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/shot.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 215,
+      "sha256": "a880e9ae86a90bf2281378e11c1e306a3cc00525db8ddae297998519f06effbe"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/snap.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3092,
+      "sha256": "17ccb5cf6cafe5984cefaffa8b2fb63de05c9889214f9cf2e5b44b187dd076e5"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/stop.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 231,
+      "sha256": "2bf998dbe8289398144465f476e48366b33a7178712de158d7f4852870d0325c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sx.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 499,
+      "sha256": "6e7875037baa55fafcd64bd093ea1ecbbb4e4acc9aba00ae4dddaa632e694421"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sy.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 392,
+      "sha256": "202b3d5dc68c65fcc7c550e0afcd5e62747560f3d08e6f2f4a940bc990959183"
     }
   ],
-  "file_count": 817
+  "file_count": 863
 }
