@@ -160,7 +160,11 @@ What that took:
   These are links, which the extractor does not give, and `--link` of `make_launchd_root.py` makes them. Without them
   AppKit has no system catalog, takes the missing catalog of any program for it and ends that program.
   `symbol_check` asks CoreUI and AppKit for symbols step by step and tells the two cases apart.
-- The panel of SecurityAgent draws an icon through IconServices: `iconservicesagent` and `iconservicesd` have to run.
+- With the links the symbols are drawn, and SecurityAgent gets as far as its panel. The panel draws the caution icon
+  through IconServices, and AppKit ends the program in `_NSISIconImageRepGetCGImage` when that gives no picture
+  (`symbol_check` shows the same for `NSCaution`). `iconservicesagent` and `iconservicesd` run and are not enough. Next
+  try: `CoreServices/CoreTypes.bundle`, which has the system icons and was not in the root (`Assets.car` 21 MB and the
+  small icons; the folder icons are left out). The result is open.
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
   password login does not work yet either.
 
