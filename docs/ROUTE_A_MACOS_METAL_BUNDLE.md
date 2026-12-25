@@ -115,6 +115,10 @@ colours and positions are right. The compositor's shaders needed much more of th
 targets, scissored copies. A scan of the shader words, one instruction at a time, finds such gaps far faster than one
 boot for each.
 
+Later that day all frames of that test ran, 8 swaps without a GPU fault, until the picture stood still. From the third
+frame on, the compositor uses its general fragment shader (48,577 instructions, compiled in the image). It needed storage
+buffers in the vertex stage, registers r48 to r55 for values that are equal in a wave, and lookups in 3D textures.
+
 **Next steps**
 
 1. loginwindow (needs the disk-backed root below).
