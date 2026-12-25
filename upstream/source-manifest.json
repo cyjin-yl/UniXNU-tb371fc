@@ -2697,8 +2697,8 @@
           }
         }
       },
-      "bytes": 40450,
-      "sha256": "62db02e2dca575f5ced14f3673b5e41edbf0e223e16372b33454ef7aa00e1b0a"
+      "bytes": 43117,
+      "sha256": "b3edcf261a52a4540bf545fc23ca657aa6a94b43ed8e8ce5e865668e0191a620"
     },
     {
       "path": "scripts/build_route_a_macos_service_root.py",
@@ -5392,8 +5392,8 @@
           }
         }
       },
-      "bytes": 46105,
-      "sha256": "e31ca333a5f6eee18bb63e34add3b331dfdba6de8fbb90ee1745b1581c3e5b76"
+      "bytes": 49812,
+      "sha256": "9e982717d7f5b4ce2d624413c2e3ce584acc2bf87fb247b86e8db705842f7b6f"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",

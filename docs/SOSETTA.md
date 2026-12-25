@@ -1,6 +1,6 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `7e22e1d052e0b13cd749d9d30eb9f0190d927996` / `v0.4.0`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `4d9576c58c05d5be826aea37d8932178f92e9f42` / `v0.4.0`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
 更新：2026-12-04。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 

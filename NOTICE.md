@@ -53,7 +53,7 @@ patch digests are recorded in `configs/kernel-route-a-ipados27.json`.
 
 Sosetta has been extracted to the standalone pure-Rust repository
 `https://github.com/cyjin-yl/sosetta` (pinned in `upstream/sources.lock.json` at commit
-`7e22e1d052e0b13cd749d9d30eb9f0190d927996`, tag `v0.4.0`) with a split licensing boundary:
+`4d9576c58c05d5be826aea37d8932178f92e9f42`, tag `v0.4.0`) with a split licensing boundary:
 
 - `sosetta-core`, `sosetta-rt`, `sosetta-el1-probe`, decision tables
   (`tables/*.table`), `crates/sosetta-rt/include/sosetta_rt_*.h`, and `configs/sosetta-targets.json` (all hosted in `cyjin-yl/sosetta`) remain under
