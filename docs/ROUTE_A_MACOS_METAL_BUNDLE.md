@@ -143,6 +143,12 @@ What that took:
   needs the key store of a Secure Enclave, and then locks a context that is NULL. Put a user record with
   `ShadowHashData` (SALTED-SHA512-PBKDF2) into the data template instead.
 
+- Libraries that are loaded at the first call: newer images have `LC_LAZY_LOAD_DYLIB_INFO` (0x3a), and in the shared
+  cache such a call goes straight into the other library. `trim_dyld_cache.py` now follows it. Before, authd crashed in
+  `xpc_connection_set_peer_code_signing_requirement`, because XPCSupport had been cut away. In this root 11 libraries
+  were missing that way. `--without-lazy` leaves out the two large ones (MediaAnalysis, Translation); a call into them
+  crashes. A jump to an address of zeros inside the cache is the sign of this fault.
+
 **How to find out what a program is waiting for:** `log show` works in this root. For example
 `log show --info --debug --style compact --predicate 'process == "loginwindow"'`, without the subsystems
 `com.apple.xpc` and `com.apple.launchservices`. It named the Setup Assistant at once; backtraces of blocked threads did not.

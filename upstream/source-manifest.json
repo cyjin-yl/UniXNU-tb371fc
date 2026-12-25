@@ -6086,8 +6086,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Cuts a private copy of Apple's dyld shared cache down to what the programs of a RAM root load, and signs the result ad hoc.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 20697,
-      "sha256": "36458b71dde85dbaefd1fe623a7fc9f62c2197e9542d7249302c9e0076fe32cf"
+      "bytes": 21929,
+      "sha256": "1a7f9c57e08942ba2faa93dd7e4fa37d690143854311c8904e33b09ca12431f1"
     },
     {
       "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",

@@ -34,6 +34,10 @@ class TrimTest(unittest.TestCase):
         pages = [hashlib.sha256(data[i:i + 0x1000]).digest() for i in range(0, len(data), 0x1000)]
         self.assertEqual(directory[table:], b"".join(pages))
 
+    def test_the_library_of_a_lazy_load_command(self):
+        data = struct.pack("<8I", 0x20, 0, 0, 1, 0x18, 0x40, 0, 0) + b"/usr/lib/libz.1.dylib\0_inflate\0\0\0"
+        self.assertEqual(trim.lazy_library(data), "/usr/lib/libz.1.dylib")
+
     def test_punched_pages_read_as_zeros(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "file"

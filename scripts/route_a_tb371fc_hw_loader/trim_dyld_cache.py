@@ -36,6 +36,7 @@ USE_COMMAND, DELAYED = 0x1a741800, 8
 PAGE, SLIDE_PAGE, NO_REBASE = 0x1000, 0x4000, 0xffff
 ZERO_HASH = {size: hashlib.sha256(bytes(size)).digest() for size in (PAGE, SLIDE_PAGE)}
 FUNCTION_STARTS, DATA_IN_CODE, EXPORTS, SYMTAB, DYSYMTAB = 0x26, 0x29, 0x80000033, 2, 0xb
+LAZY_LOAD = 0x3a
 
 
 def commands(data, at=0):
@@ -54,6 +55,11 @@ def dependencies(found):
             name, marker = struct.unpack_from("<2I", data, 8)
             use = marker == USE_COMMAND and name >= 28
             yield data[name:].split(b"\0")[0].decode(), struct.unpack_from("<I", data, 24)[0] if use else LOADS[command]
+
+
+def lazy_library(data):
+    """The library of one LC_LAZY_LOAD_DYLIB_INFO: a header that starts with its own size, then the path."""
+    return data[struct.unpack_from("<I", data)[0]:].split(b"\0")[0].decode()
 
 
 class Cache:
@@ -108,6 +114,16 @@ class Cache:
             if command == 0x19:
                 yield data[8:24].rstrip(b"\0").decode(), *struct.unpack_from("<4Q", data, 24)
 
+    def lazy_libraries(self, image):
+        """Libraries that the image loads at the first call of one of their functions. No load command of the usual
+        kind names them, and in the cache such a call goes straight into the library."""
+        found = [struct.unpack_from("<2I", data, 8) for command, data in self.commands(image) if command == LAZY_LOAD]
+        if found:
+            address, _, offset, _ = next(rest for name, *rest in self.segments(image) if name == "__LINKEDIT")
+            for start, size in found:
+                file, at = self.locate(address + start - offset)
+                yield lazy_library(self.files[file][at:at + size])
+
     def resolve(self, name):
         """The image behind an install name; the cache may list it under its long path."""
         if name in self.images:
@@ -122,7 +138,7 @@ class Cache:
                     self.alias.setdefault("/".join(parts[:-3] + parts[-1:]), image)
         return self.alias.get(name)
 
-    def closure(self, names, delayed):
+    def closure(self, names, delayed, without=()):
         seen, waiting, missing = set(), list(names), set()
         while waiting:
             name = waiting.pop()
@@ -132,6 +148,7 @@ class Cache:
             elif image not in seen:
                 seen.add(image)
                 waiting += [library for library, use in dependencies(self.commands(image)) if delayed or not use & DELAYED]
+                waiting += [library for library in self.lazy_libraries(image) if library not in without]
         return seen, missing
 
 
@@ -224,8 +241,8 @@ def cut(args):
     # The cache builder puts a copy of objc_msgSend in each code region and binds the images there to it. Nothing
     # names the copies as a dependency.
     wanted += [name for name in cache.images if name.startswith("/usr/lib/objc/libobjcMsgSend")]
-    keep, missing = cache.closure(wanted, delayed=False)
-    known, _ = cache.closure(wanted, delayed=True)
+    keep, missing = cache.closure(wanted, False, args.without_lazy)
+    known, _ = cache.closure(wanted, True, args.without_lazy)
     delayed = known - keep
     drop, linkedit_kept, linkedit_all = [], {}, {}
     for image in cache.images:
@@ -395,6 +412,8 @@ def main():
     one.add_argument("--cache", type=Path, required=True, help="a private copy of the original cache; it is changed")
     one.add_argument("--program", type=Path, action="append", default=[], help="a program or bundle that will run")
     one.add_argument("--image", action="append", default=[], help="an image that a program opens at run time")
+    one.add_argument("--without-lazy", action="append", default=[], metavar="IMAGE",
+                     help="do not keep this library, which images only load at a first call; that call then crashes")
     one.add_argument("--plan", type=Path, required=True)
     two = modes.add_parser("seal")
     two.add_argument("--cache", type=Path, required=True, help="the cut cache")
