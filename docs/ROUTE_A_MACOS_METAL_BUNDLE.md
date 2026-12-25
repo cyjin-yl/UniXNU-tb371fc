@@ -149,12 +149,13 @@ What that took:
   were missing that way. `--without-lazy` leaves out the two large ones (MediaAnalysis, Translation); a call into them
   crashes. A jump to an address of zeros inside the cache is the sign of this fault.
 
-- State at the end of this step: with `.AppleSetupDone` and a local user, loginwindow takes the normal login path, finds
-  authd, and authd starts to evaluate the login right. authd then ends in `_xpc_api_misuse`: libxpc cannot use the
-  requirement `identifier "com.apple.SecurityAgent" and anchor apple` (`xpc_support_check_token`, status -50, result 22),
-  and authd releases a connection that was never activated. Suspected, not yet tested: the requirement parser, the plug-in
-  `csparser.bundle` of Security.framework, is not in the root. Open after that: whether the converted SecurityAgent, which
-  has an ad hoc signature, can meet `anchor apple` at all.
+- authd ended in `_xpc_api_misuse` because libxpc could not read the requirement `identifier "com.apple.SecurityAgent"
+  and anchor apple` (`xpc_support_check_token`, status -50, result 22). The parser of such texts is a plug-in,
+  `Security.framework/Versions/A/PlugIns/csparser.bundle`, and it is found through the link `PlugIns` of the framework
+  (`cached_links` makes it). With it the check passes and **SecurityAgent starts and loads its window**. That a converted
+  program with an ad hoc signature meets `anchor apple` is probably due to the trust cache of the root (not checked).
+- SecurityAgent then stops in `NSImageSymbolRepProvider`: AppKit aborts when a system symbol has no picture. The symbols
+  are in `SFSymbols.framework/Versions/A/Resources` (`CoreGlyphs.bundle` 120 MB, `CoreGlyphsPrivate.bundle` 26 MB).
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
   password login does not work yet either.
 
@@ -164,7 +165,7 @@ What that took:
 
 **Next steps**
 
-1. The login screen: get authd to start SecurityAgent (see above), then password checks without a Secure Enclave.
+1. The login screen: the system symbols for SecurityAgent (see above), then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, tiled half float textures, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.
