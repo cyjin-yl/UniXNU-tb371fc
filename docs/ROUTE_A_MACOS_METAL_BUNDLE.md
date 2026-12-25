@@ -173,7 +173,15 @@ What that took:
   `MenuBarClientCore` and ten more of them (`dsc/images.txt`) this abort is gone.
 - The next stop (2026-12-25) is the picture of a user: `LUI2UserCollectionViewItem loadView` makes an `AVTView` of
   AvatarKit, and SecurityAgent ends with an Objective-C exception below it. The resources of AvatarKit, AvatarKitContent
-  and SceneKit were missing in the root; they are in `l1.env` now. Whether that is the cause is being tested.
+  and SceneKit were missing in the root; they are in `l1.env` now. **That was the cause**: SecurityAgent no longer ends.
+- After that everything waited for the desktop picture: `LUI2DesktopImageForGUID` asks StorageKit, which needs
+  `storagekitd` (and Restore.framework in the cut). The daemon then waited for itself, and authd and loginwindow for the
+  daemon. `-[DMManager initWithSK_DM_Delegate:]` takes the languages of the bundle `com.apple.DiskManagement`; the bundle
+  was not in the root, so it gave up, and its clean-up opened a connection to the daemon that was just starting. With
+  the `Resources` of DiskManagement, StorageKit and DiskArbitration it starts. **In general: a framework that is only in
+  the shared cache has no bundle. `NSBundle` finds it by the `Info.plist` on disk, so ship `Resources` for each
+  framework that looks itself up.**
+- Then the login window draws text: glyphs are 8-bit alpha textures, which the A650 model refused (qemu-tb371fc #269).
 - The windows drawn after that needed two things of the A650 model in QEMU: tiled RGBA16F with UBWC flags as source and
   target (qemu-tb371fc #267), and a higher instruction limit for one draw (#268).
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
@@ -188,7 +196,7 @@ The scripts of the whole loop, from the root to the backtrace of a fault, are in
 
 **Next steps**
 
-1. The login screen: the picture of a user (see above), then password checks without a Secure Enclave.
+1. The login screen: see what is drawn after the first text, then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.

@@ -127,3 +127,4 @@ $LAB/work/dsc/../../ext/ex9/26C5035r__Mac17,7/usr/libexec/pboard
 $LAB/ext/overlay/System/Library/OpenDirectory/Modules/ActiveDirectory.bundle/Contents/MacOS/ActiveDirectory
 $LAB/ext/overlay/System/Library/OpenDirectory/Modules/NetLogon.bundle/Contents/MacOS/NetLogon
 $LAB/ext/overlay/System/Library/OpenDirectory/Modules/PlatformSSO.bundle/Contents/MacOS/PlatformSSO
+$LAB/ext/overlay/usr/libexec/storagekitd

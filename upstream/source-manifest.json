@@ -6318,8 +6318,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 9626,
-      "sha256": "cb0133a2b80dd85710ada379da047fced3dc10a5e0ec55de0ac1b35ab690a857"
+      "bytes": 9667,
+      "sha256": "a5036f2052b50e5a840efe705919c8e6c593aafa6ad25cab1665dfbf0e21f259"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/seal.sh",
@@ -6406,8 +6406,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2117,
-      "sha256": "8424228f4bb3ecb60a8ccdab22e252970ac910ad43f5cc27c3430eae199aa482"
+      "bytes": 2465,
+      "sha256": "be1a5d5aa9159c65069bc6d0f8b204c344840ca96ba3bf9be0bc5f8d7d0a5eff"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
