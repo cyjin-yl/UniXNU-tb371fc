@@ -1,1 +1,1 @@
-. ./l1.env; rm -rf r16; pkill -f '[s]nap.py'; MIB=2330 OWN=$PWD/mb/tree sh r11.sh r16 > r16.build 2>&1; tail -3 r16.build| cut -c1-400; ls r16/TrustCache.bin && COLL=coll6 XARGS="tb371fc-display=0x4000300" exec bash cycle3.sh
+. ./l1.env; rm -rf r16; pkill -f '[s]nap.py'; MIB=2650 OWN=$PWD/mb/tree sh r11.sh r16 > r16.build 2>&1; tail -3 r16.build| cut -c1-400; ls r16/TrustCache.bin && COLL=coll6 XARGS="tb371fc-display=0x4000300" exec bash cycle3.sh

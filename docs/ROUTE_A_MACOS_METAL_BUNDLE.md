@@ -169,7 +169,13 @@ What that took:
   `LUI2StatusViewController viewWillAppear`, in `getMBLockScreenMenuBarConfigurationClass`: LoginUIKit opens
   `MenuBarClientCore` by its path at run time, and the cut cache does not have it. **Such soft links are in no load
   command**, so `trim_dyld_cache.py` cannot see them; they must be named with `--image`.
-  `scripts/route_a_guest_lab/dsc/soft2.py` lists the candidates. Result of a new cut: open.
+  `scripts/route_a_guest_lab/dsc/soft2.py` lists the candidates. With a cut that names
+  `MenuBarClientCore` and ten more of them (`dsc/images.txt`) this abort is gone.
+- The next stop (2026-12-25) is the picture of a user: `LUI2UserCollectionViewItem loadView` makes an `AVTView` of
+  AvatarKit, and SecurityAgent ends with an Objective-C exception below it. The resources of AvatarKit, AvatarKitContent
+  and SceneKit were missing in the root; they are in `l1.env` now. Whether that is the cause is being tested.
+- The windows drawn after that needed two things of the A650 model in QEMU: tiled RGBA16F with UBWC flags as source and
+  target (qemu-tb371fc #267), and a higher instruction limit for one draw (#268).
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
   password login does not work yet either.
 
@@ -182,7 +188,7 @@ The scripts of the whole loop, from the root to the backtrace of a fault, are in
 
 **Next steps**
 
-1. The login screen: soft-linked libraries in the cache (see above), then password checks without a Secure Enclave.
+1. The login screen: the picture of a user (see above), then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
-   10-bit targets, tiled half float textures, mipmaps with derivatives.
+   10-bit targets, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.
