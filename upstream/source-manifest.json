@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 29310,
-      "sha256": "143f8136dd5274ff51e496804a6e40b337848d028baf1a6226170b6e1b985e65"
+      "bytes": 31145,
+      "sha256": "beab50465db66bd4a0a28832a94ca21640b04a2f4c90cfd68f94d48d7e8972cf"
     },
     {
       "path": "LICENSE",
@@ -5085,297 +5085,6 @@
       "source": "Sosetta Tier 2 freestanding lazy self-patching JIT translator"
     },
     {
-      "path": "scripts/sosetta_tables/scan.c",
-      "bytes": 28760,
-      "sha256": "cfa32113a7b7646deb173c50967432f45d7f661f1cddbbec65f2c7b657272f5b"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/cache_output.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 ce9d88f8cf47f09b310180dbf2f84160555eac904fb5becba72d7d04d1651e59).",
-      "bytes": 13842,
-      "sha256": "d3bea18e4b71b4741c0f235d1120e6f1382d00ba28db9fa5088465f52296d073"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/json.rs",
-      "bytes": 1296,
-      "sha256": "657b1f29e8978ef0c2882a1491e09e2c492f5de4b8ff0e6cd7c3e4fc3a582243"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/main.rs",
-      "bytes": 36872,
-      "sha256": "04109d8f8e6238dd36972316fa6ffffceb4d6c92c4053db6f4e49c0881c6d688",
-      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 76be39e3e34835e234de46f084c148a5c7709dfc13f41ee8b7e605ede44ded2d)."
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/publication.rs",
-      "bytes": 39646,
-      "sha256": "657878e3c88866b951f0b14066d5e9bfd048f852d5cddd988e72e4c46497ab41",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/src/rt_bench.rs",
-      "bytes": 33748,
-      "sha256": "bd72a5b9c64fb975fe37750ca9b43ce2a9ac391784dde4e15f75d7ad14378492"
-    },
-    {
-      "path": "sosetta/crates/sosetta-cli/tests/cache_complete.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03); adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 5a5f04e26d77533ed5728a063ce82e76e545991ab932ae92c65387f787765623).",
-      "bytes": 15386,
-      "sha256": "57c2a288b64ec587d490de2d8db6f80328d5fe56ea83832c5f5459c30141fef7"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/examples/prove.rs",
-      "bytes": 2158,
-      "sha256": "2e6a35d79b51e8bbcea9aad3ecda4906f6631d037c6f18d592ef5b105903c298"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/examples/translate.rs",
-      "bytes": 1008,
-      "sha256": "cde0019456f57917f714b9a6b4376c05cb9f8f8dc454f65e98889ffac3ba5de3"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/a64.rs",
-      "bytes": 19151,
-      "sha256": "3fdb947926a00909d10b2ca78c3dae66aa0f41e15a5b6668cce76021cd45fea2"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/cache.rs",
-      "bytes": 48501,
-      "sha256": "b9a7d450f1db5008ea614f47a08f2c82edba74564f8894e821a1124f6b21ec2b",
-      "source": "Pinned repository snapshot; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 f575b31622d99414cb4a966019e7eb2fcdc28d3b8f8715e7b64a806e49c19caf)."
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/cache_audit.rs",
-      "bytes": 58851,
-      "sha256": "313da58ffab3ecc5e45ea66518b1d185dc678b3837893eb02254356be77c4343",
-      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 4b5769a8a3ce6674c14d9dec2f6f60395964fca16e86d6015b3a52b8d3fafee5): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions."
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/commpage.rs",
-      "bytes": 4646,
-      "sha256": "cc511dab7b2f624ec33304df6e0ce8bf928cfa993899852af04782b3df274b78"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/decode.rs",
-      "bytes": 27340,
-      "sha256": "57abf6caffb4a4195f2cc59794bec77281f445b85056856333b39f69793ecd3c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/dyld_cache.rs",
-      "bytes": 46639,
-      "sha256": "5e9dee10f57c2db2d7edbe1762638c74ec2cd1c2d9ae40a189adbbd5c255658d"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/encode.rs",
-      "bytes": 14403,
-      "sha256": "0986a6e68205c0853fafccec03d6f9e8d71b656a564eaed59cc636c1ec3f5acb"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/entries.rs",
-      "bytes": 21071,
-      "sha256": "b9b2f84975f7d68cbea6aaf5456e541f0e59bca883d1835df2f1cc9f8e1a17a1"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/image.rs",
-      "bytes": 23145,
-      "sha256": "1ad2f61c9be1640093e7ef2c4073b94a896136b82a89eb3aa505a1c596217acd"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/input.rs",
-      "component": "sosetta-rust",
-      "source": "Repository-authored shared-cache snapshot, strict translation, complete publication and regression coverage (2026-12-03)",
-      "bytes": 19978,
-      "sha256": "fb0add5e3d90ca694acb938a1dceb8e2de0a74542f4f1d2f6053edc58502b61e"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/islands.rs",
-      "bytes": 53950,
-      "sha256": "2da150b1aa8d11ac7e8c2bbfce12e7ca3dc6280112e15c18ced62acc1754ec2a"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/json.rs",
-      "bytes": 17497,
-      "sha256": "fbdb9610a07c98b7e2ffe777c1160d6ff9512af94ce51bfd7dfe039576fd4a0e"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/lib.rs",
-      "bytes": 32803,
-      "sha256": "600e1342acd32625fe5740905b4151419be036d01320656342942576e7631651",
-      "local_revision": {
-        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
-        "previous_bytes": 31405,
-        "previous_sha256": "112da9c44178a5975a39c63f9ab82935e395e8e5dd4b6f3c0a98070227929df9",
-        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
-        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
-      }
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/macho.rs",
-      "bytes": 22389,
-      "sha256": "5b1eb2c44ece76abfe49354700e92e6bd7b0caedfc9b01c6c94bc933673d296b"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/pacga.rs",
-      "bytes": 10815,
-      "sha256": "4e668c5025f72a4d6ff4b439677cb5b5246918c25eef5d8f368e3aeffdcd1318"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/pauth.rs",
-      "bytes": 25360,
-      "sha256": "da0b6810b4ef1636a476d93ef414e5998106b1b2445544f1532048447cd64f1c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/proof.rs",
-      "bytes": 45398,
-      "sha256": "0a5525568d9ab9eca55059de19ea79eebff92d91c1eb4b70c765ffc4b5ce7592"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/roots.rs",
-      "bytes": 17395,
-      "sha256": "eeee81c959f9be6fab5bb128888a227499c304f46891e2c3ef7c43e933ff9b6f"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/rules.rs",
-      "bytes": 36087,
-      "sha256": "2dde742cc70f941a4d69c6164c1e1ce96fdb33714e26c120b7c8a7a540c42001",
-      "local_revision": {
-        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
-        "previous_bytes": 34006,
-        "previous_sha256": "a05837fff1177a26a494d8ed3f8072b1facd7517ef50d0beffa04546de18ee83",
-        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
-        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
-      }
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/runtime_tier.rs",
-      "bytes": 9081,
-      "sha256": "94f6f4087c340515f04d9259d498c501970cdee4cf64da0641293b53c9accda8",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (Sosetta post-RIIR runtime tier classifier)",
-      "local_revision": {
-        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
-        "previous_bytes": 9064,
-        "previous_sha256": "20cc9975fa089950d06594af6a8f480170590cc215d4b1a7c7b804c8344fd2cc",
-        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
-        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
-      }
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/sha256.rs",
-      "bytes": 12508,
-      "sha256": "aa6beaabf7bdf465ad8f363deca6d34c22f3605caec0c8db5efbdb5d1bb3af45"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/stage1.rs",
-      "bytes": 19701,
-      "sha256": "b0e726683c98490ef442a7cd6462489cf3f1d83f0786b8a4f8705a2de5d3cc8c"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/stage2.rs",
-      "bytes": 35300,
-      "sha256": "8d8e59e40b42744a9a5fd8ecee8bbde1e9b82c862a0cef199cfe582f987f2d1a"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/system.rs",
-      "bytes": 14437,
-      "sha256": "c1bd16cae32e49aefa1ebc8d17cafc2543caaa000e03fdfe2dc324913ce09986"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/tables.rs",
-      "bytes": 9077,
-      "sha256": "e5d0b981d3ce7a441cac1a554db8d234bdcf60c1100d5cb3b38e4226cbcad808"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/target.rs",
-      "bytes": 12112,
-      "sha256": "960efcab48598abadc6794bd6fd557e33e76d9406bc8d2861d844b2a8ea74662"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/trust.rs",
-      "bytes": 4739,
-      "sha256": "94bc3292b954addf3f84f2c56ebccfc8a48754a78d78cab2a356cbdcf7a07702"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/src/verdict.rs",
-      "bytes": 4397,
-      "sha256": "4e99282f94a25cc0bad04886faaabdd89178f071bc7c27ceda512ffe146714ad"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/cache_corpus.rs",
-      "bytes": 35104,
-      "sha256": "23aabf147979ef9da7669c462c195645e27b0c3842bbcd3015e037808f39dd6f"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/cache_translate_admission.rs",
-      "component": "sosetta-rust",
-      "source": "Adapted from PR77 7010320095ca958fdc15c3f46e074eb671d2d5ee (prior SHA256 07fcc0a61a4f140342ee1c8333a4def04df82968309c507a684d0936d2fc1fa7): recognize translated stub entries, require RX mappings and preserve all image/cache ownership; three reproducing semantic regressions.; adapted by 40c5925 for explicit, structurally bounded preservation of the two Apple-unsealed FIPS variants and fail-closed CLI/report regressions (prior SHA256 174fdfa58779b688a7a2b25c488c8e63ee549b83967fddc4cadb5016043c3d6a).",
-      "bytes": 51701,
-      "sha256": "49fb82ecbac0999a0b45e9e03a1d174536c9208eda5999ebba09fad6b299d25a"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/corpus/pool-ownership-tightening-v1.json",
-      "component": "sosetta-pool-ownership-20261203",
-      "source": "Repository-authored exact reversible 151-case ownership deltas; all historical fixture bytes and reports remain pinned",
-      "bytes": 314572,
-      "sha256": "688198d1a976896eea19361ee46268d1c2c4487ce4f0561d89d42600b9729b38"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/pipeline_parity.rs",
-      "bytes": 6148,
-      "sha256": "9264c7c0b3783e9980eaa2a63481f438f7533a65a532a5e7c4e55fc0a7fe0abf",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #66 integration)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-core/tests/translation_cases.rs",
-      "bytes": 5452,
-      "sha256": "f5d6c5ca647b8aeca5786535120fac86023dd1788c699f9e9c612b6d0f1ee943",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (PR #69 Python retirement)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-el1-probe/build.rs",
-      "bytes": 313,
-      "sha256": "32bc6f4e3dcd39a3712a8199ef6d9434bce003db7c6be5f2e39082fa27e6e2cd",
-      "license": "BSD-2-Clause-Patent",
-      "origin": "cyjin-yl/UniXNU-tb371fc (pure-Rust Sosetta RIIR)"
-    },
-    {
-      "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
-      "bytes": 49602,
-      "sha256": "83c17b2b7ce79f5bf8f2c4bb68a242645359d7ef762bd6e2d0e19364a699f365"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/emulate.rs",
-      "bytes": 51502,
-      "sha256": "90856a3aa0a80b87244d7acb5dd84ec2ab425f7d98010b16f1a3663f755d9129"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/ffi.rs",
-      "bytes": 1815,
-      "sha256": "058f8031861d192bc3e4f044e2b707f5e0de0b8e9fb9f54bea20a37f8e127303"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/jit.rs",
-      "bytes": 15978,
-      "sha256": "df51537c653659d664226f8efe182407b2ef6a89e4901ca656b33ffdfb93f9dc"
-    },
-    {
-      "path": "sosetta/crates/sosetta-rt/src/lib.rs",
-      "bytes": 23672,
-      "sha256": "95815b3b5b997692e08450b53dcd70e34166fca7dbf59d5d35a8e8ec5195d604",
-      "local_revision": {
-        "derived_from_commit": "079be426a485a05b020b8f54b74bdd4f9b29f3fc",
-        "previous_bytes": 15347,
-        "previous_sha256": "afa789b4c5fe8aab89508ffbf853ada9a8462716acf444a9d44532b34630f7a5",
-        "reason": "Share the scalar 32/64-bit CSSC ABS lowering across Rust AOT and Tier 2 JIT with existing policy and reservation checks.",
-        "validation": "Retain the eleven-family digest. Check all ABS encodings, synthetic AOT sites and JIT pool and fallback behavior. Execute emitted code against the integer oracle in the ordinary QEMU user-mode job."
-      }
-    },
-    {
       "path": "tests/fixtures/route-a-syscall38-runtime.json",
       "component": "route-a-owned-syscall38-runtime-20261201",
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
@@ -6082,14 +5791,6 @@
       "sha256": "66cd115f3eb0199ea1fa99140c2a5674d5af7a42435ccc3ead8088de8d5a271e"
     },
     {
-      "path": "scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Cuts a private copy of Apple's dyld shared cache down to what the programs of a RAM root load, and signs the result ad hoc.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 21929,
-      "sha256": "1a7f9c57e08942ba2faa93dd7e4fa37d690143854311c8904e33b09ca12431f1"
-    },
-    {
       "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
       "component": "route-a-macos",
       "source": "Project-owned source. Publishes a machine UUID of our own for a RAM root, made from the UUID of the signed root volume.",
@@ -6214,8 +5915,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3207,
-      "sha256": "351ae6963b2e2ba7116dae81fb3106c2b1170d25692a44f0b814280179ad0df1"
+      "bytes": 3246,
+      "sha256": "05e6747c215bfc9f4b93bd15542777f1d0f80d946721381e714082f8823ee72d"
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -6328,14 +6029,6 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 272,
       "sha256": "272a85dcf6f154993480f2a677b416f5f9f2511f29709cdce73669a767aea56b"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/soft2.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1521,
-      "sha256": "bcdee77bcf034e0cc0d297e8d94f145407db58e6ee5eb3bd28dfc4871ac7556d"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/syms.py",

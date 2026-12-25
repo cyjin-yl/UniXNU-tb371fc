@@ -23,7 +23,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SOSETTA_MANIFEST = ROOT / "sosetta/Cargo.toml"
+sys.path.insert(0, str(ROOT / "scripts"))
+import sosetta_cli
 ALLOWED_EXTERNAL_UNDEFS = {"_bzero", "_memcpy", "_memset"}
 REQUIRED_EXPORTS = {
     "_sosetta_rt_emulate_rs",
@@ -168,7 +169,10 @@ def build_darwin_archive(members: list[tuple[str, bytes, list[str]]]) -> bytes:
     return b"!<arch>\n" + symdef_member + b"".join(encoded_members)
 
 
-def build_and_verify(output_dir: Path, jobs: int = 2) -> dict:
+def build_and_verify(output_dir: Path, jobs: int = 2, sosetta_root: Path | None = None) -> dict:
+    manifest_path = (sosetta_root.resolve() if sosetta_root is not None else sosetta_cli.sosetta_root()) / "Cargo.toml"
+    if not manifest_path.is_file():
+        raise RuntimeError(f"missing standalone Sosetta Cargo.toml: {manifest_path}")
     output_dir = output_dir.resolve()
     target_dir = output_dir / "cargo-target-ios"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -183,7 +187,7 @@ def build_and_verify(output_dir: Path, jobs: int = 2) -> dict:
         "rustc",
         f"-j{jobs}",
         "--manifest-path",
-        str(SOSETTA_MANIFEST),
+        str(manifest_path),
         "--config",
         "profile.release.lto=false",
         "--release",
@@ -275,8 +279,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--sosetta-root", type=Path, default=None,
+                        help="Path to standalone cyjin-yl/sosetta checkout (defaults to SOSETTA_ROOT)")
     args = parser.parse_args()
-    report = build_and_verify(args.output, jobs=args.jobs)
+    report = build_and_verify(args.output, jobs=args.jobs, sosetta_root=args.sosetta_root)
     print(json.dumps({
         "archive_bytes": report["archive"]["bytes"],
         "archive_sha256": report["archive"]["sha256"],

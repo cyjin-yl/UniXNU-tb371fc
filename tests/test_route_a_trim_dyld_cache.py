@@ -1,52 +1,33 @@
-import hashlib
-import os
+"""Tests for make_launchd_root helpers and the standalone Rust cache-cut/seal CLI.
+
+The legacy Python ``trim_dyld_cache.py`` and ``dsc/soft2.py`` scripts were
+retired once ``cyjin-yl/sosetta`` v0.3.0 provided pure-Rust ``cache-cut``,
+``cache-seal``, and ``cache-soft-links`` (covered by ``cache_trim`` unit and
+integration tests in ``cyjin-yl/sosetta``).
+"""
+from __future__ import annotations
+
 from pathlib import Path
-import struct
+import subprocess
 import sys
-import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts/route_a_tb371fc_hw_loader"))
 import make_launchd_root
-import trim_dyld_cache as trim
+import sosetta_cli
 
 
-class TrimTest(unittest.TestCase):
-    def test_a_range_that_a_kept_image_touches_stays(self):
-        dropped = trim.merged([(0x5000, 0x9000), (0, 0x3000), (0x3000, 0x4000)])
-        self.assertEqual(dropped, [[0, 0x4000], [0x5000, 0x9000]])
-        kept = [(0x1000, 0x1800), (0x3800, 0x5400), (0x8fff, 0xa000)]
-        left = trim.subtract(dropped, kept)
-        self.assertEqual(left, [(0, 0x1000), (0x1800, 0x3800), (0x5400, 0x8fff)])
-        self.assertEqual(list(trim.whole(left, 0x1000)), [(0, 0x1000), (0x2000, 0x3000), (0x6000, 0x8000)])
-
-    def test_the_signature_covers_every_page_and_the_holes(self):
-        data = b"a" * 0x1000 + bytes(0x2000) + b"b" * 0x234
-        with tempfile.TemporaryFile() as stream:
-            stream.write(data)
-            stream.flush()
-            blob, cdhash = trim.signature(stream.fileno(), len(data), b"org.route-a.test")
-        _, size, count, slot, at = struct.unpack_from(">5I", blob)
-        directory = blob[at:]
-        self.assertEqual((size, count, slot), (len(blob), 1, 0))
-        self.assertEqual(cdhash, hashlib.sha256(directory).digest()[:20].hex())
-        table, = struct.unpack_from(">I", directory, 16)
-        pages = [hashlib.sha256(data[i:i + 0x1000]).digest() for i in range(0, len(data), 0x1000)]
-        self.assertEqual(directory[table:], b"".join(pages))
-
-    def test_the_library_of_a_lazy_load_command(self):
-        data = struct.pack("<8I", 0x20, 0, 0, 1, 0x18, 0x40, 0, 0) + b"/usr/lib/libz.1.dylib\0_inflate\0\0\0"
-        self.assertEqual(trim.lazy_library(data), "/usr/lib/libz.1.dylib")
-
-    def test_punched_pages_read_as_zeros(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "file"
-            path.write_bytes(b"x" * 0x4000)
-            try:
-                trim.punch(path, [(0x1000, 0x3000)])
-            except OSError as error:
-                self.skipTest(os.strerror(error.errno))
-            self.assertEqual(path.read_bytes(), b"x" * 0x1000 + bytes(0x2000) + b"x" * 0x1000)
+class TrimAndRootTest(unittest.TestCase):
+    def test_standalone_sosetta_exposes_cache_trim_subcommands(self):
+        sroot = sosetta_cli.sosetta_root()
+        self.assertTrue((sroot / "crates/sosetta-cli/src/cache_trim.rs").is_file())
+        self.assertTrue((sroot / "crates/sosetta-cli/tests/cache_trim.rs").is_file())
+        proc = subprocess.run([str(sosetta_cli.binary()), "--help"], capture_output=True, text=True)
+        combined = proc.stdout + proc.stderr
+        for subcmd in ("cache-cut", "cache-seal", "cache-soft-links"):
+            self.assertIn(subcmd, combined, f"missing {subcmd} in sosetta --help")
 
     def test_the_kernel_gets_each_directory_of_the_data_volume_before_its_files(self):
         base = make_launchd_root.DATA_TEMPLATE + "private/var/db/"

@@ -4,7 +4,7 @@ strategies, the hardware probe's target checks, and the realtime runtime.
 The Python translator these tests once imported is retired. Its translations
 of every fixture they used are frozen in
 tests/fixtures/sosetta_python_translation_cases.json and replayed by
-sosetta/crates/sosetta-core/tests/translation_cases.rs; target-catalog
+cyjin-yl/sosetta's crates/sosetta-core/tests/translation_cases.rs; target-catalog
 mutations are checked in sosetta-core's target.rs. Inputs are authored
 fixtures; lowering sequences are executed against the original instructions
 by scripts/sosetta_probe/run.py, not here.
@@ -667,8 +667,15 @@ class PostRiirUpgradeContractTests(unittest.TestCase):
 
         manifest = json.loads((ROOT / "upstream/source-manifest.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(manifest["files"]), 671)
-        by_path = {entry["path"]: entry for entry in manifest["files"]}
-        self.assertIn("sosetta/crates/sosetta-core/src/runtime_tier.rs", by_path)
+        self.assertFalse(any(entry["path"].startswith("sosetta/") for entry in manifest["files"]))
+        pin = sosetta_cli.pinned_source()
+        self.assertEqual(pin["repository"], sosetta_cli.SOSETTA_REPO_URL)
+        sroot = sosetta_cli.sosetta_root()
+        self.assertTrue((sroot / "crates/sosetta-core/src/runtime_tier.rs").is_file())
+        self.assertEqual(
+            (sroot / "configs/sosetta-targets.json").read_bytes(),
+            (ROOT / "configs/sosetta-targets.json").read_bytes(),
+        )
 
 
 if __name__ == "__main__":

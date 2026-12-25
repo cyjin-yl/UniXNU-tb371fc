@@ -95,9 +95,19 @@ jobs:
         run: |
           cc --version
           python3 scripts/probe_route_a_allocation.py prepare-sources --output "$RUNNER_TEMP/route-a-allocation-sources"
-      - name: Build the Rust Sosetta CLI the Sosetta probes and tests call
-        working-directory: sosetta
-        run: cargo build --release -p sosetta-cli
+      - name: Checkout and build pinned standalone cyjin-yl/sosetta CLI
+        run: |
+          set -euo pipefail
+          SOSETTA_REV=$(python3 -c 'import json; print(next(s["commit"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          SOSETTA_URL=$(python3 -c 'import json; print(next(s["repository"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          dest="$RUNNER_TEMP/standalone-sosetta"
+          git init -q "$dest"
+          git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
+          git -C "$dest" checkout -q --detach "$SOSETTA_REV"
+          test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
+          cargo build --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
+          printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
+          printf 'SOSETTA_BIN=%s\n' "$dest/target/release/sosetta" >> "$GITHUB_ENV"
       - name: Check Route A parsing, lowering, proof gates and extracted pager C
         env:
           ROUTE_A_FILESET_CLANG: /usr/bin/clang-21
@@ -210,9 +220,19 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/sosetta-venv"
           "$RUNNER_TEMP/sosetta-venv/bin/python" -m pip install --requirement requirements-route-a.txt
           dpkg-query -W -f='${binary:Package} ${Version}\n' llvm-18 clang-18 lld-18 qemu-user
-      - name: Build the Rust Sosetta CLI that supplies the lowerings
-        working-directory: sosetta
-        run: cargo build --release -p sosetta-cli
+      - name: Checkout and build pinned standalone cyjin-yl/sosetta CLI
+        run: |
+          set -euo pipefail
+          SOSETTA_REV=$(python3 -c 'import json; print(next(s["commit"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          SOSETTA_URL=$(python3 -c 'import json; print(next(s["repository"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+          dest="$RUNNER_TEMP/standalone-sosetta"
+          git init -q "$dest"
+          git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
+          git -C "$dest" checkout -q --detach "$SOSETTA_REV"
+          test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
+          cargo build --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
+          printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
+          printf 'SOSETTA_BIN=%s\n' "$dest/target/release/sosetta" >> "$GITHUB_ENV"
       - name: Compare every lowering with the instruction it replaces
         run: |
           "$RUNNER_TEMP/sosetta-venv/bin/python" -u scripts/sosetta_probe/run.py \
@@ -413,7 +433,7 @@ jobs:
           RUSTFLAGS="-C no-redzone=yes" cargo build --release --target aarch64-apple-ios --manifest-path ffi/Cargo.toml
       - name: Test the NativeAdreno ring, including the ring of the encoder's N2 job
         run: python3 -B -m unittest discover -s tests -p test_route_a_native_adreno_fence.py -v
-      - name: Verify pinned standalone cyjin-yl/sosetta checkout and CLI
+      - name: Checkout pinned standalone cyjin-yl/sosetta repository
         run: |
           set -euo pipefail
           SOSETTA_REV=$(python3 -c 'import json; print(next(s["commit"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
@@ -423,20 +443,18 @@ jobs:
           git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
           git -C "$dest" checkout -q --detach "$SOSETTA_REV"
           test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
-          cargo build --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
-          "$dest/target/release/sosetta" targets | grep -q "sm8250-kryo585"
-          cargo test --manifest-path "$dest/Cargo.toml" -p sosetta-cli --test cache_trim
-          cargo test --manifest-path "$dest/Cargo.toml" -p sosetta-tables
-      - name: Test pure-Rust workspace and verify zero FP/SIMD in libsosetta_rt.a
-        working-directory: sosetta
+          printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
+          printf 'SOSETTA_BIN=%s\n' "$dest/target/release/sosetta" >> "$GITHUB_ENV"
+      - name: Test standalone pure-Rust Sosetta workspace and verify zero FP/SIMD in libsosetta_rt.a
         run: |
-          cargo test --workspace -- --nocapture
-          cargo test --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
-          cargo check -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops
-          cargo rustc --release -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib --crate-type staticlib
+          set -euo pipefail
+          cargo test --manifest-path "$SOSETTA_ROOT/Cargo.toml" --workspace -- --nocapture
+          cargo test --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-core --lib pauth::tests::pauth_lowering_matches_python_full -- --exact --ignored --nocapture
+          cargo check --manifest-path "$SOSETTA_ROOT/Cargo.toml" -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops
+          cargo rustc --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-rt --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib --crate-type staticlib
           python3 - <<'PY'
-          import pathlib, struct
-          data = pathlib.Path("target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a").read_bytes()
+          import os, pathlib, struct
+          data = (pathlib.Path(os.environ["SOSETTA_ROOT"]) / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a").read_bytes()
           pos, gnu_names, bad = 8, b"", []
           while pos + 60 <= len(data):
               hdr = data[pos:pos+60]
@@ -473,19 +491,19 @@ jobs:
           assert not bad, f"FP/SIMD instructions leaked into softfloat kernel runtime: {bad[:5]}"
           print("Verified 0 FP/SIMD instructions across sosetta_rt, sosetta_core, and core in libsosetta_rt.a")
           PY
-          python3 ../scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
+          python3 scripts/sosetta_runtime/build_macho_rt.py --output "$RUNNER_TEMP/macho-rt" --jobs 2
           python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
-          cargo build --release -p sosetta-cli
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --release -p sosetta-cli --target aarch64-unknown-linux-musl --features hw-fp
-          ./target/release/sosetta targets
+          cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli --target aarch64-unknown-linux-musl --features hw-fp
+          "$SOSETTA_BIN" targets | grep -q "sm8250-kryo585"
       - name: Run bare-metal EL0->EL1->EL0 per-thread TPIDR_EL1 Rust exception probe in QEMU
         run: |
-          cargo build --manifest-path sosetta/crates/sosetta-el1-probe/Cargo.toml --target aarch64-unknown-none-softfloat --release
-          python3 -c 'import pathlib; raw = pathlib.Path("sosetta/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe").read_bytes(); assert b"G_VIRT_PSTATE" not in raw and b"route_a_sosetta_vstate" not in raw'
+          cargo build --manifest-path "$SOSETTA_ROOT/crates/sosetta-el1-probe/Cargo.toml" --target aarch64-unknown-none-softfloat --release
+          python3 -c 'import os, pathlib; raw = (pathlib.Path(os.environ["SOSETTA_ROOT"]) / "crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe").read_bytes(); assert b"G_VIRT_PSTATE" not in raw and b"route_a_sosetta_vstate" not in raw'
           for cpu in cortex-a55 cortex-a76; do
             timeout 20 qemu-system-aarch64 -M virt -cpu "$cpu" -m 64M -nic none \
               -display none -monitor none -serial stdio \
-              -kernel sosetta/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe < /dev/null | tee "$RUNNER_TEMP/el1-probe-$cpu.json"
+              -kernel "$SOSETTA_ROOT/crates/sosetta-el1-probe/target/aarch64-unknown-none-softfloat/release/sosetta-el1-probe" < /dev/null | tee "$RUNNER_TEMP/el1-probe-$cpu.json"
             python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["el1_hw_fp_disabled"] is True and d["stage1_mmu_enabled"] is True and d["el1_secret_intact"] is True and d["target_arch"] == "aarch64-unknown-none-softfloat" and d["checks_failed"] == 0 and d["checks_passed"] == 15 and d["traps_esr_ec_0x18_sysreg"] == 2 and d["traps_esr_ec_0x24_dabt_align_0x21"] == 5 and d["stage1_efault_caught"] == 4 and d["cas_mtx_final_depth"] == 0 and d["colliding_threads_verified"] == 65 and d["tpidr_context_switches"] == 132, d' "$RUNNER_TEMP/el1-probe-$cpu.json"
           done
       - name: Execute verbatim XNU 12377 status.c and sleh.c per-thread Rust FFI probe in QEMU
@@ -506,7 +524,7 @@ jobs:
             python3 -m unittest discover -s tests -p test_route_a_sosetta_mthread_probe.py -v
           python3 -u scripts/route_a_sosetta_mthread_probe/run.py \
             --xnu-dir "$RUNNER_TEMP/mthread-xnu" \
-            --rust-archive sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a \
+            --rust-archive "$SOSETTA_ROOT/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a" \
             --clang clang-18 --lld ld.lld-18 --qemu qemu-system-aarch64 \
             --cpus cortex-a55,cortex-a76 \
             --output "$RUNNER_TEMP/mthread-probe-run" 

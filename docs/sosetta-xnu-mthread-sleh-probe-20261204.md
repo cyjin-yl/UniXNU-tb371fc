@@ -1,13 +1,13 @@
 # Sosetta 每线程 `machine_thread` + `status.c` / `sleh.c` Rust FFI 异常往返验证（2026-12-04）
 
-本页对应 [`docs/SOSETTA.md`](SOSETTA.md) 2026-12-04 待交接项第 2 条的后续验证：在不入库任何 Apple 原始源文件或二进制映像的前提下，从 SHA-256 锁定的公开 XNU `12377.121.6`（`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`）与当前 [`patches/route-a-pacga-svc-12377.patch`](../patches/route-a-pacga-svc-12377.patch)、[`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 实时提取生产级 `struct machine_thread`、`status.c` 生命周期函数与 `sleh.c` 异常入口胶水，同 `#![no_std]` 软浮点 [`libsosetta_rt.a`](../sosetta/crates/sosetta-rt/) 静态链接，在 `cyjin-yl/qemu-tb371fc` `11.1.3`（`-cpu cortex-a77`）及上游 QEMU（`-cpu cortex-a76`、`-cpu cortex-a55`）上实跑 **22 / 22 项 EL0t↔EL1 异常往返与 65 碰撞线程生命周期检查**，并补充物理 `TB371FC`（骁龙 870）三簇 EL0 `DIT` / `SSBS` 实机 `SIGILL` 取证。
+本页对应 [`docs/SOSETTA.md`](SOSETTA.md) 2026-12-04 待交接项第 2 条的后续验证：在不入库任何 Apple 原始源文件或二进制映像的前提下，从 SHA-256 锁定的公开 XNU `12377.121.6`（`ac9718fb1af618d5ce8678d0dc6e8a58f252216f`）与当前 [`patches/route-a-pacga-svc-12377.patch`](../patches/route-a-pacga-svc-12377.patch)、[`patches/route-a-sosetta-rust-ffi-12377.patch`](../patches/route-a-sosetta-rust-ffi-12377.patch) 实时提取生产级 `struct machine_thread`、`status.c` 生命周期函数与 `sleh.c` 异常入口胶水，同 `#![no_std]` 软浮点 [`libsosetta_rt.a`](https://github.com/cyjin-yl/sosetta/tree/v0.3.0/crates/sosetta-rt) 静态链接，在 `cyjin-yl/qemu-tb371fc` `11.1.3`（`-cpu cortex-a77`）及上游 QEMU（`-cpu cortex-a76`、`-cpu cortex-a55`）上实跑 **22 / 22 项 EL0t↔EL1 异常往返与 65 碰撞线程生命周期检查**，并补充物理 `TB371FC`（骁龙 870）三簇 EL0 `DIT` / `SSBS` 实机 `SIGILL` 取证。
 
 公开证据与全部输入/片段摘要见 [`docs/evidence/sosetta-xnu-mthread-sleh-probe-20261204.json`](evidence/sosetta-xnu-mthread-sleh-probe-20261204.json)。
 
 ## 1. 为什么静态 PID 1 回放与旧 15 项探针不能替代本轮取证
 
 1. **[增量重链回执](sosetta-xnu-thread-refresh-20261204.md)中的自写静态 PID 1** 只执行了普通 ARM64 指令与 54 例 PACGA `SVC` 心跳，未触发 `ESR_EC_UNCATEGORIZED` (`0x00`)、`ESR_EC_MSR_TRAP` (`0x18`)、`handle_alignment_fault_from_user` (`0x21`) 下的 Rust FFI 路径，也未执行跨线程 `DIT` / `SSBS` 保存恢复、`fork` (`machine_thread_dup`) 两位掩码复制或 `exec` (`machine_thread_state_initialize`) 清零。
-2. **早期 [`sosetta-el1-probe`](../sosetta/crates/sosetta-el1-probe/) 的 15 项探针** 仍使用全局原子变量 `G_VIRT_PSTATE` 模拟虚拟 PSTATE，既没有走 `TPIDR_EL1` 每线程结构体偏移，也没有编译真实的 XNU `status.c` / `sleh.c` C 代码。
+2. **早期 [`sosetta-el1-probe`](https://github.com/cyjin-yl/sosetta/tree/v0.3.0/crates/sosetta-el1-probe) 的 15 项探针** 仍使用全局原子变量 `G_VIRT_PSTATE` 模拟虚拟 PSTATE，既没有走 `TPIDR_EL1` 每线程结构体偏移，也没有编译真实的 XNU `status.c` / `sleh.c` C 代码。
 3. **物理 `TB371FC` 三簇实机取证（24 / 24 `SIGILL`）**：在 `TB371FC` 原厂 Android Linux `4.19.157-perf+` 上绑定 Silver `cpu0`（`MIDR_EL1 = 0x51df805e`）、Gold `cpu4`（`0x411fd0d0`）、Prime `cpu7`（`0x411fd0d0`），使用 `clang` 原生汇编指令编码实测 8 条 EL0 指令（`MRS X0, DIT` `0xd53b42a0`、`MSR DIT, #1` `0xd503415f`、`MSR DIT, X0` `0xd51b42a0`、`MRS X0, SSBS` `0xd53b42c0`、`MSR SSBS, #1` `0xd503413f`、`MSR SSBS, X0` `0xd51b42c0`、`MRS X0, CNTVCTSS_EL0` `0xd53be0c0`、`CFINV` `0xd500401f`），三簇共 **24 / 24 次全部同步触发 `SIGILL`（`si_code = ILL_ILLOPC`）**。这证明在真实骁龙 870 硅片上，EL0 读写 `DIT` 与 `SSBS` 均会陷入内核异常，无法依赖硬件原生 `SPSR_EL1` 位保存，必须由每线程 `machine_thread.sosetta_virt_pstate` 承载。
 
 ## 2. 逐字提取的真实 XNU 代码与静态门禁
@@ -45,12 +45,12 @@
    - `exec` 路径对单线程调用 `machine_thread_state_initialize` 只重置目标线程，其余兄弟/子线程状态保持不变；
    - **65 个按 4 KiB 页对齐分配的 `struct thread` 实例**全部落在旧 64 槽哈希索引 `((uintptr_t)t >> 6) & 63` 的同一个桶内，逐线程在 EL0 写入并读回不同 `DIT`/`SSBS` 位型 **65 / 65 零驱逐通过**，并核验相邻 `reserved15` 与尾部金丝雀零越界。
 
-同步升级了纯 Rust 裸机探针 [`sosetta/crates/sosetta-el1-probe/src/main.rs`](../sosetta/crates/sosetta-el1-probe/src/main.rs)，彻底移除旧静态 `G_VIRT_PSTATE`，改为硬件 `TPIDR_EL1` 驱动的 65 个页对齐 `ProbeThread`（`MachineThread` 256 字节布局、`sosetta_virt_pstate` 偏移 252）及 `SVC #0x505C` 上下文切换，在 `cortex-a77`、`cortex-a76`、`cortex-a55` 上均 **15 / 15 通过（132 次 `TPIDR_EL1` 切换）**。
+同步升级了纯 Rust 裸机探针 [`crates/sosetta-el1-probe/src/main.rs`](https://github.com/cyjin-yl/sosetta/blob/v0.3.0/crates/sosetta-el1-probe/src/main.rs)，彻底移除旧静态 `G_VIRT_PSTATE`，改为硬件 `TPIDR_EL1` 驱动的 65 个页对齐 `ProbeThread`（`MachineThread` 256 字节布局、`sosetta_virt_pstate` 偏移 252）及 `SVC #0x505C` 上下文切换，在 `cortex-a77`、`cortex-a76`、`cortex-a55` 上均 **15 / 15 通过（132 次 `TPIDR_EL1` 切换）**。
 
 ## 4. 复现命令与验证边界
 
 ```sh
-cargo rustc --manifest-path sosetta/Cargo.toml --release -p sosetta-rt   --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib   --crate-type staticlib
+cargo rustc --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-rt   --target aarch64-unknown-none-softfloat --features require-mem-ops,c-staticlib   --crate-type staticlib
 
 python3 -m unittest discover -s tests -p test_route_a_sosetta_mthread_probe.py -v
 

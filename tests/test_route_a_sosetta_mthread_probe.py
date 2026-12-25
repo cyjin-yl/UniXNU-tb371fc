@@ -9,10 +9,13 @@ import json
 import os
 from pathlib import Path
 import struct
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import sosetta_cli
 RUNNER_PATH = ROOT / "scripts/route_a_sosetta_mthread_probe/run.py"
 EVIDENCE_PATH = ROOT / "docs/evidence/sosetta-xnu-mthread-sleh-probe-20261204.json"
 
@@ -31,7 +34,8 @@ FRINT_PROBE_SOURCES = {
         "predicate": b"(fo & SOSETTA_RT_FPSR_IXC) != 0u && boundary_ok, &pass_m, &fail_m);",
     },
     "el1_probe_rust_main": {
-        "path": "sosetta/crates/sosetta-el1-probe/src/main.rs",
+        "path": "crates/sosetta-el1-probe/src/main.rs",
+        "external_sosetta": True,
         "historical": (46309, "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"),
         "current": (49602, "83c17b2b7ce79f5bf8f2c4bb68a242645359d7ef762bd6e2d0e19364a699f365"),
         "begin": b"        // BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
@@ -59,6 +63,34 @@ def historical_frint_probe_bytes(key: str, raw: bytes) -> bytes:
     historical = historical.replace(predicate, predicate.replace(b" && boundary_ok", b""), 1)
     if (len(historical), hashlib.sha256(historical).hexdigest()) != pin["historical"]:
         raise ValueError("historical FRINT probe source identity differs")
+    return historical
+
+
+RUNNER_SOSETTA_ROOT_PIN = {
+    "historical": (29079, '955ff484eae76bead26d21f272de3aa27f9ea7f721c70e70cb395fceda050b09'),
+    "current": (29212, '461e988ab6958f5cd15f16b6e4cdbaec1f83235b6a531fd37db08074f4297cc3'),
+    "current_block": (
+        b'    default_sosetta_root = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")\n'
+        b'    parser.add_argument("--rust-archive", type=Path,\n'
+        b'                        default=default_sosetta_root / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")'
+    ),
+    "historical_block": (
+        b'    parser.add_argument("--rust-archive", type=Path,\n'
+        b'                        default=ROOT / "sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")'
+    ),
+}
+
+
+def historical_runner_bytes(raw: bytes) -> bytes:
+    """Undo only the SOSETTA_ROOT default-path migration; never update the historical receipt."""
+    pin = RUNNER_SOSETTA_ROOT_PIN
+    if (len(raw), hashlib.sha256(raw).hexdigest()) != pin["current"]:
+        raise ValueError("current runner source identity differs")
+    if raw.count(pin["current_block"]) != 1:
+        raise ValueError("runner SOSETTA_ROOT default block differs")
+    historical = raw.replace(pin["current_block"], pin["historical_block"], 1)
+    if (len(historical), hashlib.sha256(historical).hexdigest()) != pin["historical"]:
+        raise ValueError("historical runner source identity differs")
     return historical
 
 
@@ -180,15 +212,22 @@ class SosettaMthreadProbeTests(unittest.TestCase):
             "guest_c": ROOT / "scripts/route_a_sosetta_mthread_probe/guest.c",
             "linker_script": ROOT / "scripts/route_a_sosetta_mthread_probe/link.ld",
             "runner": ROOT / "scripts/route_a_sosetta_mthread_probe/run.py",
-            "el1_probe_rust_main": ROOT / "sosetta/crates/sosetta-el1-probe/src/main.rs",
+            "el1_probe_rust_main": sosetta_cli.sosetta_root() / "crates/sosetta-el1-probe/src/main.rs",
         }
+        pin_entry = sosetta_cli.pinned_source()
+        self.assertEqual(pin_entry["repository"], sosetta_cli.SOSETTA_REPO_URL)
         for key, path in tracked.items():
             raw = path.read_bytes()
             if key in FRINT_PROBE_SOURCES:
                 pin = FRINT_PROBE_SOURCES[key]
-                current = current_files[pin["path"]]
-                self.assertEqual((current["bytes"], current["sha256"]), pin["current"], key)
+                if pin.get("external_sosetta"):
+                    self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), pin["current"], key)
+                else:
+                    current = current_files[pin["path"]]
+                    self.assertEqual((current["bytes"], current["sha256"]), pin["current"], key)
                 raw = historical_frint_probe_bytes(key, raw)
+            elif key == "runner":
+                raw = historical_runner_bytes(raw)
             rec = data["inputs"][key]
             self.assertEqual(rec["bytes"], len(raw), key)
             self.assertEqual(rec["sha256"], hashlib.sha256(raw).hexdigest(), key)

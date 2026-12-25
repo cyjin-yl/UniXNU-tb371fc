@@ -18,7 +18,7 @@ This milestone verifies, on **QEMU `11.1.3` (`-M tb371fc,kernel-load-base=0x8000
 
 ## Code Changes Included
 
-1. **Standalone `sosetta-core` Proof Completeness (`sosetta/crates/sosetta-core/src/`)**
+1. **Standalone `sosetta-core` Proof Completeness ([`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta/tree/v0.3.0/crates/sosetta-core/src))**
    - `image.rs` / `cache_audit.rs`: expose Mach-O `section_64.reserved2` (stub stride) on code sections.
    - `roots.rs`: add `image_stub_entries()` striding `S_SYMBOL_STUBS` (`flags & 0xff == 8`) by `reserved2` (resolves unreferenced `libsystem_platform.dylib` stub 0 `braaz x16`).
    - `proof.rs`: pass `(Grade::Stub, stubs)` in `prove()` and add `literal_pool_words()` excluding non-code, non-function-start words proven read by `LDR literal` or `ADR + LD1` (resolves `libsystem_m.dylib` inline 4-double Taylor table at `0xa510..0xa52f` whose low word of `1/8!` decodes as `ldrab`).

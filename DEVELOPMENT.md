@@ -133,7 +133,7 @@ CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch �
 | `scripts/probe_route_a_loader.py` | 固定生产 loader parser／复制代码、真实候选 heap 装载与 boot_args 合同 |
 | `scripts/probe_route_a_qemu_entry.py` | 标准 QEMU virt 的真实入口单步与有界首异常诊断 |
 | `scripts/check_route_a_host_tools.py` | 已构建主机工具的实际语义小样本 |
-| `sosetta/`、`scripts/sosetta_cli.py` | Sosetta：Rust 工作区（目标档案、逐指令分类、转译规则、跳岛与 CLI）及 Python 工具调用它的客户端 |
+| `scripts/sosetta_cli.py`（`SOSETTA_ROOT` → [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)） | Sosetta 独立纯 Rust 工作区客户端（版本锁定在 `upstream/sources.lock.json`） |
 | `scripts/sosetta_probe/` | 转译序列与原指令的 QEMU 差分执行 |
 | `configs/sosetta-targets.json` | 目标 CPU 的特性、实机观察与文档来源 |
 | `tests/test_route_a_*.py` | 回归检查；由统一入口发现 |
