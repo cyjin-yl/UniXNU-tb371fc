@@ -273,7 +273,7 @@ def framework_links(image, name):
 def cached_links(images, names=()):
     """The links that an installed framework has although its library is only in the shared cache.
 
-    `names` are the files taken from such frameworks. Their Resources, their XPCServices (where libxpc looks for a
+    `names` are the files taken from such frameworks. Their Resources, PlugIns, XPCServices (where libxpc looks for a
     service of a loaded framework) and their Support programs are looked for without the version."""
     links = {}
     for name in images:
@@ -286,7 +286,7 @@ def cached_links(images, names=()):
         outer = re.fullmatch(r"(.*\.framework)/Versions/[^/]+/Frameworks/[^/]+", base)
         if outer:
             links[f"{outer[1]}/Frameworks"] = "Versions/Current/Frameworks"
-        for part in ("Resources", "Support", "XPCServices"):
+        for part in ("PlugIns", "Resources", "Support", "XPCServices"):
             if any(name.startswith(f"{base}/Versions/{version}/{part}/") for name in names):
                 links[f"{base}/{part}"] = f"Versions/Current/{part}"
     return links

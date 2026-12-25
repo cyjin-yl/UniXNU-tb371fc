@@ -61,8 +61,10 @@ class TrimTest(unittest.TestCase):
         base = "/System/Library/Frameworks/Security.framework"
         self.assertEqual(make_launchd_root.cached_links([f"{base}/Versions/A/Security", "/usr/lib/libz.1.dylib"],
                                                         [f"{base}/Versions/A/Resources/csp.mdsinfo",
+                                                         f"{base}/Versions/A/PlugIns/csparser.bundle/Contents/Info.plist",
                                                          f"{base}/Versions/A/XPCServices/authd.xpc/Contents/MacOS/authd"]),
                          {f"{base}/Security": "Versions/Current/Security", f"{base}/Versions/Current": "A",
+                          f"{base}/PlugIns": "Versions/Current/PlugIns",
                           f"{base}/Resources": "Versions/Current/Resources",
                           f"{base}/XPCServices": "Versions/Current/XPCServices"})
 
