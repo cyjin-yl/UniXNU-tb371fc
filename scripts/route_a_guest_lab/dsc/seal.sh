@@ -1,1 +1,1 @@
-cd $LAB/work/dsc; D=$(ls -d /dev/shm/dsc/o/26*/System/Library/dyld); rm -rf /dev/shm/dsc/final; python3 ../../unixnu/scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py seal --cache $D --translated /dev/shm/dsc/out --plan plan.json --output /dev/shm/dsc/final --report seal.json
+cd $LAB/work/dsc; D=$(ls -d /dev/shm/dsc/o/26*/System/Library/dyld); SOSETTA=${SOSETTA_BIN:-../st/release/sosetta}; rm -rf /dev/shm/dsc/final; "$SOSETTA" cache-seal --cache "$D" --translated /dev/shm/dsc/out --plan plan.json --output /dev/shm/dsc/final --report seal.json

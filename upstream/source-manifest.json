@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 28237,
-      "sha256": "6ee915e9ebaab99d9f74918b1b9172663d8a5947d324a04f6c7e57bc1601f779"
+      "bytes": 29310,
+      "sha256": "143f8136dd5274ff51e496804a6e40b337848d028baf1a6226170b6e1b985e65"
     },
     {
       "path": "LICENSE",
@@ -6214,8 +6214,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2861,
-      "sha256": "fa04c99ef83ce9bebef3b652b559875049d101af71b1559b4b8cc98a5ab4efae"
+      "bytes": 3207,
+      "sha256": "351ae6963b2e2ba7116dae81fb3106c2b1170d25692a44f0b814280179ad0df1"
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -6294,8 +6294,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 519,
-      "sha256": "fc3301fc5e9724ebe30bc93b4c638d25dc4d57781df8aca4f9956e9688a365fb"
+      "bytes": 511,
+      "sha256": "35bad60d3e3a43aaa4b49c307a92036e048fe23c71b9791abba1257a582ccc52"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/dsc.py",
@@ -6326,8 +6326,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 280,
-      "sha256": "9d340c80f06b68b7301cfa2f1e5dbd96625c7699bfec870a5fc23f691fab869e"
+      "bytes": 272,
+      "sha256": "272a85dcf6f154993480f2a677b416f5f9f2511f29709cdce73669a767aea56b"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/soft2.py",
@@ -6350,8 +6350,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 565,
-      "sha256": "f848d86b5b43862f9eeba2454748ac7b50ae882e562ad1d252fab59c606fc88d"
+      "bytes": 600,
+      "sha256": "9245e5753bd3903eb4bd30cdccbc0e5bfaf5bbe4418eee855eec09037e43ffea"
     },
     {
       "path": "scripts/route_a_guest_lab/go.sh",

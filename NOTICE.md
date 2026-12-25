@@ -48,3 +48,20 @@ preserves the five additions from UniXNU's `native-arm-pan.patch` at commit
 Only the surrounding patch context is rebased after excluding native-PAC
 support. Existing XNU file notices remain unchanged. Original and adapted
 patch digests are recorded in `configs/kernel-route-a-ipados27.json`.
+
+## Standalone Sosetta repository
+
+Sosetta has been extracted to the standalone pure-Rust repository
+`https://github.com/cyjin-yl/sosetta` (pinned in `upstream/sources.lock.json` at commit
+`c1d51c28bdc69fcaf27be01dd47a62a5270b2155`, tag `v0.3.0`) with a split licensing boundary:
+
+- `sosetta-core`, `sosetta-rt`, `sosetta-el1-probe`, decision tables
+  (`tables/*.table`), and `configs/sosetta-targets.json` remain under
+  `BSD-2-Clause-Patent` for APSL-2.0 XNU static-linking compatibility.
+- `sosetta-cli` (including `cache-cut`, `cache-seal`, `cache-soft-links`) and
+  `sosetta-tables` are licensed under `AGPL-3.0-only`.
+
+The in-tree `sosetta/` workspace, `scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py`,
+and `scripts/sosetta_tables/build.py` are retained temporarily as transition
+references while existing evidence verifiers and CI harnesses migrate to the
+external pinned repository.

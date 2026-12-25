@@ -1,5 +1,7 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `c1d51c28bdc69fcaf27be01dd47a62a5270b2155` / `v0.3.0`，含纯 Rust `cache-cut` / `cache-seal` / `cache-soft-links` 与 `sosetta-tables` 建表器；内核/核心库保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库内的 `sosetta/` 与旧 Python 工具仅保留作历史验证过渡参考。
+
 更新：2026-12-04。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。

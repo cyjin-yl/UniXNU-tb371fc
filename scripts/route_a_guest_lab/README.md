@@ -18,15 +18,18 @@ stay private. Needed: 16 GB of memory, 25 GB of disk, Docker, `envsubst`, `zstd`
 3. `go.sh` resumes that guest in about 10 s and types one command (`mc.sh`, `snap.py`). While it runs, write text to
    `/dev/shm/snaprun/type` to type it; the serial log is `/dev/shm/snaprun/serial.log`. `shot.py` takes the panel.
 
-A new dyld cache (about 10 minutes): extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`, then `dsc/cut.sh` (cut with
-`images.txt` and `progs2.txt`, translate with `tr.sh`, seal with `seal.sh`, symbols with `syms.py`).
+A new dyld cache (about 10 minutes): build `sosetta` from the standalone pure-Rust repository
+[`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta) (pinned in `upstream/sources.lock.json`, set `SOSETTA_BIN`
+or place the release binary at `$LAB/work/st/release/sosetta`), extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
+then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
+`sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).
 
 ## Finding out why a program stops, in this order
 
 1. **`log show` inside the guest.** It names most causes at once.
 2. **`crashw.py PORT SECONDS`**: waits at the kernel's exception entry and prints user faults with symbols and a backtrace.
    An `abort` below a function `get…Class_block_invoke` means a soft link: the library is not in the cut cache.
-3. **`dsc/soft2.py`**: paths of libraries that stand as text in the images of the login programs but are not in the cache.
+3. **`sosetta cache-soft-links`** (pure-Rust replacement for `dsc/soft2.py`): paths of libraries that stand as text in the images of the login programs but are not in the cache.
    `libswiftPrespecialized.dylib` names over a thousand; ignore it.
 4. `ps.py`, `psb.py` list the processes and their stacks. `cdis.py` and `sel.py` disassemble a function of the cache with
    names and Objective-C selectors; the output stays private.
