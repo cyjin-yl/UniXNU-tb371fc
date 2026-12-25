@@ -4176,8 +4176,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 9594,
-      "sha256": "3ddb128c6617326453c238e14f00040b595021b3ac19da1baaca684a8835d299"
+      "bytes": 9763,
+      "sha256": "443a9dfea89aa15e3ca9a28227d434ddf74612d590c3139d650382154500848b"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4240,16 +4240,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 13730,
-      "sha256": "573da53ffb005b047fc165a9499a3e6bed0eec3f6ea3f784970089d13532526d"
+      "bytes": 15973,
+      "sha256": "6b0c810c095e187025be0496d08bf6182a2c419e2a44f66fe02aaef5442922fc"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 13799,
-      "sha256": "307e08697a76df4281e5114767187c215d88eb59f6a1fa1a2036842e20c707a6"
+      "bytes": 15299,
+      "sha256": "d6896cf729610f4695fd67094aebdf3b3c16fb63fa537f7b00e2dceab35a001c"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",
@@ -5806,8 +5806,8 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 200794,
-      "sha256": "24a60b7b9e4ff0ee6fbe4ec07a741350ca5cc9236eabd1c84996d73c67db4ed8"
+      "bytes": 234330,
+      "sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399"
     },
     {
       "path": "scripts/route_a_native_metal/metal_check.mm",
@@ -5846,8 +5846,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 14365,
-      "sha256": "c5e56ab8ddfd369ab6501c37ca0e512c4c2f0754a07e56ade98559c11f04a761"
+      "bytes": 21484,
+      "sha256": "92ad4e9d7acc0e399a482b8825f1651bfef4c0ac4c27c412404136117902c152"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -5862,8 +5862,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17327,
-      "sha256": "f291c99f838408613c3cd27f3ed816bb221df0fa77f3fe94c8c60385a31eeb12"
+      "bytes": 17418,
+      "sha256": "7eda713b3297fcffd47884b534f94f6bb0551388a1f1838897ba144abb7bc2db"
     },
     {
       "path": "scripts/route_a_native_metal/window_check.c",
@@ -6240,7 +6240,39 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 392,
       "sha256": "202b3d5dc68c65fcc7c550e0afcd5e62747560f3d08e6f2f4a940bc990959183"
+    },
+    {
+      "path": "drivers/AdrenoMetal/FcSpecializationSccp.h",
+      "bytes": 30047,
+      "sha256": "a3b8c257885e0f87089813dac32d7678da4c16a14bcdc8396df57ee9af4bbcfa",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Standalone C++17 pointer-lattice SCCP Function-Constant specialization verifier and canonical air-cache.nmpack key normalizer matching scripts/route_a_native_metal/nativemetal-a650-macos.patch.",
+      "validation": "Host: tests/test_route_a_native_metal_fc_spec.py (synthetic 16-feature/12-helper compositor uber-shader; zero Apple shader blobs). Not run on the physical tablet."
+    },
+    {
+      "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
+      "bytes": 16330,
+      "sha256": "e9ad6494d691985d35bf3bbbb6a1b9d1d4399a82b509e183ff38905e37bf084f",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Plain-C SM8250 DPU 6.0 linear SSPP/CTL hardware page-flip helper for Tb371fcMobileFramebuffer (opt-in via tb371fc-dpu-flip=1).",
+      "validation": "Host C11 unit tests: tests/test_route_a_native_display.py, plus standalone cross-verification against qemu-tb371fc hw/display/qcom-dpu-linear-core.c. Not run on the physical tablet."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/ufs_fsck.sh",
+      "bytes": 728,
+      "sha256": "f4d3c2690b3d11bd9b801850fc5d6de7c84d4ffb40541108f1b5548ee208155f",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Read-only APFS UFS LUN0 fsck_apfs stand-in installed by make_launchd_root.py --normal-boot --root-medium ufs.",
+      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
+      "bytes": 916,
+      "sha256": "641068201ee454a992cd9d5faae6cba50321c2dc298bb3d4de0ed576431e4fa9",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Read-only APFS UFS LUN0 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
+      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
     }
   ],
-  "file_count": 863
+  "file_count": 867
 }

@@ -18,6 +18,7 @@
 #include <pexpert/pexpert.h>
 
 #include "MobileFramebufferCopy.h"
+#include "MobileFramebufferDpuFlip.h"
 
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
@@ -51,10 +52,53 @@ LateMetaClass *lateMeta;
 
 class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     IOMemoryMap *panel;
+    IOMemoryMap *dpuMmio;
+    IOMemoryDescriptor *dpuActiveMem;
+    IOMemoryDescriptor *dpuRetiredMem[2];
     IOTimerEventSource *blank;
+    Tb371fcDpuState dpu;
     uint64_t interval, next;
     uint32_t width, height, panelStride, reported;
     bool armed;
+
+    static bool dpuRead32(void *opaque, uint32_t offset, uint32_t *out) {
+        auto *self = static_cast<Tb371fcMobileFramebuffer *>(opaque);
+        if (!self->dpuMmio || (offset & 3u) || offset + 4u > self->dpuMmio->getLength()) return false;
+        *out = *reinterpret_cast<const volatile uint32_t *>(self->dpuMmio->getVirtualAddress() + offset);
+        return true;
+    }
+    static bool dpuWrite32(void *opaque, uint32_t offset, uint32_t value) {
+        auto *self = static_cast<Tb371fcMobileFramebuffer *>(opaque);
+        if (!self->dpuMmio || (offset & 3u) || offset + 4u > self->dpuMmio->getLength()) return false;
+        *reinterpret_cast<volatile uint32_t *>(self->dpuMmio->getVirtualAddress() + offset) = value;
+        return true;
+    }
+    static void dpuBarrier(void *) { __asm__ volatile("dsb sy" ::: "memory"); }
+    static const Tb371fcDpuOps &dpuOps() {
+        static const Tb371fcDpuOps ops = {&dpuRead32, &dpuWrite32, &dpuBarrier};
+        return ops;
+    }
+    void releaseDpuMemory(IOMemoryDescriptor *&mem) {
+        if (mem) {
+            mem->complete();
+            OSSafeReleaseNULL(mem);
+        }
+    }
+    bool hasPendingRetiredDpuSurface() const {
+        return dpuRetiredMem[0] != nullptr || dpuRetiredMem[1] != nullptr;
+    }
+    void queueRetiredDpuSurface(IOMemoryDescriptor *mem) {
+        if (!mem) return;
+        if (!dpuRetiredMem[0]) dpuRetiredMem[0] = mem;
+        else if (!dpuRetiredMem[1]) dpuRetiredMem[1] = mem;
+        else releaseDpuMemory(mem); // unreachable while flip path gates on !hasPendingRetiredDpuSurface()
+    }
+    void retirePreviousDpuSurface() {
+        if (hasPendingRetiredDpuSurface() && (!dpu.active || !tb371fc_dpu_flip_pending(&dpu, &dpuOps(), this))) {
+            releaseDpuMemory(dpuRetiredMem[0]);
+            releaseDpuMemory(dpuRetiredMem[1]);
+        }
+    }
 
     void arm() {
         if (!blank || armed) return;
@@ -68,6 +112,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
 
     void verticalBlank() {
         armed = false;
+        retirePreviousDpuSurface();
         if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
             void *following = load<void *>(request, kNext);
             void **link = load<void **>(request, kPrevious);
@@ -86,7 +131,55 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
 
     // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
+    // When tb371fc-dpu-flip=1 probed an active SM8250 DPU scanout pipe, a single full-screen contiguous
+    // BGRA layer flips SSPP SRC0_ADDR + CTL_FLUSH directly (zero CPU copy); all other cases restore the
+    // boot framebuffer scanout address and fall back cleanly to the CPU layer copy.
     unsigned present() {
+        retirePreviousDpuSurface();
+        unsigned activeMask = 0;
+        for (unsigned layer = 0; layer < kLayers; ++layer) {
+            if (load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer)) activeMask |= 1u << layer;
+        }
+        // Only issue a new hardware page flip when no prior retired scanout surface is still pending
+        // CTL_FLUSH latch in DPU hardware, avoiding any early unprepare/release while scanning out.
+        if (dpu.active && activeMask == 1u && !hasPendingRetiredDpuSurface()) {
+            auto *surface = load<IOSurface *>(this, kDisplayedSurfaces);
+            const auto source = load<Tb371fcRect>(this, kDisplayedSourceRects);
+            const auto target = load<Tb371fcRect>(this, kDisplayedTargetRects);
+            const uint32_t format = surface_format(surface), stride = surface_stride(surface);
+            const uint64_t size = surface_size(surface), offset = surface_offset(surface);
+            IOMemoryDescriptor *memory = surface_memory(surface);
+            // XNU IOKit requires IOMemoryDescriptor::prepare() before getPhysicalSegment().
+            if (memory && size >= offset && memory->prepare() == kIOReturnSuccess) {
+                IOByteCount segLen = 0;
+                const addr64_t segPa = memory->getPhysicalSegment(
+                    static_cast<IOByteCount>(offset), &segLen, kIOMemoryMapperNone);
+                if (tb371fc_dpu_can_flip(&dpu, activeMask, format, surface_width(surface), surface_height(surface),
+                                         stride, static_cast<uint64_t>(segPa), static_cast<uint64_t>(segLen),
+                                         &source, &target) &&
+                    tb371fc_dpu_commit_flip(&dpu, &dpuOps(), this, static_cast<uint64_t>(segPa), stride)) {
+                    memory->retain();
+                    queueRetiredDpuSurface(dpuActiveMem);
+                    dpuActiveMem = memory;
+                    if (reported < 8) IOLog("TB FB: layer 0 DPU page-flip pa %#llx stride %u ctl %u pipes %u\n",
+                        static_cast<unsigned long long>(segPa), stride, dpu.ctl_index, dpu.pipe_count);
+                    return 1u;
+                }
+                memory->complete();
+            }
+            dpu.cpu_fallbacks++;
+        } else if (dpu.active && activeMask == 1u) {
+            dpu.cpu_fallbacks++;
+        }
+        // When falling back to CPU copy, restore DPU scanout to the boot framebuffer and keep
+        // dpuActiveMem (and any prior in-flight retired descriptor) wired until CTL_FLUSH clears.
+        if (dpu.active && dpuActiveMem) {
+            if (tb371fc_dpu_restore_boot_fb(&dpu, &dpuOps(), this)) {
+                queueRetiredDpuSurface(dpuActiveMem);
+                dpuActiveMem = nullptr;
+            }
+        }
+
         unsigned shown = 0;
         for (unsigned layer = 0; layer < kLayers; ++layer) {
             auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
@@ -146,6 +239,20 @@ public:
         store(this, kDefaultFormat, uint32_t('BGRA'));
         store(this, kMainDisplay, uint8_t(1));
         store(this, kConnected, uint8_t(1));
+        uint32_t dpuFlip = 0;
+        PE_parse_boot_argn("tb371fc-dpu-flip", &dpuFlip, sizeof(dpuFlip));
+        if (dpuFlip) {
+            IODeviceMemory *mdss = IODeviceMemory::withRange(TB371FC_MDSS_BASE, TB371FC_MDSS_MMIO_SIZE);
+            if (mdss) dpuMmio = mdss->map(kIOMapAnywhere | kIOMapInhibitCache);
+            OSSafeReleaseNULL(mdss);
+            if (dpuMmio && tb371fc_dpu_probe(&dpu, &dpuOps(), this, base, panelStride, width, height)) {
+                IOLog("TB FB: DPU page-flip active (ctl %u intf %u pipes %u flush %#x)\n",
+                    dpu.ctl_index, dpu.intf_index, dpu.pipe_count, dpu.flush_mask);
+            } else {
+                OSSafeReleaseNULL(dpuMmio);
+                IOLog("TB FB: DPU page-flip requested but no active linear scanout pipe matched; using CPU copy\n");
+            }
+        }
         IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);
         return true;
     }
@@ -155,6 +262,31 @@ public:
             load<IOWorkLoop *>(this, kWorkLoop)->removeEventSource(blank);
             OSSafeReleaseNULL(blank);
         }
+        bool safeToRelease = true;
+        if (dpu.active) {
+            const bool restored = tb371fc_dpu_restore_boot_fb(&dpu, &dpuOps(), this);
+            if (restored) {
+                // Wait up to 50 ms (~3 frames at 60 Hz) for hardware vsync to latch the boot FB.
+                for (unsigned waitMs = 0; waitMs < 50u && tb371fc_dpu_flip_pending(&dpu, &dpuOps(), this); ++waitMs) {
+                    IOSleep(1);
+                }
+            }
+            safeToRelease = restored && !tb371fc_dpu_flip_pending(&dpu, &dpuOps(), this);
+            dpu.active = false;
+        }
+        if (safeToRelease) {
+            releaseDpuMemory(dpuActiveMem);
+            releaseDpuMemory(dpuRetiredMem[0]);
+            releaseDpuMemory(dpuRetiredMem[1]);
+        } else {
+            if (dpuActiveMem || dpuRetiredMem[0] || dpuRetiredMem[1]) {
+                IOLog("TB FB: DPU boot-FB restore still pending on stop; keeping scanout descriptors wired to prevent DMA UAF\n");
+            }
+            dpuActiveMem = nullptr;
+            dpuRetiredMem[0] = nullptr;
+            dpuRetiredMem[1] = nullptr;
+        }
+        OSSafeReleaseNULL(dpuMmio);
         OSSafeReleaseNULL(panel);
         return 0;
     }

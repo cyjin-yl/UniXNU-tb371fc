@@ -1,5 +1,532 @@
+diff --git a/cpp/air-to-nir/src/air_to_nir.cpp b/cpp/air-to-nir/src/air_to_nir.cpp
+index 6644d9d..b9fa705 100644
+--- a/cpp/air-to-nir/src/air_to_nir.cpp
++++ b/cpp/air-to-nir/src/air_to_nir.cpp
+@@ -101,6 +101,7 @@ struct PointerRef {
+     nir_def *byte_offset = nullptr; // 32-bit byte offset from base
+     nir_def *global_va = nullptr;   // 64-bit GPU VA / gpuResourceID for PtrKind::GlobalAddr
+     bool is_constant_space = false; // Metal addrspace(2) immutable constant buffer pointer
++    uint32_t orig_global_vid = UINT32_MAX; // Original module global ID for FC/const-global SCCP seeding
+ };
+ 
+ static uint64_t mask_for_bits(unsigned bs) {
+@@ -2256,6 +2257,7 @@ private:
+             pr.kind = PtrKind::FuncConstGlobal;
+             pr.fc_index = fc_it->second;
+             pr.pointee_tid = gv.value_type_id;
++            pr.orig_global_vid = val_id;
+             pr.byte_offset = nir_imm_int(&b_, 0);
+             return pr;
+         }
+@@ -2352,6 +2354,8 @@ private:
+         PointerRef pr;
+         pr.kind = PtrKind::ConstGlobalData;
+         pr.pointee_tid = gv.value_type_id;
++        pr.orig_global_vid = val_id;
++        pr.is_constant_space = (gv.is_const || gv.addr_space == 2u);
+         pr.byte_offset = nir_imm_int(&b_, 0);
+         const uint32_t total_bytes = std::max(4u, cur_mod_->type_size_bytes(gv.value_type_id));
+         const uint32_t nwords = (total_bytes + 3u) / 4u;
+@@ -9865,38 +9869,163 @@ private:
+             return SccpVal{SccpKind::Bottom, 0, a.bit_size};
+         };
+ 
++        // Full pointer-lattice SCCP for FC specialization:
++        // Tracks (global_id, byte_offset, pointee_tid) across non-zero struct/array GEPs,
++        // BitCast/AddrSpaceCast, pointer Select (e.g. QuartzCore fc_fragment_shader_config
++        // select between constant global and runtime buffer), pointer Phi, and incoming
++        // constant-global pointer arguments passed into inlined/noinline helpers.
++        struct SccpPtr {
++            SccpKind kind = SccpKind::Top;
++            uint32_t gvid = UINT32_MAX;
++            uint64_t byte_off = 0;
++            uint32_t pointee_tid = 0;
++        };
++        auto sccp_ptr_meet = [](const SccpPtr &a, const SccpPtr &b) -> SccpPtr {
++            if (a.kind == SccpKind::Top) return b;
++            if (b.kind == SccpKind::Top) return a;
++            if (a.kind == SccpKind::Bottom || b.kind == SccpKind::Bottom) {
++                return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++            }
++            if (a.gvid == b.gvid && a.byte_off == b.byte_off) {
++                return SccpPtr{SccpKind::Const, a.gvid, a.byte_off,
++                               a.pointee_tid ? a.pointee_tid : b.pointee_tid};
++            }
++            return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++        };
++        auto sccp_is_ptr_type = [&](uint32_t tid) -> bool {
++            return tid < cur_mod_->types.size() && cur_mod_->types[tid].kind == TypeKind::Pointer;
++        };
++        auto sccp_step_gep = [&](const SccpPtr &base, uint32_t src_elem_tid,
++                                 const std::vector<int64_t> &idxs, SccpPtr &out_p) -> bool {
++            if (base.kind != SccpKind::Const || base.gvid == UINT32_MAX) return false;
++            uint64_t off = base.byte_off;
++            uint32_t cur_tid = src_elem_tid ? src_elem_tid : base.pointee_tid;
++            for (size_t i = 0; i < idxs.size(); ++i) {
++                const int64_t idx = idxs[i];
++                if (i == 0) {
++                    if (idx != 0) {
++                        const uint32_t stride = cur_mod_->type_size_bytes(cur_tid);
++                        if (stride == 0u || idx < 0) return false;
++                        const uint64_t delta = static_cast<uint64_t>(idx) * static_cast<uint64_t>(stride);
++                        if (delta > UINT64_MAX - off) return false;
++                        off += delta;
++                    }
++                } else {
++                    if (cur_tid >= cur_mod_->types.size()) return false;
++                    const AirType &ct = cur_mod_->types[cur_tid];
++                    if (ct.kind == TypeKind::Struct) {
++                        if (idx < 0 || static_cast<uint64_t>(idx) >= ct.fields.size()) return false;
++                        const uint32_t fi = static_cast<uint32_t>(idx);
++                        const uint64_t foff = cur_mod_->struct_field_offset(cur_tid, fi);
++                        if (foff > UINT64_MAX - off) return false;
++                        off += foff;
++                        cur_tid = ct.fields[fi];
++                    } else if (ct.kind == TypeKind::Array) {
++                        if (idx < 0 || (ct.count > 0 && static_cast<uint64_t>(idx) >= ct.count)) return false;
++                        const uint32_t esz = cur_mod_->type_size_bytes(ct.elem_type);
++                        const uint32_t eal = cur_mod_->type_align_bytes(ct.elem_type);
++                        const uint32_t stride = (eal > 1u) ? ((esz + eal - 1u) & ~(eal - 1u)) : esz;
++                        const uint64_t delta = static_cast<uint64_t>(idx) * static_cast<uint64_t>(stride);
++                        if (delta > UINT64_MAX - off) return false;
++                        off += delta;
++                        cur_tid = ct.elem_type;
++                    } else if (ct.kind == TypeKind::Vector) {
++                        if (idx < 0 || (ct.count > 0 && static_cast<uint64_t>(idx) >= ct.count)) return false;
++                        const uint32_t stride = cur_mod_->type_size_bytes(ct.elem_type);
++                        const uint64_t delta = static_cast<uint64_t>(idx) * static_cast<uint64_t>(stride);
++                        if (delta > UINT64_MAX - off) return false;
++                        off += delta;
++                        cur_tid = ct.elem_type;
++                    } else {
++                        return false;
++                    }
++                }
++            }
++            out_p = SccpPtr{SccpKind::Const, base.gvid, off, cur_tid};
++            return true;
++        };
++
+         std::unordered_map<uint32_t, SccpVal> sccp_vals;
+-        std::unordered_map<uint32_t, uint32_t> sccp_global_ptr;
+-        auto resolve_sccp_global = [&](auto &self, uint32_t vid, int depth) -> uint32_t {
+-            if (depth > 8) return UINT32_MAX;
+-            if (cur_mod_->lookup_global(vid)) return vid;
+-            if (auto it = sccp_global_ptr.find(vid); it != sccp_global_ptr.end()) return it->second;
++        std::unordered_map<uint32_t, SccpPtr> sccp_ptrs;
++        auto resolve_sccp_ptr = [&](auto &self, uint32_t vid, int depth) -> SccpPtr {
++            if (depth > 8) return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++            if (const AirGlobalVar *gv = cur_mod_->lookup_global(vid)) {
++                return SccpPtr{SccpKind::Const, vid, 0u, gv->value_type_id};
++            }
++            if (auto it = sccp_ptrs.find(vid); it != sccp_ptrs.end()) return it->second;
+             if (const AirConstant *c = cur_mod_->lookup_constant(&fn, vid)) {
+                 if (c->kind == ValueKind::ConstExprCast && !c->elems.empty()) {
+                     return self(self, c->elems[0], depth + 1);
+                 }
+                 if (c->kind == ValueKind::ConstExprGep && !c->elems.empty()) {
+-                    bool all_zero = true;
++                    SccpPtr base = self(self, c->elems[0], depth + 1);
++                    if (base.kind != SccpKind::Const) return base;
++                    std::vector<int64_t> idxs;
++                    idxs.reserve(c->elems.size() - 1u);
+                     for (size_t i = 1; i < c->elems.size(); ++i) {
+                         const AirConstant *ic = cur_mod_->lookup_constant(&fn, c->elems[i]);
+-                        if (!ic || (ic->kind != ValueKind::ConstNull &&
+-                                    !(ic->kind == ValueKind::ConstInt && ic->int_val == 0))) {
+-                            all_zero = false;
+-                            break;
++                        if (!ic) return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++                        if (ic->kind == ValueKind::ConstNull) {
++                            idxs.push_back(0);
++                        } else if (ic->kind == ValueKind::ConstInt) {
++                            idxs.push_back(ic->int_val);
++                        } else {
++                            return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
+                         }
+                     }
+-                    if (all_zero) return self(self, c->elems[0], depth + 1);
++                    SccpPtr stepped{};
++                    if (sccp_step_gep(base, c->gep_src_type, idxs, stepped)) return stepped;
++                    return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
+                 }
+             }
+-            return UINT32_MAX;
++            if (def_bb.count(vid)) return SccpPtr{SccpKind::Top, UINT32_MAX, 0, 0};
++            return SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++        };
++        auto resolve_sccp_global = [&](uint32_t vid) -> uint32_t {
++            const SccpPtr p = resolve_sccp_ptr(resolve_sccp_ptr, vid, 0);
++            return (p.kind == SccpKind::Const && p.byte_off == 0u) ? p.gvid : UINT32_MAX;
+         };
+ 
+-        // Track any non-FC globals potentially written inside `fn` (including through Cast/Gep/Select/Phi)
+-        // so const_global_shadow_ folds stay 100% sound.
++        // Seed SCCP from constant incoming scalar AND constant-global pointer arguments in `vals`
++        // BEFORE running the mutation pre-analysis, so writes inside an inlined helper through a
++        // pointer parameter (or a GEP derived from it) mark the aliased global in sccp_mutated_globals.
++        for (const auto &[vid, av] : vals) {
++            if (!av.is_ptr && !av.is_agg && av.ssa && av.ssa->num_components == 1) {
++                uint64_t cv = 0;
++                if (eval_const_u64(av.ssa, cv)) {
++                    uint32_t bs = sccp_int_bits(av.type_id);
++                    if (bs == 0u && av.ssa->bit_size >= 1u && av.ssa->bit_size <= 64u) bs = av.ssa->bit_size;
++                    if (bs > 0u) {
++                        sccp_vals[vid] = SccpVal{SccpKind::Const, cv & mask_for_bits(bs), bs};
++                        continue;
++                    }
++                }
++            } else if (av.is_ptr && av.ptr.orig_global_vid != UINT32_MAX &&
++                       (av.ptr.kind == PtrKind::FuncConstGlobal || av.ptr.kind == PtrKind::ConstGlobalData)) {
++                uint64_t bo = 0;
++                if (!av.ptr.byte_offset || eval_const_u64(av.ptr.byte_offset, bo)) {
++                    sccp_ptrs[vid] = SccpPtr{SccpKind::Const, av.ptr.orig_global_vid, bo, av.ptr.pointee_tid};
++                } else {
++                    sccp_ptrs[vid] = SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++                }
++            } else if (av.is_ptr) {
++                sccp_ptrs[vid] = SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0};
++            }
++            sccp_vals[vid] = SccpVal{SccpKind::Bottom, 0, 32};
++        }
++
++        // Track any non-FC globals potentially written inside `fn` (including through Cast/Gep/Select/Phi
++        // and incoming helper pointer arguments, even with dynamic offsets) so const_global_shadow_ folds
++        // stay 100% sound. Passing a Metal `constant` (addrspace(2)) or `is_const` global to a helper call
++        // cannot mutate it after static initialization.
+         std::unordered_map<uint32_t, std::unordered_set<uint32_t>> pre_gptr;
+         auto collect_pre_g = [&](uint32_t vid, std::unordered_set<uint32_t> &dst) {
+-            const uint32_t g = resolve_sccp_global(resolve_sccp_global, vid, 0);
+-            if (g != UINT32_MAX) dst.insert(g);
++            const SccpPtr p = resolve_sccp_ptr(resolve_sccp_ptr, vid, 0);
++            if (p.kind == SccpKind::Const && p.gvid != UINT32_MAX) dst.insert(p.gvid);
++            if (auto vit = vals.find(vid); vit != vals.end() &&
++                vit->second.is_ptr && vit->second.ptr.orig_global_vid != UINT32_MAX) {
++                dst.insert(vit->second.ptr.orig_global_vid);
++            }
+             if (auto it = pre_gptr.find(vid); it != pre_gptr.end()) {
+                 dst.insert(it->second.begin(), it->second.end());
+             }
+@@ -9926,26 +10055,37 @@ private:
+             if (!ch) break;
+         }
+         std::unordered_set<uint32_t> sccp_mutated_globals;
+-        auto mark_mut_g = [&](uint32_t vid) { collect_pre_g(vid, sccp_mutated_globals); };
++        auto mark_mut_g = [&](uint32_t vid, bool from_call) {
++            std::unordered_set<uint32_t> cand;
++            collect_pre_g(vid, cand);
++            for (uint32_t g : cand) {
++                if (from_call) {
++                    const AirGlobalVar *gv = cur_mod_->lookup_global(g);
++                    if (gv && (gv->is_const || gv->addr_space == 2u)) continue;
++                }
++                sccp_mutated_globals.insert(g);
++            }
++        };
+         for (uint32_t bi = 0; bi < nbb; ++bi) {
+             for (const auto &inst : fn.blocks[bi].insts) {
+                 if ((inst.kind == InstKind::Store || inst.kind == InstKind::AtomicRmw ||
+                      inst.kind == InstKind::CmpXchg) &&
+                     !inst.operands.empty()) {
+-                    mark_mut_g(inst.operands[0]);
++                    mark_mut_g(inst.operands[0], false);
+                 } else if (inst.kind == InstKind::Call) {
+                     const AirFunction *cf = cur_mod_->lookup_function(inst.callee_val_id);
+                     if (!cf || cf->name != "air.is_function_constant_defined") {
+-                        for (uint32_t op : inst.operands) mark_mut_g(op);
++                        for (uint32_t op : inst.operands) mark_mut_g(op, true);
+                     }
+                 }
+             }
+         }
+ 
+-        auto try_eval_sccp_global = [&](uint32_t gvid, uint32_t dst_tid, SccpVal &out_sv) -> bool {
++        auto try_eval_sccp_global = [&](uint32_t gvid, uint64_t byte_off, uint32_t dst_tid, SccpVal &out_sv) -> bool {
+             const uint32_t bs = sccp_int_bits(dst_tid);
+             if (bs == 0u) return false;
+             const uint32_t nbytes = (bs == 1u) ? 1u : std::max<uint32_t>(1u, (bs + 7u) / 8u);
++            if (nbytes > 8u || byte_off > UINT64_MAX - nbytes) return false;
+             const uint64_t mask = mask_for_bits(bs);
+ 
+             // 1. Direct function constant global (always immutable)
+@@ -9957,8 +10097,10 @@ private:
+                     const size_t valid = (fb.size > 0 && fb.size <= sizeof(fb.data))
+                                              ? static_cast<size_t>(fb.size)
+                                              : sizeof(fb.data);
+-                    const size_t cp = std::min<size_t>(std::min<size_t>(nbytes, 8u), valid);
+-                    if (cp > 0) std::memcpy(&raw, fb.data, cp);
++                    if (byte_off + nbytes > valid) return false;
++                    std::memcpy(&raw, fb.data + byte_off, nbytes);
++                } else if (byte_off != 0u) {
++                    return false;
+                 }
+                 const uint64_t v = (bs == 1u) ? ((raw & 0xFFu) ? 1u : 0u) : (raw & mask);
+                 out_sv = SccpVal{SccpKind::Const, v, bs};
+@@ -9966,59 +10108,62 @@ private:
+             }
+             if (in_static_init_ || sccp_mutated_globals.count(gvid)) return false;
+ 
+-            // 2. Derived static_init global tracked in const_global_shadow_ (e.g. __metal_implicit_fc_pred_*)
++            auto read_from_words = [&](const std::vector<uint32_t> &words) -> bool {
++                const uint64_t total_bytes = static_cast<uint64_t>(words.size()) * 4u;
++                if (byte_off + nbytes > total_bytes) return false;
++                uint64_t raw = 0u;
++                for (uint32_t bi = 0; bi < nbytes; ++bi) {
++                    const uint64_t pos = byte_off + bi;
++                    const uint32_t w = words[static_cast<size_t>(pos / 4u)];
++                    const uint8_t b = static_cast<uint8_t>((w >> ((pos % 4u) * 8u)) & 0xFFu);
++                    raw |= static_cast<uint64_t>(b) << (bi * 8u);
++                }
++                const uint64_t v = (bs == 1u) ? ((raw & 0xFFu) ? 1u : 0u) : (raw & mask);
++                out_sv = SccpVal{SccpKind::Const, v, bs};
++                return true;
++            };
++
++            // 2. Derived static_init global tracked in const_global_shadow_ (e.g. fc_fragment_shader_config)
+             const std::pair<const AirModule *, uint32_t> gkey{cur_mod_, gvid};
+             if (auto pit = const_global_ptrs_.find(gkey); pit != const_global_ptrs_.end() && pit->second.local_var) {
+                 auto sit = const_global_shadow_.find(pit->second.local_var);
+-                if (sit != const_global_shadow_.end() && static_cast<size_t>(nbytes) <= sit->second.size() * 4u) {
+-                    uint64_t raw = 0u;
+-                    for (uint32_t bi = 0; bi < nbytes && bi < 8u; ++bi) {
+-                        const uint32_t w = sit->second[bi / 4u];
+-                        const uint8_t b = static_cast<uint8_t>((w >> ((bi % 4u) * 8u)) & 0xFFu);
+-                        raw |= static_cast<uint64_t>(b) << (bi * 8u);
+-                    }
+-                    const uint64_t v = (bs == 1u) ? ((raw & 0xFFu) ? 1u : 0u) : (raw & mask);
+-                    out_sv = SccpVal{SccpKind::Const, v, bs};
+-                    return true;
++                if (sit != const_global_shadow_.end()) {
++                    return read_from_words(sit->second);
+                 }
+                 return false;
+             }
+ 
+-            // 3. Immutable static constant global with scalar integer initializer
++            // 3. Immutable static constant global with scalar or aggregate initializer
+             const AirGlobalVar *gv = cur_mod_->lookup_global(gvid);
+             if (gv && gv->is_const && gv->init_val_id > 0) {
+                 if (const AirConstant *ic = cur_mod_->lookup_constant(nullptr, gv->init_val_id - 1u)) {
+                     if (ic->kind == ValueKind::ConstNull) {
+-                        out_sv = SccpVal{SccpKind::Const, 0u, bs};
+-                        return true;
++                        const uint32_t total = cur_mod_->type_size_bytes(gv->value_type_id);
++                        if (total > 0u && byte_off + nbytes <= total) {
++                            out_sv = SccpVal{SccpKind::Const, 0u, bs};
++                            return true;
++                        }
++                        return false;
+                     }
+-                    if (ic->kind == ValueKind::ConstInt) {
++                    if (ic->kind == ValueKind::ConstInt && byte_off == 0u) {
+                         const uint64_t raw = static_cast<uint64_t>(ic->int_val);
+                         const uint64_t v = (bs == 1u) ? ((raw & 0xFFu) ? 1u : 0u) : (raw & mask);
+                         out_sv = SccpVal{SccpKind::Const, v, bs};
+                         return true;
+                     }
++                    if (ic->kind == ValueKind::ConstAggregate || ic->kind == ValueKind::ConstDataSeq) {
++                        const uint32_t total = cur_mod_->type_size_bytes(gv->value_type_id);
++                        if (total > 0u && total <= 65536u && byte_off + nbytes <= total) {
++                            std::vector<uint32_t> words((total + 3u) / 4u, 0u);
++                            flatten_const_to_words(*ic, words, 0u);
++                            return read_from_words(words);
++                        }
++                    }
+                 }
+             }
+             return false;
+         };
+ 
+-        // Seed SCCP from constant incoming arguments in `vals` (enables FC pruning inside inlined helpers!).
+-        for (const auto &[vid, av] : vals) {
+-            if (!av.is_ptr && !av.is_agg && av.ssa && av.ssa->num_components == 1) {
+-                uint64_t cv = 0;
+-                if (eval_const_u64(av.ssa, cv)) {
+-                    uint32_t bs = sccp_int_bits(av.type_id);
+-                    if (bs == 0u && av.ssa->bit_size >= 1u && av.ssa->bit_size <= 64u) bs = av.ssa->bit_size;
+-                    if (bs > 0u) {
+-                        sccp_vals[vid] = SccpVal{SccpKind::Const, cv & mask_for_bits(bs), bs};
+-                        continue;
+-                    }
+-                }
+-            }
+-            sccp_vals[vid] = SccpVal{SccpKind::Bottom, 0, 32};
+-        }
+-
+         auto get_sccp_val = [&](uint32_t vid) -> SccpVal {
+             if (auto it = sccp_vals.find(vid); it != sccp_vals.end()) return it->second;
+             if (const AirConstant *c = cur_mod_->lookup_constant(&fn, vid)) {
+@@ -10051,6 +10196,21 @@ private:
+             }
+             return false;
+         };
++        auto update_sccp_ptr = [&](uint32_t vid, const SccpPtr &np) -> bool {
++            if (vid == 0u || np.kind == SccpKind::Top) return false;
++            auto it = sccp_ptrs.find(vid);
++            if (it == sccp_ptrs.end()) {
++                sccp_ptrs.emplace(vid, np);
++                return true;
++            }
++            const SccpPtr merged = sccp_ptr_meet(it->second, np);
++            if (merged.kind != it->second.kind || merged.gvid != it->second.gvid ||
++                merged.byte_off != it->second.byte_off || merged.pointee_tid != it->second.pointee_tid) {
++                it->second = merged;
++                return true;
++            }
++            return false;
++        };
+ 
+         std::vector<uint8_t> sccp_bb_exec(nbb, 0);
+         std::set<std::pair<uint32_t, uint32_t>> sccp_exec_edges;
+@@ -10075,6 +10235,16 @@ private:
+                 for (const auto &inst : fn.blocks[bi].insts) {
+                     switch (inst.kind) {
+                         case InstKind::Phi: {
++                            if (sccp_is_ptr_type(inst.type_id)) {
++                                SccpPtr acc{SccpKind::Top, UINT32_MAX, 0, 0};
++                                for (const auto &inc : inst.phi) {
++                                    if (!sccp_exec_edges.count({inc.bb_idx, bi})) continue;
++                                    acc = sccp_ptr_meet(acc, resolve_sccp_ptr(resolve_sccp_ptr, inc.val_id, 0));
++                                }
++                                changed |= update_sccp_ptr(inst.value_id, acc);
++                                changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
++                                break;
++                            }
+                             const uint32_t bs = sccp_int_bits(inst.type_id);
+                             if (bs == 0u) {
+                                 changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
+@@ -10094,11 +10264,21 @@ private:
+                             break;
+                         }
+                         case InstKind::Load: {
++                            if (sccp_is_ptr_type(inst.type_id)) {
++                                changed |= update_sccp_ptr(inst.value_id, SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0});
++                                changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
++                                break;
++                            }
++                            if (inst.is_volatile) {
++                                changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
++                                break;
++                            }
+                             SccpVal lv{SccpKind::Bottom, 0, 32};
+                             if (!inst.operands.empty()) {
+-                                const uint32_t g = resolve_sccp_global(resolve_sccp_global, inst.operands[0], 0);
+-                                if (g != UINT32_MAX) {
+-                                    (void)try_eval_sccp_global(g, inst.type_id, lv);
++                                const SccpPtr p = resolve_sccp_ptr(resolve_sccp_ptr, inst.operands[0], 0);
++                                if (p.kind == SccpKind::Top) break;
++                                if (p.kind == SccpKind::Const && p.gvid != UINT32_MAX) {
++                                    (void)try_eval_sccp_global(p.gvid, p.byte_off, inst.type_id, lv);
+                                 }
+                             }
+                             changed |= update_sccp_val(inst.value_id, lv);
+@@ -10106,27 +10286,42 @@ private:
+                         }
+                         case InstKind::Gep: {
+                             if (!inst.operands.empty() && inst.value_id != 0u) {
+-                                const uint32_t g = resolve_sccp_global(resolve_sccp_global, inst.operands[0], 0);
+-                                if (g != UINT32_MAX) {
+-                                    bool all_zero = true;
++                                const SccpPtr base = resolve_sccp_ptr(resolve_sccp_ptr, inst.operands[0], 0);
++                                if (base.kind == SccpKind::Const) {
++                                    bool any_top = false, any_bot = false;
++                                    std::vector<int64_t> idxs;
++                                    idxs.reserve(inst.operands.size() - 1u);
+                                     for (size_t i = 1; i < inst.operands.size(); ++i) {
+                                         const SccpVal iv = get_sccp_val(inst.operands[i]);
+-                                        if (iv.kind != SccpKind::Const || iv.val != 0u) {
+-                                            all_zero = false;
+-                                            break;
++                                        if (iv.kind == SccpKind::Top) { any_top = true; break; }
++                                        if (iv.kind == SccpKind::Bottom) { any_bot = true; break; }
++                                        idxs.push_back(sccp_sext(iv.val, iv.bit_size));
++                                    }
++                                    if (!any_top) {
++                                        SccpPtr out_p{SccpKind::Bottom, UINT32_MAX, 0, 0};
++                                        if (!any_bot) {
++                                            (void)sccp_step_gep(base, inst.aux_type_id, idxs, out_p);
+                                         }
++                                        changed |= update_sccp_ptr(inst.value_id, out_p);
+                                     }
+-                                    if (all_zero && sccp_global_ptr.emplace(inst.value_id, g).second) changed = true;
++                                } else if (base.kind == SccpKind::Bottom) {
++                                    changed |= update_sccp_ptr(inst.value_id, SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0});
+                                 }
+                             }
+                             changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
+                             break;
+                         }
+                         case InstKind::Cast: {
+-                            if ((inst.opcode == 11 || inst.opcode == 12 || inst.opcode == 0xFFFFu) &&
+-                                !inst.operands.empty() && inst.value_id != 0u) {
+-                                const uint32_t g = resolve_sccp_global(resolve_sccp_global, inst.operands[0], 0);
+-                                if (g != UINT32_MAX && sccp_global_ptr.emplace(inst.value_id, g).second) changed = true;
++                            if (inst.value_id != 0u && sccp_is_ptr_type(inst.type_id)) {
++                                if ((inst.opcode == 11 || inst.opcode == 12 || inst.opcode == 0xFFFFu) &&
++                                    !inst.operands.empty()) {
++                                    const SccpPtr bp = resolve_sccp_ptr(resolve_sccp_ptr, inst.operands[0], 0);
++                                    if (bp.kind != SccpKind::Top) {
++                                        changed |= update_sccp_ptr(inst.value_id, bp);
++                                    }
++                                } else {
++                                    changed |= update_sccp_ptr(inst.value_id, SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0});
++                                }
+                             }
+                             const uint32_t dbs = sccp_int_bits(inst.type_id);
+                             if (dbs == 0u || inst.operands.empty()) {
+@@ -10255,6 +10450,21 @@ private:
+                             break;
+                         }
+                         case InstKind::Select: {
++                            if (sccp_is_ptr_type(inst.type_id) && inst.operands.size() >= 3u) {
++                                const SccpVal cv = get_sccp_val(inst.operands[0]);
++                                if (cv.kind == SccpKind::Top) break;
++                                if (cv.kind == SccpKind::Const) {
++                                    const SccpPtr picked = resolve_sccp_ptr(
++                                        resolve_sccp_ptr, (cv.val & 1u) ? inst.operands[1] : inst.operands[2], 0);
++                                    changed |= update_sccp_ptr(inst.value_id, picked);
++                                } else {
++                                    const SccpPtr tp = resolve_sccp_ptr(resolve_sccp_ptr, inst.operands[1], 0);
++                                    const SccpPtr fp = resolve_sccp_ptr(resolve_sccp_ptr, inst.operands[2], 0);
++                                    changed |= update_sccp_ptr(inst.value_id, sccp_ptr_meet(tp, fp));
++                                }
++                                changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
++                                break;
++                            }
+                             const uint32_t bs = sccp_int_bits(inst.type_id);
+                             if (bs == 0u || inst.operands.size() < 3u) {
+                                 changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
+@@ -10280,7 +10490,7 @@ private:
+                             const AirFunction *cf = cur_mod_->lookup_function(inst.callee_val_id);
+                             if (cf && cf->name == "air.is_function_constant_defined") {
+                                 if (!inst.operands.empty()) {
+-                                    const uint32_t g = resolve_sccp_global(resolve_sccp_global, inst.operands[0], 0);
++                                    const uint32_t g = resolve_sccp_global(inst.operands[0]);
+                                     if (g != UINT32_MAX) {
+                                         auto fcit = cur_mod_->global_to_fc_index.find(g);
+                                         const bool defined = (fcit != cur_mod_->global_to_fc_index.end()) &&
+@@ -10309,6 +10519,9 @@ private:
+                                 break;
+                             }
+                             if (inst.value_id != 0u) {
++                                if (sccp_is_ptr_type(inst.type_id)) {
++                                    changed |= update_sccp_ptr(inst.value_id, SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0});
++                                }
+                                 changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
+                             }
+                             break;
+@@ -10351,6 +10564,9 @@ private:
+                         }
+                         default:
+                             if (inst.value_id != 0u) {
++                                if (sccp_is_ptr_type(inst.type_id)) {
++                                    changed |= update_sccp_ptr(inst.value_id, SccpPtr{SccpKind::Bottom, UINT32_MAX, 0, 0});
++                                }
+                                 changed |= update_sccp_val(inst.value_id, SccpVal{SccpKind::Bottom, 0, 32});
+                             }
+                             break;
 diff --git a/cpp/air-to-nir/src/air_to_nir_cabi.cpp b/cpp/air-to-nir/src/air_to_nir_cabi.cpp
-index 3acd609..109287c 100644
+index 3acd609..9257945 100644
 --- a/cpp/air-to-nir/src/air_to_nir_cabi.cpp
 +++ b/cpp/air-to-nir/src/air_to_nir_cabi.cpp
 @@ -36,13 +36,13 @@ bool preamble_consts_disabled() {
@@ -7,16 +534,16 @@ index 3acd609..109287c 100644
  
  constexpr const char *kRevisionAliasRtPre =
 -    "air-to-nir-v33-a750r3-up66-aliasrt-preimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
-+    "air-to-nir-v33-a750r3-up66-aliasrt-preimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-aliasrt-preimm-sc2-fcspec+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
  constexpr const char *kRevisionNoAliasRtPre =
 -    "air-to-nir-v33-a750r3-up66-noaliasrt-preimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
-+    "air-to-nir-v33-a750r3-up66-noaliasrt-preimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-noaliasrt-preimm-sc2-fcspec+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
  constexpr const char *kRevisionAliasRtNoPre =
 -    "air-to-nir-v33-a750r3-up66-aliasrt-nopreimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
-+    "air-to-nir-v33-a750r3-up66-aliasrt-nopreimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-aliasrt-nopreimm-sc2-fcspec+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
  constexpr const char *kRevisionNoAliasRtNoPre =
 -    "air-to-nir-v33-a750r3-up66-noaliasrt-nopreimm+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
-+    "air-to-nir-v33-a750r3-up66-noaliasrt-nopreimm-sc1+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
++    "air-to-nir-v33-a750r3-up66-noaliasrt-nopreimm-sc2-fcspec+mesa-85fda3b36405bcaea8bffc64aa4f2651dc90770d";
  
  char *dup_string(const std::string &s, size_t *out_len = nullptr) {
      if (s.empty()) {
@@ -3073,7 +3600,7 @@ index c66ac25..a07f49d 100644
      }
  
 diff --git a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
-index 830255f..418ed23 100644
+index 830255f..22a3778 100644
 --- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
 +++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
 @@ -1192,9 +1192,15 @@ static const char *nm_v2_fetch_dev_err(NmV2Device *dev, char *buf, size_t bufLen
@@ -3103,7 +3630,33 @@ index 830255f..418ed23 100644
      // Cap per-process PVT_MEM scratch BO to 256 MiB (8192 B/fiber * 4096 fibers * 6 SPs = 192 MiB
      // required by Cyberpunk 2077's max-spill compute shader at 6656 B/fiber on 14 GiB OPD2404).
      // Cap per-process PVT_MEM scratch BO to 256 MiB on >=10 GiB visible RAM systems (matching
-@@ -16101,6 +16108,10 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
+@@ -15884,6 +15891,25 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
+                         ast = NM_AIR_ERR_BACKEND_UNAVAILABLE;
+                     }
+                 }
++                if (ast == NM_AIR_OK) {
++                    static const bool sLogFcMiss = []() {
++                        const char *e = getenv("NATIVE_METAL_LOG_FC_MISS");
++                        return e && e[0] != '\0' && e[0] != '0';
++                    }();
++                    if (sLogFcMiss || compiled.ir3_byte_count > 16384u) {
++                        os_log(nm_v2_os_log(),
++                               "nmv2-air-cold-compile fn=%s fc_count=%u ir3_bytes=%zu key=%02x%02x%02x%02x%02x%02x",
++                               req.function_name ? req.function_name : "?",
++                               (unsigned)req.func_constant_count,
++                               (size_t)compiled.ir3_byte_count,
++                               haveKey ? (unsigned)cacheKey.bytes[0] : 0u,
++                               haveKey ? (unsigned)cacheKey.bytes[1] : 0u,
++                               haveKey ? (unsigned)cacheKey.bytes[2] : 0u,
++                               haveKey ? (unsigned)cacheKey.bytes[3] : 0u,
++                               haveKey ? (unsigned)cacheKey.bytes[4] : 0u,
++                               haveKey ? (unsigned)cacheKey.bytes[5] : 0u);
++                    }
++                }
+                 if (ast == NM_AIR_OK && haveKey && cacheDir) {
+                     // Persist cold-compiled shaders into writable cacheDir only (never touch read-only seedDir).
+                     (void)nm_air_cache_store(cacheDir, &cacheKey, &compiled);
+@@ -16101,6 +16127,10 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
              } else {
                  noteReflectedSlot(b.desc_slot);
              }
@@ -3114,7 +3667,7 @@ index 830255f..418ed23 100644
              if (b.desc_slot == NM_A740_SLOT_BUF_VA_TABLE &&
                  strcmp(b.name, "__nm_buf_va_table") == 0) {
                  fn->_usesBufferVaTable = YES;
-@@ -26094,6 +26105,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -26094,6 +26124,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                          ? nm_v2_pack_ubo_or_stage(_cmdBuf->_device, _cmdBuf, b, _boundOffsets[slot], sz,
                                                    slotPtr(NM_A740_SLOT_BUFFER_BASE + slot), &boundRes, &boundOff)
                          : nm_a740_pack_buffer_descriptor(va, sz, slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
@@ -3124,7 +3677,7 @@ index 830255f..418ed23 100644
                      if (pst != NM_EMIT_OK) {
                          NMV2_LOCK(_cmdBuf) {
                              _cmdBuf->_error = nm_make_error(
-@@ -26159,6 +26173,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -26159,6 +26192,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                                                        slotPtr(NM_A740_SLOT_BUFFER_BASE + slot))
                          : nm_a740_pack_buffer_descriptor(tbVa, sz,
                                                           slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
@@ -3134,7 +3687,7 @@ index 830255f..418ed23 100644
                      if (pst != NM_EMIT_OK) {
                          NMV2_LOCK(_cmdBuf) {
                              _cmdBuf->_error = nm_make_error(
-@@ -28125,6 +28142,10 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -28125,6 +28161,10 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                          return NO;
                      }
                      markWritten(NM_A740_SLOT_BUFFER_BASE + slot);
@@ -3145,7 +3698,7 @@ index 830255f..418ed23 100644
                      if (hasChosenRes) {
                          if (chosenBuf && chosenBuf->_physRange.byteExtent != 0ULL) {
                              nm_v2_append_buffer_subrange_access(_scratchPhysAcc, chosenBuf, chosenOff, sz, (slotIsWrite != 0u));
-@@ -30032,6 +30053,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30032,6 +30072,7 @@ static inline Class nm_v2_device_superclass(void) {
  
  - (NSString *)name {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3153,7 +3706,7 @@ index 830255f..418ed23 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID)
          ? @"Qualcomm Adreno 750 (NativeMetal V2)"
          : @"Qualcomm Adreno 740 (NativeMetal V2)";
-@@ -30080,11 +30102,15 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30080,11 +30121,15 @@ static inline Class nm_v2_device_superclass(void) {
  - (uint64_t)featureProfile { return 10002; }
  - (NSString *)productName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3170,7 +3723,7 @@ index 830255f..418ed23 100644
  - (id)newGLDrawable {
      return [[NMV2GLDrawable alloc] initWithDevice:self];
  }
-@@ -30107,6 +30133,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30107,6 +30152,7 @@ static inline Class nm_v2_device_superclass(void) {
  - (void)setQosLevel:(NSUInteger)level { (void)level; }
  - (NSString *)familyName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3178,7 +3731,7 @@ index 830255f..418ed23 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID) ? @"Adreno750" : @"Adreno740";
  }
  - (BOOL)supportsFeatureSet:(NSUInteger)featureSet {
-@@ -34770,7 +34797,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -34770,7 +34816,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      uint32_t pvtPerItem = 0u, pvtPerSp = 0u;
      if (fn->_pvtmemSizeBytes > 0u) {
          uint64_t pvtTotalBo = 0ULL;
@@ -3187,7 +3740,7 @@ index 830255f..418ed23 100644
              if (error) *error = nm_make_error(NM_V2_ERR_UNSUPPORTED, @"compute shader pvtmem size exceeds Adreno 740 limit");
              return nil;
          }
-@@ -35587,7 +35614,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35587,7 +35633,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (vsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;
@@ -3196,7 +3749,7 @@ index 830255f..418ed23 100644
              !(vsPvtBO = [st _ensurePvtMemBOForTotalBytes:totalBo perItem:perItem perWave:vsFn->_pvtmemPerWave])) {
              nm_v2_resource_destroy(st->_dev, vsInfo.token_id, vsInfo.token_generation, vsInfo.token_kind, vsInfo.token_flags);
              nm_v2_resource_destroy(st->_dev, fsInfo.token_id, fsInfo.token_generation, fsInfo.token_kind, fsInfo.token_flags);
-@@ -35602,7 +35629,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35602,7 +35648,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (fsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;

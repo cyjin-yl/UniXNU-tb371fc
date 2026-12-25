@@ -166,6 +166,33 @@ class Serial(threading.Thread):
             typist.join()
 
 
+
+def build_qemu_argv(qemu, load_address, ram_mib, image, output, *,
+                    serial_socket=None, clock_mode="host", ufs_lun0=None, extra_args=()):
+    """Construct the QEMU command line for the hardware-loader check, with optional read-only UFS LUN0."""
+    machine = (f"tb371fc,kernel-load-base={load_address - QEMU_IMAGE_OFFSET:#x},"
+               f"firmware-framebuffer=on,firmware-framebuffer-base={FB_BASE:#x}")
+    if ufs_lun0 is not None:
+        machine += ",ufs-embedded-ref-clock=on"
+    serial_log = Path(output) / "serial.log"
+    serial_target = f"unix:{serial_socket},server=on,wait=on" if serial_socket else f"file:{serial_log}"
+    argv = [str(qemu), "-M", machine,
+            "-smp", "8", "-m", str(ram_mib), "-accel", "tcg", "-display", "none",
+            "-nic", "none", "-no-reboot",
+            "-serial", serial_target,
+            "-d", "int,guest_errors", "-D", str(Path(output) / "exceptions.log"),
+            "-monitor", "stdio", "-kernel", str(image)]
+    if ufs_lun0 is not None:
+        argv.extend([
+            "-drive", f"if=none,id=ufs0,file={ufs_lun0},format=raw,readonly=on",
+            "-device", "scsi-hd,drive=ufs0,bus=ufs-bus.0,lun=0,logical_block_size=4096,physical_block_size=4096",
+        ])
+    argv.extend(extra_args)
+    if clock_mode == "instruction-1ns":
+        argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
+    return argv
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--qemu", required=True, help="qemu-system-aarch64 with the tb371fc board")
@@ -185,6 +212,8 @@ def main():
                         help="with --kernel: read the panel this often and keep every line that was "
                              "ever on it in history.txt, because the console scrolls")
     parser.add_argument("--dialogue", type=Path, help="JSON list of [wait for, type] for the serial console")
+    parser.add_argument("--ufs-lun0", type=Path,
+                        help="attach a read-only 4 KiB-sector raw UFS LUN0 image to the tb371fc board")
     parser.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
                         help="one more QEMU argument, e.g. --qemu-arg=-global --qemu-arg=DEVICE.PROPERTY=on")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
@@ -204,14 +233,12 @@ def main():
     serial, socket_path = None, args.output / "serial.socket"
     if args.dialogue:
         serial = Serial(socket_path, args.output / "serial.log", json.loads(args.dialogue.read_text()))
-    argv = [args.qemu, "-M", f"tb371fc,kernel-load-base={args.load_address - QEMU_IMAGE_OFFSET:#x},"
-            f"firmware-framebuffer=on,firmware-framebuffer-base={FB_BASE:#x}",
-            "-smp", "8", "-m", str(args.ram_mib), "-accel", "tcg", "-display", "none",
-            "-nic", "none", "-no-reboot", "-serial", f"unix:{socket_path},server=on,wait=on" if serial else f"file:{args.output / 'serial.log'}",
-            "-d", "int,guest_errors", "-D", str(args.output / "exceptions.log"),
-            "-monitor", "stdio", "-kernel", str(args.image), *args.qemu_arg]
-    if args.clock_mode == "instruction-1ns":
-        argv[1:1] = ["-icount", INSTRUCTION_CLOCK]
+    if args.ufs_lun0 is not None:
+        if not args.ufs_lun0.is_file() or args.ufs_lun0.stat().st_size == 0 or args.ufs_lun0.stat().st_size % 4096 != 0:
+            parser.error("--ufs-lun0 must be a non-empty regular file whose size is a multiple of 4096 bytes")
+    argv = build_qemu_argv(args.qemu, args.load_address, args.ram_mib, args.image, args.output,
+                           serial_socket=socket_path if serial else None, clock_mode=args.clock_mode,
+                           ufs_lun0=args.ufs_lun0, extra_args=args.qemu_arg)
     process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True)
     if serial:
@@ -243,6 +270,7 @@ def main():
               "seconds": args.seconds, "elapsed_seconds": round(elapsed, 1),
               "until": args.until, "until_seen": seen if args.until else None, "clock_mode": args.clock_mode,
               "qemu_exited_early": exited, "lines_typed": serial.typed if serial else None,
+              "ufs_lun0": str(args.ufs_lun0) if args.ufs_lun0 is not None else None,
               "hardware_boot_verified": False}
     for name, pattern in (("pc", r"PC=([0-9a-f]{16})"), ("x0", r"X00=([0-9a-f]{16})"),
                           ("pstate", r"PSTATE=([0-9a-f]+) \S+ (\S+)")):

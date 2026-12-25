@@ -1,0 +1,16 @@
+#!/bin/bash
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Stands in for Apple's apfs_boot_util on an owner-verified read-only UFS LUN0 root.
+# The single read-only APFS volume carries the system tree (including dyld_shared_cache
+# and System/Library/Templates/Data), while writable runtime state lives on kernel-mounted
+# tmpfs volumes at /private/var, /private/tmp, and /Library.
+[ "$1" = 1 ] || exit 0
+exec > /dev/console 2>&1
+for volume in /private/var /private/tmp /Library; do
+    /sbin/mount | /usr/bin/grep " on $volume (tmpfs" || { echo "Route A: no memory volume on $volume"; exit 1; }
+done
+/bin/mkdir -p /Library/Preferences /Library/Caches '/Library/Application Support' || exit 1
+cd /private/var || exit 1
+/bin/mkdir -p run tmp boot log/asl db/diagnostics db/uuidtext db/launchd.db db/mds/system db/mds/messages folders \
+    root/Library/Preferences ma vm install spool || exit 1
+/bin/chmod 1777 tmp
