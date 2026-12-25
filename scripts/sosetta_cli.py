@@ -22,9 +22,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BINARY = ROOT / "sosetta/target/release/sosetta"
+SOSETTA_REPO_URL = "https://github.com/cyjin-yl/sosetta"
+SOSETTA_ROOT = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT / "sosetta")
+DEFAULT_BINARY = SOSETTA_ROOT / "target/release/sosetta"
 CATALOG = ROOT / "configs/sosetta-targets.json"
-BUILD = "cd sosetta && cargo build --release -p sosetta-cli"
+BUILD = "cargo build --release -p sosetta-cli (in https://github.com/cyjin-yl/sosetta or in-tree sosetta/)"
 # Fields `sosetta translate` adds for its own files and trust option; the
 # translation report itself ends before them.
 COMMAND_FIELDS = ("input_name", "output_name", "universal_slice",

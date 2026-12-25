@@ -54,6 +54,12 @@
       "repository": "https://github.com/apple-oss-distributions/IOStorageFamily",
       "commit": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
       "role": "pinned public iOS storage interface headers; original 24A446 retained ABI separately verified"
+    },
+    {
+      "name": "sosetta",
+      "repository": "https://github.com/cyjin-yl/sosetta",
+      "commit": "c1d51c28bdc69fcaf27be01dd47a62a5270b2155",
+      "role": "standalone pure-Rust Sosetta workspace (v0.3.0: core/rt/el1-probe BSD-2-Clause-Patent; cli/tables AGPL-3.0-only)"
     }
   ]
 }
