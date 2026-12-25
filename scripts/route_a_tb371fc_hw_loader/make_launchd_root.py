@@ -327,8 +327,10 @@ def closure(image, sosetta, kernel, programs, cached=()):
 
 
 def apple_job(image, label):
-    """An unchanged LaunchDaemons plist of the image, and the program it starts."""
-    name = f"/System/Library/LaunchDaemons/{label}.plist"
+    """An unchanged launchd plist of the image, daemon or agent, and the program it starts."""
+    name = next((f"/System/Library/{kind}/{label}.plist" for kind in ("LaunchDaemons", "LaunchAgents")
+                 if image.links(f"/System/Library/{kind}/{label}.plist") is not None),
+                f"/System/Library/LaunchDaemons/{label}.plist")
     data = image.read(name)
     value = plistlib.loads(data)
     # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.
