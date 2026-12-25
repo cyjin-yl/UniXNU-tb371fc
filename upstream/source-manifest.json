@@ -6110,8 +6110,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 4934,
-      "sha256": "437a2cb9b7f0115a711e402488ae48ac02d8e32277ee1f7cd802fa452b8028a8"
+      "bytes": 5320,
+      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -6200,7 +6200,15 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 849,
       "sha256": "7db529abad899127ba8e70c76ea7385918277cc3c7f134554d6e6d7e3d24d128"
+    },
+    {
+      "path": "scripts/route_a_native_metal/symbol_check.m",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 6581,
+      "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
     }
   ],
-  "file_count": 817
+  "file_count": 818
 }

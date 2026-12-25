@@ -154,8 +154,13 @@ What that took:
   `Security.framework/Versions/A/PlugIns/csparser.bundle`, and it is found through the link `PlugIns` of the framework
   (`cached_links` makes it). With it the check passes and **SecurityAgent starts and loads its window**. That a converted
   program with an ad hoc signature meets `anchor apple` is probably due to the trust cache of the root (not checked).
-- SecurityAgent then stops in `NSImageSymbolRepProvider`: AppKit aborts when a system symbol has no picture. The symbols
-  are in `SFSymbols.framework/Versions/A/Resources` (`CoreGlyphs.bundle` 120 MB, `CoreGlyphsPrivate.bundle` 26 MB).
+- SecurityAgent then stopped in `NSImageSymbolRepProvider` with "a symbol that wasn't found in the asset catalog". The
+  symbols are in `SFSymbols.framework/Versions/A/Resources` (`CoreGlyphs.bundle` 120 MB, `CoreGlyphsPrivate.bundle`
+  26 MB), but AppKit opens them as `/System/Library/CoreServices/CoreGlyphs.bundle` and `CoreGlyphsPrivate.bundle`.
+  These are links, which the extractor does not give, and `--link` of `make_launchd_root.py` makes them. Without them
+  AppKit has no system catalog, takes the missing catalog of any program for it and ends that program.
+  `symbol_check` asks CoreUI and AppKit for symbols step by step and tells the two cases apart.
+- The panel of SecurityAgent draws an icon through IconServices: `iconservicesagent` and `iconservicesd` have to run.
 - `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
   password login does not work yet either.
 
