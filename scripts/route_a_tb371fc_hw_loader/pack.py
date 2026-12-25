@@ -17,6 +17,7 @@ segments; its chained fixups stay encoded because XNU's arm_init applies them.
 import argparse
 import hashlib
 import json
+import mmap
 import os
 import re
 from pathlib import Path
@@ -146,12 +147,11 @@ RAM_LOG, RAM_LOG_BYTES = 0x1f9000000, 0x40000
 
 
 def descriptor(payload, layout, total, first_light=False):
-    words = struct.unpack(f"<{len(payload) // 8}Q", payload)
     _, _, stride, _, height, _ = platforms.HW_BOOT_VIDEO
     extra = (WATCHDOG, WATCHDOG_SECONDS * WATCHDOG_HZ, RAM_LOG) if first_light else (0, 0, 0)
     return struct.pack("<8s14Q", MAGIC, layout["physical_base"], len(payload), layout["entry_pa"],
                        layout["boot_args_pa"], layout["ram_base"], layout["ram_size"],
-                       sum(words) & (2 ** 64 - 1), platforms.HW_FB_BASE, stride, height,
+                       sum(memoryview(payload).cast("Q")) & (2 ** 64 - 1), platforms.HW_FB_BASE, stride, height,
                        total, *extra).ljust(DESCRIPTOR_SIZE, b"\0")
 
 
@@ -168,16 +168,27 @@ def build_stub(cross, work):
     return Path(f"{work}/stub.bin").read_bytes()
 
 
-def pack(kernel, seed, cross, *, first_light=False, **options):
+def pack_parts(kernel, seed, cross, *, first_light=False, **options):
+    """(header, payload, layout). Two parts, because the payload can hold a RAM disk of gigabytes."""
     payload, layout = build_payload(kernel, seed, **options)
     total = STUB_SLOT + DESCRIPTOR_SIZE + len(payload)
     with tempfile.TemporaryDirectory() as work:
         stub = bytearray(build_stub(cross, work))
     struct.pack_into("<Q", stub, 16, total)  # arm64 Image header: image_size
-    # One copy: the payload can hold a RAM disk of a gigabyte.
-    image = b"".join((bytes(stub).ljust(STUB_SLOT, b"\0"), descriptor(payload, layout, total, first_light), payload))
-    assert len(image) == total
-    return image, layout
+    header = bytes(stub).ljust(STUB_SLOT, b"\0") + descriptor(payload, layout, total, first_light)
+    assert len(header) + len(payload) == total
+    return header, payload, layout
+
+
+def pack(*args, **options):
+    header, payload, layout = pack_parts(*args, **options)
+    return header + bytes(payload), layout
+
+
+def mapped(path):
+    """The file's bytes without a copy in memory."""
+    with path.open("rb") as file:
+        return mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
 
 
 def main():
@@ -211,19 +222,24 @@ def main():
             raise SystemExit(f"refusing to overwrite {path}")
     kernel = args.kernel.read_bytes()
     seed = args.seed_file.read_bytes() if args.seed_file else os.urandom(256)
-    image, layout = pack(kernel, seed, args.cross, first_light=args.first_light, ram_size=args.ram_size,
-                         command_line=args.command_line,
-                         manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
-                         boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
-                         owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
-                         trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
-                         ramdisk=args.ramdisk.read_bytes() if args.ramdisk else None)
-    args.output.write_bytes(image)
-    window = load_window(len(image), args.ram_size)
+    header, payload, layout = pack_parts(kernel, seed, args.cross, first_light=args.first_light, ram_size=args.ram_size,
+                                         command_line=args.command_line,
+                                         manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
+                                         boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
+                                         owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
+                                         trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
+                                         ramdisk=mapped(args.ramdisk) if args.ramdisk else None)
+    size = len(header) + len(payload)
+    window = load_window(size, args.ram_size)
+    with args.output.open("wb") as output:
+        output.write(header)
+        output.write(payload)
+    digest = hashlib.sha256(header)
+    digest.update(payload)
     report = {"schema": "route-a-tb371fc-hw-loader-pack-v1",
               "kernel_sha256": hashlib.sha256(kernel).hexdigest(),
               "seed_sha256": hashlib.sha256(seed).hexdigest(),
-              "image_bytes": len(image), "image_sha256": hashlib.sha256(image).hexdigest(),
+              "image_bytes": size, "image_sha256": digest.hexdigest(),
               "kexec_options": [f"--mem-min={window[0]:#x}", f"--mem-max={window[1] - 1:#x}"],
               "first_light": args.first_light, "qemu_only": args.qemu_serial, "layout": layout, "hardware_boot_verified": False}
     if args.report is not None:
