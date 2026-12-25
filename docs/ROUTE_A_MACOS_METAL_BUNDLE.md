@@ -59,7 +59,7 @@ converted Apple libraries pass plain pointers. dyld asks for `arm64` in these pr
 7. **WindowServer accepts the device and logs "Metal compositor activated".** It then died of an undefined instruction,
    `paciza x16` in `libCGInterfaces.dylib`: vImage opens that library at run time, so it was not in the set of
    libraries that the shared cache is converted for. A library that is opened with `dlopen` must be named with `--image`
-   for `trim_dyld_cache.py cut`. Strings that are paths of cache images in the converted libraries show the candidates.
+   for `sosetta cache-cut`. Strings that are paths of cache images in the converted libraries show the candidates.
 8. CoreAnimation needs QuartzCore's own `default.metallib` in the root. It holds one slice for each GPU family; the
    slice with the plain AIR (CPU subtype 0x1000017) is enough, 2.8 MB instead of 188 MB.
 9. **WindowServer composes.** A 2D fill of a 1920 pixel wide UBWC target, textured draws, the tone curve and dither
@@ -144,7 +144,7 @@ What that took:
   (`System/Library/Templates/Data/private/var/db/dslocal/nodes/Default/users/`) avoids that for making the account.
 
 - Libraries that are loaded at the first call: newer images have `LC_LAZY_LOAD_DYLIB_INFO` (0x3a), and in the shared
-  cache such a call goes straight into the other library. `trim_dyld_cache.py` now follows it. Before, authd crashed in
+  cache such a call goes straight into the other library. `sosetta cache-cut` follows it. Before, authd crashed in
   `xpc_connection_set_peer_code_signing_requirement`, because XPCSupport had been cut away. In this root 11 libraries
   were missing that way. `--without-lazy` leaves out the two large ones (MediaAnalysis, Translation); a call into them
   crashes. A jump to an address of zeros inside the cache is the sign of this fault.
@@ -168,8 +168,8 @@ What that took:
 - SecurityAgent then builds the windows of the login screen and shows them (`LUI2MultiWindowController`). It aborts in
   `LUI2StatusViewController viewWillAppear`, in `getMBLockScreenMenuBarConfigurationClass`: LoginUIKit opens
   `MenuBarClientCore` by its path at run time, and the cut cache does not have it. **Such soft links are in no load
-  command**, so `trim_dyld_cache.py` cannot see them; they must be named with `--image`.
-  `scripts/route_a_guest_lab/dsc/soft2.py` lists the candidates. With a cut that names
+  command**, so `sosetta cache-cut` cannot see them; they must be named with `--image`.
+  `sosetta cache-soft-links` lists the candidates. With a cut that names
   `MenuBarClientCore` and ten more of them (`dsc/images.txt`) this abort is gone.
 - The next stop (2026-12-25) is the picture of a user: `LUI2UserCollectionViewItem loadView` makes an `AVTView` of
   AvatarKit, and SecurityAgent ends with an Objective-C exception below it. The resources of AvatarKit, AvatarKitContent

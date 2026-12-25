@@ -137,7 +137,7 @@ python3 scripts/check_catalog.py
 - `package/RootLog`、`UfsProducerGate`：通用日志及 UFS 生产者门禁源码；不包含设备专属绑定记录。
 - `patches/`：V129 连续内存分配策略改动。
 - `patches/v135-display-timing-query.patch`：V135 GOP timing-enable 查询派生。
-- `sosetta/`（过渡副本，权威纯 Rust 独立仓库已拆分至 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)，版本锁定在 `upstream/sources.lock.json`）：骁龙 870 A64 静态/实时转译器、`cache-cut`/`cache-seal`/`cache-soft-links` 与 `sosetta-tables` 建表器。
+- [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（独立纯 Rust 外部仓库，版本锁定在 `upstream/sources.lock.json`，通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 接入 `scripts/sosetta_cli.py`）：骁龙 870 A64 静态/实时转译器、`cache-cut`/`cache-seal`/`cache-soft-links` 与 `sosetta-tables` 建表器。
 - `upstream/`：上游固定版本、UFS 来源记录及逐文件 SHA-256。
 
 不含 iPadOS 系统文件、Apple 原始二进制、设备固件、个人设备备份、原始设备日志或账号凭据。

@@ -517,8 +517,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xnu-dir", type=Path, required=True,
                         help="Directory containing the 5 pinned public XNU 12377.121.6 source files")
+    default_sosetta_root = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")
     parser.add_argument("--rust-archive", type=Path,
-                        default=ROOT / "sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")
+                        default=default_sosetta_root / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--lld", default="ld.lld")

@@ -61,7 +61,8 @@ Sosetta has been extracted to the standalone pure-Rust repository
 - `sosetta-cli` (including `cache-cut`, `cache-seal`, `cache-soft-links`) and
   `sosetta-tables` are licensed under `AGPL-3.0-only`.
 
-The in-tree `sosetta/` workspace, `scripts/route_a_tb371fc_hw_loader/trim_dyld_cache.py`,
-and `scripts/sosetta_tables/build.py` are retained temporarily as transition
-references while existing evidence verifiers and CI harnesses migrate to the
-external pinned repository.
+All harnesses, verifiers, and CI workflows in this repository resolve the
+pinned standalone `cyjin-yl/sosetta` checkout via `SOSETTA_ROOT` / `SOSETTA_BIN`
+(against `upstream/sources.lock.json`). The duplicated in-tree `sosetta/`
+workspace and retired Python Sosetta scripts (`trim_dyld_cache.py`,
+`dsc/soft2.py`, and `scripts/sosetta_tables/`) have been removed.

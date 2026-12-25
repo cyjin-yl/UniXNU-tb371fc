@@ -29,7 +29,7 @@ then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `
 1. **`log show` inside the guest.** It names most causes at once.
 2. **`crashw.py PORT SECONDS`**: waits at the kernel's exception entry and prints user faults with symbols and a backtrace.
    An `abort` below a function `get…Class_block_invoke` means a soft link: the library is not in the cut cache.
-3. **`sosetta cache-soft-links`** (pure-Rust replacement for `dsc/soft2.py`): paths of libraries that stand as text in the images of the login programs but are not in the cache.
+3. **`sosetta cache-soft-links`**: paths of libraries that stand as text in the images of the login programs but are not in the cache (pure-Rust subcommand in `cyjin-yl/sosetta`, replacing the retired Python script).
    `libswiftPrespecialized.dylib` names over a thousand; ignore it.
 4. `ps.py`, `psb.py` list the processes and their stacks. `cdis.py` and `sel.py` disassemble a function of the cache with
    names and Objective-C selectors; the output stays private.

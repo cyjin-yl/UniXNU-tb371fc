@@ -498,7 +498,7 @@ def main():
                              "dirs_cleaner and cc_fips_test, our two scripts for a RAM root, and the restricted flag "
                              "on Apple's files as rootless.conf lists them (needs --overlay)")
     parser.add_argument("--shared-cache", type=Path, metavar="DIR",
-                        help="output of trim_dyld_cache.py seal; libraries in it are not taken as files")
+                        help="output of sosetta cache-seal; libraries in it are not taken as files")
     parser.add_argument("--shared-cache-report", type=Path, help="the report of the same command")
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")

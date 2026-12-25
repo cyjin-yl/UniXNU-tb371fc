@@ -514,7 +514,7 @@ Digests and details: [evidence](evidence/route-a-tb371fc-hw-loader-launchd-20261
 
 Variables as before. `$DMG` is the restore RAM disk of the pinned build (`BuildManifest.plist` names it),
 fetched with `scripts/route_a_rootfs/fetch_member.py`; `$DMG_SHA256` is in the evidence. `$SOSETTA` is the
-CLI of [`sosetta/`](../sosetta) (`cargo build --release`), and `$PACGA` the kernel of the `startup-pan` build. The first two
+CLI of [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta) (`cargo build --release -p sosetta-cli`, pinned in `upstream/sources.lock.json`), and `$PACGA` the kernel of the `startup-pan` build. The first two
 kernel commands are those of the previous section with `--with-launchd` added, writing `startup-launchd` and
 `native-launchd`.
 
@@ -581,7 +581,7 @@ Each row was found from the guest's own log or from the stopped guest, and fixed
 | kernel panic by opendirectoryd: no `/var/db/dslocal/nodes` | a RAM root has no data volume filled by Apple's installer. No process may write there with System Integrity Protection on | the root builder lists what it takes from `/System/Library/Templates/Data`, and the kernel copies it before launchd starts |
 | opendirectoryd: NULL number formatter | ICU's data file `/usr/share/icu/icudt78l.dat` was missing | `--tree /usr/share/icu` |
 | WindowServer, distnoted, `id` wait for ever | all wait for opendirectoryd, which waits in `gethostuuid`. XNU makes `IOPlatformUUID` from an Apple chip number | the kernel publishes a UUID of our own (version 8), made from the signed root volume's UUID. It is not an Apple identifier and does not look like one of Apple's |
-| logd_helper aborts | it opens `Dyld.framework` at run time | `trim_dyld_cache.py cut --image` for libraries that are opened by name |
+| logd_helper aborts | it opens `Dyld.framework` at run time | `sosetta cache-cut --image` for libraries that are opened by name |
 | securityd: `load cssm failed` | cached frameworks had no `Resources` link | the root builder adds it |
 | diskarbitrationd exits with 70: `could not create mount point folder` | `/Volumes` was missing and read-only | a memory volume there |
 | WindowServer exits with 1: `IOHIDSystem not found` | IOHIDFamily was not in the kernel collection | `--root com.apple.iokit.IOHIDFamily`; IOSurface was added in the same step |
@@ -590,7 +590,7 @@ Each row was found from the guest's own log or from the stopped guest, and fixed
 
 The cache of build 26C5035r has 82 files and 7.2 GB. A root in RAM must stay near 1 GB, because it shares XNU's
 2 GiB window with the running system. Taking single libraries out of a cache would mean undoing dyld's work on them. So
-`trim_dyld_cache.py` keeps every address and offset, and turns the parts of images that the chosen programs do not
+`sosetta cache-cut` (in `cyjin-yl/sosetta`, replacing the retired Python trimmer) keeps every address and offset, and turns the parts of images that the chosen programs do not
 load into holes. A hole costs nothing in the APFS root.
 
 1. `cut` follows the load commands of the programs, punches the holes, and corrects slide info and page hashes. 537 of
@@ -629,13 +629,13 @@ python3 $R/scripts/build_route_a_macos_startup.py ... --with-launchd \
 # com.apple.iokit.IOHIDFamily and com.apple.iokit.IOSurface
 
 # the cache
-python3 $T/trim_dyld_cache.py cut --cache $CACHE --plan $P/plan.json \
+$SOSETTA cache-cut --cache $CACHE --plan $P/plan.json \
   --program $OVERLAY/usr/libexec/configd ... --image /System/Library/PrivateFrameworks/Dyld.framework/Versions/A/Dyld
 $SOSETTA cache-translate --cache $CACHE/dyld_shared_cache_arm64e --apply-pauth --leave-unproven-pac \
   --preserve-unsealed-fips --pacga-policy qarma5-svc-v1 --pacga-kernel $PACGA \
   $(python3 -c "import json;[print('--image', i) for i in json.load(open('$P/plan.json'))['images']]") \
   --output-dir $P/converted --report $P/converted.json
-python3 $T/trim_dyld_cache.py seal --cache $CACHE --translated $P/converted --plan $P/plan.json \
+$SOSETTA cache-seal --cache $CACHE --translated $P/converted --plan $P/plan.json \
   --output $P/cache --report $P/cache.json
 
 # the root, its signature, and the packed file

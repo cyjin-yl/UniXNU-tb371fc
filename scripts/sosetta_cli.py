@@ -1,15 +1,17 @@
-"""Client for the Rust Sosetta command line (sosetta/crates/sosetta-cli).
+"""Client for the standalone pure-Rust Sosetta CLI (https://github.com/cyjin-yl/sosetta).
 
-Every harness and the standalone batch call the Rust binary; the Python
-translator is retired. ``SOSETTA_BIN`` names the binary and defaults to
-the release build in this checkout (``cd sosetta && cargo build --release -p
-sosetta-cli``).
+Every harness and the standalone batch call the Rust binary from the pinned
+``cyjin-yl/sosetta`` checkout (see ``upstream/sources.lock.json``). Set
+``SOSETTA_ROOT`` to that checkout (or place it alongside this repository at
+``../sosetta``), and optionally ``SOSETTA_BIN`` to override the built binary
+path (defaults to ``$SOSETTA_ROOT/target/release/sosetta``).
 
 A result that depends on the binary binds it with :func:`binding`: the bytes of
-the binary and of every file its build reads, recorded side by side. Nothing
-here proves the binary was built from those sources; a stale build is caught
-only where its output disagrees with them, for example a target catalog whose
-digest differs from the one compiled in.
+the binary, the pinned upstream commit from ``upstream/sources.lock.json``, and
+the digest of every file its build reads, recorded side by side. Nothing here
+proves the binary was built from those sources; a stale build is caught only
+where its output disagrees with them, for example a target catalog whose digest
+differs from the one compiled in.
 """
 from __future__ import annotations
 
@@ -18,15 +20,18 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCES_LOCK = ROOT / "upstream/sources.lock.json"
 SOSETTA_REPO_URL = "https://github.com/cyjin-yl/sosetta"
-SOSETTA_ROOT = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT / "sosetta")
-DEFAULT_BINARY = SOSETTA_ROOT / "target/release/sosetta"
 CATALOG = ROOT / "configs/sosetta-targets.json"
-BUILD = "cargo build --release -p sosetta-cli (in https://github.com/cyjin-yl/sosetta or in-tree sosetta/)"
+BUILD = (
+    "cargo build --release -p sosetta-cli "
+    "(in https://github.com/cyjin-yl/sosetta; set SOSETTA_ROOT)"
+)
 # Fields `sosetta translate` adds for its own files and trust option; the
 # translation report itself ends before them.
 COMMAND_FIELDS = ("input_name", "output_name", "universal_slice",
@@ -41,8 +46,52 @@ class TranslationError(SosettaError):
     """The translator refused the input; the message is its own diagnostic."""
 
 
+def pinned_source() -> dict:
+    """Return the pinned ``sosetta`` entry from ``upstream/sources.lock.json``."""
+    lock = json.loads(SOURCES_LOCK.read_text(encoding="utf-8"))
+    for entry in lock.get("sources", ()):
+        if entry.get("name") == "sosetta":
+            commit = entry.get("commit", "")
+            repo = entry.get("repository", "")
+            if not re.fullmatch(r"[0-9a-f]{40}", commit):
+                raise SosettaError(f"invalid pinned sosetta commit in {SOURCES_LOCK.relative_to(ROOT)}: {commit!r}")
+            if not repo.startswith("https://"):
+                raise SosettaError(f"invalid pinned sosetta repository in {SOURCES_LOCK.relative_to(ROOT)}: {repo!r}")
+            return dict(entry)
+    raise SosettaError(f"no `sosetta` entry found in {SOURCES_LOCK.relative_to(ROOT)}")
+
+
+def sosetta_root(*, require_exists: bool = True) -> Path:
+    """Resolve the standalone ``cyjin-yl/sosetta`` checkout directory.
+
+    Resolution order:
+    1. ``SOSETTA_ROOT`` environment variable.
+    2. Sibling checkout ``../sosetta`` next to this repository (when present).
+    """
+    env_root = os.environ.get("SOSETTA_ROOT")
+    if env_root:
+        candidate = Path(env_root).expanduser().resolve()
+    else:
+        candidate = (ROOT.parent / "sosetta").resolve()
+    if require_exists and not (candidate / "Cargo.toml").is_file():
+        pin = pinned_source()
+        raise SosettaError(
+            f"standalone Sosetta checkout not found at {candidate}; "
+            f"clone {pin['repository']} @ {pin['commit']} (see upstream/sources.lock.json) "
+            f"and set SOSETTA_ROOT"
+        )
+    if require_exists and not (candidate / "crates/sosetta-core/Cargo.toml").is_file():
+        raise SosettaError(f"SOSETTA_ROOT={candidate} does not contain crates/sosetta-core/Cargo.toml")
+    return candidate
+
+
+def default_binary() -> Path:
+    return sosetta_root(require_exists=False) / "target/release/sosetta"
+
+
 def binary() -> Path:
-    path = Path(os.environ.get("SOSETTA_BIN") or DEFAULT_BINARY)
+    env_bin = os.environ.get("SOSETTA_BIN")
+    path = Path(env_bin).expanduser() if env_bin else (sosetta_root() / "target/release/sosetta")
     if not path.is_file() or not os.access(path, os.X_OK):
         raise SosettaError(f"Rust Sosetta CLI not found at {path}; run `{BUILD}` or set SOSETTA_BIN")
     return path
@@ -62,18 +111,33 @@ def sha256(path: Path) -> str:
 
 
 def sources() -> list[Path]:
-    """Every file the binary's build reads, plus this client, in a stable order."""
-    found = [CATALOG, Path(__file__).resolve()]
-    for directory, folders, files in os.walk(ROOT / "sosetta"):
-        folders[:] = sorted(name for name in folders if name != "target")
+    """Every file the binary's build reads, plus this client and lockfile, in a stable order."""
+    sroot = sosetta_root()
+    found = [CATALOG, SOURCES_LOCK, Path(__file__).resolve()]
+    for directory, folders, files in os.walk(sroot):
+        folders[:] = sorted(name for name in folders if name not in ("target", ".git"))
         found.extend(Path(directory) / name for name in sorted(files))
     return sorted(found)
 
 
+def _source_key(path: Path, sroot: Path) -> str:
+    resolved = path.resolve()
+    if resolved.is_relative_to(ROOT):
+        return resolved.relative_to(ROOT).as_posix()
+    if resolved.is_relative_to(sroot):
+        return "sosetta/" + resolved.relative_to(sroot).as_posix()
+    raise SosettaError(f"unexpected Sosetta source path outside repository and SOSETTA_ROOT: {path}")
+
+
 def binding() -> dict:
+    sroot = sosetta_root()
+    pin = pinned_source()
     raw = binary().read_bytes()
-    return dict(binary=dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()),
-                sources_sha256={str(path.relative_to(ROOT)): sha256(path) for path in sources()})
+    return dict(
+        binary=dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()),
+        pinned_source=dict(repository=pin["repository"], commit=pin["commit"]),
+        sources_sha256={_source_key(path, sroot): sha256(path) for path in sources()},
+    )
 
 
 @dataclass(frozen=True)
