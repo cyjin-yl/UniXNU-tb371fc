@@ -140,8 +140,8 @@ What that took:
   symbolic links, so `make_launchd_root.py` makes it now. Without it `com.apple.authd` is not found, AuthorizationCreate
   fails with -60008, and loginwindow ends and starts again for ever.
 - A password set with `dscl -passwd` crashes opendirectoryd: its PlistFile module creates a SecureToken credential, which
-  needs the key store of a Secure Enclave, and then locks a context that is NULL. Put a user record with
-  `ShadowHashData` (SALTED-SHA512-PBKDF2) into the data template instead.
+  needs the key store of a Secure Enclave, and then locks a context that is NULL. A user record in the data template
+  (`System/Library/Templates/Data/private/var/db/dslocal/nodes/Default/users/`) avoids that for making the account.
 
 - Libraries that are loaded at the first call: newer images have `LC_LAZY_LOAD_DYLIB_INFO` (0x3a), and in the shared
   cache such a call goes straight into the other library. `trim_dyld_cache.py` now follows it. Before, authd crashed in
@@ -149,13 +149,22 @@ What that took:
   were missing that way. `--without-lazy` leaves out the two large ones (MediaAnalysis, Translation); a call into them
   crashes. A jump to an address of zeros inside the cache is the sign of this fault.
 
+- State at the end of this step: with `.AppleSetupDone` and a local user, loginwindow takes the normal login path, finds
+  authd, and authd starts to evaluate the login right. authd then ends in `_xpc_api_misuse`: libxpc cannot use the
+  requirement `identifier "com.apple.SecurityAgent" and anchor apple` (`xpc_support_check_token`, status -50, result 22),
+  and authd releases a connection that was never activated. Suspected, not yet tested: the requirement parser, the plug-in
+  `csparser.bundle` of Security.framework, is not in the root. Open after that: whether the converted SecurityAgent, which
+  has an ad hoc signature, can meet `anchor apple` at all.
+- `dscl -authonly` crashes opendirectoryd in the same way as `dscl -passwd`, also with a `ShadowHashData` record. So a
+  password login does not work yet either.
+
 **How to find out what a program is waiting for:** `log show` works in this root. For example
 `log show --info --debug --style compact --predicate 'process == "loginwindow"'`, without the subsystems
 `com.apple.xpc` and `com.apple.launchservices`. It named the Setup Assistant at once; backtraces of blocked threads did not.
 
 **Next steps**
 
-1. The login screen: `.AppleSetupDone`, a local user and the SecurityAgent of the LoginWindow session.
+1. The login screen: get authd to start SecurityAgent (see above), then password checks without a Secure Enclave.
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, tiled half float textures, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.
