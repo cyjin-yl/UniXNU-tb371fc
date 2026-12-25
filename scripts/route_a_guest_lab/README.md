@@ -32,3 +32,7 @@ A new dyld cache (about 10 minutes): extract `dyld_shared_cache_arm64e` to `/dev
    names and Objective-C selectors; the output stays private.
 
 User breakpoints (`bp.py`) slow the guest so much that a small check program is the better way.
+
+Memory: a guest takes about 10 GB, and `/dev/shm` counts towards the same limit. `cycle3.sh` therefore deletes the
+packed image as soon as the guest is at its prompt. Stop an older guest first and wait until it is really gone, else
+the new QEMU is killed while it loads the image; the sign is an empty `serial.log` and `Killed process` in `dmesg`.

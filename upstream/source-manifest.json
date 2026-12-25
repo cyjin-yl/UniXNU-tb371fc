@@ -6214,8 +6214,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2512,
-      "sha256": "e0a569262403dade0121e9922d10efbc6059bdb467ef46477b74863d12656168"
+      "bytes": 2861,
+      "sha256": "fa04c99ef83ce9bebef3b652b559875049d101af71b1559b4b8cc98a5ab4efae"
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -6231,7 +6231,7 @@
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 226,
-      "sha256": "967816c9e34e6814c96fcb52f4b9571132f0d5d453ca360068923012bc0dc582"
+      "sha256": "63edcd86099600d3ea929f307edb41c85e9616459a6252daf80d01df9cfbddac"
     },
     {
       "path": "scripts/route_a_guest_lab/bp.py",
@@ -6278,8 +6278,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1326,
-      "sha256": "a25a2d488a0991f0ee1c057bc4450230d0d8702012bb7b973d6f92685345765f"
+      "bytes": 1480,
+      "sha256": "766c0735263e3e9ab80e9128023611926602478f2f2386d1b957f105cc38fc42"
     },
     {
       "path": "scripts/route_a_guest_lab/d0.json",
@@ -6310,8 +6310,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3281,
-      "sha256": "8231979101fd567af93abe0a524342c3926f8545af550594e37df64e7f557bf4"
+      "bytes": 3280,
+      "sha256": "13371897e7fc5a17498f82e6e7698ca8f87cf337be988f394c9aed03a7aded04"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
@@ -6406,8 +6406,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1817,
-      "sha256": "54774ad7a3047f8559807eeca908ddf35c5b7fe8604f98468b57277e28cb53b4"
+      "bytes": 2117,
+      "sha256": "8424228f4bb3ecb60a8ccdab22e252970ac910ad43f5cc27c3430eae199aa482"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
