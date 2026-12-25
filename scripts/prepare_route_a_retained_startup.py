@@ -11,9 +11,9 @@ import argparse
 import json
 from pathlib import Path
 import sys
-import urllib.request
 
 import build_route_a_corecrypto as build
+import pinned_download
 import prepare_route_a_xnu as pager
 
 
@@ -33,8 +33,7 @@ def prepare(output: Path) -> dict:
         build.require(size is None or type(size) is int and 0 < size <= 2 * 1024 * 1024,
                       "source size is invalid")
         limit = size if size is not None else 2 * 1024 * 1024
-        with urllib.request.urlopen(url, timeout=45) as response:
-            data = response.read(limit + 1)
+        data = pinned_download.read(url, limit + 1)
         build.require(len(data) <= limit and (size is None or len(data) == size)
                       and build.sha(data) == entry["sha256"], "download size or digest differs: " + url)
         path = output / destination

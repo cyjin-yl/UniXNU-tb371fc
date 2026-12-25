@@ -108,9 +108,16 @@ no scaling. What it took:
 **2026-12-24: the first frame of WindowServer is on the screen of the QEMU model**: black, with the pointer of macOS (one
 full-screen half float layer; needs the half float render targets of qemu-tb371fc after pull request 265). This is QEMU, not the tablet.
 
+**2026-12-25: the first window of an application is on that screen.** `window_check` opens a borderless window through
+CoreGraphics' window server interface and draws colour bars and a grey ramp; WindowServer composes it with Metal, and the
+colours and positions are right. The compositor's shaders needed much more of the 3D model (qemu-tb371fc pull request
+266): prefetched textures, all shader instructions that a scan of the compiled shaders found missing, derivatives, R8
+targets, scissored copies. A scan of the shader words, one instruction at a time, finds such gaps far faster than one
+boot for each.
+
 **Next steps**
 
-1. Something to show: a window of a small client, then loginwindow (needs the disk-backed root below).
+1. loginwindow (needs the disk-backed root below).
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, tiled half float textures, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy.

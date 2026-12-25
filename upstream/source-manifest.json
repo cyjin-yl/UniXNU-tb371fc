@@ -6192,7 +6192,15 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 2566,
       "sha256": "eee365389e1958b8fd590ab4d74ada9404f01b756b84874dda1cafaa89f1f1e1"
+    },
+    {
+      "path": "scripts/pinned_download.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 849,
+      "sha256": "7db529abad899127ba8e70c76ea7385918277cc3c7f134554d6e6d7e3d24d128"
     }
   ],
-  "file_count": 816
+  "file_count": 817
 }

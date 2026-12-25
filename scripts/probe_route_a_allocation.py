@@ -16,7 +16,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pinned_download
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/route-a-allocation-probe.json"
@@ -70,8 +72,7 @@ def prepare_sources(output, config):
     for record in upstream["files"]:
         url = (upstream["repository"].replace("https://github.com/", "https://raw.githubusercontent.com/")
                + "/" + upstream["commit"] + "/" + record["path"])
-        with urllib.request.urlopen(url, timeout=45) as response:
-            data = response.read(record["size"] + 1)
+        data = pinned_download.read(url, record["size"] + 1)
         require(len(data) == record["size"] and digest(data) == record["sha256"], f"bad download: {url}")
         path = output / record["path"]
         path.parent.mkdir(parents=True, exist_ok=True)
