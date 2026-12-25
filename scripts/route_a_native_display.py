@@ -28,6 +28,7 @@ from route_a_fileset_image import function_starts, header, kernel_fixups, member
 require = crypto.require
 FAMILY, SURFACE, KERNEL = "com.apple.iokit.IOMobileGraphicsFamily", "com.apple.iokit.IOSurface", "com.apple.kernel"
 SOURCE, HEADER = "package/Tb371fcDisplay/MobileFramebuffer.cpp", "package/Tb371fcDisplay/MobileFramebufferCopy.h"
+DPU_HEADER = "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h"
 CLASS, DRIVER = "IOMobileFramebufferLegacy", "Tb371fcMobileFramebuffer"
 PREFIX = f"__ZN{len(CLASS)}{CLASS}"
 PURE = "___cxa_pure_virtual"
@@ -249,7 +250,7 @@ def external_names(data, defined):
 def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows):
     out = journal.out / "native-display"
     out.mkdir()
-    for path in (Path(__file__), Path(imports.__file__), crypto.ROOT / HEADER):
+    for path in (Path(__file__), Path(imports.__file__), crypto.ROOT / HEADER, crypto.ROOT / DPU_HEADER):
         journal.protect(path)
     cache = journal.protect(kernelcache.resolve())
     family = Family(Path(cache["path"]).read_bytes())

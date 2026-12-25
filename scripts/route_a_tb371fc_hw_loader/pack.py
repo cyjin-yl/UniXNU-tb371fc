@@ -100,8 +100,25 @@ def reserved_overlap(start, end):
     return next((r for r in platforms.HW_RESERVED if start < r[1] and r[0] < end), None)
 
 
+
+def validate_owner_manifest(manifest):
+    """Validate VROOT01 header and exact per-4 KiB-block SHA-256 table geometry."""
+    entry.require(len(manifest) >= 544 and manifest[:8] == b"VROOT01\0",
+                  "OwnerRootManifest has an invalid VROOT01 header")
+    version, header_bytes, block_bytes, flags = struct.unpack_from("<4I", manifest, 8)
+    image_bytes, block_count = struct.unpack_from("<2Q", manifest, 24)
+    generation = struct.unpack_from("<Q", manifest, 152)[0]
+    entry.require((version, header_bytes, block_bytes, flags) == (1, 160, 4096, 0) and generation > 0,
+                  "OwnerRootManifest header version, sizes, flags or generation differ")
+    entry.require(image_bytes > 0 and image_bytes % 4096 == 0 and block_count == image_bytes // 4096
+                  and len(manifest) == 544 + block_count * 32,
+                  "OwnerRootManifest geometry does not match its block hash table length")
+    return {"image_bytes": image_bytes, "block_count": block_count, "generation": generation,
+            "manifest_bytes": len(manifest)}
+
+
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
-                  trust_cache=None, ramdisk=None, owner_manifest=None, qemu_serial=False,
+                  trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False, qemu_serial=False,
                   manifest_hash=None, boot_uuid=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
@@ -112,7 +129,15 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                "boot_args_pa": 0, "ram_base": ram_base, "ram_size": ram_size,
                "boot_video": platforms.HW_BOOT_VIDEO}
     physical, args_pa = platforms.boot_addresses(profile, len(image))
-    entry.require(owner_manifest is None or ramdisk is not None, "an owner manifest signs a RAM disk")
+    entry.require(not (ufs_root and ramdisk is not None), "--ufs-root cannot be combined with --ramdisk")
+    entry.require(owner_manifest is None or ramdisk is not None or ufs_root,
+                  "an owner manifest signs a RAM disk or a --ufs-root UFS image")
+    ufs_manifest_info = validate_owner_manifest(owner_manifest) if (ufs_root and owner_manifest is not None) else None
+    if ufs_root:
+        if not re.search(r"(?:^| )native-ufs-apfs-root=", command_line):
+            command_line += " native-ufs-apfs-root=1"
+        if not re.search(r"(?:^| )(?:rd|rootdev)=", command_line):
+            command_line += " rd=ufs0"
     if qemu_serial:
         command_line += " serial=3"
     command_line = platforms.boot_command_line(profile, command_line)
@@ -123,11 +148,12 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
                          memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
                          qemu_serial=qemu_serial,
-                         display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None)
+                         display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None,
+                         ufs=ufs_root)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
         stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed,
-        signed_ramdisk=owner_manifest is not None)
+        signed_ramdisk=(owner_manifest is not None and ramdisk is not None))
     payload = bytearray(image + bytes(args_pa - physical - len(image)) + boot)
     for item in placed:
         payload.extend(bytes(item["physical_address"] - physical - len(payload)))
@@ -135,7 +161,9 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     payload.extend(bytes(-len(payload) % 8))  # the stub copies 64-bit words
     layout.update(command_line=command_line, adt_bytes=len(adt),
                   adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
-                  synthetic_device_tree=True, payload_bytes=len(payload))
+                  synthetic_device_tree=True, payload_bytes=len(payload),
+                  root_medium="ufs" if ufs_root else ("ramdisk" if ramdisk is not None else "none"),
+                  **({"ufs_owner_manifest": ufs_manifest_info} if ufs_manifest_info is not None else {}))
     return payload, layout
 
 
@@ -207,7 +235,10 @@ def main():
                              "Apple's Image4 kext and launchd need")
     parser.add_argument("--boot-uuid", help="UUID of the root volume, upper case, for kern.bootuuid")
     parser.add_argument("--owner-manifest", type=Path,
-                        help="signed manifest of the RAM disk (route_a_owner_ram_root/sign_root.py) for rootdev=md0")
+                        help="signed VROOT01 manifest of the root (for rootdev=md0 RAMDisk or --ufs-root UFS LUN0)")
+    parser.add_argument("--ufs-root", action="store_true",
+                        help="boot from read-only SM8250 UFS LUN0 (no RAMDisk in kexec payload; packs OwnerRootManifest "
+                             "and TrustCache into /chosen/memory-map and ensures rd=ufs0 / rootdev=ufs0)")
     parser.add_argument("--qemu-serial", action="store_true",
                         help="make the GENI UART the console. For QEMU only: on the tablet its clocks are "
                              "unknown after kexec, and an access may hang")
@@ -227,6 +258,7 @@ def main():
                                          manifest_hash=PLACEHOLDER_MANIFEST_HASH if args.placeholder_boot_policy else None,
                                          boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
                                          owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
+                                         ufs_root=args.ufs_root,
                                          trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
                                          ramdisk=mapped(args.ramdisk) if args.ramdisk else None)
     size = len(header) + len(payload)

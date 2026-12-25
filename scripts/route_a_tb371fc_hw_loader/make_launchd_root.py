@@ -61,6 +61,16 @@ DATA_TEMPLATE = "/System/Library/Templates/Data/"
 # Two of our scripts for a normal boot from a RAM root (rootdev=md0). launchd stops without either program.
 RAM_ROOT_SCRIPTS = {"/sbin/fsck_apfs": "ram_fsck.sh",
                     "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs_boot_util": "ram_volumes.sh"}
+UFS_ROOT_SCRIPTS = {"/sbin/fsck_apfs": "ufs_fsck.sh",
+                    "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs_boot_util": "ufs_volumes.sh"}
+
+
+def root_scripts_for_medium(medium):
+    if medium == "ram":
+        return RAM_ROOT_SCRIPTS
+    if medium == "ufs":
+        return UFS_ROOT_SCRIPTS
+    raise ValueError("unsupported root medium: " + str(medium))
 RAM_ROOT_PROGRAMS = ("/bin/bash", "/sbin/fsck", "/sbin/mount", "/bin/mkdir", "/bin/chmod", "/usr/bin/grep",
                      "/usr/libexec/dirs_cleaner", "/usr/libexec/cc_fips_test")
 
@@ -494,9 +504,11 @@ def main():
     parser.add_argument("--shell", action="store_true",
                         help="an interactive bash on /dev/console; it needs a console with input")
     parser.add_argument("--normal-boot", action="store_true",
-                        help="what launchd requires outside its restore environment (rootdev=md0): Apple's fsck, mount, "
-                             "dirs_cleaner and cc_fips_test, our two scripts for a RAM root, and the restricted flag "
+                        help="what launchd requires outside its restore environment (rootdev=md0 or UFS): Apple's fsck, mount, "
+                             "dirs_cleaner and cc_fips_test, our fsck/volume scripts for --root-medium, and the restricted flag "
                              "on Apple's files as rootless.conf lists them (needs --overlay)")
+    parser.add_argument("--root-medium", choices=("ram", "ufs"), default="ram",
+                        help="target root block medium for --normal-boot scripts and manifest sizing (default: ram)")
     parser.add_argument("--shared-cache", type=Path, metavar="DIR",
                         help="output of sosetta cache-seal; libraries in it are not taken as files")
     parser.add_argument("--shared-cache-report", type=Path, help="the report of the same command")
@@ -562,7 +574,7 @@ def main():
     if image.links(VERSION) is not None:
         plain[VERSION] = image.read(VERSION)
     here = Path(__file__).resolve().parent
-    scripts = {name: (here / source).read_bytes() for name, source in RAM_ROOT_SCRIPTS.items()} if args.normal_boot else {}
+    scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}
     if args.normal_boot:
         plain["/usr/libexec/route-a/data.list"] = data_list(plain)
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
@@ -600,6 +612,8 @@ def main():
               "shared_cache": shared["files"], "shared_cache_images": len(shared["images"]),
               "restricted_paths": len(restricted),
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
+              "root_medium": args.root_medium,
+              "owner_manifest_bytes": 544 + (len(root) // 4096) * 32,
               "copied": {name: sha(plain[name]) for name in args.copy},
               "root": {"filesystem": "APFS, unsealed, one volume", "bytes": len(root), "sha256": sha(root),
                        "writer_sha256": sha(tool.read_bytes())},

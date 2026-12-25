@@ -41,6 +41,148 @@ int main(void) {
 """
 
 
+
+DPU_FLIP = r"""
+#include "MobileFramebufferDpuFlip.h"
+#include <assert.h>
+#include <string.h>
+
+typedef struct {
+    uint32_t rev;
+    uint32_t ctl_intf_active[6];
+    uint32_t ctl_flush[6];
+    uint32_t intf_te[4];
+    uint32_t intf_frames[4];
+    uint32_t sspp[8][0x1f8 / 4];
+    uint32_t barriers;
+} FakeDpu;
+
+static bool fake_read32(void *opaque, uint32_t off, uint32_t *out) {
+    FakeDpu *f = (FakeDpu *)opaque;
+    if (off == 0) { *out = f->rev; return true; }
+    for (uint32_t c = 0; c < 6; ++c) {
+        uint32_t b = 0x2000u + 0x200u * c;
+        if (off == b + 0xf4u) { *out = f->ctl_intf_active[c]; return true; }
+        if (off == b + 0x18u) { *out = f->ctl_flush[c]; return true; }
+    }
+    for (uint32_t i = 0; i < 4; ++i) {
+        uint32_t b = 0x6b000u + 0x800u * i;
+        if (off == b + 0x26cu) { *out = f->intf_te[i]; return true; }
+        if (off == b + 0xacu)  { *out = f->intf_frames[i]; return true; }
+    }
+    for (uint32_t p = 0; p < 8; ++p) {
+        uint32_t b = tb371fc_dpu_pipe_base(p);
+        if (off >= b && off < b + 0x1f8u) { *out = f->sspp[p][(off - b) / 4u]; return true; }
+    }
+    *out = 0;
+    return true;
+}
+
+static bool fake_write32(void *opaque, uint32_t off, uint32_t val) {
+    FakeDpu *f = (FakeDpu *)opaque;
+    for (uint32_t c = 0; c < 6; ++c) {
+        uint32_t b = 0x2000u + 0x200u * c;
+        if (off == b + 0x18u) { f->ctl_flush[c] |= val; return true; }
+    }
+    for (uint32_t p = 0; p < 8; ++p) {
+        uint32_t b = tb371fc_dpu_pipe_base(p);
+        if (off >= b && off < b + 0x1f8u) { f->sspp[p][(off - b) / 4u] = val; return true; }
+    }
+    return false;
+}
+
+static void fake_barrier(void *opaque) { ((FakeDpu *)opaque)->barriers++; }
+
+int main(void) {
+    const Tb371fcDpuOps ops = {fake_read32, fake_write32, fake_barrier};
+    FakeDpu hw;
+    Tb371fcDpuState dpu;
+    const uint32_t boot_pa = 0x9c000000u, w = 2944u, h = 1840u, stride = 2944u * 4u;
+
+    /* 1. Unclocked / wrong-rev DPU must fail closed without touching registers. */
+    memset(&hw, 0, sizeof(hw));
+    assert(!tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h) && !dpu.active);
+    hw.rev = 0xffffffffu;
+    assert(!tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h) && !dpu.active);
+
+    /* 2. Dual-SSPP split-LM 2944x1840 scanout (VIG0 left + VIG1 right base-offset). */
+    memset(&hw, 0, sizeof(hw));
+    hw.rev = TB371FC_DPU_REV_SM8250;
+    hw.ctl_intf_active[0] = (1u << 1) | (1u << 2);
+    hw.intf_te[1] = 1u;
+    hw.intf_frames[1] = 42u;
+    const uint32_t half_w = w / 2u;
+    hw.sspp[0][0x00 / 4] = (h << 16) | half_w;
+    hw.sspp[0][0x0c / 4] = (h << 16) | half_w;
+    hw.sspp[0][0x14 / 4] = boot_pa;
+    hw.sspp[0][0x24 / 4] = stride;
+    hw.sspp[0][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[1][0x00 / 4] = (h << 16) | half_w;
+    hw.sspp[1][0x0c / 4] = (h << 16) | half_w;
+    hw.sspp[1][0x14 / 4] = boot_pa + half_w * 4u;
+    hw.sspp[1][0x24 / 4] = stride;
+    hw.sspp[1][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+
+    assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
+    assert(dpu.active && dpu.ctl_index == 0 && dpu.intf_index == 1 && dpu.pipe_count == 2);
+    assert(dpu.flush_mask == (1u | 2u) && dpu.pipes[0].addr_delta == 0 && dpu.pipes[1].addr_delta == half_w * 4u);
+
+    const Tb371fcRect full = {0, 0, w, h}, partial = {0, 0, w - 1, h};
+    const uint64_t new_pa = 0xd0000000ull;
+    const uint32_t new_stride = stride + 64u;
+    assert(tb371fc_dpu_can_flip(&dpu, 1u, 0x42475241u, w, h, new_stride, new_pa, (uint64_t)new_stride * h, &full, &full));
+    assert(!tb371fc_dpu_can_flip(&dpu, 3u, 0x42475241u, w, h, new_stride, new_pa, (uint64_t)new_stride * h, &full, &full));
+    assert(!tb371fc_dpu_can_flip(&dpu, 1u, 0x52476841u, w, h, new_stride, new_pa, (uint64_t)new_stride * h, &full, &full));
+    assert(!tb371fc_dpu_can_flip(&dpu, 1u, 0x42475241u, w, h, new_stride, new_pa, (uint64_t)new_stride * h, &partial, &partial));
+    assert(!tb371fc_dpu_can_flip(&dpu, 1u, 0x42475241u, w, h, new_stride, new_pa, (uint64_t)new_stride * h - 1u, &full, &full));
+    assert(!tb371fc_dpu_can_flip(&dpu, 1u, 0x42475241u, w, h, new_stride, 0x100000000ull, (uint64_t)new_stride * h, &full, &full));
+
+    assert(tb371fc_dpu_commit_flip(&dpu, &ops, &hw, new_pa, new_stride));
+    assert(hw.sspp[0][0x14 / 4] == (uint32_t)new_pa);
+    assert(hw.sspp[1][0x14 / 4] == (uint32_t)new_pa + half_w * 4u);
+    assert(hw.sspp[0][0x24 / 4] == new_stride && hw.sspp[1][0x24 / 4] == new_stride);
+    assert(hw.ctl_flush[0] == (1u | 2u) && hw.barriers >= 2u);
+    assert(tb371fc_dpu_flip_pending(&dpu, &ops, &hw));
+    assert(dpu.flips_committed == 1u && dpu.last_flip_frame == 42u);
+
+    hw.ctl_flush[0] = 0u;
+    hw.intf_frames[1] = 43u;
+    assert(!tb371fc_dpu_flip_pending(&dpu, &ops, &hw));
+    uint32_t fc = 0;
+    assert(tb371fc_dpu_frame_count(&dpu, &ops, &hw, &fc) && fc == 43u);
+
+    assert(tb371fc_dpu_restore_boot_fb(&dpu, &ops, &hw));
+    assert(hw.sspp[0][0x14 / 4] == boot_pa && hw.sspp[1][0x14 / 4] == boot_pa + half_w * 4u);
+    assert(hw.sspp[0][0x24 / 4] == stride && hw.ctl_flush[0] == (1u | 2u));
+
+    /* 3. Parallel multirect on DMA0 (rect 0 + rect 1 via SRC0_ADDR/SRC2_ADDR and YSTRIDE0 lo/hi). */
+    memset(&hw, 0, sizeof(hw));
+    hw.rev = TB371FC_DPU_REV_SM8250;
+    hw.ctl_intf_active[1] = (1u << 1);
+    hw.intf_te[1] = 1u;
+    hw.sspp[4][0x170 / 4] = 3u;
+    hw.sspp[4][0x00 / 4] = (h << 16) | half_w;
+    hw.sspp[4][0x0c / 4] = (h << 16) | half_w;
+    hw.sspp[4][0x14 / 4] = boot_pa;
+    hw.sspp[4][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[4][0x16c / 4] = (h << 16) | half_w;
+    hw.sspp[4][0x160 / 4] = (h << 16) | half_w;
+    hw.sspp[4][0x168 / 4] = half_w;
+    hw.sspp[4][0x18 / 4] = boot_pa;
+    hw.sspp[4][0x174 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[4][0x24 / 4] = (stride << 16) | stride;
+
+    assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
+    assert(dpu.active && dpu.ctl_index == 1 && dpu.pipe_count == 2 && dpu.flush_mask == (1u << 11));
+    assert(tb371fc_dpu_commit_flip(&dpu, &ops, &hw, new_pa, new_stride));
+    assert(hw.sspp[4][0x14 / 4] == (uint32_t)new_pa && hw.sspp[4][0x18 / 4] == (uint32_t)new_pa);
+    assert(hw.sspp[4][0x24 / 4] == ((new_stride << 16) | new_stride));
+    assert(hw.ctl_flush[1] == (1u << 11));
+    return 0;
+}
+"""
+
+
 class Display(unittest.TestCase):
     def test_layer_copy(self):
         compiler = shutil.which("cc")
@@ -50,6 +192,18 @@ class Display(unittest.TestCase):
             source, program = Path(directory, "copy.c"), Path(directory, "copy")
             source.write_text(COPY)
             subprocess.run([compiler, "-std=c11", "-Wall", "-Werror", "-I", str(ROOT / Path(display.HEADER).parent), str(source),
+                            "-o", str(program)], check=True)
+            subprocess.run([str(program)], check=True)
+
+    def test_dpu_page_flip_helper(self):
+        compiler = shutil.which("cc")
+        if not compiler:
+            self.skipTest("no C compiler")
+        with tempfile.TemporaryDirectory() as directory:
+            source, program = Path(directory, "dpu_flip.c"), Path(directory, "dpu_flip")
+            source.write_text(DPU_FLIP)
+            subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                            "-I", str(ROOT / Path(display.DPU_HEADER).parent), str(source),
                             "-o", str(program)], check=True)
             subprocess.run([str(program)], check=True)
 

@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import unittest
 import unittest.mock
@@ -157,6 +158,85 @@ class PanelText(unittest.TestCase):
         for column, bits in ((0, 0x81), (1, 0x01), (3, 0xff)):
             draw(column, 2, bits)
         self.assertEqual(qemu_check.console_text(bytes(raw), glyphs), "Hl ?\n")
+
+
+
+
+class UfsRootHardwareLoader(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kernel = bytes(FIXTURE.fixture())
+
+    @staticmethod
+    def make_vroot(block_count, generation=1):
+        header = bytearray(160)
+        header[:8] = b"VROOT01\0"
+        struct.pack_into("<4I", header, 8, 1, 160, 4096, 0)
+        struct.pack_into("<2Q", header, 24, block_count * 4096, block_count)
+        struct.pack_into("<Q", header, 152, generation)
+        return bytes(header) + bytes(384) + bytes(block_count * 32)
+
+    def test_ufs_root_packs_owner_manifest_without_ramdisk_and_fits_tablet_load_window(self):
+        cache = b"trust cache" * 3
+        manifest = self.make_vroot(16384, generation=2)
+        payload, layout = pack.build_payload(self.kernel, SEED, trust_cache=cache,
+                                             owner_manifest=manifest, ufs_root=True)
+        self.assertEqual(layout["root_medium"], "ufs")
+        self.assertIn("native-ufs-apfs-root=1", layout["command_line"])
+        self.assertIn("rd=ufs0", layout["command_line"])
+        self.assertEqual(layout["ufs_owner_manifest"]["image_bytes"], 64 << 20)
+        self.assertEqual(layout["ufs_owner_manifest"]["block_count"], 16384)
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        # UFS transport selectedBoard() requires exact "lenovo,tb371fc" + "qcom,sm8250" root compatible.
+        self.assertEqual(root["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
+        # Default non-UFS payload keeps safe "lenovo,tb371fc-first-light" compatible.
+        default_payload, default_layout = pack.build_payload(self.kernel, SEED)
+        dat = default_layout["boot_args_pa"] - default_layout["physical_base"]
+        default_root, _ = decode_adt(default_payload[dat + 0x1000:dat + 0x1000 + default_layout["adt_bytes"]])
+        self.assertEqual(default_root["properties"]["compatible"], b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
+        described = root["children"]["chosen"]["children"]["memory-map"]["properties"]
+        self.assertIn("TrustCache", described)
+        self.assertIn("OwnerRootManifest", described)
+        self.assertNotIn("RAMDisk", described)
+        # A 2.3 GiB UFS root OwnerRootManifest (~18.4 MiB) + 150 MiB kernel fits tablet load_window.
+        manifest_2300m = 544 + ((2300 << 20) // 4096) * 32
+        start, end = pack.load_window(150 * 10 ** 6 + manifest_2300m)
+        self.assertIsNone(pack.reserved_overlap(start, end))
+
+    def test_ufs_root_rejects_ramdisk_conflict_and_invalid_manifest(self):
+        manifest = self.make_vroot(64)
+        with self.assertRaisesRegex(Exception, "cannot be combined"):
+            pack.build_payload(self.kernel, SEED, ramdisk=bytes(4096), owner_manifest=manifest, ufs_root=True)
+        with self.assertRaisesRegex(Exception, "RAM disk or a --ufs-root"):
+            pack.build_payload(self.kernel, SEED, owner_manifest=manifest, ufs_root=False)
+        with self.assertRaisesRegex(Exception, "VROOT01"):
+            pack.build_payload(self.kernel, SEED, owner_manifest=b"BAD!" * 200, ufs_root=True)
+        with self.assertRaisesRegex(Exception, "hash table length"):
+            pack.build_payload(self.kernel, SEED, owner_manifest=manifest[:-32], ufs_root=True)
+
+    def test_ufs_normal_boot_scripts_and_qemu_ufs_lun0_argv(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "make_launchd_root",
+            Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader/make_launchd_root.py",
+        )
+        mlr = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mlr)
+        self.assertEqual(mlr.root_scripts_for_medium("ram"), mlr.RAM_ROOT_SCRIPTS)
+        self.assertEqual(mlr.root_scripts_for_medium("ufs"), mlr.UFS_ROOT_SCRIPTS)
+        hw_dir = Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader"
+        for script_name in mlr.UFS_ROOT_SCRIPTS.values():
+            script_path = hw_dir / script_name
+            self.assertTrue(script_path.is_file())
+            subprocess.run(["bash", "-n", str(script_path)], check=True)
+        argv = qemu_check.build_qemu_argv(
+            "qemu-system-aarch64", 0x140000000, 4096, Path("/tmp/xnu.img"), Path("/tmp/out"),
+            ufs_lun0=Path("/tmp/root.raw"),
+        )
+        self.assertIn("ufs-embedded-ref-clock=on", argv[2])
+        self.assertIn("if=none,id=ufs0,file=/tmp/root.raw,format=raw,readonly=on", argv)
+        self.assertIn("scsi-hd,drive=ufs0,bus=ufs-bus.0,lun=0,logical_block_size=4096,physical_block_size=4096", argv)
 
 
 if __name__ == "__main__":
