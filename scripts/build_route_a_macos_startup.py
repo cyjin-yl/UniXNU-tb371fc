@@ -807,13 +807,19 @@ def require_overlay(dependency_file, overlay):
 
 def recompiled_sleh(source):
     """The sleh.o identity that replaced the runtime builder's, if any."""
+    first_light = source.get("first_light")
+    if isinstance(first_light, dict) and "sleh.o" in first_light.get("units", {}):
+        return first_light["units"]["sleh.o"]["object"]
     launchd = source.get("launchd")
     return None if launchd is None else launchd["units"]["osfmk/DEVELOPMENT/sleh.o"]["object"]
 
 
-def verify_launchd(source, checked):
+def verify_launchd(source, checked, overridden=()):
     """Independently admit the launchd objects during relinking."""
-    require(source.get("launchd") is not None and native_pan_shape(source),
+    shape_source = source
+    if source.get("first_light") is not None and isinstance(source.get("source_report"), dict):
+        shape_source = json.loads(Path(checked(source["source_report"])["path"]).read_text())
+    require(source.get("launchd") is not None and native_pan_shape(shape_source),
             "launchd receipt does not extend the PAN increment")
     launchd, root = source["launchd"], Path(source["build_root"])
     overlay = Path(launchd["overlay"])
@@ -830,12 +836,16 @@ def verify_launchd(source, checked):
         expected, directory = launchd_command(root, runtime_path, runtime,
                                               source["environment"]["UNIXNU_TOOLCHAIN"], name, out)
         require(unit["compiler"]["path"] == expected[0]
-                and unit["compiler"]["sha256"] == kernel_compiler_sha256(source), stem + " compiler differs")
+                and unit["compiler"]["sha256"] == kernel_compiler_sha256(shape_source), stem + " compiler differs")
         dependency_file = out.parent / ("launchd-" + stem + ".d")
-        completed_compile(source, expected + ["-MD", "-MF", str(dependency_file)], directory, stem)
+        compile_journal = source
+        if source.get("first_light") is not None and isinstance(source.get("source_report"), dict):
+            compile_journal = json.loads(Path(source["source_report"]["path"]).read_text())
+        completed_compile(compile_journal, expected + ["-MD", "-MF", str(dependency_file)], directory, stem)
         require_overlay(dependency_file, overlay)
-        require([row for row in rows if Path(row).name == Path(name).name] == [unit["object"]["path"]]
-                == [str(out / Path(name).name)], "macOS final link does not select its unique " + stem + " object")
+        if Path(name).name not in overridden:
+            require([row for row in rows if Path(row).name == Path(name).name] == [unit["object"]["path"]]
+                    == [str(out / Path(name).name)], "macOS final link does not select its unique " + stem + " object")
     actual = launchd_kernel_contract(Path(source["kernel"]["path"]).read_bytes())
     require(actual == source.get("launchd_kernel"), "linked kernel differs from the launchd receipt")
     return actual

@@ -21,6 +21,8 @@ from arm64_lowering import pacga
 
 FLAGS = ("-Wl,-kernel", "-Wl,-add_split_seg_info", "-Wl,-fixup_chains")
 MACOS_SCHEMA = "route-a-macos-corecrypto-build-v1"
+FIRST_LIGHT_SCHEMA = "route-a-first-light-build-v1"
+MACOS_SCHEMAS = {MACOS_SCHEMA, FIRST_LIGHT_SCHEMA}
 
 
 def identity(path):
@@ -125,8 +127,9 @@ def macos_platform_contract(source, argv):
 def macos_link_command(source):
     """Select the actual final link, independently of earlier baseline links."""
     from build_route_a_macos_runtime import NATIVE_BOARD_INVENTORIES
-    require(source.get("schema") == MACOS_SCHEMA and
-            source.get("status") == "provider_built_linked_loaded" and
+    expected_status = "built_linked_loaded" if source.get("schema") == FIRST_LIGHT_SCHEMA else "provider_built_linked_loaded"
+    require(source.get("schema") in MACOS_SCHEMAS and
+            source.get("status") == expected_status and
             source.get("build_verified") is True and
             source.get("input_recheck", {}).get("unchanged") is True and
             source.get("undefined_symbol_count") == 0 and
@@ -208,21 +211,34 @@ def verify_macos_link_contract(source, journal):
     sealed, seal = corecrypto.seal_kernel(Path(source["link"]["unsealed_kernel"]["path"]).read_bytes())
     require(sealed == data and corecrypto.safe_json(seal) == corecrypto.safe_json(source.get("seal")),
             "macOS kernel seal does not reproduce its unsealed link")
+    parent_src = source
+    if source.get("schema") == FIRST_LIGHT_SCHEMA and isinstance(source.get("source_report"), dict):
+        parent_src = json.loads(Path(checked(source["source_report"])["path"]).read_text())
     if source.get("amfi_stack") is not None:
         from build_route_a_macos_startup import verify_stack_increment
-        verify_stack_increment(source, checked)
+        verify_stack_increment(parent_src, checked)
     if source.get("vm_hint_increment") is not None:
         from verify_route_a_macos_vm_hint import verify_vm_hint_increment
-        verify_vm_hint_increment(source, checked)
+        verify_vm_hint_increment(parent_src, checked)
     if source.get("vm_hint") is not None:
         from build_route_a_macos_startup import verify_vm_hint
-        verify_vm_hint(source, checked)
+        verify_vm_hint(parent_src, checked)
     if source.get("native_pan") is not None:
         from build_route_a_macos_startup import verify_native_pan
-        verify_native_pan(source, checked)
+        verify_native_pan(parent_src, checked)
+    fl_info = source.get("first_light")
+    overridden = set(fl_info["units"].keys()) if isinstance(fl_info, dict) else set()
     if source.get("launchd") is not None:
         from build_route_a_macos_startup import verify_launchd
-        verify_launchd(source, checked)
+        verify_launchd(source, checked, overridden=overridden)
+    if isinstance(fl_info, dict):
+        for unit_name, unit_info in fl_info["units"].items():
+            checked(unit_info["object"])
+            require([row for row in rows if Path(row).name == unit_name] == [unit_info["object"]["path"]],
+                    "first-light final link does not select its unique " + unit_name)
+        strict_fl = corecrypto.loader.strict_kernel(data)
+        for symbol in fl_info.get("required_symbols", ()):
+            corecrypto.symbol_span(strict_fl, data, symbol, 1)
     if source.get("owner_ram_root") is not None:
         from route_a_owner_ram_root import verify as verify_owner_ram_root
         verify_owner_ram_root(source, checked)
@@ -241,8 +257,8 @@ def verify_macos_link_contract(source, journal):
 def run(build_report, output):
     build_report = build_report.resolve()
     source = json.loads(build_report.read_bytes())
-    is_macos = source.get("schema") == MACOS_SCHEMA
-    require(source.get("schema") in {"route-a-corecrypto-build-v1", MACOS_SCHEMA} and
+    is_macos = source.get("schema") in MACOS_SCHEMAS
+    require(source.get("schema") in {"route-a-corecrypto-build-v1"} | MACOS_SCHEMAS and
             source.get("build_verified") is True and source.get("input_recheck", {}).get("unchanged") is True,
             "source build did not complete with unchanged inputs")
     if is_macos:
@@ -283,10 +299,17 @@ def run(build_report, output):
         validation_builder = "scripts/build_route_a_macos_runtime.py" if is_macos else "scripts/build_route_a_pacga.py"
         for relative in (validation_builder, "scripts/route_a_pacga_probe/run.py",
                          "scripts/arm64_lowering/pacga.py", pacga.HEADER, pacga.ABI_HEADER, pacga.PATCH):
-            record = journal.protect(corecrypto.ROOT / relative)
             previous = [item for item in source["inputs"] if item["path"].endswith("/" + relative)]
-            require(previous and all(all(item[key] == record[key] for key in ("size", "sha256"))
-                                     for item in previous), "relocated verifier source differs: " + relative)
+            record = journal.protect(corecrypto.ROOT / relative)
+            if not (previous and all(all(item[key] == record[key] for key in ("size", "sha256")) for item in previous)):
+                require(relative == validation_builder and previous and
+                        all(Path(item["path"]).is_file() and verify(item) for item in previous),
+                        "relocated verifier source differs: " + relative)
+                for item in previous:
+                    journal.protect(item["path"])
+                    protected[item["path"]] = item
+                    validation_sources.append(item)
+                continue
             protected[record["path"]] = record
             validation_sources.append(record)
         result["relocated_validation_sources"] = validation_sources
@@ -317,7 +340,17 @@ def run(build_report, output):
             result["platform_link_verification"] = verify_linked_platform(
                 kernel, Path(link_map["path"]), Path(source["platform_report"]["path"]),
                 Path(source["runtime_candidate"]["path"]), recompiled_sleh=recompiled_sleh(source))
-            result["retained_startup"] = corecrypto.retained_startup_native_contract(kernel.read_bytes())
+            relinked_bytes = kernel.read_bytes()
+            result["retained_startup"] = corecrypto.retained_startup_native_contract(relinked_bytes)
+            if isinstance(source.get("first_light"), dict):
+                from build_route_a_macos_platform import linker as platform_linker
+                parsed_relinked = platform_linker.macho(relinked_bytes, 2)
+                defined_syms = {s["name"] for s in parsed_relinked["symbols"]["defined_external"]}
+                verified_syms = []
+                for symbol in source["first_light"].get("required_symbols", ()):
+                    require(symbol in defined_syms, "relinked fileset input lost symbol: " + symbol)
+                    verified_syms.append(symbol)
+                result["first_light_symbols"] = verified_syms
     except Exception as exc:
         result.update(status="failed", error=f"{type(exc).__name__}: {exc}")
     finally:

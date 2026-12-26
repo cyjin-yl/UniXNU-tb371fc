@@ -106,6 +106,8 @@ class HardwarePayload(unittest.TestCase):
                          (0x9C000000, 0x9E400000))
         with self.assertRaisesRegex(Exception, "reduce --ram-size"):
             pack.load_window(total, 0x138000000)  # would reach the reserved top
+        # Phase 2A >140 MiB collection with 640 MiB XNU RAM skips the 32 MiB [0xe8000000, 0xea000000) gap.
+        self.assertEqual(pack.load_window(145 * 10 ** 6, 0x28000000), (0x100000000, 0x1F8C00000))
 
     def test_boot_policy_is_declared_only_on_request(self):
         for digest in (None, pack.PLACEHOLDER_MANIFEST_HASH):
