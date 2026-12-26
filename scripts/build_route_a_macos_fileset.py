@@ -173,6 +173,13 @@ def run(args):
             return report
         image = out / "kernelcache.macos.plain.macho"
         image.write_bytes(candidate)
+        if isinstance(native_report.get("first_light_symbols"), list) and native_report["first_light_symbols"]:
+            kc_img = modules["fileset_names"].Image(candidate)
+            kc_entry = modules["fileset_names"].Image(candidate, kc_img.entries["com.apple.kernel"][1])
+            kc_syms = modules["fileset_names"].external_definitions(kc_entry)
+            missing = [s for s in native_report["first_light_symbols"] if s not in kc_syms]
+            require(not missing, "final MH_FILESET lost first-light symbols: " + ", ".join(missing))
+            report["first_light_symbols_verified"] = list(native_report["first_light_symbols"])
         report["collection"] = relink.identity(image)
         report["candidate_written"] = True
         emission.update(candidate_written=True, output=str(image))

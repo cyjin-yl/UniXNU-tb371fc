@@ -50,6 +50,13 @@
       "component": "upstream-license"
     },
     {
+      "path": "NOTICE.md",
+      "bytes": 4015,
+      "sha256": "eb03983a73b2690c9eb481568b7525496534b6e52fea25de4f5ea3765e51b542",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "configs/kernel-route-a-macos27.json",
       "component": "route-a-macos",
       "source": "Project-owned source. Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
@@ -147,6 +154,13 @@
         "previous_sha256": "4aa7dc8af1ce5c21b772415b22abb03e7734d5b32ad739d1da337bef92e6216e",
         "reason": "Document the public TB371FC fileset invocation and host-only verification scope."
       }
+    },
+    {
+      "path": "docs/SOSETTA.md",
+      "bytes": 123487,
+      "sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
       "path": "docs/evidence/route-a-cache-copy-elision-20261129/apply-check.json",
@@ -1312,6 +1326,14 @@
       "component": "pipa-metal-pinned"
     },
     {
+      "path": "drivers/AdrenoMetal/FcSpecializationSccp.h",
+      "bytes": 30047,
+      "sha256": "a3b8c257885e0f87089813dac32d7678da4c16a14bcdc8396df57ee9af4bbcfa",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Standalone C++17 pointer-lattice SCCP Function-Constant specialization verifier and canonical air-cache.nmpack key normalizer matching scripts/route_a_native_metal/nativemetal-a650-macos.patch.",
+      "validation": "Host: tests/test_route_a_native_metal_fc_spec.py (synthetic 16-feature/12-helper compositor uber-shader; zero Apple shader blobs). Not run on the physical tablet."
+    },
+    {
       "path": "drivers/AdrenoMetal/GpuScanoutClient.h",
       "sha256": "326d8db567d08f27c69ecd70a45eef3d41d1e5960e8a7eafc211649d7a2d5674",
       "bytes": 12904,
@@ -2228,6 +2250,30 @@
       "component": "upstream-license"
     },
     {
+      "path": "package/Tb371fcDisplay/MobileFramebuffer.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 21484,
+      "sha256": "92ad4e9d7acc0e399a482b8825f1651bfef4c0ac4c27c412404136117902c152"
+    },
+    {
+      "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2993,
+      "sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b"
+    },
+    {
+      "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
+      "bytes": 16330,
+      "sha256": "e9ad6494d691985d35bf3bbbb6a1b9d1d4399a82b509e183ff38905e37bf084f",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Plain-C SM8250 DPU 6.0 linear SSPP/CTL hardware page-flip helper for Tb371fcMobileFramebuffer (opt-in via tb371fc-dpu-flip=1).",
+      "validation": "Host C11 unit tests: tests/test_route_a_native_display.py, plus standalone cross-verification against qemu-tb371fc hw/display/qcom-dpu-linear-core.c. Not run on the physical tablet."
+    },
+    {
       "path": "package/Tb371fcDisplay/NativeGOPPresenter.cpp",
       "sha256": "a7055a0f4e36c6183678009c7c5e76560b1dd21ae977a1d5eba2145060eb17b1",
       "bytes": 23822,
@@ -2408,6 +2454,14 @@
       "component": "upstream-license"
     },
     {
+      "path": "package/Tb371fcGpu/RouteAAccelerator.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. The A650 as an IOAccelerator service of macOS: publishes the Metal bundle's name and opens the driver's user client.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2101,
+      "sha256": "33e2c501a3a5f762943a1918f46b326cee0dd0805901952037d6137772c1463c"
+    },
+    {
       "path": "package/Tb371fcGpu/RouteAGlue.c",
       "sha256": "44c393c812b612eaac031d3e11b473b4d98ae77546e0d64092e585a484ef9711",
       "bytes": 2281,
@@ -2483,6 +2537,19 @@
       "sha256": "7ce386d0ea1fbf11eb51e51f9f030f425fdf0babfd1eba9c539d77e2c0456ffa"
     },
     {
+      "path": "patches/route-a-first-light-evidence-12377.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned patch to XNU 12377: early panel mapping call, Group 1 virtual timer on a GIC with two Security states, no EL1 physical timer write on GICv3 targets.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 8665,
+      "sha256": "177e579ce942293b47dc74b485f76771c46d61e32368ec9c94c18ee339053536"
+    },
+    {
+      "path": "patches/route-a-first-light-phase2a-12377.patch",
+      "bytes": 5125,
+      "sha256": "bd9b003f206b877a39c7f3a6feb96c7044e046ef2807440d0c1410cd2eba8b02"
+    },
+    {
       "path": "patches/route-a-macos-boot-progress-12377.patch",
       "component": "route-a-macos27-source-preparation",
       "source": "UniXNU/UniXNU 8542980d02b4d2cc5c32ee3542de1760b2562aac patches/xnu-12377/zzz-boot-progress.patch; derivative omits only the absent sheng_pmgr_run observation hunk, verified byte-for-byte by the preparer; original source SHA-256 2e765b4416bab549027a7024c4777b003ca833b80addcc29daafbbcf65241e28",
@@ -2524,6 +2591,13 @@
       "source": "Repository-authored bounded LL/SC adaptation of Apple xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f osfmk/arm/commpage/commpage_asm.s; original source SHA-256 25645c7ee8e6c6c3319f12e593409a63af03488bf7e8e9b312b77cbb49cae860; original Apple/OSReference notice remains in the patched source",
       "bytes": 2521,
       "sha256": "a53cd058d2516987b1d44a5f7182f6870e8ba7bd3c37b142bd3a5280180ca188"
+    },
+    {
+      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
+      "bytes": 19881,
+      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
       "path": "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
@@ -2612,6 +2686,14 @@
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 12010,
       "sha256": "c2504afce37508492a1b3aaa7fbc88b6b99ff6dc9c01f75f716e602516483427"
+    },
+    {
+      "path": "scripts/build_route_a_first_light.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 19624,
+      "sha256": "17edadd50d2d356f7ab92e7e46c10c6a6373247b0fed0bc380cfa6bbb08b466c"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -2723,6 +2805,13 @@
       }
     },
     {
+      "path": "scripts/build_route_a_macos_startup.py",
+      "bytes": 69599,
+      "sha256": "cddd0a5fbfd0b1f0e27a37954fd750ddf2ebb9785548b1460608bd4ad9e90c5a",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "scripts/build_route_a_qemu_platform.py",
       "component": "route-a-qemu-platform-20261129",
       "bytes": 12675,
@@ -2765,6 +2854,14 @@
       "component": "route-a-qemu-owned-userspace-20261129",
       "bytes": 13158,
       "sha256": "48a3b2c4546604a8e900c04843c0908728841455dabf3149295287264f80782d"
+    },
+    {
+      "path": "scripts/pinned_download.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 849,
+      "sha256": "7db529abad899127ba8e70c76ea7385918277cc3c7f134554d6e6d7e3d24d128"
     },
     {
       "path": "scripts/probe_route_a_fileset_entry.py",
@@ -2912,6 +3009,13 @@
       "source": "Repository-authored static read of macOS 27.3's VirtualMac2,1 kernelcache: the Apple drivers that take a vmapple-shaped PCIe host and GICv2m MSI frame. Reads a caller-fetched kernelcache; writes no Apple bytes."
     },
     {
+      "path": "scripts/refresh_route_a_sosetta_kernel.py",
+      "bytes": 16973,
+      "sha256": "f4415c4d874758cba0bf5bbe57ec2d44f617c3659224e5cb7e36671e19c18ed0",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "scripts/relink_route_a_fileset.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
@@ -2944,8 +3048,8 @@
           }
         }
       },
-      "bytes": 20183,
-      "sha256": "8d553840ad02267d4d749b6365a6bff659253d7d74e3e626784c6c3d6328633e"
+      "bytes": 22355,
+      "sha256": "12437875b18bec9936cbb05751bf34053dfaea5648faf2335bb9549e1e7ca716"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -3381,11 +3485,413 @@
       "component": "route-a-original-corecrypto-glue"
     },
     {
+      "path": "scripts/route_a_first_light/boot_progress.c",
+      "component": "route-a-macos",
+      "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 18717,
+      "sha256": "58a686ccc5cf163bc774320baaf65e41f87c539a0294ec1ab2c3883c63d59cf7"
+    },
+    {
+      "path": "scripts/route_a_first_light/dwc3_console.h",
+      "bytes": 25305,
+      "sha256": "a3c29d4984e0a9e06d4ab8e59674ea95d2e08adccd430574febe3f25c2f63f2f"
+    },
+    {
+      "path": "scripts/route_a_first_light/first_light_check.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Runs a finished recovery image on QEMU and reads the evidence after the watchdog reset.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 10184,
+      "sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e"
+    },
+    {
+      "path": "scripts/route_a_first_light/hw_probes.h",
+      "bytes": 44793,
+      "sha256": "37e0eb4e2c96827ba5d5507bd4ba24be41692514613400266c4e8176cb39d589"
+    },
+    {
+      "path": "scripts/route_a_first_light/qemu_firmware.S",
+      "component": "route-a-macos",
+      "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 4972,
+      "sha256": "2b17f6242c2a546450f1431189e2213ed2a20d4dcf143feab5ff42eea0228035"
+    },
+    {
+      "path": "scripts/route_a_first_light/qemu_firmware.ld",
+      "component": "route-a-macos",
+      "source": "Project-owned linker script of the synthetic QEMU fixture.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 310,
+      "sha256": "2a7703a3bcc14ebc8da0c37aec0d568cea88101082bf46beda0aca7d435bb81f"
+    },
+    {
+      "path": "scripts/route_a_first_light/recovery_image.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Wraps a packed file as an Android boot image version 2 and checks it against the size of recovery_a.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 4692,
+      "sha256": "fc5e2c3f429ac620ec23d654abeaca54de24087eaadb195325e9f4f44c80e636"
+    },
+    {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
       "bytes": 26698,
       "sha256": "2ab6dc17d4107bcc4f42c77e00ccdd7dd0eafe287fe0ea48a46b73b361847392",
       "component": "route-a-tb371fc-board-hw",
       "source": "Project-owned Route A GIC SPI interrupt controller for non-master device-tree GIC nodes on the native GICv3 target: it owns its SPIs as Group 0 edges delivered through the sleh_fiq hook of build fix native-gicv3-fiq-spi, with an MSI self-test for QEMU's edu device behind the boot-arg route-a-msi-selftest; compiled into the board-provider archive. Documented in docs/ROUTE_A_MACOS_KERNEL.md."
+    },
+    {
+      "path": "scripts/route_a_guest_lab/README.md",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3660,
+      "sha256": "0db001d269d8b386d1edef43b533c2f4665244bfc60a116d72a973efe76aa7f3"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/args1",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 463,
+      "sha256": "8eb6e5db39c6516f0f5ed4848b20a454c8d2e763419506cc017caed8a23d75f7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/b16.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 226,
+      "sha256": "63edcd86099600d3ea929f307edb41c85e9616459a6252daf80d01df9cfbddac"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/bp.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1917,
+      "sha256": "3b2bfc808d33b3398fb2b2ad50be20cd5a41fcf380926f8d62fd83e02fc46eca"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/bundle.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 352,
+      "sha256": "98162b26207dc5b061af6ee86183bc1a78f934933a49c7ab97aacad6c1bd18b7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/cdis.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1587,
+      "sha256": "d9f88e27046c2ea5b771bf1377dee92bb36700fd4d35511c31fddbac90853f05"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/coll.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1079,
+      "sha256": "fbaa9ca1dc6e4515eef2209399fc48ece0908bcd293883767ea749b11316869a"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/crashw.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3862,
+      "sha256": "d617e47537a2cbee3b5140fbacf2e3d446f871780aa58f17a278add4278690ae"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/cycle3.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2043,
+      "sha256": "49e553bcda5b9e595a9f98c952560d6aa487079b45cab203fa452d8beab5af3c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/d0.json",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 21,
+      "sha256": "f96c3803df6829d622ea5696cc09bf5632eb583ef153428491c01de4cabf01ea"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/cut.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 511,
+      "sha256": "35bad60d3e3a43aaa4b49c307a92036e048fe23c71b9791abba1257a582ccc52"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/dsc.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2527,
+      "sha256": "f4f6edc233900137d53e63229e326b73af4d66479cbd449d1b1843d7dbd6cc55"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/images.txt",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3280,
+      "sha256": "13371897e7fc5a17498f82e6e7698ca8f87cf337be988f394c9aed03a7aded04"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 9667,
+      "sha256": "a5036f2052b50e5a840efe705919c8e6c593aafa6ad25cab1665dfbf0e21f259"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/seal.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 272,
+      "sha256": "272a85dcf6f154993480f2a677b416f5f9f2511f29709cdce73669a767aea56b"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/syms.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 929,
+      "sha256": "9be0080cb0960e502ed5917cf96c3ba3ee1f90e4fded9bea3b1ed90ea1bbc5c2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/dsc/tr.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 600,
+      "sha256": "9245e5753bd3903eb4bd30cdccbc0e5bfaf5bbe4418eee855eec09037e43ffea"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/go.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 111,
+      "sha256": "fe13e52a2e999d0d06645b47a3711d53be99329aa084cc144c405d3eec9073a9"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/gpu.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 574,
+      "sha256": "104fc4ef7a787260274c485692ac9cffa0f1618c444e82c77a53712bd0910599"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/gpuk.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 558,
+      "sha256": "a2b66b036343bd6a7533181ea4cc6f095eff1a5f40cbf8410a7742cabc63ea4c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/incontainer.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 240,
+      "sha256": "d7dea63cd003ea15a24359558f6c880e195d1577b05722394f0d4fccfc65fc87"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/kbuild.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 946,
+      "sha256": "27f401c2c7658f11147246b7776cfc6763bd9a71a1ff0f344aa09d07698feeca"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ksym.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1681,
+      "sha256": "460b7107a1811c4442d233dfa61a1df83d2f26814bd831ee67888ec3b141a83b"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/l1.env",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2465,
+      "sha256": "be1a5d5aa9159c65069bc6d0f8b204c344840ca96ba3bf9be0bc5f8d7d0a5eff"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/lbk.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1105,
+      "sha256": "3d680e4468d8c792638466d1b20f9bca213502e08bf9ddab571bafc654d85029"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/live.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1266,
+      "sha256": "a1d4af7cd896d264d0c0c13a63565825d92ca5437b0369dd32cdd95e327c7696"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/mc.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 312,
+      "sha256": "a25178ed4e44026fcc630317a7dcdb5c5e846a64215a8600acc2339fd579ae86"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/mlr.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 761,
+      "sha256": "252aafe5e9c75604ad4d0be13813eb13edcc07c6e0e13d72d956fe843a2b2377"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/none.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 7,
+      "sha256": "28d3b9e880a77975493dc7e359144c0295a4f694cfe0af4f928c22307bc5c320"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/packq.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 297,
+      "sha256": "53f42d5c8203cddb503e5368cc411e1f61ab874c1768fdadb1228d7cef4be7cb"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ps.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3689,
+      "sha256": "6c008ba8086e3756b6028ab7f15054b0c20111a6d0c3aad4b22aa80af798fde7"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/psb.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 4079,
+      "sha256": "636ec2c57cba4153915a86c15db7adff7e7c5e2cf6ef0d00eab1d2aea46974d0"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/r11.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2377,
+      "sha256": "3942295cab049ed055245d897e5d12c3265ce002a7242124d193ef28c9397791"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/ramboot.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1388,
+      "sha256": "2d25cfd7ca98ac03024cdcccdae7c4f6d1672f6dcd15d986cf50451a7f6d87e6"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/rb2.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 485,
+      "sha256": "0f90c9aa81fe1049b2004dc01443d1b15deb7758ea269e1dae0e32c97d6a602d"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/repack.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1235,
+      "sha256": "45181dc191ba9e4f9ef4c8811f2a7cae930c71dc3227df696a96d52b63b77c7c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/root.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 665,
+      "sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/rootc.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 615,
+      "sha256": "fee69185401d8a27f31a65c0b65a727ce4c72a66f45ccc42be2c56f0e101465f"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sel.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1623,
+      "sha256": "11329693349be9f22cfc2c3c62303e5d7cafcbad8cb700d5801b3f6728bebfb2"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/shot.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 215,
+      "sha256": "a880e9ae86a90bf2281378e11c1e306a3cc00525db8ddae297998519f06effbe"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/snap.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 3092,
+      "sha256": "17ccb5cf6cafe5984cefaffa8b2fb63de05c9889214f9cf2e5b44b187dd076e5"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/stop.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 231,
+      "sha256": "2bf998dbe8289398144465f476e48366b33a7178712de158d7f4852870d0325c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sx.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 499,
+      "sha256": "6e7875037baa55fafcd64bd093ea1ecbbb4e4acc9aba00ae4dddaa632e694421"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sy.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 392,
+      "sha256": "202b3d5dc68c65fcc7c550e0afcd5e62747560f3d08e6f2f4a940bc990959183"
     },
     {
       "path": "scripts/route_a_iostorage_abi/README.md",
@@ -3478,6 +3984,86 @@
       "source": "Repository-authored. On the runtime the probe builds one function at a time and adds each function's own lowering count (`translations`) and its refused descriptors (`refused_attempts`), so a warm run shows which outcomes still lower; the summarizer requires the per-function counts to add up to the runtime total. Rerun on the original 22 metallibs: docs/evidence/route-a-macos27-metallib-aot-vulkan-20261210.json. The previous source identity is retained above."
     },
     {
+      "path": "scripts/route_a_native_display.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 17418,
+      "sha256": "7eda713b3297fcffd47884b534f94f6bb0551388a1f1838897ba144abb7bc2db"
+    },
+    {
+      "path": "scripts/route_a_native_metal/Info.plist",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Property list of the Metal bundle.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 619,
+      "sha256": "1d0414ea19d596c41240f344e7ade19eac1395d436589a6790f9a8724f84d666"
+    },
+    {
+      "path": "scripts/route_a_native_metal/a650_draw.ll",
+      "component": "route-a-macos",
+      "source": "Project-owned AIR, written by hand. Vertex and fragment function of metal_check.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2235,
+      "sha256": "a0c774a5de7ec24140e32bb1ce6c2d2992045cb77c57fee02c19c77626e724e8"
+    },
+    {
+      "path": "scripts/route_a_native_metal/build_metal_bundle.sh",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 5320,
+      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
+    },
+    {
+      "path": "scripts/route_a_native_metal/make_metallib.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Writes a Metal library file around AIR bitcode.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1644,
+      "sha256": "efa2d456217b078fe491ea70cd098fa6c77f434256c03119c6352e1ac10d9e0c"
+    },
+    {
+      "path": "scripts/route_a_native_metal/mesa_ir3.env",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Links the AIR front end and a Mesa IR3 build into the Metal bundle.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1327,
+      "sha256": "59f29c8e018b851eae3549c74cf3599343a01935074877bcf60cfa694034ec2b"
+    },
+    {
+      "path": "scripts/route_a_native_metal/metal_check.mm",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Guest program that checks the A650 Metal path step by step.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 10181,
+      "sha256": "99732e17cd71f2e00c7b350e66a102eb7175f31443efde0618d225693be10652"
+    },
+    {
+      "path": "scripts/route_a_native_metal/nativemetal-a650-macos.patch",
+      "component": "route-a-macos",
+      "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
+      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 234330,
+      "sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399"
+    },
+    {
+      "path": "scripts/route_a_native_metal/symbol_check.m",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 6581,
+      "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
+    },
+    {
+      "path": "scripts/route_a_native_metal/window_check.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 2566,
+      "sha256": "eee365389e1958b8fd590ab4d74ada9404f01b756b84874dda1cafaa89f1f1e1"
+    },
+    {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 29318,
@@ -3496,6 +4082,110 @@
       "bytes": 3249,
       "component": "route-a-ordinary-return-stage-20261130",
       "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Publishes a machine UUID of our own for a RAM root, made from the UUID of the signed root volume.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 1518,
+      "sha256": "79b0e36f86419330ebfd982572b9e7ba085ab2a3b5bb661ed25aae289fe41eb9"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/ram_root.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 11772,
+      "sha256": "63c577eb6054e26782197c2f11b453dba58004e1dc7ff2fe735ea9bf401de7fd"
+    },
+    {
+      "path": "scripts/route_a_owner_ram_root/ram_root.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 1109,
+      "sha256": "997692baaf822cb977b8592e5b364a2b6664fb97da704ebb2c783f33cff53c6a"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_owner_ufs_root.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Declarations for the macOS 27 owner-verified UFS normal-boot bridge (rootdev=ufs0 + GPT partition slice).",
+      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
+      "bytes": 2230,
+      "sha256": "9cc1c1db541744fe11b2201e36346aaea2c20f4e3d0c32c76939c334de8cc490"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader (PMBR + GPT header/array CRC32 + non-overlap + overflow-safe translation; zero write paths).",
+      "validation": "Host: standalone C11/UBSan tests including end-to-end synthetic VROOT01 verification over GPT-sliced disk in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 21970,
+      "sha256": "312b88a9942643199694d7156e9246fab46d5afaf71ff3827e6b8d63be494250"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader declarations for TB371FC UFS LUN 0.",
+      "validation": "Host: standalone C11/UBSan and C++17 tests in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 6100,
+      "sha256": "7d156332cfe6f87e14fed357be064ac261a2f3c2d79b5b87c07e5657901a79ff"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
+      "bytes": 5217,
+      "sha256": "9a02c51774e508f5c3a73eabe97c29b789b33d4261de455a5406abc3cc22cdcb",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
+      "bytes": 1069,
+      "sha256": "b7503ccf10efa7672b7236c9894e03929fdadf7b55222fc1c9ea11c2e9160e3b",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2_gpt.c",
+      "bytes": 4854,
+      "sha256": "ec0161338f329e10a3e47cc75a088c5224ceae8453d1f2715ac2a047040b60f6",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
+      "bytes": 2886,
+      "sha256": "4ea27e02eaac6d6c61d549950ca13c9540b1aa87184ed0860123495f5d5098a1",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
+      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
+      "bytes": 38168,
+      "sha256": "22647a33b6bc64d998dca42322d6159ae9f0ec40eda98a96ba815f4f08791e1a"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_normal_transport.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Staging translation unit wrapping frozen scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_transport.cpp with ufs_transport_bootarg.h so RouteATb371fcUfsOpen/Read and extern \"C\" globals stay uniquely defined without editing Stage 6A sources.",
+      "validation": "Host: AArch64 C++17 compile check (-Wall -Wextra -Werror -Wno-unused-function) and selectedBoard() regression suite in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 1610,
+      "sha256": "a297b9801dd049b39f3a73db900433d6ec99e5f357eae14f03af6fc0abad12c1"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_transport_bootarg.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Boot-arg selector shim adapting frozen Stage 6A TB371FC UFS transport selectedBoard() to accept native-ufs-apfs-root=1 with rootdev=ufs0 (no rd=) or rd=ufs0 while failing closed on other inputs.",
+      "validation": "Host: compiled with -std=c++17 -Wall -Wextra -Werror (-fsanitize=undefined) against verbatim selectedBoard() in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 1845,
+      "sha256": "5e90b2f2ff34a440019588c4d3b148847e4ac8c5bcd3b04f4735072576a21555"
     },
     {
       "path": "scripts/route_a_pacga_el0/fiq_chain.py",
@@ -3957,11 +4647,25 @@
       "sha256": "33db5246e4068dcf4bd7638d077542357d5d6bd89d751636ecfde4d99b3d8ba4"
     },
     {
+      "path": "scripts/route_a_sosetta_mthread_probe/README.md",
+      "bytes": 2425,
+      "sha256": "2c47856c97096d18ccb0429d9496c9f091f3a26adddfb1554c433791c56f4d5d",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
       "component": "route-a-sosetta-mthread-probe",
       "source": "Repository-authored bare-metal EL1/EL0t verification harness for extracted XNU status.c/sleh.c + libsosetta_rt.a; Apple XNU source is supplied separately at run time and never vendored.",
       "bytes": 47054,
       "sha256": "3f838ceca90f0d08f372483286119f974e82846909c71d986778631865f9bfdb"
+    },
+    {
+      "path": "scripts/route_a_sosetta_mthread_probe/run.py",
+      "bytes": 29682,
+      "sha256": "60771975d4ab4bae0ea7ddd4b8979e0641d3dbcf7101812a9342a2904027fca6",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
       "path": "scripts/route_a_sosetta_userspace/README.md",
@@ -4180,6 +4884,30 @@
       "sha256": "d8c7a66932ab472318818fe6fa1ba436b016349f256c3b4110deb744aa7ea644"
     },
     {
+      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
+      "bytes": 19475,
+      "sha256": "20d90107557c63cd67da01029a7e961e25a628d07ebad1703821bf5de0a5688b",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
+      "bytes": 11216,
+      "sha256": "f198800f4262796082dc5003c10d435282895284c8dadc9a23238e5d27dd319c",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
+      "bytes": 12394,
+      "sha256": "c722aa7108aa278343b4cbb0972baaf89dbbdaf06a9c37b8e74036ff90a77716",
+      "component": "route-a-macos",
+      "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec entry-state probe. Builds the probe and prepends it to an uncompressed arm64 Linux Image.",
@@ -4240,8 +4968,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 24492,
-      "sha256": "d35ed5c120417e0f6d7847bde7e0a761f29621dac3ea87672950ef9dccc9d322"
+      "bytes": 25080,
+      "sha256": "583091f7c07d9f29b9c90011c360fa7b47d5ca63a85aa39eb54b8664ddf72134"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -4252,68 +4980,20 @@
       "sha256": "2ca023bbf9a3224a586df6c9d2f24f265365a1309fb631f90bed5822ff91c66d"
     },
     {
-      "path": "patches/route-a-first-light-evidence-12377.patch",
+      "path": "scripts/route_a_tb371fc_hw_loader/ufs_fsck.sh",
+      "bytes": 686,
+      "sha256": "da877e4c476c23270ac48dab6ca27b2670973847a067c15f1aeded5ecd6a0c9d",
       "component": "route-a-macos",
-      "source": "Project-owned patch to XNU 12377: early panel mapping call, Group 1 virtual timer on a GIC with two Security states, no EL1 physical timer write on GICv3 targets.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 8665,
-      "sha256": "177e579ce942293b47dc74b485f76771c46d61e32368ec9c94c18ee339053536"
+      "source": "Project-owned source. Read-only APFS UFS or SDCC2 fsck_apfs stand-in installed by make_launchd_root.py --normal-boot --root-medium ufs or sdcc2.",
+      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
     },
     {
-      "path": "scripts/build_route_a_first_light.py",
+      "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
+      "bytes": 913,
+      "sha256": "4a20908c041089e83794e9ce547a34ec863ee8da6e4f73e90564c09b3ab75a1d",
       "component": "route-a-macos",
-      "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 13670,
-      "sha256": "7100ee8da667c44f0ecc2f4639f29f147c88d46c537284d4df24c08d8af77d6d"
-    },
-    {
-      "path": "scripts/route_a_first_light/boot_progress.c",
-      "component": "route-a-macos",
-      "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 16825,
-      "sha256": "0c02d14c67441e5c361509ba1b1c81c4030adba608d2e4c9547120ea66e322ef"
-    },
-    {
-      "path": "scripts/route_a_first_light/recovery_image.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Wraps a packed file as an Android boot image version 2 and checks it against the size of recovery_a.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 4692,
-      "sha256": "fc5e2c3f429ac620ec23d654abeaca54de24087eaadb195325e9f4f44c80e636"
-    },
-    {
-      "path": "scripts/route_a_first_light/first_light_check.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Runs a finished recovery image on QEMU and reads the evidence after the watchdog reset.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 10184,
-      "sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e"
-    },
-    {
-      "path": "scripts/route_a_first_light/qemu_firmware.S",
-      "component": "route-a-macos",
-      "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 4972,
-      "sha256": "2b17f6242c2a546450f1431189e2213ed2a20d4dcf143feab5ff42eea0228035"
-    },
-    {
-      "path": "scripts/route_a_first_light/qemu_firmware.ld",
-      "component": "route-a-macos",
-      "source": "Project-owned linker script of the synthetic QEMU fixture.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 310,
-      "sha256": "2a7703a3bcc14ebc8da0c37aec0d568cea88101082bf46beda0aca7d435bb81f"
-    },
-    {
-      "path": "tests/test_route_a_first_light.py",
-      "component": "route-a-macos",
-      "source": "Project-owned host tests of the first-light image contracts.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 3197,
-      "sha256": "86d57155a5094b6602d1d385c5394afbf210bcb64b9a0424467024d7f56a82d9"
+      "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
+      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
     },
     {
       "path": "scripts/route_a_tb371fc_i2c/README.md",
@@ -4500,6 +5180,30 @@
       "source": "Owned fixed-fixture source with separately preserved VerifiedRoot and VirtioMmioBlock provenance/licenses"
     },
     {
+      "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.c",
+      "bytes": 18029,
+      "sha256": "b2f36ef1b05b55f4e9e8a880f19931800c9bdb8f400fb53c3df1ccd927dc3710",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe implementation.",
+      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.h",
+      "bytes": 15440,
+      "sha256": "bae68c57bd664ee2a865b17a5adf2a47764952c8c482539581f283f6b20423b1",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe header.",
+      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_pcie0_wifi/tests/test_tb371fc_pcie0_wifi.c",
+      "bytes": 20608,
+      "sha256": "702c672f97703ab046979f5f9b6e35166a9b109ffca4b226d1ef4401790fbb7e",
+      "component": "route-a-macos",
+      "source": "Project-owned host SM8250 PCIe0 RC + QCA6390 Wi-Fi simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
       "path": "scripts/route_a_tb371fc_rtc/README.md",
       "component": "route-a-tb371fc-rtc",
       "source": "Route A TB371FC PM8150 SPMI UTC IORTC backend contract and host verification documentation.",
@@ -4554,6 +5258,30 @@
       "source": "Host C++17 unit tests exercising SM8250 TLMM tile map, board sequencers, SE15 TFA9894+NB7VPQ904M coexistence, and SE19 DIO4480/FSA4480.",
       "bytes": 21639,
       "sha256": "09e417a9c581f37ab9cc98ecb654283cbde29ebe6e274bd158436e410a74c823"
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.c",
+      "bytes": 13594,
+      "sha256": "571a33e51a711889f84cfd6209b5d100c182a8c90cac9df15e2ef0029cfcd3b1",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation layer.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.h",
+      "bytes": 4463,
+      "sha256": "b9582d1f650571539f2662a3a79929ebb2a07bf3fa4b2483d5226d5cbfdd4eb2",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation header.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
+      "bytes": 17265,
+      "sha256": "d2ce188fbb6926ee5f8d2a115c39deffa246ff4c9e134be25e8894871e900620",
+      "component": "route-a-macos",
+      "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
     },
     {
       "path": "scripts/route_a_tb371fc_ufs/README-iokit-provider.md",
@@ -4894,6 +5622,30 @@
       "sha256": "62d091c30b357ed19fedf2e7599072776e9715f7df23019107d66f50a5ba6d5e"
     },
     {
+      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c",
+      "bytes": 38207,
+      "sha256": "e0d65c663d177a275fe001969c1be5746349eba3740b74f2c853c00ac025c451",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console driver.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h",
+      "bytes": 17190,
+      "sha256": "d056de524caf254dd7145e5f68de5a3c19f323e2161d123d7a181bf3a79e534a",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console header.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_usb_console/tests/test_tb371fc_usb_dwc3_cdc.c",
+      "bytes": 28088,
+      "sha256": "0555178f97e233b1f21d94d455831de96a3aed9324d8b8ca39b23f804394c7e0",
+      "component": "route-a-macos",
+      "source": "Project-owned host DWC3 + USB 2.0 CDC-ACM simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
       "path": "scripts/route_a_userspace_init/route_a_init.S",
       "sha256": "38b1111ba91739900cf0a9e4c444d9d32369df7371a3b350896b6b4b6399b938",
       "bytes": 4123,
@@ -5020,6 +5772,13 @@
       "bytes": 23625,
       "component": "route-a-ordinary-return-stage-20261130",
       "source": "Authored final ordinary-return checker and raw-packet regression; PACGA EL0 sealer derived from frozen 7425cf53aaa5a473d39a8793d3c4498e484bf8bca81a72b088c3ab2448928bd2 with explicit locore x18 policy"
+    },
+    {
+      "path": "scripts/sosetta_cli.py",
+      "bytes": 12731,
+      "sha256": "c79c3c88e7a1b2f5903f281b37be4b297bb46b8f8c226a69d1d73b975863e3d2",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
       "path": "scripts/sosetta_probe/guest.c",
@@ -5156,16 +5915,39 @@
       "sha256": "4c634579cd1a35dde55fd839e00d2a9a3052d096578100af7eb95b6a895bfd58"
     },
     {
+      "path": "tests/sosetta_transparent.c",
+      "bytes": 6426,
+      "sha256": "efb4034b7fbd108d41207b07a4cb678a888888fd220ccbcef1fec6b620aa1deb",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "tests/tb371fc_buttons_test.c",
       "sha256": "527f9e2a3ac81c1da0e2d9b7912dd391915cab202d6832e3c2cca5740f59e3ab",
       "bytes": 1124,
       "component": "portable-input-test"
     },
     {
+      "path": "tests/tb371fc_sdcc2_test.c",
+      "bytes": 3545,
+      "sha256": "2682504322cb3d1d64fa26ded0cf531a7d77923d3b967c44f8bfe645f0aee849",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
       "path": "tests/tb371fc_touch_report_test.c",
       "sha256": "7e34a57620c0c574830386a1dbc0129b928496f2bc324a788edaa4ff86586c77",
       "bytes": 4069,
       "component": "portable-input-test"
+    },
+    {
+      "path": "tests/tb371fc_ufs_gpt_slice_test.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Standalone C11/UBSan host unit tests for the read-only TB371FC UFS GPT partition-slice reader and end-to-end synthetic VROOT01 verification over GPT-sliced disks.",
+      "validation": "Host: compiled with -std=c11 -Wall -Wextra -Werror (-fsanitize=undefined) and executed via tests/test_route_a_ufs_gpt_slice.py. Zero Apple inputs; not run on the physical tablet.",
+      "bytes": 30878,
+      "sha256": "89fb13c465ca59e54783250c2cda1e5c20a508e0c844d2e0704518b8264a0b0e"
     },
     {
       "path": "tests/test_route_a_commpage.py",
@@ -5266,6 +6048,14 @@
       "sha256": "cf888b8433439b52dddbeb671fb45e9a804275e798a482483497dfb5e26c4a27",
       "bytes": 10380,
       "component": "route-a-pacga-el0-return-observation-v4"
+    },
+    {
+      "path": "tests/test_route_a_first_light.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host tests of the first-light image contracts.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
+      "bytes": 3197,
+      "sha256": "86d57155a5094b6602d1d385c5394afbf210bcb64b9a0424467024d7f56a82d9"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -5625,11 +6415,39 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_sosetta.py",
+      "bytes": 36369,
+      "sha256": "519d9390e3d2748393a61e124dff49e804513ffbd396ca236ad206eabf241e8f",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_mthread_probe.py",
+      "bytes": 17580,
+      "sha256": "25a9d4812692371728eb0bddc1ca37a2ed2c31af78649ff413a3647ef891d874",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
       "path": "tests/test_route_a_sosetta_real_words.py",
       "component": "sosetta-main-integration-20261203",
       "source": "Imported unchanged from eee55666dfebdc4815e4dfd82bebf268f16a419e; historical real-cache audit and real-word execution retain their recorded versions and scope",
       "bytes": 8842,
       "sha256": "87b570683e0c3393f976186b85e0b58bb54d5faf21e4db94944123da56a46d52"
+    },
+    {
+      "path": "tests/test_route_a_sosetta_thread_state.py",
+      "bytes": 24941,
+      "sha256": "14afd4ed590e50bd4b1ed3dc61d1629954952be99a4ef8695e561adf6b1e617e",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_transparent.py",
+      "bytes": 2717,
+      "sha256": "16937dabd32b677cadc22303c9359ba41087e10ce993c1cb01b14f95d1324f4a",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
       "path": "tests/test_route_a_sosetta_userspace.py",
@@ -5748,679 +6566,6 @@
       "sha256": "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"
     },
     {
-      "path": "upstream/ufs-source-lock.json",
-      "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
-      "bytes": 1929,
-      "component": "ufs-upstream-pin"
-    },
-    {
-      "path": "scripts/route_a_owner_ram_root/ram_root.c",
-      "component": "route-a-macos",
-      "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 11772,
-      "sha256": "63c577eb6054e26782197c2f11b453dba58004e1dc7ff2fe735ea9bf401de7fd"
-    },
-    {
-      "path": "scripts/route_a_owner_ram_root/ram_root.h",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 1109,
-      "sha256": "997692baaf822cb977b8592e5b364a2b6664fb97da704ebb2c783f33cff53c6a"
-    },
-    {
-      "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Publishes a machine UUID of our own for a RAM root, made from the UUID of the signed root volume.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_trim_dyld_cache.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 1518,
-      "sha256": "79b0e36f86419330ebfd982572b9e7ba085ab2a3b5bb661ed25aae289fe41eb9"
-    },
-    {
-      "path": "package/Tb371fcGpu/RouteAAccelerator.cpp",
-      "component": "route-a-macos",
-      "source": "Project-owned source. The A650 as an IOAccelerator service of macOS: publishes the Metal bundle's name and opens the driver's user client.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2101,
-      "sha256": "33e2c501a3a5f762943a1918f46b326cee0dd0805901952037d6137772c1463c"
-    },
-    {
-      "path": "scripts/route_a_native_metal/build_metal_bundle.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 5320,
-      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
-    },
-    {
-      "path": "scripts/route_a_native_metal/Info.plist",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Property list of the Metal bundle.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 619,
-      "sha256": "1d0414ea19d596c41240f344e7ade19eac1395d436589a6790f9a8724f84d666"
-    },
-    {
-      "path": "scripts/route_a_native_metal/nativemetal-a650-macos.patch",
-      "component": "route-a-macos",
-      "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 234330,
-      "sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399"
-    },
-    {
-      "path": "scripts/route_a_native_metal/metal_check.mm",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Guest program that checks the A650 Metal path step by step.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10181,
-      "sha256": "99732e17cd71f2e00c7b350e66a102eb7175f31443efde0618d225693be10652"
-    },
-    {
-      "path": "scripts/route_a_native_metal/mesa_ir3.env",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Links the AIR front end and a Mesa IR3 build into the Metal bundle.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1327,
-      "sha256": "59f29c8e018b851eae3549c74cf3599343a01935074877bcf60cfa694034ec2b"
-    },
-    {
-      "path": "scripts/route_a_native_metal/a650_draw.ll",
-      "component": "route-a-macos",
-      "source": "Project-owned AIR, written by hand. Vertex and fragment function of metal_check.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2235,
-      "sha256": "a0c774a5de7ec24140e32bb1ce6c2d2992045cb77c57fee02c19c77626e724e8"
-    },
-    {
-      "path": "scripts/route_a_native_metal/make_metallib.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Writes a Metal library file around AIR bitcode.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1644,
-      "sha256": "efa2d456217b078fe491ea70cd098fa6c77f434256c03119c6352e1ac10d9e0c"
-    },
-    {
-      "path": "package/Tb371fcDisplay/MobileFramebuffer.cpp",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 21484,
-      "sha256": "92ad4e9d7acc0e399a482b8825f1651bfef4c0ac4c27c412404136117902c152"
-    },
-    {
-      "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2993,
-      "sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b"
-    },
-    {
-      "path": "scripts/route_a_native_display.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17418,
-      "sha256": "7eda713b3297fcffd47884b534f94f6bb0551388a1f1838897ba144abb7bc2db"
-    },
-    {
-      "path": "scripts/route_a_native_metal/window_check.c",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2566,
-      "sha256": "eee365389e1958b8fd590ab4d74ada9404f01b756b84874dda1cafaa89f1f1e1"
-    },
-    {
-      "path": "scripts/pinned_download.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 849,
-      "sha256": "7db529abad899127ba8e70c76ea7385918277cc3c7f134554d6e6d7e3d24d128"
-    },
-    {
-      "path": "scripts/route_a_native_metal/symbol_check.m",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 6581,
-      "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/README.md",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3660,
-      "sha256": "0db001d269d8b386d1edef43b533c2f4665244bfc60a116d72a973efe76aa7f3"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/args1",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 463,
-      "sha256": "8eb6e5db39c6516f0f5ed4848b20a454c8d2e763419506cc017caed8a23d75f7"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/b16.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 226,
-      "sha256": "63edcd86099600d3ea929f307edb41c85e9616459a6252daf80d01df9cfbddac"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/bp.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1917,
-      "sha256": "3b2bfc808d33b3398fb2b2ad50be20cd5a41fcf380926f8d62fd83e02fc46eca"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/bundle.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 352,
-      "sha256": "98162b26207dc5b061af6ee86183bc1a78f934933a49c7ab97aacad6c1bd18b7"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/cdis.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1587,
-      "sha256": "d9f88e27046c2ea5b771bf1377dee92bb36700fd4d35511c31fddbac90853f05"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/coll.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1079,
-      "sha256": "fbaa9ca1dc6e4515eef2209399fc48ece0908bcd293883767ea749b11316869a"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/crashw.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3862,
-      "sha256": "d617e47537a2cbee3b5140fbacf2e3d446f871780aa58f17a278add4278690ae"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/cycle3.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2043,
-      "sha256": "49e553bcda5b9e595a9f98c952560d6aa487079b45cab203fa452d8beab5af3c"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/d0.json",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 21,
-      "sha256": "f96c3803df6829d622ea5696cc09bf5632eb583ef153428491c01de4cabf01ea"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/cut.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 511,
-      "sha256": "35bad60d3e3a43aaa4b49c307a92036e048fe23c71b9791abba1257a582ccc52"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/dsc.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2527,
-      "sha256": "f4f6edc233900137d53e63229e326b73af4d66479cbd449d1b1843d7dbd6cc55"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/images.txt",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3280,
-      "sha256": "13371897e7fc5a17498f82e6e7698ca8f87cf337be988f394c9aed03a7aded04"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 9667,
-      "sha256": "a5036f2052b50e5a840efe705919c8e6c593aafa6ad25cab1665dfbf0e21f259"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/seal.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 272,
-      "sha256": "272a85dcf6f154993480f2a677b416f5f9f2511f29709cdce73669a767aea56b"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/syms.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 929,
-      "sha256": "9be0080cb0960e502ed5917cf96c3ba3ee1f90e4fded9bea3b1ed90ea1bbc5c2"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/dsc/tr.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 600,
-      "sha256": "9245e5753bd3903eb4bd30cdccbc0e5bfaf5bbe4418eee855eec09037e43ffea"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/go.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 111,
-      "sha256": "fe13e52a2e999d0d06645b47a3711d53be99329aa084cc144c405d3eec9073a9"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/gpu.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 574,
-      "sha256": "104fc4ef7a787260274c485692ac9cffa0f1618c444e82c77a53712bd0910599"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/gpuk.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 558,
-      "sha256": "a2b66b036343bd6a7533181ea4cc6f095eff1a5f40cbf8410a7742cabc63ea4c"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/incontainer.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 240,
-      "sha256": "d7dea63cd003ea15a24359558f6c880e195d1577b05722394f0d4fccfc65fc87"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/kbuild.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 946,
-      "sha256": "27f401c2c7658f11147246b7776cfc6763bd9a71a1ff0f344aa09d07698feeca"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/ksym.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1681,
-      "sha256": "460b7107a1811c4442d233dfa61a1df83d2f26814bd831ee67888ec3b141a83b"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/l1.env",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2465,
-      "sha256": "be1a5d5aa9159c65069bc6d0f8b204c344840ca96ba3bf9be0bc5f8d7d0a5eff"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/lbk.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1105,
-      "sha256": "3d680e4468d8c792638466d1b20f9bca213502e08bf9ddab571bafc654d85029"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/live.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1266,
-      "sha256": "a1d4af7cd896d264d0c0c13a63565825d92ca5437b0369dd32cdd95e327c7696"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/mc.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 312,
-      "sha256": "a25178ed4e44026fcc630317a7dcdb5c5e846a64215a8600acc2339fd579ae86"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/mlr.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 761,
-      "sha256": "252aafe5e9c75604ad4d0be13813eb13edcc07c6e0e13d72d956fe843a2b2377"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/none.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 7,
-      "sha256": "28d3b9e880a77975493dc7e359144c0295a4f694cfe0af4f928c22307bc5c320"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/packq.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 297,
-      "sha256": "53f42d5c8203cddb503e5368cc411e1f61ab874c1768fdadb1228d7cef4be7cb"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/ps.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3689,
-      "sha256": "6c008ba8086e3756b6028ab7f15054b0c20111a6d0c3aad4b22aa80af798fde7"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/psb.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 4079,
-      "sha256": "636ec2c57cba4153915a86c15db7adff7e7c5e2cf6ef0d00eab1d2aea46974d0"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/r11.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2377,
-      "sha256": "3942295cab049ed055245d897e5d12c3265ce002a7242124d193ef28c9397791"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/ramboot.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1388,
-      "sha256": "2d25cfd7ca98ac03024cdcccdae7c4f6d1672f6dcd15d986cf50451a7f6d87e6"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/rb2.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 485,
-      "sha256": "0f90c9aa81fe1049b2004dc01443d1b15deb7758ea269e1dae0e32c97d6a602d"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/repack.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1235,
-      "sha256": "45181dc191ba9e4f9ef4c8811f2a7cae930c71dc3227df696a96d52b63b77c7c"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/root.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 665,
-      "sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/rootc.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 615,
-      "sha256": "fee69185401d8a27f31a65c0b65a727ce4c72a66f45ccc42be2c56f0e101465f"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/sel.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1623,
-      "sha256": "11329693349be9f22cfc2c3c62303e5d7cafcbad8cb700d5801b3f6728bebfb2"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/shot.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 215,
-      "sha256": "a880e9ae86a90bf2281378e11c1e306a3cc00525db8ddae297998519f06effbe"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/snap.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3092,
-      "sha256": "17ccb5cf6cafe5984cefaffa8b2fb63de05c9889214f9cf2e5b44b187dd076e5"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/stop.sh",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 231,
-      "sha256": "2bf998dbe8289398144465f476e48366b33a7178712de158d7f4852870d0325c"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/sx.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 499,
-      "sha256": "6e7875037baa55fafcd64bd093ea1ecbbb4e4acc9aba00ae4dddaa632e694421"
-    },
-    {
-      "path": "scripts/route_a_guest_lab/sy.py",
-      "component": "route-a-macos",
-      "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 392,
-      "sha256": "202b3d5dc68c65fcc7c550e0afcd5e62747560f3d08e6f2f4a940bc990959183"
-    },
-    {
-      "path": "drivers/AdrenoMetal/FcSpecializationSccp.h",
-      "bytes": 30047,
-      "sha256": "a3b8c257885e0f87089813dac32d7678da4c16a14bcdc8396df57ee9af4bbcfa",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Standalone C++17 pointer-lattice SCCP Function-Constant specialization verifier and canonical air-cache.nmpack key normalizer matching scripts/route_a_native_metal/nativemetal-a650-macos.patch.",
-      "validation": "Host: tests/test_route_a_native_metal_fc_spec.py (synthetic 16-feature/12-helper compositor uber-shader; zero Apple shader blobs). Not run on the physical tablet."
-    },
-    {
-      "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
-      "bytes": 16330,
-      "sha256": "e9ad6494d691985d35bf3bbbb6a1b9d1d4399a82b509e183ff38905e37bf084f",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Plain-C SM8250 DPU 6.0 linear SSPP/CTL hardware page-flip helper for Tb371fcMobileFramebuffer (opt-in via tb371fc-dpu-flip=1).",
-      "validation": "Host C11 unit tests: tests/test_route_a_native_display.py, plus standalone cross-verification against qemu-tb371fc hw/display/qcom-dpu-linear-core.c. Not run on the physical tablet."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_hw_loader/ufs_fsck.sh",
-      "bytes": 686,
-      "sha256": "da877e4c476c23270ac48dab6ca27b2670973847a067c15f1aeded5ecd6a0c9d",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Read-only APFS UFS or SDCC2 fsck_apfs stand-in installed by make_launchd_root.py --normal-boot --root-medium ufs or sdcc2.",
-      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 913,
-      "sha256": "4a20908c041089e83794e9ce547a34ec863ee8da6e4f73e90564c09b3ab75a1d",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
-      "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.h",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader declarations for TB371FC UFS LUN 0.",
-      "validation": "Host: standalone C11/UBSan and C++17 tests in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 6100,
-      "sha256": "7d156332cfe6f87e14fed357be064ac261a2f3c2d79b5b87c07e5657901a79ff"
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.c",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader (PMBR + GPT header/array CRC32 + non-overlap + overflow-safe translation; zero write paths).",
-      "validation": "Host: standalone C11/UBSan tests including end-to-end synthetic VROOT01 verification over GPT-sliced disk in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 21970,
-      "sha256": "312b88a9942643199694d7156e9246fab46d5afaf71ff3827e6b8d63be494250"
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/route_a_owner_ufs_root.h",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Declarations for the macOS 27 owner-verified UFS normal-boot bridge (rootdev=ufs0 + GPT partition slice).",
-      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
-      "bytes": 2230,
-      "sha256": "9cc1c1db541744fe11b2201e36346aaea2c20f4e3d0c32c76939c334de8cc490"
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp",
-      "component": "route-a-macos",
-      "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
-      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
-      "bytes": 38168,
-      "sha256": "22647a33b6bc64d998dca42322d6159ae9f0ec40eda98a96ba815f4f08791e1a"
-    },
-    {
-      "path": "tests/tb371fc_ufs_gpt_slice_test.c",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Standalone C11/UBSan host unit tests for the read-only TB371FC UFS GPT partition-slice reader and end-to-end synthetic VROOT01 verification over GPT-sliced disks.",
-      "validation": "Host: compiled with -std=c11 -Wall -Wextra -Werror (-fsanitize=undefined) and executed via tests/test_route_a_ufs_gpt_slice.py. Zero Apple inputs; not run on the physical tablet.",
-      "bytes": 30878,
-      "sha256": "89fb13c465ca59e54783250c2cda1e5c20a508e0c844d2e0704518b8264a0b0e"
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/ufs_transport_bootarg.h",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Boot-arg selector shim adapting frozen Stage 6A TB371FC UFS transport selectedBoard() to accept native-ufs-apfs-root=1 with rootdev=ufs0 (no rd=) or rd=ufs0 while failing closed on other inputs.",
-      "validation": "Host: compiled with -std=c++17 -Wall -Wextra -Werror (-fsanitize=undefined) against verbatim selectedBoard() in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 1845,
-      "sha256": "5e90b2f2ff34a440019588c4d3b148847e4ac8c5bcd3b04f4735072576a21555"
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/ufs_normal_transport.cpp",
-      "component": "route-a-macos",
-      "source": "Project-owned source. Staging translation unit wrapping frozen scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_transport.cpp with ufs_transport_bootarg.h so RouteATb371fcUfsOpen/Read and extern \"C\" globals stay uniquely defined without editing Stage 6A sources.",
-      "validation": "Host: AArch64 C++17 compile check (-Wall -Wextra -Werror -Wno-unused-function) and selectedBoard() regression suite in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 1610,
-      "sha256": "a297b9801dd049b39f3a73db900433d6ec99e5f357eae14f03af6fc0abad12c1"
-    },
-    {
-      "path": "NOTICE.md",
-      "bytes": 4015,
-      "sha256": "eb03983a73b2690c9eb481568b7525496534b6e52fea25de4f5ea3765e51b542",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "docs/SOSETTA.md",
-      "bytes": 123487,
-      "sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
-      "bytes": 19881,
-      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 68885,
-      "sha256": "ae9919935fb85b453642c15c1dd432073f3ca209080c8502b39696c2a748840f",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "scripts/refresh_route_a_sosetta_kernel.py",
-      "bytes": 16973,
-      "sha256": "f4415c4d874758cba0bf5bbe57ec2d44f617c3659224e5cb7e36671e19c18ed0",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "scripts/route_a_sosetta_mthread_probe/README.md",
-      "bytes": 2425,
-      "sha256": "2c47856c97096d18ccb0429d9496c9f091f3a26adddfb1554c433791c56f4d5d",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "scripts/route_a_sosetta_mthread_probe/run.py",
-      "bytes": 29682,
-      "sha256": "60771975d4ab4bae0ea7ddd4b8979e0641d3dbcf7101812a9342a2904027fca6",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "scripts/sosetta_cli.py",
-      "bytes": 12731,
-      "sha256": "c79c3c88e7a1b2f5903f281b37be4b297bb46b8f8c226a69d1d73b975863e3d2",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "tests/sosetta_transparent.c",
-      "bytes": 6426,
-      "sha256": "efb4034b7fbd108d41207b07a4cb678a888888fd220ccbcef1fec6b620aa1deb",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "tests/test_route_a_sosetta.py",
-      "bytes": 36369,
-      "sha256": "519d9390e3d2748393a61e124dff49e804513ffbd396ca236ad206eabf241e8f",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "tests/test_route_a_sosetta_mthread_probe.py",
-      "bytes": 17580,
-      "sha256": "25a9d4812692371728eb0bddc1ca37a2ed2c31af78649ff413a3647ef891d874",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "tests/test_route_a_sosetta_thread_state.py",
-      "bytes": 24941,
-      "sha256": "14afd4ed590e50bd4b1ed3dc61d1629954952be99a4ef8695e561adf6b1e617e",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
-      "path": "tests/test_route_a_sosetta_transparent.py",
-      "bytes": 2717,
-      "sha256": "16937dabd32b677cadc22303c9359ba41087e10ce993c1cb01b14f95d1324f4a",
-      "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
-    },
-    {
       "path": "upstream/sources.lock.json",
       "bytes": 2370,
       "sha256": "7b9b09573803ad0e7936884dfce0d3136176473ebf266677cf3d84adac98d438",
@@ -6428,140 +6573,10 @@
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
     {
-      "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 5217,
-      "sha256": "9a02c51774e508f5c3a73eabe97c29b789b33d4261de455a5406abc3cc22cdcb",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 1069,
-      "sha256": "b7503ccf10efa7672b7236c9894e03929fdadf7b55222fc1c9ea11c2e9160e3b",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/sdcc2_gpt.c",
-      "bytes": 4854,
-      "sha256": "ec0161338f329e10a3e47cc75a088c5224ceae8453d1f2715ac2a047040b60f6",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 2886,
-      "sha256": "4ea27e02eaac6d6c61d549950ca13c9540b1aa87184ed0860123495f5d5098a1",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
-    },
-    {
-      "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 3545,
-      "sha256": "2682504322cb3d1d64fa26ded0cf531a7d77923d3b967c44f8bfe645f0aee849",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h",
-      "bytes": 17190,
-      "sha256": "d056de524caf254dd7145e5f68de5a3c19f323e2161d123d7a181bf3a79e534a",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console header.",
-      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c",
-      "bytes": 38207,
-      "sha256": "e0d65c663d177a275fe001969c1be5746349eba3740b74f2c853c00ac025c451",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console driver.",
-      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_usb_console/tests/test_tb371fc_usb_dwc3_cdc.c",
-      "bytes": 28088,
-      "sha256": "0555178f97e233b1f21d94d455831de96a3aed9324d8b8ca39b23f804394c7e0",
-      "component": "route-a-macos",
-      "source": "Project-owned host DWC3 + USB 2.0 CDC-ACM simulation unit test.",
-      "validation": "tests/test_route_a_tb371fc_usb_console.py (-std=c11 -O2 -Wall -Wextra -Werror)."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.h",
-      "bytes": 4463,
-      "sha256": "b9582d1f650571539f2662a3a79929ebb2a07bf3fa4b2483d5226d5cbfdd4eb2",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation header.",
-      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.c",
-      "bytes": 13594,
-      "sha256": "571a33e51a711889f84cfd6209b5d100c182a8c90cac9df15e2ef0029cfcd3b1",
-      "component": "route-a-macos",
-      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation layer.",
-      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
-      "bytes": 17265,
-      "sha256": "d2ce188fbb6926ee5f8d2a115c39deffa246ff4c9e134be25e8894871e900620",
-      "component": "route-a-macos",
-      "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
-      "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
-      "bytes": 11216,
-      "sha256": "f198800f4262796082dc5003c10d435282895284c8dadc9a23238e5d27dd319c",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
-      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
-      "bytes": 19475,
-      "sha256": "20d90107557c63cd67da01029a7e961e25a628d07ebad1703821bf5de0a5688b",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
-      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
-      "bytes": 12394,
-      "sha256": "c722aa7108aa278343b4cbb0972baaf89dbbdaf06a9c37b8e74036ff90a77716",
-      "component": "route-a-macos",
-      "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
-      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.h",
-      "bytes": 15440,
-      "sha256": "bae68c57bd664ee2a865b17a5adf2a47764952c8c482539581f283f6b20423b1",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe header.",
-      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.c",
-      "bytes": 18029,
-      "sha256": "b2f36ef1b05b55f4e9e8a880f19931800c9bdb8f400fb53c3df1ccd927dc3710",
-      "component": "route-a-macos",
-      "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe implementation.",
-      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
-    },
-    {
-      "path": "scripts/route_a_tb371fc_pcie0_wifi/tests/test_tb371fc_pcie0_wifi.c",
-      "bytes": 20608,
-      "sha256": "702c672f97703ab046979f5f9b6e35166a9b109ffca4b226d1ef4401790fbb7e",
-      "component": "route-a-macos",
-      "source": "Project-owned host SM8250 PCIe0 RC + QCA6390 Wi-Fi simulation unit test.",
-      "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+      "path": "upstream/ufs-source-lock.json",
+      "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
+      "bytes": 1929,
+      "component": "ufs-upstream-pin"
     }
   ],
   "file_count": 852

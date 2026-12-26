@@ -31,10 +31,20 @@ import build_route_a_macos_startup as startup
 require = startup.require
 HERE = Path(__file__).resolve().parent
 PATCH = HERE.parent / "patches/route-a-first-light-evidence-12377.patch"
+PHASE2A_PATCH = HERE.parent / "patches/route-a-first-light-phase2a-12377.patch"
 NEW_SOURCE = HERE / "route_a_first_light/boot_progress.c"
 USB_CONSOLE_SOURCE = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c"
 USB_CONSOLE_HEADER = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
 HEADER = "osfmk/kern/boot_progress.h"
+PHASE2A_EXTRA_UNITS = {
+    "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
+        "7ec28ed1bae153bbcd9dc9b5724115375c3ae8f8417f0c5baf6baa6eb827d924"),
+    "iokit/DEVELOPMENT/IOPlatformExpert.cpo": ("iokit/Kernel/IOPlatformExpert.cpp",
+        "59650602ded0f82dbc8000463042a592d72acceee28caa23da1f6b1699eff476"),
+    "iokit/DEVELOPMENT/IOKitBSDInit.cpo": ("iokit/bsddev/IOKitBSDInit.cpp",
+        "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd"),
+}
+PHASE2A_PATCHED_BASE = {"osfmk/kern/startup.c", "bsd/kern/bsd_init.c"}
 # object: source, its digest, whether the patch changes it
 UNITS = {
     "osfmk/DEVELOPMENT/arm_init.o": ("osfmk/arm/arm_init.c",
@@ -63,7 +73,9 @@ INCLUDED = {
     "osfmk/console/progress_meter_data.c":
         "d74c0bfdda67767935bfde046ecd13de408e0c0bdecda22bc83e8f28e7147c5e",
 }
-SYMBOLS = ("_boot_progress_early", "_boot_progress_stage", "_boot_progress_putc")
+SYMBOLS = ("_boot_progress_early", "_boot_progress_stage", "_boot_progress_putc",
+           "_boot_progress_irq", "_pe_init_fiq")
+PHASE2A_SYMBOLS = SYMBOLS + ("_boot_progress_complete",)
 
 
 def recorded_command(source, root, name, linked_object):
@@ -77,7 +89,7 @@ def recorded_command(source, root, name, linked_object):
     return list(record["arguments"]), record["directory"]
 
 
-def first_light_command(argv, tree, relative, compiled, output, overlays):
+def first_light_command(argv, tree, relative, compiled, output, overlays, disable_board_hw=False):
     source = tree / relative
     inputs = [i for i, value in enumerate(argv) if value.endswith("/" + Path(relative).name)]
     require(len(inputs) == argv.count("-o") == 1, "ambiguous compile command: " + relative)
@@ -87,9 +99,13 @@ def first_light_command(argv, tree, relative, compiled, output, overlays):
     require(argv.count("XNU_BOOT_PROGRESS=0") == 1, "command does not select boot progress: " + relative)
     argv[argv.index("XNU_BOOT_PROGRESS=0")] = "XNU_BOOT_PROGRESS=1"
     argv[1:1] = ["-DXNU_ROUTE_A_TB371FC_USB_CONSOLE=1"]
+    if disable_board_hw:
+        for i, arg in enumerate(argv):
+            if arg == "XNU_ROUTE_A_TB371FC_BOARD_HW=1":
+                argv[i] = "XNU_ROUTE_A_TB371FC_BOARD_HW=0"
     if "--no-default-config" not in argv:
         argv[1:1] = ["--no-default-config"]
-    argv[1:1] = ["-iquote", str(source.parent)]
+    argv[1:1] = ["-iquote", str(source.parent), "-iquote", str(NEW_SOURCE.parent)]
     for overlay in reversed(overlays):  # the first one is searched first
         argv = startup.with_overlay(argv, overlay)
     return argv
@@ -130,7 +146,7 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE, USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()
@@ -145,21 +161,42 @@ def build(args):
         require(crypto.sha(baseline.read_bytes()) == unsealed["sha256"], "input kernel does not relink byte for byte")
         report["baseline_relink_identical"] = True
 
+        phase2a = getattr(args, "phase2a", False)
+        if phase2a:
+            journal.protect(PHASE2A_PATCH)
         tree, patch = root / ".cache/xnu-work", PATCH.read_bytes()
+        p2a_patch = PHASE2A_PATCH.read_bytes() if phase2a else None
         overlay = out / "overlay"
         header = overlay / "kern/boot_progress.h"
         header.parent.mkdir(parents=True)
         journal.protect(tree / HEADER)
-        header.write_bytes(startup.replay_patch((tree / HEADER).read_bytes(), patch, HEADER))
+        header_bytes = startup.replay_patch((tree / HEADER).read_bytes(), patch, HEADER)
+        if phase2a:
+            header_text = header_bytes.decode("utf-8")
+            header_text = header_text.replace(
+                "#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n",
+                "#ifdef __cplusplus\nextern \"C\" {\n#endif\n#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n"
+                "void boot_progress_complete(const char *, unsigned);\n",
+                1,
+            ).replace(
+                "#else\n",
+                "#else\n#define boot_progress_complete(...) ((void)0)\n",
+                1,
+            )
+            idx = header_text.rfind("#endif")
+            header_text = header_text[:idx] + "#ifdef __cplusplus\n}\n#endif\n" + header_text[idx:]
+            header_bytes = header_text.encode("utf-8")
+        header.write_bytes(header_bytes)
         journal.protect(header)
         overlays = [overlay, Path(source["launchd"]["overlay"])]
         rows = Path(listing["path"]).read_text().splitlines()
         report["units"] = {}
         (out / "source").mkdir()
 
-        def compile_unit(name, relative, compiled, linked_object, output):
+        def compile_unit(name, relative, compiled, linked_object, output, disable_board_hw=False):
             argv, directory = recorded_command(source, root, name, linked_object)
-            argv = first_light_command(argv, tree, relative, compiled, output, overlays)
+            argv = first_light_command(argv, tree, relative, compiled, output, overlays,
+                                       disable_board_hw=disable_board_hw)
             journal.protect(argv[0], tool=True)
             dependencies = macos.compile_command(journal, argv, "first-light-" + output.stem,
                                                  cwd=Path(directory), env=environment, timeout=300)
@@ -173,11 +210,19 @@ def build(args):
             original = crypto.pin(tree / relative, macos.runtime.source_hashes(inventory).get(relative, digest))
             journal.protect(tree / relative)
             compiled = tree / relative
+            content = original
+            modified = False
             if patched:
-                compiled = out / "source" / Path(relative).name
                 # All three IRQ hunks follow the enlarged Sosetta block in the pinned sleh.c.
                 delta = 115 if relative == "osfmk/arm64/sleh.c" and inventory == macos.runtime.DISPLAY_INVENTORY else 0
-                compiled.write_bytes(startup.replay_patch(original, patch, relative, line_delta=delta))
+                content = startup.replay_patch(content, patch, relative, line_delta=delta)
+                modified = True
+            if phase2a and relative in PHASE2A_PATCHED_BASE:
+                content = startup.replay_patch(content, p2a_patch, relative)
+                modified = True
+            if modified:
+                compiled = out / "source" / Path(relative).name
+                compiled.write_bytes(content)
                 journal.protect(compiled)
             linked = [row for row in rows if Path(row).name == Path(name).name]
             require(len(linked) == 1, "original object is ambiguous: " + name)
@@ -192,18 +237,37 @@ def build(args):
                 compile_unit(name, relative, USB_CONSOLE_SOURCE, linked[0], out / "tb371fc_usb_dwc3_cdc.o")
                 rows.append(str(out / "tb371fc_usb_dwc3_cdc.o"))
 
+        if phase2a:
+            launchd_src_dir = Path(source["launchd"]["overlay"]).parent / "source"
+            for name, (relative, digest) in PHASE2A_EXTRA_UNITS.items():
+                src_path = (launchd_src_dir / Path(relative).name) if relative == "iokit/Kernel/IOStartIOKit.cpp" else (tree / relative)
+                exp_digest = "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17" if relative == "iokit/Kernel/IOStartIOKit.cpp" else digest
+                original = crypto.pin(src_path, exp_digest)
+                journal.protect(src_path)
+                compiled = out / "source" / Path(relative).name
+                compiled.write_bytes(startup.replay_patch(original, p2a_patch, relative))
+                journal.protect(compiled)
+                linked = [row for row in rows if Path(row).name == Path(name).name]
+                require(len(linked) == 1, "original object is ambiguous: " + name)
+                output = out / Path(name).name
+                compile_unit(name, relative, compiled, linked[0], output,
+                             disable_board_hw=(relative == "iokit/Kernel/IOStartIOKit.cpp"))
+                rows = macos.replace_object(rows, output.name, str(output), expected=linked[0])
+
         final = out / "link.filelist"
         final.write_text("\n".join(rows) + "\n")
         linked = out / Path(unsealed["path"]).name
-        journal.execute(macos.redirected_link(plan, linked, final, out / "kernel.map"),
-                        "first-light-link", cwd=cwd, env=environment, timeout=180)
+        final_argv = macos.redirected_link(plan, linked, final, out / "kernel.map")
+        link_env = dict(source["link"]["environment"])
+        journal.execute(final_argv, "first-light-link", cwd=cwd, env=link_env, timeout=180)
         journal.execute([str(args.nm), "-u", str(linked)], "undefined")
         require(not (out / "undefined.stdout").read_text().strip(), "kernel has undefined symbols")
         data, seal = crypto.seal_kernel(linked.read_bytes())
         kernel = out / "kernel.first-light.macho"
         kernel.write_bytes(data)
         strict = crypto.loader.strict_kernel(data)
-        for symbol in SYMBOLS:
+        req_symbols = PHASE2A_SYMBOLS if phase2a else SYMBOLS
+        for symbol in req_symbols:
             crypto.symbol_span(strict, data, symbol, 1)
         report["launchd_kernel"] = startup.launchd_kernel_contract(data)
         config = json.loads(crypto.loader.CONFIG.read_text())
@@ -211,8 +275,42 @@ def build(args):
         sources = crypto.loader.public_sources(config, args.loader_sources.resolve())
         crypto.load_kernel(journal, sources, out / "loader", args.cc, kernel, data, strict, symbols,
                            (root / crypto.ASSYM_REL).read_text())
+        from build_route_a_macos_platform import verify_linked_platform
+        kernel_id = journal.protect(kernel)
+        unsealed_id = journal.protect(linked)
+        filelist_id = journal.protect(final)
+        link_map_id = journal.protect(out / "kernel.map")
+        retained_kernel = crypto.retained_startup_native_contract(data)
+        require(retained_kernel.get("required") is True, "first-light kernel lost retained startup calls")
+        platform_ver = verify_linked_platform(
+            kernel, out / "kernel.map", Path(source["platform_report"]["path"]),
+            Path(source["runtime_candidate"]["path"]), inventory,
+            recompiled_sleh=report["units"]["sleh.o"]["object"],
+        )
+        for copy_key in ("macos_prepared_inventory_sha256", "macos_configuration",
+                         "platform_archives_linked", "platform_report", "runtime_candidate",
+                         "runtime_link_report", "archive", "retained_startup", "pacga_runtime",
+                         "environment", "amfi_stack", "vm_hint", "native_pan", "launchd"):
+            if copy_key in source:
+                report[copy_key] = source[copy_key]
+        report["link"] = dict(argv=final_argv, cwd=str(cwd), environment=link_env,
+                              filelist=filelist_id, unsealed_kernel=unsealed_id,
+                              link_map=link_map_id)
+        report["first_light"] = dict(
+            phase2a=phase2a,
+            overlay=str(overlay),
+            units=report["units"],
+            mmu_probes=report["mmu_probes"],
+            required_symbols=list(req_symbols),
+        )
+        from arm64_lowering import pacga
+        report["pacga_runtime"] = pacga.runtime_kernel(kernel)
+        report["retained_startup_kernel"] = {k: v for k, v in retained_kernel.items() if k != "required"}
+        report["platform_link_verification"] = platform_ver
+        report["undefined_symbol_count"] = 0
+        report["inputs"] = list(journal.records.values())
         report.update(status="built_linked_loaded", build_verified=True, seal=seal,
-                      kernel=journal.protect(kernel), link_map=journal.protect(out / "kernel.map"))
+                      kernel=kernel_id, link_map=link_map_id)
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"
     report["commands"], report["input_recheck"] = journal.commands, journal.recheck()
@@ -229,6 +327,8 @@ def main():
     parser.add_argument("--loader-sources", type=Path, required=True)
     parser.add_argument("--nm", type=Path, required=True)
     parser.add_argument("--cc", type=Path, default=Path("/usr/bin/cc"))
+    parser.add_argument("--phase2a", action="store_true",
+                        help="include Phase 2A IOKit/platform/trust_cache/pthread markers and bounded IORTC wait")
     parser.add_argument("--output", type=Path, required=True)
     report = build(parser.parse_args())
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))

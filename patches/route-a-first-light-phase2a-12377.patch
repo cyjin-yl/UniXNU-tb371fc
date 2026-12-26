@@ -1,0 +1,171 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -869,6 +869,7 @@
+ 
+ 	/* Initialize the runtime for the trust cache interface */
+ 	trust_cache_runtime_init();
++	kernel_bootstrap_log("P2A: trust_cache_runtime_init passed");
+ 
+ 	/* Load the static and engineering trust caches */
+ 	load_static_trust_cache();
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -850,6 +850,7 @@
+ 	aio_init();
+ 
+ 	pthread_init();
++	boot_progress_stage("P2A: pthread_init ok");
+ 	/* POSIX Shm and Sem */
+ 	bsd_init_kprintf("calling pshm_cache_init\n");
+ 	pshm_cache_init();
+--- a/iokit/Kernel/IOStartIOKit.cpp
++++ b/iokit/Kernel/IOStartIOKit.cpp
+@@ -68,6 +68,8 @@
+ 
+ #include <kern/clock.h>
+ #include <sys/time.h>
++#include <pexpert/pexpert.h>
++#include <kern/boot_progress.h>
+ 
+ #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
+ int RouteATb371fcBoardHwInitialize(void);
+@@ -150,25 +152,45 @@
+ {
+ 	mach_timespec_t         t;
+ 
++	boot_progress_stage("P2A: IOKitInitializeTime enter");
++
+ #if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
+ 	RouteATb371fcEnsureAESAccelerator();
+ #endif
+ 
+-#if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
++#if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW && !(defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS)
+ 	(void)RouteATb371fcBoardHwInitialize();
+ #endif
+ 
+-	t.tv_sec = 30;
++	uint32_t rtcWaitSec = 30;
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	if (boot_progress_active()) {
++		rtcWaitSec = 2;
++	}
++#endif
++	PE_parse_boot_argn("iortc-wait-sec", &rtcWaitSec, sizeof(rtcWaitSec));
++	if (rtcWaitSec > 30) {
++		rtcWaitSec = 30;
++	}
++	t.tv_sec = rtcWaitSec;
+ 	t.tv_nsec = 0;
+ 
+-	IOService::waitForService(
++	IOService *rtc = IOService::waitForService(
+ 		IOService::resourceMatching("IORTC"), &t );
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	if (boot_progress_active()) {
++		boot_progress_stage(rtc ? "P2A: IORTC found" : "P2A: IORTC wait bounded-timeout");
++	}
++#else
++	(void)rtc;
++#endif
+ #if defined(__i386__) || defined(__x86_64__)
+ 	IOService::waitForService(
+ 		IOService::resourceMatching("IONVRAM"), &t );
+ #endif
+ 
+ 	clock_initialize_calendar();
++	boot_progress_stage("P2A: IOKitInitializeTime exit");
+ }
+ 
+ void
+@@ -241,7 +263,9 @@
+ 	if (__improbable(!ok)) {
+ 		panic("Failed to initialize IOKit root nub");
+ 	}
++	boot_progress_stage("P2A: IOPlatformExpertDevice created+init");
+ 	gRootNub->attach(NULL);
++	boot_progress_stage("P2A: IOPlatformExpertDevice attached");
+ 
+ 	/* If the bootstrap segment set up a function to record startup
+ 	 * extensions, call it now.
+@@ -263,10 +287,12 @@
+ {
+ 	SOCD_TRACE_XNU(START_IOKIT, SOCD_TRACE_MODE_NONE);
+ 	assert(gRootNub != NULL);
++	boot_progress_stage("P2A: startIOServiceMatching enter");
+ 	bool ok = gRootNub->startIOServiceMatching();
+ 	if (__improbable(!ok)) {
+ 		panic("Failed to start IOService matching");
+ 	}
++	boot_progress_stage("P2A: startIOServiceMatching ok");
+ #if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
+ 	RouteATb371fcEnsureAESAccelerator();
+ #endif
+--- a/iokit/Kernel/IOPlatformExpert.cpp
++++ b/iokit/Kernel/IOPlatformExpert.cpp
+@@ -58,6 +58,7 @@
+ #endif
+ 
+ extern "C" {
++#include <kern/boot_progress.h>
+ #include <machine/machine_routines.h>
+ #include <pexpert/pexpert.h>
+ #include <uuid/uuid.h>
+@@ -136,6 +137,13 @@
+ 	if (!super::start(provider)) {
+ 		return false;
+ 	}
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	if (boot_progress_active()) {
++		IOLog("P2A: IOPlatformExpert::start enter class=%s provider=%s\n",
++		    getMetaClass()->getClassName(), provider ? provider->getName() : "null");
++		boot_progress_stage("P2A: IOPlatformExpert::start enter");
++	}
++#endif
+ 
+ 	// Override the mapper present flag is requested by boot arguments, if SIP disabled.
+ #if CONFIG_CSR
+@@ -191,7 +199,15 @@
+ 	PE_parse_boot_argn("enforce_platform_action_safety", &gEnforcePlatformActionSafety,
+ 	    sizeof(gEnforcePlatformActionSafety));
+ 
+-	return configure(provider);
++	bool configured = configure(provider);
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	if (boot_progress_active()) {
++		IOLog("P2A: IOPlatformExpert::start configure=%d class=%s\n",
++		    configured ? 1 : 0, getMetaClass()->getClassName());
++		boot_progress_stage(configured ? "P2A: IOPlatformExpert::start ok" : "P2A: IOPlatformExpert::start failed");
++	}
++#endif
++	return configured;
+ }
+ 
+ bool
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -55,6 +55,7 @@
+ #include <kdp/sk_core.h>
+ #include <pexpert/device_tree.h>
+ #include <kern/startup.h>
++#include <kern/boot_progress.h>
+ 
+ // how long to wait for matching root device, secs
+ #if DEBUG
+@@ -960,6 +961,16 @@
+ 		}
+ 		s->release();
+ 	}
++#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
++	{
++		char root_arg[32];
++		if (boot_progress_active() &&
++		    !PE_parse_boot_argn("rd", root_arg, sizeof(root_arg)) &&
++		    !PE_parse_boot_argn("rootdev", root_arg, sizeof(root_arg))) {
++			boot_progress_complete("waiting-for-IOMedia (no root disk)", 10);
++		}
++	}
++#endif
+ 
+ 	char namep[8];
+ 	if (needNetworkKexts

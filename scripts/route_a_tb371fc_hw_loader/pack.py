@@ -83,17 +83,29 @@ PLACEHOLDER_MANIFEST_HASH = hashlib.sha384(b"route-a: no boot manifest").digest(
 
 
 def load_window(total, ram_size=DEFAULT_RAM_SIZE):
-    """[start, end) for kexec --mem-min/--mem-max: the free RAM above XNU's window.
+    """[start, end) for kexec --mem-min/--mem-max: the first free RAM gap above XNU's window.
 
     The gap below the panel holds 187 MiB and the one above it 284 MiB with
-    Android's own kernel inside. This one is limited only by the RAM that Android
-    reserves at the top, and XNU never owns it.
+    Android's own kernel inside. If the immediate gap above XNU's window is too
+    small (e.g. [0xe8000000, 0xea000000) = 32 MiB before the reserved CMA region),
+    advance past reserved regions to the next free gap (e.g. [0x100000000, 0x1f8c00000)).
     """
-    start = platforms.HW_RAM_BASE + ram_size
-    end = next(low for low, _ in platforms.HW_RESERVED if low > start)
-    entry.require(end - start >= total and not reserved_overlap(start, start + total),
-                  "no free RAM above XNU's window for this file; reduce --ram-size")
-    return start, end
+    cursor = (platforms.HW_RAM_BASE + ram_size + BLOCK - 1) & ~(BLOCK - 1)
+    gib = 1 << 30
+    for low, high in sorted(platforms.HW_RESERVED):
+        if low > 0x1F8C00000:
+            break
+        if high <= cursor:
+            continue
+        if low > cursor:
+            cand = cursor
+            # Keep [cand, cand + total) inside one 1 GiB window for kexec initrd/bootmenu rules.
+            if cand // gib != (cand + total - 1) // gib:
+                cand = ((cand // gib) + 1) * gib
+            if cand + total <= low and not reserved_overlap(cand, cand + total):
+                return cand, low
+        cursor = max(cursor, (high + BLOCK - 1) & ~(BLOCK - 1))
+    entry.require(False, "no free RAM above XNU's window for this file; reduce --ram-size")
 
 
 def reserved_overlap(start, end):
