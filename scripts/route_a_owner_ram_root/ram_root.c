@@ -122,7 +122,7 @@ route_a_ram_root_verify(int unit)
 /* bsd_init asks this after Apple's own check has answered. The mounted root must
  * be a read-only APFS volume of the verified device, with the signed UUID. */
 int
-native_verified_block_root_authorized(dev_t device)
+route_a_ram_root_authorized(dev_t device)
 {
 	extern volatile int native_owner_root_apple_autherr;
 	uuid_string_t uuid = "";
@@ -146,6 +146,14 @@ native_verified_block_root_authorized(dev_t device)
 	}
 	return accepted;
 }
+
+#if !defined(XNU_OWNER_UFS_NORMAL_BOOT) || !XNU_OWNER_UFS_NORMAL_BOOT
+int
+native_verified_block_root_authorized(dev_t device)
+{
+	return route_a_ram_root_authorized(device);
+}
+#endif
 
 void
 native_owner_root_report(int apple_error, int owner)
@@ -286,7 +294,7 @@ fill_data_volume(vfs_context_t context)
  * make /Library/Preferences/Logging. The mounts are made here, before launchd: with System
  * Integrity Protection on, the sandbox refuses them to any process. */
 void
-route_a_ram_root_volumes(void)
+route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid)
 {
 	static const struct {
 		const char *path;
@@ -325,5 +333,13 @@ route_a_ram_root_volumes(void)
 		printf("RouteA owner root: memory volume on %s: error %d\n", volumes[i].path, error);
 	}
 	fill_data_volume(context);
-	route_a_publish_machine_uuid(authenticated.volume_uuid);
+	if (volume_uuid != NULL) {
+		route_a_publish_machine_uuid(volume_uuid);
+	}
+}
+
+void
+route_a_ram_root_volumes(void)
+{
+	route_a_owner_root_mount_volumes_for_uuid(authenticated.volume_uuid);
 }

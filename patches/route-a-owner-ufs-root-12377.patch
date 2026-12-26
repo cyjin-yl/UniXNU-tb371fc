@@ -1,0 +1,220 @@
+Owner-verified UFS normal-boot bridge (rootdev=ufs0 + GPT partition slice) and RAM root (rootdev=md0).
+See scripts/route_a_owner_ufs_root/ufs_normal_root.cpp and scripts/route_a_owner_ram_root/ram_root.c.
+
+- memdev.c: read-only memory device protection for rootdev=md0.
+- IOKitBSDInit.cpp: recognizes rootdev=ufs0 (when rd= is absent and native-ufs-apfs-root=1)
+  as well as rd=ufs0 and rootdev=md0, loads com.apple.filesystems.tmpfs for normal boot,
+  and publishes the verified, read-only, GPT-slice-clamped RouteATb371fcUfsBlock IOBlockStorageDevice.
+- bsd_init.c: reports Apple vs owner root authorization and invokes route_a_owner_root_post_mount()
+  after DEVFS mount so rootdev=ufs0 and rootdev=md0 receive writable tmpfs overlays
+  (/private/var, /private/tmp, /Library, /Volumes), /System/Library/Templates/Data copy,
+  and IOPlatformUUID (while keeping rd=ufs0 restore mode unchanged).
+- mac_base.c, bootargs.c: while Sandbox mpo_policy_init runs on its init thread, answers
+  PE_parse_boot_arg_str("rd", ...) from rootdev=md0 or (rootdev=ufs0 + native-ufs-apfs-root=1)
+  so Sandbox allows device-node reads without putting launchd into restore mode.
+
+The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
+--- a/bsd/dev/memdev.c
++++ b/bsd/dev/memdev.c
+@@ -181,6 +181,7 @@
+ dev_t           mdevlookup(int devid);
+ void            mdevremoveall(void);
+ int             mdevgetrange(int devid, uint64_t *base, uint64_t *size);
++int             mdevprotect(int devid);
+ 
+ static  int
+ mdevclose(__unused dev_t dev, __unused int flags,
+@@ -221,6 +222,9 @@
+ 	}
+ 	if (!(mdev[devid].mdFlags & mdInited)) {
+ 		return ENXIO;                                 /* Have we actually been defined yet? */
++	}
++	if ((mdev[devid].mdFlags & mdRO) && uio_rw(uio) == UIO_WRITE) {
++		return EROFS;                                 /* Protected after an earlier open */
+ 	}
+ 	if (uio->uio_offset < 0) {
+ 		return EINVAL;  /* invalid offset */
+@@ -271,6 +275,12 @@
+ 		return;
+ 	}
+ 
++	if ((mdev[devid].mdFlags & mdRO) && !(buf_flags(bp) & B_READ)) {
++		buf_seterror(bp, EROFS);
++		buf_biodone(bp);
++		return;
++	}
++
+ 	buf_setresid(bp, buf_count(bp));                                                /* Set byte count */
+ 
+ 	blkoff = buf_blkno(bp) * mdev[devid].mdSecsize;         /* Get offset into file */
+@@ -427,7 +437,7 @@
+ 		break;
+ 
+ 	case DKIOCISWRITABLE:
+-		*f = 1;
++		*f = (mdev[devid].mdFlags & mdRO) ? 0 : 1;
+ 		break;
+ 
+ 	case DKIOCGETBLOCKCOUNT:
+@@ -743,6 +753,17 @@
+ 	}
+ }
+ 
++/* Refuse writes from now on. There is no way back. */
++int
++mdevprotect(int devid)
++{
++	if ((devid < 0) || (devid >= NB_MAX_MDEVICES) || !(mdev[devid].mdFlags & mdInited)) {
++		return ENXIO;
++	}
++	mdev[devid].mdFlags |= mdRO;
++	return 0;
++}
++
+ int
+ mdevgetrange(int devid, uint64_t *base, uint64_t *size)
+ {
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1092,6 +1092,10 @@
+ 				owner_authorized = owner;
+ #endif
+ 				native_owner_root_checkpoint(autherr, owner, device);
++				{
++					extern void native_owner_root_report(int, int);
++					native_owner_root_report(autherr, owner_authorized);
++				}
+ 			}
+ #endif
+ 			if (autherr && !owner_authorized) {
+@@ -1160,6 +1164,16 @@
+ 		devfs_kernel_mount(mounthere);
+ 	}
+ #endif /* DEVFS */
++
++#if defined(XNU_OWNER_ROOT_TRUST) && XNU_OWNER_ROOT_TRUST
++	{
++		extern volatile int native_owner_root_accepted;
++		extern void route_a_owner_root_post_mount(void);
++		if (native_owner_root_accepted) {
++			route_a_owner_root_post_mount();
++		}
++	}
++#endif
+ 
+ #if CONFIG_BASESYSTEMROOT
+ #if CONFIG_IMAGEBOOT
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -55,6 +55,9 @@
+ #include <kdp/sk_core.h>
+ #include <pexpert/device_tree.h>
+ #include <kern/startup.h>
++#include <libkern/c++/OSKext.h>
++#include "ram_root.h"
++#include "route_a_owner_ufs_root.h"
+ 
+ // how long to wait for matching root device, secs
+ #if DEBUG
+@@ -859,6 +862,36 @@
+ 	}
+ 
+ //
++//	rootdev=md0: the RAM disk is the root only after the owner's signed manifest
++//	matches all of it. There is no fallback. The tmpfs kext has no personality
++//	and nothing in this userland can load it, so it is started here.
++//
++	if (route_a_ram_root_requested()) {
++		int refused = route_a_ram_root_verify(0);
++		if (refused) {
++			panic("IOFindBSDRoot: rootdev=md0 is not the owner's root, error %d", refused);
++		}
++		OSReturn started = OSKext::loadKextWithIdentifier("com.apple.filesystems.tmpfs", false);
++		IOLog("RouteA: tmpfs kext start returned %#x\n", (unsigned int)started);
++	} else if (route_a_ufs_any_root_requested()) {
++		OSSafeReleaseNULL(matching);
++		if (route_a_ufs_normal_root_requested()) {
++			OSReturn started = OSKext::loadKextWithIdentifier("com.apple.filesystems.tmpfs", false);
++			IOLog("RouteA: tmpfs kext start for rootdev=ufs0 returned %#x\n", (unsigned int)started);
++		}
++		service = NULL;
++		int ufsError = RouteATb371fcUfsNormalIokitRoot(rootName, rootNameSize,
++		    root, oflags, reinterpret_cast<void **>(&service));
++		if (ufsError) {
++			panic("IOFindBSDRoot: selected ufs0 initialization failed, errno %d", ufsError);
++		}
++		IOLog("BSD root: %s, major %d, minor %d (read-only UFS %s)\n",
++		    rootName, major(*root), minor(*root),
++		    route_a_ufs_normal_root_requested() ? "normal-boot" : "rd=ufs0");
++		goto iofrootx;
++	}
++
++//
+ //	Now check if we are trying to root on a memory device
+ //
+ 
+--- a/pexpert/gen/bootargs.c
++++ b/pexpert/gen/bootargs.c
+@@ -30,6 +30,7 @@
+ 
+ #if defined(CONFIG_XNUPOST)
+ #include <tests/xnupost.h>
++#include <kern/thread.h>
+ #endif
+ 
+ typedef boolean_t (*argsep_func_t) (char c);
+@@ -188,6 +189,9 @@
+ 	return arg_found;
+ }
+ 
++/* The thread that runs the Sandbox policy's init function (mac_base.c). */
++thread_t route_a_ram_root_asker;
++
+ boolean_t
+ PE_parse_boot_argn(
+ 	const char      *arg_string,
+@@ -214,7 +218,27 @@
+ 	char            *arg_ptr,
+ 	int                     strlen)
+ {
+-	return PE_parse_boot_argn_internal(PE_boot_args(), arg_string, arg_ptr, strlen, TRUE);
++	if (PE_parse_boot_argn_internal(PE_boot_args(), arg_string, arg_ptr, strlen, TRUE)) {
++		return TRUE;
++	}
++	/*
++	 * Sandbox asks for rd=md0 to learn that the root is a RAM disk. It then
++	 * protects md0 itself; without that it refuses to read any device node.
++	 * rootdev=md0 says the same, so answer from it, but only to Sandbox: others
++	 * use rd to skip checks, bsd_init.c the one of the root.
++	 */
++	char root[8] = {0};
++	int ufs_enabled = 0;
++	if (route_a_ram_root_asker != THREAD_NULL && route_a_ram_root_asker == current_thread() &&
++	    strncmp(arg_string, "rd", sizeof("rd")) == 0 &&
++	    PE_parse_boot_argn_internal(PE_boot_args(), "rootdev", root, sizeof(root), TRUE) &&
++	    (strncmp(root, "md0", sizeof("md0")) == 0 ||
++	     (strncmp(root, "ufs0", sizeof("ufs0")) == 0 &&
++	      PE_parse_boot_argn_internal(PE_boot_args(), "native-ufs-apfs-root", &ufs_enabled, sizeof(ufs_enabled), FALSE) &&
++	      ufs_enabled == 1))) {
++		return PE_parse_boot_argn_internal(PE_boot_args(), "rootdev", arg_ptr, strlen, TRUE);
++	}
++	return FALSE;
+ }
+ 
+ #if defined(CONFIG_XNUPOST)
+--- a/security/mac_base.c
++++ b/security/mac_base.c
+@@ -746,7 +746,13 @@
+ 	/* Per-policy initialization. */
+ 	printf("calling mpo_policy_init for %s\n", mpc->mpc_name);
+ 	if (mpc->mpc_ops->mpo_policy_init != NULL) {
++		/* For this one call, bootargs.c answers "rd" from rootdev=md0. */
++		extern thread_t route_a_ram_root_asker;
++		if (strcmp(mpc->mpc_name, "Sandbox") == 0) {
++			route_a_ram_root_asker = current_thread();
++		}
+ 		(*(mpc->mpc_ops->mpo_policy_init))(mpc);
++		route_a_ram_root_asker = THREAD_NULL;
+ 	}
+ 
+ 	if (mac_late && mpc->mpc_ops->mpo_policy_initbsd != NULL) {

@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_route_a_macos_corecrypto as macos
 import route_a_owner_ram_root as owner_ram_root
+import route_a_owner_ufs_root as owner_ufs_root
 import route_a_native_adreno as native_adreno
 import route_a_native_display as native_display
 import verify_route_a_macos_vm_hint as vm_hint
@@ -948,7 +949,14 @@ def build(args):
             report.update(launchd=launchd, compiled_translation_units=5 + len(LAUNCHD_UNITS),
                           build_kind=LAUNCHD_BUILD_KIND,
                           qualification_scope="macOS C/C++ and assembly compiles and relink/load; launchd requires runtime observation")
-        if getattr(args, "owner_ram_root_key", None) is not None:
+        if getattr(args, "with_ufs_normal_boot", False):
+            require(getattr(args, "owner_ram_root_key", None) is not None and overlay is not None and args.verified_root is not None,
+                    "--with-ufs-normal-boot extends --with-launchd --owner-ram-root-key and needs --verified-root")
+            owner_ufs, rows = owner_ufs_root.compile_units(journal, root, environment, compiler_sha256, replay_patch,
+                                                           overlay, args.verified_root.resolve(), args.owner_ram_root_key, rows)
+            report.update(owner_ufs_root=owner_ufs,
+                          compiled_translation_units=report["compiled_translation_units"] + len(owner_ufs["units"]))
+        elif getattr(args, "owner_ram_root_key", None) is not None:
             require(overlay is not None and args.verified_root is not None,
                     "--owner-ram-root-key extends --with-launchd and needs --verified-root")
             owner, rows = owner_ram_root.compile_units(journal, root, environment, compiler_sha256, replay_patch,
@@ -991,6 +999,8 @@ def build(args):
             report["launchd_kernel"] = launchd_kernel_contract(data)
         if report.get("owner_ram_root") is not None:
             report["owner_ram_root_kernel"] = owner_ram_root.kernel_contract(data)
+        if report.get("owner_ufs_root") is not None:
+            report["owner_ufs_root_kernel"] = owner_ufs_root.kernel_contract(data)
         if report.get("native_adreno") is not None:
             report["native_adreno_kernel"] = native_adreno.kernel_contract(data)
         if plan["platform_report"] is not None:
@@ -1047,6 +1057,9 @@ def main():
                         help="also accept, with rootdev=md0 only, a RAM root signed by the owner of this VerifiedRoot "
                              "public key file (route_a_owner_ram_root); this switches on the development owner policy")
     parser.add_argument("--verified-root", type=Path, help="checkout of UniXNU/VerifiedRoot at the pinned revision")
+    parser.add_argument("--with-ufs-normal-boot", action="store_true",
+                        help="extend --owner-ram-root-key with the macOS 27 UFS normal-boot bridge (rootdev=ufs0 + "
+                             "read-only GPT partition-slice reader) while keeping rootdev=md0 and rd=ufs0 working")
     parser.add_argument("--with-native-adreno", action="store_true",
                         help="also link the A650 driver (route_a_native_adreno.py); it runs only with the tb371fc-gpu boot-arg")
     parser.add_argument("--adreno-sqe", type=Path, help="local copy of the public linux-firmware a650_sqe.fw")

@@ -239,5 +239,24 @@ class UfsRootHardwareLoader(unittest.TestCase):
         self.assertIn("scsi-hd,drive=ufs0,bus=ufs-bus.0,lun=0,logical_block_size=4096,physical_block_size=4096", argv)
 
 
+    def test_ufs_normal_boot_and_gpt_part_guid_flags(self):
+        manifest = self.make_vroot(64)
+        guid = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1"
+        payload, layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, ufs_part_guid=guid,
+        )
+        self.assertTrue(layout["ufs_normal_boot"])
+        self.assertEqual(layout["ufs_part_guid"], guid)
+        self.assertIn("rootdev=ufs0", layout["command_line"])
+        self.assertNotIn("rd=", layout["command_line"])
+        self.assertIn(f"ufs-root-part-guid={guid}", layout["command_line"])
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], guid.encode() + b"\0")
+        with self.assertRaisesRegex(Exception, "requires --ufs-root"):
+            pack.build_payload(self.kernel, SEED, ufs_normal_boot=True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2944,8 +2944,8 @@
           }
         }
       },
-      "bytes": 20024,
-      "sha256": "7bf92ede86949bcf0619539acf525a4679890940dea6460fd6c33746dcbbdcd3"
+      "bytes": 20195,
+      "sha256": "f171f72c6f6f1fff92e4047843d2353a3669169e5e9e66c88eb05b59a183478e"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -4176,8 +4176,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 9763,
-      "sha256": "443a9dfea89aa15e3ca9a28227d434ddf74612d590c3139d650382154500848b"
+      "bytes": 10956,
+      "sha256": "92b2fb09bf6ff926e2a9e54de7eea041dbaf370563a806e9e59c26929e044c0f"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4240,16 +4240,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 15973,
-      "sha256": "6b0c810c095e187025be0496d08bf6182a2c419e2a44f66fe02aaef5442922fc"
+      "bytes": 19810,
+      "sha256": "e80642251fbfb60553e0e8dd842bb644b8936a141acc62ed99b5d30c0a5a4db8"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 15299,
-      "sha256": "d6896cf729610f4695fd67094aebdf3b3c16fb63fa537f7b00e2dceab35a001c"
+      "bytes": 16191,
+      "sha256": "2de713f0be4a5cd39da6af63a979f8e8f3a3ea89d4089afb5db84a161c53631a"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",
@@ -5757,17 +5757,17 @@
       "path": "scripts/route_a_owner_ram_root/ram_root.c",
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 11430,
-      "sha256": "a7871d4f157810c445bfafbf915d273150ad172f92fd4b699d68c99ecc6b0967"
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 11772,
+      "sha256": "63c577eb6054e26782197c2f11b453dba58004e1dc7ff2fe735ea9bf401de7fd"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",
       "component": "route-a-macos",
       "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
-      "validation": "Host: tests/test_route_a_owner_ram_root.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 687,
-      "sha256": "66cd115f3eb0199ea1fa99140c2a5674d5af7a42435ccc3ead8088de8d5a271e"
+      "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
+      "bytes": 1109,
+      "sha256": "997692baaf822cb977b8592e5b364a2b6664fb97da704ebb2c783f33cff53c6a"
     },
     {
       "path": "scripts/route_a_owner_ram_root/machine_uuid.cpp",
@@ -6272,6 +6272,46 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS LUN0 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader declarations for TB371FC UFS LUN 0.",
+      "validation": "Host: standalone C11/UBSan and C++17 tests in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 5240,
+      "sha256": "b0f9cdd6e7e5aedb737e3b2979749f373ac29b35328ce5a2fc748e57d8db589c"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader (PMBR + GPT header/array CRC32 + non-overlap + overflow-safe translation; zero write paths).",
+      "validation": "Host: standalone C11/UBSan tests including end-to-end synthetic VROOT01 verification over GPT-sliced disk in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 20264,
+      "sha256": "dd500220590e608ba407ad8ac2b47a481ceb8afdbbbcb553710daa9f0afee669"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/route_a_owner_ufs_root.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Declarations for the macOS 27 owner-verified UFS normal-boot bridge (rootdev=ufs0 + GPT partition slice).",
+      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
+      "bytes": 2230,
+      "sha256": "9cc1c1db541744fe11b2201e36346aaea2c20f4e3d0c32c76939c334de8cc490"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
+      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
+      "bytes": 35429,
+      "sha256": "5d11fe4a1b8fa19876ff4aaca6860f2e4cc3a8d647dca3114b9fe32450e75dcf"
+    },
+    {
+      "path": "tests/tb371fc_ufs_gpt_slice_test.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Standalone C11/UBSan host unit tests for the read-only TB371FC UFS GPT partition-slice reader and end-to-end synthetic VROOT01 verification over GPT-sliced disks.",
+      "validation": "Host: compiled with -std=c11 -Wall -Wextra -Werror (-fsanitize=undefined) and executed via tests/test_route_a_ufs_gpt_slice.py. Zero Apple inputs; not run on the physical tablet.",
+      "bytes": 26512,
+      "sha256": "0d80a70f04511800dc91365fdbdca1abcdb36409148b60e6659d73cf9b50b3d7"
     }
   ],
   "file_count": 867
