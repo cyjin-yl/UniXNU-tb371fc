@@ -449,12 +449,19 @@ static int verifiedSliceRead(uint64_t offset, void *output, size_t bytes)
 }
 
 class RouteATb371fcUfsNormalBlock final : public IOBlockStorageDevice {
-    OSDeclareAbstractStructors(RouteATb371fcUfsNormalBlock)
     uint64_t capacityBytes = 0;
     bool sliced = false;
     bool online = false;
 
 public:
+    RouteATb371fcUfsNormalBlock()
+        : IOBlockStorageDevice(gUfsMeta)
+    {
+        gUfsMeta->instanceConstructed();
+    }
+    ~RouteATb371fcUfsNormalBlock() override = default;
+    static void *operator new(size_t size);
+    static void operator delete(void *memory, size_t size);
     const OSMetaClass *getMetaClass() const override { return gUfsMeta; }
     static RouteATb371fcUfsNormalBlock *withCapacity(uint64_t capacity, bool isSliced)
     {
@@ -683,7 +690,8 @@ static int copyPublishedRoot(char *name, size_t size, dev_t *device,
     auto matching = IOService::serviceMatching("IOMedia");
     if (!matching) { return ENOMEM; }
     auto iterator = IOService::getMatchingServices(matching.get());
-    if (!iterator) { return ENOMEM; }
+    /* copyExistingServices returns nullptr when the matched set is still empty. */
+    if (!iterator) { return EAGAIN; }
     IOService *chosen = nullptr;
     while (OSObject *object = iterator->getNextObject()) {
         IOService *media = OSDynamicCast(IOService, object);

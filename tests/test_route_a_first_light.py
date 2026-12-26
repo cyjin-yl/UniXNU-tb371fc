@@ -70,6 +70,10 @@ static uint8_t mock_pcie_cfg0[0x2000u];
 static uint8_t mock_pcie_ep_mmio[0x100000u];
 static uint8_t mock_rbbm[0x4000u];
 static uint8_t mock_qfprom[0x1000u];
+static uint8_t mock_rscc[0x10000u];
+static uint8_t mock_pdc[0x10000u];
+static uint64_t mock_last_ep_map_size = 0ULL;
+static int mock_gmu_aon_tick = 0;
 
 static int mock_ufs_utrlrsr_stuck_on = 0;
 static int mock_ufs_utrlrsr_stuck_off = 0;
@@ -119,6 +123,10 @@ static uint64_t host_rsr64(const char *reg) {
     if (strcmp(reg, "CNTFRQ_EL0") == 0) return 19200000ULL;
     if (strcmp(reg, "CNTVCT_EL0") == 0) {
         mock_cntvct += 200ULL;
+        if (mock_gmu_aon_tick) {
+            volatile uint32_t *aon = (volatile uint32_t *)(mock_gmu + 0x14220u);
+            *aon += 200u;
+        }
         return mock_cntvct;
     }
     return 0ULL;
@@ -303,10 +311,13 @@ static uintptr_t mock_ml_io_map(uint64_t phys, uint64_t size) {
     case 0x01c06000ULL: return (uintptr_t)mock_pcie_phy;
     case 0x60000000ULL: return (uintptr_t)mock_pcie_dbi;
     case 0x60100000ULL: return (uintptr_t)mock_pcie_cfg0;
-    case 0x60400000ULL: return (uintptr_t)mock_pcie_ep_mmio;
-    case 0x63e00000ULL: return (uintptr_t)mock_pcie_ep_mmio;
+    case 0x60300000ULL: mock_last_ep_map_size = size; return (uintptr_t)mock_pcie_ep_mmio;
+    case 0x60400000ULL: mock_last_ep_map_size = size; return (uintptr_t)mock_pcie_ep_mmio;
+    case 0x63e00000ULL: mock_last_ep_map_size = size; return (uintptr_t)mock_pcie_ep_mmio;
     case 0x03d00000ULL: return (uintptr_t)mock_rbbm;
     case 0x00784000ULL: return (uintptr_t)mock_qfprom;
+    case 0x03de0000ULL: return (uintptr_t)mock_rscc;
+    case 0x0b290000ULL: return (uintptr_t)mock_pdc;
     default: return 0;
     }
 }
@@ -383,6 +394,10 @@ static void reset_all(void) {
     memset(mock_pcie_ep_mmio, 0, 0x1000u);
     memset(mock_rbbm, 0, sizeof(mock_rbbm));
     memset(mock_qfprom, 0, sizeof(mock_qfprom));
+    memset(mock_rscc, 0, sizeof(mock_rscc));
+    memset(mock_pdc, 0, sizeof(mock_pdc));
+    mock_last_ep_map_size = 0ULL;
+    mock_gmu_aon_tick = 0;
     memset(mock_ufs_rsp_buf, 0, sizeof(mock_ufs_rsp_buf));
     mock_dwc3_auto = 0;
     mock_dwc3_gevt_sticky_fff = 0;
@@ -1352,6 +1367,166 @@ static void test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed(void) {
     assert(rd32(mock_pcie_dbi, 0x1000u + 0x200u + 0x08u) == 0x63e00000u);
 }
 
+
+static void setup_p2f_pcie_link_up(uint32_t bar0, uint32_t bar1, uint32_t ep_cmd) {
+    setup_p2d_cmd_db_and_rsc(1, 0, 1);
+    wr32(mock_gcc, 0x0000u, (1u << 31)); /* GPLL0 locked */
+    wr32(mock_gcc, 0x0004u, 0x1fu);      /* GPLL0_L non-zero */
+    wr32(mock_gcc, 0x6b004u, (1u << 31)); /* PCIE_0_GDSC on */
+    wr32(mock_gcc, 0x71004u, 0u);
+    mock_pcie_auto_link = 1;
+    wr32(mock_pcie_dbi, 0x0000u, 0x010817cbu);
+    wr32(mock_pcie_dbi, 0x072cu, (1u << 4));
+    wr32(mock_pcie_dbi, 0x0080u, (1u << 29));
+    wr32(mock_pcie_cfg0, 0x00u, 0x110117cbu); /* QCA6390 */
+    wr32(mock_pcie_cfg0, 0x04u, ep_cmd);
+    wr32(mock_pcie_cfg0, 0x10u, bar0);
+    wr32(mock_pcie_cfg0, 0x14u, bar1);
+    /* Populate MHI + BHI registers at bhioff=0x200 inside mock_pcie_ep_mmio. */
+    wr32(mock_pcie_ep_mmio, 0x00u, 0x00000200u);
+    wr32(mock_pcie_ep_mmio, 0x08u, 0x01000000u);
+    wr32(mock_pcie_ep_mmio, 0x10u, 0x00020202u);
+    wr32(mock_pcie_ep_mmio, 0x28u, 0x00000200u); /* BHIOFF = 0x200 */
+    wr32(mock_pcie_ep_mmio, 0x38u, 0x00000000u);
+    wr32(mock_pcie_ep_mmio, 0x48u, 0x00000000u);
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x00u, 0x0001u);      /* BHI_VERSION_MINOR */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x04u, 0x0002u);      /* BHI_VERSION_MAJOR */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x28u, 0x11112222u);  /* BHI_STATUS */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x2cu, 0x33334444u);  /* BHI_ERRCODE */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x30u, 0xbad00030u);  /* BHI_ERRDBG1 (not ERRCODE) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x40u, 0x5ec7e740u);  /* BHI_SERIALNU (MUST NEVER print) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x4cu, 0x00000002u);  /* BHI_EXECENV = AMSS */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x224u, 0x400a0200u); /* BHI_SOC_HW_VER */
+}
+
+static void test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb(void) {
+    /* 1. P2-4: cmd_db_lookup_slv must reject wrong slave IDs (e.g. smpa4 under ARC, cx.lvl under VRM). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    cdb_put_u32(mock_cmd_db, 0u, 1u);
+    cdb_put_u32(mock_cmd_db, 4u, SM8250_CMD_DB_MAGIC);
+    cdb_put_hdr(mock_cmd_db, 0u, SM8250_CMD_DB_SLV_ARC, 0u, 0x1000u, 1u);
+    cdb_put_entry(mock_cmd_db, 0u, 0u, "smpa4", 0x30099u, 0u, 0u);
+    cdb_put_hdr(mock_cmd_db, 1u, SM8250_CMD_DB_SLV_VRM, 0x0400u, 0x1200u, 1u);
+    cdb_put_entry(mock_cmd_db, 0x0400u, 0u, "cx.lvl", 0x40099u, 0u, 0u);
+    wr32(mock_apps_rsc, 0x0000u, 0x00020000u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x18u, 1u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x04u, 1u);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_apps_rsc, SM8250_RSC_TCS_BASE + SM8250_RSC_CMD_BASE + 0x04u) == 0u);
+
+    /* 2. P2-4: GCC GPU CFG_AHB stuck off MUST gate all GPUCC accesses. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(1, 0, 1);
+    mock_gcc_gpu_cfg_ahb_stuck_off = 1;
+    wr32(mock_gpucc, 0x106cu, 1u);
+    wr32(mock_gpucc, 0x1124u, 0x12345678u);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_gpucc, 0x106cu) == 1u);
+    assert(rd32(mock_gpucc, 0x1124u) == 0x12345678u);
+
+    /* 3. P2-4: Real DRV2 with r_cx != 0 MUST NOT uncollapse CX_GDSCR. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(0 /* omit cx.lvl */, 0, 1);
+    wr32(mock_gpucc, 0x106cu, 1u);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_gpucc, 0x106cu) == 1u);
+
+    /* 4. P2-4: cx_on==0 MUST gate 0x1120/0x1124 and all GPUCC CBCR writes. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(1, 0, 1);
+    wr32(mock_gpucc, 0x106cu, 1u); /* PWR_ON=0 -> cx_on=0 */
+    wr32(mock_gpucc, 0x1120u, 0x80000000u);
+    wr32(mock_gpucc, 0x1124u, 0x12345678u);
+    wr32(mock_gpucc, 0x1098u, 0x80000000u);
+    wr32(mock_gpucc, 0x1078u, 0x80000000u);
+    wr32(mock_gpucc, 0x109cu, 0x80000000u);
+    wr32(mock_gpucc, 0x1064u, 0x80000000u);
+    wr32(mock_gpucc, 0x5000u, 0x80000000u);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_gpucc, 0x1120u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1124u) == 0x12345678u);
+    assert(rd32(mock_gpucc, 0x1098u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1078u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x109cu) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1064u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x5000u) == 0x80000000u);
+
+    /* 5. P2-4: cx_on==1 with ROOT_OFF==1 stuck MUST gate 0x1124, UPDATE, and CBCRs. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(1, 0, 1);
+    wr32(mock_gpucc, 0x106cu, (1u << 31));
+    wr32(mock_gpucc, 0x1120u, (1u << 31)); /* ROOT_OFF stuck */
+    wr32(mock_gpucc, 0x1124u, 0x12345678u);
+    wr32(mock_gpucc, 0x1098u, 0x80000000u);
+    wr32(mock_gpucc, 0x1078u, 0x80000000u);
+    probe_run_p2f_pcie_gpu();
+    assert((rd32(mock_gpucc, 0x1120u) & 3u) == 0u);
+    assert(rd32(mock_gpucc, 0x1124u) == 0x12345678u);
+    assert(rd32(mock_gpucc, 0x1098u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1078u) == 0x80000000u);
+
+    /* 6. P2-5: GMU_SPTPRAC_PWR_CLK_STATUS is 0x14340 and GMU_ALWAYS_ON_COUNTER_L is 0x14220 (NOT 0x14220/0x25200). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(1, 0, 1);
+    mock_gpu_rcg_auto = 1;
+    mock_gmu_aon_tick = 1;
+    wr32(mock_gpucc, 0x106cu, (1u << 31));
+    wr32(mock_gpucc, 0x1078u, 1u);
+    wr32(mock_gpucc, 0x1098u, 1u);
+    wr32(mock_gmu, 0x14340u, 0x000346c0u); /* SPTPRAC: gx_off=3 */
+    wr32(mock_gmu, 0x14220u, 0x00010000u); /* ALWAYS_ON_COUNTER_L (ticks on CNTVCT!) */
+    wr32(mock_gmu, 0x25200u, 0xdeadbeefu); /* Wrong legacy offset (frozen) */
+    probe_run_p2f_pcie_gpu();
+    {
+        const char *log_txt = (const char *)(mock_log + 12u);
+        assert(strstr(log_txt, "sptprac=0x000346c0 gx_off=3") != NULL);
+        assert(strstr(log_txt, "aon_dt=0") == NULL); /* Must observe non-zero tick from 0x14220! */
+    }
+
+    /* 7. P2-3: Unaligned 64-bit BAR0 (0x60300004) rejected -> reassigned to 2 MiB-aligned 0x60400000,
+     *    RC MEM base/limit=0x63f06030, MSE=1/BME=0, 1 MiB ep map, and exact BHI offsets (+0x28/+0x2c/+0x4c/+0x224, no +0x40). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2f_pcie_link_up(0x60300004u, 0u, 0x0004u /* BME=1, MSE=0 */);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_pcie_cfg0, 0x10u) == 0x60400000u);
+    assert(rd32(mock_pcie_dbi, 0x0020u) == 0x63f06030u);
+    assert(rd32(mock_pcie_cfg0, 0x04u) == 0x0002u); /* MSE=1, BME=0 */
+    assert(rd32(mock_pcie_dbi, 0x1000u + 0x200u + 0x08u) == 0x60400000u);
+    assert(mock_last_ep_map_size == 0x00100000ULL);
+    {
+        const char *log_txt = (const char *)(mock_log + 12u);
+        assert(strstr(log_txt, "st=0x11112222 err=0x33334444 ee=0x00000002 hwver=0x400a0200") != NULL);
+        assert(strstr(log_txt, "5ec7e740") == NULL); /* BHI_SERIALNU NEVER printed */
+        assert(strstr(log_txt, "bad00030") == NULL); /* BHI_ERRDBG1 not misread as ERRCODE */
+    }
+
+    /* 8. P2-3: 32-bit valid BAR0 (0x63e00000) ignores non-zero bar1, keeps BAR0, unconditionally sets RC MEM & MSE=1/BME=0. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2f_pcie_link_up(0x63e00000u /* 32-bit BAR */, 0xdeadbeefu, 0x0005u /* IO=1, BME=1, MSE=0 */);
+    probe_run_p2f_pcie_gpu();
+    assert(rd32(mock_pcie_cfg0, 0x10u) == 0x63e00000u);
+    assert(rd32(mock_pcie_dbi, 0x0020u) == 0x63f06030u);
+    assert(rd32(mock_pcie_cfg0, 0x04u) == 0x0003u); /* IO=1, MSE=1, BME=0 */
+    assert(rd32(mock_pcie_dbi, 0x1000u + 0x200u + 0x08u) == 0x63e00000u);
+    assert(mock_last_ep_map_size == 0x00100000ULL);
+}
+
 int main(void) {
     test_has_boot_arg_boundaries();
     test_smmu_geometry_smcf_and_tlbsync();
@@ -1365,6 +1540,7 @@ int main(void) {
     test_storage_ro_final_clock_gdscr_and_utrlrsr_guards();
     test_dwc3_burst_drain_events_reentrancy_clamp_and_idle_exit();
     test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed();
+    test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb();
     printf("PASS: first-light host C11 regression tests\n");
     return 0;
 }
@@ -1542,7 +1718,13 @@ class FirstLight(unittest.TestCase):
             harness = tmp / "harness.c"
             harness.write_text(HOST_HARNESS)
             binary = tmp / "test_first_light_host"
-            compilers = [c for c in ("gcc", "clang") if shutil.which(c)]
+            compilers = []
+            if shutil.which("gcc"):
+                compilers.append("gcc")
+            for cand in ("clang", "clang-21", "clang-18"):
+                if shutil.which(cand):
+                    compilers.append(cand)
+                    break
             if not compilers:
                 compilers = [shutil.which("cc") or "gcc"]
             for cc in compilers:
@@ -1561,6 +1743,194 @@ class FirstLight(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, f"{cc}: " + run.stdout + run.stderr)
                 self.assertIn("PASS: first-light host C11 regression tests", run.stdout)
 
+
+    def test_sdcc2_transport_cmddb_rpmh_and_r2_fallback(self):
+        sdcc2_dir = ROOT / "scripts/route_a_owner_ufs_root"
+        transport_src = (sdcc2_dir / "sdcc2_transport.cpp").read_text()
+        # Extract the exact cmd-db + RPMh AMC helpers verbatim from sdcc2_transport.cpp.
+        start = transport_src.index("static uint16_t cdb_le16(")
+        end = transport_src.index("static void enable_sdcc2_rpmh_rails(")
+        helpers = transport_src[start:end].replace(
+            '__asm__ volatile("dmb osh" ::: "memory");',
+            'host_dmb_osh();',
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            # 1) Host test for sdcc2_transport.cpp cdb_lookup_addr + rpmh_amc_write.
+            (tmp / "sdcc2_rpmh_helpers.inc").write_text(helpers)
+            rpmh_harness = tmp / "test_sdcc2_rpmh.c"
+            rpmh_harness.write_text(
+                "#include <assert.h>\n"
+                "#include <errno.h>\n"
+                "#include <stdbool.h>\n"
+                "#include <stdint.h>\n"
+                "#include <stdio.h>\n"
+                "#include <string.h>\n"
+                "static uint8_t mock_db[0x20000u];\n"
+                "static uint8_t mock_rsc[0x10000u];\n"
+                "static int mock_rsc_complete = 0;\n"
+                "static unsigned mock_delay_calls = 0;\n"
+                "static void IODelay(unsigned us) { (void)us; mock_delay_calls++; }\n"
+                "static void host_dmb_osh(void) {\n"
+                "    if (mock_rsc_complete) {\n"
+                "        volatile uint32_t *ctrl = (volatile uint32_t *)(mock_rsc + 0x0d00u + 0x14u);\n"
+                "        if (*ctrl & (1u << 24)) {\n"
+                "            *(volatile uint32_t *)(mock_rsc + 0x0d00u + 0x04u) |= 1u;\n"
+                "            *(volatile uint32_t *)(mock_rsc + 0x0d00u + 0x18u) |= 1u;\n"
+                "        }\n"
+                "    }\n"
+                "}\n"
+                '#include "sdcc2_rpmh_helpers.inc"\n'
+                "static void put16(uint8_t *b, uint32_t o, uint16_t v) { b[o]=(uint8_t)v; b[o+1]=(uint8_t)(v>>8); }\n"
+                "static void put32(uint8_t *b, uint32_t o, uint32_t v) { put16(b,o,(uint16_t)v); put16(b,o+2,(uint16_t)(v>>16)); }\n"
+                "int main(void) {\n"
+                "    memset(mock_db, 0, sizeof(mock_db));\n"
+                "    put32(mock_db, 4u, 0x0c0330dbu);\n"
+                "    /* Section 0: ARC (slv=3) with decoy ldoc9 -> MUST be ignored by VRM filter */\n"
+                "    put16(mock_db, 8u + 0u, 3u); put16(mock_db, 8u + 2u, 0u); put16(mock_db, 8u + 6u, 1u);\n"
+                "    memcpy(mock_db + 144u, \"ldoc9\", 5u); put32(mock_db, 144u + 16u, 0x30099u);\n"
+                "    /* Section 1: VRM (slv=4) with zero-addr decoy + real ldoc9 (5-byte) + real 8-byte name */\n"
+                "    put16(mock_db, 24u + 0u, 4u); put16(mock_db, 24u + 2u, 0x100u); put16(mock_db, 24u + 6u, 3u);\n"
+                "    memcpy(mock_db + 144u + 0x100u + 0u, \"ldoz0\", 5u); put32(mock_db, 144u + 0x100u + 16u, 0u);\n"
+                "    memcpy(mock_db + 144u + 0x100u + 24u, \"ldoc9\", 5u); put32(mock_db, 144u + 0x100u + 24u + 16u, 0x401c0u);\n"
+                "    memcpy(mock_db + 144u + 0x100u + 48u, \"ldo12345\", 8u); put32(mock_db, 144u + 0x100u + 48u + 16u, 0x40200u);\n"
+                "    /* Tight-packed 5-byte name with non-zero byte at index 8 (proves old name[8]==0 UB bug fails!) */\n"
+                "    const char tight[12] = {'l','d','o','c','9','\\0','A','B','X','\\0','\\0','\\0'};\n"
+                "    uint32_t addr = 0u;\n"
+                "    assert(cdb_lookup_addr((uintptr_t)mock_db, tight, &addr) && addr == 0x401c0u);\n"
+                "    assert(!cdb_lookup_addr((uintptr_t)mock_db, \"ldoz0\", &addr)); /* zero addr rejected */\n"
+                "    assert(cdb_lookup_addr((uintptr_t)mock_db, \"ldo12345\", &addr) && addr == 0x40200u);\n"
+                "    assert(!cdb_lookup_addr((uintptr_t)mock_db, \"ldo123456\", &addr)); /* 9-char rejected */\n"
+                "    /* rpmh_amc_write: upper bits in STATUS (bit 0 = 0) must NOT count as idle! */\n"
+                "    memset(mock_rsc, 0, sizeof(mock_rsc));\n"
+                "    put32(mock_rsc, 0x0d00u + 0x18u, 0x00000002u);\n"
+                "    put32(mock_rsc, 0x0d00u + 0x02a0u + 0x18u, 0x00000002u);\n"
+                "    assert(rpmh_amc_write((uintptr_t)mock_rsc, 0x401c0u, 2960u) == EBUSY);\n"
+                "    /* rpmh_amc_write: timeout MUST clear IRQ status bit at kTcsBase + 0x08! */\n"
+                "    memset(mock_rsc, 0, sizeof(mock_rsc));\n"
+                "    put32(mock_rsc, 0x0d00u + 0x18u, 0x00000001u); /* TCS0 idle, never sets IRQ status */\n"
+                "    put32(mock_rsc, 0x0d00u + 0x08u, 0u);\n"
+                "    mock_rsc_complete = 0;\n"
+                "    assert(rpmh_amc_write((uintptr_t)mock_rsc, 0x401c0u, 2960u) == ETIMEDOUT);\n"
+                "    assert((*(volatile uint32_t *)(mock_rsc + 0x0d00u + 0x08u) & 1u) == 1u);\n"
+                "    /* rpmh_amc_write: happy path succeeds with bit 0 set */\n"
+                "    memset(mock_rsc, 0, sizeof(mock_rsc));\n"
+                "    put32(mock_rsc, 0x0d00u + 0x18u, 0x00000001u);\n"
+                "    mock_rsc_complete = 1;\n"
+                "    assert(rpmh_amc_write((uintptr_t)mock_rsc, 0x401c0u, 2960u) == 0);\n"
+                "    printf(\"PASS: sdcc2_transport cdb_lookup_addr & rpmh_amc_write\\n\");\n"
+                "    return 0;\n"
+                "}\n"
+            )
+            # Compile with C11 when pure C11-compatible, or C++17 fallback if legacy casts are present (e.g. unfixed 1eb4883b).
+            has_cpp = any(tok in helpers for tok in ("constexpr", "static_cast", "reinterpret_cast"))
+            if has_cpp:
+                c_compilers = []
+                for cand in ("g++", "clang++", "clang++-21", "clang++-18"):
+                    if shutil.which(cand):
+                        c_compilers.append((cand, "-std=c++17", "-x", "c++"))
+            else:
+                c_compilers = []
+                if shutil.which("gcc"):
+                    c_compilers.append(("gcc", "-std=c11", "-x", "c"))
+                for cand in ("clang", "clang-21", "clang-18"):
+                    if shutil.which(cand):
+                        c_compilers.append((cand, "-std=c11", "-x", "c"))
+                        break
+            self.assertTrue(c_compilers, "no host compiler available")
+            for cc, std_flag, x_flag, lang in c_compilers:
+                bin_path = tmp / f"test_sdcc2_rpmh_{Path(cc).name}"
+                res = subprocess.run(
+                    [cc, std_flag, "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
+                     x_flag, lang, str(rpmh_harness), "-o", str(bin_path)],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(res.returncode, 0, f"{cc}: " + res.stdout + res.stderr)
+                run = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=30)
+                self.assertEqual(run.returncode, 0, f"{cc}: " + run.stdout + run.stderr)
+                self.assertIn("PASS: sdcc2_transport cdb_lookup_addr & rpmh_amc_write", run.stdout)
+
+            # 2) Host C11 test for sdcc2.c command_r2() CRC fallback & STATUS bit-7 ignore.
+            sdcc2_harness = tmp / "test_sdcc2_r2.c"
+            sdcc2_harness.write_text(
+                "#include <assert.h>\n"
+                "#include <stdint.h>\n"
+                "#include <stdio.h>\n"
+                "#include <string.h>\n"
+                '#include "sdcc2.h"\n'
+                "static uint32_t g_cmd_arg = 0, g_status = 0, g_resp[4], g_clk = 0;\n"
+                "static unsigned g_cmd2_calls = 0, g_sw_rst_cmd_calls = 0, g_cmd2_retry_flags = 0;\n"
+                "static uint32_t mock_load(uint32_t reg, unsigned width) {\n"
+                "    (void)width;\n"
+                "    if (reg == 0x00114000u + 12u) return 0u; /* RCG updated */\n"
+                "    if (reg == 0x00114000u + 4u || reg == 0x00114000u + 8u) return 1u; /* CBCR on */\n"
+                "    if (reg == 0x08804000u + 0x24u) return 0x00010000u; /* PRESENT: card inserted, idle */\n"
+                "    if (reg == 0x08804000u + 0x2cu) return g_clk | 2u; /* clock stable */\n"
+                "    if (reg == 0x08804000u + 0x2fu) return 0u; /* reset self-cleared */\n"
+                "    if (reg == 0x08804000u + 0x30u) return g_status;\n"
+                "    if (reg == 0x08804000u + 0x10u) return g_resp[0];\n"
+                "    if (reg == 0x08804000u + 0x14u) return g_resp[1];\n"
+                "    if (reg == 0x08804000u + 0x18u) return g_resp[2];\n"
+                "    if (reg == 0x08804000u + 0x1cu) return g_resp[3];\n"
+                "    return 0u;\n"
+                "}\n"
+                "static void mock_store(uint32_t reg, unsigned width, uint32_t val) {\n"
+                "    (void)width;\n"
+                "    if (reg == 0x08804000u + 0x2cu) { g_clk = val; return; }\n"
+                "    if (reg == 0x08804000u + 0x2fu && (val & 2u)) { g_sw_rst_cmd_calls++; g_status = 0u; return; }\n"
+                "    if (reg == 0x08804000u + 0x30u) { g_status &= ~val; return; }\n"
+                "    if (reg == 0x08804000u + 8u) { g_cmd_arg = val; return; }\n"
+                "    if (reg == 0x08804000u + 12u) {\n"
+                "        unsigned idx = (val >> 24) & 0x3fu;\n"
+                "        unsigned flags = (val >> 16) & 0xffu;\n"
+                "        g_resp[0] = g_resp[1] = g_resp[2] = g_resp[3] = 0u;\n"
+                "        if (idx == 8u) { g_resp[0] = 0x1aau; g_status = 0x81u; /* bit 7 glitch + CMD complete */ }\n"
+                "        else if (idx == 55u) { g_resp[0] = 0x20u; g_status = 1u; }\n"
+                "        else if (idx == 41u) { assert(g_cmd_arg == 0x50300000u); g_resp[0] = 0xc0300000u; g_status = 1u; }\n"
+                "        else if (idx == 2u) {\n"
+                "            g_cmd2_calls++;\n"
+                "            if (g_cmd2_calls == 1u) { assert(flags == 0x09u); g_status = 0x00028000u; /* R2 CRC error */ }\n"
+                "            else { g_cmd2_retry_flags = flags; g_status = 1u; }\n"
+                "        } else if (idx == 3u) { g_resp[0] = 0x12340000u; g_status = 1u; }\n"
+                "        else if (idx == 9u) {\n"
+                "            /* CSD v2: C_SIZE = 8191 -> (8191 + 1) * 1024 = 8388608 sectors (4 GiB) */\n"
+                "            g_resp[3] = (1u << 22); /* CSD_STRUCTURE=1 at shifted bit [127:126] -> resp[3] bits [23:22] */\n"
+                "            g_resp[1] = (8191u << 8);\n"
+                "            g_status = 1u;\n"
+                "        } else if (idx == 13u) { g_resp[0] = 0x900u; g_status = 1u; }\n        else { g_status = 1u; }\n"
+                "    }\n"
+                "}\n"
+                "static void mock_delay(unsigned us) { (void)us; }\n"
+                "int main(void) {\n"
+                "    struct sdcc2_host h = { mock_load, mock_store, mock_delay, 0 };\n"
+                "    assert(sdcc2_init(&h) == 0);\n"
+                "    assert(g_cmd2_calls == 2u);\n"
+                "    assert(g_sw_rst_cmd_calls == 1u);\n"
+                "    assert(g_cmd2_retry_flags == 0x01u);\n"
+                "    assert(h.sectors == 8388608ULL);\n"
+                "    printf(\"PASS: sdcc2 command_r2 CRC fallback & STATUS bit-7 mask\\n\");\n"
+                "    return 0;\n"
+                "}\n"
+            )
+            c11_compilers = []
+            if shutil.which("gcc"):
+                c11_compilers.append("gcc")
+            for cand in ("clang", "clang-21", "clang-18"):
+                if shutil.which(cand):
+                    c11_compilers.append(cand)
+                    break
+            for cc in c11_compilers:
+                bin_path = tmp / f"test_sdcc2_r2_{Path(cc).name}"
+                res = subprocess.run(
+                    [cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                     "-I", str(sdcc2_dir), str(sdcc2_dir / "sdcc2.c"), str(sdcc2_harness),
+                     "-o", str(bin_path)],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(res.returncode, 0, f"{cc}: " + res.stdout + res.stderr)
+                run = subprocess.run([str(bin_path)], capture_output=True, text=True, timeout=30)
+                self.assertEqual(run.returncode, 0, f"{cc}: " + run.stdout + run.stderr)
+                self.assertIn("PASS: sdcc2 command_r2 CRC fallback & STATUS bit-7 mask", run.stdout)
 
 if __name__ == "__main__":
     unittest.main()

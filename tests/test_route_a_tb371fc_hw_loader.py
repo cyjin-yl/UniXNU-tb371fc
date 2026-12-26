@@ -266,6 +266,11 @@ class UfsRootHardwareLoader(unittest.TestCase):
             chosen = tree["children"]["chosen"]
             self.assertEqual(chosen["properties"]["sd-root-part-guid"], guid.encode() + b"\0")
             self.assertNotIn("RAMDisk", chosen["children"]["memory-map"]["properties"])
+            self.assertEqual(tree["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
+        fl_payload, fl_layout = pack.build_payload(self.kernel, SEED, sd_part_guid=guid, first_light=True, **options)
+        fl_at = fl_layout["boot_args_pa"] - fl_layout["physical_base"] + 0x1000
+        fl_tree, _ = decode_adt(fl_payload[fl_at:fl_at + fl_layout["adt_bytes"]])
+        self.assertEqual(fl_tree["properties"]["compatible"], b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
         for extra in (dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
                       dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),
                       dict(ufs_root=True), dict(ramdisk=b"x"), dict(owner_manifest=None),
@@ -291,6 +296,15 @@ class UfsRootHardwareLoader(unittest.TestCase):
         at = layout["boot_args_pa"] - layout["physical_base"]
         root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
         self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], guid.encode() + b"\0")
+        self.assertEqual(root["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
+        # Frozen Stage 6A UFS transport selectedBoard() requires lenovo,tb371fc even when --first-light is set.
+        fl_payload, fl_layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, ufs_part_guid=guid, first_light=True,
+        )
+        fl_at = fl_layout["boot_args_pa"] - fl_layout["physical_base"]
+        fl_root, _ = decode_adt(fl_payload[fl_at + 0x1000:fl_at + 0x1000 + fl_layout["adt_bytes"]])
+        self.assertEqual(fl_root["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
         with self.assertRaisesRegex(Exception, "requires --ufs-root"):
             pack.build_payload(self.kernel, SEED, ufs_normal_boot=True)
 

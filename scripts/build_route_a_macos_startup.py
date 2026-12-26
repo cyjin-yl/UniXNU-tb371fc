@@ -971,7 +971,9 @@ def build(args):
             require(getattr(args, "owner_ram_root_key", None) is not None and overlay is not None and args.verified_root is not None,
                     "--with-ufs-normal-boot extends --with-launchd --owner-ram-root-key and needs --verified-root")
             owner_ufs, rows = owner_ufs_root.compile_units(journal, root, environment, compiler_sha256, replay_patch,
-                                                           overlay, args.verified_root.resolve(), args.owner_ram_root_key, rows)
+                                                           overlay, args.verified_root.resolve(), args.owner_ram_root_key, rows,
+                                                           storage_kernelcache=getattr(args, "storage_kernelcache", None),
+                                                           kernel=baseline.read_bytes())
             report.update(owner_ufs_root=owner_ufs,
                           compiled_translation_units=report["compiled_translation_units"] + len(owner_ufs["units"]))
         elif getattr(args, "owner_ram_root_key", None) is not None:
@@ -1075,6 +1077,8 @@ def main():
                         help="also accept, with rootdev=md0 only, a RAM root signed by the owner of this VerifiedRoot "
                              "public key file (route_a_owner_ram_root); this switches on the development owner policy")
     parser.add_argument("--verified-root", type=Path, help="checkout of UniXNU/VerifiedRoot at the pinned revision")
+    parser.add_argument("--storage-kernelcache", type=Path,
+                        help="decompressed macOS kernelcache supplying com.apple.iokit.IOStorageFamily imports for --with-ufs-normal-boot")
     parser.add_argument("--with-ufs-normal-boot", action="store_true",
                         help="extend --owner-ram-root-key with the macOS 27 UFS normal-boot bridge (rootdev=ufs0 + "
                              "read-only GPT partition-slice reader) while keeping rootdev=md0 and rd=ufs0 working")

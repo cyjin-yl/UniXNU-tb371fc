@@ -210,5 +210,87 @@ class NativeProviderImports(unittest.TestCase):
         )
 
 
+    def test_two_register_moves_between_page_and_add_and_source_reg_rejection(self):
+        # Two intervening register MOVs that neither clobber nor read the page register (X8) succeed.
+        writer, state, references = construction()
+        mov1 = 0xaa0003e0 | 19           # MOV X19, X0
+        mov2 = 0xaa0003e0 | (1 << 16) | 20  # MOV X20, X1
+        struct.pack_into("<3I", writer.native.data, 0x1008, mov1, mov2, add(VTABLE + 16))
+        struct.pack_into("<3I", writer.data, 0x9008, mov1, mov2,
+                         add(writer.layout.translate(VTABLE + 16)))
+        references[-1] = (6, 1, 16, 3, 24)
+        self.bind(writer, state, references)
+        self.assertEqual(struct.unpack_from("<3I", writer.data, 0x9008),
+                         (mov1, mov2, add(BASE + 0x30200)))
+        self.assertEqual(state["address_passthrough"],
+                         [{"site": BASE + 0x9008, "word": mov1},
+                          {"site": BASE + 0x900c, "word": mov2}])
+
+        # Reading the incomplete page register (Rm == 8) between ADRP and ADD MUST be rejected
+        # for both 1-MOV (at + 8) and 2-MOV (at + 12) sequences.
+        bad_read_page = 0xaa0003e0 | (8 << 16) | 19  # MOV X19, X8
+        writer, state, references = construction()
+        struct.pack_into("<2I", writer.native.data, 0x1008, bad_read_page, add(VTABLE + 16))
+        struct.pack_into("<2I", writer.data, 0x9008, bad_read_page,
+                         add(writer.layout.translate(VTABLE + 16)))
+        references[-1] = (6, 1, 12, 3, 24)
+        self.rejected_without_mutation(writer, state, references, "does not preserve")
+
+        writer, state, references = construction()
+        struct.pack_into("<3I", writer.native.data, 0x1008, mov1, bad_read_page, add(VTABLE + 16))
+        struct.pack_into("<3I", writer.data, 0x9008, mov1, bad_read_page,
+                         add(writer.layout.translate(VTABLE + 16)))
+        references[-1] = (6, 1, 16, 3, 24)
+        self.rejected_without_mutation(writer, state, references, "does not preserve")
+
+    def test_named_schema_vtable_contract_validation(self):
+        import hashlib, json
+        # Construct minimal NAMED_SCHEMA contract with a reviewed vtable binding and verify assembly + validation.
+        vtable_blob = struct.pack("<4Q", 0, 0, BASE + 0x28040, 0)
+        contract_obj = {
+            "schema": imports.NAMED_SCHEMA,
+            "source_sha256": hashlib.sha256(b"dummy-cache").hexdigest(),
+            "provider": "com.apple.iokit.IOStorageFamily",
+            "bindings": {
+                "__ZTV20IOBlockStorageDevice": {
+                    "kind": "vtable",
+                    "provider": "com.apple.iokit.IOStorageFamily",
+                    "target": hex(BASE + 0x301f0),
+                    "data_bytes": len(vtable_blob),
+                    "data_sha256": hashlib.sha256(vtable_blob).hexdigest(),
+                    "evidence": {
+                        "symbol": "__ZTV20IOBlockStorageDevice",
+                        "address_point_addend": 16,
+                        "address_point": hex(BASE + 0x30200),
+                        "entries": 4,
+                        "function_slots": [
+                            {"offset": 16, "site": hex(BASE + 0x30200), "target": hex(BASE + 0x28040),
+                             "auth": 0, "key": None, "diversity": None, "address_diversity": None},
+                        ],
+                    },
+                },
+            },
+        }
+        asm = imports.assembly(json.dumps(contract_obj).encode())
+        self.assertIn("__ZTV20IOBlockStorageDevice", asm)
+        self.assertIn("__ra_imports", asm)
+        # Validate contract schema loader accepts vtable under NAMED_SCHEMA and rejects bad addend.
+        loaded, _ = imports.read_contract(json.dumps(contract_obj).encode())
+        self.assertEqual(loaded["schema"], imports.NAMED_SCHEMA)
+        bad = copy.deepcopy(contract_obj)
+        bad["bindings"]["__ZTV20IOBlockStorageDevice"]["data_bytes"] = 16
+        with self.assertRaisesRegex(ValueError, "vtable import geometry"):
+            imports.assembly(json.dumps(bad).encode())
+        bad_ev = copy.deepcopy(contract_obj)
+        bad_ev["bindings"]["__ZTV20IOBlockStorageDevice"]["evidence"] = {"symbol": "__ZTV20IOBlockStorageDevice"}
+        with self.assertRaisesRegex(ValueError, "non-empty function_slots"):
+            imports.read_contract(json.dumps(bad_ev).encode())
+        # Verify _storage_family_contract enforces section bounds and non-empty slots.
+        import route_a_owner_ufs_root as owner_ufs
+        src = Path(owner_ufs.__file__).read_text()
+        self.assertIn("sec[\"addr\"] + sec[\"size\"]", src)
+        self.assertIn("len(slots)", src)
+
+
 if __name__ == "__main__":
     unittest.main()

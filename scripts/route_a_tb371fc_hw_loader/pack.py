@@ -175,7 +175,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                   trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False,
                   ufs_normal_boot=False, ufs_part_guid=None, ufs_lba_range=None,
                   sd_root=False, sd_part_guid=None,
-                  qemu_serial=False, manifest_hash=None, boot_uuid=None):
+                  qemu_serial=False, manifest_hash=None, boot_uuid=None, first_light=False):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
     ram_base = platforms.HW_RAM_BASE
@@ -280,7 +280,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                          memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
                          qemu_serial=qemu_serial,
                          display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None,
-                         sd_part_guid=sd_part_guid,
+                         sd_part_guid=sd_part_guid, first_light=first_light,
                          ufs=ufs_root, ufs_part_guid=canonical_part_guid, ufs_lba_range=ufs_lba_range)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
@@ -334,7 +334,7 @@ def build_stub(cross, work):
 
 def pack_parts(kernel, seed, cross, *, first_light=False, **options):
     """(header, payload, layout). Two parts, because the payload can hold a RAM disk of gigabytes."""
-    payload, layout = build_payload(kernel, seed, **options)
+    payload, layout = build_payload(kernel, seed, first_light=first_light, **options)
     total = STUB_SLOT + DESCRIPTOR_SIZE + len(payload)
     with tempfile.TemporaryDirectory() as work:
         stub = bytearray(build_stub(cross, work))

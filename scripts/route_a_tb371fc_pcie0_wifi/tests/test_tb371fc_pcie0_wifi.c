@@ -25,6 +25,8 @@ typedef struct sim_pcie0_hw {
     uint32_t phy_power_down;
     uint32_t phy_start;
     uint32_t phy_reset;
+    uint32_t phy_tbl_writes;
+    int pipe_voted_before_start;
     uint32_t parf_dev_type;
     uint32_t parf_ltssm;
     uint32_t dbi_bus_nums;
@@ -64,8 +66,9 @@ typedef struct sim_pcie0_hw {
 } sim_pcie0_hw_t;
 
 static int sim_phy_ready(const sim_pcie0_hw_t *hw) {
-    return !hw->stick_phy_not_ready && hw->phy_power_down == 1u &&
-           hw->phy_reset == 0u && hw->phy_start == 1u;
+    return !hw->stick_phy_not_ready && hw->phy_power_down == TB371FC_QMP_PHY_PWRDN_SW_REFCLK &&
+           hw->phy_reset == 0u && hw->phy_start == TB371FC_QMP_PHY_START_SERDES_PCS &&
+           hw->phy_tbl_writes >= 95u && hw->pipe_voted_before_start;
 }
 
 static int sim_link_is_l0(const sim_pcie0_hw_t *hw) {
@@ -163,9 +166,14 @@ static uint32_t sim_phy_rd(void *ctx, uint32_t off) {
 
 static void sim_phy_wr(void *ctx, uint32_t off, uint32_t val) {
     sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
-    if (off == TB371FC_QMP_PHY_POWER_DOWN_CTRL) hw->phy_power_down = val;
-    if (off == TB371FC_QMP_PHY_SW_RESET) hw->phy_reset = val;
-    if (off == TB371FC_QMP_PHY_START_CTRL) hw->phy_start = val;
+    if (off == TB371FC_QMP_PHY_POWER_DOWN_CTRL) { hw->phy_power_down = val; return; }
+    if (off == TB371FC_QMP_PHY_SW_RESET) { hw->phy_reset = val; return; }
+    if (off == TB371FC_QMP_PHY_START_CTRL) {
+        hw->phy_start = val;
+        if ((hw->gcc_vote1 & TB371FC_PCIE0_GCC_VOTE1_PIPE) != 0u) hw->pipe_voted_before_start = 1;
+        return;
+    }
+    ++hw->phy_tbl_writes;
 }
 
 static uint32_t sim_dbi_rd(void *ctx, uint32_t off) {
@@ -444,9 +452,9 @@ static void test_preserve_link_power_toggle_and_bhi_modes(void) {
 
     /* 1. preserve_active_link=1 when already at L0: skips PERST#/PHY reset cleanly. */
     init_sim(&hw);
-    hw.phy_power_down = 1u;
+    hw.phy_power_down = TB371FC_QMP_PHY_PWRDN_SW_REFCLK;
     hw.phy_reset = 0u;
-    hw.phy_start = 1u;
+    hw.phy_start = TB371FC_QMP_PHY_START_SERDES_PCS; hw.phy_tbl_writes = 95u; hw.pipe_voted_before_start = 1;
     hw.parf_dev_type = TB371FC_PARF_DEVICE_TYPE_RC;
     hw.parf_ltssm = TB371FC_PARF_LTSSM_ENABLE | TB371FC_PARF_LTSSM_L0;
     hw.perst_io = (1u << 1);

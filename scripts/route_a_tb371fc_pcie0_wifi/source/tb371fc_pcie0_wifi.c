@@ -9,6 +9,48 @@
 
 #include <string.h>
 
+typedef struct tb371fc_qmp_phy_reg {
+    uint16_t off;
+    uint8_t val;
+} tb371fc_qmp_phy_reg_t;
+
+/* Upstream Linux 7.3.11 SM8250 Gen3x1 RC QMP PCIe0 PHY init table (95 writes). */
+static const tb371fc_qmp_phy_reg_t kSm8250Gen3x1QmpPhyTbl[] = {
+    /* serdes (0x000) */
+    { 0x0094u, 0x08u }, { 0x0154u, 0x34u }, { 0x016cu, 0x08u }, { 0x0058u, 0x0fu },
+    { 0x00a4u, 0x42u }, { 0x0110u, 0x24u }, { 0x011cu, 0x03u }, { 0x0118u, 0xb4u },
+    { 0x010cu, 0x02u }, { 0x01bcu, 0x11u }, { 0x00bcu, 0x82u }, { 0x00d4u, 0x03u },
+    { 0x00d0u, 0x55u }, { 0x00ccu, 0x55u }, { 0x00b0u, 0x1au }, { 0x00acu, 0x0au },
+    { 0x00c4u, 0x68u }, { 0x00e0u, 0x02u }, { 0x00dcu, 0xaau }, { 0x00d8u, 0xabu },
+    { 0x00b8u, 0x34u }, { 0x00b4u, 0x14u }, { 0x0158u, 0x01u }, { 0x0074u, 0x06u },
+    { 0x007cu, 0x16u }, { 0x0084u, 0x36u }, { 0x0078u, 0x06u }, { 0x0080u, 0x16u },
+    { 0x0088u, 0x36u }, { 0x01b0u, 0x1eu }, { 0x01acu, 0xcau }, { 0x01b8u, 0x18u },
+    { 0x01b4u, 0xa2u }, { 0x0010u, 0x01u }, { 0x001cu, 0x31u }, { 0x0020u, 0x01u },
+    { 0x0024u, 0xdeu }, { 0x0028u, 0x07u }, { 0x0030u, 0x4cu }, { 0x0034u, 0x06u },
+    { 0x0048u, 0x90u },
+    /* tx (0x200) */
+    { 0x029cu, 0x12u }, { 0x0284u, 0x35u }, { 0x023cu, 0x11u },
+    /* rx (0x400) */
+    { 0x0408u, 0x0cu }, { 0x0414u, 0x03u }, { 0x04dcu, 0x1bu }, { 0x04fcu, 0x00u },
+    { 0x04f8u, 0xc0u }, { 0x0460u, 0x30u }, { 0x04d4u, 0x04u }, { 0x04d8u, 0x07u },
+    { 0x0434u, 0x7fu }, { 0x0444u, 0x70u }, { 0x04ecu, 0x0eu }, { 0x04f0u, 0x4au },
+    { 0x04f4u, 0x0fu }, { 0x051cu, 0x03u }, { 0x0518u, 0x1cu }, { 0x0524u, 0x1eu },
+    { 0x0510u, 0x17u }, { 0x0598u, 0xd4u }, { 0x059cu, 0x54u }, { 0x05a0u, 0xdbu },
+    { 0x05a4u, 0x3bu }, { 0x05a8u, 0x31u }, { 0x0584u, 0x24u }, { 0x0578u, 0xffu },
+    { 0x057cu, 0x7fu }, { 0x05bcu, 0x0cu }, { 0x0588u, 0xe4u }, { 0x058cu, 0xecu },
+    { 0x0590u, 0x3bu }, { 0x0594u, 0x36u },
+    /* pcs (0x800) */
+    { 0x09a4u, 0x01u }, { 0x0988u, 0x77u }, { 0x0998u, 0x0bu },
+    /* pcs_misc (0xc00) */
+    { 0x0c90u, 0x00u }, { 0x0c40u, 0x01u }, { 0x0c48u, 0x01u }, { 0x0cb4u, 0x33u },
+    { 0x0cbcu, 0x00u }, { 0x0ce0u, 0x58u }, { 0x0c1cu, 0xc1u },
+    /* gen3x1 rc overrides */
+    { 0x0050u, 0x07u }, { 0x0464u, 0x00u }, { 0x04e8u, 0x00u }, { 0x05b4u, 0x04u },
+    { 0x0570u, 0x3fu }, { 0x0580u, 0x14u }, { 0x05b8u, 0x30u }, { 0x08dcu, 0x0du },
+    { 0x09ecu, 0x12u }, { 0x0c50u, 0x00u }, { 0x0ca4u, 0x0fu },
+};
+
+
 static inline uint32_t mmio_rd(const tb371fc_pcie_mmio_ops_t *ops, uint32_t off) {
     return ops->read32(ops->ctx, off);
 }
@@ -226,10 +268,44 @@ tb371fc_pcie_status_t tb371fc_pcie0_rc_train_link(
             mmio_wr(&cfg->tlmm, perst_off + 0x04u, 0u);
             mmio_wr(&cfg->tlmm, perst_off + 0x00u, 1u | (1u << 9)); /* pull-down, OE=1 */
 
-            mmio_wr(&cfg->parf, TB371FC_PARF_PHY_CTRL, 0u);
-            mmio_wr(&cfg->phy, TB371FC_QMP_PHY_POWER_DOWN_CTRL, 1u);
+            /* SM8250 pcie-qcom.c v2.7.0 PARF RC & DBI/ATU address-window setup. */
+            mmio_wr(&cfg->parf, TB371FC_PARF_DEVICE_TYPE, TB371FC_PARF_DEVICE_TYPE_RC);
+            mmio_wr(&cfg->parf, TB371FC_PARF_PHY_CTRL,
+                    mmio_rd(&cfg->parf, TB371FC_PARF_PHY_CTRL) & ~1u);
+            mmio_wr(&cfg->parf, TB371FC_PARF_DBI_BASE_ADDR_V2, (uint32_t)TB371FC_PCIE0_DBI_PA);
+            mmio_wr(&cfg->parf, TB371FC_PARF_DBI_BASE_ADDR_V2_HI, 0u);
+            mmio_wr(&cfg->parf, TB371FC_PARF_ATU_BASE_ADDR, (uint32_t)TB371FC_PCIE0_IATU_PA);
+            mmio_wr(&cfg->parf, TB371FC_PARF_ATU_BASE_ADDR_HI, 0u);
+            mmio_wr(&cfg->parf, TB371FC_PARF_SLV_ADDR_SPACE_SIZE_V2, 0u);
+            mmio_wr(&cfg->parf, TB371FC_PARF_SLV_ADDR_SPACE_SIZE_HI, TB371FC_PARF_SLV_ADDR_SPACE_SZ_HI_VAL);
+            mmio_wr(&cfg->parf, TB371FC_PARF_SYS_CTRL,
+                    mmio_rd(&cfg->parf, TB371FC_PARF_SYS_CTRL) & ~(1u << 29));
+            mmio_wr(&cfg->parf, TB371FC_PARF_MHI_CLOCK_RESET_CTRL,
+                    mmio_rd(&cfg->parf, TB371FC_PARF_MHI_CLOCK_RESET_CTRL) | (1u << 4));
+            mmio_wr(&cfg->parf, TB371FC_PARF_PM_CTRL,
+                    mmio_rd(&cfg->parf, TB371FC_PARF_PM_CTRL) & ~(1u << 5));
+            mmio_wr(&cfg->parf, TB371FC_PARF_AXI_MSTR_WR_ADDR_HALT_V2,
+                    mmio_rd(&cfg->parf, TB371FC_PARF_AXI_MSTR_WR_ADDR_HALT_V2) | (1u << 31));
+
+            /* SM8250 QMP Gen3x1 PHY init (phy-qcom-qmp-pcie.c qmp_pcie_power_on):
+             * SW_RESET=1 -> POWER_DOWN_CTRL=0x03 -> 95 calibrated SerDes/TX/RX/PCS writes. */
+            mmio_wr(&cfg->phy, TB371FC_QMP_PHY_SW_RESET, 1u);
+            mmio_wr(&cfg->phy, TB371FC_QMP_PHY_POWER_DOWN_CTRL, TB371FC_QMP_PHY_PWRDN_SW_REFCLK);
+            for (size_t i = 0u; i < (sizeof(kSm8250Gen3x1QmpPhyTbl) / sizeof(kSm8250Gen3x1QmpPhyTbl[0])); ++i) {
+                mmio_wr(&cfg->phy, kSm8250Gen3x1QmpPhyTbl[i].off, kSm8250Gen3x1QmpPhyTbl[i].val);
+            }
+        }
+
+        /* Vote GCC_PCIE_0_PIPE_CLK (BRANCH_HALT_SKIP) BEFORE releasing SW_RESET and START_CTRL. */
+        {
+            uint32_t v1 = mmio_rd(&cfg->gcc, TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF);
+            mmio_wr(&cfg->gcc, TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF, v1 | TB371FC_PCIE0_GCC_VOTE1_PIPE);
+        }
+
+        if (!skip_reset) {
             mmio_wr(&cfg->phy, TB371FC_QMP_PHY_SW_RESET, 0u);
-            mmio_wr(&cfg->phy, TB371FC_QMP_PHY_START_CTRL, 1u);
+            mmio_wr(&cfg->phy, TB371FC_QMP_PHY_START_CTRL, TB371FC_QMP_PHY_START_SERDES_PCS);
+            mmio_delay(&cfg->phy, 1200u);
         }
 
         int phy_ok = 0;
@@ -243,9 +319,7 @@ tb371fc_pcie_status_t tb371fc_pcie0_rc_train_link(
         if (!phy_ok) return TB371FC_PCIE_ERR_TIMEOUT;
         dev->phy_ready = 1u;
 
-        /* Now that QMP PHY supplies 125 MHz PIPE clock, vote GCC_PCIE_0_PIPE_CLK. */
-        uint32_t v1 = mmio_rd(&cfg->gcc, TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF);
-        mmio_wr(&cfg->gcc, TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF, v1 | TB371FC_PCIE0_GCC_VOTE1_PIPE);
+        /* Confirm GCC_PCIE_0_PIPE_CLK branch is active once QMP PHY supplies PIPE clock. */
         int pipe_ok = 0;
         for (uint32_t p = 0u; p < budget; ++p) {
             if (cbcr_is_on(mmio_rd(&cfg->gcc, TB371FC_GCC_PCIE_0_PIPE_CBCR))) {
@@ -256,9 +330,8 @@ tb371fc_pcie_status_t tb371fc_pcie0_rc_train_link(
         }
         if (!pipe_ok) return TB371FC_PCIE_ERR_TIMEOUT;
 
-        /* Configure PARF Root Complex mode, release PERST# (HIGH), and enable LTSSM. */
+        /* Release PERST# (HIGH) and enable LTSSM. */
         if (!skip_reset) {
-            mmio_wr(&cfg->parf, TB371FC_PARF_DEVICE_TYPE, TB371FC_PARF_DEVICE_TYPE_RC);
             uint32_t perst_off = tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_PERST_N);
             mmio_wr(&cfg->tlmm, perst_off + 0x04u, (1u << 1)); /* PERST# de-asserted HIGH */
             mmio_delay(&cfg->tlmm, 1000u);
