@@ -177,7 +177,7 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()

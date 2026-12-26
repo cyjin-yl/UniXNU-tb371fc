@@ -49,3 +49,38 @@ read-only, single peripheral mapped per run, bounded APSS watchdog):
 | `ufs` | `GCC_UFS_PHY_GDSCR=0xf8282000` (`PWR_ON=1`) with `AHB`/`AXI` clocks gated off at `kexec`; after ungating `GCC_UFS_PHY_{AHB,AXI,UNIPRO,AGGRE}`, live HC reports `VER=0x00000300` (UFSHCI 3.0), `CAP=0x1587031f`, `HCE=0x0000`, `HCS=0x00000008`, confirming full cold UFSHCI + QMP PHY link startup is needed after `kexec`. |
 | `gpu` | `QFPROM (0x784198)` reads SM8250-AC speed bin 2; `GCC_GPU_CFG_AHB=0x00000001`; `GPUCC CX_GDSCR=0x00282001` (`PWR_ON=0`), `CX_GMU_CBCR=0x80004ff0`; `GX_GDSCR`, `RSCC`, `KGSL-SMMU`, `GMU`, and `RBBM` safely gated behind `CX_GDSCR.PWR_ON=1`. |
 | `wifi-bt` | `QUP0_VER=0x20050000`, `UART6 FW_REV=0x00000203` (`proto=2` UART), `HW_P0=0x20102864` responded cleanly; `PCIe0` `GDSC=0x00282001` & `CFG/AUX/MST/SLV/PIPE` all `CLK_OFF=1` at `kexec` and safely skipped. |
+
+## 4. Phase 2C: Real-Silicon SM8250 `cmd-db` + Apps RSC DRV2 RPMh Client (`rpmh_probes.h`)
+
+Selected via `probe-hw=rpmh-dump|sdcc2-rpmh|ufs-gpu-rpmh|storage-ro-final`
+(default off, strictly read-only on storage and GPU, bounded APSS watchdog):
+
+- **`rpmh-dump` (100% RO)**: verified live `cmd-db` at `0x80860000`
+  (`magic=0x0c0330db`, 22 ARC + 10 `.mol` + 66 VRM at `0x100` stride + 37 BCM)
+  and Apps RSC DRV2 at `0x18220000` (`DRV_ID=0x00020000`, `CFG=0x800c8104`,
+  `IRQ_EN=0x3`, TCS0..7 idle). Real silicon resource addresses:
+  `cx.lvl=0x030000` (`cx.mol=64`), `mx.lvl=0x030010`, `gfx.lvl=0x030050`,
+  `qphy.lvl=0x030090`, `ldoc6=0x040f00`, `ldoc9=0x041100`, `smpa4=0x040000`,
+  `ldoa17=0x040c00`, `ldoa5=0x041800`, `ldoa6=0x041a00`, `ldoa9=0x041b00`.
+- **`sdcc2-rpmh` / `storage-ro-final` (SDCC2 1 TB microSD RO)**: dynamic
+  `cmd-db` lookup + Apps RSC DRV2 AMC votes enabled `ldoc9` (`vmmc` 2960 mV,
+  HPM=7) and `ldoc6` (`vqmmc` 2960 mV, HPM=7) with `rc=0`, lifting SDCC2 bus
+  lines (`PRESENT 0x020800f0 -> 0x03f800f0`). End-to-end 1-bit PIO bring-up
+  verified `CMD0/CMD8 (0x1aa)`, `ACMD41 (0xc0ff8000)`, `CMD2/CMD3/CMD9`
+  (**`1,999,749,120` 512 B sectors**), and read-only `CMD17` LBA 0
+  (`sig=0x55aa`, protective MBR GPT `type=0xee`, `1,999,749,119` sectors).
+- **`ufs-gpu-rpmh` / `storage-ro-final` (Cold UFS 3.0 RO + Adreno 650 GPU CX)**:
+  - UFS: 5 VRM rails (`ldoa5/9/6/17`, `smpa4`) + `qphy.lvl=1`, GCC UFS clocks,
+    `HCE=1`, QMP PHY (`PCS_RDY=0x000d`), `DME_LINK_STARTUP` (`res=0, HCS=0xf`),
+    surgical SMMU split (`0x00e0 -> cb=72`, `0x04e0 -> cb=6`), `NOP IN=0x20`,
+    and read-only JEDEC Query Unit Descriptor (`idn=2, idx=0`): `len=45`,
+    `blk_bytes=4096`, **`blocks=30,693,376` (`245,547,008` 512 B sectors)**.
+    First `TUR` after cold link returned standard JEDEC Power-On Unit Attention
+    (`SK=0x06 ASC=0x29 ASCQ=0x00`).
+  - Adreno 650 GPU: `cx.lvl=3` (`rc=0`), `GPUCC CX_GDSCR` powered ON
+    (`0xf8282000`, `HW_CTRL=0x80001fe0`), all CX clocks (`AHB`, `HLOS1_SMMU`,
+    `CX_GMU`, `CXO`, `CXO_AON`) cleared `CLK_OFF=0`; live **KGSL SMMU**
+    (`0x03da0000`: `sCR0=0x00200400`, `IDR0=0x4c017e06` 6 SMRs,
+    `IDR1=0x20000005` 5 CBs, `IDR2=0x00005511`, `IDR7=0x00000024`) and
+    **GMU** (`0x03d6a000`: `SYSRESET=1`, `FW_INIT=0`, live ticking
+    `AON_L=0x00007354`) verified read-only without loading firmware.

@@ -27,6 +27,10 @@ enum hw_probe_kind {
 	HW_PROBE_UFS,
 	HW_PROBE_GPU,
 	HW_PROBE_WIFI_BT,
+	HW_PROBE_RPMH_DUMP,
+	HW_PROBE_SDCC2_RPMH,
+	HW_PROBE_UFS_GPU_RPMH,
+	HW_PROBE_STORAGE_RO_FINAL,
 };
 
 static enum hw_probe_kind hw_probe_selected = HW_PROBE_NONE;
@@ -40,7 +44,11 @@ parse_hw_probe(const char *line)
 	if (has_boot_arg(line, "probe-hw=sdcc2"))   return HW_PROBE_SDCC2;
 	if (has_boot_arg(line, "probe-hw=ufs"))     return HW_PROBE_UFS;
 	if (has_boot_arg(line, "probe-hw=gpu"))     return HW_PROBE_GPU;
-	if (has_boot_arg(line, "probe-hw=wifi-bt")) return HW_PROBE_WIFI_BT;
+	if (has_boot_arg(line, "probe-hw=wifi-bt"))          return HW_PROBE_WIFI_BT;
+	if (has_boot_arg(line, "probe-hw=rpmh-dump"))        return HW_PROBE_RPMH_DUMP;
+	if (has_boot_arg(line, "probe-hw=sdcc2-rpmh"))       return HW_PROBE_SDCC2_RPMH;
+	if (has_boot_arg(line, "probe-hw=ufs-gpu-rpmh"))     return HW_PROBE_UFS_GPU_RPMH;
+	if (has_boot_arg(line, "probe-hw=storage-ro-final")) return HW_PROBE_STORAGE_RO_FINAL;
 	return HW_PROBE_NONE;
 }
 
@@ -532,7 +540,7 @@ sdcc2_wait(uintptr_t base, uint32_t off, unsigned w, uint32_t mask, uint32_t wan
 {
 	for (unsigned i = 0; i < 10000u; i++) {
 		uint32_t v = (w == 4u) ? mmio_r32(base, off) : (w == 2u) ? mmio_r16(base, off) : mmio_r8(base, off);
-		if (is_status && (v & 0xffff8080u)) return false;
+		if (is_status && (v & 0xffff8000u)) return false;
 		if ((v & mask) == want) return true;
 		dwc3_delay_us(10);
 	}
@@ -1108,6 +1116,8 @@ probe_run_wifi_bt(void)
 	stamp(); emit("PROBE-WIFI-BT: DONE"); probe_line_flush();
 }
 
+#include "rpmh_probes.h"
+
 static void
 hw_probes_run_selected(void)
 {
@@ -1122,7 +1132,11 @@ hw_probes_run_selected(void)
 	case HW_PROBE_SDCC2:   probe_run_sdcc2();   break;
 	case HW_PROBE_UFS:     probe_run_ufs();     break;
 	case HW_PROBE_GPU:     probe_run_gpu();     break;
-	case HW_PROBE_WIFI_BT: probe_run_wifi_bt(); break;
+	case HW_PROBE_WIFI_BT:          probe_run_wifi_bt();          break;
+	case HW_PROBE_RPMH_DUMP:        probe_run_rpmh_dump();        break;
+	case HW_PROBE_SDCC2_RPMH:       probe_run_sdcc2_rpmh();       break;
+	case HW_PROBE_UFS_GPU_RPMH:     probe_run_ufs_gpu_rpmh();     break;
+	case HW_PROBE_STORAGE_RO_FINAL: probe_run_storage_ro_final(); break;
 	default: break;
 	}
 }
