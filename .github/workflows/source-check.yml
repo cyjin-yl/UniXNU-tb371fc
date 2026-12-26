@@ -105,7 +105,7 @@ jobs:
           git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
           git -C "$dest" checkout -q --detach "$SOSETTA_REV"
           test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
-          cargo build --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
+          cargo build --offline --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
           printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
           printf 'SOSETTA_BIN=%s\n' "$dest/target/release/sosetta" >> "$GITHUB_ENV"
       - name: Check Route A parsing, lowering, proof gates and extracted pager C
@@ -230,7 +230,7 @@ jobs:
           git -C "$dest" fetch --quiet --depth=1 --no-tags "$SOSETTA_URL" "$SOSETTA_REV"
           git -C "$dest" checkout -q --detach "$SOSETTA_REV"
           test "$(git -C "$dest" rev-parse HEAD)" = "$SOSETTA_REV"
-          cargo build --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
+          cargo build --offline --release --manifest-path "$dest/Cargo.toml" -p sosetta-cli
           printf 'SOSETTA_ROOT=%s\n' "$dest" >> "$GITHUB_ENV"
           printf 'SOSETTA_BIN=%s\n' "$dest/target/release/sosetta" >> "$GITHUB_ENV"
       - name: Compare every lowering with the instruction it replaces
@@ -507,6 +507,7 @@ jobs:
           "$SOSETTA_BIN" targets | grep -q "sm8250-kryo585"
           "$SOSETTA_BIN" targets-path | grep -q "configs/sosetta-targets.json"
           "$SOSETTA_BIN" include-dir | grep -q "crates/sosetta-rt/include"
+          python3 -B -m unittest discover -s tests -p test_route_a_sosetta_transparent.py -v
           "$SOSETTA_BIN" build-macho-rt --output "$RUNNER_TEMP/macho-rt" --jobs 2
           python3 -c 'import json, os; r = json.load(open(os.environ["RUNNER_TEMP"] + "/macho-rt/macho-archive-report.json")); assert r["zero_fp_verified"] is True and r["total_fp_simd_instruction_count"] == 0 and set(r["external_undefined_symbols"]) <= {"_bzero", "_memcpy", "_memset"}, r'
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --manifest-path "$SOSETTA_ROOT/Cargo.toml" --release -p sosetta-cli --target aarch64-unknown-linux-musl --features hw-fp

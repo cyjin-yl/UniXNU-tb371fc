@@ -458,12 +458,12 @@ def verify_linked_platform(kernel, map_path, report_path, original_kernel, expec
     baseline = runtime_link_record(report_path, original_kernel)
     spi = spi_backend_definitions(text, components, parsed, baseline, recompiled_sleh)
     inventory = baseline.get("prepared_inventory_sha256")
-    if inventory == runtime.DISPLAY_INVENTORY or expected_inventory == runtime.DISPLAY_INVENTORY:
+    if inventory in runtime.DISPLAY_PLANS or expected_inventory in runtime.DISPLAY_PLANS:
         require(spi["backend"] == "native-gicv3-fiq",
                 "display provider requires the native GIC FIQ controller")
     if expected_inventory is not None:
         require(inventory == expected_inventory, "fileset and runtime preparation differ")
-    if inventory == runtime.DISPLAY_INVENTORY:
+    if inventory in runtime.DISPLAY_PLANS:
         build_root = Path(json.loads(report_path.read_text())["build_root"])
         frozen = json.loads(verify_identity(baseline["frozen_inputs"]).read_text())
         runtime.check_native_board(baseline, build_root, frozen)
@@ -537,7 +537,7 @@ def build(args):
         freeze(Path(environment["CROSS_CLANG"]))
         prep = json.loads((build_root / ".route-a/preparation-report.json").read_text())
         runtime.check_native_board(baseline, build_root, baseline_frozen)
-        if baseline.get("prepared_inventory_sha256") == runtime.DISPLAY_INVENTORY:
+        if baseline.get("prepared_inventory_sha256") in runtime.DISPLAY_PLANS:
             freeze(build_root / ".route-a/source-inventory.json")
         require(prep["source_inventory_sha256"] == baseline["prepared_inventory_sha256"],
                 "platform recipes do not belong to the independently prepared macOS build")

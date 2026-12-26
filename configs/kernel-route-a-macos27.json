@@ -54,7 +54,7 @@
     },
     {
       "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
-      "sha256": "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e",
+      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
       "after": "patches/route-a-pacga-svc-12377.patch"
     },
     {
@@ -175,7 +175,7 @@
     {
       "path": "sosetta/crates/sosetta-rt/include/sosetta_rt_ffi.h",
       "destination": "osfmk/arm64/sosetta_rt_ffi.h",
-      "sha256": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"
+      "sha256": "84e9884690cc5292db7d618c55aeea00379fbead6a5e236839a154a81bf36f46"
     },
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",

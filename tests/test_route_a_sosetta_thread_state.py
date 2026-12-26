@@ -144,11 +144,10 @@ def production():
                             ("machine_thread_state_initialize", "machine_thread_dup"))
     glue = "\n\n".join(function(sleh, name) for name in
                        ("route_a_sosetta_get_vpstate", "route_a_sosetta_set_vpstate",
-                        "route_a_sosetta_load_state", "route_a_sosetta_store_state"))
+                        "route_a_sosetta_load_state", "route_a_sosetta_store_state",
+                        "route_a_sosetta_load_int", "route_a_sosetta_store_int"))
     if "route_a_sosetta_vstate[" in sleh or "LCK_SPIN_DECLARE" in sleh:
         raise AssertionError("bounded global thread state must not return")
-    if "LCK_MTX_DECLARE(route_a_sosetta_cas_mtx" not in sleh:
-        raise AssertionError("unrelated CAS mutex was removed")
     return images, mask[0], field[0], assertion[0], lifecycle, glue
 
 
@@ -335,10 +334,10 @@ static int unrelated_store(void)
 {
     route_a_sosetta_set_vpstate(&owners[0].thread, ARM_THREAD_SOSETTA_PSTATE_MASK);
     for (unsigned i = 1; i < 130; i++) {
-        struct sosetta_rt_state state = {0};
+        struct sosetta_rt_int_state state = {0};
         arm_saved_state64_t saved = {0};
         state.pc = 4u * i;
-        route_a_sosetta_store_state(&state, &saved, NULL, &owners[i].thread);
+        route_a_sosetta_store_int(&state, &saved, &owners[i].thread);
         CHECK(saved.pc == state.pc);
     }
     CHECK(route_a_sosetta_get_vpstate(&owners[0].thread) == ARM_THREAD_SOSETTA_PSTATE_MASK);
@@ -371,10 +370,11 @@ static int state_roundtrip(void)
     CHECK(output.virt_pstate == ARM_THREAD_SOSETTA_PSTATE_MASK);
     CHECK(memcmp(input.v, output.v, sizeof(input.v)) == 0);
     CHECK(saved.far == UINT64_C(0x1122446688) && saved.esr == UINT64_C(0x2233557799));
-    memset(&output, 0xa5, sizeof(output));
-    route_a_sosetta_load_state(&output, &saved, NULL, t);
-    CHECK(output.fpcr == 0 && output.fpsr == 0);
-    for (unsigned i = 0; i < sizeof(output.v); i++) CHECK(((uint8_t *)output.v)[i] == 0);
+    struct sosetta_rt_int_state lean;
+    route_a_sosetta_load_int(&lean, &saved, t);
+    CHECK(lean.pstate == saved.cpsr && lean.virt_pstate == output.virt_pstate);
+    CHECK(lean.pc == input.pc && lean.sp == input.sp);
+    CHECK(memcmp(lean.x, input.x, sizeof(lean.x)) == 0);
     return 0;
 }
 #endif
@@ -547,7 +547,8 @@ class SosettaThreadStatePinnedPatch(unittest.TestCase):
         for path, names in {
             "osfmk/arm64/status.c": ("machine_thread_state_initialize", "machine_thread_dup"),
             "osfmk/arm64/sleh.c": ("route_a_sosetta_get_vpstate", "route_a_sosetta_set_vpstate",
-                                  "route_a_sosetta_load_state", "route_a_sosetta_store_state"),
+                                  "route_a_sosetta_load_state", "route_a_sosetta_store_state",
+                        "route_a_sosetta_load_int", "route_a_sosetta_store_int"),
         }.items():
             for symbol in names:
                 self.assertEqual(function(patched[path].decode(), symbol),

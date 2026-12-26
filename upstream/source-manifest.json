@@ -28,8 +28,8 @@
           }
         }
       },
-      "bytes": 32123,
-      "sha256": "184e925715c48b89eea6641b276c9ac52311f869a3103ed23f278c6dc19c8f48"
+      "bytes": 32236,
+      "sha256": "5982b4b6808959abb16ab3425956e1957e63590a8dfea0726d293030160ebc6a"
     },
     {
       "path": "LICENSE",
@@ -83,7 +83,7 @@
         }
       },
       "bytes": 10624,
-      "sha256": "5db01f2531bcd8d4b5b07df10f9a014a7d691dc738b426e3f3834112bcec15bd"
+      "sha256": "89ab5998884ec91179eb660ec27ec2b0c6f710db2c914c7e66b18ac946477015"
     },
     {
       "path": "docs/ROUTE_A_MACOS_STAGE6B_LIVE_SM8250_BOARD_HW.md",
@@ -2632,8 +2632,8 @@
           "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
         }
       },
-      "bytes": 30586,
-      "sha256": "6c6d71ad7eacfbb3bc8e57e994aadc10440a08e192fe6696ef16ce302a52d75a"
+      "bytes": 30623,
+      "sha256": "58e72ad6082e7292835bf06878f199a6fcd7679112f85d2f2a799197f63d50ef"
     },
     {
       "path": "scripts/build_route_a_macos_platform.py",
@@ -2661,8 +2661,8 @@
           }
         }
       },
-      "bytes": 35469,
-      "sha256": "ade19615f068220d5235499295be7ad53a76e8403b20d9a01bb29036229d8092"
+      "bytes": 35453,
+      "sha256": "2a22a4d3e44a517dea1417d1234b46040951f384f6936f8b3189ba347f1227f0"
     },
     {
       "path": "scripts/build_route_a_macos_runtime.py",
@@ -2697,8 +2697,8 @@
           }
         }
       },
-      "bytes": 43117,
-      "sha256": "b3edcf261a52a4540bf545fc23ca657aa6a94b43ed8e8ce5e865668e0191a620"
+      "bytes": 44741,
+      "sha256": "a38c81ad4ae164a0d81f118825fc08762901b3832b943e98495c4d8261383c4d"
     },
     {
       "path": "scripts/build_route_a_macos_service_root.py",
@@ -2944,8 +2944,8 @@
           }
         }
       },
-      "bytes": 20195,
-      "sha256": "f171f72c6f6f1fff92e4047843d2353a3669169e5e9e66c88eb05b59a183478e"
+      "bytes": 20183,
+      "sha256": "8d553840ad02267d4d749b6365a6bff659253d7d74e3e626784c6c3d6328633e"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -4264,8 +4264,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 12877,
-      "sha256": "3115782b3d2a37930249c55e07b32b47672882bfae7654605b1f32a689acaea3"
+      "bytes": 13225,
+      "sha256": "36154f3131b9eeb551a234372ffad27426a86e1c740f69cf8e8bce914fb7c922"
     },
     {
       "path": "scripts/route_a_first_light/boot_progress.c",
@@ -5012,7 +5012,7 @@
         }
       },
       "bytes": 56458,
-      "sha256": "5b3162b7c6e435ccfc59e09704391da2926d0247b4dc7ffd4e1321d164762f69"
+      "sha256": "0fa025c012ab2bb4135c68092b8ad187d64307875692f0880400da1dae9faae2"
     },
     {
       "path": "scripts/seal_route_a_pacga_el0.py",
@@ -5392,8 +5392,8 @@
           }
         }
       },
-      "bytes": 49812,
-      "sha256": "9e982717d7f5b4ce2d624413c2e3ce584acc2bf87fb247b86e8db705842f7b6f"
+      "bytes": 50756,
+      "sha256": "1ce9cc948f5535bb10837d1fee3c7e3df9eb08029fa8b53eaf4bc1a08c6abd96"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",
@@ -5745,7 +5745,7 @@
         }
       },
       "bytes": 7866,
-      "sha256": "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
+      "sha256": "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"
     },
     {
       "path": "upstream/ufs-source-lock.json",
@@ -6328,6 +6328,104 @@
       "validation": "Host: AArch64 C++17 compile check (-Wall -Wextra -Werror -Wno-unused-function) and selectedBoard() regression suite in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
       "bytes": 1610,
       "sha256": "a297b9801dd049b39f3a73db900433d6ec99e5f357eae14f03af6fc0abad12c1"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 4015,
+      "sha256": "eb03983a73b2690c9eb481568b7525496534b6e52fea25de4f5ea3765e51b542",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "docs/SOSETTA.md",
+      "bytes": 123487,
+      "sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
+      "bytes": 19881,
+      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/build_route_a_macos_startup.py",
+      "bytes": 68885,
+      "sha256": "ae9919935fb85b453642c15c1dd432073f3ca209080c8502b39696c2a748840f",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/refresh_route_a_sosetta_kernel.py",
+      "bytes": 16973,
+      "sha256": "f4415c4d874758cba0bf5bbe57ec2d44f617c3659224e5cb7e36671e19c18ed0",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/route_a_sosetta_mthread_probe/README.md",
+      "bytes": 2425,
+      "sha256": "2c47856c97096d18ccb0429d9496c9f091f3a26adddfb1554c433791c56f4d5d",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/route_a_sosetta_mthread_probe/run.py",
+      "bytes": 29682,
+      "sha256": "60771975d4ab4bae0ea7ddd4b8979e0641d3dbcf7101812a9342a2904027fca6",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/sosetta_cli.py",
+      "bytes": 12731,
+      "sha256": "c79c3c88e7a1b2f5903f281b37be4b297bb46b8f8c226a69d1d73b975863e3d2",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/sosetta_transparent.c",
+      "bytes": 6426,
+      "sha256": "efb4034b7fbd108d41207b07a4cb678a888888fd220ccbcef1fec6b620aa1deb",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta.py",
+      "bytes": 36369,
+      "sha256": "519d9390e3d2748393a61e124dff49e804513ffbd396ca236ad206eabf241e8f",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_mthread_probe.py",
+      "bytes": 17580,
+      "sha256": "25a9d4812692371728eb0bddc1ca37a2ed2c31af78649ff413a3647ef891d874",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_thread_state.py",
+      "bytes": 24941,
+      "sha256": "14afd4ed590e50bd4b1ed3dc61d1629954952be99a4ef8695e561adf6b1e617e",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "tests/test_route_a_sosetta_transparent.py",
+      "bytes": 2717,
+      "sha256": "16937dabd32b677cadc22303c9359ba41087e10ce993c1cb01b14f95d1324f4a",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "upstream/sources.lock.json",
+      "bytes": 2370,
+      "sha256": "7b9b09573803ad0e7936884dfce0d3136176473ebf266677cf3d84adac98d438",
+      "component": "route-a-sosetta",
+      "source": "Route A consumer of the pinned external Sosetta runtime."
     }
   ],
   "file_count": 867

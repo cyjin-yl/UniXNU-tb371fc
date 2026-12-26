@@ -25,16 +25,24 @@ import time
 SOURCE_HASHES = {
     "osfmk/arm/thread.h": "32937da9ecf3d6a2db7f1c57c9228030a9b3eb8a57d69896a25fbec82c819cad",
     "osfmk/arm64/status.c": "a1fbfd5c885666acf14d12c328090371dbd4941b8b858e4df7150923d60c7a36",
-    "osfmk/arm64/sleh.c": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28",
+    "osfmk/arm64/sleh.c": "f8344bab61352777c0d38cff87ae2c9d5a9c7ca106c5eb7b2279f5b460bbeb4d",
     "osfmk/arm64/locore.s": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
     "osfmk/arm64/exception_asm.h": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6",
     "osfmk/arm64/route_a_pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
     "osfmk/arm64/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
+    "osfmk/arm64/sosetta_rt_ffi.h": "84e9884690cc5292db7d618c55aeea00379fbead6a5e236839a154a81bf36f46",
+}
+LEGACY_SOURCE_HASHES = {
+    **SOURCE_HASHES,
+    "osfmk/arm64/sleh.c": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28",
     "osfmk/arm64/sosetta_rt_ffi.h": "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576",
 }
-REQUIRED_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
-                    "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs",
-                    "_sosetta_jit_handle_sigbus_rs"}
+LEGACY_EXPORTS = {"_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs",
+                  "_sosetta_jit_init_rs", "_sosetta_jit_handle_sigill_rs", "_sosetta_jit_handle_sigbus_rs"}
+REQUIRED_EXPORTS = LEGACY_EXPORTS | {
+    "_sosetta_rt_emulate_int_only_rs", "_sosetta_rt_emulate_align_int_only_rs",
+    "_sosetta_jit_prewarm_helpers_rs", "_sosetta_jit_warmup_page_policy_rs",
+}
 BOARD_KERNEL_SYMBOLS = {"_RouteATb371fcBoardHwInitialize", "_RouteATb371fcBoardHwRefreshLive",
                         "_RouteAGicSpiControllerPublish",
                         "_sysctl__hw_tb371fc", "___startup_SYSCTL_entry_sysctl__hw__tb371fc"}
@@ -54,12 +62,24 @@ TOPOLOGY_V3_INVENTORY = "bc3da78d43b063c9ade51dea21d2afd27900e1881ee903353a8050d
 PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d3baf25"
 # The SE13 report map and bounded firmware scanout use a new board archive.
 # Keep the published native GIC inventory reproducible on its own tree.
-DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
-DISPLAY_FIXES = "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2"
-GENI_FIXES = "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"
+LEGACY_DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
+DISPLAY_INVENTORY = "2f0740963f9e791cee28dc9da0f3242fad87750c74bd24f992182f635b83cd0a"
+DISPLAY_FIXES = "3eb7809356570ebe322d1d312ad7830f3e0c9cf6226e3ba561b599b32b457180"
+GENI_FIXES = "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"
+DISPLAY_PLANS = {
+    LEGACY_DISPLAY_INVENTORY: ("dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
+                               "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"),
+    DISPLAY_INVENTORY: (DISPLAY_FIXES, GENI_FIXES),
+}
+
+
+def source_hashes(inventory):
+    return SOURCE_HASHES if inventory == DISPLAY_INVENTORY else LEGACY_SOURCE_HASHES
+
+
 GENI_SYMBOLS = ("_geni_uart_init", "_geni_uart_transmit_data", "_geni_uart_serial_functions",
                 "__unsafe_kernel_text_initialized", "__unsafe_kernel_text")
-NATIVE_BOARD_INVENTORIES = (PREPARED_INVENTORY, DISPLAY_INVENTORY)
+NATIVE_BOARD_INVENTORIES = (PREPARED_INVENTORY, *DISPLAY_PLANS)
 DISPLAY_BOARD_SYMBOLS = BOARD_KERNEL_SYMBOLS | {"_RouteATb371fcBoardHwReadDisplay"}
 SUPPORTED_PREPARED_INVENTORIES = {
     "fa3f24f108bc42dc8c9195942ee03d001524c2597c2e5973ab914baa62cb6a51":
@@ -67,6 +87,7 @@ SUPPORTED_PREPARED_INVENTORIES = {
     STAGE6F_INVENTORY: "ca24347947311a10cd3e8693dd55b8dc274c84af",
     TOPOLOGY_V3_INVENTORY: None,
     PREPARED_INVENTORY: None,
+    LEGACY_DISPLAY_INVENTORY: None,
     DISPLAY_INVENTORY: None,
 }
 BOARD_INVENTORIES = {STAGE6F_INVENTORY, TOPOLOGY_V3_INVENTORY, *NATIVE_BOARD_INVENTORIES}
@@ -197,6 +218,7 @@ def capture_external_sosetta_verifier(contract_sosetta_cli, contract_root: Path,
     return {
         "kind": "sosetta-cli-binary",
         "binary": bin_record,
+        "ffi_header": freeze_fn(contract_sosetta_cli.include_dir() / "sosetta_rt_ffi.h"),
         "sources_lock": lock_record,
         "pinned_source": {
             "name": pin["name"],
@@ -222,11 +244,13 @@ def verify_external_sosetta_verifier(bound: dict, contract_sosetta_cli, contract
         "external Sosetta pinned source changed during runtime verification",
     )
     bin_path = Path(contract_sosetta_cli.binary()).resolve()
+    require(identity(contract_sosetta_cli.include_dir() / "sosetta_rt_ffi.h") == bound["ffi_header"],
+            "external Sosetta FFI header changed during runtime verification")
     require(identity(bin_path) == bound["binary"],
             "external Sosetta verifier binary changed during runtime verification")
 
 
-def verify_runtime(archive, receipt, inspect_object):
+def verify_runtime(archive, receipt, inspect_object, required_exports=REQUIRED_EXPORTS):
     expected = json.loads(receipt.read_text())
     require(expected["target"] == "aarch64-apple-ios" and expected["zero_fp_verified"],
             "expected a verified ordinary-arm64 iOS-platform Rust runtime")
@@ -244,11 +268,11 @@ def verify_runtime(archive, receipt, inspect_object):
         verified.append(dict(name=name, sha256=record["sha256"],
                              instructions=record["instruction_count"],
                              fp_simd_instructions=0, platform=ios_platform(members[name])))
-    require(REQUIRED_EXPORTS <= definitions, "runtime lacks an FFI export")
+    require(required_exports <= definitions, "runtime lacks an FFI export")
     undefined -= definitions
     require(undefined <= {"_bzero", "_memcpy", "_memset"}, "runtime has unexpected dependencies")
     return dict(archive=identity(archive), receipt=identity(receipt), members=verified,
-                exported_ffi_symbols=sorted(REQUIRED_EXPORTS), external_undefined_symbols=sorted(undefined))
+                exported_ffi_symbols=sorted(required_exports), external_undefined_symbols=sorted(undefined))
 
 
 def assym_definitions(text):
@@ -264,11 +288,11 @@ def bootstrap_contract(bootstrap, prepared_inventory):
             "unsupported macOS preparation inventory")
     require(bootstrap.get("status") == "builder_completed" and bootstrap.get("exit_code") == 0,
             "bootstrap link is not qualified")
-    if prepared_inventory == DISPLAY_INVENTORY:
+    if prepared_inventory in DISPLAY_PLANS:
         fixes = bootstrap.get("build_fixes")
         require(isinstance(fixes, dict) and bootstrap.get("kernel_profile") == "macos27" and bootstrap.get("native_gicv3") is True
                 and bootstrap.get("xnu_commit") == "ac9718fb1af618d5ce8678d0dc6e8a58f252216f"
-                and fixes.get("manifest_sha256") in (DISPLAY_FIXES, GENI_FIXES)
+                and fixes.get("manifest_sha256") in DISPLAY_PLANS[prepared_inventory]
                 and isinstance(fixes.get("applied"), list) and fixes["applied"],
                 "display provider requires the pinned native GIC macOS bootstrap")
     expected_commit = SUPPORTED_PREPARED_INVENTORIES[prepared_inventory]
@@ -301,17 +325,17 @@ def bootstrap_contract(bootstrap, prepared_inventory):
     return repository_commit or expected_commit, qualification is True
 
 
-def check_display_fixes(bootstrap, manifest):
+def check_display_fixes(bootstrap, manifest, inventory=DISPLAY_INVENTORY):
     """Compare the applied set with the source-bound native GIC plan, including both GIC fixes."""
     version = hashlib.sha256(manifest).hexdigest()
-    require(version in (DISPLAY_FIXES, GENI_FIXES)
+    require(version in DISPLAY_PLANS[inventory]
             and version == bootstrap["build_fixes"]["manifest_sha256"], "display build fix manifest changed")
     spec = json.loads(manifest)
     expected = [{"id": fix["id"], "source_patch": fix["patch"],
                  "stored_patch": f"build-fixes/{index:03d}-{fix['id']}.patch",
                  "patch_sha256": fix["patch_sha256"], "files": fix["files"]}
                 for index, fix in enumerate(spec["fixes"], 1)]
-    require(spec["base_source_inventory_sha256"] == DISPLAY_INVENTORY
+    require(spec["base_source_inventory_sha256"] == inventory
             and bootstrap["build_fixes"]["applied"] == expected,
             "display provider did not apply the native GIC build fixes")
 
@@ -329,7 +353,7 @@ def native_console_symbols(symbols):
 
 def required_board_symbols(inventory):
     require(inventory in SUPPORTED_PREPARED_INVENTORIES, "unsupported macOS preparation inventory")
-    if inventory == DISPLAY_INVENTORY:
+    if inventory in DISPLAY_PLANS:
         return DISPLAY_BOARD_SYMBOLS
     if inventory == PREPARED_INVENTORY:
         return BOARD_KERNEL_SYMBOLS
@@ -458,9 +482,9 @@ def run(args):
         prep = json.loads((metadata / "preparation-report.json").read_text())
         prepared_inventory = prep.get("source_inventory_sha256")
         repository_commit, recorded_undefined_check = bootstrap_contract(bootstrap, prepared_inventory)
-        if prepared_inventory == DISPLAY_INVENTORY:
+        if prepared_inventory in DISPLAY_PLANS:
             inventory = freeze(metadata / "source-inventory.json")
-            require(inventory["sha256"] == DISPLAY_INVENTORY, "display provider inventory bytes differ")
+            require(inventory["sha256"] == prepared_inventory, "display provider inventory bytes differ")
             report["board_preparation"] = {"inventory": inventory, "preparation": prep_record}
         report["repository_base_commit"] = repository_commit
         report["bootstrap_link_qualification"] = {
@@ -476,11 +500,11 @@ def run(args):
                             verifier_rel, "scripts/route_a_pacga_probe/run.py"]
         if contract_sosetta_cli is not None:
             contract_sources.append("upstream/sources.lock.json")
-        if prepared_inventory == DISPLAY_INVENTORY:
+        if prepared_inventory in DISPLAY_PLANS:
             contract_sources.extend(["scripts/run_route_a_kernel_build.py", "upstream/route-a-macos-build-fixes.json"])
             require(digest(contract_root / "scripts/run_route_a_kernel_build.py") == bootstrap.get("driver_sha256"),
                     "display provider driver differs from the bootstrap")
-            check_display_fixes(bootstrap, (contract_root / "upstream/route-a-macos-build-fixes.json").read_bytes())
+            check_display_fixes(bootstrap, (contract_root / "upstream/route-a-macos-build-fixes.json").read_bytes(), prepared_inventory)
         report["contract_sources"] = {}
         for relative in contract_sources:
             raw = subprocess.check_output(["git", "-C", str(pacga.ROOT), "show", runtime_source_commit + ":" + relative])
@@ -495,13 +519,17 @@ def run(args):
             freeze(Path(board_archive["path"]))
         report["prepared_inventory_sha256"] = prepared_inventory
         report["source_files"] = {name: freeze(source / name) for name in SOURCE_HASHES}
-        for name, expected in SOURCE_HASHES.items():
+        hashes = source_hashes(prepared_inventory)
+        for name, expected in hashes.items():
             require(report["source_files"][name]["sha256"] == expected, "prepared source changed: " + name)
         external_verifier = None
         if contract_sosetta_cli is not None:
             external_verifier = capture_external_sosetta_verifier(contract_sosetta_cli, contract_root, freeze)
+            require(external_verifier["ffi_header"]["sha256"] == hashes["osfmk/arm64/sosetta_rt_ffi.h"],
+                    "external Sosetta header differs from the prepared kernel ABI")
             report["macho_verifier"] = external_verifier
-        report["runtime"] = verify_runtime(args.runtime_archive, args.runtime_report, inspect_macho_object)
+        exports = REQUIRED_EXPORTS if prepared_inventory == DISPLAY_INVENTORY else LEGACY_EXPORTS
+        report["runtime"] = verify_runtime(args.runtime_archive, args.runtime_report, inspect_macho_object, exports)
         if external_verifier is not None:
             verify_external_sosetta_verifier(external_verifier, contract_sosetta_cli, contract_root)
         freeze(args.runtime_archive)
@@ -654,7 +682,7 @@ def run(args):
         require(not (out / "undefined.log").read_text().strip(), "runtime kernel has undefined symbols")
         execute("symbols", [nm, kernel], out, environment)
         symbols = (out / "symbols.log").read_text().splitlines()
-        required = REQUIRED_EXPORTS | {"_route_a_pacga_abi_v1", "_route_a_pacga_ready"}
+        required = exports | {"_route_a_pacga_abi_v1", "_route_a_pacga_ready"}
         report["linked_runtime_symbols"] = {name: [line for line in symbols if line.endswith(" " + name)] for name in sorted(required)}
         require(all(len(lines) == 1 for lines in report["linked_runtime_symbols"].values()), "runtime symbol missing or duplicate")
         require(not any("_route_a_sosetta_vstate" in line for line in symbols), "legacy shared state table remains")
@@ -669,8 +697,8 @@ def run(args):
         require(struct.unpack_from("<4I", kernel.read_bytes()) == (0xFEEDFACF, 0x100000C, 0, 2), "runtime kernel is not ordinary arm64 MH_EXECUTE")
         report["pacga_descriptor_verification"] = pacga.runtime_kernel(kernel)
         report["board_provider_archive_linked"] = board_archive is not None
-        if prepared_inventory == DISPLAY_INVENTORY:
-            if bootstrap["build_fixes"]["manifest_sha256"] == GENI_FIXES:
+        if prepared_inventory in DISPLAY_PLANS:
+            if bootstrap["build_fixes"]["manifest_sha256"] == DISPLAY_PLANS[prepared_inventory][1]:
                 report["linked_native_console_symbols"] = native_console_symbols(symbols)
             check_native_board(report, build, frozen)
         if external_verifier is not None:

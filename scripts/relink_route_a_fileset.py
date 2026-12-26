@@ -103,13 +103,13 @@ def macos_platform_contract(source, argv):
         recompiled_sleh=recompiled_sleh(source))
     require(corecrypto.safe_json(actual) == corecrypto.safe_json(verification),
             "platform link verification differs from the actual kernel, map and archives")
-    from build_route_a_macos_runtime import DISPLAY_INVENTORY
-    if inventory == DISPLAY_INVENTORY or "runtime_link_report" in source:
+    from build_route_a_macos_runtime import DISPLAY_PLANS
+    if inventory in DISPLAY_PLANS or "runtime_link_report" in source:
         report = json.loads(platform_path.read_text())
         recorded = protected_path(source.get("runtime_link_report"), "runtime link report")
         require(recorded.resolve() == Path(report["runtime_report"]["path"]).resolve(),
                 "platform and fileset name different runtime reports")
-        if inventory == DISPLAY_INVENTORY:
+        if inventory in DISPLAY_PLANS:
             require(Path(source["build_root"]).resolve() == Path(report["build_root"]).resolve(),
                     "display provider platform and fileset build roots differ")
     controller = actual["spi_backend"].get("controller")

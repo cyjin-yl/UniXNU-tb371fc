@@ -20,10 +20,7 @@ RUNNER_PATH = ROOT / "scripts/route_a_sosetta_mthread_probe/run.py"
 EVIDENCE_PATH = ROOT / "docs/evidence/sosetta-xnu-mthread-sleh-probe-20261204.json"
 
 
-# The 2026-12-04 receipt stays frozen. Only these two case6 source additions
-# are projected back to that receipt's exact source bytes; current identities
-# are checked separately against source-manifest.json. This is a source test,
-# not evidence that the new EL0 instructions have executed.
+# The guest's original case6 remains bound to the 2026-12-04 receipt.
 FRINT_PROBE_SOURCES = {
     "guest_c": {
         "path": "scripts/route_a_sosetta_mthread_probe/guest.c",
@@ -32,15 +29,6 @@ FRINT_PROBE_SOURCES = {
         "begin": b"        /* BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE */\n",
         "end": b"        /* END FRINT32_NEGATIVE_BOUNDARY_PROBE */\n",
         "predicate": b"(fo & SOSETTA_RT_FPSR_IXC) != 0u && boundary_ok, &pass_m, &fail_m);",
-    },
-    "el1_probe_rust_main": {
-        "path": "crates/sosetta-el1-probe/src/main.rs",
-        "external_sosetta": True,
-        "historical": (46309, "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"),
-        "current": (49602, "83c17b2b7ce79f5bf8f2c4bb68a242645359d7ef762bd6e2d0e19364a699f365"),
-        "begin": b"        // BEGIN FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
-        "end": b"        // END FRINT32_NEGATIVE_BOUNDARY_PROBE\n",
-        "predicate": b"(fpsr_out as u32 & FPSR_IXC) != 0 && boundary_ok;",
     },
 }
 
@@ -66,46 +54,14 @@ def historical_frint_probe_bytes(key: str, raw: bytes) -> bytes:
     return historical
 
 
-RUNNER_SOSETTA_ROOT_PIN = {
-    "historical": (29079, '955ff484eae76bead26d21f272de3aa27f9ea7f721c70e70cb395fceda050b09'),
-    "current": (29329, 'de7286291175292589c4dadbfa3dd3410d23308eb091134d2ae60b4b3cdee743'),
-    "replacements": (
-        (
-            b'SOSETTA_INCLUDE_DIR = (Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")) / "crates/sosetta-rt/include"\n'
-            b'FFI_HEADER = SOSETTA_INCLUDE_DIR / "sosetta_rt_ffi.h"',
-            b'FFI_HEADER = ROOT / "scripts/sosetta_runtime/sosetta_rt_ffi.h"',
-            1,
-        ),
-        (
-            b'"-I", str(SOSETTA_INCLUDE_DIR),',
-            b'"-I", str(ROOT / "scripts/sosetta_runtime"),',
-            2,
-        ),
-        (
-            b'    default_sosetta_root = Path(os.environ["SOSETTA_ROOT"]) if os.environ.get("SOSETTA_ROOT") else (ROOT.parent / "sosetta")\n'
-            b'    parser.add_argument("--rust-archive", type=Path,\n'
-            b'                        default=default_sosetta_root / "target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")',
-            b'    parser.add_argument("--rust-archive", type=Path,\n'
-            b'                        default=ROOT / "sosetta/target/aarch64-unknown-none-softfloat/release/libsosetta_rt.a")',
-            1,
-        ),
-    ),
+# Changed production inputs have independent identities in today's manifest and
+# the original 2026-12-04 receipt. Never project a new runtime onto an old run.
+HISTORICAL_INPUTS = {
+    "runner": (29079, "955ff484eae76bead26d21f272de3aa27f9ea7f721c70e70cb395fceda050b09"),
+    "sosetta_patch": (16598, "c35c50c692165e4088db7939b211d52f4064846a3428bc89b638553a8fe0af3e"),
+    "ffi_header": (3033, "89143418244e8d24e5298487015b17a1bdf19ed452062aaec204c45725ffe576"),
+    "el1_probe_rust_main": (46309, "827e014e9a0cc7b2fc128aa4675f1e85047fdb76660b95e65a26a49976d71f73"),
 }
-
-
-def historical_runner_bytes(raw: bytes) -> bytes:
-    """Undo only the SOSETTA_ROOT path/include migration; never update the historical receipt."""
-    pin = RUNNER_SOSETTA_ROOT_PIN
-    if (len(raw), hashlib.sha256(raw).hexdigest()) != pin["current"]:
-        raise ValueError("current runner source identity differs")
-    historical = raw
-    for current_block, historical_block, expected_count in pin["replacements"]:
-        if historical.count(current_block) != expected_count:
-            raise ValueError("runner SOSETTA_ROOT migration block differs")
-        historical = historical.replace(current_block, historical_block, expected_count)
-    if (len(historical), hashlib.sha256(historical).hexdigest()) != pin["historical"]:
-        raise ValueError("historical runner source identity differs")
-    return historical
 
 
 def load_runner():
@@ -143,7 +99,8 @@ def build_minimal_elf64_for_audit(
         "machine_thread_state_initialize",
         "machine_thread_dup",
         "sosetta_rt_emulate_rs",
-        "sosetta_rt_emulate_align_rs",
+        "sosetta_rt_emulate_int_only_rs",
+        "sosetta_rt_emulate_align_int_only_rs",
         "xnu_sleh_dispatch_el0",
         "xnu_sleh_alignment_el0",
     ]
@@ -217,7 +174,7 @@ class SosettaMthreadProbeTests(unittest.TestCase):
             item["path"]: item
             for item in json.loads((ROOT / "upstream/source-manifest.json").read_bytes())["files"]
         }
-        # Frozen historical bindings; only the two pinned case6 additions are removed.
+        # Keep the historical receipt separate from the transparent runtime.
         tracked = {
             "pacga_patch": ROOT / "patches/route-a-pacga-svc-12377.patch",
             "sosetta_patch": ROOT / "patches/route-a-sosetta-rust-ffi-12377.patch",
@@ -232,16 +189,24 @@ class SosettaMthreadProbeTests(unittest.TestCase):
         self.assertEqual(pin_entry["repository"], sosetta_cli.SOSETTA_REPO_URL)
         for key, path in tracked.items():
             raw = path.read_bytes()
+            if key in HISTORICAL_INPUTS:
+                receipt = data["inputs"][key]
+                self.assertEqual((receipt["bytes"], receipt["sha256"]), HISTORICAL_INPUTS[key], key)
+                if key == "ffi_header":
+                    config = json.loads((ROOT / "configs/kernel-route-a-macos27.json").read_bytes())
+                    expected = next(e["sha256"] for e in config["source_overlays"]
+                                    if e["destination"] == "osfmk/arm64/sosetta_rt_ffi.h")
+                elif key == "el1_probe_rust_main":
+                    expected = "ba5d9cb84a02f250f1bb1e7070dd64667c6c8a23e43f68cbb54cee0293109d59"
+                else:
+                    expected = current_files[path.relative_to(ROOT).as_posix()]["sha256"]
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), expected, key)
+                continue
             if key in FRINT_PROBE_SOURCES:
                 pin = FRINT_PROBE_SOURCES[key]
-                if pin.get("external_sosetta"):
-                    self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), pin["current"], key)
-                else:
-                    current = current_files[pin["path"]]
-                    self.assertEqual((current["bytes"], current["sha256"]), pin["current"], key)
+                current = current_files[pin["path"]]
+                self.assertEqual((current["bytes"], current["sha256"]), pin["current"], key)
                 raw = historical_frint_probe_bytes(key, raw)
-            elif key == "runner":
-                raw = historical_runner_bytes(raw)
             rec = data["inputs"][key]
             self.assertEqual(rec["bytes"], len(raw), key)
             self.assertEqual(rec["sha256"], hashlib.sha256(raw).hexdigest(), key)
@@ -364,7 +329,20 @@ class SosettaMthreadProbeTests(unittest.TestCase):
                                    cwd=staged, check=True)
                 _, hashes = self.runner.build_extracted_c(staged)
                 ev = json.loads(EVIDENCE_PATH.read_text())
-                self.assertEqual(hashes, ev["extracted_production_fragments"])
+                historical = ev["extracted_production_fragments"]
+                from test_route_a_sosetta_thread_state import production
+                images = production()[0]
+                block = images["osfmk/arm64/sleh.c"].split("#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI", 1)[1]
+                block = "#if CONFIG_ROUTE_A_SOSETTA_RUST_FFI" + block.split("\nstatic void handle_kernel_breakpoint", 1)[0]
+                block = block.replace("#include <arm64/sosetta_rt_ffi.h>\n#include <kern/locks.h>",
+                                      '#include "sosetta_rt_ffi.h"')
+                self.assertEqual(hashes["sleh_ffi_block_sha256"], hashlib.sha256(block.encode()).hexdigest())
+                self.assertEqual(hashes.keys(), historical.keys())
+                for key, value in hashes.items():
+                    if key in ("sleh_ffi_block_sha256", "handle_alignment_fault_from_user_sha256"):
+                        self.assertNotEqual(value, historical[key])
+                    else:
+                        self.assertEqual(value, historical[key])
 
 
 if __name__ == "__main__":
