@@ -630,6 +630,91 @@ dwc3_pump_tx(uintptr_t log_va)
 }
 
 static void
+dwc3_handle_event(uint32_t ev)
+{
+	if (ev & 1u) {
+		/* Device-specific event */
+		uint32_t type = (ev >> 8) & 0x1fu;
+		if (type == 1u) { /* USBRST */
+			if (dwc3_con.tx_busy) {
+				dwc3_cmd(3, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_con.ep1in_rsc), 0, 0, 0, NULL);
+			}
+			if (dwc3_con.rx_busy) {
+				dwc3_cmd(2, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_con.ep1out_rsc), 0, 0, 0, NULL);
+			}
+			dwc3_w32(DWC3_DCFG, dwc3_r32(DWC3_DCFG) & ~(0x7fu << 3));
+			dwc3_w32(DWC3_DALEPENA, 0x3u);
+			dwc3_con.configured = false;
+			dwc3_con.dtr = false;
+			dwc3_con.tx_busy = false;
+			dwc3_con.rx_busy = false;
+			dwc3_con.log_sent = 0; /* Re-stream full log from S0 on reconnect! */
+			if (dwc3_con.ep0_phase != EP0_SETUP) {
+				dwc3_ep0_queue_setup();
+			}
+		} else if (type == 2u) { /* CONNECTDONE */
+			uint32_t spd = dwc3_r32(DWC3_DSTS) & 7u;
+			uint32_t mps = (spd == 4u) ? 512u : 64u;
+			dwc3_configure_ep0(mps, true);
+		} else if (type == 0u) { /* DISCONNEVT */
+			dwc3_con.configured = false;
+			dwc3_con.dtr = false;
+			dwc3_con.tx_busy = false;
+			dwc3_con.rx_busy = false;
+		}
+	} else {
+		/* Endpoint-specific event */
+		unsigned ep = (ev >> 1) & 0x1fu;
+		unsigned etype = (ev >> 6) & 0xfu;
+		if (ep <= 1u) {
+			dwc3_con.ep0_events++;
+			if (etype == 1u) { /* XferComplete on EP0 */
+				if (dwc3_con.ep0_phase == EP0_SETUP && ep == 0u) {
+					dwc3_handle_setup();
+				} else if (dwc3_con.ep0_phase == EP0_DATA_IN && ep == 1u) {
+					dwc3_con.ep0_phase = EP0_WAIT_STATUS3_OUT;
+				} else if (dwc3_con.ep0_phase == EP0_DATA_OUT && ep == 0u) {
+					if (dwc3_con.ep0_setup_req == 0x20u &&
+					    (dwc3_con.ep0_setup_type & 0x60u) == 0x20u) {
+						volatile uint8_t *buf = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_EP0BUF_OFF);
+						unsigned n = dwc3_con.ep0_setup_len < 7u ? dwc3_con.ep0_setup_len : 7u;
+						for (unsigned i = 0; i < n; i++) dwc3_con.line_coding[i] = buf[i];
+					}
+					dwc3_con.ep0_phase = EP0_WAIT_STATUS3_IN;
+				} else if (dwc3_con.ep0_phase == EP0_STATUS_IN || dwc3_con.ep0_phase == EP0_STATUS_OUT) {
+					dwc3_ep0_queue_setup();
+				}
+			} else if (etype == 3u) { /* XferNotReady on EP0 */
+				unsigned ev_status = (ev >> 12) & 0xfu;
+				if (ev_status == 2u) { /* Control Status */
+					if (dwc3_con.ep0_phase == EP0_WAIT_STATUS2_IN && ep == 1u) {
+						dwc3_con.ep0_phase = EP0_STATUS_IN;
+						dwc3_submit_trb(1, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
+						                0u, DWC3_TRBCTL_STATUS2, &dwc3_con.ep0_rsc);
+					} else if (dwc3_con.ep0_phase == EP0_WAIT_STATUS3_IN && ep == 1u) {
+						dwc3_con.ep0_phase = EP0_STATUS_IN;
+						dwc3_submit_trb(1, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
+						                0u, DWC3_TRBCTL_STATUS3, &dwc3_con.ep0_rsc);
+					} else if (dwc3_con.ep0_phase == EP0_WAIT_STATUS3_OUT && ep == 0u) {
+						dwc3_con.ep0_phase = EP0_STATUS_OUT;
+						dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
+						                0u, DWC3_TRBCTL_STATUS3, &dwc3_con.ep0_rsc);
+					}
+				}
+			}
+		} else if (ep == 3u && etype == 1u) { /* Bulk-IN XferComplete */
+			dwc3_con.tx_busy = false;
+			dwc3_con.log_sent += dwc3_con.tx_pending_len;
+			dwc3_con.tx_pending_len = 0;
+			dwc3_con.tx_packets++;
+		} else if (ep == 2u && etype == 1u) { /* Bulk-OUT XferComplete */
+			dwc3_con.rx_busy = false;
+			dwc3_queue_rx_sink();
+		}
+	}
+}
+
+static void
 dwc3_console_poll(uintptr_t log_va)
 {
 	if (!dwc3_con.ready) {
@@ -639,126 +724,52 @@ dwc3_console_poll(uintptr_t log_va)
 		return;
 	}
 	uint32_t count = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
+	if (count > DWC3_EV_SIZE) count = DWC3_EV_SIZE;
 	unsigned budget = 32u;
 	while (count >= 4u && budget-- > 0u) {
 		uint32_t ev = *(volatile uint32_t *)(dwc3_con.dma_va + DWC3_EV_OFF + dwc3_con.ev_pos);
 		dwc3_con.ev_pos = (dwc3_con.ev_pos + 4u) % DWC3_EV_SIZE;
 		dwc3_w32(DWC3_GEVNTCOUNT0, 4u);
 		count -= 4u;
-
-		if (ev & 1u) {
-			/* Device-specific event */
-			uint32_t type = (ev >> 8) & 0x1fu;
-			if (type == 1u) { /* USBRST */
-				if (dwc3_con.tx_busy) {
-					dwc3_cmd(3, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_con.ep1in_rsc), 0, 0, 0, NULL);
-				}
-				if (dwc3_con.rx_busy) {
-					dwc3_cmd(2, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_con.ep1out_rsc), 0, 0, 0, NULL);
-				}
-				dwc3_w32(DWC3_DCFG, dwc3_r32(DWC3_DCFG) & ~(0x7fu << 3));
-				dwc3_w32(DWC3_DALEPENA, 0x3u);
-				dwc3_con.configured = false;
-				dwc3_con.dtr = false;
-				dwc3_con.tx_busy = false;
-				dwc3_con.rx_busy = false;
-				dwc3_con.log_sent = 0; /* Re-stream full log from S0 on reconnect! */
-				if (dwc3_con.ep0_phase != EP0_SETUP) {
-					dwc3_ep0_queue_setup();
-				}
-			} else if (type == 2u) { /* CONNECTDONE */
-				uint32_t spd = dwc3_r32(DWC3_DSTS) & 7u;
-				uint32_t mps = (spd == 4u) ? 512u : 64u;
-				dwc3_configure_ep0(mps, true);
-			} else if (type == 0u) { /* DISCONNEVT */
-				dwc3_con.configured = false;
-				dwc3_con.dtr = false;
-				dwc3_con.tx_busy = false;
-				dwc3_con.rx_busy = false;
-			}
-		} else {
-			/* Endpoint-specific event */
-			unsigned ep = (ev >> 1) & 0x1fu;
-			unsigned etype = (ev >> 6) & 0xfu;
-			if (ep <= 1u) {
-				dwc3_con.ep0_events++;
-				if (etype == 1u) { /* XferComplete on EP0 */
-					if (dwc3_con.ep0_phase == EP0_SETUP && ep == 0u) {
-						dwc3_handle_setup();
-					} else if (dwc3_con.ep0_phase == EP0_DATA_IN && ep == 1u) {
-						dwc3_con.ep0_phase = EP0_WAIT_STATUS3_OUT;
-					} else if (dwc3_con.ep0_phase == EP0_DATA_OUT && ep == 0u) {
-						if (dwc3_con.ep0_setup_req == 0x20u &&
-						    (dwc3_con.ep0_setup_type & 0x60u) == 0x20u) {
-							volatile uint8_t *buf = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_EP0BUF_OFF);
-							unsigned n = dwc3_con.ep0_setup_len < 7u ? dwc3_con.ep0_setup_len : 7u;
-							for (unsigned i = 0; i < n; i++) dwc3_con.line_coding[i] = buf[i];
-						}
-						dwc3_con.ep0_phase = EP0_WAIT_STATUS3_IN;
-					} else if (dwc3_con.ep0_phase == EP0_STATUS_IN || dwc3_con.ep0_phase == EP0_STATUS_OUT) {
-						dwc3_ep0_queue_setup();
-					}
-				} else if (etype == 3u) { /* XferNotReady on EP0 */
-					unsigned ev_status = (ev >> 12) & 0xfu;
-					if (ev_status == 2u) { /* Control Status */
-						if (dwc3_con.ep0_phase == EP0_WAIT_STATUS2_IN && ep == 1u) {
-							dwc3_con.ep0_phase = EP0_STATUS_IN;
-							dwc3_submit_trb(1, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
-							                0u, DWC3_TRBCTL_STATUS2, &dwc3_con.ep0_rsc);
-						} else if (dwc3_con.ep0_phase == EP0_WAIT_STATUS3_IN && ep == 1u) {
-							dwc3_con.ep0_phase = EP0_STATUS_IN;
-							dwc3_submit_trb(1, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
-							                0u, DWC3_TRBCTL_STATUS3, &dwc3_con.ep0_rsc);
-						} else if (dwc3_con.ep0_phase == EP0_WAIT_STATUS3_OUT && ep == 0u) {
-							dwc3_con.ep0_phase = EP0_STATUS_OUT;
-							dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
-							                0u, DWC3_TRBCTL_STATUS3, &dwc3_con.ep0_rsc);
-						}
-					}
-				}
-			} else if (ep == 3u && etype == 1u) { /* Bulk-IN XferComplete */
-				dwc3_con.tx_busy = false;
-				dwc3_con.log_sent += dwc3_con.tx_pending_len;
-				dwc3_con.tx_pending_len = 0;
-				dwc3_con.tx_packets++;
-			} else if (ep == 2u && etype == 1u) { /* Bulk-OUT XferComplete */
-				dwc3_con.rx_busy = false;
-				dwc3_queue_rx_sink();
-			}
-		}
+		dwc3_handle_event(ev);
 	}
 	dwc3_pump_tx(log_va);
-	if (dwc3_con.configured && dwc3_con.dtr && log_va) {
-		/* Burst-drain pending log packets (HS bulk IN ~15 us) with strict 4 ms cap. */
+	if (dwc3_con.configured && dwc3_con.dtr && log_va &&
+	    *(volatile uint32_t *)log_va == 0x43474244u) {
+		/* Burst-drain pending log packets (HS bulk IN ~15 us) with 4 ms cap & idle early exit. */
 		uint64_t frq = __builtin_arm_rsr64("CNTFRQ_EL0");
 		if (!frq) frq = 19200000ULL;
 		uint64_t t_end = __builtin_arm_rsr64("CNTVCT_EL0") + (frq * 4ULL) / 1000ULL;
+		unsigned idle_waits = 0u;
 		for (unsigned burst = 0; burst < 128u && __builtin_arm_rsr64("CNTVCT_EL0") < t_end; burst++) {
+			if (!dwc3_con.configured || !dwc3_con.dtr) break;
+			if (*(volatile uint32_t *)log_va != 0x43474244u) break;
 			uint32_t total = *(volatile uint32_t *)(log_va + 8u);
 			if (total > 0x30000u - 12u) total = 0x30000u - 12u;
 			if (dwc3_con.log_sent >= total && !dwc3_con.tx_busy) break;
+			uint32_t prev_tx = dwc3_con.tx_packets;
 			uint32_t c2 = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
-			while (c2 >= 4u) {
+			if (c2 > DWC3_EV_SIZE) c2 = DWC3_EV_SIZE;
+			unsigned ev_budget = 32u;
+			while (c2 >= 4u && ev_budget-- > 0u && __builtin_arm_rsr64("CNTVCT_EL0") < t_end) {
 				uint32_t ev2 = *(volatile uint32_t *)(dwc3_con.dma_va + DWC3_EV_OFF + dwc3_con.ev_pos);
 				dwc3_con.ev_pos = (dwc3_con.ev_pos + 4u) % DWC3_EV_SIZE;
 				dwc3_w32(DWC3_GEVNTCOUNT0, 4u);
 				c2 -= 4u;
-				if (!(ev2 & 1u)) {
-					unsigned ep2 = (ev2 >> 1) & 0x1fu;
-					unsigned et2 = (ev2 >> 6) & 0xfu;
-					if (ep2 == 3u && et2 == 1u) {
-						dwc3_con.tx_busy = false;
-						dwc3_con.log_sent += dwc3_con.tx_pending_len;
-						dwc3_con.tx_pending_len = 0;
-						dwc3_con.tx_packets++;
-					} else if (ep2 == 2u && et2 == 1u) {
-						dwc3_con.rx_busy = false;
-						dwc3_queue_rx_sink();
-					}
-				}
+				dwc3_handle_event(ev2);
+				if (!dwc3_con.configured || !dwc3_con.dtr) break;
 			}
+			if (!dwc3_con.configured || !dwc3_con.dtr) break;
 			dwc3_pump_tx(log_va);
-			if (dwc3_con.tx_busy) dwc3_delay_us(20);
+			if (dwc3_con.tx_packets != prev_tx) {
+				idle_waits = 0u;
+				if (dwc3_con.tx_busy) dwc3_delay_us(20);
+			} else if (dwc3_con.tx_busy) {
+				if (++idle_waits >= 8u) break;
+				dwc3_delay_us(20);
+			} else {
+				break;
+			}
 		}
 	}
 	__atomic_clear(&dwc3_con.polling, __ATOMIC_RELEASE);

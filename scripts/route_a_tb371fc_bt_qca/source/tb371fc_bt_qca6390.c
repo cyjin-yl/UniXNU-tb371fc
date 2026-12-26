@@ -459,7 +459,7 @@ tb371fc_bt_status_t tb371fc_bt_qca_read_version(
          * [6..9]=product_id, [10..11]=patch_ver, [12..13]=rom_ver, [14..17]=soc_id (0x400a0200). */
         uint16_t got_op = (uint16_t)buf[1] | ((uint16_t)buf[2] << 8);
         if (got_op != TB371FC_QCA_OP_EDL_PATCH || buf[3] != 0x00u ||
-            buf[4] != TB371FC_QCA_EDL_GET_APPVER_CMD) {
+            buf[4] != TB371FC_QCA_EDL_GET_APPVER_CMD || buf[5] < 12u) {
             return TB371FC_BT_ERR_PROTO;
         }
         ver_base = &buf[6];

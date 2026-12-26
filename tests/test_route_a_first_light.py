@@ -60,6 +60,16 @@ static uint8_t mock_apps_rsc[0x10000u];
 static uint8_t mock_gpucc[0x9000u];
 static uint8_t mock_kgsl_smmu[0x1000u];
 static uint8_t mock_gmu[0x30000u];
+static uint8_t mock_tlmm[0xd00000u];
+static uint8_t mock_qup0[0x2000u];
+static uint8_t mock_se6[0x4000u];
+static uint8_t mock_parf[0x3000u];
+static uint8_t mock_pcie_phy[0x1000u];
+static uint8_t mock_pcie_dbi[0x2000u];
+static uint8_t mock_pcie_cfg0[0x2000u];
+static uint8_t mock_pcie_ep_mmio[0x100000u];
+static uint8_t mock_rbbm[0x4000u];
+static uint8_t mock_qfprom[0x1000u];
 
 static int mock_ufs_utrlrsr_stuck_on = 0;
 static int mock_ufs_utrlrsr_stuck_off = 0;
@@ -79,6 +89,16 @@ static uint32_t mock_gpu_rcg_last_cfg = 0;
 static unsigned mock_gpu_rcg_log_n = 0;
 static uint32_t mock_gpu_rcg_log_off[32];
 static uint32_t mock_gpu_rcg_log_val[32];
+static int mock_dwc3_auto = 0;
+static int mock_dwc3_gevt_sticky_fff = 0;
+static uint32_t mock_dwc3_ev_count = 0;
+static unsigned mock_dwc3_gevt_acks = 0;
+static unsigned mock_dwc3_tx_submits = 0;
+static int mock_dwc3_inject_on_tx_start = 0;
+static uint32_t mock_dwc3_inject_ev[8];
+static unsigned mock_dwc3_inject_n = 0;
+static int mock_gcc_gpu_cfg_ahb_stuck_off = 0;
+static int mock_pcie_auto_link = 0;
 
 uint8_t bootstrap_pagetables[0x4000u];
 unsigned char iso_font[256 * 16];
@@ -192,6 +212,52 @@ static void host_dsb(int kind) {
             mock_gpu_rcg_last_cfg = gv;
         }
     }
+    if (mock_dwc3_auto) {
+        /* Complete any active DEPCMD synchronously and optionally inject burst events on EP3 STARTXFER. */
+        for (unsigned ep = 0u; ep < 6u; ep++) {
+            volatile uint32_t *cmd = (volatile uint32_t *)(mock_dwc3 + 0xc80cu + ep * 0x10u);
+            uint32_t v = *cmd;
+            if (v & (1u << 10)) {
+                *cmd = v & ~((1u << 10) | (0xfu << 12));
+                if (ep == 3u && (v & 0xfu) == 6u) {
+                    mock_dwc3_tx_submits++;
+                    if (mock_dwc3_inject_on_tx_start && mock_dwc3_inject_n > 0u) {
+                        uint32_t *ring = (uint32_t *)(mock_log + 0x38000u);
+                        for (unsigned k = 0u; k < mock_dwc3_inject_n; k++) {
+                            ring[k] = mock_dwc3_inject_ev[k];
+                        }
+                        mock_dwc3_ev_count = mock_dwc3_inject_n * 4u;
+                        *(volatile uint32_t *)(mock_dwc3 + 0xc40cu) = mock_dwc3_ev_count | 0x80000000u;
+                        mock_dwc3_inject_on_tx_start = 0;
+                    }
+                }
+            }
+        }
+        volatile uint32_t *gevt = (volatile uint32_t *)(mock_dwc3 + 0xc40cu);
+        if (mock_dwc3_gevt_sticky_fff) {
+            if ((*gevt & 0x80000000u) == 0u && *gevt != 0u) {
+                mock_dwc3_gevt_acks++;
+                *gevt = 0xffffffffu;
+            }
+        } else if ((*gevt & 0x80000000u) == 0u && *gevt != 0u) {
+            uint32_t ack = *gevt;
+            mock_dwc3_gevt_acks++;
+            if (mock_dwc3_ev_count >= ack) mock_dwc3_ev_count -= ack;
+            else mock_dwc3_ev_count = 0u;
+            *gevt = mock_dwc3_ev_count | 0x80000000u;
+        }
+    }
+    if (mock_gcc_gpu_cfg_ahb_stuck_off) {
+        *(volatile uint32_t *)(mock_gcc + 0x71004u) &= ~1u;
+    }
+    if (mock_pcie_auto_link) {
+        volatile uint32_t *aux_rcg = (volatile uint32_t *)(mock_gcc + 0x6b038u);
+        if (*aux_rcg & 1u) *aux_rcg &= ~1u;
+        volatile uint32_t *ref_rcg = (volatile uint32_t *)(mock_gcc + 0x6f014u);
+        if (*ref_rcg & 1u) *ref_rcg &= ~1u;
+        volatile uint32_t *ltssm = (volatile uint32_t *)(mock_parf + 0x01b0u);
+        if (*ltssm & (1u << 8)) *ltssm |= 0x11u;
+    }
 }
 static void host_dmb(int kind) { (void)kind; }
 static void host_isb(int kind) { (void)kind; }
@@ -230,6 +296,17 @@ static uintptr_t mock_ml_io_map(uint64_t phys, uint64_t size) {
     case 0x03d90000ULL: return (uintptr_t)mock_gpucc;
     case 0x03da0000ULL: return (uintptr_t)mock_kgsl_smmu;
     case 0x03d6a000ULL: return (uintptr_t)mock_gmu;
+    case 0x0f000000ULL: return (uintptr_t)mock_tlmm;
+    case 0x009c0000ULL: return (uintptr_t)mock_qup0;
+    case 0x00998000ULL: return (uintptr_t)mock_se6;
+    case 0x01c00000ULL: return (uintptr_t)mock_parf;
+    case 0x01c06000ULL: return (uintptr_t)mock_pcie_phy;
+    case 0x60000000ULL: return (uintptr_t)mock_pcie_dbi;
+    case 0x60100000ULL: return (uintptr_t)mock_pcie_cfg0;
+    case 0x60400000ULL: return (uintptr_t)mock_pcie_ep_mmio;
+    case 0x63e00000ULL: return (uintptr_t)mock_pcie_ep_mmio;
+    case 0x03d00000ULL: return (uintptr_t)mock_rbbm;
+    case 0x00784000ULL: return (uintptr_t)mock_qfprom;
     default: return 0;
     }
 }
@@ -296,7 +373,27 @@ static void reset_all(void) {
     memset(mock_gpucc, 0, sizeof(mock_gpucc));
     memset(mock_kgsl_smmu, 0, sizeof(mock_kgsl_smmu));
     memset(mock_gmu, 0, sizeof(mock_gmu));
+    memset(mock_tlmm + 0x900000u, 0, 0x80000u);
+    memset(mock_qup0, 0, sizeof(mock_qup0));
+    memset(mock_se6, 0, sizeof(mock_se6));
+    memset(mock_parf, 0, sizeof(mock_parf));
+    memset(mock_pcie_phy, 0, sizeof(mock_pcie_phy));
+    memset(mock_pcie_dbi, 0, sizeof(mock_pcie_dbi));
+    memset(mock_pcie_cfg0, 0, sizeof(mock_pcie_cfg0));
+    memset(mock_pcie_ep_mmio, 0, 0x1000u);
+    memset(mock_rbbm, 0, sizeof(mock_rbbm));
+    memset(mock_qfprom, 0, sizeof(mock_qfprom));
     memset(mock_ufs_rsp_buf, 0, sizeof(mock_ufs_rsp_buf));
+    mock_dwc3_auto = 0;
+    mock_dwc3_gevt_sticky_fff = 0;
+    mock_dwc3_ev_count = 0;
+    mock_dwc3_gevt_acks = 0;
+    mock_dwc3_tx_submits = 0;
+    mock_dwc3_inject_on_tx_start = 0;
+    mock_dwc3_inject_n = 0;
+    mock_gcc_gpu_cfg_ahb_stuck_off = 0;
+    mock_pcie_auto_link = 0;
+    hw_probe_gx_enable = false;
     mock_ufs_utrlrsr_stuck_on = 0;
     mock_ufs_utrlrsr_stuck_off = 0;
     mock_ufs_uccs_timeout = 0;
@@ -962,6 +1059,299 @@ static void test_storage_ro_final_clock_gdscr_and_utrlrsr_guards(void) {
     assert(strstr(logbuf, "unsupported CSD_VER=0") != NULL);
 }
 
+static void setup_dwc3_burst_ready(uint32_t log_bytes) {
+    dwc3_con.enabled = true;
+    dwc3_con.ready = true;
+    dwc3_con.configured = true;
+    dwc3_con.dtr = true;
+    dwc3_con.reg = (uintptr_t)mock_dwc3;
+    dwc3_con.dma_va = (uintptr_t)(mock_log + DWC3_DMA_OFF);
+    dwc3_con.dma_pa = (uint64_t)dwc3_con.dma_va;
+    dwc3_con.ev_pos = 0u;
+    dwc3_con.ep0_phase = EP0_SETUP;
+    wr32(mock_log, 0u, LOG_SIGNATURE);
+    wr32(mock_log, 4u, log_bytes);
+    wr32(mock_log, 8u, log_bytes);
+    memset(mock_log + 12u, 'A', log_bytes);
+}
+
+static void test_dwc3_burst_drain_events_reentrancy_clamp_and_idle_exit(void) {
+    /* 1. Re-entrancy guard: if polling==true, dwc3_console_poll returns immediately. */
+    reset_all();
+    setup_dwc3_burst_ready(512u);
+    mock_dwc3_auto = 1;
+    mock_dwc3_ev_count = 4u;
+    wr32(mock_dwc3, DWC3_GEVNTCOUNT0, 4u);
+    dwc3_con.polling = true;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.ev_pos == 0u);
+    assert(mock_dwc3_gevt_acks == 0u);
+    assert(mock_dwc3_tx_submits == 0u);
+    dwc3_con.polling = false;
+
+    /* 2. P1: EP0 control event arriving mid-burst MUST be dispatched (never dropped). */
+    reset_all();
+    setup_dwc3_burst_ready(1024u);
+    mock_dwc3_auto = 1;
+    uint8_t *setup = (uint8_t *)(dwc3_con.dma_va + DWC3_SETUP_OFF);
+    setup[0] = 0x00u; /* Standard Device OUT */
+    setup[1] = 0x05u; /* SET_ADDRESS */
+    setup[2] = 0x2au; setup[3] = 0x00u; /* addr = 0x2a */
+    setup[6] = 0x00u; setup[7] = 0x00u;
+    mock_dwc3_inject_on_tx_start = 1;
+    mock_dwc3_inject_ev[0] = (0u << 1) | (1u << 6); /* EP0 OUT XferComplete */
+    mock_dwc3_inject_n = 1u;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.polling == false);
+    assert(dwc3_con.ep0_events == 1u);
+    assert(dwc3_con.ep0_phase == EP0_WAIT_STATUS2_IN);
+    assert(((rd32(mock_dwc3, DWC3_DCFG) >> 3) & 0x7fu) == 0x2au);
+
+    /* 3. P1: Device USBRST arriving mid-burst MUST reset state and break immediately. */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    mock_dwc3_auto = 1;
+    mock_dwc3_inject_on_tx_start = 1;
+    mock_dwc3_inject_ev[0] = (3u << 1) | (1u << 6); /* EP1-IN Bulk XferComplete */
+    mock_dwc3_inject_ev[1] = 1u | (1u << 8);        /* Device USBRST */
+    mock_dwc3_inject_n = 2u;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.configured == false);
+    assert(dwc3_con.dtr == false);
+    assert(dwc3_con.log_sent == 0u);
+    assert(mock_dwc3_tx_submits == 1u); /* Stopped immediately, did NOT pump packet 2 */
+
+    /* 4. P1: Device DISCONNEVT arriving mid-burst MUST drop configured/dtr and break. */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    mock_dwc3_auto = 1;
+    mock_dwc3_inject_on_tx_start = 1;
+    mock_dwc3_inject_ev[0] = (3u << 1) | (1u << 6); /* EP1-IN Bulk XferComplete */
+    mock_dwc3_inject_ev[1] = 1u | (0u << 8);        /* Device DISCONNEVT */
+    mock_dwc3_inject_n = 2u;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.configured == false);
+    assert(dwc3_con.dtr == false);
+    assert(mock_dwc3_tx_submits == 1u);
+
+    /* 5. P1: EP0 SET_CONTROL_LINE_STATE (DTR=0) mid-burst MUST clear dtr and break. */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    mock_dwc3_auto = 1;
+    setup = (uint8_t *)(dwc3_con.dma_va + DWC3_SETUP_OFF);
+    setup[0] = 0x21u; /* CDC Class Interface OUT */
+    setup[1] = 0x22u; /* SET_CONTROL_LINE_STATE */
+    setup[2] = 0x00u; setup[3] = 0x00u; /* DTR=0 */
+    setup[6] = 0x00u; setup[7] = 0x00u;
+    mock_dwc3_inject_on_tx_start = 1;
+    mock_dwc3_inject_ev[0] = (3u << 1) | (1u << 6); /* EP1-IN Bulk XferComplete */
+    mock_dwc3_inject_ev[1] = (0u << 1) | (1u << 6); /* EP0 SETUP XferComplete */
+    mock_dwc3_inject_n = 2u;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.dtr == false);
+    assert(mock_dwc3_tx_submits == 1u);
+
+    /* 6. P2-1: Fake 0xffffffff GEVNTCOUNT0 MUST be clamped/budgeted and exit boundedly. */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    mock_dwc3_auto = 1;
+    mock_dwc3_gevt_sticky_fff = 1;
+    wr32(mock_dwc3, DWC3_GEVNTCOUNT0, 0xffffffffu);
+    uint64_t t0 = mock_cntvct;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(mock_dwc3_gevt_acks <= 32u + 10u * 32u);
+    assert((mock_cntvct - t0) < 76800ULL);
+
+    /* 7. P2-1: Idle early-exit when host pauses Bulk-IN (well below 4 ms / 76800 ticks). */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    mock_dwc3_auto = 1;
+    t0 = mock_cntvct;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(dwc3_con.tx_busy == true);
+    assert(mock_dwc3_tx_submits == 1u);
+    assert((mock_cntvct - t0) < 19200ULL); /* < 1 ms (vs 76800 ticks for 4 ms spin) */
+
+    /* 8. P3-4: Invalid RAM log signature MUST skip burst loop completely. */
+    reset_all();
+    setup_dwc3_burst_ready(2048u);
+    wr32(mock_log, 0u, 0xdeadbeefu); /* corrupt signature */
+    mock_dwc3_auto = 1;
+    t0 = mock_cntvct;
+    dwc3_console_poll((uintptr_t)mock_log);
+    assert(mock_dwc3_tx_submits == 0u);
+    assert(mock_cntvct == t0);
+}
+
+static void setup_p2d_cmd_db_and_rsc(int include_cx, int include_gfx, int real_drv2) {
+    cdb_put_u32(mock_cmd_db, 0u, 1u);
+    cdb_put_u32(mock_cmd_db, 4u, SM8250_CMD_DB_MAGIC);
+    cdb_put_hdr(mock_cmd_db, 0u, SM8250_CMD_DB_SLV_VRM, 0u, 0x1000u, 6u);
+    cdb_put_entry(mock_cmd_db, 0u, 0u, "smpa4", 0x40040u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 1u, "smpa5", 0x40080u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 2u, "smpa6", 0x400c0u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 3u, "smpc8", 0x40100u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 4u, "ldoa5", 0x40140u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 5u, "ldoa9", 0x40180u, 0u, 0u);
+
+    unsigned arc_cnt = 2u + (include_cx ? 1u : 0u) + (include_gfx ? 1u : 0u);
+    cdb_put_hdr(mock_cmd_db, 1u, SM8250_CMD_DB_SLV_ARC, 0x0400u, 0x1200u, (uint16_t)arc_cnt);
+    unsigned idx = 0u;
+    cdb_put_entry(mock_cmd_db, 0x0400u, idx++, "qphy.lvl", 0x30020u, 4u, 0u);
+    cdb_put_entry(mock_cmd_db, 0x0400u, idx++, "mx.lvl",   0x30060u, 4u, 4u);
+    if (include_cx)  cdb_put_entry(mock_cmd_db, 0x0400u, idx++, "cx.lvl",  0x30040u, 4u, 8u);
+    if (include_gfx) cdb_put_entry(mock_cmd_db, 0x0400u, idx++, "gfx.lvl", 0x30080u, 4u, 12u);
+
+    if (real_drv2) wr32(mock_apps_rsc, 0x0000u, 0x00020000u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x18u, 1u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x04u, 1u);
+}
+
+static void setup_p2d_pcie_link_up(uint32_t bar0, uint32_t bar1, uint32_t ep_cmd) {
+    mock_pcie_auto_link = 1;
+    wr32(mock_gcc, 0x6b004u, (1u << 31)); /* PCIE_0_GDSC PWR_ON */
+    wr32(mock_gcc, 0x0000u, (1u << 31));  /* GPLL0 locked */
+    wr32(mock_gcc, 0x0004u, 0x1fu);
+    wr32(mock_pcie_dbi, 0x072cu, (1u << 4));
+    wr32(mock_pcie_dbi, 0x0080u, (1u << 29));
+    wr32(mock_pcie_dbi, 0x0020u, 0u);
+    wr32(mock_pcie_cfg0, 0x00u, 0x110117cbu); /* QCA6390 VID:DID */
+    wr32(mock_pcie_cfg0, 0x04u, ep_cmd);
+    wr32(mock_pcie_cfg0, 0x10u, bar0);
+    wr32(mock_pcie_cfg0, 0x14u, bar1);
+}
+
+static void test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed(void) {
+    /* 1. P3-3: cmd_db_lookup_slv MUST ignore entries under wrong slave ID (BCM=5). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    cdb_put_u32(mock_cmd_db, 4u, SM8250_CMD_DB_MAGIC);
+    cdb_put_hdr(mock_cmd_db, 0u, 5u, 0u, 0x100u, 2u); /* BCM=5, neither VRM nor ARC */
+    cdb_put_entry(mock_cmd_db, 0u, 0u, "smpa4",  0x40040u, 0u, 0u);
+    cdb_put_entry(mock_cmd_db, 0u, 1u, "cx.lvl", 0x30040u, 0u, 0u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x18u, 1u);
+    wr32(mock_apps_rsc, SM8250_RSC_TCS_BASE + 0x04u, 1u);
+    probe_run_p2d_all();
+    assert(rd32(mock_apps_rsc, SM8250_RSC_TCS_BASE + SM8250_RSC_CMD_BASE + 0x04u) == 0u);
+
+    /* 2. P2-2: cx_on==0 MUST gate GPUCC RCG (0x1120/0x1124) and all CBCR writes. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(1, 1, 1);
+    wr32(mock_gpucc, 0x106cu, 1u); /* SW_COLLAPSE=1, PWR_ON=0 -> cx_on stays 0 */
+    wr32(mock_gpucc, 0x1120u, 0x80000000u);
+    wr32(mock_gpucc, 0x1124u, 0x12345678u);
+    wr32(mock_gpucc, 0x1098u, 0x80000000u);
+    wr32(mock_gpucc, 0x1078u, 0x80000000u);
+    wr32(mock_gpucc, 0x109cu, 0x80000000u);
+    wr32(mock_gpucc, 0x1064u, 0x80000000u);
+    wr32(mock_gpucc, 0x5000u, 0x80000000u);
+    probe_run_p2d_all();
+    assert(rd32(mock_gpucc, 0x1120u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1124u) == 0x12345678u);
+    assert(rd32(mock_gpucc, 0x1098u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1078u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x109cu) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1064u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x5000u) == 0x80000000u);
+
+    /* 3. P2-2: cx_on==1 with ROOT_OFF==1 stuck MUST gate 0x1124, UPDATE, and all CBCRs. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(1, 1, 1);
+    wr32(mock_gpucc, 0x106cu, (1u << 31)); /* cx_on == 1 */
+    wr32(mock_gpucc, 0x1120u, (1u << 31)); /* ROOT_OFF == 1 stuck */
+    wr32(mock_gpucc, 0x1124u, 0x12345678u);
+    wr32(mock_gpucc, 0x1098u, 0x80000000u);
+    wr32(mock_gpucc, 0x1078u, 0x80000000u);
+    wr32(mock_gpucc, 0x109cu, 0x80000000u);
+    wr32(mock_gpucc, 0x1064u, 0x80000000u);
+    wr32(mock_gpucc, 0x5000u, 0x80000000u);
+    probe_run_p2d_all();
+    assert((rd32(mock_gpucc, 0x1120u) & 3u) == 0u); /* UPDATE never set, ROOT_EN cleared */
+    assert(rd32(mock_gpucc, 0x1124u) == 0x12345678u);
+    assert(rd32(mock_gpucc, 0x1098u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1078u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x109cu) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x1064u) == 0x80000000u);
+    assert(rd32(mock_gpucc, 0x5000u) == 0x80000000u);
+
+    /* 4. P2-2: Real DRV2 with r_cx != 0 MUST NOT uncollapse CX_GDSCR (0x106c). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(0 /* no cx.lvl */, 1, 1);
+    wr32(mock_gpucc, 0x106cu, 1u);
+    probe_run_p2d_all();
+    assert(rd32(mock_gpucc, 0x106cu) == 1u);
+
+    /* 5. P2-2: Real DRV2 with gcc_gpu_cfg_ahb_clk (0x71004 bit 0 == 0) MUST NOT uncollapse CX_GDSCR. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(1, 1, 1);
+    mock_gcc_gpu_cfg_ahb_stuck_off = 1;
+    wr32(mock_gpucc, 0x106cu, 1u);
+    probe_run_p2d_all();
+    assert(rd32(mock_gpucc, 0x106cu) == 1u);
+
+    /* 6. P2-2: Real DRV2 with r_gfx != 0 MUST NOT uncollapse GX_GDSCR (0x100c). */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(1, 0 /* no gfx.lvl */, 1);
+    wr32(mock_gpucc, 0x106cu, (1u << 31)); /* cx_on == 1 */
+    wr32(mock_gpucc, 0x1120u, 0u);         /* ROOT_OFF == 0 */
+    wr32(mock_gpucc, 0x100cu, 1u);         /* GX SW_COLLAPSE == 1 */
+    probe_run_p2d_all();
+    assert(rd32(mock_gpucc, 0x100cu) == 1u);
+
+    /* 7. P2-3: PCIe0 BAR0 > 0x63e00000 or unaligned to 2 MiB MUST be reassigned to 0x60400000,
+     *    RC MEM base/limit written, and EP cmd forced to MSE=1, BME=0. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_pcie_link_up(0x63e80004u /* 64-bit, > 0x63e00000 & unaligned */, 0u, 0x0004u /* BME=1, MSE=0 */);
+    probe_run_p2d_all();
+    assert(rd32(mock_pcie_cfg0, 0x10u) == 0x60400000u);
+    assert(rd32(mock_pcie_dbi, 0x0020u) == 0x63f06030u);
+    assert(rd32(mock_pcie_cfg0, 0x04u) == 0x0002u); /* MSE=1, BME=0 */
+    assert(rd32(mock_pcie_dbi, 0x1000u + 0x200u + 0x08u) == 0x60400000u); /* iATU1 lower base */
+
+    /* 8. P2-3: PCIe0 BAR0 = 0x60300000 (not 2 MiB aligned) MUST be rejected and reassigned. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_pcie_link_up(0x60300004u, 0u, 0x0004u);
+    probe_run_p2d_all();
+    assert(rd32(mock_pcie_cfg0, 0x10u) == 0x60400000u);
+    assert(rd32(mock_pcie_dbi, 0x0020u) == 0x63f06030u);
+    assert(rd32(mock_pcie_cfg0, 0x04u) == 0x0002u);
+
+    /* 9. P2-3: Valid 2 MiB-aligned BAR0 = 0x63e00000 kept, yet RC MEM base/limit & MSE=1/BME=0 ALWAYS set. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_pcie_link_up(0x63e00004u, 0u, 0x0005u /* IO=1, BME=1, MSE=0 */);
+    probe_run_p2d_all();
+    assert(rd32(mock_pcie_cfg0, 0x10u) == 0x63e00004u); /* preserved */
+    assert(rd32(mock_pcie_dbi, 0x0020u) == 0x63f06030u);
+    assert(rd32(mock_pcie_cfg0, 0x04u) == 0x0003u); /* IO=1, MSE=1, BME=0 */
+    assert(rd32(mock_pcie_dbi, 0x1000u + 0x200u + 0x08u) == 0x63e00000u);
+}
+
 int main(void) {
     test_has_boot_arg_boundaries();
     test_smmu_geometry_smcf_and_tlbsync();
@@ -973,6 +1363,8 @@ int main(void) {
     test_rpmh_drv2_amc_cmd_status_bit0_and_timeout_cleanup();
     test_ufs_query_read_desc_bounds_and_tag();
     test_storage_ro_final_clock_gdscr_and_utrlrsr_guards();
+    test_dwc3_burst_drain_events_reentrancy_clamp_and_idle_exit();
+    test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed();
     printf("PASS: first-light host C11 regression tests\n");
     return 0;
 }
