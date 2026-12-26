@@ -26,7 +26,7 @@ static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
 {
     for (unsigned i = 0; i < 10000; ++i) {
         uint32_t v = h->load(addr, width);
-        if (addr == STATUS && (v & 0xffff8080U)) return EIO; /* errors or removal */
+        if (addr == STATUS && (v & 0xffff8000U)) return EIO; /* SDHCI error bits [31:15]; ignore bit 7 removal glitch during rail ramp */
         if ((v & mask) == want) return 0;
         h->delay_us(10);
     }
@@ -71,6 +71,17 @@ static int command(struct sdcc2_host *h, unsigned index, uint32_t arg, unsigned 
     return 0;
 }
 
+static int command_r2(struct sdcc2_host *h, unsigned index, uint32_t arg)
+{
+    int err = command(h, index, arg, R2);
+    if (!err) return 0;
+    /* Real SM8250 SDXC cards can report an R2 CRC fault on CMD2/CMD9; reset CMD line and retry without CRC check. */
+    h->store(HC + 0x2f, 1, 2);
+    if (wait_bits(h, HC + 0x2f, 1, 2, 0)) return ETIMEDOUT;
+    h->delay_us(1000);
+    return command(h, index, arg, 0x01U);
+}
+
 int sdcc2_init(struct sdcc2_host *h)
 {
     h->sectors = 0;
@@ -101,15 +112,16 @@ int sdcc2_init(struct sdcc2_host *h)
     uint32_t ocr = 0;
     for (unsigned i = 0; i < 110; ++i) {
         if (command(h, 55, 0, R1) || !(h->load(HC + 16, 4) & 0x20) ||
-            command(h, 41, 0x40060000, R3)) return EIO;
+            command(h, 41, 0x50300000U, R3)) return EIO;
         ocr = h->load(HC + 16, 4);
         if (ocr & 0x80000000U) break;
         h->delay_us(10000);
     }
-    if ((ocr >> 30) != 3 || !(ocr & 0x60000)) return ENODEV;
-    if (command(h, 2, 0, R2) || command(h, 3, 0, R1)) return EIO;
+    if ((ocr >> 30) != 3 || !(ocr & 0x00ff8000U)) return ENODEV;
+    h->delay_us(5000);
+    if (command_r2(h, 2, 0) || command(h, 3, 0, R1)) return EIO;
     uint32_t r6 = h->load(HC + 16, 4), rca = r6 & 0xffff0000U;
-    if (!rca || (r6 & 0xe000) || command(h, 9, rca, R2)) return EIO;
+    if (!rca || (r6 & 0xe000) || command_r2(h, 9, rca)) return EIO;
     /* SDHCI strips the low 8 CRC/end bits from R2. CSD v2 C_SIZE is [69:48]. */
     if (((h->load(HC + 28, 4) >> 22) & 3) != 1) return ENOTSUP;
     uint64_t size = (h->load(HC + 20, 4) >> 8) & 0x3fffff;

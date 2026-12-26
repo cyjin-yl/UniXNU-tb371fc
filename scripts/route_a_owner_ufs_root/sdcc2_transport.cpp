@@ -47,18 +47,153 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 }
 
 static void delay(unsigned us) { IODelay(us); }
-static sdcc2_host host = {load, store, delay, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0};
+
+/* Bounded SM8250 cmd-db (0x80860000) + Apps RSC DRV2 (0x18220000) VRM active-set
+ * rail enable for SDCC2 (ldoc9 vmmc 2960 mV + ldoc6 vqmmc 2960 mV, HPM=7).
+ * Real TB371FC Linux kexec leaves both rails OFF; if cmd-db magic is absent
+ * (e.g. QEMU without rpmh-profile=reference), return silently and let sdcc2_init run.
+ */
+static uint16_t cdb_le16(uintptr_t base, uint32_t off)
+{
+    uint32_t b0 = *reinterpret_cast<volatile uint8_t *>(base + off);
+    uint32_t b1 = *reinterpret_cast<volatile uint8_t *>(base + off + 1u);
+    return static_cast<uint16_t>(b0 | (b1 << 8));
+}
+
+static uint32_t cdb_le32(uintptr_t base, uint32_t off)
+{
+    return static_cast<uint32_t>(cdb_le16(base, off)) |
+           (static_cast<uint32_t>(cdb_le16(base, off + 2u)) << 16);
+}
+
+static bool cdb_lookup_addr(uintptr_t db, const char *name, uint32_t *addr_out)
+{
+    constexpr uint32_t kCmdDbSize = 0x20000u;
+    constexpr uint32_t kCmdDbMagic = 0x0c0330dbu;
+    constexpr uint32_t kDataOff = 144u;
+    if (cdb_le32(db, 4u) != kCmdDbMagic) return false;
+    for (unsigned s = 0; s < 8u; ++s) {
+        uint32_t ho = 8u + s * 16u;
+        uint16_t slv = cdb_le16(db, ho);
+        uint16_t hdr_off = cdb_le16(db, ho + 2u);
+        uint16_t cnt = cdb_le16(db, ho + 6u);
+        if (!slv) break;
+        uint32_t base = kDataOff + hdr_off;
+        if (base + static_cast<uint32_t>(cnt) * 24u > kCmdDbSize) return false;
+        for (uint32_t i = 0; i < cnt; ++i) {
+            uint32_t eo = base + i * 24u;
+            bool match = true;
+            for (unsigned k = 0; k < 8u; ++k) {
+                uint8_t c = *reinterpret_cast<volatile uint8_t *>(db + eo + k);
+                uint8_t n = static_cast<uint8_t>(name[k]);
+                if (c != n) { match = false; break; }
+                if (n == 0u) break;
+            }
+            if (match && name[8] == 0) {
+                *addr_out = cdb_le32(db, eo + 16u);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static inline uint32_t rsc_r32(uintptr_t base, uint32_t off)
+{
+    uint32_t v = *reinterpret_cast<volatile uint32_t *>(base + off);
+    __asm__ volatile("dmb osh" ::: "memory");
+    return v;
+}
+
+static inline void rsc_w32(uintptr_t base, uint32_t off, uint32_t val)
+{
+    __asm__ volatile("dmb osh" ::: "memory");
+    *reinterpret_cast<volatile uint32_t *>(base + off) = val;
+}
+
+static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
+{
+    constexpr uint32_t kTcsBase = 0x0d00u;
+    constexpr uint32_t kTcsStride = 0x02a0u;
+    constexpr uint32_t kCmdBase = 0x0030u;
+    constexpr uint32_t kMsgWrite8 = 0x00010108u;
+    constexpr uint32_t kAmcEnable = (1u << 16);
+    constexpr uint32_t kAmcTrigger = (1u << 24);
+    unsigned tcs = 0xffu;
+    for (unsigned t = 0; t < 2u; ++t) {
+        if (rsc_r32(rsc, kTcsBase + t * kTcsStride + 0x18u) != 0u) { tcs = t; break; }
+    }
+    if (tcs == 0xffu) return EBUSY;
+    uint32_t tb = kTcsBase + tcs * kTcsStride;
+    uint32_t bit = 1u << tcs;
+    rsc_w32(rsc, kTcsBase + 0x08u, bit);
+    rsc_w32(rsc, kTcsBase + 0x00u, rsc_r32(rsc, kTcsBase + 0x00u) | bit);
+    rsc_w32(rsc, tb + 0x14u, kAmcEnable);
+    rsc_w32(rsc, tb + 0x10u, 1u);
+    rsc_w32(rsc, tb + kCmdBase + 0x00u, kMsgWrite8);
+    rsc_w32(rsc, tb + kCmdBase + 0x04u, addr);
+    rsc_w32(rsc, tb + kCmdBase + 0x08u, data);
+    rsc_w32(rsc, tb + 0x1cu, 1u);
+    rsc_w32(rsc, tb + 0x14u, kAmcEnable | kAmcTrigger);
+    for (unsigned p = 0; p < 50000u; ++p) {
+        if (rsc_r32(rsc, tb + 0x18u) != 0u && (rsc_r32(rsc, kTcsBase + 0x04u) & bit)) {
+            rsc_w32(rsc, kTcsBase + 0x08u, bit);
+            rsc_w32(rsc, tb + 0x1cu, 0u);
+            rsc_w32(rsc, tb + 0x14u, 0u);
+            return 0;
+        }
+        IODelay(2);
+    }
+    rsc_w32(rsc, tb + 0x1cu, 0u);
+    rsc_w32(rsc, tb + 0x14u, 0u);
+    return ETIMEDOUT;
+}
+
+static void enable_sdcc2_rpmh_rails(void)
+{
+    IODeviceMemory *cdb_mem = IODeviceMemory::withRange(0x80860000ULL, 0x20000ULL);
+    if (!cdb_mem) return;
+    OSSharedPtr<IOMemoryMap> cdb_map(cdb_mem->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
+    cdb_mem->release();
+    if (!cdb_map) return;
+
+    uint32_t l9c = 0u, l6c = 0u;
+    uintptr_t db = cdb_map->getVirtualAddress();
+    if (!cdb_lookup_addr(db, "ldoc9", &l9c) || !cdb_lookup_addr(db, "ldoc6", &l6c)) {
+        return;
+    }
+
+    IODeviceMemory *rsc_mem = IODeviceMemory::withRange(0x18220000ULL, 0x10000ULL);
+    if (!rsc_mem) return;
+    OSSharedPtr<IOMemoryMap> rsc_map(rsc_mem->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
+    rsc_mem->release();
+    if (!rsc_map) return;
+
+    uintptr_t rsc = rsc_map->getVirtualAddress();
+    const uint32_t addrs[2] = {l9c, l6c};
+    for (unsigned i = 0; i < 2u; ++i) {
+        if (rpmh_amc_write(rsc, addrs[i] + 0x0u, 2960u) != 0) break;
+        if (rpmh_amc_write(rsc, addrs[i] + 0x8u, 7u) != 0) break;
+        if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 1u) != 0) break;
+    }
+    IODelay(20000);
+}
 } // namespace
 
 extern "C" int RouteASdcc2Open(uint64_t *sectors)
 {
-    static const char compatible[] = "lenovo,tb371fc\0qcom,sm8250";
+    static const char compat_full[] = "lenovo,tb371fc\0qcom,sm8250";
+    static const char compat_fl[] = "lenovo,tb371fc-first-light\0qcom,sm8250";
     DTEntry board;
     const void *property = nullptr;
     unsigned length = 0;
     if (SecureDTLookupEntry(nullptr, "/", &board) != kSuccess ||
         SecureDTGetProperty(board, "compatible", &property, &length) != kSuccess ||
-        !property || length != sizeof(compatible) || memcmp(property, compatible, length)) return ENODEV;
+        !property) return ENODEV;
+    bool ok = (length == sizeof(compat_full) && memcmp(property, compat_full, length) == 0) ||
+              (length == sizeof(compat_fl) && memcmp(property, compat_fl, length) == 0);
+    if (!ok) return ENODEV;
     lock = IOLockAlloc();
     if (!lock) return ENOMEM;
     for (auto &region : regions) {
@@ -69,8 +204,9 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
         memory->release();
         if (!region.mapping) return ENOMEM;
     }
-    int error = sdcc2_init(&host);
-    if (!error) *sectors = host.sectors;
+    enable_sdcc2_rpmh_rails();
+    int error = sdcc2_init(&sdcc2Host);
+    if (!error) *sectors = sdcc2Host.sectors;
     return error;
 }
 
@@ -78,7 +214,7 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
 {
     if (!lock) return ENODEV;
     IOLockLock(lock);
-    int error = sdcc2_read(&host, offset, dst, bytes);
+    int error = sdcc2_read(&sdcc2Host, offset, dst, bytes);
     IOLockUnlock(lock);
     return error;
 }

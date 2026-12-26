@@ -44,7 +44,7 @@ def memory_size(profile=None):
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
              paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None,
              boot_uuid=None, qemu_serial=False, display=False, ufs=False,
-             ufs_part_guid=None, ufs_lba_range=None, sd_part_guid=None):
+             ufs_part_guid=None, ufs_lba_range=None, sd_part_guid=None, first_light=False):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -133,7 +133,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     node = entry.adt_node
     return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
                                  else b"route-a-tb371fc-primary-probe\0"),
-                ("compatible", (b"lenovo,tb371fc-first-light" if hardware and not (ufs or sd_part_guid) else b"lenovo,tb371fc")
+                ("compatible", (b"lenovo,tb371fc-first-light" if hardware and (first_light or not (ufs or sd_part_guid)) else b"lenovo,tb371fc")
                  + b"\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
                         ("dram-size", u64(ram_size)),

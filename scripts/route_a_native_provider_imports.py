@@ -127,8 +127,8 @@ def read_contract(contract_bytes):
     require(isinstance(contract.get("bindings"), dict) and contract["bindings"],
             "native provider contract has no bindings")
     for name, record in contract["bindings"].items():
-        require(not named or (record.get("kind") == "function" and isinstance(record.get("provider"), str)),
-                "a named import must be a function of a stated provider")
+        require(not named or (record.get("kind") in ("function", "vtable") and isinstance(record.get("provider"), str)),
+                "a named import must be a function or vtable of a stated provider")
         require(re.fullmatch(r"_[A-Za-z0-9_]+", name) is not None,
                 "unsupported native import name")
         require(record.get("kind") in ("function", "vtable") and
@@ -390,7 +390,7 @@ def bind(writer, state, split_references, slide):
     offsets = {r["source_site"]: r for r in addresses if r["kind"] == 6}
     paired, passthrough = set(), []
     for at, page in pages.items():
-        candidates = [offsets[p] for p in (at + 4, at + 8) if p in offsets]
+        candidates = [offsets[p] for p in (at + 4, at + 8, at + 12) if p in offsets]
         require(len(candidates) == 1, "unsupported ADRP/ADD instruction sequence")
         low = candidates[0]
         require(low["source_site"] not in paired, "shared import ADD consumer")
@@ -399,12 +399,12 @@ def bind(writer, state, split_references, slide):
                 page["word"] & 31 != 31 and low["word"] & 31 != 31 and
                 page["word"] & 31 == low["word"] >> 5 & 31,
                 "import ADRP/ADD producer or destination differs")
-        if low["source_site"] == at + 8:
-            between, = struct.unpack_from("<I", data, native.offset(at + 4, 4))
+        for mid in range(at + 4, low["source_site"], 4):
+            between, = struct.unpack_from("<I", data, native.offset(mid, 4))
             require(between & 0xffe0ffe0 == 0xaa0003e0 and
                     between & 31 != page["word"] & 31,
                     "instruction between ADRP/ADD does not preserve the page register")
-            actual_site = writer.layout.translate(at + 4)
+            actual_site = writer.layout.translate(mid)
             current, = struct.unpack_from("<I", writer.data, actual_site - writer.cache.base)
             require(current == between, "intervening import MOV changed during ordinary relocation")
             passthrough.append(dict(site=actual_site, word=between))

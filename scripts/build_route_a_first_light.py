@@ -177,7 +177,7 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", NEW_SOURCE.parent / "p2f_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()
@@ -224,10 +224,18 @@ def build(args):
             report["units"][output.name] = dict(source=relative, object=journal.protect(output))
 
         inventory = source["macos_prepared_inventory_sha256"]
+        owner_ufs_units = source.get("owner_ufs_root", {}).get("units", {})
         for name, (relative, digest, patched) in UNITS.items():
-            original = crypto.pin(tree / relative, macos.runtime.source_hashes(inventory).get(relative, digest))
-            journal.protect(tree / relative)
-            compiled = tree / relative
+            base_name = Path(name).name
+            if base_name in owner_ufs_units and relative == "bsd/kern/bsd_init.c":
+                owner_src = owner_ufs_units[base_name]["source"]
+                original = crypto.pin(Path(owner_src["path"]), owner_src["sha256"])
+                journal.protect(Path(owner_src["path"]))
+                compiled = Path(owner_src["path"])
+            else:
+                original = crypto.pin(tree / relative, macos.runtime.source_hashes(inventory).get(relative, digest))
+                journal.protect(tree / relative)
+                compiled = tree / relative
             content = original
             modified = False
             if patched:
@@ -258,11 +266,37 @@ def build(args):
         if phase2a:
             launchd_src_dir = Path(source["launchd"]["overlay"]).parent / "source"
             for name, (relative, digest, from_launchd) in PHASE2A_EXTRA_UNITS.items():
-                src_path = (launchd_src_dir / Path(relative).name) if from_launchd else (tree / relative)
-                original = crypto.pin(src_path, digest)
-                journal.protect(src_path)
+                base_name = Path(name).name
+                if base_name in owner_ufs_units and relative == "iokit/bsddev/IOKitBSDInit.cpp":
+                    owner_src = owner_ufs_units[base_name]["source"]
+                    src_path = Path(owner_src["path"])
+                    original = crypto.pin(src_path, owner_src["sha256"])
+                    journal.protect(src_path)
+                    txt = original.decode("utf-8")
+                    inc_anchor = "#include <kern/startup.h>\n"
+                    done_anchor = "\tchar namep[8];\n\tif (needNetworkKexts"
+                    require(inc_anchor in txt and done_anchor in txt,
+                            "owner-ufs IOKitBSDInit.cpp anchors missing for phase2a overlay")
+                    txt = txt.replace(inc_anchor, inc_anchor + "#include <kern/boot_progress.h>\n", 1)
+                    txt = txt.replace(
+                        done_anchor,
+                        "#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n"
+                        "\t{\n\t\tchar root_arg[32];\n"
+                        "\t\tif (boot_progress_active() &&\n"
+                        "\t\t    !PE_parse_boot_argn(\"rd\", root_arg, sizeof(root_arg)) &&\n"
+                        "\t\t    !PE_parse_boot_argn(\"rootdev\", root_arg, sizeof(root_arg))) {\n"
+                        "\t\t\tboot_progress_complete(\"waiting-for-IOMedia (no root disk)\", 10);\n"
+                        "\t\t}\n\t}\n#endif\n\n" + done_anchor,
+                        1,
+                    )
+                    patched_bytes = txt.encode("utf-8")
+                else:
+                    src_path = (launchd_src_dir / Path(relative).name) if from_launchd else (tree / relative)
+                    original = crypto.pin(src_path, digest)
+                    journal.protect(src_path)
+                    patched_bytes = startup.replay_patch(original, p2a_patch, relative)
                 compiled = out / "source" / Path(relative).name
-                compiled.write_bytes(startup.replay_patch(original, p2a_patch, relative))
+                compiled.write_bytes(patched_bytes)
                 journal.protect(compiled)
                 linked = [row for row in rows if Path(row).name == Path(name).name]
                 require(len(linked) == 1, "original object is ambiguous: " + name)

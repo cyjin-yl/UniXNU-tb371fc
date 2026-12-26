@@ -75,8 +75,65 @@ def unit_command(record, source, compiled, output, includes, gate, extra_flags=(
     return argv
 
 
+
+def _storage_family_contract(raw, undefined, kernel_names):
+    import hashlib
+    import route_a_fileset_image as fimg
+    import route_a_native_provider_imports as imports
+
+    provider = "com.apple.iokit.IOStorageFamily"
+    img = fimg.member(raw, fimg.header(raw), provider)
+    starts = sorted(fimg.function_starts(raw, img))
+    start_set = set(starts)
+    syms = imports.symbols(raw, img)
+    fixups = fimg.kernel_fixups(raw)
+    bindings = {}
+    for name in sorted(undefined - kernel_names):
+        rows = [r for r in syms.get(name, []) if r["kind"] & 0xe == 0xe]
+        require(len(rows) >= 1, "IOStorageFamily does not define " + name)
+        target = rows[0]["value"]
+        if target in start_set:
+            code = next(s for s in img.code if s["addr"] <= target < s["addr"] + s["size"])
+            end = min([a for a in starts if target < a < code["addr"] + code["size"]] + [code["addr"] + code["size"]])
+            blob = raw[img.offset(target, end - target):][:end - target]
+            bindings[name] = dict(
+                kind="function", provider=provider, target=hex(target),
+                function_bytes=end - target, function_sha256=hashlib.sha256(blob).hexdigest(),
+                evidence=dict(symbol=name),
+            )
+        else:
+            sec = next(s for s in img.sections if s["segment"] == "__DATA_CONST" and s["name"] == "__const"
+                       and s["addr"] <= target < s["addr"] + s["size"])
+            # Scan slots from target + 16 until the terminating zero word (or next symbol/non-fixup)
+            cursor = target + 16
+            slots = []
+            while cursor in fixups:
+                t_val, auth, key, div, ad = fixups[cursor]
+                slots.append(dict(
+                    offset=cursor - target, site=hex(cursor), target=hex(t_val),
+                    auth=auth, key=key, diversity=div, address_diversity=ad,
+                ))
+                cursor += 8
+            size = (cursor - target) + 8
+            blob = raw[img.offset(target, size):][:size]
+            bindings[name] = dict(
+                kind="vtable", provider=provider, target=hex(target),
+                data_bytes=size, data_sha256=hashlib.sha256(blob).hexdigest(),
+                evidence=dict(
+                    symbol=name, address_point_addend=16, address_point=hex(target + 16),
+                    entries=size // 8, function_slots=slots,
+                ),
+            )
+    return (json.dumps(dict(
+        schema=imports.NAMED_SCHEMA,
+        source_sha256=hashlib.sha256(raw).hexdigest(),
+        provider=provider,
+        bindings=bindings,
+    ), indent=1, sort_keys=True) + "\n").encode()
+
+
 def compile_units(journal, root, environment, compiler_sha256, replay_patch,
-                  overlay, verified_root, key, rows):
+                  overlay, verified_root, key, rows, *, storage_kernelcache=None, kernel=None):
     out, tree = journal.out / "owner-ufs-root", root / ".cache/xnu-work"
     out.mkdir()
     (out / "source").mkdir()
@@ -90,6 +147,8 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         HERE / "sdcc2.h",
         UFS_DIR / "source/route_a_tb371fc_ufs_transport.cpp",
         UFS_DIR / "source/sm8250_smmu.h",
+        UFS_DIR / "include/route_a_tb371fc_ufs.h",
+        *sorted((UFS_DIR / "upstream").glob("*.h")),
         UFS_DIR / "source/sm8250_phy_values.inc",
         RAM_DIR / "ram_root.h",
     ):
@@ -113,6 +172,11 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
             crypto.pin(hdr_src, hdr_info["sha256"])
             journal.protect(hdr_src)
             shutil.copyfile(hdr_src, iokit_storage / hdr_name)
+            journal.protect(iokit_storage / hdr_name)
+
+    tc_hdr = root / ".cache/fakeroot/usr/include/TargetConditionals.h"
+    if tc_hdr.is_file():
+        journal.protect(tc_hdr)
 
     cxx_includes = (
         HERE,
@@ -122,6 +186,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         UFS_DIR / "source",
         UFS_DIR / "upstream",
         staged_inc,
+        *([root / ".cache/fakeroot/usr/include"] if (root / ".cache/fakeroot/usr/include").is_dir() else []),
     )
     units = {}
 
@@ -169,7 +234,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
     cxx_record = recipe(CXX)
     for source, extra in (
         (RAM_DIR / "machine_uuid.cpp", UFS_DEFINES),
-        (HERE / "ufs_normal_root.cpp", UFS_DEFINES),
+        (HERE / "ufs_normal_root.cpp", (*UFS_DEFINES, "-DTARGET_OS_OSX=1")),
         (HERE / "sdcc2_transport.cpp", UFS_DEFINES),
         (HERE / "ufs_normal_transport.cpp", (*UFS_DEFINES, "-Wno-unused-function")),
     ):
@@ -183,13 +248,40 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
     journal.execute([c_record["arguments"][0], "--no-default-config", "--target=arm64-apple-ios27.0",
                      "-c", str(assembly), "-o", str(output)], "owner-ufs-key", env=environment)
     units[output.name] = dict(source=public, object=journal.protect(output))
+    extra_rows = [str(output)]
+    extra_meta = {}
+    if storage_kernelcache is not None:
+        import route_a_native_display as ndisp
+        import route_a_native_provider_imports as imports
+        journal.protect(Path(imports.__file__))
+        cache = journal.protect(storage_kernelcache.resolve())
+        require(kernel is not None, "--storage-kernelcache requires source kernel bytes")
+        ufs_obj = (out / "ufs_normal_root.owner.o").read_bytes()
+        defined = set(ndisp.external_names(kernel, True))
+        for obj_info in units.values():
+            defined |= ndisp.external_names(Path(obj_info["object"]["path"]).read_bytes(), True)
+        contract = _storage_family_contract(Path(cache["path"]).read_bytes(),
+                                            ndisp.external_names(ufs_obj, False),
+                                            defined)
+        contract_path = out / "contract.json"
+        contract_path.write_bytes(contract)
+        imp_s, imp_o = out / "imports.S", out / "imports.owner.o"
+        imp_s.write_text(imports.assembly(contract))
+        journal.protect(imp_s)
+        journal.execute([c_record["arguments"][0], "--no-default-config", "--target=arm64-apple-ios27.0",
+                         "-c", str(imp_s), "-o", str(imp_o)], "owner-ufs-imports", env=environment)
+        units[imp_o.name] = dict(source=journal.protect(contract_path), object=journal.protect(imp_o))
+        extra_rows.append(str(imp_o))
+        extra_meta["contract"] = journal.protect(contract_path)
+        extra_meta["imports"] = units[imp_o.name]["object"]
     return dict(
         units=units,
         public_key=public,
+        **extra_meta,
         trust="development owner policy for rootdev=sd0 (GPT only), rootdev=ufs0/rd=ufs0 and rootdev=md0; not an Apple seal",
         guest_execution_verified=False,
         hardware_boot_verified=False,
-    ), [*rows, str(output)]
+    ), [*rows, *extra_rows]
 
 
 def kernel_contract(data):

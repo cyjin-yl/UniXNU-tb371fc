@@ -266,6 +266,11 @@ class UfsRootHardwareLoader(unittest.TestCase):
             chosen = tree["children"]["chosen"]
             self.assertEqual(chosen["properties"]["sd-root-part-guid"], guid.encode() + b"\0")
             self.assertNotIn("RAMDisk", chosen["children"]["memory-map"]["properties"])
+            self.assertEqual(tree["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
+        fl_payload, fl_layout = pack.build_payload(self.kernel, SEED, sd_part_guid=guid, first_light=True, **options)
+        fl_at = fl_layout["boot_args_pa"] - fl_layout["physical_base"] + 0x1000
+        fl_tree, _ = decode_adt(fl_payload[fl_at:fl_at + fl_layout["adt_bytes"]])
+        self.assertEqual(fl_tree["properties"]["compatible"], b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
         for extra in (dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
                       dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),
                       dict(ufs_root=True), dict(ramdisk=b"x"), dict(owner_manifest=None),
