@@ -1,0 +1,484 @@
+/* SPDX-License-Identifier: BSD-2-Clause-Patent */
+/*
+ * Host simulation tests for SM8250 PCIe0 RC + QCA6390 Wi-Fi (17cb:1101)
+ * read-only enumeration, BAR bounds validation, and MHI/BHI state probe.
+ */
+#include "../source/tb371fc_pcie0_wifi.h"
+
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct sim_pcie0_hw {
+    /* GCC */
+    uint32_t gcc_gdscr;
+    uint32_t gcc_vote1;
+    uint32_t gcc_direct_cbcr[5];
+    /* TLMM */
+    uint32_t wlan_en_io;
+    uint32_t wlan_en_writes;
+    uint32_t perst_io;
+    uint32_t clkreq_cfg;
+    uint32_t wake_io;
+    /* QMP PHY & PARF & DBI & iATU */
+    uint32_t phy_power_down;
+    uint32_t phy_start;
+    uint32_t phy_reset;
+    uint32_t parf_dev_type;
+    uint32_t parf_ltssm;
+    uint32_t dbi_bus_nums;
+    uint32_t iatu_regs[2][8];
+    /* Fault injection */
+    int stick_phy_not_ready;
+    int force_link_down;
+    /* Endpoint config space */
+    uint32_t ep_vid_did;
+    uint32_t ep_class_rev;
+    uint32_t ep_hdr_type;
+    uint32_t ep_bar0_lo;
+    uint32_t ep_bar0_hi;
+    uint32_t ep_subsys;
+    uint32_t ep_cap_ptr;
+    /* Endpoint MHI / BHI registers */
+    uint32_t mhi_reglen;
+    uint32_t mhi_ver;
+    uint32_t mhi_cfg;
+    uint32_t mhi_chdboff;
+    uint32_t mhi_erdboff;
+    uint32_t mhi_bhioff;
+    uint32_t mhi_bhieoff;
+    uint32_t mhi_ctrl;
+    uint32_t mhi_status;
+    uint32_t bhi_ver_minor;
+    uint32_t bhi_ver_major;
+    uint32_t bhi_status;
+    uint32_t bhi_errcode;
+    uint32_t bhi_serial;
+    uint32_t bhi_execenv;
+    uint32_t bhi_soc_hw_ver;
+    /* Hard safety audit counter: must remain 0 across every test! */
+    uint32_t forbidden_ep_mmio_writes;
+    uint32_t forbidden_cfg_writes;
+    uint32_t delay_calls;
+} sim_pcie0_hw_t;
+
+static int sim_phy_ready(const sim_pcie0_hw_t *hw) {
+    return !hw->stick_phy_not_ready && hw->phy_power_down == 1u &&
+           hw->phy_reset == 0u && hw->phy_start == 1u;
+}
+
+static int sim_link_is_l0(const sim_pcie0_hw_t *hw) {
+    return !hw->force_link_down && sim_phy_ready(hw) &&
+           hw->parf_dev_type == TB371FC_PARF_DEVICE_TYPE_RC &&
+           (hw->parf_ltssm & TB371FC_PARF_LTSSM_ENABLE) != 0u &&
+           ((hw->perst_io >> 1) & 1u) == 1u &&
+           (hw->gcc_vote1 & TB371FC_PCIE0_GCC_VOTE1_ALL_MASK) == TB371FC_PCIE0_GCC_VOTE1_ALL_MASK;
+}
+
+static uint32_t sim_gcc_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    switch (off) {
+    case TB371FC_GCC_PCIE_0_GDSCR: return hw->gcc_gdscr;
+    case TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF: return hw->gcc_vote1;
+    case TB371FC_GCC_PCIE_0_SLV_Q2A_CBCR: return (hw->gcc_vote1 & (1u << 5)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_0_SLV_AXI_CBCR: return (hw->gcc_vote1 & (1u << 0)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_0_MSTR_AXI_CBCR: return (hw->gcc_vote1 & (1u << 1)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_0_CFG_AHB_CBCR: return (hw->gcc_vote1 & (1u << 2)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_0_AUX_CBCR: return (hw->gcc_vote1 & (1u << 3)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_0_PIPE_CBCR: return (hw->gcc_vote1 & (1u << 4)) ? 0u : (1u << 31);
+    case TB371FC_GCC_PCIE_PHY_AUX_CBCR: return hw->gcc_direct_cbcr[0];
+    case TB371FC_GCC_PCIE0_PHY_REFGEN_CBCR: return hw->gcc_direct_cbcr[1];
+    case TB371FC_GCC_PCIE_WIFI_CLKREF_EN: return hw->gcc_direct_cbcr[2];
+    case TB371FC_GCC_AGGRE_NOC_PCIE_TBU_CBCR: return hw->gcc_direct_cbcr[3];
+    case TB371FC_GCC_DDRSS_PCIE_SF_TBU_CBCR: return hw->gcc_direct_cbcr[4];
+    default: return 0u;
+    }
+}
+
+static void sim_gcc_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    switch (off) {
+    case TB371FC_GCC_PCIE_0_GDSCR:
+        hw->gcc_gdscr = (val & TB371FC_PCIE0_GCC_GDSCR_SW_COLLAPSE)
+            ? val : (val | TB371FC_PCIE0_GCC_GDSCR_PWR_ON);
+        break;
+    case TB371FC_PCIE0_GCC_APCS_VOTE_1_OFF: hw->gcc_vote1 = val; break;
+    case TB371FC_GCC_PCIE_PHY_AUX_CBCR: hw->gcc_direct_cbcr[0] = (val & 1u) ? 1u : (1u << 31); break;
+    case TB371FC_GCC_PCIE0_PHY_REFGEN_CBCR: hw->gcc_direct_cbcr[1] = (val & 1u) ? 1u : (1u << 31); break;
+    case TB371FC_GCC_PCIE_WIFI_CLKREF_EN: hw->gcc_direct_cbcr[2] = (val & 1u) ? 1u : (1u << 31); break;
+    case TB371FC_GCC_AGGRE_NOC_PCIE_TBU_CBCR: hw->gcc_direct_cbcr[3] = (val & 1u) ? 1u : (1u << 31); break;
+    case TB371FC_GCC_DDRSS_PCIE_SF_TBU_CBCR: hw->gcc_direct_cbcr[4] = (val & 1u) ? 1u : (1u << 31); break;
+    default: break;
+    }
+}
+
+static uint32_t sim_tlmm_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_WLAN_EN) + 4u) return hw->wlan_en_io;
+    if (off == tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_WAKE_N) + 4u) return hw->wake_io;
+    return 0u;
+}
+
+static void sim_tlmm_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    uint32_t wlan_off = tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_WLAN_EN);
+    if (off == wlan_off || off == wlan_off + 4u) {
+        if (off == wlan_off + 4u) hw->wlan_en_io = val;
+        ++hw->wlan_en_writes;
+        return;
+    }
+    if (off == tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_PERST_N) + 4u) {
+        hw->perst_io = val;
+        return;
+    }
+    if (off == tb371fc_pcie0_tlmm_offset(TB371FC_PCIE0_GPIO_CLKREQ_N)) {
+        hw->clkreq_cfg = val;
+    }
+}
+
+static uint32_t sim_parf_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == TB371FC_PARF_LTSSM) {
+        uint32_t state = sim_link_is_l0(hw) ? TB371FC_PARF_LTSSM_L0 : 0x00u;
+        return (hw->parf_ltssm & ~TB371FC_PARF_LTSSM_STATE_MASK) | state;
+    }
+    if (off == TB371FC_PARF_DEVICE_TYPE) return hw->parf_dev_type;
+    return 0u;
+}
+
+static void sim_parf_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == TB371FC_PARF_DEVICE_TYPE) hw->parf_dev_type = val;
+    if (off == TB371FC_PARF_LTSSM) hw->parf_ltssm = val;
+}
+
+static uint32_t sim_phy_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == TB371FC_QMP_PHY_PCS_STATUS) {
+        return sim_phy_ready(hw) ? 0u : TB371FC_QMP_PHY_STATUS_NOT_READY;
+    }
+    return 0u;
+}
+
+static void sim_phy_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == TB371FC_QMP_PHY_POWER_DOWN_CTRL) hw->phy_power_down = val;
+    if (off == TB371FC_QMP_PHY_SW_RESET) hw->phy_reset = val;
+    if (off == TB371FC_QMP_PHY_START_CTRL) hw->phy_start = val;
+}
+
+static uint32_t sim_dbi_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    switch (off) {
+    case TB371FC_DBI_VENDOR_DEVICE:
+        return (uint32_t)TB371FC_PCIE0_RC_VENDOR_ID | ((uint32_t)TB371FC_PCIE0_RC_DEVICE_ID << 16);
+    case TB371FC_DBI_BUS_NUMBERS: return hw->dbi_bus_nums;
+    case TB371FC_DBI_PHY_DEBUG_R1:
+        return sim_link_is_l0(hw) ? TB371FC_DBI_PHY_DBG_XMLH_LINK_UP : 0u;
+    case TB371FC_DBI_LINK_CTL_STS:
+        /* Gen2 (speed=2), x1 lane (width=1), DLL active when L0. */
+        return sim_link_is_l0(hw)
+            ? (TB371FC_DBI_LINK_DLL_ACTIVE | (1u << 20) | (2u << 16))
+            : 0u;
+    default: return 0u;
+    }
+}
+
+static void sim_dbi_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (off == TB371FC_DBI_BUS_NUMBERS) hw->dbi_bus_nums = val;
+}
+
+static uint32_t sim_iatu_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    uint32_t r = off / 0x200u;
+    uint32_t w = (off % 0x200u) / 4u;
+    assert(r < 2u && w < 8u);
+    return hw->iatu_regs[r][w];
+}
+
+static void sim_iatu_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    uint32_t r = off / 0x200u;
+    uint32_t w = (off % 0x200u) / 4u;
+    assert(r < 2u && w < 8u);
+    hw->iatu_regs[r][w] = val;
+}
+
+static uint32_t sim_cfg0_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    if (!sim_link_is_l0(hw)) return 0xffffffffu;
+    assert((hw->iatu_regs[0][1] & TB371FC_IATU_CTRL2_ENABLE) != 0u);
+    assert(hw->iatu_regs[0][0] == TB371FC_IATU_TYPE_CFG0);
+    switch (off) {
+    case TB371FC_PCI_CFG_VENDOR_DEVICE: return hw->ep_vid_did;
+    case TB371FC_PCI_CFG_CLASS_REV: return hw->ep_class_rev;
+    case TB371FC_PCI_CFG_HEADER_TYPE: return hw->ep_hdr_type;
+    case TB371FC_PCI_CFG_BAR0: return hw->ep_bar0_lo;
+    case TB371FC_PCI_CFG_BAR1: return hw->ep_bar0_hi;
+    case TB371FC_PCI_CFG_SUBSYS_ID: return hw->ep_subsys;
+    case TB371FC_PCI_CFG_CAP_PTR: return hw->ep_cap_ptr;
+    default: return 0u;
+    }
+}
+
+static void sim_cfg0_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    (void)off; (void)val;
+    ++hw->forbidden_cfg_writes;
+}
+
+static uint32_t sim_ep_mmio_rd(void *ctx, uint32_t off) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    assert((hw->iatu_regs[1][1] & TB371FC_IATU_CTRL2_ENABLE) != 0u);
+    assert(hw->iatu_regs[1][0] == TB371FC_IATU_TYPE_MEM);
+    switch (off) {
+    case TB371FC_MHI_REGLEN: return hw->mhi_reglen;
+    case TB371FC_MHI_VER: return hw->mhi_ver;
+    case TB371FC_MHI_CFG: return hw->mhi_cfg;
+    case TB371FC_MHI_CHDBOFF: return hw->mhi_chdboff;
+    case TB371FC_MHI_ERDBOFF: return hw->mhi_erdboff;
+    case TB371FC_MHI_BHIOFF: return hw->mhi_bhioff;
+    case TB371FC_MHI_BHIEOFF: return hw->mhi_bhieoff;
+    case TB371FC_MHI_CTRL: return hw->mhi_ctrl;
+    case TB371FC_MHI_STATUS: return hw->mhi_status;
+    default: break;
+    }
+    if (off >= hw->mhi_bhioff && off < TB371FC_QCA6390_DEFAULT_BAR_SIZE) {
+        uint32_t boff = off - hw->mhi_bhioff;
+        switch (boff) {
+        case TB371FC_BHI_VERSION_MINOR: return hw->bhi_ver_minor;
+        case TB371FC_BHI_VERSION_MAJOR: return hw->bhi_ver_major;
+        case TB371FC_BHI_STATUS: return hw->bhi_status;
+        case TB371FC_BHI_ERRCODE: return hw->bhi_errcode;
+        case TB371FC_BHI_SERIALNU: return hw->bhi_serial;
+        case TB371FC_BHI_EXECENV: return hw->bhi_execenv;
+        case TB371FC_BHI_SOC_HW_VER: return hw->bhi_soc_hw_ver;
+        default: break;
+        }
+    }
+    return 0u;
+}
+
+static void sim_ep_mmio_wr(void *ctx, uint32_t off, uint32_t val) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    (void)off; (void)val;
+    ++hw->forbidden_ep_mmio_writes;
+}
+
+static void sim_delay(void *ctx, unsigned int us) {
+    sim_pcie0_hw_t *hw = (sim_pcie0_hw_t *)ctx;
+    (void)us;
+    ++hw->delay_calls;
+}
+
+static void init_sim(sim_pcie0_hw_t *hw) {
+    memset(hw, 0, sizeof(*hw));
+    hw->gcc_gdscr = TB371FC_PCIE0_GCC_GDSCR_SW_COLLAPSE;
+    hw->gcc_vote1 = (1u << 26) | (1u << 16); /* Preserve console UART + BT UART6 bits! */
+    for (int i = 0; i < 5; ++i) hw->gcc_direct_cbcr[i] = TB371FC_PCIE0_GCC_CBCR_CLK_OFF;
+    hw->phy_reset = 1u;
+    hw->wlan_en_io = (1u << 1);
+    hw->wake_io = 1u;
+    hw->ep_vid_did = (uint32_t)TB371FC_QCA6390_VENDOR_ID | ((uint32_t)TB371FC_QCA6390_DEVICE_ID << 16);
+    hw->ep_class_rev = 0x02800001u; /* Network controller, rev 1 */
+    hw->ep_hdr_type = 0x00000000u;  /* Type 0 endpoint */
+    hw->ep_bar0_lo = 0x60400004u;   /* 64-bit MMIO @ 0x60400000 (1 MiB aligned inside 0x60300000..0x64000000) */
+    hw->ep_bar0_hi = 0x00000000u;
+    hw->ep_subsys = 0x110117cbu;
+    hw->ep_cap_ptr = 0x40u;
+    /* MHI v1.0 READY + BHI AMSS + QCA6390 HW version */
+    hw->mhi_reglen = 0x1000u;
+    hw->mhi_ver = 0x01000000u;
+    hw->mhi_cfg = (0x04u << 24) | (0x08u << 16) | (0x02u << 8) | 0x20u;
+    hw->mhi_chdboff = 0x0400u;
+    hw->mhi_erdboff = 0x0800u;
+    hw->mhi_bhioff = 0x0200u;
+    hw->mhi_bhieoff = 0x0324u;
+    hw->mhi_ctrl = 0x00000000u;
+    hw->mhi_status = TB371FC_MHI_STATUS_READY_BIT |
+                     ((uint32_t)TB371FC_MHI_STATE_READY << TB371FC_MHI_STATUS_STATE_SHIFT);
+    hw->bhi_ver_minor = 0x00000002u;
+    hw->bhi_ver_major = 0x00000001u;
+    hw->bhi_status = 0x00000000u;
+    hw->bhi_errcode = 0x00000000u;
+    hw->bhi_serial = 0x00000000u; /* synthetic zero serial in test */
+    hw->bhi_execenv = TB371FC_BHI_EE_AMSS;
+    hw->bhi_soc_hw_ver = 0x20010200u;
+}
+
+static tb371fc_pcie0_config_t make_cfg(sim_pcie0_hw_t *hw) {
+    tb371fc_pcie0_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.gcc = (tb371fc_pcie_mmio_ops_t){hw, sim_gcc_rd, sim_gcc_wr, sim_delay};
+    cfg.tlmm = (tb371fc_pcie_mmio_ops_t){hw, sim_tlmm_rd, sim_tlmm_wr, sim_delay};
+    cfg.parf = (tb371fc_pcie_mmio_ops_t){hw, sim_parf_rd, sim_parf_wr, sim_delay};
+    cfg.phy = (tb371fc_pcie_mmio_ops_t){hw, sim_phy_rd, sim_phy_wr, sim_delay};
+    cfg.dbi = (tb371fc_pcie_mmio_ops_t){hw, sim_dbi_rd, sim_dbi_wr, sim_delay};
+    cfg.iatu = (tb371fc_pcie_mmio_ops_t){hw, sim_iatu_rd, sim_iatu_wr, sim_delay};
+    cfg.cfg0 = (tb371fc_pcie_mmio_ops_t){hw, sim_cfg0_rd, sim_cfg0_wr, sim_delay};
+    cfg.ep_mmio = (tb371fc_pcie_mmio_ops_t){hw, sim_ep_mmio_rd, sim_ep_mmio_wr, sim_delay};
+    cfg.poll_budget = 32u;
+    cfg.allow_power_toggle = 0u;
+    cfg.preserve_active_link = 0u;
+    return cfg;
+}
+
+static void test_happy_path_readonly_probe(void) {
+    sim_pcie0_hw_t hw;
+    tb371fc_pcie0_wifi_t dev;
+    init_sim(&hw);
+    tb371fc_pcie0_config_t cfg = make_cfg(&hw);
+
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_OK);
+    assert(dev.clocks_ready == 1u && dev.phy_ready == 1u && dev.link_up == 1u);
+    assert(dev.ltssm_state == TB371FC_PARF_LTSSM_L0 && dev.link_speed == 2u && dev.link_width == 1u);
+    assert(dev.rc_vendor_id == TB371FC_PCIE0_RC_VENDOR_ID && dev.rc_device_id == TB371FC_PCIE0_RC_DEVICE_ID);
+    assert(dev.ep_present == 1u && dev.ep_vendor_id == 0x17cbu && dev.ep_device_id == 0x1101u);
+    assert(dev.bar0.valid == 1u && dev.bar0.base == 0x60400000ULL && dev.bar0.size == 0x100000ULL);
+    assert(dev.bar0.is_64bit == 1u);
+    assert(dev.mhi.ver_major == 1u && dev.mhi.ver_minor == 0u);
+    assert(dev.mhi.ready == 1u && dev.mhi.mhi_state == TB371FC_MHI_STATE_READY);
+    assert(dev.mhi.sys_err_detected == 0u && dev.mhi.rddm_detected == 0u);
+    assert(dev.mhi.bhi_valid == 1u && dev.mhi.bhi_execenv == TB371FC_BHI_EE_AMSS);
+    assert(dev.mhi.bhi_soc_hw_ver == 0x20010200u);
+    /* Verify GCC preserved existing vote bits & zero forbidden writes occurred. */
+    assert((hw.gcc_vote1 & (1u << 26)) != 0u && (hw.gcc_vote1 & (1u << 16)) != 0u);
+    assert(hw.wlan_en_writes == 0u);
+    assert(hw.forbidden_cfg_writes == 0u);
+    assert(hw.forbidden_ep_mmio_writes == 0u);
+}
+
+static void test_timeouts_and_invalid_vid_did(void) {
+    sim_pcie0_hw_t hw;
+    tb371fc_pcie0_wifi_t dev;
+    tb371fc_pcie0_config_t cfg;
+
+    /* 1. PHY never ready -> bounded timeout. */
+    init_sim(&hw);
+    hw.stick_phy_not_ready = 1;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_rc_train_link(&dev, &cfg) == TB371FC_PCIE_ERR_TIMEOUT);
+    assert(dev.phy_ready == 0u && hw.delay_calls >= 32u);
+
+    /* 2. Link training never reaches L0 -> bounded timeout (never blocks APSS watchdog). */
+    init_sim(&hw);
+    hw.force_link_down = 1;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_rc_train_link(&dev, &cfg) == TB371FC_PCIE_ERR_TIMEOUT);
+    assert(dev.phy_ready == 1u && dev.link_up == 0u && dev.ltssm_state == 0x00u);
+
+    /* 3. Absent endpoint (0xffff:0xffff) -> ERR_NODEV. */
+    init_sim(&hw);
+    hw.ep_vid_did = 0xffffffffu;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_NODEV);
+    assert(dev.ep_present == 0u);
+
+    /* 4. Foreign VID:DID (not 17cb:1101) -> ERR_NODEV. */
+    init_sim(&hw);
+    hw.ep_vid_did = 0x27258086u;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_NODEV);
+    assert(hw.forbidden_ep_mmio_writes == 0u);
+}
+
+static void test_bar_bounds_validation(void) {
+    tb371fc_pcie0_bar_info_t b;
+    /* Valid 64-bit BAR inside [0x60300000, 0x64000000). */
+    assert(tb371fc_pcie0_validate_bar(0x60400004u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_OK);
+    assert(b.valid == 1u && b.base == 0x60400000ULL);
+    /* I/O space BAR rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x60400001u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    /* Unassigned zero BAR rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x00000004u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    /* Below MMIO window rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x50000004u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    /* Crossing end of MMIO window (0x64000000) rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x63f80004u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    assert(tb371fc_pcie0_validate_bar(0x64000004u, 0u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    /* Nonzero upper 32 bits outside 32-bit SM8250 window rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x60400004u, 1u, 0x100000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    /* Undersized or non-power-of-two BAR rejected. */
+    assert(tb371fc_pcie0_validate_bar(0x60400004u, 0u, 0x100ULL, &b) == TB371FC_PCIE_ERR_BAR);
+    assert(tb371fc_pcie0_validate_bar(0x60400004u, 0u, 0x3000ULL, &b) == TB371FC_PCIE_ERR_BAR);
+}
+
+static void test_mhi_bhi_safety_interception(void) {
+    sim_pcie0_hw_t hw;
+    tb371fc_pcie0_wifi_t dev;
+    tb371fc_pcie0_config_t cfg;
+
+    /* 1. Out-of-bounds BHIOFF rejected safely without reading past BAR0. */
+    init_sim(&hw);
+    hw.mhi_bhioff = 0x00800000u; /* > 1 MiB BAR0 */
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_PROTO);
+    assert(dev.mhi.bhi_valid == 0u && hw.forbidden_ep_mmio_writes == 0u);
+
+    /* 2. Link drop (MHISTATUS == 0xffffffff) intercepted cleanly as ERR_IO. */
+    init_sim(&hw);
+    hw.mhi_status = 0xffffffffu;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_IO);
+    assert(hw.forbidden_ep_mmio_writes == 0u);
+
+    /* 3. SYS_ERR + RDDM firmware crash state decoded cleanly with zero destructive writes. */
+    init_sim(&hw);
+    hw.mhi_status = TB371FC_MHI_STATUS_SYSERR_BIT |
+                    ((uint32_t)TB371FC_MHI_STATE_SYS_ERR << TB371FC_MHI_STATUS_STATE_SHIFT);
+    hw.bhi_execenv = TB371FC_BHI_EE_RDDM;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_OK);
+    assert(dev.mhi.sys_err_detected == 1u && dev.mhi.rddm_detected == 1u);
+    assert(dev.mhi.mhi_state == TB371FC_MHI_STATE_SYS_ERR && dev.mhi.bhi_execenv == TB371FC_BHI_EE_RDDM);
+    assert(hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
+}
+
+
+static void test_preserve_link_power_toggle_and_bhi_modes(void) {
+    sim_pcie0_hw_t hw;
+    tb371fc_pcie0_wifi_t dev;
+    tb371fc_pcie0_config_t cfg;
+
+    /* 1. preserve_active_link=1 when already at L0: skips PERST#/PHY reset cleanly. */
+    init_sim(&hw);
+    hw.phy_power_down = 1u;
+    hw.phy_reset = 0u;
+    hw.phy_start = 1u;
+    hw.parf_dev_type = TB371FC_PARF_DEVICE_TYPE_RC;
+    hw.parf_ltssm = TB371FC_PARF_LTSSM_ENABLE | TB371FC_PARF_LTSSM_L0;
+    hw.perst_io = (1u << 1);
+    hw.gcc_vote1 |= TB371FC_PCIE0_GCC_VOTE1_ALL_MASK;
+    hw.ep_bar0_lo = 0x60500000u; /* 32-bit MMIO BAR */
+    hw.bhi_execenv = TB371FC_BHI_EE_PBL;
+    cfg = make_cfg(&hw);
+    cfg.preserve_active_link = 1u;
+    cfg.allow_power_toggle = 1u;
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_OK);
+    assert(hw.wlan_en_writes == 2u && dev.wlan_en_state == 1u);
+    assert(dev.bar0.is_64bit == 0u && dev.bar0.base == 0x60500000ULL);
+    assert(dev.mhi.bhi_execenv == TB371FC_BHI_EE_PBL && dev.mhi.rddm_detected == 0u);
+    assert(hw.forbidden_ep_mmio_writes == 0u);
+
+    /* 2. SBL and EDL execution environments decoded without error or writes. */
+    hw.bhi_execenv = TB371FC_BHI_EE_SBL;
+    assert(tb371fc_pcie0_probe_qca6390_mhi_readonly(&dev) == TB371FC_PCIE_OK);
+    assert(dev.mhi.bhi_execenv == TB371FC_BHI_EE_SBL);
+
+    hw.bhi_execenv = TB371FC_BHI_EE_EDL;
+    assert(tb371fc_pcie0_probe_qca6390_mhi_readonly(&dev) == TB371FC_PCIE_OK);
+    assert(dev.mhi.bhi_execenv == TB371FC_BHI_EE_EDL);
+    assert(hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
+}
+
+int main(void) {
+    test_happy_path_readonly_probe();
+    test_timeouts_and_invalid_vid_did();
+    test_bar_bounds_validation();
+    test_mhi_bhi_safety_interception();
+    test_preserve_link_power_toggle_and_bhi_modes();
+    puts("PASS: TB371FC SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only probe suite");
+    return 0;
+}
