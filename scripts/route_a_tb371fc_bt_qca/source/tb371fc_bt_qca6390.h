@@ -136,7 +136,7 @@ extern "C" {
 #define TB371FC_BT_BAUD_INIT                   115200u
 #define TB371FC_BT_BAUD_OPERATIONAL            3200000u
 #define TB371FC_QCA6390_SOC_ID_MASK            0xffff0000u
-#define TB371FC_QCA6390_SOC_ID_PREFIX          0x400c0000u
+#define TB371FC_QCA6390_SOC_ID_PREFIX          0x400a0000u /* Real TB371FC QCA6390 rev 2.0: 0x400a0200 */
 
 typedef enum tb371fc_bt_status {
     TB371FC_BT_OK = 0,

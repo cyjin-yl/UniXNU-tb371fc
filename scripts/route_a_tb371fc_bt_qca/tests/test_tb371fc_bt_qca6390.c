@@ -60,7 +60,7 @@ static void sim_qca_process_tx(sim_bt_hw_t *hw) {
             0x08u, 0x00u, 0x00u, 0x00u, /* product_id = 8 */
             0x01u, 0x02u,               /* patch_ver = 0x0201 */
             0x00u, 0x02u,               /* rom_ver = 0x0200 */
-            0x00u, 0x02u, 0x0cu, 0x40u, /* soc_id = 0x400c0200 (QCA6390) */
+            0x00u, 0x02u, 0x0au, 0x40u, /* soc_id = 0x400c0200 (QCA6390) */
         };
         sim_rx_push(hw, rsp, sizeof(rsp));
     } else if (op == TB371FC_QCA_OP_SET_BAUDRATE && plen == 1u) {
@@ -285,7 +285,7 @@ static void test_uart6_probe_and_qca6390_hci_init(void) {
     tb371fc_bt_qca_version_t ver;
     assert(tb371fc_bt_qca_read_version(&dev, &ver) == TB371FC_BT_OK);
     assert((ver.soc_id & TB371FC_QCA6390_SOC_ID_MASK) == TB371FC_QCA6390_SOC_ID_PREFIX);
-    assert(ver.soc_id == 0x400c0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
+    assert(ver.soc_id == 0x400a0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
 
     assert(tb371fc_bt_qca_set_baudrate(&dev, TB371FC_BT_BAUD_OPERATIONAL) == TB371FC_BT_OK);
     assert(hw.baud_switched_code == 0x0bu);

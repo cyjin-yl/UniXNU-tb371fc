@@ -452,17 +452,30 @@ tb371fc_bt_status_t tb371fc_bt_qca_read_version(
     uint8_t buf[32] = {0};
     st = tb371fc_bt_hci_recv_event(dev, &evt, buf, sizeof(buf), &plen);
     if (st != TB371FC_BT_OK) return st;
-    if (evt != TB371FC_HCI_EVT_VENDOR || plen < 14u ||
-        buf[0] != TB371FC_QCA_EDL_APPVER_EVT) {
+    const uint8_t *ver_base = NULL;
+    if (evt == TB371FC_HCI_EVT_CMD_COMPLETE && plen >= 18u) {
+        /* Real TB371FC QCA6390 ROM replies with Command Complete (0x0e) for 0xfc00/0x19:
+         * [0]=ncmd, [1..2]=0xfc00, [3]=status(0), [4]=0x19(subcmd), [5]=0x0c(len),
+         * [6..9]=product_id, [10..11]=patch_ver, [12..13]=rom_ver, [14..17]=soc_id (0x400a0200). */
+        uint16_t got_op = (uint16_t)buf[1] | ((uint16_t)buf[2] << 8);
+        if (got_op != TB371FC_QCA_OP_EDL_PATCH || buf[3] != 0x00u ||
+            buf[4] != TB371FC_QCA_EDL_GET_APPVER_CMD) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        ver_base = &buf[6];
+    } else if (evt == TB371FC_HCI_EVT_VENDOR && plen >= 14u &&
+               buf[0] == TB371FC_QCA_EDL_APPVER_EVT) {
+        ver_base = &buf[2];
+    } else {
         return TB371FC_BT_ERR_PROTO;
     }
 
-    out->product_id = (uint32_t)buf[2] | ((uint32_t)buf[3] << 8) |
-                      ((uint32_t)buf[4] << 16) | ((uint32_t)buf[5] << 24);
-    out->patch_version = (uint16_t)buf[6] | ((uint16_t)buf[7] << 8);
-    out->rom_version = (uint16_t)buf[8] | ((uint16_t)buf[9] << 8);
-    out->soc_id = (uint32_t)buf[10] | ((uint32_t)buf[11] << 8) |
-                  ((uint32_t)buf[12] << 16) | ((uint32_t)buf[13] << 24);
+    out->product_id = (uint32_t)ver_base[0] | ((uint32_t)ver_base[1] << 8) |
+                      ((uint32_t)ver_base[2] << 16) | ((uint32_t)ver_base[3] << 24);
+    out->patch_version = (uint16_t)ver_base[4] | ((uint16_t)ver_base[5] << 8);
+    out->rom_version = (uint16_t)ver_base[6] | ((uint16_t)ver_base[7] << 8);
+    out->soc_id = (uint32_t)ver_base[8] | ((uint32_t)ver_base[9] << 8) |
+                  ((uint32_t)ver_base[10] << 16) | ((uint32_t)ver_base[11] << 24);
     dev->version = *out;
     return TB371FC_BT_OK;
 }

@@ -100,6 +100,7 @@ static struct {
 	bool dtr;
 	bool tx_busy;
 	bool rx_busy;
+	volatile bool polling;
 	uintptr_t reg;
 	uintptr_t dma_va;
 	uint64_t dma_pa;
@@ -634,6 +635,9 @@ dwc3_console_poll(uintptr_t log_va)
 	if (!dwc3_con.ready) {
 		return;
 	}
+	if (__atomic_test_and_set(&dwc3_con.polling, __ATOMIC_ACQUIRE)) {
+		return;
+	}
 	uint32_t count = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
 	unsigned budget = 32u;
 	while (count >= 4u && budget-- > 0u) {
@@ -724,6 +728,40 @@ dwc3_console_poll(uintptr_t log_va)
 		}
 	}
 	dwc3_pump_tx(log_va);
+	if (dwc3_con.configured && dwc3_con.dtr && log_va) {
+		/* Burst-drain pending log packets (HS bulk IN ~15 us) with strict 4 ms cap. */
+		uint64_t frq = __builtin_arm_rsr64("CNTFRQ_EL0");
+		if (!frq) frq = 19200000ULL;
+		uint64_t t_end = __builtin_arm_rsr64("CNTVCT_EL0") + (frq * 4ULL) / 1000ULL;
+		for (unsigned burst = 0; burst < 128u && __builtin_arm_rsr64("CNTVCT_EL0") < t_end; burst++) {
+			uint32_t total = *(volatile uint32_t *)(log_va + 8u);
+			if (total > 0x30000u - 12u) total = 0x30000u - 12u;
+			if (dwc3_con.log_sent >= total && !dwc3_con.tx_busy) break;
+			uint32_t c2 = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
+			while (c2 >= 4u) {
+				uint32_t ev2 = *(volatile uint32_t *)(dwc3_con.dma_va + DWC3_EV_OFF + dwc3_con.ev_pos);
+				dwc3_con.ev_pos = (dwc3_con.ev_pos + 4u) % DWC3_EV_SIZE;
+				dwc3_w32(DWC3_GEVNTCOUNT0, 4u);
+				c2 -= 4u;
+				if (!(ev2 & 1u)) {
+					unsigned ep2 = (ev2 >> 1) & 0x1fu;
+					unsigned et2 = (ev2 >> 6) & 0xfu;
+					if (ep2 == 3u && et2 == 1u) {
+						dwc3_con.tx_busy = false;
+						dwc3_con.log_sent += dwc3_con.tx_pending_len;
+						dwc3_con.tx_pending_len = 0;
+						dwc3_con.tx_packets++;
+					} else if (ep2 == 2u && et2 == 1u) {
+						dwc3_con.rx_busy = false;
+						dwc3_queue_rx_sink();
+					}
+				}
+			}
+			dwc3_pump_tx(log_va);
+			if (dwc3_con.tx_busy) dwc3_delay_us(20);
+		}
+	}
+	__atomic_clear(&dwc3_con.polling, __ATOMIC_RELEASE);
 }
 
 static bool
