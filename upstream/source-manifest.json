@@ -3536,8 +3536,8 @@
     },
     {
       "path": "scripts/route_a_first_light/rpmh_probes.h",
-      "bytes": 48761,
-      "sha256": "f541e976080099cd94744bef79b234c259c903e76f511d6d9bee12a981c05eae"
+      "bytes": 52705,
+      "sha256": "e2895d47b3f83201404948eaad91efb29e041486dfaa44ab25c427c1345370aa"
     },
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
@@ -6059,8 +6059,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 28096,
-      "sha256": "9cd91ecb893ca0035030b3c7168e2745525519ee450b3229f08569b4f7bbf6ea"
+      "bytes": 51593,
+      "sha256": "e925178047c1ad26545e5b49640622c4ce58a351bc747bdaa3bc9b66c3b083df"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -6584,5 +6584,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 855
+  "file_count": 856
 }

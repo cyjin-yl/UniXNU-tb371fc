@@ -17,6 +17,8 @@
 #define SM8250_CMD_DB_SIZE        0x20000u
 #define SM8250_CMD_DB_MAGIC       0x0c0330dbu
 #define SM8250_CMD_DB_DATA_OFF    144u
+#define SM8250_CMD_DB_SLV_ARC     3u
+#define SM8250_CMD_DB_SLV_VRM     4u
 
 #define SM8250_APPS_RSC_DRV2_PA   0x18220000UL
 #define SM8250_APPS_RSC_DRV2_SIZE 0x10000u
@@ -64,9 +66,9 @@ cdb_name_eq(uintptr_t entry, const char *name)
 }
 
 static bool
-cmd_db_lookup(uintptr_t db, const char *name, struct cmd_db_res *out)
+cmd_db_lookup_slv(uintptr_t db, const char *name, uint16_t want_slv, struct cmd_db_res *out)
 {
-	if (!db || cdb_le32(db, 4u) != SM8250_CMD_DB_MAGIC) return false;
+	if (!db || !name || name[0] == '\0' || cdb_le32(db, 4u) != SM8250_CMD_DB_MAGIC) return false;
 	for (unsigned s = 0; s < 8u; s++) {
 		uint32_t ho = 8u + s * 16u;
 		uint16_t slv = cdb_le16(db, ho);
@@ -74,16 +76,17 @@ cmd_db_lookup(uintptr_t db, const char *name, struct cmd_db_res *out)
 		uint16_t dat_off = cdb_le16(db, ho + 4u);
 		uint16_t cnt = cdb_le16(db, ho + 6u);
 		if (!slv) break;
-		uint32_t base = SM8250_CMD_DB_DATA_OFF + hdr_off;
-		if (base + (uint32_t)cnt * 24u > SM8250_CMD_DB_SIZE) return false;
+		uint32_t base = SM8250_CMD_DB_DATA_OFF + (uint32_t)hdr_off;
+		if (base > SM8250_CMD_DB_SIZE || (uint32_t)cnt * 24u > SM8250_CMD_DB_SIZE - base) return false;
+		if (want_slv != 0u && slv != want_slv) continue;
 		for (uint32_t i = 0; i < cnt; i++) {
 			uint32_t eo = base + i * 24u;
 			if (!cdb_name_eq(db + eo, name)) continue;
 			uint32_t addr = cdb_le32(db, eo + 16u);
 			uint16_t len  = cdb_le16(db, eo + 20u);
 			uint16_t aoff = cdb_le16(db, eo + 22u);
-			uint32_t abs_aux = SM8250_CMD_DB_DATA_OFF + dat_off + aoff;
-			if (abs_aux + len > SM8250_CMD_DB_SIZE) return false;
+			uint32_t abs_aux = SM8250_CMD_DB_DATA_OFF + (uint32_t)dat_off + (uint32_t)aoff;
+			if (addr == 0u || abs_aux > SM8250_CMD_DB_SIZE || (uint32_t)len > SM8250_CMD_DB_SIZE - abs_aux) return false;
 			if (out) {
 				out->addr = addr;
 				out->slv_id = slv;
@@ -94,6 +97,12 @@ cmd_db_lookup(uintptr_t db, const char *name, struct cmd_db_res *out)
 		}
 	}
 	return false;
+}
+
+static bool
+cmd_db_lookup(uintptr_t db, const char *name, struct cmd_db_res *out)
+{
+	return cmd_db_lookup_slv(db, name, 0u, out);
 }
 
 /*
@@ -108,7 +117,7 @@ rpmh_drv2_amc_cmd(uintptr_t rsc, uint32_t msgid, uint32_t addr, uint32_t data, u
 	unsigned tcs = 0xffu;
 	for (unsigned t = 0; t < 2u; t++) {
 		uint32_t tb = SM8250_RSC_TCS_BASE + t * SM8250_RSC_TCS_STRIDE;
-		if (mmio_r32(rsc, tb + 0x18u) != 0u) {
+		if ((mmio_r32(rsc, tb + 0x18u) & 1u) != 0u) {
 			tcs = t;
 			break;
 		}
@@ -136,7 +145,7 @@ rpmh_drv2_amc_cmd(uintptr_t rsc, uint32_t msgid, uint32_t addr, uint32_t data, u
 	for (unsigned poll = 0; poll < 50000u; poll++) {
 		uint32_t st  = mmio_r32(rsc, tb + 0x18u);
 		uint32_t irq = mmio_r32(rsc, SM8250_RSC_TCS_BASE + 0x04u);
-		if (st != 0u && (irq & bit)) {
+		if ((st & 1u) != 0u && (irq & bit)) {
 			if (resp_out) {
 				*resp_out = mmio_r32(rsc, tb + SM8250_RSC_CMD_BASE + 0x10u);
 			}
@@ -148,6 +157,7 @@ rpmh_drv2_amc_cmd(uintptr_t rsc, uint32_t msgid, uint32_t addr, uint32_t data, u
 		dwc3_delay_us(2);
 	}
 	/* Clean up on timeout */
+	mmio_w32(rsc, SM8250_RSC_TCS_BASE + 0x08u, bit);
 	mmio_w32(rsc, tb + 0x1cu, 0u);
 	mmio_w32(rsc, tb + 0x14u, 0u);
 	return -110;
@@ -156,6 +166,7 @@ rpmh_drv2_amc_cmd(uintptr_t rsc, uint32_t msgid, uint32_t addr, uint32_t data, u
 static int
 rpmh_vrm_enable_mv(uintptr_t rsc, uint32_t vrm_addr, uint32_t mv, uint32_t mode)
 {
+	if (!rsc || vrm_addr == 0u) return -22;
 	int rc;
 	rc = rpmh_drv2_amc_cmd(rsc, SM8250_RSC_MSG_WRITE8, vrm_addr + 0x0u, mv, NULL);
 	if (rc != 0) return rc;
@@ -307,8 +318,8 @@ probe_run_sdcc2_rpmh(void)
 	if (!db || !rsc) { stamp(); emit("SDCC2-RPMH: map cmd-db/rsc failed"); probe_line_flush(); return; }
 
 	struct cmd_db_res ldoc9 = {0}, ldoc6 = {0};
-	bool ok9 = cmd_db_lookup(db, "ldoc9", &ldoc9);
-	bool ok6 = cmd_db_lookup(db, "ldoc6", &ldoc6);
+	bool ok9 = cmd_db_lookup_slv(db, "ldoc9", SM8250_CMD_DB_SLV_VRM, &ldoc9);
+	bool ok6 = cmd_db_lookup_slv(db, "ldoc6", SM8250_CMD_DB_SLV_VRM, &ldoc6);
 	stamp(); emit("SDCC2-RPMH: ldoc9="); emit_hex(ok9 ? ldoc9.addr : 0u, 6);
 	emit(" ldoc6="); emit_hex(ok6 ? ldoc6.addr : 0u, 6); probe_line_flush();
 	if (!ok9 || !ok6) { stamp(); emit("SDCC2-RPMH: ldoc9/ldoc6 missing from cmd-db"); probe_line_flush(); return; }
@@ -409,6 +420,13 @@ probe_run_sdcc2_rpmh(void)
 	}
 	uint32_t csd3 = mmio_r32(hc, 0x1cu), csd2 = mmio_r32(hc, 0x18u), csd1 = mmio_r32(hc, 0x14u), csd0 = mmio_r32(hc, 0x10u);
 	unsigned csd_ver = (csd3 >> 22) & 3u;
+	if (csd_ver != 1u) {
+		stamp(); emit("SDCC2-RPMH: unsupported CSD_VER="); emit_number(csd_ver, 1);
+		emit(" CSD="); emit_hex(csd3, 8); emit(":"); emit_hex(csd2, 8); emit(":"); emit_hex(csd1, 8); emit(":"); emit_hex(csd0, 8);
+		emit(" (expected CSD v2.0 = 1)"); probe_line_flush();
+		stamp(); emit("PROBE-SDCC2-RPMH: DONE"); probe_line_flush();
+		return;
+	}
 	uint64_t c_size = (csd1 >> 8) & 0x3fffffu;
 	uint64_t sectors = (c_size + 1ULL) * 1024ULL;
 	int rc7 = sdcc2_cmd(hc, gpio14, 7u, rca, 0x1bu);
@@ -614,6 +632,80 @@ static const struct sm8250_ufs_phy_kv sm8250_ufs_phy_tbl[] = {
 };
 
 static void
+ufs_dme_link_startup(uintptr_t hc, const char *tag)
+{
+	for (unsigned att = 0; att < 2u; att++) {
+		for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x30u) & 8u); i++) dwc3_delay_us(10);
+		if ((mmio_r32(hc, 0x30u) & 8u) == 0u) {
+			stamp(); emit(tag); emit("["); emit_number(att, 1); emit("]: UCRDY timeout HCS=");
+			emit_hex(mmio_r32(hc, 0x30u), 8); probe_line_flush();
+			dwc3_delay_us(5000);
+			continue;
+		}
+		mmio_w32(hc, 0x20u, 1u << 10);
+		mmio_w32(hc, 0x94u, 0u);
+		mmio_w32(hc, 0x98u, 0u);
+		mmio_w32(hc, 0x9cu, 0u);
+		mmio_w32(hc, 0x90u, 0x16u); /* DME_LINK_STARTUP */
+		for (unsigned i = 0; i < 50000u && !(mmio_r32(hc, 0x20u) & (1u << 10)); i++) dwc3_delay_us(10);
+		if ((mmio_r32(hc, 0x20u) & (1u << 10)) == 0u) {
+			stamp(); emit(tag); emit("["); emit_number(att, 1); emit("]: UCCS timeout IS=");
+			emit_hex(mmio_r32(hc, 0x20u), 8); emit(" HCS="); emit_hex(mmio_r32(hc, 0x30u), 8); probe_line_flush();
+			dwc3_delay_us(5000);
+			continue;
+		}
+		uint32_t uic_res = mmio_r32(hc, 0x98u) & 0xffu;
+		mmio_w32(hc, 0x20u, 1u << 10);
+		stamp(); emit(tag); emit("["); emit_number(att, 1); emit("]: res="); emit_hex(uic_res, 2);
+		emit(" HCS="); emit_hex(mmio_r32(hc, 0x30u), 8); probe_line_flush();
+		if (uic_res == 0u && (mmio_r32(hc, 0x30u) & 0x0fu) == 0x0fu) break;
+		dwc3_delay_us(5000);
+	}
+}
+
+static bool
+ufs_cold_start_utrl_ro(uintptr_t hc, uintptr_t smmu, const char *tag,
+                       uintptr_t *dma_va_out, uint64_t *dma_pa_out)
+{
+	if (!hc || !smmu || !progress.log) return false;
+	uint32_t dbr = mmio_r32(hc, 0x58u);
+	uint32_t tm  = mmio_r32(hc, 0x78u);
+	if (dbr != 0u || tm != 0u) {
+		stamp(); emit(tag); emit(": UTRLDBR/UTMRLDBR busy (DBR="); emit_hex(dbr, 8);
+		emit(" TM="); emit_hex(tm, 4); emit("), skipping safely"); probe_line_flush();
+		return false;
+	}
+	mmio_w32(hc, 0x60u, 0u);
+	for (unsigned i = 0; i < 10000u && (mmio_r32(hc, 0x60u) & 1u); i++) dwc3_delay_us(10);
+	if ((mmio_r32(hc, 0x60u) & 1u) != 0u) {
+		stamp(); emit(tag); emit(": UTRLRSR stop timeout, skipping safely"); probe_line_flush();
+		return false;
+	}
+	if (!ufs_smmu_bypass_sid(smmu, 0x00e0u) || !ufs_smmu_bypass_sid(smmu, 0x04e0u)) {
+		stamp(); emit(tag); emit(": SMMU bypass setup failed"); probe_line_flush();
+		return false;
+	}
+	uintptr_t dma_va = progress.log + 0x30000UL;
+	uint64_t  dma_pa = LOG_PHYS + 0x30000UL;
+	volatile uint32_t *z = (volatile uint32_t *)dma_va;
+	for (unsigned i = 0; i < 0x3000u / 4u; i++) z[i] = 0u;
+	__builtin_arm_dsb(DSB_SY);
+	mmio_w32(hc, 0x50u, (uint32_t)dma_pa);
+	mmio_w32(hc, 0x54u, (uint32_t)(dma_pa >> 32));
+	mmio_w32(hc, 0x20u, mmio_r32(hc, 0x20u));
+	mmio_w32(hc, 0x60u, 1u);
+	for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x60u) & 1u); i++) dwc3_delay_us(10);
+	if ((mmio_r32(hc, 0x60u) & 1u) == 0u) {
+		mmio_w32(hc, 0x60u, 0u);
+		stamp(); emit(tag); emit(": UTRLRSR start timeout, skipping safely"); probe_line_flush();
+		return false;
+	}
+	*dma_va_out = dma_va;
+	*dma_pa_out = dma_pa;
+	return true;
+}
+
+static void
 probe_run_ufs_gpu_rpmh(void)
 {
 	stamp(); emit("PROBE-UFS-GPU-RPMH: BEGIN (Cold UFS QMP PHY RO LUN0 + GPU CX/KGSL-SMMU/GMU RO)"); probe_line_flush();
@@ -633,7 +725,7 @@ probe_run_ufs_gpu_rpmh(void)
 	bool ufs_pwr_ok = true;
 	for (unsigned i = 0; i < 5u; i++) {
 		struct cmd_db_res r = {0};
-		if (!cmd_db_lookup(db, ufs_vrms[i].name, &r)) {
+		if (!cmd_db_lookup_slv(db, ufs_vrms[i].name, SM8250_CMD_DB_SLV_VRM, &r)) {
 			stamp(); emit("UFS-RPMH: missing "); emit(ufs_vrms[i].name); probe_line_flush();
 			ufs_pwr_ok = false; break;
 		}
@@ -645,7 +737,7 @@ probe_run_ufs_gpu_rpmh(void)
 		}
 	}
 	struct cmd_db_res qphy_res = {0};
-	if (cmd_db_lookup(db, "qphy.lvl", &qphy_res)) {
+	if (cmd_db_lookup_slv(db, "qphy.lvl", SM8250_CMD_DB_SLV_ARC, &qphy_res)) {
 		(void)rpmh_drv2_amc_cmd(rsc, SM8250_RSC_MSG_WRITE8, qphy_res.addr, 1u, NULL);
 	}
 	stamp(); emit("UFS-RPMH: vrms_ok="); emit_number(ufs_pwr_ok ? 1 : 0, 1); probe_line_flush();
@@ -669,7 +761,7 @@ probe_run_ufs_gpu_rpmh(void)
 		emit(" AHB="); emit_hex(ahb, 8); emit(" AXI="); emit_hex(axi, 8);
 		emit(" QREF="); emit_hex(mmio_r32(gcc, 0x8c000u), 8); probe_line_flush();
 
-		if ((gdsc & (1u << 31)) && !(ahb & (1u << 31))) {
+		if ((gdsc & (1u << 31)) && !(ahb & (1u << 31)) && !(axi & (1u << 31))) {
 			uintptr_t hc   = ml_io_map(0x01d84000UL, 0x3000UL);
 			uintptr_t phy  = ml_io_map(0x01d87000UL, 0x1000UL);
 			uintptr_t smmu = ml_io_map(0x15000000UL, 0x100000UL);
@@ -711,36 +803,14 @@ probe_run_ufs_gpu_rpmh(void)
 
 				/* DME_LINK_STARTUP (up to 2 attempts per UFSHCI spec) */
 				if ((pcs_post & 1u) && (mmio_r32(hc, 0x30u) & 0x0fu) != 0x0fu) {
-					for (unsigned att = 0; att < 2u; att++) {
-						for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x30u) & 8u); i++) dwc3_delay_us(10);
-						mmio_w32(hc, 0x20u, 1u << 10);
-						mmio_w32(hc, 0x94u, 0u);
-						mmio_w32(hc, 0x98u, 0u);
-						mmio_w32(hc, 0x9cu, 0u);
-						mmio_w32(hc, 0x90u, 0x16u); /* DME_LINK_STARTUP */
-						for (unsigned i = 0; i < 50000u && !(mmio_r32(hc, 0x20u) & (1u << 10)); i++) dwc3_delay_us(10);
-						uint32_t uic_res = mmio_r32(hc, 0x98u) & 0xffu;
-						mmio_w32(hc, 0x20u, 1u << 10);
-						stamp(); emit("UFS-DME-LINK["); emit_number(att, 1); emit("]: res="); emit_hex(uic_res, 2);
-						emit(" HCS="); emit_hex(mmio_r32(hc, 0x30u), 8); probe_line_flush();
-						if (uic_res == 0u && (mmio_r32(hc, 0x30u) & 0x0fu) == 0x0fu) break;
-						dwc3_delay_us(5000);
-					}
+					ufs_dme_link_startup(hc, "UFS-DME-LINK");
 				}
 
 				uint32_t hcs_now = mmio_r32(hc, 0x30u);
 				if ((hcs_now & 0x0fu) == 0x0fu && progress.log) {
-					if (ufs_smmu_bypass_sid(smmu, 0x00e0u) && ufs_smmu_bypass_sid(smmu, 0x04e0u)) {
-						uintptr_t dma_va = progress.log + 0x30000UL;
-						uint64_t  dma_pa = LOG_PHYS + 0x30000UL;
-						volatile uint32_t *z = (volatile uint32_t *)dma_va;
-						for (unsigned i = 0; i < 0x3000u / 4u; i++) z[i] = 0u;
-						__builtin_arm_dsb(DSB_SY);
-						mmio_w32(hc, 0x50u, (uint32_t)dma_pa);
-						mmio_w32(hc, 0x54u, (uint32_t)(dma_pa >> 32));
-						mmio_w32(hc, 0x20u, mmio_r32(hc, 0x20u));
-						mmio_w32(hc, 0x60u, 1u);
-						for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x60u) & 1u); i++) dwc3_delay_us(10);
+					uintptr_t dma_va = 0u;
+					uint64_t  dma_pa = 0u;
+					if (ufs_cold_start_utrl_ro(hc, smmu, "UFS-COLD", &dma_va, &dma_pa)) {
 
 						volatile uint8_t *ucd = (volatile uint8_t *)(dma_va + 0x1000u);
 						volatile uint8_t *rsp = (volatile uint8_t *)(dma_va + 0x1000u + 512u);
@@ -792,7 +862,7 @@ probe_run_ufs_gpu_rpmh(void)
 
 	/* ---------- PART 2: ADRENO 650 GPU CX POWER-UP + RO KGSL-SMMU/GMU ---------- */
 	struct cmd_db_res cx_res = {0};
-	bool has_cx = cmd_db_lookup(db, "cx.lvl", &cx_res);
+	bool has_cx = cmd_db_lookup_slv(db, "cx.lvl", SM8250_CMD_DB_SLV_ARC, &cx_res);
 	int cx_rc = has_cx ? rpmh_drv2_amc_cmd(rsc, SM8250_RSC_MSG_WRITE8, cx_res.addr, 3u, NULL) : -19;
 	stamp(); emit("GPU-RPMH: cx.lvl="); emit_hex(has_cx ? cx_res.addr : 0u, 6);
 	emit(" vote(3) rc="); emit_number((unsigned)(cx_rc < 0 ? -cx_rc : cx_rc), 1); probe_line_flush();
@@ -818,10 +888,22 @@ probe_run_ufs_gpu_rpmh(void)
 			emit(" cx_on="); emit_number(cx_on ? 1 : 0, 1); probe_line_flush();
 
 			if (cx_on) {
-				/* Configure gpu_cc_gmu_clk_src (0x1120) to GPLL0_DIV / 1.5 (200 MHz) per GpuPowerBoard.h */
-				mmio_w32(gpucc, 0x1124u, (6u << 8) | 2u);
-				mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 3u);
-				for (unsigned i = 0; i < 1000u && (mmio_r32(gpucc, 0x1120u) & 1u); i++) dwc3_delay_us(5);
+				/* Configure gpu_cc_gmu_clk_src (0x1120/0x1124) to GPLL0_DIV / 1.5 (200 MHz) per GpuPowerBoard.h */
+				mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | (1u << 1)); /* ROOT_EN */
+				for (unsigned i = 0; i < 500u && (mmio_r32(gpucc, 0x1120u) & (1u << 31)); i++) dwc3_delay_us(1);
+				if ((mmio_r32(gpucc, 0x1120u) & (1u << 31)) == 0u) {
+					uint32_t gmu_cfg = mmio_r32(gpucc, 0x1124u);
+					gmu_cfg = (gmu_cfg & ~(0x1fu | (7u << 8) | (3u << 12) | (1u << 20))) | (6u << 8) | 2u;
+					mmio_w32(gpucc, 0x1124u, gmu_cfg);
+					mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 1u); /* UPDATE */
+					for (unsigned i = 0; i < 1000u && (mmio_r32(gpucc, 0x1120u) & 1u); i++) dwc3_delay_us(5);
+					if ((mmio_r32(gpucc, 0x1120u) & 1u) != 0u) {
+						stamp(); emit("GPU-GMU-RCG: UPDATE timeout"); probe_line_flush();
+					}
+				} else {
+					stamp(); emit("GPU-GMU-RCG: ROOT_OFF timeout"); probe_line_flush();
+				}
+				mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) & ~(1u << 1)); /* clear ROOT_EN */
 
 				mmio_w32(gpucc, 0x1078u, mmio_r32(gpucc, 0x1078u) | 1u);
 				mmio_w32(gpucc, 0x5000u, mmio_r32(gpucc, 0x5000u) | 1u);
@@ -883,6 +965,8 @@ static int
 ufs_query_read_desc(uintptr_t hc, uintptr_t dma_va, uint64_t dma_pa,
                     uint8_t idn, uint8_t index, uint8_t tag, uint8_t *out, unsigned out_max, unsigned *got_len)
 {
+	if (got_len) *got_len = 0u;
+	if (!hc || !dma_va || !out || out_max == 0u || out_max > 480u) return -22;
 	volatile uint8_t *ucd = (volatile uint8_t *)(dma_va + 0x1000u);
 	volatile uint8_t *rsp = (volatile uint8_t *)(dma_va + 0x1000u + 512u);
 	for (unsigned i = 0; i < 1024u; i++) ucd[i] = 0u;
@@ -896,7 +980,9 @@ ufs_query_read_desc(uintptr_t hc, uintptr_t dma_va, uint64_t dma_pa,
 	ucd[19] = (uint8_t)(out_max & 0xffu);
 	uint32_t ocs = 0xffu;
 	int rc = ufs_submit_ro(hc, dma_va, dma_pa, 0u, 0u, &ocs);
-	if (rc != 0 || rsp[0] != 0x36u || rsp[6] != 0u) return (rc != 0) ? rc : -(int)(rsp[6] + 100);
+	if (rc != 0) return rc;
+	if (rsp[0] != 0x36u || rsp[3] != tag) return -5;
+	if (rsp[6] != 0u) return -(int)(rsp[6] + 100);
 	unsigned dlen = ((unsigned)rsp[10] << 8) | rsp[11];
 	if (dlen > out_max) dlen = out_max;
 	for (unsigned i = 0; i < dlen; i++) out[i] = rsp[32u + i];
@@ -915,7 +1001,8 @@ probe_run_storage_ro_final(void)
 
 	/* ---------- PART A: SDCC2 RPMh + CMD2/3/9/7/13/17 LBA0 ---------- */
 	struct cmd_db_res ldoc9 = {0}, ldoc6 = {0};
-	if (cmd_db_lookup(db, "ldoc9", &ldoc9) && cmd_db_lookup(db, "ldoc6", &ldoc6)) {
+	if (cmd_db_lookup_slv(db, "ldoc9", SM8250_CMD_DB_SLV_VRM, &ldoc9) &&
+	    cmd_db_lookup_slv(db, "ldoc6", SM8250_CMD_DB_SLV_VRM, &ldoc6)) {
 		int rc9 = rpmh_vrm_enable_mv(rsc, ldoc9.addr, 2960u, 7u);
 		int rc6 = rpmh_vrm_enable_mv(rsc, ldoc6.addr, 2960u, 7u);
 		stamp(); emit("SD-RO: rpmh rc=("); emit_number((unsigned)(rc9 < 0 ? -rc9 : rc9), 1);
@@ -927,33 +1014,47 @@ probe_run_storage_ro_final(void)
 			uintptr_t gpio14 = ml_io_map(0x0f90e000UL, 0x1000UL);
 			uintptr_t gpio75 = ml_io_map(0x0f54b000UL, 0x1000UL);
 			if (sgcc && hc && gpio14 && gpio75) {
+				bool sgcc_ok = true;
 				mmio_w32(sgcc, 0u, mmio_r32(sgcc, 0u) & ~1u);
 				dwc3_delay_us(10);
 				mmio_w32(sgcc, 16u, 1u);
 				mmio_w32(sgcc, 12u, mmio_r32(sgcc, 12u) | 1u);
-				(void)sdcc2_wait(sgcc, 12u, 4u, 1u, 0u, false);
-				for (unsigned off = 8u; off; off -= 4u) {
-					mmio_w32(sgcc, off, mmio_r32(sgcc, off) | 1u);
-					(void)sdcc2_wait(sgcc, off, 4u, 0x80000001u, 1u, false);
+				if (!sdcc2_wait(sgcc, 12u, 4u, 1u, 0u, false)) {
+					stamp(); emit("SD-RO: RCG timeout, skipping HC"); probe_line_flush();
+					sgcc_ok = false;
 				}
-				mmio_w32(gpio75, 0u, 1u << 9);
-				mmio_w32(gpio75, 4u, 2u);
-				dwc3_delay_us(25000);
-				mmio_w8(hc, 0x2fu, 1u);
-				(void)sdcc2_wait(hc, 0x2fu, 1u, 1u, 0u, false);
-				sdcc2_pwr_ack(hc, gpio75);
-				mmio_w32(hc, 0x20cu, 0xa1cu);
-				mmio_w32(hc, 0x244u, 15u);
-				mmio_w8(hc, 0x29u, 0x0du);
-				dwc3_delay_us(10000);
-				sdcc2_pwr_ack(hc, gpio75);
-				mmio_w32(gpio75, 0u, 1u << 9);
-				mmio_w32(gpio75, 4u, 2u);
-				dwc3_delay_us(15000);
-				mmio_w8(hc, 0x2eu, 14u);
-				mmio_w32(hc, 0x38u, 0u);
-				mmio_w32(hc, 0x34u, 0x03ff8083u | 0x20u);
-				if (sdcc2_set_clk(hc, (uint16_t)(24u << 8))) {
+				for (unsigned off = 8u; sgcc_ok && off; off -= 4u) {
+					mmio_w32(sgcc, off, mmio_r32(sgcc, off) | 1u);
+					if (!sdcc2_wait(sgcc, off, 4u, 0x80000001u, 1u, false)) {
+						stamp(); emit("SD-RO: CBCR timeout, skipping HC"); probe_line_flush();
+						sgcc_ok = false;
+					}
+				}
+				if (sgcc_ok) {
+					mmio_w32(gpio75, 0u, 1u << 9);
+					mmio_w32(gpio75, 4u, 2u);
+					dwc3_delay_us(25000);
+					mmio_w8(hc, 0x2fu, 1u);
+					if (!sdcc2_wait(hc, 0x2fu, 1u, 1u, 0u, false)) {
+						stamp(); emit("SD-RO: SW reset timeout, skipping HC"); probe_line_flush();
+						sgcc_ok = false;
+					}
+				}
+				if (sgcc_ok) {
+					sdcc2_pwr_ack(hc, gpio75);
+					mmio_w32(hc, 0x20cu, 0xa1cu);
+					mmio_w32(hc, 0x244u, 15u);
+					mmio_w8(hc, 0x29u, 0x0du);
+					dwc3_delay_us(10000);
+					sdcc2_pwr_ack(hc, gpio75);
+					mmio_w32(gpio75, 0u, 1u << 9);
+					mmio_w32(gpio75, 4u, 2u);
+					dwc3_delay_us(15000);
+					mmio_w8(hc, 0x2eu, 14u);
+					mmio_w32(hc, 0x38u, 0u);
+					mmio_w32(hc, 0x34u, 0x03ff8083u | 0x20u);
+				}
+				if (sgcc_ok && sdcc2_set_clk(hc, (uint16_t)(24u << 8))) {
 					dwc3_delay_us(5000);
 					int rc = sdcc2_cmd(hc, gpio14, 0u, 0u, 0u);
 					dwc3_delay_us(2000);
@@ -1003,14 +1104,19 @@ probe_run_storage_ro_final(void)
 									uint32_t csd3 = mmio_r32(hc, 0x1cu), csd2 = mmio_r32(hc, 0x18u);
 									uint32_t csd1 = mmio_r32(hc, 0x14u), csd0 = mmio_r32(hc, 0x10u);
 									unsigned csd_ver = (csd3 >> 22) & 3u;
-									uint64_t c_size = (csd1 >> 8) & 0x3fffffu;
-									uint64_t sectors = (c_size + 1ULL) * 1024ULL;
-									stamp(); emit("SD-RO-CSD: rc9="); emit_number((unsigned)(rc9c < 0 ? -rc9c : rc9c), 1);
-									emit(" CSD="); emit_hex(csd3, 8); emit(":"); emit_hex(csd2, 8);
-									emit(":"); emit_hex(csd1, 8); emit(":"); emit_hex(csd0, 8);
-									emit(" VER="); emit_number(csd_ver, 1);
-									emit(" SECTORS_512B="); emit_number(sectors, 1); probe_line_flush();
-									if (rc9c == 0) {
+									if (rc9c != 0 || csd_ver != 1u) {
+										stamp(); emit("SD-RO-CSD: rc9="); emit_number((unsigned)(rc9c < 0 ? -rc9c : rc9c), 1);
+										emit(" unsupported CSD_VER="); emit_number(csd_ver, 1);
+										emit(" (expected CSD v2.0 = 1)"); probe_line_flush();
+									}
+									if (rc9c == 0 && csd_ver == 1u) {
+										uint64_t c_size = (csd1 >> 8) & 0x3fffffu;
+										uint64_t sectors = (c_size + 1ULL) * 1024ULL;
+										stamp(); emit("SD-RO-CSD: rc9=0");
+										emit(" CSD="); emit_hex(csd3, 8); emit(":"); emit_hex(csd2, 8);
+										emit(":"); emit_hex(csd1, 8); emit(":"); emit_hex(csd0, 8);
+										emit(" VER="); emit_number(csd_ver, 1);
+										emit(" SECTORS_512B="); emit_number(sectors, 1); probe_line_flush();
 										int rc7 = sdcc2_cmd(hc, gpio14, 7u, rca, 0x1bu);
 										bool clk_ok = (rc7 == 0) && sdcc2_set_clk(hc, (uint16_t)(1u << 8)); /* 9.6 MHz safe 1-bit PIO */
 										int rc13 = clk_ok ? sdcc2_cmd(hc, gpio14, 13u, rca, 0x1au) : -5;
@@ -1062,12 +1168,12 @@ probe_run_storage_ro_final(void)
 	bool ufs_pwr_ok = true;
 	for (unsigned i = 0; i < 5u; i++) {
 		struct cmd_db_res r = {0};
-		if (!cmd_db_lookup(db, ufs_vrms[i].name, &r) || rpmh_vrm_enable_mv(rsc, r.addr, ufs_vrms[i].mv, 7u) != 0) {
+		if (!cmd_db_lookup_slv(db, ufs_vrms[i].name, SM8250_CMD_DB_SLV_VRM, &r) || rpmh_vrm_enable_mv(rsc, r.addr, ufs_vrms[i].mv, 7u) != 0) {
 			ufs_pwr_ok = false; break;
 		}
 	}
 	struct cmd_db_res qphy_res = {0};
-	if (cmd_db_lookup(db, "qphy.lvl", &qphy_res)) {
+	if (cmd_db_lookup_slv(db, "qphy.lvl", SM8250_CMD_DB_SLV_ARC, &qphy_res)) {
 		(void)rpmh_drv2_amc_cmd(rsc, SM8250_RSC_MSG_WRITE8, qphy_res.addr, 1u, NULL);
 	}
 	if (ufs_pwr_ok) {
@@ -1077,10 +1183,18 @@ probe_run_storage_ro_final(void)
 		static const uint32_t ufs_clks[] = { 0x77018u, 0x77010u, 0x770ccu, 0x7705cu, 0x7709cu, 0x8c000u };
 		for (unsigned k = 0; k < 6u; k++) mmio_w32(gcc, ufs_clks[k], mmio_r32(gcc, ufs_clks[k]) | 1u);
 		for (unsigned i = 0; i < 2000u && ((mmio_r32(gcc, 0x77018u) | mmio_r32(gcc, 0x77010u)) & (1u << 31)); i++) dwc3_delay_us(5);
-		uintptr_t hc = ml_io_map(0x01d84000UL, 0x3000UL);
-		uintptr_t phy = ml_io_map(0x01d87000UL, 0x1000UL);
-		uintptr_t smmu = ml_io_map(0x15000000UL, 0x100000UL);
-		if (hc && phy && smmu && !(mmio_r32(gcc, 0x77018u) & (1u << 31))) {
+		uint32_t gdsc = mmio_r32(gcc, 0x77004u);
+		uint32_t ahb  = mmio_r32(gcc, 0x77018u);
+		uint32_t axi  = mmio_r32(gcc, 0x77010u);
+		if (!((gdsc & (1u << 31)) && !(ahb & (1u << 31)) && !(axi & (1u << 31)))) {
+			stamp(); emit("UFS-RO: GDSCR/AHB/AXI not ready (GDSCR="); emit_hex(gdsc, 8);
+			emit(" AHB="); emit_hex(ahb, 8); emit(" AXI="); emit_hex(axi, 8);
+			emit("), skipping UFS MMIO"); probe_line_flush();
+		}
+		uintptr_t hc = ((gdsc & (1u << 31)) && !(ahb & (1u << 31)) && !(axi & (1u << 31))) ? ml_io_map(0x01d84000UL, 0x3000UL) : 0u;
+		uintptr_t phy = hc ? ml_io_map(0x01d87000UL, 0x1000UL) : 0u;
+		uintptr_t smmu = hc ? ml_io_map(0x15000000UL, 0x100000UL) : 0u;
+		if (hc && phy && smmu) {
 			mmio_w32(hc, 0x24u, 0u);
 			mmio_w32(hc, 0x18u, 0u);
 			if (!(mmio_r32(hc, 0x34u) & 1u)) {
@@ -1102,29 +1216,12 @@ probe_run_storage_ro_final(void)
 			for (unsigned k = 0; k < 3u; k++) mmio_w32(gcc, sym_clks[k], mmio_r32(gcc, sym_clks[k]) | 1u);
 			dwc3_delay_us(100);
 			if ((mmio_r32(phy, 0xd80u) & 1u) && (mmio_r32(hc, 0x30u) & 0x0fu) != 0x0fu) {
-				for (unsigned att = 0; att < 2u; att++) {
-					for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x30u) & 8u); i++) dwc3_delay_us(10);
-					mmio_w32(hc, 0x20u, 1u << 10);
-					mmio_w32(hc, 0x94u, 0u); mmio_w32(hc, 0x98u, 0u); mmio_w32(hc, 0x9cu, 0u);
-					mmio_w32(hc, 0x90u, 0x16u);
-					for (unsigned i = 0; i < 50000u && !(mmio_r32(hc, 0x20u) & (1u << 10)); i++) dwc3_delay_us(10);
-					mmio_w32(hc, 0x20u, 1u << 10);
-					if ((mmio_r32(hc, 0x30u) & 0x0fu) == 0x0fu) break;
-					dwc3_delay_us(5000);
-				}
+				ufs_dme_link_startup(hc, "UFS-RO-DME-LINK");
 			}
-			if ((mmio_r32(hc, 0x30u) & 0x0fu) == 0x0fu && progress.log &&
-			    ufs_smmu_bypass_sid(smmu, 0x00e0u) && ufs_smmu_bypass_sid(smmu, 0x04e0u)) {
-				uintptr_t dma_va = progress.log + 0x30000UL;
-				uint64_t  dma_pa = LOG_PHYS + 0x30000UL;
-				volatile uint32_t *z = (volatile uint32_t *)dma_va;
-				for (unsigned i = 0; i < 0x3000u / 4u; i++) z[i] = 0u;
-				__builtin_arm_dsb(DSB_SY);
-				mmio_w32(hc, 0x50u, (uint32_t)dma_pa);
-				mmio_w32(hc, 0x54u, (uint32_t)(dma_pa >> 32));
-				mmio_w32(hc, 0x20u, mmio_r32(hc, 0x20u));
-				mmio_w32(hc, 0x60u, 1u);
-				for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x60u) & 1u); i++) dwc3_delay_us(10);
+			uintptr_t dma_va = 0u;
+			uint64_t  dma_pa = 0u;
+			if ((mmio_r32(hc, 0x30u) & 0x0fu) == 0x0fu &&
+			    ufs_cold_start_utrl_ro(hc, smmu, "UFS-RO", &dma_va, &dma_pa)) {
 
 				volatile uint8_t *ucd = (volatile uint8_t *)(dma_va + 0x1000u);
 				volatile uint8_t *rsp = (volatile uint8_t *)(dma_va + 0x1000u + 512u);
