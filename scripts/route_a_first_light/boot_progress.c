@@ -546,6 +546,7 @@ boot_progress_early(const void *boot_arguments)
 #endif
 	hw_probe_selected = parse_hw_probe(args->CommandLine);
 	hw_probe_skip_uart6 = has_boot_arg(args->CommandLine, "qemu-no-uart6=1");
+	hw_probe_gx_enable = has_boot_arg(args->CommandLine, "probe-gx=1");
 	progress.on = true;
 	rectangle(0, TEXT_TOP, FB_WIDTH, FB_HEIGHT - TEXT_TOP, 0);
 	reach(0);
@@ -697,6 +698,9 @@ boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
 	(void)pc; (void)cpsr; (void)sp;
 	if (progress.on) {
 		reach(LEVEL_TIMER);
+		if (dwc3_con.ready) {
+			dwc3_console_poll(progress.log);
+		}
 	}
 }
 

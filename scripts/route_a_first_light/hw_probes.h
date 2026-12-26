@@ -31,10 +31,12 @@ enum hw_probe_kind {
 	HW_PROBE_SDCC2_RPMH,
 	HW_PROBE_UFS_GPU_RPMH,
 	HW_PROBE_STORAGE_RO_FINAL,
+	HW_PROBE_P2D_ALL,
 };
 
 static enum hw_probe_kind hw_probe_selected = HW_PROBE_NONE;
 static bool hw_probe_skip_uart6 = false;
+static bool hw_probe_gx_enable = false;
 
 static enum hw_probe_kind
 parse_hw_probe(const char *line)
@@ -49,6 +51,7 @@ parse_hw_probe(const char *line)
 	if (has_boot_arg(line, "probe-hw=sdcc2-rpmh"))       return HW_PROBE_SDCC2_RPMH;
 	if (has_boot_arg(line, "probe-hw=ufs-gpu-rpmh"))     return HW_PROBE_UFS_GPU_RPMH;
 	if (has_boot_arg(line, "probe-hw=storage-ro-final")) return HW_PROBE_STORAGE_RO_FINAL;
+	if (has_boot_arg(line, "probe-hw=p2d-all"))          return HW_PROBE_P2D_ALL;
 	return HW_PROBE_NONE;
 }
 
@@ -1117,6 +1120,7 @@ probe_run_wifi_bt(void)
 }
 
 #include "rpmh_probes.h"
+#include "p2d_probes.h"
 
 static void
 hw_probes_run_selected(void)
@@ -1137,6 +1141,7 @@ hw_probes_run_selected(void)
 	case HW_PROBE_SDCC2_RPMH:       probe_run_sdcc2_rpmh();       break;
 	case HW_PROBE_UFS_GPU_RPMH:     probe_run_ufs_gpu_rpmh();     break;
 	case HW_PROBE_STORAGE_RO_FINAL: probe_run_storage_ro_final(); break;
+	case HW_PROBE_P2D_ALL:          probe_run_p2d_all();          break;
 	default: break;
 	}
 }

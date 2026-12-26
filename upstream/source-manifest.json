@@ -2692,8 +2692,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 20251,
-      "sha256": "2fe5c83700e5c3289ceb7742930553ac1acb98942ba4a3cdbceb4df05e40af64"
+      "bytes": 20287,
+      "sha256": "c5ba791473f9fd4be61c5a5fc110b44a96b4d8d8392a94ccae532b99781f2502"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -3489,13 +3489,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 20179,
-      "sha256": "d3dfaeb8bdafd2486cf3ea0ba55be4fc1a0b76561690e6816b6d62d4c0e40901"
+      "bytes": 20312,
+      "sha256": "6985589095475eef5f2de47c047d7fc12753393eaa737f97cebdcd4de8df7d28"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 26664,
-      "sha256": "8b904bbfbdb6e085e8638dc1b36d1bbe2922399617b6450f399ed77a4eee5ef3"
+      "bytes": 28497,
+      "sha256": "58d97fb1a71f84927520da83a9704f6ae16cf7ddd002de9286ac88a298ff293c"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -3507,8 +3507,13 @@
     },
     {
       "path": "scripts/route_a_first_light/hw_probes.h",
-      "bytes": 46512,
-      "sha256": "06595d7c52ba51bdf7cb095c80f7b37fe9a255b332545c21308f30b7aa532451"
+      "bytes": 46744,
+      "sha256": "85d894c6742782ac0daba61197478c257bb8e8c90276073f49450c1357e37ed1"
+    },
+    {
+      "path": "scripts/route_a_first_light/p2d_probes.h",
+      "bytes": 29825,
+      "sha256": "f9bdb5f722e3a4f722cb153b8694f7ac6b5c29792ec018f595deefdc19b11ebf"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -4890,24 +4895,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
-      "bytes": 19475,
-      "sha256": "20d90107557c63cd67da01029a7e961e25a628d07ebad1703821bf5de0a5688b",
+      "bytes": 20252,
+      "sha256": "97dcc9af8e7d02ead291a0b5730967c6bfc9772d5b8caf019c2c990b36b2b1ea",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
-      "bytes": 11216,
-      "sha256": "f198800f4262796082dc5003c10d435282895284c8dadc9a23238e5d27dd319c",
+      "bytes": 11263,
+      "sha256": "7719eb0fcea4c4318596e4220a0e22c9830fdd6b206c68477e1677d72871d886",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
-      "bytes": 12394,
-      "sha256": "c722aa7108aa278343b4cbb0972baaf89dbbdaf06a9c37b8e74036ff90a77716",
+      "bytes": 15733,
+      "sha256": "a5583facbc67ffd7e8a7c2ea7b01c72b4b2d3e0da39607c85dc89fe202879af3",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -6059,8 +6064,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 51593,
-      "sha256": "e925178047c1ad26545e5b49640622c4ce58a351bc747bdaa3bc9b66c3b083df"
+      "bytes": 69054,
+      "sha256": "235e24520cb0f07cc32de2347fdfa867667e88cd1b19d9509135662fdc7f502d"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -6584,5 +6589,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 856
+  "file_count": 857
 }

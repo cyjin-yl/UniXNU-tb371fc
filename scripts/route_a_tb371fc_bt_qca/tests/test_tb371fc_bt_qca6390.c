@@ -35,6 +35,7 @@ typedef struct sim_bt_hw {
     uint8_t programmed_bdaddr[6];
     uint8_t baud_switched_code;
     unsigned int hci_resets;
+    int appver_reply_mode; /* 0=vendor 0xff, 1=cmd_complete 0x0e valid, 2=bad sublen, 3=bad status, 4=bad op, 5=bad subcmd, 6=short plen */
 } sim_bt_hw_t;
 
 static void sim_rx_push(sim_bt_hw_t *hw, const uint8_t *data, size_t len) {
@@ -53,16 +54,39 @@ static void sim_qca_process_tx(sim_bt_hw_t *hw) {
 
     if (op == TB371FC_QCA_OP_EDL_PATCH && plen == 1u &&
         hw->tx_accum[4] == TB371FC_QCA_EDL_GET_APPVER_CMD) {
-        /* Vendor event 0xFF, len=14, subevt=0x02, QCA6390 SoC ID 0x400c0200 */
-        const uint8_t rsp[17] = {
-            TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_VENDOR, 14u,
-            TB371FC_QCA_EDL_APPVER_EVT, 0x00u,
-            0x08u, 0x00u, 0x00u, 0x00u, /* product_id = 8 */
-            0x01u, 0x02u,               /* patch_ver = 0x0201 */
-            0x00u, 0x02u,               /* rom_ver = 0x0200 */
-            0x00u, 0x02u, 0x0cu, 0x40u, /* soc_id = 0x400c0200 (QCA6390) */
-        };
-        sim_rx_push(hw, rsp, sizeof(rsp));
+        if (hw->appver_reply_mode == 0) {
+            /* Vendor event 0xFF, len=14, subevt=0x02, QCA6390 SoC ID 0x400a0200 */
+            const uint8_t rsp[17] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_VENDOR, 14u,
+                TB371FC_QCA_EDL_APPVER_EVT, 0x00u,
+                0x08u, 0x00u, 0x00u, 0x00u, /* product_id = 8 */
+                0x01u, 0x02u,               /* patch_ver = 0x0201 */
+                0x00u, 0x02u,               /* rom_ver = 0x0200 */
+                0x00u, 0x02u, 0x0au, 0x40u, /* soc_id = 0x400a0200 (QCA6390) */
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } else {
+            /* Real TB371FC QCA6390 ROM Command Complete (0x0e) reply for 0xfc00/0x19 */
+            uint8_t rsp[21] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 18u,
+                0x01u,                                  /* ncmd */
+                0x00u, 0xfcu,                           /* opcode = 0xfc00 */
+                0x00u,                                  /* status = 0 */
+                TB371FC_QCA_EDL_GET_APPVER_CMD,         /* subcmd = 0x19 */
+                0x0cu,                                  /* payload len = 12 */
+                0x08u, 0x00u, 0x00u, 0x00u,             /* product_id = 8 */
+                0x01u, 0x02u,                           /* patch_ver = 0x0201 */
+                0x00u, 0x02u,                           /* rom_ver = 0x0200 */
+                0x00u, 0x02u, 0x0au, 0x40u,             /* soc_id = 0x400a0200 */
+            };
+            size_t rlen = sizeof(rsp);
+            if (hw->appver_reply_mode == 2) rsp[8] = 11u;      /* buf[5] < 12 */
+            else if (hw->appver_reply_mode == 3) rsp[6] = 1u;  /* status != 0 */
+            else if (hw->appver_reply_mode == 4) rsp[4] = 3u;  /* wrong opcode */
+            else if (hw->appver_reply_mode == 5) rsp[7] = 0u;  /* wrong subcmd */
+            else if (hw->appver_reply_mode == 6) { rsp[2] = 17u; rlen = 20u; } /* plen < 18 */
+            sim_rx_push(hw, rsp, rlen);
+        }
     } else if (op == TB371FC_QCA_OP_SET_BAUDRATE && plen == 1u) {
         hw->baud_switched_code = hw->tx_accum[4];
         const uint8_t rsp[7] = {
@@ -285,7 +309,7 @@ static void test_uart6_probe_and_qca6390_hci_init(void) {
     tb371fc_bt_qca_version_t ver;
     assert(tb371fc_bt_qca_read_version(&dev, &ver) == TB371FC_BT_OK);
     assert((ver.soc_id & TB371FC_QCA6390_SOC_ID_MASK) == TB371FC_QCA6390_SOC_ID_PREFIX);
-    assert(ver.soc_id == 0x400c0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
+    assert(ver.soc_id == 0x400a0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
 
     assert(tb371fc_bt_qca_set_baudrate(&dev, TB371FC_BT_BAUD_OPERATIONAL) == TB371FC_BT_OK);
     assert(hw.baud_switched_code == 0x0bu);
@@ -304,9 +328,50 @@ static void test_uart6_probe_and_qca6390_hci_init(void) {
     assert(memcmp(hw.programmed_bdaddr, synth, 6u) == 0);
 }
 
+static void test_qca6390_cmd_complete_version_reply(void) {
+    sim_bt_hw_t hw;
+    memset(&hw, 0, sizeof(hw));
+    hw.gcc_vote1 = (1u << 26);
+    hw.sw_ctrl_io = 1u;
+    hw.appver_reply_mode = 1;
+
+    tb371fc_bt_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.gcc = (tb371fc_bt_mmio_ops_t){&hw, sim_gcc_rd, sim_gcc_wr, sim_delay};
+    cfg.tlmm = (tb371fc_bt_mmio_ops_t){&hw, sim_tlmm_rd, sim_tlmm_wr, sim_delay};
+    cfg.uart_se = (tb371fc_bt_mmio_ops_t){&hw, sim_uart_rd, sim_uart_wr, sim_delay};
+    cfg.qup0_wrap = (tb371fc_bt_mmio_ops_t){&hw, sim_wrap_rd, NULL, sim_delay};
+    cfg.se_src_clk_hz = 102400000u;
+    cfg.poll_budget = 64u;
+    cfg.allow_bt_en_toggle = 1u;
+    cfg.enable_hw_flow_ctrl = 1u;
+
+    tb371fc_bt_qca_t dev;
+    assert(tb371fc_bt_qca_probe(&dev, &cfg) == TB371FC_BT_OK);
+
+    /* 1. Valid Command Complete (0x0e) reply with buf[5] == 12 parses all fields. */
+    tb371fc_bt_qca_version_t ver;
+    memset(&ver, 0, sizeof(ver));
+    assert(tb371fc_bt_qca_read_version(&dev, &ver) == TB371FC_BT_OK);
+    assert(ver.product_id == 8u);
+    assert(ver.patch_version == 0x0201u);
+    assert(ver.rom_version == 0x0200u);
+    assert(ver.soc_id == 0x400a0200u);
+    assert((ver.soc_id & TB371FC_QCA6390_SOC_ID_MASK) == TB371FC_QCA6390_SOC_ID_PREFIX);
+
+    /* 2. Malformed Command Complete replies (buf[5] < 12, nonzero status, wrong op/subcmd, short plen) fail closed. */
+    for (int mode = 2; mode <= 6; ++mode) {
+        hw.appver_reply_mode = mode;
+        hw.rx_head = hw.rx_tail = 0u;
+        memset(&ver, 0, sizeof(ver));
+        assert(tb371fc_bt_qca_read_version(&dev, &ver) == TB371FC_BT_ERR_PROTO);
+    }
+}
+
 int main(void) {
     test_dt_bdaddr_placeholder_and_validation();
     test_uart6_probe_and_qca6390_hci_init();
+    test_qca6390_cmd_complete_version_reply();
     puts("PASS: TB371FC GENI UART6 QCA6390 Bluetooth probe/init suite");
     return 0;
 }
