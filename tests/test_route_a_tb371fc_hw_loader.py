@@ -225,6 +225,7 @@ class UfsRootHardwareLoader(unittest.TestCase):
         spec.loader.exec_module(mlr)
         self.assertEqual(mlr.root_scripts_for_medium("ram"), mlr.RAM_ROOT_SCRIPTS)
         self.assertEqual(mlr.root_scripts_for_medium("ufs"), mlr.UFS_ROOT_SCRIPTS)
+        self.assertEqual(mlr.root_scripts_for_medium("sdcc2"), mlr.UFS_ROOT_SCRIPTS)
         hw_dir = Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader"
         for script_name in mlr.UFS_ROOT_SCRIPTS.values():
             script_path = hw_dir / script_name
@@ -241,7 +242,9 @@ class UfsRootHardwareLoader(unittest.TestCase):
 
     def test_sdcc2_normal_boot(self):
         guid = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1"
-        options = dict(sd_root=True, owner_manifest=self.make_vroot(1024), boot_uuid=guid)
+        manifest = bytearray(self.make_vroot(1024))
+        manifest[40:56] = bytes.fromhex(guid.replace("-", ""))
+        options = dict(sd_root=True, owner_manifest=bytes(manifest), boot_uuid=guid)
         for value in (guid.lower(), "boot-uuid"):
             payload, layout = pack.build_payload(self.kernel, SEED, sd_part_guid=value, **options)
             self.assertEqual(layout["root_medium"], "sdcc2")
@@ -255,6 +258,7 @@ class UfsRootHardwareLoader(unittest.TestCase):
             self.assertEqual(chosen["properties"]["sd-root-part-guid"], guid.encode() + b"\0")
             self.assertNotIn("RAMDisk", chosen["children"]["memory-map"]["properties"])
         for extra in (dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
+                      dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),
                       dict(ufs_root=True), dict(ramdisk=b"x"), dict(owner_manifest=None),
                       dict(owner_manifest=self.make_vroot(16)), dict(command_line="rd=md0"),
                       dict(command_line="rootdev=sd0 rootdev=ufs0"), dict(command_line="root-transport=ufs"),

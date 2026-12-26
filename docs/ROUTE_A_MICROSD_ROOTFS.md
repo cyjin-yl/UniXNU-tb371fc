@@ -85,6 +85,10 @@ C host via QTest MMIO. This exercises the controller separately from XNU.
    partial write is possible on interruption. Reinsert in the reader and
    verify `sgdisk -v` and `lsblk` before proceeding.
 4. Keep the owner's kernel, cache, manifest, loader and APFS image private.
+   When creating the input for step 3 use `make_launchd_root.py --normal-boot
+   --root-medium sdcc2` with a positive multiple of four for `--mib`. Sign
+   that exact `root.raw` using `scripts/route_a_owner_ram_root/sign_root.py`
+   and its APFS volume UUID. The loader rejects a conflicting `--boot-uuid`.
    Build with `build_route_a_macos_startup.py --with-launchd
    --with-ufs-normal-boot --owner-ram-root-key … --verified-root …`. This
    shared owner bridge includes SDCC2. Pass the resulting kernel and matching

@@ -182,6 +182,11 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
         entry.require(not ufs_root and ramdisk is None and owner_manifest is not None,
                       "--sd-root requires an owner manifest and excludes UFS and RAM disks")
         sd_info = validate_owner_manifest(owner_manifest)
+        volume = uuid.UUID(bytes=bytes(owner_manifest[40:56]))
+        entry.require(volume.int != 0, "SD owner manifest has no volume UUID")
+        if boot_uuid is not None:
+            entry.require(canonicalize_ufs_part_guid(boot_uuid, "--boot-uuid") == str(volume).upper(),
+                          "--boot-uuid differs from the signed SD volume")
         entry.require(sd_info["image_bytes"] % (4 << 20) == 0, "SD root must be a multiple of 4 MiB")
         command_line, sd_part_guid = sd_arguments(command_line, sd_part_guid, boot_uuid)
     else:
@@ -354,7 +359,7 @@ def main():
                              "Apple's Image4 kext and launchd need")
     parser.add_argument("--boot-uuid", help="UUID of the root volume, upper case, for kern.bootuuid")
     parser.add_argument("--owner-manifest", type=Path,
-                        help="signed VROOT01 manifest of the root (for rootdev=md0 RAMDisk or --ufs-root UFS LUN0)")
+                        help="signed VROOT01 manifest of a RAM, UFS or SDCC2 root")
     parser.add_argument("--sd-root", action="store_true", help="read-only SDCC2 normal boot with rootdev=sd0")
     parser.add_argument("--sd-part-guid", help="APFS GPT unique GUID or boot-uuid with --boot-uuid")
     parser.add_argument("--ufs-root", action="store_true",

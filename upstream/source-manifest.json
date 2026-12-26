@@ -4240,8 +4240,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 24171,
-      "sha256": "96221a99b999ce15978af5b43eed9a5dfe4e7b97c88d9357ee2743d085bf6860"
+      "bytes": 24492,
+      "sha256": "d35ed5c120417e0f6d7847bde7e0a761f29621dac3ea87672950ef9dccc9d322"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6259,18 +6259,18 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_fsck.sh",
-      "bytes": 728,
-      "sha256": "f4d3c2690b3d11bd9b801850fc5d6de7c84d4ffb40541108f1b5548ee208155f",
+      "bytes": 686,
+      "sha256": "da877e4c476c23270ac48dab6ca27b2670973847a067c15f1aeded5ecd6a0c9d",
       "component": "route-a-macos",
-      "source": "Project-owned source. Read-only APFS UFS LUN0 fsck_apfs stand-in installed by make_launchd_root.py --normal-boot --root-medium ufs.",
+      "source": "Project-owned source. Read-only APFS UFS or SDCC2 fsck_apfs stand-in installed by make_launchd_root.py --normal-boot --root-medium ufs or sdcc2.",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 916,
-      "sha256": "641068201ee454a992cd9d5faae6cba50321c2dc298bb3d4de0ed576431e4fa9",
+      "bytes": 913,
+      "sha256": "4a20908c041089e83794e9ce547a34ec863ee8da6e4f73e90564c09b3ab75a1d",
       "component": "route-a-macos",
-      "source": "Project-owned source. Read-only APFS UFS LUN0 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
+      "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
     },
     {

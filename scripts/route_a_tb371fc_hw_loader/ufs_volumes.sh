@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# Stands in for Apple's apfs_boot_util on an owner-verified read-only UFS LUN0 root.
+# Stands in for Apple's apfs_boot_util on an owner-verified read-only block root.
 # The single read-only APFS volume carries the system tree (including dyld_shared_cache
 # and System/Library/Templates/Data), while writable runtime state lives on kernel-mounted
 # tmpfs volumes at /private/var, /private/tmp, and /Library.
