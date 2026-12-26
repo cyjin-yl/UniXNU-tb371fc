@@ -104,17 +104,19 @@ def _storage_family_contract(raw, undefined, kernel_names):
         else:
             sec = next(s for s in img.sections if s["segment"] == "__DATA_CONST" and s["name"] == "__const"
                        and s["addr"] <= target < s["addr"] + s["size"])
-            # Scan slots from target + 16 until the terminating zero word (or next symbol/non-fixup)
+            # Scan slots from target + 16 until the terminating zero word or section end.
+            sec_end = sec["addr"] + sec["size"]
             cursor = target + 16
             slots = []
-            while cursor in fixups:
+            while cursor < sec_end and cursor in fixups:
                 t_val, auth, key, div, ad = fixups[cursor]
                 slots.append(dict(
                     offset=cursor - target, site=hex(cursor), target=hex(t_val),
                     auth=auth, key=key, diversity=div, address_diversity=ad,
                 ))
                 cursor += 8
-            size = (cursor - target) + 8
+            require(len(slots) > 0, "IOStorageFamily vtable has no function slots: " + name)
+            size = min((cursor - target) + 8, sec_end - target)
             blob = raw[img.offset(target, size):][:size]
             bindings[name] = dict(
                 kind="vtable", provider=provider, target=hex(target),

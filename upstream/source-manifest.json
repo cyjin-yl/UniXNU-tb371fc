@@ -854,8 +854,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2f-pcie-gpu-sd0-readiness.md",
-      "bytes": 8444,
-      "sha256": "ada98dee90d05cc6ba80e1781691f2441ba8bbe12111d22132d3f63850598b63"
+      "bytes": 8973,
+      "sha256": "73729f997053cbb086b4bc2f26f22e9e8b04a21ffcc4815bcb64e6de7d3b6675"
     },
     {
       "path": "docs/route-a-tb371fc-ufs-userspace.md",
@@ -3522,8 +3522,8 @@
     },
     {
       "path": "scripts/route_a_first_light/p2f_probes.h",
-      "bytes": 22272,
-      "sha256": "aa95b6d362ce98170cda89d2476ee5799d8bf9715770992e8c0eae2286047199"
+      "bytes": 23495,
+      "sha256": "ac6647e12870dc06b921f6812989e94cf8be86c2cc1ccb98e081f176195fce35"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -4086,8 +4086,8 @@
     {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 29359,
-      "sha256": "e9c9d26d6463e238dd90bd20a6b695b4654d7fadee61c8293c0e42f20b0127aa"
+      "bytes": 29438,
+      "sha256": "36fc3e967752f9bb1309872178b199b5261123af3b459fa3cbfa957e39a6d3e6"
     },
     {
       "path": "scripts/route_a_ordinary_error.py",
@@ -4177,8 +4177,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 8103,
-      "sha256": "fbc044c1daff708ca527946544700479d3d8a9d9f1dbea63f737dc32fbd5f4fa",
+      "bytes": 8222,
+      "sha256": "54df413b67f44535e7457857143dc4654b8e1a5b556c769593507760df270eae",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -4900,8 +4900,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 11418,
-      "sha256": "cfc3f30212a3b1cb0e4d271e62e77fa1ffd2f59e47f8892c1f565a7fe226a319"
+      "bytes": 11421,
+      "sha256": "ead7b54469d74e121bf5abb5258a9263e89c995cc15663c57506849ae5040826"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -6074,8 +6074,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 69054,
-      "sha256": "235e24520cb0f07cc32de2347fdfa867667e88cd1b19d9509135662fdc7f502d"
+      "bytes": 90490,
+      "sha256": "c603c075cdc41c7a520f1d53e3642a31367ddaaa78dee9230cb596d194293c17"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -6309,8 +6309,8 @@
     {
       "path": "tests/test_route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 10760,
-      "sha256": "d8320c877cda962322b287ca3b928d159a6abd0a2541aaf8fa934cf096f16408"
+      "bytes": 15172,
+      "sha256": "d88238be54cf1a49f2e69793af637eff094dc83cae1b4eefe5946ce8526e8b81"
     },
     {
       "path": "tests/test_route_a_objc_selector_pools.py",

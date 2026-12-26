@@ -56,22 +56,35 @@ static sdcc2_host sdcc2Host = {load, store, delay, 0};
  */
 static uint16_t cdb_le16(uintptr_t base, uint32_t off)
 {
-    uint32_t b0 = *reinterpret_cast<volatile uint8_t *>(base + off);
-    uint32_t b1 = *reinterpret_cast<volatile uint8_t *>(base + off + 1u);
-    return static_cast<uint16_t>(b0 | (b1 << 8));
+    uint32_t b0 = *(volatile uint8_t *)(base + off);
+    uint32_t b1 = *(volatile uint8_t *)(base + off + 1u);
+    return (uint16_t)(b0 | (b1 << 8));
 }
 
 static uint32_t cdb_le32(uintptr_t base, uint32_t off)
 {
-    return static_cast<uint32_t>(cdb_le16(base, off)) |
-           (static_cast<uint32_t>(cdb_le16(base, off + 2u)) << 16);
+    return (uint32_t)cdb_le16(base, off) |
+           ((uint32_t)cdb_le16(base, off + 2u) << 16);
+}
+
+static bool cdb_name_eq(uintptr_t entry, const char *name)
+{
+    for (unsigned k = 0; k < 8u; ++k) {
+        uint8_t c = *(volatile uint8_t *)(entry + k);
+        uint8_t n = (uint8_t)name[k];
+        if (c != n) return false;
+        if (n == 0u) return true;
+    }
+    return name[8] == '\0';
 }
 
 static bool cdb_lookup_addr(uintptr_t db, const char *name, uint32_t *addr_out)
 {
-    constexpr uint32_t kCmdDbSize = 0x20000u;
-    constexpr uint32_t kCmdDbMagic = 0x0c0330dbu;
-    constexpr uint32_t kDataOff = 144u;
+    const uint32_t kCmdDbSize = 0x20000u;
+    const uint32_t kCmdDbMagic = 0x0c0330dbu;
+    const uint32_t kDataOff = 144u;
+    const uint16_t kSlvVrm = 4u;
+    if (!db || !name || name[0] == '\0' || !addr_out) return false;
     if (cdb_le32(db, 4u) != kCmdDbMagic) return false;
     for (unsigned s = 0; s < 8u; ++s) {
         uint32_t ho = 8u + s * 16u;
@@ -79,21 +92,16 @@ static bool cdb_lookup_addr(uintptr_t db, const char *name, uint32_t *addr_out)
         uint16_t hdr_off = cdb_le16(db, ho + 2u);
         uint16_t cnt = cdb_le16(db, ho + 6u);
         if (!slv) break;
-        uint32_t base = kDataOff + hdr_off;
-        if (base + static_cast<uint32_t>(cnt) * 24u > kCmdDbSize) return false;
+        uint32_t base = kDataOff + (uint32_t)hdr_off;
+        if (base > kCmdDbSize || (uint32_t)cnt * 24u > kCmdDbSize - base) return false;
+        if (slv != kSlvVrm) continue;
         for (uint32_t i = 0; i < cnt; ++i) {
             uint32_t eo = base + i * 24u;
-            bool match = true;
-            for (unsigned k = 0; k < 8u; ++k) {
-                uint8_t c = *reinterpret_cast<volatile uint8_t *>(db + eo + k);
-                uint8_t n = static_cast<uint8_t>(name[k]);
-                if (c != n) { match = false; break; }
-                if (n == 0u) break;
-            }
-            if (match && name[8] == 0) {
-                *addr_out = cdb_le32(db, eo + 16u);
-                return true;
-            }
+            if (!cdb_name_eq(db + eo, name)) continue;
+            uint32_t addr = cdb_le32(db, eo + 16u);
+            if (addr == 0u) return false;
+            *addr_out = addr;
+            return true;
         }
     }
     return false;
@@ -101,7 +109,7 @@ static bool cdb_lookup_addr(uintptr_t db, const char *name, uint32_t *addr_out)
 
 static inline uint32_t rsc_r32(uintptr_t base, uint32_t off)
 {
-    uint32_t v = *reinterpret_cast<volatile uint32_t *>(base + off);
+    uint32_t v = *(volatile uint32_t *)(base + off);
     __asm__ volatile("dmb osh" ::: "memory");
     return v;
 }
@@ -109,20 +117,20 @@ static inline uint32_t rsc_r32(uintptr_t base, uint32_t off)
 static inline void rsc_w32(uintptr_t base, uint32_t off, uint32_t val)
 {
     __asm__ volatile("dmb osh" ::: "memory");
-    *reinterpret_cast<volatile uint32_t *>(base + off) = val;
+    *(volatile uint32_t *)(base + off) = val;
 }
 
 static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
 {
-    constexpr uint32_t kTcsBase = 0x0d00u;
-    constexpr uint32_t kTcsStride = 0x02a0u;
-    constexpr uint32_t kCmdBase = 0x0030u;
-    constexpr uint32_t kMsgWrite8 = 0x00010108u;
-    constexpr uint32_t kAmcEnable = (1u << 16);
-    constexpr uint32_t kAmcTrigger = (1u << 24);
+    const uint32_t kTcsBase = 0x0d00u;
+    const uint32_t kTcsStride = 0x02a0u;
+    const uint32_t kCmdBase = 0x0030u;
+    const uint32_t kMsgWrite8 = 0x00010108u;
+    const uint32_t kAmcEnable = (1u << 16);
+    const uint32_t kAmcTrigger = (1u << 24);
     unsigned tcs = 0xffu;
     for (unsigned t = 0; t < 2u; ++t) {
-        if (rsc_r32(rsc, kTcsBase + t * kTcsStride + 0x18u) != 0u) { tcs = t; break; }
+        if ((rsc_r32(rsc, kTcsBase + t * kTcsStride + 0x18u) & 1u) != 0u) { tcs = t; break; }
     }
     if (tcs == 0xffu) return EBUSY;
     uint32_t tb = kTcsBase + tcs * kTcsStride;
@@ -137,7 +145,7 @@ static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
     rsc_w32(rsc, tb + 0x1cu, 1u);
     rsc_w32(rsc, tb + 0x14u, kAmcEnable | kAmcTrigger);
     for (unsigned p = 0; p < 50000u; ++p) {
-        if (rsc_r32(rsc, tb + 0x18u) != 0u && (rsc_r32(rsc, kTcsBase + 0x04u) & bit)) {
+        if ((rsc_r32(rsc, tb + 0x18u) & 1u) != 0u && (rsc_r32(rsc, kTcsBase + 0x04u) & bit)) {
             rsc_w32(rsc, kTcsBase + 0x08u, bit);
             rsc_w32(rsc, tb + 0x1cu, 0u);
             rsc_w32(rsc, tb + 0x14u, 0u);
@@ -145,6 +153,7 @@ static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
         }
         IODelay(2);
     }
+    rsc_w32(rsc, kTcsBase + 0x08u, bit);
     rsc_w32(rsc, tb + 0x1cu, 0u);
     rsc_w32(rsc, tb + 0x14u, 0u);
     return ETIMEDOUT;

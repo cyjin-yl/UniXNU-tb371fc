@@ -133,7 +133,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     node = entry.adt_node
     return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
                                  else b"route-a-tb371fc-primary-probe\0"),
-                ("compatible", (b"lenovo,tb371fc-first-light" if hardware and (first_light or not (ufs or sd_part_guid)) else b"lenovo,tb371fc")
+                ("compatible", (b"lenovo,tb371fc-first-light" if hardware and not ufs and (first_light or not sd_part_guid) else b"lenovo,tb371fc")
                  + b"\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
                         ("dram-size", u64(ram_size)),

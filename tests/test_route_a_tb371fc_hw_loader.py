@@ -296,6 +296,15 @@ class UfsRootHardwareLoader(unittest.TestCase):
         at = layout["boot_args_pa"] - layout["physical_base"]
         root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
         self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], guid.encode() + b"\0")
+        self.assertEqual(root["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
+        # Frozen Stage 6A UFS transport selectedBoard() requires lenovo,tb371fc even when --first-light is set.
+        fl_payload, fl_layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, ufs_part_guid=guid, first_light=True,
+        )
+        fl_at = fl_layout["boot_args_pa"] - fl_layout["physical_base"]
+        fl_root, _ = decode_adt(fl_payload[fl_at + 0x1000:fl_at + 0x1000 + fl_layout["adt_bytes"]])
+        self.assertEqual(fl_root["properties"]["compatible"], b"lenovo,tb371fc\0qcom,sm8250\0")
         with self.assertRaisesRegex(Exception, "requires --ufs-root"):
             pack.build_payload(self.kernel, SEED, ufs_normal_boot=True)
 

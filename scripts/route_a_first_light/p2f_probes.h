@@ -77,14 +77,14 @@ probe_run_p2f_pcie_gpu(void)
 
 	/* 0. Enable QCA6390 PMU & PCIe0 QMP PHY RPMh rails (NO unused qphy.lvl). */
 	struct cmd_db_res tmp;
-	uint32_t a_s4a = cmd_db_lookup(cdb, "smpa4", &tmp) ? tmp.addr : 0u;
-	uint32_t a_s5a = cmd_db_lookup(cdb, "smpa5", &tmp) ? tmp.addr : 0u;
-	uint32_t a_s6a = cmd_db_lookup(cdb, "smpa6", &tmp) ? tmp.addr : 0u;
-	uint32_t a_s8c = cmd_db_lookup(cdb, "smpc8", &tmp) ? tmp.addr : 0u;
-	uint32_t a_l5a = cmd_db_lookup(cdb, "ldoa5", &tmp) ? tmp.addr : 0u;
-	uint32_t a_l9a = cmd_db_lookup(cdb, "ldoa9", &tmp) ? tmp.addr : 0u;
-	uint32_t a_cx  = cmd_db_lookup(cdb, "cx.lvl", &tmp) ? tmp.addr : 0u;
-	uint32_t a_mx  = cmd_db_lookup(cdb, "mx.lvl", &tmp) ? tmp.addr : 0u;
+	uint32_t a_s4a = cmd_db_lookup_slv(cdb, "smpa4", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_s5a = cmd_db_lookup_slv(cdb, "smpa5", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_s6a = cmd_db_lookup_slv(cdb, "smpa6", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_s8c = cmd_db_lookup_slv(cdb, "smpc8", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_l5a = cmd_db_lookup_slv(cdb, "ldoa5", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_l9a = cmd_db_lookup_slv(cdb, "ldoa9", SM8250_CMD_DB_SLV_VRM, &tmp) ? tmp.addr : 0u;
+	uint32_t a_cx  = cmd_db_lookup_slv(cdb, "cx.lvl", SM8250_CMD_DB_SLV_ARC, &tmp) ? tmp.addr : 0u;
+	uint32_t a_mx  = cmd_db_lookup_slv(cdb, "mx.lvl", SM8250_CMD_DB_SLV_ARC, &tmp) ? tmp.addr : 0u;
 
 	int r_s4a = a_s4a ? rpmh_vrm_enable_mv(drv2, a_s4a, 1800u, 7u) : -1;
 	int r_s6a = a_s6a ? rpmh_vrm_enable_mv(drv2, a_s6a,  952u, 7u) : -1;
@@ -165,13 +165,14 @@ probe_run_p2f_pcie_gpu(void)
 		mmio_w32(gcc, 0x6b000u, 0u);
 		dwc3_delay_us(1500);
 
-		/* Pulse GCC_PCIE_0_PHY_BCR (0x6c01c) and ensure auxiliary PHY BCRs are de-asserted. */
+		/* Pulse GCC_PCIE_0_PHY_BCR (0x6c01c) and de-assert auxiliary PHY BCRs
+		 * (including GCC_PCIE_0_PHY_NOCSR_COM_PHY_BCR at 0x6c028 on real SM8250). */
 		mmio_w32(gcc, 0x6c01cu, 1u);
 		dwc3_delay_us(300);
 		mmio_w32(gcc, 0x6c01cu, 0u);
 		mmio_w32(gcc, 0x6c020u, 0u);
 		if (is_real_drv2) {
-			mmio_w32(gcc, 0x6c028u, 0u);
+			mmio_w32(gcc, 0x6c028u, 0u); /* GCC_PCIE_0_PHY_NOCSR_COM_PHY_BCR */
 			mmio_w32(gcc, 0x6f000u, 0u);
 			mmio_w32(gcc, 0x6f00cu, 0u);
 			mmio_w32(gcc, 0x6f010u, 0u);
@@ -325,45 +326,50 @@ probe_run_p2f_pcie_gpu(void)
 
 				/* Strictly read-only MHI/BHI probe for QCA6390 (17cb:1101):
 				 * MEM_SPACE_EN only (NO BusMaster/DMA), ZERO writes to MHI/BHI/OTP,
-				 * and NEVER reads/prints BHI_SERIALNU (+0x08). */
+				 * and NEVER reads/prints BHI_SERIALNU (+0x40). */
 				if (i0 == 0 && ep_id == 0x110117cbu) {
-					uint64_t bar_base = (uint64_t)(ep_bar0 & ~0xfu) | ((uint64_t)ep_bar1 << 32);
-					if (bar_base == 0ULL) {
-						bar_base = 0x60300000ULL;
-						mmio_w32(dbi, 0x0020u, 0x60406030u); /* RC Mem Base/Limit */
-						mmio_w32(cfg0, 0x10u, 0x60300000u);
-						mmio_w32(cfg0, 0x14u, 0x00000000u);
-						mmio_w32(cfg0, 0x04u, (ep_cmd & ~0x04u) | 0x02u); /* MEM only */
+					uint64_t bar_base = (uint64_t)(ep_bar0 & ~0xfu);
+					if ((ep_bar0 & 0x6u) == 0x4u) bar_base |= ((uint64_t)ep_bar1 << 32);
+					if (bar_base < 0x60300000ULL || bar_base > 0x63e00000ULL ||
+					    (bar_base & 0x1fffffULL) != 0ULL) {
+						/* Assign 2 MiB-aligned BAR0 inside SM8250 PCIe0 outbound MMIO window. */
+						bar_base = 0x60400000ULL;
+						mmio_w32(cfg0, 0x10u, (uint32_t)bar_base);
+						if ((ep_bar0 & 0x6u) == 0x4u) mmio_w32(cfg0, 0x14u, 0u);
 					}
-					if (bar_base >= 0x60300000ULL && bar_base + 0x100000ULL <= 0x64000000ULL) {
-						int i1 = p2d_iatu_out(iatu, 1u, 0u /* MEM */, bar_base, 0x100000ULL, bar_base);
-						uintptr_t mhi = ml_io_map((unsigned long)bar_base, 0x1000UL);
-						if (i1 == 0 && mhi) {
-							uint32_t m_len = mmio_r32(mhi, 0x00u);
-							uint32_t m_ver = mmio_r32(mhi, 0x08u);
-							uint32_t m_cfg = mmio_r32(mhi, 0x10u);
-							uint32_t b_off = mmio_r32(mhi, 0x28u);
-							uint32_t m_ctl = mmio_r32(mhi, 0x38u);
-							uint32_t m_sts = mmio_r32(mhi, 0x48u);
-							stamp(); emit("P2F-QCA6390-MHI: bar="); emit_hex(bar_base, 8);
-							emit(" len="); emit_hex(m_len, 8);
-							emit(" ver="); emit_hex(m_ver, 8);
-							emit(" cfg="); emit_hex(m_cfg, 8);
-							emit(" bhioff="); emit_hex(b_off, 4);
-							emit(" ctl="); emit_hex(m_ctl, 8);
-							emit(" sts="); emit_hex(m_sts, 8); probe_line_flush();
-							if (b_off >= 0x100u && b_off <= 0xe00u && (b_off & 3u) == 0u) {
-								uint32_t b_min = mmio_r32(mhi, b_off + 0x00u);
-								uint32_t b_maj = mmio_r32(mhi, b_off + 0x04u);
-								uint32_t b_env = mmio_r32(mhi, b_off + 0x28u);
-								uint32_t b_sts = mmio_r32(mhi, b_off + 0x2cu);
-								uint32_t b_err = mmio_r32(mhi, b_off + 0x30u);
-								stamp(); emit("P2F-QCA6390-BHI: ver="); emit_hex(b_maj, 4);
-								emit("."); emit_hex(b_min, 4);
-								emit(" execenv="); emit_hex(b_env, 8);
-								emit(" sts="); emit_hex(b_sts, 8);
-								emit(" err="); emit_hex(b_err, 8); probe_line_flush();
-							}
+					/* Always configure RC MEM base/limit and enforce MSE=1, BME=0. */
+					mmio_w32(dbi, 0x0020u, 0x63f06030u);
+					mmio_w32(cfg0, 0x04u, (ep_cmd & 0xfffbu) | 0x02u);
+					int i1 = p2d_iatu_out(iatu, 1u, 0u /* MEM */, bar_base, 0x00200000ULL, bar_base);
+					uintptr_t mhi = (i1 == 0) ? ml_io_map((unsigned long)bar_base, 0x00100000UL) : 0;
+					if (mhi) {
+						uint32_t m_len = mmio_r32(mhi, 0x00u);
+						uint32_t m_ver = mmio_r32(mhi, 0x08u);
+						uint32_t m_cfg = mmio_r32(mhi, 0x10u);
+						uint32_t b_off = mmio_r32(mhi, 0x28u);
+						uint32_t m_ctl = mmio_r32(mhi, 0x38u);
+						uint32_t m_sts = mmio_r32(mhi, 0x48u);
+						stamp(); emit("P2F-QCA6390-MHI: bar="); emit_hex(bar_base, 8);
+						emit(" len="); emit_hex(m_len, 8);
+						emit(" ver="); emit_hex(m_ver, 8);
+						emit(" cfg="); emit_hex(m_cfg, 8);
+						emit(" bhioff="); emit_hex(b_off, 4);
+						emit(" ctl="); emit_hex(m_ctl, 8);
+						emit(" sts="); emit_hex(m_sts, 8); probe_line_flush();
+						if (b_off >= 0x100u && b_off <= 0x000ff000u && (b_off & 3u) == 0u) {
+							uint32_t b_min = mmio_r32(mhi, b_off + 0x00u);
+							uint32_t b_maj = mmio_r32(mhi, b_off + 0x04u);
+							uint32_t b_sts = mmio_r32(mhi, b_off + 0x28u); /* BHI_STATUS */
+							uint32_t b_err = mmio_r32(mhi, b_off + 0x2cu); /* BHI_ERRCODE */
+							uint32_t b_env = mmio_r32(mhi, b_off + 0x4cu); /* BHI_EXECENV */
+							uint32_t b_hwv = mmio_r32(mhi, b_off + 0x224u); /* BHI_SOC_HW_VER */
+							/* Privacy: NEVER read or print BHI_SERIALNU (+0x40). */
+							stamp(); emit("P2F-QCA6390-BHI: ver="); emit_hex(b_maj, 4);
+							emit("."); emit_hex(b_min, 4);
+							emit(" st="); emit_hex(b_sts, 8);
+							emit(" err="); emit_hex(b_err, 8);
+							emit(" ee="); emit_hex(b_env, 8);
+							emit(" hwver="); emit_hex(b_hwv, 8); probe_line_flush();
 						}
 					}
 				}
@@ -376,7 +382,7 @@ probe_run_p2f_pcie_gpu(void)
 	 *    (Zero firmware load, zero unpowered 0x03d00000 RBBM access!)
 	 * ===================================================================== */
 	{
-		uintptr_t gpucc = ml_io_map(0x03d90000UL, 0xa000UL);
+		uintptr_t gpucc = ml_io_map(0x03d90000UL, 0x9000UL);
 		uintptr_t gmu   = ml_io_map(0x03d6a000UL, 0x30000UL);
 		int r_cx = a_cx ? rpmh_drv2_amc_cmd(drv2, SM8250_RSC_MSG_WRITE8, a_cx, 3u, NULL) : -1;
 		int r_mx = a_mx ? rpmh_drv2_amc_cmd(drv2, SM8250_RSC_MSG_WRITE8, a_mx, 5u, NULL) : -1;
@@ -388,51 +394,65 @@ probe_run_p2f_pcie_gpu(void)
 		dwc3_delay_us(500);
 
 		int cx_on = 0;
-		uint32_t ahb_c = 0xffffffffu, gmu_c = 0xffffffffu;
-		if (gpucc) {
+		int rcg_root_on = 0;
+		uint32_t ahb_c = 0x80000000u, gmu_c = 0x80000000u;
+		int gcc_cfg_ahb_on = ((mmio_r32(gcc, 0x71004u) & 1u) != 0u);
+		if (gpucc && gcc_cfg_ahb_on && (!is_real_drv2 || r_cx == 0)) {
 			uint32_t cx = mmio_r32(gpucc, 0x106cu);
 			mmio_w32(gpucc, 0x106cu, cx & ~1u);
 			for (unsigned i = 0; i < 1000u; i++) {
 				if ((mmio_r32(gpucc, 0x106cu) & (1u << 31)) || (mmio_r32(gpucc, 0x1540u) & (1u << 31))) { cx_on = 1; break; }
 				dwc3_delay_us(10);
 			}
-			/* Configure gpu_cc_gmu_clk_src to 200 MHz (GPLL0_DIV/1.5: sel=6, hid=2). */
-			mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 2u);
-			for (unsigned i = 0; i < 500u; i++) {
-				if ((mmio_r32(gpucc, 0x1120u) & (1u << 31)) == 0u) break;
-				dwc3_delay_us(2);
-			}
-			uint32_t gcfg = mmio_r32(gpucc, 0x1124u);
-			mmio_w32(gpucc, 0x1124u, (gcfg & ~0x0010371fu) | (6u << 8) | 2u);
-			mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 1u);
-			for (unsigned i = 0; i < 500u; i++) {
-				if ((mmio_r32(gpucc, 0x1120u) & 1u) == 0u) break;
-				dwc3_delay_us(2);
-			}
-			mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) & ~2u);
+			if (cx_on) {
+				/* Configure gpu_cc_gmu_clk_src to 200 MHz (GPLL0_DIV/1.5: sel=6, hid=2). */
+				mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 2u);
+				for (unsigned i = 0; i < 500u; i++) {
+					if ((mmio_r32(gpucc, 0x1120u) & (1u << 31)) == 0u) {
+						rcg_root_on = 1;
+						break;
+					}
+					dwc3_delay_us(2);
+				}
+				if (rcg_root_on) {
+					uint32_t gcfg = mmio_r32(gpucc, 0x1124u);
+					mmio_w32(gpucc, 0x1124u, (gcfg & ~0x0010371fu) | (6u << 8) | 2u);
+					mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) | 1u);
+					for (unsigned i = 0; i < 500u; i++) {
+						if ((mmio_r32(gpucc, 0x1120u) & 1u) == 0u) break;
+						dwc3_delay_us(2);
+					}
+					mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) & ~2u);
 
-			mmio_w32(gpucc, 0x1098u, (mmio_r32(gpucc, 0x1098u) & ~0xff0u) | 0xff0u | 1u);
-			mmio_w32(gpucc, 0x1078u, mmio_r32(gpucc, 0x1078u) | 1u);
-			mmio_w32(gpucc, 0x109cu, mmio_r32(gpucc, 0x109cu) | 1u);
-			mmio_w32(gpucc, 0x1064u, mmio_r32(gpucc, 0x1064u) | 1u);
-			mmio_w32(gpucc, 0x5000u, mmio_r32(gpucc, 0x5000u) | 1u);
-			dwc3_delay_us(200);
-			ahb_c = mmio_r32(gpucc, 0x1078u);
-			gmu_c = mmio_r32(gpucc, 0x1098u);
+					mmio_w32(gpucc, 0x1098u, (mmio_r32(gpucc, 0x1098u) & ~0xff0u) | 0xff0u | 1u);
+					mmio_w32(gpucc, 0x1078u, mmio_r32(gpucc, 0x1078u) | 1u);
+					mmio_w32(gpucc, 0x109cu, mmio_r32(gpucc, 0x109cu) | 1u);
+					mmio_w32(gpucc, 0x1064u, mmio_r32(gpucc, 0x1064u) | 1u);
+					mmio_w32(gpucc, 0x5000u, mmio_r32(gpucc, 0x5000u) | 1u);
+					dwc3_delay_us(200);
+					ahb_c = mmio_r32(gpucc, 0x1078u);
+					gmu_c = mmio_r32(gpucc, 0x1098u);
+				} else {
+					mmio_w32(gpucc, 0x1120u, mmio_r32(gpucc, 0x1120u) & ~2u);
+				}
+			}
 		}
 
 		uint32_t sptprac = 0xffffffffu, cm3_rst = 0xffffffffu, cm3_init = 0xffffffffu;
 		uint32_t rscc_ack = 0xffffffffu, ao_int = 0xffffffffu, aon1 = 0u, aon2 = 0u;
-		if (gmu && cx_on && !(ahb_c & (1u << 31)) && !(gmu_c & (1u << 31))) {
-			sptprac  = mmio_r32(gmu, 0x14220u);
+		if (gmu && cx_on && rcg_root_on && !(ahb_c & (1u << 31)) && !(gmu_c & (1u << 31))) {
+			/* Relative to GMU base 0x03d6a000:
+			 *   0x14340 = 0x50d0 * 4 = GMU_SPTPRAC_PWR_CLK_STATUS
+			 *   0x14220 = 0x5088 * 4 = GMU_ALWAYS_ON_COUNTER_L */
+			sptprac  = mmio_r32(gmu, 0x14340u);
 			if (is_real_drv2) {
 				cm3_rst  = mmio_r32(gmu, 0x14000u);
 				cm3_init = mmio_r32(gmu, 0x14070u);
 				rscc_ack = mmio_r32(gmu, 0x24c20u);
 				ao_int   = mmio_r32(gmu, 0x24c14u);
-				aon1     = mmio_r32(gmu, 0x25200u);
+				aon1     = mmio_r32(gmu, 0x14220u);
 				dwc3_delay_us(1000);
-				aon2     = mmio_r32(gmu, 0x25200u);
+				aon2     = mmio_r32(gmu, 0x14220u);
 			}
 		}
 

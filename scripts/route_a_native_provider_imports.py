@@ -21,7 +21,7 @@ META_SECTION = ("__DATA_CONST", "__ra_impmeta")
 CELL_MAGIC = 0x5546534900000000
 # In a contract of this schema every import carries the provider's own mangled symbol name, and the
 # provider's symbol table must define that name at the target. The name fixes the ABI, so the
-# contract needs no list of reviewed digests; it may name several providers and functions only.
+# contract needs no list of reviewed digests; it may name several providers, functions, and vtables.
 NAMED_SCHEMA = "route-a-native-named-imports-v1"
 
 # Added only after review of the fixed source ABI and original metadata.
@@ -382,9 +382,9 @@ def bind(writer, state, split_references, slide):
             "declared native provider import has no linker-authored use")
     require(len({row["site"] for row in branches + addresses}) == len(branches + addresses),
             "duplicate import instruction site")
-    # The linked provider uses adjacent ADRP/ADD and one register MOV between
-    # them. Admit that exact instruction family only when it preserves the
-    # page register. Calls, shared page producers, and general arithmetic need
+    # The linked provider uses adjacent ADRP/ADD and up to two register MOV
+    # instructions between them. Admit that exact instruction family only when
+    # each MOV neither overwrites nor reads the incomplete page register. Calls,
     # their own proof and remain unsupported.
     pages = {r["source_site"]: r for r in addresses if r["kind"] == 5}
     offsets = {r["source_site"]: r for r in addresses if r["kind"] == 6}
@@ -402,7 +402,8 @@ def bind(writer, state, split_references, slide):
         for mid in range(at + 4, low["source_site"], 4):
             between, = struct.unpack_from("<I", data, native.offset(mid, 4))
             require(between & 0xffe0ffe0 == 0xaa0003e0 and
-                    between & 31 != page["word"] & 31,
+                    between & 31 != page["word"] & 31 and
+                    ((between >> 16) & 31) != (page["word"] & 31),
                     "instruction between ADRP/ADD does not preserve the page register")
             actual_site = writer.layout.translate(mid)
             current, = struct.unpack_from("<I", writer.data, actual_site - writer.cache.base)
