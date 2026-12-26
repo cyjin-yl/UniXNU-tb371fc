@@ -216,7 +216,8 @@ public:
         if (PE_current_console(&video)) return false;
         const uint64_t base = video.v_baseAddr & ~3ull;
         if (!base || video.v_depth != 32 || video.v_width > 16384 || video.v_height > 16384 || !video.v_width || !video.v_height ||
-            video.v_rowBytes < video.v_width * 4 || video.v_rowBytes % 4) return false;
+            video.v_rowBytes < video.v_width * 4 || video.v_rowBytes > UINT32_MAX ||
+            video.v_rowBytes > UINT64_MAX / video.v_height || video.v_rowBytes % 4) return false;
         width = static_cast<uint32_t>(video.v_width);
         height = static_cast<uint32_t>(video.v_height);
         panelStride = static_cast<uint32_t>(video.v_rowBytes);

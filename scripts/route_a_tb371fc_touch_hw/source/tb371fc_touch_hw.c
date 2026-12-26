@@ -211,19 +211,45 @@ tb371fc_touch_hw_status_t tb371fc_touch_hw_init_readonly(
         return TB371FC_TOUCH_HW_ERR_NODEV;
     }
 
-    /* Select highest valid clock rate <= 9.6 MHz from GCC Wrapper-2 S0 RCG. */
-    uint32_t rcg_cfg = cfg->gcc.read32(cfg->gcc.ctx, TB371FC_TOUCH_S0_RCG + 0x04u);
-    uint32_t rcg_m = cfg->gcc.read32(cfg->gcc.ctx, TB371FC_TOUCH_S0_RCG + 0x08u);
-    uint32_t rcg_n = cfg->gcc.read32(cfg->gcc.ctx, TB371FC_TOUCH_S0_RCG + 0x0cu);
-    uint64_t src_hz = rcg_rate_hz(rcg_cfg, rcg_m, rcg_n);
-    if (src_hz == 0ULL) {
-        src_hz = 19200000ULL;
+    /* Select highest valid clock rate <= 9.6 MHz from GCC Wrapper-2 S0 RCG (supports DFS table). */
+    const uint32_t dfs_ctrl = cfg->gcc.read32(cfg->gcc.ctx, TB371FC_TOUCH_S0_RCG + 0x14u);
+    const unsigned int dfs_enabled = (dfs_ctrl & 1u) != 0u ? 1u : 0u;
+    const unsigned int oversamp = dev->spi.oversampling ? dev->spi.oversampling : 1u;
+    uint64_t best_src_hz = 0ULL;
+    uint32_t best_spi_hz = 0u;
+    uint32_t best_level = 0u;
+    const unsigned int levels = dfs_enabled ? 8u : 1u;
+    for (unsigned int lvl = 0u; lvl < levels; ++lvl) {
+        const uint32_t off_cfg = dfs_enabled ? (TB371FC_TOUCH_S0_RCG + 0x1cu + 4u * lvl) : (TB371FC_TOUCH_S0_RCG + 0x04u);
+        const uint32_t off_m   = dfs_enabled ? (TB371FC_TOUCH_S0_RCG + 0x5cu + 4u * lvl) : (TB371FC_TOUCH_S0_RCG + 0x08u);
+        const uint32_t off_n   = dfs_enabled ? (TB371FC_TOUCH_S0_RCG + 0x9cu + 4u * lvl) : (TB371FC_TOUCH_S0_RCG + 0x0cu);
+        const uint64_t hz = rcg_rate_hz(
+            cfg->gcc.read32(cfg->gcc.ctx, off_cfg),
+            cfg->gcc.read32(cfg->gcc.ctx, off_m),
+            cfg->gcc.read32(cfg->gcc.ctx, off_n));
+        if (hz == 0ULL) continue;
+        const uint64_t denom = (uint64_t)oversamp * (uint64_t)TB371FC_TOUCH_SPI_MAX_HZ;
+        uint64_t div = (hz + denom - 1ULL) / denom;
+        if (div == 0ULL) div = 1ULL;
+        if (div > 0xfffULL) continue;
+        const uint32_t actual = (uint32_t)(hz / ((uint64_t)oversamp * div));
+        if (actual > best_spi_hz && actual <= TB371FC_TOUCH_SPI_MAX_HZ) {
+            best_spi_hz = actual;
+            best_src_hz = hz;
+            best_level = lvl;
+        }
     }
-    uint32_t div = (uint32_t)((src_hz + TB371FC_TOUCH_SPI_MAX_HZ - 1ULL) / TB371FC_TOUCH_SPI_MAX_HZ);
-    if (div == 0u) div = 1u;
-    dev->selected_clk_level = 0u;
-    dev->selected_spi_hz = (uint32_t)(src_hz / div);
-    if (geni_spi_set_clock(&dev->spi, TB371FC_TOUCH_SPI_MAX_HZ, (unsigned int)src_hz, 0u) != 0 ||
+    if (best_src_hz == 0ULL) {
+        best_src_hz = 19200000ULL;
+        const uint64_t denom = (uint64_t)oversamp * (uint64_t)TB371FC_TOUCH_SPI_MAX_HZ;
+        uint64_t div = (best_src_hz + denom - 1ULL) / denom;
+        if (div == 0ULL) div = 1ULL;
+        best_spi_hz = (uint32_t)(best_src_hz / ((uint64_t)oversamp * div));
+        best_level = 0u;
+    }
+    dev->selected_clk_level = best_level;
+    dev->selected_spi_hz = best_spi_hz;
+    if (geni_spi_set_clock(&dev->spi, TB371FC_TOUCH_SPI_MAX_HZ, (unsigned int)best_src_hz, best_level) != 0 ||
         geni_spi_setup(&dev->spi, 0u, 0u) != 0) {
         return TB371FC_TOUCH_HW_ERR_IO;
     }
@@ -345,6 +371,160 @@ tb371fc_touch_hw_status_t tb371fc_touch_hw_set_edge_filter(tb371fc_touch_hw_t *d
         return TB371FC_TOUCH_HW_ERR_INVAL;
     }
     return nvt_write_host_cmd(dev, TB371FC_NVT_CMD_EDGE_FILTER, 1, (uint8_t)level, 1);
+}
+
+uint16_t tb371fc_touch_hid_scale_axis(uint16_t value, uint16_t maximum) {
+    if (maximum <= 1u) {
+        return 0u;
+    }
+    if (value >= maximum) {
+        value = (uint16_t)(maximum - 1u);
+    }
+    return (uint16_t)(((uint32_t)value * TB371FC_TOUCH_HID_AXIS_MAX) / (uint32_t)(maximum - 1u));
+}
+
+void tb371fc_touch_hid_bridge_init(tb371fc_touch_hid_bridge_t *bridge) {
+    if (bridge == NULL) {
+        return;
+    }
+    memset(bridge, 0, sizeof(*bridge));
+    for (unsigned int i = 0u; i < TB371FC_TOUCH_CONTACTS; ++i) {
+        bridge->prev_ids[i] = -1;
+    }
+}
+
+tb371fc_touch_hw_status_t tb371fc_touch_hid_bridge_encode(
+    tb371fc_touch_hid_bridge_t *bridge,
+    const tb371fc_touch_hw_sample_t *sample,
+    uint8_t report_out[TB371FC_TOUCH_HID_REPORT_BYTES],
+    uint8_t *emitted_out) {
+    if (bridge == NULL || sample == NULL || report_out == NULL || emitted_out == NULL) {
+        return TB371FC_TOUCH_HW_ERR_INVAL;
+    }
+    memset(report_out, 0, TB371FC_TOUCH_HID_REPORT_BYTES);
+    *emitted_out = 0u;
+
+    /* Damaged or pen-control frames never corrupt active finger tracking. */
+    if (sample->decode_status == TB371FC_TOUCH_DECODE_INVALID) {
+        ++bridge->dropped_frames;
+        return TB371FC_TOUCH_HW_OK;
+    }
+    if (sample->decode_status == TB371FC_TOUCH_DECODE_PEN_CONTROL) {
+        return TB371FC_TOUCH_HW_OK;
+    }
+
+    report_out[0] = TB371FC_TOUCH_HID_REPORT_ID;
+    unsigned int slot = 0u;
+    unsigned int down_count = 0u;
+    int16_t next_ids[TB371FC_TOUCH_CONTACTS];
+    uint16_t next_x[TB371FC_TOUCH_CONTACTS];
+    uint16_t next_y[TB371FC_TOUCH_CONTACTS];
+    for (unsigned int i = 0u; i < TB371FC_TOUCH_CONTACTS; ++i) {
+        next_ids[i] = -1;
+        next_x[i] = 0u;
+        next_y[i] = 0u;
+    }
+
+    if (sample->decode_status == TB371FC_TOUCH_DECODE_RECOVERY) {
+        ++bridge->recovery_frames;
+        /* Safely release all held fingers on ESD/watchdog recovery so no touch sticks. */
+    } else if (sample->decode_status == TB371FC_TOUCH_DECODE_OK) {
+        const unsigned int count = (sample->count <= TB371FC_TOUCH_CONTACTS)
+            ? sample->count : TB371FC_TOUCH_CONTACTS;
+        for (unsigned int i = 0u; i < count && slot < TB371FC_TOUCH_CONTACTS; ++i) {
+            const tb371fc_touch_hw_contact_px_t *c = &sample->contacts[i];
+            const uint16_t x = tb371fc_touch_hid_scale_axis(c->hid_x, TB371FC_HID_INPUT_X_MAX);
+            const uint16_t y = tb371fc_touch_hid_scale_axis(c->hid_y, TB371FC_HID_INPUT_Y_MAX);
+            uint8_t *f = report_out + 1u + slot * TB371FC_TOUCH_HID_FINGER_BYTES;
+            f[0] = TB371FC_TOUCH_HID_FLAG_TIP_DOWN;
+            f[1] = c->id;
+            f[2] = (uint8_t)(x & 0xffu);
+            f[3] = (uint8_t)(x >> 8);
+            f[4] = (uint8_t)(y & 0xffu);
+            f[5] = (uint8_t)(y >> 8);
+            next_ids[slot] = (int16_t)c->id;
+            next_x[slot] = x;
+            next_y[slot] = y;
+            ++slot;
+        }
+        down_count = slot;
+        if (down_count >= 2u) {
+            ++bridge->multi_finger_frames;
+        }
+        if (down_count > bridge->max_concurrent_fingers) {
+            bridge->max_concurrent_fingers = down_count;
+        }
+    } else {
+        return TB371FC_TOUCH_HW_ERR_INVAL;
+    }
+
+    /* Emit explicit Tip-Up (matched by Contact ID, never slot index) for lifted fingers. */
+    for (unsigned int j = 0u; j < TB371FC_TOUCH_CONTACTS; ++j) {
+        const int16_t id = bridge->prev_ids[j];
+        if (id < 0) {
+            continue;
+        }
+        int kept = 0;
+        for (unsigned int i = 0u; i < down_count; ++i) {
+            if (next_ids[i] == id) {
+                kept = 1;
+                break;
+            }
+        }
+        if (kept || slot >= TB371FC_TOUCH_CONTACTS) {
+            continue;
+        }
+        uint8_t *f = report_out + 1u + slot * TB371FC_TOUCH_HID_FINGER_BYTES;
+        f[0] = TB371FC_TOUCH_HID_FLAG_TIP_UP;
+        f[1] = (uint8_t)(id & 0xff);
+        f[2] = (uint8_t)(bridge->prev_x[j] & 0xffu);
+        f[3] = (uint8_t)(bridge->prev_x[j] >> 8);
+        f[4] = (uint8_t)(bridge->prev_y[j] & 0xffu);
+        f[5] = (uint8_t)(bridge->prev_y[j] >> 8);
+        ++slot;
+        ++bridge->lift_events;
+    }
+
+    for (unsigned int j = 0u; j < TB371FC_TOUCH_CONTACTS; ++j) {
+        bridge->prev_ids[j] = (j < down_count) ? next_ids[j] : -1;
+        bridge->prev_x[j] = (j < down_count) ? next_x[j] : 0u;
+        bridge->prev_y[j] = (j < down_count) ? next_y[j] : 0u;
+    }
+
+    if (slot == 0u) {
+        return TB371FC_TOUCH_HW_OK;
+    }
+    report_out[TB371FC_TOUCH_HID_REPORT_BYTES - 1u] = (uint8_t)slot;
+    ++bridge->seq;
+    ++bridge->reports_emitted;
+    *emitted_out = 1u;
+    return TB371FC_TOUCH_HW_OK;
+}
+
+tb371fc_touch_hw_status_t tb371fc_touch_hw_sample_to_frame(
+    const tb371fc_touch_hw_sample_t *sample,
+    Tb371fcTouchFrame *frame_out) {
+    if (sample == NULL || frame_out == NULL) {
+        return TB371FC_TOUCH_HW_ERR_INVAL;
+    }
+    memset(frame_out, 0, sizeof(*frame_out));
+    if (sample->decode_status == TB371FC_TOUCH_DECODE_RECOVERY) {
+        return TB371FC_TOUCH_HW_OK; /* empty frame releases held contacts */
+    }
+    if (sample->decode_status != TB371FC_TOUCH_DECODE_OK) {
+        return TB371FC_TOUCH_HW_ERR_INVAL;
+    }
+    const unsigned int count = (sample->count <= TB371FC_TOUCH_CONTACTS)
+        ? sample->count : TB371FC_TOUCH_CONTACTS;
+    frame_out->count = (uint8_t)count;
+    for (unsigned int i = 0u; i < count; ++i) {
+        frame_out->contacts[i].id = sample->contacts[i].id;
+        frame_out->contacts[i].x = sample->contacts[i].native_x;
+        frame_out->contacts[i].y = sample->contacts[i].native_y;
+        frame_out->contacts[i].width = sample->contacts[i].width;
+        frame_out->contacts[i].pressure = sample->contacts[i].pressure;
+    }
+    return TB371FC_TOUCH_HW_OK;
 }
 
 #endif /* XNU_ROUTE_A_TB371FC_TOUCH_HW */

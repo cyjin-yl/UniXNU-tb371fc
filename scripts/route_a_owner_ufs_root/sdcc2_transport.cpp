@@ -47,7 +47,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 }
 
 static void delay(unsigned us) { IODelay(us); }
-static sdcc2_host sdcc2Host = {load, store, delay, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0};
 
 /* Bounded SM8250 cmd-db (0x80860000) + Apps RSC DRV2 (0x18220000) VRM active-set
  * rail enable for SDCC2 (ldoc9 vmmc 2960 mV + ldoc6 vqmmc 2960 mV, HPM=7).

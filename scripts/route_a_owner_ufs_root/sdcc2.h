@@ -7,12 +7,18 @@
 extern "C" {
 #endif
 
+/* Sticky fallback set by sdcc2_read() if CMD18/CMD12 fails; cleared by sdcc2_init(). */
+#define SDCC2_HOST_SINGLE_BLOCK_ONLY 1U
+/* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
+#define SDCC2_MAX_MULTI_BLOCKS 128U
+
 /* MMIO operations, never media writes. The controller is single-owner. */
 struct sdcc2_host {
     uint32_t (*load)(uint32_t address, unsigned width);
     void (*store)(uint32_t address, unsigned width, uint32_t value);
     void (*delay_us)(unsigned usec);
     uint64_t sectors;
+    uint32_t flags;
 };
 
 int sdcc2_init(struct sdcc2_host *host);

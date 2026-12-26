@@ -16,12 +16,16 @@ typedef struct sim_touch_hw {
     uint32_t gcc_rcg_cfg;
     uint32_t gcc_rcg_m;
     uint32_t gcc_rcg_n;
+    uint32_t gcc_dfs_ctrl;
+    uint32_t gcc_dfs_cfg[8];
     /* TLMM */
     uint32_t tlmm_spi_cfg[4];
     uint32_t tlmm_panel_cfg;
     uint32_t panel_id_gpio82;
     uint32_t irq_gpio68;
+    uint32_t forbidden_reset_gpio38_writes;
     uint32_t forbidden_reset_gpio56_writes;
+    uint32_t forbidden_reset_gpio69_writes;
     /* GENI SPI14 */
     uint32_t se_status;
     uint32_t se_m_irq;
@@ -66,7 +70,12 @@ static uint32_t sim_gcc_rd(void *ctx, uint32_t off) {
     case TB371FC_TOUCH_S0_RCG + 0x04u: return hw->gcc_rcg_cfg;
     case TB371FC_TOUCH_S0_RCG + 0x08u: return hw->gcc_rcg_m;
     case TB371FC_TOUCH_S0_RCG + 0x0cu: return hw->gcc_rcg_n;
-    default: return 0u;
+    case TB371FC_TOUCH_S0_RCG + 0x14u: return hw->gcc_dfs_ctrl;
+    default:
+        if (off >= TB371FC_TOUCH_S0_RCG + 0x1cu && off < TB371FC_TOUCH_S0_RCG + 0x3cu && ((off - (TB371FC_TOUCH_S0_RCG + 0x1cu)) & 3u) == 0u) {
+            return hw->gcc_dfs_cfg[(off - (TB371FC_TOUCH_S0_RCG + 0x1cu)) / 4u];
+        }
+        return 0u;
     }
 }
 
@@ -92,6 +101,21 @@ static void sim_tlmm_wr(void *ctx, uint32_t off, uint32_t val) {
     uint32_t rst_base = tb371fc_touch_tlmm_ctl(TB371FC_TOUCH_GPIO_RESET);
     if (off >= rst_base && off < rst_base + 0x1000u) {
         ++hw->forbidden_reset_gpio56_writes;
+        return;
+    }
+    /* Guard BOTH shared display reset GPIO69 (0x45 hex) and decimal GPIO38 on all tiles! */
+    const uint32_t gpio38_s = TB371FC_TOUCH_TILE_SOUTH + TB371FC_TOUCH_GPIO_SHARED_GUARD * TB371FC_TOUCH_GPIO_STRIDE;
+    const uint32_t gpio38_n = TB371FC_TOUCH_TILE_NORTH + TB371FC_TOUCH_GPIO_SHARED_GUARD * TB371FC_TOUCH_GPIO_STRIDE;
+    const uint32_t gpio69_s = TB371FC_TOUCH_TILE_SOUTH + TB371FC_TOUCH_GPIO_DISPLAY_RESET * TB371FC_TOUCH_GPIO_STRIDE;
+    const uint32_t gpio69_n = TB371FC_TOUCH_TILE_NORTH + TB371FC_TOUCH_GPIO_DISPLAY_RESET * TB371FC_TOUCH_GPIO_STRIDE;
+    if ((off >= gpio38_s && off < gpio38_s + TB371FC_TOUCH_GPIO_STRIDE) ||
+        (off >= gpio38_n && off < gpio38_n + TB371FC_TOUCH_GPIO_STRIDE)) {
+        ++hw->forbidden_reset_gpio38_writes;
+        return;
+    }
+    if ((off >= gpio69_s && off < gpio69_s + TB371FC_TOUCH_GPIO_STRIDE) ||
+        (off >= gpio69_n && off < gpio69_n + TB371FC_TOUCH_GPIO_STRIDE)) {
+        ++hw->forbidden_reset_gpio69_writes;
         return;
     }
     uint32_t panel_base = tb371fc_touch_tlmm_ctl(TB371FC_TOUCH_GPIO_PANEL_ID);
@@ -400,8 +424,96 @@ int main(void) {
     assert(hw.last_host_cmd == TB371FC_NVT_CMD_EDGE_FILTER && hw.last_host_arg == 3u);
     assert(tb371fc_touch_hw_set_edge_filter(&dev, 4) == TB371FC_TOUCH_HW_ERR_INVAL);
 
+    /* 5. Real-hardware Tianma trim (20 00 00 32 65 03) + DFS + 10-finger zero-alloc HID bridge! */
+    init_sim(&hw, TB371FC_TOUCH_PANEL_TIANMA, 0u);
+    hw.trim_id[0] = 0x20u; hw.trim_id[1] = 0x00u; hw.trim_id[2] = 0x00u;
+    hw.trim_id[3] = 0x32u; hw.trim_id[4] = 0x65u; hw.trim_id[5] = 0x03u;
+    hw.gcc_dfs_ctrl = 1u;
+    hw.gcc_dfs_cfg[0] = 0u;           /* 19.2 MHz CXO */
+    hw.gcc_dfs_cfg[1] = (1u << 8) | 19u; /* 600 MHz * 2 / 20 = 60 MHz -> div 7 = 8.57 MHz */
+    hw.gcc_dfs_cfg[2] = 0u;           /* 19.2 MHz -> div 2 = 9.6 MHz */
+    cfg = make_cfg(&hw);
+    assert(tb371fc_touch_hw_init_readonly(&dev, &cfg) == TB371FC_TOUCH_HW_OK);
+    assert(dev.panel_vendor == TB371FC_TOUCH_PANEL_TIANMA);
+    assert(dev.is_nt36532e == 0u && dev.event_buf_addr == TB371FC_TOUCH_EVENT_BUF_NT36532);
+    assert(dev.selected_spi_hz == 9600000u);
+
+    tb371fc_touch_hid_bridge_t bridge;
+    tb371fc_touch_hid_bridge_init(&bridge);
+    uint8_t hid_rep[TB371FC_TOUCH_HID_REPORT_BYTES];
+    uint8_t emitted = 0u;
+
+    /* 5a. 10 simultaneous fingers (IDs 1..10) -> all 10 decoded & packed into 62-byte Report ID 3. */
+    memset(hw.report_payload, 0, sizeof(hw.report_payload));
+    for (unsigned int f = 0u; f < 10u; ++f) {
+        uint16_t nx = (uint16_t)(f * 2000u);
+        uint16_t ny = (uint16_t)(f * 3200u);
+        set_slot(hw.report_payload, f, (uint8_t)(f + 1u), (f & 1u) ? 2u : 1u,
+                 nx, ny, (uint8_t)(4u + f), (uint8_t)(40u + f * 5u));
+    }
+    fill_checksum(hw.report_payload);
+    assert(tb371fc_touch_hw_poll_report(&dev, &sample) == TB371FC_TOUCH_HW_OK);
+    assert(sample.decode_status == TB371FC_TOUCH_DECODE_OK && sample.count == 10u);
+    assert(tb371fc_touch_hid_bridge_encode(&bridge, &sample, hid_rep, &emitted) == TB371FC_TOUCH_HW_OK);
+    assert(emitted == 1u && hid_rep[0] == TB371FC_TOUCH_HID_REPORT_ID && hid_rep[61] == 10u);
+    assert(bridge.max_concurrent_fingers == 10u && bridge.multi_finger_frames == 1u && bridge.lift_events == 0u);
+    for (unsigned int f = 0u; f < 10u; ++f) {
+        const uint8_t *slot_p = hid_rep + 1u + f * 6u;
+        assert(slot_p[0] == TB371FC_TOUCH_HID_FLAG_TIP_DOWN && slot_p[1] == (uint8_t)(f + 1u));
+    }
+    /* Verify sample -> Tb371fcTouchFrame conversion preserves all 10 contacts. */
+    Tb371fcTouchFrame frame_out;
+    assert(tb371fc_touch_hw_sample_to_frame(&sample, &frame_out) == TB371FC_TOUCH_HW_OK);
+    assert(frame_out.count == 10u && frame_out.contacts[9].id == 10u && frame_out.contacts[9].x == 18000u);
+
+    /* 5b. Lift IDs 2, 5, 9 with slot compaction -> 7 down + 3 explicit Tip-Up by ID (total 10 slots). */
+    memset(hw.report_payload, 0, sizeof(hw.report_payload));
+    unsigned int packed = 0u;
+    for (unsigned int f = 0u; f < 10u; ++f) {
+        uint8_t id = (uint8_t)(f + 1u);
+        if (id == 2u || id == 5u || id == 9u) continue;
+        set_slot(hw.report_payload, packed++, id, 2u,
+                 (uint16_t)(f * 2000u), (uint16_t)(f * 3200u), 6u, 50u);
+    }
+    fill_checksum(hw.report_payload);
+    assert(tb371fc_touch_hw_poll_report(&dev, &sample) == TB371FC_TOUCH_HW_OK);
+    assert(sample.decode_status == TB371FC_TOUCH_DECODE_OK && sample.count == 7u);
+    assert(tb371fc_touch_hid_bridge_encode(&bridge, &sample, hid_rep, &emitted) == TB371FC_TOUCH_HW_OK);
+    assert(emitted == 1u && hid_rep[61] == 10u && bridge.lift_events == 3u);
+    assert(hid_rep[1u + 7u * 6u + 0u] == TB371FC_TOUCH_HID_FLAG_TIP_UP && hid_rep[1u + 7u * 6u + 1u] == 2u);
+    assert(hid_rep[1u + 8u * 6u + 0u] == TB371FC_TOUCH_HID_FLAG_TIP_UP && hid_rep[1u + 8u * 6u + 1u] == 5u);
+    assert(hid_rep[1u + 9u * 6u + 0u] == TB371FC_TOUCH_HID_FLAG_TIP_UP && hid_rep[1u + 9u * 6u + 1u] == 9u);
+
+    /* 5c. Floating MISO all-0xFF damaged report -> dropped cleanly, held 7 fingers untouched! */
+    memset(hw.report_payload, 0xff, sizeof(hw.report_payload));
+    assert(tb371fc_touch_hw_poll_report(&dev, &sample) == TB371FC_TOUCH_HW_OK);
+    assert(sample.decode_status == TB371FC_TOUCH_DECODE_INVALID);
+    assert(tb371fc_touch_hid_bridge_encode(&bridge, &sample, hid_rep, &emitted) == TB371FC_TOUCH_HW_OK);
+    assert(emitted == 0u && bridge.dropped_frames == 1u);
+
+    /* 5d. ESD watchdog recovery frame (0xFD x 6) -> releases all 7 remaining held fingers cleanly! */
+    memset(hw.report_payload, 0, sizeof(hw.report_payload));
+    memset(hw.report_payload, 0xfdu, 6u);
+    assert(tb371fc_touch_hw_poll_report(&dev, &sample) == TB371FC_TOUCH_HW_OK);
+    assert(sample.decode_status == TB371FC_TOUCH_DECODE_RECOVERY && sample.recovery_kind == 2u);
+    assert(tb371fc_touch_hid_bridge_encode(&bridge, &sample, hid_rep, &emitted) == TB371FC_TOUCH_HW_OK);
+    assert(emitted == 1u && hid_rep[61] == 7u && bridge.recovery_frames == 1u && bridge.lift_events == 10u);
+    for (unsigned int s = 0u; s < 7u; ++s) {
+        assert(hid_rep[1u + s * 6u + 0u] == TB371FC_TOUCH_HID_FLAG_TIP_UP);
+    }
+
+    /* 5e. Subsequent all-zero idle frame emits nothing (no spurious empty reports). */
+    memset(hw.report_payload, 0, sizeof(hw.report_payload));
+    fill_checksum(hw.report_payload);
+    assert(tb371fc_touch_hw_poll_report(&dev, &sample) == TB371FC_TOUCH_HW_OK);
+    assert(sample.decode_status == TB371FC_TOUCH_DECODE_OK && sample.count == 0u);
+    assert(tb371fc_touch_hid_bridge_encode(&bridge, &sample, hid_rep, &emitted) == TB371FC_TOUCH_HW_OK);
+    assert(emitted == 0u);
+
     /* Final hard safety invariant re-check across entire test run! */
+    assert(hw.forbidden_reset_gpio38_writes == 0u);
     assert(hw.forbidden_reset_gpio56_writes == 0u);
+    assert(hw.forbidden_reset_gpio69_writes == 0u);
     assert(hw.forbidden_eng_rst_writes == 0u);
     assert(hw.forbidden_swrst_writes == 0u);
     assert(hw.forbidden_fw_writes == 0u);

@@ -29,7 +29,9 @@
 #define TB371FC_TOUCH_TLMM_BASE 0x0f000000ULL
 #define TB371FC_TOUCH_GPIO_SPI_FIRST 40u
 #define TB371FC_TOUCH_GPIO_SPI_COUNT 4u
-#define TB371FC_TOUCH_GPIO_RESET 56u
+#define TB371FC_TOUCH_GPIO_RESET 56u         /* 0x38 hex in DTS touchscreen@0 (FORBIDDEN in read-only mode) */
+#define TB371FC_TOUCH_GPIO_DISPLAY_RESET 69u /* 0x45 hex in DTS panel@0 (FORBIDDEN: shared display panel reset) */
+#define TB371FC_TOUCH_GPIO_SHARED_GUARD 38u  /* Decimal 38 guard (FORBIDDEN in read-only mode) */
 #define TB371FC_TOUCH_GPIO_IRQ 68u
 #define TB371FC_TOUCH_GPIO_PANEL_ID 82u
 #define TB371FC_TOUCH_RESET_ACTIVE_LOW 1u

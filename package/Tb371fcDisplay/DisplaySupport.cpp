@@ -18,7 +18,7 @@ bool native_legacy_gop_mapping_observed(IOService *owner, IOMemoryMap *mapping,
     if (!owner || !mapping || PE_current_console(&video) ||
         video.v_width != width || video.v_height != height || video.v_depth != 32 ||
         video.v_rotate || !mapping->getVirtualAddress() ||
-        mapping->getPhysicalAddress() != video.v_baseAddr ||
+        mapping->getPhysicalAddress() != (video.v_baseAddr & ~3ull) ||
         mapping->getLength() != video.v_rowBytes * video.v_height ||
         (mappingOwner && mappingOwner != owner)) return false;
     mappingOwner = owner;

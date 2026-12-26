@@ -51,6 +51,7 @@ typedef struct {
     uint32_t rev;
     uint32_t ctl_intf_active[6];
     uint32_t ctl_flush[6];
+    uint32_t intf_timing_en[4];
     uint32_t intf_te[4];
     uint32_t intf_frames[4];
     uint32_t sspp[8][0x1f8 / 4];
@@ -67,6 +68,7 @@ static bool fake_read32(void *opaque, uint32_t off, uint32_t *out) {
     }
     for (uint32_t i = 0; i < 4; ++i) {
         uint32_t b = 0x6b000u + 0x800u * i;
+        if (off == b + 0x000u) { *out = f->intf_timing_en[i]; return true; }
         if (off == b + 0x26cu) { *out = f->intf_te[i]; return true; }
         if (off == b + 0xacu)  { *out = f->intf_frames[i]; return true; }
     }
@@ -178,6 +180,31 @@ int main(void) {
     assert(hw.sspp[4][0x14 / 4] == (uint32_t)new_pa && hw.sspp[4][0x18 / 4] == (uint32_t)new_pa);
     assert(hw.sspp[4][0x24 / 4] == ((new_stride << 16) | new_stride));
     assert(hw.ctl_flush[1] == (1u << 11));
+
+    /* 4. TB371FC MIPI DSI video-mode ABL scanout: INTF_TIMING_ENGINE_EN=1, INTF_TE_ENABLE=0. */
+    memset(&hw, 0, sizeof(hw));
+    hw.rev = TB371FC_DPU_REV_SM8250;
+    hw.ctl_intf_active[0] = (1u << 1) | (1u << 2);
+    hw.intf_timing_en[1] = 1u; /* Video-mode timing engine active; CMD-mode TE_ENABLE remains 0 */
+    hw.intf_te[1] = 0u;
+    hw.sspp[0][0x00 / 4] = (h << 16) | half_w;
+    hw.sspp[0][0x0c / 4] = (h << 16) | half_w;
+    hw.sspp[0][0x14 / 4] = boot_pa;
+    hw.sspp[0][0x24 / 4] = stride;
+    hw.sspp[0][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[1][0x00 / 4] = (h << 16) | half_w;
+    hw.sspp[1][0x0c / 4] = (h << 16) | half_w;
+    hw.sspp[1][0x14 / 4] = boot_pa + half_w * 4u;
+    hw.sspp[1][0x24 / 4] = stride;
+    hw.sspp[1][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
+    assert(dpu.active && dpu.ctl_index == 0 && dpu.intf_index == 1 && dpu.pipe_count == 2);
+    assert(tb371fc_dpu_commit_flip(&dpu, &ops, &hw, new_pa, stride));
+    assert(tb371fc_dpu_restore_boot_fb(&dpu, &ops, &hw));
+
+    /* Both timing engine and TE disabled must still fail closed. */
+    hw.intf_timing_en[1] = 0u;
+    assert(!tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h) && !dpu.active);
     return 0;
 }
 """
@@ -227,6 +254,21 @@ class Display(unittest.TestCase):
         reviewed["schema"] = "route-a-native-provider-imports-v1"
         with self.assertRaises(ValueError):
             imports.read_contract(json.dumps(reviewed).encode())
+
+    def test_boot_video_base_flag_mask_consistency(self):
+        # HW_BOOT_VIDEO sets bit 0 of v_baseAddr (0x9c000001) per XNU arm64 video_console.c.
+        # Every Tb371fcDisplay consumer must mask & ~3ull before mapping or comparing physical addresses.
+        display_dir = ROOT / "package/Tb371fcDisplay"
+        for name in (
+            "MobileFramebuffer.cpp",
+            "DisplayLifecycle.cpp",
+            "DisplaySupport.cpp",
+            "NativeGOPPresenter.cpp",
+            "NativeLegacyDisplay.cpp",
+        ):
+            src = (display_dir / name).read_text()
+            self.assertIn("& ~3ull", src, f"{name} must mask boot_args.Video.v_baseAddr physical flag")
+        self.assertIn("video.v_rowBytes > UINT32_MAX", (display_dir / "MobileFramebuffer.cpp").read_text())
 
 
 if __name__ == "__main__":

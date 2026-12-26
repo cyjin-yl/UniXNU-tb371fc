@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Host-only file and QTest adapters for the production SDCC2 driver.
+ * Host-only file, mock, and QTest adapters for the production SDCC2 driver.
  */
 #define _FILE_OFFSET_BITS 64
 #define _POSIX_C_SOURCE 200809L
@@ -34,8 +34,10 @@ static void store(uint32_t address, unsigned width, uint32_t value)
 {
     if (address == 0x0880400c) {
         unsigned index = value >> 24;
+        /* Strictly closed read-only whitelist: NO CMD24/CMD25/CMD38/CMD6! */
         assert(index < 64 && (index == 0 || index == 2 || index == 3 || index == 7 ||
-               index == 8 || index == 9 || index == 13 || index == 17 || index == 41 || index == 55));
+               index == 8 || index == 9 || index == 12 || index == 13 || index == 17 ||
+               index == 18 || index == 41 || index == 55));
         commands[index]++;
     }
     printf("write%c 0x%x 0x%x\n", " bw l"[width], address, value);
@@ -48,7 +50,7 @@ static void delay(unsigned us)
     receive();
 }
 
-static struct sdcc2_host host = {load, store, delay, 0};
+static struct sdcc2_host host = {load, store, delay, 0, 0};
 
 static int raw(void *ctx, uint64_t offset, void *dst, size_t bytes)
 {
@@ -58,8 +60,192 @@ static int raw(void *ctx, uint64_t offset, void *dst, size_t bytes)
     return pread(fd, dst, bytes, (off_t)offset) == (ssize_t)bytes ? 0 : EIO;
 }
 
+/* ---- Self-contained mock controller for CMD18/CMD12, fallback & >4 GiB LBA ---- */
+struct mock_sd {
+    uint32_t status;
+    uint32_t arg;
+    uint32_t blkcnt;
+    uint32_t cur_lba;
+    uint32_t rem_blocks;
+    uint32_t word_idx;
+    uint32_t cmd_counts[64];
+    uint32_t last_cmd18_lba;
+    uint32_t last_cmd17_lba;
+    uint32_t last_cmd18_trnmod;
+    uint32_t sw_rst_cmd_dat;
+    int fail_cmd18_mode; /* 0 = ok, 1 = fail on CMD18 R1, 2 = fail mid-data block 2, 3 = fail CMD12 */
+    int card_sending_data;
+};
+
+static struct mock_sd g_mock;
+
+static uint32_t mock_pattern_word(uint32_t lba, uint32_t widx)
+{
+    return (lba * 0x9e3779b1U) ^ (widx * 0x01010101U) ^ 0x5a5a0000U;
+}
+
+static uint32_t mock_load(uint32_t addr, unsigned width)
+{
+    (void)width;
+    switch (addr) {
+    case 0x08804024U: /* PRESENT */
+        return 0x00010000U; /* card inserted, CMD/DAT not inhibited */
+    case 0x0880402fU: /* SW_RST */
+        return 0U;
+    case 0x08804030U: /* STATUS */
+        return g_mock.status;
+    case 0x08804010U: /* RESP0 */
+        return 0x00000900U; /* ready_for_data, tran state, no R1 errors */
+    case 0x08804020U: { /* DATA_PORT */
+        uint32_t w = mock_pattern_word(g_mock.cur_lba, g_mock.word_idx++);
+        if (g_mock.word_idx >= 128U) {
+            g_mock.word_idx = 0U;
+            g_mock.cur_lba++;
+            if (g_mock.rem_blocks > 0U) g_mock.rem_blocks--;
+            if (g_mock.fail_cmd18_mode == 2 && g_mock.card_sending_data && g_mock.rem_blocks == 2U) {
+                g_mock.status = 0x00208000U; /* Data CRC error */
+            } else if (g_mock.rem_blocks > 0U) {
+                g_mock.status |= 0x20U; /* BRR for next block */
+            } else {
+                g_mock.status |= 0x02U; /* TC */
+            }
+        }
+        return w;
+    }
+    default:
+        return 0U;
+    }
+}
+
+static void mock_store(uint32_t addr, unsigned width, uint32_t val)
+{
+    (void)width;
+    if (addr == 0x08804004U) {
+        g_mock.blkcnt = val >> 16;
+    } else if (addr == 0x08804008U) {
+        g_mock.arg = val;
+    } else if (addr == 0x0880402fU) {
+        if ((val & 0x06U) == 0x06U) g_mock.sw_rst_cmd_dat++;
+    } else if (addr == 0x08804030U) {
+        g_mock.status &= ~val;
+    } else if (addr == 0x0880400cU) {
+        unsigned idx = val >> 24;
+        assert(idx == 12U || idx == 17U || idx == 18U);
+        g_mock.cmd_counts[idx]++;
+        if (idx == 18U) {
+            assert(!g_mock.card_sending_data);
+            g_mock.last_cmd18_lba = g_mock.arg;
+            g_mock.last_cmd18_trnmod = val & 0xffffU;
+            if (g_mock.fail_cmd18_mode == 1) {
+                g_mock.status = 0x00018000U; /* CMD timeout error */
+                return;
+            }
+            g_mock.card_sending_data = 1;
+            g_mock.cur_lba = g_mock.arg;
+            g_mock.rem_blocks = g_mock.blkcnt;
+            g_mock.word_idx = 0U;
+            g_mock.status = 0x21U; /* CC | BRR */
+        } else if (idx == 12U) {
+            g_mock.card_sending_data = 0;
+            g_mock.rem_blocks = 0U;
+            if (g_mock.fail_cmd18_mode == 3) {
+                g_mock.status = 0x00018000U;
+                return;
+            }
+            g_mock.status = 0x03U; /* CC | TC (R1b) */
+        } else if (idx == 17U) {
+            assert(!g_mock.card_sending_data);
+            assert(g_mock.blkcnt == 1U);
+            g_mock.last_cmd17_lba = g_mock.arg;
+            g_mock.cur_lba = g_mock.arg;
+            g_mock.rem_blocks = 1U;
+            g_mock.word_idx = 0U;
+            g_mock.status = 0x21U; /* CC | BRR */
+        }
+    }
+}
+
+static void mock_delay(unsigned us) { (void)us; }
+
+static void verify_pattern(const uint8_t *buf, uint32_t start_lba, uint32_t blocks)
+{
+    for (uint32_t b = 0; b < blocks; ++b) {
+        for (uint32_t w = 0; w < 128U; ++w) {
+            const uint8_t *p = buf + (size_t)b * 512U + w * 4U;
+            uint32_t got = (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+                           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+            assert(got == mock_pattern_word(start_lba + b, w));
+        }
+    }
+}
+
+static int run_mock_suite(void)
+{
+    /* 1. Multi-chunk (> 128 blocks) + trailing single block on a 256 GiB SDXC card at LBA > 0x00800000 (> 4 GiB). */
+    const uint64_t card_256gib_sectors = (256ULL << 30) / 512ULL; /* 536,870,912 sectors */
+    const uint32_t high_lba = 0x10000080U; /* 128 GiB + 64 KiB (>> 4 GiB, > 0x00800000) */
+    const uint32_t nblocks = 129U; /* 128 via CMD18+CMD12 + 1 via CMD17 */
+    uint8_t *buf = malloc((size_t)nblocks * 512U);
+    assert(buf != NULL);
+
+    memset(&g_mock, 0, sizeof(g_mock));
+    struct sdcc2_host mh = {mock_load, mock_store, mock_delay, card_256gib_sectors, 0};
+    assert(sdcc2_read(&mh, (uint64_t)high_lba * 512ULL, buf, (size_t)nblocks * 512U) == 0);
+    verify_pattern(buf, high_lba, nblocks);
+    assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);
+    assert(g_mock.last_cmd18_lba == high_lba);
+    assert(g_mock.last_cmd18_trnmod == 0x0032U);
+    assert(g_mock.last_cmd17_lba == high_lba + 128U);
+    assert((mh.flags & SDCC2_HOST_SINGLE_BLOCK_ONLY) == 0U);
+
+    /* 2. Mid-transfer CMD18 data CRC failure -> CMD12 + SW_RST_CMD|DAT + automatic CMD17 fallback. */
+    for (int mode = 1; mode <= 3; ++mode) {
+        memset(&g_mock, 0, sizeof(g_mock));
+        g_mock.fail_cmd18_mode = mode;
+        mh.sectors = card_256gib_sectors;
+        mh.flags = 0U;
+        const uint32_t fb_lba = 0x00800100U; /* > 4 GiB */
+        assert(sdcc2_read(&mh, (uint64_t)fb_lba * 512ULL, buf, 4U * 512U) == 0);
+        verify_pattern(buf, fb_lba, 4U);
+        assert(g_mock.cmd_counts[18] == 1U);
+        assert(g_mock.cmd_counts[17] == 4U);
+        assert(g_mock.sw_rst_cmd_dat >= 1U);
+        assert((mh.flags & SDCC2_HOST_SINGLE_BLOCK_ONLY) != 0U);
+        assert(!g_mock.card_sending_data);
+        /* Subsequent multi-block reads stay on CMD17 without retrying broken CMD18. */
+        assert(sdcc2_read(&mh, (uint64_t)(fb_lba + 4U) * 512ULL, buf, 2U * 512U) == 0);
+        verify_pattern(buf, fb_lba + 4U, 2U);
+        assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[17] == 6U);
+    }
+
+    /* 2b. Final physical sectors of 256 GiB card: last sector automatically uses CMD17 (avoids CMD12 OUT_OF_RANGE). */
+    memset(&g_mock, 0, sizeof(g_mock));
+    mh.sectors = card_256gib_sectors;
+    mh.flags = 0U;
+    const uint32_t tail4_lba = (uint32_t)(card_256gib_sectors - 4ULL);
+    assert(sdcc2_read(&mh, (uint64_t)tail4_lba * 512ULL, buf, 4U * 512U) == 0);
+    verify_pattern(buf, tail4_lba, 4U);
+    assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);
+    assert(g_mock.last_cmd18_lba == tail4_lba && g_mock.last_cmd17_lba == tail4_lba + 3U);
+
+    /* 3. Bounds & 2 TiB / 32-bit LBA overflow rejection. */
+    mh.sectors = (1ULL << 32) + 1ULL;
+    assert(sdcc2_read(&mh, 0, buf, 512U) == EINVAL);
+    mh.sectors = card_256gib_sectors;
+    assert(sdcc2_read(&mh, card_256gib_sectors * 512ULL, buf, 512U) == EINVAL);
+    assert(sdcc2_read(&mh, (card_256gib_sectors - 1ULL) * 512ULL, buf, 1024U) == EINVAL);
+    assert(sdcc2_read(&mh, UINT64_MAX - 511ULL, buf, 512U) == EINVAL);
+
+    free(buf);
+    fprintf(stderr, "PASS: sdcc2 mock CMD18+CMD12, fallback, and >4GiB LBA suite\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "mock")) {
+        return run_mock_suite();
+    }
     assert(argc == 4);
     setbuf(stdout, NULL);
     qtest = !strcmp(argv[1], "qtest");
@@ -83,10 +269,27 @@ int main(int argc, char **argv)
         assert(sdcc2_slice_read(&s, raw, NULL, 0, scratch, 512) && calls == before);
         return 0;
     }
-    assert(!err && s.valid && s.block_size == 512 && s.block_count == 8192);
+    assert(!err && s.valid && s.block_size == 512 && s.block_count >= 8192);
     assert(!sdcc2_slice_read(&s, raw, NULL, 0, scratch, 512) && !memcmp(scratch, "SDCC2-BEGIN", 11));
     assert(!sdcc2_slice_read(&s, raw, NULL, s.byte_length - 512, scratch, 512));
     assert(!memcmp(scratch, "SDCC2-END", 9));
+
+    /* Multi-block read (64 KiB + 2 KiB = 132 blocks spanning 2 CMD18+CMD12 chunks) verified byte-for-byte. */
+    const size_t multi_bytes = 132U * 512U;
+    uint8_t *got_multi = malloc(multi_bytes);
+    uint8_t *exp_multi = malloc(multi_bytes);
+    assert(got_multi != NULL && exp_multi != NULL);
+    assert(!sdcc2_slice_read(&s, raw, NULL, 0, got_multi, multi_bytes));
+    assert(pread(fd, exp_multi, multi_bytes, (off_t)s.byte_offset) == (ssize_t)multi_bytes);
+    assert(memcmp(got_multi, exp_multi, multi_bytes) == 0);
+    /* Also verify multi-block read at the end of the slice (including > 4 GiB offsets on large sparse cards). */
+    const uint64_t tail_off = s.byte_length - 65536U;
+    assert(!sdcc2_slice_read(&s, raw, NULL, tail_off, got_multi, 65536U));
+    assert(pread(fd, exp_multi, 65536U, (off_t)(s.byte_offset + tail_off)) == 65536);
+    assert(memcmp(got_multi, exp_multi, 65536U) == 0);
+    free(got_multi);
+    free(exp_multi);
+
     unsigned before = calls;
     assert(sdcc2_slice_read(&s, raw, NULL, s.byte_length - 512, scratch, 1024) == ERANGE);
     assert(sdcc2_slice_read(&s, raw, NULL, UINT64_MAX - 511, scratch, 512) == ERANGE);
@@ -96,8 +299,10 @@ int main(int argc, char **argv)
     assert(sdcc2_slice_read(&s, raw, NULL, 0, scratch, 512) == EINVAL);
     assert(calls == before);
     if (qtest) {
-        assert(commands[17] == calls);
-        fprintf(stderr, "Verified %u CMD17 reads, zero card writes\n", commands[17]);
+        assert((host.flags & SDCC2_HOST_SINGLE_BLOCK_ONLY) == 0U);
+        assert(commands[18] == 3U && commands[12] == 3U);
+        fprintf(stderr, "Verified %u CMD17 + %u CMD18/CMD12 reads, zero card writes\n",
+                commands[17], commands[18]);
     }
     close(fd);
     return 0;
