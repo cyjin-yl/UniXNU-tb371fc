@@ -281,6 +281,10 @@ class NativeProviderImports(unittest.TestCase):
         bad["bindings"]["__ZTV20IOBlockStorageDevice"]["data_bytes"] = 16
         with self.assertRaisesRegex(ValueError, "vtable import geometry"):
             imports.assembly(json.dumps(bad).encode())
+        bad_ev = copy.deepcopy(contract_obj)
+        bad_ev["bindings"]["__ZTV20IOBlockStorageDevice"]["evidence"] = {"symbol": "__ZTV20IOBlockStorageDevice"}
+        with self.assertRaisesRegex(ValueError, "non-empty function_slots"):
+            imports.read_contract(json.dumps(bad_ev).encode())
         # Verify _storage_family_contract enforces section bounds and non-empty slots.
         import route_a_owner_ufs_root as owner_ufs
         src = Path(owner_ufs.__file__).read_text()

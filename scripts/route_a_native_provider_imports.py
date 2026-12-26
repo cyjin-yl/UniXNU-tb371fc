@@ -129,6 +129,11 @@ def read_contract(contract_bytes):
     for name, record in contract["bindings"].items():
         require(not named or (record.get("kind") in ("function", "vtable") and isinstance(record.get("provider"), str)),
                 "a named import must be a function or vtable of a stated provider")
+        if named and record.get("kind") == "vtable":
+            ev = record.get("evidence") or {}
+            require(ev.get("address_point_addend") == 16 and
+                    isinstance(ev.get("function_slots"), list) and len(ev["function_slots"]) > 0,
+                    "a named vtable import requires reviewed address_point_addend=16 and non-empty function_slots")
         require(re.fullmatch(r"_[A-Za-z0-9_]+", name) is not None,
                 "unsupported native import name")
         require(record.get("kind") in ("function", "vtable") and
