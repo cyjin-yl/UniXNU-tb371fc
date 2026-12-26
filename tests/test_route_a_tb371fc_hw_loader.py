@@ -294,6 +294,39 @@ class UfsRootHardwareLoader(unittest.TestCase):
             root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
             self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], upper.encode() + b"\0")
 
+        # Documented ufs-root-part-guid=boot-uuid alias resolves against --boot-uuid and preserves alias
+        payload, layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, boot_uuid=upper,
+            command_line="-v ufs-root-part-guid=boot-uuid",
+        )
+        self.assertIn("ufs-root-part-guid=boot-uuid", layout["command_line"].split())
+        self.assertEqual(layout["ufs_part_guid"], upper)
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], upper.encode() + b"\0")
+        self.assertEqual(root["children"]["chosen"]["properties"]["boot-uuid"], upper.encode() + b"\0")
+
+        # ufs-root-part-guid=boot-uuid with matching --ufs-part-guid succeeds; conflicting or missing --boot-uuid fails
+        payload2, layout2 = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, boot_uuid=upper, ufs_part_guid=lower,
+            command_line="-v ufs-root-part-guid=boot-uuid",
+        )
+        self.assertIn("ufs-root-part-guid=boot-uuid", layout2["command_line"].split())
+        self.assertEqual(layout2["ufs_part_guid"], upper)
+        with self.assertRaisesRegex(Exception, "requires --boot-uuid"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, command_line="-v ufs-root-part-guid=boot-uuid",
+            )
+        with self.assertRaisesRegex(Exception, "conflicts"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, boot_uuid=upper, ufs_part_guid=other,
+                command_line="-v ufs-root-part-guid=boot-uuid",
+            )
+
         # Mismatched GUID between --command-line and --ufs-part-guid fails closed
         with self.assertRaisesRegex(Exception, "conflicts"):
             pack.build_payload(

@@ -160,12 +160,19 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     def _canonicalize_cmdline_guid(match):
         nonlocal cmdline_part_guid
         prefix, raw_value = match.group(1), match.group(2)
-        canon = canonicalize_ufs_part_guid(raw_value, "ufs-root-part-guid= in --command-line")
+        if raw_value == "boot-uuid":
+            entry.require(boot_uuid is not None,
+                          "ufs-root-part-guid=boot-uuid in --command-line requires --boot-uuid")
+            canon = canonicalize_ufs_part_guid(boot_uuid, "--boot-uuid")
+            replacement = "boot-uuid"
+        else:
+            canon = canonicalize_ufs_part_guid(raw_value, "ufs-root-part-guid= in --command-line")
+            replacement = canon
         if cmdline_part_guid is not None:
             entry.require(cmdline_part_guid == canon,
                           "conflicting ufs-root-part-guid= entries in --command-line")
         cmdline_part_guid = canon
-        return f"{prefix}{canon}"
+        return f"{prefix}{replacement}"
 
     command_line = re.sub(r"((?:^|\s)ufs-root-part-guid=)(\S*)", _canonicalize_cmdline_guid, command_line)
     if canonical_part_guid is not None and cmdline_part_guid is not None:

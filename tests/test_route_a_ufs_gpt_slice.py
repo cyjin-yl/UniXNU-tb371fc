@@ -205,6 +205,29 @@ class UfsGptPythonAndKernelBridgeTests(unittest.TestCase):
         self.assertIn("RouteATb371fcUfsNormalIokitRoot", patch_text)
         self.assertIn("route_a_owner_root_post_mount", patch_text)
 
+        # Startup receipt shape check must admit owner_ufs_root alongside launchd/adreno/display.
+        base_receipt = {
+            "build_kind": startup.LAUNCHD_BUILD_KIND,
+            "vm_hint": {"object": {}},
+            "native_pan": {k: {} for k in startup.PAN_UNITS},
+            "launchd": {"units": {k: {} for k in startup.LAUNCHD_UNITS}},
+            "owner_ufs_root": {"units": {f"u{i}.o": {} for i in range(13)}},
+            "compiled_translation_units": 5 + len(startup.LAUNCHD_UNITS) + 13,
+        }
+        self.assertTrue(startup.native_pan_shape(base_receipt))
+        with_adreno_display = dict(
+            base_receipt,
+            native_adreno={"units": {"a.o": {}, "b.o": {}}},
+            native_display={"object": {}},
+            compiled_translation_units=5 + len(startup.LAUNCHD_UNITS) + 13 + 2 + 1,
+        )
+        self.assertTrue(startup.native_pan_shape(with_adreno_display))
+        self.assertFalse(startup.native_pan_shape(dict(base_receipt, compiled_translation_units=5 + len(startup.LAUNCHD_UNITS))))
+        with self.assertRaisesRegex(Exception, "cannot both be present"):
+            startup.native_pan_shape(dict(base_receipt, owner_ram_root={"units": {"r.o": {}}}))
+        with self.assertRaisesRegex(Exception, "extend the launchd increment"):
+            startup.native_pan_shape(dict(base_receipt, launchd=None))
+
         # If a staged XNU 12377 work tree is available (e.g. CI or devbox), verify 0-fuzz replay.
         xnu_dir = os.environ.get("ROUTE_A_MACOS_XNU_WORK_DIR")
         if xnu_dir and Path(xnu_dir).is_dir():

@@ -583,9 +583,15 @@ def native_pan_shape(source):
     kind, count = ((PAN_BUILD_KIND, 5) if launchd is None
                    else (LAUNCHD_BUILD_KIND, 5 + len(LAUNCHD_UNITS)))
     owner = source.get("owner_ram_root")
+    owner_ufs = source.get("owner_ufs_root")
+    require(not (owner is not None and owner_ufs is not None),
+            "owner_ram_root and owner_ufs_root cannot both be present")
     if owner is not None:
         require(launchd is not None, "the owner RAM root does not extend the launchd increment")
         count += len(owner["units"])
+    if owner_ufs is not None:
+        require(launchd is not None, "the owner UFS root does not extend the launchd increment")
+        count += len(owner_ufs["units"])
     native = source.get("native_adreno")
     if native is not None:
         require(launchd is not None, "the driver increment does not extend the launchd increment")
