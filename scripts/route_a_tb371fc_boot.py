@@ -44,7 +44,7 @@ def memory_size(profile=None):
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
              paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None,
              boot_uuid=None, qemu_serial=False, display=False, ufs=False,
-             ufs_part_guid=None, ufs_lba_range=None):
+             ufs_part_guid=None, ufs_lba_range=None, sd_part_guid=None):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -100,6 +100,10 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(not display or hardware, "display extends the hardware tree")
     entry.require(type(ufs) is bool, "ufs must be an explicit boolean")
     entry.require(not ufs or hardware, "ufs extends the hardware tree")
+    if sd_part_guid is not None:
+        entry.require(hardware and not ufs and uuid.UUID(sd_part_guid).int and
+                      str(uuid.UUID(sd_part_guid)).upper() == sd_part_guid,
+                      "SDCC2 requires an exclusive hardware root and canonical partition GUID")
     if ufs_part_guid is not None:
         entry.require(ufs, "ufs_part_guid requires ufs=True")
         parsed_guid = uuid.UUID(ufs_part_guid)
@@ -129,7 +133,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     node = entry.adt_node
     return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
                                  else b"route-a-tb371fc-primary-probe\0"),
-                ("compatible", (b"lenovo,tb371fc-first-light" if (hardware and not ufs) else b"lenovo,tb371fc")
+                ("compatible", (b"lenovo,tb371fc-first-light" if hardware and not (ufs or sd_part_guid) else b"lenovo,tb371fc")
                  + b"\0qcom,sm8250\0")], [
         node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
                         ("dram-size", u64(ram_size)),
@@ -139,6 +143,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                           if native_devices or hardware else []),
                         *([("boot-manifest-hash", boot_manifest_hash)] if boot_manifest_hash else []),
                         *([("boot-uuid", boot_uuid.encode() + b"\0")] if boot_uuid else []),
+                        *([("sd-root-part-guid", sd_part_guid.encode() + b"\0")] if sd_part_guid else []),
                         *([("ufs-root-part-guid", ufs_part_guid.encode() + b"\0")] if ufs_part_guid else []),
                         *([("ufs-root-lba", ufs_lba_range.encode() + b"\0")] if ufs_lba_range else []),
                         *nvram.empty_nvram_proxy()],

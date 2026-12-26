@@ -4176,8 +4176,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 10956,
-      "sha256": "92b2fb09bf6ff926e2a9e54de7eea041dbaf370563a806e9e59c26929e044c0f"
+      "bytes": 11382,
+      "sha256": "d8c7a66932ab472318818fe6fa1ba436b016349f256c3b4110deb744aa7ea644"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_entry_probe/build.sh",
@@ -4240,8 +4240,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 21442,
-      "sha256": "1e29718aed6754154a905758761e3a0a95da8b421914ade78cdedaef40d15bda"
+      "bytes": 24171,
+      "sha256": "96221a99b999ce15978af5b43eed9a5dfe4e7b97c88d9357ee2743d085bf6860"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6302,8 +6302,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
       "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
-      "bytes": 36204,
-      "sha256": "59897aab9f80ceb939b90fbc91ffa60dacf72d93a2177b3ba99c46076684b71f"
+      "bytes": 38168,
+      "sha256": "22647a33b6bc64d998dca42322d6159ae9f0ec40eda98a96ba815f4f08791e1a"
     },
     {
       "path": "tests/tb371fc_ufs_gpt_slice_test.c",
@@ -6426,6 +6426,46 @@
       "sha256": "7b9b09573803ad0e7936884dfce0d3136176473ebf266677cf3d84adac98d438",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
+      "bytes": 5217,
+      "sha256": "9a02c51774e508f5c3a73eabe97c29b789b33d4261de455a5406abc3cc22cdcb",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
+      "bytes": 1069,
+      "sha256": "b7503ccf10efa7672b7236c9894e03929fdadf7b55222fc1c9ea11c2e9160e3b",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2_gpt.c",
+      "bytes": 4854,
+      "sha256": "ec0161338f329e10a3e47cc75a088c5224ceae8453d1f2715ac2a047040b60f6",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
+      "bytes": 2886,
+      "sha256": "4ea27e02eaac6d6c61d549950ca13c9540b1aa87184ed0860123495f5d5098a1",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+    },
+    {
+      "path": "tests/tb371fc_sdcc2_test.c",
+      "bytes": 3545,
+      "sha256": "2682504322cb3d1d64fa26ded0cf531a7d77923d3b967c44f8bfe645f0aee849",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     }
   ],
   "file_count": 867
