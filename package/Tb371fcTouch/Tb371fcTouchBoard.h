@@ -40,6 +40,29 @@
 #define TB371FC_TOUCH_TILE_NORTH 0x900000u
 #define TB371FC_TOUCH_TILE_SOUTH 0x500000u
 
+/* Panel vendor strap on GPIO82 (tb371fc-mainline patch 0001-23 / DTS). */
+#define TB371FC_TOUCH_PANEL_BOE 0u
+#define TB371FC_TOUCH_PANEL_TIANMA 1u
+
+/* Landscape panel & portrait sensor geometry (tb371fc-mainline patch 0079). */
+#define TB371FC_TOUCH_PANEL_PX_WIDTH 2944u
+#define TB371FC_TOUCH_PANEL_PX_HEIGHT 1840u
+#define TB371FC_TOUCH_SUPER_RES 10u
+#define TB371FC_TOUCH_NATIVE_X_MAX (TB371FC_TOUCH_PANEL_PX_HEIGHT * TB371FC_TOUCH_SUPER_RES)
+#define TB371FC_TOUCH_NATIVE_Y_MAX (TB371FC_TOUCH_PANEL_PX_WIDTH * TB371FC_TOUCH_SUPER_RES)
+#define TB371FC_TOUCH_X_MM 171u
+#define TB371FC_TOUCH_Y_MM 274u
+#define TB371FC_TOUCH_INVERTED_X 1u
+#define TB371FC_TOUCH_SWAPPED_X_Y 1u
+
+/* Novatek NT36532 / NT36532E chip register map (read-only probe uses trim/cascade/event_buf only). */
+#define TB371FC_TOUCH_TRIM_ADDR 0x1fb104u
+#define TB371FC_TOUCH_ENB_CASC_ADDR 0x1fb12cu
+#define TB371FC_TOUCH_SWRST_N8_ADDR 0x1fb43eu
+#define TB371FC_TOUCH_ENG_RST_ADDR 0x7fff80u
+#define TB371FC_TOUCH_EVENT_BUF_NT36532 0x125800u
+#define TB371FC_TOUCH_EVENT_BUF_NT36532E 0x11c400u
+
 static inline uint32_t tb371fc_touch_tlmm_tile(unsigned gpio)
 {
   if ((gpio >= TB371FC_TOUCH_GPIO_SPI_FIRST &&

@@ -18,6 +18,9 @@
 #include <machine/machine_routines.h>
 #include <pexpert/pexpert.h>
 #include <pexpert/boot.h>
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+#include "../route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
+#endif
 
 #define FB_PHYS         0x9c000000UL
 #define FB_WIDTH        2944u
@@ -67,7 +70,7 @@ static const struct { char stage[24]; uint32_t colour; unsigned seconds; } level
 static struct {
 	uintptr_t fb, log, wdt;
 	uint64_t identity;              /* TTBR0_EL1 while the three addresses are physical */
-	bool on, panicked;
+	bool on, panicked, usb_console;
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
 } progress = { .hang = -1 };
@@ -120,6 +123,106 @@ write32(uintptr_t at, uint32_t value)
 {
 	*(volatile uint32_t *)at = value;
 }
+
+
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+static tb371fc_usb_cdc_dma_t usb_console_dma __attribute__((aligned(64)));
+static tb371fc_usb_cdc_t usb_console_dev;
+
+static uint32_t
+usb_mmio_rd(void *ctx, uint32_t off)
+{
+	return read32((uintptr_t)ctx + off);
+}
+
+static void
+usb_mmio_wr(void *ctx, uint32_t off, uint32_t value)
+{
+	write32((uintptr_t)ctx + off, value);
+	__builtin_arm_dsb(DSB_SY);
+}
+
+static void
+usb_mmio_delay(void *ctx, unsigned int us)
+{
+	(void)ctx;
+	uint64_t ticks = (__builtin_arm_rsr64("CNTFRQ_EL0") / 1000000ULL) * us;
+	uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + (ticks ? ticks : 1ULL);
+	while (__builtin_arm_rsr64("CNTVCT_EL0") < end) {
+		__asm__ volatile ("yield");
+	}
+}
+
+static void
+usb_mmio_barrier(void *ctx)
+{
+	(void)ctx;
+	__builtin_arm_dsb(DSB_SY);
+}
+
+static void
+usb_cache_clean(void *ctx, const void *addr, size_t len)
+{
+	(void)ctx;
+	uintptr_t p = (uintptr_t)addr & ~63UL;
+	uintptr_t end = (uintptr_t)addr + len;
+	for (; p < end; p += 64UL) {
+		__asm__ volatile ("dc cvac, %0" :: "r" (p) : "memory");
+	}
+	__builtin_arm_dsb(DSB_SY);
+}
+
+static void
+usb_cache_invalidate(void *ctx, void *addr, size_t len)
+{
+	(void)ctx;
+	uintptr_t p = (uintptr_t)addr & ~63UL;
+	uintptr_t end = (uintptr_t)addr + len;
+	for (; p < end; p += 64UL) {
+		__asm__ volatile ("dc civac, %0" :: "r" (p) : "memory");
+	}
+	__builtin_arm_dsb(DSB_SY);
+}
+
+static void
+usb_console_start(void)
+{
+	uintptr_t dwc3_va;
+	uint64_t dma_pa;
+	tb371fc_usb_cdc_config_t cfg;
+
+	if (!progress.usb_console) {
+		return;
+	}
+	dwc3_va = ml_io_map(TB371FC_USB1_DWC3_PA, TB371FC_USB1_DWC3_SIZE);
+	dma_pa = (uint64_t)ml_vtophys((vm_offset_t)&usb_console_dma);
+	if (!dwc3_va || !dma_pa) {
+		progress.usb_console = false;
+		return;
+	}
+	cfg = (tb371fc_usb_cdc_config_t){
+		.dwc3 = {
+			.ctx = (void *)dwc3_va,
+			.read32 = usb_mmio_rd,
+			.write32 = usb_mmio_wr,
+			.delay_us = usb_mmio_delay,
+			.barrier = usb_mmio_barrier,
+			.cache_clean = usb_cache_clean,
+			.cache_invalidate = usb_cache_invalidate,
+		},
+		.dma = &usb_console_dma,
+		.dma_pa = dma_pa,
+		.poll_budget = 8192u,
+		.preserve_bootloader_phy = 1u,
+		.crlf_expand = 1u,
+	};
+	if (tb371fc_usb_cdc_init(&usb_console_dev, &cfg) == TB371FC_USB_OK) {
+		tb371fc_usb_console_attach(&usb_console_dev);
+	} else {
+		progress.usb_console = false;
+	}
+}
+#endif
 
 static void
 watchdog(unsigned seconds)
@@ -220,6 +323,11 @@ emit(const char *text)
 	for (; *text; text++) {
 		log_byte(*text);
 		panel_char(*text);
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+		if (progress.usb_console) {
+			tb371fc_usb_console_pe_kputc(*text);
+		}
+#endif
 	}
 }
 
@@ -374,6 +482,10 @@ boot_progress_early(const void *boot_arguments)
 	progress.wdt = WDT_PHYS;
 	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF. */
+	progress.usb_console = tb371fc_usb_console_boot_arg_enabled(args->CommandLine) != 0;
+#endif
 	progress.on = true;
 	rectangle(0, TEXT_TOP, FB_WIDTH, FB_HEIGHT - TEXT_TOP, 0);
 	reach(0);
@@ -437,6 +549,11 @@ boot_progress_putc(char c)
 	}
 	log_byte(c);
 	panel_char(c);
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+	if (progress.usb_console) {
+		tb371fc_usb_console_pe_kputc(c);
+	}
+#endif
 }
 
 void
@@ -450,6 +567,9 @@ boot_progress_stage(const char *stage)
 		progress.fb = ml_io_map_wcomb(FB_PHYS, FB_BYTES);
 		progress.log = ml_io_map(LOG_PHYS, LOG_BYTES);
 		progress.wdt = ml_io_map(WDT_PHYS, 0x1000);
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+		usb_console_start();
+#endif
 	}
 	for (int i = 0; i < LEVELS; i++) {
 		if (same(stage, levels[i].stage)) {
@@ -498,7 +618,14 @@ boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
 	}
 }
 
-void boot_progress_poll(void) { }
+void boot_progress_poll(void)
+{
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+	if (progress.usb_console) {
+		tb371fc_usb_console_poll(8u);
+	}
+#endif
+}
 void boot_progress_user_breakpoint(void *state, unsigned esr) { (void)state; (void)esr; }
 void boot_progress_user_abort(void *state, unsigned esr, uint64_t far) { (void)state; (void)esr; (void)far; }
 void boot_progress_critical_exit(int pid, char *name, unsigned long code) { (void)pid; (void)name; (void)code; }

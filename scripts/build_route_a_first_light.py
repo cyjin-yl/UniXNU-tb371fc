@@ -32,6 +32,8 @@ require = startup.require
 HERE = Path(__file__).resolve().parent
 PATCH = HERE.parent / "patches/route-a-first-light-evidence-12377.patch"
 NEW_SOURCE = HERE / "route_a_first_light/boot_progress.c"
+USB_CONSOLE_SOURCE = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c"
+USB_CONSOLE_HEADER = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
 HEADER = "osfmk/kern/boot_progress.h"
 # object: source, its digest, whether the patch changes it
 UNITS = {
@@ -84,6 +86,7 @@ def first_light_command(argv, tree, relative, compiled, output, overlays):
     argv[argv.index("-o") + 1] = str(output)
     require(argv.count("XNU_BOOT_PROGRESS=0") == 1, "command does not select boot progress: " + relative)
     argv[argv.index("XNU_BOOT_PROGRESS=0")] = "XNU_BOOT_PROGRESS=1"
+    argv[1:1] = ["-DXNU_ROUTE_A_TB371FC_USB_CONSOLE=1"]
     if "--no-default-config" not in argv:
         argv[1:1] = ["--no-default-config"]
     argv[1:1] = ["-iquote", str(source.parent)]
@@ -127,7 +130,7 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()
@@ -186,6 +189,8 @@ def build(args):
                 compile_unit(name, relative, NEW_SOURCE, linked[0], out / "boot_progress.o")
                 rows.append(str(out / "boot_progress.o"))
                 report["mmu_probes"] = check_mmu_probe((out / "boot_progress.o").read_bytes())
+                compile_unit(name, relative, USB_CONSOLE_SOURCE, linked[0], out / "tb371fc_usb_dwc3_cdc.o")
+                rows.append(str(out / "tb371fc_usb_dwc3_cdc.o"))
 
         final = out / "link.filelist"
         final.write_text("\n".join(rows) + "\n")

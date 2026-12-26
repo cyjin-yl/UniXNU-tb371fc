@@ -2422,8 +2422,8 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchBoard.h",
-      "sha256": "85aced5c3d009bfe44868dd91cf1ee0d061bbe8663ad181ea00c4fa8b4d55777",
-      "bytes": 2223,
+      "sha256": "ed8a8bc21082308768175bf177f71a072ecd36c587fa687667be358a911fb0f8",
+      "bytes": 3282,
       "component": "touch-v121"
     },
     {
@@ -2440,14 +2440,14 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
-      "sha256": "f46bef28473a21a41b888fc93e1108948515e5e549da51be63f906073ef13719",
-      "bytes": 2915,
+      "sha256": "b9716b385dd6f75a304074136fcb3b4ac3ed0bba3655a9670a142d59865a63f5",
+      "bytes": 6658,
       "component": "touch-v121"
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.h",
-      "sha256": "d79d95e38c574f42660a1587da9b15422fa78e946a8579e57100cd05ccf22afa",
-      "bytes": 1358,
+      "sha256": "4bf17a38ad6fe613beb89ab5d8a6fd43b4d2317ee29bf8d41e78a13f8fd9206b",
+      "bytes": 3295,
       "component": "touch-v121"
     },
     {
@@ -4264,16 +4264,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 13225,
-      "sha256": "36154f3131b9eeb551a234372ffad27426a86e1c740f69cf8e8bce914fb7c922"
+      "bytes": 13670,
+      "sha256": "7100ee8da667c44f0ecc2f4639f29f147c88d46c537284d4df24c08d8af77d6d"
     },
     {
       "path": "scripts/route_a_first_light/boot_progress.c",
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 13496,
-      "sha256": "0cc2d93312fbf56739bb220fede70a00dfdfacb1abae63abbf64ff59bdb58f4b"
+      "bytes": 16825,
+      "sha256": "0c02d14c67441e5c361509ba1b1c81c4030adba608d2e4c9547120ea66e322ef"
     },
     {
       "path": "scripts/route_a_first_light/recovery_image.py",
@@ -6468,6 +6468,78 @@
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     },
     {
+      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h",
+      "bytes": 17190,
+      "sha256": "d056de524caf254dd7145e5f68de5a3c19f323e2161d123d7a181bf3a79e534a",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console header.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c",
+      "bytes": 38207,
+      "sha256": "e0d65c663d177a275fe001969c1be5746349eba3740b74f2c853c00ac025c451",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 USB1 HS DWC3 CDC-ACM TX-only polling console driver.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py with simulated DWC3/USB2.0 CDC-ACM host. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_usb_console/tests/test_tb371fc_usb_dwc3_cdc.c",
+      "bytes": 28088,
+      "sha256": "0555178f97e233b1f21d94d455831de96a3aed9324d8b8ca39b23f804394c7e0",
+      "component": "route-a-macos",
+      "source": "Project-owned host DWC3 + USB 2.0 CDC-ACM simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_usb_console.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.h",
+      "bytes": 4463,
+      "sha256": "b9582d1f650571539f2662a3a79929ebb2a07bf3fa4b2483d5226d5cbfdd4eb2",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation header.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.c",
+      "bytes": 13594,
+      "sha256": "571a33e51a711889f84cfd6209b5d100c182a8c90cac9df15e2ef0029cfcd3b1",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation layer.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
+      "bytes": 17265,
+      "sha256": "d2ce188fbb6926ee5f8d2a115c39deffa246ff4c9e134be25e8894871e900620",
+      "component": "route-a-macos",
+      "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
+      "bytes": 11216,
+      "sha256": "f198800f4262796082dc5003c10d435282895284c8dadc9a23238e5d27dd319c",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
+      "bytes": 19475,
+      "sha256": "20d90107557c63cd67da01029a7e961e25a628d07ebad1703821bf5de0a5688b",
+      "component": "route-a-macos",
+      "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
+    },
+    {
+      "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
+      "bytes": 12394,
+      "sha256": "c722aa7108aa278343b4cbb0972baaf89dbbdaf06a9c37b8e74036ff90a77716",
+      "component": "route-a-macos",
+      "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
+      "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
+    },
+    {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.h",
       "bytes": 15440,
       "sha256": "bae68c57bd664ee2a865b17a5adf2a47764952c8c482539581f283f6b20423b1",
@@ -6492,5 +6564,5 @@
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."
     }
   ],
-  "file_count": 843
+  "file_count": 852
 }
