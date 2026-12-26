@@ -219,7 +219,7 @@ dwc3_cmd(unsigned ep, uint32_t cmd, uint32_t p0, uint32_t p1, uint32_t p2, uint3
 	return false;
 }
 
-static void
+static bool
 dwc3_submit_trb(unsigned ep, uint32_t trb_off, uint64_t buf_pa, uint32_t len, uint32_t ctrl, uint8_t *rsc_out)
 {
 	volatile struct dwc3_trb *trb = (volatile struct dwc3_trb *)(dwc3_con.dma_va + trb_off);
@@ -236,15 +236,36 @@ dwc3_submit_trb(unsigned ep, uint32_t trb_off, uint64_t buf_pa, uint32_t len, ui
 		if (rsc_out) {
 			*rsc_out = (uint8_t)((res >> 16) & 0x7fu);
 		}
+		return true;
 	}
+	return false;
 }
 
 static void
 dwc3_ep0_queue_setup(void)
 {
 	dwc3_con.ep0_phase = EP0_SETUP;
-	dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_SETUP_OFF,
-	                8u, DWC3_TRBCTL_SETUP, &dwc3_con.ep0_rsc);
+	(void)dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_SETUP_OFF,
+	                      8u, DWC3_TRBCTL_SETUP, &dwc3_con.ep0_rsc);
+}
+
+static inline bool
+apps_smmu_geometry_valid(uint32_t idr0, uint32_t idr1,
+                         unsigned *smrgs_out, unsigned *cbs_out, unsigned *pages_out)
+{
+	unsigned smrgs = idr0 & 0xffu;
+	unsigned cbs = idr1 & 0xffu;
+	unsigned pages = 1u << (((idr1 >> 28) & 7u) + 1u);
+	if ((idr1 & (1u << 31)) != 0u ||
+	    smrgs == 0u || smrgs > 128u ||
+	    cbs == 0u || cbs > 128u ||
+	    (unsigned long)(pages + cbs) * 4096UL > APPS_SMMU_SIZE) {
+		return false;
+	}
+	if (smrgs_out) *smrgs_out = smrgs;
+	if (cbs_out) *cbs_out = cbs;
+	if (pages_out) *pages_out = pages;
+	return true;
 }
 
 static bool
@@ -257,11 +278,8 @@ dwc3_smmu_bypass_usb1(void)
 	volatile uint32_t *r = (volatile uint32_t *)smmu;
 	uint32_t idr0 = r[0x20 / 4];
 	uint32_t idr1 = r[0x24 / 4];
-	unsigned num_smrg = idr0 & 0xffu;
-	unsigned num_cb = idr1 & 0xffu;
-	unsigned pages = 1u << (((idr1 >> 28) & 7u) + 1u);
-	if (!num_smrg || num_smrg > 128u || !num_cb || num_cb > 128u ||
-	    (pages + num_cb) * 4096u > APPS_SMMU_SIZE) {
+	unsigned num_smrg = 0, num_cb = 0, pages = 0;
+	if (!apps_smmu_geometry_valid(idr0, idr1, &num_smrg, &num_cb, &pages)) {
 		return false;
 	}
 
@@ -275,11 +293,14 @@ dwc3_smmu_bypass_usb1(void)
 			}
 			continue;
 		}
+		uint32_t id = smr & 0x7fffu;
 		uint32_t mask = (smr >> 16) & 0x7fffu;
-		if (((smr ^ USB1_SMMU_SID) & 0xffffu & ~mask) == 0) {
-			if (mask == 0) {
-				match_slot = i;
+		if (((USB1_SMMU_SID ^ id) & ~mask) == 0u) {
+			/* Fail-closed if a masked SMR (or duplicate exact SMR) matches SID to prevent SMCF. */
+			if (mask != 0u || match_slot != 0xffffffffu) {
+				return false;
 			}
+			match_slot = i;
 		}
 	}
 
@@ -350,10 +371,24 @@ dwc3_smmu_bypass_usb1(void)
 	r[(0x1800 + 4 * cb) / 4] = 1u;          /* CBA2R: VA64=1 */
 	r[(0x1000 + 4 * cb) / 4] = (1u << 16);  /* CBAR: TYPE=1 (S1_TRANS_S2_BYPASS) */
 	r[cb_off / 4] = 0u;                     /* SCTLR: M=0 (bypass) */
+	__builtin_arm_dsb(DSB_SY);
 	r[(cb_off + 0x618) / 4] = 0u;           /* CB_TLBIALL */
+	__builtin_arm_dsb(DSB_SY);
 	r[(cb_off + 0x7f0) / 4] = 0u;           /* CB_TLBSYNC */
 	__builtin_arm_dsb(DSB_SY);
+	bool tlb_synced = false;
+	for (unsigned i = 0; i < 10000u; i++) {
+		if ((r[(cb_off + 0x7f4) / 4] & 1u) == 0u) {
+			tlb_synced = true;
+			break;
+		}
+		dwc3_delay_us(1);
+	}
+	if (!tlb_synced) {
+		return false;
+	}
 	r[(0xc00 + 4 * match_slot) / 4] = cb;   /* S2CR: TYPE=0 (TRANS), CBNDX=cb */
+	__builtin_arm_dsb(DSB_SY);
 	r[(0x800 + 4 * match_slot) / 4] = 0x80000000u | USB1_SMMU_SID;
 	__builtin_arm_dsb(DSB_SY);
 	return true;
@@ -390,8 +425,10 @@ dwc3_queue_rx_sink(void)
 		return;
 	}
 	dwc3_con.rx_busy = true;
-	dwc3_submit_trb(2, DWC3_TRB_EP1OUT_OFF, dwc3_con.dma_pa + DWC3_RXBUF_OFF,
-	                512u, DWC3_TRBCTL_NORMAL, &dwc3_con.ep1out_rsc);
+	if (!dwc3_submit_trb(2, DWC3_TRB_EP1OUT_OFF, dwc3_con.dma_pa + DWC3_RXBUF_OFF,
+	                     512u, DWC3_TRBCTL_NORMAL, &dwc3_con.ep1out_rsc)) {
+		dwc3_con.rx_busy = false;
+	}
 }
 
 static void
@@ -525,11 +562,10 @@ dwc3_handle_setup(void)
 
 	/* CDC Class Requests */
 	if ((bmReq & 0x60u) == 0x20u) {
-		if (bReq == 0x20u && !(bmReq & 0x80u) && wLen > 0) { /* SET_LINE_CODING */
-			uint16_t rxlen = wLen <= 64u ? wLen : 64u;
+		if (bReq == 0x20u && !(bmReq & 0x80u) && wLen == 7u) { /* SET_LINE_CODING */
 			dwc3_con.ep0_phase = EP0_DATA_OUT;
-			dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
-			                rxlen, DWC3_TRBCTL_DATA, &dwc3_con.ep0_rsc);
+			(void)dwc3_submit_trb(0, DWC3_TRB_EP0_OFF, dwc3_con.dma_pa + DWC3_EP0BUF_OFF,
+			                      7u, DWC3_TRBCTL_DATA, &dwc3_con.ep0_rsc);
 			return;
 		}
 		if (bReq == 0x21u && (bmReq & 0x80u) && wLen >= 7u) { /* GET_LINE_CODING */
@@ -585,8 +621,11 @@ dwc3_pump_tx(uintptr_t log_va)
 	__builtin_arm_dsb(DSB_SY);
 	dwc3_con.tx_busy = true;
 	dwc3_con.tx_pending_len = chunk;
-	dwc3_submit_trb(3, DWC3_TRB_EP1IN_OFF, dwc3_con.dma_pa + DWC3_TXBUF_OFF,
-	                chunk, DWC3_TRBCTL_NORMAL, &dwc3_con.ep1in_rsc);
+	if (!dwc3_submit_trb(3, DWC3_TRB_EP1IN_OFF, dwc3_con.dma_pa + DWC3_TXBUF_OFF,
+	                     chunk, DWC3_TRBCTL_NORMAL, &dwc3_con.ep1in_rsc)) {
+		dwc3_con.tx_busy = false;
+		dwc3_con.tx_pending_len = 0u;
+	}
 }
 
 static void
@@ -645,9 +684,11 @@ dwc3_console_poll(uintptr_t log_va)
 					} else if (dwc3_con.ep0_phase == EP0_DATA_IN && ep == 1u) {
 						dwc3_con.ep0_phase = EP0_WAIT_STATUS3_OUT;
 					} else if (dwc3_con.ep0_phase == EP0_DATA_OUT && ep == 0u) {
-						if (dwc3_con.ep0_setup_req == 0x20u) {
+						if (dwc3_con.ep0_setup_req == 0x20u &&
+						    (dwc3_con.ep0_setup_type & 0x60u) == 0x20u) {
 							volatile uint8_t *buf = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_EP0BUF_OFF);
-							for (unsigned i = 0; i < 7; i++) dwc3_con.line_coding[i] = buf[i];
+							unsigned n = dwc3_con.ep0_setup_len < 7u ? dwc3_con.ep0_setup_len : 7u;
+							for (unsigned i = 0; i < n; i++) dwc3_con.line_coding[i] = buf[i];
 						}
 						dwc3_con.ep0_phase = EP0_WAIT_STATUS3_IN;
 					} else if (dwc3_con.ep0_phase == EP0_STATUS_IN || dwc3_con.ep0_phase == EP0_STATUS_OUT) {
@@ -704,15 +745,29 @@ dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 
 	/* 1. Halt existing controller cleanly before touching SMMU or resetting. */
 	dwc3_w32(DWC3_DCTL, dwc3_r32(DWC3_DCTL) & ~(1u << 31));
+	bool halted = false;
 	for (unsigned i = 0; i < 50000; i++) {
-		if (dwc3_r32(DWC3_DSTS) & (1u << 22)) break;
+		if (dwc3_r32(DWC3_DSTS) & (1u << 22)) {
+			halted = true;
+			break;
+		}
 		dwc3_delay_us(1);
+	}
+	if (!halted) {
+		return false;
 	}
 	/* Clear pending event count and soft-reset device core. */
 	dwc3_w32(DWC3_DCTL, (1u << 30));
+	bool reset_done = false;
 	for (unsigned i = 0; i < 100000; i++) {
-		if (!(dwc3_r32(DWC3_DCTL) & (1u << 30))) break;
+		if (!(dwc3_r32(DWC3_DCTL) & (1u << 30))) {
+			reset_done = true;
+			break;
+		}
 		dwc3_delay_us(1);
+	}
+	if (!reset_done) {
+		return false;
 	}
 	/* Brief disconnect pulse (~40 ms) so host xHCI detects clean re-enumeration. */
 	dwc3_delay_us(40000);

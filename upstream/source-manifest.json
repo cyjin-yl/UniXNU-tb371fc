@@ -2692,8 +2692,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 19624,
-      "sha256": "17edadd50d2d356f7ab92e7e46c10c6a6373247b0fed0bc380cfa6bbb08b466c"
+      "bytes": 20214,
+      "sha256": "efb711c1a75dd6bc25570562fc7c2e1b5560ac697a7c1ec63204e9066b89a884"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -3489,13 +3489,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 18717,
-      "sha256": "58a686ccc5cf163bc774320baaf65e41f87c539a0294ec1ab2c3883c63d59cf7"
+      "bytes": 20179,
+      "sha256": "d3dfaeb8bdafd2486cf3ea0ba55be4fc1a0b76561690e6816b6d62d4c0e40901"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 25305,
-      "sha256": "a3c29d4984e0a9e06d4ab8e59674ea95d2e08adccd430574febe3f25c2f63f2f"
+      "bytes": 26664,
+      "sha256": "8b904bbfbdb6e085e8638dc1b36d1bbe2922399617b6450f399ed77a4eee5ef3"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -3507,8 +3507,8 @@
     },
     {
       "path": "scripts/route_a_first_light/hw_probes.h",
-      "bytes": 44793,
-      "sha256": "37e0eb4e2c96827ba5d5507bd4ba24be41692514613400266c4e8176cb39d589"
+      "bytes": 45749,
+      "sha256": "1b7e659fc2f0e36a795581b626f37e78f739511cf94ee2e1d19966d2aa745555"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -6054,8 +6054,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 3197,
-      "sha256": "86d57155a5094b6602d1d385c5394afbf210bcb64b9a0424467024d7f56a82d9"
+      "bytes": 28096,
+      "sha256": "9cd91ecb893ca0035030b3c7168e2745525519ee450b3229f08569b4f7bbf6ea"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -6579,5 +6579,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 852
+  "file_count": 855
 }

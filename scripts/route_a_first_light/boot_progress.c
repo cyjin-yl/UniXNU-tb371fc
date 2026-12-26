@@ -190,13 +190,41 @@ usb_console_start(void)
 	uintptr_t dwc3_va;
 	uint64_t dma_pa;
 	tb371fc_usb_cdc_config_t cfg;
+	uint32_t snpsid, core_tag, dctl;
+	bool halted = false;
 
-	if (!progress.usb_console) {
+	if (!progress.usb_console || dwc3_con.enabled) {
+		progress.usb_console = false;
 		return;
 	}
 	dwc3_va = ml_io_map(TB371FC_USB1_DWC3_PA, TB371FC_USB1_DWC3_SIZE);
 	dma_pa = (uint64_t)ml_vtophys((vm_offset_t)&usb_console_dma);
 	if (!dwc3_va || !dma_pa) {
+		progress.usb_console = false;
+		return;
+	}
+	snpsid = usb_mmio_rd((void *)dwc3_va, TB371FC_DWC3_GSNPSID);
+	core_tag = snpsid >> 16;
+	if (core_tag != 0x5533u && core_tag != 0x3331u && core_tag != 0x3332u) {
+		progress.usb_console = false;
+		return;
+	}
+	/* Halt any active DWC3 DMA cleanly before switching USB1 SID 0x0000 to SMMU bypass. */
+	dctl = usb_mmio_rd((void *)dwc3_va, TB371FC_DWC3_DCTL);
+	usb_mmio_wr((void *)dwc3_va, TB371FC_DWC3_DCTL, dctl & ~TB371FC_DWC3_DCTL_RUN_STOP);
+	for (unsigned i = 0; i < 50000u; i++) {
+		if (usb_mmio_rd((void *)dwc3_va, TB371FC_DWC3_DSTS) & TB371FC_DWC3_DSTS_DEVCTRLHLT) {
+			halted = true;
+			break;
+		}
+		usb_mmio_delay(NULL, 1u);
+	}
+	if (!halted) {
+		progress.usb_console = false;
+		return;
+	}
+	/* Real SM8250 kexec leaves Apps SMMU active with USB1 SID=0x0000 in Stage-1 (cb=12 SCTLR=0x67). */
+	if (!dwc3_smmu_bypass_usb1()) {
 		progress.usb_console = false;
 		return;
 	}
@@ -216,8 +244,6 @@ usb_console_start(void)
 		.preserve_bootloader_phy = 1u,
 		.crlf_expand = 1u,
 	};
-	/* Real SM8250 kexec leaves Apps SMMU active with USB1 SID=0x0000 in Stage-1 (cb=12 SCTLR=0x67). */
-	(void)dwc3_smmu_bypass_usb1();
 	if (tb371fc_usb_cdc_init(&usb_console_dev, &cfg) == TB371FC_USB_OK) {
 		tb371fc_usb_console_attach(&usb_console_dev);
 	} else {
@@ -440,12 +466,20 @@ same(const char *a, const char *b)
 static bool
 has_boot_arg(const char *line, const char *needle)
 {
+	const char *start = line;
+
+	if (!line || !needle || !*needle) {
+		return false;
+	}
 	for (; *line; line++) {
+		if (line != start && line[-1] != ' ') {
+			continue;
+		}
 		unsigned i = 0;
 		while (needle[i] && line[i] == needle[i]) {
 			i++;
 		}
-		if (!needle[i] && (line[i] == 0 || line[i] == ' ')) {
+		if (!needle[i] && (line[i] == '\0' || line[i] == ' ')) {
 			return true;
 		}
 	}
@@ -503,11 +537,13 @@ boot_progress_early(const void *boot_arguments)
 	progress.wdt = WDT_PHYS;
 	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
-#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
-	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF. */
-	progress.usb_console = tb371fc_usb_console_boot_arg_enabled(args->CommandLine) != 0;
-#endif
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF.
+	 * Strictly mutually exclusive with dwc3-console=1 (both drive USB1 DWC3 at 0x0a600000). */
+	progress.usb_console = !dwc3_con.enabled &&
+	    (tb371fc_usb_console_boot_arg_enabled(args->CommandLine) != 0);
+#endif
 	hw_probe_selected = parse_hw_probe(args->CommandLine);
 	hw_probe_skip_uart6 = has_boot_arg(args->CommandLine, "qemu-no-uart6=1");
 	progress.on = true;
@@ -594,10 +630,8 @@ boot_progress_stage(const char *stage)
 		progress.fb = ml_io_map_wcomb(FB_PHYS, FB_BYTES);
 		progress.log = ml_io_map(LOG_PHYS, LOG_BYTES);
 		progress.wdt = ml_io_map(WDT_PHYS, 0x1000);
-#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
-		usb_console_start();
-#endif
 		if (dwc3_con.enabled) {
+			progress.usb_console = false;
 			bool ok = dwc3_console_init(progress.log, LOG_PHYS);
 			stamp();
 			emit(ok ? "DWC3: console ready (HS CDC-ACM, SMMU slot=" : "DWC3: init skipped/failed (GSNPSID=");
@@ -610,6 +644,11 @@ boot_progress_stage(const char *stage)
 			}
 			emit(")\n");
 		}
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+		else {
+			usb_console_start();
+		}
+#endif
 	}
 	for (int i = 0; i < LEVELS; i++) {
 		if (same(stage, levels[i].stage)) {
@@ -673,6 +712,9 @@ boot_progress_complete(const char *reason, unsigned seconds)
 		seconds = 32u;
 	}
 	hw_probes_run_selected();
+	if (dwc3_con.enabled && seconds < 15u) {
+		seconds = 15u;
+	}
 	progress.completed = true;
 	draw_levels();
 	stamp();
@@ -681,15 +723,17 @@ boot_progress_complete(const char *reason, unsigned seconds)
 	emit(" (bounded WDT ");
 	emit_number(seconds, 1);
 	emit("s)\n");
-	if (dwc3_con.enabled && seconds < 15u) {
-		seconds = 15u;
-	}
 	watchdog(seconds);
 	__builtin_arm_wsr("DAIFSet", 0xf);
 	for (;;) {
 		if (dwc3_con.ready) {
 			dwc3_console_poll(progress.log);
 		}
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+		if (progress.usb_console) {
+			tb371fc_usb_console_poll(8u);
+		}
+#endif
 		for (volatile int k = 0; k < 128; k++) {
 			__asm__ volatile ("nop");
 		}
@@ -700,6 +744,11 @@ void boot_progress_poll(void) {
 	if (dwc3_con.ready) {
 		dwc3_console_poll(progress.log);
 	}
+#if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
+	if (progress.usb_console) {
+		tb371fc_usb_console_poll(8u);
+	}
+#endif
 }
 void boot_progress_user_breakpoint(void *state, unsigned esr) { (void)state; (void)esr; }
 void boot_progress_user_abort(void *state, unsigned esr, uint64_t far) { (void)state; (void)esr; (void)far; }

@@ -165,34 +165,36 @@ probe_run_spmi(void)
 		uint32_t idr2 = mmio_r32(smmu, 0x28u);
 		uint32_t idr7 = mmio_r32(smmu, 0x3cu);
 		uint32_t gfsr = mmio_r32(smmu, 0x48u);
-		unsigned smrgs = idr0 & 0xffu;
-		unsigned cbs = idr1 & 0xffu;
-		unsigned pages = 1u << (((idr1 >> 28) & 7u) + 1u);
+		unsigned smrgs = 0, cbs = 0, pages = 0;
 		stamp(); emit("SMMU: sCR0="); emit_hex(scr0, 8);
 		emit(" IDR0="); emit_hex(idr0, 8); emit(" IDR1="); emit_hex(idr1, 8);
 		emit(" IDR2="); emit_hex(idr2, 8); emit(" IDR7="); emit_hex(idr7, 8);
 		emit(" GFSR="); emit_hex(gfsr, 8); probe_line_flush();
 
-		unsigned valid_cnt = 0;
-		for (unsigned i = 0; i < smrgs && i < 128u; i++) {
-			uint32_t smr = mmio_r32(smmu, 0x800u + 4u * i);
-			if (!(smr & 0x80000000u)) continue;
-			valid_cnt++;
-			uint32_t s2cr = mmio_r32(smmu, 0xc00u + 4u * i);
-			uint32_t sid = smr & 0x7fffu;
-			uint32_t mask = (smr >> 16) & 0x7fffu;
-			unsigned cb = s2cr & 0xffu;
-			uint32_t cbar = (cb < cbs) ? mmio_r32(smmu, 0x1000u + 4u * cb) : 0;
-			uint32_t sctlr = (cb < cbs) ? mmio_r32(smmu, (pages + cb) * 4096u) : 0;
-			if (sid == 0x0000u || sid == 0x00e0u || sid == 0x04e0u || sid == 0x04a0u ||
-			    sid == 0x0820u || sid == 0x0821u || sid == 0x0063u || sid == 0x05a3u || valid_cnt <= 24u) {
-				emit("  SMR["); emit_number(i, 1); emit("] sid="); emit_hex(sid, 4);
-				emit(" mask="); emit_hex(mask, 4); emit(" S2CR="); emit_hex(s2cr, 8);
-				emit(" cb="); emit_number(cb, 1); emit(" CBAR="); emit_hex(cbar, 8);
-				emit(" SCTLR="); emit_hex(sctlr, 8); probe_line_flush();
+		if (!apps_smmu_geometry_valid(idr0, idr1, &smrgs, &cbs, &pages)) {
+			stamp(); emit("SMMU: unsupported/out-of-bounds geometry, skipping SMR/CB audit"); probe_line_flush();
+		} else {
+			unsigned valid_cnt = 0;
+			for (unsigned i = 0; i < smrgs; i++) {
+				uint32_t smr = mmio_r32(smmu, 0x800u + 4u * i);
+				if (!(smr & 0x80000000u)) continue;
+				valid_cnt++;
+				uint32_t s2cr = mmio_r32(smmu, 0xc00u + 4u * i);
+				uint32_t sid = smr & 0x7fffu;
+				uint32_t mask = (smr >> 16) & 0x7fffu;
+				unsigned cb = s2cr & 0xffu;
+				uint32_t cbar = (cb < cbs) ? mmio_r32(smmu, 0x1000u + 4u * cb) : 0;
+				uint32_t sctlr = (cb < cbs) ? mmio_r32(smmu, (pages + cb) * 4096u) : 0;
+				if (sid == 0x0000u || sid == 0x00e0u || sid == 0x04e0u || sid == 0x04a0u ||
+				    sid == 0x0820u || sid == 0x0821u || sid == 0x0063u || sid == 0x05a3u || valid_cnt <= 24u) {
+					emit("  SMR["); emit_number(i, 1); emit("] sid="); emit_hex(sid, 4);
+					emit(" mask="); emit_hex(mask, 4); emit(" S2CR="); emit_hex(s2cr, 8);
+					emit(" cb="); emit_number(cb, 1); emit(" CBAR="); emit_hex(cbar, 8);
+					emit(" SCTLR="); emit_hex(sctlr, 8); probe_line_flush();
+				}
 			}
+			stamp(); emit("SMMU: total valid SMRs="); emit_number(valid_cnt, 1); probe_line_flush();
 		}
-		stamp(); emit("SMMU: total valid SMRs="); emit_number(valid_cnt, 1); probe_line_flush();
 	}
 
 	/* 2. MDSS/DPU GCC clock check (only map MDSS if DISP_AHB enable bit0=1 AND HF_AXI !CLK_OFF) */
@@ -299,12 +301,17 @@ probe_run_spmi(void)
 						if (rc != 0 || (st & 1u)) break;
 						dwc3_delay_us(20);
 					}
-					if (rc == 0 && (st & 1u)) {
-						(void)spmi_obs_r8(obs, (unsigned)pm8150_adc_apid, 0x50u, &d0);
-						(void)spmi_obs_r8(obs, (unsigned)pm8150_adc_apid, 0x51u, &d1);
+					if (rc == 0 && !(st & 1u)) {
+						rc = -110;
+					}
+					if (rc == 0) {
+						rc = spmi_obs_r8(obs, (unsigned)pm8150_adc_apid, 0x50u, &d0);
+					}
+					if (rc == 0) {
+						rc = spmi_obs_r8(obs, (unsigned)pm8150_adc_apid, 0x51u, &d1);
 					}
 				}
-				uint16_t raw = (uint16_t)d0 | ((uint16_t)d1 << 8);
+				uint16_t raw = (rc == 0) ? (uint16_t)((uint32_t)d0 | ((uint32_t)d1 << 8)) : (uint16_t)0u;
 				stamp(); emit("SPMI-ADC5: "); emit(chans[c].name);
 				emit(" rc="); emit_number((unsigned)(rc < 0 ? -rc : rc), 1);
 				emit(" st="); emit_hex(st, 2); emit(" raw="); emit_hex(raw, 4);
@@ -662,6 +669,11 @@ probe_run_sdcc2(void)
 	uint32_t csd3 = mmio_r32(hc, 0x1cu), csd2 = mmio_r32(hc, 0x18u), csd1 = mmio_r32(hc, 0x14u), csd0 = mmio_r32(hc, 0x10u);
 	stamp(); emit("SDCC2-CSD: "); emit_hex(csd3, 8); emit(" "); emit_hex(csd2, 8); emit(" "); emit_hex(csd1, 8); emit(" "); emit_hex(csd0, 8); probe_line_flush();
 	unsigned csd_ver = (csd3 >> 22) & 3u;
+	if (csd_ver != 1u) {
+		stamp(); emit("SDCC2: unsupported CSD_VER="); emit_number(csd_ver, 1);
+		emit(" (expected CSD v2.0 = 1)"); probe_line_flush();
+		return;
+	}
 	uint64_t c_size = (csd1 >> 8) & 0x3fffffu;
 	uint64_t sectors = (c_size + 1ULL) * 1024ULL;
 	int rc7 = sdcc2_cmd(hc, gpio14, 7u, rca, 0x1bu);
@@ -685,14 +697,21 @@ ufs_smmu_bypass_sid(uintptr_t smmu, uint16_t sid)
 {
 	uint32_t idr0 = mmio_r32(smmu, 0x20u);
 	uint32_t idr1 = mmio_r32(smmu, 0x24u);
-	unsigned smrgs = idr0 & 0xffu, cbs = idr1 & 0xffu;
-	unsigned pages = 1u << (((idr1 >> 28) & 7u) + 1u);
+	unsigned smrgs = 0, cbs = 0, pages = 0;
+	if ((sid & ~0x7fffu) != 0u || !apps_smmu_geometry_valid(idr0, idr1, &smrgs, &cbs, &pages)) {
+		return false;
+	}
 	unsigned slot = 0xffffffffu, free_slot = 0xffffffffu;
-	for (unsigned i = 0; i < smrgs && i < 128u; i++) {
+	for (unsigned i = 0; i < smrgs; i++) {
 		uint32_t smr = mmio_r32(smmu, 0x800u + 4u * i);
 		if (!(smr & 0x80000000u)) { if (free_slot == 0xffffffffu) free_slot = i; continue; }
+		uint32_t id = smr & 0x7fffu;
 		uint32_t mask = (smr >> 16) & 0x7fffu;
-		if (((smr ^ sid) & 0xffffu & ~mask) == 0 && mask == 0) slot = i;
+		if ((((uint32_t)sid ^ id) & ~mask) == 0u) {
+			/* Fail-closed if a masked SMR (or duplicate exact SMR) matches SID to prevent SMCF. */
+			if (mask != 0u || slot != 0xffffffffu) return false;
+			slot = i;
+		}
 	}
 	unsigned cb = 0xffffffffu;
 	if (slot != 0xffffffffu) {
@@ -700,7 +719,7 @@ ufs_smmu_bypass_sid(uintptr_t smmu, uint16_t sid)
 		if (((s2cr >> 16) & 3u) == 1u) return true; /* already bypass */
 		if (((s2cr >> 16) & 3u) == 0u) {
 			unsigned cand = s2cr & 0xffu, refs = 0;
-			for (unsigned i = 0; i < smrgs && i < 128u; i++) {
+			for (unsigned i = 0; i < smrgs; i++) {
 				uint32_t smr = mmio_r32(smmu, 0x800u + 4u * i);
 				if (!(smr & 0x80000000u)) continue;
 				uint32_t o = mmio_r32(smmu, 0xc00u + 4u * i);
@@ -714,7 +733,7 @@ ufs_smmu_bypass_sid(uintptr_t smmu, uint16_t sid)
 		if (slot == 0xffffffffu) return false;
 		for (int c = (int)cbs - 1; c >= 0; c--) {
 			bool used = false;
-			for (unsigned i = 0; i < smrgs && i < 128u; i++) {
+			for (unsigned i = 0; i < smrgs; i++) {
 				uint32_t smr = mmio_r32(smmu, 0x800u + 4u * i);
 				if (!(smr & 0x80000000u)) continue;
 				uint32_t o = mmio_r32(smmu, 0xc00u + 4u * i);
@@ -730,6 +749,15 @@ ufs_smmu_bypass_sid(uintptr_t smmu, uint16_t sid)
 	mmio_w32(smmu, cb_off, 0u);
 	mmio_w32(smmu, cb_off + 0x618u, 0u);
 	mmio_w32(smmu, cb_off + 0x7f0u, 0u);
+	bool tlb_synced = false;
+	for (unsigned i = 0; i < 10000u; i++) {
+		if ((mmio_r32(smmu, cb_off + 0x7f4u) & 1u) == 0u) {
+			tlb_synced = true;
+			break;
+		}
+		dwc3_delay_us(1);
+	}
+	if (!tlb_synced) return false;
 	mmio_w32(smmu, 0xc00u + 4u * slot, cb);
 	mmio_w32(smmu, 0x800u + 4u * slot, 0x80000000u | sid);
 	stamp(); emit("UFS-SMMU: sid="); emit_hex(sid, 4); emit(" slot="); emit_number(slot, 1);
@@ -742,6 +770,7 @@ ufs_submit_ro(uintptr_t hc, uintptr_t dma_va, uint64_t dma_pa, uint32_t dir, uin
 {
 	/* Strict whitelist: NEVER allow host->device (dir==1)! Only dir==0 or dir==2! */
 	if (dir != 0u && dir != 2u) return -22;
+	if (data_bytes > 0x1000u) return -22;
 	volatile uint32_t *utrd = (volatile uint32_t *)dma_va;
 	uint64_t ucd_pa = dma_pa + 0x1000UL;
 	for (unsigned i = 0; i < 8u; i++) utrd[i] = 0u;
@@ -853,6 +882,10 @@ probe_run_ufs(void)
 	mmio_w32(hc, 0x20u, mmio_r32(hc, 0x20u));
 	mmio_w32(hc, 0x60u, 1u);
 	for (unsigned i = 0; i < 10000u && !(mmio_r32(hc, 0x60u) & 1u); i++) dwc3_delay_us(10);
+	if (!(mmio_r32(hc, 0x60u) & 1u)) {
+		stamp(); emit("PROBE-UFS: UTRLRSR start timeout"); probe_line_flush();
+		return;
+	}
 
 	/* 1. NOP OUT */
 	volatile uint8_t *ucd = (volatile uint8_t *)(dma_va + 0x1000u);

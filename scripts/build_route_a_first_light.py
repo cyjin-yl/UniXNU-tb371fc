@@ -37,12 +37,13 @@ USB_CONSOLE_SOURCE = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3
 USB_CONSOLE_HEADER = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
 HEADER = "osfmk/kern/boot_progress.h"
 PHASE2A_EXTRA_UNITS = {
+    # IOStartIOKit.cpp comes from the launchd increment's patched source directory.
     "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
-        "7ec28ed1bae153bbcd9dc9b5724115375c3ae8f8417f0c5baf6baa6eb827d924"),
+        "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17", True),
     "iokit/DEVELOPMENT/IOPlatformExpert.cpo": ("iokit/Kernel/IOPlatformExpert.cpp",
-        "59650602ded0f82dbc8000463042a592d72acceee28caa23da1f6b1699eff476"),
+        "59650602ded0f82dbc8000463042a592d72acceee28caa23da1f6b1699eff476", False),
     "iokit/DEVELOPMENT/IOKitBSDInit.cpo": ("iokit/bsddev/IOKitBSDInit.cpp",
-        "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd"),
+        "5cc55d800c6e141e1f2cf7ed060f4c51b780d79460091c8ae64e68e5a64510fd", False),
 }
 PHASE2A_PATCHED_BASE = {"osfmk/kern/startup.c", "bsd/kern/bsd_init.c"}
 # object: source, its digest, whether the patch changes it
@@ -111,6 +112,36 @@ def first_light_command(argv, tree, relative, compiled, output, overlays, disabl
     return argv
 
 
+def patch_phase2a_header(header_bytes):
+    header_text = header_bytes.decode("utf-8")
+    if_anchor = "#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n"
+    else_anchor = "#else\n"
+    require(if_anchor in header_text, "boot_progress.h missing XNU_BOOT_PROGRESS #if anchor")
+    require(else_anchor in header_text, "boot_progress.h missing #else anchor")
+    orig_endif = header_text.rfind("#endif")
+    require(orig_endif != -1 and orig_endif > header_text.find(else_anchor),
+            "boot_progress.h missing closing #endif")
+    updated = header_text.replace(
+        if_anchor,
+        "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" + if_anchor
+        + "void boot_progress_complete(const char *, unsigned);\n",
+        1,
+    )
+    require(updated != header_text, "boot_progress.h #if replacement had no effect")
+    header_text = updated
+    updated = header_text.replace(
+        else_anchor,
+        "#else\n#define boot_progress_complete(...) ((void)0)\n",
+        1,
+    )
+    require(updated != header_text, "boot_progress.h #else replacement had no effect")
+    header_text = updated
+    idx = header_text.rfind("#endif")
+    require(idx != -1, "boot_progress.h missing closing #endif")
+    header_text = header_text[:idx] + "#ifdef __cplusplus\n}\n#endif\n" + header_text[idx:]
+    return header_text.encode("utf-8")
+
+
 def check_mmu_probe(data):
     """boot_progress.c must read PAR_EL1 after every AT.
 
@@ -172,20 +203,7 @@ def build(args):
         journal.protect(tree / HEADER)
         header_bytes = startup.replay_patch((tree / HEADER).read_bytes(), patch, HEADER)
         if phase2a:
-            header_text = header_bytes.decode("utf-8")
-            header_text = header_text.replace(
-                "#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n",
-                "#ifdef __cplusplus\nextern \"C\" {\n#endif\n#if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS\n"
-                "void boot_progress_complete(const char *, unsigned);\n",
-                1,
-            ).replace(
-                "#else\n",
-                "#else\n#define boot_progress_complete(...) ((void)0)\n",
-                1,
-            )
-            idx = header_text.rfind("#endif")
-            header_text = header_text[:idx] + "#ifdef __cplusplus\n}\n#endif\n" + header_text[idx:]
-            header_bytes = header_text.encode("utf-8")
+            header_bytes = patch_phase2a_header(header_bytes)
         header.write_bytes(header_bytes)
         journal.protect(header)
         overlays = [overlay, Path(source["launchd"]["overlay"])]
@@ -239,10 +257,9 @@ def build(args):
 
         if phase2a:
             launchd_src_dir = Path(source["launchd"]["overlay"]).parent / "source"
-            for name, (relative, digest) in PHASE2A_EXTRA_UNITS.items():
-                src_path = (launchd_src_dir / Path(relative).name) if relative == "iokit/Kernel/IOStartIOKit.cpp" else (tree / relative)
-                exp_digest = "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17" if relative == "iokit/Kernel/IOStartIOKit.cpp" else digest
-                original = crypto.pin(src_path, exp_digest)
+            for name, (relative, digest, from_launchd) in PHASE2A_EXTRA_UNITS.items():
+                src_path = (launchd_src_dir / Path(relative).name) if from_launchd else (tree / relative)
+                original = crypto.pin(src_path, digest)
                 journal.protect(src_path)
                 compiled = out / "source" / Path(relative).name
                 compiled.write_bytes(startup.replay_patch(original, p2a_patch, relative))
