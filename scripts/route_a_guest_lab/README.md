@@ -18,6 +18,11 @@ stay private. Needed: 16 GB of memory, 25 GB of disk, Docker, `envsubst`, `zstd`
 3. `go.sh` resumes that guest in about 10 s and types one command (`mc.sh`, `snap.py`). While it runs, write text to
    `/dev/shm/snaprun/type` to type it; the serial log is `/dev/shm/snaprun/serial.log`. `shot.py` takes the panel.
 
+`cycle3.sh` defaults to the board maximum of 8192 MiB. At `LOADAT=0x1c0000000` the packed image has
+3072 MiB available. `RAMSZ` controls the kernel window separately. An oversized image or an early boot exit
+leaves `root.raw` available for a retry. Run `bash cycle3.sh` again with the same `COLL` and `XARGS` after
+correcting the configuration. For a standalone boot, `sh gpuk.sh r16` now runs in the foreground.
+
 A new dyld cache (about 10 minutes): build `sosetta` from the standalone pure-Rust repository
 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta) (pinned in `upstream/sources.lock.json`, set `SOSETTA_BIN`
 or place the release binary at `$LAB/work/st/release/sosetta`), extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,

@@ -16,6 +16,8 @@ def popen(a,*r,**k):
     if '-d' in a: i=a.index('-d'); a=a[:i]+['-d','guest_errors']+a[i+2:]
     p=Popen0(a,*r,**k)
     if '-monitor' in a:
+        with open(os.path.join(os.path.dirname(a[a.index('-D')+1]), 'qemu.pid'), 'w') as pidfile:
+            print(p.pid, file=pidfile)
         def mon():
             n=os.environ['LIVE']+'.mon'; open(n,'w').close(); f=open(n)
             while True:
