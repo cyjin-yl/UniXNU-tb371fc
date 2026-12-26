@@ -159,7 +159,14 @@ class PanelText(unittest.TestCase):
             draw(column, 2, bits)
         self.assertEqual(qemu_check.console_text(bytes(raw), glyphs), "Hl ?\n")
 
-
+    def test_incomplete_monitor_sample_does_not_publish_a_prompt(self):
+        glyphs = {bytes(16): " ", bytes([1] * 16): "#"}
+        raw = bytearray(qemu_check.HEIGHT * qemu_check.STRIDE)
+        for y in range(qemu_check.GLYPH_HEIGHT):
+            raw[y * qemu_check.STRIDE] = 1
+        known = {}
+        self.assertEqual(qemu_check.console_text(memoryview(raw)[:-4], glyphs, known), "")
+        self.assertEqual(qemu_check.console_text(raw, glyphs, known), "#\n")
 
 
 class UfsRootHardwareLoader(unittest.TestCase):

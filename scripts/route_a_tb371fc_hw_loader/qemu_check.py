@@ -92,6 +92,10 @@ def console_text(raw, glyphs, known=None):
     """Read the unscaled text console; a cell that is no exact glyph becomes '?'.
 
     known keeps decoded rows between calls, because scrolling only moves them."""
+    # A delayed pmemsave can truncate the previous sample between stat and read.
+    # Never report a partial prompt or cache its incomplete glyph rows.
+    if len(raw) < HEIGHT * STRIDE:
+        return ""
     lines, known = [], {} if known is None else known
     for top in range(0, HEIGHT - GLYPH_HEIGHT + 1, GLYPH_HEIGHT):
         slab = hashlib.sha256(raw[top * STRIDE:(top + GLYPH_HEIGHT) * STRIDE]).digest()

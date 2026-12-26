@@ -4248,8 +4248,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 16191,
-      "sha256": "2de713f0be4a5cd39da6af63a979f8e8f3a3ea89d4089afb5db84a161c53631a"
+      "bytes": 16397,
+      "sha256": "2ca023bbf9a3224a586df6c9d2f24f265365a1309fb631f90bed5822ff91c66d"
     },
     {
       "path": "patches/route-a-first-light-evidence-12377.patch",
@@ -5894,8 +5894,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3246,
-      "sha256": "05e6747c215bfc9f4b93bd15542777f1d0f80d946721381e714082f8823ee72d"
+      "bytes": 3660,
+      "sha256": "0db001d269d8b386d1edef43b533c2f4665244bfc60a116d72a973efe76aa7f3"
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -5958,8 +5958,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1480,
-      "sha256": "766c0735263e3e9ab80e9128023611926602478f2f2386d1b957f105cc38fc42"
+      "bytes": 2043,
+      "sha256": "49e553bcda5b9e595a9f98c952560d6aa487079b45cab203fa452d8beab5af3c"
     },
     {
       "path": "scripts/route_a_guest_lab/d0.json",
@@ -6046,8 +6046,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 578,
-      "sha256": "ead55dff6b015faa1b9409d365bcd3fd44dca388339dd8e693c80795fa15791a"
+      "bytes": 558,
+      "sha256": "a2b66b036343bd6a7533181ea4cc6f095eff1a5f40cbf8410a7742cabc63ea4c"
     },
     {
       "path": "scripts/route_a_guest_lab/incontainer.sh",
@@ -6094,8 +6094,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1129,
-      "sha256": "aa31e87c65eacbac1c8909bd7a36ce2c89479f52cd429639c189bf3e9335aa9a"
+      "bytes": 1266,
+      "sha256": "a1d4af7cd896d264d0c0c13a63565825d92ca5437b0369dd32cdd95e327c7696"
     },
     {
       "path": "scripts/route_a_guest_lab/mc.sh",
