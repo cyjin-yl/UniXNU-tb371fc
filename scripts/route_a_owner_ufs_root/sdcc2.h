@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef ROUTE_A_SDCC2_H
+#define ROUTE_A_SDCC2_H
+#include "route_a_tb371fc_ufs_gpt_slice.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* MMIO operations, never media writes. The controller is single-owner. */
+struct sdcc2_host {
+    uint32_t (*load)(uint32_t address, unsigned width);
+    void (*store)(uint32_t address, unsigned width, uint32_t value);
+    void (*delay_us)(unsigned usec);
+    uint64_t sectors;
+};
+
+int sdcc2_init(struct sdcc2_host *host);
+int sdcc2_read(struct sdcc2_host *host, uint64_t offset, void *dst, size_t bytes);
+int sdcc2_slice_open(route_a_ufs_raw_read_fn read, void *ctx, uint64_t sectors,
+                     const uint8_t guid[16], uint8_t scratch[1024], struct route_a_ufs_slice *out);
+int sdcc2_slice_read(const struct route_a_ufs_slice *slice, route_a_ufs_raw_read_fn read,
+                     void *ctx, uint64_t offset, void *dst, size_t bytes);
+int RouteASdcc2Open(uint64_t *sectors);
+int RouteASdcc2Read(void *ctx, uint64_t offset, void *dst, size_t bytes);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

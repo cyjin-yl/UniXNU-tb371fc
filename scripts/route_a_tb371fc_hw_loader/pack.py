@@ -130,9 +130,39 @@ def validate_owner_manifest(manifest):
             "manifest_bytes": len(manifest)}
 
 
+def sd_arguments(command_line, part_guid, boot_uuid):
+    """Merge a mandatory SD GPT selector and reject ambiguous boot media."""
+    selected = {}
+    for token in command_line.split():
+        key, sep, value = token.partition("=")
+        entry.require(key not in ("rd", "native-ufs-apfs-root", "ufs-root-part-guid", "ufs-root-lba"),
+                      "SDCC2 cannot be combined with rd or UFS selectors")
+        if key in ("rootdev", "root-transport", "sd-root-part-guid"):
+            entry.require(sep and value and key not in selected, "invalid or repeated " + key)
+            selected[key] = value
+    for key, value in (("rootdev", "sd0"), ("root-transport", "sdcc2")):
+        entry.require(selected.get(key, value) == value, "SDCC2 requires " + key + "=" + value)
+        if key not in selected:
+            command_line += f" {key}={value}"
+
+    def resolve(value):
+        if value == "boot-uuid":
+            entry.require(boot_uuid is not None, "sd-root-part-guid=boot-uuid requires --boot-uuid")
+            value = boot_uuid
+        return canonicalize_ufs_part_guid(value, "--sd-part-guid")
+
+    raw = selected.get("sd-root-part-guid", part_guid)
+    guid = resolve(raw)
+    entry.require(part_guid is None or resolve(part_guid) == guid, "conflicting SD partition GUIDs")
+    if "sd-root-part-guid" not in selected:
+        command_line += " sd-root-part-guid=" + ("boot-uuid" if raw == "boot-uuid" else guid)
+    return command_line, guid
+
+
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
                   trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False,
                   ufs_normal_boot=False, ufs_part_guid=None, ufs_lba_range=None,
+                  sd_root=False, sd_part_guid=None,
                   qemu_serial=False, manifest_hash=None, boot_uuid=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
@@ -147,8 +177,24 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     entry.require(not ufs_normal_boot or ufs_root, "--ufs-normal-boot requires --ufs-root")
     entry.require(ufs_part_guid is None or ufs_root, "--ufs-part-guid requires --ufs-root")
     entry.require(ufs_lba_range is None or ufs_root, "--ufs-lba-range requires --ufs-root")
-    entry.require(owner_manifest is None or ramdisk is not None or ufs_root,
-                  "an owner manifest signs a RAM disk or a --ufs-root UFS image")
+    sd_info = None
+    if sd_root:
+        entry.require(not ufs_root and ramdisk is None and owner_manifest is not None,
+                      "--sd-root requires an owner manifest and excludes UFS and RAM disks")
+        sd_info = validate_owner_manifest(owner_manifest)
+        volume = uuid.UUID(bytes=bytes(owner_manifest[40:56]))
+        entry.require(volume.int != 0, "SD owner manifest has no volume UUID")
+        if boot_uuid is not None:
+            entry.require(canonicalize_ufs_part_guid(boot_uuid, "--boot-uuid") == str(volume).upper(),
+                          "--boot-uuid differs from the signed SD volume")
+        entry.require(sd_info["image_bytes"] % (4 << 20) == 0, "SD root must be a multiple of 4 MiB")
+        command_line, sd_part_guid = sd_arguments(command_line, sd_part_guid, boot_uuid)
+    else:
+        entry.require(sd_part_guid is None and not any(
+            t == "rootdev=sd0" or t.partition("=")[0] in ("sd-root-part-guid", "root-transport")
+            for t in command_line.split()), "SD selectors require --sd-root")
+    entry.require(owner_manifest is None or ramdisk is not None or ufs_root or sd_root,
+                  "an owner manifest signs a RAM disk or a --ufs-root or --sd-root image")
     ufs_manifest_info = validate_owner_manifest(owner_manifest) if (ufs_root and owner_manifest is not None) else None
     canonical_part_guid = None
     if ufs_part_guid is not None:
@@ -222,6 +268,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                          memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
                          qemu_serial=qemu_serial,
                          display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None,
+                         sd_part_guid=sd_part_guid,
                          ufs=ufs_root, ufs_part_guid=canonical_part_guid, ufs_lba_range=ufs_lba_range)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
@@ -235,7 +282,8 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     layout.update(command_line=command_line, adt_bytes=len(adt),
                   adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
                   synthetic_device_tree=True, payload_bytes=len(payload),
-                  root_medium="ufs" if ufs_root else ("ramdisk" if ramdisk is not None else "none"),
+                  root_medium="sdcc2" if sd_root else "ufs" if ufs_root else ("ramdisk" if ramdisk is not None else "none"),
+                  **({"sd_part_guid": sd_part_guid, "sd_owner_manifest": sd_info} if sd_root else {}),
                   **({"ufs_owner_manifest": ufs_manifest_info} if ufs_manifest_info is not None else {}),
                   **({"ufs_normal_boot": True} if ufs_normal_boot else {}),
                   **({"ufs_part_guid": canonical_part_guid} if canonical_part_guid is not None else {}),
@@ -311,7 +359,9 @@ def main():
                              "Apple's Image4 kext and launchd need")
     parser.add_argument("--boot-uuid", help="UUID of the root volume, upper case, for kern.bootuuid")
     parser.add_argument("--owner-manifest", type=Path,
-                        help="signed VROOT01 manifest of the root (for rootdev=md0 RAMDisk or --ufs-root UFS LUN0)")
+                        help="signed VROOT01 manifest of a RAM, UFS or SDCC2 root")
+    parser.add_argument("--sd-root", action="store_true", help="read-only SDCC2 normal boot with rootdev=sd0")
+    parser.add_argument("--sd-part-guid", help="APFS GPT unique GUID or boot-uuid with --boot-uuid")
     parser.add_argument("--ufs-root", action="store_true",
                         help="boot from read-only SM8250 UFS LUN0 (no RAMDisk in kexec payload; packs OwnerRootManifest "
                              "and TrustCache into /chosen/memory-map and ensures rd=ufs0 / rootdev=ufs0)")
@@ -342,6 +392,7 @@ def main():
                                          boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
                                          owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
                                          ufs_root=args.ufs_root,
+                                         sd_root=args.sd_root, sd_part_guid=args.sd_part_guid,
                                          ufs_normal_boot=args.ufs_normal_boot,
                                          ufs_part_guid=args.ufs_part_guid,
                                          ufs_lba_range=args.ufs_lba_range,

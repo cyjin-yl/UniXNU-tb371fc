@@ -32,6 +32,7 @@
 #include "route_a_tb371fc_ufs.h"
 #include "route_a_tb371fc_ufs_gpt_slice.h"
 #include "route_a_owner_ufs_root.h"
+#include "sdcc2.h"
 #include "ram_root.h"
 #include "verified_root.h"
 
@@ -75,6 +76,16 @@ constexpr const char *kClass = "RouteATb371fcUfsBlock";
 
 struct vr_view gVerifiedView;
 struct route_a_ufs_slice gActiveSlice;
+bool gSdRoot;
+
+// Route even incomplete SD requests into the rejecting path before UFS open.
+static bool sdRequested()
+{
+    char name[32] = {};
+    return (PE_parse_boot_arg_str("rootdev", name, sizeof(name)) && !strcmp(name, "sd0")) ||
+        PE_parse_boot_arg_str("root-transport", name, sizeof(name)) ||
+        PE_parse_boot_arg_str("sd-root-part-guid", name, sizeof(name));
+}
 
 class RouteATb371fcUfsNormalBlock;
 
@@ -209,9 +220,11 @@ static int resolvePartGuidSelector(uint8_t guidOut[16], uint8_t *hasGuidOut)
     char fromDt[64] = {0};
     char bootUuid[64] = {0};
 
-    const bool hasArg = PE_parse_boot_arg_str("ufs-root-part-guid", fromArg,
+    const char *key = gSdRoot ? "sd-root-part-guid" : "ufs-root-part-guid";
+    const bool hasArg = PE_parse_boot_arg_str(key, fromArg,
                                               static_cast<int>(sizeof(fromArg))) != FALSE;
-    const int dtRes = readChosenString("ufs-root-part-guid", fromDt, sizeof(fromDt));
+    const int dtRes = readChosenString(key, fromDt, sizeof(fromDt));
+    if (gSdRoot && (!hasArg || dtRes != 1)) { return EINVAL; }
     if (dtRes < 0) {
         bzero(guidOut, 16);
         *hasGuidOut = 0;
@@ -245,6 +258,20 @@ static int loadSliceSelector(struct route_a_ufs_slice_selector *selector)
         return err;
     }
 
+    if (gSdRoot) {
+        char value[64] = {};
+        int enabled = 0;
+        if (!selector->has_part_guid ||
+            !PE_parse_boot_arg_str("rootdev", value, sizeof(value)) || strcmp(value, "sd0") ||
+            !PE_parse_boot_arg_str("root-transport", value, sizeof(value)) || strcmp(value, "sdcc2") ||
+            PE_parse_boot_arg_str("rd", value, sizeof(value)) ||
+            PE_parse_boot_argn("native-ufs-apfs-root", &enabled, sizeof(enabled)) ||
+            PE_parse_boot_arg_str("ufs-root-part-guid", value, sizeof(value)) ||
+            PE_parse_boot_arg_str("ufs-root-lba", value, sizeof(value)) ||
+            readChosenString("ufs-root-part-guid", value, sizeof(value)) != 0 ||
+            readChosenString("ufs-root-lba", value, sizeof(value)) != 0) { return EINVAL; }
+        return 0;
+    }
     char lbaText[64] = {0};
     bool hasLba = false;
     err = resolveSelectorString("ufs-root-lba", lbaText, sizeof(lbaText), &hasLba);
@@ -391,8 +418,9 @@ static int verifiedSliceRead(uint64_t offset, void *output, size_t bytes)
     if (!snapshot) {
         return ENOMEM;
     }
-    int error = route_a_ufs_slice_read(&gActiveSlice, rawUfsRead, nullptr,
-                                       begin, snapshot, span);
+    int error = gSdRoot
+        ? sdcc2_slice_read(&gActiveSlice, RouteASdcc2Read, nullptr, begin, snapshot, span)
+        : route_a_ufs_slice_read(&gActiveSlice, rawUfsRead, nullptr, begin, snapshot, span);
     if (error) {
         __atomic_fetch_add(&route_a_ufs_normal_io_failures, 1, __ATOMIC_RELAXED);
         failPolicy(VR_BLOCK);
@@ -473,11 +501,13 @@ public:
     char *getVendorString() override { return const_cast<char *>("Route A"); }
     char *getProductString() override
     {
+        if (gSdRoot) return const_cast<char *>("TB371FC SDCC2 GPT Slice");
         return const_cast<char *>(sliced ? "TB371FC UFS GPT Slice" : "TB371FC UFS LUN0");
     }
     char *getRevisionString() override { return const_cast<char *>("2"); }
     char *getAdditionalDeviceInfoString() override
     {
+        if (gSdRoot) return const_cast<char *>("Read-only VerifiedRoot over SDCC2");
         return const_cast<char *>(sliced
             ? "Read-only VerifiedRoot GPT partition slice over native UFS LUN0"
             : "Read-only VerifiedRoot over native UFS LUN0");
@@ -706,6 +736,7 @@ static int copyPublishedRoot(char *name, size_t size, dev_t *device,
 
 extern "C" int route_a_ufs_normal_root_requested(void)
 {
+    if (sdRequested()) return 1;
     int enabled = 0;
     char rd[8] = {0};
     char rootdev[8] = {0};
@@ -725,6 +756,7 @@ extern "C" int route_a_ufs_normal_root_requested(void)
 
 extern "C" int route_a_ufs_any_root_requested(void)
 {
+    if (sdRequested()) return 1;
     int enabled = 0;
     char name[8] = {0};
 
@@ -774,14 +806,19 @@ extern "C" int RouteATb371fcUfsNormalBlockPublish(void **blockService)
     IOService *platform = nullptr;
 
     route_a_ufs_normal_stage = 1;
+    gSdRoot = sdRequested();
     error = loadSliceSelector(&selector);
 
     if (!error) {
         route_a_ufs_normal_stage = 2;
-        error = RouteATb371fcUfsOpen(&rawMedia);
+        if (gSdRoot) {
+            error = RouteASdcc2Open(&rawMedia.block_count);
+        } else {
+            error = RouteATb371fcUfsOpen(&rawMedia);
+        }
         if (error < 0) { error = EIO; }
     }
-    if (!error) {
+    if (!error && !gSdRoot) {
         if (rawMedia.lun != 0 || rawMedia.block_size != ROUTE_A_UFS_GPT_SECTOR_BYTES ||
             rawMedia.block_count == 0 ||
             rawMedia.block_count > UINT64_MAX / rawMedia.block_size ||
@@ -796,9 +833,11 @@ extern "C" int RouteATb371fcUfsNormalBlockPublish(void **blockService)
         if (!scratch) {
             error = ENOMEM;
         } else {
-            error = route_a_ufs_slice_open(rawUfsRead, nullptr, rawMedia.block_size,
-                                           rawMedia.block_count, &selector, scratch,
-                                           &gActiveSlice);
+            error = gSdRoot
+                ? sdcc2_slice_open(RouteASdcc2Read, nullptr, rawMedia.block_count,
+                                   selector.part_guid_raw, scratch, &gActiveSlice)
+                : route_a_ufs_slice_open(rawUfsRead, nullptr, rawMedia.block_size,
+                                         rawMedia.block_count, &selector, scratch, &gActiveSlice);
             IOFree(scratch, ROUTE_A_UFS_GPT_SECTOR_BYTES);
             scratch = nullptr;
         }
@@ -810,7 +849,8 @@ extern "C" int RouteATb371fcUfsNormalBlockPublish(void **blockService)
         if (gActiveSlice.mode != ROUTE_A_UFS_SLICE_MODE_RAW_LUN0) {
             char guidStr[37];
             route_a_ufs_format_gpt_guid_to_uuid(gActiveSlice.partition_guid, guidStr);
-            IOLog("RouteA UFS GPT slice: mode=%u part#%u guid=%s lba=%llu count=%llu (%llu B, read-only)\n",
+            IOLog("RouteA %s GPT slice: mode=%u part#%u guid=%s lba=%llu count=%llu (%llu B, read-only)\n",
+                  gSdRoot ? "SDCC2" : "UFS",
                   gActiveSlice.mode, gActiveSlice.partition_index, guidStr,
                   static_cast<unsigned long long>(gActiveSlice.start_lba),
                   static_cast<unsigned long long>(gActiveSlice.block_count),

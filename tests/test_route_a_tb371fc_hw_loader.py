@@ -232,6 +232,7 @@ class UfsRootHardwareLoader(unittest.TestCase):
         spec.loader.exec_module(mlr)
         self.assertEqual(mlr.root_scripts_for_medium("ram"), mlr.RAM_ROOT_SCRIPTS)
         self.assertEqual(mlr.root_scripts_for_medium("ufs"), mlr.UFS_ROOT_SCRIPTS)
+        self.assertEqual(mlr.root_scripts_for_medium("sdcc2"), mlr.UFS_ROOT_SCRIPTS)
         hw_dir = Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader"
         for script_name in mlr.UFS_ROOT_SCRIPTS.values():
             script_path = hw_dir / script_name
@@ -245,6 +246,33 @@ class UfsRootHardwareLoader(unittest.TestCase):
         self.assertIn("if=none,id=ufs0,file=/tmp/root.raw,format=raw,readonly=on", argv)
         self.assertIn("scsi-hd,drive=ufs0,bus=ufs-bus.0,lun=0,logical_block_size=4096,physical_block_size=4096", argv)
 
+
+    def test_sdcc2_normal_boot(self):
+        guid = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1"
+        manifest = bytearray(self.make_vroot(1024))
+        manifest[40:56] = bytes.fromhex(guid.replace("-", ""))
+        options = dict(sd_root=True, owner_manifest=bytes(manifest), boot_uuid=guid)
+        for value in (guid.lower(), "boot-uuid"):
+            payload, layout = pack.build_payload(self.kernel, SEED, sd_part_guid=value, **options)
+            self.assertEqual(layout["root_medium"], "sdcc2")
+            tokens = layout["command_line"].split()
+            self.assertIn("rootdev=sd0", tokens)
+            self.assertIn("root-transport=sdcc2", tokens)
+            self.assertFalse(any(t.startswith("rd=") for t in tokens))
+            at = layout["boot_args_pa"] - layout["physical_base"] + 0x1000
+            tree, _ = decode_adt(payload[at:at + layout["adt_bytes"]])
+            chosen = tree["children"]["chosen"]
+            self.assertEqual(chosen["properties"]["sd-root-part-guid"], guid.encode() + b"\0")
+            self.assertNotIn("RAMDisk", chosen["children"]["memory-map"]["properties"])
+        for extra in (dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
+                      dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),
+                      dict(ufs_root=True), dict(ramdisk=b"x"), dict(owner_manifest=None),
+                      dict(owner_manifest=self.make_vroot(16)), dict(command_line="rd=md0"),
+                      dict(command_line="rootdev=sd0 rootdev=ufs0"), dict(command_line="root-transport=ufs"),
+                      dict(command_line="sd-root-part-guid=" + guid.replace("5C", "6C")),
+                      dict(command_line="native-ufs-apfs-root=1")):
+            with self.subTest(extra=list(extra)), self.assertRaises(pack.entry.EntryError):
+                pack.build_payload(self.kernel, SEED, **(options | {"sd_part_guid": guid} | extra))
 
     def test_ufs_normal_boot_and_gpt_part_guid_flags(self):
         manifest = self.make_vroot(64)

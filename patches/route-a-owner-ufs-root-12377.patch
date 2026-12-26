@@ -135,15 +135,15 @@ The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
 +		OSSafeReleaseNULL(matching);
 +		if (route_a_ufs_normal_root_requested()) {
 +			OSReturn started = OSKext::loadKextWithIdentifier("com.apple.filesystems.tmpfs", false);
-+			IOLog("RouteA: tmpfs kext start for rootdev=ufs0 returned %#x\n", (unsigned int)started);
++			IOLog("RouteA: tmpfs kext start for block root returned %#x\n", (unsigned int)started);
 +		}
 +		service = NULL;
 +		int ufsError = RouteATb371fcUfsNormalIokitRoot(rootName, rootNameSize,
 +		    root, oflags, reinterpret_cast<void **>(&service));
 +		if (ufsError) {
-+			panic("IOFindBSDRoot: selected ufs0 initialization failed, errno %d", ufsError);
++			panic("IOFindBSDRoot: selected block root initialization failed, errno %d", ufsError);
 +		}
-+		IOLog("BSD root: %s, major %d, minor %d (read-only UFS %s)\n",
++		IOLog("BSD root: %s, major %d, minor %d (read-only block %s)\n",
 +		    rootName, major(*root), minor(*root),
 +		    route_a_ufs_normal_root_requested() ? "normal-boot" : "rd=ufs0");
 +		goto iofrootx;
@@ -173,7 +173,7 @@ The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
  boolean_t
  PE_parse_boot_argn(
  	const char      *arg_string,
-@@ -214,7 +218,27 @@
+@@ -214,7 +218,31 @@
  	char            *arg_ptr,
  	int                     strlen)
  {
@@ -189,10 +189,14 @@ The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
 +	 */
 +	char root[8] = {0};
 +	int ufs_enabled = 0;
++	char transport[16] = {0};
 +	if (route_a_ram_root_asker != THREAD_NULL && route_a_ram_root_asker == current_thread() &&
 +	    strncmp(arg_string, "rd", sizeof("rd")) == 0 &&
 +	    PE_parse_boot_argn_internal(PE_boot_args(), "rootdev", root, sizeof(root), TRUE) &&
 +	    (strncmp(root, "md0", sizeof("md0")) == 0 ||
++	     (strncmp(root, "sd0", sizeof("sd0")) == 0 &&
++	      PE_parse_boot_argn_internal(PE_boot_args(), "root-transport", transport, sizeof(transport), TRUE) &&
++	      strncmp(transport, "sdcc2", sizeof("sdcc2")) == 0) ||
 +	     (strncmp(root, "ufs0", sizeof("ufs0")) == 0 &&
 +	      PE_parse_boot_argn_internal(PE_boot_args(), "native-ufs-apfs-root", &ufs_enabled, sizeof(ufs_enabled), FALSE) &&
 +	      ufs_enabled == 1))) {

@@ -1,0 +1,121 @@
+# Route A on a separate TB371FC microSD
+
+## What the running Fedora card establishes
+
+Read-only observation, 2026-12-26. The 1 TB SanDisk Extreme (SN01T) was
+`mmcblk0`, 1,023,871,549,440 bytes, 512-byte logical and physical sectors,
+GPT usable LBAs 34–1,999,749,086. The last two columns below are in sectors.
+
+| Partition | GPT type | Content | Start | Count |
+|---|---|---|---:|---:|
+| 1, tb371fc-card | Microsoft basic data | exFAT TB371FC, /mnt/sd | 2,048 | 16,777,216 |
+| 2, fedora-root | Linux filesystem | Btrfs subvolume root, / | 16,779,264 | 1,982,969,823 |
+
+The kernel command line included `rdinit=/init rootwait` and Android slot
+`_a`, with no Linux `root=`. The recovery initramfs mounts exFAT **p1** and
+reads `tb371fc-linux/entries/fedora.conf`. The observed entry has `kind sd`,
+`root PARTLABEL=fedora-root`, `rootfstype btrfs` and
+`rootflags subvol=root,compress=zstd:1`. The menu mounts the root before
+switch_root. fstab requests noatime, zstd:1 and systemd growfs. The live mount
+also had SSD, async discard and space_cache=v2. The card reported a 512-byte
+erase unit and 4 MiB preferred erase size. Its starts are 1 MiB aligned.
+SDCC2 at 0x08804000 ran at 201,999,975 Hz, SDR104, 4 bits, 1.8 V signaling.
+Neither tablet nor workstation enumerated a separate 256 GB card during the
+survey. No physical macOS boot or write to either card has been performed.
+
+## 256 GB SanDisk Extreme Pro profile
+
+Use a fresh disk GUID and a dedicated, nonzero GPT unique GUID for p3.
+The input is a **raw APFS container** of exactly the signed length. Build it
+at a multiple of 4 MiB before signing. Never pad a signed image or sign the
+entire nominal card. The VerifiedRoot table alone costs 8 MiB per GiB of root
+and must fit with the kernel in the loader window. Leave unused space free.
+
+| GPT entry | Start LBA (512 B) | Length | Function |
+|---|---:|---:|---|
+| 1 tb371fc-card | 8,192 | 1 GiB | exFAT menu and kexec files |
+| 2 ESP | 2,105,344 | 256 MiB | FAT32 EFI system partition, initially empty |
+| 3 macos-root | 2,629,632 | signed image length | Apple APFS, read-only in XNU |
+
+The reader accepts this ordered three-entry profile, 128 × 128-byte GPT
+arrays, matching primary and backup tables and headers, disjoint 4 MiB
+aligned extents, and no hybrid MBR or extra partitions. It never falls back
+to the whole disk. Partition selection and APFS volume authentication are
+separate. Supply `--sd-part-guid` for the GPT partition and `--boot-uuid`
+for the volume. Use `--sd-part-guid boot-uuid` only when the two IDs coincide.
+
+## Rehearse without a device
+
+On Linux install exfatprogs, dosfstools, gdisk and a C compiler. Use a new
+path. The synthetic root contains markers only and cannot boot.
+
+```sh
+prepare=scripts/route_a_rootfs/prepare_microsd.py
+guid=$(uuidgen)
+python3 "$prepare" --image card.raw --part-guid "$guid" --fixture --dry-run
+python3 "$prepare" --image card.raw --part-guid "$guid" --fixture --apply
+sgdisk -v card.raw
+TB371FC_SD_QEMU=/path/to/qemu-system-aarch64 python3 -B -m unittest discover -s tests -p test_route_a_microsd.py -v
+```
+
+Use the [TB371FC QEMU build](https://github.com/cyjin-yl/qemu-tb371fc/tree/507ab80bf1212e62fa80f5c036dbfd349827e9fb).
+The default board has no SD card. The optional test requests
+`sdcc2-reference=on`, attaches `sd-card` on `sd-bus` using a disposable
+snapshot (the SD model requires a writable backend), and drives the production
+C host via QTest MMIO. This exercises the controller separately from XNU.
+
+## Prepare physical media only after separate authorization
+
+1. Shut down before removing the Fedora card. Keep it physically separate.
+   Use a dedicated reader on a maintenance host. Recheck `lsblk -b -o
+   NAME,TRAN,RM,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS` and the printed label.
+   A reader's serial may identify the reader alone. Keep the card inserted
+   throughout. Back up all contents. Stop if identity is ambiguous.
+2. Use an unmounted whole-card `/dev/disk/by-id/usb-…` or `mmc-…` link.
+   The script rejects fixed media, partitions, active mounts/holders, sectors
+   other than 512 B and sizes outside 240–260 billion bytes. The apply path
+   requires exclusive access. Disable automount for the operation.
+3. Set `card`, `root` and `guid` to the verified link, private APFS image and
+   intended p3 GUID. Run `python3 "$prepare" --device "$card" --root "$root"
+   --part-guid "$guid" --dry-run`. Inspect the size and geometry. Only with
+   explicit permission to destroy the target contents, replace `--dry-run`
+   with `--apply --confirm 'ERASE:<by-id basename>:<exact byte count>'`.
+   This formats p1/p2 and copies p3. It verifies both GPT copies and reads
+   back all three extents. Compare p3's SHA-256 with the signed input. A
+   partial write is possible on interruption. Reinsert in the reader and
+   verify `sgdisk -v` and `lsblk` before proceeding.
+4. Keep the owner's kernel, cache, manifest, loader and APFS image private.
+   When creating the input for step 3 use `make_launchd_root.py --normal-boot
+   --root-medium sdcc2` with a positive multiple of four for `--mib`. Sign
+   that exact `root.raw` using `scripts/route_a_owner_ram_root/sign_root.py`
+   and its APFS volume UUID. The loader rejects a conflicting `--boot-uuid`.
+   Build with `build_route_a_macos_startup.py --with-launchd
+   --with-ufs-normal-boot --owner-ram-root-key … --verified-root …`. This
+   shared owner bridge includes SDCC2. Pass the resulting kernel and matching
+   owner manifest to `scripts/route_a_tb371fc_hw_loader/pack.py` with
+   `--sd-root --sd-part-guid "$guid" --boot-uuid "$volume_uuid"`, the
+   required trust cache and the normal loader options. Check the reported
+   load window and `rootdev=sd0 root-transport=sdcc2`. No `rd=` or RAM disk.
+5. Mount only the verified exFAT p1. Put the packed arm64 Image at
+   `tb371fc-linux/unixnu/loader.bin` and create
+   `tb371fc-linux/entries/macos.conf` with the following content only when
+   the payload has been checked. Unmount cleanly. The menu can select the
+   first card entry automatically. Do not create `bootmenu.once` or change
+   recovery settings, misc, UFS, Android slots or firmware boot variables.
+
+```text
+title       macOS Route A
+kind        xnu
+linux       unixnu/loader.bin
+```
+
+The [mainline recovery menu](https://github.com/cyjin-yl/tb371fc-mainline/tree/2dac663e9ed930393b50d8deaba7b7cccbe33936/tools/tb-bootmenu)
+uses kexec for this entry. A separate UEFI route would require an authorized
+AA64 EFI loader on the ESP. The Linux Image above is not an EFI application.
+The SM8250 UEFI patch 0004 clears clock and power on ExitBootServices. The
+kernel reinitializes GCC, the MSM host and GPIO75/BH201 with a 100 ms delay,
+then uses 3 V, single-bit SDHC/SDXC PIO and CMD17 at up to 19.2 MHz. The board
+must supply the regulator rails and SD pin configuration (DTS patch 0085).
+Power handoff, card detect and timing still need physical validation. To
+return to Fedora, power off fully and reinsert the untouched 1 TB card.
+Never hot-swap a mounted root. No card switch can guarantee a successful boot.

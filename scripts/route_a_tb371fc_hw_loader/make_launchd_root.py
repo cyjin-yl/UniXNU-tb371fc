@@ -68,7 +68,7 @@ UFS_ROOT_SCRIPTS = {"/sbin/fsck_apfs": "ufs_fsck.sh",
 def root_scripts_for_medium(medium):
     if medium == "ram":
         return RAM_ROOT_SCRIPTS
-    if medium == "ufs":
+    if medium in ("ufs", "sdcc2"):
         return UFS_ROOT_SCRIPTS
     raise ValueError("unsupported root medium: " + str(medium))
 RAM_ROOT_PROGRAMS = ("/bin/bash", "/sbin/fsck", "/sbin/mount", "/bin/mkdir", "/bin/chmod", "/usr/bin/grep",
@@ -504,10 +504,10 @@ def main():
     parser.add_argument("--shell", action="store_true",
                         help="an interactive bash on /dev/console; it needs a console with input")
     parser.add_argument("--normal-boot", action="store_true",
-                        help="what launchd requires outside its restore environment (rootdev=md0 or UFS): Apple's fsck, mount, "
+                        help="what launchd requires outside its restore environment (RAM, UFS or SDCC2): Apple's fsck, mount, "
                              "dirs_cleaner and cc_fips_test, our fsck/volume scripts for --root-medium, and the restricted flag "
                              "on Apple's files as rootless.conf lists them (needs --overlay)")
-    parser.add_argument("--root-medium", choices=("ram", "ufs"), default="ram",
+    parser.add_argument("--root-medium", choices=("ram", "ufs", "sdcc2"), default="ram",
                         help="target root block medium for --normal-boot scripts and manifest sizing (default: ram)")
     parser.add_argument("--shared-cache", type=Path, metavar="DIR",
                         help="output of sosetta cache-seal; libraries in it are not taken as files")
@@ -515,6 +515,8 @@ def main():
     parser.add_argument("--mib", type=int, default=64)
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
+    if args.root_medium == "sdcc2" and (not args.normal_boot or args.mib <= 0 or args.mib % 4):
+        parser.error("SDCC2 needs --normal-boot and a positive --mib multiple of 4")
     out = args.output.resolve()
     if out.is_relative_to(HERE.parents[1]):
         raise SystemExit("the root contains Apple code; build it outside the repository")
