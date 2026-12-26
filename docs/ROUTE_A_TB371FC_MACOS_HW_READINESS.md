@@ -10,7 +10,7 @@ This document tracks the three software blockers between the QEMU `loginwindow`/
 | --- | --- | --- | --- |
 | **A. Compositor Shader Specialization** | Full pointer-lattice SCCP (`SccpPtr`) in `scripts/route_a_native_metal/nativemetal-a650-macos.patch` (`cpp/air-to-nir/src/air_to_nir.cpp`), cache rev bump `-sc2-fcspec`, cold-miss/large-IR3 telemetry in `NativeAdrenoMetalV2.mm`, standalone C++17 reference/verifier `drivers/AdrenoMetal/FcSpecializationSccp.h` | Patch applies cleanly to `cyjin-yl/NativeMetal` (`232a723`); synthetic QuartzCore-style 16-feature / 12-helper-call uber-shader benchmark & soundness suite (`tests/test_route_a_native_metal_fc_spec.py`) | `false` (no Apple shaders committed; real QuartzCore `default.metallib` precompile runs privately) |
 | **B. SM8250 DPU Hardware Page Flip** | `package/Tb371fcDisplay/MobileFramebufferDpuFlip.h` + opt-in `tb371fc-dpu-flip=1` integration in `package/Tb371fcDisplay/MobileFramebuffer.cpp` & `scripts/route_a_native_display.py` | Host C11 tests (`tests/test_route_a_native_display.py`) covering single-pipe, dual-LM 2944x1840 split-SSPP, parallel multirect, and fail-closed fallback; cross-verified live against `qemu-tb371fc` `hw/display/qcom-dpu-linear-core.c` + `qcom-dpu-sspp.c` (real 2944px dual-LM DMA pixel readback before/after flip & boot-FB restore) | `false` |
-| **C. macOS Root on UFS LUN0** | `pack.py --ufs-root` (packs `OwnerRootManifest` + `TrustCache` without `RAMDisk` + validates VROOT01 geometry), `make_launchd_root.py --root-medium ufs` + `ufs_fsck.sh`/`ufs_volumes.sh`, `qemu_check.py --ufs-lun0` | Host unit tests (`tests/test_route_a_tb371fc_hw_loader.py`); Stage 6A previously proved zero-RAMDisk UFS LUN0 `/dev/disk1s1` launchd+bash+syslogd in QEMU (`ROUTE_A_MACOS_STAGE6A_UFS_LUN0_VERIFIED_ROOT.md`) | `false` |
+| **C. macOS Root on UFS LUN0 (`rootdev=ufs0` + GPT Slice)** | `scripts/route_a_owner_ufs_root/` (`route_a_tb371fc_ufs_gpt_slice.c/.h`, `ufs_normal_root.cpp`, `gpt_image.py`, `__init__.py`), `patches/route-a-owner-ufs-root-12377.patch`, `build_route_a_macos_startup.py --with-ufs-normal-boot`, `pack.py --ufs-root --ufs-normal-boot --ufs-part-guid/--ufs-lba-range`, `make_launchd_root.py --root-medium ufs`, `qemu_check.py --ufs-lun0 --ufs-part-guid` | Standalone C11/UBSan + C++17 GPT-slice & end-to-end synthetic VROOT01 tests (`tests/tb371fc_ufs_gpt_slice_test.c`, `tests/test_route_a_ufs_gpt_slice.py`), `tests/test_route_a_tb371fc_hw_loader.py`, 0-fuzz patch replay on staged XNU 12377; Stage 6A frozen pins untouched | `false` |
 
 ---
 
@@ -78,13 +78,25 @@ The prior SCCP FC-pruning pre-pass in `air_to_nir.cpp` had four specific blind s
    - `pack.py --ufs-root --owner-manifest <root.vroot> --trust-cache <TrustCache.bin>`: previously hard-rejected `--owner-manifest` without `--ramdisk`. Now validates VROOT01 geometry, packs `TrustCache` + `OwnerRootManifest` into `/chosen/memory-map` without `RAMDisk`, sets `signed_ramdisk=False`, and ensures `rd=ufs0` / `rootdev=ufs0`.
    - `make_launchd_root.py --normal-boot --root-medium ufs`: installs `ufs_fsck.sh` (accepts read-only APFS on `/dev/disk[0-9]+s[0-9]+` mounted on `/` instead of rejecting non-`md0`) and `ufs_volumes.sh` (verifies `/private/var`, `/private/tmp`, `/Library` tmpfs overlays).
    - `qemu_check.py --ufs-lun0 <root.raw>`: attaches a read-only 4 KiB-sector raw UFS LUN0 image to QEMU `tb371fc,ufs-embedded-ref-clock=on`.
-2. **Kernel `rootdev=ufs0` normal-boot bridge (next kernel increment):**
-   - Stage 6A boots `rd=ufs0` (which puts Apple's `launchd` into restore environment). For full multi-user `WindowServer`/`loginwindow` off UFS without `RAMDisk`:
-     - Teach `RouteATb371fcUfsRootRequested()` to accept `rootdev=ufs0` (when `rd=` is absent) in a new macOS27 UFS normal-boot increment (keeping Stage 6A's frozen `scripts/route_a_tb371fc_ufs/source/*` pins untouched!).
-     - Combine the UFS verified-root `IOBlockStorageDevice` (`scripts/route_a_tb371fc_owner_root`) with `route_a_owner_ram_root`'s post-mount tmpfs overlay (`/private/var`, `/private/tmp`, `/Library` + `/System/Library/Templates/Data/` copy) and Sandbox `mac_policy_init` read-only root handling.
-     - Note on `storagekitd` / `diskarbitrationd`: both run against the published read-only `IOMedia` (`/dev/disk0` -> APFS `/dev/disk1s1`) once `DiskManagement`, `StorageKit`, and `DiskArbitration` framework `Resources` are present in the root (already proven in `l1.env`).
-3. **Physical UFS partition / LUN placement on TB371FC (owner-gated):**
-   - Stage 6A and `route-a-sm8250-cold-ufs` target raw **UFS LUN 0** (`lun == 0`, 4 KiB logical blocks). On the physical tablet, UFS LUN 0 holds Android's GPT partition table (`userdata`, `super`, etc.). **NEVER overwrite raw UFS LUN 0 on the tablet!** Before real-tablet UFS root boot, add a GPT partition-offset / named-partition slice reader (`gpt` partition UUID or explicit LBA range in `RouteATb371fcUfsBlock`) so macOS reads a dedicated partition without touching Android partitions.
+2. **Kernel `rootdev=ufs0` normal-boot bridge (implemented in `scripts/route_a_owner_ufs_root/` + `patches/route-a-owner-ufs-root-12377.patch`):**
+   - Keeps all Stage 6A frozen pins (`scripts/route_a_tb371fc_ufs/**` and `scripts/route_a_tb371fc_owner_root/**`) 100% untouched.
+   - `build_route_a_macos_startup.py --with-launchd --owner-ram-root-key <owner.vrkey> --verified-root <VerifiedRoot> --with-ufs-normal-boot` builds a unified macOS 27 kernel supporting `rootdev=ufs0` (normal multi-user boot without `rd=`), `rd=ufs0` (Stage 6A restore compatibility), and `rootdev=md0` (RAM root).
+   - `IOKitBSDInit.cpp` (`IOFindBSDRoot`): when `native-ufs-apfs-root=1` and (`rootdev=ufs0` with `rd=` absent, or `rd=ufs0`), loads `com.apple.filesystems.tmpfs` (for `rootdev=ufs0`), publishes the read-only VerifiedRoot `RouteATb371fcUfsBlock` `IOBlockStorageDevice`, and fails closed (`panic`) on any UFS/GPT/manifest error without falling back to another disk.
+   - `bsd_init.c` (`route_a_owner_root_post_mount()`): after Apple's `FSIOC_KERNEL_ROOTAUTH` and owner-policy verification succeed on `rootdev=ufs0` (or `rootdev=md0`), sets `native_owner_rosv_state = 1`, mounts writable `tmpfs` overlays on `/private/var`, `/private/tmp`, `/Library`, `/Volumes`, copies `/System/Library/Templates/Data/` entries listed in `/usr/libexec/route-a/data.list`, and publishes `IOPlatformUUID` derived from the verified UFS APFS volume UUID (skipped on `rd=ufs0` restore mode).
+   - `security/mac_base.c` + `pexpert/gen/bootargs.c`: during `Sandbox` `mpo_policy_init` on that thread only, answers `PE_parse_boot_arg_str("rd", ...)` from `rootdev=ufs0` (when `native-ufs-apfs-root=1`) or `rootdev=md0`, keeping `launchd` in normal multi-user mode and keeping `bsd_init.c` root authentication strictly enforced.
+3. **Safe Read-Only GPT Partition-Slice Reader (`route_a_tb371fc_ufs_gpt_slice.c/.h`, physical tablet partition safety):**
+   - **NEVER overwrite raw UFS LUN 0 on the physical tablet** (LUN 0 holds Android's GPT table, `super`, `userdata`, etc.).
+   - Selects a dedicated macOS partition on UFS LUN 0 via boot-arg and/or ADT `/chosen`:
+     - `ufs-root-part-guid=<UUID>` (or `ufs-root-part-guid=boot-uuid` to resolve `/chosen/boot-uuid`), and/or
+     - `ufs-root-lba=<start_lba>:<block_count>` (4 KiB logical blocks).
+     - Conflict between boot-arg and ADT, or between GUID and LBA range, fails closed (`EINVAL`).
+     - Leaving both unset preserves raw LUN 0 (`[0, lun_block_count)`) for existing Stage 6A / QEMU raw APFS tests.
+   - **Fail-closed safety invariants (verified by standalone C11/UBSan tests in `tests/tb371fc_ufs_gpt_slice_test.c`):**
+     - Strictly read-only: zero write callbacks and zero write paths anywhere in the GPT parser, slice reader, or `RouteATb371fcUfsBlock`.
+     - Validates Protective MBR (LBA 0: `0x55AA`, single `0xEE` entry at LBA 1, rejects hybrid MBRs), Primary GPT header (LBA 1: `"EFI PART"`, revision `0x00010000`, header size `92..4096`, `reserved == 0`, IEEE 802.3 header CRC32, usable LBA geometry), full partition-entry array IEEE CRC32, usable-LBA bounds of every active entry, unique target match, and a second full-array pass confirming **zero overlap** against every other active partition and detecting TOCTOU mutation.
+     - Clamps every read strictly to `[slice.byte_offset, slice.byte_offset + slice.byte_length)` with overflow checks and 512-byte alignment enforcement; `OwnerRootManifest` (`VROOT01`) signs and verifies logical blocks `0..N-1` of the **partition slice** (NOT raw LUN 0 LBA 0).
+     - `RouteATb371fcUfsBlock` reports only `slice.byte_length` to `IOStorageFamily` / `IOMedia` / `APFS`, so macOS cannot address Android partitions or LUN 0 GPT sectors.
+   - Physical tablet partitioning/flashing remains strictly **owner-gated** (`hardware_boot_verified: false`).
 4. **Other Desktop blockers (tracked in `cyjin-yl/tb371fc-index#1`):**
    - `opendirectoryd` password verification without a Secure Enclave (`SecureToken` crash on `dscl -authonly` / `dscl -passwd`).
    - Full `WindowServer` -> `loginwindow` -> `Dock`/`Finder` pixel & session-agent completion in QEMU.
@@ -107,19 +119,27 @@ python3 scripts/route_a_owner_ram_root/sign_root.py sign \
   --private "$OWNER_KEY_PEM" --image "$WORK/ufs-root/root.raw" \
   --volume-uuid "$ROOT_UUID" --output "$WORK/ufs-root/root.vroot"
 
-# 3. Pack kexec image WITHOUT RAMDisk (~170 MiB total; fits tablet load_window!)
+# 0. Build macOS 27 kernel with rootdev=ufs0 normal-boot + GPT slice bridge
+python3 scripts/build_route_a_macos_startup.py ... --with-launchd \
+  --owner-ram-root-key "$OWNER_KEY_VRKEY" --verified-root "$VERIFIED_ROOT" \
+  --with-ufs-normal-boot --output "$WORK/startup-ufs"
+
+# 3. Pack kexec image WITHOUT RAMDisk for normal multi-user UFS boot (rootdev=ufs0 + GPT partition GUID)
+#    (Omit --ufs-part-guid only for raw LUN0 QEMU images; ALWAYS set --ufs-part-guid on GPT disks!)
 python3 scripts/route_a_tb371fc_hw_loader/pack.py \
-  --kernel "$KERNEL_COLLECTION" --ufs-root \
+  --kernel "$KERNEL_COLLECTION" --ufs-root --ufs-normal-boot \
+  --ufs-part-guid "$MACOS_GPT_PART_GUID" \
   --owner-manifest "$WORK/ufs-root/root.vroot" \
   --trust-cache "$WORK/ufs-root/TrustCache.bin" \
   --placeholder-boot-policy --boot-uuid "$ROOT_UUID" \
-  --command-line "-v debug=0x14e -noprogress rd=ufs0 tb371fc-display=1 tb371fc-gpu-pool=16" \
+  --command-line "-v debug=0x14e -noprogress tb371fc-display=1 tb371fc-gpu-pool=16" \
   --qemu-serial --output "$WORK/xnu-ufs.img" --report "$WORK/xnu-ufs.pack.json"
 
-# 4. Boot in QEMU with read-only UFS LUN0 attached (zero RAMDisk)
+# 4. Boot in QEMU with read-only GPT-partitioned UFS LUN0 attached (pre-validates GPT GUID before boot)
 python3 scripts/route_a_tb371fc_hw_loader/qemu_check.py \
   --qemu "$QEMU_BIN" --image "$WORK/xnu-ufs.img" \
-  --ufs-lun0 "$WORK/ufs-root/root.raw" \
+  --ufs-lun0 "$WORK/ufs-root/lun0-gpt.raw" \
+  --ufs-part-guid "$MACOS_GPT_PART_GUID" \
   --clock-mode instruction-1ns --seconds 180 --output "$WORK/qemu-ufs-run"
 ```
 
@@ -133,4 +153,4 @@ python3 scripts/route_a_tb371fc_hw_loader/qemu_check.py \
 - [ ] **Step 2 — Verify EL1/GIC/cache/hypervisor behaviour from Step 1:** Confirm no magenta stub fault, no `DC IVAC` trap, Group 1 timer IRQ fires, and watchdog resets cleanly back to Android/Linux.
 - [ ] **Step 3 — Precompile specialized A650 `air-cache.nmpack`:** Rebuild `NativeAdrenoMetal.bundle` with the updated `-sc2-fcspec` `nativemetal-a650-macos.patch` and precompile QuartzCore/CoreAnimation/AppKit shaders on a cloud host (kept private) so `WindowServer` has zero cold-LLVM OOMs.
 - [ ] **Step 4 — Validate `tb371fc-dpu-flip=1` after Step 1:** Verify bootloader/Linux MDSS/DPU state (`0x0ae00000`) stays clocked across kexec before enabling `tb371fc-dpu-flip=1`; keep default CPU copy (`tb371fc-display=1` without `tb371fc-dpu-flip=1`) for initial macOS panel bring-up.
-- [ ] **Step 5 — Dedicated GPT partition slice for UFS root (NEVER raw LUN0 on tablet):** Add and test a read-only GPT partition offset adapter in `RouteATb371fcUfsBlock` + `rootdev=ufs0` normal-boot kernel increment before placing the ~2.3 GiB APFS root on a dedicated partition of the tablet.
+- [ ] **Step 5 — Dedicated GPT partition slice for UFS root (NEVER raw LUN0 on tablet):** Kernel `rootdev=ufs0` normal-boot bridge (`build_route_a_macos_startup.py --with-ufs-normal-boot`) and read-only GPT partition-slice reader (`route_a_tb371fc_ufs_gpt_slice.c/.h`) are implemented and host-verified; owner-gated next step is booting the full ~2.3 GiB GPT-sliced UFS root in QEMU first, then (only with owner physically present) provisioning a dedicated non-overlapping GPT partition on the tablet and passing `--ufs-part-guid`.

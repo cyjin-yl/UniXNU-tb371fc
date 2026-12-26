@@ -43,7 +43,8 @@ def memory_size(profile=None):
 
 def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), ram_size=RAM_SIZE,
              paravirt_pcie=False, hardware_ram_base=None, boot_manifest_hash=None,
-             boot_uuid=None, qemu_serial=False, display=False, ufs=False):
+             boot_uuid=None, qemu_serial=False, display=False, ufs=False,
+             ufs_part_guid=None, ufs_lba_range=None):
     """Describe CPU0 and actual MMIO while the other seven CPUs remain off.
 
     The default and GIC-only profiles do not advertise an XNU serial device.
@@ -99,6 +100,19 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     entry.require(not display or hardware, "display extends the hardware tree")
     entry.require(type(ufs) is bool, "ufs must be an explicit boolean")
     entry.require(not ufs or hardware, "ufs extends the hardware tree")
+    if ufs_part_guid is not None:
+        entry.require(ufs, "ufs_part_guid requires ufs=True")
+        parsed_guid = uuid.UUID(ufs_part_guid)
+        entry.require(parsed_guid.int != 0 and str(parsed_guid).upper() == ufs_part_guid,
+                      "ufs_part_guid must be a non-zero upper-case canonical UUID")
+    if ufs_lba_range is not None:
+        entry.require(ufs, "ufs_lba_range requires ufs=True")
+        parts = ufs_lba_range.split(":") if isinstance(ufs_lba_range, str) else []
+        entry.require(len(parts) == 2 and all(item.isascii() and item.isdigit() for item in parts),
+                      "ufs_lba_range must be <start_lba>:<block_count> in base-10")
+        start_lba, block_count = int(parts[0]), int(parts[1])
+        entry.require(start_lba >= 2 and block_count >= 1 and start_lba + block_count < (1 << 64),
+                      "ufs_lba_range must have start_lba >= 2 and block_count >= 1")
     serial = native_devices or qemu_serial
     if hardware:
         entry.require(not (native_devices or paravirt_pcie) and native_gicv3 and
@@ -125,6 +139,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                           if native_devices or hardware else []),
                         *([("boot-manifest-hash", boot_manifest_hash)] if boot_manifest_hash else []),
                         *([("boot-uuid", boot_uuid.encode() + b"\0")] if boot_uuid else []),
+                        *([("ufs-root-part-guid", ufs_part_guid.encode() + b"\0")] if ufs_part_guid else []),
+                        *([("ufs-root-lba", ufs_lba_range.encode() + b"\0")] if ufs_lba_range else []),
                         *nvram.empty_nvram_proxy()],
              [node("memory-map", memory_map), node("manifest-properties"),
               *([node("asmb", [("lp-sip0", u64(0)), ("lp-sip1", u32(1))])]

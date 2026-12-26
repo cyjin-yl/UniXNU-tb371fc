@@ -239,5 +239,137 @@ class UfsRootHardwareLoader(unittest.TestCase):
         self.assertIn("scsi-hd,drive=ufs0,bus=ufs-bus.0,lun=0,logical_block_size=4096,physical_block_size=4096", argv)
 
 
+    def test_ufs_normal_boot_and_gpt_part_guid_flags(self):
+        manifest = self.make_vroot(64)
+        guid = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1"
+        payload, layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, ufs_part_guid=guid,
+        )
+        self.assertTrue(layout["ufs_normal_boot"])
+        self.assertEqual(layout["ufs_part_guid"], guid)
+        self.assertIn("rootdev=ufs0", layout["command_line"])
+        self.assertNotIn("rd=", layout["command_line"])
+        self.assertIn(f"ufs-root-part-guid={guid}", layout["command_line"])
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], guid.encode() + b"\0")
+        with self.assertRaisesRegex(Exception, "requires --ufs-root"):
+            pack.build_payload(self.kernel, SEED, ufs_normal_boot=True)
+
+    def test_ufs_part_guid_cmdline_canonicalization_and_fail_closed(self):
+        manifest = self.make_vroot(64)
+        upper = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1"
+        lower = upper.lower()
+        mixed = "5Cd1555b-A220-45aD-b220-Ef2d4E99cCd1"
+        other = "66666666-7777-8888-9999-AAAAAAAAAAAA"
+
+        # Lowercase and mixed-case ufs-root-part-guid= in --command-line WITH --ufs-part-guid
+        for raw_cmdline_guid, flag_guid in ((lower, upper), (mixed, lower), (lower, mixed)):
+            payload, layout = pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, ufs_part_guid=flag_guid,
+                command_line=f"-v ufs-root-part-guid={raw_cmdline_guid}",
+            )
+            tokens = layout["command_line"].split()
+            self.assertEqual(tokens.count(f"ufs-root-part-guid={upper}"), 1)
+            self.assertNotIn(f"ufs-root-part-guid={raw_cmdline_guid}", tokens)
+            self.assertEqual(layout["ufs_part_guid"], upper)
+            at = layout["boot_args_pa"] - layout["physical_base"]
+            root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+            self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], upper.encode() + b"\0")
+
+        # Lowercase and mixed-case ufs-root-part-guid= in --command-line WITHOUT --ufs-part-guid
+        for raw_cmdline_guid in (lower, mixed):
+            payload, layout = pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True,
+                command_line=f"ufs-root-part-guid={raw_cmdline_guid} -v",
+            )
+            tokens = layout["command_line"].split()
+            self.assertEqual(tokens.count(f"ufs-root-part-guid={upper}"), 1)
+            self.assertNotIn(f"ufs-root-part-guid={raw_cmdline_guid}", tokens)
+            self.assertEqual(layout["ufs_part_guid"], upper)
+            at = layout["boot_args_pa"] - layout["physical_base"]
+            root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+            self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], upper.encode() + b"\0")
+
+        # Documented ufs-root-part-guid=boot-uuid alias resolves against --boot-uuid and preserves alias
+        payload, layout = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, boot_uuid=upper,
+            command_line="-v ufs-root-part-guid=boot-uuid",
+        )
+        self.assertIn("ufs-root-part-guid=boot-uuid", layout["command_line"].split())
+        self.assertEqual(layout["ufs_part_guid"], upper)
+        at = layout["boot_args_pa"] - layout["physical_base"]
+        root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
+        self.assertEqual(root["children"]["chosen"]["properties"]["ufs-root-part-guid"], upper.encode() + b"\0")
+        self.assertEqual(root["children"]["chosen"]["properties"]["boot-uuid"], upper.encode() + b"\0")
+
+        # ufs-root-part-guid=boot-uuid with matching --ufs-part-guid succeeds; conflicting or missing --boot-uuid fails
+        payload2, layout2 = pack.build_payload(
+            self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+            ufs_normal_boot=True, boot_uuid=upper, ufs_part_guid=lower,
+            command_line="-v ufs-root-part-guid=boot-uuid",
+        )
+        self.assertIn("ufs-root-part-guid=boot-uuid", layout2["command_line"].split())
+        self.assertEqual(layout2["ufs_part_guid"], upper)
+        with self.assertRaisesRegex(Exception, "requires --boot-uuid"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, command_line="-v ufs-root-part-guid=boot-uuid",
+            )
+        with self.assertRaisesRegex(Exception, "conflicts"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, boot_uuid=upper, ufs_part_guid=other,
+                command_line="-v ufs-root-part-guid=boot-uuid",
+            )
+
+        # Mismatched GUID between --command-line and --ufs-part-guid fails closed
+        with self.assertRaisesRegex(Exception, "conflicts"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True, ufs_part_guid=upper,
+                command_line=f"-v ufs-root-part-guid={other.lower()}",
+            )
+
+        # Conflicting duplicate ufs-root-part-guid= entries in --command-line fail closed
+        with self.assertRaisesRegex(Exception, "conflicting"):
+            pack.build_payload(
+                self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                ufs_normal_boot=True,
+                command_line=f"-v ufs-root-part-guid={lower} ufs-root-part-guid={other.lower()}",
+            )
+
+        # Malformed, empty, bare, non-hyphenated, braced, or all-zero GUIDs fail closed
+        for bad_cmdline in (
+            "-v ufs-root-part-guid=not-a-guid",
+            "-v ufs-root-part-guid=",
+            "-v ufs-root-part-guid",
+            "-v ufs-root-part-guid=5cd1555ba22045adb220ef2d4e99ccd1",
+            "-v ufs-root-part-guid={5cd1555b-a220-45ad-b220-ef2d4e99ccd1}",
+            "-v ufs-root-part-guid=00000000-0000-0000-0000-000000000000",
+        ):
+            with self.assertRaises(Exception, msg=f"should reject {bad_cmdline!r}"):
+                pack.build_payload(
+                    self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                    ufs_normal_boot=True, command_line=bad_cmdline,
+                )
+
+        for bad_flag in (
+            "not-a-guid",
+            "5cd1555ba22045adb220ef2d4e99ccd1",
+            "{5cd1555b-a220-45ad-b220-ef2d4e99ccd1}",
+            "00000000-0000-0000-0000-000000000000",
+        ):
+            with self.assertRaises(Exception, msg=f"should reject --ufs-part-guid={bad_flag!r}"):
+                pack.build_payload(
+                    self.kernel, SEED, owner_manifest=manifest, ufs_root=True,
+                    ufs_normal_boot=True, ufs_part_guid=bad_flag,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import uuid
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -101,6 +102,18 @@ def reserved_overlap(start, end):
 
 
 
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def canonicalize_ufs_part_guid(value, label):
+    """Validate and canonicalize a non-zero 36-char RFC 4122 UUID to uppercase."""
+    entry.require(isinstance(value, str) and UUID_RE.fullmatch(value) is not None,
+                  f"{label} must be a canonical 36-character RFC 4122 UUID")
+    parsed_guid = uuid.UUID(value)
+    entry.require(parsed_guid.int != 0, f"{label} cannot be the all-zero UUID")
+    return str(parsed_guid).upper()
+
+
 def validate_owner_manifest(manifest):
     """Validate VROOT01 header and exact per-4 KiB-block SHA-256 table geometry."""
     entry.require(len(manifest) >= 544 and manifest[:8] == b"VROOT01\0",
@@ -118,8 +131,9 @@ def validate_owner_manifest(manifest):
 
 
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
-                  trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False, qemu_serial=False,
-                  manifest_hash=None, boot_uuid=None):
+                  trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False,
+                  ufs_normal_boot=False, ufs_part_guid=None, ufs_lba_range=None,
+                  qemu_serial=False, manifest_hash=None, boot_uuid=None):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
     ram_base = platforms.HW_RAM_BASE
@@ -130,14 +144,73 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                "boot_video": platforms.HW_BOOT_VIDEO}
     physical, args_pa = platforms.boot_addresses(profile, len(image))
     entry.require(not (ufs_root and ramdisk is not None), "--ufs-root cannot be combined with --ramdisk")
+    entry.require(not ufs_normal_boot or ufs_root, "--ufs-normal-boot requires --ufs-root")
+    entry.require(ufs_part_guid is None or ufs_root, "--ufs-part-guid requires --ufs-root")
+    entry.require(ufs_lba_range is None or ufs_root, "--ufs-lba-range requires --ufs-root")
     entry.require(owner_manifest is None or ramdisk is not None or ufs_root,
                   "an owner manifest signs a RAM disk or a --ufs-root UFS image")
     ufs_manifest_info = validate_owner_manifest(owner_manifest) if (ufs_root and owner_manifest is not None) else None
+    canonical_part_guid = None
+    if ufs_part_guid is not None:
+        canonical_part_guid = canonicalize_ufs_part_guid(ufs_part_guid, "--ufs-part-guid")
+    entry.require(re.search(r"(?:^|\s)ufs-root-part-guid(?=$|\s)", command_line) is None,
+                  "ufs-root-part-guid in --command-line requires =<UUID>")
+    cmdline_part_guid = None
+
+    def _canonicalize_cmdline_guid(match):
+        nonlocal cmdline_part_guid
+        prefix, raw_value = match.group(1), match.group(2)
+        if raw_value == "boot-uuid":
+            entry.require(boot_uuid is not None,
+                          "ufs-root-part-guid=boot-uuid in --command-line requires --boot-uuid")
+            canon = canonicalize_ufs_part_guid(boot_uuid, "--boot-uuid")
+            replacement = "boot-uuid"
+        else:
+            canon = canonicalize_ufs_part_guid(raw_value, "ufs-root-part-guid= in --command-line")
+            replacement = canon
+        if cmdline_part_guid is not None:
+            entry.require(cmdline_part_guid == canon,
+                          "conflicting ufs-root-part-guid= entries in --command-line")
+        cmdline_part_guid = canon
+        return f"{prefix}{replacement}"
+
+    command_line = re.sub(r"((?:^|\s)ufs-root-part-guid=)(\S*)", _canonicalize_cmdline_guid, command_line)
+    if canonical_part_guid is not None and cmdline_part_guid is not None:
+        entry.require(cmdline_part_guid == canonical_part_guid,
+                      "--ufs-part-guid conflicts with ufs-root-part-guid= in --command-line")
+    if ufs_lba_range is not None:
+        parts = ufs_lba_range.split(":") if isinstance(ufs_lba_range, str) else []
+        entry.require(len(parts) == 2 and all(item.isascii() and item.isdigit() for item in parts),
+                      "--ufs-lba-range must be <start_lba>:<block_count>")
+        start_lba, block_count = int(parts[0]), int(parts[1])
+        entry.require(start_lba >= 2 and block_count >= 1 and start_lba + block_count < (1 << 64),
+                      "--ufs-lba-range must have start_lba >= 2 and block_count >= 1")
+        ufs_lba_range = f"{start_lba}:{block_count}"
     if ufs_root:
         if not re.search(r"(?:^| )native-ufs-apfs-root=", command_line):
             command_line += " native-ufs-apfs-root=1"
-        if not re.search(r"(?:^| )(?:rd|rootdev)=", command_line):
+        if ufs_normal_boot:
+            entry.require(re.search(r"(?:^| )rd=", command_line) is None,
+                          "--ufs-normal-boot forbids rd= (rd= forces launchd restore mode)")
+            existing_rootdev = re.search(r"(?:^| )rootdev=(\S+)", command_line)
+            if existing_rootdev is not None:
+                entry.require(existing_rootdev.group(1) == "ufs0",
+                              "--ufs-normal-boot requires rootdev=ufs0")
+            else:
+                command_line += " rootdev=ufs0"
+        elif not re.search(r"(?:^| )(?:rd|rootdev)=", command_line):
             command_line += " rd=ufs0"
+        if canonical_part_guid is None and cmdline_part_guid is not None:
+            canonical_part_guid = cmdline_part_guid
+        elif canonical_part_guid is not None and cmdline_part_guid is None:
+            command_line += f" ufs-root-part-guid={canonical_part_guid}"
+        if ufs_lba_range is not None:
+            existing_lba = re.search(r"(?:^| )ufs-root-lba=(\S+)", command_line)
+            if existing_lba is not None:
+                entry.require(existing_lba.group(1) == ufs_lba_range,
+                              "--ufs-lba-range conflicts with ufs-root-lba= in --command-line")
+            else:
+                command_line += f" ufs-root-lba={ufs_lba_range}"
     if qemu_serial:
         command_line += " serial=3"
     command_line = platforms.boot_command_line(profile, command_line)
@@ -149,7 +222,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                          memory_map=memory_map, boot_manifest_hash=manifest_hash, boot_uuid=boot_uuid,
                          qemu_serial=qemu_serial,
                          display=re.search(r"(?:^| )tb371fc-display=(?!0(?: |$))", command_line) is not None,
-                         ufs=ufs_root)
+                         ufs=ufs_root, ufs_part_guid=canonical_part_guid, ufs_lba_range=ufs_lba_range)
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
         stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed,
@@ -163,7 +236,10 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                   adt_sha256=hashlib.sha256(adt).hexdigest(), synthetic_fixture=False,
                   synthetic_device_tree=True, payload_bytes=len(payload),
                   root_medium="ufs" if ufs_root else ("ramdisk" if ramdisk is not None else "none"),
-                  **({"ufs_owner_manifest": ufs_manifest_info} if ufs_manifest_info is not None else {}))
+                  **({"ufs_owner_manifest": ufs_manifest_info} if ufs_manifest_info is not None else {}),
+                  **({"ufs_normal_boot": True} if ufs_normal_boot else {}),
+                  **({"ufs_part_guid": canonical_part_guid} if canonical_part_guid is not None else {}),
+                  **({"ufs_lba_range": ufs_lba_range} if ufs_lba_range is not None else {}))
     return payload, layout
 
 
@@ -239,6 +315,13 @@ def main():
     parser.add_argument("--ufs-root", action="store_true",
                         help="boot from read-only SM8250 UFS LUN0 (no RAMDisk in kexec payload; packs OwnerRootManifest "
                              "and TrustCache into /chosen/memory-map and ensures rd=ufs0 / rootdev=ufs0)")
+    parser.add_argument("--ufs-normal-boot", action="store_true",
+                        help="with --ufs-root: use rootdev=ufs0 (normal multi-user launchd boot without rd=) instead of rd=ufs0")
+    parser.add_argument("--ufs-part-guid",
+                        help="with --ufs-root: dedicated GPT partition GUID on UFS LUN0 (sets ADT /chosen/ufs-root-part-guid "
+                             "and boot-arg ufs-root-part-guid=<UUID> so raw LUN0 Android partitions are never touched)")
+    parser.add_argument("--ufs-lba-range",
+                        help="with --ufs-root: explicit 4 KiB GPT partition LBA range <start>:<count> (verified against GPT)")
     parser.add_argument("--qemu-serial", action="store_true",
                         help="make the GENI UART the console. For QEMU only: on the tablet its clocks are "
                              "unknown after kexec, and an access may hang")
@@ -259,6 +342,9 @@ def main():
                                          boot_uuid=args.boot_uuid, qemu_serial=args.qemu_serial,
                                          owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
                                          ufs_root=args.ufs_root,
+                                         ufs_normal_boot=args.ufs_normal_boot,
+                                         ufs_part_guid=args.ufs_part_guid,
+                                         ufs_lba_range=args.ufs_lba_range,
                                          trust_cache=args.trust_cache.read_bytes() if args.trust_cache else None,
                                          ramdisk=mapped(args.ramdisk) if args.ramdisk else None)
     size = len(header) + len(payload)

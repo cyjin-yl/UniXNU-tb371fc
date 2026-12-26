@@ -214,6 +214,9 @@ def main():
     parser.add_argument("--dialogue", type=Path, help="JSON list of [wait for, type] for the serial console")
     parser.add_argument("--ufs-lun0", type=Path,
                         help="attach a read-only 4 KiB-sector raw UFS LUN0 image to the tb371fc board")
+    parser.add_argument("--ufs-part-guid",
+                        help="with --ufs-lun0: pre-validate that the attached raw LUN0 image contains a valid 4 KiB-sector "
+                             "GPT with this unique partition GUID (fail-closed, read-only) before launching QEMU")
     parser.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
                         help="one more QEMU argument, e.g. --qemu-arg=-global --qemu-arg=DEVICE.PROPERTY=on")
     parser.add_argument("--scale", type=int, default=2, help="PNG downscale factor")
@@ -233,9 +236,19 @@ def main():
     serial, socket_path = None, args.output / "serial.socket"
     if args.dialogue:
         serial = Serial(socket_path, args.output / "serial.log", json.loads(args.dialogue.read_text()))
+    ufs_gpt_slice = None
+    if args.ufs_part_guid is not None and args.ufs_lun0 is None:
+        parser.error("--ufs-part-guid requires --ufs-lun0")
     if args.ufs_lun0 is not None:
         if not args.ufs_lun0.is_file() or args.ufs_lun0.stat().st_size == 0 or args.ufs_lun0.stat().st_size % 4096 != 0:
             parser.error("--ufs-lun0 must be a non-empty regular file whose size is a multiple of 4096 bytes")
+        if args.ufs_part_guid is not None:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from route_a_owner_ufs_root.gpt_image import inspect_gpt_partition
+            try:
+                ufs_gpt_slice = inspect_gpt_partition(args.ufs_lun0, args.ufs_part_guid)
+            except ValueError as exc:
+                parser.error(f"--ufs-part-guid validation failed: {exc}")
     argv = build_qemu_argv(args.qemu, args.load_address, args.ram_mib, args.image, args.output,
                            serial_socket=socket_path if serial else None, clock_mode=args.clock_mode,
                            ufs_lun0=args.ufs_lun0, extra_args=args.qemu_arg)
@@ -271,6 +284,7 @@ def main():
               "until": args.until, "until_seen": seen if args.until else None, "clock_mode": args.clock_mode,
               "qemu_exited_early": exited, "lines_typed": serial.typed if serial else None,
               "ufs_lun0": str(args.ufs_lun0) if args.ufs_lun0 is not None else None,
+              "ufs_gpt_slice": ufs_gpt_slice,
               "hardware_boot_verified": False}
     for name, pattern in (("pc", r"PC=([0-9a-f]{16})"), ("x0", r"X00=([0-9a-f]{16})"),
                           ("pstate", r"PSTATE=([0-9a-f]+) \S+ (\S+)")):
