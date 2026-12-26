@@ -190,8 +190,8 @@ def apply_stack_patch(original, patch):
     return result
 
 
-def replay_patch(original, patch, name):
-    """Apply one file's hunks of a unified diff without fuzz, offset or tools."""
+def replay_patch(original, patch, name, *, line_delta=0):
+    """Apply one file's hunks of a unified diff at the pinned line numbers without fuzzy matching."""
     lines = patch.decode().splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line == f"--- a/{name}\n"]
     require(len(starts) == 1 and lines[starts[0] + 1] == f"+++ b/{name}\n", "patch does not name " + name + " once")
@@ -200,6 +200,8 @@ def replay_patch(original, patch, name):
         match = re.fullmatch(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@.*\n", lines[index])
         require(match is not None, "unsupported hunk header in the patch for " + name)
         old_start, old_count, new_start, new_count = map(int, match.groups())
+        old_start += line_delta
+        new_start += line_delta
         index += 1
         old, new = [], []
         while (len(old), len(new)) != (old_count, new_count):
@@ -698,7 +700,7 @@ def arguments_digest(argv, roots):
     return crypto.sha(text.encode())
 
 
-def launchd_sources(root):
+def launchd_sources(root, inventory):
     """Replay the reviewed patches: {overlay path or object: patched bytes or None}."""
     tree = root / ".cache/xnu-work"
     patches = {key: crypto.pin(crypto.ROOT / path, digest) for key, (path, digest) in LAUNCHD_PATCHES.items()}
@@ -707,7 +709,7 @@ def launchd_sources(root):
         results[name] = replay_patch(crypto.pin(tree / relative, digest), patches["va"], relative)
         require(crypto.sha(results[name]) == derived, "patched header identity differs: " + name)
     for name, (relative, digest, _, patch, derived) in LAUNCHD_UNITS.items():
-        original = crypto.pin(tree / relative, digest)
+        original = crypto.pin(tree / relative, macos.runtime.source_hashes(inventory).get(relative, digest))
         results[name] = None
         if patch is not None:
             results[name] = replay_patch(original, patches[patch], relative)
@@ -715,11 +717,11 @@ def launchd_sources(root):
     return results
 
 
-def write_launchd_overlay(journal, root):
+def write_launchd_overlay(journal, root, inventory):
     for path, _ in LAUNCHD_PATCHES.values():
         journal.protect(crypto.ROOT / path)
     out = journal.out / "launchd"
-    for name, data in launchd_sources(root).items():
+    for name, data in launchd_sources(root, inventory).items():
         path = out / "overlay" / name if name in LAUNCHD_HEADERS else launchd_derived(out, name)
         if data is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -817,7 +819,7 @@ def verify_launchd(source, checked):
     overlay = Path(launchd["overlay"])
     out, runtime_path = overlay.parent, Path(checked(launchd["runtime_report"])["path"])
     runtime = json.loads(runtime_path.read_text())
-    for name, data in launchd_sources(root).items():
+    for name, data in launchd_sources(root, runtime["prepared_inventory_sha256"]).items():
         path = overlay / name if name in LAUNCHD_HEADERS else launchd_derived(out, name)
         require(data is None or path.read_bytes() == data, "launchd source no longer reproduces its patch: " + name)
     rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
@@ -932,7 +934,7 @@ def build(args):
         overlay = None
         if getattr(args, "with_launchd", False):
             require(getattr(args, "with_native_pan", False), "--with-launchd extends the PAN increment")
-            overlay = write_launchd_overlay(journal, root)
+            overlay = write_launchd_overlay(journal, root, source["macos_prepared_inventory_sha256"])
         if getattr(args, "with_vm_hint", False):
             require(getattr(args, "with_amfi_stack", False), "--with-vm-hint extends the AMFI stack increment")
             vm = compile_vm_hint(journal, root, environment, compiler_sha256, overlay)

@@ -129,6 +129,17 @@ def run(*args, stdin: str | None = None, error=SosettaError, timeout: int = 3600
     return done.stdout
 
 
+def aot_cache_path(cdhash: str, *, target: str = "sm8250-kryo585") -> Path:
+    """Resolve the signed-image lookup key. A path alone never authorizes execution."""
+    if not re.fullmatch(r"[0-9A-Fa-f]{40}", cdhash):
+        raise SosettaError("expected a 20-byte hexadecimal cdhash")
+    relative = run("aot-cache-key", "--target", target, "--cdhash", cdhash.lower(), "--raw-path").strip()
+    key = Path(relative).stem
+    if not re.fullmatch(r"[0-9a-f]{64}", key) or relative != f"{key[:2]}/{key[2:4]}/{key}.aot":
+        raise SosettaError("invalid Sosetta AOT cache path")
+    return Path("/var/db/sosetta") / relative
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 

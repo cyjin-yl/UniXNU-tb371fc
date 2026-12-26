@@ -273,7 +273,8 @@ def run(args):
         require(not (out / "undefined.log").read_text().strip(), "linked kernel has undefined symbols")
         execute("symbols", [nm, "--defined-only", kernel], out)
         symbols = (out / "symbols.log").read_text().splitlines()
-        required = ("_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_align_rs", "_route_a_pacga_abi_v1")
+        required = ("_sosetta_rt_emulate_rs", "_sosetta_rt_emulate_int_only_rs",
+                    "_sosetta_rt_emulate_align_int_only_rs", "_route_a_pacga_abi_v1")
         report["ffi_symbols"] = {name: [line for line in symbols if line.endswith(" " + name)] for name in required}
         require(all(len(rows) == 1 for rows in report["ffi_symbols"].values()), "required linked FFI symbol absent")
         require(not any("_route_a_sosetta_vstate" in line for line in symbols), "legacy shared thread table remains")

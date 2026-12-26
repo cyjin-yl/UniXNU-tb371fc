@@ -165,13 +165,16 @@ def build(args):
                     "compiler did not use the patched boot_progress.h: " + relative)
             report["units"][output.name] = dict(source=relative, object=journal.protect(output))
 
+        inventory = source["macos_prepared_inventory_sha256"]
         for name, (relative, digest, patched) in UNITS.items():
-            original = crypto.pin(tree / relative, digest)
+            original = crypto.pin(tree / relative, macos.runtime.source_hashes(inventory).get(relative, digest))
             journal.protect(tree / relative)
             compiled = tree / relative
             if patched:
                 compiled = out / "source" / Path(relative).name
-                compiled.write_bytes(startup.replay_patch(original, patch, relative))
+                # All three IRQ hunks follow the enlarged Sosetta block in the pinned sleh.c.
+                delta = 115 if relative == "osfmk/arm64/sleh.c" and inventory == macos.runtime.DISPLAY_INVENTORY else 0
+                compiled.write_bytes(startup.replay_patch(original, patch, relative, line_delta=delta))
                 journal.protect(compiled)
             linked = [row for row in rows if Path(row).name == Path(name).name]
             require(len(linked) == 1, "original object is ambiguous: " + name)

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
-  "base_source_inventory_sha256": "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1",
+  "base_source_inventory_sha256": "2f0740963f9e791cee28dc9da0f3242fad87750c74bd24f992182f635b83cd0a",
   "scope": "Source-bound repairs after the independent 133-patch macOS preparation, three current PACGA/Sosetta header overlays and the staged TB371FC board-provider source closure: bounded Armv8-A PFZ try-lock, default-denied shared authorization state and an explicitly selected exit observer. Native GICv3 remains optional; the fileset repair is already prepared.",
   "fixes": [
     {
@@ -83,8 +83,8 @@
         },
         {
           "path": "osfmk/arm64/sleh.c",
-          "before_sha256": "ab926e60186009b6199221c94c0ca535e52e18e7fd9a5365205d15cf650560a5",
-          "after_sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9"
+          "before_sha256": "723c7991960b71e80554cf27403cba224d46bc5a3718532059a0308f10f910fd",
+          "after_sha256": "01e63fb0d39d55fbd9fa7cd2627d655809c99dc1a0353ccaace786af90cc1095"
         }
       ]
     },
@@ -97,8 +97,8 @@
       "files": [
         {
           "path": "osfmk/arm64/sleh.c",
-          "before_sha256": "be576fa5bb7d161e1ee46eeb97ee5b4c4d65c08cf147a3bdefd496341079f0a9",
-          "after_sha256": "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28"
+          "before_sha256": "01e63fb0d39d55fbd9fa7cd2627d655809c99dc1a0353ccaace786af90cc1095",
+          "after_sha256": "f8344bab61352777c0d38cff87ae2c9d5a9c7ca106c5eb7b2279f5b460bbeb4d"
         }
       ]
     },

@@ -114,7 +114,7 @@ def runtime_link_plan(report, root, journal):
     require(report.get("pacga_implementation") == pacga.implementation(),
             "macOS runtime uses a different PACGA implementation")
     register_runtime_tools(journal, report)
-    for name, expected in runtime.SOURCE_HASHES.items():
+    for name, expected in runtime.source_hashes(report["prepared_inventory_sha256"]).items():
         record = report["source_files"][name]
         require(Path(record["path"]).resolve() == root / ".cache/xnu-work" / name
                 and record["sha256"] == expected, "runtime source comes from another build: " + name)

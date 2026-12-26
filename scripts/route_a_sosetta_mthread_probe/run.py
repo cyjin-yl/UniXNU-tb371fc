@@ -309,7 +309,13 @@ extern uint64_t g_cas_lock_depth;
 typedef struct {{ const char *name; }} lck_grp_t;
 typedef struct {{ lck_grp_t *grp; uint64_t locked; }} lck_mtx_t;
 #define LCK_GRP_DECLARE(var, name_str) lck_grp_t var = {{ (name_str) }}
-#define LCK_MTX_DECLARE(var, grp_ptr)  lck_mtx_t var = {{ (grp_ptr), 0 }}
+#define LCK_ATTR_NULL NULL
+#define STARTUP(subsystem, rank, fn) static void (*const start_locks)(void) = fn
+static inline void lck_mtx_init(lck_mtx_t *m, lck_grp_t *grp, void *attr) {{
+    (void)attr;
+    m->grp = grp;
+    m->locked = 0;
+}}
 
 static inline void lck_mtx_lock(lck_mtx_t *m) {{
     m->locked = 1;
@@ -389,6 +395,11 @@ arm_context_t *xnu_context_at(unsigned idx) {{
 }}
 
 void xnu_init_thread_slot(unsigned idx) {{
+    static bool started;
+    if (!started) {{
+        start_locks();
+        started = true;
+    }}
     memset(&g_thread_pages[idx], 0, sizeof(g_thread_pages[idx]));
     memset(&g_contexts[idx], 0, sizeof(g_contexts[idx]));
     g_contexts[idx].ss.ash.flavor = ARM_SAVED_STATE64;
@@ -469,7 +480,7 @@ def audit_elf_zero_fp_and_symbols(elf_path: Path) -> dict:
                 banned_hits.append(name)
     require(not banned_hits, f"banned global thread-state symbol(s) present: {banned_hits}")
     for req in ("machine_thread_state_initialize", "machine_thread_dup",
-                "sosetta_rt_emulate_rs", "sosetta_rt_emulate_align_rs",
+                "sosetta_rt_emulate_rs", "sosetta_rt_emulate_int_only_rs", "sosetta_rt_emulate_align_int_only_rs",
                 "xnu_sleh_dispatch_el0", "xnu_sleh_alignment_el0"):
         require(req in symbols, f"expected symbol {req} missing from linked ELF")
 
@@ -480,7 +491,7 @@ def audit_elf_zero_fp_and_symbols(elf_path: Path) -> dict:
         v[0] for k, v in symbols.items()
         if k in ("mthread_el1_unexpected_sync", "mthread_el1_main", "mthread_el1_sync_dispatch",
                  "machine_thread_state_initialize", "xnu_sleh_dispatch_el0",
-                 "sosetta_rt_emulate_rs", "sosetta_rt_emulate_align_rs")
+                 "sosetta_rt_emulate_rs", "sosetta_rt_emulate_int_only_rs", "sosetta_rt_emulate_align_int_only_rs")
     ]
     scan_start_va = min(c_rust_syms)
     scan_off = text_off + (scan_start_va - text_va)

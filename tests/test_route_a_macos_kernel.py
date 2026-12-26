@@ -719,6 +719,13 @@ int main(void) {
             metadata.mkdir()
             receipt = build.apply_build_fixes(tree, metadata, kernel_profile="macos27", native_gicv3=True)
             build.verify_build_fixes(tree, metadata, receipt, kernel_profile="macos27", native_gicv3=True)
+            from build_route_a_first_light import PATCH
+            from build_route_a_macos_startup import replay_patch
+            sleh = "osfmk/arm64/sleh.c"
+            original = (tree / sleh).read_bytes()
+            self.assertEqual(build.digest(original), runtime.SOURCE_HASHES[sleh])
+            first_light = replay_patch(original, PATCH.read_bytes(), sleh, line_delta=115)
+            self.assertIn(b"ml_get_timer_pending() ? DBG_INTR_TYPE_TIMER", first_light)
             self.check_optional_owner_hooks(original_init, tree, output)
             self.check_geni_uart(tree, output)
             # The real selected series supplies macOS memory and machine semantics.
@@ -765,15 +772,22 @@ class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
             "sources": [{
                 "name": "sosetta",
                 "repository": "https://github.com/cyjin-yl/sosetta",
-                "commit": "4d9576c58c05d5be826aea37d8932178f92e9f42",
-                "role": "standalone pure-Rust Sosetta workspace (v0.4.0)",
+                "commit": "b0a5657631d004f7024defc6b7862ab390522bd3",
+                "role": "standalone pure-Rust Sosetta workspace (v0.6.0)",
             }],
         }, indent=2) + "\n")
         fake_bin = base / "sosetta"
         fake_bin.write_bytes(b"#!/bin/sh\nexit 0\n")
         fake_bin.chmod(0o755)
 
+        header = base / "sosetta_rt_ffi.h"
+        header.write_bytes(b"fixture ABI")
+
         class FakeCli:
+            @staticmethod
+            def include_dir():
+                return base
+
             SOURCES_LOCK = lock
             _bin = fake_bin
 
@@ -804,12 +818,17 @@ class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
             self.assertEqual(bound["kind"], "sosetta-cli-binary")
             self.assertEqual(bound["binary"]["path"], str(fake_bin.resolve()))
             self.assertEqual(bound["sources_lock"]["path"], str(lock.resolve()))
-            self.assertEqual(bound["pinned_source"]["commit"], "4d9576c58c05d5be826aea37d8932178f92e9f42")
+            self.assertEqual(bound["pinned_source"]["commit"], "b0a5657631d004f7024defc6b7862ab390522bd3")
             self.assertIn(str(fake_bin.resolve()), frozen)
             self.assertIn(str(lock.resolve()), frozen)
 
             # Unchanged binary + lockfile passes re-verification.
             runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+            header = base / "sosetta_rt_ffi.h"
+            header.write_bytes(b"different ABI")
+            with self.assertRaisesRegex(ValueError, "FFI header changed"):
+                runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
+            header.write_bytes(b"fixture ABI")
 
             # Mutating SOSETTA_BIN bytes must fail provenance check.
             fake_bin.write_bytes(b"#!/bin/sh\n# tampered\nexit 0\n")
@@ -836,7 +855,7 @@ class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
                     "role": "tampered",
                 }],
             }, indent=2) + "\n")
-            with self.assertRaisesRegex(ValueError, "sources\.lock\.json changed"):
+            with self.assertRaisesRegex(ValueError, r"sources\.lock\.json changed"):
                 runtime.verify_external_sosetta_verifier(bound, fake_cli, base)
 
 
