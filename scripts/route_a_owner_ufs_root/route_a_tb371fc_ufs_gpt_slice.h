@@ -78,6 +78,19 @@ int route_a_ufs_parse_uuid_to_gpt_guid(const char *uuid_str, uint8_t guid_out[16
 /* Format UEFI mixed-endian 16-byte GUID into uppercase canonical UUID string. */
 void route_a_ufs_format_gpt_guid_to_uuid(const uint8_t guid[16], char out[37]);
 
+/* Resolve optional boot-arg and ADT /chosen partition GUID selectors by parsing
+ * each present source into a 16-byte UEFI GPT GUID (case-insensitive RFC 4122
+ * hex parsing, plus "boot-uuid" indirection via boot_uuid_str) and comparing the
+ * parsed 16-byte values when both are present.
+ * Fails closed (returns EINVAL, zeros guid_out, sets *has_guid_out = 0) if any
+ * present source is empty/malformed/all-zero or if both sources disagree.
+ * Returns 0 on success (with *has_guid_out = 1 if resolved, 0 if neither set). */
+int route_a_ufs_resolve_part_guid_selector(const char *arg_guid,
+                                           const char *dt_guid,
+                                           const char *boot_uuid_str,
+                                           uint8_t guid_out[16],
+                                           uint8_t *has_guid_out);
+
 /* Parse "<start_lba>:<block_count>" in strict base-10. Rejects start < 2,
  * count == 0, leading sign/whitespace, trailing garbage, or overflow.
  * Returns 0 on success or EINVAL on error. */

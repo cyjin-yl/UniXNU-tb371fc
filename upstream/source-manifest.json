@@ -4240,8 +4240,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 19810,
-      "sha256": "e80642251fbfb60553e0e8dd842bb644b8936a141acc62ed99b5d30c0a5a4db8"
+      "bytes": 21092,
+      "sha256": "779fc226eacc7ab03af40b18b2c8d32cfac5fb5fa1646e2f198954aff24fb5dc"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6278,16 +6278,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader declarations for TB371FC UFS LUN 0.",
       "validation": "Host: standalone C11/UBSan and C++17 tests in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 5240,
-      "sha256": "b0f9cdd6e7e5aedb737e3b2979749f373ac29b35328ce5a2fc748e57d8db589c"
+      "bytes": 6100,
+      "sha256": "7d156332cfe6f87e14fed357be064ac261a2f3c2d79b5b87c07e5657901a79ff"
     },
     {
       "path": "scripts/route_a_owner_ufs_root/route_a_tb371fc_ufs_gpt_slice.c",
       "component": "route-a-macos",
       "source": "Project-owned source. Strictly read-only, fail-closed, bounds-clamped 4 KiB-sector GPT partition-slice reader (PMBR + GPT header/array CRC32 + non-overlap + overflow-safe translation; zero write paths).",
       "validation": "Host: standalone C11/UBSan tests including end-to-end synthetic VROOT01 verification over GPT-sliced disk in tests/tb371fc_ufs_gpt_slice_test.c and tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
-      "bytes": 20264,
-      "sha256": "dd500220590e608ba407ad8ac2b47a481ceb8afdbbbcb553710daa9f0afee669"
+      "bytes": 21970,
+      "sha256": "312b88a9942643199694d7156e9246fab46d5afaf71ff3827e6b8d63be494250"
     },
     {
       "path": "scripts/route_a_owner_ufs_root/route_a_owner_ufs_root.h",
@@ -6302,16 +6302,32 @@
       "component": "route-a-macos",
       "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
       "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
-      "bytes": 35429,
-      "sha256": "5d11fe4a1b8fa19876ff4aaca6860f2e4cc3a8d647dca3114b9fe32450e75dcf"
+      "bytes": 36204,
+      "sha256": "59897aab9f80ceb939b90fbc91ffa60dacf72d93a2177b3ba99c46076684b71f"
     },
     {
       "path": "tests/tb371fc_ufs_gpt_slice_test.c",
       "component": "route-a-macos",
       "source": "Project-owned source. Standalone C11/UBSan host unit tests for the read-only TB371FC UFS GPT partition-slice reader and end-to-end synthetic VROOT01 verification over GPT-sliced disks.",
       "validation": "Host: compiled with -std=c11 -Wall -Wextra -Werror (-fsanitize=undefined) and executed via tests/test_route_a_ufs_gpt_slice.py. Zero Apple inputs; not run on the physical tablet.",
-      "bytes": 26512,
-      "sha256": "0d80a70f04511800dc91365fdbdca1abcdb36409148b60e6659d73cf9b50b3d7"
+      "bytes": 30878,
+      "sha256": "89fb13c465ca59e54783250c2cda1e5c20a508e0c844d2e0704518b8264a0b0e"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_transport_bootarg.h",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Boot-arg selector shim adapting frozen Stage 6A TB371FC UFS transport selectedBoard() to accept native-ufs-apfs-root=1 with rootdev=ufs0 (no rd=) or rd=ufs0 while failing closed on other inputs.",
+      "validation": "Host: compiled with -std=c++17 -Wall -Wextra -Werror (-fsanitize=undefined) against verbatim selectedBoard() in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 1845,
+      "sha256": "5e90b2f2ff34a440019588c4d3b148847e4ac8c5bcd3b04f4735072576a21555"
+    },
+    {
+      "path": "scripts/route_a_owner_ufs_root/ufs_normal_transport.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Staging translation unit wrapping frozen scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_transport.cpp with ufs_transport_bootarg.h so RouteATb371fcUfsOpen/Read and extern \"C\" globals stay uniquely defined without editing Stage 6A sources.",
+      "validation": "Host: AArch64 C++17 compile check (-Wall -Wextra -Werror -Wno-unused-function) and selectedBoard() regression suite in tests/test_route_a_ufs_gpt_slice.py. Not run on the physical tablet.",
+      "bytes": 1610,
+      "sha256": "a297b9801dd049b39f3a73db900433d6ec99e5f357eae14f03af6fc0abad12c1"
     }
   ],
   "file_count": 867

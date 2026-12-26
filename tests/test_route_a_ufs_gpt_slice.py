@@ -262,6 +262,206 @@ class UfsGptPythonAndKernelBridgeTests(unittest.TestCase):
                                ufs_lba_range="1:64")
 
 
+    def test_ufs_normal_transport_selected_board_accepts_rootdev_ufs0_and_preserves_frozen_sources(self):
+        # 1. Verify frozen Stage 6A UFS transport source is untouched and wrapped cleanly.
+        transport_src = ROOT / "scripts/route_a_tb371fc_ufs/source/route_a_tb371fc_ufs_transport.cpp"
+        wrapper_src = ROOT / "scripts/route_a_owner_ufs_root/ufs_normal_transport.cpp"
+        shim_hdr = ROOT / "scripts/route_a_owner_ufs_root/ufs_transport_bootarg.h"
+        init_src = ROOT / "scripts/route_a_owner_ufs_root/__init__.py"
+        normal_root_src = ROOT / "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp"
+
+        if (ROOT / ".git").exists():
+            check_ref = subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main"],
+                capture_output=True, text=True,
+            )
+            if check_ref.returncode == 0:
+                diff = subprocess.run(
+                    ["git", "-C", str(ROOT), "diff", "origin/main", "--",
+                     "scripts/route_a_tb371fc_ufs/source/"],
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(diff.stdout, "", "frozen Stage 6A UFS sources must remain untouched")
+
+        wrapper_text = wrapper_src.read_text()
+        self.assertIn("#include \"ufs_transport_bootarg.h\"", wrapper_text)
+        self.assertIn("#define PE_parse_boot_argn route_a_ufs_transport_parse_boot_argn", wrapper_text)
+        self.assertIn("#include \"route_a_tb371fc_ufs_transport.cpp\"", wrapper_text)
+        self.assertIn("#undef PE_parse_boot_argn", wrapper_text)
+
+        init_text = init_src.read_text()
+        self.assertIn("HERE / \"ufs_normal_transport.cpp\"", init_text)
+        self.assertNotIn("(UFS_DIR / \"source/route_a_tb371fc_ufs_transport.cpp\"", init_text)
+        self.assertIn("route_a_ufs_resolve_part_guid_selector", normal_root_src.read_text())
+
+        # 2. Extract verbatim selectedBoard() from the frozen transport and test it
+        #    with ufs_transport_bootarg.h under C++17 (-Wall -Wextra -Werror + UBSan).
+        cxx = pick_cxx_compiler()
+        if not cxx:
+            self.skipTest("no C++ compiler available")
+
+        t_lines = transport_src.read_text().splitlines()
+        start_idx = next(i for i, line in enumerate(t_lines) if line.strip() == "static bool selectedBoard()")
+        depth, end_idx = 0, None
+        for i in range(start_idx, len(t_lines)):
+            depth += t_lines[i].count("{") - t_lines[i].count("}")
+            if i > start_idx and depth == 0:
+                end_idx = i + 1
+                break
+        self.assertIsNotNone(end_idx, "could not locate selectedBoard() in frozen transport")
+        selected_board_code = "\n".join(t_lines[start_idx:end_idx])
+
+        harness = f"""#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#endif
+#ifndef FALSE
+#define FALSE 0
+#endif
+typedef void *DTEntry;
+static constexpr int kSuccess = 0;
+
+struct MockEnv {{
+    bool has_ufs_flag;
+    uint32_t ufs_flag;
+    const char *rd;
+    const char *rootdev;
+    bool dt_root_ok;
+    bool dt_compat_ok;
+    const char *compat_bytes;
+    unsigned compat_len;
+}};
+
+static MockEnv gEnv;
+
+static boolean_t PE_parse_boot_argn(const char *name, void *out, int max_arg) {{
+    if (strcmp(name, "native-ufs-apfs-root") == 0) {{
+        if (!gEnv.has_ufs_flag || max_arg < static_cast<int>(sizeof(uint32_t))) return FALSE;
+        memcpy(out, &gEnv.ufs_flag, sizeof(uint32_t));
+        return TRUE;
+    }}
+    if (strcmp(name, "rd") == 0) {{
+        if (!gEnv.rd) return FALSE;
+        size_t len = strlen(gEnv.rd) + 1;
+        if (static_cast<int>(len) > max_arg) return FALSE;
+        memcpy(out, gEnv.rd, len);
+        return TRUE;
+    }}
+    if (strcmp(name, "rootdev") == 0) {{
+        if (!gEnv.rootdev) return FALSE;
+        size_t len = strlen(gEnv.rootdev) + 1;
+        if (static_cast<int>(len) > max_arg) return FALSE;
+        memcpy(out, gEnv.rootdev, len);
+        return TRUE;
+    }}
+    return FALSE;
+}}
+
+static int SecureDTLookupEntry(const DTEntry, const char *path, DTEntry *entry) {{
+    if (!gEnv.dt_root_ok || strcmp(path, "/") != 0) return -1;
+    *entry = reinterpret_cast<DTEntry>(0x1);
+    return kSuccess;
+}}
+
+static int SecureDTGetProperty(const DTEntry, const char *name, const void **prop, unsigned *len) {{
+    if (!gEnv.dt_compat_ok || strcmp(name, "compatible") != 0) return -1;
+    *prop = gEnv.compat_bytes;
+    *len = gEnv.compat_len;
+    return kSuccess;
+}}
+
+#include "ufs_transport_bootarg.h"
+
+#define PE_parse_boot_argn route_a_ufs_transport_parse_boot_argn
+{selected_board_code}
+#undef PE_parse_boot_argn
+
+int main() {{
+    static const char kValidCompat[] = "lenovo,tb371fc\\0qcom,sm8250\\0";
+    static const char kFirstLightCompat[] = "lenovo,tb371fc-first-light\\0qcom,sm8250\\0";
+    static const char kMissingSocCompat[] = "lenovo,tb371fc\\0";
+    static const char kUnterminatedCompat[] = "lenovo,tb371fc\\0qcom,sm8250";
+
+    // 1. Normal UFS boot: native-ufs-apfs-root=1 rootdev=ufs0 (no rd=) -> ACCEPTED
+    gEnv = {{true, 1, nullptr, "ufs0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(selectedBoard());
+
+    // 2. Restore UFS boot: native-ufs-apfs-root=1 rd=ufs0 (no rootdev=) -> ACCEPTED
+    gEnv = {{true, 1, "ufs0", nullptr, true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(selectedBoard());
+
+    // 3. Explicit rd=ufs0 with rootdev=md0 -> ACCEPTED (rd= takes precedence)
+    gEnv = {{true, 1, "ufs0", "md0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(selectedBoard());
+
+    // 4. Explicit rd=md0 with rootdev=ufs0 -> REJECTED fail-closed (rd= must not be overridden)
+    gEnv = {{true, 1, "md0", "ufs0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 5. rootdev=md0 (no rd=) -> REJECTED fail-closed
+    gEnv = {{true, 1, nullptr, "md0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 6. rootdev=ufs0x (prefix only) -> REJECTED fail-closed
+    gEnv = {{true, 1, nullptr, "ufs0x", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 7. Missing native-ufs-apfs-root=1 -> REJECTED fail-closed
+    gEnv = {{false, 0, nullptr, "ufs0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 8. native-ufs-apfs-root=0 -> REJECTED fail-closed
+    gEnv = {{true, 0, nullptr, "ufs0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 9. Neither rd= nor rootdev= -> REJECTED fail-closed
+    gEnv = {{true, 1, nullptr, nullptr, true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 10. Wrong / missing / unterminated SecureDT /compatible -> REJECTED fail-closed
+    gEnv = {{true, 1, nullptr, "ufs0", true, true, kFirstLightCompat, sizeof(kFirstLightCompat) - 1}};
+    assert(!selectedBoard());
+    gEnv = {{true, 1, nullptr, "ufs0", true, true, kMissingSocCompat, sizeof(kMissingSocCompat) - 1}};
+    assert(!selectedBoard());
+    gEnv = {{true, 1, nullptr, "ufs0", true, true, kUnterminatedCompat, sizeof(kUnterminatedCompat) - 1}};
+    assert(!selectedBoard());
+    gEnv = {{true, 1, nullptr, "ufs0", true, false, nullptr, 0}};
+    assert(!selectedBoard());
+    gEnv = {{true, 1, nullptr, "ufs0", false, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    assert(!selectedBoard());
+
+    // 11. Too-small output buffer to shim -> FALSE fail-closed
+    gEnv = {{true, 1, nullptr, "ufs0", true, true, kValidCompat, sizeof(kValidCompat) - 1}};
+    char tiny[4] = {{0}};
+    assert(!route_a_ufs_transport_parse_boot_argn("rd", tiny, sizeof(tiny)));
+    assert(!route_a_ufs_transport_parse_boot_argn("rd", nullptr, 16));
+
+    puts("PASS: ufs_normal_transport_selected_board");
+    return 0;
+}}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            src = work / "test_selected_board.cpp"
+            exe = work / "test_selected_board"
+            src.write_text(harness)
+            base_cmd = [
+                cxx, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                "-I", str(shim_hdr.parent), str(src), "-o", str(exe),
+            ]
+            ubsan = subprocess.run(base_cmd + ["-fsanitize=undefined"], capture_output=True, text=True)
+            if ubsan.returncode != 0:
+                res = subprocess.run(base_cmd, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"C++17 selectedBoard harness failed:\n{res.stderr}")
+            run = subprocess.run([str(exe)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, f"selectedBoard harness failed:\n{run.stdout}\n{run.stderr}")
+            self.assertIn("PASS: ufs_normal_transport_selected_board", run.stdout)
+
     def test_qemu_check_ufs_part_guid_prevalidation(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

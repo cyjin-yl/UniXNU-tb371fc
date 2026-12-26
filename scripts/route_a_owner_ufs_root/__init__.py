@@ -44,6 +44,9 @@ SYMBOLS = (
     "_route_a_owner_root_post_mount",
     "_route_a_ufs_slice_open",
     "_route_a_ufs_slice_read",
+    "_route_a_ufs_resolve_part_guid_selector",
+    "_RouteATb371fcUfsOpen",
+    "_RouteATb371fcUfsRead",
     "_native_verified_block_root_authorized",
     "_vr_open",
     "_vr_verify_block",
@@ -79,6 +82,10 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         Path(__file__),
         HERE / "route_a_owner_ufs_root.h",
         HERE / "route_a_tb371fc_ufs_gpt_slice.h",
+        HERE / "ufs_transport_bootarg.h",
+        UFS_DIR / "source/route_a_tb371fc_ufs_transport.cpp",
+        UFS_DIR / "source/sm8250_smmu.h",
+        UFS_DIR / "source/sm8250_phy_values.inc",
         RAM_DIR / "ram_root.h",
     ):
         journal.protect(path)
@@ -107,6 +114,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         RAM_DIR,
         verified_root / "include",
         UFS_DIR / "include",
+        UFS_DIR / "source",
         UFS_DIR / "upstream",
         staged_inc,
     )
@@ -155,7 +163,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
     for source, extra in (
         (RAM_DIR / "machine_uuid.cpp", UFS_DEFINES),
         (HERE / "ufs_normal_root.cpp", UFS_DEFINES),
-        (UFS_DIR / "source/route_a_tb371fc_ufs_transport.cpp", (*UFS_DEFINES, "-Wno-unused-function")),
+        (HERE / "ufs_normal_transport.cpp", (*UFS_DEFINES, "-Wno-unused-function")),
     ):
         output = out / (source.stem + ".owner.o")
         compile_unit(cxx_record, UNITS[CXX][0], source, output, cxx_includes, extra_flags=extra)

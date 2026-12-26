@@ -66,6 +66,22 @@ is_all_zero(const uint8_t *p, size_t n)
 }
 
 static int
+cstr_equal(const char *a, const char *b)
+{
+    if (!a || !b) {
+        return 0;
+    }
+    size_t i = 0;
+    while (a[i] != '\0' && b[i] != '\0') {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+        ++i;
+    }
+    return a[i] == b[i];
+}
+
+static int
 hex_nibble(char c)
 {
     if (c >= '0' && c <= '9') {
@@ -206,6 +222,57 @@ parse_u64_dec(const char *s, size_t len, uint64_t *out)
         value = value * 10ULL + digit;
     }
     *out = value;
+    return 0;
+}
+
+static int
+parse_selector_guid_source(const char *src, const char *boot_uuid_str, uint8_t out[16])
+{
+    if (!src || src[0] == '\0') {
+        return EINVAL;
+    }
+    if (cstr_equal(src, "boot-uuid")) {
+        return route_a_ufs_parse_uuid_to_gpt_guid(boot_uuid_str, out);
+    }
+    return route_a_ufs_parse_uuid_to_gpt_guid(src, out);
+}
+
+int
+route_a_ufs_resolve_part_guid_selector(const char *arg_guid,
+                                       const char *dt_guid,
+                                       const char *boot_uuid_str,
+                                       uint8_t guid_out[16],
+                                       uint8_t *has_guid_out)
+{
+    uint8_t arg_parsed[16];
+    uint8_t dt_parsed[16];
+
+    if (!guid_out || !has_guid_out) {
+        return EINVAL;
+    }
+    mem_zero(guid_out, 16);
+    *has_guid_out = 0;
+
+    if (!arg_guid && !dt_guid) {
+        return 0;
+    }
+    if (arg_guid) {
+        int err = parse_selector_guid_source(arg_guid, boot_uuid_str, arg_parsed);
+        if (err != 0) {
+            return err;
+        }
+    }
+    if (dt_guid) {
+        int err = parse_selector_guid_source(dt_guid, boot_uuid_str, dt_parsed);
+        if (err != 0) {
+            return err;
+        }
+    }
+    if (arg_guid && dt_guid && !mem_equal(arg_parsed, dt_parsed, sizeof(arg_parsed))) {
+        return EINVAL;
+    }
+    mem_copy(guid_out, arg_guid ? arg_parsed : dt_parsed, 16);
+    *has_guid_out = 1;
     return 0;
 }
 

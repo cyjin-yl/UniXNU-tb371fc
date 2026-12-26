@@ -199,30 +199,50 @@ static int resolveSelectorString(const char *name, char *out, size_t outSize, bo
     return 0;
 }
 
+/* Merge optional ufs-root-part-guid from boot-args and ADT /chosen by parsing
+ * each present value into a 16-byte UEFI GPT GUID and comparing parsed bytes
+ * (case-insensitive canonical RFC 4122 equivalence), failing closed on any
+ * malformed GUID or mismatch. */
+static int resolvePartGuidSelector(uint8_t guidOut[16], uint8_t *hasGuidOut)
+{
+    char fromArg[64] = {0};
+    char fromDt[64] = {0};
+    char bootUuid[64] = {0};
+
+    const bool hasArg = PE_parse_boot_arg_str("ufs-root-part-guid", fromArg,
+                                              static_cast<int>(sizeof(fromArg))) != FALSE;
+    const int dtRes = readChosenString("ufs-root-part-guid", fromDt, sizeof(fromDt));
+    if (dtRes < 0) {
+        bzero(guidOut, 16);
+        *hasGuidOut = 0;
+        return EINVAL;
+    }
+    const bool hasDt = dtRes == 1;
+    const char *bootUuidPtr = nullptr;
+    if ((hasArg && strcmp(fromArg, "boot-uuid") == 0) ||
+        (hasDt && strcmp(fromDt, "boot-uuid") == 0)) {
+        if (readChosenString("boot-uuid", bootUuid, sizeof(bootUuid)) != 1) {
+            bzero(guidOut, 16);
+            *hasGuidOut = 0;
+            return EINVAL;
+        }
+        bootUuidPtr = bootUuid;
+    }
+    return route_a_ufs_resolve_part_guid_selector(
+        hasArg ? fromArg : nullptr,
+        hasDt ? fromDt : nullptr,
+        bootUuidPtr,
+        guidOut,
+        hasGuidOut);
+}
+
 static int loadSliceSelector(struct route_a_ufs_slice_selector *selector)
 {
     bzero(selector, sizeof(*selector));
 
-    char guidText[64] = {0};
-    bool hasGuid = false;
-    int err = resolveSelectorString("ufs-root-part-guid", guidText, sizeof(guidText), &hasGuid);
+    int err = resolvePartGuidSelector(selector->part_guid_raw, &selector->has_part_guid);
     if (err) {
         return err;
-    }
-    if (hasGuid) {
-        if (strcmp(guidText, "boot-uuid") == 0) {
-            char bootUuid[64] = {0};
-            if (readChosenString("boot-uuid", bootUuid, sizeof(bootUuid)) != 1) {
-                return EINVAL;
-            }
-            err = route_a_ufs_parse_uuid_to_gpt_guid(bootUuid, selector->part_guid_raw);
-        } else {
-            err = route_a_ufs_parse_uuid_to_gpt_guid(guidText, selector->part_guid_raw);
-        }
-        if (err) {
-            return err;
-        }
-        selector->has_part_guid = 1;
     }
 
     char lbaText[64] = {0};

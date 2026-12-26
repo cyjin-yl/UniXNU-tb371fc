@@ -102,6 +102,18 @@ def reserved_overlap(start, end):
 
 
 
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def canonicalize_ufs_part_guid(value, label):
+    """Validate and canonicalize a non-zero 36-char RFC 4122 UUID to uppercase."""
+    entry.require(isinstance(value, str) and UUID_RE.fullmatch(value) is not None,
+                  f"{label} must be a canonical 36-character RFC 4122 UUID")
+    parsed_guid = uuid.UUID(value)
+    entry.require(parsed_guid.int != 0, f"{label} cannot be the all-zero UUID")
+    return str(parsed_guid).upper()
+
+
 def validate_owner_manifest(manifest):
     """Validate VROOT01 header and exact per-4 KiB-block SHA-256 table geometry."""
     entry.require(len(manifest) >= 544 and manifest[:8] == b"VROOT01\0",
@@ -140,9 +152,25 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     ufs_manifest_info = validate_owner_manifest(owner_manifest) if (ufs_root and owner_manifest is not None) else None
     canonical_part_guid = None
     if ufs_part_guid is not None:
-        parsed_guid = uuid.UUID(ufs_part_guid)
-        entry.require(parsed_guid.int != 0, "--ufs-part-guid cannot be the all-zero UUID")
-        canonical_part_guid = str(parsed_guid).upper()
+        canonical_part_guid = canonicalize_ufs_part_guid(ufs_part_guid, "--ufs-part-guid")
+    entry.require(re.search(r"(?:^|\s)ufs-root-part-guid(?=$|\s)", command_line) is None,
+                  "ufs-root-part-guid in --command-line requires =<UUID>")
+    cmdline_part_guid = None
+
+    def _canonicalize_cmdline_guid(match):
+        nonlocal cmdline_part_guid
+        prefix, raw_value = match.group(1), match.group(2)
+        canon = canonicalize_ufs_part_guid(raw_value, "ufs-root-part-guid= in --command-line")
+        if cmdline_part_guid is not None:
+            entry.require(cmdline_part_guid == canon,
+                          "conflicting ufs-root-part-guid= entries in --command-line")
+        cmdline_part_guid = canon
+        return f"{prefix}{canon}"
+
+    command_line = re.sub(r"((?:^|\s)ufs-root-part-guid=)(\S*)", _canonicalize_cmdline_guid, command_line)
+    if canonical_part_guid is not None and cmdline_part_guid is not None:
+        entry.require(cmdline_part_guid == canonical_part_guid,
+                      "--ufs-part-guid conflicts with ufs-root-part-guid= in --command-line")
     if ufs_lba_range is not None:
         parts = ufs_lba_range.split(":") if isinstance(ufs_lba_range, str) else []
         entry.require(len(parts) == 2 and all(item.isascii() and item.isdigit() for item in parts),
@@ -165,13 +193,10 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
                 command_line += " rootdev=ufs0"
         elif not re.search(r"(?:^| )(?:rd|rootdev)=", command_line):
             command_line += " rd=ufs0"
-        if canonical_part_guid is not None:
-            existing_guid = re.search(r"(?:^| )ufs-root-part-guid=(\S+)", command_line)
-            if existing_guid is not None:
-                entry.require(existing_guid.group(1).upper() == canonical_part_guid,
-                              "--ufs-part-guid conflicts with ufs-root-part-guid= in --command-line")
-            else:
-                command_line += f" ufs-root-part-guid={canonical_part_guid}"
+        if canonical_part_guid is None and cmdline_part_guid is not None:
+            canonical_part_guid = cmdline_part_guid
+        elif canonical_part_guid is not None and cmdline_part_guid is None:
+            command_line += f" ufs-root-part-guid={canonical_part_guid}"
         if ufs_lba_range is not None:
             existing_lba = re.search(r"(?:^| )ufs-root-lba=(\S+)", command_line)
             if existing_lba is not None:

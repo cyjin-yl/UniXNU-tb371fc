@@ -312,6 +312,82 @@ test_helpers(void)
 }
 
 static void
+test_part_guid_selector_resolution(void)
+{
+    const char *upper = "5CD1555B-A220-45AD-B220-EF2D4E99CCD1";
+    const char *lower = "5cd1555b-a220-45ad-b220-ef2d4e99ccd1";
+    const char *mixed = "5Cd1555b-A220-45aD-b220-Ef2d4E99cCd1";
+    const char *other = "66666666-7777-8888-9999-AAAAAAAAAAAA";
+    uint8_t expected[16];
+    uint8_t out[16];
+    uint8_t has_guid = 99;
+    static const uint8_t zero16[16] = {0};
+
+    CHECK(route_a_ufs_parse_uuid_to_gpt_guid(upper, expected) == 0);
+
+    /* Neither source set -> raw mode allowed (has_guid == 0) */
+    memset(out, 0xAA, sizeof(out));
+    CHECK(route_a_ufs_resolve_part_guid_selector(NULL, NULL, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 0);
+    CHECK(memcmp(out, zero16, 16) == 0);
+
+    /* Boot-arg only (lowercase / mixed-case) */
+    CHECK(route_a_ufs_resolve_part_guid_selector(lower, NULL, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(mixed, NULL, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+
+    /* ADT only (lowercase / uppercase) */
+    CHECK(route_a_ufs_resolve_part_guid_selector(NULL, lower, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(NULL, upper, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+
+    /* Boot-arg and ADT agree across different letter cases (parsed 16-byte comparison) */
+    CHECK(route_a_ufs_resolve_part_guid_selector(lower, upper, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(mixed, upper, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(upper, mixed, NULL, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+
+    /* boot-uuid indirection matches explicit GUID regardless of case */
+    CHECK(route_a_ufs_resolve_part_guid_selector("boot-uuid", upper, lower, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(mixed, "boot-uuid", lower, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("boot-uuid", NULL, mixed, out, &has_guid) == 0);
+    CHECK(has_guid == 1 && memcmp(out, expected, 16) == 0);
+
+    /* Distinct GUIDs between boot-arg and ADT MUST fail closed */
+    memset(out, 0xCC, sizeof(out));
+    CHECK(route_a_ufs_resolve_part_guid_selector(lower, other, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0 && memcmp(out, zero16, 16) == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("boot-uuid", other, lower, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0 && memcmp(out, zero16, 16) == 0);
+
+    /* Malformed, empty, all-zero, or missing boot-uuid MUST fail closed */
+    CHECK(route_a_ufs_resolve_part_guid_selector("", upper, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(upper, "", NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("not-a-valid-guid", upper, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(upper, "not-a-valid-guid", NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("5cd1555ba22045adb220ef2d4e99ccd1", NULL, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("00000000-0000-0000-0000-000000000000", NULL, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("boot-uuid", NULL, NULL, out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector("boot-uuid", NULL, "bad-uuid", out, &has_guid) == EINVAL);
+    CHECK(has_guid == 0);
+    CHECK(route_a_ufs_resolve_part_guid_selector(lower, upper, NULL, NULL, &has_guid) == EINVAL);
+    CHECK(route_a_ufs_resolve_part_guid_selector(lower, upper, NULL, out, NULL) == EINVAL);
+}
+
+static void
 test_valid_modes_and_bounds(void)
 {
     struct synth_gpt g = make_valid_gpt();
@@ -628,6 +704,7 @@ int
 main(int argc, char **argv)
 {
     test_helpers();
+    test_part_guid_selector_resolution();
     test_valid_modes_and_bounds();
     test_fail_closed_rejections();
     if (argc == 4) {
