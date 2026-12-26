@@ -2692,8 +2692,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 20214,
-      "sha256": "efb711c1a75dd6bc25570562fc7c2e1b5560ac697a7c1ec63204e9066b89a884"
+      "bytes": 20251,
+      "sha256": "2fe5c83700e5c3289ceb7742930553ac1acb98942ba4a3cdbceb4df05e40af64"
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -3507,8 +3507,8 @@
     },
     {
       "path": "scripts/route_a_first_light/hw_probes.h",
-      "bytes": 45749,
-      "sha256": "1b7e659fc2f0e36a795581b626f37e78f739511cf94ee2e1d19966d2aa745555"
+      "bytes": 46512,
+      "sha256": "06595d7c52ba51bdf7cb095c80f7b37fe9a255b332545c21308f30b7aa532451"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -3533,6 +3533,11 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
       "bytes": 4692,
       "sha256": "fc5e2c3f429ac620ec23d654abeaca54de24087eaadb195325e9f4f44c80e636"
+    },
+    {
+      "path": "scripts/route_a_first_light/rpmh_probes.h",
+      "bytes": 48761,
+      "sha256": "f541e976080099cd94744bef79b234c259c903e76f511d6d9bee12a981c05eae"
     },
     {
       "path": "scripts/route_a_gic_spi/source/route_a_gic_spi.cpp",
