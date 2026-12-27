@@ -514,9 +514,9 @@ probe_run_p2d_all(void)
 						if (bhioff >= 0x100u && bhioff <= 0x000ff000u && (bhioff & 3u) == 0u) {
 							uint32_t bmin  = mmio_r32(ep_mmio, bhioff + 0x00u);
 							uint32_t bmaj  = mmio_r32(ep_mmio, bhioff + 0x04u);
-							uint32_t bst   = mmio_r32(ep_mmio, bhioff + 0x28u);
-							uint32_t berr  = mmio_r32(ep_mmio, bhioff + 0x2cu);
-							uint32_t bexe  = mmio_r32(ep_mmio, bhioff + 0x4cu);
+							uint32_t bexe  = mmio_r32(ep_mmio, bhioff + 0x28u); /* BHI_EXECENV */
+							uint32_t bst   = mmio_r32(ep_mmio, bhioff + 0x2cu); /* BHI_STATUS */
+							uint32_t berr  = mmio_r32(ep_mmio, bhioff + 0x30u); /* BHI_ERRCODE */
 							uint32_t bhwv  = mmio_r32(ep_mmio, bhioff + 0x224u);
 							/* Privacy: NEVER read or print BHI_SERIALNU (+0x40). */
 							stamp(); emit("P2D-QCA-BHI: ver="); emit_hex(bmaj, 4);

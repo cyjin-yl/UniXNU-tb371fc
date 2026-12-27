@@ -21,6 +21,19 @@ static inline uint32_t be32_at(const uint8_t *p) {
            ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
 
+static inline uint16_t le16_at(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+static inline uint32_t le24_at(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16);
+}
+
+static inline uint32_t le32_at(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
 static inline uint32_t mmio_rd(const tb371fc_bt_mmio_ops_t *ops, uint32_t off) {
     return ops->read32(ops->ctx, off);
 }
@@ -35,18 +48,19 @@ static inline void mmio_delay(const tb371fc_bt_mmio_ops_t *ops, unsigned int us)
     }
 }
 
+/* Exact Linux drivers/bluetooth/btqca.h enum qca_baudrate encoding for QCA6390. */
 int tb371fc_bt_qca_baud_code(uint32_t baud) {
     switch (baud) {
-    case 115200u:  return 0x00;
-    case 57600u:   return 0x01;
-    case 38400u:   return 0x02;
-    case 19200u:   return 0x03;
-    case 9600u:    return 0x04;
-    case 230400u:  return 0x05;
-    case 1000000u: return 0x06;
-    case 2000000u: return 0x08;
-    case 3000000u: return 0x09;
-    case 3200000u: return 0x0b;
+    case 115200u:  return 0x00; /* QCA_BAUDRATE_115200 */
+    case 57600u:   return 0x01; /* QCA_BAUDRATE_57600 */
+    case 38400u:   return 0x02; /* QCA_BAUDRATE_38400 */
+    case 19200u:   return 0x03; /* QCA_BAUDRATE_19200 */
+    case 9600u:    return 0x04; /* QCA_BAUDRATE_9600 */
+    case 230400u:  return 0x05; /* QCA_BAUDRATE_230400 */
+    case 1000000u: return 0x0b; /* QCA_BAUDRATE_1000000 */
+    case 2000000u: return 0x0d; /* QCA_BAUDRATE_2000000 */
+    case 3000000u: return 0x0e; /* QCA_BAUDRATE_3000000 */
+    case 3200000u: return 0x11; /* QCA_BAUDRATE_3200000 (17) */
     default:       return -1;
     }
 }
@@ -434,7 +448,8 @@ static tb371fc_bt_status_t expect_cmd_complete(tb371fc_bt_qca_t *dev, uint16_t o
     if (st != TB371FC_BT_OK) return st;
     if (evt != TB371FC_HCI_EVT_CMD_COMPLETE || plen < 4u) return TB371FC_BT_ERR_PROTO;
     uint16_t got_op = (uint16_t)buf[1] | ((uint16_t)buf[2] << 8);
-    if (got_op != opcode || buf[3] != 0x00u) return TB371FC_BT_ERR_IO;
+    if (got_op != opcode) return TB371FC_BT_ERR_PROTO;
+    if (buf[3] != 0x00u) return TB371FC_BT_ERR_HCI_STATUS;
     return TB371FC_BT_OK;
 }
 
@@ -480,28 +495,277 @@ tb371fc_bt_status_t tb371fc_bt_qca_read_version(
     return TB371FC_BT_OK;
 }
 
+tb371fc_bt_status_t tb371fc_bt_qca_baud_switch_run(
+    tb371fc_bt_qca_t *dev,
+    uint32_t target_baud,
+    tb371fc_bt_baud_sm_t *sm_out) {
+    tb371fc_bt_baud_sm_t local_sm;
+    tb371fc_bt_baud_sm_t *sm = (sm_out != NULL) ? sm_out : &local_sm;
+    memset(sm, 0, sizeof(*sm));
+    sm->state = TB371FC_BT_BAUD_SM_IDLE;
+
+    if (dev == NULL || !dev->initialized) {
+        sm->state = TB371FC_BT_BAUD_SM_FAILED;
+        return TB371FC_BT_ERR_INVAL;
+    }
+    sm->prev_baud = dev->current_baud;
+    sm->prev_div = dev->current_clk_div;
+    sm->target_baud = target_baud;
+    sm->flow_ctrl_enabled = dev->cfg.enable_hw_flow_ctrl ? 1u : 0u;
+
+    /* Pre-validate both QCA vendor baud code AND GENI UART clock divider before touching hardware. */
+    int code = tb371fc_bt_qca_baud_code(target_baud);
+    uint32_t target_div = 0u;
+    if (code < 0 ||
+        tb371fc_bt_uart_compute_div(dev->cfg.se_src_clk_hz, target_baud, &target_div) != TB371FC_BT_OK) {
+        sm->state = TB371FC_BT_BAUD_SM_FAILED;
+        return TB371FC_BT_ERR_INVAL;
+    }
+    sm->vendor_baud_code = (uint8_t)code;
+    sm->target_div = target_div;
+
+    /* Step 1: Send QCA_SET_BAUDRATE (0xFC48) at current baud. */
+    tb371fc_bt_status_t st = tb371fc_bt_hci_send_cmd(
+        dev, TB371FC_QCA_OP_SET_BAUDRATE, &sm->vendor_baud_code, 1u);
+    if (st != TB371FC_BT_OK) {
+        sm->state = TB371FC_BT_BAUD_SM_FAILED;
+        return st;
+    }
+    sm->state = TB371FC_BT_BAUD_SM_CMD_SENT;
+
+    /* Step 2: Pause RX via MANUAL_RFR high and allow controller settle time (hci_qca.c). */
+    mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR,
+            TB371FC_GENI_UART_MANUAL_RFR_EN | TB371FC_GENI_UART_MANUAL_RFR_HIGH);
+    mmio_delay(&dev->cfg.uart_se, 10000u);
+    sm->state = TB371FC_BT_BAUD_SM_FLOW_PAUSED;
+
+    /* Step 3: Reprogram GENI HS-UART6 SER_M/S_CLK_CFG divider and TX flow control. */
+    st = tb371fc_bt_uart_set_baud(dev, target_baud);
+    if (st != TB371FC_BT_OK) {
+        mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR, 0u);
+        dev->initialized = 0u;
+        dev->rx_word = 0u;
+        dev->rx_word_rem = 0u;
+        sm->state = TB371FC_BT_BAUD_SM_FAILED;
+        return st;
+    }
+    mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_TX_TRANS_CFG,
+            dev->cfg.enable_hw_flow_ctrl ? 0u : TB371FC_GENI_UART_CTS_DISABLE);
+    sm->state = TB371FC_BT_BAUD_SM_DIV_PROGRAMMED;
+
+    /* Step 4: Release MANUAL_RFR to resume RX at target baud. */
+    mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR, 0u);
+    sm->state = TB371FC_BT_BAUD_SM_FLOW_RESUMED;
+
+    /* Step 5: Expect Command Complete (0x0E) for 0xFC48 at target baud.
+     * - Explicit controller rejection (TB371FC_BT_ERR_HCI_STATUS): controller confirmed the
+     *   baud change was rejected, so restore prev_baud and keep dev->initialized = 1.
+     * - Ambiguous failure (TB371FC_BT_ERR_TIMEOUT, TB371FC_BT_ERR_PROTO, etc.): controller
+     *   may already have switched to target_baud while the reply was lost/corrupted; roll back
+     *   local divider best-effort AND fail-closed by invalidating dev->initialized and RX stash
+     *   so callers must re-probe/reset before issuing further HCI commands. */
+    st = expect_cmd_complete(dev, TB371FC_QCA_OP_SET_BAUDRATE);
+    if (st != TB371FC_BT_OK) {
+        if (sm->prev_baud != 0u && tb371fc_bt_uart_set_baud(dev, sm->prev_baud) == TB371FC_BT_OK) {
+            sm->rolled_back = 1u;
+        }
+        if (st != TB371FC_BT_ERR_HCI_STATUS) {
+            dev->initialized = 0u;
+            dev->rx_word = 0u;
+            dev->rx_word_rem = 0u;
+        }
+        sm->state = TB371FC_BT_BAUD_SM_FAILED;
+        return st;
+    }
+    sm->state = TB371FC_BT_BAUD_SM_COMPLETE;
+    return TB371FC_BT_OK;
+}
+
 tb371fc_bt_status_t tb371fc_bt_qca_set_baudrate(
     tb371fc_bt_qca_t *dev,
     uint32_t target_baud) {
-    if (dev == NULL || !dev->initialized) {
+    return tb371fc_bt_qca_baud_switch_run(dev, target_baud, NULL);
+}
+
+tb371fc_bt_status_t tb371fc_bt_qca_tlv_parse(
+    const uint8_t *blob,
+    size_t blob_len,
+    tb371fc_bt_qca_tlv_info_t *out) {
+    if (blob == NULL || out == NULL || blob_len < TB371FC_QCA_TLV_HEADER_BYTES ||
+        blob_len > 0x01000000u) {
         return TB371FC_BT_ERR_INVAL;
     }
-    int code = tb371fc_bt_qca_baud_code(target_baud);
-    if (code < 0) {
+    memset(out, 0, sizeof(*out));
+
+    /* QCA6390 / Hastings ELF rampatch format (btqca.c ELF_TYPE_PATCH: "\x7fELF", >= 7 bytes). */
+    if (blob[0] == 0x7fu && blob[1] == (uint8_t)'E' &&
+        blob[2] == (uint8_t)'L' && blob[3] == (uint8_t)'F') {
+        if (blob_len < 7u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        out->tlv_type = TB371FC_QCA_TLV_TYPE_ELF;
+        out->dnld_mode = TB371FC_QCA_TLV_SKIP_EVT_VSE_CC;
+        out->tlv_length = (uint32_t)blob_len;
+        out->total_bytes = (uint32_t)blob_len;
+        out->chunk_count = (uint32_t)(((blob_len - 1u) / TB371FC_QCA_EDL_MAX_CHUNK_BYTES) + 1u);
+        out->valid = 1u;
+        return TB371FC_BT_OK;
+    }
+
+    const uint8_t tlv_type = blob[0];
+    const uint32_t tlv_len = le24_at(blob + 1u);
+    if (tlv_len == 0u || (size_t)tlv_len > blob_len - TB371FC_QCA_TLV_HEADER_BYTES) {
+        return TB371FC_BT_ERR_PROTO;
+    }
+    const size_t total = TB371FC_QCA_TLV_HEADER_BYTES + (size_t)tlv_len;
+    if (total != blob_len) {
+        return TB371FC_BT_ERR_PROTO; /* Reject trailing garbage */
+    }
+
+    if (tlv_type == TB371FC_QCA_TLV_TYPE_PATCH) {
+        if (tlv_len < TB371FC_QCA_TLV_PATCH_META_BYTES) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        /* Exact Linux btqca.h struct tlv_type_patch (24 bytes after 4-byte tlv_type_hdr):
+         * [4..7]=total_size, [8..11]=data_length, [12]=format_version, [13]=signature,
+         * [14]=download_mode, [15]=reserved1, [16..17]=product_id, [18..19]=rom_build,
+         * [20..21]=patch_version, [22..23]=reserved2, [24..27]=entry */
+        const uint32_t hdr_total = le32_at(blob + 4u);
+        const uint32_t patch_len = le32_at(blob + 8u);
+        const uint8_t dw_cfg = blob[14];
+        if (dw_cfg > TB371FC_QCA_TLV_SKIP_EVT_VSE_CC) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        if (patch_len > tlv_len - TB371FC_QCA_TLV_PATCH_META_BYTES) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        if (hdr_total != 0u && hdr_total != tlv_len) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        out->dnld_mode = dw_cfg;
+        out->patch_data_len = patch_len;
+        out->product_id = le16_at(blob + 16u);
+        out->rom_build = le16_at(blob + 18u);
+        out->patch_version = le16_at(blob + 20u);
+        out->entry_addr = le32_at(blob + 24u);
+    } else if (tlv_type == TB371FC_QCA_TLV_TYPE_NVM) {
+        /* Exact Linux btqca.h struct tlv_type_nvm: 12-byte hdr [tag_id:2][tag_len:2][rsv1:4][rsv2:4] + data. */
+        size_t pos = TB371FC_QCA_TLV_HEADER_BYTES;
+        uint32_t tags = 0u;
+        while (pos < total) {
+            if (total - pos < TB371FC_QCA_TLV_NVM_HDR_BYTES) {
+                return TB371FC_BT_ERR_PROTO;
+            }
+            const uint16_t tag_id = le16_at(blob + pos);
+            const uint16_t tag_len = le16_at(blob + pos + 2u);
+            pos += TB371FC_QCA_TLV_NVM_HDR_BYTES;
+            if ((size_t)tag_len > total - pos) {
+                return TB371FC_BT_ERR_PROTO;
+            }
+            if (tag_id == TB371FC_QCA_TLV_NVM_TAG_BDADDR) {
+                if (tag_len != 6u) {
+                    return TB371FC_BT_ERR_PROTO;
+                }
+                tb371fc_bt_bdaddr_t check;
+                if (tb371fc_bt_validate_bdaddr(blob + pos, &check) != TB371FC_BT_OK) {
+                    return TB371FC_BT_ERR_NOADDR;
+                }
+                out->has_nvm_bdaddr_tag = 1u;
+            }
+            pos += (size_t)tag_len;
+            ++tags;
+        }
+        if (tags == 0u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        out->nvm_tag_count = tags;
+        out->dnld_mode = TB371FC_QCA_TLV_SKIP_EVT_NONE;
+    } else {
+        return TB371FC_BT_ERR_PROTO;
+    }
+
+    out->tlv_type = tlv_type;
+    out->tlv_length = tlv_len;
+    out->total_bytes = (uint32_t)total;
+    out->chunk_count = (uint32_t)(((total - 1u) / TB371FC_QCA_EDL_MAX_CHUNK_BYTES) + 1u);
+    out->valid = 1u;
+    return TB371FC_BT_OK;
+}
+
+tb371fc_bt_status_t tb371fc_bt_qca_edl_build_packet(
+    const uint8_t *blob,
+    size_t blob_len,
+    size_t offset,
+    uint8_t *out_h4_buf,
+    size_t out_cap,
+    size_t *out_h4_len,
+    size_t *out_chunk_len) {
+    if (blob == NULL || out_h4_buf == NULL || out_h4_len == NULL ||
+        out_chunk_len == NULL || blob_len == 0u || offset >= blob_len) {
         return TB371FC_BT_ERR_INVAL;
     }
-    uint8_t bcode = (uint8_t)code;
-    tb371fc_bt_status_t st = tb371fc_bt_hci_send_cmd(dev, TB371FC_QCA_OP_SET_BAUDRATE, &bcode, 1u);
-    if (st != TB371FC_BT_OK) return st;
+    const size_t rem = blob_len - offset;
+    const size_t chunk = (rem > TB371FC_QCA_EDL_MAX_CHUNK_BYTES)
+        ? TB371FC_QCA_EDL_MAX_CHUNK_BYTES : rem;
+    const size_t pkt_len = TB371FC_QCA_EDL_H4_HEADER_BYTES + chunk;
+    if (out_cap < pkt_len) {
+        return TB371FC_BT_ERR_INVAL;
+    }
 
-    /* Pause RX flow during local UART divider switch (hci_qca sequence). */
-    mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR,
-            TB371FC_GENI_UART_MANUAL_RFR_EN | TB371FC_GENI_UART_MANUAL_RFR_HIGH);
-    st = tb371fc_bt_uart_set_baud(dev, target_baud);
-    mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR, 0u);
-    if (st != TB371FC_BT_OK) return st;
+    out_h4_buf[0] = TB371FC_HCI_H4_CMD;
+    out_h4_buf[1] = (uint8_t)(TB371FC_QCA_OP_EDL_PATCH & 0xffu);
+    out_h4_buf[2] = (uint8_t)(TB371FC_QCA_OP_EDL_PATCH >> 8);
+    out_h4_buf[3] = (uint8_t)(2u + chunk); /* subcmd(1) + chunk_len(1) + payload */
+    out_h4_buf[4] = TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD;
+    out_h4_buf[5] = (uint8_t)chunk;
+    memcpy(out_h4_buf + TB371FC_QCA_EDL_H4_HEADER_BYTES, blob + offset, chunk);
 
-    return expect_cmd_complete(dev, TB371FC_QCA_OP_SET_BAUDRATE);
+    *out_h4_len = pkt_len;
+    *out_chunk_len = chunk;
+    return TB371FC_BT_OK;
+}
+
+tb371fc_bt_status_t tb371fc_bt_qca_edl_validate_reply(
+    uint8_t evt_code,
+    const uint8_t *payload,
+    uint8_t payload_len,
+    uint8_t dnld_mode) {
+    if (payload == NULL || dnld_mode > TB371FC_QCA_TLV_SKIP_EVT_VSE_CC) {
+        return TB371FC_BT_ERR_INVAL;
+    }
+    if (evt_code == TB371FC_HCI_EVT_CMD_COMPLETE) {
+        if ((dnld_mode & TB371FC_QCA_TLV_SKIP_EVT_CC) != 0u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        /* QCA6390 (>= WCN3991) CC payload: [ncmd, 0x00, 0xFC, cresp=0x00, rtype=0x1E]. */
+        if (payload_len != 5u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        uint16_t op = (uint16_t)payload[1] | ((uint16_t)payload[2] << 8);
+        if (op != TB371FC_QCA_OP_EDL_PATCH) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        if (payload[3] != TB371FC_QCA_EDL_CMD_REQ_RES_EVT ||
+            payload[4] != TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD) {
+            return TB371FC_BT_ERR_IO;
+        }
+        return TB371FC_BT_OK;
+    }
+    if (evt_code == TB371FC_HCI_EVT_VENDOR) {
+        if ((dnld_mode & TB371FC_QCA_TLV_SKIP_EVT_VSE) != 0u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        /* Legacy VSE payload: edl_event_hdr { cresp=0x00, rtype=0x04 } + tlv_seg_resp { result=0x00 }. */
+        if (payload_len != 3u) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        if (payload[0] != TB371FC_QCA_EDL_CMD_REQ_RES_EVT ||
+            payload[1] != TB371FC_QCA_EDL_TVL_DNLD_RES_EVT) {
+            return TB371FC_BT_ERR_PROTO;
+        }
+        return (payload[2] == 0x00u) ? TB371FC_BT_OK : TB371FC_BT_ERR_IO;
+    }
+    return TB371FC_BT_ERR_PROTO;
 }
 
 tb371fc_bt_status_t tb371fc_bt_qca_hci_reset(tb371fc_bt_qca_t *dev) {

@@ -35,6 +35,10 @@ typedef struct sim_bt_hw {
     uint8_t programmed_bdaddr[6];
     uint8_t baud_switched_code;
     unsigned int hci_resets;
+    unsigned int delay_calls;
+    unsigned int delay_us_total;
+    unsigned int delay_at_baud_clk_switch;
+    int baud_reply_mode; /* 0=CC status 0, 1=CC HCI status 0x01, 2=timeout/no reply, 3=wrong opcode (ERR_PROTO) */
     int appver_reply_mode; /* 0=vendor 0xff, 1=cmd_complete 0x0e valid, 2=bad sublen, 3=bad status, 4=bad op, 5=bad subcmd, 6=short plen */
 } sim_bt_hw_t;
 
@@ -89,11 +93,25 @@ static void sim_qca_process_tx(sim_bt_hw_t *hw) {
         }
     } else if (op == TB371FC_QCA_OP_SET_BAUDRATE && plen == 1u) {
         hw->baud_switched_code = hw->tx_accum[4];
-        const uint8_t rsp[7] = {
-            TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
-            1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x00u,
-        };
-        sim_rx_push(hw, rsp, sizeof(rsp));
+        if (hw->baud_reply_mode == 0) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x00u,
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } else if (hw->baud_reply_mode == 1) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x01u,
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } else if (hw->baud_reply_mode == 3) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, 0x03u, 0x0cu, 0x00u, /* mismatched opcode -> ERR_PROTO */
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } /* baud_reply_mode == 2: suppress reply to force timeout */
     } else if (op == TB371FC_HCI_OP_RESET && plen == 0u) {
         ++hw->hci_resets;
         const uint8_t rsp[7] = {
@@ -185,7 +203,12 @@ static uint32_t sim_uart_rd(void *ctx, uint32_t off) {
 static void sim_uart_wr(void *ctx, uint32_t off, uint32_t val) {
     sim_bt_hw_t *hw = (sim_bt_hw_t *)ctx;
     switch (off) {
-    case TB371FC_GENI_SER_M_CLK_CFG: hw->m_clk_cfg = val; break;
+    case TB371FC_GENI_SER_M_CLK_CFG:
+        if (hw->baud_switched_code != 0u && hw->delay_at_baud_clk_switch == 0u) {
+            hw->delay_at_baud_clk_switch = hw->delay_us_total;
+        }
+        hw->m_clk_cfg = val;
+        break;
     case TB371FC_GENI_SER_S_CLK_CFG: hw->s_clk_cfg = val; break;
     case TB371FC_GENI_UART_MANUAL_RFR: hw->manual_rfr = val; break;
     case TB371FC_GENI_S_CMD0: hw->s_cmd = val; break;
@@ -201,7 +224,11 @@ static void sim_uart_wr(void *ctx, uint32_t off, uint32_t val) {
 }
 
 static void sim_delay(void *ctx, unsigned int us) {
-    (void)ctx; (void)us;
+    sim_bt_hw_t *hw = (sim_bt_hw_t *)ctx;
+    if (hw != NULL) {
+        ++hw->delay_calls;
+        hw->delay_us_total += us;
+    }
 }
 
 /* Build a minimal valid FDT containing bluetooth/local-bd-address. */
@@ -312,7 +339,7 @@ static void test_uart6_probe_and_qca6390_hci_init(void) {
     assert(ver.soc_id == 0x400a0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
 
     assert(tb371fc_bt_qca_set_baudrate(&dev, TB371FC_BT_BAUD_OPERATIONAL) == TB371FC_BT_OK);
-    assert(hw.baud_switched_code == 0x0bu);
+    assert(hw.baud_switched_code == 0x11u);
     assert(dev.current_baud == 3200000u && dev.current_clk_div == 2u);
     assert(hw.m_clk_cfg == (TB371FC_GENI_SER_CLK_EN | (2u << TB371FC_GENI_CLK_DIV_SHIFT)));
     assert(hw.manual_rfr == 0u);
@@ -368,10 +395,194 @@ static void test_qca6390_cmd_complete_version_reply(void) {
     }
 }
 
+static void test_qca6390_baud_state_machine_and_bounds(void) {
+    sim_bt_hw_t hw;
+    memset(&hw, 0, sizeof(hw));
+    hw.gcc_vote1 = (1u << 26);
+    hw.sw_ctrl_io = 1u;
+
+    tb371fc_bt_config_t cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.gcc = (tb371fc_bt_mmio_ops_t){&hw, sim_gcc_rd, sim_gcc_wr, sim_delay};
+    cfg.tlmm = (tb371fc_bt_mmio_ops_t){&hw, sim_tlmm_rd, sim_tlmm_wr, sim_delay};
+    cfg.uart_se = (tb371fc_bt_mmio_ops_t){&hw, sim_uart_rd, sim_uart_wr, sim_delay};
+    cfg.qup0_wrap = (tb371fc_bt_mmio_ops_t){&hw, sim_wrap_rd, NULL, sim_delay};
+    cfg.se_src_clk_hz = 102400000u;
+    cfg.poll_budget = 64u;
+    cfg.allow_bt_en_toggle = 1u;
+    cfg.enable_hw_flow_ctrl = 1u;
+
+    tb371fc_bt_qca_t dev;
+    assert(tb371fc_bt_qca_probe(&dev, &cfg) == TB371FC_BT_OK);
+
+    /* 1. Out-of-range / unsupported baudrates rejected cleanly before touching UART. */
+    tb371fc_bt_baud_sm_t sm;
+    assert(tb371fc_bt_qca_baud_switch_run(&dev, 0u, &sm) == TB371FC_BT_ERR_INVAL);
+    assert(sm.state == TB371FC_BT_BAUD_SM_FAILED && dev.current_baud == TB371FC_BT_BAUD_INIT);
+    assert(tb371fc_bt_qca_baud_switch_run(&dev, 4000000u, &sm) == TB371FC_BT_ERR_INVAL);
+    assert(sm.state == TB371FC_BT_BAUD_SM_FAILED && hw.baud_switched_code == 0u);
+    assert(tb371fc_bt_qca_baud_switch_run(&dev, 921600u, &sm) == TB371FC_BT_ERR_INVAL);
+    assert(dev.current_baud == TB371FC_BT_BAUD_INIT);
+
+    /* Verify exact Linux btqca.h enum qca_baudrate vendor codes. */
+    assert(tb371fc_bt_qca_baud_code(115200u) == 0x00);
+    assert(tb371fc_bt_qca_baud_code(1000000u) == 0x0b);
+    assert(tb371fc_bt_qca_baud_code(2000000u) == 0x0d);
+    assert(tb371fc_bt_qca_baud_code(3000000u) == 0x0e);
+    assert(tb371fc_bt_qca_baud_code(3200000u) == 0x11);
+
+    /* 2. Valid 115200 -> 3.2 Mbps state-machine transition with settle delay & flow-control pause/resume. */
+    const unsigned int delay_before = hw.delay_us_total;
+    assert(tb371fc_bt_qca_baud_switch_run(&dev, TB371FC_BT_BAUD_OPERATIONAL, &sm) == TB371FC_BT_OK);
+    assert(sm.state == TB371FC_BT_BAUD_SM_COMPLETE);
+    assert(sm.prev_baud == 115200u && sm.target_baud == 3200000u);
+    assert(sm.target_div == 2u && sm.vendor_baud_code == 0x11u && sm.flow_ctrl_enabled == 1u);
+    assert(hw.delay_at_baud_clk_switch > delay_before); /* settle delay occurred before UART divider switch */
+    assert(sm.rolled_back == 0u && hw.manual_rfr == 0u);
+
+    /* 3. Explicit controller rejection (HCI status != 0) rolls back & keeps dev.initialized=1;
+     *    ambiguous failures (ERR_TIMEOUT, ERR_PROTO) roll back local divider AND fail-closed
+     *    by setting dev.initialized=0 and rx_word_rem=0 so subsequent HCI calls return ERR_INVAL. */
+    for (int mode = 1; mode <= 3; ++mode) {
+        memset(&hw, 0, sizeof(hw));
+        hw.gcc_vote1 = (1u << 26);
+        hw.sw_ctrl_io = 1u;
+        hw.baud_reply_mode = mode;
+        assert(tb371fc_bt_qca_probe(&dev, &cfg) == TB371FC_BT_OK);
+        const uint32_t init_mclk = hw.m_clk_cfg;
+        const uint32_t init_baud = dev.current_baud;
+        tb371fc_bt_status_t r = tb371fc_bt_qca_baud_switch_run(&dev, TB371FC_BT_BAUD_OPERATIONAL, &sm);
+        tb371fc_bt_status_t want = (mode == 1) ? TB371FC_BT_ERR_HCI_STATUS
+                                 : (mode == 2) ? TB371FC_BT_ERR_TIMEOUT
+                                               : TB371FC_BT_ERR_PROTO;
+        assert(r == want);
+        assert(sm.state == TB371FC_BT_BAUD_SM_FAILED);
+        assert(sm.rolled_back == 1u);
+        assert(dev.current_baud == init_baud);
+        assert(hw.m_clk_cfg == init_mclk);
+        assert(hw.manual_rfr == 0u);
+        if (mode == 1) {
+            assert(dev.initialized == 1u);
+            assert(tb371fc_bt_qca_hci_reset(&dev) == TB371FC_BT_OK);
+        } else {
+            assert(dev.initialized == 0u && dev.rx_word_rem == 0u);
+            assert(tb371fc_bt_hci_send_cmd(&dev, TB371FC_HCI_OP_RESET, NULL, 0u) == TB371FC_BT_ERR_INVAL);
+            assert(tb371fc_bt_qca_hci_reset(&dev) == TB371FC_BT_ERR_INVAL);
+        }
+    }
+}
+
+static void test_qca6390_tlv_parser_edl_packetizer_and_replies(void) {
+    /* 1. Synthetic QCA rampatch TLV spanning 3 EDL chunks (4B hdr + 24B tlv_type_patch + 500B data = 528B). */
+    uint8_t patch[528];
+    memset(patch, 0, sizeof(patch));
+    const uint32_t tlv_len = (uint32_t)(sizeof(patch) - 4u); /* 524 */
+    patch[0] = TB371FC_QCA_TLV_TYPE_PATCH;
+    patch[1] = (uint8_t)(tlv_len & 0xffu);
+    patch[2] = (uint8_t)((tlv_len >> 8) & 0xffu);
+    patch[3] = (uint8_t)((tlv_len >> 16) & 0xffu);
+    /* total_size = 524, data_length = 500, download_mode = SKIP_EVT_NONE,
+     * product_id = 0x0200, rom_build = 0x0201, patch_version = 0x0010, entry = 0x00010000 */
+    patch[4] = (uint8_t)(tlv_len & 0xffu);
+    patch[5] = (uint8_t)((tlv_len >> 8) & 0xffu);
+    patch[8] = (uint8_t)(500u & 0xffu);
+    patch[9] = (uint8_t)(500u >> 8);
+    patch[14] = TB371FC_QCA_TLV_SKIP_EVT_NONE;
+    patch[16] = 0x00u; patch[17] = 0x02u; /* product_id */
+    patch[18] = 0x01u; patch[19] = 0x02u; /* rom_build */
+    patch[20] = 0x10u; patch[21] = 0x00u; /* patch_version */
+    patch[24] = 0x00u; patch[25] = 0x00u; patch[26] = 0x01u; patch[27] = 0x00u; /* entry */
+    for (size_t i = 28u; i < sizeof(patch); ++i) {
+        patch[i] = (uint8_t)((i * 19u + 7u) & 0xffu);
+    }
+
+    tb371fc_bt_qca_tlv_info_t info;
+    assert(tb371fc_bt_qca_tlv_parse(patch, sizeof(patch), &info) == TB371FC_BT_OK);
+    assert(info.valid == 1u && info.tlv_type == TB371FC_QCA_TLV_TYPE_PATCH);
+    assert(info.tlv_length == 524u && info.total_bytes == 528u && info.patch_data_len == 500u);
+    assert(info.product_id == 0x0200u && info.rom_build == 0x0201u && info.patch_version == 0x0010u);
+    assert(info.entry_addr == 0x00010000u && info.chunk_count == 3u); /* 243 + 243 + 42 */
+
+    /* ELF rampatch header ("\x7fELF", >= 7B) sets SKIP_EVT_VSE_CC; truncated ELF rejected. */
+    const uint8_t elf_ok[16] = {0x7fu, 'E', 'L', 'F', 1u, 1u, 1u, 0u};
+    assert(tb371fc_bt_qca_tlv_parse(elf_ok, sizeof(elf_ok), &info) == TB371FC_BT_OK);
+    assert(info.tlv_type == TB371FC_QCA_TLV_TYPE_ELF && info.dnld_mode == TB371FC_QCA_TLV_SKIP_EVT_VSE_CC);
+    assert(tb371fc_bt_qca_tlv_parse(elf_ok, 6u, &info) == TB371FC_BT_ERR_PROTO);
+
+    /* Chunked EDL H4 packetizer round-trip across all 3 chunks (243 + 243 + 42 = 528 bytes). */
+    uint8_t pkt[TB371FC_QCA_EDL_MAX_H4_PACKET_BYTES];
+    size_t off = 0u, chunks = 0u;
+    while (off < sizeof(patch)) {
+        size_t h4_len = 0u, clen = 0u;
+        assert(tb371fc_bt_qca_edl_build_packet(patch, sizeof(patch), off, pkt, sizeof(pkt), &h4_len, &clen) == TB371FC_BT_OK);
+        assert(pkt[0] == TB371FC_HCI_H4_CMD && pkt[1] == 0x00u && pkt[2] == 0xfcu);
+        assert(pkt[3] == (uint8_t)(2u + clen) && pkt[4] == TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD && pkt[5] == (uint8_t)clen);
+        assert(h4_len == TB371FC_QCA_EDL_H4_HEADER_BYTES + clen);
+        assert(memcmp(pkt + 6u, patch + off, clen) == 0);
+        off += clen;
+        ++chunks;
+    }
+    assert(chunks == 3u && off == sizeof(patch));
+    size_t dummy_len = 0u, dummy_chunk = 0u;
+    assert(tb371fc_bt_qca_edl_build_packet(patch, sizeof(patch), sizeof(patch), pkt, sizeof(pkt), &dummy_len, &dummy_chunk) == TB371FC_BT_ERR_INVAL);
+    assert(tb371fc_bt_qca_edl_build_packet(patch, sizeof(patch), 0u, pkt, 10u, &dummy_len, &dummy_chunk) == TB371FC_BT_ERR_INVAL);
+
+    /* 2. Malicious / truncated / trailing-garbage / bad-dw_cfg TLV blobs rejected fail-closed. */
+    assert(tb371fc_bt_qca_tlv_parse(patch, 3u, &info) == TB371FC_BT_ERR_INVAL);
+    assert(tb371fc_bt_qca_tlv_parse(patch, sizeof(patch) - 1u, &info) == TB371FC_BT_ERR_PROTO);
+    uint8_t bad_patch[532];
+    memcpy(bad_patch, patch, sizeof(patch));
+    bad_patch[528] = 0xaa;
+    assert(tb371fc_bt_qca_tlv_parse(bad_patch, sizeof(bad_patch), &info) == TB371FC_BT_ERR_PROTO); /* trailing byte */
+    bad_patch[14] = 0x05u; /* invalid dw_cfg */
+    assert(tb371fc_bt_qca_tlv_parse(bad_patch, sizeof(patch), &info) == TB371FC_BT_ERR_PROTO);
+    bad_patch[14] = 0x00u;
+    bad_patch[8] = 0xffu; bad_patch[9] = 0xffu; /* patch_data_len > tlv_len - 24 */
+    assert(tb371fc_bt_qca_tlv_parse(bad_patch, sizeof(patch), &info) == TB371FC_BT_ERR_PROTO);
+
+    /* 3. Synthetic NVM TLV with 2 12-byte-header sub-TLVs (tag 0x001b + synthetic locally-administered BD_ADDR tag 0x0002). */
+    uint8_t nvm[4 + (12 + 2) + (12 + 6)];
+    memset(nvm, 0, sizeof(nvm));
+    const uint32_t nvm_len = (uint32_t)(sizeof(nvm) - 4u);
+    nvm[0] = TB371FC_QCA_TLV_TYPE_NVM;
+    nvm[1] = (uint8_t)nvm_len;
+    /* Tag 0 at offset 4: tag_id=0x001b, tag_len=2, reserve1=0, reserve2=0, data=[0x11, 0x22] */
+    nvm[4] = 0x1bu; nvm[5] = 0x00u; nvm[6] = 2u; nvm[7] = 0u; nvm[16] = 0x11u; nvm[17] = 0x22u;
+    /* Tag 1 at offset 18: tag_id=0x0002, tag_len=6, reserve1=0, reserve2=0, data=[01,00,00,00,00,02] */
+    nvm[18] = 0x02u; nvm[19] = 0x00u; nvm[20] = 6u; nvm[21] = 0u;
+    nvm[30] = 0x01u; nvm[31] = 0x00u; nvm[32] = 0x00u; nvm[33] = 0x00u; nvm[34] = 0x00u; nvm[35] = 0x02u;
+    assert(tb371fc_bt_qca_tlv_parse(nvm, sizeof(nvm), &info) == TB371FC_BT_OK);
+    assert(info.nvm_tag_count == 2u && info.has_nvm_bdaddr_tag == 1u);
+
+    /* NVM with all-zero placeholder BD_ADDR tag rejected as ERR_NOADDR; truncated tag rejected as ERR_PROTO. */
+    memset(nvm + 30u, 0, 6u);
+    assert(tb371fc_bt_qca_tlv_parse(nvm, sizeof(nvm), &info) == TB371FC_BT_ERR_NOADDR);
+    nvm[20] = 99u; /* tag_len exceeds remaining TLV */
+    assert(tb371fc_bt_qca_tlv_parse(nvm, sizeof(nvm), &info) == TB371FC_BT_ERR_PROTO);
+
+    /* 4. EDL reply validator (QCA6390 CC 0x0E [ncmd,op_lo,op_hi,cresp=0x00,rtype=0x1E] + legacy VSE 0xFF). */
+    const uint8_t cc_ok[5] = {1u, 0x00u, 0xfcu, TB371FC_QCA_EDL_CMD_REQ_RES_EVT, TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD};
+    const uint8_t cc_err[5] = {1u, 0x00u, 0xfcu, 0x01u, TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD};
+    const uint8_t cc_wrong_op[5] = {1u, 0x03u, 0x0cu, 0x00u, TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD};
+    const uint8_t vse_ok[3] = {TB371FC_QCA_EDL_CMD_REQ_RES_EVT, TB371FC_QCA_EDL_TVL_DNLD_RES_EVT, 0x00u};
+    const uint8_t vse_err[3] = {TB371FC_QCA_EDL_CMD_REQ_RES_EVT, TB371FC_QCA_EDL_TVL_DNLD_RES_EVT, 0x12u};
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_CMD_COMPLETE, cc_ok, 5u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_OK);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_CMD_COMPLETE, cc_err, 5u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_ERR_IO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_CMD_COMPLETE, cc_wrong_op, 5u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_ERR_PROTO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_CMD_COMPLETE, cc_ok, 5u, TB371FC_QCA_TLV_SKIP_EVT_CC) == TB371FC_BT_ERR_PROTO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_CMD_COMPLETE, cc_ok, 4u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_ERR_PROTO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_VENDOR, vse_ok, 3u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_OK);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_VENDOR, vse_err, 3u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_ERR_IO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_VENDOR, vse_ok, 3u, TB371FC_QCA_TLV_SKIP_EVT_VSE) == TB371FC_BT_ERR_PROTO);
+    assert(tb371fc_bt_qca_edl_validate_reply(TB371FC_HCI_EVT_VENDOR, vse_ok, 2u, TB371FC_QCA_TLV_SKIP_EVT_NONE) == TB371FC_BT_ERR_PROTO);
+}
+
 int main(void) {
     test_dt_bdaddr_placeholder_and_validation();
     test_uart6_probe_and_qca6390_hci_init();
     test_qca6390_cmd_complete_version_reply();
-    puts("PASS: TB371FC GENI UART6 QCA6390 Bluetooth probe/init suite");
+    test_qca6390_baud_state_machine_and_bounds();
+    test_qca6390_tlv_parser_edl_packetizer_and_replies();
+    puts("PASS: TB371FC GENI UART6 QCA6390 Bluetooth probe/init/TLV suite");
     return 0;
 }

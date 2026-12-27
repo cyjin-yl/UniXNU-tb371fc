@@ -130,8 +130,27 @@ extern "C" {
 
 #define TB371FC_QCA_EDL_PATCH_VER_REQ_CMD      0x00u
 #define TB371FC_QCA_EDL_GET_APPVER_CMD         0x19u
+#define TB371FC_QCA_EDL_PATCH_TLV_REQ_CMD      0x1eu
 #define TB371FC_QCA_EDL_GET_BUILD_INFO_CMD     0x20u
+#define TB371FC_QCA_EDL_CMD_REQ_RES_EVT        0x00u
 #define TB371FC_QCA_EDL_APPVER_EVT             0x02u
+#define TB371FC_QCA_EDL_TVL_DNLD_RES_EVT       0x04u
+
+/* QCA6390 / Hastings TLV firmware framing (btqca.h, zero embedded firmware/MACs). */
+#define TB371FC_QCA_TLV_HEADER_BYTES           4u
+#define TB371FC_QCA_TLV_PATCH_META_BYTES       24u /* sizeof(struct tlv_type_patch) */
+#define TB371FC_QCA_TLV_NVM_HDR_BYTES          12u /* sizeof(struct tlv_type_nvm) */
+#define TB371FC_QCA_TLV_TYPE_PATCH             0x01u
+#define TB371FC_QCA_TLV_TYPE_NVM               0x02u
+#define TB371FC_QCA_TLV_TYPE_ELF               0x03u
+#define TB371FC_QCA_TLV_NVM_TAG_BDADDR         0x0002u
+#define TB371FC_QCA_EDL_MAX_CHUNK_BYTES        243u
+#define TB371FC_QCA_EDL_H4_HEADER_BYTES        6u /* H4(1) + op(2) + plen(1) + subcmd(1) + chunk_len(1) */
+#define TB371FC_QCA_EDL_MAX_H4_PACKET_BYTES    (TB371FC_QCA_EDL_H4_HEADER_BYTES + TB371FC_QCA_EDL_MAX_CHUNK_BYTES)
+#define TB371FC_QCA_TLV_SKIP_EVT_NONE          0x00u
+#define TB371FC_QCA_TLV_SKIP_EVT_VSE           0x01u
+#define TB371FC_QCA_TLV_SKIP_EVT_CC            0x02u
+#define TB371FC_QCA_TLV_SKIP_EVT_VSE_CC        0x03u
 
 #define TB371FC_BT_BAUD_INIT                   115200u
 #define TB371FC_BT_BAUD_OPERATIONAL            3200000u
@@ -145,6 +164,7 @@ typedef enum tb371fc_bt_status {
     TB371FC_BT_ERR_IO = -5,
     TB371FC_BT_ERR_NODEV = -19,
     TB371FC_BT_ERR_PROTO = -71,
+    TB371FC_BT_ERR_HCI_STATUS = -74,
     TB371FC_BT_ERR_NOADDR = -99,
 } tb371fc_bt_status_t;
 
@@ -172,6 +192,43 @@ typedef struct tb371fc_bt_qca_version {
     uint16_t rom_version;
     uint32_t soc_id;
 } tb371fc_bt_qca_version_t;
+
+typedef enum tb371fc_bt_baud_sm_state {
+    TB371FC_BT_BAUD_SM_IDLE = 0u,
+    TB371FC_BT_BAUD_SM_CMD_SENT = 1u,
+    TB371FC_BT_BAUD_SM_FLOW_PAUSED = 2u,
+    TB371FC_BT_BAUD_SM_DIV_PROGRAMMED = 3u,
+    TB371FC_BT_BAUD_SM_FLOW_RESUMED = 4u,
+    TB371FC_BT_BAUD_SM_COMPLETE = 5u,
+    TB371FC_BT_BAUD_SM_FAILED = 6u,
+} tb371fc_bt_baud_sm_state_t;
+
+typedef struct tb371fc_bt_baud_sm {
+    tb371fc_bt_baud_sm_state_t state;
+    uint32_t prev_baud;
+    uint32_t target_baud;
+    uint32_t prev_div;
+    uint32_t target_div;
+    uint8_t vendor_baud_code;
+    uint8_t flow_ctrl_enabled;
+    uint8_t rolled_back;
+} tb371fc_bt_baud_sm_t;
+
+typedef struct tb371fc_bt_qca_tlv_info {
+    uint8_t valid;
+    uint8_t tlv_type;
+    uint8_t dnld_mode;
+    uint8_t has_nvm_bdaddr_tag;
+    uint32_t tlv_length;
+    uint32_t total_bytes;
+    uint32_t patch_data_len;
+    uint16_t product_id;
+    uint16_t rom_build;
+    uint16_t patch_version;
+    uint32_t entry_addr;
+    uint32_t chunk_count;
+    uint32_t nvm_tag_count;
+} tb371fc_bt_qca_tlv_info_t;
 
 typedef struct tb371fc_bt_bdaddr {
     /* Stored LSB-first, matching DT local-bd-address & HCI wire order. */
@@ -256,9 +313,35 @@ tb371fc_bt_status_t tb371fc_bt_qca_read_version(
     tb371fc_bt_qca_t *dev,
     tb371fc_bt_qca_version_t *out);
 
+tb371fc_bt_status_t tb371fc_bt_qca_baud_switch_run(
+    tb371fc_bt_qca_t *dev,
+    uint32_t target_baud,
+    tb371fc_bt_baud_sm_t *sm_out);
+
 tb371fc_bt_status_t tb371fc_bt_qca_set_baudrate(
     tb371fc_bt_qca_t *dev,
     uint32_t target_baud);
+
+/* QCA6390/Hastings TLV parser, chunked EDL packetizer (0xFC00), and reply validator. */
+tb371fc_bt_status_t tb371fc_bt_qca_tlv_parse(
+    const uint8_t *blob,
+    size_t blob_len,
+    tb371fc_bt_qca_tlv_info_t *out);
+
+tb371fc_bt_status_t tb371fc_bt_qca_edl_build_packet(
+    const uint8_t *blob,
+    size_t blob_len,
+    size_t offset,
+    uint8_t *out_h4_buf,
+    size_t out_cap,
+    size_t *out_h4_len,
+    size_t *out_chunk_len);
+
+tb371fc_bt_status_t tb371fc_bt_qca_edl_validate_reply(
+    uint8_t evt_code,
+    const uint8_t *payload,
+    uint8_t payload_len,
+    uint8_t dnld_mode);
 
 tb371fc_bt_status_t tb371fc_bt_qca_hci_reset(tb371fc_bt_qca_t *dev);
 
