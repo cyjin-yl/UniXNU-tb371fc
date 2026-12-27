@@ -119,11 +119,13 @@ int main(void) {
     hw.sspp[0][0x14 / 4] = boot_pa;
     hw.sspp[0][0x24 / 4] = stride;
     hw.sspp[0][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[0][0x34 / 4] = 0x03020001u;
     hw.sspp[1][0x00 / 4] = (h << 16) | half_w;
     hw.sspp[1][0x0c / 4] = (h << 16) | half_w;
     hw.sspp[1][0x14 / 4] = boot_pa + half_w * 4u;
     hw.sspp[1][0x24 / 4] = stride;
     hw.sspp[1][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[1][0x34 / 4] = 0x03020001u;
 
     assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
     assert(dpu.active && dpu.ctl_index == 0 && dpu.intf_index == 1 && dpu.pipe_count == 2);
@@ -167,12 +169,19 @@ int main(void) {
     hw.sspp[4][0x0c / 4] = (h << 16) | half_w;
     hw.sspp[4][0x14 / 4] = boot_pa;
     hw.sspp[4][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[4][0x34 / 4] = 0x03020001u;
     hw.sspp[4][0x16c / 4] = (h << 16) | half_w;
     hw.sspp[4][0x160 / 4] = (h << 16) | half_w;
     hw.sspp[4][0x168 / 4] = half_w;
     hw.sspp[4][0x18 / 4] = boot_pa;
     hw.sspp[4][0x174 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
     hw.sspp[4][0x24 / 4] = (stride << 16) | stride;
+    hw.sspp[4][0x178 / 4] = 0x03010002u; /* RGBA on just the right rectangle */
+    assert(!tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h) && !dpu.active);
+    hw.sspp[4][0x178 / 4] = 0x03020001u;
+    hw.sspp[4][0x168 / 4] = half_w - 1u; /* one column duplicated, final column missing */
+    assert(!tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h) && !dpu.active);
+    hw.sspp[4][0x168 / 4] = half_w;
 
     assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
     assert(dpu.active && dpu.ctl_index == 1 && dpu.pipe_count == 2 && dpu.flush_mask == (1u << 11));
@@ -192,11 +201,13 @@ int main(void) {
     hw.sspp[0][0x14 / 4] = boot_pa;
     hw.sspp[0][0x24 / 4] = stride;
     hw.sspp[0][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[0][0x34 / 4] = 0x03020001u;
     hw.sspp[1][0x00 / 4] = (h << 16) | half_w;
     hw.sspp[1][0x0c / 4] = (h << 16) | half_w;
     hw.sspp[1][0x14 / 4] = boot_pa + half_w * 4u;
     hw.sspp[1][0x24 / 4] = stride;
     hw.sspp[1][0x30 / 4] = TB371FC_DPU_LINEAR_8888_MASK;
+    hw.sspp[1][0x34 / 4] = 0x03020001u;
     assert(tb371fc_dpu_probe(&dpu, &ops, &hw, boot_pa, stride, w, h));
     assert(dpu.active && dpu.ctl_index == 0 && dpu.intf_index == 1 && dpu.pipe_count == 2);
     assert(tb371fc_dpu_commit_flip(&dpu, &ops, &hw, new_pa, stride));
