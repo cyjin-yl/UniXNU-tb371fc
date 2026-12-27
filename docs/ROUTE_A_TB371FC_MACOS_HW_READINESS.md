@@ -61,6 +61,28 @@ The prior SCCP FC-pruning pre-pass in `air_to_nir.cpp` had four specific blind s
 - `tests/test_route_a_native_display.py`: verifies fail-closed probe rejection, 2944x1840 dual-SSPP split-LM flip + restore, parallel multirect flip, and fallback gates under `-std=c11 -Wall -Wextra -Werror`.
 - Direct C cross-verification against `cyjin-yl/qemu-tb371fc` `hw/display/qcom-dpu-linear-core.c` + `qcom-dpu-sspp.c` (`-DQCOM_DPU_LINEAR_STANDALONE -DQCOM_DPU_SSPP_STANDALONE`): probed a live 2944px dual-LM (VIG0+VIG1, LM0+LM1, INTF1+INTF2) DPU instance, flipped from `0x9c000000` to `0xd0000000`, latched on vsync, confirmed `INTF_FRAME_COUNT` advance and 47,104 bytes of exact flipped DMA pixel readback with 0 faults, and restored `0x9c000000` cleanly.
 
+### Full-frame model acceptance (2026-12-27)
+
+[UniXNU c7afc447](https://github.com/cyjin-yl/UniXNU-tb371fc/commit/c7afc447d3274390ab2bdce0cee287bad16f6887) passed 9 focused tests (0 failures, 0 skips) and the repository check (860 source/license entries) in an isolated Crater CPU job on Ubuntu 24.04 x86-64, Python 3.12.3, GCC/G++ 13.2.0. The [scanout test](../tests/test_route_a_scanout_consistency.py) verifies the SHA-256 of all ten external model files before compilation. To reproduce with the same public inputs, run these commands from the repository root.
+
+```sh
+export ROUTE_A_SCANOUT_QEMU="$(mktemp -d)"
+git -C "$ROUTE_A_SCANOUT_QEMU" init -q
+git -C "$ROUTE_A_SCANOUT_QEMU" fetch --depth=1 --no-tags https://github.com/cyjin-yl/qemu-tb371fc.git b1d84f5d5efbe820af6846669a54448e4ada13f1
+git -C "$ROUTE_A_SCANOUT_QEMU" checkout -q FETCH_HEAD -- hw/display include/hw/display
+python3 -B scripts/check_repository.py
+python3 -B -m unittest discover -s tests -p 'test_route_a_*display*.py' -v
+python3 -B tests/test_route_a_scanout_consistency.py -v
+```
+
+Without `ROUTE_A_SCANOUT_QEMU` the A650/DPU test explicitly skips. The other eight run offline. The fixture uses synthetic pixels and bounded memory callbacks, with no firmware or captured screen data.
+
+- **CPU and cache range.** The Metal frontend's `cleanToCoherency` loop visits 340,400 successive 64-byte lines of an 11,840-byte pitch source. Host callbacks model `dc cvac` by copying each line to separate DMA-visible storage and check that `dsb sy` ends the pass. The CPU layer copy matches all 1,840 active rows at the 11,776-byte boot pitch. The two checks exercise the address walk and byte layout independently of real cache hardware.
+- **Boot and A650 frames.** The synthetic boot image at `0x9c000000` and the blit input have complementary RGB values at every pixel. QEMU's standalone A650 2D engine writes 21,667,840 active bytes to a different buffer at `0xd0000000`, leaving each 64-byte padding region intact. The DPU consumes that same buffer through two 1,472-pixel VIG/LM paths. Each successful read checks all 5,416,960 RGBA pixels against the coordinate pattern, including the seam, bottom row and opaque XRGB output. The driver requires `UNPACK=0x03020001` for [linear XRGB/ARGB](https://github.com/tem423/android_kernel_lenovo_tb371fc/blob/9d8abebf4ac4d45cf4cc11b5b6bc5e4483d10fd1/techpack/display/msm/sde/sde_formats.c) and contiguous source coverage. A swapped right rectangle and a o…
+- **Handoff.** The test checks the barrier callbacks on either side of `CTL_FLUSH`. Before latch the previous buffer remains visible in both directions. After latch the scanout matches the blit, then the restored boot image. A separate fetch fails at the very last pixel after 21,667,836 bytes. Both interfaces signal underrun and advance their counters. Counting boundaries alone cannot establish a complete frame.
+
+This run exercises standalone components. It leaves the guest producer's cache maintenance calls, noncoherent GPU/DPU visibility, SMMU mappings, fence and IRQ delivery, WindowServer composition, DSC/DSI transmission and the physical panel unverified. The direct-flip helper orders MMIO with barriers. Those barriers alone cannot clean a cacheable producer's dirty lines.
+
 ---
 
 ## Track C: macOS Root on UFS LUN0 & Exact Gap Audit
