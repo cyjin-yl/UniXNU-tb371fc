@@ -63,7 +63,7 @@ static tb371fc_touch_hw_status_t nvt_read_mem(
     uint32_t addr,
     uint8_t *out,
     size_t len) {
-    if (len == 0u || len + 2u > sizeof(dev->tx_scratch)) {
+    if (len == 0u || len > sizeof(dev->tx_scratch) - 2u) {
         return TB371FC_TOUCH_HW_ERR_INVAL;
     }
     tb371fc_touch_hw_status_t st = nvt_set_page_ro(dev, addr);

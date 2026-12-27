@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +99,36 @@ class MicroSD(unittest.TestCase):
         h_str, t_str = sign_root.header_file(img, GUID, 3, fake_key)
         self.assertEqual(h_mem, h_str)
         self.assertEqual(t_mem, t_str)
+
+    def test_sign_root_streaming_rejects_growing_file_immediately(self):
+        # Verify header_file() stops immediately on seen > size instead of extending hashes bytearray.
+        img = self.path / "growing_root.raw"
+        img.write_bytes(b"\x11" * 4096)
+        fake_key = b"VROOTKEY" + b"\x80" + bytes(383) + b"\x01\x00\x01"
+
+        class GrowingStream:
+            def __init__(self):
+                self.calls = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n):
+                self.calls += 1
+                if self.calls == 1:
+                    return b"\x11" * 4096
+                if self.calls == 2:
+                    return b"\x22" * 4096
+                raise AssertionError("header_file continued reading past seen > size")
+
+        stream = GrowingStream()
+        with mock.patch.object(Path, "open", return_value=stream):
+            with self.assertRaisesRegex(SystemExit, "changed size"):
+                sign_root.header_file(img, GUID, 1, fake_key)
+        self.assertEqual(stream.calls, 2)
 
     def test_corruption_and_wrong_partition(self):
         with self.image.open("w+b", buffering=0) as disk:

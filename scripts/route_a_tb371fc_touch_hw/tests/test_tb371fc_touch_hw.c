@@ -429,14 +429,14 @@ int main(void) {
     hw.trim_id[0] = 0x20u; hw.trim_id[1] = 0x00u; hw.trim_id[2] = 0x00u;
     hw.trim_id[3] = 0x32u; hw.trim_id[4] = 0x65u; hw.trim_id[5] = 0x03u;
     hw.gcc_dfs_ctrl = 1u;
-    hw.gcc_dfs_cfg[0] = 0u;           /* 19.2 MHz CXO */
-    hw.gcc_dfs_cfg[1] = (1u << 8) | 19u; /* 600 MHz * 2 / 20 = 60 MHz -> div 7 = 8.57 MHz */
-    hw.gcc_dfs_cfg[2] = 0u;           /* 19.2 MHz -> div 2 = 9.6 MHz */
+    hw.gcc_dfs_cfg[0] = (1u << 8) | 19u; /* 600 MHz * 2 / 20 = 60 MHz -> div 7 = 8.57 MHz */
+    hw.gcc_dfs_cfg[1] = (1u << 8) | 19u; /* 60 MHz -> div 7 = 8.57 MHz */
+    hw.gcc_dfs_cfg[2] = 0u;              /* 19.2 MHz CXO -> div 2 = 9.6 MHz (best <= 9.6 MHz) */
     cfg = make_cfg(&hw);
     assert(tb371fc_touch_hw_init_readonly(&dev, &cfg) == TB371FC_TOUCH_HW_OK);
     assert(dev.panel_vendor == TB371FC_TOUCH_PANEL_TIANMA);
     assert(dev.is_nt36532e == 0u && dev.event_buf_addr == TB371FC_TOUCH_EVENT_BUF_NT36532);
-    assert(dev.selected_spi_hz == 9600000u);
+    assert(dev.selected_clk_level == 2u && dev.selected_spi_hz == 9600000u);
 
     tb371fc_touch_hid_bridge_t bridge;
     tb371fc_touch_hid_bridge_init(&bridge);

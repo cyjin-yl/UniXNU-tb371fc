@@ -101,12 +101,23 @@ static int command_r2(struct sdcc2_host *h, unsigned index, uint32_t arg)
 
 static int stop_transmission(struct sdcc2_host *h)
 {
-    /* CMD12 STOP_TRANSMISSION (R1b): requires CMD_INHIBIT clear, not DAT_INHIBIT. */
-    int err = command_xfer(h, 12, 0, R1 | 1U, 0U, 1U);
+    /* CMD12 STOP_TRANSMISSION (R1b) with SDHCI Abort Command Type (0xC0):
+     * valid while DAT_INHIBIT=1 to abort an in-flight CMD18 transfer. */
+    int err = command_xfer(h, 12, 0, 0xC0U | R1 | 1U, 0U, 1U);
     if (err) return err;
     err = wait_bits(h, PRESENT, 4, 2, 0);
     h->store(STATUS, 2, 2); /* clear any R1b TRSCMP */
     return err;
+}
+
+static void abort_multi(struct sdcc2_host *h)
+{
+    /* Reset host CMD/DAT state, send best-effort Abort CMD12 so the SD card
+     * exits sending-data state even after a CMD18 or CMD12 response fault,
+     * then reset host CMD/DAT state cleanly before CMD17 fallback. */
+    reset_cmd_dat(h);
+    (void)stop_transmission(h);
+    reset_cmd_dat(h);
 }
 
 static int drain_block(struct sdcc2_host *h, uint8_t *out)
@@ -136,27 +147,25 @@ static int read_multi_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks,
     h->store(HC + 4, 4, 512U | (blocks << 16));
     int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI, 3U);
     if (err) {
-        reset_cmd_dat(h);
+        abort_multi(h);
         return err;
     }
     for (uint32_t b = 0; b < blocks; ++b) {
         err = drain_block(h, out + (size_t)b * 512U);
         if (err) {
-            (void)stop_transmission(h);
-            reset_cmd_dat(h);
+            abort_multi(h);
             return err;
         }
     }
     err = wait_bits(h, STATUS, 4, 2, 2);
     if (err) {
-        (void)stop_transmission(h);
-        reset_cmd_dat(h);
+        abort_multi(h);
         return err;
     }
     h->store(STATUS, 2, 2);
     err = stop_transmission(h);
     if (err) {
-        reset_cmd_dat(h);
+        abort_multi(h);
         return err;
     }
     return 0;
@@ -229,14 +238,14 @@ int sdcc2_read(struct sdcc2_host *h, uint64_t offset, void *dst, size_t bytes)
             /* Avoid SD-spec CMD12 OUT_OF_RANGE on the final sector of the physical card. */
             if (lba + chunk == h->sectors && chunk > 1U) chunk -= 1U;
             if (chunk > 1U) {
-            if (read_multi_chunk(h, (uint32_t)lba, chunk, out) == 0) {
-                out += (size_t)chunk * 512U;
-                lba += chunk;
-                rem -= chunk;
-                continue;
-            }
-            /* Multi-block failed: sticky fallback to single-block CMD17 for safety. */
-            h->flags |= SDCC2_HOST_SINGLE_BLOCK_ONLY;
+                if (read_multi_chunk(h, (uint32_t)lba, chunk, out) == 0) {
+                    out += (size_t)chunk * 512U;
+                    lba += chunk;
+                    rem -= chunk;
+                    continue;
+                }
+                /* Multi-block failed: sticky fallback to single-block CMD17 for safety. */
+                h->flags |= SDCC2_HOST_SINGLE_BLOCK_ONLY;
             }
         }
         if (read_single(h, (uint32_t)lba, out) != 0) {

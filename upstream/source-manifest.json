@@ -2240,13 +2240,27 @@
       "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
       "sha256": "22037aeaf9c9a853306cb5966f212ec9bad9287d8d4c6d39ecc222cd090b9f93",
       "bytes": 5446,
-      "component": "input-startup-v128"
+      "component": "input-startup-v128",
+      "local_revision": {
+        "derived_from_commit": "9fb222273400be9ce35e3e084286ce8cee704865",
+        "previous_bytes": 5428,
+        "previous_sha256": "f87260d78bad8640456bfecc14ef336514840d9d6754f82ef25282e8ae3df44c",
+        "reason": "Normalize boot_args.Video.v_baseAddr physical-address flag bit 0 (& ~3ull) consistently with HW_BOOT_VIDEO (0x9c000001) and MobileFramebuffer.cpp.",
+        "validation": "Verified host display handoff and v_baseAddr mask consistency tests (tests/test_route_a_native_display.py and tests/test_route_a_display_handoff.py)."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/DisplaySupport.cpp",
       "sha256": "df466141a1cf7eb2a04ccfca53b3b8443ee5674e948ab5ae7f252df30df5aabc",
       "bytes": 4072,
-      "component": "gpu-display-v126"
+      "component": "gpu-display-v126",
+      "local_revision": {
+        "derived_from_commit": "9fb222273400be9ce35e3e084286ce8cee704865",
+        "previous_bytes": 4062,
+        "previous_sha256": "2909b2cd558ee0ce80f0a1fe5a81617e09d785d96eda13b258f1209afab829c4",
+        "reason": "Normalize boot_args.Video.v_baseAddr physical-address flag bit 0 (& ~3ull) consistently with HW_BOOT_VIDEO (0x9c000001) and MobileFramebuffer.cpp.",
+        "validation": "Verified host display handoff and v_baseAddr mask consistency tests (tests/test_route_a_native_display.py and tests/test_route_a_display_handoff.py)."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/LICENSE",
@@ -2284,17 +2298,24 @@
       "bytes": 23842,
       "component": "gpu-display-v126",
       "local_revision": {
-        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
-        "previous_bytes": 23725,
-        "previous_sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
-        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
-        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "derived_from_commit": "9fb222273400be9ce35e3e084286ce8cee704865",
+        "previous_bytes": 23822,
+        "previous_sha256": "a7055a0f4e36c6183678009c7c5e76560b1dd21ae977a1d5eba2145060eb17b1",
+        "reason": "Normalize boot_args.Video.v_baseAddr physical-address flag bit 0 (& ~3ull) consistently with HW_BOOT_VIDEO (0x9c000001) and MobileFramebuffer.cpp.",
+        "validation": "Verified host display handoff and v_baseAddr mask consistency tests (tests/test_route_a_native_display.py and tests/test_route_a_display_handoff.py).",
         "previous_revision": {
-          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-          "previous_bytes": 21012,
-          "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
-          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+          "previous_bytes": 23725,
+          "previous_sha256": "b3a73bf926c16635f755d4cb6abe3a96c44c165983209f9fdda6fb5153f0144c",
+          "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+          "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+          "previous_revision": {
+            "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+            "previous_bytes": 21012,
+            "previous_sha256": "4690f4170b3a8e604f2704b799de52d86a01fbf17f3b3210e0941f2613e598f8",
+            "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+            "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          }
         }
       }
     },
@@ -2310,17 +2331,24 @@
       "bytes": 37089,
       "component": "display-v135",
       "local_revision": {
-        "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
-        "previous_bytes": 36588,
-        "previous_sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
-        "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
-        "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+        "derived_from_commit": "9fb222273400be9ce35e3e084286ce8cee704865",
+        "previous_bytes": 37049,
+        "previous_sha256": "c73b8faaa108209b814593eb34b7fe8fa6465774b3a6ac957a2160ea9655b87a",
+        "reason": "Normalize boot_args.Video.v_baseAddr physical-address flag bit 0 (& ~3ull) consistently with HW_BOOT_VIDEO (0x9c000001) and MobileFramebuffer.cpp.",
+        "validation": "Verified host display handoff and v_baseAddr mask consistency tests (tests/test_route_a_native_display.py and tests/test_route_a_display_handoff.py).",
         "previous_revision": {
-          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-          "previous_bytes": 37538,
-          "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
-          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          "derived_from_commit": "1d1c773ff0a9532cd43cd2ab50b5195610d9951b",
+          "previous_bytes": 36588,
+          "previous_sha256": "1106770e8787c400f97af9cbdd7d7e4a1fb6a27a0161bfe162b8c5a15f64f7fb",
+          "reason": "Handle loss of a delivered GPU frame conservatively, ignore canceled heads and close the dedicated scanout connection.",
+          "validation": "Exercise ownership across mapping, cancellation and disconnection, including direct and forwarded callers.",
+          "previous_revision": {
+            "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+            "previous_bytes": 37538,
+            "previous_sha256": "42d5f1fd8c9f92ce718029749d9c38611c20cad22d44311a2fdfe5492785cf3d",
+            "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+            "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          }
         }
       }
     },
@@ -2483,7 +2511,14 @@
       "path": "package/Tb371fcTouch/Tb371fcTouchBoard.h",
       "sha256": "e623cea2c2b1dc329f8e07152dc9f7304899c35e06cd9061f9c223106ed24fcb",
       "bytes": 3569,
-      "component": "touch-v121"
+      "component": "touch-v121",
+      "local_revision": {
+        "derived_from_commit": "9fb222273400be9ce35e3e084286ce8cee704865",
+        "previous_bytes": 3282,
+        "previous_sha256": "ed8a8bc21082308768175bf177f71a072ecd36c587fa687667be358a911fb0f8",
+        "reason": "Document and define forbidden shared display panel reset GPIO 69 (0x45 hex) and decimal GPIO 38 guard constants alongside touch reset GPIO 56 (0x38 hex) for read-only safety.",
+        "validation": "Verified GCC 13 and Clang 18 C11 -Wall -Wextra -Werror host touch suites (tests/test_route_a_tb371fc_touch_hw.py and tests/tb371fc_touch_report_test.c)."
+      }
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchPublish.c",
@@ -4153,8 +4188,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 8945,
-      "sha256": "c9a55eedf183b4fa994154d8020dd49696287d5d4be136a1f3e2867dba4b1dee",
+      "bytes": 9315,
+      "sha256": "a3f7c26cfb789e6cb37657ff93f6720f036b5e22cda2cae35ffeacb57d9846e3",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -5282,7 +5317,7 @@
     {
       "path": "scripts/route_a_tb371fc_touch_hw/source/tb371fc_touch_hw.c",
       "bytes": 20828,
-      "sha256": "d37bfadbc1436ab091a4ee7f2549714777b198ae79b2aa7db8dd939dc2089fcb",
+      "sha256": "1509ce876879f135c0bebe73201f21d40cb8a35a509faf82a3aee31e86c42d3d",
       "component": "route-a-macos",
       "source": "Project-owned read-only display-safe SM8250 SPI14 Novatek touch hardware adaptation layer.",
       "validation": "tests/test_route_a_tb371fc_touch_hw.py with synthetic SPI14/Novatek hardware simulation. No physical boot claim."
@@ -5297,8 +5332,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
-      "bytes": 24181,
-      "sha256": "f88099ea61dcbc92da0810a7e36f8d25438273f14fa80bc12a507cb630974f64",
+      "bytes": 24255,
+      "sha256": "7bd0e484cfe38544f388a46b448e5ac05bf4aacdfbf7e63bd0f4183060e8fba3",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -5949,8 +5984,8 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 12182,
-      "sha256": "cdd2302e5901470694dd859badaeff46aa75f6698f72a2f1ba24490cdc76e697",
+      "bytes": 12835,
+      "sha256": "6873a856f65faa38be12d85a4ba3eb23cf58a3c725d86d77c64f62a18b032499",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."

@@ -62,7 +62,7 @@ def header_file(image_path, volume, generation, key):
             if not chunk:
                 break
             seen += len(chunk)
-            if len(chunk) % BLOCK:
+            if seen > size or len(chunk) % BLOCK:
                 raise SystemExit("the image changed size while hashing")
             image_hasher.update(chunk)
             for at in range(0, len(chunk), BLOCK):

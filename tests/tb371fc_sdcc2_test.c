@@ -72,6 +72,7 @@ struct mock_sd {
     uint32_t last_cmd18_lba;
     uint32_t last_cmd17_lba;
     uint32_t last_cmd18_trnmod;
+    uint32_t last_cmd12_flags;
     uint32_t sw_rst_cmd_dat;
     int fail_cmd18_mode; /* 0 = ok, 1 = fail on CMD18 R1, 2 = fail mid-data block 2, 3 = fail CMD12 */
     int card_sending_data;
@@ -137,7 +138,9 @@ static void mock_store(uint32_t addr, unsigned width, uint32_t val)
             g_mock.last_cmd18_lba = g_mock.arg;
             g_mock.last_cmd18_trnmod = val & 0xffffU;
             if (g_mock.fail_cmd18_mode == 1) {
-                g_mock.status = 0x00018000U; /* CMD timeout error */
+                /* Card accepted CMD18 and entered sending-data state, but host hit a response fault. */
+                g_mock.card_sending_data = 1;
+                g_mock.status = 0x00018000U; /* CMD timeout/CRC error */
                 return;
             }
             g_mock.card_sending_data = 1;
@@ -146,12 +149,15 @@ static void mock_store(uint32_t addr, unsigned width, uint32_t val)
             g_mock.word_idx = 0U;
             g_mock.status = 0x21U; /* CC | BRR */
         } else if (idx == 12U) {
-            g_mock.card_sending_data = 0;
-            g_mock.rem_blocks = 0U;
-            if (g_mock.fail_cmd18_mode == 3) {
+            g_mock.last_cmd12_flags = (val >> 16) & 0xffU;
+            assert(g_mock.last_cmd12_flags == 0xdbU); /* SDHCI Abort Command Type (0xC0) | R1b (0x1b) */
+            if (g_mock.fail_cmd18_mode == 3 && g_mock.cmd_counts[12] == 1U) {
+                /* First CMD12 fails while card stays in sending-data state; retry Abort CMD12 must stop it. */
                 g_mock.status = 0x00018000U;
                 return;
             }
+            g_mock.card_sending_data = 0;
+            g_mock.rem_blocks = 0U;
             g_mock.status = 0x03U; /* CC | TC (R1b) */
         } else if (idx == 17U) {
             assert(!g_mock.card_sending_data);
@@ -195,6 +201,7 @@ static int run_mock_suite(void)
     assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);
     assert(g_mock.last_cmd18_lba == high_lba);
     assert(g_mock.last_cmd18_trnmod == 0x0032U);
+    assert(g_mock.last_cmd12_flags == 0xdbU);
     assert(g_mock.last_cmd17_lba == high_lba + 128U);
     assert((mh.flags & SDCC2_HOST_SINGLE_BLOCK_ONLY) == 0U);
 
@@ -208,8 +215,10 @@ static int run_mock_suite(void)
         assert(sdcc2_read(&mh, (uint64_t)fb_lba * 512ULL, buf, 4U * 512U) == 0);
         verify_pattern(buf, fb_lba, 4U);
         assert(g_mock.cmd_counts[18] == 1U);
+        assert(g_mock.cmd_counts[12] >= (mode == 3 ? 2U : 1U));
+        assert(g_mock.last_cmd12_flags == 0xdbU);
         assert(g_mock.cmd_counts[17] == 4U);
-        assert(g_mock.sw_rst_cmd_dat >= 1U);
+        assert(g_mock.sw_rst_cmd_dat >= 2U);
         assert((mh.flags & SDCC2_HOST_SINGLE_BLOCK_ONLY) != 0U);
         assert(!g_mock.card_sending_data);
         /* Subsequent multi-block reads stay on CMD17 without retrying broken CMD18. */
