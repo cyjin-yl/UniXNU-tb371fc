@@ -8,10 +8,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from route_a_owner_ram_root import sign_root
 from route_a_rootfs import prepare_microsd as sd
 
 GUID = uuid.UUID("fee10243-520c-4982-9810-bd83ed7d4114")
@@ -40,6 +42,26 @@ class MicroSD(unittest.TestCase):
     def read(self, mode, guid=GUID):
         subprocess.run([self.reader, mode, self.image, str(guid)], check=True, timeout=10)
 
+    def _build_synthetic_gpt_image(self, size, root_size):
+        parts = sd.layout(size, root_size, GUID)
+        with self.image.open("w+b", buffering=0) as disk:
+            disk.truncate(size)
+            root = parts[2]["start"] * 512
+            # Populate deterministic pattern spanning > 128 blocks at head and tail for CMD18 multi-block verification.
+            head_block = bytearray(132 * 512)
+            head_block[:11] = b"SDCC2-BEGIN"
+            for i in range(11, len(head_block)):
+                head_block[i] = (i * 37 + 13) & 0xff
+            os.pwrite(disk.fileno(), head_block, root)
+            tail_block = bytearray(65536)
+            for i in range(len(tail_block)):
+                tail_block[i] = (i * 53 + 7) & 0xff
+            tail_block[-512:-503] = b"SDCC2-END"
+            os.pwrite(disk.fileno(), tail_block, root + root_size - len(tail_block))
+            for offset, data in sd.gpt(size, parts):
+                sd.write_at(disk.fileno(), offset, data)
+        return parts
+
     def test_plan_and_safety(self):
         plan = json.loads(subprocess.check_output(self.cli + ["--dry-run"]))
         self.assertTrue(plan["dry_run"])
@@ -53,6 +75,60 @@ class MicroSD(unittest.TestCase):
                 sd.layout(SIZE, size, GUID)
         with self.image.open("rb") as stream, self.assertRaisesRegex(ValueError, "whole-disk"):
             sd.check_device(self.image, stream.fileno())
+
+    def test_cmd18_multiblock_fallback_and_high_lba_mock(self):
+        res = subprocess.run([self.reader, "mock"], capture_output=True, text=True, check=True, timeout=10)
+        self.assertIn("PASS: sdcc2 mock CMD18+CMD12, fallback, and >4GiB LBA suite", res.stderr)
+
+    def test_large_256gib_multi_gb_root_slice_above_4gib(self):
+        # 256 GiB nominal SDXC card with an 8 GiB APFS rootfs extending well past LBA 0x00800000 (4 GiB).
+        card_size = 256 << 30
+        root_size = 8 << 30
+        parts = self._build_synthetic_gpt_image(card_size, root_size)
+        end_lba = parts[2]["start"] + parts[2]["sectors"] - 1
+        self.assertGreater(end_lba, 0x00800000)
+        self.assertGreater((parts[2]["start"] * 512) + root_size, 4 << 30)
+        self.read("valid")
+
+    def test_sign_root_streaming_matches_in_memory(self):
+        payload = bytes((i * 29 + 5) & 0xff for i in range(3 * 1024 * 1024 + 4096))
+        img = self.path / "stream_root.raw"
+        img.write_bytes(payload)
+        fake_key = b"VROOTKEY" + b"\x80" + bytes(383) + b"\x01\x00\x01"
+        h_mem, t_mem = sign_root.header(payload, GUID, 3, fake_key)
+        h_str, t_str = sign_root.header_file(img, GUID, 3, fake_key)
+        self.assertEqual(h_mem, h_str)
+        self.assertEqual(t_mem, t_str)
+
+    def test_sign_root_streaming_rejects_growing_file_immediately(self):
+        # Verify header_file() stops immediately on seen > size instead of extending hashes bytearray.
+        img = self.path / "growing_root.raw"
+        img.write_bytes(b"\x11" * 4096)
+        fake_key = b"VROOTKEY" + b"\x80" + bytes(383) + b"\x01\x00\x01"
+
+        class GrowingStream:
+            def __init__(self):
+                self.calls = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n):
+                self.calls += 1
+                if self.calls == 1:
+                    return b"\x11" * 4096
+                if self.calls == 2:
+                    return b"\x22" * 4096
+                raise AssertionError("header_file continued reading past seen > size")
+
+        stream = GrowingStream()
+        with mock.patch.object(Path, "open", return_value=stream):
+            with self.assertRaisesRegex(SystemExit, "changed size"):
+                sign_root.header_file(img, GUID, 1, fake_key)
+        self.assertEqual(stream.calls, 2)
 
     def test_corruption_and_wrong_partition(self):
         with self.image.open("w+b", buffering=0) as disk:
@@ -89,6 +165,24 @@ class MicroSD(unittest.TestCase):
             self.assertIn("No problems found", result)
 
     @unittest.skipUnless(os.environ.get("TB371FC_SD_QEMU"), "set TB371FC_SD_QEMU to a tb371fc QEMU binary")
+    def test_board_multiblock_qtest(self):
+        self._build_synthetic_gpt_image(256 << 30, 8 << 30)
+        command = [os.environ["TB371FC_SD_QEMU"], "-M",
+                   "tb371fc,ufs-enabled=off,gcc-boot-configured=off,sdcc2-reference=on",
+                   "-accel", "qtest", "-display", "none", "-serial", "null", "-monitor", "none",
+                   "-m", "128M", "-S", "-qtest", "stdio", "-qtest-log", "/dev/null",
+                   "-drive", f"if=none,id=card,file={self.image},format=raw,snapshot=on",
+                   "-device", "sd-card,drive=card,bus=sd-bus"]
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as qemu:
+            try:
+                subprocess.run([self.reader, "qtest", self.image, str(GUID)], stdin=qemu.stdout,
+                               stdout=qemu.stdin, check=True, timeout=45)
+            finally:
+                qemu.terminate()
+                qemu.wait(timeout=10)
+
+    @unittest.skipUnless(os.environ.get("TB371FC_SD_QEMU") and shutil.which("mkfs.exfat") and shutil.which("mkfs.fat"),
+                         "set TB371FC_SD_QEMU and install exfatprogs/dosfstools")
     def test_board(self):
         subprocess.run(self.cli + ["--apply"], check=True, stdout=subprocess.PIPE)
         command = [os.environ["TB371FC_SD_QEMU"], "-M",

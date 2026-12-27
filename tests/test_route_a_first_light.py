@@ -1902,7 +1902,7 @@ class FirstLight(unittest.TestCase):
                 "}\n"
                 "static void mock_delay(unsigned us) { (void)us; }\n"
                 "int main(void) {\n"
-                "    struct sdcc2_host h = { mock_load, mock_store, mock_delay, 0 };\n"
+                "    struct sdcc2_host h = { mock_load, mock_store, mock_delay, 0, 0 };\n"
                 "    assert(sdcc2_init(&h) == 0);\n"
                 "    assert(g_cmd2_calls == 2u);\n"
                 "    assert(g_sw_rst_cmd_calls == 1u);\n"

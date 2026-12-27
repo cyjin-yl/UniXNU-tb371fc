@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * TB371FC SM8250 SDCC2. SDHC/SDXC only, 3 V, 1-bit PIO at XO speed.
- * Keep the command set closed: no DMA, card writes, switch functions or erase.
+ * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55.
+ * No DMA, no card writes (CMD24/25), no erase (CMD38), no switch functions.
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -20,6 +21,9 @@
 #define R2 0x09U
 #define R3 0x02U
 #define DATA 0x20U
+/* SDHCI Transfer Mode flags: single read vs multi-block read with explicit CMD12. */
+#define TRNMOD_READ_SINGLE 0x0010U
+#define TRNMOD_READ_MULTI  0x0032U /* MULTI (0x20) | READ (0x10) | BLK_CNT_EN (0x02) */
 
 static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
                      uint32_t mask, uint32_t want)
@@ -31,6 +35,13 @@ static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
         h->delay_us(10);
     }
     return ETIMEDOUT;
+}
+
+static void reset_cmd_dat(struct sdcc2_host *h)
+{
+    h->store(HC + 0x2f, 1, 0x06U); /* SW_RST_CMD | SW_RST_DAT */
+    (void)wait_bits(h, HC + 0x2f, 1, 0x06U, 0);
+    h->store(STATUS, 4, 0xffffffffU);
 }
 
 static int set_clock(struct sdcc2_host *h, unsigned divider)
@@ -55,20 +66,26 @@ static void power_ack(struct sdcc2_host *h)
     h->store(HC + 0x24c, 4, ((flags & 3) ? 1 : 0) | ((flags & 12) ? 4 : 0));
 }
 
-static int command(struct sdcc2_host *h, unsigned index, uint32_t arg, unsigned flags)
+static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
+                        unsigned flags, uint16_t trnmod, uint32_t present_mask)
 {
-    if (wait_bits(h, PRESENT, 4, 3, 0)) return ETIMEDOUT;
+    if (wait_bits(h, PRESENT, 4, present_mask, 0)) return ETIMEDOUT;
     /* GPIO14 is the board's external detect when the host pin isn't routed. */
     if (!(h->load(PRESENT, 4) & 0x10000) && !(h->load(0x0f90e004, 4) & 1)) return ENODEV;
     h->store(STATUS, 4, 0xffffffffU);
     h->store(HC + 8, 4, arg);
-    h->store(HC + 12, 4, (index << 24) | (flags << 16) | ((flags & DATA) ? 0x10 : 0));
+    h->store(HC + 12, 4, (index << 24) | (flags << 16) | (uint32_t)trnmod);
     int err = wait_bits(h, STATUS, 4, 1, 1);
     if (err) return err;
     h->store(STATUS, 2, 1);
     if ((flags & R1) == R1 && index != 3 && index != 8 &&
         (h->load(HC + 16, 4) & R1_ERRORS)) return EIO;
     return 0;
+}
+
+static int command(struct sdcc2_host *h, unsigned index, uint32_t arg, unsigned flags)
+{
+    return command_xfer(h, index, arg, flags, (flags & DATA) ? TRNMOD_READ_SINGLE : 0U, 3U);
 }
 
 static int command_r2(struct sdcc2_host *h, unsigned index, uint32_t arg)
@@ -82,9 +99,83 @@ static int command_r2(struct sdcc2_host *h, unsigned index, uint32_t arg)
     return command(h, index, arg, 0x01U);
 }
 
+static int stop_transmission(struct sdcc2_host *h)
+{
+    /* CMD12 STOP_TRANSMISSION (R1b) with SDHCI Abort Command Type (0xC0):
+     * valid while DAT_INHIBIT=1 to abort an in-flight CMD18 transfer. */
+    int err = command_xfer(h, 12, 0, 0xC0U | R1 | 1U, 0U, 1U);
+    if (err) return err;
+    err = wait_bits(h, PRESENT, 4, 2, 0);
+    h->store(STATUS, 2, 2); /* clear any R1b TRSCMP */
+    return err;
+}
+
+static void abort_multi(struct sdcc2_host *h)
+{
+    /* Reset host CMD/DAT state, send best-effort Abort CMD12 so the SD card
+     * exits sending-data state even after a CMD18 or CMD12 response fault,
+     * then reset host CMD/DAT state cleanly before CMD17 fallback. */
+    reset_cmd_dat(h);
+    (void)stop_transmission(h);
+    reset_cmd_dat(h);
+}
+
+static int drain_block(struct sdcc2_host *h, uint8_t *out)
+{
+    int err = wait_bits(h, STATUS, 4, 0x20, 0x20);
+    if (err) return err;
+    h->store(STATUS, 2, 0x20);
+    for (unsigned i = 0; i < 128; ++i) {
+        uint32_t word = h->load(HC + 0x20, 4);
+        for (unsigned j = 0; j < 4; ++j) *out++ = (uint8_t)(word >> (8 * j));
+    }
+    return 0;
+}
+
+static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
+{
+    h->store(HC + 4, 4, 512U | (1U << 16));
+    if (command(h, 17, lba, R1 | DATA) || drain_block(h, out) ||
+        wait_bits(h, STATUS, 4, 2, 2)) return EIO;
+    h->store(STATUS, 2, 2);
+    return 0;
+}
+
+static int read_multi_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
+{
+    if (blocks < 2U || blocks > SDCC2_MAX_MULTI_BLOCKS) return EINVAL;
+    h->store(HC + 4, 4, 512U | (blocks << 16));
+    int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI, 3U);
+    if (err) {
+        abort_multi(h);
+        return err;
+    }
+    for (uint32_t b = 0; b < blocks; ++b) {
+        err = drain_block(h, out + (size_t)b * 512U);
+        if (err) {
+            abort_multi(h);
+            return err;
+        }
+    }
+    err = wait_bits(h, STATUS, 4, 2, 2);
+    if (err) {
+        abort_multi(h);
+        return err;
+    }
+    h->store(STATUS, 2, 2);
+    err = stop_transmission(h);
+    if (err) {
+        abort_multi(h);
+        return err;
+    }
+    return 0;
+}
+
 int sdcc2_init(struct sdcc2_host *h)
 {
+    if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = 0;
+    h->flags &= ~SDCC2_HOST_SINGLE_BLOCK_ONLY;
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
     h->store(GCC + 16, 4, 1); /* bi_tcxo / 1 */
@@ -134,23 +225,37 @@ int sdcc2_init(struct sdcc2_host *h)
 
 int sdcc2_read(struct sdcc2_host *h, uint64_t offset, void *dst, size_t bytes)
 {
+    if (!h || !dst || !bytes || ((offset | (uint64_t)bytes) & 511U) ||
+        h->sectors == 0 || h->sectors > (1ULL << 32)) return EINVAL;
+    uint64_t lba = offset / 512U;
+    uint64_t rem = (uint64_t)bytes / 512U;
+    if (lba >= h->sectors || rem > h->sectors - lba) return EINVAL;
+
     uint8_t *out = dst;
-    if (!dst || !bytes || (offset | bytes) & 511 || offset / 512 >= h->sectors ||
-        bytes / 512 > h->sectors - offset / 512) return EINVAL;
-    for (; bytes; bytes -= 512, offset += 512) {
-        h->store(HC + 4, 4, 512 | (1U << 16));
-        if (command(h, 17, (uint32_t)(offset / 512), R1 | DATA) ||
-            wait_bits(h, STATUS, 4, 0x20, 0x20)) goto failed;
-        h->store(STATUS, 2, 0x20);
-        for (unsigned i = 0; i < 128; ++i) {
-            uint32_t word = h->load(HC + 0x20, 4);
-            for (unsigned j = 0; j < 4; j++) *out++ = (uint8_t)(word >> (8 * j));
+    while (rem > 0) {
+        if (rem > 1 && !(h->flags & SDCC2_HOST_SINGLE_BLOCK_ONLY)) {
+            uint32_t chunk = rem > SDCC2_MAX_MULTI_BLOCKS ? SDCC2_MAX_MULTI_BLOCKS : (uint32_t)rem;
+            /* Avoid SD-spec CMD12 OUT_OF_RANGE on the final sector of the physical card. */
+            if (lba + chunk == h->sectors && chunk > 1U) chunk -= 1U;
+            if (chunk > 1U) {
+                if (read_multi_chunk(h, (uint32_t)lba, chunk, out) == 0) {
+                    out += (size_t)chunk * 512U;
+                    lba += chunk;
+                    rem -= chunk;
+                    continue;
+                }
+                /* Multi-block failed: sticky fallback to single-block CMD17 for safety. */
+                h->flags |= SDCC2_HOST_SINGLE_BLOCK_ONLY;
+            }
         }
-        if (wait_bits(h, STATUS, 4, 2, 2)) goto failed;
-        h->store(STATUS, 2, 2);
+        if (read_single(h, (uint32_t)lba, out) != 0) {
+            reset_cmd_dat(h);
+            h->sectors = 0;
+            return EIO;
+        }
+        out += 512U;
+        lba += 1U;
+        rem -= 1U;
     }
     return 0;
-failed:
-    h->sectors = 0;
-    return EIO;
 }

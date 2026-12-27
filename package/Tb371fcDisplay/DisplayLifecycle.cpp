@@ -31,7 +31,7 @@ extern "C" void native_legacy_display_late_start(void);
 extern "C" void tb371fc_input_start(void);
 
 static bool validConsole(PE_Video &video) {
-    return !PE_current_console(&video) && video.v_baseAddr && video.v_width && video.v_height &&
+    return !PE_current_console(&video) && (video.v_baseAddr & ~3ull) && video.v_width && video.v_height &&
         video.v_depth == 32 && !video.v_rotate && video.v_width <= 16384 && video.v_height <= 16384 &&
         video.v_rowBytes >= video.v_width * 4 && video.v_rowBytes <= UINT64_MAX / video.v_height;
 }
@@ -81,7 +81,7 @@ extern "C" void native_legacy_display_late_start(void) {
         return;
     }
     IOService *resource = IOService::getResourceService();
-    IODeviceMemory *memory = IODeviceMemory::withRange(video.v_baseAddr, video.v_rowBytes * video.v_height);
+    IODeviceMemory *memory = IODeviceMemory::withRange(video.v_baseAddr & ~3ull, video.v_rowBytes * video.v_height);
     OSArray *ranges = OSArray::withCapacity(1);
     IOService *nub = new IOService;
     IORegistryEntry *displayTree = IORegistryEntry::fromPath("/arm-io", gIODTPlane);

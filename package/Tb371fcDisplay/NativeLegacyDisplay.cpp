@@ -296,7 +296,7 @@ public:
             PE_Video blank={};
             uint32_t bw=0,bh=0;getDisplayDimensions(&bw,&bh);
             uint64_t blankLength=(uint64_t)bw*bh*4;
-            if(PE_current_console(&blank) || blank.v_baseAddr!=bootMapping->getPhysicalAddress() ||
+            if(PE_current_console(&blank) || (blank.v_baseAddr & ~3ull)!=bootMapping->getPhysicalAddress() ||
                blank.v_width!=bw || blank.v_height!=bh || blank.v_depth!=32 || blank.v_rotate ||
                !native_legacy_surface_bounds(bw,bh,blank.v_rowBytes,bootMapping->getLength(),bootMapping->getLength())) {
                 native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;
@@ -325,7 +325,7 @@ public:
         if(!memory || !memory->metaCast("IOMemoryDescriptor") || !native_legacy_surface_bounds(width,height,sourceStride,allocation,memory->getLength()) ||
            native_legacy_surface_width(surface)<width || native_legacy_surface_height(surface)<height ||
            !nativeBgra(native_legacy_surface_format(surface),native_legacy_surface_planes(surface)) ||
-           PE_current_console(&video) || video.v_baseAddr!=bootMapping->getPhysicalAddress() ||
+           PE_current_console(&video) || (video.v_baseAddr & ~3ull)!=bootMapping->getPhysicalAddress() ||
            video.v_width!=width || video.v_height!=height || video.v_depth!=32 || video.v_rotate ||
            !native_legacy_surface_bounds(width,height,video.v_rowBytes,bootMapping->getLength(),bootMapping->getLength())) {
             native_legacy_transfer_observed(kIOReturnNotReady,request,0);return;
@@ -537,13 +537,13 @@ public:
         PE_parse_boot_argn("offline-legacy-gop",&enabled,sizeof(enabled));
         if(enabled!=1)return false;
         PE_Video video={};IOService *provider=getProvider();
-        if(!provider || PE_current_console(&video) || !video.v_baseAddr ||
+        if(!provider || PE_current_console(&video) || !(video.v_baseAddr & ~3ull) ||
            !video.v_width || !video.v_height || video.v_depth!=32 || video.v_rotate ||
            video.v_width>16384 || video.v_height>16384 || video.v_rowBytes<video.v_width*4 ||
            video.v_rowBytes>UINT64_MAX/video.v_height)return false;
         IOMemoryMap *mapping=provider->mapDeviceMemoryWithIndex(0,kIOMapInhibitCache);
         if(!mapping)return false;
-        bool valid=mapping->getVirtualAddress() && mapping->getPhysicalAddress()==video.v_baseAddr &&
+        bool valid=mapping->getVirtualAddress() && mapping->getPhysicalAddress()==(video.v_baseAddr & ~3ull) &&
                    mapping->getLength()==video.v_rowBytes*video.v_height;
         if(valid) {
             installBootDimensions((uint32_t)video.v_width,(uint32_t)video.v_height);

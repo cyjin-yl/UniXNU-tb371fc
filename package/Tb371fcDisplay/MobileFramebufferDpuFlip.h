@@ -45,6 +45,7 @@
 #define TB371FC_DPU_INTF_COUNT       4u
 #define TB371FC_DPU_INTF_BASE        UINT32_C(0x0006b000)
 #define TB371FC_DPU_INTF_STRIDE      UINT32_C(0x00000800)
+#define TB371FC_DPU_INTF_TIMING_ENG_EN UINT32_C(0x00000000)
 #define TB371FC_DPU_INTF_FRAME_COUNT UINT32_C(0x000000ac)
 #define TB371FC_DPU_INTF_TE_ENABLE   UINT32_C(0x0000026c)
 
@@ -200,9 +201,11 @@ static inline bool tb371fc_dpu_probe(Tb371fcDpuState *dpu, const Tb371fcDpuOps *
         }
         for (uint32_t i = 0; i < TB371FC_DPU_INTF_COUNT; ++i) {
             if (!(intf_active & (UINT32_C(1) << i))) continue;
-            uint32_t te_en = 0;
+            uint32_t timing_en = 0, te_en = 0;
             const uint32_t ibase = TB371FC_DPU_INTF_BASE + TB371FC_DPU_INTF_STRIDE * i;
-            if (ops->read32(opaque, ibase + TB371FC_DPU_INTF_TE_ENABLE, &te_en) && (te_en & 1u)) {
+            const bool vid_active = ops->read32(opaque, ibase + TB371FC_DPU_INTF_TIMING_ENG_EN, &timing_en) && (timing_en & 1u);
+            const bool cmd_active = ops->read32(opaque, ibase + TB371FC_DPU_INTF_TE_ENABLE, &te_en) && (te_en & 1u);
+            if (vid_active || cmd_active) {
                 ctl_idx = c;
                 intf_idx = i;
                 found_ctl = true;

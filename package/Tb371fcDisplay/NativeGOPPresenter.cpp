@@ -97,13 +97,13 @@ IOService *native_gop_presenter_create(void) {return new NativeGOPPresenter;}
 bool NativeGOPPresenter::start(IOService *provider) {
     if(!IOService::start(provider))return false;
     PE_Video video={};
-    if(PE_current_console(&video) || !video.v_baseAddr || !video.v_width || !video.v_height ||
+    if(PE_current_console(&video) || !(video.v_baseAddr & ~3ull) || !video.v_width || !video.v_height ||
        video.v_width>16384 || video.v_height>16384 || video.v_depth!=32 || video.v_rotate ||
        video.v_rowBytes<video.v_width*4 || video.v_rowBytes>UINT64_MAX/video.v_height)return false;
     // The hand-off presenter is attached away from the display subsystem's node (the original display code enumerates that node's children),
     // so the framebuffer memory comes from the node it names instead of its provider.
     mapping=(memorySource?memorySource:provider)->mapDeviceMemoryWithIndex(0,kIOMapInhibitCache);
-    if(!mapping || !mapping->getVirtualAddress() || mapping->getPhysicalAddress()!=video.v_baseAddr ||
+    if(!mapping || !mapping->getVirtualAddress() || mapping->getPhysicalAddress()!=(video.v_baseAddr & ~3ull) ||
        mapping->getLength()!=video.v_rowBytes*video.v_height)return false;
     gate=IOLockAlloc();if(!gate)return false;
     {unsigned v=0;PE_parse_boot_argn("sheng-fb-gpu",&v,sizeof v);gpuMode=(v==1);}
