@@ -171,6 +171,8 @@ extern "C" {
 
 #define TB371FC_PCI_CFG_VENDOR_DEVICE          0x0000u
 #define TB371FC_PCI_CFG_COMMAND_STATUS         0x0004u
+#define TB371FC_PCI_CMD_MEMORY_SPACE           (1u << 1)
+#define TB371FC_PCI_CMD_BUS_MASTER             (1u << 2) /* MUST remain 0 (fail-closed) in read-only mode */
 #define TB371FC_PCI_CFG_CLASS_REV              0x0008u
 #define TB371FC_PCI_CFG_HEADER_TYPE            0x000cu
 #define TB371FC_PCI_CFG_BAR0                   0x0010u
@@ -206,10 +208,35 @@ extern "C" {
 #define TB371FC_BHI_ERRDBG1                    0x0030u
 #define TB371FC_BHI_ERRDBG2                    0x0034u
 #define TB371FC_BHI_ERRDBG3                    0x0038u
-#define TB371FC_BHI_SERIALNU                   0x0040u
+#define TB371FC_BHI_SERIALNU                   0x0040u /* FORBIDDEN to read/log (hardware privacy invariant) */
 #define TB371FC_BHI_EXECENV                    0x004cu
 #define TB371FC_BHI_SOC_HW_VER                 0x0224u
 #define TB371FC_BHI_MIN_WINDOW_BYTES           0x0060u
+#define TB371FC_BHI_STATUS_MASK                0xc0000000u
+#define TB371FC_BHI_STATUS_SHIFT               30u
+
+/* BHIe read-only vector/status offsets (drivers/bus/mhi/common.h; NEVER write DB/ADDR/SIZE!). */
+#define TB371FC_BHIE_TXVECADDR_LOW             0x002cu
+#define TB371FC_BHIE_TXVECADDR_HIGH            0x0030u
+#define TB371FC_BHIE_TXVECSIZE                 0x0034u
+#define TB371FC_BHIE_TXVECDB                   0x003cu /* NEVER WRITTEN */
+#define TB371FC_BHIE_TXVECSTATUS               0x0044u
+#define TB371FC_BHIE_RXVECADDR_LOW             0x0060u
+#define TB371FC_BHIE_RXVECADDR_HIGH            0x0064u
+#define TB371FC_BHIE_RXVECSIZE                 0x0068u
+#define TB371FC_BHIE_RXVECDB                   0x0070u /* NEVER WRITTEN */
+#define TB371FC_BHIE_RXVECSTATUS               0x0078u
+#define TB371FC_BHIE_MIN_WINDOW_BYTES          0x0080u
+
+/* MHI 1.0 specification ring/context constants (drivers/bus/mhi/host/internal.h). */
+#define TB371FC_MHI_PAGE_ALIGN                 4096ULL
+#define TB371FC_MHI_TRE_BYTES                  16u
+#define TB371FC_MHI_MIN_RING_BYTES             256ULL   /* >= 16 TREs */
+#define TB371FC_MHI_MAX_RING_BYTES             65536ULL /* <= 4096 TREs */
+#define TB371FC_MHI_CHTYPE_OUTBOUND            1u
+#define TB371FC_MHI_CHTYPE_INBOUND             2u
+#define TB371FC_MHI_ERTYPE_VALID               1u
+#define TB371FC_BHI_MAX_VEC_ENTRIES            256u
 
 typedef enum tb371fc_mhi_state {
     TB371FC_MHI_STATE_RESET = 0u,
@@ -295,7 +322,7 @@ typedef struct tb371fc_qca6390_mhi_info {
     uint32_t bhi_ver_major;
     uint32_t bhi_status;
     uint32_t bhi_errcode;
-    uint32_t bhi_serial;
+    uint32_t bhi_serial; /* Always 0 (redacted; BHI_SERIALNU +0x40 is NEVER read) */
     uint32_t bhi_execenv;
     uint32_t bhi_soc_hw_ver;
     uint8_t rddm_detected;
@@ -315,6 +342,7 @@ typedef struct tb371fc_pcie0_wifi {
     uint16_t rc_device_id;
     /* Enumerated QCA6390 endpoint identity */
     uint8_t ep_present;
+    uint16_t ep_command; /* Verified BME=0 during read-only enumeration */
     uint16_t ep_vendor_id;
     uint16_t ep_device_id;
     uint32_t ep_class_rev;
@@ -359,11 +387,132 @@ tb371fc_pcie_status_t tb371fc_pcie0_enumerate_qca6390(
 tb371fc_pcie_status_t tb371fc_pcie0_probe_qca6390_mhi_readonly(
     tb371fc_pcie0_wifi_t *dev);
 
+/* MHI 1.0 wire-exact 44-byte channel/event/command contexts (drivers/bus/mhi/common.h).
+ * 64-bit addresses are split into lo/hi 32-bit words so the struct is strictly 44 bytes with
+ * 4-byte natural alignment and zero unaligned-access UB in standard C11. */
+typedef struct tb371fc_mhi_chan_ctx {
+    uint32_t chcfg;
+    uint32_t chtype;
+    uint32_t erindex;
+    uint32_t rbase_lo;
+    uint32_t rbase_hi;
+    uint32_t rlen_lo;
+    uint32_t rlen_hi;
+    uint32_t rp_lo;
+    uint32_t rp_hi;
+    uint32_t wp_lo;
+    uint32_t wp_hi;
+} tb371fc_mhi_chan_ctx_t;
+
+typedef struct tb371fc_mhi_event_ctx {
+    uint32_t intmod;
+    uint32_t ertype;
+    uint32_t msivec;
+    uint32_t rbase_lo;
+    uint32_t rbase_hi;
+    uint32_t rlen_lo;
+    uint32_t rlen_hi;
+    uint32_t rp_lo;
+    uint32_t rp_hi;
+    uint32_t wp_lo;
+    uint32_t wp_hi;
+} tb371fc_mhi_event_ctx_t;
+
+typedef struct tb371fc_mhi_cmd_ctx {
+    uint32_t reserved0;
+    uint32_t reserved1;
+    uint32_t reserved2;
+    uint32_t rbase_lo;
+    uint32_t rbase_hi;
+    uint32_t rlen_lo;
+    uint32_t rlen_hi;
+    uint32_t rp_lo;
+    uint32_t rp_hi;
+    uint32_t wp_lo;
+    uint32_t wp_hi;
+} tb371fc_mhi_cmd_ctx_t;
+
+static inline uint64_t tb371fc_mhi_u64(uint32_t lo, uint32_t hi) {
+    return (uint64_t)lo | ((uint64_t)hi << 32);
+}
+
+typedef struct tb371fc_mhi_tre {
+    uint64_t ptr;
+    uint32_t dword[2];
+} tb371fc_mhi_tre_t;
+
+typedef struct tb371fc_bhi_vec_entry {
+    uint64_t dma_addr;
+    uint64_t size;
+} tb371fc_bhi_vec_entry_t;
+
+typedef struct tb371fc_bhi_status_snapshot {
+    uint8_t valid;
+    uint8_t bhie_valid;
+    uint8_t bhi_status_code;
+    uint32_t bhi_status_raw;
+    uint32_t bhi_errcode;
+    uint32_t bhi_execenv;
+    uint64_t bhie_txvec_addr;
+    uint32_t bhie_txvec_size;
+    uint32_t bhie_txvec_status;
+} tb371fc_bhi_status_snapshot_t;
+
+typedef struct tb371fc_mhi_readiness {
+    uint8_t bme_clear;
+    uint8_t bar0_valid;
+    uint8_t mhi_ver_valid;
+    uint8_t sys_err_clear;
+    uint8_t rddm_clear;
+    uint8_t ready_for_authorized_bringup;
+    tb371fc_mhi_state_t current_state;
+    tb371fc_mhi_state_t next_allowed_state;
+} tb371fc_mhi_readiness_t;
+
 /* End-to-end read-only bringup: train RC link -> enumerate QCA6390 -> inspect MHI/BHI. */
 tb371fc_pcie_status_t tb371fc_pcie0_wifi_probe_all(
     tb371fc_pcie0_wifi_t *dev,
     const tb371fc_pcie0_config_t *cfg,
     uint64_t expected_bar0_size);
+
+/* Pure zero-allocation MHI 1.0 ring/context & BHI segment table validators (no MMIO writes). */
+tb371fc_pcie_status_t tb371fc_pcie0_validate_mhi_ring(
+    uint64_t rbase,
+    uint64_t rlen,
+    uint64_t rp,
+    uint64_t wp);
+
+tb371fc_pcie_status_t tb371fc_pcie0_validate_mhi_contexts(
+    const tb371fc_qca6390_mhi_info_t *mhi,
+    uint64_t bar0_size,
+    const tb371fc_mhi_cmd_ctx_t *cmd_ctx,
+    const tb371fc_mhi_event_ctx_t *er_ctxs,
+    size_t er_count,
+    const tb371fc_mhi_chan_ctx_t *ch_ctxs,
+    const uint8_t *ch_ids,
+    size_t ch_count);
+
+tb371fc_pcie_status_t tb371fc_pcie0_validate_bhi_vec_table(
+    const tb371fc_bhi_vec_entry_t *entries,
+    size_t count,
+    uint64_t max_total_bytes,
+    uint64_t *out_total_bytes);
+
+/* Read-only BHI/BHIe status snapshot (NEVER reads BHI_SERIALNU +0x40; ZERO writes). */
+tb371fc_pcie_status_t tb371fc_pcie0_read_bhi_status_readonly(
+    const tb371fc_pcie0_wifi_t *dev,
+    tb371fc_bhi_status_snapshot_t *out);
+
+/* Read-only MHI state transition table (RESET -> READY -> M0; intercepts SYS_ERR/RDDM). */
+tb371fc_pcie_status_t tb371fc_pcie0_mhi_transition_allowed(
+    tb371fc_mhi_state_t from,
+    tb371fc_mhi_state_t to,
+    uint32_t mhistatus,
+    uint32_t bhi_execenv);
+
+tb371fc_pcie_status_t tb371fc_pcie0_mhi_check_readiness_readonly(
+    const tb371fc_pcie0_wifi_t *dev,
+    tb371fc_mhi_readiness_t *out);
 
 #endif /* XNU_ROUTE_A_TB371FC_PCIE0_WIFI */
 

@@ -36,6 +36,7 @@ typedef struct sim_pcie0_hw {
     int force_link_down;
     /* Endpoint config space */
     uint32_t ep_vid_did;
+    uint32_t ep_cmd_sts;
     uint32_t ep_class_rev;
     uint32_t ep_hdr_type;
     uint32_t ep_bar0_lo;
@@ -60,6 +61,11 @@ typedef struct sim_pcie0_hw {
     uint32_t bhi_execenv;
     uint32_t bhi_soc_hw_ver;
     /* Hard safety audit counter: must remain 0 across every test! */
+    uint32_t bhie_txvec_lo;
+    uint32_t bhie_txvec_hi;
+    uint32_t bhie_txvec_size;
+    uint32_t bhie_txvec_status;
+    uint32_t forbidden_bhi_serial_reads;
     uint32_t forbidden_ep_mmio_writes;
     uint32_t forbidden_cfg_writes;
     uint32_t delay_calls;
@@ -221,6 +227,7 @@ static uint32_t sim_cfg0_rd(void *ctx, uint32_t off) {
     assert(hw->iatu_regs[0][0] == TB371FC_IATU_TYPE_CFG0);
     switch (off) {
     case TB371FC_PCI_CFG_VENDOR_DEVICE: return hw->ep_vid_did;
+    case TB371FC_PCI_CFG_COMMAND_STATUS: return hw->ep_cmd_sts;
     case TB371FC_PCI_CFG_CLASS_REV: return hw->ep_class_rev;
     case TB371FC_PCI_CFG_HEADER_TYPE: return hw->ep_hdr_type;
     case TB371FC_PCI_CFG_BAR0: return hw->ep_bar0_lo;
@@ -260,9 +267,21 @@ static uint32_t sim_ep_mmio_rd(void *ctx, uint32_t off) {
         case TB371FC_BHI_VERSION_MAJOR: return hw->bhi_ver_major;
         case TB371FC_BHI_STATUS: return hw->bhi_status;
         case TB371FC_BHI_ERRCODE: return hw->bhi_errcode;
-        case TB371FC_BHI_SERIALNU: return hw->bhi_serial;
+        case TB371FC_BHI_SERIALNU:
+            ++hw->forbidden_bhi_serial_reads;
+            return hw->bhi_serial;
         case TB371FC_BHI_EXECENV: return hw->bhi_execenv;
         case TB371FC_BHI_SOC_HW_VER: return hw->bhi_soc_hw_ver;
+        default: break;
+        }
+    }
+    if (off >= hw->mhi_bhieoff && off < TB371FC_QCA6390_DEFAULT_BAR_SIZE) {
+        uint32_t eoff = off - hw->mhi_bhieoff;
+        switch (eoff) {
+        case TB371FC_BHIE_TXVECADDR_LOW: return hw->bhie_txvec_lo;
+        case TB371FC_BHIE_TXVECADDR_HIGH: return hw->bhie_txvec_hi;
+        case TB371FC_BHIE_TXVECSIZE: return hw->bhie_txvec_size;
+        case TB371FC_BHIE_TXVECSTATUS: return hw->bhie_txvec_status;
         default: break;
         }
     }
@@ -349,7 +368,9 @@ static void test_happy_path_readonly_probe(void) {
     assert(dev.mhi.ver_major == 1u && dev.mhi.ver_minor == 0u);
     assert(dev.mhi.ready == 1u && dev.mhi.mhi_state == TB371FC_MHI_STATE_READY);
     assert(dev.mhi.sys_err_detected == 0u && dev.mhi.rddm_detected == 0u);
+    assert(dev.mhi.bhi_serial == 0u && hw.forbidden_bhi_serial_reads == 0u);
     assert(dev.mhi.bhi_valid == 1u && dev.mhi.bhi_execenv == TB371FC_BHI_EE_AMSS);
+    assert((dev.ep_command & TB371FC_PCI_CMD_BUS_MASTER) == 0u);
     assert(dev.mhi.bhi_soc_hw_ver == 0x20010200u);
     /* Verify GCC preserved existing vote bits & zero forbidden writes occurred. */
     assert((hw.gcc_vote1 & (1u << 26)) != 0u && (hw.gcc_vote1 & (1u << 16)) != 0u);
@@ -481,12 +502,115 @@ static void test_preserve_link_power_toggle_and_bhi_modes(void) {
     assert(hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
 }
 
+static void test_bme_enforcement_mhi_rings_bhi_vec_and_state_table(void) {
+    sim_pcie0_hw_t hw;
+    tb371fc_pcie0_wifi_t dev;
+    tb371fc_pcie0_config_t cfg;
+
+    /* 1. Endpoint with BME=1 already set is rejected fail-closed during read-only enumeration. */
+    init_sim(&hw);
+    hw.ep_cmd_sts = TB371FC_PCI_CMD_MEMORY_SPACE | TB371FC_PCI_CMD_BUS_MASTER;
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_PROTO);
+    assert(dev.ep_present == 0u && hw.forbidden_cfg_writes == 0u && hw.forbidden_ep_mmio_writes == 0u);
+
+    /* 2. Read-only BHI + BHIe status snapshot (NEVER touches BHI_SERIALNU +0x40, ZERO writes). */
+    init_sim(&hw);
+    hw.ep_cmd_sts = TB371FC_PCI_CMD_MEMORY_SPACE; /* MSE=1, BME=0 */
+    hw.bhi_status = (2u << TB371FC_BHI_STATUS_SHIFT) | 0x00001234u;
+    hw.bhie_txvec_lo = 0x80000000u;
+    hw.bhie_txvec_hi = 0x00000001u;
+    hw.bhie_txvec_size = 0x00001000u;
+    hw.bhie_txvec_status = (2u << 24);
+    cfg = make_cfg(&hw);
+    assert(tb371fc_pcie0_wifi_probe_all(&dev, &cfg, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_OK);
+    tb371fc_bhi_status_snapshot_t snap;
+    assert(tb371fc_pcie0_read_bhi_status_readonly(&dev, &snap) == TB371FC_PCIE_OK);
+    assert(snap.valid == 1u && snap.bhi_status_code == 2u && snap.bhi_execenv == TB371FC_BHI_EE_AMSS);
+    assert(snap.bhie_valid == 1u && snap.bhie_txvec_addr == 0x180000000ULL && snap.bhie_txvec_size == 0x1000u);
+    assert(hw.forbidden_bhi_serial_reads == 0u && hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
+
+    /* 3. MHI 1.0 44-byte ring/context validator: valid QCA6390 layout passes; misalignment/OOB/dup channel rejected. */
+    tb371fc_mhi_cmd_ctx_t cmd_ctx = {0};
+    cmd_ctx.rbase_lo = 0xd0000000u; cmd_ctx.rlen_lo = 2048u; cmd_ctx.rp_lo = 0xd0000000u; cmd_ctx.wp_lo = 0xd0000010u;
+    tb371fc_mhi_event_ctx_t er[2];
+    memset(er, 0, sizeof(er));
+    er[0].ertype = TB371FC_MHI_ERTYPE_VALID; er[0].rbase_lo = 0xd0010000u; er[0].rlen_lo = 4096u; er[0].rp_lo = 0xd0010000u; er[0].wp_lo = 0xd0010000u;
+    er[1].ertype = TB371FC_MHI_ERTYPE_VALID; er[1].rbase_lo = 0xd0020000u; er[1].rlen_lo = 4096u; er[1].rp_lo = 0xd0020000u; er[1].wp_lo = 0xd0020020u;
+    tb371fc_mhi_chan_ctx_t ch[2];
+    memset(ch, 0, sizeof(ch));
+    ch[0].chtype = TB371FC_MHI_CHTYPE_OUTBOUND; ch[0].erindex = 0u; ch[0].rbase_lo = 0xd0030000u; ch[0].rlen_lo = 1024u; ch[0].rp_lo = 0xd0030000u; ch[0].wp_lo = 0xd0030000u;
+    ch[1].chtype = TB371FC_MHI_CHTYPE_INBOUND;  ch[1].erindex = 1u; ch[1].rbase_lo = 0xd0040000u; ch[1].rlen_lo = 1024u; ch[1].rp_lo = 0xd0040000u; ch[1].wp_lo = 0xd0040010u;
+    const uint8_t ch_ids[2] = {20u, 21u}; /* QCA6390 IPCR/QMI channels */
+    assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch, ch_ids, 2u) == TB371FC_PCIE_OK);
+
+    /* Unaligned rbase, OOB wp, unaligned rp, duplicate channel ID, invalid erindex, and OOB CHDBOFF rejected. */
+    assert(tb371fc_pcie0_validate_mhi_ring(0xd0000100ULL, 1024ULL, 0xd0000100ULL, 0xd0000100ULL) == TB371FC_PCIE_ERR_INVAL);
+    assert(tb371fc_pcie0_validate_mhi_ring(0xd0000000ULL, 1024ULL, 0xd0000000ULL, 0xd0000400ULL) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_validate_mhi_ring(0xd0000000ULL, 1024ULL, 0xd0000008ULL, 0xd0000000ULL) == TB371FC_PCIE_ERR_PROTO);
+    const uint8_t dup_ids[2] = {20u, 20u};
+    assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch, dup_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+    ch[1].erindex = 9u;
+    assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+    ch[1].erindex = 1u;
+    tb371fc_qca6390_mhi_info_t bad_mhi = dev.mhi;
+    bad_mhi.chdboff = (uint32_t)dev.bar0.size;
+    assert(tb371fc_pcie0_validate_mhi_contexts(&bad_mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+
+    /* 4. BHI segment table validator: valid disjoint segments pass; overlap/unaligned/overflow rejected. */
+    const tb371fc_bhi_vec_entry_t good_vec[2] = {
+        { 0xd1000000ULL, 0x10000ULL },
+        { 0xd1020000ULL, 0x20000ULL },
+    };
+    uint64_t total_vec = 0ULL;
+    assert(tb371fc_pcie0_validate_bhi_vec_table(good_vec, 2u, 0x100000ULL, &total_vec) == TB371FC_PCIE_OK);
+    assert(total_vec == 0x30000ULL);
+    const tb371fc_bhi_vec_entry_t overlap_vec[2] = {
+        { 0xd1000000ULL, 0x20000ULL },
+        { 0xd1010000ULL, 0x10000ULL },
+    };
+    assert(tb371fc_pcie0_validate_bhi_vec_table(overlap_vec, 2u, 0x100000ULL, &total_vec) == TB371FC_PCIE_ERR_PROTO);
+    const tb371fc_bhi_vec_entry_t unaligned_vec[1] = { { 0xd1000080ULL, 0x1000ULL } };
+    assert(tb371fc_pcie0_validate_bhi_vec_table(unaligned_vec, 1u, 0x100000ULL, &total_vec) == TB371FC_PCIE_ERR_INVAL);
+    const tb371fc_bhi_vec_entry_t wrap_vec[1] = { { 0xfffffffffffff000ULL, 0x2000ULL } };
+    assert(tb371fc_pcie0_validate_bhi_vec_table(wrap_vec, 1u, 0x100000ULL, &total_vec) == TB371FC_PCIE_ERR_INVAL);
+
+    /* 5. Safe read-only MHI state transition table (RESET -> READY -> M0; SYS_ERR/RDDM intercepted). */
+    const uint32_t st_ready = TB371FC_MHI_STATUS_READY_BIT;
+    const uint32_t st_syserr = TB371FC_MHI_STATUS_READY_BIT | TB371FC_MHI_STATUS_SYSERR_BIT;
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_RESET, TB371FC_MHI_STATE_READY, st_ready, TB371FC_BHI_EE_PBL) == TB371FC_PCIE_OK);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_READY, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_OK);
+    /* Disallowed skip (RESET -> M0), backward (M0 -> READY), READY_BIT=0, SYS_ERR, and RDDM rejected! */
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_RESET, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_READY, st_ready, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_RESET, TB371FC_MHI_STATE_READY, 0u, TB371FC_BHI_EE_PBL) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_READY, TB371FC_MHI_STATE_M0, st_syserr, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_READY, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_RDDM) == TB371FC_PCIE_ERR_PROTO);
+
+    /* Readiness summary on healthy READY/AMSS and M0/AMSS device vs crashed SYS_ERR/RDDM device. */
+    tb371fc_mhi_readiness_t rdy;
+    assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev, &rdy) == TB371FC_PCIE_OK);
+    assert(rdy.bme_clear == 1u && rdy.sys_err_clear == 1u && rdy.rddm_clear == 1u);
+    assert(rdy.current_state == TB371FC_MHI_STATE_READY && rdy.ready_for_authorized_bringup == 1u);
+    assert(rdy.next_allowed_state == TB371FC_MHI_STATE_M0);
+
+    dev.mhi.mhi_state = TB371FC_MHI_STATE_M0;
+    assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev, &rdy) == TB371FC_PCIE_OK);
+    assert(rdy.current_state == TB371FC_MHI_STATE_M0 && rdy.ready_for_authorized_bringup == 1u);
+
+    dev.mhi.sys_err_detected = 1u;
+    assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev, &rdy) == TB371FC_PCIE_ERR_PROTO);
+    assert(rdy.ready_for_authorized_bringup == 0u);
+    assert(hw.forbidden_bhi_serial_reads == 0u && hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
+}
+
 int main(void) {
     test_happy_path_readonly_probe();
     test_timeouts_and_invalid_vid_did();
     test_bar_bounds_validation();
     test_mhi_bhi_safety_interception();
     test_preserve_link_power_toggle_and_bhi_modes();
-    puts("PASS: TB371FC SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only probe suite");
+    test_bme_enforcement_mhi_rings_bhi_vec_and_state_table();
+    puts("PASS: TB371FC SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only probe/MHI/BHI suite");
     return 0;
 }

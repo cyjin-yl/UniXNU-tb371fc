@@ -858,6 +858,11 @@
       "sha256": "73729f997053cbb086b4bc2f26f22e9e8b04a21ffcc4815bcb64e6de7d3b6675"
     },
     {
+      "path": "docs/route-a-tb371fc-phase2h-qca6390-bt-wifi-protocol.md",
+      "bytes": 3777,
+      "sha256": "7ea46e3fe55cd141e07130667584d75067166c2c0890c85ca6d0be3fde262afe"
+    },
+    {
       "path": "docs/route-a-tb371fc-ufs-userspace.md",
       "bytes": 8710,
       "sha256": "de9077e9838653e1e7d586ba117667d7391ae3b7fc6b71257cb18b655df06ec5",
@@ -4940,24 +4945,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
-      "bytes": 20252,
-      "sha256": "97dcc9af8e7d02ead291a0b5730967c6bfc9772d5b8caf019c2c990b36b2b1ea",
+      "bytes": 29898,
+      "sha256": "1d8d8411e1dc93d069b4a95f5267fb2f12ab116534a844dce900470a034c8b1b",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
-      "bytes": 11263,
-      "sha256": "7719eb0fcea4c4318596e4220a0e22c9830fdd6b206c68477e1677d72871d886",
+      "bytes": 14192,
+      "sha256": "d8b94b49dd8304569e414803e091d77ddb589a3153b041e3d1d29552ed714f1d",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
-      "bytes": 15733,
-      "sha256": "a5583facbc67ffd7e8a7c2ea7b01c72b4b2d3e0da39607c85dc89fe202879af3",
+      "bytes": 25098,
+      "sha256": "f46882056d08b0b1596095c143668a745077fb5c441af777fdf539250b0bfaa2",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -5236,24 +5241,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.c",
-      "bytes": 22383,
-      "sha256": "612347c930af9160e3ddd568c93e80dd452560205e551caec1ea345f6e5930bf",
+      "bytes": 34605,
+      "sha256": "6c739a7f460c670ee52262d6f4f3dbf5688786939c7b04a0eb99bad593d30ee9",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe implementation.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.h",
-      "bytes": 16045,
-      "sha256": "85e8a5f8914f740b3eab7025cfc69e885a387428001aca1bb36ecdf171646c18",
+      "bytes": 21295,
+      "sha256": "4dd5a10a9eca44c3b2cadfcb44a1933f32d4abb0efb1e0f6e62b5942434c0f34",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe header.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/tests/test_tb371fc_pcie0_wifi.c",
-      "bytes": 21097,
-      "sha256": "d65c320d8a1857b7e1c8bc280bdfa5026a2efaf34b21ebd446473d916bf9e0e8",
+      "bytes": 29534,
+      "sha256": "144aaba4bf84cf922b4932de9d3010d9c2f7b2fe0c999362b23cbfcc4ae399a9",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 PCIe0 RC + QCA6390 Wi-Fi simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -6634,5 +6639,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 859
+  "file_count": 860
 }
