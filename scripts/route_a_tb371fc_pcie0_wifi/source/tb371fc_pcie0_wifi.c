@@ -14,6 +14,10 @@ _Static_assert(sizeof(tb371fc_mhi_event_ctx_t) == 44u, "MHI 1.0 event context mu
 _Static_assert(sizeof(tb371fc_mhi_cmd_ctx_t) == 44u, "MHI 1.0 command context must be 44 bytes");
 _Static_assert(sizeof(tb371fc_mhi_tre_t) == 16u, "MHI 1.0 TRE must be 16 bytes");
 _Static_assert(sizeof(tb371fc_bhi_vec_entry_t) == 16u, "BHIe vector entry must be 16 bytes");
+_Static_assert(TB371FC_BHI_EXECENV == 0x0028u, "BHI_EXECENV must match drivers/bus/mhi/common.h (0x28)");
+_Static_assert(TB371FC_BHI_STATUS == 0x002cu, "BHI_STATUS must match drivers/bus/mhi/common.h (0x2c)");
+_Static_assert(TB371FC_BHI_ERRCODE == 0x0030u, "BHI_ERRCODE must match drivers/bus/mhi/common.h (0x30)");
+_Static_assert(TB371FC_BHI_SERIALNU == 0x0040u, "BHI_SERIALNU must match drivers/bus/mhi/common.h (0x40)");
 
 typedef struct tb371fc_qmp_phy_reg {
     uint16_t off;
@@ -381,7 +385,19 @@ tb371fc_pcie_status_t tb371fc_pcie0_rc_train_link(
 tb371fc_pcie_status_t tb371fc_pcie0_enumerate_qca6390(
     tb371fc_pcie0_wifi_t *dev,
     uint64_t expected_bar0_size) {
-    if (dev == NULL || !dev->link_up || dev->cfg.cfg0.read32 == NULL) {
+    if (dev == NULL) {
+        return TB371FC_PCIE_ERR_INVAL;
+    }
+    /* Clear any prior endpoint state up front so re-invocation never leaves stale ep_present=1. */
+    dev->ep_present = 0u;
+    dev->ep_command = 0u;
+    dev->ep_vendor_id = 0u;
+    dev->ep_device_id = 0u;
+    dev->ep_class_rev = 0u;
+    dev->ep_header_type = 0u;
+    memset(&dev->bar0, 0, sizeof(dev->bar0));
+
+    if (!dev->link_up || dev->cfg.cfg0.read32 == NULL) {
         return TB371FC_PCIE_ERR_INVAL;
     }
     if (expected_bar0_size == 0ULL) {
@@ -647,6 +663,45 @@ tb371fc_pcie_status_t tb371fc_pcie0_validate_mhi_contexts(
             return st;
         }
     }
+
+    /* Cross-ring DMA overlap check across cmd_ctx, er_ctxs[], and ch_ctxs[] (zero allocation). */
+    const uint64_t cmd_b = tb371fc_mhi_u64(cmd_ctx->rbase_lo, cmd_ctx->rbase_hi);
+    const uint64_t cmd_e = cmd_b + tb371fc_mhi_u64(cmd_ctx->rlen_lo, cmd_ctx->rlen_hi);
+    for (size_t i = 0u; i < er_count; ++i) {
+        const uint64_t eb = tb371fc_mhi_u64(er_ctxs[i].rbase_lo, er_ctxs[i].rbase_hi);
+        const uint64_t ee = eb + tb371fc_mhi_u64(er_ctxs[i].rlen_lo, er_ctxs[i].rlen_hi);
+        if (cmd_b < ee && eb < cmd_e) {
+            return TB371FC_PCIE_ERR_PROTO;
+        }
+        for (size_t prev = 0u; prev < i; ++prev) {
+            const uint64_t pb = tb371fc_mhi_u64(er_ctxs[prev].rbase_lo, er_ctxs[prev].rbase_hi);
+            const uint64_t pe = pb + tb371fc_mhi_u64(er_ctxs[prev].rlen_lo, er_ctxs[prev].rlen_hi);
+            if (eb < pe && pb < ee) {
+                return TB371FC_PCIE_ERR_PROTO;
+            }
+        }
+    }
+    for (size_t i = 0u; i < ch_count; ++i) {
+        const uint64_t cb = tb371fc_mhi_u64(ch_ctxs[i].rbase_lo, ch_ctxs[i].rbase_hi);
+        const uint64_t ce = cb + tb371fc_mhi_u64(ch_ctxs[i].rlen_lo, ch_ctxs[i].rlen_hi);
+        if (cmd_b < ce && cb < cmd_e) {
+            return TB371FC_PCIE_ERR_PROTO;
+        }
+        for (size_t j = 0u; j < er_count; ++j) {
+            const uint64_t eb = tb371fc_mhi_u64(er_ctxs[j].rbase_lo, er_ctxs[j].rbase_hi);
+            const uint64_t ee = eb + tb371fc_mhi_u64(er_ctxs[j].rlen_lo, er_ctxs[j].rlen_hi);
+            if (cb < ee && eb < ce) {
+                return TB371FC_PCIE_ERR_PROTO;
+            }
+        }
+        for (size_t prev = 0u; prev < i; ++prev) {
+            const uint64_t pb = tb371fc_mhi_u64(ch_ctxs[prev].rbase_lo, ch_ctxs[prev].rbase_hi);
+            const uint64_t pe = pb + tb371fc_mhi_u64(ch_ctxs[prev].rlen_lo, ch_ctxs[prev].rlen_hi);
+            if (cb < pe && pb < ce) {
+                return TB371FC_PCIE_ERR_PROTO;
+            }
+        }
+    }
     return TB371FC_PCIE_OK;
 }
 
@@ -760,6 +815,12 @@ tb371fc_pcie_status_t tb371fc_pcie0_mhi_transition_allowed(
         return TB371FC_PCIE_OK;
     }
     if (from == TB371FC_MHI_STATE_M0 && to == TB371FC_MHI_STATE_M0) {
+        if (!ready) return TB371FC_PCIE_ERR_PROTO;
+        if (bhi_execenv != TB371FC_BHI_EE_SBL &&
+            bhi_execenv != TB371FC_BHI_EE_AMSS &&
+            bhi_execenv != TB371FC_BHI_EE_WFW) {
+            return TB371FC_PCIE_ERR_PROTO;
+        }
         return TB371FC_PCIE_OK;
     }
     return TB371FC_PCIE_ERR_PROTO;
@@ -775,6 +836,7 @@ tb371fc_pcie_status_t tb371fc_pcie0_mhi_check_readiness_readonly(
     out->bme_clear = ((dev->ep_command & TB371FC_PCI_CMD_BUS_MASTER) == 0u) ? 1u : 0u;
     out->bar0_valid = dev->bar0.valid ? 1u : 0u;
     out->mhi_ver_valid = (dev->mhi.ver_major >= 1u && dev->mhi.ver_major != 0xffu) ? 1u : 0u;
+    out->bhi_valid = dev->mhi.bhi_valid ? 1u : 0u;
     out->sys_err_clear = (!dev->mhi.sys_err_detected &&
                           (dev->mhi.mhistatus & TB371FC_MHI_STATUS_SYSERR_BIT) == 0u &&
                           dev->mhi.mhi_state != TB371FC_MHI_STATE_SYS_ERR) ? 1u : 0u;
@@ -784,7 +846,7 @@ tb371fc_pcie_status_t tb371fc_pcie0_mhi_check_readiness_readonly(
     out->next_allowed_state = out->current_state;
 
     if (!out->bme_clear || !out->bar0_valid || !out->mhi_ver_valid ||
-        !out->sys_err_clear || !out->rddm_clear) {
+        !out->bhi_valid || !out->sys_err_clear || !out->rddm_clear) {
         return TB371FC_PCIE_ERR_PROTO;
     }
 

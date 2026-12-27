@@ -35,6 +35,10 @@ typedef struct sim_bt_hw {
     uint8_t programmed_bdaddr[6];
     uint8_t baud_switched_code;
     unsigned int hci_resets;
+    unsigned int delay_calls;
+    unsigned int delay_us_total;
+    unsigned int delay_at_baud_clk_switch;
+    int baud_reply_mode; /* 0=CC status 0, 1=CC error status 0x01, 2=timeout/no reply */
     int appver_reply_mode; /* 0=vendor 0xff, 1=cmd_complete 0x0e valid, 2=bad sublen, 3=bad status, 4=bad op, 5=bad subcmd, 6=short plen */
 } sim_bt_hw_t;
 
@@ -89,11 +93,19 @@ static void sim_qca_process_tx(sim_bt_hw_t *hw) {
         }
     } else if (op == TB371FC_QCA_OP_SET_BAUDRATE && plen == 1u) {
         hw->baud_switched_code = hw->tx_accum[4];
-        const uint8_t rsp[7] = {
-            TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
-            1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x00u,
-        };
-        sim_rx_push(hw, rsp, sizeof(rsp));
+        if (hw->baud_reply_mode == 0) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x00u,
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } else if (hw->baud_reply_mode == 1) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x01u,
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } /* baud_reply_mode == 2: suppress reply to force timeout */
     } else if (op == TB371FC_HCI_OP_RESET && plen == 0u) {
         ++hw->hci_resets;
         const uint8_t rsp[7] = {
@@ -185,7 +197,12 @@ static uint32_t sim_uart_rd(void *ctx, uint32_t off) {
 static void sim_uart_wr(void *ctx, uint32_t off, uint32_t val) {
     sim_bt_hw_t *hw = (sim_bt_hw_t *)ctx;
     switch (off) {
-    case TB371FC_GENI_SER_M_CLK_CFG: hw->m_clk_cfg = val; break;
+    case TB371FC_GENI_SER_M_CLK_CFG:
+        if (hw->baud_switched_code != 0u && hw->delay_at_baud_clk_switch == 0u) {
+            hw->delay_at_baud_clk_switch = hw->delay_us_total;
+        }
+        hw->m_clk_cfg = val;
+        break;
     case TB371FC_GENI_SER_S_CLK_CFG: hw->s_clk_cfg = val; break;
     case TB371FC_GENI_UART_MANUAL_RFR: hw->manual_rfr = val; break;
     case TB371FC_GENI_S_CMD0: hw->s_cmd = val; break;
@@ -201,7 +218,11 @@ static void sim_uart_wr(void *ctx, uint32_t off, uint32_t val) {
 }
 
 static void sim_delay(void *ctx, unsigned int us) {
-    (void)ctx; (void)us;
+    sim_bt_hw_t *hw = (sim_bt_hw_t *)ctx;
+    if (hw != NULL) {
+        ++hw->delay_calls;
+        hw->delay_us_total += us;
+    }
 }
 
 /* Build a minimal valid FDT containing bluetooth/local-bd-address. */
@@ -312,7 +333,7 @@ static void test_uart6_probe_and_qca6390_hci_init(void) {
     assert(ver.soc_id == 0x400a0200u && ver.rom_version == 0x0200u && ver.patch_version == 0x0201u);
 
     assert(tb371fc_bt_qca_set_baudrate(&dev, TB371FC_BT_BAUD_OPERATIONAL) == TB371FC_BT_OK);
-    assert(hw.baud_switched_code == 0x0bu);
+    assert(hw.baud_switched_code == 0x11u);
     assert(dev.current_baud == 3200000u && dev.current_clk_div == 2u);
     assert(hw.m_clk_cfg == (TB371FC_GENI_SER_CLK_EN | (2u << TB371FC_GENI_CLK_DIV_SHIFT)));
     assert(hw.manual_rfr == 0u);
@@ -397,12 +418,39 @@ static void test_qca6390_baud_state_machine_and_bounds(void) {
     assert(tb371fc_bt_qca_baud_switch_run(&dev, 921600u, &sm) == TB371FC_BT_ERR_INVAL);
     assert(dev.current_baud == TB371FC_BT_BAUD_INIT);
 
-    /* 2. Valid 115200 -> 3.2 Mbps state-machine transition with flow-control pause/resume. */
+    /* Verify exact Linux btqca.h enum qca_baudrate vendor codes. */
+    assert(tb371fc_bt_qca_baud_code(115200u) == 0x00);
+    assert(tb371fc_bt_qca_baud_code(1000000u) == 0x0b);
+    assert(tb371fc_bt_qca_baud_code(2000000u) == 0x0d);
+    assert(tb371fc_bt_qca_baud_code(3000000u) == 0x0e);
+    assert(tb371fc_bt_qca_baud_code(3200000u) == 0x11);
+
+    /* 2. Valid 115200 -> 3.2 Mbps state-machine transition with settle delay & flow-control pause/resume. */
+    const unsigned int delay_before = hw.delay_us_total;
     assert(tb371fc_bt_qca_baud_switch_run(&dev, TB371FC_BT_BAUD_OPERATIONAL, &sm) == TB371FC_BT_OK);
     assert(sm.state == TB371FC_BT_BAUD_SM_COMPLETE);
     assert(sm.prev_baud == 115200u && sm.target_baud == 3200000u);
-    assert(sm.target_div == 2u && sm.vendor_baud_code == 0x0bu && sm.flow_ctrl_enabled == 1u);
+    assert(sm.target_div == 2u && sm.vendor_baud_code == 0x11u && sm.flow_ctrl_enabled == 1u);
+    assert(hw.delay_at_baud_clk_switch > delay_before); /* settle delay occurred before UART divider switch */
     assert(sm.rolled_back == 0u && hw.manual_rfr == 0u);
+
+    /* 3. Rollback on 0xFC48 Command Complete error status (0x01) AND on reply timeout. */
+    for (int mode = 1; mode <= 2; ++mode) {
+        memset(&hw, 0, sizeof(hw));
+        hw.gcc_vote1 = (1u << 26);
+        hw.sw_ctrl_io = 1u;
+        hw.baud_reply_mode = mode;
+        assert(tb371fc_bt_qca_probe(&dev, &cfg) == TB371FC_BT_OK);
+        const uint32_t init_mclk = hw.m_clk_cfg;
+        const uint32_t init_baud = dev.current_baud;
+        tb371fc_bt_status_t r = tb371fc_bt_qca_baud_switch_run(&dev, TB371FC_BT_BAUD_OPERATIONAL, &sm);
+        assert(r == ((mode == 1) ? TB371FC_BT_ERR_IO : TB371FC_BT_ERR_TIMEOUT));
+        assert(sm.state == TB371FC_BT_BAUD_SM_FAILED);
+        assert(sm.rolled_back == 1u);
+        assert(dev.current_baud == init_baud);
+        assert(hw.m_clk_cfg == init_mclk);
+        assert(hw.manual_rfr == 0u);
+    }
 }
 
 static void test_qca6390_tlv_parser_edl_packetizer_and_replies(void) {
@@ -436,7 +484,7 @@ static void test_qca6390_tlv_parser_edl_packetizer_and_replies(void) {
     assert(info.product_id == 0x0200u && info.rom_build == 0x0201u && info.patch_version == 0x0010u);
     assert(info.entry_addr == 0x00010000u && info.chunk_count == 3u); /* 243 + 243 + 42 */
 
-    /* ELF rampatch header ("ELF", >= 7B) sets SKIP_EVT_VSE_CC; truncated ELF rejected. */
+    /* ELF rampatch header ("\x7fELF", >= 7B) sets SKIP_EVT_VSE_CC; truncated ELF rejected. */
     const uint8_t elf_ok[16] = {0x7fu, 'E', 'L', 'F', 1u, 1u, 1u, 0u};
     assert(tb371fc_bt_qca_tlv_parse(elf_ok, sizeof(elf_ok), &info) == TB371FC_BT_OK);
     assert(info.tlv_type == TB371FC_QCA_TLV_TYPE_ELF && info.dnld_mode == TB371FC_QCA_TLV_SKIP_EVT_VSE_CC);

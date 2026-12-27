@@ -859,8 +859,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2h-qca6390-bt-wifi-protocol.md",
-      "bytes": 3777,
-      "sha256": "7ea46e3fe55cd141e07130667584d75067166c2c0890c85ca6d0be3fde262afe"
+      "bytes": 4009,
+      "sha256": "22e6c4134c9542a048ffe719622b58cf9a24b621528c7f433e819c059ffc8c06"
     },
     {
       "path": "docs/route-a-tb371fc-ufs-userspace.md",
@@ -3557,13 +3557,13 @@
     },
     {
       "path": "scripts/route_a_first_light/p2d_probes.h",
-      "bytes": 29825,
-      "sha256": "f9bdb5f722e3a4f722cb153b8694f7ac6b5c29792ec018f595deefdc19b11ebf"
+      "bytes": 29878,
+      "sha256": "e0bbdea96b28bd4a5719b33f8a8d7e9e48171d7a973a78433ce9cd918131ae7e"
     },
     {
       "path": "scripts/route_a_first_light/p2f_probes.h",
-      "bytes": 23495,
-      "sha256": "ac6647e12870dc06b921f6812989e94cf8be86c2cc1ccb98e081f176195fce35"
+      "bytes": 23528,
+      "sha256": "0d5735295b0ec259ee01c4765999d3d794d77bc279240480b1e916746b6bdf98"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -4945,8 +4945,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
-      "bytes": 29898,
-      "sha256": "1d8d8411e1dc93d069b4a95f5267fb2f12ab116534a844dce900470a034c8b1b",
+      "bytes": 30295,
+      "sha256": "5de30e37d50f5ad0bfc3cf10ddd9d09ea7acef981640cfb85cc417126e6e0f97",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
@@ -4961,8 +4961,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
-      "bytes": 25098,
-      "sha256": "f46882056d08b0b1596095c143668a745077fb5c441af777fdf539250b0bfaa2",
+      "bytes": 27371,
+      "sha256": "72488ed26d34d9996df8eccc273e1a3584d1e0099c199ce8a0e711928167b8cd",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -5241,24 +5241,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.c",
-      "bytes": 34605,
-      "sha256": "6c739a7f460c670ee52262d6f4f3dbf5688786939c7b04a0eb99bad593d30ee9",
+      "bytes": 37686,
+      "sha256": "2ab703818bd4a06ebc52dc1d25f0ede8cdeefb3b9438e20a5dcf17077e4ea88d",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe implementation.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.h",
-      "bytes": 21295,
-      "sha256": "4dd5a10a9eca44c3b2cadfcb44a1933f32d4abb0efb1e0f6e62b5942434c0f34",
+      "bytes": 21718,
+      "sha256": "ceced81c7f550af3ccbea65073529a9fe94162e354b4c47fa877895e084149c3",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe header.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/tests/test_tb371fc_pcie0_wifi.c",
-      "bytes": 29534,
-      "sha256": "144aaba4bf84cf922b4932de9d3010d9c2f7b2fe0c999362b23cbfcc4ae399a9",
+      "bytes": 33167,
+      "sha256": "a656d54434a468bf9feed88e12520e3468f5c9c3b1448fc9b458465d92a2acaa",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 PCIe0 RC + QCA6390 Wi-Fi simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -6114,8 +6114,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 90493,
-      "sha256": "1e5eadba98d8940784cc4a9442e1b0e087390f88be6cda8a4efd7aab21a09b7c"
+      "bytes": 90734,
+      "sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d"
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",

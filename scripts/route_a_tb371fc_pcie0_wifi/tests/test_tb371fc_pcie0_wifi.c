@@ -587,10 +587,40 @@ static void test_bme_enforcement_mhi_rings_bhi_vec_and_state_table(void) {
     assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_READY, TB371FC_MHI_STATE_M0, st_syserr, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_ERR_PROTO);
     assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_READY, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_RDDM) == TB371FC_PCIE_ERR_PROTO);
 
-    /* Readiness summary on healthy READY/AMSS and M0/AMSS device vs crashed SYS_ERR/RDDM device. */
+    /* P2-4: M0 -> M0 MUST require READY_BIT=1 and active execution environment (SBL/AMSS/WFW). */
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_OK);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_WFW) == TB371FC_PCIE_OK);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, 0u, TB371FC_BHI_EE_AMSS) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_EDL) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, st_ready, TB371FC_BHI_EE_PBL) == TB371FC_PCIE_ERR_PROTO);
+    assert(tb371fc_pcie0_mhi_transition_allowed(TB371FC_MHI_STATE_M0, TB371FC_MHI_STATE_M0, st_ready, 0xffffffffu) == TB371FC_PCIE_ERR_PROTO);
+
+    /* P3-7: Cross-ring DMA overlap detection across cmd_ctx, er_ctxs[], and ch_ctxs[]. */
+    {
+        tb371fc_mhi_event_ctx_t er_ov[2];
+        memcpy(er_ov, er, sizeof(er_ov));
+        /* ER0 overlaps CMD ring at 0xd0000000 */
+        er_ov[0].rbase_lo = 0xd0000000u; er_ov[0].rp_lo = 0xd0000000u; er_ov[0].wp_lo = 0xd0000000u;
+        assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er_ov, 2u, ch, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+        /* ER1 overlaps ER0 at 0xd0010000 */
+        memcpy(er_ov, er, sizeof(er_ov));
+        er_ov[1].rbase_lo = 0xd0010000u; er_ov[1].rp_lo = 0xd0010000u; er_ov[1].wp_lo = 0xd0010000u;
+        assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er_ov, 2u, ch, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+        /* CH0 overlaps ER1 at 0xd0020000 */
+        tb371fc_mhi_chan_ctx_t ch_ov[2];
+        memcpy(ch_ov, ch, sizeof(ch_ov));
+        ch_ov[0].rbase_lo = 0xd0020000u; ch_ov[0].rp_lo = 0xd0020000u; ch_ov[0].wp_lo = 0xd0020000u;
+        assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch_ov, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+        /* CH1 overlaps CH0 at 0xd0030000 */
+        memcpy(ch_ov, ch, sizeof(ch_ov));
+        ch_ov[1].rbase_lo = 0xd0030000u; ch_ov[1].rp_lo = 0xd0030000u; ch_ov[1].wp_lo = 0xd0030000u;
+        assert(tb371fc_pcie0_validate_mhi_contexts(&dev.mhi, dev.bar0.size, &cmd_ctx, er, 2u, ch_ov, ch_ids, 2u) == TB371FC_PCIE_ERR_PROTO);
+    }
+
+    /* Readiness summary on healthy READY/AMSS and M0/AMSS device vs crashed SYS_ERR/RDDM/invalid-BHI. */
     tb371fc_mhi_readiness_t rdy;
     assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev, &rdy) == TB371FC_PCIE_OK);
-    assert(rdy.bme_clear == 1u && rdy.sys_err_clear == 1u && rdy.rddm_clear == 1u);
+    assert(rdy.bme_clear == 1u && rdy.bhi_valid == 1u && rdy.sys_err_clear == 1u && rdy.rddm_clear == 1u);
     assert(rdy.current_state == TB371FC_MHI_STATE_READY && rdy.ready_for_authorized_bringup == 1u);
     assert(rdy.next_allowed_state == TB371FC_MHI_STATE_M0);
 
@@ -601,6 +631,28 @@ static void test_bme_enforcement_mhi_rings_bhi_vec_and_state_table(void) {
     dev.mhi.sys_err_detected = 1u;
     assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev, &rdy) == TB371FC_PCIE_ERR_PROTO);
     assert(rdy.ready_for_authorized_bringup == 0u);
+
+    /* P2-3: OOB BHIOFF probe leaves bhi_valid=0 -> readiness check MUST fail closed! */
+    {
+        sim_pcie0_hw_t hw_oob;
+        tb371fc_pcie0_wifi_t dev_oob;
+        init_sim(&hw_oob);
+        hw_oob.mhi_bhioff = 0x000fffc0u; /* OOB for 1 MiB BAR0 */
+        tb371fc_pcie0_config_t cfg_oob = make_cfg(&hw_oob);
+        assert(tb371fc_pcie0_wifi_probe_all(&dev_oob, &cfg_oob, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_PROTO);
+        assert(dev_oob.ep_present == 1u && dev_oob.mhi.bhi_valid == 0u);
+        assert(tb371fc_pcie0_mhi_check_readiness_readonly(&dev_oob, &rdy) == TB371FC_PCIE_ERR_PROTO);
+        assert(rdy.bhi_valid == 0u && rdy.ready_for_authorized_bringup == 0u);
+    }
+
+    /* P3-7: Re-invoking enumerate_qca6390 on a previously valid dev clears stale ep_present on error. */
+    {
+        assert(dev.ep_present == 1u);
+        hw.ep_cmd_sts = TB371FC_PCI_CMD_MEMORY_SPACE | TB371FC_PCI_CMD_BUS_MASTER;
+        assert(tb371fc_pcie0_enumerate_qca6390(&dev, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_PROTO);
+        assert(dev.ep_present == 0u && dev.bar0.valid == 0u);
+    }
+
     assert(hw.forbidden_bhi_serial_reads == 0u && hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);
 }
 

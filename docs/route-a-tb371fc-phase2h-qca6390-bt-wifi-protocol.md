@@ -7,14 +7,14 @@ Snapdragon 870) QCA6390 combo wireless chip, aligned with `cyjin-yl/tb371fc-main
 
 ## 1. QCA6390 Bluetooth UART6 (`scripts/route_a_tb371fc_bt_qca/`)
 - **Baudrate switch state machine (`tb371fc_bt_qca_baud_switch_run`)**:
-  - Pre-validates both the QCA6390 vendor baud code (`0x00`..`0x0b`, `115200 -> 3.2 Mbps`) and the
+  - Pre-validates both the QCA6390 `enum qca_baudrate` vendor code (`0x00`..`0x11`, `115200 -> 3.2 Mbps` = `0x11`) and the
     GENI HS-UART6 clock divider (`SER_M_CLK_CFG` / `SER_S_CLK_CFG`) before transmitting any wire
     bytes.
-  - Sequences `IDLE -> CMD_SENT (0xFC48) -> FLOW_PAUSED (MANUAL_RFR high) -> DIV_PROGRAMMED
+  - Sequences `IDLE -> CMD_SENT (0xFC48) -> FLOW_PAUSED (MANUAL_RFR high + 10 ms settle delay) -> DIV_PROGRAMMED
     (SER_M/S_CLK_CFG + TX_TRANS_CFG flow control) -> FLOW_RESUMED -> COMPLETE (0x0E status 0)`.
   - Rolls back the local UART clock divider and releases `MANUAL_RFR` on failure.
 - **QCA6390 / Hastings TLV parser, chunked EDL packetizer, and reply validator**:
-  - `tb371fc_bt_qca_tlv_parse()` validates ELF rampatch headers (`ELF`, `>= 7` bytes,
+  - `tb371fc_bt_qca_tlv_parse()` validates ELF rampatch headers (`\x7fELF`, `>= 7` bytes,
     `SKIP_EVT_VSE_CC`), 4-byte TLV headers (rampatch `0x01`, NVM `0x02`), exact 24-byte
     `tlv_type_patch` metadata (`download_mode`, `data_length`, `product_id`, `rom_build`,
     `patch_version`, `entry`), and every embedded 12-byte-header `tlv_type_nvm` sub-TLV record
@@ -43,9 +43,11 @@ Snapdragon 870) QCA6390 combo wireless chip, aligned with `cyjin-yl/tb371fc-main
 - **BHI/BHIe segment table & read-only status inspection**:
   - `tb371fc_pcie0_validate_bhi_vec_table()` checks 4 KiB alignment, non-zero sizes, overflow-free
     cumulative bounds, and non-overlapping DMA segments (`tb371fc_bhi_vec_entry_t`, 16 bytes).
-  - `tb371fc_pcie0_read_bhi_status_readonly()` snapshots `BHI_STATUS`, `BHI_ERRCODE`,
-    `BHI_EXECENV`, and optional BHIe `TXVECADDR`/`TXVECSIZE`/`TXVECSTATUS` strictly read-only.
+  - `tb371fc_pcie0_read_bhi_status_readonly()` snapshots Linux `drivers/bus/mhi/common.h`
+    `BHI_EXECENV (+0x28)`, `BHI_STATUS (+0x2c)`, `BHI_ERRCODE (+0x30)`, and optional BHIe
+    `TXVECADDR`/`TXVECSIZE`/`TXVECSTATUS` strictly read-only (never reading `BHI_SERIALNU +0x40`).
 - **MHI state transition table**:
   - `tb371fc_pcie0_mhi_transition_allowed()` and `tb371fc_pcie0_mhi_check_readiness_readonly()`
-    admit only `RESET -> READY -> M0` (when `READY_BIT=1` and execution environment is valid) and
+    admit only `RESET -> READY -> M0` (requiring `READY_BIT=1`, valid `bhi_valid`, and active
+    execution environment including on `M0 -> M0`), check cross-ring DMA non-overlap, and
     intercept `SYS_ERR` and `RDDM` fail-closed.

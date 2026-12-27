@@ -203,13 +203,14 @@ extern "C" {
 #define TB371FC_BHI_IMGADDR_HIGH               0x000cu /* NEVER WRITTEN by read-only probe */
 #define TB371FC_BHI_IMGSIZE                    0x0010u /* NEVER WRITTEN by read-only probe */
 #define TB371FC_BHI_IMGTXDB                    0x0018u /* NEVER WRITTEN by read-only probe */
-#define TB371FC_BHI_STATUS                     0x0028u
-#define TB371FC_BHI_ERRCODE                    0x002cu
-#define TB371FC_BHI_ERRDBG1                    0x0030u
-#define TB371FC_BHI_ERRDBG2                    0x0034u
-#define TB371FC_BHI_ERRDBG3                    0x0038u
+#define TB371FC_BHI_EXECENV                    0x0028u /* Linux drivers/bus/mhi/common.h BHI_EXECENV */
+#define TB371FC_BHI_STATUS                     0x002cu /* Linux drivers/bus/mhi/common.h BHI_STATUS */
+#define TB371FC_BHI_ERRCODE                    0x0030u /* Linux drivers/bus/mhi/common.h BHI_ERRCODE */
+#define TB371FC_BHI_ERRDBG1                    0x0034u /* Linux drivers/bus/mhi/common.h BHI_ERRDBG1 */
+#define TB371FC_BHI_ERRDBG2                    0x0038u /* Linux drivers/bus/mhi/common.h BHI_ERRDBG2 */
+#define TB371FC_BHI_ERRDBG3                    0x003cu /* Linux drivers/bus/mhi/common.h BHI_ERRDBG3 */
 #define TB371FC_BHI_SERIALNU                   0x0040u /* FORBIDDEN to read/log (hardware privacy invariant) */
-#define TB371FC_BHI_EXECENV                    0x004cu
+#define TB371FC_BHI_MSMHWID0                   0x004cu /* Linux drivers/bus/mhi/common.h BHI_MSMHWID(0) */
 #define TB371FC_BHI_SOC_HW_VER                 0x0224u
 #define TB371FC_BHI_MIN_WINDOW_BYTES           0x0060u
 #define TB371FC_BHI_STATUS_MASK                0xc0000000u
@@ -462,6 +463,7 @@ typedef struct tb371fc_mhi_readiness {
     uint8_t bme_clear;
     uint8_t bar0_valid;
     uint8_t mhi_ver_valid;
+    uint8_t bhi_valid;
     uint8_t sys_err_clear;
     uint8_t rddm_clear;
     uint8_t ready_for_authorized_bringup;

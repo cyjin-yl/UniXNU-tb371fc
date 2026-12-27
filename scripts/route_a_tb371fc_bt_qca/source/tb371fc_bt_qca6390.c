@@ -48,18 +48,19 @@ static inline void mmio_delay(const tb371fc_bt_mmio_ops_t *ops, unsigned int us)
     }
 }
 
+/* Exact Linux drivers/bluetooth/btqca.h enum qca_baudrate encoding for QCA6390. */
 int tb371fc_bt_qca_baud_code(uint32_t baud) {
     switch (baud) {
-    case 115200u:  return 0x00;
-    case 57600u:   return 0x01;
-    case 38400u:   return 0x02;
-    case 19200u:   return 0x03;
-    case 9600u:    return 0x04;
-    case 230400u:  return 0x05;
-    case 1000000u: return 0x06;
-    case 2000000u: return 0x08;
-    case 3000000u: return 0x09;
-    case 3200000u: return 0x0b;
+    case 115200u:  return 0x00; /* QCA_BAUDRATE_115200 */
+    case 57600u:   return 0x01; /* QCA_BAUDRATE_57600 */
+    case 38400u:   return 0x02; /* QCA_BAUDRATE_38400 */
+    case 19200u:   return 0x03; /* QCA_BAUDRATE_19200 */
+    case 9600u:    return 0x04; /* QCA_BAUDRATE_9600 */
+    case 230400u:  return 0x05; /* QCA_BAUDRATE_230400 */
+    case 1000000u: return 0x0b; /* QCA_BAUDRATE_1000000 */
+    case 2000000u: return 0x0d; /* QCA_BAUDRATE_2000000 */
+    case 3000000u: return 0x0e; /* QCA_BAUDRATE_3000000 */
+    case 3200000u: return 0x11; /* QCA_BAUDRATE_3200000 (17) */
     default:       return -1;
     }
 }
@@ -531,9 +532,10 @@ tb371fc_bt_status_t tb371fc_bt_qca_baud_switch_run(
     }
     sm->state = TB371FC_BT_BAUD_SM_CMD_SENT;
 
-    /* Step 2: Pause RX via MANUAL_RFR high and re-arm CTS flow-control configuration. */
+    /* Step 2: Pause RX via MANUAL_RFR high and allow controller settle time (hci_qca.c). */
     mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR,
             TB371FC_GENI_UART_MANUAL_RFR_EN | TB371FC_GENI_UART_MANUAL_RFR_HIGH);
+    mmio_delay(&dev->cfg.uart_se, 10000u);
     sm->state = TB371FC_BT_BAUD_SM_FLOW_PAUSED;
 
     /* Step 3: Reprogram GENI HS-UART6 SER_M/S_CLK_CFG divider and TX flow control. */
@@ -580,7 +582,7 @@ tb371fc_bt_status_t tb371fc_bt_qca_tlv_parse(
     }
     memset(out, 0, sizeof(*out));
 
-    /* QCA6390 / Hastings ELF rampatch format (btqca.c ELF_TYPE_PATCH: "ELF", >= 7 bytes). */
+    /* QCA6390 / Hastings ELF rampatch format (btqca.c ELF_TYPE_PATCH: "\x7fELF", >= 7 bytes). */
     if (blob[0] == 0x7fu && blob[1] == (uint8_t)'E' &&
         blob[2] == (uint8_t)'L' && blob[3] == (uint8_t)'F') {
         if (blob_len < 7u) {

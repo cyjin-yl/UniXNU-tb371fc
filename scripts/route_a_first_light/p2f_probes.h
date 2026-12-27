@@ -359,9 +359,9 @@ probe_run_p2f_pcie_gpu(void)
 						if (b_off >= 0x100u && b_off <= 0x000ff000u && (b_off & 3u) == 0u) {
 							uint32_t b_min = mmio_r32(mhi, b_off + 0x00u);
 							uint32_t b_maj = mmio_r32(mhi, b_off + 0x04u);
-							uint32_t b_sts = mmio_r32(mhi, b_off + 0x28u); /* BHI_STATUS */
-							uint32_t b_err = mmio_r32(mhi, b_off + 0x2cu); /* BHI_ERRCODE */
-							uint32_t b_env = mmio_r32(mhi, b_off + 0x4cu); /* BHI_EXECENV */
+							uint32_t b_env = mmio_r32(mhi, b_off + 0x28u); /* BHI_EXECENV (common.h) */
+							uint32_t b_sts = mmio_r32(mhi, b_off + 0x2cu); /* BHI_STATUS (common.h) */
+							uint32_t b_err = mmio_r32(mhi, b_off + 0x30u); /* BHI_ERRCODE (common.h) */
 							uint32_t b_hwv = mmio_r32(mhi, b_off + 0x224u); /* BHI_SOC_HW_VER */
 							/* Privacy: NEVER read or print BHI_SERIALNU (+0x40). */
 							stamp(); emit("P2F-QCA6390-BHI: ver="); emit_hex(b_maj, 4);

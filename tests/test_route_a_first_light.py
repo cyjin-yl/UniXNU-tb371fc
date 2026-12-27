@@ -1391,11 +1391,12 @@ static void setup_p2f_pcie_link_up(uint32_t bar0, uint32_t bar1, uint32_t ep_cmd
     wr32(mock_pcie_ep_mmio, 0x48u, 0x00000000u);
     wr32(mock_pcie_ep_mmio, 0x200u + 0x00u, 0x0001u);      /* BHI_VERSION_MINOR */
     wr32(mock_pcie_ep_mmio, 0x200u + 0x04u, 0x0002u);      /* BHI_VERSION_MAJOR */
-    wr32(mock_pcie_ep_mmio, 0x200u + 0x28u, 0x11112222u);  /* BHI_STATUS */
-    wr32(mock_pcie_ep_mmio, 0x200u + 0x2cu, 0x33334444u);  /* BHI_ERRCODE */
-    wr32(mock_pcie_ep_mmio, 0x200u + 0x30u, 0xbad00030u);  /* BHI_ERRDBG1 (not ERRCODE) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x28u, 0x00000002u);  /* BHI_EXECENV = AMSS (common.h) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x2cu, 0x11112222u);  /* BHI_STATUS (common.h) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x30u, 0x33334444u);  /* BHI_ERRCODE (common.h) */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x34u, 0xbad00034u);  /* BHI_ERRDBG1 (not ERRCODE) */
     wr32(mock_pcie_ep_mmio, 0x200u + 0x40u, 0x5ec7e740u);  /* BHI_SERIALNU (MUST NEVER print) */
-    wr32(mock_pcie_ep_mmio, 0x200u + 0x4cu, 0x00000002u);  /* BHI_EXECENV = AMSS */
+    wr32(mock_pcie_ep_mmio, 0x200u + 0x4cu, 0xbad0004cu);  /* BHI_MSMHWID(0) (not EXECENV) */
     wr32(mock_pcie_ep_mmio, 0x200u + 0x224u, 0x400a0200u); /* BHI_SOC_HW_VER */
 }
 
@@ -1496,7 +1497,7 @@ static void test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb(void) {
     }
 
     /* 7. P2-3: Unaligned 64-bit BAR0 (0x60300004) rejected -> reassigned to 2 MiB-aligned 0x60400000,
-     *    RC MEM base/limit=0x63f06030, MSE=1/BME=0, 1 MiB ep map, and exact BHI offsets (+0x28/+0x2c/+0x4c/+0x224, no +0x40). */
+     *    RC MEM base/limit=0x63f06030, MSE=1/BME=0, 1 MiB ep map, and exact common.h BHI offsets (+0x28=EE/+0x2c=ST/+0x30=ERR/+0x224, no +0x40). */
     reset_all();
     progress.on = true;
     progress.log = (uintptr_t)mock_log;
@@ -1511,7 +1512,8 @@ static void test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb(void) {
         const char *log_txt = (const char *)(mock_log + 12u);
         assert(strstr(log_txt, "st=0x11112222 err=0x33334444 ee=0x00000002 hwver=0x400a0200") != NULL);
         assert(strstr(log_txt, "5ec7e740") == NULL); /* BHI_SERIALNU NEVER printed */
-        assert(strstr(log_txt, "bad00030") == NULL); /* BHI_ERRDBG1 not misread as ERRCODE */
+        assert(strstr(log_txt, "bad00034") == NULL); /* BHI_ERRDBG1 not misread as ERRCODE */
+        assert(strstr(log_txt, "bad0004c") == NULL); /* BHI_MSMHWID0 not misread as EXECENV */
     }
 
     /* 8. P2-3: 32-bit valid BAR0 (0x63e00000) ignores non-zero bar1, keeps BAR0, unconditionally sets RC MEM & MSE=1/BME=0. */

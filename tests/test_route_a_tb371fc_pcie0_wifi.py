@@ -59,6 +59,10 @@ class TestRouteATb371fcPcie0Wifi(unittest.TestCase):
         self.assertIn("0x60300000ULL", hdr)
         self.assertIn("0x17cbu", hdr)
         self.assertIn("0x1101u", hdr)
+        self.assertIn("TB371FC_BHI_EXECENV                    0x0028u", hdr)
+        self.assertIn("TB371FC_BHI_STATUS                     0x002cu", hdr)
+        self.assertIn("TB371FC_BHI_ERRCODE                    0x0030u", hdr)
+        self.assertIn("TB371FC_BHI_SERIALNU                   0x0040u", hdr)
 
 
 if __name__ == "__main__":
