@@ -10,7 +10,7 @@
  *      (never writes BHI/OTP/firmware; never reads/prints BHI_SERIALNU).
  *   3) Adreno 650 GPU CX + GX (gfx.lvl + GX_GDSCR 0x100c / CFG 0x1010 /
  *      DOMAIN 0x1508, gated on probe-gx=1 or real DRV2 v2.0) + QFPROM speed-bin
- *      + strictly read-only RBBM_STATUS / CP_ALWAYS_ON_COUNTER when GX is ON.
+ *      + AON telemetry only. Leave the clamp and RBBM to the firmware path.
  */
 #ifndef TB371FC_P2D_PROBES_H
 #define TB371FC_P2D_PROBES_H
@@ -533,12 +533,11 @@ probe_run_p2d_all(void)
 	}
 
 	/* =====================================================================
-	 * 3. Adreno 650 GPU CX + GX (gfx.lvl + GX_GDSCR) + QFPROM + RO RBBM
+	 * 3. Adreno 650 GPU CX + GX (gfx.lvl + GX_GDSCR) + QFPROM + GMU counter
 	 * ===================================================================== */
 	{
 		uintptr_t gpucc  = ml_io_map(0x03d90000UL, 0x9000UL);
 		uintptr_t gmu    = ml_io_map(0x03d6a000UL, 0x30000UL);
-		uintptr_t rbbm   = ml_io_map(0x03d00000UL, 0x4000UL);
 		uintptr_t qfprom = ml_io_map(0x00784000UL, 0x1000UL);
 
 		uint32_t sb_raw = (qfprom && do_gx) ? mmio_r32(qfprom, 0x198u) : 0u;
@@ -618,53 +617,27 @@ probe_run_p2d_all(void)
 			uint32_t gx_pre  = mmio_r32(gpucc, 0x100cu);
 			uint32_t cfg_pre = mmio_r32(gpucc, 0x1010u);
 			uint32_t dom_pre = mmio_r32(gpucc, 0x1508u);
-			/* Release GX SW_COLLAPSE, wait for PWR_ON / CFG_POWER_UP_COMPLETE, clear CLAMP_IO. */
+			/* Completion bits alone can assert with CM3 reset and CLAMP_IO high. */
 			mmio_w32(gpucc, 0x100cu, gx_pre & ~1u);
 			uint32_t gx_post = 0u, cfg_post = 0u;
-			int gx_on = 0;
 			for (unsigned i = 0; i < 1000u; i++) {
 				gx_post  = mmio_r32(gpucc, 0x100cu);
 				cfg_post = mmio_r32(gpucc, 0x1010u);
 				if ((gx_post & (1u << 31)) || (cfg_post & (1u << 16))) {
-					gx_on = 1; break;
+					break;
 				}
 				dwc3_delay_us(10);
 			}
-			uint32_t dom_post = dom_pre;
-			if (gx_on) {
-				mmio_w32(gpucc, 0x1508u, dom_pre & ~0x11u); /* clear CLAMP_IO & RESET */
-				dwc3_delay_us(50);
-				dom_post = mmio_r32(gpucc, 0x1508u);
-			}
-			uint32_t gmu_gx_st = (gmu && !(ahb_c & (1u << 31)) && !(gmu_c & (1u << 31)))
+			uint32_t dom_post = mmio_r32(gpucc, 0x1508u);
+			uint32_t aon = (gmu && !(ahb_c & (1u << 31)) && !(gmu_c & (1u << 31)))
 			                     ? mmio_r32(gmu, 0x14220u) : 0xffffffffu;
 
 			stamp(); emit("P2D-GPU-GX: pre="); emit_hex(gx_pre, 8);
 			emit("/"); emit_hex(cfg_pre, 8); emit("/"); emit_hex(dom_pre, 4);
 			emit(" post="); emit_hex(gx_post, 8);
 			emit("/"); emit_hex(cfg_post, 8); emit("/"); emit_hex(dom_post, 4);
-			emit(" gmu_gx="); emit_hex(gmu_gx_st, 8);
-			emit(" gx_on="); emit_number((unsigned)gx_on, 1); probe_line_flush();
-
-			/* STRICT GATE: read RBBM only when GX is confirmed powered ON and AHB is ON. */
-			if (rbbm && gx_on && !(ahb_c & (1u << 31)) && (dom_post & 1u) == 0u) {
-				uint32_t r_st0 = mmio_r32(rbbm, 0x0840u); /* RBBM_STATUS (0x0210*4) */
-				uint32_t r_st1 = mmio_r32(rbbm, 0x0844u); /* RBBM_STATUS1 */
-				uint32_t r_st2 = mmio_r32(rbbm, 0x0848u); /* RBBM_STATUS2 */
-				uint32_t r_st3 = mmio_r32(rbbm, 0x084cu); /* RBBM_STATUS3 */
-				uint32_t r_int = mmio_r32(rbbm, 0x0804u); /* RBBM_INT_0_STATUS */
-				uint32_t aon_lo1 = mmio_r32(rbbm, 0x2600u); /* CP_ALWAYS_ON_COUNTER_LO */
-				uint32_t aon_hi1 = mmio_r32(rbbm, 0x2604u); /* CP_ALWAYS_ON_COUNTER_HI */
-				dwc3_delay_us(1000);
-				uint32_t aon_lo2 = mmio_r32(rbbm, 0x2600u);
-				stamp(); emit("P2D-GPU-RBBM: ST0="); emit_hex(r_st0, 8);
-				emit(" ST1="); emit_hex(r_st1, 8);
-				emit(" ST2="); emit_hex(r_st2, 8);
-				emit(" ST3="); emit_hex(r_st3, 8);
-				emit(" INT0="); emit_hex(r_int, 8);
-				emit(" AON="); emit_hex(aon_hi1, 8); emit(":"); emit_hex(aon_lo1, 8);
-				emit("->"); emit_hex(aon_lo2, 8); probe_line_flush();
-			}
+			emit(" aon_l="); emit_hex(aon, 8);
+			emit(" rbbm=skipped_no_firmware"); probe_line_flush();
 		}
 	}
 

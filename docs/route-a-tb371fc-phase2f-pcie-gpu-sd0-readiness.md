@@ -18,15 +18,17 @@ Both the host C11 suite (`test_route_a_tb371fc_pcie0_wifi.py`, `-Wall -Wextra -W
 
 ## 2. Adreno 650 GPU `GX` Firmware-Gated Safe Boundary
 
-Phase 2D real-silicon observations (`QFPROM speed_bin=2`, `gfx.lvl rc=0`, `GX_GDSCR 0x00282001 -> 0x08282000`, `GX_CFG_GDSCR 0x00088400 -> 0x01080400`, `GX_DOMAIN 0x003c0001`) together with `drivers/A650Gmu/{A650Gmu.h,A650Gmu.c}` establish the exact safe boundary (relative to GMU base `0x03d6a000`, `GMU_SPTPRAC_PWR_CLK_STATUS` is at `0x14340 = 0x50d0 * 4` and `GMU_ALWAYS_ON_COUNTER_L` is at `0x14220 = 0x5088 * 4`; `gcc_gpu_iref_en` is at GCC `0x8c014`):
+**Recorded hardware evidence.** [Phase 2D](https://github.com/cyjin-yl/tb371fc-index/issues/1#issuecomment-8102769045) recorded speed bin 2, a successful gfx.lvl vote, GX_GDSCR 0x00282001 → 0x08282000, GX_CFG_GDSCR 0x00088400 → 0x01080400 and GX_DOMAIN 0x003c0001. PWR_ON and POWER_UP_COMPLETE remained clear and CLAMP_IO stayed set. The sample 0x000346e2 at GMU byte offset 0x14220 is ALWAYS_ON_COUNTER_L. That run did not sample SPTPRAC_PWR_CLK_STATUS at 0x14340 (0x03d7e340). Its GX off bits are unknown.
 
-- Clearing CPU `GX_GDSCR` `SW_COLLAPSE` alone does **not** power up `GX` on SM8250-AC; `GMU_SPTPRAC_PWR_CLK_STATUS (0x14340)` retains bits `[7:6]` (`GX_HM_GDSC_POWER_OFF | GX_HM_CLK_OFF = 0xc0`).
-- Adreno 650 exposes no `RBBM_CHIP_ID` register at `0x03d00000` (chip ID `0x06050002` is derived from DTS + QFPROM `speed_bin`); live `RBBM_STATUS (0x03d00840)` and `CP_ALWAYS_ON_COUNTER (0x03d02600)` require `GX` power-on via the full GMU CM3 cold-start path:
-  1. GPU CX + MX + GMU clocks (200 MHz) + KGSL SMMU CB5 GMU mappings (`icache 0x4000`, `dummy 0x60000000`, `log 16 KiB`, `hfi 16 KiB`);
-  2. `RSCC (0x03de0000)` + AOP-managed `PDC (0x0b290000)` handshake (`a6xx_gmu_rpmh_init`);
-  3. Public `a650_gmu.bin` ITCM/DTCM load + `GMU_CM3_SYSRESET = 0` + `GMU_CM3_FW_INIT_RESULT == 0xbabeface`;
-  4. HFI `GX_BW_PERF_VOTE` + `GMU_OOB_GPU_SET` until `GMU_SPTPRAC_PWR_CLK_STATUS & 0xc0 == 0`.
-- Without GMU firmware, probes must stop at CX + read-only GMU / RSCC (`0x03de0000`) / PDC (`0x0b290000`) telemetry and must **never** read unpowered `0x03d00000`.
+**Model evidence.** [QEMU #284](https://github.com/cyjin-yl/qemu-tb371fc/pull/284) observed both completion bits with CM3 in reset, CLAMP_IO asserted and GPU_SET pending without ACK. The model rejects SPTPRAC reads. A separate profile latched 19 RSCC/PDC writes without executing a sequencer or supplying an ACK. The First Light reference run must stop before cold boot. A clean watchdog reset covers the fallback only.
+
+**Board experiment.** Build the startup-launchd kernel with build_route_a_first_light.py --phase2a --board-gpu-firmware DIR. Supply only private GMU and SQE inputs outside the checkout, with owner-only permissions. Relink the fileset and pack with --first-light and probe-hw=p2i-gpu. Keep images, intermediate objects and logs private. The ordinary p2f-pcie-gpu probe needs no firmware. Both use BHI_EXECENV at +0x28.
+
+Run first_light_check.py --pcie-gpu on the final recovery image and check the watchdog event, traps, guest errors and RAM log. For the USB reference model affected by a nested xHCI reset in usb_power, use --pause-at-watchdog to collect the WATCHDOG event and RAM log before device reset. This leaves watchdog_reset false and the next-boot time unknown.
+
+1. Check the board DRV2, CX/MX votes, live AON clock, CM3 reset, both GX off bits and an idle supported KGSL SMMU. Program private GMU and GPU mappings only on that cold path. No live Android context handover is supported.
+2. Reuse A650Gmu for RSCC (0x03de0000), PDC (0x0b290000), CM3 firmware and HFI startup. Require the 305 MHz GX_BW_PERF_VOTE response, GPU_SET ACK, clear SPTPRAC off bits, GPUCC power and a released clamp/reset before RBBM. GPU offset zero is CFG_DBGBUS_SEL_A. The A650 identity comes from the board configuration.
+3. Load SQE and submit the mode 9 CP marker through the ring. Require writeback and clear fault registers. The probe stops before ZAP/PAS, non-secure mode switching, N2 shaders, interrupts and user clients. TrustZone requirements and NativeMetal submission on this board remain unverified.
 
 ## 3. End-to-End microSD `rootdev=sd0` + `--first-light` + Live DWC3 Console Readiness
 

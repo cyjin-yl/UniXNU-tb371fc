@@ -156,6 +156,66 @@ def check_mmu_probe(data):
     return len(probes)
 
 
+# Private board payloads are distinct from the public SQE accepted by
+# route_a_native_adreno. Never add a fallback to the model firmware.
+BOARD_FW = {
+    "gmu": ("a650_gmu.bin", "df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c"),
+    "sqe": ("a650_sqe.fw", "b4c27420fd6a5c6b511b254cc0fad8cdd40eea38ceb3418f895a1084f4460487"),
+}
+
+
+def compile_board_gpu(journal, root, directory, environment, units, rows):
+    """Compile the mode 9 subset only. No EARLY_BOOT hook, user client, ZAP or N2."""
+    import route_a_native_adreno as native
+
+    directory = directory.resolve(strict=True)
+    require(not directory.is_relative_to(crypto.ROOT), "private firmware must be outside the repository")
+    assembly = [".section __DATA,__const"]
+    for kind, (name, digest) in BOARD_FW.items():
+        path = directory / name
+        require(not path.is_symlink() and path.stat().st_mode & 0o077 == 0, "expected a private firmware file")
+        require(journal.protect(path)["sha256"] == digest, "unexpected board firmware: " + name)
+        symbol = "_native_gpu_" + kind + "_firmware"
+        assembly.extend([".p2align 4", f".globl {symbol}, {symbol}_size", f"{symbol}:",
+                         f'.incbin "{name}"', f"{symbol}_size:", f".long {symbol}_size - {symbol}"])
+    journal.protect(Path(native.__file__))
+    recipes = {}
+    for suffix, recipe in native.RECIPES.items():
+        path = root / native.RECIPE_DIRECTORY / recipe
+        journal.protect(path)
+        recipes[suffix] = json.JSONDecoder().raw_decode(path.read_text())[0]
+        compiler = Path(recipes[suffix]["arguments"][0]).resolve(strict=True)
+        require(str(compiler) in journal.records and journal.records[str(compiler)].get("kind") == "tool",
+                "GPU recipe does not use a verified kernel compiler")
+    includes = [crypto.ROOT / part for part in native.INCLUDES] + [NEW_SOURCE.parent]
+    for directory_includes in includes:
+        for header in directory_includes.glob("*.h"):
+            journal.protect(header)
+    out = journal.out
+    asm = out / "board_gpu.S"
+    asm.write_text("\n".join(assembly) + "\n")
+    journal.protect(asm)
+    payload = out / "board_gpu.o"
+    journal.execute([recipes[".c"]["arguments"][0], "--no-default-config", "--target=arm64-apple-ios27.0",
+                     "-c", str(asm), "-o", str(payload)], "board-gpu-payload", cwd=directory, env=environment)
+    units[payload.name] = dict(source=asm.name, object=journal.protect(payload))
+    rows.append(str(payload))
+    for src in native.sources():
+        if src.parent.name == "Tb371fcGpu" and src.name != "GpuProbe.cpp":
+            continue
+        if src.name in ("NativeAdrenoPublish.cpp", "NativeAdrenoUserClient.cpp", "NativeAdrenoSubmit.cpp",
+                        "NativeAdrenoTimer.cpp", "NativeAdrenoIrq.cpp"):
+            continue
+        journal.protect(src)
+        record = recipes[src.suffix]
+        obj = out / (src.stem + ".board.o")
+        argv = native.unit_command(record, src, obj, includes) + ["-DTB371FC_FIRST_LIGHT_GPU=1"]
+        macos.compile_command(journal, argv, "board-" + src.stem, cwd=Path(record["directory"]),
+                              env=environment, timeout=300)
+        units[obj.name] = dict(source=str(src.relative_to(crypto.ROOT)), object=journal.protect(obj))
+        rows.append(str(obj))
+
+
 def build(args):
     root, source_path = args.build_root.resolve(), args.build_report.resolve()
     out = crypto.fresh(args.output.absolute())
@@ -193,6 +253,11 @@ def build(args):
         report["baseline_relink_identical"] = True
 
         phase2a = getattr(args, "phase2a", False)
+        gpu_dir = getattr(args, "board_gpu_firmware", None)
+        if gpu_dir:
+            require(phase2a, "the GPU probe requires --phase2a")
+            out.chmod(0o700)
+            journal.protect(NEW_SOURCE.parent / "p2i_gpu.h")
         if phase2a:
             journal.protect(PHASE2A_PATCH)
         tree, patch = root / ".cache/xnu-work", PATCH.read_bytes()
@@ -215,6 +280,8 @@ def build(args):
             argv, directory = recorded_command(source, root, name, linked_object)
             argv = first_light_command(argv, tree, relative, compiled, output, overlays,
                                        disable_board_hw=disable_board_hw)
+            if gpu_dir and compiled == NEW_SOURCE:
+                argv.append("-DTB371FC_FIRST_LIGHT_GPU=1")
             journal.protect(argv[0], tool=True)
             dependencies = macos.compile_command(journal, argv, "first-light-" + output.stem,
                                                  cwd=Path(directory), env=environment, timeout=300)
@@ -305,6 +372,8 @@ def build(args):
                              disable_board_hw=(relative == "iokit/Kernel/IOStartIOKit.cpp"))
                 rows = macos.replace_object(rows, output.name, str(output), expected=linked[0])
 
+        if gpu_dir:
+            compile_board_gpu(journal, root, gpu_dir, environment, report["units"], rows)
         final = out / "link.filelist"
         final.write_text("\n".join(rows) + "\n")
         linked = out / Path(unsealed["path"]).name
@@ -318,6 +387,10 @@ def build(args):
         kernel.write_bytes(data)
         strict = crypto.loader.strict_kernel(data)
         req_symbols = PHASE2A_SYMBOLS if phase2a else SYMBOLS
+        if gpu_dir:
+            req_symbols += ("_tb371fc_first_light_gpu", "_native_gpu_gmu_firmware", "_native_gpu_sqe_firmware")
+            for name, _ in BOARD_FW.values():
+                require((gpu_dir / name).read_bytes() in data, "firmware payload missing from linked kernel")
         for symbol in req_symbols:
             crypto.symbol_span(strict, data, symbol, 1)
         report["launchd_kernel"] = startup.launchd_kernel_contract(data)
@@ -380,6 +453,8 @@ def main():
     parser.add_argument("--cc", type=Path, default=Path("/usr/bin/cc"))
     parser.add_argument("--phase2a", action="store_true",
                         help="include Phase 2A IOKit/platform/trust_cache/pthread markers and bounded IORTC wait")
+    parser.add_argument("--board-gpu-firmware", type=Path,
+                        help="private board GMU and SQE directory for probe-hw=p2i-gpu (requires --phase2a)")
     parser.add_argument("--output", type=Path, required=True)
     report = build(parser.parse_args())
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))

@@ -8,7 +8,7 @@
  *   touch   : Display-safe read-only SPI14 Novatek NT36532/NT36532E trim/cascade/fw-info probe
  *   sdcc2   : Read-only 1-bit PIO SDCC2 init + CSD v2 sector count (NO write/erase/DMA)
  *   ufs     : Read-only active-link UFS LUN0 whitelist (NOP + TUR + READ CAPACITY(10))
- *   gpu     : Clock/power-gated read-only Adreno 650 QFPROM/GPUCC/RSCC/KGSL-SMMU/GMU/RBBM
+ *   gpu     : Clock/power-gated read-only Adreno 650 QFPROM/GPUCC/RSCC/KGSL-SMMU/GMU
  *   wifi-bt : Read-only TLMM/GCC + GENI HS-UART6 (QCA6390 BT) + PCIe0 PARF (QCA6390 Wi-Fi)
  *
  * All other blocks remain completely unmapped during each single-probe run.
@@ -33,6 +33,7 @@ enum hw_probe_kind {
 	HW_PROBE_STORAGE_RO_FINAL,
 	HW_PROBE_P2D_ALL,
 	HW_PROBE_P2F_PCIE_GPU,
+	HW_PROBE_P2I_GPU,
 };
 
 static enum hw_probe_kind hw_probe_selected = HW_PROBE_NONE;
@@ -54,6 +55,9 @@ parse_hw_probe(const char *line)
 	if (has_boot_arg(line, "probe-hw=storage-ro-final")) return HW_PROBE_STORAGE_RO_FINAL;
 	if (has_boot_arg(line, "probe-hw=p2d-all"))          return HW_PROBE_P2D_ALL;
 	if (has_boot_arg(line, "probe-hw=p2f-pcie-gpu"))     return HW_PROBE_P2F_PCIE_GPU;
+#ifdef TB371FC_FIRST_LIGHT_GPU
+	if (has_boot_arg(line, "probe-hw=p2i-gpu"))          return HW_PROBE_P2I_GPU;
+#endif
 	return HW_PROBE_NONE;
 }
 
@@ -948,7 +952,7 @@ probe_run_ufs(void)
 static void
 probe_run_gpu(void)
 {
-	stamp(); emit("PROBE-GPU: BEGIN (QFPROM + GCC/GPUCC/RSCC + gated KGSL-SMMU/GMU/RBBM RO)"); probe_line_flush();
+	stamp(); emit("PROBE-GPU: BEGIN (QFPROM + GCC/GPUCC/RSCC + gated KGSL-SMMU/GMU RO)"); probe_line_flush();
 	uintptr_t gcc    = ml_io_map(0x00100000UL, 0x80000UL);
 	uintptr_t qfprom = ml_io_map(0x00784000UL, 0x1000UL);
 	if (!gcc || !qfprom) { stamp(); emit("PROBE-GPU: map failed"); probe_line_flush(); return; }
@@ -1022,16 +1026,8 @@ probe_run_gpu(void)
 		emit(" gmu_clk_on="); emit_number(gmu_clk_on ? 1 : 0, 1); emit(")"); probe_line_flush();
 	}
 
-	/* Only read RBBM if GX PWR_ON=1 */
-	bool gx_on = (gx_gdscr & (1u << 31)) != 0u;
-	if (cx_on && gx_on) {
-		uintptr_t rbbm = ml_io_map(0x03d00000UL, 0x4000UL);
-		if (rbbm) {
-			stamp(); emit("GPU-RBBM: STATUS="); emit_hex(mmio_r32(rbbm, 0x210u * 4u), 8); probe_line_flush();
-		}
-	} else {
-		stamp(); emit("GPU-RBBM: skipped safely (gx_on="); emit_number(gx_on ? 1 : 0, 1); emit(")"); probe_line_flush();
-	}
+	/* The GPUCC reference can signal power with CM3 in reset. */
+	stamp(); emit("GPU-RBBM: skipped (no firmware handshake)"); probe_line_flush();
 	stamp(); emit("PROBE-GPU: DONE"); probe_line_flush();
 }
 
@@ -1145,6 +1141,7 @@ hw_probes_run_selected(void)
 	case HW_PROBE_UFS_GPU_RPMH:     probe_run_ufs_gpu_rpmh();     break;
 	case HW_PROBE_STORAGE_RO_FINAL: probe_run_storage_ro_final(); break;
 	case HW_PROBE_P2D_ALL:          probe_run_p2d_all();          break;
+	case HW_PROBE_P2I_GPU:
 	case HW_PROBE_P2F_PCIE_GPU:     probe_run_p2f_pcie_gpu();     break;
 	default: break;
 	}
