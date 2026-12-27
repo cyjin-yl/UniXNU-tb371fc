@@ -857,7 +857,7 @@
       "bytes": 9995,
       "sha256": "c5fa9786ae1c549a826954e1ba1a75e2c10f3cd629727ff1d6284948fc9f4ef9",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 8973,
         "previous_sha256": "73729f997053cbb086b4bc2f26f22e9e8b04a21ffcc4815bcb64e6de7d3b6675",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -2440,7 +2440,7 @@
       "bytes": 106649,
       "component": "gpu-board-v126",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 103254,
         "previous_sha256": "a1dca7e20289829b5a58d053bc125b722d6e8b6d562e1927aec323b354ac3eaa",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -2761,7 +2761,7 @@
       "bytes": 26728,
       "sha256": "87191a9b3c7145eec95a78013735ed55596b541915fe338e0761c443c841aa76",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 22475,
         "previous_sha256": "3c6f2e924fdde0df3caf15dbe7fc862c6b946a688eb6aec49de3f373ac83ee2a",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -3578,7 +3578,7 @@
       "bytes": 11443,
       "sha256": "ece948a198fccc8da4f209afb42e9cf9770c67f4c103de9a5e08d07dce67de92",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 10184,
         "previous_sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -3590,7 +3590,7 @@
       "bytes": 46834,
       "sha256": "a98706227ac6d23e93724776875347c7420074e3ad6fe574af6d9e54f59f4c93",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 46946,
         "previous_sha256": "2f873ee18b376acc3c05fe5d6075a2ce68756ab49e42fceb0e23fb22baea4799",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -3602,7 +3602,7 @@
       "bytes": 28525,
       "sha256": "1a58b5d1fd70f1f5214bf0b3fa792776973185e44ff190491032ef1e15f921bb",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 29878,
         "previous_sha256": "e0bbdea96b28bd4a5719b33f8a8d7e9e48171d7a973a78433ce9cd918131ae7e",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -3614,7 +3614,7 @@
       "bytes": 24367,
       "sha256": "6ff794efd8927a9df87bc87b8e8ef80138973bdc503227ffff50d9b628380c8e",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 23528,
         "previous_sha256": "0d5735295b0ec259ee01c4765999d3d794d77bc279240480b1e916746b6bdf98",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -4127,9 +4127,16 @@
       "path": "scripts/route_a_native_metal/build_metal_bundle.sh",
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 5320,
-      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
+      "validation": "Shell syntax only for the added guest probe. No SDK, guest or physical tablet run.",
+      "bytes": 5358,
+      "sha256": "87f6a754f7f3b775904284f51392d3e15b6e78c95e02547cc4821f75e388d7b2",
+      "local_revision": {
+        "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+        "previous_bytes": 5320,
+        "previous_sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa",
+        "reason": "Build the independent metal_fence_check guest program with the same frameworks as metal_check.",
+        "previous_validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet."
+      }
     },
     {
       "path": "scripts/route_a_native_metal/make_metallib.py",
@@ -4154,6 +4161,22 @@
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 10181,
       "sha256": "99732e17cd71f2e00c7b350e66a102eb7175f31443efde0618d225693be10652"
+    },
+    {
+      "path": "scripts/route_a_native_metal/metal_fence_check.h",
+      "component": "route-a-macos",
+      "source": "Project-owned NativeMetal blit, callback and fence acceptance criteria.",
+      "validation": "Host regression tests/test_route_a_native_metal_fence.py with authored data and synthetic timestamp writes.",
+      "bytes": 2440,
+      "sha256": "559ba0d5fabd43e7467f681fbeaa2e9ace46a760fce61f209d6d89f3a51e5438"
+    },
+    {
+      "path": "scripts/route_a_native_metal/metal_fence_check.mm",
+      "component": "route-a-macos",
+      "source": "Project-owned macOS guest NativeMetal submission and NativeAdreno fence observer.",
+      "validation": "Requires the private SDK and QEMU guest. Not run on a guest or tablet in this revision.",
+      "bytes": 6742,
+      "sha256": "d4fdc14cf82f9584e4a035a1ba207afd9131d65fb940d63ff8b297af53eb306f"
     },
     {
       "path": "scripts/route_a_native_metal/nativemetal-a650-macos.patch",
@@ -6173,7 +6196,7 @@
       "bytes": 93261,
       "sha256": "0d5c9ecf48411196638f7c83b193c6c5a41c778f39e6d8844781482f8b37636b",
       "local_revision": {
-        "derived_from_commit": "d59b0de9127d2d4d971d7c48b6c1a447024c302d",
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,
         "previous_sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d",
         "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
@@ -6408,6 +6431,14 @@
           "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
         }
       }
+    },
+    {
+      "path": "tests/test_route_a_native_metal_fence.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host regression for the NativeMetal fence observer and guarded readback criteria.",
+      "validation": "Synthetic inputs and the real NativeAdrenoRing with in-memory I/O. No GPU execution.",
+      "bytes": 7077,
+      "sha256": "877d020989d8ccf9c7f7599c8300743c019d257da19722f432ad79cf81e4fff9"
     },
     {
       "path": "tests/test_route_a_native_provider_imports.py",
@@ -6710,5 +6741,5 @@
       "sha256": "c17fc8d1d3055ccdcf2a86f7ddf52235f5a3e8b32487e028689f7479649289b2"
     }
   ],
-  "file_count": 861
+  "file_count": 864
 }
