@@ -854,8 +854,15 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2f-pcie-gpu-sd0-readiness.md",
-      "bytes": 8973,
-      "sha256": "73729f997053cbb086b4bc2f26f22e9e8b04a21ffcc4815bcb64e6de7d3b6675"
+      "bytes": 9995,
+      "sha256": "c5fa9786ae1c549a826954e1ba1a75e2c10f3cd629727ff1d6284948fc9f4ef9",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 8973,
+        "previous_sha256": "73729f997053cbb086b4bc2f26f22e9e8b04a21ffcc4815bcb64e6de7d3b6675",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "docs/route-a-tb371fc-phase2h-qca6390-bt-wifi-protocol.md",
@@ -2429,57 +2436,64 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "a1dca7e20289829b5a58d053bc125b722d6e8b6d562e1927aec323b354ac3eaa",
-      "bytes": 103254,
+      "sha256": "fb04640e8c23a6a5651f6e9f555c7c059e060eca2822b5d7c5faec4f2da6319f",
+      "bytes": 106649,
       "component": "gpu-board-v126",
       "local_revision": {
-        "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
-        "previous_bytes": 93433,
-        "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-        "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
-        "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
-        "followup": {
-          "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
-          "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
-          "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
-        },
-        "review_fix": {
-          "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
-          "previous_bytes": 99423,
-          "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
-          "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
-          "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
-        },
-        "model_path": {
-          "derived_from_commit": "37218dbe4cff68fedd95b5ffceea2dcf431dba13",
-          "previous_bytes": 99423,
-          "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
-          "reason": "Add tb371fc-gpu-model=1 (off by default): on the QEMU model only, skip the clocks, GMU, GX, DDR vote and zap shader, set the SMMU global enable that firmware sets on the tablet, and poll fences if the interrupt cannot be attached. Add the tb371fc-gpu-n2 self test.",
-          "validation": "Linked into the Route A macOS kernel and run in QEMU only; not run on the tablet."
-        },
-        "clock_level": {
-          "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
-          "previous_bytes": 99423,
-          "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
-          "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
-          "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured.",
-          "previous_revision": {
-            "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
-            "previous_bytes": 93433,
-            "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
-            "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
-            "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
-            "followup": {
-              "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
-              "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
-              "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
-            },
-            "review_fix": {
-              "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
-              "previous_bytes": 99423,
-              "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
-              "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
-              "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 103254,
+        "previous_sha256": "a1dca7e20289829b5a58d053bc125b722d6e8b6d562e1927aec323b354ac3eaa",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim.",
+        "previous_revision": {
+          "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+          "previous_bytes": 93433,
+          "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+          "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+          "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
+          "followup": {
+            "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+            "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
+            "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+          },
+          "review_fix": {
+            "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+            "previous_bytes": 99423,
+            "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+            "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+            "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+          },
+          "model_path": {
+            "derived_from_commit": "37218dbe4cff68fedd95b5ffceea2dcf431dba13",
+            "previous_bytes": 99423,
+            "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+            "reason": "Add tb371fc-gpu-model=1 (off by default): on the QEMU model only, skip the clocks, GMU, GX, DDR vote and zap shader, set the SMMU global enable that firmware sets on the tablet, and poll fences if the interrupt cannot be attached. Add the tb371fc-gpu-n2 self test.",
+            "validation": "Linked into the Route A macOS kernel and run in QEMU only; not run on the tablet."
+          },
+          "clock_level": {
+            "derived_from_commit": "237fe660fcc4e9b008d313910b898e1e2a77780e",
+            "previous_bytes": 99423,
+            "previous_sha256": "dc3e2d88ba483bba2a28bed41bf10c6961927d79b05f1faf91a8b796829d04e4",
+            "reason": "The default GPU level was 1 (305 MHz) under a comment that said 670 MHz. Read the GPU speed fuse and vote the highest level it allows; limit tb371fc-gpu-perf to it.",
+            "validation": "Host-only: tests/test_tb371fc_gpu_clock_level.py checks the performance table, the fuse mapping and the GX vote. No tablet kernel build and no run on the tablet; the clock was not measured.",
+            "previous_revision": {
+              "derived_from_commit": "07660a25b5587e1b1abc7cf608cc2c4bfbe12dc1",
+              "previous_bytes": 93433,
+              "previous_sha256": "b28aa635679c5f1059fa002fa380ffb6e0cdf87b1a5301a1ce0a79aff3371031",
+              "reason": "Add the opt-in tb371fc-gpu-sqe=1 instrumentation (modes 9 and up, off by default): idle-only reads of CP_SQE_STAT and CP_SQE_UCODE_DBG sections 1, 2, 3, 5, 6 and 7, as Linux v6.12's a6xx_get_indexed_registers reads them, to measure the SQE CACHE_FLUSH_TS wait-loop state that QEMU's A650 model must not invent. Without the boot-arg the probe's behaviour is unchanged.",
+              "validation": "Host-only: the new functions were extracted verbatim and compiled with -Wall -Wextra -Wformat=2 -Werror against a fake register window that models auto-incrementing indexed reads (index order, the partial last row and the busy gating checked). Not built into a tablet kernel and not run on the tablet; the upstream gpu-board-v126 snapshot is identified by previous_sha256, not by this validation.",
+              "followup": {
+                "derived_from_commit": "fb4c6dc442b692c10df42cbd36a50912fe668975",
+                "reason": "Serialize indexed SQE reads with CP_RB_WPTR commits, log PC and before/after RPTR/WPTR/RBBM, sample control 0x03b only after a unique RPTR/IB1 mirror match, and make the mode 9/10/11 coverage contract explicit.",
+                "validation": "Host-only fake-window regression compiled as C++14 and C++17 with -Wall -Wextra -Werror; it reproduces the old selector race, checks live fields, mode guards, full STAT tail and the 0x03b time series. No tablet build or device register access."
+              },
+              "review_fix": {
+                "derived_from_commit": "26073ab41c5292d82d11c88bc1e25461a2da5c13",
+                "previous_bytes": 99423,
+                "previous_sha256": "e437787e429a678e59cf3c8d859cfe4ce3f41baf916660d697cdb89260b3474d",
+                "reason": "Fix the Codex-reviewed IB1 diagnostic by printing the high 32-bit word before the low word.",
+                "validation": "Host-only source-level regression assertion in tests/test_tb371fc_gpu_sqe_probe.py; no kernel build or device execution."
+              }
             }
           }
         }
@@ -2744,8 +2758,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 22475,
-      "sha256": "3c6f2e924fdde0df3caf15dbe7fc862c6b946a688eb6aec49de3f373ac83ee2a"
+      "bytes": 26728,
+      "sha256": "87191a9b3c7145eec95a78013735ed55596b541915fe338e0761c443c841aa76",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 22475,
+        "previous_sha256": "3c6f2e924fdde0df3caf15dbe7fc862c6b946a688eb6aec49de3f373ac83ee2a",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "scripts/build_route_a_macos_corecrypto.py",
@@ -3554,23 +3575,51 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Runs a finished recovery image on QEMU and reads the evidence after the watchdog reset.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 10184,
-      "sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e"
+      "bytes": 11443,
+      "sha256": "ece948a198fccc8da4f209afb42e9cf9770c67f4c103de9a5e08d07dce67de92",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 10184,
+        "previous_sha256": "562cc38898037b23cf92984215da7249b71a3b9789ba819a84d76e7e52b3f44e",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "scripts/route_a_first_light/hw_probes.h",
-      "bytes": 46946,
-      "sha256": "2f873ee18b376acc3c05fe5d6075a2ce68756ab49e42fceb0e23fb22baea4799"
+      "bytes": 46834,
+      "sha256": "a98706227ac6d23e93724776875347c7420074e3ad6fe574af6d9e54f59f4c93",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 46946,
+        "previous_sha256": "2f873ee18b376acc3c05fe5d6075a2ce68756ab49e42fceb0e23fb22baea4799",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "scripts/route_a_first_light/p2d_probes.h",
-      "bytes": 29878,
-      "sha256": "e0bbdea96b28bd4a5719b33f8a8d7e9e48171d7a973a78433ce9cd918131ae7e"
+      "bytes": 28525,
+      "sha256": "1a58b5d1fd70f1f5214bf0b3fa792776973185e44ff190491032ef1e15f921bb",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 29878,
+        "previous_sha256": "e0bbdea96b28bd4a5719b33f8a8d7e9e48171d7a973a78433ce9cd918131ae7e",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "scripts/route_a_first_light/p2f_probes.h",
-      "bytes": 23528,
-      "sha256": "0d5735295b0ec259ee01c4765999d3d794d77bc279240480b1e916746b6bdf98"
+      "bytes": 24367,
+      "sha256": "6ff794efd8927a9df87bc87b8e8ef80138973bdc503227ffff50d9b628380c8e",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 23528,
+        "previous_sha256": "0d5735295b0ec259ee01c4765999d3d794d77bc279240480b1e916746b6bdf98",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.S",
@@ -6144,8 +6193,15 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 90734,
-      "sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d"
+      "bytes": 93261,
+      "sha256": "0d5c9ecf48411196638f7c83b193c6c5a41c778f39e6d8844781482f8b37636b",
+      "local_revision": {
+        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+        "previous_bytes": 90734,
+        "previous_sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d",
+        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+      }
     },
     {
       "path": "tests/test_route_a_iostorage_abi.py",
@@ -6675,7 +6731,15 @@
       "sha256": "8cd19620aaf14c81f669b6a8f06e6b7def9cdf50f6e43db0a812333554727775",
       "bytes": 1929,
       "component": "ufs-upstream-pin"
+    },
+    {
+      "path": "scripts/route_a_first_light/p2i_gpu.h",
+      "component": "route-a-macos",
+      "source": "Project-owned First Light A650 probe preconditions.",
+      "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim.",
+      "bytes": 1476,
+      "sha256": "c17fc8d1d3055ccdcf2a86f7ddf52235f5a3e8b32487e028689f7479649289b2"
     }
   ],
-  "file_count": 863
+  "file_count": 864
 }

@@ -15,8 +15,8 @@
  *        (MEM_SPACE_EN only, zero DMA/BusMaster, zero MHI/BHI/OTP writes,
  *        NEVER reads/prints BHI_SERIALNU).
  *   2) Adreno 650 GPU CX + strictly read-only GMU / RSCC (0x03de0000) /
- *      PDC (0x0b290000) telemetry confirming firmware-gated GX boundary
- *      (zero GMU firmware load, zero unpowered 0x03d00000 access).
+ *      PDC (0x0b290000) telemetry. Only the opt-in Phase 2I path can
+ *      start firmware and access GX after the power handshake.
  */
 #ifndef TB371FC_P2F_PROBES_H
 #define TB371FC_P2F_PROBES_H
@@ -57,6 +57,15 @@ static const struct p2d_phy_reg p2f_sm8250_gen3x1_phy_tbl[] = {
 	{ 0x0570u, 0x3fu }, { 0x0580u, 0x14u }, { 0x05b8u, 0x30u }, { 0x08dcu, 0x0du },
 	{ 0x09ecu, 0x12u }, { 0x0c50u, 0x00u }, { 0x0ca4u, 0x0fu },
 };
+
+#ifdef TB371FC_FIRST_LIGHT_GPU
+#include "p2i_gpu.h"
+extern int tb371fc_first_light_gpu(void (*row)(const char *));
+static void p2i_gpu_row(const char *row)
+{
+	stamp(); emit("P2I: "); emit(row); probe_line_flush();
+}
+#endif
 
 static void
 probe_run_p2f_pcie_gpu(void)
@@ -444,8 +453,9 @@ probe_run_p2f_pcie_gpu(void)
 			/* Relative to GMU base 0x03d6a000:
 			 *   0x14340 = 0x50d0 * 4 = GMU_SPTPRAC_PWR_CLK_STATUS
 			 *   0x14220 = 0x5088 * 4 = GMU_ALWAYS_ON_COUNTER_L */
-			sptprac  = mmio_r32(gmu, 0x14340u);
+			/* The reference profile rejects SPTPRAC. Never decode a refused read. */
 			if (is_real_drv2) {
+				sptprac  = mmio_r32(gmu, 0x14340u);
 				cm3_rst  = mmio_r32(gmu, 0x14000u);
 				cm3_init = mmio_r32(gmu, 0x14070u);
 				rscc_ack = mmio_r32(gmu, 0x24c20u);
@@ -459,8 +469,12 @@ probe_run_p2f_pcie_gpu(void)
 		stamp(); emit("P2F-GPU-GMU: cx_rc="); emit_number((unsigned)(r_cx < 0 ? -r_cx : r_cx), 1);
 		emit(" mx_rc="); emit_number((unsigned)(r_mx < 0 ? -r_mx : r_mx), 1);
 		emit(" cx_on="); emit_number((unsigned)cx_on, 1);
-		emit(" sptprac="); emit_hex(sptprac, 8);
-		emit(" gx_off="); emit_number((sptprac >> 6) & 3u, 1);
+		if (sptprac == 0xffffffffu) {
+			emit(" sptprac=unknown gx_off=unknown");
+		} else {
+			emit(" sptprac="); emit_hex(sptprac, 8);
+			emit(" gx_off="); emit_number((sptprac >> 6) & 3u, 1);
+		}
 		emit(" cm3_rst="); emit_hex(cm3_rst, 8);
 		emit(" fw_init="); emit_hex(cm3_init, 8);
 		emit(" rscc_ack="); emit_hex(rscc_ack, 8);
@@ -485,8 +499,23 @@ probe_run_p2f_pcie_gpu(void)
 				emit(" pdc_seq="); emit_hex(p_seq, 8); probe_line_flush();
 			}
 		}
-		stamp(); emit("P2F-GPU-GX-BOUNDARY: gx_off_bits="); emit_number((sptprac >> 6) & 3u, 1);
-		emit(" rbbm_0x3d00000=skipped_needs_a650_gmu_fw"); probe_line_flush();
+#ifdef TB371FC_FIRST_LIGHT_GPU
+		if (hw_probe_selected == HW_PROBE_P2I_GPU) {
+			stamp(); emit("P2I-GPU: ");
+			if (!p2i_cold_ready(drv_id, r_cx, r_mx, cm3_rst, cm3_init, sptprac, aon2 - aon1)) {
+				emit("cold boot prerequisites absent, no GMU or CP start");
+				probe_line_flush();
+			} else {
+				emit("cold start"); probe_line_flush();
+				int passed = tb371fc_first_light_gpu(p2i_gpu_row);
+				stamp(); emit(passed ? "P2I-GPU: CP marker verified" : "P2I-GPU: stopped");
+				probe_line_flush();
+			}
+		} else
+#endif
+		{
+			stamp(); emit("P2F-GPU-GX-BOUNDARY: rbbm=skipped_no_firmware"); probe_line_flush();
+		}
 	}
 
 	stamp(); emit("PROBE-P2F-PCIE-GPU: DONE"); probe_line_flush();

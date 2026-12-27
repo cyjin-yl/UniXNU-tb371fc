@@ -328,6 +328,35 @@ uint64_t ml_vtophys(uintptr_t va) { return (uint64_t)va; }
 
 /* Include production boot_progress_host.c directly so static helpers are testable. */
 #include "boot_progress_host.c"
+#include "p2i_gpu.h"
+
+static void test_p2i_gates(void) {
+    assert(p2i_cold_ready(0x20000, 0, 0, 1, 0, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20700, 0, 0, 1, 0, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20000, -1, 0, 1, 0, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, -1, 1, 0, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 0, 0, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 1, 0xc0, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 0, 0, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 0, UINT32_MAX, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 0, 0xc0, 0));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 0, 0x40, 19200));
+    assert(!p2i_cold_ready(0x20000, 0, 0, 1, 0, 0x80, 19200));
+    assert(p2i_gx_accessible(1, 1u << 31, 0));
+    assert(!p2i_gx_accessible(0, 1u << 31, 0));
+    assert(!p2i_gx_accessible(1, 1u << 31, 1));
+    assert(!p2i_gx_accessible(1, 1u << 31, 0x10));
+    assert(!p2i_gx_accessible(1, 0, 0));
+    assert(!p2i_gx_accessible(1, UINT32_MAX, 0));
+    const uint32_t id = (1u << 27) | 16u;
+    assert(p2i_smmu_ready(id, 0x20000008, 0x406, 0, 0));
+    assert(!p2i_smmu_ready(id | 0x100, 0x20000008, 0x406, 0, 0));
+    assert(!p2i_smmu_ready(id, 0x30000008, 0x406, 0, 0));
+    assert(!p2i_smmu_ready(id, 0x20000001, 0x406, 0, 0));
+    assert(!p2i_smmu_ready(id, 0x20000008, 0x407, 0, 0));
+    assert(!p2i_smmu_ready(id, 0x20000008, 0x406, 1, 0));
+    assert(!p2i_smmu_ready(id, 0x20000008, 0x406, 0, 1));
+}
 
 /* Mock implementations for tb371fc_usb_dwc3_cdc.h symbols */
 int tb371fc_usb_console_boot_arg_enabled(const char *cmdline) {
@@ -1237,6 +1266,23 @@ static void setup_p2d_pcie_link_up(uint32_t bar0, uint32_t bar1, uint32_t ep_cmd
 }
 
 static void test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed(void) {
+    /* GX feedback with CM3 held in reset must never release the clamp or touch RBBM. */
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    hw_probe_skip_uart6 = true;
+    setup_p2d_cmd_db_and_rsc(1, 1, 1);
+    mock_gpu_rcg_auto = 1;
+    wr32(mock_gpucc, 0x106cu, 1u << 31);
+    wr32(mock_gpucc, 0x100cu, 1u << 31);
+    wr32(mock_gpucc, 0x1010u, 1u << 16);
+    wr32(mock_gpucc, 0x1508u, 0x11u);
+    wr32(mock_gmu, 0x14000u, 1u);
+    wr32(mock_gmu, 0x14220u, 0x346e2u);
+    probe_run_p2d_all();
+    assert(rd32(mock_gpucc, 0x1508u) == 0x11u);
+    assert(strstr((const char *)(mock_log + 12u), "aon_l=0x000346e2 rbbm=skipped_no_firmware"));
+
     /* 1. P3-3: cmd_db_lookup_slv MUST ignore entries under wrong slave ID (BCM=5). */
     reset_all();
     progress.on = true;
@@ -1495,6 +1541,16 @@ static void test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb(void) {
         assert(strstr(log_txt, "sptprac=0x000346c0 gx_off=3") != NULL);
         assert(strstr(log_txt, "aon_dt=0") == NULL); /* Must observe non-zero tick from 0x14220! */
     }
+    reset_all();
+    progress.on = true;
+    progress.log = (uintptr_t)mock_log;
+    setup_p2d_cmd_db_and_rsc(1, 0, 0);
+    mock_gpu_rcg_auto = 1;
+    wr32(mock_gpucc, 0x106cu, 1u << 31);
+    wr32(mock_gmu, 0x14340u, 0u);
+    probe_run_p2f_pcie_gpu();
+    assert(strstr((const char *)(mock_log + 12u), "sptprac=unknown gx_off=unknown"));
+
 
     /* 7. P2-3: Unaligned 64-bit BAR0 (0x60300004) rejected -> reassigned to 2 MiB-aligned 0x60400000,
      *    RC MEM base/limit=0x63f06030, MSE=1/BME=0, 1 MiB ep map, and exact common.h BHI offsets (+0x28=EE/+0x2c=ST/+0x30=ERR/+0x224, no +0x40). */
@@ -1542,6 +1598,7 @@ int main(void) {
     test_storage_ro_final_clock_gdscr_and_utrlrsr_guards();
     test_dwc3_burst_drain_events_reentrancy_clamp_and_idle_exit();
     test_p2d_probes_gpu_pcie0_and_cmddb_fail_closed();
+    test_p2i_gates();
     test_p2f_probes_bar0_bme_bhi_gpucc_gmu_and_cmddb();
     printf("PASS: first-light host C11 regression tests\n");
     return 0;

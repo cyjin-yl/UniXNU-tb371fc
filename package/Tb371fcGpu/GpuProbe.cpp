@@ -121,6 +121,12 @@ struct gpb_gmu_state native_gpu_gmu_state;
 
 extern "C" IOReturn native_adreno_macos_accelerator_publish(void) __attribute__((weak));
 namespace {
+#ifdef TB371FC_FIRST_LIGHT_GPU
+#include "p2i_gpu.h"
+void (*probeRow)(const char *);
+// Normally owned by the user client, which is not linked in First Light.
+extern "C" {volatile uint32_t native_adreno_wc_enabled;}
+#endif
 unsigned gMode;
 unsigned gModel;
 extern "C" uint32_t native_adreno_stall_handling;
@@ -170,7 +176,11 @@ void changed() {
         if (!native_gpu_rows[i][0] || !strcmp(previous[i], native_gpu_rows[i])) continue;
         strlcpy(previous[i], native_gpu_rows[i], sizeof previous[i]);
         if (i == kRowLive && ++liveCount > 8 && liveCount % 15) continue;
+#ifdef TB371FC_FIRST_LIGHT_GPU
+        probeRow(native_gpu_rows[i]);
+#else
         IOLog("TB GPU: %s\n", native_gpu_rows[i]);
+#endif
     }
 }
 void rowsBasic(const gpb_result &r) {
@@ -305,6 +315,16 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     }
     if (!mapSmmu()) {snprintf(ctx, cap, "GMUCTX nomap"); changed(); return;}
     NativeAdrenoGmuContextReport &g = native_gpu_gmu_context;
+#ifdef TB371FC_FIRST_LIGHT_GPU
+    // Inactive streams alone do not imply an unused context bank.
+    const uintptr_t base = gSmmuMap->getVirtualAddress() + (0x1000u << (((r.id1 >> 28) & 7) + 1));
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        const volatile uint32_t *cb = reinterpret_cast<const volatile uint32_t *>(base + bank * 0x1000);
+        if ((cb[0] & 1) || cb[0x58 / 4]) {
+            snprintf(ctx, cap, "GMUCTX bank %u active or faulted", bank); changed(); return;
+        }
+    }
+#endif
     const IOReturn status = NativeAdrenoGmuContextBringupRoutes(reinterpret_cast<volatile uint8_t *>(gSmmuMap->getVirtualAddress()),
         kSmmuWindow, kGmuBank, kGmuAsid, kGmuSlots, kGmuSids, 2, contextProgress, &g);
     snprintf(ctx, cap, "GMUCTX step %u status %x kit %u/%u routes %u id2 %x program %u/%u/%u ttbr0 %llx smr %08x s2cr %08x",
@@ -342,7 +362,9 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     // The GMU's DDR vote for the GPU (A650Gmu.c A650GmuDdrVote): off unless tb371fc-gpu-bw=1 (2026-10-25: with it on, neither the GPU's
     // frame times nor the scanout copy changed, so the DDR was not what held them back).
     unsigned ddrVote = 0;
+#ifndef TB371FC_FIRST_LIGHT_GPU
     PE_parse_boot_argn("tb371fc-gpu-bw", &ddrVote, sizeof ddrVote);
+#endif
     A650GmuDdrVote = ddrVote ? 1 : 0;
     const AdrenoHfiStartupStatus built = A650GmuBuildStartup(gDbFound[0].aux, gDbFound[0].aux_bytes, gDbFound[1].aux,
         gDbFound[1].aux_bytes, gDbFound[2].aux, gDbFound[2].aux_bytes, gDbFound[5].address, gDbFound[4].address,
@@ -466,7 +488,11 @@ void gxOn() {
     // The default was level 1, 305 MHz, under a comment that said 670 MHz, from 2026-10-25 (when board.toml's
     // tb371fc-gpu-perf=7 went away) to 2026-12-22.
     unsigned requested = 0;   // 0: the highest level the fuse allows
+#ifdef TB371FC_FIRST_LIGHT_GPU
+    requested = 1;  // 305 MHz, supported in every bin
+#else
     PE_parse_boot_argn("tb371fc-gpu-perf", &requested, sizeof requested);
+#endif
     const uint32_t fuse = gpuSpeedFuse();
     const unsigned perf = A650GmuGpuLevel(fuse, requested);
     IOLog("Tb371fcGpu: speed fuse %d, asked level %u, voting level %u (%u kHz)\n",
@@ -476,6 +502,14 @@ void gxOn() {
     const A650GmuStatus status = A650GmuPowerGx(&gDevice, perf, &g);
     uint32_t gdscr = 0;
     rd(nullptr, GPB_WIN_GPUCC, GPB_CC_GX_GDSCR, &gdscr);
+#ifdef TB371FC_FIRST_LIGHT_GPU
+    uint32_t domain = UINT32_MAX;
+    rd(nullptr, GPB_WIN_GPUCC, 0x1508, &domain);
+    if (!p2i_gx_accessible(g.gx_on, gdscr, domain)) {
+        g.gx_on = 0;
+        snprintf(native_gpu_rows[kRowAfter], sizeof native_gpu_rows[0], "GX blocked domain %08x", domain);
+    }
+#endif
     char *row = native_gpu_rows[kRowGx];
     const size_t cap = sizeof native_gpu_rows[0];
     if (!g.gx_on) {
@@ -488,7 +522,9 @@ void gxOn() {
                  gpuRead(kGbifHaltAck), gpuRead(kRbbmGbifHalt), gpuRead(kRbbmGbifHaltAck));
     }
     changed();
+#ifndef TB371FC_FIRST_LIGHT_GPU
     rpmhVoteDdr();
+#endif
 }
 
 // Mode 9. GPU register access for NativeAdreno (dword indices) through the GPU window.
@@ -588,7 +624,11 @@ bool gpuContext() {
     // (tu_knl_darwin.cc BO cache, up to 48 MiB): at 384 the pool ran at 340 of 384 MiB without it (2026-10-25), and a BO past the pool is
     // scattered pages whose write-combine change and its undoing cost milliseconds each.
     unsigned pool = 768;
+#ifdef TB371FC_FIRST_LIGHT_GPU
+    pool = 0;  // No userspace BO pool in the evidence kernel.
+#else
     PE_parse_boot_argn("tb371fc-gpu-pool", &pool, sizeof pool);
+#endif
     native_adreno_pool_mib = pool;
     NativeAdrenoGmuContextReport &g = native_gpu_context;
     const IOReturn ctx = NativeAdrenoGpuContextBringupRoutes(reinterpret_cast<volatile uint8_t *>(gSmmuMap->getVirtualAddress()),
@@ -602,6 +642,9 @@ bool gpuContext() {
         smmuWrite(bank0 + 0x618, 0);
         smmuWrite(bank0 + 0x7f0, 0);
         for (unsigned i = 0; i < 1000 && (smmuRead(bank0 + 0x7f4) & 1); ++i) IODelay(1);
+        if (smmuRead(bank0 + 0x7f4) & 1) {
+            snprintf(row, cap, "GPUCTX TLBSYNC timeout"); changed(); return false;
+        }
     }
     snprintf(row, cap, "GPUCTX step %u status %x kit %u/%u routes %u program %u/%u/%u ttbr0 %llx smr %08x s2cr %08x actlr %x pool %u",
              g.step, static_cast<unsigned>(ctx), g.program_status, g.route_status, g.routes_verified, g.program_phase,
@@ -724,7 +767,11 @@ void hwInit() {
     unsigned apriv = 1;
     PE_parse_boot_argn("tb371fc-gpu-apriv", &apriv, sizeof apriv);
     if (apriv) gw(0x844, (1u << 6) | (1u << 5) | (1u << 3) | (1u << 2) | (1u << 1));
+#ifdef TB371FC_FIRST_LIGHT_GPU
+    gw(0x038, 0);  // Poll fences. No GPU SPI handler in this kernel.
+#else
     gw(0x038, NativeAdrenoIrq::maskA6xx());                             // RBBM_INT_0_MASK: A6XX_INT_MASK
+#endif
 }
 
 // The UCHE's registers as read back (UCHE_MODE_CNTL, WRITE_RANGE_MAX, WRITE_THRU_BASE, TRAP_BASE, GMEM_RANGE_MIN/MAX, 0E12,
@@ -937,7 +984,9 @@ bool cpStart() {
                                   const_cast<uint8_t *>(gNbCpu[2]), gNb[2].bytes, gNb[2].iova));
     if (n[3]) {report("ring attach"); return false;}
     gw(0x808, 1);                                                       // CP_SQE_CNTL: start the microcode
+#ifndef TB371FC_FIRST_LIGHT_GPU
     PE_parse_boot_argn("tb371fc-gpu-sqe", &gSqeTrace, sizeof gSqeTrace);
+#endif
     if (gSqeTrace) {IODelay(1000); sqeSample("start");}
     // a6xx_cp_init: CP_ME_INIT with its eight words.
     n[0] = 5; native_gpu_step = 123;
@@ -969,6 +1018,44 @@ bool cpStart() {
     return true;
 }
 
+#ifdef TB371FC_FIRST_LIGHT_GPU
+}  // namespace
+
+// Synchronous with boot_progress_complete: that path masks IRQs and waits
+// for a watchdog reset, so a delayed EARLY_BOOT worker could miss the probe.
+extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
+    if (!row || gMode) return 0;
+    probeRow = row;
+    gMode = 9;
+    for (unsigned w = 0; w < GPB_WINDOWS; ++w) if (!mapWindow(w)) {row("MMIO map failed"); return 0;}
+    const gpb_io io = {nullptr, rd, wr, delayUs};
+    gpb_result &r = native_gpu_result;
+    // Do not access GX registers until both the GMU and GPUCC report power.
+    gpb_run(&io, gMode, ((1u << GPB_WINDOWS) - 1) & ~(1u << GPB_WIN_GPU), &r);
+    rowsBasic(r);
+    if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb) ||
+        !p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) {
+        row("KGSL SMMU not idle or unsupported"); return 0;
+    }
+    commandDb();
+    gpb_gmu_clock_on &o = native_gpu_clocks;
+    gpb_gmu_clocks_on(&io, &r, &o);
+    if (o.failed || r.io_error || !gpb_gmu_regs_readable(&r, o.cx_gmu, o.ahb) ||
+        !gpb_clock_on(o.cxo) || !gpb_clock_on(o.axi) || !gpb_clock_on(o.memnoc)) {
+        row("GMU clocks unavailable"); return 0;
+    }
+    gmuState(io, r, o.cx_gmu, o.ahb);
+    if (r.io_error || native_gpu_gmu_state.rscc_busy || (native_gpu_gmu_state.hfi_status & 1)) {
+        row("GMU or RSCC busy"); return 0;
+    }
+    gmuColdStart(r, o);
+    if (!gColdOk) return 0;
+    gxOn();
+    if (!native_gpu_gx.gx_on || !gpuContext() || !cpStart()) return 0;
+    const uint32_t bank = smmuBank0();
+    return !smmuRead(0x48) && !smmuRead(bank + 0x58) && !smmuRead(bank + 0x1058) && !gpuRead(0x821);
+}
+#else
 // Mode 10. SIP SMC as UniXNU-tb128fu's scmCall (qcom_scm-smc.c): x0 function, x1 arginfo, x2.. arguments; INTERRUPTED (1)
 // resumes with x0 = 1 and the returned x6, V2_EBUSY (-12) retries after 30 ms up to 20 times. This core's IRQs stay masked
 // across the call and its resumes (tb128fu-022: an unmasked init_image was interrupted 10000 times in a row).
@@ -1599,3 +1686,4 @@ extern "C" void native_gpu_probe(void) {
     thread_t thread = nullptr;
     if (kernel_thread_start(gpuThread, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
+#endif
