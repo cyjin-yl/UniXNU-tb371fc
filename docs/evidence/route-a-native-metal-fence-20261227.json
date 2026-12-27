@@ -1,0 +1,75 @@
+{
+  "schema": "route-a-native-metal-fence-v1",
+  "date": "2026-12-27",
+  "scope": "Crater CPU devbox, Linux x86_64. Host tests of the acceptance rules and real ring code with synthetic MMIO and timestamp writes.",
+  "base_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+  "inputs": {
+    "scripts/route_a_native_metal/build_metal_bundle.sh": {
+      "bytes": 5358,
+      "sha256": "87f6a754f7f3b775904284f51392d3e15b6e78c95e02547cc4821f75e388d7b2"
+    },
+    "scripts/route_a_native_metal/metal_fence_check.h": {
+      "bytes": 2440,
+      "sha256": "559ba0d5fabd43e7467f681fbeaa2e9ace46a760fce61f209d6d89f3a51e5438"
+    },
+    "scripts/route_a_native_metal/metal_fence_check.mm": {
+      "bytes": 6742,
+      "sha256": "d4fdc14cf82f9584e4a035a1ba207afd9131d65fb940d63ff8b297af53eb306f"
+    },
+    "tests/test_route_a_native_metal_fence.py": {
+      "bytes": 7077,
+      "sha256": "877d020989d8ccf9c7f7599c8300743c019d257da19722f432ad79cf81e4fff9"
+    },
+    "drivers/Adreno650/NativeAdrenoRing.cpp": {
+      "bytes": 22423,
+      "sha256": "e9a9cf16f4954aefcf9c9f461ff94a7d95a2b4b99fb71ba3ac6e8634c87c2186"
+    },
+    "drivers/AdrenoPM4/AdrenoPM4.c": {
+      "bytes": 2939,
+      "sha256": "c4b0227859a1e771c5f349524b718b08444f518ef960bfa4b50f6fd4ab30ad2f"
+    },
+    "tests/test_route_a_native_adreno_fence.py": {
+      "bytes": 25740,
+      "sha256": "aa5897f925355604061a62797775195bf3833d316f81b316a8b09052303201d1"
+    }
+  },
+  "host": {
+    "python": "3.12.3",
+    "compiler": "Ubuntu clang++ 18.1.3 (1) and g++ 13.2.0, x86_64 Linux (counts per compiler)",
+    "commands": [
+      "sh -n scripts/route_a_native_metal/build_metal_bundle.sh",
+      "python3.12 -B -m unittest discover -s tests -p 'test_route_a_native_*fence.py' -v",
+      "python3.12 -B scripts/check_repository.py"
+    ],
+    "tests": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "new_native_metal": 5,
+      "existing_native_adreno": 5
+    },
+    "cases": [
+      "Real NativeAdrenoRing::submitFramed with a NOP. RPTR progress alone times out. A synthetic timestamp at +4 permits retirement. Restoring zero after retirement makes observeFence time out again.",
+      "Reject missing or extra submissions, stale, zero or truncated fences, failed poll and missing retirement even for a matching payload.",
+      "Require one scheduled handler followed by one successful completed handler.",
+      "Reject deferred CPU blits as GPU work even when a trailing batch has a valid fence.",
+      "Reject pre-commit mutations, bad payload, source corruption and writes outside either end of the requested interval."
+    ]
+  },
+  "guest": {
+    "target": "macOS 27.3 on QEMU tb371fc with the A650 model",
+    "native_metal": "https://github.com/cyjin-yl/NativeMetal/tree/232a723ca2d573414436b9fa3dc5526e5d5bd999",
+    "patch_sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399",
+    "command": "/usr/local/bin/metal_fence_check",
+    "compiled": false,
+    "executed": false,
+    "reason": "No authorized SDK or bootable private guest inputs supplied. The host suite does not execute Objective-C++, IOKit, PM4 or the Metal driver."
+  },
+  "verified": {
+    "host_acceptance_rules": true,
+    "guest_metal_submission": false,
+    "guest_gpu_fence_readback": false,
+    "guest_copy_result": false,
+    "physical_hardware": false
+  }
+}

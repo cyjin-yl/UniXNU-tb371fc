@@ -4078,9 +4078,16 @@
       "path": "scripts/route_a_native_metal/build_metal_bundle.sh",
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 5320,
-      "sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa"
+      "validation": "Shell syntax only for the added guest probe. No SDK, guest or physical tablet run.",
+      "bytes": 5358,
+      "sha256": "87f6a754f7f3b775904284f51392d3e15b6e78c95e02547cc4821f75e388d7b2",
+      "local_revision": {
+        "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+        "previous_bytes": 5320,
+        "previous_sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa",
+        "reason": "Build the independent metal_fence_check guest program with the same frameworks as metal_check.",
+        "previous_validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet."
+      }
     },
     {
       "path": "scripts/route_a_native_metal/make_metallib.py",
@@ -4105,6 +4112,22 @@
       "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 10181,
       "sha256": "99732e17cd71f2e00c7b350e66a102eb7175f31443efde0618d225693be10652"
+    },
+    {
+      "path": "scripts/route_a_native_metal/metal_fence_check.h",
+      "component": "route-a-macos",
+      "source": "Project-owned NativeMetal blit, callback and fence acceptance criteria.",
+      "validation": "Host regression tests/test_route_a_native_metal_fence.py with authored data and synthetic timestamp writes.",
+      "bytes": 2440,
+      "sha256": "559ba0d5fabd43e7467f681fbeaa2e9ace46a760fce61f209d6d89f3a51e5438"
+    },
+    {
+      "path": "scripts/route_a_native_metal/metal_fence_check.mm",
+      "component": "route-a-macos",
+      "source": "Project-owned macOS guest NativeMetal submission and NativeAdreno fence observer.",
+      "validation": "Requires the private SDK and QEMU guest. Not run on a guest or tablet in this revision.",
+      "bytes": 6742,
+      "sha256": "d4fdc14cf82f9584e4a035a1ba207afd9131d65fb940d63ff8b297af53eb306f"
     },
     {
       "path": "scripts/route_a_native_metal/nativemetal-a650-macos.patch",
@@ -6354,6 +6377,14 @@
       }
     },
     {
+      "path": "tests/test_route_a_native_metal_fence.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host regression for the NativeMetal fence observer and guarded readback criteria.",
+      "validation": "Synthetic inputs and the real NativeAdrenoRing with in-memory I/O. No GPU execution.",
+      "bytes": 7077,
+      "sha256": "877d020989d8ccf9c7f7599c8300743c019d257da19722f432ad79cf81e4fff9"
+    },
+    {
       "path": "tests/test_route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 15471,
@@ -6646,5 +6677,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 860
+  "file_count": 863
 }

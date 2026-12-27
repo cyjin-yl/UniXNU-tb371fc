@@ -21,6 +21,34 @@ no check is patched.
 **Why the code is plain arm64.** The Cortex-A77 cores of the SM8250 have no pointer authentication, and the
 converted Apple libraries pass plain pointers. dyld asks for `arm64` in these processes and refuses an arm64e label.
 
+## Checking submission and fence retirement separately
+
+[Host results and input identities](evidence/route-a-native-metal-fence-20261227.json) cover the acceptance rules and
+NativeAdreno ring code with synthetic timestamp writes. The new guest program has not been built or run in this record.
+
+```sh
+python3 -B -m unittest discover -s tests -p 'test_route_a_native_*fence.py' -v
+```
+
+For the guest, use [NativeMetal 232a723](https://github.com/cyjin-yl/NativeMetal/tree/232a723ca2d573414436b9fa3dc5526e5d5bd999)
+with the A650 patch and rebuild the bundle and root as in the [guest lab](../scripts/route_a_guest_lab/README.md).
+In a fresh QEMU guest run `/usr/local/bin/metal_fence_check` with a free second accelerator connection and no other
+work on the process's Metal device. Require exit 0 and all three rows. A timeout, exception, missing telemetry or
+missing final PASS leaves the run unqualified. Keep the SDK, guest image and serial log private.
+
+The first two rows must each show a GPU command without deferred segments, one submission, one retirement, an
+increasing nonzero 32-bit fence and one scheduled callback followed by one successful completion. In that callback
+an independent user client polls NativeAdreno WaitFence with timeout zero. On this driver's shared ring, even a
+previously retired job goes through `observeFence` and reads the CP timestamp at +4 again. The ABI returns a
+comparison result. The raw timestamp stays in the kernel. After the handlers drain, the probe checks both entire 64 KiB buffers
+against the seed, including the untouched guards.
+
+The third row exercises the pinned driver's unaligned copy path. It must have the deferred CPU blit segment and
+no GPU copy. An empty tail batch can submit a NOP and obtain a fence. A matching payload and that fence still
+count only as software. The probe reads the pinned command buffer's encoding fields before commit clears them.
+Recheck those fields when changing NativeMetal. Neither the host test nor a QEMU pass establishes physical IRQ,
+DMA visibility or tablet execution.
+
 ## Limits found
 
 - The driver takes its GPU memory pool as one contiguous block. With the default pool this kernel panics with
