@@ -2291,8 +2291,15 @@
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
-      "bytes": 16596,
-      "sha256": "ae6359e4fe2397abde167429dfda6770245727f8daf654e60bfa7f43717190f0",
+      "bytes": 17466,
+      "sha256": "cf2b4f300654089c5a093e646d3d9eb212d6bb2fb876220ac0b2c7040725ba6b",
+      "local_revision": {
+        "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+        "previous_bytes": 16596,
+        "previous_sha256": "ae6359e4fe2397abde167429dfda6770245727f8daf654e60bfa7f43717190f0",
+        "reason": "Require BGRA byte unpack order and contiguous source coverage for split scanout.",
+        "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+      },
       "component": "route-a-macos",
       "source": "Project-owned source. Plain-C SM8250 DPU 6.0 linear SSPP/CTL hardware page-flip helper for Tb371fcMobileFramebuffer (opt-in via tb371fc-dpu-flip=1).",
       "validation": "Host C11 unit tests: tests/test_route_a_native_display.py, plus standalone cross-verification against qemu-tb371fc hw/display/qcom-dpu-linear-core.c. Not run on the physical tablet."

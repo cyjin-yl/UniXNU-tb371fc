@@ -29,6 +29,7 @@
 #define TB371FC_DPU_SSPP_SRC2_ADDR   UINT32_C(0x00000018)
 #define TB371FC_DPU_SSPP_YSTRIDE0    UINT32_C(0x00000024)
 #define TB371FC_DPU_SSPP_SRC_FORMAT  UINT32_C(0x00000030)
+#define TB371FC_DPU_SSPP_UNPACK      UINT32_C(0x00000034)
 #define TB371FC_DPU_SSPP_OP_MODE     UINT32_C(0x00000038)
 #define TB371FC_DPU_SSPP_OUT_SIZE_R1 UINT32_C(0x00000160)
 #define TB371FC_DPU_SSPP_OUT_XY_R1   UINT32_C(0x00000164)
@@ -36,11 +37,14 @@
 #define TB371FC_DPU_SSPP_SRC_SIZE_R1 UINT32_C(0x0000016c)
 #define TB371FC_DPU_SSPP_MULTIRECT   UINT32_C(0x00000170)
 #define TB371FC_DPU_SSPP_FORMAT_R1   UINT32_C(0x00000174)
+#define TB371FC_DPU_SSPP_UNPACK_R1   UINT32_C(0x00000178)
 #define TB371FC_DPU_SSPP_OP_MODE_R1  UINT32_C(0x0000017c)
 
 /* Linear 8-bit 4 B/pixel BGRA/XRGB format mask (matches qcom-dpu-sspp.c). */
 #define TB371FC_DPU_LINEAR_8888_MASK UINT32_C(0x000236ff)
 #define TB371FC_DPU_FMT_ALPHA_BIT    UINT32_C(0x00000100)
+/* Linear XRGB/ARGB8888 in little-endian memory: C1_B, C0_G, C2_R, C3_A. */
+#define TB371FC_DPU_UNPACK_BGRA      UINT32_C(0x03020001)
 
 #define TB371FC_DPU_INTF_COUNT       4u
 #define TB371FC_DPU_INTF_BASE        UINT32_C(0x0006b000)
@@ -119,6 +123,8 @@ static inline bool tb371fc_dpu_probe_rect(const Tb371fcDpuOps *ops, void *opaque
     const uint32_t off_out_xy   = rect_idx ? TB371FC_DPU_SSPP_OUT_XY_R1   : TB371FC_DPU_SSPP_OUT_XY;
     const uint32_t off_addr     = rect_idx ? TB371FC_DPU_SSPP_SRC2_ADDR   : TB371FC_DPU_SSPP_SRC0_ADDR;
     const uint32_t off_fmt      = rect_idx ? TB371FC_DPU_SSPP_FORMAT_R1   : TB371FC_DPU_SSPP_SRC_FORMAT;
+    const uint32_t off_unpack   = rect_idx ? TB371FC_DPU_SSPP_UNPACK_R1   : TB371FC_DPU_SSPP_UNPACK;
+    uint32_t unpack = 0;
     const uint32_t off_op       = rect_idx ? TB371FC_DPU_SSPP_OP_MODE_R1  : TB371FC_DPU_SSPP_OP_MODE;
 
     if (!ops->read32(opaque, base + off_src_size, &src_size) ||
@@ -128,6 +134,7 @@ static inline bool tb371fc_dpu_probe_rect(const Tb371fcDpuOps *ops, void *opaque
         !ops->read32(opaque, base + off_addr, &addr) ||
         !ops->read32(opaque, base + TB371FC_DPU_SSPP_YSTRIDE0, &stride_reg) ||
         !ops->read32(opaque, base + off_fmt, &fmt) ||
+        !ops->read32(opaque, base + off_unpack, &unpack) ||
         !ops->read32(opaque, base + off_op, &op_mode)) {
         return false;
     }
@@ -141,6 +148,7 @@ static inline bool tb371fc_dpu_probe_rect(const Tb371fcDpuOps *ops, void *opaque
 
     /* Require linear 8-bit 4B/px format, unscaled, no flips/unsupported ops, matching stride & height. */
     if ((fmt & ~TB371FC_DPU_FMT_ALPHA_BIT) != TB371FC_DPU_LINEAR_8888_MASK) return false;
+    if (unpack != TB371FC_DPU_UNPACK_BGRA) return false;
     if ((op_mode & ~UINT32_C(0x80000000)) != 0u) return false;
     if (!w || !h || src_size != out_size || h != panel_height || w > panel_width) return false;
     if (stride != boot_fb_stride || sy != 0u || oy != 0u) return false;
@@ -235,7 +243,14 @@ static inline bool tb371fc_dpu_probe(Tb371fcDpuState *dpu, const Tb371fcDpuOps *
             }
         }
     }
-    if (dpu->pipe_count == 0u || total_w != panel_width) {
+    /* Width alone cannot distinguish a split from two copies of the same half. */
+    bool complete = total_w == panel_width;
+    if (complete && dpu->pipe_count == 2u) {
+        const Tb371fcDpuPipe *a = &dpu->pipes[0], *b = &dpu->pipes[1];
+        const uint32_t x0 = a->src_x + a->addr_delta / 4u, x1 = b->src_x + b->addr_delta / 4u;
+        complete = (!x0 && x1 == a->width) || (!x1 && x0 == b->width);
+    }
+    if (!complete) {
         memset(dpu, 0, sizeof(*dpu));
         return false;
     }
