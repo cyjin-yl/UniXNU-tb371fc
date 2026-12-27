@@ -448,7 +448,8 @@ static tb371fc_bt_status_t expect_cmd_complete(tb371fc_bt_qca_t *dev, uint16_t o
     if (st != TB371FC_BT_OK) return st;
     if (evt != TB371FC_HCI_EVT_CMD_COMPLETE || plen < 4u) return TB371FC_BT_ERR_PROTO;
     uint16_t got_op = (uint16_t)buf[1] | ((uint16_t)buf[2] << 8);
-    if (got_op != opcode || buf[3] != 0x00u) return TB371FC_BT_ERR_IO;
+    if (got_op != opcode) return TB371FC_BT_ERR_PROTO;
+    if (buf[3] != 0x00u) return TB371FC_BT_ERR_HCI_STATUS;
     return TB371FC_BT_OK;
 }
 
@@ -542,6 +543,9 @@ tb371fc_bt_status_t tb371fc_bt_qca_baud_switch_run(
     st = tb371fc_bt_uart_set_baud(dev, target_baud);
     if (st != TB371FC_BT_OK) {
         mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR, 0u);
+        dev->initialized = 0u;
+        dev->rx_word = 0u;
+        dev->rx_word_rem = 0u;
         sm->state = TB371FC_BT_BAUD_SM_FAILED;
         return st;
     }
@@ -553,11 +557,22 @@ tb371fc_bt_status_t tb371fc_bt_qca_baud_switch_run(
     mmio_wr(&dev->cfg.uart_se, TB371FC_GENI_UART_MANUAL_RFR, 0u);
     sm->state = TB371FC_BT_BAUD_SM_FLOW_RESUMED;
 
-    /* Step 5: Expect Command Complete (0x0E) for 0xFC48 at target baud; roll back divider on failure. */
+    /* Step 5: Expect Command Complete (0x0E) for 0xFC48 at target baud.
+     * - Explicit controller rejection (TB371FC_BT_ERR_HCI_STATUS): controller confirmed the
+     *   baud change was rejected, so restore prev_baud and keep dev->initialized = 1.
+     * - Ambiguous failure (TB371FC_BT_ERR_TIMEOUT, TB371FC_BT_ERR_PROTO, etc.): controller
+     *   may already have switched to target_baud while the reply was lost/corrupted; roll back
+     *   local divider best-effort AND fail-closed by invalidating dev->initialized and RX stash
+     *   so callers must re-probe/reset before issuing further HCI commands. */
     st = expect_cmd_complete(dev, TB371FC_QCA_OP_SET_BAUDRATE);
     if (st != TB371FC_BT_OK) {
         if (sm->prev_baud != 0u && tb371fc_bt_uart_set_baud(dev, sm->prev_baud) == TB371FC_BT_OK) {
             sm->rolled_back = 1u;
+        }
+        if (st != TB371FC_BT_ERR_HCI_STATUS) {
+            dev->initialized = 0u;
+            dev->rx_word = 0u;
+            dev->rx_word_rem = 0u;
         }
         sm->state = TB371FC_BT_BAUD_SM_FAILED;
         return st;

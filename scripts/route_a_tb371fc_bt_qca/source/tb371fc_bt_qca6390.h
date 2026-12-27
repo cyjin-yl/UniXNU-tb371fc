@@ -164,6 +164,7 @@ typedef enum tb371fc_bt_status {
     TB371FC_BT_ERR_IO = -5,
     TB371FC_BT_ERR_NODEV = -19,
     TB371FC_BT_ERR_PROTO = -71,
+    TB371FC_BT_ERR_HCI_STATUS = -74,
     TB371FC_BT_ERR_NOADDR = -99,
 } tb371fc_bt_status_t;
 

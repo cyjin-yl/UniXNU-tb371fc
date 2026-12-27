@@ -38,7 +38,7 @@ typedef struct sim_bt_hw {
     unsigned int delay_calls;
     unsigned int delay_us_total;
     unsigned int delay_at_baud_clk_switch;
-    int baud_reply_mode; /* 0=CC status 0, 1=CC error status 0x01, 2=timeout/no reply */
+    int baud_reply_mode; /* 0=CC status 0, 1=CC HCI status 0x01, 2=timeout/no reply, 3=wrong opcode (ERR_PROTO) */
     int appver_reply_mode; /* 0=vendor 0xff, 1=cmd_complete 0x0e valid, 2=bad sublen, 3=bad status, 4=bad op, 5=bad subcmd, 6=short plen */
 } sim_bt_hw_t;
 
@@ -103,6 +103,12 @@ static void sim_qca_process_tx(sim_bt_hw_t *hw) {
             const uint8_t rsp[7] = {
                 TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
                 1u, (uint8_t)(op & 0xffu), (uint8_t)(op >> 8), 0x01u,
+            };
+            sim_rx_push(hw, rsp, sizeof(rsp));
+        } else if (hw->baud_reply_mode == 3) {
+            const uint8_t rsp[7] = {
+                TB371FC_HCI_H4_EVT, TB371FC_HCI_EVT_CMD_COMPLETE, 4u,
+                1u, 0x03u, 0x0cu, 0x00u, /* mismatched opcode -> ERR_PROTO */
             };
             sim_rx_push(hw, rsp, sizeof(rsp));
         } /* baud_reply_mode == 2: suppress reply to force timeout */
@@ -434,8 +440,10 @@ static void test_qca6390_baud_state_machine_and_bounds(void) {
     assert(hw.delay_at_baud_clk_switch > delay_before); /* settle delay occurred before UART divider switch */
     assert(sm.rolled_back == 0u && hw.manual_rfr == 0u);
 
-    /* 3. Rollback on 0xFC48 Command Complete error status (0x01) AND on reply timeout. */
-    for (int mode = 1; mode <= 2; ++mode) {
+    /* 3. Explicit controller rejection (HCI status != 0) rolls back & keeps dev.initialized=1;
+     *    ambiguous failures (ERR_TIMEOUT, ERR_PROTO) roll back local divider AND fail-closed
+     *    by setting dev.initialized=0 and rx_word_rem=0 so subsequent HCI calls return ERR_INVAL. */
+    for (int mode = 1; mode <= 3; ++mode) {
         memset(&hw, 0, sizeof(hw));
         hw.gcc_vote1 = (1u << 26);
         hw.sw_ctrl_io = 1u;
@@ -444,12 +452,23 @@ static void test_qca6390_baud_state_machine_and_bounds(void) {
         const uint32_t init_mclk = hw.m_clk_cfg;
         const uint32_t init_baud = dev.current_baud;
         tb371fc_bt_status_t r = tb371fc_bt_qca_baud_switch_run(&dev, TB371FC_BT_BAUD_OPERATIONAL, &sm);
-        assert(r == ((mode == 1) ? TB371FC_BT_ERR_IO : TB371FC_BT_ERR_TIMEOUT));
+        tb371fc_bt_status_t want = (mode == 1) ? TB371FC_BT_ERR_HCI_STATUS
+                                 : (mode == 2) ? TB371FC_BT_ERR_TIMEOUT
+                                               : TB371FC_BT_ERR_PROTO;
+        assert(r == want);
         assert(sm.state == TB371FC_BT_BAUD_SM_FAILED);
         assert(sm.rolled_back == 1u);
         assert(dev.current_baud == init_baud);
         assert(hw.m_clk_cfg == init_mclk);
         assert(hw.manual_rfr == 0u);
+        if (mode == 1) {
+            assert(dev.initialized == 1u);
+            assert(tb371fc_bt_qca_hci_reset(&dev) == TB371FC_BT_OK);
+        } else {
+            assert(dev.initialized == 0u && dev.rx_word_rem == 0u);
+            assert(tb371fc_bt_hci_send_cmd(&dev, TB371FC_HCI_OP_RESET, NULL, 0u) == TB371FC_BT_ERR_INVAL);
+            assert(tb371fc_bt_qca_hci_reset(&dev) == TB371FC_BT_ERR_INVAL);
+        }
     }
 }
 

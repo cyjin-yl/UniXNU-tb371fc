@@ -859,8 +859,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2h-qca6390-bt-wifi-protocol.md",
-      "bytes": 4009,
-      "sha256": "22e6c4134c9542a048ffe719622b58cf9a24b621528c7f433e819c059ffc8c06"
+      "bytes": 4293,
+      "sha256": "e85ebc7715178858cca1d732b0ca651e35c0f1208dc500607e2072342ba9078c"
     },
     {
       "path": "docs/route-a-tb371fc-ufs-userspace.md",
@@ -4945,24 +4945,24 @@
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
-      "bytes": 30295,
-      "sha256": "5de30e37d50f5ad0bfc3cf10ddd9d09ea7acef981640cfb85cc417126e6e0f97",
+      "bytes": 31097,
+      "sha256": "500c911f64604a8e8871a814e1cbbccdacaa23ae7e2a0a050d8cbf0ccdb87b7e",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init implementation.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.h",
-      "bytes": 14192,
-      "sha256": "d8b94b49dd8304569e414803e091d77ddb589a3153b041e3d1d29552ed714f1d",
+      "bytes": 14229,
+      "sha256": "9e45706763dc2542912dccc07d592ca27ff0fecc852a06d1639aca2ce96baeb9",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 GENI HS-UART6 QCA6390 Bluetooth probe/init header.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py with synthetic GENI UART6/QCA6390 simulation. No physical boot claim."
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/tests/test_tb371fc_bt_qca6390.c",
-      "bytes": 27371,
-      "sha256": "72488ed26d34d9996df8eccc273e1a3584d1e0099c199ce8a0e711928167b8cd",
+      "bytes": 28471,
+      "sha256": "7c8b2e9e430c2e063565eb821a6b9d54ae9ae172e5524c42e0f36befc310be23",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 GENI UART6 QCA6390 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_bt_qca6390.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -5241,8 +5241,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/source/tb371fc_pcie0_wifi.c",
-      "bytes": 37686,
-      "sha256": "2ab703818bd4a06ebc52dc1d25f0ede8cdeefb3b9438e20a5dcf17077e4ea88d",
+      "bytes": 37730,
+      "sha256": "16ff28a9bb295dce68427f76c579ee5a6d0777ced480a57ae748c59bb777ef44",
       "component": "route-a-macos",
       "source": "Project-owned clean-room SM8250 PCIe0 RC + QCA6390 Wi-Fi read-only enumeration & MHI/BHI probe implementation.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py with simulated SM8250 PCIe0/QCA6390 hardware. No physical boot claim."
@@ -5257,8 +5257,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_pcie0_wifi/tests/test_tb371fc_pcie0_wifi.c",
-      "bytes": 33167,
-      "sha256": "a656d54434a468bf9feed88e12520e3468f5c9c3b1448fc9b458465d92a2acaa",
+      "bytes": 33221,
+      "sha256": "5d4258a029cd181644158e93a22dc3e0a772385675e89d9f1ae5b18a65da98ee",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 PCIe0 RC + QCA6390 Wi-Fi simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_pcie0_wifi.py (-std=c11 -O2 -Wall -Wextra -Werror)."

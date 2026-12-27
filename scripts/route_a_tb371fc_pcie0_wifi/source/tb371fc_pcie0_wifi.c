@@ -396,6 +396,7 @@ tb371fc_pcie_status_t tb371fc_pcie0_enumerate_qca6390(
     dev->ep_class_rev = 0u;
     dev->ep_header_type = 0u;
     memset(&dev->bar0, 0, sizeof(dev->bar0));
+    memset(&dev->mhi, 0, sizeof(dev->mhi));
 
     if (!dev->link_up || dev->cfg.cfg0.read32 == NULL) {
         return TB371FC_PCIE_ERR_INVAL;

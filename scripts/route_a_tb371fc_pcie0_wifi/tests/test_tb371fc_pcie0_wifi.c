@@ -650,7 +650,7 @@ static void test_bme_enforcement_mhi_rings_bhi_vec_and_state_table(void) {
         assert(dev.ep_present == 1u);
         hw.ep_cmd_sts = TB371FC_PCI_CMD_MEMORY_SPACE | TB371FC_PCI_CMD_BUS_MASTER;
         assert(tb371fc_pcie0_enumerate_qca6390(&dev, TB371FC_QCA6390_DEFAULT_BAR_SIZE) == TB371FC_PCIE_ERR_PROTO);
-        assert(dev.ep_present == 0u && dev.bar0.valid == 0u);
+        assert(dev.ep_present == 0u && dev.bar0.valid == 0u && dev.mhi.bhi_valid == 0u && dev.mhi.ver_major == 0u);
     }
 
     assert(hw.forbidden_bhi_serial_reads == 0u && hw.forbidden_ep_mmio_writes == 0u && hw.forbidden_cfg_writes == 0u);

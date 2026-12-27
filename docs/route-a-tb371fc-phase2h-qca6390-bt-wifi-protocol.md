@@ -12,7 +12,10 @@ Snapdragon 870) QCA6390 combo wireless chip, aligned with `cyjin-yl/tb371fc-main
     bytes.
   - Sequences `IDLE -> CMD_SENT (0xFC48) -> FLOW_PAUSED (MANUAL_RFR high + 10 ms settle delay) -> DIV_PROGRAMMED
     (SER_M/S_CLK_CFG + TX_TRANS_CFG flow control) -> FLOW_RESUMED -> COMPLETE (0x0E status 0)`.
-  - Rolls back the local UART clock divider and releases `MANUAL_RFR` on failure.
+  - On explicit controller rejection (`TB371FC_BT_ERR_HCI_STATUS`), restores the local UART
+    divider and keeps `dev->initialized = 1`; on any ambiguous failure (`ERR_TIMEOUT` /
+    `ERR_PROTO`), rolls back the divider best-effort and fails closed (`dev->initialized = 0`,
+    `rx_word_rem = 0`) so callers must re-probe/reset before issuing further HCI commands.
 - **QCA6390 / Hastings TLV parser, chunked EDL packetizer, and reply validator**:
   - `tb371fc_bt_qca_tlv_parse()` validates ELF rampatch headers (`\x7fELF`, `>= 7` bytes,
     `SKIP_EVT_VSE_CC`), 4-byte TLV headers (rampatch `0x01`, NVM `0x02`), exact 24-byte
