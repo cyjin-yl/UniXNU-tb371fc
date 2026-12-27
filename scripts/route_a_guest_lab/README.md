@@ -23,9 +23,11 @@ stay private. Needed: 16 GB of memory, 25 GB of disk, Docker, `envsubst`, `zstd`
 leaves `root.raw` available for a retry. Run `bash cycle3.sh` again with the same `COLL` and `XARGS` after
 correcting the configuration. For a standalone boot, `sh gpuk.sh r16` now runs in the foreground.
 
-A new dyld cache (about 10 minutes): build `sosetta` from the standalone pure-Rust repository
-[`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta) (pinned in `upstream/sources.lock.json`, set `SOSETTA_BIN`
-or place the release binary at `$LAB/work/st/release/sosetta`), extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
+For a new dyld cache (about 10 minutes), follow the [external Sosetta build](../../DEVELOPMENT.md#sosetta)
+from `$LAB/unixnu` using the [pinned revision](../../upstream/sources.lock.json). Export an absolute
+`SOSETTA_BIN` in the shell that runs the lab. The scripts change directories and read `SOSETTA_BIN`
+directly, falling back to `$LAB/work/st/release/sosetta`. Setting `SOSETTA_ROOT` alone does not select the CLI.
+Extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
 then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
 `sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).
 

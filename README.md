@@ -21,8 +21,8 @@
 | **NativeMetal 直驱 Adreno 650** | **已实现并提速**：在 QEMU 上完成拷贝、清屏、计算着色器与三角形绘制（0 错像素），离线编译 672 份 Apple 系统着色器；已合入 **FC 着色器特化 SCCP 指针格点缓存**（[#191](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/191)，`-sc2-fcspec`，合成 16 特性/12 helper 负载工作量降 **96.1%**、活跃基本块降 **83.9%**）。 | QEMU 真实 A650 硬件模型（禁止宿主 API 透传）；尚未在物理平板 GPU 上运行。 |
 | **SM8250 DPU 真翻页** | **已合入**（[#191](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/191)）：新增可选 `tb371fc-dpu-flip=1` 路径（`MobileFramebufferDpuFlip.h` / `MobileFramebuffer.cpp`），支持 2944px 双 LM DMA 翻页、双槽 retired 句柄防竞态释放与超时安全回退。 | 已通过主机 C11 单测并与 `qemu-tb371fc` `qcom-dpu-linear-core` 交叉验证；待物理平板验证。 |
 | **零 RAMDisk UFS 正常启动 & GPT 防越界切片** | **已合入**（[#191](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/191)、[#193](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/193)）：`pack.py --ufs-root --ufs-normal-boot`、`rootdev=ufs0` 正常启动内核桥接（`RouteATb371fcUfsNormalIokitRoot`，不改动冻结的 Stage 6A 源码），以及**严格只读、失败关闭的 4 KiB GPT 分区切片读取器**（按分区 GUID / LBA 范围钳位读取，保护实机 UFS LUN0 Android 分区）。 | 主机 C11/UBSan、Python 单测与 XNU 12377 零模糊补丁重放通过（CI 10/10 绿）；待实机启动验证。 |
-| **纯消费侧 Sosetta 架构** | **已彻底解耦**（[#189](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/189)、[#190](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/190)、[#192](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/192)）：移除仓内全部重复的 Sosetta 源码、目标档案、运行时头文件与 Python 归档/剪裁脚本（净删 12,000+ 行）；本仓库现通过 `upstream/sources.lock.json` 与 `SOSETTA_ROOT` / `SOSETTA_BIN` 纯消费独立纯 Rust 仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)。 | 当前锁定 `v0.4.0`（`4d9576c`），`sosetta` 侧 `v0.5.1`（含 SM8250 NEON 矩阵加速层）已发布，`v0.6.0`（整型快路径 + 页级批修补 Warmup）就绪后同步升 pin 接入 `sleh.c`。 |
-| **物理 TB371FC 实机状态** | **待首次点亮**：目前实机仅跑过入口探针与 Sosetta 三簇指令级真机校验；无需刷机的首次点亮 runbook 已就绪（从 SD 卡 `tb-bootmenu` 启动，不触碰 `boot`/`super`/`userdata`）。 | 详见 [docs/ROUTE_A_TB371FC_FIRST_LIGHT.md](docs/ROUTE_A_TB371FC_FIRST_LIGHT.md) 与 [docs/ROUTE_A_TB371FC_MACOS_HW_READINESS.md](docs/ROUTE_A_TB371FC_MACOS_HW_READINESS.md)。 |
+| **Sosetta 外部运行时** | [源码锁](upstream/sources.lock.json)固定 [`v0.6.0`](https://github.com/cyjin-yl/sosetta/tree/v0.6.0)（`b0a5657`）。本仓通过 `SOSETTA_ROOT` 和 `SOSETTA_BIN` 使用外部 CLI、目标档案、FFI 头和运行时归档。`sleh.c` 优先走整数快路径，需要时才装载 NEON 状态。 | [页级预热](docs/SOSETTA.md)默认关闭，需编译开关、启动参数和受信任的 VM 提供方。上游 `main` 新增的 [W4A16 / W4A8](https://github.com/cyjin-yl/sosetta/blob/20494e55963174de75b008d1a65a0a576d37448e/docs/SM8250_W4A16.md) 属于独立的 `sosetta-accel` 库，未接入 XNU。 |
+| **物理 TB371FC 验证范围** | Sosetta 在平板上的[三簇指令重放](docs/evidence/sosetta-native-replay-20261201.json)只验证指定样本。上游 Linux 用户态的矩阵微基准也不能证明 macOS 桌面或 GPU 加速已在平板上运行。 | 首次点亮流程与硬件验收分别见 [First Light](docs/ROUTE_A_TB371FC_FIRST_LIGHT.md) 和[硬件就绪清单](docs/ROUTE_A_TB371FC_MACOS_HW_READINESS.md)。 |
 
 ---
 
@@ -50,7 +50,7 @@ python3 scripts/check_repository.py
 python3 scripts/check_catalog.py
 ```
 
-完整构建、测试与 `SOSETTA_ROOT` / `SOSETTA_BIN` 接入说明见 [DEVELOPMENT.md](DEVELOPMENT.md)。
+需要转译共享缓存或构建内核运行时时，先按[开发指南](DEVELOPMENT.md#sosetta)在仓库外检出锁定版本，设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`，再用 `"$SOSETTA_BIN" paths` 核对目标档案与头文件路径。
 
 ---
 
