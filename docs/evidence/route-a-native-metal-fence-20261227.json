@@ -17,8 +17,8 @@
       "sha256": "d4fdc14cf82f9584e4a035a1ba207afd9131d65fb940d63ff8b297af53eb306f"
     },
     "tests/test_route_a_native_metal_fence.py": {
-      "bytes": 7022,
-      "sha256": "b4f9122f7ebb78cb77c37a31bdb57c4275589281f9ace008eb40df4cab669681"
+      "bytes": 7077,
+      "sha256": "877d020989d8ccf9c7f7599c8300743c019d257da19722f432ad79cf81e4fff9"
     },
     "drivers/Adreno650/NativeAdrenoRing.cpp": {
       "bytes": 22423,
@@ -35,7 +35,7 @@
   },
   "host": {
     "python": "3.12.3",
-    "compiler": "Ubuntu clang++ 18.1.3 (1), x86_64-pc-linux-gnu",
+    "compiler": "Ubuntu clang++ 18.1.3 (1) and g++ 13.2.0, x86_64 Linux (counts per compiler)",
     "commands": [
       "sh -n scripts/route_a_native_metal/build_metal_bundle.sh",
       "python3.12 -B -m unittest discover -s tests -p 'test_route_a_native_*fence.py' -v",

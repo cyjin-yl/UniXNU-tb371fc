@@ -127,6 +127,7 @@ class NativeMetalFenceTest(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         path = Path(tmp.name)
         cls.binary = path / "check"
+        (path / "check.cpp").write_text(HARNESS)
         (path / "IOKit").mkdir()
         (path / "IOKit/IOTypes.h").write_text(IOTYPES)
         (path / "IOKit/IOLib.h").write_text(IOLIB)
@@ -134,8 +135,9 @@ class NativeMetalFenceTest(unittest.TestCase):
             "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG", "-I",
             str(ROOT / "scripts/route_a_native_metal"), "-I", str(path), "-I", str(DRIVER),
             "-I", str(PM4), "-Wno-misleading-indentation", "-x", "c++",
-            str(DRIVER / "NativeAdrenoRing.cpp"), str(PM4 / "AdrenoPM4.c"), "-", "-o", str(cls.binary),
-        ], input=HARNESS, text=True, check=True, timeout=60)
+            str(DRIVER / "NativeAdrenoRing.cpp"), str(PM4 / "AdrenoPM4.c"), str(path / "check.cpp"),
+            "-o", str(cls.binary),
+        ], check=True, timeout=60)
 
     def test_poll_rereads_cp_timestamp_after_software_retirement(self):
         subprocess.run([self.binary, "poll"], check=True, timeout=10)

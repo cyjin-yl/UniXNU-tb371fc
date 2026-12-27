@@ -6374,8 +6374,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host regression for the NativeMetal fence observer and guarded readback criteria.",
       "validation": "Synthetic inputs and the real NativeAdrenoRing with in-memory I/O. No GPU execution.",
-      "bytes": 7022,
-      "sha256": "b4f9122f7ebb78cb77c37a31bdb57c4275589281f9ace008eb40df4cab669681"
+      "bytes": 7077,
+      "sha256": "877d020989d8ccf9c7f7599c8300743c019d257da19722f432ad79cf81e4fff9"
     },
     {
       "path": "tests/test_route_a_native_provider_imports.py",
@@ -6670,5 +6670,5 @@
       "component": "ufs-upstream-pin"
     }
   ],
-  "file_count": 860
+  "file_count": 863
 }
