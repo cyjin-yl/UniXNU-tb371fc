@@ -27,6 +27,25 @@ python3 -m venv "$ROUTE_A_WORK/venv"
 "$ROUTE_A_WORK/venv/bin/python" -m pip install -r requirements-route-a.txt
 ```
 
+### Sosetta
+
+从 UniXNU 仓库根目录执行。使用上一步新建的 `ROUTE_A_WORK` 和稳定版 Rust，在仓库外构建与 [CI](.github/workflows/source-check.yml) 相同的 [Sosetta 源码](upstream/sources.lock.json)。
+
+```sh
+set -eu
+export SOSETTA_ROOT="$ROUTE_A_WORK/sosetta"
+export SOSETTA_BIN="$SOSETTA_ROOT/target/release/sosetta"
+rev=$(python3 -c 'import json; print(next(s["commit"] for s in json.load(open("upstream/sources.lock.json"))["sources"] if s["name"] == "sosetta"))')
+git init -q "$SOSETTA_ROOT"
+git -C "$SOSETTA_ROOT" fetch --depth=1 --no-tags https://github.com/cyjin-yl/sosetta "$rev"
+git -C "$SOSETTA_ROOT" checkout -q --detach "$rev"
+test "$(git -C "$SOSETTA_ROOT" rev-parse HEAD)" = "$rev"
+cargo build --offline --release --manifest-path "$SOSETTA_ROOT/Cargo.toml" -p sosetta-cli
+"$SOSETTA_BIN" paths
+```
+
+`v0.6.0` 标签的 `Cargo.lock` 少了工作区成员 `sosetta-opt`，首次构建需允许 Cargo 在外部检出目录更新锁文件。上游 [#7](https://github.com/cyjin-yl/sosetta/pull/7) 已补齐。`SOSETTA_BIN` 只指定可执行文件，目标档案与头文件仍取自 `SOSETTA_ROOT`。生成 Mach-O 运行时还需 `rustup target add aarch64-apple-ios`。
+
 ## 3. 完整主机验证
 
 从仓库根目录执行：
@@ -108,7 +127,7 @@ ROUTE_A_LOADER_SOURCES="$ROUTE_A_WORK/loader-sources" \
 
 CI 的 `Prepare ordinary arm64 kernel sources` 作业实际执行 71 项 patch 准备及 source/header staging；它不在每次提交时编译整个 LLVM 或 XNU。准备报告、源码摘要和编译器诊断保存在该次 Actions 产物中。[191 项回归对应的实际 staging 报告](docs/evidence/route-a-kernel-staging-20261123.json) 记录了 7 份公开源码、21 个保留 header 和 5 个新增 header。
 
-[Sosetta](docs/SOSETTA.md) 在等长改写之后对已证明代码做全指令集分类和静态转译：Rust 命令行 `sosetta`（`cd sosetta && cargo build --release -p sosetta-cli`）的 `audit` 只出报告，`translate` 产出新文件，`verify` 重新计算并逐字节比对；Python 版已退役。转译规则的差分执行用 `scripts/sosetta_probe/run.py`，需要 `clang`、`lld` 与 `qemu-aarch64`；本项目 QEMU 提供 `cortex-a77` 模型，自带 8.2.2 的两处模拟错误由探针自检并计数。
+[Sosetta](docs/SOSETTA.md) 在等长改写之后对已证明代码做全指令集分类和静态转译。用[外部 CLI](#sosetta) 的 `audit` 生成报告，`translate` 产出新文件，`verify` 重新计算并逐字节比对。转译规则的差分执行用 `scripts/sosetta_probe/run.py`，需要 `clang`、`lld` 与 `qemu-aarch64`。本项目 QEMU 提供 `cortex-a77` 模型，自带 8.2.2 的两处模拟错误由探针自检并计数。
 
 `scripts/sosetta_probe/replay.py prepare` 导出同一静态 guest、原指令和转换后输入以及源模型参考状态；`verify` 比较外部原生执行记录与结果。TB371FC CPU 0、4、7 的首轮各 8,320 例已通过，范围见 [实机重放摘要](docs/evidence/sosetta-native-replay-20261201.json)。Standalone 批处理可在 manifest 的 `options` 中选择 `sosetta_target` / `sosetta_retained`；恢复时重新转换并核对产物，跨 image 的独占状态与跳岛也会组合检查。
 
