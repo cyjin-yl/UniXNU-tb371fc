@@ -53,9 +53,11 @@ ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk"
 cp "$here/Info.plist" "$bundle/Info.plist"
 # the step by step check of the whole path, run by hand in the guest
 mkdir -p "$out/tree/usr/local/bin"
-cc -std=c++20 -stdlib=libc++ -fobjc-arc -fblocks -O1 -w -I"$root/drivers" -c "$here/metal_check.mm" -o "$out/metal_check.o"
-${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/metal_check" \
-  "$out/metal_check.o" -framework Foundation -framework Metal -framework IOKit -lobjc -lc++ -lSystem
+for check in metal_check metal_fence_check; do
+  cc -std=c++20 -stdlib=libc++ -fobjc-arc -fblocks -O1 -w -I"$root/drivers" -c "$here/$check.mm" -o "$out/$check.o"
+  ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/$check" \
+    "$out/$check.o" -framework Foundation -framework Metal -framework IOKit -lobjc -lc++ -lSystem
+done
 # a window on WindowServer's screen
 cc -std=c17 -O1 -w -c "$here/window_check.c" -o "$out/window_check.o"
 ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/window_check" \
