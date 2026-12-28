@@ -1,12 +1,12 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `4fc5d871993fc8665b7627867b53cc48b7932f93`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `bcd6a6318ab2f7f075c452dd62502244c3c36215`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
 更新于 2026-12-28。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。
 
-当前版本在扫描指令时累计完整分类结果，只把需要继续处理的指令按原顺序放入规划队列。核对两版 `audit` 输出时，应比较完整报告和摘要，包括原生指令要求、指令总数和共享辅助代码的选择。队列长度只反映中间存储需求，不能用来推算应用加速倍数。
+当前版本在扫描指令时累计完整分类结果，只把需要继续处理的指令按原顺序放入规划队列。不属于系统指令类、且目标表直接判为原生的指令只累加计数。系统指令继续逐条统计运行要求，其他判定仍按指令字缓存。核对两版 `audit` 输出时，应比较完整报告和摘要，包括原生指令要求、指令总数和共享辅助代码的选择。队列长度只反映中间存储需求，不能用来推算应用加速倍数。
 
 ## 用户态性能复现
 
@@ -15,7 +15,7 @@
 - `cargo run --release -p sosetta-core --example cache_pools` 构造带独立代码段的合成镜像。每行依次给出镜像数、解析时间、搜索可用间隙的时间、创建分配器的时间和总时间，单位为纳秒。程序逐个检查文件偏移、虚拟地址、大小和所属镜像。该计时只覆盖共享缓存转译的准备阶段。
 - `cargo run --release -p sosetta-accel --features std --example projection` 测试两种权重布局下的小批量半精度矩阵乘法。程序用标量有序乘加核对每个输出，再报告每次投影耗时。AArch64 用户态可运行时检测 FP16。调用方需要显式使用矩阵库，内核异常处理不调用它。
 
-## XNU 12377 透明运行时（4fc5d87）
+## XNU 12377 透明运行时（bcd6a63）
 
 工作流从锁文件读取外部仓库和完整提交，校验 checkout 后设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`。内核只暂存外部 `sosetta_rt_ffi.h`，链接 `sosetta build-macho-rt` 审计过的归档。准备清单、头文件和运行时导出必须属于同一代。下文旧版探针的计数与整核链接记录只覆盖各自的历史输入。
 
@@ -99,7 +99,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_cnt`，覆盖两种位宽和全部寄存器组合，共 2,048 种编码。每个用例用 NOP 保留对照状态，再按位宽计算 `int.bit_count()` 作为目标寄存器的期望值。源模型缺少标量 CNT 时记录 `source_cnt_executed=false`。原指令须在目标上触发 SIGILL，改写后须与期望状态一致。
 
-锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/4fc5d871993fc8665b7627867b53cc48b7932f93/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
+锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/bcd6a6318ab2f7f075c452dd62502244c3c36215/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 
