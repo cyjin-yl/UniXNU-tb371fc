@@ -2292,9 +2292,16 @@
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2993,
-      "sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b"
+      "validation": "Host C11 differential test of BGRA/RGhA overlay blending. The earlier QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this optimization. Not run on the physical tablet.",
+      "bytes": 3719,
+      "sha256": "56de33d234ee1bf0c86a25755bc59cf85ebb57dbde73dc4001f3b8c117cdb446",
+      "local_revision": {
+        "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
+        "previous_bytes": 2993,
+        "previous_sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b",
+        "reason": "Skip write-combined framebuffer reads for opaque overlays and scale R/B together for partial alpha.",
+        "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
