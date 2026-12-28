@@ -3759,15 +3759,22 @@
       "path": "scripts/route_a_guest_lab/README.md",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
-      "bytes": 4430,
-      "sha256": "320a054d63f228e0c651380bb203b7c2cf421f8c0d1512d52ab5f932d712e7e4",
+      "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+      "bytes": 5623,
+      "sha256": "ac0401d4c429aba8b74961f63e600e347dc1d5aaaee725e4bd97003869f2c602",
       "local_revision": {
-        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
-        "previous_bytes": 3805,
-        "previous_sha256": "444b26a7e632ae3971095ded763c79745e22e78e0c1b69dace07c58b255b7f86",
-        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
-        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+        "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
+        "previous_bytes": 4430,
+        "previous_sha256": "320a054d63f228e0c651380bb203b7c2cf421f8c0d1512d52ab5f932d712e7e4",
+        "reason": "Offer matching Finder and Dock inputs to cache-cut and the guest root without changing default bundle selection.",
+        "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+        "previous_revision": {
+          "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+          "previous_bytes": 3805,
+          "previous_sha256": "444b26a7e632ae3971095ded763c79745e22e78e0c1b69dace07c58b255b7f86",
+          "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+          "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+        }
       }
     },
     {
@@ -3843,12 +3850,27 @@
       "sha256": "f96c3803df6829d622ea5696cc09bf5632eb583ef153428491c01de4cabf01ea"
     },
     {
+      "path": "scripts/route_a_guest_lab/desktop.py",
+      "component": "route-a-macos",
+      "source": "Project-owned optional guest desktop bundle selection and host checks.",
+      "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+      "bytes": 4876,
+      "sha256": "c1b27048919d34f48c7df4f49fbc750eb5a9999ce9a8981f86bfed6dddd931b5"
+    },
+    {
       "path": "scripts/route_a_guest_lab/dsc/cut.sh",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 511,
-      "sha256": "35bad60d3e3a43aaa4b49c307a92036e048fe23c71b9791abba1257a582ccc52"
+      "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+      "bytes": 652,
+      "sha256": "240452a6729b850950859f8d97629b51de7e117d941767258c7c0708c17ad0ad",
+      "local_revision": {
+        "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
+        "previous_bytes": 511,
+        "previous_sha256": "35bad60d3e3a43aaa4b49c307a92036e048fe23c71b9791abba1257a582ccc52",
+        "reason": "Offer matching Finder and Dock inputs to cache-cut and the guest root without changing default bundle selection.",
+        "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run."
+      }
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/dsc.py",
@@ -4061,15 +4083,22 @@
       "path": "scripts/route_a_guest_lab/root.sh",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
-      "bytes": 1209,
-      "sha256": "81cf163bb7bd2a2373c5f73d8eece9bfda0896cffe13863dd99d0050b0bef277",
+      "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+      "bytes": 1309,
+      "sha256": "812aa39e6146024cc8c9aa5345dad0f3b1a3a7409779bd26326dbd0c5731f4ab",
       "local_revision": {
-        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
-        "previous_bytes": 665,
-        "previous_sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2",
-        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
-        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+        "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
+        "previous_bytes": 1209,
+        "previous_sha256": "81cf163bb7bd2a2373c5f73d8eece9bfda0896cffe13863dd99d0050b0bef277",
+        "reason": "Offer matching Finder and Dock inputs to cache-cut and the guest root without changing default bundle selection.",
+        "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+        "previous_revision": {
+          "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+          "previous_bytes": 665,
+          "previous_sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2",
+          "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+          "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+        }
       }
     },
     {
@@ -6414,6 +6443,14 @@
       }
     },
     {
+      "path": "tests/test_route_a_guest_lab_desktop.py",
+      "component": "route-a-macos",
+      "source": "Project-owned optional guest desktop bundle selection and host checks.",
+      "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
+      "bytes": 7302,
+      "sha256": "2de16506b55a6015b4b4a9edda64178ed21e71fc99926063ab2b20cb2026aefd"
+    },
+    {
       "path": "tests/test_route_a_iostorage_abi.py",
       "component": "route-a-tb371fc-console-storage-20261129",
       "bytes": 5877,
@@ -7036,5 +7073,5 @@
       "sha256": "c17fc8d1d3055ccdcf2a86f7ddf52235f5a3e8b32487e028689f7479649289b2"
     }
   ],
-  "file_count": 865
+  "file_count": 867
 }
