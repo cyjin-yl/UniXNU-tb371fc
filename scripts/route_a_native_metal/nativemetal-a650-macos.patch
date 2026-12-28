@@ -3825,11 +3825,85 @@ index 886ad76..43a854b 100644
      if !allow_gmem_flag {
          return RenderModeDecision::Sysmem {
              reason: "gmem_disabled_by_batch_flag",
+diff --git a/rust/native-metal-v2-ffi/src/import_tags.rs b/rust/native-metal-v2-ffi/src/import_tags.rs
+new file mode 100644
+index 0000000..873a1ad
+--- /dev/null
++++ b/rust/native-metal-v2-ffi/src/import_tags.rs
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: MIT
++use super::NmV2ImportSeed;
++use backend_xnu_adreno::ScopedImportAccess;
++use metal_plan::FxHashMap;
++
++fn tag(id: u64, seed: u32, generations: &FxHashMap<u64, u32>) -> u64 {
++    let generation = generations.get(&id).copied().unwrap_or(0);
++    (1u64 << 63) | (u64::from(generation & 0x7fff_ffff) << 32) | u64::from(seed)
++}
++
++/// Scan small lists without allocating an index. Missing or conflicting seeds
++/// retain full cache maintenance. Identical duplicate seeds are allowed.
++pub(super) fn linear_tag(
++    id: u64,
++    seeds: &[NmV2ImportSeed],
++    generations: &FxHashMap<u64, u32>,
++) -> u64 {
++    let mut matches = seeds.iter().filter(|s| s.token_id == id);
++    let Some(first) = matches.next() else {
++        return 0;
++    };
++    if matches.any(|s| s.seed != first.seed) {
++        return 0;
++    }
++    tag(id, first.seed, generations)
++}
++
++/// Called once after root deduplication. Tags start at zero and the scratch
++/// index is discarded immediately after this pass. No ordering changes.
++pub(super) fn assign_tags(
++    roots: &mut [ScopedImportAccess],
++    index: &mut FxHashMap<u64, usize>,
++    seeds: &[NmV2ImportSeed],
++    generations: &FxHashMap<u64, u32>,
++) {
++    if seeds.is_empty() {
++        return;
++    }
++    if roots.len() <= 16 || seeds.len() <= 8 {
++        for root in roots {
++            root.cpu_tag = linear_tag(root.token.id, seeds, generations);
++        }
++        return;
++    }
++    for seed in seeds {
++        let Some(&i) = index.get(&seed.token_id) else {
++            continue;
++        };
++        let root = &mut roots[i];
++        if root.cpu_tag == 0 {
++            // Even seed zero gets the high valid bit.
++            root.cpu_tag = tag(seed.token_id, seed.seed, generations);
++        } else if root.cpu_tag as u32 != seed.seed {
++            root.cpu_tag = 0;
++            // A later duplicate must never revive a conflicting root.
++            index.remove(&seed.token_id);
++        }
++    }
++}
 diff --git a/rust/native-metal-v2-ffi/src/lib.rs b/rust/native-metal-v2-ffi/src/lib.rs
-index 232b495..ed707e9 100644
+index 232b495..f8897c7 100644
 --- a/rust/native-metal-v2-ffi/src/lib.rs
 +++ b/rust/native-metal-v2-ffi/src/lib.rs
-@@ -248,6 +248,54 @@ unsafe extern "C" {
+@@ -5,6 +5,8 @@
+ //! - EVERY `extern "C"` entry point wraps its body in `std::panic::catch_unwind` (never unwinds across C/ObjC).
+ //! - ZERO `metal2vulkan`, Vulkan, or Turnip runtime references.
+ 
++mod import_tags;
++
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::ffi::c_void;
+ use std::panic::{catch_unwind, AssertUnwindSafe};
+@@ -248,6 +250,54 @@ unsafe extern "C" {
      ) -> i32;
  }
  
@@ -3884,7 +3958,7 @@ index 232b495..ed707e9 100644
  pub const NM_V2_OK: i32 = 0;
  pub const NM_V2_ERR_INVALID_ARG: i32 = -1;
  pub const NM_V2_ERR_BACKEND: i32 = -2;
-@@ -2698,7 +2746,7 @@ pub extern "C" fn nm_v2_compile_pso_draw_state(
+@@ -2698,7 +2748,7 @@ pub extern "C" fn nm_v2_compile_pso_draw_state(
          #[cfg(all(target_os = "macos", not(test), not(feature = "host-mock")))]
          {
              let st = unsafe {
@@ -3893,7 +3967,7 @@ index 232b495..ed707e9 100644
                      &pso_pl,
                      mrt_pl.as_ref().map_or(core::ptr::null(), |m| m as *const _),
                      link.as_ref().map_or(core::ptr::null(), |l| l as *const _),
-@@ -2706,7 +2754,7 @@ pub extern "C" fn nm_v2_compile_pso_draw_state(
+@@ -2706,7 +2756,7 @@ pub extern "C" fn nm_v2_compile_pso_draw_state(
                      out_dwords,
                      max_dwords,
                      out_written_dwords,
@@ -3902,7 +3976,7 @@ index 232b495..ed707e9 100644
              };
              if st == 0 {
                  NM_V2_OK
-@@ -7681,10 +7729,12 @@ fn batch_commit_impl(
+@@ -7681,10 +7731,12 @@ fn batch_commit_impl(
                  let lrz_disabled = *LRZ_DISABLED.get_or_init(|| {
                      matches!(std::env::var("NATIVE_METAL_DISABLE_LRZ").as_deref(), Ok(v) if !v.is_empty() && v != "0")
                  });
@@ -3917,7 +3991,7 @@ index 232b495..ed707e9 100644
                      let need_alloc = match g.lrz_scratch_bo {
                          Some((saved_gen, _, va, sz)) if saved_gen == as_gen && va != 0 && sz > 0 => {
                              if has_depth_rp {
-@@ -7706,16 +7756,16 @@ fn batch_commit_impl(
+@@ -7706,16 +7758,16 @@ fn batch_commit_impl(
                              }
                              g.lrz_last_used = None;
                          }
@@ -3938,7 +4012,7 @@ index 232b495..ed707e9 100644
                              visibility: NmVisibilityContract {
                                  coherency_mode: CoherencyMode::OwnedCoherent as u32,
                                  cpu_access_mask: 3,
-@@ -7726,7 +7776,7 @@ fn batch_commit_impl(
+@@ -7726,7 +7778,7 @@ fn batch_commit_impl(
                          };
                          if let Ok(desc) = g.backend.allocate_or_import(&req) {
                              if let Some((ptr, len)) = g.backend.bo_cpu_ptr(desc.token) {
@@ -3947,7 +4021,7 @@ index 232b495..ed707e9 100644
                                  if !ptr.is_null() && zero_n > 0 {
                                      unsafe {
                                          core::ptr::write_bytes(ptr, 0, zero_n);
-@@ -7735,7 +7785,7 @@ fn batch_commit_impl(
+@@ -7735,7 +7787,7 @@ fn batch_commit_impl(
                              }
                              let _ = g.backend.make_gpu_visible(desc.token);
                              lrz_va = desc.gpu_addr.va;
@@ -3956,7 +4030,7 @@ index 232b495..ed707e9 100644
                              lrz_reset = true;
                              g.lrz_scratch_bo = Some((as_gen, desc.token, lrz_va, lrz_bytes));
                              g.lrz_last_used = Some(std::time::Instant::now());
-@@ -7758,7 +7808,7 @@ fn batch_commit_impl(
+@@ -7758,7 +7810,7 @@ fn batch_commit_impl(
                  let vsc_disabled = *VSC_DISABLED.get_or_init(|| {
                      matches!(std::env::var("NATIVE_METAL_DISABLE_HW_VSC").as_deref(), Ok(v) if !v.is_empty() && v != "0")
                  });
@@ -3965,7 +4039,7 @@ index 232b495..ed707e9 100644
                      let has_rp = prepared.telemetry.sysmem_pass_count > 0
                          || prepared.telemetry.gmem_pass_count > 0;
                      let need_vsc_alloc = match g.vsc_bo {
-@@ -7859,12 +7909,12 @@ fn batch_commit_impl(
+@@ -7859,12 +7911,12 @@ fn batch_commit_impl(
          };
  
          #[cfg(all(target_os = "macos", not(test), not(feature = "host-mock")))]
@@ -3980,7 +4054,7 @@ index 232b495..ed707e9 100644
                  }
              }
          }
-@@ -7945,27 +7995,27 @@ fn batch_commit_impl(
+@@ -7945,27 +7997,27 @@ fn batch_commit_impl(
              let oq_cfg = build_nm_pm4_oq_config(oq_scratch);
              let rc = unsafe {
                  if let Some(ref oq) = oq_cfg {
@@ -4013,7 +4087,7 @@ index 232b495..ed707e9 100644
                      if p.is_null() {
                          ""
                      } else {
-@@ -7986,7 +8036,7 @@ fn batch_commit_impl(
+@@ -7986,7 +8038,7 @@ fn batch_commit_impl(
                  }
                  return NM_V2_ERR_EMIT;
              }
@@ -4022,6 +4096,331 @@ index 232b495..ed707e9 100644
          };
          #[cfg(all(target_os = "macos", not(test), not(feature = "host-mock")))]
          let seg_res = &borrowed_pm4.0;
+@@ -8202,30 +8254,6 @@ fn batch_commit_impl(
+             }
+         };
+ 
+-        // Helper: build non-zero `P0-B1` `cpu_tag` strictly from commit-time `IOSurfaceGetSeed()`
+-        // combined with per-root-BO in-process CPU write generation. Any non-IOSurface import
+-        // (absent from `import_seeds`) or conflicting duplicate seed conservatively gets `0`.
+-        let compute_cpu_tag = |root_id: u64, root_gens: &metal_plan::FxHashMap<u64, u32>| -> u64 {
+-            if import_seeds.is_empty() {
+-                return 0;
+-            }
+-            let mut matched_seed: Option<u32> = None;
+-            for entry in import_seeds {
+-                if entry.token_id == root_id {
+-                    match matched_seed {
+-                        None => matched_seed = Some(entry.seed),
+-                        Some(prev) if prev == entry.seed => {}
+-                        Some(_) => return 0,
+-                    }
+-                }
+-            }
+-            let Some(seed) = matched_seed else {
+-                return 0;
+-            };
+-            let cpu_gen = root_gens.get(&root_id).copied().unwrap_or(0);
+-            (1u64 << 63) | (u64::from(cpu_gen & 0x7fff_ffff) << 32) | u64::from(seed)
+-        };
+-
+         // Collect deduplicated root BO leases (`ScopedImportAccess`) for kernel Method 19
+         // `SubmitManifest` (`OPT-A1` + `P0-B1`) / A750 scoped-import maintenance.
+         let mut scoped_imports = core::mem::take(&mut g.scoped_imports_scratch);
+@@ -8238,7 +8266,9 @@ fn batch_commit_impl(
+                 {
+                     existing.is_write |= is_write;
+                 } else {
+-                    let cpu_tag = compute_cpu_tag(root_tok.id, &g.root_cpu_write_gen);
++                    let cpu_tag = import_tags::linear_tag(
++                        root_tok.id, import_seeds, &g.root_cpu_write_gen,
++                    );
+                     scoped_imports.push(ScopedImportAccess {
+                         token: root_tok,
+                         is_write,
+@@ -8256,14 +8286,19 @@ fn batch_commit_impl(
+                     scoped_imports[idx].is_write |= is_write;
+                 } else {
+                     idx_by_id.insert(root_tok.id, scoped_imports.len());
+-                    let cpu_tag = compute_cpu_tag(root_tok.id, &g.root_cpu_write_gen);
+                     scoped_imports.push(ScopedImportAccess {
+                         token: root_tok,
+                         is_write,
+-                        cpu_tag,
++                        cpu_tag: 0,
+                     });
+                 }
+             }
++            import_tags::assign_tags(
++                &mut scoped_imports,
++                &mut idx_by_id,
++                import_seeds,
++                &g.root_cpu_write_gen,
++            );
+             if idx_by_id.capacity() <= 1024 {
+                 idx_by_id.clear();
+                 g.scoped_idx_scratch = idx_by_id;
+diff --git a/rust/native-metal-v2-ffi/tests/commit_roots.rs b/rust/native-metal-v2-ffi/tests/commit_roots.rs
+new file mode 100644
+index 0000000..5db6e30
+--- /dev/null
++++ b/rust/native-metal-v2-ffi/tests/commit_roots.rs
+@@ -0,0 +1,113 @@
++// SPDX-License-Identifier: MIT
++// Exercise the FFI commit with MockXnuTransport and a NOP IB. No device access.
++#![cfg(feature = "host-mock")]
++
++use metal_plan::{ACCESS_READ, ACCESS_WRITE};
++use native_metal_schema::{ImageLayout, PixelFormat, ResourceKind};
++use native_metal_v2_ffi::*;
++use std::ptr::null_mut;
++use std::time::{Duration, Instant};
++
++#[test]
++fn imported_buffers() {
++    let mut dev = null_mut();
++    assert_eq!(nm_v2_device_create(0, &mut dev), NM_V2_OK);
++    let mut batch = null_mut();
++    assert_eq!(nm_v2_batch_create(dev, &mut batch), NM_V2_OK);
++    let mut memory = vec![0u8; 4096 * 1025];
++    let addr = ((memory.as_mut_ptr() as usize + 4095) & !4095) as u64;
++    let mut resources = Vec::new();
++    for i in 0..1024 {
++        let mut buf = NmV2ResourceInfo::default();
++        let mut effective = 0;
++        assert_eq!(
++            nm_v2_resource_alloc_ex(
++                dev,
++                ResourceKind::Buffer as u16,
++                4096,
++                4096,
++                PixelFormat::None as u16,
++                ImageLayout::Linear as u16,
++                0,
++                0,
++                0,
++                addr + i * 4096,
++                ACCESS_READ | ACCESS_WRITE,
++                &mut effective,
++                &mut buf
++            ),
++            NM_V2_OK
++        );
++        resources.push(buf);
++    }
++    for n in [16, 128, 512, 1024] {
++        let seeds: Vec<_> = resources[..n]
++            .iter()
++            .rev()
++            .map(|r| NmV2ImportSeed {
++                token_id: r.token_id,
++                seed: 123,
++                reserved: 0,
++            })
++            .collect();
++        let iterations = 65536 / n;
++        let mut total = Duration::ZERO;
++        for i in 0..=iterations {
++            for pair in resources[..n].chunks_exact(2) {
++                let a = &pair[0];
++                let b = &pair[1];
++                assert_eq!(
++                    nm_v2_batch_blit_copy_buffer(
++                        batch,
++                        a.token_id,
++                        a.token_generation,
++                        a.token_kind,
++                        a.token_flags,
++                        0,
++                        b.token_id,
++                        b.token_generation,
++                        b.token_kind,
++                        b.token_flags,
++                        0,
++                        256
++                    ),
++                    NM_V2_OK
++                );
++            }
++            let mut fence = 0;
++            let started = Instant::now();
++            let rc = nm_v2_batch_commit_with_seeds(
++                dev,
++                batch,
++                seeds.as_ptr(),
++                seeds.len() as u32,
++                &mut fence,
++            );
++            if i != 0 {
++                total += started.elapsed();
++            }
++            assert_eq!(rc, NM_V2_OK, "commit at {n} resources");
++            assert_ne!(fence, 0);
++            assert_eq!(nm_v2_wait_fence(dev, fence, 5_000_000_000), NM_V2_OK);
++        }
++        println!(
++            "timed {n} {} ns per commit",
++            total.as_nanos() / iterations as u128
++        );
++    }
++    nm_v2_batch_destroy(batch);
++    for b in &resources {
++        assert_eq!(
++            nm_v2_resource_destroy(
++                dev,
++                b.token_id,
++                b.token_generation,
++                b.token_kind,
++                b.token_flags
++            ),
++            NM_V2_OK
++        );
++    }
++    nm_v2_device_destroy(dev);
++    drop(memory);
++}
+diff --git a/rust/native-metal-v2-ffi/tests/import_tags.rs b/rust/native-metal-v2-ffi/tests/import_tags.rs
+new file mode 100644
+index 0000000..af1afd6
+--- /dev/null
++++ b/rust/native-metal-v2-ffi/tests/import_tags.rs
+@@ -0,0 +1,136 @@
++// SPDX-License-Identifier: MIT
++use backend_xnu_adreno::ScopedImportAccess;
++use metal_plan::FxHashMap;
++use native_metal_schema::NmResourceToken;
++use native_metal_v2_ffi::NmV2ImportSeed;
++
++#[path = "../src/import_tags.rs"]
++mod import_tags;
++
++fn roots(count: usize) -> (Vec<ScopedImportAccess>, FxHashMap<u64, usize>) {
++    let mut index = FxHashMap::default();
++    let list = (0..count)
++        .map(|i| {
++            let id = 0x1_0000_0000 + i as u64;
++            index.insert(id, i);
++            ScopedImportAccess {
++                token: NmResourceToken {
++                    id,
++                    generation: 5,
++                    kind: 1,
++                    flags: 0,
++                },
++                is_write: i % 3 == 0,
++                cpu_tag: 0,
++            }
++        })
++        .collect();
++    (list, index)
++}
++
++fn seed(id: u64, seed: u32) -> NmV2ImportSeed {
++    NmV2ImportSeed {
++        token_id: id,
++        seed,
++        reserved: seed & 1,
++    }
++}
++
++// Independent reference from the old per-root scan.
++fn scan(id: u64, seeds: &[NmV2ImportSeed], generations: &FxHashMap<u64, u32>) -> u64 {
++    let mut matched = None;
++    for entry in seeds {
++        if entry.token_id == id {
++            match matched {
++                None => matched = Some(entry.seed),
++                Some(previous) if previous == entry.seed => {}
++                Some(_) => return 0,
++            }
++        }
++    }
++    let Some(value) = matched else { return 0 };
++    let generation = generations.get(&id).copied().unwrap_or(0);
++    (1u64 << 63) | (u64::from(generation & 0x7fff_ffff) << 32) | u64::from(value)
++}
++
++#[test]
++fn missing_duplicates_conflicts_and_generation_bits() {
++    for n in [1, 16, 17, 128, 1024] {
++        let (base, index) = roots(n);
++        let mut seeds = vec![seed(0x55, 8)];
++        let mut generations = FxHashMap::default();
++        for (i, root) in base.iter().enumerate() {
++            let id = root.token.id;
++            if i % 3 != 0 {
++                generations.insert(id, u32::MAX - i as u32);
++            }
++            match i % 5 {
++                0 => seeds.push(seed(id, 0)),
++                1 => seeds.extend([seed(id, 7), seed(id, 7)]),
++                2 => seeds.extend([seed(id, 0), seed(id, 1), seed(id, 0)]),
++                3 => seeds.push(seed(id, u32::MAX)),
++                _ => {}
++            }
++        }
++        for len in [0, 1, 8, 9, seeds.len()] {
++            let subset = &seeds[..len.min(seeds.len())];
++            let mut actual = base.clone();
++            let mut expected = base.clone();
++            for e in &mut expected {
++                e.cpu_tag = scan(e.token.id, subset, &generations);
++                assert_eq!(
++                    e.cpu_tag,
++                    import_tags::linear_tag(e.token.id, subset, &generations)
++                );
++            }
++            import_tags::assign_tags(&mut actual, &mut index.clone(), subset, &generations);
++            assert_eq!(actual, expected);
++        }
++    }
++}
++
++#[test]
++fn reverse_order_unique_seeds() {
++    use std::hint::black_box;
++    use std::time::Instant;
++    for n in [16, 128, 512, 1024] {
++        let (mut list, mut index) = roots(n);
++        let seeds: Vec<_> = list.iter().rev().map(|e| seed(e.token.id, 123)).collect();
++        let gens = FxHashMap::default();
++        import_tags::assign_tags(&mut list, &mut index, &seeds, &gens);
++        assert!(list.iter().all(|r| r.cpu_tag == (1u64 << 63) | 123));
++        if std::env::var_os("NM_BENCH_IMPORT_TAGS").is_none() {
++            continue;
++        }
++        let iterations = 262_144 / n;
++        let mut ns = [Vec::new(), Vec::new()];
++        for sample in 0..11 {
++            for j in 0..2 {
++                let which = (sample + j) % 2;
++                let t = Instant::now();
++                for _ in 0..iterations {
++                    for e in &mut list {
++                        e.cpu_tag = 0;
++                    }
++                    let input = black_box(&seeds);
++                    if which == 0 {
++                        for root in &mut list {
++                            root.cpu_tag = scan(root.token.id, input, &gens);
++                        }
++                    } else {
++                        import_tags::assign_tags(&mut list, &mut index, input, &gens);
++                    }
++                    black_box(&list);
++                }
++                ns[which].push(t.elapsed().as_nanos() / iterations as u128);
++            }
++        }
++        for samples in &mut ns {
++            samples.sort_unstable();
++        }
++        eprintln!(
++            "{n} roots/seeds, median ns per tag pass {} -> {}",
++            ns[0][5], ns[1][5]
++        );
++    }
++}
 diff --git a/schema/include/native_metal/resource_contract.h b/schema/include/native_metal/resource_contract.h
 index f16b81c..06f6615 100644
 --- a/schema/include/native_metal/resource_contract.h
