@@ -69,6 +69,8 @@ python3 SOURCE/scripts/prepare_route_a_toolchain.py host-tools \
   --llvm-config llvm-config --jobs 1 --components-only
 ```
 
+普通 Linux 用户可以单独执行这一步。将工作目录和安装前缀放在自己拥有的仓库外目录中。该模式只构建本地组件，不安装系统工具，按用户编号保存组件缓存记录。它适合在没有容器权限的云端验证主机依赖。此模式完成后仍需在专用容器中完成下一步。请在容器内使用独立可信的工作区，避免以 root 身份接手普通用户的构建树。
+
 它调用固定上游安装器的 cctools、MIG、IIG、host-cc、lzfse 配方；每次实际构建拥有新的 `host-attempts/run-NNN`。不调用原安装器的 LLVM 或 package-manager 步骤，也不使用其自动清理临时目录的路径。源码获取按已审计 commit 进行，拒绝覆盖不同或有修改的 checkout。
 
 固定安装器的四处“已有输出就跳过”逻辑经过精确文本形状校验后移除，配方主体保持不变。仅成功产物 manifest 的源码、主机 compiler/libclang、支持文件和每项输出摘要都匹配时，才允许复用。未知的已有二进制不能仅凭存在就被认领为本次成功产物。

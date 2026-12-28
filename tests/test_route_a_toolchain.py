@@ -15,6 +15,30 @@ SPEC.loader.exec_module(MODULE)
 
 
 class ToolchainBoundaryTests(unittest.TestCase):
+    @patch.object(MODULE.sys, "platform", "linux")
+    @patch.object(MODULE.os, "geteuid", return_value=1000, create=True)
+    def test_private_component_build_does_not_grant_finalization(self, uid):
+        MODULE.check_host_mode(True, 1)
+        with self.assertRaisesRegex(MODULE.ToolchainError, "container root"):
+            MODULE.check_host_mode(False, 1)
+        with self.assertRaisesRegex(MODULE.ToolchainError, "positive job"):
+            MODULE.check_host_mode(True, 0)
+
+    @patch.object(MODULE.sys, "platform", "linux")
+    @patch.object(MODULE.os, "geteuid", return_value=0, create=True)
+    def test_root_still_requires_a_container_for_both_stages(self, uid):
+        with patch.object(Path, "exists", return_value=False):
+            for mode in (True, False):
+                with self.assertRaisesRegex(MODULE.ToolchainError, "container"):
+                    MODULE.check_host_mode(mode, 1)
+        with patch.object(Path, "exists", return_value=True):
+            MODULE.check_host_mode(False, 1)
+
+    @patch.object(MODULE.sys, "platform", "darwin")
+    def test_native_components_still_require_linux(self):
+        with self.assertRaisesRegex(MODULE.ToolchainError, "Linux"):
+            MODULE.check_host_mode(True, 1)
+
     def test_moving_ref_cannot_select_a_different_source(self):
         pin = MODULE.source_pin("https://github.com/tpoechtrager/cctools-port.git", "1030.6.3-ld64-956.6")
         self.assertEqual(pin["commit"], "3e694ee7393af2a4ce8bd6e7dae28fe37450aa87")
