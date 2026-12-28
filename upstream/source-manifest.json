@@ -52,27 +52,34 @@
     {
       "path": "NOTICE.md",
       "bytes": 4001,
-      "sha256": "ba0483625c7a9b4089e0dc5c5bd579d247917e9bbbaf28e20a158bdeb9eea380",
+      "sha256": "5252fa7a349160d54a8bfdc4019e19b203dca90abdc65e4e53397765127aa99d",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
-        "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+        "derived_from_commit": "cddeeb97a59081fb913ccb862e7c914e47ce1936",
         "previous_bytes": 4001,
-        "previous_sha256": "e447248e46e899e5e1566402132d6b8e9e530b419157566718a6fc1d0ec993ac",
+        "previous_sha256": "ba0483625c7a9b4089e0dc5c5bd579d247917e9bbbaf28e20a158bdeb9eea380",
         "reason": "Update the external Sosetta revision.",
-        "validation": "Compare the source lock with the external dependency and its unchanged license boundary.",
+        "validation": "Compare the source lock and the unchanged licensing boundary.",
         "previous_revision": {
-          "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
           "previous_bytes": 4001,
-          "previous_sha256": "c31287b3816930f22dbba65cdca5cefb529fde19888f37d11741bdc9ff62b410",
+          "previous_sha256": "e447248e46e899e5e1566402132d6b8e9e530b419157566718a6fc1d0ec993ac",
           "reason": "Update the external Sosetta revision.",
           "validation": "Compare the source lock with the external dependency and its unchanged license boundary.",
           "previous_revision": {
-            "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-            "previous_bytes": 4015,
-            "previous_sha256": "eb03983a73b2690c9eb481568b7525496534b6e52fea25de4f5ea3765e51b542",
-            "reason": "Identify the external Sosetta source by its exact post-tag commit.",
-            "validation": "Compare with the pinned repository and its unchanged split license boundary."
+            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "previous_bytes": 4001,
+            "previous_sha256": "c31287b3816930f22dbba65cdca5cefb529fde19888f37d11741bdc9ff62b410",
+            "reason": "Update the external Sosetta revision.",
+            "validation": "Compare the source lock with the external dependency and its unchanged license boundary.",
+            "previous_revision": {
+              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+              "previous_bytes": 4015,
+              "previous_sha256": "eb03983a73b2690c9eb481568b7525496534b6e52fea25de4f5ea3765e51b542",
+              "reason": "Identify the external Sosetta source by its exact post-tag commit.",
+              "validation": "Compare with the pinned repository and its unchanged split license boundary."
+            }
           }
         }
       }
@@ -185,34 +192,41 @@
     },
     {
       "path": "docs/SOSETTA.md",
-      "bytes": 126670,
-      "sha256": "7880460a0323ba483eb814beb3dde429cc7f320a213b51d8af5a9fd7a607b25e",
+      "bytes": 127453,
+      "sha256": "08942db0bdab9175a9eadb82a6b05d9205b8a4ac413f44fe891938c2f084e4ab",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
-        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
-        "previous_bytes": 126070,
-        "previous_sha256": "993ca50f8db1404ec7691c1d65104e0ce3f24359442900cb5525fc7e049235b4",
-        "reason": "Describe the separate retry case for unretired FCMA and the provider requirement.",
-        "validation": "Compare with the tested glue and its default policy.",
+        "derived_from_commit": "cddeeb97a59081fb913ccb862e7c914e47ce1936",
+        "previous_bytes": 126670,
+        "previous_sha256": "7880460a0323ba483eb814beb3dde429cc7f320a213b51d8af5a9fd7a607b25e",
+        "reason": "Describe the user-space projection and shared cache planner workloads.",
+        "validation": "Execute the pinned projection and cache pool examples.",
         "previous_revision": {
-          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
-          "previous_bytes": 125140,
-          "previous_sha256": "0dd74926da3c835fc0beae3538c3c79f0a7e060933f4d4526eedc67ae145d514",
-          "reason": "Document FRINTTS and FCMA AOT support and the limits of the zero-FP kernel path.",
-          "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
+          "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+          "previous_bytes": 126070,
+          "previous_sha256": "993ca50f8db1404ec7691c1d65104e0ce3f24359442900cb5525fc7e049235b4",
+          "reason": "Describe the separate retry case for unretired FCMA and the provider requirement.",
+          "validation": "Compare with the tested glue and its default policy.",
           "previous_revision": {
-            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
-            "previous_bytes": 124469,
-            "previous_sha256": "8e37a8f5e4cc548efac896204f7b0500b53ae3e21c3e0718aa63da22fa1299fb",
-            "reason": "Record pool upgrade requirements and the two additional exception path checks.",
+            "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+            "previous_bytes": 125140,
+            "previous_sha256": "0dd74926da3c835fc0beae3538c3c79f0a7e060933f4d4526eedc67ae145d514",
+            "reason": "Document FRINTTS and FCMA AOT support and the limits of the zero-FP kernel path.",
             "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
             "previous_revision": {
-              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-              "previous_bytes": 123487,
-              "previous_sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
-              "reason": "Describe scalar CNT support and validation limits in the pinned Sosetta revision.",
-              "validation": "Check lowering rules and QEMU results against the upstream CLI and documentation."
+              "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+              "previous_bytes": 124469,
+              "previous_sha256": "8e37a8f5e4cc548efac896204f7b0500b53ae3e21c3e0718aa63da22fa1299fb",
+              "reason": "Record pool upgrade requirements and the two additional exception path checks.",
+              "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
+              "previous_revision": {
+                "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+                "previous_bytes": 123487,
+                "previous_sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
+                "reason": "Describe scalar CNT support and validation limits in the pinned Sosetta revision.",
+                "validation": "Check lowering rules and QEMU results against the upstream CLI and documentation."
+              }
             }
           }
         }
@@ -6448,65 +6462,72 @@
       "source": "Project-owned source. Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
       "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
       "local_revision": {
-        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
-        "previous_bytes": 50747,
-        "previous_sha256": "26e276134d7b2e387d07b5e5c7d6cf2f05237d4486b3a012df5cf188e6810d16",
-        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
-        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
+        "derived_from_commit": "cddeeb97a59081fb913ccb862e7c914e47ce1936",
+        "previous_bytes": 51197,
+        "previous_sha256": "3feabe580b2001332930a2f1af698c1f15b49241c2a2f078e1a8423d47719ac8",
+        "reason": "Update the verifier fixture to the external source pin.",
+        "validation": "Exercise the full macOS kernel preparation and provenance tests.",
         "previous_revision": {
-          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+          "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
           "previous_bytes": 50747,
-          "previous_sha256": "e7bba74ec320062b5b4d1453fe7c035276f56b7d94d8e38599c50152640c5e9c",
-          "reason": "Refresh the external verifier fixture with the pinned revision.",
-          "validation": "Run the kernel test file including the manifest mutation checks.",
+          "previous_sha256": "26e276134d7b2e387d07b5e5c7d6cf2f05237d4486b3a012df5cf188e6810d16",
+          "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+          "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
           "previous_revision": {
-            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
             "previous_bytes": 50747,
-            "previous_sha256": "d64f177b8e054cf326f63dfdfe00fdb952ab6ac9c25dcafbb28117a6a64464b8",
+            "previous_sha256": "e7bba74ec320062b5b4d1453fe7c035276f56b7d94d8e38599c50152640c5e9c",
             "reason": "Refresh the external verifier fixture with the pinned revision.",
             "validation": "Run the kernel test file including the manifest mutation checks.",
             "previous_revision": {
-              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-              "previous_bytes": 50756,
-              "previous_sha256": "1ce9cc948f5535bb10837d1fee3c7e3df9eb08029fa8b53eaf4bc1a08c6abd96",
-              "reason": "Exercise manifest binding with the current pinned external source.",
-              "validation": "Run test_route_a_macos_kernel.py with the pinned external CLI.",
+              "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+              "previous_bytes": 50747,
+              "previous_sha256": "d64f177b8e054cf326f63dfdfe00fdb952ab6ac9c25dcafbb28117a6a64464b8",
+              "reason": "Refresh the external verifier fixture with the pinned revision.",
+              "validation": "Run the kernel test file including the manifest mutation checks.",
               "previous_revision": {
-                "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
-                "previous_bytes": 46073,
-                "previous_sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b",
-                "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
-                "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+                "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+                "previous_bytes": 50756,
+                "previous_sha256": "1ce9cc948f5535bb10837d1fee3c7e3df9eb08029fa8b53eaf4bc1a08c6abd96",
+                "reason": "Exercise manifest binding with the current pinned external source.",
+                "validation": "Run test_route_a_macos_kernel.py with the pinned external CLI.",
                 "previous_revision": {
-                  "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
-                  "previous_bytes": 39769,
-                  "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
-                  "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
-                  "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+                  "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+                  "previous_bytes": 46073,
+                  "previous_sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b",
+                  "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+                  "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
                   "previous_revision": {
-                    "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-                    "previous_bytes": 39415,
-                    "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
-                    "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-                    "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+                    "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+                    "previous_bytes": 39769,
+                    "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
+                    "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+                    "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
                     "previous_revision": {
-                      "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-                      "previous_bytes": 34717,
-                      "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
-                      "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-                      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+                      "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+                      "previous_bytes": 39415,
+                      "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
+                      "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+                      "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
                       "previous_revision": {
-                        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-                        "previous_bytes": 34607,
-                        "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
-                        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-                        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+                        "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+                        "previous_bytes": 34717,
+                        "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
+                        "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+                        "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
                         "previous_revision": {
-                          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-                          "previous_bytes": 34523,
-                          "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
-                          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-                          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+                          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+                          "previous_bytes": 34607,
+                          "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
+                          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+                          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+                          "previous_revision": {
+                            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+                            "previous_bytes": 34523,
+                            "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
+                            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+                            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+                          }
                         }
                       }
                     }
@@ -6518,7 +6539,7 @@
         }
       },
       "bytes": 51197,
-      "sha256": "3feabe580b2001332930a2f1af698c1f15b49241c2a2f078e1a8423d47719ac8"
+      "sha256": "2036bb01b1f49aae316674cd351e916135588e9889262ee70e04add297df00b4"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",
@@ -6925,27 +6946,34 @@
     {
       "path": "upstream/sources.lock.json",
       "bytes": 2362,
-      "sha256": "c96ba3a1165fe0d4be785db9167c0dae134b24de92577bc2cf4495110a127b9c",
+      "sha256": "cc6336df021f2255485f31a5f4c4ed82cc7708b9a1e2bd6e07b17d957967a472",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
-        "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+        "derived_from_commit": "cddeeb97a59081fb913ccb862e7c914e47ce1936",
         "previous_bytes": 2362,
-        "previous_sha256": "0af10f3a536ef74fb5e38adaeb5bfff3ff525aea9c03c24b23bf2b78d42e0b47",
-        "reason": "Use the updated Rust and C guest arithmetic plans including high FP16 pair sources.",
-        "validation": "Verify parity, the extracted exception path, Mach-O zero-FP audit and QEMU probes.",
+        "previous_sha256": "c96ba3a1165fe0d4be785db9167c0dae134b24de92577bc2cf4495110a127b9c",
+        "reason": "Use the ordered dyld pool planner and small FP16 projection kernels.",
+        "validation": "Verify the source revision, compiler workspace and extracted XNU glue.",
         "previous_revision": {
-          "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
           "previous_bytes": 2362,
-          "previous_sha256": "87d8a40fb1f52f73fcee73d651be7e2004128c1590a0630bdac6fff8d12026db",
-          "reason": "Use the updated Rust and C helper index and direct fallback on a saturated table.",
+          "previous_sha256": "0af10f3a536ef74fb5e38adaeb5bfff3ff525aea9c03c24b23bf2b78d42e0b47",
+          "reason": "Use the updated Rust and C guest arithmetic plans including high FP16 pair sources.",
           "validation": "Verify parity, the extracted exception path, Mach-O zero-FP audit and QEMU probes.",
           "previous_revision": {
-            "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-            "previous_bytes": 2370,
-            "previous_sha256": "7b9b09573803ad0e7936884dfce0d3136176473ebf266677cf3d84adac98d438",
-            "reason": "Consume Sosetta 0092f63 for scalar CNT, helper lookup and proven-page warmup.",
-            "validation": "Build the locked CLI, audit the Mach-O runtime for zero FP/SIMD and run the QEMU lowering comparisons."
+            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "previous_bytes": 2362,
+            "previous_sha256": "87d8a40fb1f52f73fcee73d651be7e2004128c1590a0630bdac6fff8d12026db",
+            "reason": "Use the updated Rust and C helper index and direct fallback on a saturated table.",
+            "validation": "Verify parity, the extracted exception path, Mach-O zero-FP audit and QEMU probes.",
+            "previous_revision": {
+              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+              "previous_bytes": 2370,
+              "previous_sha256": "7b9b09573803ad0e7936884dfce0d3136176473ebf266677cf3d84adac98d438",
+              "reason": "Consume Sosetta 0092f63 for scalar CNT, helper lookup and proven-page warmup.",
+              "validation": "Build the locked CLI, audit the Mach-O runtime for zero FP/SIMD and run the QEMU lowering comparisons."
+            }
           }
         }
       }
