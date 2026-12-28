@@ -5224,9 +5224,9 @@
       "path": "scripts/route_a_tb371fc_hw_loader/loader.c",
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Invalidates the data cache over the RAM window, copies the payload to its fixed physical address, verifies it and paints one framebuffer band per stage.",
-      "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads, including the refusal of a file that overlaps the panel: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 10063,
-      "sha256": "fdba804bfb4a2b0c0f0c4d985374daef7b74b904914742e579b074e4df4ace81"
+      "validation": "Host coverage of progress, watchdog and log scheduling in tests/test_route_a_tb371fc_hw_loader.py. Earlier QEMU tb371fc runs with XNU payloads, including panel overlap refusal: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
+      "bytes": 10402,
+      "sha256": "af49625ed4d03b32db9a53954e0ee5c6532be6a824e7aa9162ed14778a9602bc"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/pack.py",
