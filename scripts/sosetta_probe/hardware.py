@@ -13,8 +13,8 @@ Lenovo TB371FC / Snapdragon 870) with no root required:
    SSBS, PAuth hint vs non-hint, BTI, FRINTTS, FCMA, AMX, kernel-enabled EL0
    controls and FEAT_LSE2 aligned/unaligned atomic accesses through the
    unchanged `guest.c` harness on every CPU cluster.
-3. Full Sosetta differential execution replay: runs the exact same 8,320
-   lowered site+island cases and 8,320 original foreign instructions generated
+3. Full Sosetta differential execution replay: runs the same
+   lowered site+island cases and original foreign instructions generated
    by `run.py` on every physical CPU cluster, comparing every register
    (x0-x30, SP, PC, NZCV, V0-V31, FPCR, FPSR) and the 8 KiB memory arena hash
    (including the 128-byte red zone) against a sound QEMU `max` oracle.
@@ -446,7 +446,7 @@ def main(argv=None) -> int:
         print(f"Boundary matrix: {len(bcases)} instructions x {len(clusters)} clusters, "
               f"failures={boundary_failures}")
 
-        # Phase 3: Full 8,320-case differential execution replay on physical silicon
+        # Phase 3: Full differential execution replay on physical silicon
         # (plus shared-helper trampoline replay for all eligible FEAT_JSCVT and FEAT_FlagM/FlagM2 cases).
         rng = random.Random(args.seed)
         families = []

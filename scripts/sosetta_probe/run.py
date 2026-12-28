@@ -180,8 +180,74 @@ def sha3_cases(rng, count):
         yield 0xCE800000 | rm << 16 | rotate << 10 | rn << 5 | rd, state(rng)      # XAR
 
 
+def frintts_cases(rng, count):
+    """Exercise every format and rounding mode, including mixed exception lanes."""
+    for vector, q, d in ((False, 0, 0), (False, 0, 1), (True, 0, 0), (True, 1, 0), (True, 1, 1)):
+        width = 8 if d else 4
+        for wide in (0, 1):
+            limit = 2.0 ** (63 if wide else 31)
+            points = [0.0, -0.0, 0.5, -0.5, 1.5, -1.5, float("inf"), float("-inf")]
+            points += [sign * (limit + delta) for sign in (-1, 1) for delta in (-0.75, -0.5, 0, 0.25, 0.75)]
+            bits = [int.from_bytes(struct.pack("<d" if d else "<f", v), "little") for v in points]
+            bits += [1, (1 << (width * 8 - 1)) | 1]
+            bits += NAN_BITS if d else [0x7fc00000, 0xffc00001, 0x7f800001, 0xff800001]
+            for current in (0, 1):
+                base = (0x0E21E800 | q << 30 | current << 29 | wide << 12 if vector
+                        else 0x1E284000 | wide << 16 | current << 15)
+                for i in range(count):
+                    rn = register(rng, (29, 30, 31))
+                    rd = rn if i % 3 == 0 else register(rng, (29, 30, 31))
+                    case = state(rng)
+                    if i < 4 * len(bits):
+                        case["fpcr"] = (i & 3) << 22 | (case["fpcr"] & 0x03000000)
+                        case["fpsr"] = 0
+                        for lane in range((16 if q else 8) // width if vector else 1):
+                            off = 16 * rn + lane * width
+                            value = bits[(i // 4 + lane * 7) % len(bits)]
+                            case["v"][off:off + width] = value.to_bytes(width, "little")
+                    yield base | d << 22 | rn << 5 | rd, case
+
+
+def fcma_cases(rng, count):
+    """Paired lanes, repeated operands and collisions with spill registers."""
+    for q, size in ((0, 1), (1, 1), (0, 2), (1, 2), (1, 3)):
+        forms = [0x2E00E400 | rot << 12 for rot in range(2)]
+        forms += [0x2E00C400 | rot << 11 for rot in range(4)]
+        if size == 1 or (size == 2 and q):
+            for lane in range((4 if q else 2) if size == 1 else 2):
+                index = ((lane & 1) << 21 | (lane >> 1) << 11) if size == 1 else lane << 11
+                forms += [0x2F001000 | rot << 13 | index for rot in range(4)]
+        for form in forms:
+            for i in range(count):
+                rm = rng.randrange(32)
+                rd = rng.randrange(32)
+                rn = rng.randrange(32)
+                if i % 6 == 0:
+                    rd = rn = rm = 31
+                elif i % 6 == 1:
+                    rd, rn, rm = 31, 30, 29
+                elif i % 6 == 2:
+                    rd = rn
+                elif i % 6 == 3:
+                    rd = rm
+                case = state(rng)
+                if i % 2 == 0:
+                    case["fpsr"] = 0
+                if i % 5 < 2:
+                    width = 1 << size
+                    sign = 1 << (width * 8 - 1)
+                    inf = {1: 0x7C00, 2: 0x7F800000, 3: 0x7FF0000000000000}[size]
+                    bits = (0, 1, inf - 1, inf, inf + 1, inf + 3, sign - 1)
+                    for reg in (rd, rn, rm):
+                        for off in range(reg * 16, (reg + 1) * 16, width):
+                            val = rng.choice(bits) | rng.choice((0, sign))
+                            case["v"][off:off + width] = val.to_bytes(width, "little")
+                yield form | q << 30 | size << 22 | rm << 16 | rn << 5 | rd, case
+
+
 FAMILIES = (("FEAT_LRCPC2", lrcpc2_cases), ("FEAT_JSCVT", jscvt_cases),
-            ("FEAT_FlagM", flag_cases), ("FEAT_SHA3", sha3_cases))
+            ("FEAT_FlagM", flag_cases), ("FEAT_SHA3", sha3_cases),
+            ("FEAT_FRINTTS", frintts_cases), ("FEAT_FCMA", fcma_cases))
 
 
 def oracle_checks(qemu, guest):
@@ -388,6 +454,9 @@ def main(argv=None):
         strategies, sizes, substituted = Counter(), Counter(), Counter()
         generated = list(generate(rng, args.cases))
         for (word, case), row in zip(generated, lowerings([word for word, _ in generated], target.name)):
+            if feature in ("FEAT_FRINTTS", "FEAT_FCMA"):
+                require("reject" not in row and (row.get("lowering") or {}).get("feature") == feature,
+                        f"missing {feature} lowering for {word:#010x}")
             if "reject" in row:
                 rejected[row["reject"]] += 1
                 continue
@@ -405,6 +474,9 @@ def main(argv=None):
             references.append(pack(case, [executed, BRK]))
             lowered.append(pack(case, site, island))
             names.append((word, lowering["rule"]))
+        if feature in ("FEAT_FRINTTS", "FEAT_FCMA"):
+            forms = 20 if feature == "FEAT_FRINTTS" else 62
+            require(len(names) == forms * args.cases and names, f"incomplete {feature} coverage")
         expected = execute(qemu["invocation"], SOURCE_MODEL, guest, references)
         family = dict(feature=feature, cases=len(names), forms=dict(sorted(strategies.items())),
                       longest_island_words=dict(sorted(sizes.items())), rejected=dict(rejected),
