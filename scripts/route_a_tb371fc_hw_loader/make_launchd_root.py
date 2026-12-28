@@ -124,7 +124,7 @@ def source_image(tool, path, expected, directory):
     with path.open("rb") as source:
         header = source.read(63)
         size = source.seek(0, io.SEEK_END)
-        if plain_ramdisk(header, size) and shutil.disk_usage(directory).free >= size:
+        if directory is not None and plain_ramdisk(header, size) and shutil.disk_usage(directory).free >= size:
             source.seek(len(header))
             digest = hashlib.sha256(header)
             with tempfile.NamedTemporaryFile(dir=directory, suffix=".raw") as raw:
@@ -530,6 +530,8 @@ def main():
     parser.add_argument("--image", type=Path, required=True,
                         help="RestoreRamDisk member, already checked against the BuildManifest")
     parser.add_argument("--image-sha256", required=True)
+    parser.add_argument("--no-restore-scratch", action="store_true",
+                        help="read the original restore image directly when scratch space is limited")
     parser.add_argument("--apfs-tool", type=Path, required=True,
                         help="patched writer, see scripts/route_a_apfs_writer/README.md")
     parser.add_argument("--sosetta", type=Path, required=True, help="release build of sosetta-cli")
@@ -576,62 +578,61 @@ def main():
         raise SystemExit("the root contains Apple code; build it outside the repository")
     out.parent.mkdir(parents=True, exist_ok=True)
     tool = args.apfs_tool.resolve(strict=True)
-    with source_image(tool, args.image.resolve(strict=True), args.image_sha256, out.parent) as image:
-        build_root(args, out, tool, image)
-
-
-def build_root(args, out, tool, image):
-    out.mkdir()
-    out.chmod(0o700)
-    if args.overlay:
-        image = Overlay(image, args.overlay)
-        builds = [plistlib.loads(source.read(VERSION))["ProductBuildVersion"] for source in (image, image.image)]
-        if builds[0] != builds[1]:
-            raise SystemExit("the overlay is not from the build of the restore image")
-    for name in args.tree:
-        for file in image.tree(name):
-            code = image.read(file)[:4] in (b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe")
-            (args.program if code else args.copy).append(file)
-    programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
-    apple = [apple_job(image, label) for label in args.apple_job]
-    programs = [*programs, *args.program, *(program for _, _, program in apple)]
-    if args.script or args.shell:
-        programs.append("/bin/bash")
-    if args.normal_boot:
-        programs += RAM_ROOT_PROGRAMS
-    if apple:
-        programs.append(SANDBOX_LIBRARY)
-    shared = json.loads(args.shared_cache_report.read_text()) if args.shared_cache else {"files": [], "images": [],
-                                                                                         "delayed_images": []}
-    cached = {*shared["images"], *shared["delayed_images"]}
-    files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
-                                            args.pacga_kernel.resolve(strict=True),
-                                            [name for name in programs if name not in cached], cached)
-    links.update(cached_links(cached, [*files, *args.copy]))
-    for name in args.link:
-        found = image.links(name)
-        if not found or name not in found[0]:
-            raise SystemExit(f"{name} is not a symbolic link to something in the overlay or the image")
-        links.update(found[0])
-    own, own_records = own_tree(args.own_tree) if args.own_tree else ({}, [])
-    if own.keys() & files.keys():
-        raise SystemExit("--own-tree would replace a file of Apple's")
-    records += own_records
-    files.update((record["path"], own.pop(record["path"])) for record in own_records)
-    jobs = {} if args.no_jobs else dict(JOBS)
-    if args.script:
-        jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
-    plain = {f"/System/Library/LaunchDaemons/org.route-a.{name}.plist": job(name, arguments)
-             for name, arguments in jobs.items()}
-    if args.shell:
-        plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
-    plain.update((name, data) for name, data, _ in apple)
-    plain.update((name, image.read(name)) for name in args.copy)
-    plain.update(own)
-    if args.service_cache:
-        plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
-    if image.links(VERSION) is not None:
-        plain[VERSION] = image.read(VERSION)
+    scratch = None if args.no_restore_scratch else out.parent
+    with source_image(tool, args.image.resolve(strict=True), args.image_sha256, scratch) as image:
+        out.mkdir()
+        out.chmod(0o700)
+        if args.overlay:
+            image = Overlay(image, args.overlay)
+            builds = [plistlib.loads(source.read(VERSION))["ProductBuildVersion"] for source in (image, image.image)]
+            if builds[0] != builds[1]:
+                raise SystemExit("the overlay is not from the build of the restore image")
+        for name in args.tree:
+            for file in image.tree(name):
+                code = image.read(file)[:4] in (b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe")
+                (args.program if code else args.copy).append(file)
+        programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
+        apple = [apple_job(image, label) for label in args.apple_job]
+        programs = [*programs, *args.program, *(program for _, _, program in apple)]
+        if args.script or args.shell:
+            programs.append("/bin/bash")
+        if args.normal_boot:
+            programs += RAM_ROOT_PROGRAMS
+        if apple:
+            programs.append(SANDBOX_LIBRARY)
+        shared = json.loads(args.shared_cache_report.read_text()) if args.shared_cache else {"files": [], "images": [],
+                                                                                             "delayed_images": []}
+        cached = {*shared["images"], *shared["delayed_images"]}
+        files, links, records, absent = closure(image, args.sosetta.resolve(strict=True),
+                                                args.pacga_kernel.resolve(strict=True),
+                                                [name for name in programs if name not in cached], cached)
+        links.update(cached_links(cached, [*files, *args.copy]))
+        for name in args.link:
+            found = image.links(name)
+            if not found or name not in found[0]:
+                raise SystemExit(f"{name} is not a symbolic link to something in the overlay or the image")
+            links.update(found[0])
+        own, own_records = own_tree(args.own_tree) if args.own_tree else ({}, [])
+        if own.keys() & files.keys():
+            raise SystemExit("--own-tree would replace a file of Apple's")
+        records += own_records
+        files.update((record["path"], own.pop(record["path"])) for record in own_records)
+        jobs = {} if args.no_jobs else dict(JOBS)
+        if args.script:
+            jobs["script"] = ["/bin/bash", "-c", args.script.read_text()]
+        plain = {f"/System/Library/LaunchDaemons/org.route-a.{name}.plist": job(name, arguments)
+                 for name, arguments in jobs.items()}
+        if args.shell:
+            plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
+        plain.update((name, data) for name, data, _ in apple)
+        plain.update((name, image.read(name)) for name in args.copy)
+        plain.update(own)
+        if args.service_cache:
+            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
+        if image.links(VERSION) is not None:
+            plain[VERSION] = image.read(VERSION)
+        rules = image.read(PROTECTED_PATHS).decode() if args.normal_boot else None
+    # Drop the source scratch container before allocating either output image.
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}
     if args.normal_boot:
@@ -653,7 +654,7 @@ def build_root(args, out, tool, image):
     if args.normal_boot:
         apple_files = {*files, *(f"{SHARED_CACHE}/{item['file']}" for item in shared["files"]), *(name for name in plain if not PurePosixPath(name).name.startswith("org.route-a."))}
         directories = {str(parent) for name in apple_files for parent in PurePosixPath(name).parents} - {"/"}
-        restricted = protect(volume, image.read(PROTECTED_PATHS).decode(), apple_files | directories)
+        restricted = protect(volume, rules, apple_files | directories)
         if volume.run("verify").returncode:
             raise SystemExit("the volume does not verify after its file flags were set")
     for name, data in {**files, **plain, **scripts}.items():
