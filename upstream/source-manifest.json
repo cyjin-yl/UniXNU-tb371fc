@@ -4217,9 +4217,16 @@
       "path": "scripts/route_a_native_metal/nativemetal-a650-macos.patch",
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
-      "validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 234330,
-      "sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399"
+      "validation": "The QEMU guest record in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates the register batching change. This revision tests the host encoder only.",
+      "bytes": 236530,
+      "sha256": "3d219c79afe260103b152f97c7240c969871ee7e276fe870cb1fa67be5d85739",
+      "local_revision": {
+        "derived_from_commit": "d61a776110e39c9ad0f2063da0ac6c07c4ea6a03",
+        "previous_bytes": 234330,
+        "previous_sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399",
+        "reason": "Eliminate the A650 thread-local staging vector when encoding PM4 context register groups.",
+        "validation": "tests/test_route_a_native_metal_bunch.py checks A650 and A740 command bytes against the preceding patch on NativeMetal 232a723. No macOS bundle build, GPU submission or physical tablet run."
+      }
     },
     {
       "path": "scripts/route_a_native_metal/symbol_check.m",
