@@ -3778,6 +3778,14 @@
       }
     },
     {
+      "path": "scripts/route_a_guest_lab/SQLITE.md",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Document the macOS lab job and separate Linux control.",
+      "validation": "Compare CLI examples to runner arguments and root inputs.",
+      "bytes": 2835,
+      "sha256": "3e311dbb835457c89ca4e63504a846a4dcbf6d6c02a253693a3b24bf18d76d33"
+    },
+    {
       "path": "scripts/route_a_guest_lab/args1",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -4139,6 +4147,14 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 3092,
       "sha256": "17ccb5cf6cafe5984cefaffa8b2fb63de05c9889214f9cf2e5b44b187dd076e5"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/sqlite_bench.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Time fresh SQLite processes via the model-only board and validate tagged replies.",
+      "validation": "Real ARM64 CLI under the Linux model and host protocol checks. No Darwin boot claim.",
+      "bytes": 10396,
+      "sha256": "2fb5e6298b4d319836e10f9bad0769be94e4edeb4f07977c5185f27c77b946f1"
     },
     {
       "path": "scripts/route_a_guest_lab/stop.sh",
@@ -6929,6 +6945,14 @@
       }
     },
     {
+      "path": "tests/test_route_a_sqlite_bench.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Check workload equivalence and reject malformed results or a different guest.",
+      "validation": "Host unit tests with SQLite, Bash and authored lines.",
+      "bytes": 3747,
+      "sha256": "bb33f21e1de39a3afe5ab0ac52f040d21bb6cfbf725604d3f2bd60decbf5fcda"
+    },
+    {
       "path": "tests/test_route_a_syscall38_runtime.py",
       "component": "route-a-owned-syscall38-runtime-20261201",
       "source": "Project-owned actual namespace-zero dispatch observer and raw-event checker on executed base ed88e7d. Reuses existing read-only packet/watch and ordinary-return helpers without modifying them. See docs/route-a-owned-syscall38-runtime.md.",
@@ -7073,5 +7097,5 @@
       "sha256": "c17fc8d1d3055ccdcf2a86f7ddf52235f5a3e8b32487e028689f7479649289b2"
     }
   ],
-  "file_count": 867
+  "file_count": 870
 }
