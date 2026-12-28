@@ -118,9 +118,18 @@ static void log_stage(const struct descriptor *d, u32 stage)
 
 static void mark(const struct descriptor *d, u32 stage, u32 colour)
 {
+	u64 scaled;
+
 	/* The log last: it is the least useful, and the only one that may not be RAM. */
 	watchdog(d);
-	band(d, stage, colour);
+	/*
+	 * Each progress interval ends where the next one starts. The final
+	 * chunk reaches the full stride, even with an eight-byte tail.
+	 * Keep the full paint if the descriptor could wrap that scaling.
+	 */
+	if ((stage != COPIED && stage != VERIFIED) ||
+	    __builtin_mul_overflow(d->fb_stride / 4UL, d->size, &scaled))
+		band(d, stage, colour);
 	log_stage(d, stage);
 }
 

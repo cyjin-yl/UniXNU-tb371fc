@@ -5,6 +5,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 import unittest.mock
 
@@ -144,6 +145,70 @@ class OwnedInit(unittest.TestCase):
                 other = next(v for v in build_static_macho.PLATFORMS.values() if v != version)
                 with self.assertRaisesRegex(ValueError, "build version"):
                     verify_static_macho.verify(image, other, "org.example.init")
+
+
+class ProgressBands(unittest.TestCase):
+    def test_chunk_coverage_and_stage_completion(self):
+        # Compile the production scheduling functions, recording their drawing,
+        # watchdog and log calls without executing EL1 register accesses on the host.
+        source = (pack.HERE / "loader.c").read_text()
+        declarations = source[:source.index("static int add_overflow(")]
+        functions = source[source.index("static void mark("):source.index("static void copy(")]
+        harness = r"""
+#include <assert.h>
+static u64 next, feeds, paints, logs, expected;
+static void watchdog(const struct descriptor *d) { feeds++; }
+static void log_stage(const struct descriptor *d, u32 stage) {
+    assert(stage == expected);
+    logs++;
+}
+static void band(const struct descriptor *d, u32 stage, u32 colour) {
+    assert(stage == expected);
+    paints++;
+}
+static void rectangle(const struct descriptor *d, u64 left, u64 right,
+                      u64 top, u64 rows, u32 colour) {
+    assert(top == expected * BAND_ROWS && rows == BAND_ROWS);
+    assert(left == next && right >= left && right <= d->fb_stride / 4);
+    next = right;
+}
+"""
+        checks = r"""
+int main(void) {
+    const u64 sizes[] = {8, CHUNK - 8, CHUNK, CHUNK + 8, 3 * CHUNK + 24};
+    const u64 widths[] = {1, 7, 2944};
+    for (u32 i = 0; i < sizeof(sizes) / sizeof(*sizes); i++) {
+        for (u32 j = 0; j < sizeof(widths) / sizeof(*widths); j++) {
+            struct descriptor d = {.size = sizes[i], .fb_stride = 4 * widths[j]};
+            for (expected = ENTERED; expected <= FAILED; expected++) {
+                next = feeds = paints = logs = 0;
+                int fills = expected == COPIED || expected == VERIFIED;
+                if (fills) {
+                    for (u64 at = 0; at < d.size; at += CHUNK) {
+                        u64 step = d.size - at < CHUNK ? d.size - at : CHUNK;
+                        progress(&d, expected, at, step, 0);
+                    }
+                    assert(next == widths[j] && logs == 0);
+                }
+                mark(&d, expected, 0);
+                assert(paints == !fills && logs == 1);
+                assert(feeds == 1 + (fills ? (d.size + CHUNK - 1) / CHUNK : 0));
+            }
+        }
+    }
+    struct descriptor large = {.size = ~7UL, .fb_stride = 11776};
+    expected = COPIED;
+    paints = 0;
+    mark(&large, expected, 0);
+    assert(paints == 1);
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "progress"
+            subprocess.run(["cc", "-std=c11", "-O2", "-x", "c", "-", "-o", str(binary)],
+                           input=declarations + harness + functions + checks, text=True, check=True)
+            subprocess.run([binary], check=True)
 
 
 class PanelText(unittest.TestCase):
