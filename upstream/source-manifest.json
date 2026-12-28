@@ -4267,20 +4267,27 @@
       "component": "route-a-macos",
       "source": "Project-owned change to cyjin-yl/NativeMetal (MIT by its file headers): the A650 as a chip of the driver and of the PM4 emitter.",
       "validation": "The QEMU guest record in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates the register batching and import tagging changes. The current patch has host encoder and mock transport coverage.",
-      "bytes": 250870,
-      "sha256": "0f44472e60d69bd34481c63d0f2c3fca7b9d3d1fab8c367aa08d1b110f1593b5",
+      "bytes": 251874,
+      "sha256": "2ee6560151912bd3779ca6295cd2254e645fb36f2597ba74c44d7b8ca15508c7",
       "local_revision": {
-        "derived_from_commit": "2f2ca50418d43366c7a31dde41dfdf0dc3257335",
-        "previous_bytes": 236530,
-        "previous_sha256": "3d219c79afe260103b152f97c7240c969871ee7e276fe870cb1fa67be5d85739",
-        "reason": "Reuse the root index for large IOSurface seed lists while preserving zero tags for unknown or conflicting imports.",
-        "validation": "NativeMetal 232a723 host-mock integration targets import_tags and commit_roots. No macOS bundle build, GPU submission or physical tablet run.",
+        "derived_from_commit": "f5acc574006b446fa38193f2747b4b525c5f9a82",
+        "previous_bytes": 250870,
+        "previous_sha256": "0f44472e60d69bd34481c63d0f2c3fca7b9d3d1fab8c367aa08d1b110f1593b5",
+        "reason": "Reuse the import root index for 9-16 leases with more than 16 live snapshots, including idle surfaces, while retaining the tiny linear path.",
+        "validation": "NativeMetal 232a723 host-mock import_tags and commit_roots. Compare 16-root commit wall time and decoded access records with duplicate, conflicting and missing seeds. No macOS bundle build or physical GPU run.",
         "previous_revision": {
-          "derived_from_commit": "d61a776110e39c9ad0f2063da0ac6c07c4ea6a03",
-          "previous_bytes": 234330,
-          "previous_sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399",
-          "reason": "Eliminate the A650 thread-local staging vector when encoding PM4 context register groups.",
-          "validation": "tests/test_route_a_native_metal_bunch.py checks A650 and A740 command bytes against the preceding patch on NativeMetal 232a723. No macOS bundle build, GPU submission or physical tablet run."
+          "derived_from_commit": "2f2ca50418d43366c7a31dde41dfdf0dc3257335",
+          "previous_bytes": 236530,
+          "previous_sha256": "3d219c79afe260103b152f97c7240c969871ee7e276fe870cb1fa67be5d85739",
+          "reason": "Reuse the root index for large IOSurface seed lists while preserving zero tags for unknown or conflicting imports.",
+          "validation": "NativeMetal 232a723 host-mock integration targets import_tags and commit_roots. No macOS bundle build, GPU submission or physical tablet run.",
+          "previous_revision": {
+            "derived_from_commit": "d61a776110e39c9ad0f2063da0ac6c07c4ea6a03",
+            "previous_bytes": 234330,
+            "previous_sha256": "f501898864d0d3573ff78589cf338caffb8799eb17930f723c04eba94c555399",
+            "reason": "Eliminate the A650 thread-local staging vector when encoding PM4 context register groups.",
+            "validation": "tests/test_route_a_native_metal_bunch.py checks A650 and A740 command bytes against the preceding patch on NativeMetal 232a723. No macOS bundle build, GPU submission or physical tablet run."
+          }
         }
       }
     },
