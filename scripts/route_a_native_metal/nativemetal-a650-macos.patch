@@ -3827,10 +3827,10 @@ index 886ad76..43a854b 100644
              reason: "gmem_disabled_by_batch_flag",
 diff --git a/rust/native-metal-v2-ffi/src/import_tags.rs b/rust/native-metal-v2-ffi/src/import_tags.rs
 new file mode 100644
-index 0000000..873a1ad
+index 0000000..5149c42
 --- /dev/null
 +++ b/rust/native-metal-v2-ffi/src/import_tags.rs
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,65 @@
 +// SPDX-License-Identifier: MIT
 +use super::NmV2ImportSeed;
 +use backend_xnu_adreno::ScopedImportAccess;
@@ -3839,6 +3839,12 @@ index 0000000..873a1ad
 +fn tag(id: u64, seed: u32, generations: &FxHashMap<u64, u32>) -> u64 {
 +    let generation = generations.get(&id).copied().unwrap_or(0);
 +    (1u64 << 63) | (u64::from(generation & 0x7fff_ffff) << 32) | u64::from(seed)
++}
++
++/// Avoid repeated scans if there are more snapshots than a small set of
++/// roots can cover. The index is shared with lease deduplication.
++pub(super) fn prefer_linear(roots: usize, seeds: usize) -> bool {
++    roots <= 8 || (roots <= 16 && seeds <= 16)
 +}
 +
 +/// Scan small lists without allocating an index. Missing or conflicting seeds
@@ -3869,7 +3875,7 @@ index 0000000..873a1ad
 +    if seeds.is_empty() {
 +        return;
 +    }
-+    if roots.len() <= 16 || seeds.len() <= 8 {
++    if seeds.len() <= 8 || prefer_linear(roots.len(), seeds.len()) {
 +        for root in roots {
 +            root.cpu_tag = linear_tag(root.token.id, seeds, generations);
 +        }
@@ -3891,7 +3897,7 @@ index 0000000..873a1ad
 +    }
 +}
 diff --git a/rust/native-metal-v2-ffi/src/lib.rs b/rust/native-metal-v2-ffi/src/lib.rs
-index 232b495..f8897c7 100644
+index 232b495..148d6a0 100644
 --- a/rust/native-metal-v2-ffi/src/lib.rs
 +++ b/rust/native-metal-v2-ffi/src/lib.rs
 @@ -5,6 +5,8 @@
@@ -4096,7 +4102,7 @@ index 232b495..f8897c7 100644
          };
          #[cfg(all(target_os = "macos", not(test), not(feature = "host-mock")))]
          let seg_res = &borrowed_pm4.0;
-@@ -8202,30 +8254,6 @@ fn batch_commit_impl(
+@@ -8202,35 +8254,11 @@ fn batch_commit_impl(
              }
          };
  
@@ -4127,6 +4133,12 @@ index 232b495..f8897c7 100644
          // Collect deduplicated root BO leases (`ScopedImportAccess`) for kernel Method 19
          // `SubmitManifest` (`OPT-A1` + `P0-B1`) / A750 scoped-import maintenance.
          let mut scoped_imports = core::mem::take(&mut g.scoped_imports_scratch);
+         scoped_imports.clear();
+-        if prepared_submit.leases().len() <= 16 {
++        if import_tags::prefer_linear(prepared_submit.leases().len(), import_seeds.len()) {
+             for (tok, access) in prepared_submit.leases().iter() {
+                 let root_tok = g.root_bo_token(tok);
+                 let is_write = (access & metal_plan::ACCESS_WRITE) != 0;
 @@ -8238,7 +8266,9 @@ fn batch_commit_impl(
                  {
                      existing.is_write |= is_write;
@@ -4162,10 +4174,10 @@ index 232b495..f8897c7 100644
                  g.scoped_idx_scratch = idx_by_id;
 diff --git a/rust/native-metal-v2-ffi/tests/commit_roots.rs b/rust/native-metal-v2-ffi/tests/commit_roots.rs
 new file mode 100644
-index 0000000..5db6e30
+index 0000000..0926b55
 --- /dev/null
 +++ b/rust/native-metal-v2-ffi/tests/commit_roots.rs
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,123 @@
 +// SPDX-License-Identifier: MIT
 +// Exercise the FFI commit with MockXnuTransport and a NOP IB. No device access.
 +#![cfg(feature = "host-mock")]
@@ -4208,8 +4220,18 @@ index 0000000..5db6e30
 +        );
 +        resources.push(buf);
 +    }
-+    for n in [16, 128, 512, 1024] {
-+        let seeds: Vec<_> = resources[..n]
++    // The frontend snapshots idle surfaces too. Only the first n buffers
++    // participate in the blits, even when the commit sees many more seeds.
++    for (n, snapshots) in [
++        (16, 16),
++        (16, 32),
++        (16, 128),
++        (16, 1024),
++        (128, 128),
++        (512, 512),
++        (1024, 1024),
++    ] {
++        let seeds: Vec<_> = resources[..snapshots]
 +            .iter()
 +            .rev()
 +            .map(|r| NmV2ImportSeed {
@@ -4259,7 +4281,7 @@ index 0000000..5db6e30
 +            assert_eq!(nm_v2_wait_fence(dev, fence, 5_000_000_000), NM_V2_OK);
 +        }
 +        println!(
-+            "timed {n} {} ns per commit",
++            "timed {n} {} ns per commit with {snapshots} snapshots",
 +            total.as_nanos() / iterations as u128
 +        );
 +    }
@@ -4281,7 +4303,7 @@ index 0000000..5db6e30
 +}
 diff --git a/rust/native-metal-v2-ffi/tests/import_tags.rs b/rust/native-metal-v2-ffi/tests/import_tags.rs
 new file mode 100644
-index 0000000..af1afd6
+index 0000000..8cddf3f
 --- /dev/null
 +++ b/rust/native-metal-v2-ffi/tests/import_tags.rs
 @@ -0,0 +1,136 @@
@@ -4342,7 +4364,7 @@ index 0000000..af1afd6
 +
 +#[test]
 +fn missing_duplicates_conflicts_and_generation_bits() {
-+    for n in [1, 16, 17, 128, 1024] {
++    for n in [1, 8, 9, 16, 17, 128, 1024] {
 +        let (base, index) = roots(n);
 +        let mut seeds = vec![seed(0x55, 8)];
 +        let mut generations = FxHashMap::default();
@@ -4359,7 +4381,7 @@ index 0000000..af1afd6
 +                _ => {}
 +            }
 +        }
-+        for len in [0, 1, 8, 9, seeds.len()] {
++        for len in [0, 1, 8, 9, 16, 17, seeds.len()] {
 +            let subset = &seeds[..len.min(seeds.len())];
 +            let mut actual = base.clone();
 +            let mut expected = base.clone();
