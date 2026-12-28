@@ -16,7 +16,31 @@ import route_a_native_provider_imports as imports
 COPY = r"""
 #include "MobileFramebufferCopy.h"
 #include <assert.h>
+/* Scalar reference: round the scaled background channel, then saturate the sum. */
+static uint32_t reference_over(uint32_t below, uint32_t pixel) {
+    uint32_t out = 0;
+    for (unsigned shift = 0; shift < 24; shift += 8) {
+        uint32_t channel = ((pixel >> shift) & 255) +
+            (((below >> shift) & 255) * (255 - (pixel >> 24)) + 127) / 255;
+        out |= (channel > 255 ? 255 : channel) << shift;
+    }
+    return out;
+}
+
+static void test_blend(void) {
+    /* Exhaust every combination of alpha, foreground and background channel.
+       Permute each lane differently to expose a carry between packed channels. */
+    for (uint32_t a = 0; a < 256; ++a)
+        for (uint32_t bg = 0; bg < 256; ++bg)
+            for (uint32_t fg = 0; fg < 256; ++fg) {
+                uint32_t below = 0xcd000000u | (bg << 16) | ((bg ^ 85) << 8) | (255 - bg);
+                uint32_t pixel = (a << 24) | ((fg ^ 170) << 16) | ((255 - fg) << 8) | fg;
+                assert(tb371fc_over(below, pixel) == reference_over(below, pixel));
+            }
+}
+
 int main(void) {
+    test_blend();
     enum {BGRA = 0x42475241};
     uint32_t screen[4 * 3] = {0}, surface[3 * 2] = {0xff010203, 0x80400000, 0, 4, 5, 6};
     const Tb371fcRect all = {0, 0, 3, 2}, corner = {1, 1, 3, 2}, outside = {2, 1, 3, 2}, one = {1, 0, 1, 1}, scaled = {0, 0, 2, 2};
@@ -24,6 +48,12 @@ int main(void) {
         size, stride, 3, 2, format, &source, &target, blend)
     assert(COPY(BGRA, 12, 24, all, corner, false));
     assert(screen[4] == 0 && screen[5] == 0xff010203 && screen[7] == 0 && screen[9] == 4 && screen[11] == 6 && screen[3] == 0);
+    /* Opaque overlays clear the X byte. Transparent black must also clear it.
+       Pixels outside the target stay untouched. */
+    screen[0] = 0x12345678;
+    screen[5] = screen[7] = 0xdeadbeef;
+    assert(COPY(BGRA, 12, 24, all, corner, true));
+    assert(screen[5] == 0x00010203 && screen[7] == 0x00adbeef && screen[0] == 0x12345678 && screen[8] == 0);
     /* premultiplied: half of what is below stays */
     screen[0] = 0x00806040;
     assert(COPY(BGRA, 12, 24, one, one, false) && screen[1] == 0x80400000);
@@ -36,6 +66,8 @@ int main(void) {
     const Tb371fcRect pixel = {0, 0, 1, 1};
     assert(tb371fc_copy_layer(screen, 16, 4, 3, (const uint8_t *)half, 8, 8, 1, 1, 0x52476841, &pixel, &pixel, false));
     assert(screen[0] == 0xff0080ff && tb371fc_half(0x3bff) == 255 && tb371fc_half(0x1c04) == 1 && tb371fc_half(0xbc00) == 0);
+    assert(tb371fc_copy_layer(screen, 16, 4, 3, (const uint8_t *)half, 8, 8, 1, 1, 0x52476841, &pixel, &pixel, true));
+    assert(screen[0] == 0x000080ff);
     return 0;
 }
 """
@@ -229,7 +261,7 @@ class Display(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source, program = Path(directory, "copy.c"), Path(directory, "copy")
             source.write_text(COPY)
-            subprocess.run([compiler, "-std=c11", "-Wall", "-Werror", "-I", str(ROOT / Path(display.HEADER).parent), str(source),
+            subprocess.run([compiler, "-std=c11", "-O2", "-Wall", "-Werror", "-I", str(ROOT / Path(display.HEADER).parent), str(source),
                             "-o", str(program)], check=True)
             subprocess.run([str(program)], check=True)
 

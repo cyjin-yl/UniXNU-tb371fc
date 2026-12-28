@@ -7,13 +7,18 @@
 typedef struct {uint32_t x, y, width, height;} Tb371fcRect;
 
 static inline uint32_t tb371fc_over(uint32_t below, uint32_t pixel) {
+    // Separate R and B in 16-bit lanes. Both scaled values fit in each lane,
+    // including the rounding bias and the high-byte correction for division by 255.
     const uint32_t keep = 255 - (pixel >> 24);
-    uint32_t result = 0;
-    for (unsigned shift = 0; shift < 24; shift += 8) {
-        const uint32_t sum = (pixel >> shift & 255) + ((below >> shift & 255) * keep + 127) / 255;
-        result |= (sum > 255 ? 255 : sum) << shift;
-    }
-    return result;
+    const uint32_t rb = 0x00ff00ffu;
+    uint32_t scaled = (below & rb) * keep + 0x00800080u;
+    scaled += (scaled >> 8) & rb;
+    const uint32_t sum = (pixel & rb) + ((scaled >> 8) & rb);
+    // Expand the ninth bit into a full channel for out-of-range (non-premultiplied) inputs.
+    const uint32_t carry = sum & 0x01000100u;
+    const uint32_t saturated = (sum | (carry - (carry >> 8))) & rb;
+    const uint32_t g = ((pixel >> 8) & 255) + (((below >> 8 & 255) * keep + 127) / 255);
+    return saturated | ((g > 255 ? 255 : g) << 8);
 }
 
 // A half float channel, 0 to 1, as 0 to 255 without floating point (this runs in the kernel). Brighter than 1 is 255.
@@ -45,7 +50,11 @@ static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen
         for (uint32_t x = 0; x < width; ++x) {
             const uint32_t pixel = bytes == 4 ? ((const uint32_t *)(const void *)line)[x] :
                 tb371fc_half_pixel(((const uint64_t *)(const void *)line)[x]);
-            out[x] = blend ? tb371fc_over(out[x], pixel) : pixel;
+            // An opaque overlay completely replaces RGB and clears X. Avoid a volatile
+            // read from the write-combined screen in this case. Layer zero keeps all bits.
+            if (!blend) out[x] = pixel;
+            else if ((pixel >> 24) == 255) out[x] = pixel & 0x00ffffffu;
+            else out[x] = tb371fc_over(out[x], pixel);
         }
     }
     return true;
