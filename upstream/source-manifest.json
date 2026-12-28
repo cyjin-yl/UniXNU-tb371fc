@@ -4313,9 +4313,16 @@
       "path": "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp",
       "component": "route-a-macos",
       "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
-      "validation": "Host: tests/test_route_a_ufs_gpt_slice.py and 0-fuzz patch replay against staged XNU 12377 sources. Not run on the physical tablet.",
-      "bytes": 38479,
-      "sha256": "f55fe93affb7c1e308f9523576a40363bab38aac9f1e024ec2f42d11c9b1e5aa"
+      "validation": "Host tests for storage request handling and GPT slices. Not built as a complete XNU kernel or run on the physical tablet for this change.",
+      "bytes": 38889,
+      "sha256": "9c14616b475f9eefae1506960054b8636bfead2223c503d9f76f0a25223661ea",
+      "local_revision": {
+        "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
+        "previous_bytes": 38479,
+        "previous_sha256": "f55fe93affb7c1e308f9523576a40363bab38aac9f1e024ec2f42d11c9b1e5aa",
+        "reason": "Reuse one request-private verification snapshot for every chunk and write its verified subrange directly to the descriptor.",
+        "validation": "tests/test_route_a_ufs_snapshot.py and tests/test_route_a_ufs_gpt_slice.py. The request test uses synthetic media and a verification callback shim."
+      }
     },
     {
       "path": "scripts/route_a_owner_ufs_root/ufs_normal_transport.cpp",
