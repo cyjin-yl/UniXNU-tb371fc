@@ -1,7 +1,7 @@
 # Guest lab: the loop for macOS user space in QEMU
 
 The scripts with which loginwindow and SecurityAgent were brought up on 2026-12-25. They are the working copy of one
-machine, not a product: short, with fixed names, and without tests. They hold no Apple file and nothing derived from one.
+machine, not a product: short, with fixed names. They hold no Apple file and nothing derived from one.
 Published so that somebody else can take over ([handoff](https://github.com/cyjin-yl/tb371fc-index/issues/1)).
 
 Set two variables first: `LAB` is a working directory with `unixnu/` (this repository), `qemu/`, `qbuild/`, `ext/`
@@ -27,6 +27,15 @@ For a new dyld cache (about 10 minutes), follow the [external Sosetta build](../
 from `$LAB/unixnu` using the [pinned revision](../../upstream/sources.lock.json). Export an absolute
 `SOSETTA_BIN` in the shell that runs the lab. The scripts change directories and read `SOSETTA_BIN`
 directly, falling back to `$LAB/work/st/release/sosetta`. Setting `SOSETTA_ROOT` alone does not select the CLI.
+
+For both `root.sh` and `rootc.sh`, select the same CLI before building the root. Only when `SOSETTA_BIN`
+is unset or empty and the lab default is absent do these two scripts try the older
+`$HWWORK/sosetta-target/release/sosetta` location. Copy both wrappers and `mlr.py` together.
+`rootc.sh` reuses programs from `$LAB/work/lowered/v2` for identical input bytes, translator, kernel
+and lowering scripts. Keep this directory private and local to the lab. Its checksums detect incomplete
+or damaged records. Older entries are ignored. Keep tool inputs fixed during a build. A translator change
+also needs a fresh dyld cache and guest snapshot.
+
 Extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
 then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
 `sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).

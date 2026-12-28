@@ -3759,9 +3759,16 @@
       "path": "scripts/route_a_guest_lab/README.md",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3805,
-      "sha256": "444b26a7e632ae3971095ded763c79745e22e78e0c1b69dace07c58b255b7f86"
+      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
+      "bytes": 4430,
+      "sha256": "320a054d63f228e0c651380bb203b7c2cf421f8c0d1512d52ab5f932d712e7e4",
+      "local_revision": {
+        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+        "previous_bytes": 3805,
+        "previous_sha256": "444b26a7e632ae3971095ded763c79745e22e78e0c1b69dace07c58b255b7f86",
+        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+      }
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -3975,9 +3982,16 @@
       "path": "scripts/route_a_guest_lab/mlr.py",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 761,
-      "sha256": "252aafe5e9c75604ad4d0be13813eb13edcc07c6e0e13d72d956fe843a2b2377"
+      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
+      "bytes": 3111,
+      "sha256": "11960e9ec5c634cccbaf98106190fd6957a3cf30f363a2ca13b419a0e7ccc7db",
+      "local_revision": {
+        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+        "previous_bytes": 761,
+        "previous_sha256": "252aafe5e9c75604ad4d0be13813eb13edcc07c6e0e13d72d956fe843a2b2377",
+        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+      }
     },
     {
       "path": "scripts/route_a_guest_lab/none.sh",
@@ -4047,17 +4061,31 @@
       "path": "scripts/route_a_guest_lab/root.sh",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 665,
-      "sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2"
+      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
+      "bytes": 1209,
+      "sha256": "81cf163bb7bd2a2373c5f73d8eece9bfda0896cffe13863dd99d0050b0bef277",
+      "local_revision": {
+        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+        "previous_bytes": 665,
+        "previous_sha256": "77b5d42b959f6d76cb67865695b7b9e13c6e0b787e27c492a9be6899e2ddccc2",
+        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+      }
     },
     {
       "path": "scripts/route_a_guest_lab/rootc.sh",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 615,
-      "sha256": "fee69185401d8a27f31a65c0b65a727ce4c72a66f45ccc42be2c56f0e101465f"
+      "validation": "Host checks only. The QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this revision. No tablet run.",
+      "bytes": 117,
+      "sha256": "e72b2e7a5d9c46ae72ee20be40784509e979a1c79b46c10e5a792f27ec272cd0",
+      "local_revision": {
+        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+        "previous_bytes": 615,
+        "previous_sha256": "fee69185401d8a27f31a65c0b65a727ce4c72a66f45ccc42be2c56f0e101465f",
+        "reason": "Use the selected Sosetta CLI for guest roots and bind lowered programs to all build inputs.",
+        "validation": "Host-only tests/test_route_a_guest_lab_lower.py with authored bytes and wrapper argument capture."
+      }
     },
     {
       "path": "scripts/route_a_guest_lab/sel.py",
