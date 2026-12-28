@@ -41,7 +41,7 @@ CASE = struct.Struct("<31Q5Q4I4I60I512s")
 OUTCOME = struct.Struct("<31Q5Q4I512s")
 MAGIC = 0x45534F53
 SIGILL, SIGTRAP = 4, 5
-PC, NZCV, SIGNAL = 32, 33, 38           # positions in an unpacked outcome
+PC, NZCV, FPSR, SIGNAL = 32, 33, 37, 38           # positions in an unpacked outcome
 FPSR_BITS = (1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 7, 1 << 27)
 SOURCE_MODEL = "max,sve=off,sme=off"     # the frame's FPSIMD record is authoritative only without SVE
 # A lowering that borrows stack first moves SP down by FRAME and leaves the
@@ -180,20 +180,88 @@ def sha3_cases(rng, count):
         yield 0xCE800000 | rm << 16 | rotate << 10 | rn << 5 | rd, state(rng)      # XAR
 
 
+def frintts_cases(rng, count):
+    """Exercise every format and rounding mode, including mixed exception lanes."""
+    for vector, q, d in ((False, 0, 0), (False, 0, 1), (True, 0, 0), (True, 1, 0), (True, 1, 1)):
+        width = 8 if d else 4
+        for wide in (0, 1):
+            limit = 2.0 ** (63 if wide else 31)
+            points = [0.0, -0.0, 0.5, -0.5, 1.5, -1.5, float("inf"), float("-inf")]
+            points += [sign * (limit + delta) for sign in (-1, 1) for delta in (-0.75, -0.5, 0, 0.25, 0.75)]
+            bits = [int.from_bytes(struct.pack("<d" if d else "<f", v), "little") for v in points]
+            bits += [1, (1 << (width * 8 - 1)) | 1]
+            bits += NAN_BITS if d else [0x7fc00000, 0xffc00001, 0x7f800001, 0xff800001]
+            for current in (0, 1):
+                base = (0x0E21E800 | q << 30 | current << 29 | wide << 12 if vector
+                        else 0x1E284000 | wide << 16 | current << 15)
+                for i in range(count):
+                    rn = register(rng, (29, 30, 31))
+                    rd = rn if i % 3 == 0 else register(rng, (29, 30, 31))
+                    case = state(rng)
+                    if i < 4 * len(bits):
+                        case["fpcr"] = (i & 3) << 22 | (case["fpcr"] & 0x03000000)
+                        case["fpsr"] = 0
+                        for lane in range((16 if q else 8) // width if vector else 1):
+                            off = 16 * rn + lane * width
+                            value = bits[(i // 4 + lane * 7) % len(bits)]
+                            case["v"][off:off + width] = value.to_bytes(width, "little")
+                    yield base | d << 22 | rn << 5 | rd, case
+
+
+def fcma_cases(rng, count):
+    """Paired lanes, repeated operands and collisions with spill registers."""
+    for q, size in ((0, 1), (1, 1), (0, 2), (1, 2), (1, 3)):
+        forms = [0x2E00E400 | rot << 12 for rot in range(2)]
+        forms += [0x2E00C400 | rot << 11 for rot in range(4)]
+        if size == 1 or (size == 2 and q):
+            for lane in range((4 if q else 2) if size == 1 else 2):
+                index = ((lane & 1) << 21 | (lane >> 1) << 11) if size == 1 else lane << 11
+                forms += [0x2F001000 | rot << 13 | index for rot in range(4)]
+        for form in forms:
+            for i in range(count):
+                rm = rng.randrange(32)
+                rd = rng.randrange(32)
+                rn = rng.randrange(32)
+                if i % 6 == 0:
+                    rd = rn = rm = 31
+                elif i % 6 == 1:
+                    rd, rn, rm = 31, 30, 29
+                elif i % 6 == 2:
+                    rd = rn
+                elif i % 6 == 3:
+                    rd = rm
+                case = state(rng)
+                if i % 2 == 0:
+                    case["fpsr"] = 0
+                if i % 5 < 2:
+                    width = 1 << size
+                    sign = 1 << (width * 8 - 1)
+                    inf = {1: 0x7C00, 2: 0x7F800000, 3: 0x7FF0000000000000}[size]
+                    bits = (0, 1, inf - 1, inf, inf + 1, inf + 3, sign - 1)
+                    for reg in (rd, rn, rm):
+                        for off in range(reg * 16, (reg + 1) * 16, width):
+                            val = rng.choice(bits) | rng.choice((0, sign))
+                            case["v"][off:off + width] = val.to_bytes(width, "little")
+                yield form | q << 30 | size << 22 | rm << 16 | rn << 5 | rd, case
+
+
 FAMILIES = (("FEAT_LRCPC2", lrcpc2_cases), ("FEAT_JSCVT", jscvt_cases),
-            ("FEAT_FlagM", flag_cases), ("FEAT_SHA3", sha3_cases))
+            ("FEAT_FlagM", flag_cases), ("FEAT_SHA3", sha3_cases),
+            ("FEAT_FRINTTS", frintts_cases), ("FEAT_FCMA", fcma_cases))
 
 
 def oracle_checks(qemu, guest):
     """Known defects of older QEMU releases in the instructions used as the oracle.
 
-    The architecture, not the emulator, defines the original instruction. Two
+    The architecture, not the emulator, defines the original instruction. These
     cases are tested on the source model before it is trusted:
 
     * LDAPUR/STLUR take a signed 9-bit offset (Arm DDI 0602). QEMU 8.2 decodes
       it unsigned; later releases use ``imm:s9`` in target/arm/tcg/a64.decode.
     * FJCVTZS clears Z when FPCR.FZ flushes a nonzero denormal input
       (FPToFixedJS in Arm DDI 0487). QEMU 8.2 sets Z for that input.
+    * Indexed FCMLA.4H must ignore the high halves of Rd and Rn. QEMU
+      8.2 accumulates FP exceptions from those inactive lanes as well.
     """
     rng = random.Random(1)
     case = state(rng)
@@ -204,8 +272,52 @@ def oracle_checks(qemu, guest):
     flushed = dict(state(rng), fpcr=1 << 24)
     flushed["v"][16 * 5:16 * 5 + 8] = struct.pack("<Q", 1)
     converted, = execute(qemu, SOURCE_MODEL, guest, [pack(flushed, [0x1E7E00A3, BRK])])
-    return dict(ldapur_signed_offset=acquire[28] == plain[28],
+    # Only the inactive half contains a signaling NaN. All active inputs
+    # are zero and all lanes of the result must be zero.
+    inactive = dict(state(rng), fpcr=0, fpsr=0, v=bytearray(512))
+    struct.pack_into("<H", inactive["v"], 16 + 8, 0x7C01)
+    probe, = execute(qemu, SOURCE_MODEL, guest, [pack(inactive, [0x2F421020, BRK])])
+    require(probe[SIGNAL] == SIGTRAP and probe[PC] == CODE_VA + 4 and
+            probe[-1][:16] == bytes(16) and probe[FPSR] in (0, 1),
+            "unexpected indexed FCMLA.4H oracle result")
+    return dict(fcmla_4h_inactive_lanes=probe[FPSR] == 0,
+                ldapur_signed_offset=acquire[28] == plain[28],
                 fjcvtzs_flushed_denormal_clears_z=not converted[NZCV] & 0b0100)
+
+
+def check_indexed_fpsr(qemu, guest, words, originals, expected):
+    """Use identical active pairs twice to obtain the cumulative flags.
+
+    The second source execution repeats the low halves of Rd and Rn in
+    the ignored lanes. The indexed multiplier always selects a low pair,
+    even with aliases. Repeating an active operation is idempotent for
+    cumulative flags. Never change an input on the target, or replace any
+    other field of the original source result.
+    """
+    indices, mirrored = [], []
+    for i, word in enumerate(words):
+        if word & 0xFFC09C00 != 0x2F401000:  # indexed .4h, H=0
+            continue
+        record = CASE.unpack(originals[i])
+        v = bytearray(record[-1])
+        for reg in (word & 31, word >> 5 & 31):
+            offset = 16 * reg
+            v[offset + 8:offset + 16] = v[offset:offset + 8]
+        indices.append(i)
+        mirrored.append(CASE.pack(*record[:-1], bytes(v)))
+    require(indices, "no indexed FCMLA.4H controls")
+    differences = []
+    for i, check in zip(indices, execute(qemu, SOURCE_MODEL, guest, mirrored)):
+        original = expected[i]
+        rd = (words[i] & 31) * 16
+        require(check[SIGNAL] == SIGTRAP and check[PC] == CODE_VA + 4 and
+                original[-1][rd:rd + 16] == check[-1][rd:rd + 16] and
+                original[FPSR] & check[FPSR] == check[FPSR],
+                "inconsistent FCMLA.4H source controls")
+        if original[FPSR] != check[FPSR]:
+            differences.append(i)
+            expected[i] = original[:FPSR] + (check[FPSR],) + original[FPSR + 1:]
+    return len(indices), differences
 
 
 def reference(feature, word, case, oracle):
@@ -388,6 +500,9 @@ def main(argv=None):
         strategies, sizes, substituted = Counter(), Counter(), Counter()
         generated = list(generate(rng, args.cases))
         for (word, case), row in zip(generated, lowerings([word for word, _ in generated], target.name)):
+            if feature in ("FEAT_FRINTTS", "FEAT_FCMA"):
+                require("reject" not in row and (row.get("lowering") or {}).get("feature") == feature,
+                        f"missing {feature} lowering for {word:#010x}")
             if "reject" in row:
                 rejected[row["reject"]] += 1
                 continue
@@ -405,11 +520,22 @@ def main(argv=None):
             references.append(pack(case, [executed, BRK]))
             lowered.append(pack(case, site, island))
             names.append((word, lowering["rule"]))
+        if feature in ("FEAT_FRINTTS", "FEAT_FCMA"):
+            forms = 20 if feature == "FEAT_FRINTTS" else 62
+            require(len(names) == forms * args.cases and names, f"incomplete {feature} coverage")
         expected = execute(qemu["invocation"], SOURCE_MODEL, guest, references)
+        if feature == "FEAT_FCMA" and not oracle["fcmla_4h_inactive_lanes"]:
+            controls, changed = check_indexed_fpsr(qemu["invocation"], guest,
+                                                    [word for word, _ in names], originals, expected)
+            differences = len(changed)
+            require(controls == 8 * args.cases, "incomplete indexed .4h source controls")
+            substituted["inactive_half_fpsr"] = differences
+            print(f"Indexed FCMLA.4H: {controls} source controls, {differences} FPSR corrections")
         family = dict(feature=feature, cases=len(names), forms=dict(sorted(strategies.items())),
                       longest_island_words=dict(sorted(sizes.items())), rejected=dict(rejected),
                       source_model_exceptions=dict(sorted(substituted.items())),
-                      compared_with_original=len(names) - substituted["unordered_form_for_negative_offset"],
+                      compared_with_original=(len(names) - substituted["unordered_form_for_negative_offset"]
+                                              - substituted["inactive_half_fpsr"]),
                       source_completed=0, models={})
         for outcome in expected:
             family["source_completed"] += outcome[SIGNAL] == SIGTRAP and outcome[PC] == CODE_VA + 4

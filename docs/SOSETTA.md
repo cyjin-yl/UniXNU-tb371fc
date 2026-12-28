@@ -1,12 +1,12 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `5603472c8902e431a6db9ecb50fa235dc9d01cd2`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `f8b9c4d4c13900286994e7a168d51501c75c21f4`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
 更新于 2026-12-28。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。
 
-## XNU 12377 透明运行时（5603472）
+## XNU 12377 透明运行时（f8b9c4d）
 
 工作流从锁文件读取外部仓库和完整提交，校验 checkout 后设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`。内核只暂存外部 `sosetta_rt_ffi.h`，链接 `sosetta build-macho-rt` 审计过的归档。准备清单、头文件和运行时导出必须属于同一代。下文旧版探针的计数与整核链接记录只覆盖各自的历史输入。
 
@@ -74,6 +74,8 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | | 读取，目的寄存器不是 ZR | 岛 2–3 条：目的寄存器在读取前已无用，先用它装地址 |
 | | 写入，或读取到 ZR | 岛 3 条：基址寄存器加偏移、访问、减回 |
 | | 基址是 SP，或写入的正是基址寄存器 | 岛 6 条，借栈保存一个临时寄存器 |
+| FEAT_FRINTTS | `FRINT32Z/X`、`FRINT64Z/X` | 标量 S、D 和向量 2S、4S、2D。保留负零、舍入模式和累计异常标志。 |
+| FEAT_FCMA | `FCADD`、`FCMLA` | 支持向量和合法索引形式。用整数重排和符号翻转选择实部与虚部。乘加只舍入一次。 |
 | FEAT_JSCVT | `FJCVTZS` | 岛 34–36 条，借栈 |
 | FEAT_FlagM2 | `AXFLAG`、`XAFLAG` | 岛 10–13 条，只用条件分支和 `CCMP`，不占寄存器和栈 |
 | FEAT_FlagM | `CFINV`、`RMIF`、`SETF8`、`SETF16` | 岛 7–11 条，借栈；`RMIF` 掩码为 0 时 inline 成 NOP |
@@ -86,7 +88,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_cnt`，覆盖两种位宽和全部寄存器组合，共 2,048 种编码。每个用例用 NOP 保留对照状态，再按位宽计算 `int.bit_count()` 作为目标寄存器的期望值。源模型缺少标量 CNT 时记录 `source_cnt_executed=false`。原指令须在目标上触发 SIGILL，改写后须与期望状态一致。
 
-锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/5603472c8902e431a6db9ecb50fa235dc9d01cd2/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
+锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/f8b9c4d4c13900286994e7a168d51501c75c21f4/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 
@@ -94,11 +96,15 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 `FJCVTZS` 的做法是先清空 FPSR 再执行一次饱和的 `FCVTZS`，这一次转换产生的异常标志与 `FJCVTZS` 的规定相同，同时用来区分“精确”“在范围内但不精确”“超出 int32”三种情况；最后 FPSR 写回为“旧值或上新值”。超出范围时从位模式直接取截断整数的低 32 位。
 
-其余 macOS / Apple Silicon 特性（`FEAT_SHA512`、`FEAT_FRINTTS`、`FEAT_FCMA`、`FEAT_DIT`、`FEAT_SSBS`、`FEAT_CSSC` 其余算子、`FEAT_LSE2` 未对齐访问）在静态侧保持原字并记入台账，由下述实时转译运行时负责语义执行；涉及硬件安全或专有协处理器的特性（`FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED`、`APPLE_AMX`）继续显式保留，不伪造语义。
+这两类新跳岛只在 EL0 执行浮点指令。离线翻译受跳岛空间、分支范围和独占区间约束。开启运行时修补时，XNU 可先用整数模拟器完成 `FRINTTS`，再为已确认的代码位置发布跳岛。默认 EL1 策略仍排除 `FEAT_FCMA`。未能静态翻译的复数指令需要单独处理，不能依赖内核模拟。
+
+`scripts/sosetta_probe/run.py` 默认每种形式生成 160 项，新增 3,200 项取整和 9,920 项复数运算。每项都要求源模型完成原指令、两个目标模型的原指令触发 SIGILL、转译后寄存器和内存对照通过。历史数据保留原测试范围。QEMU 的 A76 用于兼容性验证，不能据此推断 A77 的物理时延。
+
+其余 macOS / Apple Silicon 特性（`FEAT_SHA512`、`FEAT_DIT`、`FEAT_SSBS`、`FEAT_CSSC` 其余算子、`FEAT_LSE2` 未对齐访问）在静态侧保持原字并记入台账，由下述实时转译运行时负责语义执行；涉及硬件安全或专有协处理器的特性（`FEAT_MTE`、`FEAT_S1POE2`、`IMPLEMENTATION_DEFINED`、`APPLE_AMX`）继续显式保留，不伪造语义。
 
 ## 实时转译运行时（两级架构）
 
-静态改写看不到运行时生成的 JIT 代码（如 macOS WebKit/JavaScriptCore、V8/Electron、动态 trampoline），也无法用短跳岛覆盖全部重型保留指令（如 `dyld` 中的 144 处 `SHA512`、无能力位保护的 `DIT`、共享缓存中 16,239 处 `FCMA` 与 `FRINTTS`、`FEAT_LSE2` 未对齐原子访问）。外部 Sosetta 提供以下两级运行时，[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/) 保留消费侧探针。
+静态改写看不到运行时生成的 JIT 代码（如 macOS WebKit/JavaScriptCore、V8/Electron、动态 trampoline），也无法用短跳岛覆盖全部重型保留指令（如 `dyld` 中的 144 处 `SHA512`、无能力位保护的 `DIT`、`FEAT_LSE2` 未对齐原子访问）。外部 Sosetta 提供以下两级运行时，[`scripts/sosetta_runtime/`](../scripts/sosetta_runtime/) 保留消费侧探针。
 
 1. **Tier 1：陷阱仿真器（[`sosetta_rt_emulate.h`](https://github.com/cyjin-yl/sosetta/blob/v0.6.0/crates/sosetta-rt/include/sosetta_rt_emulate.h)）**
    - 覆盖全部 14 类 macOS 缺失特性：`FEAT_LRCPC2`、`FEAT_JSCVT`（纯整数 IEEE-754）、`FEAT_FlagM`、`FEAT_FlagM2`、`FEAT_SHA3`、`FEAT_SHA512`、`FEAT_FRINTTS`（标量 S/D 与向量 2S/4S/2D 纯整数 IEEE-754）、`FEAT_FCMA`（FP16/FP32/FP64 向量与索引，EL0 硬件 FP 精确 FMA）、`FEAT_SB`、`FEAT_ECV`、`FEAT_DIT`（每线程虚拟位 24）、`FEAT_SSBS`（每线程虚拟位 12）、`FEAT_CSSC` 全算子（`ABS`/`CNT`/`CTZ`/`SMAX`/`SMIN`/`UMAX`/`UMIN` 寄存器与立即数），以及 `SIGBUS`/`FSC_ALIGNMENT_FAULT` 下的 `FEAT_LSE2` 未对齐 `LDAR*`/`STLR*`/`LDAPR*`/`CAS*` 回退。

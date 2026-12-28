@@ -127,6 +127,16 @@ def prepare(args):
     expected = probe.execute(qemu["invocation"], probe.SOURCE_MODEL, guest, references)
     require(all(outcome[probe.SIGNAL] == probe.SIGTRAP and outcome[probe.PC] == probe.CODE_VA + 4
                 for outcome in expected), "source model failed to complete a reference case")
+    if not oracle["fcmla_4h_inactive_lanes"]:
+        words = [int(row["word"], 16) for row in records]
+        controls, changed = probe.check_indexed_fpsr(qemu["invocation"], guest, words, originals, expected)
+        require(controls == 8 * args.cases, "incomplete indexed .4h source controls")
+        for i in changed:
+            require(records[i]["feature"] == "FEAT_FCMA", "unexpected source control")
+            records[i]["reference_is_original"] = False
+        family = next(f for f in families if f["feature"] == "FEAT_FCMA")
+        family["substituted"] += len(changed)
+        family["source_model_exceptions"]["inactive_half_fpsr"] = len(changed)
     for name, layout, values in (
             ("original.cases", probe.CASE, originals),
             ("lowered.cases", probe.CASE, lowered),
@@ -179,7 +189,10 @@ def load_bundle(directory):
                 "substituted reference count differs")
     require(end == count, "family ranges do not cover the bundle")
     checks = manifest["source_model_checks"]
-    require(set(checks) == {"ldapur_signed_offset", "fjcvtzs_flushed_denormal_clears_z"}
+    required_checks = {"ldapur_signed_offset", "fjcvtzs_flushed_denormal_clears_z"}
+    if any(f["feature"] == "FEAT_FCMA" for f in manifest["families"]):
+        required_checks.add("fcmla_4h_inactive_lanes")
+    require(set(checks) == required_checks
             and all(type(value) is bool for value in checks.values()), "invalid source-model checks")
     require(manifest["source_model_sound"] == all(checks.values()), "source-model soundness differs")
     return manifest, expected

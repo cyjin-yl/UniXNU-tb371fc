@@ -178,5 +178,27 @@ int main(void) {
     assert(code[0] != code[1] && code[1] == 0x9ac16000 && pool.used == prior + 16);
     assert(pool.stats.helpers_emitted == shared && pool.stats.patched_shared == 1);
     assert(neon_checks == 2);
+
+    /* The current trap must retire in the integer emulator before a
+     * proven FP site can publish a guest SIMD island for later use. */
+    prior = pool.used;
+    code[0] = code[1] = 0x4e21e800; /* FRINT32Z V0.4S, V0.4S */
+    s->pc = (uintptr_t)code;
+    const uint32_t inputs[4] = {0x3fc00000, 0xbf000000, 0x4f000000, 0xcf000000};
+    const uint32_t outputs[4] = {0x3f800000, 0x80000000, 0xcf000000, 0xcf000000};
+    ctx.ns.ns_64.fpcr = 0;
+    ctx.ns.ns_64.fpsr = 0;
+    memcpy(ctx.ns.ns_64.v.q[0], inputs, sizeof(inputs));
+    assert(route_a_sosetta_handle_undef(&ctx) && finished == 5 && published && writes == 4);
+    assert(neon_checks == 3 && s->pc == (uintptr_t)code + 4 && s->cpsr == flags);
+    assert(!memcmp(ctx.ns.ns_64.v.q[0], outputs, sizeof(outputs)));
+    assert(ctx.ns.ns_64.fpsr == (SOSETTA_RT_FPSR_IOC | SOSETTA_RT_FPSR_IXC));
+    assert(code[0] != code[1] && code[1] == 0x4e21e800 && pool.used > prior);
+
+    /* The default EL1 policy still excludes software FCMA emulation. */
+    s->pc = (uintptr_t)code;
+    code[0] = 0x6e82c420;
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 5 && writes == 4);
+    assert(s->pc == (uintptr_t)code && neon_checks == 3);
     return 0;
 }
