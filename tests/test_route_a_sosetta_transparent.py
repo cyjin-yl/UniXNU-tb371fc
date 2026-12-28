@@ -44,8 +44,10 @@ class TransparentRuntime(unittest.TestCase):
             subprocess.run(["cargo", "rustc", "--offline", "--release", "-p", "sosetta-rt",
                             "--features", "require-mem-ops,c-staticlib", "--crate-type", "staticlib",
                             "--target-dir", tmp], cwd=sosetta_cli.sosetta_root(), check=True, timeout=180)
-            subprocess.run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-                            "-fsanitize=undefined", "-fno-sanitize-recover=all", "-I", sosetta_cli.include_dir(),
-                            out / "trap.c", out / "release/libsosetta_rt.a", "-o", out / "trap"],
-                           check=True, timeout=60)
-            subprocess.run([out / "trap"], check=True, timeout=10)
+            for mode in ([], ["-DCONFIG_ROUTE_A_SOSETTA_JIT_FCMA=1"]):
+                with self.subTest(flags=mode):
+                    subprocess.run(["clang", *mode, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                    "-fsanitize=undefined", "-fno-sanitize-recover=all", "-I", sosetta_cli.include_dir(),
+                                    out / "trap.c", out / "release/libsosetta_rt.a", "-o", out / "trap"],
+                                   check=True, timeout=60)
+                    subprocess.run([out / "trap"], check=True, timeout=10)

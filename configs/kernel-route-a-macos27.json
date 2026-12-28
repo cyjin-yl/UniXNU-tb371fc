@@ -54,7 +54,7 @@
     },
     {
       "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
-      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
+      "sha256": "2e67f31823bb68bfb9c6fb644b58c11ff04ebd92bf1436f673e5cf72483fd465",
       "after": "patches/route-a-pacga-svc-12377.patch"
     },
     {

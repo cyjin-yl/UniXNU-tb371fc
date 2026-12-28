@@ -56,9 +56,17 @@ static int copyout(const void *src, user_addr_t addr, size_t n) {
 static _Alignas(4096) uint32_t code[1024], islands[1024];
 static struct sosetta_jit_pool pool;
 static unsigned begun, finished, writes, flushes;
-static bool proven, published;
+static bool proven, published, reject_commit, changed;
+static uint32_t original_word;
+static struct sosetta_jit_pool original_pool;
 static int read_code(void *ctx, uint64_t addr, void *dst, size_t len, int acq) {
     assert(ctx == &pool && !acq && addr >= pool.code_lo && addr + len <= pool.code_hi);
+    if (changed && addr == pool.code_lo) {
+        uint32_t nop = 0xd503201f;
+        assert(len == sizeof(nop));
+        memcpy(dst, &nop, len);
+        return 0;
+    }
     return copyin(addr, dst, len);
 }
 static int write_code(void *ctx, uint64_t addr, const void *src, size_t len, int rel) {
@@ -77,11 +85,17 @@ static void flush(void *ctx, uint64_t addr, size_t len) {
 static bool finish(void *ctx, bool publish) {
     assert(ctx == &pool);
     finished++;
-    published = publish;
-    return publish;
+    published = publish && !reject_commit;
+    if (!published) {
+        pool = original_pool;
+        code[0] = original_word;
+    }
+    return published;
 }
 static bool begin(thread_t t, uint64_t pc, uint32_t word, struct route_a_sosetta_batch *batch) {
     assert(t == &owner && pc == (uintptr_t)code && word == code[0]);
+    original_pool = pool;
+    original_word = word;
     begun++;
     batch->pool = &pool;
     batch->page_size = sizeof(code);
@@ -197,8 +211,31 @@ int main(void) {
 
     /* The default EL1 policy still excludes software FCMA emulation. */
     s->pc = (uintptr_t)code;
-    code[0] = 0x6e82c420;
+    code[0] = code[1] = 0x6e82c420;
+#if CONFIG_ROUTE_A_SOSETTA_JIT_FCMA
+    arm_context_t saved = ctx;
+    prior = pool.used;
+    route_a_sosetta_jit_enabled = 0;
     assert(!route_a_sosetta_handle_undef(&ctx) && finished == 5 && writes == 4);
+    route_a_sosetta_jit_enabled = 1;
+    proven = false;
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 6 && !published);
+    proven = true;
+    changed = true;
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 7 && writes == 4);
+    changed = false;
+    reject_commit = true;
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 8 && !published && writes == 5);
+    assert(pool.used == prior && code[0] == code[1] && !memcmp(&ctx, &saved, sizeof(ctx)));
+    reject_commit = false;
+    assert(route_a_sosetta_handle_undef(&ctx) && finished == 9 && published && writes == 6);
+    assert(pool.used > prior && code[0] != code[1] && code[1] == 0x6e82c420);
+    assert(!memcmp(&ctx, &saved, sizeof(ctx)));
+    code[0] = 0;
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 9);
+#else
+    assert(!route_a_sosetta_handle_undef(&ctx) && finished == 5 && writes == 4);
+#endif
     assert(s->pc == (uintptr_t)code && neon_checks == 3);
     return 0;
 }
