@@ -58,3 +58,30 @@ class RestoreReader(unittest.TestCase):
             usage.return_value.free = 0
             with self.open(self.wrapped) as image:
                 self.assertEqual(image.path, self.path)
+
+    def test_scratch_released_before_first_output_and_optional(self):
+        self.path.write_bytes(self.wrapped)
+        for direct in (False, True):
+            output = self.directory / f"output-{direct}"
+            argv = ["make_launchd_root", "--image", str(self.path), "--image-sha256", root.sha(self.wrapped),
+                    "--apfs-tool", str(self.path), "--sosetta", str(self.path),
+                    "--pacga-kernel", str(self.path), "--output", str(output), "--normal-boot"]
+            if direct:
+                argv.append("--no-restore-scratch")
+
+            def collect(image, *args):
+                self.assertEqual(image.path == self.path, direct)
+                self.assertTrue(image.path.exists())
+                return {}, {}, [], []
+
+            def before_tar(*args):
+                self.assertFalse(list(self.directory.glob("*.raw")))
+                raise RuntimeError("before tar")
+
+            with patch.object(sys, "argv", argv), patch.object(root, "closure", collect), \
+                    patch.object(root.Image, "links", return_value=None), \
+                    patch.object(root.Image, "read", return_value=b"test") as read, \
+                    patch.object(root, "root_tar", before_tar):
+                with self.assertRaisesRegex(RuntimeError, "before tar"):
+                    root.main()
+                read.assert_called_once_with(root.PROTECTED_PATHS)
