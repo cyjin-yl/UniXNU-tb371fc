@@ -40,6 +40,22 @@ Extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
 then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
 `sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).
 
+## Optional Finder and Dock inputs
+
+Leave `ROUTE_A_DESKTOP` unset for the existing login-screen configuration. To add both application bundles,
+put their complete, same-build directories in the private `26C5035r` overlay under `System/Library/CoreServices`.
+Keep the installed `SystemVersion.plist` there. Copy `desktop.py` along with the current lab scripts.
+Export `ROUTE_A_DESKTOP=1` **before both** the dyld cache rebuild and the new root build.
+
+The selector finds `com.apple.finder` and `com.apple.dock` by bundle identifier and checks each declared
+`CFBundleExecutable`. It supplies their Mach-O inputs, including nested helpers, to `cache-cut` once.
+The root build requires those program paths in `dsc/plan.json` and matching image lists in `dsc/seal.json`.
+Rebuild both stages whenever overlay contents change. The lists alone cannot detect replacement at the same path.
+Both bundles enter the existing `--tree` conversion and readback path. No launchd jobs or login settings change.
+
+Budget additional space for the root and cache. Check the build report and packed-image limit before booting.
+Including these files does not demonstrate a working desktop or an active user session.
+
 ## Finding out why a program stops, in this order
 
 1. **`log show` inside the guest.** It names most causes at once.
