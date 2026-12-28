@@ -5,7 +5,9 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/route_a_guest_lab"))
 import sqlite_bench as bench
@@ -61,6 +63,40 @@ class SqliteTests(unittest.TestCase):
                         (3, "version unknown")]:
             with self.assertRaises(ValueError):
                 replay(lines[:at] + [bad] + lines[at+1:])
+
+    def test_one_write_per_prompt(self):
+        lines = list(bench.commands(TAG, "BA", False))
+        # The generated commands fit even the POSIX minimum atomic pipe write.
+        self.assertLessEqual(max(len(line.encode()) + 1 for line in lines), 512)
+        with tempfile.TemporaryFile() as log, tempfile.TemporaryFile() as sent:
+            chunks = iter([b"route-", b"a# "] * len(lines) + [b"finished\n"])
+            writes = []
+            peer = mock.Mock(stdin=sent)
+            samples = mock.Mock(prefix=TAG.encode(), order="BA", linux=False, version=None,
+                                start=time.monotonic_ns())
+            samples.read.side_effect = lambda line, now: setattr(samples, "version", line)
+
+            def receive(fd, size):
+                writes.append(sent.tell())
+                return next(chunks)
+
+            with mock.patch.object(bench.selectors, "DefaultSelector") as selector, \
+                    mock.patch.object(bench.os, "read", receive):
+                selector.return_value.__enter__.return_value.select.return_value = [True]
+                prompt = bench.collect(peer, log, samples, time.monotonic() + 5, True, True)
+            self.assertGreater(prompt, 0)
+            offsets = [0]
+            for line in lines:
+                offsets.extend([offsets[-1], offsets[-1] + len(line.encode()) + 1])
+            self.assertEqual(writes, offsets)
+            sent.seek(0)
+            self.assertEqual(sent.read(), bench.job(TAG, "BA", False).encode())
+
+    def test_line_input_rejects_a_job(self):
+        proc = subprocess.run([sys.executable, bench.__file__, "run", "--job", "job", "--line-input"],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("not allowed with argument --job", proc.stderr)
 
     def test_board_is_guarded_and_size_bounded(self):
         with tempfile.TemporaryDirectory() as work:

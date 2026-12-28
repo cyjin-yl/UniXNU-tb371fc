@@ -117,10 +117,11 @@ def launch(args):
             "-serial", "stdio", "-no-reboot", "-kernel", str(args.image), *options]
 
 
-def collect(process, log, samples, limit, interactive):
+def collect(process, log, samples, limit, interactive, line_input=False):
     data = bytearray()
     lines = commands(samples.prefix.decode().strip(), samples.order, samples.linux)
     pending, due = b"", 0.0
+    first_prompt = None
     with selectors.DefaultSelector() as poll:
         poll.register(process.stdout, selectors.EVENT_READ)
         while not samples.version:
@@ -128,9 +129,11 @@ def collect(process, log, samples, limit, interactive):
             if left <= 0:
                 raise TimeoutError("guest did not finish within the boot and workload budget")
             if pending and time.monotonic() >= due:
-                process.stdin.write(pending[:1])
-                pending = pending[1:]
-                due = time.monotonic() + 0.020  # match the GENI cold boot driver
+                size = len(pending) if line_input else 1
+                if process.stdin.write(pending[:size]) != size:
+                    raise OSError("short write to model serial input")
+                pending = pending[size:]
+                due = 0 if line_input else time.monotonic() + 0.020
             if not poll.select(min(left, max(0, due - time.monotonic())) if pending else left):
                 continue
             chunk = os.read(process.stdout.fileno(), 65536)
@@ -147,6 +150,8 @@ def collect(process, log, samples, limit, interactive):
             # Wait for the next prompt. Type-ahead echoes can otherwise
             # split a result in the middle of a line or overrun the FIFO.
             if interactive and not pending and data.endswith(b"route-a# "):
+                if first_prompt is None:
+                    first_prompt = now - samples.start
                 line = next(lines, None)
                 if line is None and not samples.version:
                     raise ValueError("guest returned to the shell without a complete sample")
@@ -155,6 +160,7 @@ def collect(process, log, samples, limit, interactive):
                 data.clear()
             if len(data) > 65536:
                 raise ValueError("unterminated serial record")
+    return first_prompt
 
 
 def main():
@@ -164,7 +170,9 @@ def main():
     emit = action.add_parser("job", help="emit a script for the root builder's --script option")
     emit.add_argument("--linux", action="store_true", help="emit the control for a Linux initramfs")
     run = action.add_parser("run", help="boot the board and collect serial results")
-    run.add_argument("--job", type=Path, help="expect this exact pre-installed job instead of typing")
+    delivery = run.add_mutually_exclusive_group()
+    delivery.add_argument("--line-input", action="store_true", help="send one complete command per prompt")
+    delivery.add_argument("--job", type=Path, help="expect this exact pre-installed job instead of typing")
     run.add_argument("--guard", type=Path, required=True, help="qemu-tb371fc/tb371fc/scripts/model_only.py")
     run.add_argument("--qemu", type=Path, required=True)
     run.add_argument("--image", type=Path, required=True, help="packed r16 Image, or Linux Image with --initrd")
@@ -194,13 +202,16 @@ def main():
         samples = Samples(tag, args.order, bool(args.initrd), start)
         with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, bufsize=0) as proc:
             try:
-                collect(proc, log, samples, start / 1e9 + args.seconds, not args.job)
+                prompt = collect(proc, log, samples, start / 1e9 + args.seconds, not args.job, args.line_input)
             finally:
                 proc.kill()
-    result = dict(delivery="job" if args.job else "interactive", guest=samples.os,
+    delivery_mode = "job" if args.job else ("interactive-line" if args.line_input else "interactive")
+    result = dict(delivery=delivery_mode, guest=samples.os,
                   sqlite=samples.version, sha256=files, samples=samples.rows,
                   model="tb371fc", clock="host-virtual" if samples.linux else "instruction-1ns",
                   timing="host monotonic, UART line receipt", hardware_verified=False, desktop_verified=False)
+    if prompt is not None:
+        result["first_prompt_ns"] = prompt
     (args.output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result))
 
