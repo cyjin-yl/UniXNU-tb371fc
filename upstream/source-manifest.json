@@ -5241,8 +5241,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Starts a packed file on QEMU's tb371fc board the way kexec would and saves CPU state and a framebuffer PNG.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 16397,
-      "sha256": "2ca023bbf9a3224a586df6c9d2f24f265365a1309fb631f90bed5822ff91c66d"
+      "bytes": 17212,
+      "sha256": "8ef2ad74875e6373cce2e3ffdab495b433cd9b7259f8538dc3efc77f47252bfd",
+      "local_revision": {
+        "derived_from_commit": "c834e0b446783d9d7f11e8184bd78dfdbbd92153",
+        "previous_bytes": 16397,
+        "previous_sha256": "2ca023bbf9a3224a586df6c9d2f24f265365a1309fb631f90bed5822ff91c66d",
+        "reason": "Match console prompts and independent stop markers with bounded tails. Keep the complete serial file.",
+        "validation": "Compare against whole-transcript matching including split UTF-8, repeated prompts and overlapping stop markers."
+      }
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_fsck.sh",
@@ -6777,6 +6784,14 @@
       "bytes": 7445,
       "component": "route-a-userspace-integration-20261129",
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
+    },
+    {
+      "path": "tests/test_route_a_serial_stream.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source. Compare incremental UART matching with whole-transcript searches.",
+      "validation": "Host Python unit tests. No OS boot claim.",
+      "bytes": 2268,
+      "sha256": "5fb47a8e315477b8110f02f864b6d8ce69da52d7d3ef705e51ad4df70a605b42"
     },
     {
       "path": "tests/test_route_a_sosetta.py",
