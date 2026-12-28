@@ -155,5 +155,28 @@ int main(void) {
     assert(route_a_sosetta_handle_undef(&ctx) && finished == 2 && published && writes == 1);
     assert(code[0] != code[1] && code[1] == 0xd50330ff && flushes > 1);
     assert(s->pc == (uintptr_t)code + 4 && neon_checks == 2);
+
+    /* Retire CNT once through the integer ABI. Only the proven site is patched. */
+    const uint32_t flags = s->cpsr;
+    uint64_t prior = pool.used, shared = pool.stats.helpers_emitted;
+    code[0] = code[1] = 0xdac01c63; /* CNT X3, X3 */
+    s->pc = (uintptr_t)code;
+    s->x[3] = 0x80000000000000ffULL;
+    assert(route_a_sosetta_handle_undef(&ctx) && finished == 3 && published && writes == 2);
+    assert(s->x[3] == 9 && s->pc == (uintptr_t)code + 4 && s->cpsr == flags);
+    assert(code[0] != code[1] && code[1] == 0xdac01c63 && pool.used > prior);
+    assert(pool.stats.helpers_emitted == shared && neon_checks == 2);
+
+    /* Reuse the prewarmed SMAX helper through a four-word trampoline. */
+    prior = pool.used;
+    code[0] = code[1] = 0x9ac16000; /* SMAX X0, X0, X1 */
+    s->pc = (uintptr_t)code;
+    s->x[0] = UINT64_MAX;
+    s->x[1] = 17;
+    assert(route_a_sosetta_handle_undef(&ctx) && finished == 4 && published && writes == 3);
+    assert(s->x[0] == 17 && s->pc == (uintptr_t)code + 4 && s->cpsr == flags);
+    assert(code[0] != code[1] && code[1] == 0x9ac16000 && pool.used == prior + 16);
+    assert(pool.stats.helpers_emitted == shared && pool.stats.patched_shared == 1);
+    assert(neon_checks == 2);
     return 0;
 }

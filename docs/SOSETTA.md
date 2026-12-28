@@ -1,18 +1,22 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `0092f63fd456960c23ac78a9f3fbda224ac77e2e`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `5603472c8902e431a6db9ecb50fa235dc9d01cd2`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
 更新于 2026-12-28。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。
 
-## XNU 12377 透明运行时（0092f63）
+## XNU 12377 透明运行时（5603472）
 
 工作流从锁文件读取外部仓库和完整提交，校验 checkout 后设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`。内核只暂存外部 `sosetta_rt_ffi.h`，链接 `sosetta build-macho-rt` 审计过的归档。准备清单、头文件和运行时导出必须属于同一代。下文旧版探针的计数与整核链接记录只覆盖各自的历史输入。
 
 - **Tier 0** 在 exec 或 dyld 加载前用 `scripts/sosetta_cli.py` 的 `aot_cache_path(cdhash)` 查询签名映像。它调用 `sosetta aot-cache-key --target sm8250-kryo585 --cdhash <40位十六进制值> --raw-path`，返回 `/var/db/sosetta/<aa>/<bb>/<hash>.aot`。前两级目录取摘要首四位。路径只用于查找，加载方仍须验证签名、映像身份和策略。异常处理器不访问磁盘。
 - **Tier 1** 在未定义指令和系统寄存器陷阱中先传入 272 字节整数状态。只有 `SOSETTA_RT_NEEDS_FP` 且有有效 NEON 保存区时才构造 800 字节完整状态。对齐异常只用 `sosetta_rt_emulate_align_int_only_rs`。未对齐 CAS 按 Rn 或 SP 的 `(addr >> 6) & 63` 选择一把可睡眠锁。锁组和互斥锁分别在 XNU LOCKS 第二、第四阶段初始化。相隔 4 KiB 的地址会碰撞，锁只协调同条带的仿真操作，不保证与原生访问之间的原子性。
 - **Tier 2** 默认关闭。编译启用 `CONFIG_ROUTE_A_SOSETTA_JIT=1`、传入 `sosetta-jit=1` 并由受信任的 VM 层在 lockdown 前安装 `route_a_sosetta_jit_begin` 后才可预热。当前内核没有默认 VM 提供方，单独传启动参数不会改变用户页。当前指令已由 Tier 1 执行，预热只供后续执行，绝不回退 PC 重放。
+
+当前版本的 Rust 和 C 实现使用相同的跳板索引。升级时要用同一提交重建运行时和头文件，并重新初始化跳板池。256 个槽位用完后，已缓存的跳板仍可复用。新指令在空间与跳转距离允许时使用独立跳岛。
+
+[`sosetta_transparent.c`](../tests/sosetta_transparent.c) 用模拟的 VM 回调和实际的 Rust 静态库测试 XNU 异常处理代码。首次执行 `CNT X3, X3` 后核对结果、程序计数器和条件码，再检查 `SMAX X0, X0, X1` 只分配 16 字节并复用已预热的代码。两项都要求相邻的未证明数据保持原样。完整 XNU 启动和实机性能需要另行验证。
 
 VM 接口必须独占并固定进程的私有 COW 快照，核对 PC、指令与映射版本，提供 4 或 16 KiB 代码页和可回滚的池。进程初始化时调用 `sosetta_jit_init_rs` 和 `sosetta_jit_prewarm_helpers_rs`。Rust 直接向池基址写入并以它计算分支位移，提供方须保证该地址可安全写入且对应最终执行地址，不能传裸 EL0 指针或不同地址的别名。无法满足时 begin 必须拒绝。成功的 begin 必须提供 finish、限界读写和指令缓存同步回调。代码证明回调 `is_code_site` 只返回 0 或 1，缺省时仅可显式允许从 fault PC 出发的页内有界 CFG 和字面量排除。实际 ABI 使用保留策略掩码的 `sosetta_jit_warmup_page_policy_rs`。仅在返回 PATCHED 且 `fault_site_patched == 1` 后允许 finish 复核版本并按 W^X 发布，先同步跳岛、最后发布故障点。其余结果或版本变化须丢弃整批修改和池状态。
 
@@ -82,8 +86,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_cnt`，覆盖两种位宽和全部寄存器组合，共 2,048 种编码。每个用例用 NOP 保留对照状态，再按位宽计算 `int.bit_count()` 作为目标寄存器的期望值。源模型缺少标量 CNT 时记录 `source_cnt_executed=false`。原指令须在目标上触发 SIGILL，改写后须与期望状态一致。
 
-锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/0092f63fd456960c23ac78a9f3fbda224ac77e2e/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
-
+锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/5603472c8902e431a6db9ecb50fa235dc9d01cd2/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 
