@@ -3782,8 +3782,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Document the macOS lab job and separate Linux control.",
       "validation": "Compare CLI examples to runner arguments and root inputs.",
-      "bytes": 2835,
-      "sha256": "3e311dbb835457c89ca4e63504a846a4dcbf6d6c02a253693a3b24bf18d76d33"
+      "bytes": 3728,
+      "sha256": "153a3322375c9fcd2cfb308cae186e48e1a08239f0c9e2e6f0c274048de92afc"
     },
     {
       "path": "scripts/route_a_guest_lab/args1",
@@ -4153,8 +4153,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Time fresh SQLite processes via the model-only board and validate tagged replies.",
       "validation": "Real ARM64 CLI under the Linux model and host protocol checks. No Darwin boot claim.",
-      "bytes": 10396,
-      "sha256": "2fb5e6298b4d319836e10f9bad0769be94e4edeb4f07977c5185f27c77b946f1"
+      "bytes": 11028,
+      "sha256": "e18c36ea12fb0cfde626b9547f1477d403ac9477799b23cfcc5bb0ac19c3e057"
     },
     {
       "path": "scripts/route_a_guest_lab/stop.sh",
@@ -6949,8 +6949,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Check workload equivalence and reject malformed results or a different guest.",
       "validation": "Host unit tests with SQLite, Bash and authored lines.",
-      "bytes": 3747,
-      "sha256": "bb33f21e1de39a3afe5ab0ac52f040d21bb6cfbf725604d3f2bd60decbf5fcda"
+      "bytes": 5618,
+      "sha256": "b8e8d878c70e28bd783ce81bf0effa1f5a126260837a0feb2f148abf48e740e8"
     },
     {
       "path": "tests/test_route_a_syscall38_runtime.py",

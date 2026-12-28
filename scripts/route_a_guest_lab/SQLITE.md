@@ -17,6 +17,14 @@ python3 sqlite_bench.py --order ABBA run --guard "$LAB/qemu/tb371fc/scripts/mode
   --qemu "$LAB/qbuild/qemu-system-aarch64" --image "$PACKED" --output "$PRIVATE/interactive"
 ```
 
+To measure interactive startup with a fast console, add `--line-input` to the run
+command. It writes one generated line per shell prompt. The transport still passes
+through QEMU's emulated GENI FIFO. Use it on consoles that can accept a whole line.
+The Linux control was exercised on the board model. Darwin still needs a guest run.
+Byte pacing remains the default. If a command stalls, retry on a fresh boot without
+the flag. The runner never resends SQL or switches transport during a measurement.
+Preinstalled `--job` inputs cannot be combined with `--line-input`.
+
 For cold starts, avoid typing the SQL over the UART. Generate a job per plan, pass it
 to make_launchd_root.py as its single --script argument instead of the empty lab job,
 and repack with the same build settings. Keep the script for verification at launch.
@@ -43,6 +51,10 @@ runs after the timed commands. Changes here measure a query plan on this workloa
 - `command_ns` spans receipt of the start line to receipt of the checked result after
   the CLI has exited. It includes shell and serial overhead.
 - `from_launch_ns` starts immediately before starting the guard. This includes boot
-  and, in interactive mode, prompt waits and 20 ms per input byte.
+  and, in interactive mode, prompt waits and command delivery.
+- `first_prompt_ns` measures launch to first prompt on interactive boots. Subtract
+  this from the first `from_launch_ns` to include the shell setup and first query
+  without kernel startup. Keep `interactive` (20 ms pacing), `interactive-line`
+  and `job` results separate. Faster input alone changes no SQLite execution plan.
 - Both use host monotonic time. The guest clock is instruction-1ns on macOS and
   host-virtual on Linux. Keep results separate. No score is emitted for a failed run.
