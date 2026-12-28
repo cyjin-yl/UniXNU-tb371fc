@@ -398,25 +398,30 @@ static int verifiedVolumeMatches(const char *uuid)
     return uuid[at] == '\0' && verifiedReady();
 }
 
-static int verifiedSliceRead(uint64_t offset, void *output, size_t bytes)
+/* Every non-final chunk advances by an integral number of verification
+ * blocks. The first aligned span therefore bounds all later spans. */
+static_assert(kReadChunk % VR_BLOCK_BYTES == 0, "read chunk must preserve block offset");
+static size_t snapshotSpan(uint64_t offset, size_t bytes)
+{
+    const size_t covered = offset % VR_BLOCK_BYTES + bytes;
+    return (covered + VR_BLOCK_BYTES - 1) / VR_BLOCK_BYTES * VR_BLOCK_BYTES;
+}
+
+/* Only the requesting thread owns snapshot. It may contain unverified data
+ * after an error, so never pass the caller's I/O descriptor as scratch. */
+static int verifiedSliceRead(uint64_t offset, size_t bytes, uint8_t *snapshot, size_t capacity)
 {
     if (!verifiedReady()) {
         return EAUTH;
     }
-    if (!output || !bytes || bytes > kReadChunk ||
+    if (!snapshot || !bytes || bytes > kReadChunk ||
         offset >= gVerifiedView.image_bytes || bytes > gVerifiedView.image_bytes - offset) {
         return EINVAL;
     }
-    const uint64_t begin = offset & ~static_cast<uint64_t>(VR_BLOCK_BYTES - 1);
-    const uint64_t end = (offset + bytes + VR_BLOCK_BYTES - 1) &
-        ~static_cast<uint64_t>(VR_BLOCK_BYTES - 1);
-    const size_t span = static_cast<size_t>(end - begin);
-    if (end > gVerifiedView.image_bytes || span > kReadChunk + VR_BLOCK_BYTES) {
+    const uint64_t begin = offset - offset % VR_BLOCK_BYTES;
+    const size_t span = snapshotSpan(offset, bytes);
+    if (span > capacity || span > gVerifiedView.image_bytes - begin) {
         return EINVAL;
-    }
-    void *snapshot = IOMalloc(span);
-    if (!snapshot) {
-        return ENOMEM;
     }
     int error = gSdRoot
         ? sdcc2_slice_read(&gActiveSlice, RouteASdcc2Read, nullptr, begin, snapshot, span)
@@ -428,7 +433,7 @@ static int verifiedSliceRead(uint64_t offset, void *output, size_t bytes)
         for (size_t pos = 0; pos < span; pos += VR_BLOCK_BYTES) {
             const int result = vr_verify_block(&gVerifiedView,
                 begin / VR_BLOCK_BYTES + pos / VR_BLOCK_BYTES,
-                static_cast<const uint8_t *>(snapshot) + pos,
+                snapshot + pos,
                 VR_BLOCK_BYTES, &vr_xnu_crypto);
             if (result != VR_OK) {
                 __atomic_fetch_add(&route_a_ufs_normal_integrity_failures, 1, __ATOMIC_RELAXED);
@@ -441,10 +446,6 @@ static int verifiedSliceRead(uint64_t offset, void *output, size_t bytes)
     if (!error && !verifiedReady()) {
         error = EAUTH;
     }
-    if (!error) {
-        memcpy(output, static_cast<const uint8_t *>(snapshot) + (offset - begin), bytes);
-    }
-    IOFree(snapshot, span);
     return error;
 }
 
@@ -590,24 +591,26 @@ public:
         if (!__atomic_load_n(&online, __ATOMIC_ACQUIRE)) {
             return kIOReturnNotReady;
         }
-        void *bounce = IOMalloc(kReadChunk);
-        if (!bounce) {
+        const uint64_t length = count * kSectorBytes;
+        const uint64_t start = block * kSectorBytes;
+        const size_t capacity = snapshotSpan(start, length < kReadChunk ? length : kReadChunk);
+        uint8_t *snapshot = static_cast<uint8_t *>(IOMalloc(capacity));
+        if (!snapshot) {
             return kIOReturnNoMemory;
         }
         const IOStorageCompletion done = *completion;
-        const uint64_t length = count * kSectorBytes;
-        const uint64_t start = block * kSectorBytes;
         uint64_t copied = 0;
         IOReturn status = kIOReturnSuccess;
         __atomic_fetch_add(&route_a_ufs_normal_reads, 1, __ATOMIC_RELAXED);
         while (copied < length) {
             const size_t amount = static_cast<size_t>(
                 length - copied < kReadChunk ? length - copied : kReadChunk);
-            status = ioStatus(verifiedSliceRead(start + copied, bounce, amount));
+            const uint64_t offset = start + copied;
+            status = ioStatus(verifiedSliceRead(offset, amount, snapshot, capacity));
             if (status != kIOReturnSuccess) {
                 break;
             }
-            const uint64_t actual = buffer->writeBytes(copied, bounce, amount);
+            const uint64_t actual = buffer->writeBytes(copied, snapshot + (offset % VR_BLOCK_BYTES), amount);
             if (actual > amount) {
                 status = kIOReturnIOError;
                 break;
@@ -618,7 +621,7 @@ public:
                 break;
             }
         }
-        IOFree(bounce, kReadChunk);
+        IOFree(snapshot, capacity);
         if (status != kIOReturnSuccess) {
             __atomic_fetch_add(&route_a_ufs_normal_read_failures, 1, __ATOMIC_RELAXED);
         }
