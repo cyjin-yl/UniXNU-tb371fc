@@ -131,10 +131,33 @@ class Serial(threading.Thread):
     a few hundred of them; the UART then reports no completed byte, and XNU panics while it
     waits for one with interrupts off."""
 
-    def __init__(self, path, log, dialogue):
+    def __init__(self, path, log, dialogue, until=None):
         super().__init__(daemon=True)
-        self.path, self.log, self.waiting, self.typed, self.text = path, log, list(dialogue), 0, ""
+        self.path, self.log, self.waiting, self.typed = path, log, list(dialogue), 0
+        self.until, self.until_seen = until, False
+        self.prompt_tail = self.until_tail = ""
         self.lines = queue.Queue()
+
+    def match(self, chunk):
+        # The full transcript lives on disk. A match spanning two reads can
+        # start at most len(needle) - 1 characters before the new chunk.
+        # Stop markers may overlap a consumed prompt, so keep separate tails.
+        if self.until and not self.until_seen:
+            text = self.until_tail + chunk
+            self.until_seen = self.until in text
+            self.until_tail = text[max(0, len(text) - len(self.until) + 1):]
+        if self.waiting:
+            text = self.prompt_tail + chunk
+            while self.waiting:
+                prompt, line = self.waiting[0]
+                at = text.find(prompt)
+                if at < 0:
+                    self.prompt_tail = text[max(0, len(text) - len(prompt) + 1):]
+                    return
+                self.waiting.pop(0)
+                self.lines.put(line)
+                text = text[at + len(prompt):]
+            self.prompt_tail = ""
 
     def type_lines(self, link):
         # XNU polls the UART; a line typed at once would overrun its FIFO.
@@ -155,17 +178,14 @@ class Serial(threading.Thread):
                 break
             except OSError:
                 time.sleep(0.05)
-        decoder, seen = codecs.getincrementaldecoder("utf-8")("replace"), 0
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
         typist = threading.Thread(target=self.type_lines, args=(link,), daemon=True)
         typist.start()
         with link, self.log.open("wb") as log:
             while data := received(link):
                 log.write(data)
                 log.flush()
-                self.text += decoder.decode(data)
-                while self.waiting and (at := self.text.find(self.waiting[0][0], seen)) >= 0:
-                    seen = at + len(self.waiting[0][0])
-                    self.lines.put(self.waiting.pop(0)[1])
+                self.match(decoder.decode(data))
             self.lines.put(None)
             typist.join()
 
@@ -239,7 +259,7 @@ def main():
     raw = args.output / "framebuffer.raw"
     serial, socket_path = None, args.output / "serial.socket"
     if args.dialogue:
-        serial = Serial(socket_path, args.output / "serial.log", json.loads(args.dialogue.read_text()))
+        serial = Serial(socket_path, args.output / "serial.log", json.loads(args.dialogue.read_text()), args.until)
     ufs_gpt_slice = None
     if args.ufs_part_guid is not None and args.ufs_lun0 is None:
         parser.error("--ufs-part-guid requires --ufs-lun0")
@@ -269,7 +289,7 @@ def main():
             process.wait(timeout=min(left, interval))
             exited = True
         except subprocess.TimeoutExpired:
-            if serial and args.until and args.until in serial.text:
+            if serial and serial.until_seen:
                 seen = True
             elif glyphs and (args.until or args.panel_history):  # the guest keeps running while the monitor copies the panel
                 process.stdin.write(f"pmemsave {FB_BASE:#x} {HEIGHT * STRIDE:#x} \"{peek}\"\n")
