@@ -253,14 +253,24 @@ def validate_component_cache(prefix: Path, record: dict, identity: dict):
             raise ToolchainError(f"cached host component changed: {path}")
 
 
-def build_host_tools(args):
-    if sys.platform != "linux" or os.geteuid() != 0 or args.jobs < 1:
-        raise ToolchainError("host-tools requires Linux container root and a positive job limit")
+def check_host_mode(components_only, jobs):
+    if sys.platform != "linux" or jobs < 1:
+        raise ToolchainError("host-tools requires Linux and a positive job limit")
+    # Building the native programs touches only the caller's work and install
+    # directories. Root builds and finalization still require the container.
+    if os.geteuid() != 0:
+        if components_only:
+            return
+        raise ToolchainError("host-tools finalization requires Linux container root")
     if not (Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()):
-        raise ToolchainError("host-tools installs /usr/bin shims; run in an isolated Docker/Podman container")
+        raise ToolchainError("root host-tools builds require an isolated Docker/Podman container")
+
+
+def build_host_tools(args):
+    check_host_mode(args.components_only, args.jobs)
     work = require_external_work(args.work_dir)
     identity = json.loads((work / "identity.json").read_text())
-    prefix = Path(identity["prefix"])
+    prefix = require_external_work(Path(identity["prefix"]))
     if identity["unixnu_commit"] != UNIXNU_COMMIT or identity["llvm_commit"] != LLVM_COMMIT:
         raise ToolchainError("toolchain workspace has different source pins")
     with (work / "host-tools.lock").open("a") as lock, ExitStack() as finalization:
@@ -356,7 +366,9 @@ def build_host_tools(args):
             cache_identity = {"support": support_record, "pins": HOST_SOURCE_PINS,
                               "host": host_identity, "adapter_sha256": report["installer_adapter_sha256"]}
             report["host_identity"] = host_identity
-            cache_path = work / "host-components.json"
+            # Do not share a user's component receipts with a privileged install.
+            uid = os.geteuid()
+            cache_path = work / (f"host-components-{uid}.json" if uid else "host-components.json")
             reuse = cache_path.exists()
             if reuse:
                 validate_component_cache(prefix, json.loads(cache_path.read_text()), cache_identity)
@@ -651,7 +663,7 @@ def main(argv=None):
     host.add_argument("--llvm-config", default="llvm-config")
     host.add_argument("--jobs", type=int, default=2)
     host.add_argument("--components-only", action="store_true",
-                      help="build native host components while the independent Clang build runs")
+                      help="build native components only, without root or system shim installation")
     args = parser.parse_args(argv)
     try:
         if args.command == "build-clang":
