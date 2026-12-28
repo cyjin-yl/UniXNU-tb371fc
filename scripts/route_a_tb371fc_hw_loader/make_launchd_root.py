@@ -16,6 +16,7 @@ Apple's: the lowering changes every hash, so Apple's cache cannot match.
 The output contains Apple code. Keep it outside the repository and private.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import hmac
 import io
@@ -23,6 +24,7 @@ import json
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -92,6 +94,52 @@ def loaded_libraries(macho):
             found.append((macho[name:macho.index(b"\0", name)].decode(), LOADS[command]))
         at += size
     return found
+
+
+def digest_and_size(path):
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256")
+        return digest.hexdigest(), stream.seek(0, io.SEEK_END)
+
+
+def plain_ramdisk(header, size):
+    """Recognize only the bare, uncompressed rdsk envelope of the restore image.
+
+    The sequence must end with the APFS octet string. Any other encoding,
+    compression, or trailing field stays with the regular image reader.
+    """
+    return (len(header) == 63 and header[:2] == b"\x30\x84"
+            and int.from_bytes(header[2:6], "big") + 6 == size
+            and header[6:23] == b"\x16\x04IM4P\x16\x04rdsk\x16\x010\x04\x84"
+            and int.from_bytes(header[23:27], "big") + 27 == size
+            and header[59:63] == b"NXSB" and (size - 27) % 4096 == 0)
+
+
+@contextmanager
+def source_image(tool, path, expected, directory):
+    # apfs-tool reads an entire IM4P into memory on every stat/readlink/cat.
+    # Give its ordinary raw reader the same APFS bytes once per build. The
+    # digest still covers the whole original, including the container header.
+    with path.open("rb") as source:
+        header = source.read(63)
+        size = source.seek(0, io.SEEK_END)
+        if plain_ramdisk(header, size) and shutil.disk_usage(directory).free >= size:
+            source.seek(len(header))
+            digest = hashlib.sha256(header)
+            with tempfile.NamedTemporaryFile(dir=directory, suffix=".raw") as raw:
+                raw.write(header[27:])
+                while block := source.read(1024 * 1024):
+                    digest.update(block)
+                    raw.write(block)
+                raw.flush()
+                if digest.hexdigest() != expected or raw.tell() != size - 27:
+                    raise SystemExit("the restore image differs from --image-sha256")
+                yield Image(tool, Path(raw.name))
+            return
+        source.seek(0)
+        if hashlib.file_digest(source, "sha256").hexdigest() != expected:
+            raise SystemExit("the restore image differs from --image-sha256")
+    yield Image(tool, path)
 
 
 class Image:
@@ -520,12 +568,15 @@ def main():
     out = args.output.resolve()
     if out.is_relative_to(HERE.parents[1]):
         raise SystemExit("the root contains Apple code; build it outside the repository")
-    if sha(args.image.read_bytes()) != args.image_sha256:
-        raise SystemExit("the restore image differs from --image-sha256")
-    out.mkdir(parents=True)
-    out.chmod(0o700)
+    out.parent.mkdir(parents=True, exist_ok=True)
     tool = args.apfs_tool.resolve(strict=True)
-    image = Image(tool, args.image.resolve(strict=True))
+    with source_image(tool, args.image.resolve(strict=True), args.image_sha256, out.parent) as image:
+        build_root(args, out, tool, image)
+
+
+def build_root(args, out, tool, image):
+    out.mkdir()
+    out.chmod(0o700)
     if args.overlay:
         image = Overlay(image, args.overlay)
         builds = [plistlib.loads(source.read(VERSION))["ProductBuildVersion"] for source in (image, image.image)]
@@ -604,7 +655,7 @@ def main():
             raise SystemExit(f"{name} read back from the volume differs")
     cache = bundle_trustcaches([build_trustcache_v1([r["cdhash"] for r in (*records, *shared["files"])], cache_uuid=CACHE_UUID)])
     (out / "TrustCache.bin").write_bytes(cache)
-    root = (out / "root.raw").read_bytes()
+    root_hash, root_bytes = digest_and_size(out / "root.raw")
     report = {"schema": "route-a-tb371fc-hw-loader-launchd-root-v1", "apple_files": True, "private": True,
               "source_image": {"name": args.image.name, "sha256": args.image_sha256},
               "programs": records, "absent_weak_libraries": absent,
@@ -615,9 +666,9 @@ def main():
               "restricted_paths": len(restricted),
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
               "root_medium": args.root_medium,
-              "owner_manifest_bytes": 544 + (len(root) // 4096) * 32,
+              "owner_manifest_bytes": 544 + (root_bytes // 4096) * 32,
               "copied": {name: sha(plain[name]) for name in args.copy},
-              "root": {"filesystem": "APFS, unsealed, one volume", "bytes": len(root), "sha256": sha(root),
+              "root": {"filesystem": "APFS, unsealed, one volume", "bytes": root_bytes, "sha256": root_hash,
                        "writer_sha256": sha(tool.read_bytes())},
               "trust_cache": {"sha256": sha(cache), "bytes": len(cache), "modules": 1,
                               "entries": len({r["cdhash"] for r in (*records, *shared["files"])}), "slot": "static, in place of Apple's"},
