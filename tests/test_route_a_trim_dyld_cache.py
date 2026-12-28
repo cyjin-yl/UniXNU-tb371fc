@@ -20,6 +20,27 @@ import sosetta_cli
 
 
 class TrimAndRootTest(unittest.TestCase):
+    def test_link_prefixes_preserve_boundaries_versions_and_nested_frameworks(self):
+        base = "/Library/Ω.framework"
+        inner = f"{base}/Versions/A/Frameworks/Inner.framework"
+        programs = [f"{base}/Versions/A/Ω", f"{inner}/Versions/B/Inner"]
+        names = [f"{base}/Versions/A/ResourcesElse/a", f"{base}/Versions/B/Resources/a",
+                 f"{base}/Versions/A/PlugIns", f"{base}/Versions/A/Support-/a",
+                 f"{inner}/Versions/B/Resources/en/a", f"{base}/Versions/A/Support/y",
+                 f"{inner}/Versions/B/Resources/en/a", f"{inner}/Versions/B/XPCServices/Z"]
+        before = names.copy()
+        links = make_launchd_root.cached_links(programs, names)
+        self.assertEqual(names, before)
+        self.assertEqual(links, make_launchd_root.cached_links(programs, reversed(names)))
+        self.assertIn(f"{base}/Frameworks", links)
+        self.assertIn(f"{base}/Support", links)
+        self.assertIn(f"{inner}/Resources", links)
+        self.assertIn(f"{inner}/XPCServices", links)
+        self.assertNotIn(f"{base}/Resources", links)
+        self.assertNotIn(f"{base}/PlugIns", links)
+        self.assertNotIn(f"{inner}/Support", links)
+        self.assertNotIn(f"{inner}/Resources", make_launchd_root.cached_links(programs, []))
+
     def test_standalone_sosetta_exposes_cache_trim_subcommands(self):
         sroot = sosetta_cli.sosetta_root()
         self.assertTrue((sroot / "crates/sosetta-cli/src/cache_trim.rs").is_file())

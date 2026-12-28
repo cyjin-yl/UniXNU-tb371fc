@@ -16,6 +16,7 @@ Apple's: the lowering changes every hash, so Apple's cache cannot match.
 The output contains Apple code. Keep it outside the repository and private.
 """
 import argparse
+from bisect import bisect_left
 from contextlib import contextmanager
 import hashlib
 import hmac
@@ -333,6 +334,9 @@ def cached_links(images, names=()):
 
     `names` are the files taken from such frameworks. Their Resources, PlugIns, XPCServices (where libxpc looks for a
     service of a loaded framework) and their Support programs are looked for without the version."""
+    # All matches form a contiguous run. Only the first candidate at
+    # or after a prefix can be needed, including for nested frameworks.
+    paths = sorted(names)
     links = {}
     for name in images:
         found = re.fullmatch(r"(.*/([^/]+)\.framework)/Versions/([^/]+)/\2", name)
@@ -345,7 +349,9 @@ def cached_links(images, names=()):
         if outer:
             links[f"{outer[1]}/Frameworks"] = "Versions/Current/Frameworks"
         for part in ("PlugIns", "Resources", "Support", "XPCServices"):
-            if any(name.startswith(f"{base}/Versions/{version}/{part}/") for name in names):
+            prefix = f"{base}/Versions/{version}/{part}/"
+            index = bisect_left(paths, prefix)
+            if index < len(paths) and paths[index].startswith(prefix):
                 links[f"{base}/{part}"] = f"Versions/Current/{part}"
     return links
 
