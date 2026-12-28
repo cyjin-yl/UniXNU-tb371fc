@@ -41,7 +41,7 @@ CASE = struct.Struct("<31Q5Q4I4I60I512s")
 OUTCOME = struct.Struct("<31Q5Q4I512s")
 MAGIC = 0x45534F53
 SIGILL, SIGTRAP = 4, 5
-PC, NZCV, SIGNAL = 32, 33, 38           # positions in an unpacked outcome
+PC, NZCV, FPSR, SIGNAL = 32, 33, 37, 38           # positions in an unpacked outcome
 FPSR_BITS = (1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 7, 1 << 27)
 SOURCE_MODEL = "max,sve=off,sme=off"     # the frame's FPSIMD record is authoritative only without SVE
 # A lowering that borrows stack first moves SP down by FRAME and leaves the
@@ -253,13 +253,15 @@ FAMILIES = (("FEAT_LRCPC2", lrcpc2_cases), ("FEAT_JSCVT", jscvt_cases),
 def oracle_checks(qemu, guest):
     """Known defects of older QEMU releases in the instructions used as the oracle.
 
-    The architecture, not the emulator, defines the original instruction. Two
+    The architecture, not the emulator, defines the original instruction. These
     cases are tested on the source model before it is trusted:
 
     * LDAPUR/STLUR take a signed 9-bit offset (Arm DDI 0602). QEMU 8.2 decodes
       it unsigned; later releases use ``imm:s9`` in target/arm/tcg/a64.decode.
     * FJCVTZS clears Z when FPCR.FZ flushes a nonzero denormal input
       (FPToFixedJS in Arm DDI 0487). QEMU 8.2 sets Z for that input.
+    * Indexed FCMLA.4H must ignore the high halves of Rd and Rn. QEMU
+      8.2 accumulates FP exceptions from those inactive lanes as well.
     """
     rng = random.Random(1)
     case = state(rng)
@@ -270,8 +272,52 @@ def oracle_checks(qemu, guest):
     flushed = dict(state(rng), fpcr=1 << 24)
     flushed["v"][16 * 5:16 * 5 + 8] = struct.pack("<Q", 1)
     converted, = execute(qemu, SOURCE_MODEL, guest, [pack(flushed, [0x1E7E00A3, BRK])])
-    return dict(ldapur_signed_offset=acquire[28] == plain[28],
+    # Only the inactive half contains a signaling NaN. All active inputs
+    # are zero and all lanes of the result must be zero.
+    inactive = dict(state(rng), fpcr=0, fpsr=0, v=bytearray(512))
+    struct.pack_into("<H", inactive["v"], 16 + 8, 0x7C01)
+    probe, = execute(qemu, SOURCE_MODEL, guest, [pack(inactive, [0x2F421020, BRK])])
+    require(probe[SIGNAL] == SIGTRAP and probe[PC] == CODE_VA + 4 and
+            probe[-1][:16] == bytes(16) and probe[FPSR] in (0, 1),
+            "unexpected indexed FCMLA.4H oracle result")
+    return dict(fcmla_4h_inactive_lanes=probe[FPSR] == 0,
+                ldapur_signed_offset=acquire[28] == plain[28],
                 fjcvtzs_flushed_denormal_clears_z=not converted[NZCV] & 0b0100)
+
+
+def check_indexed_fpsr(qemu, guest, words, originals, expected):
+    """Use identical active pairs twice to obtain the cumulative flags.
+
+    The second source execution repeats the low halves of Rd and Rn in
+    the ignored lanes. The indexed multiplier always selects a low pair,
+    even with aliases. Repeating an active operation is idempotent for
+    cumulative flags. Never change an input on the target, or replace any
+    other field of the original source result.
+    """
+    indices, mirrored = [], []
+    for i, word in enumerate(words):
+        if word & 0xFFC09C00 != 0x2F401000:  # indexed .4h, H=0
+            continue
+        record = CASE.unpack(originals[i])
+        v = bytearray(record[-1])
+        for reg in (word & 31, word >> 5 & 31):
+            offset = 16 * reg
+            v[offset + 8:offset + 16] = v[offset:offset + 8]
+        indices.append(i)
+        mirrored.append(CASE.pack(*record[:-1], bytes(v)))
+    require(indices, "no indexed FCMLA.4H controls")
+    differences = []
+    for i, check in zip(indices, execute(qemu, SOURCE_MODEL, guest, mirrored)):
+        original = expected[i]
+        rd = (words[i] & 31) * 16
+        require(check[SIGNAL] == SIGTRAP and check[PC] == CODE_VA + 4 and
+                original[-1][rd:rd + 16] == check[-1][rd:rd + 16] and
+                original[FPSR] & check[FPSR] == check[FPSR],
+                "inconsistent FCMLA.4H source controls")
+        if original[FPSR] != check[FPSR]:
+            differences.append(i)
+            expected[i] = original[:FPSR] + (check[FPSR],) + original[FPSR + 1:]
+    return len(indices), differences
 
 
 def reference(feature, word, case, oracle):
@@ -478,10 +524,18 @@ def main(argv=None):
             forms = 20 if feature == "FEAT_FRINTTS" else 62
             require(len(names) == forms * args.cases and names, f"incomplete {feature} coverage")
         expected = execute(qemu["invocation"], SOURCE_MODEL, guest, references)
+        if feature == "FEAT_FCMA" and not oracle["fcmla_4h_inactive_lanes"]:
+            controls, changed = check_indexed_fpsr(qemu["invocation"], guest,
+                                                    [word for word, _ in names], originals, expected)
+            differences = len(changed)
+            require(controls == 8 * args.cases, "incomplete indexed .4h source controls")
+            substituted["inactive_half_fpsr"] = differences
+            print(f"Indexed FCMLA.4H: {controls} source controls, {differences} FPSR corrections")
         family = dict(feature=feature, cases=len(names), forms=dict(sorted(strategies.items())),
                       longest_island_words=dict(sorted(sizes.items())), rejected=dict(rejected),
                       source_model_exceptions=dict(sorted(substituted.items())),
-                      compared_with_original=len(names) - substituted["unordered_form_for_negative_offset"],
+                      compared_with_original=(len(names) - substituted["unordered_form_for_negative_offset"]
+                                              - substituted["inactive_half_fpsr"]),
                       source_completed=0, models={})
         for outcome in expected:
             family["source_completed"] += outcome[SIGNAL] == SIGTRAP and outcome[PC] == CODE_VA + 4

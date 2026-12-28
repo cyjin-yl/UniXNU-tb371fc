@@ -37,6 +37,26 @@ class RecordTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "count differs"):
             replay.decode_records(raw, probe.OUTCOME, "fixture", 2)
 
+    def test_indexed_half_control_cannot_mask_an_active_lane_difference(self):
+        word = 0x2F421020
+        cases = [probe.pack(probe.state(random.Random(2)), [word, probe.BRK])]
+        row = list(probe.OUTCOME.unpack(outcome()))
+        row[probe.FPSR] = 0x11
+        reference = [tuple(row)]
+        row[probe.FPSR] = 0x10
+        with mock.patch.object(probe, "execute", return_value=[tuple(row)]):
+            self.assertEqual(probe.check_indexed_fpsr(None, None, [word], cases, reference), (1, [0]))
+            self.assertEqual(reference, [tuple(row)])
+        bad = row.copy()
+        bad[-1] = b"\\x01" + bytes(511)
+        missing = row.copy()
+        missing[probe.FPSR] = 0x14
+        for control in (bad, missing):
+            with mock.patch.object(probe, "execute", return_value=[tuple(control)]):
+                with self.assertRaisesRegex(RuntimeError, "inconsistent FCMLA"):
+                    probe.check_indexed_fpsr(None, None, [word], cases, reference)
+        self.assertEqual(reference, [tuple(row)])
+
     def test_old_source_oracle_substitutions_and_skips_stay_explicit(self):
         def load_cases(rng, _count):
             case = probe.state(rng)
