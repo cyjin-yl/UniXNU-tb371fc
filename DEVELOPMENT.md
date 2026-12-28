@@ -40,11 +40,11 @@ git init -q "$SOSETTA_ROOT"
 git -C "$SOSETTA_ROOT" fetch --depth=1 --no-tags https://github.com/cyjin-yl/sosetta "$rev"
 git -C "$SOSETTA_ROOT" checkout -q --detach "$rev"
 test "$(git -C "$SOSETTA_ROOT" rev-parse HEAD)" = "$rev"
-cargo build --offline --release --manifest-path "$SOSETTA_ROOT/Cargo.toml" -p sosetta-cli
+cargo build --locked --offline --release --manifest-path "$SOSETTA_ROOT/Cargo.toml" -p sosetta-cli
 "$SOSETTA_BIN" paths
 ```
 
-`v0.6.0` 标签的 `Cargo.lock` 少了工作区成员 `sosetta-opt`，首次构建需允许 Cargo 在外部检出目录更新锁文件。上游 [#7](https://github.com/cyjin-yl/sosetta/pull/7) 已补齐。`SOSETTA_BIN` 只指定可执行文件，目标档案与头文件仍取自 `SOSETTA_ROOT`。生成 Mach-O 运行时还需 `rustup target add aarch64-apple-ios`。
+锁定的提交已包含完整的 `Cargo.lock`，可直接使用 `--locked`。`SOSETTA_BIN` 只指定可执行文件，目标档案与头文件仍取自 `SOSETTA_ROOT`。生成 Mach-O 运行时还需 `rustup target add aarch64-apple-ios`。
 
 ## 3. 完整主机验证
 

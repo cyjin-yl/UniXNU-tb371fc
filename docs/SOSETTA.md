@@ -1,12 +1,12 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `b0a5657631d004f7024defc6b7862ab390522bd3` / `v0.6.0`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `0092f63fd456960c23ac78a9f3fbda224ac77e2e`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
-更新：2026-12-26。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
+更新于 2026-12-28。Sosetta 是 Snapdragon Rosetta 的缩写，它是路线 A 的指令集层：先回答“这份 arm64e 程序里，每一条已证明的指令骁龙 870 能不能执行”，再把其中有规则的那部分离线改写成这颗 CPU 的原生指令。
 
 它在普通指针 PAuth 转换的基础上处理目标 CPU 缺少的指令，并保留严格的解析、代码边界、CFG 证明和签名检查。
 
-## XNU 12377 透明运行时（v0.6.0）
+## XNU 12377 透明运行时（0092f63）
 
 工作流从锁文件读取外部仓库和完整提交，校验 checkout 后设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`。内核只暂存外部 `sosetta_rt_ffi.h`，链接 `sosetta build-macho-rt` 审计过的归档。准备清单、头文件和运行时导出必须属于同一代。下文旧版探针的计数与整核链接记录只覆盖各自的历史输入。
 
@@ -22,7 +22,7 @@ VM 接口必须独占并固定进程的私有 COW 快照，核对 PC、指令与
 | --- | --- |
 | 目标 CPU 档案 `sm8250-kryo585` | 已实现并经实机 8 核 CPUID 校验；声明的特性同时等于实机 `AT_HWCAP`、实机 EL0 可见 ID 寄存器（58/58 字段一致）与 Arm 文档里两种核心的交集，否则拒绝加载 |
 | 全指令集分类 | 已实现；真实 27.0.1 `launchd` 95,991 条、`dyld` 162,106 条全部得到结论。只读审计记录覆盖完整共享缓存 4,654 个映像，按整份缓存代码范围证明 **906,503,130 条指令**（未证明的字由 35,468,945 降至 2,640,147；参照模式 873,674,332 条）；另一次严格写入记录选择 4,652 个映像、873,393,074 条已证明指令，各记录绑定各自执行版本 |
-| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ/ABS`）及可选 4 字共享跳板（`--share-helpers`）；12 月 1 日旧证明路径的 8 框架规划 1,232 处跳岛，12 月 3 日全量只读审计规划 1,248 处（27,060 B）并在缓存级代码覆盖下增至 **1,704 处（35,256 B）**，严格写入的限定运行实际生成 985 处（21,584 B）。真实 standalone `dyld` 已直接下沉 3 处跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，36 B） |
+| 等长改写、跳岛与共享跳板 | 已实现 8 个特性族（`LRCPC2`、`JSCVT`、`FlagM`、`FlagM2`、`SHA3`、`SB`、`ECV`、`CSSC CTZ/ABS/CNT`）及可选 4 字共享跳板（`--share-helpers`）；12 月 1 日旧证明路径的 8 框架规划 1,232 处跳岛，12 月 3 日全量只读审计规划 1,248 处（27,060 B）并在缓存级代码覆盖下增至 **1,704 处（35,256 B）**，严格写入的限定运行实际生成 985 处（21,584 B）。真实 standalone `dyld` 已直接下沉 3 处跳岛（1 `SB` + 2 `CNTVCTSS_EL0`，36 B） |
 | macOS 静态转译适配 | 已支持 4 KiB 与 16 KiB CodeDirectory 重算与独立校验、`--universal-slice` 通用二进制切片提取，以及 `--strip-cms-to-adhoc` 显式等长 ad-hoc 暂存（不改动固定的 `rewrite-zeta-userland.py`） |
 | QEMU 差分执行 | 8,320 例与原指令状态完全一致，使用本项目 QEMU 的 `cortex-a55`、`cortex-a77` 模型 |
 | 平板实机 EL0 静态规则验证 | **已验证**（TB371FC / SM8250 Android Linux 4.19）：原生重放（CPU 0、4、7 各 8,320 例）与全矩阵验证共 **34,515 次位级一致**（8,320 直接跳岛 + 3,185 共享跳板 × 3 簇）、24,960 次原指令实机 `SIGILL`、55×3 边界/保留指令实测 0 失败；真实共享缓存缓存级覆盖规划用到的全部 **133 种指令字**另在 3 簇各执行 **2,704 例（共 8,112 例）**，全部位级一致（初版 128 种 / 每簇 2,544 例记录同步保留） |
@@ -78,6 +78,12 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 | FEAT_ECV | `MRS Xt, CNTVCTSS_EL0` | 岛 2 条：`ISB ; MRS Xt, CNTVCT_EL0`，自动在 `native_requires` 记录 `CNTKCTL_EL1.EL0VCTEN` |
 | FEAT_CSSC | `CTZ Rd, Rn`（32/64 位） | 岛 2 条：`RBIT ; CLZ`；目的为 ZR 时 inline 成 NOP |
 | FEAT_CSSC | `ABS Rd, Rn`（32/64 位，Rust AOT 和 Rust Tier 2） | `MOV`、`TBZ`、`NEG` 后回跳。零源或零目标单字处理。保留 NZCV，负数分支依赖数据，无等时性声明 |
+| FEAT_CSSC | `CNT Rd, Rn`（32/64 位） | 通常用 12/13 条整数指令，另计进出跳岛的分支。保留 NZCV，在 128 字节红区下方保存临时寄存器。零源或零目标单字处理。 |
+
+`scripts/sosetta_probe/run.py` 单列 `cssc_cnt`，覆盖两种位宽和全部寄存器组合，共 2,048 种编码。每个用例用 NOP 保留对照状态，再按位宽计算 `int.bit_count()` 作为目标寄存器的期望值。源模型缺少标量 CNT 时记录 `source_cnt_executed=false`。原指令须在目标上触发 SIGILL，改写后须与期望状态一致。
+
+锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/0092f63fd456960c23ac78a9f3fbda224ac77e2e/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
+
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 

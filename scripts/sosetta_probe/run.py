@@ -281,14 +281,32 @@ def cssc_abs_cases(rng, count):
             yield 0x5AC02000 | sf << 31 | register(rng) << 5 | register(rng), state(rng)
 
 
-def check_cssc_abs(qemu, guest, target, models, cases):
-    """Check the emitted instructions even on older QEMU builds lacking scalar ABS."""
+def cssc_cnt_cases(rng):
+    """Every W/X register pairing, including aliases, scratch registers and ZR."""
+    for sf in (0, 1):
+        bits = 32 << sf
+        edges = (0, (1 << bits) - 1, 1 << (bits - 1))
+        for rn in range(32):
+            for rd in range(32):
+                case = state(rng)
+                if rn != 31:
+                    if rd < len(edges):
+                        case["x"][rn] = edges[rd]
+                    if not sf:  # W inputs must ignore a dirty upper half.
+                        case["x"][rn] |= 0xD15EA5ED00000000
+                yield 0x5AC01C00 | sf << 31 | rn << 5 | rd, case
+
+
+def check_cssc(qemu, guest, target, models, rule, cases):
+    """Check emitted instructions even on older QEMU builds lacking scalar CSSC."""
+    require(rule in ("abs", "cnt") and cases, "expected a nonempty ABS or CNT suite")
+    name = rule.upper()
     rows = lowerings([word for word, _ in cases], target)
-    require(len(rows) == len(cases), "CSSC ABS cases omitted")
+    require(len(rows) == len(cases), f"CSSC {name} cases omitted")
     original, control, lowered = [], [], []
     for (word, case), row in zip(cases, rows):
-        require(row["word"] == word and (row.get("lowering") or {}).get("rule") == "abs",
-                f"missing ABS lowering for {word:#010x}")
+        require(row["word"] == word and (row.get("lowering") or {}).get("rule") == rule,
+                f"missing {name} lowering for {word:#010x}")
         original.append(pack(case, [word, BRK]))
         control.append(pack(case, [0xD503201F, BRK]))  # NOP captures unmodified guest state.
         lowered.append(pack(case, *placed(row)))
@@ -299,24 +317,27 @@ def check_cssc_abs(qemu, guest, target, models, cases):
     for (word, case), baseline in zip(cases, execute(qemu, SOURCE_MODEL, guest, control)):
         require(baseline[SIGNAL] == SIGTRAP and baseline[PC] == CODE_VA + 4 and
                 list(baseline[:31]) == case["x"] and baseline[NZCV] == case["nzcv"],
-                "unexpected ABS control state")
+                f"unexpected {name} control state")
         bits = 64 if word >> 31 else 32
         mask = (1 << bits) - 1
         rn, rd = (word >> 5) & 31, word & 31
         value = (case["x"][rn] if rn != 31 else 0) & mask
         want = list(baseline)
         if rd != 31:
-            signed = value - (1 << bits) if value >> (bits - 1) else value
-            want[rd] = abs(signed) & mask
+            if rule == "cnt":
+                want[rd] = value.bit_count()
+            else:
+                signed = value - (1 << bits) if value >> (bits - 1) else value
+                want[rd] = abs(signed) & mask
         expected.append(want)
 
     raw = execute(qemu, SOURCE_MODEL, guest, original)
     unavailable = all(r[SIGNAL] == SIGILL and r[PC] == CODE_VA for r in raw)
     if not unavailable:
         require(all(not difference(want, got) for want, got in zip(expected, raw)),
-                "source ABS differs from integer semantics")
-    result = dict(cases=len(cases), oracle="integer_abs", source_abs_executed=not unavailable,
-                  models={}, passed=True)
+                f"source {name} differs from integer semantics")
+    result = dict(cases=len(cases), oracle=f"integer_{rule}", models={}, passed=True)
+    result[f"source_{rule}_executed"] = not unavailable
     for model in models:
         actual = execute(qemu, model, guest, lowered)
         trapped = execute(qemu, model, guest, original)
@@ -324,7 +345,7 @@ def check_cssc_abs(qemu, guest, target, models, cases):
         undefined = sum(r[SIGNAL] == SIGILL and r[PC] == CODE_VA for r in trapped)
         result["models"][model] = dict(identical=identical, original_raises_sigill=undefined)
         result["passed"] &= identical == undefined == len(cases)
-    print("CSSC ABS integer oracle", json.dumps(result, sort_keys=True))
+    print(f"CSSC {name} integer oracle", json.dumps(result, sort_keys=True))
     return result
 
 
@@ -414,9 +435,12 @@ def main(argv=None):
             f"{model} identical {result['identical']} sigill {result['original_raises_sigill']}"
             for model, result in family["models"].items()) + ("" if not mismatched else "  FAILED"))
     # Keep the legacy family counts, random sequence and original-word comparisons separate.
-    report["cssc_abs"] = check_cssc_abs(qemu["invocation"], guest, target.name, models,
-                                         list(cssc_abs_cases(rng, args.cases)))
-    failures += not report["cssc_abs"]["passed"]
+    for rule, cases in (("abs", list(cssc_abs_cases(rng, args.cases))), ("cnt", list(cssc_cnt_cases(rng)))):
+        if rule == "cnt":
+            require(len(cases) == len({word for word, _ in cases}) == 2048, "incomplete CNT coverage")
+        result = check_cssc(qemu["invocation"], guest, target.name, models, rule, cases)
+        report[f"cssc_{rule}"] = result
+        failures += not result["passed"]
     report.update(complete=True, passed=not failures,
                   source_model_sound=all(oracle.values()),
                   total_cases=sum(family["cases"] for family in report["families"]))
