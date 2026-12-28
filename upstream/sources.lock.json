@@ -58,7 +58,7 @@
     {
       "name": "sosetta",
       "repository": "https://github.com/cyjin-yl/sosetta",
-      "commit": "55cb32ef0fdf4145b4d3b825bdeb0cb79d18faaf",
+      "commit": "4fc5d871993fc8665b7627867b53cc48b7932f93",
       "role": "standalone pure-Rust Sosetta workspace (core/rt/accel/opt/el1-probe BSD-2-Clause-Patent; cli/tables AGPL-3.0-only)"
     }
   ]
