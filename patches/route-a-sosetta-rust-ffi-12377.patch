@@ -285,7 +285,7 @@ diff --git a/osfmk/arm64/status.c b/osfmk/arm64/status.c
 diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
-@@ -169,6 +169,274 @@
+@@ -169,6 +169,291 @@
  
  static void handle_uncategorized(arm_saved_state_t *);
  
@@ -478,6 +478,9 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
 +#ifndef CONFIG_ROUTE_A_SOSETTA_JIT
 +#define CONFIG_ROUTE_A_SOSETTA_JIT 0
 +#endif
++#ifndef CONFIG_ROUTE_A_SOSETTA_JIT_FCMA
++#define CONFIG_ROUTE_A_SOSETTA_JIT_FCMA 0
++#endif
 +#if CONFIG_ROUTE_A_SOSETTA_JIT
 +static TUNABLE(uint32_t, route_a_sosetta_jit_enabled, "sosetta-jit", 0);
 +
@@ -495,34 +498,38 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
 +extern route_a_sosetta_begin_t route_a_sosetta_jit_begin;
 +SECURITY_READ_ONLY_LATE(route_a_sosetta_begin_t) route_a_sosetta_jit_begin;
 +
-+static void
-+route_a_sosetta_warmup(thread_t thread, uint64_t pc, uint32_t instr)
++static bool
++route_a_sosetta_warmup(thread_t thread, uint64_t pc, uint32_t instr, uint32_t policy)
 +{
 +	struct route_a_sosetta_batch batch = { 0 };
 +	if (route_a_sosetta_jit_begin == NULL || pc == 0 || (pc & 3u) != 0 ||
 +	    !route_a_sosetta_jit_begin(thread, pc, instr, &batch)) {
-+		return;
++		return false;
 +	}
 +	struct sosetta_rt_ops *ops = &batch.ops;
 +	struct sosetta_jit_pool *pool = batch.pool;
 +	bool publish = false;
++	uint32_t word = 0;
 +	if (batch.finish == NULL) {
-+		return;
++		return false;
 +	}
 +	if (pool != NULL && pool->base != NULL && pool->share_helpers &&
 +	    pool->used != 0 && pool->used <= pool->capacity && pool->stats.helpers_emitted != 0 &&
 +	    (((uintptr_t)pool->base | pool->used) & 3u) == 0 &&
 +	    (batch.page_size == 4096 || batch.page_size == 16384) &&
-+	    pc >= pool->code_lo && pc < pool->code_hi && ops->read_mem &&
++	    pc >= pool->code_lo && pc < pool->code_hi && pool->code_hi - pc >= sizeof(word) &&
++	    ops->read_mem &&
 +	    ops->write_mem && ops->flush_icache &&
-+	    (ops->is_code_site ? ops->is_code_site(ops->ctx, pc) > 0 : batch.allow_bounded_cfg)) {
++	    (ops->is_code_site ? ops->is_code_site(ops->ctx, pc) > 0 : batch.allow_bounded_cfg) &&
++	    ops->read_mem(ops->ctx, pc, &word, sizeof(word), 0) == 0 && word == instr) {
 +		struct sosetta_jit_warmup_stats stats = { 0 };
 +		uint64_t base = pc & ~(uint64_t)(batch.page_size - 1);
 +		int rc = sosetta_jit_warmup_page_policy_rs(pool, base, batch.page_size,
-+		    pc, ops, CONFIG_ROUTE_A_SOSETTA_POLICY, &stats);
++		    pc, ops, policy, &stats);
 +		publish = rc == SOSETTA_JIT_PATCHED && stats.fault_site_patched == 1;
 +	}
-+	(void)batch.finish(ops->ctx, publish);
++	bool committed = batch.finish(ops->ctx, publish);
++	return publish && committed;
 +}
 +#endif /* CONFIG_ROUTE_A_SOSETTA_JIT */
 +
@@ -543,6 +550,16 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
 +	route_a_sosetta_load_int(&ist, ss, thread);
 +	int rc = sosetta_rt_emulate_int_only_rs(&ist, instr, &route_a_sosetta_ops,
 +	    CONFIG_ROUTE_A_SOSETTA_POLICY);
++#if CONFIG_ROUTE_A_SOSETTA_JIT && CONFIG_ROUTE_A_SOSETTA_JIT_FCMA
++	/* FCMA has no integer-only fallback. Retry the unchanged EL0 PC
++	 * only after the VM provider confirms publication. Restrict this
++	 * transaction to FCMA and leave the Tier 1 policy untouched. */
++	if (rc == SOSETTA_RT_UNHANDLED && route_a_sosetta_jit_enabled == 1 &&
++	    sosetta_rt_emulate_int_only_rs(&ist, instr, &route_a_sosetta_ops,
++	    SOSETTA_RT_FEAT_FCMA) == SOSETTA_RT_NEEDS_FP) {
++		return route_a_sosetta_warmup(thread, pc, instr, SOSETTA_RT_FEAT_FCMA);
++	}
++#endif
 +	if (rc == SOSETTA_RT_HANDLED) {
 +		route_a_sosetta_store_int(&ist, ss, thread);
 +	} else if (rc != SOSETTA_RT_NEEDS_FP || !route_a_sosetta_handle_fp(context, instr, thread)) {
@@ -551,7 +568,7 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
 +#if CONFIG_ROUTE_A_SOSETTA_JIT
 +	/* Tier 1 already retired this instruction. Warm only future executions. */
 +	if (route_a_sosetta_jit_enabled == 1) {
-+		route_a_sosetta_warmup(thread, pc, instr);
++		(void)route_a_sosetta_warmup(thread, pc, instr, CONFIG_ROUTE_A_SOSETTA_POLICY);
 +	}
 +#endif
 +	return true;
@@ -560,7 +577,7 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
  static void handle_kernel_breakpoint(arm_saved_state_t *, uint64_t);
  
  static void handle_user_breakpoint(arm_saved_state_t *, uint64_t) __dead2;
-@@ -950,6 +1218,11 @@
+@@ -950,6 +1235,11 @@
  		break;
  
  	case ESR_EC_MSR_TRAP:
@@ -572,7 +589,7 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
  		handle_msr_trap(state, esr);
  		break;
  /**
-@@ -1010,6 +1283,11 @@
+@@ -1010,6 +1300,11 @@
  			break;
  		}
  #endif /* CONFIG_XNUPOST */
@@ -584,7 +601,7 @@ diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
  		handle_uncategorized(&context->ss);
  		break;
  
-@@ -1831,7 +2109,35 @@
+@@ -1831,7 +2126,35 @@
  {
  	int ret = -1;
  

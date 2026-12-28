@@ -83,35 +83,42 @@
       "source": "Project-owned source. Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
       "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing.",
       "local_revision": {
-        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-        "previous_bytes": 10614,
-        "previous_sha256": "c0af6d693542ff9c0f12587cab66a2ce8fb4e307b25544b4d8221b788313d134",
-        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 10624,
+        "previous_sha256": "89ab5998884ec91179eb660ec27ec2b0c6f710db2c914c7e66b18ac946477015",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
         "previous_revision": {
-          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
           "previous_bytes": 10614,
-          "previous_sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61",
-          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+          "previous_sha256": "c0af6d693542ff9c0f12587cab66a2ce8fb4e307b25544b4d8221b788313d134",
+          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
           "previous_revision": {
-            "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
+            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
             "previous_bytes": 10614,
-            "previous_sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba",
-            "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
-            "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+            "previous_sha256": "41f3ec3a7335abc18f67d9464de406822df43aa475bd337e660a5408f6a91d61",
+            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
             "previous_revision": {
-              "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+              "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
               "previous_bytes": 10614,
-              "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
-              "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
-              "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+              "previous_sha256": "d8fc33ed201a808a71833b22993684201141ba48651a58a77aeea05ce17f7cba",
+              "reason": "Respect GENI last-byte counts and reject aliased HID map registers before the transaction.",
+              "validation": "Exercise 600 through 603 byte truncations of a 604-byte map, alias rejection and valid reads in both host suites.",
+              "previous_revision": {
+                "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
+                "previous_bytes": 10614,
+                "previous_sha256": "c10d69230333a754ab17a396156f3f05f2d1535dc3e652f2cf8885621106ae89",
+                "reason": "Read and publish the bounded SE13 HID report map and preserve length-prefixed composite input frames.",
+                "validation": "Exercise the board and GENI host suites, including the 604-byte transfer, descriptor refusal, composite lengths, padding and reset. Target execution requires independent testing."
+              }
             }
           }
         }
       },
       "bytes": 10624,
-      "sha256": "89ab5998884ec91179eb660ec27ec2b0c6f710db2c914c7e66b18ac946477015"
+      "sha256": "6f65fb9c9050a6aad9e66151ce4c4a75860b5f39831ce5c8874ddb8b0d25283b"
     },
     {
       "path": "docs/ROUTE_A_MACOS_STAGE6B_LIVE_SM8250_BOARD_HW.md",
@@ -178,28 +185,35 @@
     },
     {
       "path": "docs/SOSETTA.md",
-      "bytes": 126070,
-      "sha256": "993ca50f8db1404ec7691c1d65104e0ce3f24359442900cb5525fc7e049235b4",
+      "bytes": 126670,
+      "sha256": "7880460a0323ba483eb814beb3dde429cc7f320a213b51d8af5a9fd7a607b25e",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
-        "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
-        "previous_bytes": 125140,
-        "previous_sha256": "0dd74926da3c835fc0beae3538c3c79f0a7e060933f4d4526eedc67ae145d514",
-        "reason": "Document FRINTTS and FCMA AOT support and the limits of the zero-FP kernel path.",
-        "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 126070,
+        "previous_sha256": "993ca50f8db1404ec7691c1d65104e0ce3f24359442900cb5525fc7e049235b4",
+        "reason": "Describe the separate retry case for unretired FCMA and the provider requirement.",
+        "validation": "Compare with the tested glue and its default policy.",
         "previous_revision": {
-          "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
-          "previous_bytes": 124469,
-          "previous_sha256": "8e37a8f5e4cc548efac896204f7b0500b53ae3e21c3e0718aa63da22fa1299fb",
-          "reason": "Record pool upgrade requirements and the two additional exception path checks.",
+          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+          "previous_bytes": 125140,
+          "previous_sha256": "0dd74926da3c835fc0beae3538c3c79f0a7e060933f4d4526eedc67ae145d514",
+          "reason": "Document FRINTTS and FCMA AOT support and the limits of the zero-FP kernel path.",
           "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
           "previous_revision": {
-            "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-            "previous_bytes": 123487,
-            "previous_sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
-            "reason": "Describe scalar CNT support and validation limits in the pinned Sosetta revision.",
-            "validation": "Check lowering rules and QEMU results against the upstream CLI and documentation."
+            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "previous_bytes": 124469,
+            "previous_sha256": "8e37a8f5e4cc548efac896204f7b0500b53ae3e21c3e0718aa63da22fa1299fb",
+            "reason": "Record pool upgrade requirements and the two additional exception path checks.",
+            "validation": "Compare the external header and Rust implementation and run the extracted glue test.",
+            "previous_revision": {
+              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+              "previous_bytes": 123487,
+              "previous_sha256": "58593aa7085bf83cd1e6ab4ce11eb827365a9b6867813e92c276268ee5183282",
+              "reason": "Describe scalar CNT support and validation limits in the pinned Sosetta revision.",
+              "validation": "Check lowering rules and QEMU results against the upstream CLI and documentation."
+            }
           }
         }
       }
@@ -2709,10 +2723,17 @@
     },
     {
       "path": "patches/route-a-sosetta-rust-ffi-12377.patch",
-      "bytes": 19881,
-      "sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
+      "bytes": 20760,
+      "sha256": "2e67f31823bb68bfb9c6fb644b58c11ff04ebd92bf1436f673e5cf72483fd465",
       "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
+      "source": "Route A consumer of the pinned external Sosetta runtime.",
+      "local_revision": {
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 19881,
+        "previous_sha256": "42fba2e14a81c29cabb87a365aa01e7e51a6679d8826c17b81cdc019e3ae53bb",
+        "reason": "Support opt-in EL0 FCMA retry after a committed VM transaction. Keep Tier 1 policy unchanged.",
+        "validation": "Strict patch application and extracted exception glue under UBSan with the pinned Rust ABI."
+      }
     },
     {
       "path": "patches/route-a-tb371fc-board-hw-hooks-12377.patch",
@@ -2807,14 +2828,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 26728,
-      "sha256": "87191a9b3c7145eec95a78013735ed55596b541915fe338e0761c443c841aa76",
+      "bytes": 26724,
+      "sha256": "7d4464df341741628578ac8a3544fe87b6087a088c85582f28c099cec2b8a083",
       "local_revision": {
-        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
-        "previous_bytes": 22475,
-        "previous_sha256": "3c6f2e924fdde0df3caf15dbe7fc862c6b946a688eb6aec49de3f373ac83ee2a",
-        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
-        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 26728,
+        "previous_sha256": "87191a9b3c7145eec95a78013735ed55596b541915fe338e0761c443c841aa76",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
+        "previous_revision": {
+          "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+          "previous_bytes": 22475,
+          "previous_sha256": "3c6f2e924fdde0df3caf15dbe7fc862c6b946a688eb6aec49de3f373ac83ee2a",
+          "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+          "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+        }
       }
     },
     {
@@ -2874,35 +2902,42 @@
       "source": "Project-owned source. Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
       "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
-        "previous_bytes": 40117,
-        "previous_sha256": "cc96fd6c90b7e77debe42e2101f7c95a61b79117667e0de303d5399c274b7b49",
-        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
-        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 44741,
+        "previous_sha256": "a38c81ad4ae164a0d81f118825fc08762901b3832b943e98495c4d8261383c4d",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
         "previous_revision": {
-          "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
-          "previous_bytes": 39091,
-          "previous_sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad",
-          "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
-          "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+          "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+          "previous_bytes": 40117,
+          "previous_sha256": "cc96fd6c90b7e77debe42e2101f7c95a61b79117667e0de303d5399c274b7b49",
+          "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+          "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
           "previous_revision": {
-            "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-            "previous_bytes": 38898,
-            "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
-            "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-            "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+            "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+            "previous_bytes": 39091,
+            "previous_sha256": "d59c875d66729637a7f75b08303965aae66ec20b6ce723a9b21141d6805669ad",
+            "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+            "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
             "previous_revision": {
-              "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-              "previous_bytes": 34301,
-              "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
-              "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-              "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+              "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+              "previous_bytes": 38898,
+              "previous_sha256": "6d24a69c096bb8cb2f75282158f01cc690bd9ed04363f3a30c49d2eb33dd0b44",
+              "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+              "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+              "previous_revision": {
+                "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+                "previous_bytes": 34301,
+                "previous_sha256": "1b0c054b0441c59bcafd13f8e436289c98b3041c943237fdd97028a6a72540d8",
+                "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+                "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI."
+              }
             }
           }
         }
       },
-      "bytes": 44741,
-      "sha256": "a38c81ad4ae164a0d81f118825fc08762901b3832b943e98495c4d8261383c4d"
+      "bytes": 45502,
+      "sha256": "9d5422975fedc99801035b79bd3dafe4828a6ae5d7d4196a90b46e8d74f1d3ce"
     },
     {
       "path": "scripts/build_route_a_macos_service_root.py",
@@ -5945,35 +5980,42 @@
       "source": "Project-owned source. Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
       "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites.",
       "local_revision": {
-        "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 56458,
-        "previous_sha256": "d0a89f0bc85fb06a014d56f41cab0e83653ce1138378291652e213e956077c64",
-        "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
-        "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
+        "previous_sha256": "0fa025c012ab2bb4135c68092b8ad187d64307875692f0880400da1dae9faae2",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
         "previous_revision": {
-          "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-          "previous_bytes": 56244,
-          "previous_sha256": "3598915affa1d4f59b2b32db84fd21e6d1887b219c2fc18cba5562e000a11a08",
-          "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-          "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+          "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+          "previous_bytes": 56458,
+          "previous_sha256": "d0a89f0bc85fb06a014d56f41cab0e83653ce1138378291652e213e956077c64",
+          "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+          "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
           "previous_revision": {
-            "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-            "previous_bytes": 56209,
-            "previous_sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3",
-            "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-            "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+            "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+            "previous_bytes": 56244,
+            "previous_sha256": "3598915affa1d4f59b2b32db84fd21e6d1887b219c2fc18cba5562e000a11a08",
+            "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+            "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
             "previous_revision": {
-              "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+              "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
               "previous_bytes": 56209,
-              "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
-              "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
-              "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+              "previous_sha256": "e8f01cc8207175294c14bf3b896686820df78e13bcb9586c3819f30ad4fcd6d3",
+              "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+              "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
+              "previous_revision": {
+                "derived_from_commit": "c3c7eed0d2bdd69ac0412ee0058b42ff0e906dd7",
+                "previous_bytes": 56209,
+                "previous_sha256": "c9848c63c908df7ad0a818023efb9616257293402ad9bcd4c6673fa1287976b8",
+                "reason": "Pin the complete macOS source tree after replacing only the four SE13 board and transport overlays.",
+                "validation": "Reapply the pinned 133 patches to a clean source tree, verify the source inventory before build fixes, and execute both host suites."
+              }
             }
           }
         }
       },
       "bytes": 56458,
-      "sha256": "0fa025c012ab2bb4135c68092b8ad187d64307875692f0880400da1dae9faae2"
+      "sha256": "9af06d106f99d3978b72d448d755a23a9811feb70932e64097b1839ca21991ac"
     },
     {
       "path": "scripts/seal_route_a_pacga_el0.py",
@@ -6146,22 +6188,29 @@
     },
     {
       "path": "tests/sosetta_transparent.c",
-      "bytes": 8852,
-      "sha256": "6e898e5d5fce650a3e81912912d5ba8bc462fb4efa6ce233ce1e6cdbd1338965",
+      "bytes": 10337,
+      "sha256": "bb5dac0159e4f39c916cadfea654b11fde64b5ee8ba150a7a0bff1ac34922a27",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
-        "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
-        "previous_bytes": 7653,
-        "previous_sha256": "5528d149ec71f416ef03527e3af46f01a8f7504dce0f520f8476302658d43b64",
-        "reason": "Check mixed-lane FRINTTS retirement, subsequent island publication and the existing FCMA policy.",
-        "validation": "Run test_route_a_sosetta_transparent.py under UBSan with the pinned Rust static library and mock VM provider.",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 8852,
+        "previous_sha256": "6e898e5d5fce650a3e81912912d5ba8bc462fb4efa6ce233ce1e6cdbd1338965",
+        "reason": "Check unchanged user state, opt-in and default behavior, rejected sites, modified words and aborted publication.",
+        "validation": "Exercise the production handler with a host VM fixture and the Rust static library.",
         "previous_revision": {
-          "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
-          "previous_bytes": 6426,
-          "previous_sha256": "efb4034b7fbd108d41207b07a4cb678a888888fd220ccbcef1fec6b620aa1deb",
-          "reason": "Check the XNU trap glue with a direct CNT island and a prewarmed SMAX trampoline.",
-          "validation": "Run test_route_a_sosetta_transparent.py under UBSan with the pinned Rust static library and mock VM provider."
+          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+          "previous_bytes": 7653,
+          "previous_sha256": "5528d149ec71f416ef03527e3af46f01a8f7504dce0f520f8476302658d43b64",
+          "reason": "Check mixed-lane FRINTTS retirement, subsequent island publication and the existing FCMA policy.",
+          "validation": "Run test_route_a_sosetta_transparent.py under UBSan with the pinned Rust static library and mock VM provider.",
+          "previous_revision": {
+            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "previous_bytes": 6426,
+            "previous_sha256": "efb4034b7fbd108d41207b07a4cb678a888888fd220ccbcef1fec6b620aa1deb",
+            "reason": "Check the XNU trap glue with a direct CNT island and a prewarmed SMAX trampoline.",
+            "validation": "Run test_route_a_sosetta_transparent.py under UBSan with the pinned Rust static library and mock VM provider."
+          }
         }
       }
     },
@@ -6392,59 +6441,66 @@
       "source": "Project-owned source. Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
       "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory.",
       "local_revision": {
-        "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 50747,
-        "previous_sha256": "e7bba74ec320062b5b4d1453fe7c035276f56b7d94d8e38599c50152640c5e9c",
-        "reason": "Refresh the external verifier fixture with the pinned revision.",
-        "validation": "Run the kernel test file including the manifest mutation checks.",
+        "previous_sha256": "26e276134d7b2e387d07b5e5c7d6cf2f05237d4486b3a012df5cf188e6810d16",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
         "previous_revision": {
-          "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+          "derived_from_commit": "0b98f8ffeb0f5b2eb4bc962a27e97e0d34b45775",
           "previous_bytes": 50747,
-          "previous_sha256": "d64f177b8e054cf326f63dfdfe00fdb952ab6ac9c25dcafbb28117a6a64464b8",
+          "previous_sha256": "e7bba74ec320062b5b4d1453fe7c035276f56b7d94d8e38599c50152640c5e9c",
           "reason": "Refresh the external verifier fixture with the pinned revision.",
           "validation": "Run the kernel test file including the manifest mutation checks.",
           "previous_revision": {
-            "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
-            "previous_bytes": 50756,
-            "previous_sha256": "1ce9cc948f5535bb10837d1fee3c7e3df9eb08029fa8b53eaf4bc1a08c6abd96",
-            "reason": "Exercise manifest binding with the current pinned external source.",
-            "validation": "Run test_route_a_macos_kernel.py with the pinned external CLI.",
+            "derived_from_commit": "2b9503116ba82bc61eb51ad0ed2bf52c913860bc",
+            "previous_bytes": 50747,
+            "previous_sha256": "d64f177b8e054cf326f63dfdfe00fdb952ab6ac9c25dcafbb28117a6a64464b8",
+            "reason": "Refresh the external verifier fixture with the pinned revision.",
+            "validation": "Run the kernel test file including the manifest mutation checks.",
             "previous_revision": {
-              "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
-              "previous_bytes": 46073,
-              "previous_sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b",
-              "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
-              "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+              "derived_from_commit": "9775112e750297ccbb5a60086b3c88397323e3a4",
+              "previous_bytes": 50756,
+              "previous_sha256": "1ce9cc948f5535bb10837d1fee3c7e3df9eb08029fa8b53eaf4bc1a08c6abd96",
+              "reason": "Exercise manifest binding with the current pinned external source.",
+              "validation": "Run test_route_a_macos_kernel.py with the pinned external CLI.",
               "previous_revision": {
-                "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
-                "previous_bytes": 39769,
-                "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
-                "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
-                "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+                "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+                "previous_bytes": 46073,
+                "previous_sha256": "6fd949119e13af6bcab651938e6b15887dfe756f5aa92876bed4b6b3529e815b",
+                "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+                "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
                 "previous_revision": {
-                  "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
-                  "previous_bytes": 39415,
-                  "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
-                  "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
-                  "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
+                  "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
+                  "previous_bytes": 39769,
+                  "previous_sha256": "70908532c64c44a211860d774d7b80bc3b3baa2fb38f4c94d5ae05986ab28393",
+                  "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+                  "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
                   "previous_revision": {
-                    "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
-                    "previous_bytes": 34717,
-                    "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
-                    "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
-                    "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
+                    "derived_from_commit": "a32e9a7fc2bb8a0589d5c00ea0158fa407557fd3",
+                    "previous_bytes": 39415,
+                    "previous_sha256": "d68417e83a8a077dd0b62c337f6b67cd01a707baee01fed07af973947e72d903",
+                    "reason": "Compare the runtime used by the platform to the fileset version even without a separate outer runtime pointer. Verify preparation records against the frozen inputs.",
+                    "validation": "Check a mixed-version native link fixture and reject either missing frozen preparation record with the real inventory.",
                     "previous_revision": {
-                      "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
-                      "previous_bytes": 34607,
-                      "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
-                      "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
-                      "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+                      "derived_from_commit": "95db16e92a562caaa82b894cd35c2f056d4c0b2e",
+                      "previous_bytes": 34717,
+                      "previous_sha256": "040e74996ba37ea3ea60c743da9ff188cce752f3ec8ccacf46717072f7e61e0a",
+                      "reason": "Bind the native GIC runtime, platform, CoreCrypto and fileset paths to the board display preparation independently of older reports.",
+                      "validation": "Exercise the freshly prepared XNU inventory, independent link map fixtures and mismatch cases with ordinary CI.",
                       "previous_revision": {
-                        "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
-                        "previous_bytes": 34523,
-                        "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
-                        "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
-                        "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+                        "derived_from_commit": "9b7ba01f3516b8ff1c7d7ec652d7802248142a03",
+                        "previous_bytes": 34607,
+                        "previous_sha256": "e0592cd464b9467cd0ffac7cb98678dfa57655b2805e9801eac176cc1df883a7",
+                        "reason": "Only sample the known firmware scanout and retain metaclasses while reading. Check the private helper in new archives while keeping linked kernel contracts stable.",
+                        "validation": "Exercise tagged, virtual, offset and short buffers in the host suite and validate preparation against the pinned Apple XNU sources.",
+                        "previous_revision": {
+                          "derived_from_commit": "e27e2544b25b04ae2ef46a48daaf543951ece8f5",
+                          "previous_bytes": 34523,
+                          "previous_sha256": "18ad0453420cc3d7dff3aa8b589d78af32ae310c138e413fd655758791a1f3f9",
+                          "reason": "Distinguish the display classes and sample only visible pixels per live read, preserving the public telemetry layout.",
+                          "validation": "Run the BoardHW C++ and C host tests, verify overlay hashes and rebuild the pinned macOS source inventory."
+                        }
                       }
                     }
                   }
@@ -6454,8 +6510,8 @@
           }
         }
       },
-      "bytes": 50747,
-      "sha256": "26e276134d7b2e387d07b5e5c7d6cf2f05237d4486b3a012df5cf188e6810d16"
+      "bytes": 51197,
+      "sha256": "3feabe580b2001332930a2f1af698c1f15b49241c2a2f078e1a8423d47719ac8"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",
@@ -6724,10 +6780,17 @@
     },
     {
       "path": "tests/test_route_a_sosetta_transparent.py",
-      "bytes": 2717,
-      "sha256": "16937dabd32b677cadc22303c9359ba41087e10ce993c1cb01b14f95d1324f4a",
+      "bytes": 2882,
+      "sha256": "826372c50fe2a950697524b1fae74fb9b3cb9f0e1f57366176609b360e72d8f8",
       "component": "route-a-sosetta",
-      "source": "Route A consumer of the pinned external Sosetta runtime."
+      "source": "Route A consumer of the pinned external Sosetta runtime.",
+      "local_revision": {
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 2717,
+        "previous_sha256": "16937dabd32b677cadc22303c9359ba41087e10ce993c1cb01b14f95d1324f4a",
+        "reason": "Build the extracted glue with FCMA retry both disabled and enabled.",
+        "validation": "Build and execute both variants under UBSan."
+      }
     },
     {
       "path": "tests/test_route_a_sosetta_userspace.py",
@@ -6822,28 +6885,35 @@
       "source": "Project-owned source. Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
       "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI.",
       "local_revision": {
-        "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
-        "previous_bytes": 8127,
-        "previous_sha256": "3d9816fd19072076dcdc82aafa67592077be11931d4fab198e76a98dbeec4dd9",
-        "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
-        "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
+        "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
+        "previous_bytes": 7866,
+        "previous_sha256": "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5",
+        "reason": "Pin the FCMA-aware handler and native GIC inputs while retaining the previous runtime replay contracts.",
+        "validation": "Rebuild the 133-patch inventory, verify the native GIC fix series and replay first-light IRQ hunks.",
         "previous_revision": {
-          "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
-          "previous_bytes": 6057,
-          "previous_sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
-          "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
-          "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+          "derived_from_commit": "9d77c1ee297077bf8a7822885fd4ab84c20e491a",
+          "previous_bytes": 8127,
+          "previous_sha256": "3d9816fd19072076dcdc82aafa67592077be11931d4fab198e76a98dbeec4dd9",
+          "reason": "Select GENI directly in the pinned pe_serial.c after the native UART patch.",
+          "validation": "Compile the staged selector and transmit callbacks with the native GIC flag on the host.",
           "previous_revision": {
-            "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+            "derived_from_commit": "7a988b8aba5a84db8a3676dbb47c79e8395e6608",
             "previous_bytes": 6057,
-            "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
-            "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
-            "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+            "previous_sha256": "dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
+            "reason": "Select native GENI UART with the macOS TB371FC GIC configuration and bound the early transmit loop.",
+            "validation": "Pinned XNU staging, extracted C transmit tests with register substitutes and versioned runtime contract tests.",
+            "previous_revision": {
+              "derived_from_commit": "ee96c9703757cd0c3b2369d07b5d87524eda5f07",
+              "previous_bytes": 6057,
+              "previous_sha256": "f1fedb7b5bae554893bd55a6773364b80ff571ec04a24f4c4fa47cdd861db6d4",
+              "reason": "Bind both macOS preparation consumers to the board provider with the checked physical scanout prefix.",
+              "validation": "Re-create the complete pinned macOS preparation and apply the source-bound build fixes in ordinary CI."
+            }
           }
         }
       },
       "bytes": 7866,
-      "sha256": "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"
+      "sha256": "4cb5cfda1e893bf39f4d0a7f3bd6be339230a075552d12324d0521aacea77d70"
     },
     {
       "path": "upstream/sources.lock.json",

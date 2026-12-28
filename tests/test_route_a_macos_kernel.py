@@ -176,6 +176,11 @@ class MacOSRuntimeBootstrapTests(unittest.TestCase):
         raw, records, _ = build.build_fix_plan(ROOT, kernel_profile="macos27", native_gicv3=True)
         inventory = build.MACOS_SOURCE_INVENTORY_SHA256
         self.assertEqual(inventory, runtime.DISPLAY_INVENTORY)
+        previous = runtime.PRE_FCMA_INVENTORY
+        self.assertEqual(runtime.SLEH_LINE_DELTAS[previous], 115)
+        self.assertEqual(runtime.source_hashes(previous)["osfmk/arm64/sleh.c"],
+                         "f8344bab61352777c0d38cff87ae2c9d5a9c7ca106c5eb7b2279f5b460bbeb4d")
+        self.assertTrue(set(runtime.DISPLAY_PLANS[previous]).isdisjoint(runtime.DISPLAY_PLANS[inventory]))
         self.assertIn(inventory, runtime.BOARD_INVENTORIES)
         self.assertEqual(runtime.required_board_symbols(inventory),
                          {"_" + name for name in build.MACOS_BOARD_ARCHIVE_SYMBOLS | build.MACOS_BOARD_SYSCTL_SYMBOLS})
@@ -724,7 +729,7 @@ int main(void) {
             sleh = "osfmk/arm64/sleh.c"
             original = (tree / sleh).read_bytes()
             self.assertEqual(build.digest(original), runtime.SOURCE_HASHES[sleh])
-            first_light = replay_patch(original, PATCH.read_bytes(), sleh, line_delta=115)
+            first_light = replay_patch(original, PATCH.read_bytes(), sleh, line_delta=runtime.SLEH_LINE_DELTAS[build.MACOS_SOURCE_INVENTORY_SHA256])
             self.assertIn(b"ml_get_timer_pending() ? DBG_INTR_TYPE_TIMER", first_light)
             self.check_optional_owner_hooks(original_init, tree, output)
             self.check_geni_uart(tree, output)

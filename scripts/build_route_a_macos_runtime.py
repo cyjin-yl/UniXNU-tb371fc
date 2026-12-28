@@ -25,12 +25,16 @@ import time
 SOURCE_HASHES = {
     "osfmk/arm/thread.h": "32937da9ecf3d6a2db7f1c57c9228030a9b3eb8a57d69896a25fbec82c819cad",
     "osfmk/arm64/status.c": "a1fbfd5c885666acf14d12c328090371dbd4941b8b858e4df7150923d60c7a36",
-    "osfmk/arm64/sleh.c": "f8344bab61352777c0d38cff87ae2c9d5a9c7ca106c5eb7b2279f5b460bbeb4d",
+    "osfmk/arm64/sleh.c": "7af7ebcdc1e97595a02c18e0c324d6434ad8211e4f82c4fc943a738f7e1bdb43",
     "osfmk/arm64/locore.s": "bba47eb65e9f8c27b1414606fdb088ef4bf6b230e0ce26ebf0c2d8271d83b228",
     "osfmk/arm64/exception_asm.h": "205d6b747f8d18c093931355c4b13cdd0a8ff22a9c0e4eed69a1c32e6cbc98e6",
     "osfmk/arm64/route_a_pacga_qarma5.h": "402aabd6dbf2faf61b036610d8ef717a9572acd2f3856795ba518d109337c695",
     "osfmk/arm64/route_a_pacga_abi.h": "039f5af6a55e912647246232c20477364c596136857150045290cef1f543f782",
     "osfmk/arm64/sosetta_rt_ffi.h": "84e9884690cc5292db7d618c55aeea00379fbead6a5e236839a154a81bf36f46",
+}
+PRE_FCMA_SOURCE_HASHES = {
+    **SOURCE_HASHES,
+    "osfmk/arm64/sleh.c": "f8344bab61352777c0d38cff87ae2c9d5a9c7ca106c5eb7b2279f5b460bbeb4d",
 }
 LEGACY_SOURCE_HASHES = {
     **SOURCE_HASHES,
@@ -63,17 +67,25 @@ PREPARED_INVENTORY = "8d27a15f14c10355b763731308a4e9292372d07a83d41a9038e887411d
 # The SE13 report map and bounded firmware scanout use a new board archive.
 # Keep the published native GIC inventory reproducible on its own tree.
 LEGACY_DISPLAY_INVENTORY = "db2755f97dba9e9ccef5ed54ba64ba96412e0a916a98f0e955e539cf9f695aa1"
-DISPLAY_INVENTORY = "2f0740963f9e791cee28dc9da0f3242fad87750c74bd24f992182f635b83cd0a"
-DISPLAY_FIXES = "3eb7809356570ebe322d1d312ad7830f3e0c9cf6226e3ba561b599b32b457180"
-GENI_FIXES = "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"
+PRE_FCMA_INVENTORY = "2f0740963f9e791cee28dc9da0f3242fad87750c74bd24f992182f635b83cd0a"
+DISPLAY_INVENTORY = "9bc72783208638c8f8e44d07e83b9a2fd29940aeb5963729983a14011150407b"
+DISPLAY_FIXES = "c85645b0579bd71d791da56685718aa8af34cbdba4d6f36a437425f4c3c8febf"
+GENI_FIXES = "4cb5cfda1e893bf39f4d0a7f3bd6be339230a075552d12324d0521aacea77d70"
+# IRQ hunks start after the Sosetta handler. Keep the old replay offset
+# bound to its exact source inventory and its own two build manifests.
+SLEH_LINE_DELTAS = {PRE_FCMA_INVENTORY: 115, DISPLAY_INVENTORY: 132}
 DISPLAY_PLANS = {
     LEGACY_DISPLAY_INVENTORY: ("dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
                                "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"),
+    PRE_FCMA_INVENTORY: ("3eb7809356570ebe322d1d312ad7830f3e0c9cf6226e3ba561b599b32b457180",
+                         "1b537783357bf6f34660b4007ee3335d720906aeacabaa3659ddcbe25161f9c5"),
     DISPLAY_INVENTORY: (DISPLAY_FIXES, GENI_FIXES),
 }
 
 
 def source_hashes(inventory):
+    if inventory == PRE_FCMA_INVENTORY:
+        return PRE_FCMA_SOURCE_HASHES
     return SOURCE_HASHES if inventory == DISPLAY_INVENTORY else LEGACY_SOURCE_HASHES
 
 
@@ -88,6 +100,7 @@ SUPPORTED_PREPARED_INVENTORIES = {
     TOPOLOGY_V3_INVENTORY: None,
     PREPARED_INVENTORY: None,
     LEGACY_DISPLAY_INVENTORY: None,
+    PRE_FCMA_INVENTORY: None,
     DISPLAY_INVENTORY: None,
 }
 BOARD_INVENTORIES = {STAGE6F_INVENTORY, TOPOLOGY_V3_INVENTORY, *NATIVE_BOARD_INVENTORIES}
@@ -528,7 +541,7 @@ def run(args):
             require(external_verifier["ffi_header"]["sha256"] == hashes["osfmk/arm64/sosetta_rt_ffi.h"],
                     "external Sosetta header differs from the prepared kernel ABI")
             report["macho_verifier"] = external_verifier
-        exports = REQUIRED_EXPORTS if prepared_inventory == DISPLAY_INVENTORY else LEGACY_EXPORTS
+        exports = REQUIRED_EXPORTS if prepared_inventory in (PRE_FCMA_INVENTORY, DISPLAY_INVENTORY) else LEGACY_EXPORTS
         report["runtime"] = verify_runtime(args.runtime_archive, args.runtime_report, inspect_macho_object, exports)
         if external_verifier is not None:
             verify_external_sosetta_verifier(external_verifier, contract_sosetta_cli, contract_root)

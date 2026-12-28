@@ -12,7 +12,9 @@
 
 - **Tier 0** 在 exec 或 dyld 加载前用 `scripts/sosetta_cli.py` 的 `aot_cache_path(cdhash)` 查询签名映像。它调用 `sosetta aot-cache-key --target sm8250-kryo585 --cdhash <40位十六进制值> --raw-path`，返回 `/var/db/sosetta/<aa>/<bb>/<hash>.aot`。前两级目录取摘要首四位。路径只用于查找，加载方仍须验证签名、映像身份和策略。异常处理器不访问磁盘。
 - **Tier 1** 在未定义指令和系统寄存器陷阱中先传入 272 字节整数状态。只有 `SOSETTA_RT_NEEDS_FP` 且有有效 NEON 保存区时才构造 800 字节完整状态。对齐异常只用 `sosetta_rt_emulate_align_int_only_rs`。未对齐 CAS 按 Rn 或 SP 的 `(addr >> 6) & 63` 选择一把可睡眠锁。锁组和互斥锁分别在 XNU LOCKS 第二、第四阶段初始化。相隔 4 KiB 的地址会碰撞，锁只协调同条带的仿真操作，不保证与原生访问之间的原子性。
-- **Tier 2** 默认关闭。编译启用 `CONFIG_ROUTE_A_SOSETTA_JIT=1`、传入 `sosetta-jit=1` 并由受信任的 VM 层在 lockdown 前安装 `route_a_sosetta_jit_begin` 后才可预热。当前内核没有默认 VM 提供方，单独传启动参数不会改变用户页。当前指令已由 Tier 1 执行，预热只供后续执行，绝不回退 PC 重放。
+- **Tier 2** 默认关闭。编译启用 `CONFIG_ROUTE_A_SOSETTA_JIT=1`、传入 `sosetta-jit=1` 并由受信任的 VM 层在 lockdown 前安装 `route_a_sosetta_jit_begin` 后才可预热。当前内核没有默认 VM 提供方，单独传启动参数不会改变用户页。对 Tier 1 已完成的指令，预热只供后续执行。
+
+若额外编译启用 `CONFIG_ROUTE_A_SOSETTA_JIT_FCMA=1`，未被 Tier 1 处理的 `FCADD` 与 `FCMLA` 可以单独申请发布 EL0 跳岛。此选项默认关闭，也要求启用 Tier 2 并安装 VM 提供方。内核先确认代码位置和事务中的指令，再只为复数运算生成代码。仅当回调确认发布成功时，才保持原始 PC 和用户寄存器返回，让 EL0 首次执行该运算。事务未提交、位置未经确认或指令已变化时，保持未处理状态。内核不执行浮点运算。测试用模拟 VM 回调检查这些条件，尚未验证实际页映射或完整内核启动。
 
 当前版本的 Rust 和 C 实现使用相同的跳板索引。升级时要用同一提交重建运行时和头文件，并重新初始化跳板池。256 个槽位用完后，已缓存的跳板仍可复用。新指令在空间与跳转距离允许时使用独立跳岛。
 
