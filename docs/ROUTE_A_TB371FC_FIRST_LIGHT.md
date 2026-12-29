@@ -1,9 +1,23 @@
 # TB371FC first light: XNU on the tablet's panel
 
-Status on 2026-12-22: **ready for a first try on the tablet; checked on QEMU only.** Nothing in this
-file has run on hardware. The image is private (it contains corecrypto); this repository holds the
+Status on 2026-12-22: **ready for a first try on the tablet; checked on QEMU only.** Every run
+recorded in this file was on QEMU. The image is private (it contains corecrypto); this repository holds the
 source, the checks and the digests ([second image](evidence/route-a-tb371fc-first-light-kexec-20261222.json),
 [first image](evidence/route-a-tb371fc-first-light-20261222.json)).
+
+**Reported on the tablet on 2026-12-26; not re-verified.** The coordinating agent's memory entry of
+that date records one zero-flash start at 23:45 CST: `bootmenu.once` and kexec from the boot menu,
+the panel lighting, the APSS watchdog resetting the tablet back to Android 14, and `misc` cleared.
+The entry also has the words `vnguard all successfully`. `vnguard` is XNU's Guarded vnode policy;
+its line, `Security policy loaded: Guarded vnode policy (vnguard)`, is on the panel console of a
+QEMU boot recorded in [the hardware loader page](ROUTE_A_TB371FC_HW_LOADER.md). The first-light
+records below do not mention it, so what the entry means by it is not established.
+No film, no card log and no `bootreason` is behind it, and the tablet could not be reached for a
+read-only check on 2026-12-30. The entry does not say which image was started, which bands and
+blocks were seen, or whether the panel showed `image4 interface not available`. See
+[the note](evidence/route-a-tb371fc-first-light-tablet-20261226.json). Until the card's
+`tb371fc-linux/logs/last-kexec.txt` and `bootmenu.log` have been read, read every table below as a
+QEMU result.
 
 **First try: [start it from the boot menu](#start-from-the-boot-menu).** That writes one file to the
 card and flashes nothing. Flashing `recovery_a` is the second choice, further down.
@@ -309,14 +323,17 @@ separate packer of `tb371fc-mainline`, and writing it over a 100 MiB file left t
 - Anything on the tablet, including that the watchdog resets it from this state. Linux programs the same
   registers there, and the watchdog has reset the tablet several times while the SoC still worked. It did
   **not** when the whole bus was wedged. An access to a protected or unclocked address may end like that:
-  hence the power key after 60 s. A reset on time is itself a result worth recording.
+  hence the power key after 60 s. A reset on time is itself a result worth recording. The run reported
+  for 2026-12-26 says the watchdog reset the tablet from this state; nothing was recorded at the time.
 - Kexec from Linux 7.3.10 on the tablet, and that the panel keeps its picture when Linux puts the SMMU
-  into bypass. Both are read from source only.
+  into bypass. Both are read from source only. The reported run went through the menu's kexec; the entry
+  does not say which of the two menus it was, or how the picture survived the bypass.
 - The speed of the stub's copy, and what the squares below a magenta band look like on film.
 - `arm_vm_init` installs new page tables that map the same addresses with other block sizes before it
   invalidates the TLB. The architecture allows a conflict abort there (`ID_AA64MMFR2_EL1.BBM` is 0). It
   is XNU's own code, unchanged; a fault there now shows as `early panic` unless the handler hits it too.
-- That a watchdog reset boots Android. This was seen after other kinds of reset.
+- That a watchdog reset boots Android. This was seen after other kinds of reset. The reported run says
+  Android 14 followed the watchdog reset with `misc` cleared.
 - That the bootloader accepts this image when it is flashed. The header and the device tree follow images that booted.
 - Cache behaviour, and whether the tablet's hypervisor refuses something the fixture does not model.
 - The watchdog's real clock. 32765 Hz is the vendor driver's number.
