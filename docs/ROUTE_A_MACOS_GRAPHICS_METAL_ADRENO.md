@@ -393,3 +393,16 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 - QEMU apple-gfx 与 vmapple：https://www.qemu.org/docs/master/system/arm/vmapple.html
 - OCLP 补丁说明：https://dortania.github.io/OpenCore-Legacy-Patcher/PATCHEXPLAIN.html
 - Turnip 状态：https://www.collabora.com/news-and-blog/news-and-events/mesa-on-android-how-we-brought-turnip,-skiavk,-and-cuttlefish-to-ci.html
+
+## The service on the tablet, 2026-12-30
+
+The kernel with the microSD root and the GPU service (`tb371fc-gpu=12`) starts `launchd` on the tablet. Five seconds later the service reads the clocks and the SMMU:
+
+```
+GPUCC cx 00282001>f8282000 hw 80001fe0 gx 00282001 ahb 00000001 smmu 80000000>00000001 gmu 80004ff0
+SMMU cr0 00200400 id 4c017e06 20000005 00005511 gfsr 00000000 smr 2 first 0 84010000 s2cr 00020000
+```
+
+**First run: the machine stopped there** and the watchdog reset it. `gmu 80004ff0` says that the CX GMU clock is off. The takeover of the SMMU then read two GMU registers, to be sure that the GPU is at rest, before anything had switched that clock on. Such a read never gets an answer, and the core waits for it for ever. QEMU answers it, so no test showed the mistake.
+
+The takeover now runs after the GMU clocks are on, and refuses to read a GMU register otherwise (`gpb_gmu_regs_readable()`). Rule for every new access: check the clock and the power domain of the register's block in the same function that reads it.

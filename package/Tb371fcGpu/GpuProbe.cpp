@@ -299,10 +299,12 @@ bool mapSmmu() {
     return bool(gSmmuMap);
 }
 // What the boot chain left in the GPU's SMMU (p2i_gpu.h). Taken only while the GMU is held in reset and GX is off, so that no
-// master can be active. True once the SMMU is as after Linux's arm_smmu_device_reset().
-bool takeOverSmmu(gpb_result &r, void (*row)(const char *)) {
+// master can be active. True once the SMMU is as after Linux's arm_smmu_device_reset(). Needs the GMU clocks: with GPU_CC's
+// CX GMU clock off a read of a GMU register never answers and the core hangs (tablet, 2026-12-30).
+bool takeOverSmmu(gpb_result &r, const gpb_gmu_clock_on &o, void (*row)(const char *)) {
     if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb)) {row("KGSL SMMU not readable"); return false;}
     if (p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) return true;
+    if (!gpb_gmu_regs_readable(&r, o.cx_gmu, o.ahb)) {row("KGSL SMMU: GMU clocks off, left alone"); return false;}
     uint32_t reset = 0, power = 0;
     if (!mapSmmu() || rd(nullptr, GPB_WIN_GMU, 0x5000 * 4, &reset) || rd(nullptr, GPB_WIN_GMU, 0x50d0 * 4, &power) ||
         reset != 1 || power == UINT32_MAX || (power & 0xc0u) != 0xc0u || gpb_gdsc_on(r.gx_gdscr)) {
@@ -1049,7 +1051,6 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
     // Do not access GX registers until both the GMU and GPUCC report power.
     gpb_run(&io, gMode, ((1u << GPB_WINDOWS) - 1) & ~(1u << GPB_WIN_GPU), &r);
     rowsBasic(r);
-    if (!takeOverSmmu(r, row)) return 0;
     commandDb();
     gpb_gmu_clock_on &o = native_gpu_clocks;
     gpb_gmu_clocks_on(&io, &r, &o);
@@ -1057,6 +1058,7 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
         !gpb_clock_on(o.cxo) || !gpb_clock_on(o.axi) || !gpb_clock_on(o.memnoc)) {
         row("GMU clocks unavailable"); return 0;
     }
+    if (!takeOverSmmu(r, o, row)) return 0;
     gmuState(io, r, o.cx_gmu, o.ahb);
     if (r.io_error || native_gpu_gmu_state.rscc_busy || (native_gpu_gmu_state.hfi_status & 1)) {
         row("GMU or RSCC busy"); return 0;
@@ -1670,7 +1672,6 @@ void gpuThread(void *, wait_result_t) {
     gpb_run(&io, gMode, have, &r);
     rowsBasic(r);
     if (gMode < 5) {native_gpu_step = 99; return;}
-    if (gMode >= 7 && !takeOverSmmu(r, [](const char *line) {IOLog("TB GPU: %s\n", line);})) {native_gpu_step = 99; return;}
     commandDb();
     uint32_t cx_gmu = r.cc_gmu, ahb = r.cc_ahb;
     if (gMode >= 6) {
@@ -1684,6 +1685,9 @@ void gpuThread(void *, wait_result_t) {
                  o.ahb, o.cxo, o.axi, o.memnoc, o.pll1_mode);
         changed();
         cx_gmu = o.cx_gmu; ahb = o.ahb;
+        if (gMode >= 7 && !takeOverSmmu(r, o, [](const char *line) {IOLog("TB GPU: %s\n", line);})) {
+            native_gpu_step = 99; return;
+        }
     }
     gmuState(io, r, cx_gmu, ahb);
     if (gMode >= 7) gmuColdStart(r, native_gpu_clocks);

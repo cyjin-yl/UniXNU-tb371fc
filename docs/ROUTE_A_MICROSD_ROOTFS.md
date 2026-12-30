@@ -162,4 +162,8 @@ The limit is XNU's default for the iPhoneOS platform (120,000 ticks), and this k
 
 The same image, without that panic, ran to the end of its 180 s in QEMU. QEMU did not show the panic because its clock does not count the time of a slow copy.
 
-Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock at 50 MHz from GPLL0, 25 MB/s at best. It is used only when GPLL0 runs and the card answers with function 1. A read that fails at 50 MHz is repeated at 19.2 MHz, and the reader stays there. Checked in QEMU's board model with and without GPLL0; not yet run on the tablet. If the rate then stays far below 25 MB/s, the processor's copying is the limit and the reader needs ADMA.
+Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock at 50 MHz from GPLL0, 25 MB/s at best. It is used only when GPLL0 runs and the card answers with function 1. A read that fails at 50 MHz is repeated at 19.2 MHz, and the reader stays there. Checked in QEMU's board model with and without GPLL0.
+
+**Third run on the tablet, 2026-12-30, 50 MHz:** the card and the host switched to high speed mode, `launchd` started, and 8,201 KiB took 1,569 ms, 5.2 MB/s, without a read error. That is no faster than at 19.2 MHz, so the bus is not the limit. A block takes about 97 us where the four data lines need 21 us; the rest, about 0.6 us for each 32-bit read of the data port, is the processor's copying (an inference from the two rates). **Next step in the reader: ADMA2**, which needs a stream of the applications SMMU, as the USB console has.
+
+The run ended in the GPU service, not in the reader: see [the GPU on the tablet](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#the-service-on-the-tablet-2026-12-30).
