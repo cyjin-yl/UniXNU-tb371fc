@@ -3,8 +3,8 @@
 // unchanged IOMobileFramebufferLegacy from the user's own IOMobileGraphicsFamily: Apple's class keeps the swap queue, fences, user
 // clients and notifications, and this class does what a display pipe driver does for it. It has one mode, says when a swap is on the
 // screen, and puts the displayed layers there.
-// There is no display pipe driver yet. The panel stays as the boot loader lit it, and each frame is copied by the CPU to the boot
-// framebuffer on a work-loop timer that stands in for the vertical blank: no tearing control, no real vsync, no panel power switch.
+// There is no display pipe driver yet. The panel stays as the boot loader lit it, and each frame is copied to the boot framebuffer, by
+// the GPU's 2D engine where the Adreno driver runs and else by the CPU, on a work-loop timer that stands in for the vertical blank: no tearing control, no real vsync, no panel power switch.
 // The class declaration is made from the kernelcache by scripts/route_a_native_display.py and stays in the private build output.
 #include "LegacyFramebuffer.generated.h"
 #include <IOKit/IODeviceMemory.h>
@@ -19,9 +19,13 @@
 
 #include "MobileFramebufferCopy.h"
 #include "MobileFramebufferDpuFlip.h"
+#include "../../drivers/Adreno650/NativeAdrenoScanout.h"
 
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
 extern "C" __attribute__((weak)) uint64_t native_gpu_work_count() {return 0;}   // GpuProbe.cpp has the real one
+// NativeAdrenoPublish.cpp has the real one
+extern "C" __attribute__((weak)) IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *, IOMemoryDescriptor *, uint64_t, bool,
+    const NativeAdrenoScanoutBlit *) {return kIOReturnUnsupported;}
 
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
@@ -55,6 +59,7 @@ LateMetaClass *lateMeta;
 
 class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     IOMemoryMap *panel;
+    IODeviceMemory *panelMemory;
     IOMemoryMap *dpuMmio;
     IOMemoryDescriptor *dpuActiveMem;
     IOMemoryDescriptor *dpuRetiredMem[2];
@@ -62,7 +67,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     Tb371fcDpuState dpu;
     uint64_t interval, next;
     uint32_t width, height, panelStride, reported;
-    uint32_t presents, unchanged;
+    uint32_t presents, unchanged, engineCopies;
     uint64_t copyTime, statsAt;
     bool armed;
     // What a copied frame was made of. WindowServer shows the same surfaces again and again; the seeds change with every write of
@@ -142,6 +147,18 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         if (clients || ready(load<void *>(this, kSwapQueue))) arm();
     }
 
+    // Layer 0 by the GPU's 2D engine. The processor's read of a GPU surface is not cached: a 43 MB half float frame took it a second.
+    bool engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
+                    uint32_t surfaceHeight, uint32_t format, const Tb371fcRect &source, const Tb371fcRect &target, bool written) {
+        const bool half = format == 0x52476841 /* RGhA */;
+        if (!memory || !panelMemory || (!half && format != 0x42475241 /* BGRA */) || source.width != target.width ||
+            source.height != target.height || target.x > width || target.width > width - target.x || target.y > height ||
+            target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return false;
+        const NativeAdrenoScanoutBlit blit = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight, source.x, source.y,
+            target.x, target.y, source.width, source.height, half};
+        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit) == kIOReturnSuccess;
+    }
+
     // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
     // When tb371fc-dpu-flip=1 probed an active SM8250 DPU scanout pipe, a single full-screen contiguous
     // BGRA layer flips SSPP SRC0_ADDR + CTL_FLUSH directly (zero CPU copy); all other cases restore the
@@ -219,6 +236,14 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             const uint32_t format = surface_format(surface), stride = surface_stride(surface);
             const uint64_t size = surface_size(surface), offset = surface_offset(surface);
             IOMemoryDescriptor *memory = surface_memory(surface);
+            if (!layer && engineCopy(memory, size, offset, stride, surface_width(surface), surface_height(surface), format, source, target,
+                                     frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed)) {
+                shown |= 1u;
+                ++engineCopies;
+                if (reported < 8) IOLog("TB FB: layer 0 surface %ux%u format %08x stride %u copied by the GPU\n",
+                    surface_width(surface), surface_height(surface), format, stride);
+                continue;
+            }
             IOMemoryMap *map = memory ? memory->map(kIOMapAnywhere | kIOMapReadOnly) : nullptr;
             const bool copied = map && map->getLength() >= size && size >= offset &&
                 tb371fc_copy_layer(reinterpret_cast<uint32_t *>(panel->getVirtualAddress()), panelStride, width, height,
@@ -239,7 +264,8 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         absolutetime_to_nanoseconds(end - statsAt, &since);
         if (since > 10000000000ull) {
             absolutetime_to_nanoseconds(copyTime, &copied);
-            IOLog("TB FB: %u swaps, %u unchanged, %llu ms copying\n", presents, unchanged, copied / 1000000);
+            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %llu ms copying\n", presents, unchanged, engineCopies,
+                copied / 1000000);
             statsAt = end;
         }
         return shown;
@@ -302,9 +328,8 @@ public:
             width = mode >> 16;
             height = mode & 0xffff;
         }
-        IODeviceMemory *memory = IODeviceMemory::withRange(base, video.v_rowBytes * video.v_height);
-        if (memory) panel = memory->map(kIOMapAnywhere | kIOMapWriteCombineCache);
-        OSSafeReleaseNULL(memory);
+        panelMemory = IODeviceMemory::withRange(base, (video.v_rowBytes * video.v_height + 4095) & ~4095ull);
+        if (panelMemory) panel = panelMemory->map(kIOMapAnywhere | kIOMapWriteCombineCache);
         auto *loop = load<IOWorkLoop *>(this, kWorkLoop);
         blank = IOTimerEventSource::timerEventSource(this, &Tb371fcMobileFramebuffer::blankFired);
         if (!panel || !loop || !blank || loop->addEventSource(blank) != kIOReturnSuccess) return false;

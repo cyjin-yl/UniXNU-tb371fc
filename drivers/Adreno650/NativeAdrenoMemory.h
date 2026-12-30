@@ -41,6 +41,7 @@ class NativeAdrenoMemory final {
     uint32_t device_references_=0;
     bool prepared_=false,quarantined_=false,write_combined_=false,pooled_=false;
     size_t pool_offset_=0;
+    IOReturn spanImported(size_t bytes,uint64_t limit);
     IOReturn maintainImported(size_t offset,size_t bytes,NativeAdrenoCacheOperation);
 public:
     NativeAdrenoMemory()=default;
@@ -72,6 +73,9 @@ public:
      * There is no kernel mapping: the owner keeps its CPU mapping and does its own cache maintenance around GPU use, so
      * publishForDevice/acquireDeviceWrites have nothing to do for this object. Spans and PA bounds are checked as for allocate. */
     IOReturn importTask(void *task,uint64_t address,size_t bytes,unsigned output_bits,size_t byte_budget);
+    /* The same for memory a kernel owner describes (a displayed IOSurface, the panel's framebuffer): keeps a reference to the descriptor
+     * and wires it until release(). */
+    IOReturn importDescriptor(IOMemoryDescriptor *memory,unsigned output_bits,size_t byte_budget);
     bool imported() const {return imported_!=nullptr;}
     bool pooled() const {return pooled_;}
     /* An import of memory the owner maps read-only (the kernel could pin it for reading only): the GPU may read it, never write it. */

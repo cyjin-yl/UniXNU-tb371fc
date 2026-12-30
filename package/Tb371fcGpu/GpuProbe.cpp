@@ -100,7 +100,7 @@ IOReturn native_adreno_publish(NativeAdrenoVm *, NativeAdrenoSubmit *, NativeAdr
 uint32_t native_adreno_publish_stats(uint32_t *);
 void native_adreno_note_fault();
 IOService *native_adreno_published_service();
-extern volatile uint32_t native_adreno_pool_stats[8];
+extern volatile uint32_t native_adreno_pool_stats[8], native_adreno_scanout_stats[6];
 }
 
 // Rows (at most 119 characters each, as the log copies them): 0 summary, 1 GCC, 2 GPUCC, 3 SMMU, 4-5 GMU clocks, 6-7 GMU state,
@@ -1754,8 +1754,10 @@ extern "C" void native_gpu_probe(void) {
 #endif
 
 // Submitted and completed work, never 0 once the GPU runs: the display shows a frame again without a copy while this stands still.
+// The display's own copies (the first counter of native_adreno_scanout_stats) do not count.
 extern "C" uint64_t native_gpu_work_count() {
     if (!gSubmit) return 0;
     const NativeAdrenoSubmitStats st = gSubmit->stats();
-    return uint64_t(st.submissions) << 32 | st.completed;
+    const uint32_t own = native_adreno_scanout_stats[0];
+    return uint64_t(st.submissions - own) << 32 | (st.completed - own);
 }
