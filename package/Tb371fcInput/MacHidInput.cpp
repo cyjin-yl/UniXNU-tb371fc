@@ -3,11 +3,11 @@
 // IOHIDFamily; Apple's IOHIDEventDriver, hidd and WindowServer do the rest.
 //   tb371fc-touch=1     the Novatek touch controller (Tb371fcTouch) as an absolute pointer, see Tb371fcPointer.h
 //   tb371fc-keyboard=1  the keyboard cover, HID over I2C on SE13: its own report descriptor and its own reports
+//   tb371fc-buttons=1   the volume keys (Tb371fcButtons, reads the PMIC only)
 //   tb371fc-input-test=1  a pointer and a plain keyboard that root moves through kern.tb_input, see InputTestSysctl.c
 // The class declaration is made from the kernelcache by scripts/route_a_native_input.py and stays in the private build output.
 #include "HidDevice.generated.h"
 #include <IOKit/IOBufferMemoryDescriptor.h>
-#include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <kern/clock.h>
@@ -17,10 +17,13 @@
 #include <sys/errno.h>
 
 #include "Tb371fcPointer.h"
-#include "../../scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
+#include "../Tb371fcButtons/Tb371fcButtonsCore.h"
+#include "Tb371fcEngine.h"
 extern "C" {
 #include "../Tb371fcTouch/Tb371fcTouchPublish.h"
 void tb371fc_touch_start(void);
+void native_buttons_set_sink(void (*callback)(void *, uint32_t), void *context);
+void tb371fc_buttons_start(void);
 extern volatile uint32_t native_touch_seq, native_touch_count;
 extern volatile int native_touch_xs[], native_touch_ys[];
 int tb371fc_input_test(const char *line);
@@ -42,6 +45,12 @@ constexpr uint8_t kPointerDescriptor[] = {
 constexpr uint8_t kTestKeyboardDescriptor[] = {
     0x05, 0x01, 0x09, 0x06, 0xa1, 0x01, 0x05, 0x07, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
     0x75, 0x08, 0x95, 0x01, 0x81, 0x01, 0x19, 0x00, 0x2a, 0xff, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x06, 0x81, 0x00, 0xc0,
+};
+
+// Consumer control: volume up, volume down.
+constexpr uint8_t kButtonsDescriptor[] = {
+    0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x02, 0x09, 0xe9, 0x09, 0xea, 0x81, 0x02,
+    0x75, 0x06, 0x95, 0x01, 0x81, 0x03, 0xc0,
 };
 
 struct Identity {
@@ -146,7 +155,8 @@ bool enabled(const char *argument) {
 constexpr Identity kPointer = {kPointerDescriptor, sizeof(kPointerDescriptor), "SPI", "TB371FC touch screen", 0x17ef, 0x6068, 1, nullptr};
 constexpr Identity kTestKeyboard = {kTestKeyboardDescriptor, sizeof(kTestKeyboardDescriptor), "SPI", "TB371FC test keyboard", 0x17ef, 1, 1,
                                     nullptr};
-Tb371fcHidDevice *pointerDevice, *testKeyboard;
+constexpr Identity kButtons = {kButtonsDescriptor, sizeof(kButtonsDescriptor), "SPMI", "TB371FC volume keys", 0x17ef, 2, 1, nullptr};
+Tb371fcHidDevice *pointerDevice, *testKeyboard, *buttonsDevice;
 volatile uint32_t touchFrames;
 
 void touched(void *) {
@@ -193,30 +203,21 @@ void pointer(void *, wait_result_t) {
     }
 }
 
-// ---- The keyboard cover ----------------------------------------------------------------------------------------------------------
-struct Window {
-    uintptr_t base = 0;
-    bool map(uint64_t physical, uint64_t size) {
-        IODeviceMemory *memory = IODeviceMemory::withRange(physical, size);
-        IOMemoryMap *mapping = memory ? memory->map(kIOMapAnywhere | kIOMapInhibitCache) : nullptr;   // for the whole boot
-        OSSafeReleaseNULL(memory);
-        base = mapping ? mapping->getVirtualAddress() : 0;
-        return base != 0;
-    }
-    uint32_t read(uint32_t offset) const {return *reinterpret_cast<volatile uint32_t *>(base + offset);}
-    void write(uint32_t offset, uint32_t value) const {
-        *reinterpret_cast<volatile uint32_t *>(base + offset) = value;
-        __asm__ volatile("dsb sy" ::: "memory");
-    }
-};
-uint32_t engineRead(void *context, uint32_t offset) {return static_cast<Window *>(context)->read(offset);}
-void engineWrite(void *context, uint32_t offset, uint32_t value) {static_cast<Window *>(context)->write(offset, value);}
-void engineDelay(void *, uint32_t microseconds) {IODelay(microseconds);}
+// ---- The keys on the edge ----------------------------------------------------------------------------------------------------------
+// The power key is not passed on: macOS would put the machine to sleep, and nothing here can wake it yet.
+void pressed(void *, uint32_t mask) {
+    const uint8_t report = uint8_t((mask & TB_BUTTON_VOLUME_UP ? 1 : 0) | (mask & TB_BUTTON_VOLUME_DOWN ? 2 : 0));
+    static uint8_t last;            // only the producer's thread comes here
+    if (report == last) return;
+    last = report;
+    buttonsDevice->send(&report, 1);
+}
 
-constexpr uint64_t kPin = 0x1000, kNorth = 0x0f900000, kSouth = 0x0f500000;       // TLMM, pinctrl-sm8250.c
+// ---- The keyboard cover ----------------------------------------------------------------------------------------------------------
+constexpr uint64_t kNorth = 0x0f900000, kSouth = 0x0f500000;       // TLMM, pinctrl-sm8250.c
 constexpr uint32_t kInterruptPin = 110, kWakePin = 108, kResetPin = 114;          // sm8250-lenovo-tb371fc.dts, keyboard-cover@60
-// Wrapper 1: core 2x, core, both AHB clocks and engine 5 in APCS_CLOCK_BRANCH_ENA_VOTE_1 (gcc-sm8250.c).
-constexpr uint32_t kVote = 0x10, kVoteBits = 1u << 18 | 1u << 19 | 1u << 20 | 1u << 21 | 1u << 27, kEngineClock = 0x5fc, kClockOff = 1u << 31;
+// GCC: wrapper 1's core 2x, core, both AHB clocks and engine 5 in APCS_CLOCK_BRANCH_ENA_VOTE_1 (gcc-sm8250.c).
+constexpr uint32_t kVoteBits = 1u << 18 | 1u << 19 | 1u << 20 | 1u << 21 | 1u << 27, kEngineClock = 0x5fc;
 struct Keyboard {
     Window vote, clocks, engine, data, line, wake, reset;
     tb371fc_geni_i2c_t bus = {};
@@ -242,14 +243,10 @@ int keyboardOutput(const uint8_t *report, size_t length) {
 }
 // Reset low, wake low; then wake and reset high and 120 ms for the cover's controller, as i2c-hid-of does for this board.
 bool powerKeyboard(Keyboard &k) {
-    if (!k.vote.map(0x00152000, 0x1000) || !k.clocks.map(0x00118000, 0x1000) || !k.engine.map(TB371FC_GENI_I2C_SE13_KBD_HID_PA, 0x4000) ||
+    if (!k.vote.map(kGccVotes, 0x1000) || !k.clocks.map(kGccEngines1, 0x1000) || !k.engine.map(TB371FC_GENI_I2C_SE13_KBD_HID_PA, 0x4000) ||
         !k.data.map(kSouth + 36 * kPin, 2 * kPin) || !k.line.map(kNorth + kInterruptPin * kPin, kPin) ||
         !k.wake.map(kNorth + kWakePin * kPin, kPin) || !k.reset.map(kNorth + kResetPin * kPin, kPin)) return false;
-    k.vote.write(8, k.vote.read(8) | kVoteBits);
-    for (unsigned i = 0; k.clocks.read(kEngineClock) & kClockOff; ++i) {
-        if (i == 1000) {IOLog("TB INPUT: the keyboard's engine has no clock\n"); return false;}
-        IODelay(10);
-    }
+    if (!engineClock(k.vote, k.clocks, kVoteBits, kEngineClock)) {IOLog("TB INPUT: the keyboard's engine has no clock\n"); return false;}
     for (unsigned pin = 0; pin < 2; ++pin) k.data.write(pin * kPin, 1u << 2 | 0u << 6 | 3u);   // qup13, 2 mA, pull up
     k.line.write(0, 3);                                                                        // input, pull up
     k.reset.write(4, 0); k.reset.write(0, 1u << 9);
@@ -266,9 +263,7 @@ void keyboard(void *, wait_result_t) {
     if (!k || !(k->lock = IOLockAlloc()) || !powerKeyboard(*k)) return;
     keyboardState = k;
     IOLog("TB INPUT: keyboard engine firmware %08x fifo off %u\n", k->engine.read(0x68), k->engine.read(0x64) & 1);
-    const tb371fc_mmio_ops_t operations = {engineRead, engineWrite, engineDelay, &k->engine};
-    // 400 kHz from the 19.2 MHz crystal.
-    int status = tb371fc_geni_i2c_init(&k->bus, &operations, 1u << 4 | 1u, 15u << 20 | 20u << 10 | 48u, 400000);
+    int status = engineStart(k->bus, k->engine);
     for (unsigned attempt = 0; !status && attempt < 5; ++attempt) {
         status = tb371fc_kbd_hid_read_descriptor(&k->bus, &k->descriptor);
         if (!status) break;
@@ -327,6 +322,10 @@ void publish(void *, wait_result_t) {
     OSSafeReleaseNULL(system);
     if (!registered) return;
     if (enabled("tb371fc-keyboard")) start(keyboard);
+    if (enabled("tb371fc-buttons") && (buttonsDevice = Tb371fcHidDevice::publish(&kButtons))) {
+        native_buttons_set_sink(pressed, nullptr);
+        tb371fc_buttons_start();
+    }
     if (enabled("tb371fc-input-test")) testKeyboard = Tb371fcHidDevice::publish(&kTestKeyboard);
     if (enabled("tb371fc-touch") || enabled("tb371fc-input-test")) {
         pointerDevice = Tb371fcHidDevice::publish(&kPointer);
@@ -362,6 +361,7 @@ int tb371fc_input_test(const char *line) {
     return testKeyboard->send(report, sizeof(report)) == kIOReturnSuccess ? 0 : EIO;
 }
 static void native_input_start(void) {
-    if (enabled("tb371fc-touch") || enabled("tb371fc-keyboard") || enabled("tb371fc-input-test")) start(publish);
+    if (enabled("tb371fc-touch") || enabled("tb371fc-keyboard") || enabled("tb371fc-buttons") || enabled("tb371fc-input-test"))
+        start(publish);
 }
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, native_input_start);

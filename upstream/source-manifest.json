@@ -4023,8 +4023,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2465,
-      "sha256": "be1a5d5aa9159c65069bc6d0f8b204c344840ca96ba3bf9be0bc5f8d7d0a5eff"
+      "bytes": 3764,
+      "sha256": "19146a936e2f9def41b996a0a49c6baad3a65d8d3ca6552fd9b75edca97c50a0"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -7174,8 +7174,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "a39d46476b8177a1c9a60cd392ee5c1dba4b6e013a2d71d4f968845061b27022",
-      "bytes": 19500,
+      "sha256": "0e053c0bee0ccb6228506a80bb1890bf0735b03e65a5cefc4efc8280ea304e79",
+      "bytes": 19505,
       "component": "route-a-macos"
     },
     {
@@ -7186,10 +7186,22 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "6567d434e9071621371481d0dfe63c5b07d253218008a3062c1ac07563f7044b",
-      "bytes": 14696,
+      "sha256": "8fd819df4ecdfad4edc2aea3bc346c84ffce1a3dba53d2d115de6dba4b1b01d6",
+      "bytes": 14898,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Battery.cpp",
+      "sha256": "efdf59e05e633443b1f670a482e1101dc8b07ab104b7cc1205489115273efc05",
+      "bytes": 4772,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Tb371fcEngine.h",
+      "sha256": "e2bc65e5fbe73a66fc3a5b5f1e45a283fc46f41ed6cd35e38f33b8d2bfd658cf",
+      "bytes": 2378,
       "component": "route-a-macos"
     }
   ],
-  "file_count": 876
+  "file_count": 878
 }

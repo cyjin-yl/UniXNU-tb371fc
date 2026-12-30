@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// The battery for macOS, boot-arg tb371fc-battery=1: the MM8013 fuel gauge on SE3 is read every 10 s and shown as an IOPMPowerSource,
+// from which powerd makes the menu bar's battery. Nothing is written to the gauge or to the charger.
+#include <IOKit/IOPlatformExpert.h>
+#include <IOKit/pwr_mgt/IOPMPowerSource.h>
+#include <IOKit/pwr_mgt/RootDomain.h>
+#include <kern/startup.h>
+#include <pexpert/pexpert.h>
+
+#include "Tb371fcEngine.h"
+
+class Tb371fcBattery final : public IOPMPowerSource {
+    OSDeclareFinalStructors(Tb371fcBattery)
+
+public:
+    void show(const tb371fc_mm8013_snapshot_t &now) {
+        // The charger is not asked yet. The running board always draws far more than this, so a current that does not leave the battery
+        // comes from a charger; a weak charger that only slows the discharge is shown as none.
+        const int current = now.avg_current_ma;         // positive while charging
+        const bool external = current > -20, charging = external && current > 20 && now.soc_percent < 100;
+        int minutes = 65535;                            // not known
+        if (current < -20) minutes = now.remaining_mah * 60 / -current;
+        else if (charging && now.full_charge_mah > now.remaining_mah) minutes = (now.full_charge_mah - now.remaining_mah) * 60 / current;
+        setBatteryInstalled(true);
+        setExternalConnected(external);
+        setExternalChargeCapable(external);
+        setIsCharging(charging);
+        setCurrentCapacity(now.soc_percent > 100 ? 100 : now.soc_percent);
+        setMaxCapacity(100);
+        setVoltage(now.voltage_mv);
+        setAmperage(current);
+        setCycleCount(now.cycle_count);
+        setTimeRemaining(minutes > 65535 ? 65535 : minutes);
+        setProperty("FullyCharged", external && !charging ? kOSBooleanTrue : kOSBooleanFalse);
+        setProperty("DesignCapacity", now.design_capacity_mah, 32);
+        setProperty("AppleRawCurrentCapacity", now.remaining_mah, 32);
+        setProperty("AppleRawMaxCapacity", now.full_charge_mah, 32);
+        setProperty("Temperature", unsigned(now.temp_milli_c > 0 ? now.temp_milli_c / 10 : 0), 32);
+        updateStatus();
+    }
+};
+OSDefineMetaClassAndFinalStructors(Tb371fcBattery, IOPMPowerSource)
+
+namespace {
+struct Gauge {
+    Window votes, branches, engine, pins;
+    tb371fc_geni_i2c_t bus = {};
+};
+
+void battery(void *, wait_result_t) {
+    static Gauge g;
+    // Wrapper 0: core 2x, core, both AHB clocks and engine 3 (gcc-sm8250.c). Pins 119 and 120 in the north tile, function qup3.
+    constexpr uint32_t bits = 1u << 6 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 13;
+    IOService *platform;
+    while (!(platform = IOService::getPlatform())) IOSleep(100);
+    // powerd works by the battery's rules and would let the board fall asleep. No driver here can sleep or wake yet.
+    IOService::getPMRootDomain()->createPMAssertion(kIOPMDriverAssertionPreventSystemIdleSleepBit | kIOPMDriverAssertionPreventDisplaySleepBit,
+                                                    kIOPMDriverAssertionLevelOn, platform, "TB371FC drivers cannot sleep");
+    if (!g.votes.map(kGccVotes, 0x1000) || !g.branches.map(kGccEngines0, 0x1000) || !g.engine.map(TB371FC_GENI_I2C_SE3_MM8013_PA, 0x4000) ||
+        !g.pins.map(0x0f900000 + 119 * kPin, 2 * kPin)) return;
+    if (!engineClock(g.votes, g.branches, bits, 0x39c)) {IOLog("TB BATTERY: the gauge's engine has no clock\n"); return;}
+    for (unsigned pin = 0; pin < 2; ++pin) g.pins.write(pin * kPin, 1u << 2);      // qup3, 2 mA, no pull
+    int status = engineStart(g.bus, g.engine);
+    Tb371fcBattery *source = nullptr;
+    unsigned failed = 0;
+    for (;; IOSleep(10000)) {
+        tb371fc_mm8013_snapshot_t now;
+        if (!status) status = tb371fc_mm8013_read_snapshot(&g.bus, &now);
+        if (status) {
+            if (++failed <= 3) IOLog("TB BATTERY: gauge read %d\n", status);
+            if (!source && failed == 10) return;
+            status = 0;
+            continue;
+        }
+        if (!source) {
+            source = OSTypeAlloc(Tb371fcBattery);
+            if (!source || !source->init() || !source->attach(platform)) {OSSafeReleaseNULL(source); return;}
+            source->show(now);
+            source->start(platform);
+            source->registerService();
+            IOLog("TB BATTERY: %u %% %u mV %d mA\n", now.soc_percent, now.voltage_mv, now.avg_current_ma);
+        } else source->show(now);
+    }
+}
+void battery_start(void) {
+    uint32_t on = 0;
+    thread_t thread;
+    if (PE_parse_boot_argn("tb371fc-battery", &on, sizeof(on)) && on == 1 && kernel_thread_start(battery, nullptr, &thread) == KERN_SUCCESS)
+        thread_deallocate(thread);
+}
+} // namespace
+STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, battery_start);

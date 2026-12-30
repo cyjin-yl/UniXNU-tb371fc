@@ -275,6 +275,8 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 |---|---|
 | `tb371fc-touch=1` | The Novatek controller as an absolute pointer. macOS has no touch interface, so `Tb371fcPointer.h` turns fingers into a mouse: a tap clicks, a stroke drags, two fingers scroll, a tap with two fingers is the right button. The controller has no firmware of its own; pass the user's copy with `--touch-firmware`. |
 | `tb371fc-keyboard=1` | The keyboard cover, HID over I2C on SE13 (interrupt line GPIO 110, wake 108, reset 114, as in the Linux device tree). macOS gets the cover's own report descriptor and reports. Reports are never logged. |
+| `tb371fc-buttons=1` | The volume keys. `Tb371fcButtons` reads them from the PMIC every 10 ms and never writes to it; macOS gets a consumer control. The power key is left out: macOS would put the machine to sleep, and nothing can wake it yet. |
+| `tb371fc-battery=1` | The battery. `package/Tb371fcInput/Battery.cpp` reads the MM8013 gauge on SE3 every 10 s, writes nothing, and shows an `IOPMPowerSource`, which powerd turns into the menu bar's battery (the root needs the `powerd` job). The charger itself is not asked yet, so a charger too weak to stop the discharge is shown as none. |
 | `tb371fc-input-test=1` | A pointer and a plain keyboard that root moves: `sysctl -w kern.tb_input="t 1 1472 920"` puts one finger on that panel pixel, `"t 0"` lifts it, `"k 0 4"` holds the key A, `"k 0 0"` lets go. For tests over the USB console with nobody at the tablet. |
 
 Checked in QEMU, 2026-12-30: the class registers and the pointer device is published. The gestures have a host test. Not yet checked: events reaching WindowServer, the keyboard cover, and either device on the tablet.
