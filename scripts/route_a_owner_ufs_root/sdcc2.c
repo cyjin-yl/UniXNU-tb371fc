@@ -3,7 +3,8 @@
  * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55 and ACMD6.
  * ACMD6 sets the bus width and CMD6 the bus speed of this session; both store
  * nothing on the card.
- * No DMA, no card writes (CMD24/25), no erase (CMD38).
+ * Data through ADMA2 where the caller gives an area for it, else through the data port.
+ * No card writes (CMD24/25), no erase (CMD38).
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -25,7 +26,13 @@
 #define DATA 0x20U
 /* SDHCI Transfer Mode flags: single read vs multi-block read with explicit CMD12. */
 #define TRNMOD_READ_SINGLE 0x0010U
+#define TRNMOD_DMA 1U
 #define TRNMOD_READ_MULTI  0x0032U /* MULTI (0x20) | READ (0x10) | BLK_CNT_EN (0x02) */
+
+static void note(struct sdcc2_host *h, const char *step)
+{
+    if (h->note) h->note(step);
+}
 
 static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
                      uint32_t mask, uint32_t want)
@@ -46,12 +53,12 @@ static void reset_cmd_dat(struct sdcc2_host *h)
     h->store(STATUS, 4, 0xffffffffU);
 }
 
-static int set_clock(struct sdcc2_host *h, unsigned divider)
+static int set_clock(struct sdcc2_host *h)
 {
     h->store(CLOCK, 2, 0);
-    h->store(CLOCK, 2, divider | 1);
+    h->store(CLOCK, 2, 1);
     if (wait_bits(h, CLOCK, 2, 2, 2)) return ETIMEDOUT;
-    h->store(CLOCK, 2, divider | 5);
+    h->store(CLOCK, 2, 5);
     return 0;
 }
 
@@ -71,14 +78,25 @@ static void power_ack(struct sdcc2_host *h)
 static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
                         unsigned flags, uint16_t trnmod, uint32_t present_mask)
 {
+    h->last_command = (uint8_t)index; /* a refusal before the command is sent is this command's too */
     if (wait_bits(h, PRESENT, 4, present_mask, 0)) return ETIMEDOUT;
     /* GPIO14 is the board's external detect when the host pin isn't routed. */
     if (!(h->load(PRESENT, 4) & 0x10000) && !(h->load(0x0f90e004, 4) & 1)) return ENODEV;
-    h->store(STATUS, 4, 0xffffffffU);
+    /* The controller takes the clear in its own clock domain. Without this check a command can take the
+     * completion of the one before for its own, and its response register is then read too early. */
+    unsigned tries = 0;
+    do {
+        h->store(STATUS, 4, 0xffffffffU);
+        if (!(h->load(STATUS, 4) & 0xffff0003U)) break;
+        h->delay_us(1);
+    } while (++tries < 1000);
+    if (tries == 1000) return ETIMEDOUT;
     h->store(HC + 8, 4, arg);
     h->store(HC + 12, 4, (index << 24) | (flags << 16) | (uint32_t)trnmod);
     int err = wait_bits(h, STATUS, 4, 1, 1);
+    if (!err) err = wait_bits(h, PRESENT, 4, 1, 0); /* the response is in */
     if (err) return err;
+    if (!h->sectors) h->delay_us(50); /* 20 cycles of the 400 kHz clock, for the response register */
     h->store(STATUS, 2, 1);
     if ((flags & R1) == R1 && index != 3 && index != 8 &&
         (h->load(HC + 16, 4) & R1_ERRORS)) return EIO;
@@ -148,13 +166,21 @@ static int wide_bus(struct sdcc2_host *h, uint32_t rca)
     return 0;
 }
 
-/* The root clock of SDCC2: bi_tcxo / 1 (19.2 MHz) or gpll0_out_even / 6 (50 MHz),
- * as in Linux' ftbl_gcc_sdcc2_apps_clk_src. The card clock must be stopped. */
+/* The root clock of SDCC2: bi_tcxo / 12 / 4 (400 kHz), bi_tcxo / 1 (19.2 MHz) or gpll0_out_even / 6 (50 MHz),
+ * as in Linux' ftbl_gcc_sdcc2_apps_clk_src. The card clock must be stopped. The controller has no divider of
+ * its own (sdhci-msm.c: "MSM controller do not use clock divider"): with one programmed, a card would be
+ * identified at the undivided rate. */
+#define SOURCE_400KHZ 0x2017U
 #define SOURCE_XO 0x001U
 #define SOURCE_50MHZ 0x60bU
 
 static int root_clock(struct sdcc2_host *h, uint32_t config)
 {
+    if (config == SOURCE_400KHZ) { /* M/N 1/4, half duty; the other two bypass the counter */
+        h->store(GCC + 20, 4, 1);
+        h->store(GCC + 24, 4, 0xfcU);
+        h->store(GCC + 28, 4, 0xfbU);
+    }
     h->store(GCC + 16, 4, config);
     h->store(GCC + 12, 4, h->load(GCC + 12, 4) | 1);
     return wait_bits(h, GCC + 12, 4, 1, 0);
@@ -165,7 +191,7 @@ static int slow_down(struct sdcc2_host *h)
     h->flags &= ~SDCC2_HOST_HIGH_SPEED;
     h->store(CLOCK, 2, 0);
     h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~4U);
-    if (root_clock(h, SOURCE_XO) || set_clock(h, 0)) return ETIMEDOUT;
+    if (root_clock(h, SOURCE_XO) || set_clock(h)) return ETIMEDOUT;
     reset_cmd_dat(h);
     return 0;
 }
@@ -176,7 +202,10 @@ static int slow_down(struct sdcc2_host *h)
 static int high_speed(struct sdcc2_host *h)
 {
     uint8_t function = 0;
+    if (h->flags & SDCC2_HOST_DEFAULT_SPEED) return ENOTSUP;
+    note(h, "sdcc2 GPLL0 state");
     if (!(h->load(0x00152018U, 4) & 1U) || !(h->load(0x00100000U, 4) & 0x80000000U)) return ENOTSUP;
+    note(h, "sdcc2 CMD6");
     h->store(HC + 4, 4, 64U | (1U << 16));
     int err = command(h, 6, 0x80fffff1U, R1 | DATA);
     if (!err) err = wait_bits(h, STATUS, 4, 0x20, 0x20);
@@ -191,12 +220,15 @@ static int high_speed(struct sdcc2_host *h)
     if (function != 1) return ENOTSUP;
     h->delay_us(100); /* the card needs eight clocks */
     h->store(CLOCK, 2, 0);
+    note(h, "sdcc2 root clock 50 MHz");
     if (root_clock(h, SOURCE_50MHZ)) return ETIMEDOUT;
+    note(h, "sdcc2 DLL off");
     /* Up to 100 MHz the sampling DLL is off and the feedback clock is used. */
     h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 30));
     h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 29));
     h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 4U);
-    if ((err = set_clock(h, 0))) return err;
+    note(h, "sdcc2 card clock 50 MHz");
+    if ((err = set_clock(h))) return err;
     h->flags |= SDCC2_HOST_HIGH_SPEED;
     return 0;
 }
@@ -210,9 +242,49 @@ static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
     return 0;
 }
 
+/* ADMA2 with one 64-bit descriptor (12 bytes: attributes, length, address), as Linux uses this controller. */
+static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
+{
+    const size_t bytes = (size_t)blocks * 512U, table = SDCC2_MAX_MULTI_BLOCKS * 512U;
+    uint8_t *descriptor = h->dma_area + table;
+    descriptor[0] = 0x23; /* transfer, end, valid */
+    descriptor[1] = 0;
+    descriptor[2] = (uint8_t)bytes; /* 0 stands for 64 KiB */
+    descriptor[3] = (uint8_t)(bytes >> 8);
+    for (unsigned i = 0; i < 8; ++i) descriptor[4 + i] = (uint8_t)(h->dma_physical >> (8 * i));
+    h->dma_sync(h, table, 12, 1);
+    h->dma_sync(h, 0, bytes, 1);
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 0x18U);
+    h->store(HC + 0x58, 4, (uint32_t)(h->dma_physical + table));
+    h->store(HC + 0x5c, 4, (uint32_t)((h->dma_physical + table) >> 32));
+    h->store(HC + 4, 4, 512U | (blocks << 16));
+    int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI | TRNMOD_DMA, 3U);
+    if (!err) {
+        /* 25 MB/s at 50 MHz: sleep for most of the transfer, then poll. */
+        if (h->sleep_us && blocks >= 64U) h->sleep_us(blocks * 16U);
+        err = wait_bits(h, STATUS, 4, 2, 2);
+    }
+    if (!err) {
+        h->store(STATUS, 2, 2);
+        err = stop_transmission(h);
+    }
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~0x18U);
+    if (err) {
+        abort_multi(h);
+        return err;
+    }
+    h->dma_sync(h, 0, bytes, 0);
+    __builtin_memcpy(out, h->dma_area, bytes);
+    return 0;
+}
+
 static int read_multi_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
 {
     if (blocks < 2U || blocks > SDCC2_MAX_MULTI_BLOCKS) return EINVAL;
+    if (h->dma_area) {
+        if (!read_multi_dma(h, lba, blocks, out)) return 0;
+        h->dma_area = 0;
+    }
     h->store(HC + 4, 4, 512U | (blocks << 16));
     int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI, 3U);
     if (err) {
@@ -245,25 +317,29 @@ int sdcc2_init(struct sdcc2_host *h)
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = 0;
     h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED);
+    note(h, "sdcc2 clocks");
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
-    if (root_clock(h, SOURCE_XO)) return ETIMEDOUT;
+    if (root_clock(h, SOURCE_400KHZ)) return ETIMEDOUT;
     for (unsigned off = 8; off; off -= 4) {
         h->store(GCC + off, 4, h->load(GCC + off, 4) | 1);
         if (wait_bits(h, GCC + off, 4, 0x80000001U, 1)) return ETIMEDOUT;
     }
+    note(h, "sdcc2 host reset");
     h->store(HC + 0x2f, 1, 1);
     if (wait_bits(h, HC + 0x2f, 1, 1, 0)) return ETIMEDOUT;
     power_ack(h);
     h->store(HC + 0x20c, 4, 0xa1c);
     h->store(HC + 0x244, 4, 15);
     h->store(HC + 0x29, 1, 0x0d); /* 3.0 V and power on */
-    h->delay_us(100);
+    /* The controller asks for the bus to be powered and wants an answer before anything else, as Linux'
+     * sdhci_msm_check_power_status() has it. Nothing comes when the power was on already. */
+    for (unsigned i = 0; i < 100 && !(h->load(HC + 0x240, 4) & 15U); ++i) h->delay_us(100);
     power_ack(h);
     h->store(HC + 0x2e, 1, 14);
     h->store(HC + 0x38, 4, 0); /* polling only */
     h->store(HC + 0x34, 4, 0x03ff8083U | 0x20U);
-    if (set_clock(h, 24U << 8)) return ETIMEDOUT; /* 19.2 MHz / 48 */
+    if (set_clock(h)) return ETIMEDOUT;
     h->delay_us(2000);
     if (command(h, 0, 0, 0) || command(h, 8, 0x1aa, R1) ||
         (h->load(HC + 16, 4) & 0xfff) != 0x1aa) return ENODEV;
@@ -283,8 +359,9 @@ int sdcc2_init(struct sdcc2_host *h)
     /* SDHCI strips the low 8 CRC/end bits from R2. CSD v2 C_SIZE is [69:48]. */
     if (((h->load(HC + 28, 4) >> 22) & 3) != 1) return ENOTSUP;
     uint64_t size = (h->load(HC + 20, 4) >> 8) & 0x3fffff;
-    if (command(h, 7, rca, R1 | 1) || wait_bits(h, PRESENT, 4, 2, 0) ||
-        set_clock(h, 0) || command(h, 13, rca, R1) ||
+    h->store(CLOCK, 2, 0);
+    if (root_clock(h, SOURCE_XO) || set_clock(h) ||
+        command(h, 7, rca, R1 | 1) || wait_bits(h, PRESENT, 4, 2, 0) || command(h, 13, rca, R1) ||
         (h->load(HC + 16, 4) & 0x1f00) != 0x900) return EIO;
     if (wide_bus(h, rca)) {
         reset_cmd_dat(h);
@@ -296,6 +373,7 @@ int sdcc2_init(struct sdcc2_host *h)
     if ((fast && fast != ENOTSUP) || command(h, 13, rca, R1)) {
         if (slow_down(h) || command(h, 13, rca, R1)) return EIO;
     }
+    note(h, "sdcc2 ready");
     h->sectors = (size + 1) * 1024;
     return 0;
 }

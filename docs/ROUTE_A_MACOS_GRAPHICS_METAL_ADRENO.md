@@ -393,3 +393,56 @@ IOSurface 页导入、cache coherence、GPU 生命周期和 scanout 完成必须
 - QEMU apple-gfx 与 vmapple：https://www.qemu.org/docs/master/system/arm/vmapple.html
 - OCLP 补丁说明：https://dortania.github.io/OpenCore-Legacy-Patcher/PATCHEXPLAIN.html
 - Turnip 状态：https://www.collabora.com/news-and-blog/news-and-events/mesa-on-android-how-we-brought-turnip,-skiavk,-and-cuttlefish-to-ci.html
+
+## The service on the tablet, 2026-12-30
+
+The kernel with the microSD root and the GPU service (`tb371fc-gpu=12`) starts `launchd` on the tablet. Five seconds later the service reads the clocks and the SMMU:
+
+```
+GPUCC cx 00282001>f8282000 hw 80001fe0 gx 00282001 ahb 00000001 smmu 80000000>00000001 gmu 80004ff0
+SMMU cr0 00200400 id 4c017e06 20000005 00005511 gfsr 00000000 smr 2 first 0 84010000 s2cr 00020000
+```
+
+**First run: the machine stopped there** and the watchdog reset it. `gmu 80004ff0` says that the CX GMU clock is off. The takeover of the SMMU then read two GMU registers, to be sure that the GPU is at rest, before anything had switched that clock on. Such a read never gets an answer, and the core waits for it for ever. QEMU answers it, so no test showed the mistake.
+
+The takeover now runs after the GMU clocks are on, and refuses to read a GMU register otherwise (`gpb_gmu_regs_readable()`). Rule for every new access: check the clock and the power domain of the register's block in the same function that reads it.
+
+**Second run, with that order:** the service took the SMMU over, started the GMU and switched GX on, and the command processor answered:
+
+```
+KGSL SMMU takeover 0: cr0 00200400>00201c06, 2 streams cleared, gfsr 00000000
+LOAD status 0 phase 8 blocks 16 version 20010008 init 00000100 hfi 00000001 ready 11
+GX on perf 1 vote 0 oob 2 gx 000000c0>00000000 gdscr f8222800 rbbm 00000001 gbif halt 0/3 rbbm halt 0/0
+CP ok step 7 sqe 31960/0 ring 0 init 0 fence 0/1 write 0 marker a6500c0d | hwcg 0>8aa8aa82 sptp 0>0
+```
+
+Then XNU panicked: `Interrupts held disabled timed out: ... >= 625 us`. The next step asks the secure world to verify the zap shader, with interrupts masked, and that takes longer than the limit XNU has for the iPhoneOS platform this kernel is compiled for. `scmCall()` now calls `ml_irq_debug_abandon()`, XNU's own way to say that a masked section is long on purpose. The images also set the limit that the same file has for macOS, `ml-timeout-interrupt-masked=35500000000`. The argument is in picoseconds, although the constant in the source is in ticks: `0xd0000` became 1 us and the next start panicked at the first timer interrupt.
+
+**Third run:** the zap shader took 11 ms in the secure world and the GPU left secure mode; user space (`launchd`, a shell, ten heartbeats) ran to its end beside it. The GPU's interrupt was the next stop:
+
+```
+ZAP ok step 7 init 0/0 mem 0/0 auth 0/0 resumes 0 ms 11/0/0 phdrs 3 reloc 1 span 1000 secure 0
+IRQ attach e00002d8 readback 0 router ffffffffffffffff count 0>0 nop fence 1 seen 00000000 status now 00100000
+```
+
+`e00002d8` is ArmCpu's answer with `armcpu-skip-gic=1`: it does not map the GIC. The service then sets SPI 300 up in the distributor itself and takes XNU's SPI hook. `sleh_irq_gic_group1()` now hands SPIs to that hook too, because on the tablet Group 0 belongs to EL3 and the interrupt arrives as a Group 1 IRQ.
+
+On the QEMU board (EL3 owns Group 0, `sdrun.py --pcie-gpu`) this gives `IRQ attach 0 readback 1000 router 0 count 1>2`, and the service publishes (`PUBLISH ok`). That run used `tb371fc-gpu-model=1`, so it proves the interrupt path and not the GPU's power-up.
+
+**Fourth run, on the tablet: the service is up.** No model mode, the GPU's own power-up from the first step to the last:
+
+```
+ZAP ok step 7 init 0/0 mem 0/0 auth 0/0 resumes 0 ms 11/0/0
+IRQ attach 0 readback 1000 router 0 count 1>2 nop fence 1 seen 00100000 status now 00000000 masked 0
+PUBLISH ok submit 0 timer 0 publish 0 | uc 36/36 first 0 at 0 cpumap 0 | rounds 4 4
+METAL macOS accelerator: 0
+SUBT n2 us check 0 sweep 1 wc 1 pub 8 tlb 0 ring 11 | mt 60 112MB 5ms
+```
+
+The interrupt arrives, the user client passes its 36 calls in two rounds, and macOS's accelerator class is published (0 is success). The GPU ran at 305 MHz (`tb371fc-gpu-perf=1`) and there was no fault or timeout. This is the service and its self-test. No Metal program has run on the tablet yet, and there is no performance figure.
+
+**Screenshots from the tablet.** `tb371fc-display-shot=SECONDS` sends the panel's content over the USB console at half size every so often. `scripts/route_a_first_light/console_shot.py LOG PREFIX` takes the pictures out of the recorded log and writes PNG files. The record must come from a raw terminal, byte for byte.
+
+## The login screen from the microSD root, 2026-12-30
+
+In QEMU's board model, a kernel with the microSD root, the display service and the desktop root (a 2.8 GB file on the card's first partition, given by its LBA) shows macOS's login window with a user and the password field. It took about 45 minutes of QEMU time; the first blue frame came after 40. The test used `tb371fc-display=0x04000300`, the top left 1024x768 of the panel, because the model draws every pixel in software. `tb371fc-display=1` uses the whole panel.

@@ -13,8 +13,12 @@ extern "C" {
 #define SDCC2_HOST_WIDE_BUS 2U
 /* Set by sdcc2_init() while card and host run in high speed mode at 50 MHz. */
 #define SDCC2_HOST_HIGH_SPEED 4U
+/* Set by the caller before sdcc2_init() to stay at 19.2 MHz. */
+#define SDCC2_HOST_DEFAULT_SPEED 8U
 /* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
 #define SDCC2_MAX_MULTI_BLOCKS 128U
+/* The optional DMA area: 64 KiB of data, then one ADMA2 descriptor. */
+#define SDCC2_DMA_BYTES (SDCC2_MAX_MULTI_BLOCKS * 512U + 64U)
 
 /* MMIO operations, never media writes. The controller is single-owner. */
 struct sdcc2_host {
@@ -23,6 +27,15 @@ struct sdcc2_host {
     void (*delay_us)(unsigned usec);
     uint64_t sectors;
     uint32_t flags;
+    void (*note)(const char *step); /* optional: called before a step that may stop the machine */
+    /* Optional ADMA2: contiguous memory of SDCC2_DMA_BYTES that the controller can reach at dma_physical.
+     * dma_sync() makes a part of it visible to the device, or the device's writes visible to the processor.
+     * A failed transfer clears dma_area, and the data port is used from then on. */
+    uint8_t *dma_area;
+    uint64_t dma_physical;
+    void (*dma_sync)(struct sdcc2_host *host, size_t offset, size_t bytes, int to_device);
+    void (*sleep_us)(unsigned usec); /* optional: gives the processor away while a transfer runs */
+    uint8_t last_command;            /* for the report of a failed start */
 };
 
 int sdcc2_init(struct sdcc2_host *host);

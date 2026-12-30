@@ -111,6 +111,9 @@ static struct {
 	uint8_t ep1out_rsc;
 	uint32_t tx_pending_len;
 	uint32_t log_sent;
+	const uint8_t *picture;         /* binary data that goes out after the log, see boot_progress_picture() */
+	uint32_t picture_size, picture_sent;
+	bool picture_pending;           /* the packet on its way is part of the picture */
 	uint8_t ep0_pending_len;
 	uint8_t ep0_setup_req;
 	uint8_t ep0_setup_type;
@@ -269,8 +272,12 @@ apps_smmu_geometry_valid(uint32_t idr0, uint32_t idr1,
 	return true;
 }
 
+/*
+ * Give one stream of the applications SMMU a context bank of its own that does not translate. The bank's
+ * number (0xff: the stream already bypassed) and old SCTLR and the stream's slot go to the pointers.
+ */
 static bool
-dwc3_smmu_bypass_usb1(void)
+apps_smmu_bypass(uint32_t sid, uint32_t *slot, uint32_t *bank, uint32_t *old_sctlr)
 {
 	uintptr_t smmu = ml_io_map(APPS_SMMU_PHYS, APPS_SMMU_SIZE);
 	if (!smmu) {
@@ -296,7 +303,7 @@ dwc3_smmu_bypass_usb1(void)
 		}
 		uint32_t id = smr & 0x7fffu;
 		uint32_t mask = (smr >> 16) & 0x7fffu;
-		if (((USB1_SMMU_SID ^ id) & ~mask) == 0u) {
+		if (((sid ^ id) & ~mask) == 0u) {
 			/* Fail-closed if a masked SMR (or duplicate exact SMR) matches SID to prevent SMCF. */
 			if (mask != 0u || match_slot != 0xffffffffu) {
 				return false;
@@ -325,8 +332,8 @@ dwc3_smmu_bypass_usb1(void)
 			}
 		} else if (((s2cr >> 16) & 3u) == 1) {
 			/* Already S2CR bypass. */
-			dwc3_con.smmu_slot = match_slot;
-			dwc3_con.smmu_cb = 0xffu;
+			*slot = match_slot;
+			*bank = 0xffu;
 			return true;
 		}
 	}
@@ -364,11 +371,11 @@ dwc3_smmu_bypass_usb1(void)
 	}
 
 	uintptr_t cb_off = (uintptr_t)(pages + cb) * 4096u;
-	dwc3_con.smmu_slot = match_slot;
-	dwc3_con.smmu_cb = cb;
-	dwc3_con.smmu_old_sctlr = r[cb_off / 4];
+	*slot = match_slot;
+	*bank = cb;
+	*old_sctlr = r[cb_off / 4];
 
-	/* Configure ONLY USB1's exclusive context bank as VA64 stage-1 bypass (SCTLR.M=0). */
+	/* Configure ONLY this stream's exclusive context bank as VA64 stage-1 bypass (SCTLR.M=0). */
 	r[(0x1800 + 4 * cb) / 4] = 1u;          /* CBA2R: VA64=1 */
 	r[(0x1000 + 4 * cb) / 4] = (1u << 16);  /* CBAR: TYPE=1 (S1_TRANS_S2_BYPASS) */
 	r[cb_off / 4] = 0u;                     /* SCTLR: M=0 (bypass) */
@@ -390,9 +397,15 @@ dwc3_smmu_bypass_usb1(void)
 	}
 	r[(0xc00 + 4 * match_slot) / 4] = cb;   /* S2CR: TYPE=0 (TRANS), CBNDX=cb */
 	__builtin_arm_dsb(DSB_SY);
-	r[(0x800 + 4 * match_slot) / 4] = 0x80000000u | USB1_SMMU_SID;
+	r[(0x800 + 4 * match_slot) / 4] = 0x80000000u | sid;
 	__builtin_arm_dsb(DSB_SY);
 	return true;
+}
+
+static bool
+dwc3_smmu_bypass_usb1(void)
+{
+	return apps_smmu_bypass(USB1_SMMU_SID, &dwc3_con.smmu_slot, &dwc3_con.smmu_cb, &dwc3_con.smmu_old_sctlr);
 }
 
 static void
@@ -607,14 +620,18 @@ dwc3_pump_tx(uintptr_t log_va)
 	if (sig != 0x43474244u || size > (DWC3_DMA_OFF - 12u)) {
 		return;
 	}
-	if (dwc3_con.log_sent >= size) {
+	/* A picture starts when the log is out, and nothing comes between its bytes. */
+	const uint8_t *picture = __atomic_load_n(&dwc3_con.picture, __ATOMIC_ACQUIRE);
+	bool from_picture = picture && (dwc3_con.picture_sent || dwc3_con.log_sent >= size);
+	if (!from_picture && dwc3_con.log_sent >= size) {
 		return;
 	}
-	uint32_t chunk = size - dwc3_con.log_sent;
+	uint32_t chunk = from_picture ? dwc3_con.picture_size - dwc3_con.picture_sent : size - dwc3_con.log_sent;
 	if (chunk > 512u) {
 		chunk = 512u;
 	}
-	volatile uint8_t *src = (volatile uint8_t *)(log_va + 12u + dwc3_con.log_sent);
+	volatile const uint8_t *src = from_picture ? picture + dwc3_con.picture_sent :
+	    (volatile const uint8_t *)(log_va + 12u + dwc3_con.log_sent);
 	volatile uint8_t *dst = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_TXBUF_OFF);
 	for (uint32_t i = 0; i < chunk; i++) {
 		dst[i] = src[i];
@@ -622,6 +639,7 @@ dwc3_pump_tx(uintptr_t log_va)
 	__builtin_arm_dsb(DSB_SY);
 	dwc3_con.tx_busy = true;
 	dwc3_con.tx_pending_len = chunk;
+	dwc3_con.picture_pending = from_picture;
 	if (!dwc3_submit_trb(3, DWC3_TRB_EP1IN_OFF, dwc3_con.dma_pa + DWC3_TXBUF_OFF,
 	                     chunk, DWC3_TRBCTL_NORMAL, &dwc3_con.ep1in_rsc)) {
 		dwc3_con.tx_busy = false;
@@ -649,6 +667,7 @@ dwc3_handle_event(uint32_t ev)
 			dwc3_con.tx_busy = false;
 			dwc3_con.rx_busy = false;
 			dwc3_con.log_sent = 0; /* Re-stream full log from S0 on reconnect! */
+			dwc3_con.picture_sent = 0;
 			if (dwc3_con.ep0_phase != EP0_SETUP) {
 				dwc3_ep0_queue_setup();
 			}
@@ -704,7 +723,11 @@ dwc3_handle_event(uint32_t ev)
 			}
 		} else if (ep == 3u && etype == 1u) { /* Bulk-IN XferComplete */
 			dwc3_con.tx_busy = false;
-			dwc3_con.log_sent += dwc3_con.tx_pending_len;
+			if (!dwc3_con.picture_pending) {
+				dwc3_con.log_sent += dwc3_con.tx_pending_len;
+			} else if ((dwc3_con.picture_sent += dwc3_con.tx_pending_len) >= dwc3_con.picture_size) {
+				__atomic_store_n(&dwc3_con.picture, (const uint8_t *)0, __ATOMIC_RELEASE);
+			}
 			dwc3_con.tx_pending_len = 0;
 			dwc3_con.tx_packets++;
 		} else if (ep == 2u && etype == 1u) { /* Bulk-OUT XferComplete */
@@ -746,7 +769,7 @@ dwc3_console_poll(uintptr_t log_va)
 			if (*(volatile uint32_t *)log_va != 0x43474244u) break;
 			uint32_t total = *(volatile uint32_t *)(log_va + 8u);
 			if (total > 0x30000u - 12u) total = 0x30000u - 12u;
-			if (dwc3_con.log_sent >= total && !dwc3_con.tx_busy) break;
+			if (dwc3_con.log_sent >= total && !dwc3_con.tx_busy && !dwc3_con.picture) break;
 			uint32_t prev_tx = dwc3_con.tx_packets;
 			uint32_t c2 = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
 			if (c2 > DWC3_EV_SIZE) c2 = DWC3_EV_SIZE;

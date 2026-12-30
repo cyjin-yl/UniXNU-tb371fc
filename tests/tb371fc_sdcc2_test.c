@@ -66,7 +66,29 @@ static void delay(unsigned us)
     receive();
 }
 
-static struct sdcc2_host host = {load, store, delay, 0, 0};
+static struct sdcc2_host host = {.load = load, .store = store, .delay_us = delay};
+
+/* The DMA area as the guest's memory holds it. */
+static void sync_guest(struct sdcc2_host *h, size_t offset, size_t bytes, int to_device)
+{
+    printf("%s 0x%" PRIx64 " 0x%zx", to_device ? "write" : "read", h->dma_physical + offset, bytes);
+    if (to_device) {
+        printf(" 0x");
+        for (size_t i = 0; i < bytes; ++i) printf("%02x", h->dma_area[offset + i]);
+    }
+    printf("\n");
+    if (to_device) {
+        receive();
+        return;
+    }
+    char *line = malloc(bytes * 2 + 16);
+    assert(line && fgets(line, (int)(bytes * 2 + 16), stdin) && !strncmp(line, "OK 0x", 5));
+    for (size_t i = 0; i < bytes; ++i) {
+        const char digits[3] = {line[5 + 2 * i], line[6 + 2 * i], 0};
+        h->dma_area[offset + i] = (uint8_t)strtoul(digits, NULL, 16);
+    }
+    free(line);
+}
 
 static int raw(void *ctx, uint64_t offset, void *dst, size_t bytes)
 {
@@ -219,7 +241,7 @@ static int run_mock_suite(void)
     assert(buf != NULL);
 
     memset(&g_mock, 0, sizeof(g_mock));
-    struct sdcc2_host mh = {mock_load, mock_store, mock_delay, card_256gib_sectors, 0};
+    struct sdcc2_host mh = {.load = mock_load, .store = mock_store, .delay_us = mock_delay, .sectors = card_256gib_sectors};
     assert(sdcc2_read(&mh, (uint64_t)high_lba * 512ULL, buf, (size_t)nblocks * 512U) == 0);
     verify_pattern(buf, high_lba, nblocks);
     assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);
@@ -339,6 +361,24 @@ int main(int argc, char **argv)
     assert(!sdcc2_slice_read(&s, raw, NULL, tail_off, got_multi, 65536U));
     assert(pread(fd, exp_multi, 65536U, (off_t)(s.byte_offset + tail_off)) == 65536);
     assert(memcmp(got_multi, exp_multi, 65536U) == 0);
+    if (qtest) { /* the same bytes through ADMA2, then the fall back to the data port */
+        static uint8_t area[SDCC2_DMA_BYTES];
+        host.dma_area = area;
+        host.dma_physical = 0x84000000;
+        host.dma_sync = sync_guest;
+        memset(got_multi, 0, multi_bytes);
+        assert(!sdcc2_slice_read(&s, raw, NULL, tail_off, got_multi, 65536U));
+        assert(!memcmp(got_multi, exp_multi, 65536U) && !memcmp(area, exp_multi, 65536U) && host.dma_area == area);
+        assert(!sdcc2_slice_read(&s, raw, NULL, tail_off + 512, got_multi, 1536U));
+        assert(!memcmp(got_multi, exp_multi + 512, 1536U) && host.dma_area == area);
+        host.dma_physical = 0; /* no memory there: the descriptor cannot be read */
+        assert(!sdcc2_slice_read(&s, raw, NULL, tail_off, got_multi, 65536U));
+        assert(!memcmp(got_multi, exp_multi, 65536U) && !host.dma_area);
+        assert(!(load(0x08804028, 1) & 0x18));
+        commands[18] -= 4;
+        commands[12] -= 4;
+        fprintf(stderr, "ADMA2 reads and the fall back verified\n");
+    }
     free(got_multi);
     free(exp_multi);
 

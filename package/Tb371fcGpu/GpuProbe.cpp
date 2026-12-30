@@ -66,9 +66,11 @@ extern const uint32_t native_gpu_zap_firmware_size __attribute__((weak_import));
 // The physical range XNU manages (osfmk/arm/pmap/pmap.c), the interrupt state, and ArmCpu's SPI attach.
 extern uint64_t vm_first_phys, vm_last_phys;
 boolean_t ml_set_interrupts_enabled(boolean_t);
+void ml_irq_debug_abandon(void);   // osfmk/arm/machine_routines.h: this masked section is long on purpose
 boolean_t ml_get_interrupts_enabled(void);
 boolean_t ml_at_interrupt_context(void);
 int get_preemption_level(void);
+extern void (*volatile gic_v3_fiq_spi_handler)(uint32_t) __attribute__((weak_import));   // osfmk/arm64/sleh.c
 IOReturn armcpu_spi_attach(uint32_t intid, bool edge, void (*handler)(void *), void *context, uint32_t *readback, uint64_t *router);
 // The staged AGXAccelerator (drivers/Adreno650/NativeAdrenoAccelerator.cpp, build-adreno740-accelerator.py --component Adreno650): its static
 // initializer runs only after the original IOGPUFamily kext has loaded, because the parent metaclass does not exist before that.
@@ -299,10 +301,12 @@ bool mapSmmu() {
     return bool(gSmmuMap);
 }
 // What the boot chain left in the GPU's SMMU (p2i_gpu.h). Taken only while the GMU is held in reset and GX is off, so that no
-// master can be active. True once the SMMU is as after Linux's arm_smmu_device_reset().
-bool takeOverSmmu(gpb_result &r, void (*row)(const char *)) {
+// master can be active. True once the SMMU is as after Linux's arm_smmu_device_reset(). Needs the GMU clocks: with GPU_CC's
+// CX GMU clock off a read of a GMU register never answers and the core hangs (tablet, 2026-12-30).
+bool takeOverSmmu(gpb_result &r, const gpb_gmu_clock_on &o, void (*row)(const char *)) {
     if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb)) {row("KGSL SMMU not readable"); return false;}
     if (p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) return true;
+    if (!gpb_gmu_regs_readable(&r, o.cx_gmu, o.ahb)) {row("KGSL SMMU: GMU clocks off, left alone"); return false;}
     uint32_t reset = 0, power = 0;
     if (!mapSmmu() || rd(nullptr, GPB_WIN_GMU, 0x5000 * 4, &reset) || rd(nullptr, GPB_WIN_GMU, 0x50d0 * 4, &power) ||
         reset != 1 || power == UINT32_MAX || (power & 0xc0u) != 0xc0u || gpb_gdsc_on(r.gx_gdscr)) {
@@ -1049,7 +1053,6 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
     // Do not access GX registers until both the GMU and GPUCC report power.
     gpb_run(&io, gMode, ((1u << GPB_WINDOWS) - 1) & ~(1u << GPB_WIN_GPU), &r);
     rowsBasic(r);
-    if (!takeOverSmmu(r, row)) return 0;
     commandDb();
     gpb_gmu_clock_on &o = native_gpu_clocks;
     gpb_gmu_clocks_on(&io, &r, &o);
@@ -1057,6 +1060,7 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
         !gpb_clock_on(o.cxo) || !gpb_clock_on(o.axi) || !gpb_clock_on(o.memnoc)) {
         row("GMU clocks unavailable"); return 0;
     }
+    if (!takeOverSmmu(r, o, row)) return 0;
     gmuState(io, r, o.cx_gmu, o.ahb);
     if (r.io_error || native_gpu_gmu_state.rscc_busy || (native_gpu_gmu_state.hfi_status & 1)) {
         row("GMU or RSCC busy"); return 0;
@@ -1091,6 +1095,8 @@ ScmRes scmCall(uint64_t fn, uint64_t arginfo, uint64_t p0, uint64_t p1, uint64_t
         out = ScmRes{int64_t(x0), x1};
         break;
     }
+    // init_image lets TrustZone hash and verify the image, well over the 500 us (iPhoneOS default) after which XNU panics.
+    ml_irq_debug_abandon();
     ml_set_interrupts_enabled(was);
     return out;
 }
@@ -1243,11 +1249,52 @@ void gpuIrq(void *) {
 }
 // The secure-mode fence left CP_CACHE_FLUSH_TS set, so a working line fires as soon as it is enabled; a CP_NOP fence must fire it
 // again.
+// Without ArmCpu's GIC (armcpu-skip-gic=1) XNU's own GICv3 code owns the interrupts and hands an SPI to one hook
+// (osfmk/arm64/sleh.c). On the tablet Group 0 belongs to EL3, so the SPI is a Group 1 IRQ; else Group 0, an FIQ.
+constexpr uint64_t kGicdPhys = 0x17a00000, kGicdBytes = 0x10000;   // sm8250.dtsi, interrupt-controller@17a00000
+constexpr uint32_t kGpuIntid = 32 + 300;
+OSSharedPtr<IOMemoryMap> gGicdMap;
+void gpuSpi(uint32_t intid) {
+    if (intid == kGpuIntid) {gpuIrq(nullptr); return;}
+    *reinterpret_cast<volatile uint32_t *>(gGicdMap->getVirtualAddress() + 0x180 + 4 * (intid / 32)) = 1u << (intid % 32);
+}
+IOReturn nativeSpiAttach(uint32_t *readback, uint64_t *router) {
+    if (!&gic_v3_fiq_spi_handler) return kIOReturnUnsupported;
+    IODeviceMemory *memory = IODeviceMemory::withRange(kGicdPhys, kGicdBytes);
+    if (memory) {
+        gGicdMap = OSSharedPtr<IOMemoryMap>(memory->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
+        memory->release();
+    }
+    if (!gGicdMap) return kIOReturnNoResources;
+    void (*expected)(uint32_t) = nullptr;
+    if (!__atomic_compare_exchange_n(&gic_v3_fiq_spi_handler, &expected, &gpuSpi, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        return kIOReturnExclusiveAccess;
+    const uintptr_t gicd = gGicdMap->getVirtualAddress();
+    const auto reg = [gicd](uint32_t at) -> volatile uint32_t & {return *reinterpret_cast<volatile uint32_t *>(gicd + at);};
+    const uint32_t word = 4 * (kGpuIntid / 32), bit = 1u << (kGpuIntid % 32), config = 0xc00 + 4 * (kGpuIntid / 16);
+    const bool group1 = !(reg(0) & (1u << 6));   // GICD_CTLR.DS, the test pe_init_fiq makes
+    uint64_t mpidr;
+    __asm__ volatile("mrs %0, mpidr_el1" : "=r"(mpidr));
+    reg(0x180 + word) = bit;                                                        // ICENABLER
+    reg(0x80 + word) = group1 ? reg(0x80 + word) | bit : reg(0x80 + word) & ~bit;   // IGROUPR
+    if (!group1) reg(0xd00 + word) = reg(0xd00 + word) & ~bit;             // IGRPMODR
+    *reinterpret_cast<volatile uint8_t *>(gicd + 0x400 + kGpuIntid) = 0xa0;          // IPRIORITYR
+    reg(config) = reg(config) & ~(2u << (2 * (kGpuIntid % 16)));                     // ICFGR: level
+    *reinterpret_cast<volatile uint64_t *>(gicd + 0x6000 + 8 * kGpuIntid) = mpidr & 0xffffffull;   // IROUTER: this CPU
+    reg(0x280 + word) = bit;                                                        // ICPENDR
+    __asm__ volatile("dsb sy" ::: "memory");
+    reg(0x100 + word) = bit;                                                        // ISENABLER
+    __asm__ volatile("dsb sy" ::: "memory");
+    *readback = reg(0x100 + word);
+    *router = *reinterpret_cast<volatile uint64_t *>(gicd + 0x6000 + 8 * kGpuIntid);
+    return *readback & bit ? kIOReturnSuccess : kIOReturnNotPermitted;
+}
 bool gpuInterrupt() {
     native_gpu_step = 140;
     uint32_t readback = 0;
     uint64_t router = ~0ull;
-    const IOReturn attached = armcpu_spi_attach(32 + 300, false, gpuIrq, nullptr, &readback, &router);
+    IOReturn attached = armcpu_spi_attach(kGpuIntid, false, gpuIrq, nullptr, &readback, &router);
+    if (attached == kIOReturnNotReady) attached = nativeSpiAttach(&readback, &router);
     gIrqAttached = attached == kIOReturnSuccess;
     IOSleep(20);
     const uint32_t first = gIrqCount;
@@ -1670,7 +1717,6 @@ void gpuThread(void *, wait_result_t) {
     gpb_run(&io, gMode, have, &r);
     rowsBasic(r);
     if (gMode < 5) {native_gpu_step = 99; return;}
-    if (gMode >= 7 && !takeOverSmmu(r, [](const char *line) {IOLog("TB GPU: %s\n", line);})) {native_gpu_step = 99; return;}
     commandDb();
     uint32_t cx_gmu = r.cc_gmu, ahb = r.cc_ahb;
     if (gMode >= 6) {
@@ -1684,6 +1730,9 @@ void gpuThread(void *, wait_result_t) {
                  o.ahb, o.cxo, o.axi, o.memnoc, o.pll1_mode);
         changed();
         cx_gmu = o.cx_gmu; ahb = o.ahb;
+        if (gMode >= 7 && !takeOverSmmu(r, o, [](const char *line) {IOLog("TB GPU: %s\n", line);})) {
+            native_gpu_step = 99; return;
+        }
     }
     gmuState(io, r, cx_gmu, ahb);
     if (gMode >= 7) gmuColdStart(r, native_gpu_clocks);

@@ -71,6 +71,13 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
    direct-boot notes, and accept it only with the `DBGC` signature. Never read it from Fedora: two
    resets later, and Linux uses that RAM.
 
+   With `dwc3-console=1` the text also goes out over USB, but a host needs about five seconds to open the
+   port. A machine that stops before that leaves nothing (2026-12-30: the first kernel with the display and
+   GPU services stopped before the port was open, and it stayed silent). **`dwc3-wait=10`**
+   makes the kernel wait up to ten seconds, once, until the port is open; after that every line is on the
+   host before the next step runs. Use it for each new kernel. The card reader names its steps for the same
+   reason, and `sdcc2-default-speed=1` keeps it at 19.2 MHz.
+
 | Level | Block | Text | Meaning |
 | --- | --- | --- | --- |
 | 0 | blue | `arm_init entered` | MMU on, C code runs, panel mapped |

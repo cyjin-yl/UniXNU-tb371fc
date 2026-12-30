@@ -20,6 +20,8 @@
 #include "MobileFramebufferCopy.h"
 #include "MobileFramebufferDpuFlip.h"
 
+extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
+
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
 constexpr unsigned kLayers = 4;
@@ -211,6 +213,39 @@ public:
     static void operator delete(void *memory, size_t size);
     const OSMetaClass *getMetaClass() const override {return lateMeta;}
 
+    // tb371fc-display-shot=SECONDS: every so often the panel's content goes out over the USB console at half size, as a binary PPM
+    // behind a line "@@SHOT bytes". Read by scripts/route_a_first_light/console_shot.py.
+    static void shots(void *owner, wait_result_t) {
+        auto *self = static_cast<Tb371fcMobileFramebuffer *>(owner);
+        uint32_t seconds = 0;
+        PE_parse_boot_argn("tb371fc-display-shot", &seconds, sizeof(seconds));
+        const uint32_t w = self->width / 2, h = self->height / 2, body = w * h * 3, room = body + 64;
+        auto *data = static_cast<uint8_t *>(IOMallocData(room));
+        while (data) {
+            IOSleep(seconds * 1000);
+            IOMemoryMap *map = self->panel;
+            if (!map || !boot_progress_picture(nullptr, 0)) continue;
+            char ppm[32];
+            const int ppmLength = snprintf(ppm, sizeof ppm, "P6 %u %u 255\n", w, h);
+            const int head = snprintf(reinterpret_cast<char *>(data), 64, "\n@@SHOT %u\n%s", body + ppmLength, ppm);
+            uint8_t *out = data + head;
+            for (uint32_t y = 0; y < h; ++y) {
+                const auto *a = reinterpret_cast<const uint32_t *>(map->getVirtualAddress() + uint64_t(2 * y) * self->panelStride);
+                const uint32_t *b = a + self->panelStride / 4;
+                for (uint32_t x = 0; x < w; ++x) {
+                    const uint32_t p[4] = {a[2 * x], a[2 * x + 1], b[2 * x], b[2 * x + 1]};
+                    for (int shift = 16; shift >= 0; shift -= 8) {
+                        uint32_t sum = 2;
+                        for (uint32_t v : p) sum += v >> shift & 0xff;
+                        *out++ = static_cast<uint8_t>(sum / 4);
+                    }
+                }
+            }
+            boot_progress_picture(data, head + body);
+        }
+        thread_terminate(current_thread());
+    }
+
     bool start_hardware() override {
         PE_Video video = {};
         if (PE_current_console(&video)) return false;
@@ -255,6 +290,10 @@ public:
             }
         }
         IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);
+        uint32_t shotEvery = 0;
+        thread_t shooter;
+        if (PE_parse_boot_argn("tb371fc-display-shot", &shotEvery, sizeof(shotEvery)) && shotEvery &&
+            kernel_thread_start(&Tb371fcMobileFramebuffer::shots, this, &shooter) == KERN_SUCCESS) thread_deallocate(shooter);
         return true;
     }
     int stop_hardware_gated() override {

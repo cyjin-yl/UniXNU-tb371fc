@@ -349,8 +349,9 @@ static void test_p2i_gates(void) {
     assert(!p2i_gx_accessible(1, 1u << 31, 0x10));
     assert(!p2i_gx_accessible(1, 0, 0));
     assert(!p2i_gx_accessible(1, UINT32_MAX, 0));
-    assert(run_seconds("-v first-light-run=180 x") == 180 && run_seconds("first-light-run=99999") == 3600);
-    assert(!run_seconds("-v xfirst-light-run=9") && !run_seconds("-v first-light-run="));
+    assert(argument_seconds("-v first-light-run=180 x", "first-light-run=") == 180);
+    assert(argument_seconds("dwc3-console=1 dwc3-wait=10", "dwc3-wait=") == 10 && argument_seconds("first-light-run=99999", "first-light-run=") == 3600);
+    assert(!argument_seconds("-v xfirst-light-run=9", "first-light-run=") && !argument_seconds("-v first-light-run=", "first-light-run="));
     const uint32_t id = (1u << 27) | 16u;
     assert(p2i_smmu_ready(id, 0x20000008, 0x406, 0, 0));
     assert(!p2i_smmu_ready(id | 0x100, 0x20000008, 0x406, 0, 0));
@@ -1828,7 +1829,7 @@ class FirstLight(unittest.TestCase):
         transport_src = (sdcc2_dir / "sdcc2_transport.cpp").read_text()
         # Extract the exact cmd-db + RPMh AMC helpers verbatim from sdcc2_transport.cpp.
         start = transport_src.index("static uint16_t cdb_le16(")
-        end = transport_src.index("static void enable_sdcc2_rpmh_rails(")
+        end = transport_src.index("static void set_sdcc2_rpmh_rails(")
         helpers = transport_src[start:end].replace(
             '__asm__ volatile("dmb osh" ::: "memory");',
             'host_dmb_osh();',
@@ -1981,7 +1982,7 @@ class FirstLight(unittest.TestCase):
                 "}\n"
                 "static void mock_delay(unsigned us) { (void)us; }\n"
                 "int main(void) {\n"
-                "    struct sdcc2_host h = { mock_load, mock_store, mock_delay, 0, 0 };\n"
+                "    struct sdcc2_host h = { .load = mock_load, .store = mock_store, .delay_us = mock_delay };\n"
                 "    assert(sdcc2_init(&h) == 0);\n"
                 "    assert(g_cmd2_calls == 2u);\n"
                 "    assert(g_sw_rst_cmd_calls == 1u);\n"

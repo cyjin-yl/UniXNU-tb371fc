@@ -48,7 +48,7 @@
  #endif
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
-@@ -3346,6 +3346,32 @@
+@@ -3346,6 +3346,37 @@
  	__builtin_unreachable();
  }
  
@@ -58,8 +58,11 @@
 +
 +/*
 + * Group 0 belongs to EL3 there, so the virtual timer arrives as a Group 1 IRQ.
-+ * No other interrupt is enabled; an unexpected one is only completed.
++ * An SPI that a driver enabled goes to the driver's hook, the same one that
++ * sleh_fiq uses; any other interrupt is only completed.
 + */
++extern void (*volatile gic_v3_fiq_spi_handler)(uint32_t intid);
++
 +static void
 +sleh_irq_gic_group1(void)
 +{
@@ -70,6 +73,8 @@
 +		ml_interrupt_masked_debug_start(rtclock_intr, DBG_INTR_TYPE_TIMER);
 +		rtclock_intr(TRUE);
 +		ml_interrupt_masked_debug_end();
++	} else if (iar >= 32 && iar < 1020 && gic_v3_fiq_spi_handler != NULL) {
++		gic_v3_fiq_spi_handler((uint32_t)iar);
 +	}
 +	if (iar < 1020) {
 +		__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
@@ -81,7 +86,7 @@
  void
  sleh_irq(arm_saved_state_t *state)
  {
-@@ -3355,12 +3381,17 @@
+@@ -3355,12 +3386,17 @@
  #endif
  
  
@@ -100,7 +105,7 @@
  	/* Run the registered interrupt handler. */
  	cdp->interrupt_handler(cdp->interrupt_target,
  	    cdp->interrupt_refCon,
-@@ -3470,6 +3501,7 @@
+@@ -3470,6 +3506,7 @@
  
  		cpu_data_t *cdp = getCpuDatap();
  

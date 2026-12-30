@@ -162,4 +162,33 @@ The limit is XNU's default for the iPhoneOS platform (120,000 ticks), and this k
 
 The same image, without that panic, ran to the end of its 180 s in QEMU. QEMU did not show the panic because its clock does not count the time of a slow copy.
 
-Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock at 50 MHz from GPLL0, 25 MB/s at best. It is used only when GPLL0 runs and the card answers with function 1. A read that fails at 50 MHz is repeated at 19.2 MHz, and the reader stays there. Checked in QEMU's board model with and without GPLL0; not yet run on the tablet. If the rate then stays far below 25 MB/s, the processor's copying is the limit and the reader needs ADMA.
+Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock at 50 MHz from GPLL0, 25 MB/s at best. It is used only when GPLL0 runs and the card answers with function 1. A read that fails at 50 MHz is repeated at 19.2 MHz, and the reader stays there. Checked in QEMU's board model with and without GPLL0.
+
+**Third run on the tablet, 2026-12-30, 50 MHz:** the card and the host switched to high speed mode, `launchd` started, and 8,201 KiB took 1,569 ms, 5.2 MB/s, without a read error. That is no faster than at 19.2 MHz, so the bus is not the limit. A block takes about 97 us where the four data lines need 21 us; the rest, about 0.6 us for each 32-bit read of the data port, is the processor's copying (an inference from the two rates). Hence ADMA2, below.
+
+**Starts that failed, 2026-12-30:** three of seven starts ended before the card was identified (errno 19 or 5, `IOFindBSDRoot: selected block root initialization failed`), and in the last one four tries in a row, each after 100 ms without power:
+
+```
+RouteA SDCC2: start failed at CMD8: 19, status 0 present 3f800f0 response 1aa; power cycle
+RouteA SDCC2: start failed at CMD3: 5, status 0 present 3f800f0 response aaaa0520; power cycle
+```
+
+The card answered; the controller did not report the end of the command. The reader had set 400 kHz for the identification with the divider in the SDHCI clock register. Linux's driver says that this controller has none ("MSM controller do not use clock divider") and changes the root clock instead, so the card was probably identified at 19.2 MHz, 48 times the limit, which works by luck. The reader now sets the root clock to 400 kHz with the values of Linux's table, waits for the controller's power request before it answers it, and still tries up to three times more after a power cycle.
+
+**ADMA2:** reads of two sectors and more go through one 64-bit descriptor and a 64 KiB bounce area, as Linux uses this controller. The controller's stream (0x4a0) gets a context bank that does not translate. A transfer that fails turns DMA off for the session and the data port takes over; `sdcc2-pio=1` does so from the start. The microSD test runs both ways on QEMU's board. In the log, `flags` 16 means ADMA2, 2 four lines, 4 high speed.
+
+The run ended in the GPU service, not in the reader: see [the GPU on the tablet](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#the-service-on-the-tablet-2026-12-30).
+
+### A command took the completion of the one before, 2026-12-30
+
+With the root clock at 400 kHz and ADMA2, one start read 57,389 KiB in 3,769 ms (about 15 MB/s; it was 5.2 through the data port). The next start, with the desktop kernel, failed four times:
+
+```
+RouteA SDCC2: start failed at CMD8: 19, status 0 present 3f800f0 response 1aa; power cycle
+```
+
+The response register held the right answer when the line was printed, and there was no error bit: the driver had read it too early. The controller clears its status bits in its own clock domain. CMD8 still saw the completion bit of CMD0 and took it for its own. `CMD3: 5` with the valid response `aaaa0520` in an earlier run is the same fault. So the slow identification clock was not the cure for the failed starts, only a change of timing.
+
+The driver now clears the status until it reads as clear before it sends a command, and waits for the command line to be free before it reads the response.
+
+The first run with this change still failed once, at `CMD3: 5` with the valid response `aaaa0520` and no error bit, and then started on the second try. The driver now also waits 50 us (20 cycles of the 400 kHz clock) before it reads a response during identification. Whether that ends the first failure is not known yet.
