@@ -36,7 +36,7 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 | Watchdog | The APSS watchdog (`0x17c10000`) gets 8 s per loader stage, 16 s from kernel entry, 24 s from the first kernel thread, 32 s from a panic. The stub renews its 8 s for every MiB it copies. **Nothing feeds it periodically**, so every boot ends in a reset, unless the bus itself is wedged ([limits](#not-verified)). Since 2026-12-30 `first-light-run=SECONDS` (at most 3600) lets the timer interrupt renew it once a second from `bsd_init` until that time is over, for runs with a user space; a panic, a dead timer or the end of the time still lead to the reset. |
 | Interrupts | Only the virtual timer, PPI 27, as a Group 1 IRQ. All others, including those the bootloader or Linux left enabled, active or pending, are cleared first. |
 | Storage | Impossible by construction: the device tree has a CPU and a GIC only, and the kernel has no UFS, SD or NVMe driver and no `IOStorageFamily`. |
-| CPUs, idle | All eight, in QEMU (2026-12-30); not run on the tablet yet. cpu0 starts the others with PSCI `CPU_ON` (`package/Tb371fcCpu/SecondaryCpu.cpp`). `cpus=N` limits them. No CPU idle state is used. See "Eight processors" below. |
+| CPUs, idle | All eight, on the tablet and in QEMU (2026-12-30). cpu0 starts the others with PSCI `CPU_ON` (`package/Tb371fcCpu/SecondaryCpu.cpp`). `cpus=N` limits them. No CPU idle state is used. See "Eight processors" below. |
 
 ### What differs from QEMU's ordinary board
 
@@ -347,7 +347,7 @@ separate packer of `tb371fc-mainline`, and writing it over a 100 MiB file left t
 
 ## Eight processors
 
-Status 2026-12-30: in QEMU all eight processors start and run launchd and its services. The tablet has not run this kernel yet.
+Status 2026-12-30: all eight processors start and run launchd, its services and WindowServer, on the tablet and in QEMU. On the tablet the first copy of a frame takes 135 ms, 968 ms before.
 
 What XNU's build for this board needed:
 
@@ -355,6 +355,8 @@ What XNU's build for this board needed:
 - **Signals.** The GICv3 path had no inter-processor interrupts. SGI 0 is enabled on each redistributor, sent through `ICC_SGI1R_EL1`, and `sleh_irq` hands it to `cpu_signal_handler()`.
 - **Start.** cpu0, and only cpu0, starts a thread from `PE_cpu_machine_init` that registers each `/cpus` node and calls PSCI `CPU_ON`. `PE_cpu_machine_init` runs on every processor: without the check each new processor starts the thread again, with interrupts off, and `zalloc` panics.
 - **Boot arguments.** The eight nodes do not fit in the old 12 KiB for the device tree; the hardware tree gets 32 KiB now. The QEMU boards keep their recorded layout.
+- **Caches.** A processor starts with its caches off and reads memory, not what cpu0 still holds in its cache. The first run on the tablet ended with `cpu 1 failed to boot for the first time`: `start.s` reads `cpu_ttep`, the address of the kernel's translation table, before it turns the MMU on, and cpu0 had never written that line back. `startCPU()` cleans everything that is read before that point. QEMU has no caches and cannot show this kind of error: **when a processor or a device reads memory without the caches, look for the clean by hand.**
+- **Where a processor stopped.** Each one writes 1 in `reset_vector`, 2 with its MMU on, 3 in `initCPU()`. A processor that does not reach 3 is reported as `TB CPUn: stuck at step s of 3`, before XNU's own panic a second later.
 - **ArmCpu** is used for cpu0 only. Do not pass `smp=1`: it would probe the secondaries too.
 
 In QEMU pass `interrupt-masked-debug-mode=0` when the host has fewer than eight free processors. XNU panics when an interrupt handler takes over 625 us, and a virtual processor that the host put aside exceeds that. Do not pass it on the tablet, where the check is meaningful.

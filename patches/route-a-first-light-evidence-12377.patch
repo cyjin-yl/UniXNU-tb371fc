@@ -359,3 +359,31 @@
  #endif
  	ldr		x1, [x19, CPU_DATA_ENTRIES]			// Load start of data entries
  	add		x3, x1, MAX_CPUS * 16				// end addr of data entries = start + (16 * MAX_CPUS)
+@@ -164,6 +164,13 @@
+ 	b.eq	Lskip_cpu_reset_handler				// Not found
+ 	b		Lcheck_cpu_data_entry	// loop
+ Lfound_cpu_data_entry:
++	mrs		x2, MPIDR_EL1						// Tell the boot processor how far this one came
++	ubfx	x2, x2, #8, #3
++	adrp	x3, EXT(tb371fc_cpu_step)@page
++	add		x3, x3, EXT(tb371fc_cpu_step)@pageoff
++	add		x3, x3, x2, lsl #6
++	mov		x2, #1
++	str		x2, [x3]
+ 
+ #ifdef APPLEEVEREST
+ 	/*
+@@ -832,6 +839,13 @@
+ 	ret
+ 
+ Ltrampoline:
++	mrs		x2, MPIDR_EL1						// The MMU and the caches are on
++	ubfx	x2, x2, #8, #3
++	adrp	x3, EXT(tb371fc_cpu_step)@page
++	add		x3, x3, EXT(tb371fc_cpu_step)@pageoff
++	add		x3, x3, x2, lsl #6
++	mov		x2, #2
++	str		x2, [x3]
+ 	// Load VA of the trampoline
+ 	adrp	x0, arm_init_tramp@page
+ 	add		x0, x0, arm_init_tramp@pageoff

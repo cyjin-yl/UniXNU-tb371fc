@@ -228,3 +228,15 @@ The scripts of the whole loop, from the root to the backtrace of a fault, are in
 2. Later gaps of the 3D model name themselves in the QEMU log (`extended-3d-g6=on`, `-d guest_errors`). Likely:
    10-bit targets, mipmaps with derivatives.
 3. On the tablet: a real page flip of the display pipe in place of the CPU copy, and the root on UFS.
+
+## A protocol without methods
+
+2026-12-30, found on the tablet with `log show` over the USB console. The login screen stayed black because `storagekitd` ended with
+
+    -[__NSXPCInterfaceProxy_SKHelperClientProtocol disksAppeared:]: unrecognized selector
+
+and SecurityAgent waits without a limit for its answer about the desktop picture. (It also waits when the daemon is not registered.)
+
+The method is in the daemon's own protocol. libobjc does not use that one: the shared cache has one canonical definition of each protocol, and its method lists stand in whichever image the cache builder saw first. Our cut had dropped that image, so the lists were zeros. Of 29,004 canonical protocols 257 were defined by an image that we keep and pointed into one that we do not, among them `MTLRenderCommandEncoder` and the other encoders.
+
+`scripts/route_a_guest_lab/dsc/protocols.py CACHE REPORT` points them at the kept definition and renews the page hashes. Run it after each `cache-seal`. 20 have no kept definition with the same fields; it lists them in the report. A protocol that no kept image defines needs nothing: libobjc then uses the program's own.

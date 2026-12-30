@@ -13,9 +13,12 @@ extern "C" {
 extern char LowResetVectorBase[];
 extern char ResetHandlerData[];
 extern char const_boot_args[];
+extern uint64_t cpu_ttep;   // pmap_paddr_t; the kernel's translation table
 extern vm_offset_t ml_static_vtop(vm_offset_t);
 extern bool gic_v3_nonsecure;
 void tb371fc_start_secondary_cpus(void);
+// How far each processor came: 1 in reset_vector (caches off), 2 with its MMU on (both in start.s), 3 in its own initCPU().
+struct alignas(64) CpuStep {volatile uint64_t step;} tb371fc_cpu_step[8];
 }
 
 class Tb371fcSecondaryCpu : public IOCPU {
@@ -45,10 +48,12 @@ public:
     }
 
     kern_return_t startCPU(vm_offset_t, vm_offset_t) override {
-        // The new processor runs with its MMU and caches off until it is in start_cpu's common part.
+        // The new processor runs with its MMU and caches off until it is in start_cpu's common part. It reads all of these before.
         clean(LowResetVectorBase, 0x10000);
         clean(ResetHandlerData, 0x1000);
         clean(const_boot_args, 0x1000);
+        clean(&cpu_ttep, sizeof cpu_ttep);
+        flush(stepOf(cpu));
         register uint64_t x0 __asm__("x0") = 0xc4000003u;   // CPU_ON
         register uint64_t x1 __asm__("x1") = cpu->phys_id;
         register uint64_t x2 __asm__("x2") = ml_static_vtop(vm_offset_t(LowResetVectorBase));
@@ -59,10 +64,19 @@ public:
         return psci == 0 ? KERN_SUCCESS : KERN_FAILURE;
     }
 
-    void initCPU(bool) override {setCPUState(kIOCPUStateRunning);}   // on the processor itself
+    void initCPU(bool) override {   // on the processor itself
+        stepOf(cpu)->step = 3;
+        setCPUState(kIOCPUStateRunning);
+    }
     void quiesceCPU() override {}
     void haltCPU() override {}
     const OSSymbol *getCPUName() override {return name;}
+
+    static CpuStep *stepOf(const ml_topology_cpu_t *which) {return &tb371fc_cpu_step[(which->phys_id >> 8) & 7];}
+
+    static void flush(const void *line) {
+        __asm__ volatile("dc civac, %0\n\tdsb sy" :: "r"(line) : "memory");
+    }
 
 private:
     int32_t psci;
@@ -92,6 +106,14 @@ start_secondary_cpus(void *, wait_result_t) {
         if (provider && provider->init() && provider->startAs(nub, cpu)) ++running;
         else IOLog("TB CPU%u: not started (%s)\n", cpu->cpu_id, nub ? "provider" : "no node");
         if (entry) entry->release();
+    }
+    IOSleep(200);   // XNU panics a second after the start of a processor that does not come up; say before that where it is
+    for (unsigned at = 0; at < topology->num_cpus; ++at) {
+        const ml_topology_cpu_t *cpu = &topology->cpus[at];
+        if (cpu == topology->boot_cpu) continue;
+        CpuStep *const own = Tb371fcSecondaryCpu::stepOf(cpu);
+        Tb371fcSecondaryCpu::flush(own);
+        if (own->step != 3) IOLog("TB CPU%u: stuck at step %llu of 3\n", cpu->cpu_id, own->step);
     }
     IOLog("TB CPU: %u of %u processors\n", running, topology->num_cpus);
     ml_cpu_init_completed();

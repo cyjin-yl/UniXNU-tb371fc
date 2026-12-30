@@ -14,3 +14,10 @@ cd /private/var || exit 1
 /bin/mkdir -p run tmp boot log/asl db/diagnostics db/uuidtext db/launchd.db db/mds/system db/mds/messages folders \
     root/Library/Preferences ma vm install spool || exit 1
 /bin/chmod 1777 tmp
+# A home that came with Templates/Data belongs to the first account.
+for home in Users/*/; do
+    [ -d "$home" ] || continue
+    /bin/mkdir -p "${home}Library/Preferences" "${home}Library/Caches" "${home}Library/Application Support" "${home}Desktop" || exit 1
+    /usr/sbin/chown -R 501:20 "$home" && /bin/chmod 700 "$home" || exit 1
+done
+exit 0
