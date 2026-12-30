@@ -3808,8 +3808,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
-      "bytes": 6067,
-      "sha256": "c31e1059b01cdaf14dcb5b3b40a5b7261e7e67f00bde8465f1fd8df1664f0b99",
+      "bytes": 6625,
+      "sha256": "ae9f91b00d99792a01f036fddd2c9177c0e094b6824a548f51e379a6e820d464",
       "local_revision": {
         "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
         "previous_bytes": 4430,
@@ -4029,8 +4029,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 5535,
-      "sha256": "440a4e85d636e0bcc3cfb81dc342378b84500caa6bd9029822d05a3868471e4d"
+      "bytes": 6162,
+      "sha256": "91f42271602ccc000ff0c5712f1dad37fa2bb13612f66490b600bd6a55c74118"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -4108,8 +4108,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2505,
-      "sha256": "fcec259c42c426f21c27792eafe8671c3cf0631fbb043c0ccf8504343185879d"
+      "bytes": 2584,
+      "sha256": "2626961d421f63ef4cb26f4489f3e1a03aa3f52b173ee338cc8f06352b6825bc"
     },
     {
       "path": "scripts/route_a_guest_lab/ramboot.sh",
@@ -4134,6 +4134,12 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 1235,
       "sha256": "45181dc191ba9e4f9ef4c8811f2a7cae930c71dc3227df696a96d52b63b77c7c"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/res.txt",
+      "sha256": "44bf33ff0e2f06c6667a6f4e73983d3086ac0b85dface9ddee9283cbd4f5fc8e",
+      "bytes": 308602,
+      "component": "route-a-macos"
     },
     {
       "path": "scripts/route_a_guest_lab/root.sh",
@@ -5382,8 +5388,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1259,
-      "sha256": "c2c28b855f08784687b4bde8e17a67fe6f53fa820b552615c13ff0781e8c8cde",
+      "bytes": 1427,
+      "sha256": "0a6ea05f724e8e5155cdd726592a4330fd87cf33a20ebedf4973b70033b225c0",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
@@ -7215,5 +7221,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 880
+  "file_count": 881
 }
