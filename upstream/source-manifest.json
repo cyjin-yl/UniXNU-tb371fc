@@ -3709,8 +3709,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Runs a finished recovery image on QEMU and reads the evidence after the watchdog reset.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 11443,
-      "sha256": "ece948a198fccc8da4f209afb42e9cf9770c67f4c103de9a5e08d07dce67de92",
+      "bytes": 11465,
+      "sha256": "1a7e7218a8e65aba7fe2bc4502fbe81989dcf535ce9e2d37620ddd78181cc44e",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 10184,

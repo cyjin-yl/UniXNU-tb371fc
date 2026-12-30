@@ -489,7 +489,7 @@ def data_list(names):
         path = PurePosixPath(name[len(DATA_TEMPLATE):])
         private = "private/var/db/dslocal"
         for parent in list(path.parents)[-2::-1]:
-            if str(parent) not in ("private", "private/var"):  # there already
+            if str(parent) not in ("private", "private/var", "Library", "Volumes"):  # the mounts are there already
                 lines[f"{parent}/"] = 0o700 if str(parent).startswith(private) else 0o755
         lines[str(path)] = 0o600 if str(path).startswith(private) else 0o644
     return "".join(f"{mode:o} {path}\n" for path, mode in lines.items()).encode()
