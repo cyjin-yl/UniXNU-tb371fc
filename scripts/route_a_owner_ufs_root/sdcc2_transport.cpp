@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // XNU attachment for the polled SDCC2 host. Publication serializes open.
+#include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <IOKit/IOLib.h>
@@ -51,8 +52,40 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 static void delay(unsigned us) { IODelay(us); }
 // Written out before the step: a bus access that never answers leaves nothing behind.
 extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, 0};
 static uint64_t readBytes, readNs; /* under lock */
+
+// ADMA2. The controller is not coherent, so the area's lines are cleaned and dropped on both sides of a transfer.
+extern "C" __attribute__((weak)) int apps_smmu_bypass_stream(unsigned) {return 0;}   // boot_progress.c has the real one
+static constexpr unsigned kSdcc2Stream = 0x4a0;   // sm8250.dtsi, mmc@8804000: iommus = <&apps_smmu 0x4a0 0x0>
+static OSSharedPtr<IOBufferMemoryDescriptor> dmaMemory;
+
+static void sync(sdcc2_host *host, size_t offset, size_t bytes, int)
+{
+    uint64_t ctr;
+    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
+    const uintptr_t line = 4u << ((ctr >> 16) & 15), start = reinterpret_cast<uintptr_t>(host->dma_area) + offset;
+    for (uintptr_t a = start & ~(line - 1); a < start + bytes; a += line) __asm__ volatile("dc civac, %0" :: "r"(a) : "memory");
+    __asm__ volatile("dsb sy" ::: "memory");
+}
+
+static void rest(unsigned us) { IOSleep(us / 1000); }
+
+static void useDma()
+{
+    uint32_t off = 0;
+    if (PE_parse_boot_argn("sdcc2-pio", &off, sizeof off) && off) return;
+    dmaMemory = OSSharedPtr<IOBufferMemoryDescriptor>(IOBufferMemoryDescriptor::inTaskWithPhysicalMask(
+        kernel_task, kIOMemoryPhysicallyContiguous | kIODirectionInOut, SDCC2_DMA_BYTES, ~0xfffULL), OSNoRetain);
+    if (!dmaMemory) return;
+    IOByteCount length = 0;
+    const uint64_t physical = dmaMemory->getPhysicalSegment(0, &length, kIOMemoryMapperNone);
+    if (!physical || length < SDCC2_DMA_BYTES || !apps_smmu_bypass_stream(kSdcc2Stream)) return;
+    sdcc2Host.dma_physical = physical;
+    sdcc2Host.dma_sync = sync;
+    sdcc2Host.sleep_us = rest;
+    sdcc2Host.dma_area = static_cast<uint8_t *>(dmaMemory->getBytesNoCopy());
+}
 
 /* Bounded SM8250 cmd-db (0x80860000) + Apps RSC DRV2 (0x18220000) VRM active-set
  * rail enable for SDCC2 (ldoc9 vmmc 2960 mV + ldoc6 vqmmc 2960 mV, HPM=7).
@@ -164,7 +197,7 @@ static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
     return ETIMEDOUT;
 }
 
-static void enable_sdcc2_rpmh_rails(void)
+static void set_sdcc2_rpmh_rails(bool on)
 {
     IODeviceMemory *cdb_mem = IODeviceMemory::withRange(0x80860000ULL, 0x20000ULL);
     if (!cdb_mem) return;
@@ -187,11 +220,15 @@ static void enable_sdcc2_rpmh_rails(void)
     uintptr_t rsc = rsc_map->getVirtualAddress();
     const uint32_t addrs[2] = {l9c, l6c};
     for (unsigned i = 0; i < 2u; ++i) {
+        if (!on) {
+            if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 0u) != 0) break;
+            continue;
+        }
         if (rpmh_amc_write(rsc, addrs[i] + 0x0u, 2960u) != 0) break;
         if (rpmh_amc_write(rsc, addrs[i] + 0x8u, 7u) != 0) break;
         if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 1u) != 0) break;
     }
-    IODelay(20000);
+    IOSleep(on ? 20 : 100);
 }
 } // namespace
 
@@ -221,8 +258,21 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     uint32_t slow = 0;
     if (PE_parse_boot_argn("sdcc2-default-speed", &slow, sizeof slow) && slow) sdcc2Host.flags |= SDCC2_HOST_DEFAULT_SPEED;
     boot_progress_stage("sdcc2 rails");
-    enable_sdcc2_rpmh_rails();
+    set_sdcc2_rpmh_rails(true);
     int error = sdcc2_init(&sdcc2Host);
+    // The loader's kernel used the card at 1.8 V, a state that only a loss of power ends (tablet, 2026-12-30: one start of six).
+    for (unsigned again = 0; error && again < 3; ++again) {
+        IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x; power cycle\n", sdcc2Host.last_command,
+              error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
+        store(0x0880402c, 2, 0);   // card clock off
+        store(0x08804029, 1, 0);   // bus power off
+        set_sdcc2_rpmh_rails(false);
+        set_sdcc2_rpmh_rails(true);
+        error = sdcc2_init(&sdcc2Host);
+    }
+    if (!error) useDma();
+    IOLog("RouteA SDCC2: %s, %s\n", error ? "no card" : sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED ? "50 MHz" : "19.2 MHz",
+          sdcc2Host.dma_area ? "ADMA2" : "data port");
     if (!error) *sectors = sdcc2Host.sectors;
     return error;
 }
@@ -238,7 +288,7 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
     readBytes += bytes; readNs += ns;
     bool report = error || (readBytes >> 23) != ((readBytes - bytes) >> 23);
     uint64_t total = readBytes, ms = readNs / 1000000;
-    uint32_t flags = sdcc2Host.flags;
+    uint32_t flags = sdcc2Host.flags | (sdcc2Host.dma_area ? 16u : 0u);
     IOLockUnlock(lock);
     if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, flags %u, error %d\n",
                       total >> 10, ms, flags, error);

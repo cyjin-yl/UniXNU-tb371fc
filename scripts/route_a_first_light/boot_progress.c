@@ -806,6 +806,14 @@ boot_progress_complete(const char *reason, unsigned seconds)
 	}
 }
 
+/* For a driver that hands physical addresses to its device: that stream no longer goes through a page table. */
+int
+apps_smmu_bypass_stream(unsigned stream)
+{
+	uint32_t slot, bank, old;
+	return progress.on && apps_smmu_bypass(stream, &slot, &bank, &old);
+}
+
 void boot_progress_poll(void) {
 	if (dwc3_con.ready) {
 		dwc3_console_poll(progress.log);

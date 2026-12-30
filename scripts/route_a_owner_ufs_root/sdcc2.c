@@ -3,7 +3,8 @@
  * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55 and ACMD6.
  * ACMD6 sets the bus width and CMD6 the bus speed of this session; both store
  * nothing on the card.
- * No DMA, no card writes (CMD24/25), no erase (CMD38).
+ * Data through ADMA2 where the caller gives an area for it, else through the data port.
+ * No card writes (CMD24/25), no erase (CMD38).
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -25,6 +26,7 @@
 #define DATA 0x20U
 /* SDHCI Transfer Mode flags: single read vs multi-block read with explicit CMD12. */
 #define TRNMOD_READ_SINGLE 0x0010U
+#define TRNMOD_DMA 1U
 #define TRNMOD_READ_MULTI  0x0032U /* MULTI (0x20) | READ (0x10) | BLK_CNT_EN (0x02) */
 
 static void note(struct sdcc2_host *h, const char *step)
@@ -79,6 +81,7 @@ static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
     if (wait_bits(h, PRESENT, 4, present_mask, 0)) return ETIMEDOUT;
     /* GPIO14 is the board's external detect when the host pin isn't routed. */
     if (!(h->load(PRESENT, 4) & 0x10000) && !(h->load(0x0f90e004, 4) & 1)) return ENODEV;
+    h->last_command = (uint8_t)index;
     h->store(STATUS, 4, 0xffffffffU);
     h->store(HC + 8, 4, arg);
     h->store(HC + 12, 4, (index << 24) | (flags << 16) | (uint32_t)trnmod);
@@ -221,9 +224,49 @@ static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
     return 0;
 }
 
+/* ADMA2 with one 64-bit descriptor (12 bytes: attributes, length, address), as Linux uses this controller. */
+static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
+{
+    const size_t bytes = (size_t)blocks * 512U, table = SDCC2_MAX_MULTI_BLOCKS * 512U;
+    uint8_t *descriptor = h->dma_area + table;
+    descriptor[0] = 0x23; /* transfer, end, valid */
+    descriptor[1] = 0;
+    descriptor[2] = (uint8_t)bytes; /* 0 stands for 64 KiB */
+    descriptor[3] = (uint8_t)(bytes >> 8);
+    for (unsigned i = 0; i < 8; ++i) descriptor[4 + i] = (uint8_t)(h->dma_physical >> (8 * i));
+    h->dma_sync(h, table, 12, 1);
+    h->dma_sync(h, 0, bytes, 1);
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 0x18U);
+    h->store(HC + 0x58, 4, (uint32_t)(h->dma_physical + table));
+    h->store(HC + 0x5c, 4, (uint32_t)((h->dma_physical + table) >> 32));
+    h->store(HC + 4, 4, 512U | (blocks << 16));
+    int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI | TRNMOD_DMA, 3U);
+    if (!err) {
+        /* 25 MB/s at 50 MHz: sleep for most of the transfer, then poll. */
+        if (h->sleep_us && blocks >= 64U) h->sleep_us(blocks * 16U);
+        err = wait_bits(h, STATUS, 4, 2, 2);
+    }
+    if (!err) {
+        h->store(STATUS, 2, 2);
+        err = stop_transmission(h);
+    }
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~0x18U);
+    if (err) {
+        abort_multi(h);
+        return err;
+    }
+    h->dma_sync(h, 0, bytes, 0);
+    __builtin_memcpy(out, h->dma_area, bytes);
+    return 0;
+}
+
 static int read_multi_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
 {
     if (blocks < 2U || blocks > SDCC2_MAX_MULTI_BLOCKS) return EINVAL;
+    if (h->dma_area) {
+        if (!read_multi_dma(h, lba, blocks, out)) return 0;
+        h->dma_area = 0;
+    }
     h->store(HC + 4, 4, 512U | (blocks << 16));
     int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI, 3U);
     if (err) {

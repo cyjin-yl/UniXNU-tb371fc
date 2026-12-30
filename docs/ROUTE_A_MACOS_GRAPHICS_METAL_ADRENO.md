@@ -416,7 +416,7 @@ GX on perf 1 vote 0 oob 2 gx 000000c0>00000000 gdscr f8222800 rbbm 00000001 gbif
 CP ok step 7 sqe 31960/0 ring 0 init 0 fence 0/1 write 0 marker a6500c0d | hwcg 0>8aa8aa82 sptp 0>0
 ```
 
-Then XNU panicked: `Interrupts held disabled timed out: ... >= 625 us`. The next step asks the secure world to verify the zap shader, with interrupts masked, and that takes longer than the limit XNU has for the iPhoneOS platform this kernel is compiled for. `scmCall()` now calls `ml_irq_debug_abandon()`, XNU's own way to say that a masked section is long on purpose. The images also set the limit that the same file has for macOS, `ml-timeout-interrupt-masked=0xd0000` (35.5 ms).
+Then XNU panicked: `Interrupts held disabled timed out: ... >= 625 us`. The next step asks the secure world to verify the zap shader, with interrupts masked, and that takes longer than the limit XNU has for the iPhoneOS platform this kernel is compiled for. `scmCall()` now calls `ml_irq_debug_abandon()`, XNU's own way to say that a masked section is long on purpose. The images also set the limit that the same file has for macOS, `ml-timeout-interrupt-masked=35500000000`. The argument is in picoseconds, although the constant in the source is in ticks: `0xd0000` became 1 us and the next start panicked at the first timer interrupt.
 
 ## The login screen from the microSD root, 2026-12-30
 
