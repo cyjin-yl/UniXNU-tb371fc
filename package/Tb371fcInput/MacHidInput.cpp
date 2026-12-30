@@ -8,7 +8,6 @@
 // The class declaration is made from the kernelcache by scripts/route_a_native_input.py and stays in the private build output.
 #include "HidDevice.generated.h"
 #include <IOKit/IOBufferMemoryDescriptor.h>
-#include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <kern/clock.h>
@@ -19,7 +18,7 @@
 
 #include "Tb371fcPointer.h"
 #include "../Tb371fcButtons/Tb371fcButtonsCore.h"
-#include "../../scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
+#include "Tb371fcEngine.h"
 extern "C" {
 #include "../Tb371fcTouch/Tb371fcTouchPublish.h"
 void tb371fc_touch_start(void);
@@ -215,29 +214,10 @@ void pressed(void *, uint32_t mask) {
 }
 
 // ---- The keyboard cover ----------------------------------------------------------------------------------------------------------
-struct Window {
-    uintptr_t base = 0;
-    bool map(uint64_t physical, uint64_t size) {
-        IODeviceMemory *memory = IODeviceMemory::withRange(physical, size);
-        IOMemoryMap *mapping = memory ? memory->map(kIOMapAnywhere | kIOMapInhibitCache) : nullptr;   // for the whole boot
-        OSSafeReleaseNULL(memory);
-        base = mapping ? mapping->getVirtualAddress() : 0;
-        return base != 0;
-    }
-    uint32_t read(uint32_t offset) const {return *reinterpret_cast<volatile uint32_t *>(base + offset);}
-    void write(uint32_t offset, uint32_t value) const {
-        *reinterpret_cast<volatile uint32_t *>(base + offset) = value;
-        __asm__ volatile("dsb sy" ::: "memory");
-    }
-};
-uint32_t engineRead(void *context, uint32_t offset) {return static_cast<Window *>(context)->read(offset);}
-void engineWrite(void *context, uint32_t offset, uint32_t value) {static_cast<Window *>(context)->write(offset, value);}
-void engineDelay(void *, uint32_t microseconds) {IODelay(microseconds);}
-
-constexpr uint64_t kPin = 0x1000, kNorth = 0x0f900000, kSouth = 0x0f500000;       // TLMM, pinctrl-sm8250.c
+constexpr uint64_t kNorth = 0x0f900000, kSouth = 0x0f500000;       // TLMM, pinctrl-sm8250.c
 constexpr uint32_t kInterruptPin = 110, kWakePin = 108, kResetPin = 114;          // sm8250-lenovo-tb371fc.dts, keyboard-cover@60
-// Wrapper 1: core 2x, core, both AHB clocks and engine 5 in APCS_CLOCK_BRANCH_ENA_VOTE_1 (gcc-sm8250.c).
-constexpr uint32_t kVote = 0x10, kVoteBits = 1u << 18 | 1u << 19 | 1u << 20 | 1u << 21 | 1u << 27, kEngineClock = 0x5fc, kClockOff = 1u << 31;
+// GCC: wrapper 1's core 2x, core, both AHB clocks and engine 5 in APCS_CLOCK_BRANCH_ENA_VOTE_1 (gcc-sm8250.c).
+constexpr uint32_t kVoteBits = 1u << 18 | 1u << 19 | 1u << 20 | 1u << 21 | 1u << 27, kEngineClock = 0x5fc;
 struct Keyboard {
     Window vote, clocks, engine, data, line, wake, reset;
     tb371fc_geni_i2c_t bus = {};
@@ -263,14 +243,10 @@ int keyboardOutput(const uint8_t *report, size_t length) {
 }
 // Reset low, wake low; then wake and reset high and 120 ms for the cover's controller, as i2c-hid-of does for this board.
 bool powerKeyboard(Keyboard &k) {
-    if (!k.vote.map(0x00152000, 0x1000) || !k.clocks.map(0x00118000, 0x1000) || !k.engine.map(TB371FC_GENI_I2C_SE13_KBD_HID_PA, 0x4000) ||
+    if (!k.vote.map(kGccVotes, 0x1000) || !k.clocks.map(kGccEngines1, 0x1000) || !k.engine.map(TB371FC_GENI_I2C_SE13_KBD_HID_PA, 0x4000) ||
         !k.data.map(kSouth + 36 * kPin, 2 * kPin) || !k.line.map(kNorth + kInterruptPin * kPin, kPin) ||
         !k.wake.map(kNorth + kWakePin * kPin, kPin) || !k.reset.map(kNorth + kResetPin * kPin, kPin)) return false;
-    k.vote.write(8, k.vote.read(8) | kVoteBits);
-    for (unsigned i = 0; k.clocks.read(kEngineClock) & kClockOff; ++i) {
-        if (i == 1000) {IOLog("TB INPUT: the keyboard's engine has no clock\n"); return false;}
-        IODelay(10);
-    }
+    if (!engineClock(k.vote, k.clocks, kVoteBits, kEngineClock)) {IOLog("TB INPUT: the keyboard's engine has no clock\n"); return false;}
     for (unsigned pin = 0; pin < 2; ++pin) k.data.write(pin * kPin, 1u << 2 | 0u << 6 | 3u);   // qup13, 2 mA, pull up
     k.line.write(0, 3);                                                                        // input, pull up
     k.reset.write(4, 0); k.reset.write(0, 1u << 9);
@@ -287,9 +263,7 @@ void keyboard(void *, wait_result_t) {
     if (!k || !(k->lock = IOLockAlloc()) || !powerKeyboard(*k)) return;
     keyboardState = k;
     IOLog("TB INPUT: keyboard engine firmware %08x fifo off %u\n", k->engine.read(0x68), k->engine.read(0x64) & 1);
-    const tb371fc_mmio_ops_t operations = {engineRead, engineWrite, engineDelay, &k->engine};
-    // 400 kHz from the 19.2 MHz crystal.
-    int status = tb371fc_geni_i2c_init(&k->bus, &operations, 1u << 4 | 1u, 15u << 20 | 20u << 10 | 48u, 400000);
+    int status = engineStart(k->bus, k->engine);
     for (unsigned attempt = 0; !status && attempt < 5; ++attempt) {
         status = tb371fc_kbd_hid_read_descriptor(&k->bus, &k->descriptor);
         if (!status) break;
