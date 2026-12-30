@@ -37,6 +37,7 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 | Interrupts | Only the virtual timer, PPI 27, as a Group 1 IRQ. All others, including those the bootloader or Linux left enabled, active or pending, are cleared first. |
 | Storage | Impossible by construction: the device tree has a CPU and a GIC only, and the kernel has no UFS, SD or NVMe driver and no `IOStorageFamily`. |
 | CPUs, idle | All eight, on the tablet and in QEMU (2026-12-30). cpu0 starts the others with PSCI `CPU_ON` (`package/Tb371fcCpu/SecondaryCpu.cpp`). `cpus=N` limits them. No CPU idle state is used. See "Eight processors" below. |
+| CPU clocks | `package/Tb371fcCpu/CpuFrequency.cpp`, off without a boot-arg. `tb371fc-cpu-mhz=1` only says at which EPSS levels the starting system left the three CPU domains and the L3 cache. `tb371fc-cpu-mhz=N` sets the highest level up to N MHz and the last L3 level. There is no thermal driver, only the hardware's own throttling. |
 
 ### What differs from QEMU's ordinary board
 

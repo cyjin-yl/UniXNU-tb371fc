@@ -12,6 +12,7 @@ recorded commands, plus new units, and the kernel is linked again:
   two Security states, where Group 0 belongs to EL3;
 - start.s, IOCPU.cpp, SecondaryCpu.cpp (new): the other seven processors, started
   through PSCI, with SGI 0 as the interrupt between processors;
+- CpuFrequency.cpp (new): the clocks of the processors, only with a boot-arg;
 - debug.c: a panic before the console exists goes to the panel, not only to memory;
 - machine_routines.c: no write to the EL1 physical timer on GICv3 targets;
 - arm_init.c, startup.c, bsd_init.c, video_console.c, serial_console.c: the
@@ -37,6 +38,7 @@ PHASE2A_PATCH = HERE.parent / "patches/route-a-first-light-phase2a-12377.patch"
 NEW_SOURCE = HERE / "route_a_first_light/boot_progress.c"
 USB_CONSOLE_SOURCE = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c"
 SECONDARY_CPU_SOURCE = HERE.parent / "package/Tb371fcCpu/SecondaryCpu.cpp"
+CPU_FREQUENCY_SOURCE = HERE.parent / "package/Tb371fcCpu/CpuFrequency.cpp"
 USB_CONSOLE_HEADER = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
 HEADER = "osfmk/kern/boot_progress.h"
 PHASE2A_EXTRA_UNITS = {
@@ -248,7 +250,8 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", NEW_SOURCE.parent / "p2f_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER, SECONDARY_CPU_SOURCE):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", NEW_SOURCE.parent / "p2f_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER, SECONDARY_CPU_SOURCE,
+                     CPU_FREQUENCY_SOURCE):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()
@@ -337,6 +340,8 @@ def build(args):
             if relative == "iokit/Kernel/IOCPU.cpp":
                 compile_unit(name, relative, SECONDARY_CPU_SOURCE, linked[0], out / "SecondaryCpu.o")
                 rows.append(str(out / "SecondaryCpu.o"))
+                compile_unit(name, relative, CPU_FREQUENCY_SOURCE, linked[0], out / "CpuFrequency.o")
+                rows.append(str(out / "CpuFrequency.o"))
             if relative == "osfmk/console/video_console.c":
                 # The new unit has no recipe of its own; the console is its closest neighbour.
                 compile_unit(name, relative, NEW_SOURCE, linked[0], out / "boot_progress.o")
