@@ -3949,8 +3949,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 19421,
-      "sha256": "5aac793c7be5ff08962ec15f561ffce20728fc483f323db1de2201f57e224ba5"
+      "bytes": 18332,
+      "sha256": "5e706fa6d9deca088587d5420d3af1bf0c1ef20cd609d0625a0b0c330149faa4"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/seal.sh",

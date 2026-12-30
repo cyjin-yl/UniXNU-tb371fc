@@ -144,14 +144,11 @@ $LAB/ext/overlay/usr/sbin/netstat
 $LAB/ext/overlay/usr/sbin/notifyd
 $LAB/ext/overlay/usr/sbin/scutil
 $LAB/ext/overlay/usr/sbin/securityd
-$LAB/ext/ex8/26C5035r__Mac17,7/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer
 $LAB/ext/ex8/26C5035r__Mac17,7/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
-$LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/SecurityAgentPlugins/HomeDirMechanism.bundle/Contents/MacOS/HomeDirMechanism
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/SecurityAgentPlugins/RestartAuthorization.bundle/Contents/MacOS/RestartAuthorization
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/SecurityAgentPlugins/loginKC.bundle/Contents/MacOS/loginKC
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/SecurityAgentPlugins/loginwindow.bundle/Contents/MacOS/loginwindow
-$LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/pbs
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/CoreServices/talagentd
 $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/Frameworks/Security.framework/Versions/A/MachServices/SecurityAgent.bundle/Contents/MacOS/SecurityAgent
@@ -161,7 +158,6 @@ $LAB/ext/ex9/26C5035r__Mac17,7/System/Library/Frameworks/Security.framework/Vers
 $LAB/ext/ex9/26C5035r__Mac17,7/usr/libexec/pboard
 $LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/containermanagerd_system
 $LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/dmd
-$LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/containermanagerd
 $LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/linkd
 $LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/pkd
 $LAB/ext/ex21/26C5035r__Mac17,7/usr/libexec/corebrightnessd
@@ -185,10 +181,7 @@ $LAB/ext/ex21/26C5035r__Mac17,7/System/Library/Frameworks/CoreServices.framework
 $LAB/ext/ex21/26C5035r__Mac17,7/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/corespotlightd
 $LAB/ext/ex22/26C5035r__Mac17,7/System/Library/Frameworks/FileProvider.framework/Support/fileproviderd
 $LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/mobileassetd
-$LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/UserEventAgent
-$LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/xpcproxy
 $LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/smd
-$LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/sandboxd
 $LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/sharingd
 $LAB/ext/ex25/26C5035r__Mac17,7/usr/libexec/loginitemregisterd
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Versions/A/Resources/backgroundtaskmanagementd
@@ -202,7 +195,6 @@ $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/TrackpadE
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/Appearance.appex/Contents/MacOS/Appearance
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/ControlCenterSettings.appex/Contents/MacOS/ControlCenterSettings
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/PowerPreferences.appex/Contents/MacOS/PowerPreferences
-$LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/WallpaperImageExtension.appex/Contents/MacOS/WallpaperImageExtension
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/DesktopSettings.appex/Contents/Resources/DesktopSettingsScripting.scripting/Contents/MacOS/DesktopSettingsScripting
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/DesktopSettings.appex/Contents/MacOS/DesktopSettings
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Library/ExtensionKit/Extensions/KeyboardSettings.appex/Contents/MacOS/KeyboardSettings
@@ -212,10 +204,6 @@ $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/System Settings.app/Contents
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/System Settings.app/Contents/Resources/logscriber
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/System Settings.app/Contents/XPCServices/InstallHelper.xpc/Contents/MacOS/InstallHelper
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/System Settings.app/Contents/MacOS/System Settings
-$LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Calculator.app/Contents/PlugIns/CalculatorWidget.appex/Contents/MacOS/CalculatorWidget
-$LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Calculator.app/Contents/MacOS/Calculator
-$LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/TextEdit.app/Contents/MacOS/TextEdit
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Utilities/Activity Monitor.app/Contents/XPCServices/com.apple.activitymonitor.helper.xpc/Contents/MacOS/com.apple.activitymonitor.helper
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Utilities/Activity Monitor.app/Contents/MacOS/Activity Monitor
-$LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Preview.app/Contents/MacOS/Preview
