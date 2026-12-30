@@ -84,3 +84,16 @@ Selected via `probe-hw=rpmh-dump|sdcc2-rpmh|ufs-gpu-rpmh|storage-ro-final`
     `IDR1=0x20000005` 5 CBs, `IDR2=0x00005511`, `IDR7=0x00000024`) and
     **GMU** (`0x03d6a000`: `SYSRESET=1`, `FW_INIT=0`, live ticking
     `AON_L=0x00007354`) verified read-only without loading firmware.
+
+## Apple launchd and bash on the tablet, repeated on 2026-12-30
+
+The Phase 2E result of 2026-12-27 was repeated with the same image (`xnu-p2e-launchd-md0-v3`) and captured by another
+session: XNU mounts the APFS RAM disk, `launchd` starts, and `uname`, `id`, `ls` and `bash` run and exit with 0. See
+[the record](evidence/route-a-tb371fc-launchd-tablet-20261230.json).
+
+To repeat it, with the image in `tb371fc-linux/images/` on the card and the USB cable in a Linux PC:
+
+1. On the PC, record **every** `/dev/ttyACM*` in a loop that opens the port again when it goes away. The menu's two
+   ports disappear at the kexec, and XNU's single port comes about 7 s later, as `ttyACM0` in this run.
+2. In Fedora: `sudo tb-boot-next xnu-p2e-launchd-md0-v3.recovery.img` (from tb371fc-mainline). It restarts at once.
+3. Press nothing. From the kexec to the end took 46 s here; the tablet then resets by itself.

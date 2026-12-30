@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 平板真机运行 Apple launchd 与 bash（独立复核）：2026-12-30
+
+[本条记录](route-a-tb371fc-launchd-tablet-20261230.json)由另一会话重跑 2026-12-27 报告里的 `xnu-p2e-launchd-md0-v3` 镜像，并完整录下 USB 串口（59,657 字节）。零刷写，从 Fedora 经启动菜单 kexec。Darwin 25.5.0 挂载 APFS 内存盘，`launchd` 启动，`uname`、`id`、`ls`、`bash` 正常运行，十次心跳完成，脚本以 0 退出，日志里没有 panic。之后平板复位；复位原因没有读取，面板没有录像。不涉及存储、图形、多核或桌面。
+
 ## 平板首次点亮：2026-12-26 报告的一次真机运行，未复核：2026-12-30 记录
 
 [本条记录](route-a-tb371fc-first-light-tablet-20261226.json)只转述协调方 2026-12-26 记忆条目里的一次零刷写启动：23:45 CST，经 `bootmenu.once` 与 kexec 从启动菜单启动，面板点亮，APSS 看门狗复位后回到 Android 14，`misc` 已清。条目没有说明用的是哪个镜像、看到了哪些色带和色块、面板是否出现 `image4 interface not available`，也没有录屏、卡上日志或 bootreason。2026-12-30 平板不可达，只读复核没有执行；同日另一 worker 经同一 relay 读到的 `/sys/firmware/fdt` 与 qemu-tb371fc 记录的原生 Android 设备树大小和摘要一致。[手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)里各表仍是 QEMU 结果。
