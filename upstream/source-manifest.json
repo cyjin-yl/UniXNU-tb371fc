@@ -7174,8 +7174,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "a39d46476b8177a1c9a60cd392ee5c1dba4b6e013a2d71d4f968845061b27022",
-      "bytes": 19500,
+      "sha256": "56cfa2824289714308e17913f2ef5651ed2463eab776c3c3403fb32a894d5bad",
+      "bytes": 20944,
       "component": "route-a-macos"
     },
     {
@@ -7186,8 +7186,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "6567d434e9071621371481d0dfe63c5b07d253218008a3062c1ac07563f7044b",
-      "bytes": 14696,
+      "sha256": "7dbd149aac80df197b2bbf460dd1dc2b2d96167c3f40297406bb0febfb73a4a9",
+      "bytes": 14814,
       "component": "route-a-macos"
     }
   ],
