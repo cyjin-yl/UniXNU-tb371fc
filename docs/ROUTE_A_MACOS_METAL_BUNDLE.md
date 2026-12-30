@@ -266,3 +266,15 @@ The root shell on the USB console is enough for most questions:
 ## The frame copy
 
 WindowServer hands the display service a half float frame of 2944x1840 (43 MB, uncached). The processor needs about 660 ms to convert it for the panel. `NativeAdrenoPublish.cpp` can let the GPU's 2D engine do it: `native_gpu_scanout_copy()` maps the panel and up to four surfaces once, and submits the stream of `NativeAdrenoScanout.h`. If the engine refuses or does not finish within a second, the display service goes back to the processor for good. The display log counts frames `copied by the GPU` and the time. **Not yet run on the tablet; no figure.**
+
+## Touch and the keyboard cover
+
+`package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
+
+| Boot-arg | What it starts |
+|---|---|
+| `tb371fc-touch=1` | The Novatek controller as an absolute pointer. macOS has no touch interface, so `Tb371fcPointer.h` turns fingers into a mouse: a tap clicks, a stroke drags, two fingers scroll, a tap with two fingers is the right button. The controller has no firmware of its own; pass the user's copy with `--touch-firmware`. |
+| `tb371fc-keyboard=1` | The keyboard cover, HID over I2C on SE13 (interrupt line GPIO 110, wake 108, reset 114, as in the Linux device tree). macOS gets the cover's own report descriptor and reports. Reports are never logged. |
+| `tb371fc-input-test=1` | A pointer and a plain keyboard that root moves: `sysctl -w kern.tb_input="t 1 1472 920"` puts one finger on that panel pixel, `"t 0"` lifts it, `"k 0 4"` holds the key A, `"k 0 0"` lets go. For tests over the USB console with nobody at the tablet. |
+
+Checked in QEMU, 2026-12-30: the class registers and the pointer device is published. The gestures have a host test. Not yet checked: events reaching WindowServer, the keyboard cover, and either device on the tablet.
