@@ -1752,3 +1752,10 @@ extern "C" void native_gpu_probe(void) {
     if (kernel_thread_start(gpuThread, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
 #endif
+
+// Submitted and completed work, never 0 once the GPU runs: the display shows a frame again without a copy while this stands still.
+extern "C" uint64_t native_gpu_work_count() {
+    if (!gSubmit) return 0;
+    const NativeAdrenoSubmitStats st = gSubmit->stats();
+    return uint64_t(st.submissions) << 32 | st.completed;
+}

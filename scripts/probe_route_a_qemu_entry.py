@@ -34,7 +34,7 @@ import route_a_qemu_platform as platforms
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = platforms.VIRT_SOURCES
 RAM_BASE, RAM_SIZE, BLOCK = platforms.VIRT_RAM_BASE, platforms.VIRT_RAM_SIZE, 0x200000
-STUB_BASE, STUB_LIMIT, BOOT_SIZE = platforms.VIRT_STUB_BASE, platforms.VIRT_STUB_LIMIT, 0x4000
+STUB_BASE, STUB_LIMIT, BOOT_SIZE = platforms.VIRT_STUB_BASE, platforms.VIRT_STUB_LIMIT, 0x8000
 MAX_LOG = 16 * 1024 * 1024
 UINT64_END = 1 << 64
 DEBUGGER_SYMBOL = "_DebuggerTrapWithState"

@@ -48,7 +48,7 @@
  #endif
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
-@@ -3346,6 +3346,37 @@
+@@ -3346,6 +3346,47 @@
  	__builtin_unreachable();
  }
  
@@ -62,12 +62,22 @@
 + * sleh_fiq uses; any other interrupt is only completed.
 + */
 +extern void (*volatile gic_v3_fiq_spi_handler)(uint32_t intid);
++extern void cpu_signal_handler(void);
 +
 +static void
 +sleh_irq_gic_group1(void)
 +{
 +	uint64_t iar = __builtin_arm_rsr64("ICC_IAR1_EL1") & 0xffffff;
 +
++	if (iar == 0) {
++		/* PE_cpu_signal: another processor's, or the one a processor sends itself when it comes up. */
++		__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
++		__builtin_arm_isb(ISB_SY);
++		ml_interrupt_masked_debug_start(cpu_signal_handler, DBG_INTR_TYPE_IPI);
++		cpu_signal_handler();
++		ml_interrupt_masked_debug_end();
++		return;
++	}
 +	if (iar == 27) {
 +		getCpuDatap()->cpu_decrementer = -1; /* Large */
 +		ml_interrupt_masked_debug_start(rtclock_intr, DBG_INTR_TYPE_TIMER);
@@ -86,7 +96,7 @@
  void
  sleh_irq(arm_saved_state_t *state)
  {
-@@ -3355,12 +3386,17 @@
+@@ -3355,12 +3396,17 @@
  #endif
  
  
@@ -105,7 +115,7 @@
  	/* Run the registered interrupt handler. */
  	cdp->interrupt_handler(cdp->interrupt_target,
  	    cdp->interrupt_refCon,
-@@ -3470,6 +3506,7 @@
+@@ -3470,6 +3516,7 @@
  
  		cpu_data_t *cdp = getCpuDatap();
  
@@ -141,7 +151,7 @@
  #include <stdint.h>
  #include <arm64/proc_reg.h>
  #include <kern/clock.h>
-@@ -38,6 +39,28 @@ _gic_write32(vm_offset_t addr, uint32_t
+@@ -38,6 +39,29 @@ _gic_write32(vm_offset_t addr, uint32_t
  	*((volatile uint32_t *) addr) = value;
  }
  
@@ -160,6 +170,7 @@
 +#define GICR_ICENABLER0             0x10180
 +#define GICR_ICPENDR0               0x10280
 +#define GICR_ICACTIVER0             0x10380
++#define GICR_IPRIORITYR0            0x10400  // INTID 0-3
 +#define GICR_IPRIORITYR6            0x10418  // INTID 24-27
 +#define TIMER_PRIORITY              0xa0
 +
@@ -170,7 +181,7 @@
  #define gicd_read32(offset) (_gic_read32(gicd_base + (offset)))
  #define gicd_write32(offset, data) (_gic_write32(gicd_base + (offset), (data)))
  #define gicr_read32(offset) (_gic_read32(gicr_pe_base + (offset)))
-@@ -67,11 +90,77 @@ find_gicr_pe_base()
+@@ -67,11 +91,78 @@ find_gicr_pe_base()
  	panic("%s: cannot find GICR base for core %u", __func__, ml_get_cpu_number(phys_id));
  }
  
@@ -232,7 +243,8 @@
 +	__builtin_arm_wsr64("ICC_PMR_EL1", 0xFF);
 +	__builtin_arm_wsr64("ICC_CTLR_EL1", __builtin_arm_rsr64("ICC_CTLR_EL1") & ~(uint64_t)ICC_CTLR_EOIMODE);
 +
-+	gicr_write32(GICR_ISENABLER0, 1 << 27);
++	gicr_write32(GICR_IPRIORITYR0, (gicr_read32(GICR_IPRIORITYR0) & 0xffffff00) | TIMER_PRIORITY);
++	gicr_write32(GICR_ISENABLER0, 1 << 27 | 1);     // and SGI 0, the interrupt between processors
 +	gicd_write32(GICD_CTLR, GICD_CTLR_NS_ENABLE);
 +	gic_wait(gicd_base + GICD_CTLR, GICD_CTLR_RWP);
 +	__builtin_arm_wsr64("ICC_IGRPEN1_EL1", 1);
@@ -248,7 +260,7 @@
  
  	// gicd_base is 0x0 only before it's initialized by the boot processor.
  	// Avoid calling SecureDT* routines on secondary processors to avoid
-@@ -118,6 +207,7 @@ pe_init_fiq()
+@@ -118,6 +209,7 @@ pe_init_fiq()
  		}
  
  		gicr_size = gicr_size_prop;
@@ -256,7 +268,7 @@
  	}
  
  	// Find the redistributor for this processor
-@@ -141,6 +231,12 @@ pe_init_fiq()
+@@ -141,6 +233,12 @@ pe_init_fiq()
  		}
  	}
  
@@ -269,3 +281,81 @@
  	// Configure timers and legacy FIQ to be group 0
  	gicr_write32(GICR_IGROUPR0, 0x81FFFFFF);
  
+--- a/iokit/Kernel/IOCPU.cpp
++++ b/iokit/Kernel/IOCPU.cpp
+@@ -63,6 +63,26 @@
+ static OSSharedPtr<const OSSymbol> gIOCPUStateKey;
+ static OSSharedPtr<OSString> gIOCPUStateNames[kIOCPUStateCount];
+ 
++#if HAS_GIC_V3
++/* pe_fiq.c: the kernel is Non-secure below a GIC with two Security states and takes Group 1. */
++extern "C" bool gic_v3_nonsecure;
++extern "C" void tb371fc_start_secondary_cpus(void);
++
++/* SGI 0, which sleh_irq hands to cpu_signal_handler(). The providers do not own the GIC (armcpu-skip-gic=1). */
++static bool
++gic_signal(IOCPU *target)
++{
++	if (!gic_v3_nonsecure) {
++		return false;
++	}
++	const uint64_t phys = ml_get_topology_info()->cpus[target->getCPUNumber()].phys_id;
++	const uint64_t sgi = ((phys & 0xff0000) << 16) | ((phys & 0xff00) << 8) | (1ULL << (phys & 0xf));
++
++	__asm__ volatile ("dsb ishst\n\tmsr S3_0_C12_C11_5, %0\n\tisb" :: "r" (sgi) : "memory");   /* ICC_SGI1R_EL1 */
++	return true;
++}
++#endif /* HAS_GIC_V3 */
++
+ /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+ 
+ #if !USE_APPLEARMSMP
+@@ -121,6 +141,11 @@
+ 	IOCPU *sourceCPU = (IOCPU *)source;
+ 	IOCPU *targetCPU = (IOCPU *)target;
+ 
++#if HAS_GIC_V3
++	if (gic_signal(targetCPU)) {
++		return;
++	}
++#endif
+ 	sourceCPU->signalCPU(targetCPU);
+ }
+ 
+@@ -130,6 +155,11 @@
+ 	IOCPU *sourceCPU = (IOCPU *)source;
+ 	IOCPU *targetCPU = (IOCPU *)target;
+ 
++#if HAS_GIC_V3
++	if (gic_signal(targetCPU)) {
++		return;
++	}
++#endif
+ 	sourceCPU->signalCPUDeferred(targetCPU);
+ }
+ 
+@@ -156,6 +186,13 @@
+ #endif /* defined(__arm64__) */
+ 
+ 	targetCPU->initCPU(bootb);
++
++#if HAS_GIC_V3
++	/* The first IPI clears SIGPdisabled; until then nothing can signal this processor. */
++	if (gic_signal(targetCPU) && bootb && targetCPU->getCPUNumber() == (UInt32)boot_cpu_id) {
++		tb371fc_start_secondary_cpus();
++	}
++#endif
+ 
+ #if defined(__arm64__)
+ 	if (!bootb && (targetCPU->getCPUNumber() == (UInt32)boot_cpu_id)) {
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -148,7 +148,7 @@
+ #if HAS_CLUSTER
+ 	and		x0, x15, #0xFFFF					// CPU number in Affinity0, cluster ID in Affinity1
+ #else
+-	and		x0, x15, #0xFF						// CPU number is in MPIDR Affinity Level 0
++	and		x0, x15, #0xFFFF					// SM8250: the CPU number is in MPIDR Affinity Level 1, and Level 0 is 0
+ #endif
+ 	ldr		x1, [x19, CPU_DATA_ENTRIES]			// Load start of data entries
+ 	add		x3, x1, MAX_CPUS * 16				// end addr of data entries = start + (16 * MAX_CPUS)

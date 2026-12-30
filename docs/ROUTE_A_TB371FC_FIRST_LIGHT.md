@@ -36,7 +36,7 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
 | Watchdog | The APSS watchdog (`0x17c10000`) gets 8 s per loader stage, 16 s from kernel entry, 24 s from the first kernel thread, 32 s from a panic. The stub renews its 8 s for every MiB it copies. **Nothing feeds it periodically**, so every boot ends in a reset, unless the bus itself is wedged ([limits](#not-verified)). Since 2026-12-30 `first-light-run=SECONDS` (at most 3600) lets the timer interrupt renew it once a second from `bsd_init` until that time is over, for runs with a user space; a panic, a dead timer or the end of the time still lead to the reset. |
 | Interrupts | Only the virtual timer, PPI 27, as a Group 1 IRQ. All others, including those the bootloader or Linux left enabled, active or pending, are cleared first. |
 | Storage | Impossible by construction: the device tree has a CPU and a GIC only, and the kernel has no UFS, SD or NVMe driver and no `IOStorageFamily`. |
-| CPUs, idle | One CPU. No PSCI call is made before the expected panic, no CPU idle state is used. |
+| CPUs, idle | All eight, in QEMU (2026-12-30); not run on the tablet yet. cpu0 starts the others with PSCI `CPU_ON` (`package/Tb371fcCpu/SecondaryCpu.cpp`). `cpus=N` limits them. No CPU idle state is used. See "Eight processors" below. |
 
 ### What differs from QEMU's ordinary board
 
@@ -344,3 +344,17 @@ separate packer of `tb371fc-mainline`, and writing it over a 100 MiB file left t
 - That the bootloader accepts this image when it is flashed. The header and the device tree follow images that booted.
 - Cache behaviour, and whether the tablet's hypervisor refuses something the fixture does not model.
 - The watchdog's real clock. 32765 Hz is the vendor driver's number.
+
+## Eight processors
+
+Status 2026-12-30: in QEMU all eight processors start and run launchd and its services. The tablet has not run this kernel yet.
+
+What XNU's build for this board needed:
+
+- **CPU number.** On SM8250 the number is in MPIDR affinity level 1 and level 0 is always 0. `start.s` looked at level 0 only, so every processor would have taken cpu0's data. It now uses both.
+- **Signals.** The GICv3 path had no inter-processor interrupts. SGI 0 is enabled on each redistributor, sent through `ICC_SGI1R_EL1`, and `sleh_irq` hands it to `cpu_signal_handler()`.
+- **Start.** cpu0, and only cpu0, starts a thread from `PE_cpu_machine_init` that registers each `/cpus` node and calls PSCI `CPU_ON`. `PE_cpu_machine_init` runs on every processor: without the check each new processor starts the thread again, with interrupts off, and `zalloc` panics.
+- **Boot arguments.** The eight nodes do not fit in the old 12 KiB for the device tree; the buffer is 32 KiB now.
+- **ArmCpu** is used for cpu0 only. Do not pass `smp=1`: it would probe the secondaries too.
+
+In QEMU pass `interrupt-masked-debug-mode=0` when the host has fewer than eight free processors. XNU panics when an interrupt handler takes over 625 us, and a virtual processor that the host put aside exceeds that. Do not pass it on the tablet, where the check is meaningful.

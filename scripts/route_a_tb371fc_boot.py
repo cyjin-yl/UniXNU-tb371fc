@@ -150,10 +150,11 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
              [node("memory-map", memory_map), node("manifest-properties"),
               *([node("asmb", [("lp-sip0", u64(0)), ("lp-sip1", u32(1))])]
                 if boot_manifest_hash else [])]),
-        node("cpus", children=[node("cpu0", [
-            ("state", b"running\0"), ("reg", u32(0)), ("device_type", b"cpu\0"),
-            ("compatible", b"arm,cortex-a55\0"),
-            ("timebase-frequency", u32(COUNTER_FREQUENCY))])]),
+        # "reg" is MPIDR_EL1's affinity. The kernel starts the others through PSCI; the boot argument cpus=N bounds it.
+        node("cpus", children=[node("cpu%d" % index, [
+            ("state", b"waiting\0" if index else b"running\0"), ("reg", u32(index << 8)), ("device_type", b"cpu\0"),
+            ("compatible", b"arm,cortex-a77\0" if index >= 4 else b"arm,cortex-a55\0"),
+            ("timebase-frequency", u32(COUNTER_FREQUENCY))]) for index in range(MODELED_CPUS if hardware else 1)]),
         node("defaults", [("vmm-present", u32(1)),
                           *([("serial-device", u32(1))] if serial else [])]),
         node("options"),

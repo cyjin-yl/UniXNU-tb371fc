@@ -8,7 +8,11 @@
 // strict monitor. It traps the accesses a hypervisor may refuse: the EL1
 // physical timer, ACTLR_EL1, set/way cache maintenance and implementation
 // defined registers. Each trap is recorded and skipped, never hidden. SMC
-// answers only PSCI_VERSION; all calls are recorded.
+// answers only PSCI_VERSION and CPU_ON; all calls are recorded.
+//
+// CPU_ON needs the board's secure-release-all=on, which starts every processor
+// here: the other seven wait in EL3 for their mailbox. Without it CPU_ON
+// answers NOT_PRESENT.
 //
 // This is a synthetic fixture. It contains nothing of the tablet's firmware,
 // and what that firmware really traps is unknown.
@@ -22,6 +26,9 @@
 .section .text, "ax"
 .global _start
 _start:
+  mrs x0, mpidr_el1
+  ubfx x19, x0, #8, #8          // Aff1 is the processor's number
+  cbnz x19, secondary
   ldr x20, =REPORT
   ldr x0, =0x54524150
   ldr x1, [x20]
@@ -36,6 +43,14 @@ _start:
 first_boot:
   str x0, [x20]
   str xzr, [x20, #8]
+  ldr x0, =0x80002000           // EL2 may not run from secure memory
+  adr x1, vectors2
+  mov x2, #2048 / 8
+3:  ldr x3, [x1], #8
+  str x3, [x0], #8
+  subs x2, x2, #1
+  b.ne 3b
+  dsb sy
 
   ldr x0, =GICD
   mov w1, #0x30                 // ARE_S | ARE_NS
@@ -48,7 +63,24 @@ first_boot:
 1:  str w1, [x2], #4
   subs w3, w3, #1
   b.ne 1b
+  ldr x21, =KERNEL
+  mov x22, xzr
+  b processor
+
+secondary:                      // x19 number
+  adr x0, mailbox
+  add x0, x0, x19, lsl #4
+  mov x1, #1
+  str x1, [x0]                  // here and waiting
+0:  wfe
+  ldr x21, [x0]
+  cmp x21, #1
+  b.eq 0b
+  ldr x22, [x0, #8]
+
+processor:                      // x19 number, x21 entry, x22 its x0
   ldr x0, =GICR
+  add x0, x0, x19, lsl #17
   str wzr, [x0, #0x14]          // GICR_WAKER
 2:  ldr w1, [x0, #0x14]
   tbnz w1, #2, 2b
@@ -68,14 +100,6 @@ first_boot:
   msr S3_0_C4_C6_0, x0          // ICC_PMR_EL1
   adr x0, vectors
   msr vbar_el3, x0
-  ldr x0, =0x80002000           // EL2 may not run from secure memory
-  adr x1, vectors2
-  mov x2, #2048 / 8
-3:  ldr x3, [x1], #8
-  str x3, [x0], #8
-  subs x2, x2, #1
-  b.ne 3b
-  dsb sy
   ic iallu
   isb
   ldr x0, =0x80002000
@@ -102,11 +126,10 @@ first_boot:
   msr sctlr_el1, x0
   mov x0, #0x535                // NS | FIQ | RES1 | HCE | RW
   msr scr_el3, x0
-  ldr x0, =KERNEL
-  msr elr_el3, x0
+  msr elr_el3, x21
   mov x0, #0x3c5
   msr spsr_el3, x0
-  mov x0, xzr
+  mov x0, x22
   isb
   eret
 
@@ -133,12 +156,20 @@ smc:
   msr tpidr_el3, x0
   adr x0, stack
   mov sp, x0
+  mrs x0, mpidr_el1
+  and x0, x0, #0x700
+  lsr x0, x0, #1                // 128 bytes each
+  sub sp, sp, x0
   mrs x0, tpidr_el3
   record esr_el3, elr_el3, far_el3
   mrs x1, esr_el3
   lsr x1, x1, #26
   cmp x1, #0x17
   b.ne 9f
+  movz w2, #0xc400, lsl #16
+  movk w2, #3
+  cmp w0, w2
+  b.eq cpu_on
   movz x2, #0x8400, lsl #16
   cmp w0, w2
   mov x0, #-1                   // NOT_SUPPORTED
@@ -152,10 +183,36 @@ smc:
 8:  ldp x3, x4, [sp], #16
   ldp x1, x2, [sp], #16
   eret
+cpu_on:                         // saved x1 (target), x2 (entry), x3 (context)
+  ldp x1, x2, [sp, #16]
+  ldr x3, [sp]
+  mov x0, #-2                   // INVALID_PARAMETERS
+  tst x1, #0xff
+  b.ne 8b
+  ubfx x1, x1, #8, #3
+  adr x4, mailbox
+  add x4, x4, x1, lsl #4
+  ldr x1, [x4]
+  mov x0, #-7                   // NOT_PRESENT
+  cbz x1, 8b
+  mov x0, #-4                   // ALREADY_ON
+  cmp x1, #1
+  b.ne 8b
+  str x3, [x4, #8]
+  dmb sy
+  str x2, [x4]
+  dsb sy
+  sev
+  mov x0, xzr
+  b 8b
 unexpected:
   msr tpidr_el3, x0
   adr x0, stack
   mov sp, x0
+  mrs x0, mpidr_el1
+  and x0, x0, #0x700
+  lsr x0, x0, #1                // 128 bytes each
+  sub sp, sp, x0
   record esr_el3, elr_el3, far_el3
 7:  wfi
   b 7b
@@ -185,6 +242,10 @@ vectors2:                       // copied to 0x80002000; each fits its slot
   movz x0, #0x8000, lsl #16
   movk x0, #0x1000              // grows down from REPORT
   mov sp, x0
+  mrs x0, mpidr_el1
+  and x0, x0, #0x700
+  lsr x0, x0, #1
+  sub sp, sp, x0
   mrs x0, tpidr_el2
   b el2_sync
   .balign 128
@@ -205,5 +266,7 @@ el2_sync:                       // in the slots of the AArch32 vectors, never ta
 
 .bss
 .balign 16
-  .space 512
+mailbox:                        // entry, context; entry 1: waiting
+  .space 128
+  .space 1024
 stack:
