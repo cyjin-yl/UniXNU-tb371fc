@@ -165,7 +165,8 @@ class Family(display.Family):
 
 
 def firmware_source(firmware):
-    return ("    .section __DATA,__const\n    .p2align 4\n    .globl _native_touch_firmware, _native_touch_firmware_size\n"
+    # Not __const: 240 KiB more in __DATA_CONST reach the collection's first retained kext constants.
+    return ("    .section __DATA,__touch_fw\n    .p2align 4\n    .globl _native_touch_firmware, _native_touch_firmware_size\n"
             + (f'_native_touch_firmware:\n    .incbin "{firmware}"\n' if firmware else "_native_touch_firmware:\n    .long 0\n")
             + f"    .p2align 2\n_native_touch_firmware_size:\n    .long {Path(firmware).stat().st_size if firmware else 0}\n")
 
