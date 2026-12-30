@@ -142,4 +142,4 @@ lsblk -no PARTUUID /dev/mmcblk0p1                      # --sd-part-guid
 sudo dd if=/dev/mmcblk0 bs=512 skip=START count=COUNT status=none | sha256sum   # must equal: sha256sum "$f"
 ```
 
-Tested so far: the reader on synthetic cards with this layout. It has not booted in QEMU or on the tablet yet.
+Tested so far: the reader on synthetic cards with this layout, and on 2026-12-30 a full start in QEMU from a 16 GiB card laid out like the Fedora one: XNU found the range (`mode=3 part#0`, 720,896 sectors), mounted `RouteALaunchd` read-only as `/`, and launchd ran `/bin/bash`, `id`, `uname`, `mount`, `df` and `ps`; no refused access, no guest error. It has not run on the tablet yet.

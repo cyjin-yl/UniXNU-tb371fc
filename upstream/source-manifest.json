@@ -952,8 +952,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2f-pcie-gpu-sd0-readiness.md",
-      "bytes": 9995,
-      "sha256": "c5fa9786ae1c549a826954e1ba1a75e2c10f3cd629727ff1d6284948fc9f4ef9",
+      "bytes": 10134,
+      "sha256": "21723a9c843620b3834b74b2e0908277d1949f2683eec8e31d45b2a1856824d0",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 8973,
@@ -2870,8 +2870,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 26724,
-      "sha256": "7d4464df341741628578ac8a3544fe87b6087a088c85582f28c099cec2b8a083",
+      "bytes": 27003,
+      "sha256": "1b633212cdc1577ff462dc0b7351aca978dd584c8f4c564344e111a42309dc3a",
       "local_revision": {
         "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 26728,
