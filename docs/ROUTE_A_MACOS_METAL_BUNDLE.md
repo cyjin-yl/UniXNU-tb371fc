@@ -245,4 +245,24 @@ Checked on the tablet, 2026-12-30: with the repaired cache `storagekitd` stays u
 
 ## Automatic login
 
-`/private/etc/kcpassword` and `autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist` (from the data template) make loginwindow try it once after each start. It does not get through yet: `opendirectoryd` accepts the password, logs `Post-authentication: Adding SRP hash` and ends with SIGSEGV. A wrong password is refused as it should be.
+`/private/etc/kcpassword` and `autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist` (from the data template) make loginwindow log the account in once after each start. On the tablet this works since 2026-12-31: `launchctl print gui/501` shows a login session, and talagentd, WindowManager, pboard and Dock run as the user. It needed three things.
+
+- **The account records on APFS.** With `/private/var` as a tmpfs, `opendirectoryd` accepted the password, logged `Post-authentication: Adding SRP hash` and ended with SIGSEGV: its secure token step asks for the APFS volume below the record. `make_launchd_root.py` now keeps `private/var/db/dslocal` on the APFS root and data.list makes a link to it.
+- **Apple's `/etc/pam.d`.** Without it loginwindow stops at `pam_setcred`.
+- **Four programs that launchd can start.** loginwindow asks launchd for `com.apple.Finder`, `com.apple.SystemUIServer.agent`, `com.apple.controlcenter` and `com.apple.MenuBarAgent`. If one is unknown it logs `Failed to launch quorum of system applications, logging out immediately` and ends the session about 20 s after the Dock appears. The first root with a Dock had none of them, so the session did not stay.
+
+![The Dock on the TB371FC](images/tb371fc-macos-dock-2026-12-31.png)
+
+The Dock's question marks are applications that this root does not have. The desktop picture is black because WallpaperAgent is not in the root.
+
+### Finding the cause without a restart
+
+The root shell on the USB console is enough for most questions:
+
+- `launchctl kickstart -k system/com.apple.loginwindow` repeats the login.
+- `log show --last 8m --info --style compact --predicate 'subsystem == "com.apple.loginwindow.logging"'` gives loginwindow's own steps. Its reason for a logout is `directLogoutReason`.
+- `launchctl reboot halt` ends the run cleanly; the watchdog then restarts the tablet.
+
+## The frame copy
+
+WindowServer hands the display service a half float frame of 2944x1840 (43 MB, uncached). The processor needs about 660 ms to convert it for the panel. `NativeAdrenoPublish.cpp` can let the GPU's 2D engine do it: `native_gpu_scanout_copy()` maps the panel and up to four surfaces once, and submits the stream of `NativeAdrenoScanout.h`. If the engine refuses or does not finish within a second, the display service goes back to the processor for good. The display log counts frames `copied by the GPU` and the time. **Not yet run on the tablet; no figure.**

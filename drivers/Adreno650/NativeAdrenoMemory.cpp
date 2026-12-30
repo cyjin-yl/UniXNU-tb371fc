@@ -202,8 +202,26 @@ IOReturn NativeAdrenoMemory::importTask(void *task,uint64_t address,size_t bytes
         if(status==kIOReturnSuccess)read_only_=true;
     }
     if(status!=kIOReturnSuccess) {imported_->release();imported_=nullptr;return status;}
+    return spanImported(bytes,limit);
+}
+IOReturn NativeAdrenoMemory::importDescriptor(IOMemoryDescriptor *memory,unsigned bits,size_t budget)
+{
+    if(descriptor_ || imported_ || spans_ || quarantined_)return kIOReturnBusy;
+    if(!memory || !outputWidth(bits) || !budget || budget>256u*1024u*1024u)return kIOReturnBadArgument;
+    const uint64_t bytes=memory->getLength();
+    if(!bytes || (bytes&4095))return kIOReturnBadArgument;
+    if(bytes>budget)return kIOReturnNoResources;
+    NativeAdrenoCpuState cpu{};
+    IOReturn status=NativeAdrenoQueryCpu4K(&cpu);if(status!=kIOReturnSuccess)return status;
+    status=memory->prepare();if(status!=kIOReturnSuccess)return status;
+    memory->retain();imported_=memory;
+    return spanImported((size_t)bytes,UINT64_C(1)<<bits);
+}
+/* The wired pages of imported_ as spans; releases the import when one cannot be used. */
+IOReturn NativeAdrenoMemory::spanImported(size_t bytes,uint64_t limit)
+{
+    IOReturn status=kIOReturnUnsupported;
     prepared_=true;bytes_=bytes;
-    status=kIOReturnUnsupported;
     native_adreno_import_stage=16;
     if(imported_->getLength()!=bytes)goto failed;
     native_adreno_import_stage=17;

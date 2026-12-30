@@ -19,6 +19,7 @@
 #include <string.h>
 #include <kern/thread.h>
 #include "NativeAdrenoUserClient.h"
+#include "NativeAdrenoScanout.h"
 
 extern "C" void proc_selfname(char *, int);
 /* The plugin's telemetry table (rows of text the Metal bridge keeps), sent as markers: 0xC000|row starts a row, 0x8000|(a<<7)|b appends two characters. */
@@ -785,4 +786,113 @@ extern "C" uint32_t native_adreno_publish_stats(uint32_t *closed)
 extern "C" IOService *native_adreno_published_service()
 {
     return g.service;
+}
+
+/* Scanout copies: the display (package/Tb371fcDisplay) hands a displayed surface and the panel over, and the 2D engine copies one into the
+ * other after everything submitted before. The surfaces' pages stay mapped for as long as they are among the last few shown. Addresses:
+ * between the kernel's own buffers (32 MiB) and the first client window (512 MiB). */
+namespace {
+enum : uint64_t {ScanoutPanelIova=0x10000000,ScanoutPanelBytes=0x2000000,ScanoutSurfaceIova=0x12000000,ScanoutSurfaceBytes=0x3000000,
+                 ScanoutStreamIova=0x1f000000};
+enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=1000000};
+struct ScanoutSlot {
+    NativeAdrenoMemory memory;
+    IOMemoryDescriptor *owner=nullptr;
+    uint64_t handle=0,used=0;
+};
+struct Scanout {
+    NativeAdrenoMemory stream;
+    ScanoutSlot panel,surfaces[ScanoutSurfaces];
+    uint64_t stream_handle=0,turn=0;
+    bool ready=false,failed=false;
+} gScanout;
+/* Under g.lock. */
+IOReturn scanoutDrop(ScanoutSlot &slot)
+{
+    IOReturn status=slot.handle?g.vm->unmap(slot.handle):kIOReturnSuccess;
+    if(status)return status;
+    slot.handle=0;
+    status=slot.memory.release();
+    if(!status)slot.owner=nullptr;
+    return status;
+}
+IOReturn scanoutMap(ScanoutSlot &slot,IOMemoryDescriptor *owner,uint64_t iova,size_t limit,unsigned permissions)
+{
+    IOReturn status=slot.memory.importDescriptor(owner,g.output_bits,limit);
+    if(status)return status;
+    slot.owner=owner;
+    /* The class the clients' own mappings of the same surface have: not cached, outer shareable. */
+    status=g.vm->map(&slot.memory,0,iova,permissions,0,2,&slot.handle);
+    if(status) {slot.handle=0;(void)scanoutDrop(slot);}
+    return status;
+}
+}
+extern "C" {
+/* [0] copies, [1] refused before submission, [2] last status, [3] surfaces mapped, [4] microseconds of the last copy, [5] the slowest */
+volatile uint32_t native_adreno_scanout_stats[6];
+}
+extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDescriptor *surface,uint64_t offset,bool written,
+    const NativeAdrenoScanoutBlit *request)
+{
+    if(!g.published || gScanout.failed)return kIOReturnNotReady;
+    if(!panel || !surface || !request)return kIOReturnBadArgument;
+    const uint64_t began=g.clock.now_us(g.clock.cookie);
+    IOLockLock(g.lock);
+    IOReturn status=kIOReturnSuccess;
+    if(!gScanout.ready) {
+        status=gScanout.stream.allocate(4096,g.output_bits,true,4096);
+        if(!status)status=g.vm->map(&gScanout.stream,0,ScanoutStreamIova,3,0,2,&gScanout.stream_handle);
+        if(!status)status=scanoutMap(gScanout.panel,panel,ScanoutPanelIova,ScanoutPanelBytes,3);
+        gScanout.ready=!status;gScanout.failed=status!=kIOReturnSuccess;
+    }
+    ScanoutSlot *slot=nullptr;
+    if(!status && gScanout.panel.owner!=panel)status=kIOReturnBadArgument;
+    if(!status) {
+        for(auto &each:gScanout.surfaces)if(each.owner==surface && each.handle) {slot=&each;break;}
+        if(slot) {if(written)status=slot->memory.publishForDevice(0,slot->memory.bytes(),false,true);}
+        else {
+            slot=&gScanout.surfaces[0];
+            for(auto &each:gScanout.surfaces)if(each.used<slot->used)slot=&each;
+            if(slot->owner)status=scanoutDrop(*slot);
+            if(!status)status=scanoutMap(*slot,surface,ScanoutSurfaceIova+ScanoutSurfaceBytes*(uint64_t)(slot-gScanout.surfaces),
+                ScanoutSurfaceBytes,1);
+            if(!status)native_adreno_scanout_stats[3]=native_adreno_scanout_stats[3]+1;
+        }
+    }
+    uint32_t fence=0;
+    if(!status) {
+        slot->used=++gScanout.turn;
+        NativeAdrenoScanoutBlit blit=*request;
+        blit.source=ScanoutSurfaceIova+ScanoutSurfaceBytes*(uint64_t)(slot-gScanout.surfaces)+offset;
+        blit.target=ScanoutPanelIova;blit.scratch=ScanoutStreamIova+2048;
+        uint32_t words[NativeAdrenoScanoutWords];
+        const size_t count=NativeAdrenoScanoutStream(&blit,words);
+        if(!count || offset>slot->memory.bytes() ||
+            (uint64_t)blit.source_stride*blit.surface_height>slot->memory.bytes()-offset ||
+            (uint64_t)blit.target_stride*(blit.target_y+blit.height)>gScanout.panel.memory.bytes())status=kIOReturnUnsupported;
+        else {
+            memcpy(gScanout.stream.mapping(),words,count*4);   /* the previous copy has completed; submit() cleans the page */
+            const NativeAdrenoSubmitBuffer buffer={gScanout.stream_handle,ScanoutStreamIova,count*4};
+            status=g.submit->submit(&buffer,1,ScanoutQueue,&fence);
+        }
+    }
+    IOLockUnlock(g.lock);
+    if(status) {
+        native_adreno_scanout_stats[1]=native_adreno_scanout_stats[1]+1;native_adreno_scanout_stats[2]=uint32_t(status);
+        return status;
+    }
+    /* Short looks, so that the clients' calls go on while the engine works. */
+    for(;;) {
+        IOLockLock(g.lock);
+        status=g.submit->observeFence(fence,&g.clock,0);
+        if(!status)(void)g.submit->retireCompleted();
+        IOLockUnlock(g.lock);
+        if(status!=kIOReturnTimeout || g.clock.now_us(g.clock.cookie)-began>ScanoutTimeoutUs)break;
+        delay_for_interval(200,1000);
+    }
+    const uint32_t took=(uint32_t)(g.clock.now_us(g.clock.cookie)-began);
+    if(status)gScanout.failed=true;   /* the stream may still run: no other copy, the display goes back to the processor */
+    native_adreno_scanout_stats[0]=native_adreno_scanout_stats[0]+1;native_adreno_scanout_stats[2]=uint32_t(status);
+    native_adreno_scanout_stats[4]=took;if(took>native_adreno_scanout_stats[5])native_adreno_scanout_stats[5]=took;
+    return status;
 }
