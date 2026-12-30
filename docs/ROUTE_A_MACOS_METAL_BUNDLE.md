@@ -293,7 +293,18 @@ Checked in QEMU, 2026-12-30: the class registers and the pointer device is publi
 | Touch | The chip is identified, then the firmware download stops with an SPI error at 64513 bytes, transmit FIFO at 15 of 16 words. |
 | Keyboard cover | The HID descriptor is read, then -7. The library reads the answer to RESET at once; the HID over I2C specification says to wait for the interrupt line, up to 5 s. The driver now does. |
 
-The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark before it fills. The engine sets the bit again at once, so the next round writes into a full FIFO (Linux clears last for this reason). `GeniSpi.c` belongs to the pinned kernel sources, so `Tb371fcTouchRuntime.cpp` instead sends parts that fit the first fill and keeps the chip selected in between. The three changes are compiled; **they have not run on the tablet yet**. The library should be corrected at the next update of the kernel sources.
+The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark before it fills. The engine sets the bit again at once, so the next round writes into a full FIFO (Linux clears last for this reason). `GeniSpi.c` belongs to the pinned kernel sources, so `Tb371fcTouchRuntime.cpp` instead sends parts that fit the first fill and keeps the chip selected in between. The library should be corrected at the next update of the kernel sources.
+
+**Second run with these three changes, 2026-12-31, 18 minutes:**
+
+| Part | Result |
+|---|---|
+| Battery | 41 %, the level that Fedora showed shortly before. |
+| Touch | The firmware loads and starts. The controller reports its size (18400x29440) and sent 919 packets, all of them valid. Nobody touched the panel, so gestures and coordinates are still untested. |
+| Keyboard cover | RESET is answered, the 604 byte descriptor is read, and macOS gets the device. No key was pressed. |
+| Desktop | Finder and Dock stay alive. The Dock shows question marks for its programs; no menu bar and no wallpaper. |
+
+The missing parts had two causes: `containermanagerd` had no settings of its own and refused every sandboxed program (INVALID_CONFIG_FILE), and without `/System/Library/FeatureFlags` launchd leaves MenuBarAgent out. The root now has both. **In QEMU** ControlCenter then stays alive and MenuBarAgent starts; MenuBarAgent, NotificationCenter and WallpaperAgent still stop in libsecinit because they get no container. This root has not started on the tablet yet.
 
 ## A dyld cache for more programs
 
