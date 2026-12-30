@@ -78,6 +78,7 @@ static struct {
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
 	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it */
 	unsigned wait;                  /* dwc3-wait=SECONDS for a host that reads the USB console */
+	unsigned profile;               /* first-light-profile=SECONDS between two lines, 0 without it */
 	uint64_t run_end, next_feed;    /* CNTVCT values */
 } progress = { .hang = -1 };
 
@@ -85,6 +86,9 @@ extern uint8_t bootstrap_pagetables[];
 extern unsigned char iso_font[];                /* video_console.c: 16 rows of 8 bits, bit 0 leftmost */
 extern unsigned int kernel_debugger_entry_count;
 extern int disableConsoleOutput;                /* serial_console.c */
+extern void *current_proc(void);
+extern int proc_pid(void *proc);
+extern char *proc_best_name(void *proc);
 
 /*
  * The addresses change when arm_vm_init replaces the bootstrap tables, and a
@@ -360,7 +364,9 @@ emit(const char *text)
 {
 	for (; *text; text++) {
 		log_byte(*text);
-		panel_char(*text);
+		if (!progress.graphics) {
+			panel_char(*text);
+		}
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 		if (progress.usb_console) {
 			tb371fc_usb_console_pe_kputc(*text);
@@ -594,6 +600,7 @@ boot_progress_early(const void *boot_arguments)
 	progress.hang = hang_level(args->CommandLine);
 	progress.run = argument_seconds(args->CommandLine, "first-light-run=");
 	progress.wait = argument_seconds(args->CommandLine, "dwc3-wait=");
+	progress.profile = argument_seconds(args->CommandLine, "first-light-profile=");
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF.
@@ -762,13 +769,149 @@ boot_progress_bind(uintptr_t base, unsigned width, unsigned height, unsigned row
 	}
 }
 
+/*
+ * first-light-profile=SECONDS: every interrupt is a sample of what it interrupted. A line per period has the samples of
+ * each processor, then the busiest processes (pid:name samples/in the kernel), then the busiest 64-byte pieces of the
+ * kernel. Each processor writes only its own table, and a line may miss a sample or two.
+ */
+#define PROFILE_CPUS    8u
+#define PROFILE_PIDS    12u
+#define PROFILE_PLACES  24u
+static struct {
+	uint32_t total;
+	struct { int pid; uint32_t count, kernel; char name[12]; } task[PROFILE_PIDS];
+	struct { uint64_t pc; uint32_t count; } place[PROFILE_PLACES];
+} profile[PROFILE_CPUS];
+static uint64_t profile_next;
+
+static void
+profile_print(void)
+{
+	static const char digit[] = "0123456789abcdef";
+
+	stamp();
+	emit("PROFILE cpu");
+	for (unsigned c = 0; c < PROFILE_CPUS; c++) {
+		emit(" ");
+		emit_number(profile[c].total, 1);
+	}
+	for (unsigned n = 0; n < 10; n++) {
+		unsigned cpu = 0, at = 0;
+		uint32_t best = 0;
+		for (unsigned i = 0; i < PROFILE_CPUS * PROFILE_PIDS; i++) {
+			if (profile[i / PROFILE_PIDS].task[i % PROFILE_PIDS].count > best) {
+				cpu = i / PROFILE_PIDS;
+				at = i % PROFILE_PIDS;
+				best = profile[cpu].task[at].count;
+			}
+		}
+		if (!best) {
+			break;
+		}
+		emit(n ? " " : " | ");
+		emit_number((unsigned long)profile[cpu].task[at].pid, 1);
+		emit(":");
+		emit(profile[cpu].task[at].name);
+		emit("@");
+		emit_number(cpu, 1);
+		emit(" ");
+		emit_number(best, 1);
+		emit("/");
+		emit_number(profile[cpu].task[at].kernel, 1);
+		profile[cpu].task[at].count = 0;
+	}
+	for (unsigned n = 0; n < 10; n++) {
+		uint64_t pc = 0;
+		uint32_t best = 0, sum = 0;
+		char hex[11];
+		for (unsigned i = 0; i < PROFILE_CPUS * PROFILE_PLACES; i++) {
+			if (profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].count > best) {
+				pc = profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].pc;
+				best = profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].count;
+			}
+		}
+		if (!best) {
+			break;
+		}
+		for (unsigned i = 0; i < PROFILE_CPUS * PROFILE_PLACES; i++) {
+			if (profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].pc == pc) {
+				sum += profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].count;
+				profile[i / PROFILE_PLACES].place[i % PROFILE_PLACES].count = 0;
+			}
+		}
+		for (unsigned i = 0; i < 10; i++) {
+			hex[i] = digit[(pc >> (36 - 4 * i)) & 15];
+		}
+		hex[10] = 0;
+		emit(n ? " " : " | ");
+		emit(hex);
+		emit(" ");
+		emit_number(sum, 1);
+	}
+	emit("\n");
+	for (unsigned c = 0; c < PROFILE_CPUS; c++) {
+		profile[c].total = 0;
+		for (unsigned i = 0; i < PROFILE_PIDS; i++) {
+			profile[c].task[i].count = profile[c].task[i].kernel = 0;
+		}
+		for (unsigned i = 0; i < PROFILE_PLACES; i++) {
+			profile[c].place[i].count = 0;
+		}
+	}
+}
+
+static void
+profile_sample(uint64_t pc, uint64_t cpsr)
+{
+	const unsigned cpu = (__builtin_arm_rsr64("MPIDR_EL1") >> 8) & 7u;
+	const bool kernel = (cpsr & 0xcu) != 0;
+	uint64_t now = __builtin_arm_rsr64("CNTVCT_EL0"), due = __atomic_load_n(&profile_next, __ATOMIC_RELAXED);
+	void *proc = current_proc();
+	int pid = proc ? proc_pid(proc) : -1;
+
+	profile[cpu].total++;
+	for (unsigned i = 0; i < PROFILE_PIDS; i++) {
+		if (!profile[cpu].task[i].count) {
+			const char *name = proc ? proc_best_name(proc) : "";
+			unsigned k = 0;
+			for (; name && k < 11 && name[k] > 32 && name[k] < 127; k++) {
+				profile[cpu].task[i].name[k] = name[k];
+			}
+			profile[cpu].task[i].name[k] = 0;
+			profile[cpu].task[i].pid = pid;
+			profile[cpu].task[i].kernel = 0;
+		}
+		if (profile[cpu].task[i].pid == pid) {
+			profile[cpu].task[i].count++;
+			profile[cpu].task[i].kernel += kernel;
+			break;
+		}
+	}
+	for (unsigned i = 0; kernel && i < PROFILE_PLACES; i++) {
+		if (!profile[cpu].place[i].count) {
+			profile[cpu].place[i].pc = pc & ~63ULL;
+		}
+		if (profile[cpu].place[i].pc == (pc & ~63ULL)) {
+			profile[cpu].place[i].count++;
+			break;
+		}
+	}
+	if (now >= due && __atomic_compare_exchange_n(&profile_next, &due,
+	    now + progress.profile * __builtin_arm_rsr64("CNTFRQ_EL0"), false, __ATOMIC_RELAXED, __ATOMIC_RELAXED) && due) {
+		profile_print();
+	}
+}
+
 void
 boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
 {
-	(void)pc; (void)cpsr; (void)sp;
+	(void)sp;
 	if (progress.on) {
 		reach(LEVEL_TIMER);
 		feed();
+		if (progress.profile && progress.reached >> (LEVELS - 1)) {
+			profile_sample(pc, cpsr);
+		}
 		if (dwc3_con.ready) {
 			/* The video console stops all output when graphics start, but the USB console can go on. */
 			if (disableConsoleOutput) {

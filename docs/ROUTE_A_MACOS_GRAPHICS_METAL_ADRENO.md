@@ -447,7 +447,13 @@ The interrupt arrives, the user client passes its 36 calls in two rounds, and ma
 
 ![macOS login screen on the TB371FC](images/tb371fc-macos-login-2026-12-30.png)
 
-**Cause of the wrong blocks.** 16x4 pixels is one UBWC block of a 32-bit colour. NativeMetal compresses the GPU's private textures, which are the off-screen layers that hold text and rounded fields. On A6xx, `RB_RENDER_CNTL` has to name the targets with a flag buffer (`FLAG_MRTS`, `FLAG_DEPTH`; Mesa's `tu6_emit_render_cntl<A6XX>`). A7xx has no such bits, and our A650 emitter, which comes from NativeMetal's A740 emitter, left them at 0. The render unit then writes pixels but not their flags, and the texture unit reads the pixels by the old flags. The emitter now sets both. The QEMU model accepted the missing bits, so the fault did not show there. It now refuses a target that has a flag buffer without `FLAG_MRTS`. The tablet has not run the new driver yet.
+**Cause of the wrong blocks.** 16x4 pixels is one UBWC block of a 32-bit colour. NativeMetal compresses the GPU's private textures, which are the off-screen layers that hold text and rounded fields. On A6xx, `RB_RENDER_CNTL` has to name the targets with a flag buffer (`FLAG_MRTS`, `FLAG_DEPTH`; Mesa's `tu6_emit_render_cntl<A6XX>`). A7xx has no such bits, and our A650 emitter, which comes from NativeMetal's A740 emitter, left them at 0. The render unit then writes pixels but not their flags, and the texture unit reads the pixels by the old flags. The emitter now sets both. The QEMU model accepted the missing bits, so the fault did not show there. It now refuses a target that has a flag buffer without `FLAG_MRTS`. With the new driver the tablet's login screen is clean:
+
+![macOS login screen on the TB371FC, UBWC fixed](images/tb371fc-macos-login-ubwc-2026-12-30.png)
+
+The question marks in place of the clock are a font that this root does not have.
+
+**Why it takes 13 minutes.** From the first frame on, almost nothing is drawn. Reads from the card, 16 MB/s until then, take 30 s and more per 8 MiB, and `storagekitd`, which loginwindow waits for, is killed about once a minute, nine times. After that the screen appears within a minute. The cause of the slow reads is not known. `first-light-profile=SECONDS` now prints what every processor was doing, and the SDCC2 line has the number of reads and how long its sleeps took.
 
 **The log after WindowServer starts.** XNU's video console stops all kernel output when graphics take the panel (`disableConsoleOutput`), also for the USB console. The first-light code now stops only the text on the panel.
 

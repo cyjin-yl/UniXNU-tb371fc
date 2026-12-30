@@ -69,7 +69,16 @@ static void sync(sdcc2_host *host, size_t offset, size_t bytes, int)
     __asm__ volatile("dsb sy" ::: "memory");
 }
 
-static void rest(unsigned us) { IOSleep(us / 1000); }
+/* Under lock. Asked and slept say how late the processor comes back. */
+static uint64_t restUs, restTicks, restCount, reads;
+static void rest(unsigned us)
+{
+    const uint64_t start = mach_absolute_time();
+    IOSleep(us / 1000);
+    restTicks += mach_absolute_time() - start;
+    restUs += us / 1000 * 1000;
+    restCount++;
+}
 
 static void useDma()
 {
@@ -285,12 +294,15 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
     int error = sdcc2_read(&sdcc2Host, offset, dst, bytes);
     absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
     /* One line per 8 MiB: tells a slow card from a stopped system. */
-    readBytes += bytes; readNs += ns;
+    readBytes += bytes; readNs += ns; reads++;
+    uint64_t slept = 0;
+    absolutetime_to_nanoseconds(restTicks, &slept);
+    const uint64_t count = reads, sleeps = restCount, asked = restUs / 1000;
     bool report = error || (readBytes >> 23) != ((readBytes - bytes) >> 23);
     uint64_t total = readBytes, ms = readNs / 1000000;
     uint32_t flags = sdcc2Host.flags | (sdcc2Host.dma_area ? 16u : 0u);
     IOLockUnlock(lock);
-    if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, flags %u, error %d\n",
-                      total >> 10, ms, flags, error);
+    if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, %llu reads, %llu sleeps of %llu ms took %llu ms, flags %u, error %d\n",
+                      total >> 10, ms, count, sleeps, asked, slept / 1000000, flags, error);
     return error;
 }
