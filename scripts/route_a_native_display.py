@@ -247,7 +247,8 @@ def external_names(data, defined):
     raise ValueError("Mach-O file has no symbol table")
 
 
-def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows):
+def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows, *, storage=None):
+    """storage: the receipt of the block root, when it has imports too. Its cells move into this increment's object."""
     out = journal.out / "native-display"
     out.mkdir()
     for path in (Path(__file__), Path(imports.__file__), crypto.ROOT / HEADER, crypto.ROOT / DPU_HEADER):
@@ -268,6 +269,13 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     data = output.read_bytes()
     replaced = family.check_vtable(data)
     contract = family.contract(external_names(data, False), external_names(kernel, True))
+    own = len(json.loads(contract)["bindings"])
+    if storage is not None and "contract" in storage:
+        contract = imports.merged(contract, Path(storage["contract"]["path"]).read_bytes())
+        replaced_object = storage.pop("imports")["path"]
+        require(rows.count(replaced_object) == 1, "the block root's import object is not linked once")
+        rows = [row for row in rows if row != replaced_object]
+        del storage["units"][Path(replaced_object).name]
     (out / "contract.json").write_bytes(contract)
     assembly, cells = out / "imports.S", out / "imports.display.o"
     assembly.write_text(imports.assembly(contract))
@@ -276,7 +284,7 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
                     "native-display-imports", env=environment)
     return dict(source=journal.protect(source), object=journal.protect(output), imports=journal.protect(cells),
                 declaration=journal.protect(declaration), contract=journal.protect(out / "contract.json"), kernelcache=cache,
-                vtable_slots=len(family.slots), replaced_slots=replaced, bindings=len(json.loads(contract)["bindings"]),
+                vtable_slots=len(family.slots), replaced_slots=replaced, bindings=own,
                 runs_only_with="tb371fc-display boot-arg", guest_execution_verified=False), [*rows, str(output), str(cells)]
 
 

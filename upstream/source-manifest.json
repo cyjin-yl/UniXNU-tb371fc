@@ -3005,8 +3005,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 70299,
-      "sha256": "ba12568b534c0976b9ef7f067320f0a546a473c59750f14a17a2619fb76179d4",
+      "bytes": 70531,
+      "sha256": "4c67a65c2cb60f192358dd22f7278f0b983bf3f687b4a3668e8ab2dc8172a30b",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
@@ -4303,8 +4303,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17418,
-      "sha256": "7eda713b3297fcffd47884b534f94f6bb0551388a1f1838897ba144abb7bc2db"
+      "bytes": 17995,
+      "sha256": "6f9cc1250251562da4047c5805172147057c1887dfc65c27d3d10094304686f1"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -4425,8 +4425,8 @@
     {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 29812,
-      "sha256": "d79d34f90411de2d0f857b76e9906ead679aff441646f0d570a3bdd16987ee2e"
+      "bytes": 30762,
+      "sha256": "ec9dd3c0f675345a4ec3dbb806370141a2464bb6bfe0edf9006a33f5e0514366"
     },
     {
       "path": "scripts/route_a_ordinary_error.py",
@@ -6783,8 +6783,8 @@
     {
       "path": "tests/test_route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 15471,
-      "sha256": "2ccb90149383b4790ad9b26089ff92dbb94a340726851dd7b91b72107390317a"
+      "bytes": 16467,
+      "sha256": "4a8d0f511bf3616d0c1c102df71d8e04baf6ada23871281bacf6218497c8621b"
     },
     {
       "path": "tests/test_route_a_objc_selector_pools.py",

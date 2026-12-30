@@ -149,6 +149,19 @@ def read_contract(contract_bytes):
     return contract, fingerprint
 
 
+def merged(first, second):
+    """One contract for a kernel that links two of them: it holds a single fingerprint and one run of cells."""
+    one, two = read_contract(first)[0], read_contract(second)[0]
+    require(one["schema"] == two["schema"] == NAMED_SCHEMA, "only named contracts can be merged")
+    require(one["source_sha256"] == two["source_sha256"], "the contracts describe different kernelcaches")
+    bindings = {name: dict(record, provider=record.get("provider", part["provider"]))
+                for part in (one, two) for name, record in part["bindings"].items()}
+    require(all(bindings[name] == record for part in (one, two) for name, record in part["bindings"].items()),
+            "the contracts bind one name differently")
+    return (json.dumps(dict(schema=NAMED_SCHEMA, source_sha256=one["source_sha256"], provider=one["provider"],
+                            bindings=bindings), indent=1, sort_keys=True) + "\n").encode()
+
+
 def cell_size(record):
     if record["kind"] == "function":
         return 8

@@ -993,9 +993,13 @@ def build(args):
                           compiled_translation_units=report["compiled_translation_units"] + len(native["units"]))
         if getattr(args, "display_kernelcache", None) is not None:
             require(overlay is not None, "--display-kernelcache extends --with-launchd")
+            storage = report.get("owner_ufs_root")
+            before = len(storage["units"]) if storage else 0
             display, rows = native_display.compile_units(journal, root, environment, compiler_sha256, args.display_kernelcache,
-                                                         baseline.read_bytes(), rows)
-            report.update(native_display=display, compiled_translation_units=report["compiled_translation_units"] + 1)
+                                                         baseline.read_bytes(), rows, storage=storage)
+            moved = before - len(storage["units"]) if storage else 0
+            report.update(native_display=display,
+                          compiled_translation_units=report["compiled_translation_units"] + 1 - moved)
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
