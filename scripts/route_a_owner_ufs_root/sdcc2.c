@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
- * TB371FC SM8250 SDCC2. SDHC/SDXC only, 3 V, 1-bit PIO at XO speed.
- * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55.
- * No DMA, no card writes (CMD24/25), no erase (CMD38), no switch functions.
+ * TB371FC SM8250 SDCC2. SDHC/SDXC only, 3 V, 4-bit PIO at XO speed.
+ * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55 and ACMD6.
+ * ACMD6 sets the bus width of this session; it stores nothing on the card.
+ * No DMA, no card writes (CMD24/25), no erase (CMD38), no switch functions (CMD6).
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -132,6 +133,20 @@ static int drain_block(struct sdcc2_host *h, uint8_t *out)
     return 0;
 }
 
+/* Four data lines: 9.6 MB/s instead of 2.4. ACMD6 is sent only after an
+ * accepted CMD55, so the card cannot take it for CMD6. A card that refuses
+ * stays on one line. */
+static int wide_bus(struct sdcc2_host *h, uint32_t rca)
+{
+    int err = command(h, 55, rca, R1);
+    if (err) return err;
+    if (!(h->load(HC + 16, 4) & 0x20)) return EIO;
+    err = command(h, 6, 2, R1);
+    if (err) return err;
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 2U);
+    return 0;
+}
+
 static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
 {
     h->store(HC + 4, 4, 512U | (1U << 16));
@@ -175,7 +190,7 @@ int sdcc2_init(struct sdcc2_host *h)
 {
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = 0;
-    h->flags &= ~SDCC2_HOST_SINGLE_BLOCK_ONLY;
+    h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS);
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
     h->store(GCC + 16, 4, 1); /* bi_tcxo / 1 */
@@ -219,6 +234,12 @@ int sdcc2_init(struct sdcc2_host *h)
     if (command(h, 7, rca, R1 | 1) || wait_bits(h, PRESENT, 4, 2, 0) ||
         set_clock(h, 0) || command(h, 13, rca, R1) ||
         (h->load(HC + 16, 4) & 0x1f00) != 0x900) return EIO;
+    if (wide_bus(h, rca)) {
+        reset_cmd_dat(h);
+        if (command(h, 13, rca, R1)) return EIO;
+    } else {
+        h->flags |= SDCC2_HOST_WIDE_BUS;
+    }
     h->sectors = (size + 1) * 1024;
     return 0;
 }

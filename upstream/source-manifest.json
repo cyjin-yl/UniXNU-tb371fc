@@ -952,8 +952,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2f-pcie-gpu-sd0-readiness.md",
-      "bytes": 10134,
-      "sha256": "21723a9c843620b3834b74b2e0908277d1949f2683eec8e31d45b2a1856824d0",
+      "bytes": 11311,
+      "sha256": "21656f90f44b7f60f7983a436d44531d67c686c1580733c153159fce11106e87",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 8973,
@@ -2541,8 +2541,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "fb04640e8c23a6a5651f6e9f555c7c059e060eca2822b5d7c5faec4f2da6319f",
-      "bytes": 106649,
+      "sha256": "713b895332eb5f3a34b016e3c67ca36af11874895c0cca1f4f2b652e1045cb3c",
+      "bytes": 107769,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -3688,8 +3688,8 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 20312,
-      "sha256": "6985589095475eef5f2de47c047d7fc12753393eaa737f97cebdcd4de8df7d28"
+      "bytes": 21839,
+      "sha256": "0b1d123e2a713aed5133ad9b333f113214649268076c22364a5432baecf09317"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
@@ -4492,16 +4492,16 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 9315,
-      "sha256": "a3f7c26cfb789e6cb37657ff93f6720f036b5e22cda2cae35ffeacb57d9846e3",
+      "bytes": 10072,
+      "sha256": "80d63ed83a4d15757c4ed256761b255e9146c1730493a1c2d5717f2d34e835b3",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 1399,
-      "sha256": "2eb6332e65ea31ccc215074d9fd34fc6433beb70f65e5094f84bca6a72b437d2",
+      "bytes": 1496,
+      "sha256": "1a7e354ef5f2498d197abc4355a973409cdfe2bb16821fb4b242f96ced9c90d8",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -4516,8 +4516,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 8225,
-      "sha256": "e17b22c22c921e89512791951304fe4dc34c5ec8a71e38056e2e8b68d97b9a04",
+      "bytes": 8815,
+      "sha256": "bdbefa61d700fee3ca0c793ca184596b9829df1fde8f9d8a9dbdb90371126846",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -6351,8 +6351,8 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 13088,
-      "sha256": "b7dc2c5800566e0825c56dd1d633e7dc3fafd9fda083e7cee0395926c2c22ca4",
+      "bytes": 13318,
+      "sha256": "9b3fe3291cfa8a9b1543463b0381d1990f5eaf2a5eb15fde2d2f700f2187f272",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -6476,8 +6476,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 93261,
-      "sha256": "0d5c9ecf48411196638f7c83b193c6c5a41c778f39e6d8844781482f8b37636b",
+      "bytes": 94509,
+      "sha256": "3e7e3ad064999334541b92d8911e4c7855e76bf7b0d6b24d67876a2a6504f7c3",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,
@@ -7149,8 +7149,8 @@
       "component": "route-a-macos",
       "source": "Project-owned First Light A650 probe preconditions.",
       "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim.",
-      "bytes": 1476,
-      "sha256": "c17fc8d1d3055ccdcf2a86f7ddf52235f5a3e8b32487e028689f7479649289b2"
+      "bytes": 3923,
+      "sha256": "b6c4f41ab34fa72dc176d8b48a198303ecd5f411e0f872767d7fe1831188d110"
     }
   ],
   "file_count": 870

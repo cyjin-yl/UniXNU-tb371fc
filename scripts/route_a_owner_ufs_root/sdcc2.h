@@ -9,6 +9,8 @@ extern "C" {
 
 /* Sticky fallback set by sdcc2_read() if CMD18/CMD12 fails; cleared by sdcc2_init(). */
 #define SDCC2_HOST_SINGLE_BLOCK_ONLY 1U
+/* Set by sdcc2_init() when the card accepted four data lines. */
+#define SDCC2_HOST_WIDE_BUS 2U
 /* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
 #define SDCC2_MAX_MULTI_BLOCKS 128U
 

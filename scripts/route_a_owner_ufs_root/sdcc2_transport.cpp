@@ -48,6 +48,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 
 static void delay(unsigned us) { IODelay(us); }
 static sdcc2_host sdcc2Host = {load, store, delay, 0, 0};
+static uint64_t readBytes, readNs; /* under lock */
 
 /* Bounded SM8250 cmd-db (0x80860000) + Apps RSC DRV2 (0x18220000) VRM active-set
  * rail enable for SDCC2 (ldoc9 vmmc 2960 mV + ldoc6 vqmmc 2960 mV, HPM=7).
@@ -223,7 +224,16 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
 {
     if (!lock) return ENODEV;
     IOLockLock(lock);
+    uint64_t start = mach_absolute_time(), ns = 0;
     int error = sdcc2_read(&sdcc2Host, offset, dst, bytes);
+    absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
+    /* One line per 8 MiB: tells a slow card from a stopped system. */
+    readBytes += bytes; readNs += ns;
+    bool report = error || (readBytes >> 23) != ((readBytes - bytes) >> 23);
+    uint64_t total = readBytes, ms = readNs / 1000000;
+    uint32_t flags = sdcc2Host.flags;
     IOLockUnlock(lock);
+    if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, flags %u, error %d\n",
+                      total >> 10, ms, flags, error);
     return error;
 }

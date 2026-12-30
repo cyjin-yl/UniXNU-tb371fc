@@ -330,6 +330,7 @@ uint64_t ml_vtophys(uintptr_t va) { return (uint64_t)va; }
 #include "boot_progress_host.c"
 #include "p2i_gpu.h"
 
+static void no_delay(void *ctx, unsigned us) { (void)ctx; (void)us; }
 static void test_p2i_gates(void) {
     assert(p2i_cold_ready(0x20000, 0, 0, 1, 0, 0xc0, 19200));
     assert(!p2i_cold_ready(0x20700, 0, 0, 1, 0, 0xc0, 19200));
@@ -348,6 +349,8 @@ static void test_p2i_gates(void) {
     assert(!p2i_gx_accessible(1, 1u << 31, 0x10));
     assert(!p2i_gx_accessible(1, 0, 0));
     assert(!p2i_gx_accessible(1, UINT32_MAX, 0));
+    assert(run_seconds("-v first-light-run=180 x") == 180 && run_seconds("first-light-run=99999") == 3600);
+    assert(!run_seconds("-v xfirst-light-run=9") && !run_seconds("-v first-light-run="));
     const uint32_t id = (1u << 27) | 16u;
     assert(p2i_smmu_ready(id, 0x20000008, 0x406, 0, 0));
     assert(!p2i_smmu_ready(id | 0x100, 0x20000008, 0x406, 0, 0));
@@ -356,6 +359,23 @@ static void test_p2i_gates(void) {
     assert(!p2i_smmu_ready(id, 0x20000008, 0x407, 0, 0));
     assert(!p2i_smmu_ready(id, 0x20000008, 0x406, 1, 0));
     assert(!p2i_smmu_ready(id, 0x20000008, 0x406, 0, 1));
+
+    /* The state read on the tablet on 2026-12-30, then the refusals. */
+    static uint32_t smmu[0x10000 / 4];
+    for (int c = 0; c < 4; ++c) {
+        memset(smmu, 0, sizeof smmu);
+        smmu[0] = 0x00200400; smmu[0x20 / 4] = 0x4c017e06; smmu[0x24 / 4] = 0x20000005;
+        smmu[0x800 / 4] = 0x84010000; smmu[0xc00 / 4] = 0x00020000;
+        smmu[0x804 / 4] = 0x84000005; smmu[0xc04 / 4] = 0x00020000;
+        if (c == 1) smmu[(0x8000 + 4 * 0x1000) / 4] = 1;
+        if (c == 2) smmu[0xc04 / 4] = 0x00000001;
+        if (c == 3) smmu[0x24 / 4] = 0x20000009;
+        const int why = p2i_smmu_take_over(smmu, sizeof smmu, no_delay);
+        assert(why == (c == 0 ? 0 : c == 1 ? 2 : c == 2 ? 3 : 1));
+        if (c) { assert(smmu[0] == 0x00200400 && smmu[0x800 / 4] == 0x84010000); continue; }
+        assert(p2i_smmu_ready(smmu[0x20 / 4], smmu[0x24 / 4], smmu[0], smmu[0x48 / 4], 0));
+        assert(!smmu[0x800 / 4] && !smmu[0x804 / 4] && smmu[0xc00 / 4] == 0x20000);
+    }
 }
 
 /* Mock implementations for tb371fc_usb_dwc3_cdc.h symbols */

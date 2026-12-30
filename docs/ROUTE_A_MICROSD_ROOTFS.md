@@ -142,4 +142,12 @@ lsblk -no PARTUUID /dev/mmcblk0p1                      # --sd-part-guid
 sudo dd if=/dev/mmcblk0 bs=512 skip=START count=COUNT status=none | sha256sum   # must equal: sha256sum "$f"
 ```
 
-Tested so far: the reader on synthetic cards with this layout, and on 2026-12-30 a full start in QEMU from a 16 GiB card laid out like the Fedora one: XNU found the range (`mode=3 part#0`, 720,896 sectors), mounted `RouteALaunchd` read-only as `/`, and launchd ran `/bin/bash`, `id`, `uname`, `mount`, `df` and `ps`; no refused access, no guest error. It has not run on the tablet yet.
+Tested so far: the reader on synthetic cards with this layout, and on 2026-12-30 a full start in QEMU from a 16 GiB card laid out like the Fedora one: XNU found the range (`mode=3 part#0`, 720,896 sectors), mounted `RouteALaunchd` read-only as `/`, and launchd ran `/bin/bash`, `id`, `uname`, `mount`, `df` and `ps`; no refused access, no guest error. 
+
+**On the tablet, 2026-12-30** (serial log over the USB console, 488 lines): XNU found the range on the card (`mode=3 part#0`, LBA 2,431,488, 720,896 sectors), mounted `RouteALaunchd` read-only as `/` 3.2 s after kernel entry, and `launchd` started as PID 1 about 10 s after it. The last line is the start of `fsck`; 29 s later the watchdog reset the tablet. The run from a RAM disk earlier that day was reset after the same 40 s, so this is the end of the watchdog's time and says nothing about `fsck` itself. No panic, no read error. It never reached `/bin/bash`.
+
+The likely reason is speed: the reader used one data line at 19.2 MHz, 2.4 MB/s at the very best, and without the shared cache every program loads its libraries from the card. That is an inference, no rate was measured. Changed since, not yet run on the tablet:
+
+- four data lines (ACMD6), 9.6 MB/s at best; a card that refuses stays on one;
+- one line in the log per 8 MiB read, with the time spent, so the next run shows the rate;
+- `first-light-run=SECONDS` keeps the watchdog fed for that long, see [first light](ROUTE_A_TB371FC_FIRST_LIGHT.md).

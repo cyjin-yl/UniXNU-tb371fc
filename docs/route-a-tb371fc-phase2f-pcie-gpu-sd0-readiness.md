@@ -30,6 +30,16 @@ Run first_light_check.py --pcie-gpu on the final recovery image and check the wa
 2. Reuse A650Gmu for RSCC (0x03de0000), PDC (0x0b290000), CM3 firmware and HFI startup. Require the 305 MHz GX_BW_PERF_VOTE response, GPU_SET ACK, clear SPTPRAC off bits, GPUCC power and a released clamp/reset before RBBM. GPU offset zero is CFG_DBGBUS_SEL_A. The A650 identity comes from the board configuration.
 3. Load SQE and submit the mode 9 CP marker through the ring. Require writeback and clear fault registers. The probe stops before ZAP/PAS, non-secure mode switching, N2 shaders, interrupts and user clients. TrustZone requirements and NativeMetal submission on this board remain unverified.
 
+**On the tablet, 2026-12-30** (`probe-hw=p2i-gpu`, serial log): the PCIe part passed (link up, gen 2 x1, endpoint `17cb:1101`). For the GPU, CX is powered, the SMMU and AHB clocks run, both votes were accepted, the CM3 is in reset (`1`), both GX off bits are set (`0xc0`) and the AON clock counts: every condition for the cold start holds. The probe then stopped at its own SMMU check, before any GMU step, because the SMMU is not in the state the model shows:
+
+| Register | Tablet | QEMU model |
+|---|---|---|
+| sCR0 | `0x00200400`: clients on, unmatched streams fault, no fault reports | `0x406` bits set |
+| ID0, ID1, ID2 | `0x4c017e06`, `0x20000005`, `0x00005511`: 6 stream entries, 5 context banks | |
+| valid stream entries | 2; the first is `0x84010000` (stream 0, mask `0x401`), S2CR `0x00020000` (fault) | none |
+
+The boot chain or the menu's Linux left these; which one is not known. `p2i_smmu_take_over()` now does the reset of Linux's `arm_smmu_device_reset()` first. It refuses if a context bank has translation on, if a valid stream is not a faulting one, or if the GMU or GX is not at rest. Checked on the host with the values above; not yet run on the tablet.
+
 ## 3. End-to-End microSD `rootdev=sd0` + `--first-light` + Live DWC3 Console Readiness
 
 Eight concrete defects blocking real-silicon `rootdev=sd0` + `--first-light` builds, linking, and userspace boot were fixed and verified end-to-end in QEMU `tb371fc`:
