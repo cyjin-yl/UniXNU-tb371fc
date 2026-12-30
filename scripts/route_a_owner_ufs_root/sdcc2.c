@@ -53,12 +53,12 @@ static void reset_cmd_dat(struct sdcc2_host *h)
     h->store(STATUS, 4, 0xffffffffU);
 }
 
-static int set_clock(struct sdcc2_host *h, unsigned divider)
+static int set_clock(struct sdcc2_host *h)
 {
     h->store(CLOCK, 2, 0);
-    h->store(CLOCK, 2, divider | 1);
+    h->store(CLOCK, 2, 1);
     if (wait_bits(h, CLOCK, 2, 2, 2)) return ETIMEDOUT;
-    h->store(CLOCK, 2, divider | 5);
+    h->store(CLOCK, 2, 5);
     return 0;
 }
 
@@ -156,13 +156,21 @@ static int wide_bus(struct sdcc2_host *h, uint32_t rca)
     return 0;
 }
 
-/* The root clock of SDCC2: bi_tcxo / 1 (19.2 MHz) or gpll0_out_even / 6 (50 MHz),
- * as in Linux' ftbl_gcc_sdcc2_apps_clk_src. The card clock must be stopped. */
+/* The root clock of SDCC2: bi_tcxo / 12 / 4 (400 kHz), bi_tcxo / 1 (19.2 MHz) or gpll0_out_even / 6 (50 MHz),
+ * as in Linux' ftbl_gcc_sdcc2_apps_clk_src. The card clock must be stopped. The controller has no divider of
+ * its own (sdhci-msm.c: "MSM controller do not use clock divider"): with one programmed, a card would be
+ * identified at the undivided rate. */
+#define SOURCE_400KHZ 0x2017U
 #define SOURCE_XO 0x001U
 #define SOURCE_50MHZ 0x60bU
 
 static int root_clock(struct sdcc2_host *h, uint32_t config)
 {
+    if (config == SOURCE_400KHZ) { /* M/N 1/4, half duty; the other two bypass the counter */
+        h->store(GCC + 20, 4, 1);
+        h->store(GCC + 24, 4, 0xfcU);
+        h->store(GCC + 28, 4, 0xfbU);
+    }
     h->store(GCC + 16, 4, config);
     h->store(GCC + 12, 4, h->load(GCC + 12, 4) | 1);
     return wait_bits(h, GCC + 12, 4, 1, 0);
@@ -173,7 +181,7 @@ static int slow_down(struct sdcc2_host *h)
     h->flags &= ~SDCC2_HOST_HIGH_SPEED;
     h->store(CLOCK, 2, 0);
     h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~4U);
-    if (root_clock(h, SOURCE_XO) || set_clock(h, 0)) return ETIMEDOUT;
+    if (root_clock(h, SOURCE_XO) || set_clock(h)) return ETIMEDOUT;
     reset_cmd_dat(h);
     return 0;
 }
@@ -210,7 +218,7 @@ static int high_speed(struct sdcc2_host *h)
     h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 29));
     h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 4U);
     note(h, "sdcc2 card clock 50 MHz");
-    if ((err = set_clock(h, 0))) return err;
+    if ((err = set_clock(h))) return err;
     h->flags |= SDCC2_HOST_HIGH_SPEED;
     return 0;
 }
@@ -302,7 +310,7 @@ int sdcc2_init(struct sdcc2_host *h)
     note(h, "sdcc2 clocks");
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
-    if (root_clock(h, SOURCE_XO)) return ETIMEDOUT;
+    if (root_clock(h, SOURCE_400KHZ)) return ETIMEDOUT;
     for (unsigned off = 8; off; off -= 4) {
         h->store(GCC + off, 4, h->load(GCC + off, 4) | 1);
         if (wait_bits(h, GCC + off, 4, 0x80000001U, 1)) return ETIMEDOUT;
@@ -314,12 +322,14 @@ int sdcc2_init(struct sdcc2_host *h)
     h->store(HC + 0x20c, 4, 0xa1c);
     h->store(HC + 0x244, 4, 15);
     h->store(HC + 0x29, 1, 0x0d); /* 3.0 V and power on */
-    h->delay_us(100);
+    /* The controller asks for the bus to be powered and wants an answer before anything else, as Linux'
+     * sdhci_msm_check_power_status() has it. Nothing comes when the power was on already. */
+    for (unsigned i = 0; i < 100 && !(h->load(HC + 0x240, 4) & 15U); ++i) h->delay_us(100);
     power_ack(h);
     h->store(HC + 0x2e, 1, 14);
     h->store(HC + 0x38, 4, 0); /* polling only */
     h->store(HC + 0x34, 4, 0x03ff8083U | 0x20U);
-    if (set_clock(h, 24U << 8)) return ETIMEDOUT; /* 19.2 MHz / 48 */
+    if (set_clock(h)) return ETIMEDOUT;
     h->delay_us(2000);
     if (command(h, 0, 0, 0) || command(h, 8, 0x1aa, R1) ||
         (h->load(HC + 16, 4) & 0xfff) != 0x1aa) return ENODEV;
@@ -339,8 +349,9 @@ int sdcc2_init(struct sdcc2_host *h)
     /* SDHCI strips the low 8 CRC/end bits from R2. CSD v2 C_SIZE is [69:48]. */
     if (((h->load(HC + 28, 4) >> 22) & 3) != 1) return ENOTSUP;
     uint64_t size = (h->load(HC + 20, 4) >> 8) & 0x3fffff;
-    if (command(h, 7, rca, R1 | 1) || wait_bits(h, PRESENT, 4, 2, 0) ||
-        set_clock(h, 0) || command(h, 13, rca, R1) ||
+    h->store(CLOCK, 2, 0);
+    if (root_clock(h, SOURCE_XO) || set_clock(h) ||
+        command(h, 7, rca, R1 | 1) || wait_bits(h, PRESENT, 4, 2, 0) || command(h, 13, rca, R1) ||
         (h->load(HC + 16, 4) & 0x1f00) != 0x900) return EIO;
     if (wide_bus(h, rca)) {
         reset_cmd_dat(h);

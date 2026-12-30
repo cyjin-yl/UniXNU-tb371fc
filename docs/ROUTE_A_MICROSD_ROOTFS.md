@@ -166,7 +166,14 @@ Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock a
 
 **Third run on the tablet, 2026-12-30, 50 MHz:** the card and the host switched to high speed mode, `launchd` started, and 8,201 KiB took 1,569 ms, 5.2 MB/s, without a read error. That is no faster than at 19.2 MHz, so the bus is not the limit. A block takes about 97 us where the four data lines need 21 us; the rest, about 0.6 us for each 32-bit read of the data port, is the processor's copying (an inference from the two rates). Hence ADMA2, below.
 
-**Two of six starts failed on 2026-12-30** between the host's reset and the end of the card's identification (errno 19 and 5, `IOFindBSDRoot: selected block root initialization failed`). The start menu is a Linux kernel that uses the card at 1.8 V, and only a loss of power takes a card out of that state; whether the rails had fallen far enough by then seems to vary (an inference). The reader now logs the failed command and the controller's state, takes the card's power away for 100 ms and tries again, three times at most.
+**Starts that failed, 2026-12-30:** three of seven starts ended before the card was identified (errno 19 or 5, `IOFindBSDRoot: selected block root initialization failed`), and in the last one four tries in a row, each after 100 ms without power:
+
+```
+RouteA SDCC2: start failed at CMD8: 19, status 0 present 3f800f0 response 1aa; power cycle
+RouteA SDCC2: start failed at CMD3: 5, status 0 present 3f800f0 response aaaa0520; power cycle
+```
+
+The card answered; the controller did not report the end of the command. The reader had set 400 kHz for the identification with the divider in the SDHCI clock register. Linux's driver says that this controller has none ("MSM controller do not use clock divider") and changes the root clock instead, so the card was probably identified at 19.2 MHz, 48 times the limit, which works by luck. The reader now sets the root clock to 400 kHz with the values of Linux's table, waits for the controller's power request before it answers it, and still tries up to three times more after a power cycle.
 
 **ADMA2:** reads of two sectors and more go through one 64-bit descriptor and a 64 KiB bounce area, as Linux uses this controller. The controller's stream (0x4a0) gets a context bank that does not translate. A transfer that fails turns DMA off for the session and the data port takes over; `sdcc2-pio=1` does so from the start. The microSD test runs both ways on QEMU's board. In the log, `flags` 16 means ADMA2, 2 four lines, 4 high speed.
 

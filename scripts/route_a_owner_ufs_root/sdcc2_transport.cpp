@@ -260,7 +260,7 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     boot_progress_stage("sdcc2 rails");
     set_sdcc2_rpmh_rails(true);
     int error = sdcc2_init(&sdcc2Host);
-    // The loader's kernel used the card at 1.8 V, a state that only a loss of power ends (tablet, 2026-12-30: one start of six).
+    // The loader's kernel used the card at 1.8 V, a state that only a loss of power ends.
     for (unsigned again = 0; error && again < 3; ++again) {
         IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x; power cycle\n", sdcc2Host.last_command,
               error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
