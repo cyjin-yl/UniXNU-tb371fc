@@ -48,7 +48,55 @@
  #endif
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
-@@ -3346,6 +3346,47 @@
+@@ -282,6 +282,47 @@
+ #if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
+ #include <arm64/sosetta_rt_ffi.h>
+ #include <kern/locks.h>
++#include <vm/vm_shared_region_xnu.h>
++
++/*
++ * There is no crash reporter on this board: say on the console what a program did and where. An address in the shared
++ * cache is the unslid address of the cache file plus "slide".
++ */
++static void
++report_user_exception(exception_type_t exception, mach_exception_data_t code)
++{
++	extern struct proc *current_proc(void);
++	extern int proc_pid(struct proc *);
++	static uint32_t reports;
++	const arm_saved_state_t *state = get_user_regs(current_thread());
++	char text[640];
++	size_t used;
++	uint32_t instruction = 0;
++	uint64_t slide = 0;
++	vm_shared_region_t region;
++
++	if (os_atomic_inc(&reports, relaxed) > 256) {
++		return;
++	}
++	if ((region = vm_shared_region_get(current_task())) != NULL) {
++		slide = region->sr_slide;
++		vm_shared_region_deallocate(region);
++	}
++	(void)copyin((user_addr_t)get_saved_state_pc(state), &instruction, sizeof(instruction));
++	used = (size_t)scnprintf(text, sizeof(text), "TB USER: %s[%d] exception %d code 0x%llx 0x%llx pc 0x%llx (%08x) lr 0x%llx x0 0x%llx x1 0x%llx slide 0x%llx frames",
++	    proc_best_name(current_proc()), proc_pid(current_proc()), exception, code[0], code[1], get_saved_state_pc(state),
++	    instruction, get_saved_state_lr(state), get_saved_state_reg(state, 0), get_saved_state_reg(state, 1), slide);
++	uint64_t frame[2] = { get_saved_state_fp(state), 0 };
++	for (unsigned depth = 0; depth < 20 && frame[0] != 0 && (frame[0] & 7) == 0; depth++) {
++		if (copyin((user_addr_t)frame[0], frame, sizeof(frame)) != 0) {
++			break;
++		}
++		used += (size_t)scnprintf(text + used, sizeof(text) - used, " %llx", frame[1] & ((1ULL << 47) - 1));
++	}
++	printf("%s\n", text);
++}
++#define exception_triage(exception, codes, count) \
++	(report_user_exception(exception, codes), exception_triage(exception, codes, count))
+ 
+ /*
+  * Sosetta Tier 1 pure-Rust FFI EL0 exception & alignment-fault glue for
+@@ -3346,6 +3387,47 @@
  	__builtin_unreachable();
  }
  
@@ -96,7 +144,7 @@
  void
  sleh_irq(arm_saved_state_t *state)
  {
-@@ -3355,12 +3396,17 @@
+@@ -3355,12 +3437,17 @@
  #endif
  
  
@@ -115,7 +163,7 @@
  	/* Run the registered interrupt handler. */
  	cdp->interrupt_handler(cdp->interrupt_target,
  	    cdp->interrupt_refCon,
-@@ -3470,6 +3516,7 @@
+@@ -3470,6 +3557,7 @@
  
  		cpu_data_t *cdp = getCpuDatap();
  

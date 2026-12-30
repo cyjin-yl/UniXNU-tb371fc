@@ -368,3 +368,11 @@ The USB console takes input. What the host sends to `/dev/ttyACM0` goes to the c
     printf 'ps -axo pid,stat,time,comm\n' > /dev/ttyACM0
 
 Another program can keep the port open to record the answers. `log show --last 5m --predicate 'process == "loginwindow"'` tells what a program waits for.
+
+### When a program ends by an exception
+
+There is no crash reporter in the roots. The kernel says it on the console, at most 256 times:
+
+    TB USER: opendirectoryd[105] exception 1 code 0x1 0x... pc 0x... (instruction) lr 0x... x0 ... x1 ... slide 0x... frames ...
+
+Subtract `slide` from an address of the shared cache and look it up in the cut cache (`scripts/route_a_guest_lab/dsc/syms.py`). A program that ends itself (`abort()`) is not in it; `log show` has launchd's line with the signal, and the reason of an uncaught Objective-C exception.

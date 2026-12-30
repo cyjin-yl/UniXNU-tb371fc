@@ -240,3 +240,9 @@ and SecurityAgent waits without a limit for its answer about the desktop picture
 The method is in the daemon's own protocol. libobjc does not use that one: the shared cache has one canonical definition of each protocol, and its method lists stand in whichever image the cache builder saw first. Our cut had dropped that image, so the lists were zeros. Of 29,004 canonical protocols 257 were defined by an image that we keep and pointed into one that we do not, among them `MTLRenderCommandEncoder` and the other encoders.
 
 `scripts/route_a_guest_lab/dsc/protocols.py CACHE REPORT` points them at the kept definition and renews the page hashes. Run it after each `cache-seal`. 20 have no kept definition with the same fields; it lists them in the report. A protocol that no kept image defines needs nothing: libobjc then uses the program's own.
+
+Checked on the tablet, 2026-12-30: with the repaired cache `storagekitd` stays up and the login screen is there 2 minutes and 15 seconds after the start. It took 13 minutes before.
+
+## Automatic login
+
+`/private/etc/kcpassword` and `autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist` (from the data template) make loginwindow try it once after each start. It does not get through yet: `opendirectoryd` accepts the password, logs `Post-authentication: Adding SRP hash` and ends with SIGSEGV. A wrong password is refused as it should be.
