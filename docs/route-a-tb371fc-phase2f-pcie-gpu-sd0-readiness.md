@@ -38,7 +38,23 @@ Run first_light_check.py --pcie-gpu on the final recovery image and check the wa
 | ID0, ID1, ID2 | `0x4c017e06`, `0x20000005`, `0x00005511`: 6 stream entries, 5 context banks | |
 | valid stream entries | 2; the first is `0x84010000` (stream 0, mask `0x401`), S2CR `0x00020000` (fault) | none |
 
-The boot chain or the menu's Linux left these; which one is not known. `p2i_smmu_take_over()` now does the reset of Linux's `arm_smmu_device_reset()` first. It refuses if a context bank has translation on, if a valid stream is not a faulting one, or if the GMU or GX is not at rest. Checked on the host with the values above; not yet run on the tablet.
+The boot chain or the menu's Linux left these; which one is not known. `p2i_smmu_take_over()` now does the reset of Linux's `arm_smmu_device_reset()` first. It refuses if a context bank has translation on, if a valid stream is not a faulting one, or if the GMU or GX is not at rest. Checked on the host with the values above.
+
+**Second run on the tablet, 2026-12-30: the GPU executes commands under XNU.** Same probe, with the takeover (serial log):
+
+| Step | Result |
+|---|---|
+| SMMU takeover | `0`; sCR0 `0x00200400` to `0x00201c06`, 2 streams cleared, no fault |
+| Command DB | gfx, mx, cx levels and SH0, MC0, ACV, CN0 found; `gmxc.lvl` absent (not on this SoC) |
+| GMU | firmware `0x20010008` (public file) loaded in 16 blocks, init `0x100`, firmware and HFI ready, 4 messages acknowledged, 22 ms |
+| GX | performance level 1 voted, both off bits cleared, GDSC on, clamp and reset released |
+| GPU context | 4 streams on bank 0, translation on |
+| CP | SQE started, `CP_ME_INIT` fence reached, `CP_MEM_WRITE` marker `a6500c0d` read back by the CPU |
+| After it | read and write pointer equal (`0x1b`), no hardware fault, no CP or RBBM error |
+
+The probe still printed `stopped`: its last check wanted CB_FSR to be zero, and bank 0 reads `0x400`. That is the FORMAT field (AArch64 tables), not a fault; the check now looks at the fault bits only. The run ended with the watchdog, as planned.
+
+This is a command from the kernel with the GPU in secure mode. The zap shader, shaders, interrupts, user clients and Metal have not run on the tablet yet.
 
 ## 3. End-to-End microSD `rootdev=sd0` + `--first-light` + Live DWC3 Console Readiness
 
