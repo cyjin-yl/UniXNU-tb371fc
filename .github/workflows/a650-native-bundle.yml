@@ -6,10 +6,11 @@ permissions:
   contents: read
 jobs:
   bundle:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 35
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -19,10 +20,24 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           xcodebuild -version
-          sdk=$(xcrun --show-sdk-path)
+          test "$(xcrun --sdk macosx --show-sdk-version)" = 27.3
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
           echo "SDKROOT=$sdk" >> "$GITHUB_ENV"
           test -f "$sdk/System/Library/Frameworks/Metal.framework/Headers/Metal.h"
-          find "$sdk/System/Library" -name 'IOGPU.tbd' -o -name 'SkyLight.tbd'
+          if [[ ! -f "$sdk/System/Library/PrivateFrameworks/IOGPU.framework/IOGPU.tbd" ]]; then
+            # Link only the two Objective-C imports from the guest's IOGPU framework.
+            mkdir -p "$RUNNER_TEMP/frameworks/IOGPU.framework"
+            cat > "$RUNNER_TEMP/frameworks/IOGPU.framework/IOGPU.tbd" <<'TBD'
+          --- !tapi-tbd
+          tbd-version: 4
+          targets: [ arm64-macos ]
+          install-name: '/System/Library/PrivateFrameworks/IOGPU.framework/Versions/A/IOGPU'
+          exports:
+            - targets: [ arm64-macos ]
+              objc-classes: [ IOGPUMetalDevice ]
+          ...
+          TBD
+          fi
           git clone --quiet https://github.com/cyjin-yl/NativeMetal.git "$RUNNER_TEMP/nm"
           git -C "$RUNNER_TEMP/nm" checkout --detach 232a723ca2d573414436b9fa3dc5526e5d5bd999
           git -C "$RUNNER_TEMP/nm" apply --check "$PWD/scripts/route_a_native_metal/nativemetal-a650-macos.patch"
@@ -61,6 +76,9 @@ jobs:
           script=scripts/route_a_native_metal/build_metal_bundle.sh
           # Build just the bundle. The subsequent commands build separate guest diagnostics.
           sed '/^# the step by step check/,$d' "$script" > "${script%/*}/driver.sh"
+          if [[ -d "$RUNNER_TEMP/frameworks" ]]; then
+            sed -i '' 's@-framework IOGPU@-F"$RUNNER_TEMP/frameworks" -framework IOGPU@' "${script%/*}/driver.sh"
+          fi
           sh "${script%/*}/driver.sh" "$RUNNER_TEMP/nm" "$SDKROOT" "$(xcrun -f clang)" "$out"
           test -z "$(cat "$out/front.flags")"
           test -s "$out/air_ir3_pipeline.o"
@@ -70,7 +88,8 @@ jobs:
           otool -hv "$bin"
           otool -L "$bin"
           nm "$bin" > "$RUNNER_TEMP/symbols"
-          grep -m1 ir3_compile "$RUNNER_TEMP/symbols"
+          grep -m1 _ir3_compile_shader_nir "$RUNNER_TEMP/symbols"
+          grep -m1 lower_air_to_nir "$RUNNER_TEMP/symbols"
           plutil -lint NativeAdrenoMetal.bundle/Contents/Info.plist
           shasum -a 256 "$bin"
           tar czf "$RUNNER_TEMP/bundle.tgz" NativeAdrenoMetal.bundle
