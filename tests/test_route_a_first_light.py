@@ -228,7 +228,7 @@ static void host_dsb(int kind) {
     }
     if (mock_dwc3_auto) {
         /* Complete any active DEPCMD synchronously and optionally inject burst events on EP3 STARTXFER. */
-        for (unsigned ep = 0u; ep < 6u; ep++) {
+        for (unsigned ep = 0u; ep < 8u; ep++) {
             volatile uint32_t *cmd = (volatile uint32_t *)(mock_dwc3 + 0xc80cu + ep * 0x10u);
             uint32_t v = *cmd;
             if (v & (1u << 10)) {
@@ -738,6 +738,78 @@ static void test_dwc3_startxfer_failure_and_set_line_coding(void) {
     dwc3_console_poll(0u);
     assert(dwc3_con.ep0_phase == EP0_WAIT_STATUS3_IN);
     assert(memcmp(dwc3_con.line_coding, new_lc, 7u) == 0);
+}
+
+static void setup_request(uint8_t type, uint8_t request, uint16_t value, uint16_t index, uint16_t size) {
+    const uint8_t bytes[8] = {type, request, value & 0xff, value >> 8, index & 0xff, index >> 8, size & 0xff, size >> 8};
+    memcpy((void *)(dwc3_con.dma_va + DWC3_SETUP_OFF), bytes, sizeof(bytes));
+    dwc3_handle_setup();
+}
+
+static void test_dwc3_usb_ethernet(void) {
+    const uint8_t *ep0buf, *config;
+    uint8_t frame[DWC3_NET_FRAME], back[DWC3_NET_FRAME];
+    unsigned interfaces = 0, endpoints = 0;
+
+    reset_all();
+    memset(&dwc3_net, 0, sizeof(dwc3_net));
+    dwc3_con.reg = (uintptr_t)mock_dwc3;
+    dwc3_con.ready = true;
+    dwc3_con.dma_va = (uintptr_t)(mock_log + DWC3_DMA_OFF);
+    ep0buf = (const uint8_t *)(dwc3_con.dma_va + DWC3_EP0BUF_OFF);
+    mock_dwc3_auto = 1;
+
+    /* Without the argument the console's own descriptors stay. */
+    setup_request(0x80u, 6u, 0x0200u, 0u, 255u);
+    assert(memcmp(ep0buf, dwc3_cfg_desc, sizeof(dwc3_cfg_desc)) == 0);
+    assert(!dwc3_net_send(frame, 64u));
+
+    dwc3_net.wanted = true;
+    setup_request(0x80u, 6u, 0x0200u, 0u, 255u);
+    config = ep0buf;
+    assert(config[2] + 256 * config[3] == sizeof(dwc3_net_cfg_desc));
+    unsigned at = 0;
+    for (; at < sizeof(dwc3_net_cfg_desc) && config[at]; at += config[at]) {
+        interfaces += config[at + 1] == 4 && config[at + 3] == 0;
+        endpoints += config[at + 1] == 5;
+    }
+    assert(at == sizeof(dwc3_net_cfg_desc) && interfaces == config[4] && endpoints == 5);
+
+    /* Traffic starts with the setting that has the endpoints. */
+    setup_request(0x00u, 9u, 1u, 0u, 0u);
+    assert(dwc3_con.configured && !dwc3_net.up);
+    setup_request(0x01u, 11u, 1u, 3u, 0u);
+    assert(dwc3_net.up && dwc3_net.rx_busy);
+
+    /* To the host: a frame of whole packets gets one byte more, so that it ends. */
+    for (unsigned i = 0; i < sizeof(frame); i++) frame[i] = (uint8_t)(i * 7u);
+    volatile struct dwc3_trb *out = (volatile struct dwc3_trb *)(dwc3_con.dma_va + DWC3_TRB_EP3IN_OFF);
+    assert(dwc3_net_send(frame, 1024u) && dwc3_net_send(frame, 60u));
+    dwc3_net_pump_tx();
+    assert(dwc3_net.tx_busy && out->size == 1025u);
+    assert(memcmp((void *)(dwc3_con.dma_va + DWC3_NETTX_OFF), frame, 1024u) == 0);
+    dwc3_handle_event((7u << 1) | (1u << 6));
+    dwc3_net_pump_tx();
+    assert(dwc3_net.sent == 1u && out->size == 60u);
+    dwc3_handle_event((7u << 1) | (1u << 6));
+    while (dwc3_net_send(frame, 60u)) {}
+    assert(dwc3_net.to_host.in - dwc3_net.to_host.out == DWC3_NET_SLOTS);
+
+    /* From the host, then a frame that is too short to be one. */
+    volatile struct dwc3_trb *in = (volatile struct dwc3_trb *)(dwc3_con.dma_va + DWC3_TRB_EP3OUT_OFF);
+    memcpy((void *)(dwc3_con.dma_va + DWC3_NETRX_OFF), frame, 1514u);
+    in->size = 2048u - 1514u;
+    dwc3_handle_event((6u << 1) | (1u << 6));
+    assert(dwc3_net.rx_busy && in->size == 2048u);
+    in->size = 2048u - 5u;
+    dwc3_handle_event((6u << 1) | (1u << 6));
+    assert(dwc3_net_receive(back) == 1514u && memcmp(back, frame, 1514u) == 0);
+    assert(dwc3_net_receive(back) == 0u && dwc3_net.dropped == 1u);
+
+    /* The cable goes: no traffic until the host chooses the setting again. */
+    dwc3_handle_event(1u);
+    assert(!dwc3_net.up && !dwc3_net_send(frame, 60u));
+    memset(&dwc3_net, 0, sizeof(dwc3_net));
 }
 
 static void test_hw_probes_p3_guards(void) {
@@ -1633,6 +1705,7 @@ int main(void) {
     test_console_mutual_exclusion_and_polling();
     test_complete_prints_adjusted_wdt_seconds();
     test_dwc3_startxfer_failure_and_set_line_coding();
+    test_dwc3_usb_ethernet();
     test_hw_probes_p3_guards();
     test_rpmh_cmd_db_lookup_bounds_and_validation();
     test_rpmh_drv2_amc_cmd_status_bit0_and_timeout_cleanup();
@@ -1745,6 +1818,9 @@ class FirstLight(unittest.TestCase):
                 "void boot_progress_irq(uint64_t, uint64_t, uint64_t);\n"
                 "void boot_progress_complete(const char *, unsigned);\n"
                 "void boot_progress_poll(void);\n"
+                "int boot_progress_net_state(void);\n"
+                "int boot_progress_net_send(const void *, uint32_t);\n"
+                "uint32_t boot_progress_net_receive(void *);\n"
                 "void boot_progress_user_breakpoint(void *, unsigned);\n"
                 "void boot_progress_user_abort(void *, unsigned, uint64_t);\n"
                 "void boot_progress_critical_exit(int, char *, unsigned long);\n"
