@@ -482,16 +482,26 @@ def own_tree(directory):
     return files, records
 
 
+ACCOUNTS = "private/var/db/dslocal"
+
+
 def data_list(names):
-    """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line."""
+    """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line.
+
+    The account records stay on the root and the data volume has a link to them: opendirectoryd wants them on APFS.
+    It makes no SecureToken context on tmpfs, and then ends with SIGSEGV as soon as a password is right.
+    """
     lines = {"private/var/empty/": 0o555}  # the home directory of many services, WindowServer for one
     for name in sorted(name for name in names if name.startswith(DATA_TEMPLATE)):
         path = PurePosixPath(name[len(DATA_TEMPLATE):])
-        private = "private/var/db/dslocal"
+        if path.is_relative_to(ACCOUNTS):
+            lines["private/var/db/"] = 0o755
+            lines[ACCOUNTS] = 0o120755
+            continue
         for parent in list(path.parents)[-2::-1]:
             if str(parent) not in ("private", "private/var", "Library", "Volumes"):  # the mounts are there already
-                lines[f"{parent}/"] = 0o700 if str(parent).startswith(private) else 0o755
-        lines[str(path)] = 0o600 if str(path).startswith(private) else 0o644
+                lines[f"{parent}/"] = 0o755
+        lines[str(path)] = 0o644
     return "".join(f"{mode:o} {path}\n" for path, mode in lines.items()).encode()
 
 
@@ -522,7 +532,7 @@ def root_tar(files, links, plain, scripts=None):
         for name, data in sorted(scripts.items()):
             add(name[1:], tarfile.REGTYPE, 0o755, data)
         for name, data in sorted(plain.items()):
-            add(name[1:], tarfile.REGTYPE, 0o644, data)
+            add(name[1:], tarfile.REGTYPE, 0o600 if name.startswith(DATA_TEMPLATE + ACCOUNTS) else 0o644, data)
     return stream.getvalue()
 
 

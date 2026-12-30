@@ -54,10 +54,9 @@ class TrimAndRootTest(unittest.TestCase):
         base = make_launchd_root.DATA_TEMPLATE + "private/var/db/"
         text = make_launchd_root.data_list({base + "dslocal/nodes/Default/users/root.plist": b"", "/etc/hosts": b"",
                                             base + "other": b""})
+        # The account records are a link to the root: opendirectoryd wants them on APFS.
         self.assertEqual(text.decode().splitlines(), [
-            "555 private/var/empty/", "755 private/var/db/", "700 private/var/db/dslocal/", "700 private/var/db/dslocal/nodes/",
-            "700 private/var/db/dslocal/nodes/Default/", "700 private/var/db/dslocal/nodes/Default/users/",
-            "600 private/var/db/dslocal/nodes/Default/users/root.plist", "644 private/var/db/other"])
+            "555 private/var/empty/", "755 private/var/db/", "120755 private/var/db/dslocal", "644 private/var/db/other"])
 
     def test_a_framework_whose_library_is_in_the_cache_keeps_its_links(self):
         base = "/System/Library/Frameworks/Security.framework"

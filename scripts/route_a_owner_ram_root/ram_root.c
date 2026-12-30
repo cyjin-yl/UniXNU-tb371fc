@@ -14,9 +14,11 @@
 #include <sys/errno.h>
 #include <sys/mount_internal.h>
 #include <sys/vnode_internal.h>
+#include <sys/vnode_if.h>
 #include <sys/kauth.h>
 #include <sys/namei.h>
 #include <sys/fcntl.h>
+#include <sys/stat.h>
 #include <kern/kalloc.h>
 #include <pexpert/pexpert.h>
 #include <pexpert/device_tree.h>
@@ -237,10 +239,43 @@ make_node(char *path, mode_t mode, const uint8_t *data, size_t bytes, vfs_contex
 	return error;
 }
 
+static int
+make_link(char *path, const char *target, vfs_context_t context)
+{
+	struct nameidata *name = kalloc_type(struct nameidata, Z_WAITOK | Z_ZERO | Z_NOFAIL);
+	struct vnode_attr attributes;
+	vnode_t node = NULLVP;
+
+	NDINIT(name, CREATE, OP_SYMLINK, LOCKPARENT | AUDITVNPATH1, UIO_SYSSPACE, CAST_USER_ADDR_T(path), context);
+	int error = namei(name);
+	if (error == 0) {
+		vnode_t parent = name->ni_dvp;
+		node = name->ni_vp;
+		if (node != NULLVP) {
+			error = EEXIST;
+		} else {
+			VATTR_INIT(&attributes);
+			VATTR_SET(&attributes, va_type, VLNK);
+			VATTR_SET(&attributes, va_mode, 0755);
+			VATTR_SET(&attributes, va_uid, 0);
+			VATTR_SET(&attributes, va_gid, 0);
+			error = VNOP_SYMLINK(parent, &node, &name->ni_cnd, &attributes, __DECONST(char *, target), context);
+		}
+		nameidone(name);
+		vnode_put(parent);
+	}
+	if (node != NULLVP) {
+		vnode_put(node);
+	}
+	kfree_type(struct nameidata, name);
+	return error;
+}
+
 /* An installed Mac starts with a Data volume that Apple's installer filled from
  * /System/Library/Templates/Data; without the account records there opendirectoryd
  * stops the machine. The root builder lists what it took, one "mode path" a line,
- * a directory with a final slash. It is copied here for the reason given for the
+ * a directory with a final slash, a link to the template itself with S_IFLNK in
+ * its mode. It is copied here for the reason given for the
  * mounts below: the sandbox lets no process write the account records. */
 static void
 fill_data_volume(vfs_context_t context)
@@ -264,13 +299,17 @@ fill_data_volume(vfs_context_t context)
 			error = EINVAL;
 			break;
 		}
-		const bool directory = path[length - 1] == '/';
-		if (directory) {
+		const bool directory = path[length - 1] == '/', link = S_ISLNK(mode);
+		if (link) {
+			path[0] = '/';
+			error = make_link(path, from, context);
+			made += error == 0;
+		} else if (directory) {
 			path[length - 1] = '\0';
 		} else {
 			error = read_root_file(from, &data, &bytes, context);
 		}
-		if (error == 0) {
+		if (error == 0 && !link) {
 			path[0] = '/';
 			error = make_node(path, mode, data, bytes, context);
 			made += error == 0;
