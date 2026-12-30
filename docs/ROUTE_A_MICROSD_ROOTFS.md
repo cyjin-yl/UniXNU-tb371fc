@@ -178,3 +178,15 @@ The card answered; the controller did not report the end of the command. The rea
 **ADMA2:** reads of two sectors and more go through one 64-bit descriptor and a 64 KiB bounce area, as Linux uses this controller. The controller's stream (0x4a0) gets a context bank that does not translate. A transfer that fails turns DMA off for the session and the data port takes over; `sdcc2-pio=1` does so from the start. The microSD test runs both ways on QEMU's board. In the log, `flags` 16 means ADMA2, 2 four lines, 4 high speed.
 
 The run ended in the GPU service, not in the reader: see [the GPU on the tablet](ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#the-service-on-the-tablet-2026-12-30).
+
+### A command took the completion of the one before, 2026-12-30
+
+With the root clock at 400 kHz and ADMA2, one start read 57,389 KiB in 3,769 ms (about 15 MB/s; it was 5.2 through the data port). The next start, with the desktop kernel, failed four times:
+
+```
+RouteA SDCC2: start failed at CMD8: 19, status 0 present 3f800f0 response 1aa; power cycle
+```
+
+The response register held the right answer when the line was printed, and there was no error bit: the driver had read it too early. The controller clears its status bits in its own clock domain. CMD8 still saw the completion bit of CMD0 and took it for its own. `CMD3: 5` with the valid response `aaaa0520` in an earlier run is the same fault. So the slow identification clock was not the cure for the failed starts, only a change of timing.
+
+The driver now clears the status until it reads as clear before it sends a command, and waits for the command line to be free before it reads the response.

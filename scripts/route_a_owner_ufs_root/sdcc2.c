@@ -82,10 +82,19 @@ static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
     /* GPIO14 is the board's external detect when the host pin isn't routed. */
     if (!(h->load(PRESENT, 4) & 0x10000) && !(h->load(0x0f90e004, 4) & 1)) return ENODEV;
     h->last_command = (uint8_t)index;
-    h->store(STATUS, 4, 0xffffffffU);
+    /* The controller takes the clear in its own clock domain. Without this check a command can take the
+     * completion of the one before for its own, and its response register is then read too early. */
+    unsigned tries = 0;
+    do {
+        h->store(STATUS, 4, 0xffffffffU);
+        if (!(h->load(STATUS, 4) & 0xffff0003U)) break;
+        h->delay_us(1);
+    } while (++tries < 1000);
+    if (tries == 1000) return ETIMEDOUT;
     h->store(HC + 8, 4, arg);
     h->store(HC + 12, 4, (index << 24) | (flags << 16) | (uint32_t)trnmod);
     int err = wait_bits(h, STATUS, 4, 1, 1);
+    if (!err) err = wait_bits(h, PRESENT, 4, 1, 0); /* the response is in */
     if (err) return err;
     h->store(STATUS, 2, 1);
     if ((flags & R1) == R1 && index != 3 && index != 8 &&

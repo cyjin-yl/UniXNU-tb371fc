@@ -418,6 +418,17 @@ CP ok step 7 sqe 31960/0 ring 0 init 0 fence 0/1 write 0 marker a6500c0d | hwcg 
 
 Then XNU panicked: `Interrupts held disabled timed out: ... >= 625 us`. The next step asks the secure world to verify the zap shader, with interrupts masked, and that takes longer than the limit XNU has for the iPhoneOS platform this kernel is compiled for. `scmCall()` now calls `ml_irq_debug_abandon()`, XNU's own way to say that a masked section is long on purpose. The images also set the limit that the same file has for macOS, `ml-timeout-interrupt-masked=35500000000`. The argument is in picoseconds, although the constant in the source is in ticks: `0xd0000` became 1 us and the next start panicked at the first timer interrupt.
 
+**Third run:** the zap shader took 11 ms in the secure world and the GPU left secure mode; user space (`launchd`, a shell, ten heartbeats) ran to its end beside it. The GPU's interrupt was the next stop:
+
+```
+ZAP ok step 7 init 0/0 mem 0/0 auth 0/0 resumes 0 ms 11/0/0 phdrs 3 reloc 1 span 1000 secure 0
+IRQ attach e00002d8 readback 0 router ffffffffffffffff count 0>0 nop fence 1 seen 00000000 status now 00100000
+```
+
+`e00002d8` is ArmCpu's answer with `armcpu-skip-gic=1`: it does not map the GIC. The service then sets SPI 300 up in the distributor itself and takes XNU's SPI hook. `sleh_irq_gic_group1()` now hands SPIs to that hook too, because on the tablet Group 0 belongs to EL3 and the interrupt arrives as a Group 1 IRQ.
+
+On the QEMU board (EL3 owns Group 0, `sdrun.py --pcie-gpu`) this gives `IRQ attach 0 readback 1000 router 0 count 1>2`, and the service publishes (`PUBLISH ok`). That run used `tb371fc-gpu-model=1`, so it proves the interrupt path and not the GPU's power-up.
+
 ## The login screen from the microSD root, 2026-12-30
 
 In QEMU's board model, a kernel with the microSD root, the display service and the desktop root (a 2.8 GB file on the card's first partition, given by its LBA) shows macOS's login window with a user and the password field. It took about 45 minutes of QEMU time; the first blue frame came after 40. The test used `tb371fc-display=0x04000300`, the top left 1024x768 of the panel, because the model draws every pixel in software. `tb371fc-display=1` uses the whole panel.
