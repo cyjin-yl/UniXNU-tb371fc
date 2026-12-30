@@ -32,11 +32,13 @@ static uint32_t load(uint32_t address, unsigned width)
 
 static void store(uint32_t address, unsigned width, uint32_t value)
 {
+    static uint32_t argument;
+    if (address == 0x08804008) argument = value;
     if (address == 0x0880400c) {
         unsigned index = value >> 24;
-        /* Strictly closed read-only whitelist: NO CMD24/CMD25/CMD38! Index 6 only as ACMD6, right after CMD55. */
+        /* Strictly closed read-only whitelist: NO CMD24/CMD25/CMD38! Index 6 only as ACMD6 right after CMD55, or as CMD6 for high speed. */
         static unsigned previous;
-        assert(index != 6 || previous == 55);
+        assert(index != 6 || previous == 55 || argument == 0x80fffff1);
         previous = index;
         assert(index < 64 && (index == 0 || index == 6 || index == 2 || index == 3 || index == 7 ||
                index == 8 || index == 9 || index == 12 || index == 13 || index == 17 ||
@@ -77,6 +79,7 @@ struct mock_sd {
     uint32_t last_cmd18_trnmod;
     uint32_t last_cmd12_flags;
     uint32_t sw_rst_cmd_dat;
+    int fail_fast; /* every data block fails until the root clock is XO again */
     int fail_cmd18_mode; /* 0 = ok, 1 = fail on CMD18 R1, 2 = fail mid-data block 2, 3 = fail CMD12 */
     int card_sending_data;
 };
@@ -98,6 +101,8 @@ static uint32_t mock_load(uint32_t addr, unsigned width)
         return 0U;
     case 0x08804030U: /* STATUS */
         return g_mock.status;
+    case 0x0880402cU: /* CLOCK: internal clock stable */
+        return 2U;
     case 0x08804010U: /* RESP0 */
         return 0x00000900U; /* ready_for_data, tran state, no R1 errors */
     case 0x08804020U: { /* DATA_PORT */
@@ -124,6 +129,7 @@ static uint32_t mock_load(uint32_t addr, unsigned width)
 static void mock_store(uint32_t addr, unsigned width, uint32_t val)
 {
     (void)width;
+    if (addr == 0x00114010U && val == 1U) g_mock.fail_fast = 0;
     if (addr == 0x08804004U) {
         g_mock.blkcnt = val >> 16;
     } else if (addr == 0x08804008U) {
@@ -136,6 +142,10 @@ static void mock_store(uint32_t addr, unsigned width, uint32_t val)
         unsigned idx = val >> 24;
         assert(idx == 12U || idx == 17U || idx == 18U);
         g_mock.cmd_counts[idx]++;
+        if (g_mock.fail_fast && idx != 12U) {
+            g_mock.status = 0x00208000U;
+            return;
+        }
         if (idx == 18U) {
             assert(!g_mock.card_sending_data);
             g_mock.last_cmd18_lba = g_mock.arg;
@@ -240,6 +250,15 @@ static int run_mock_suite(void)
     assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);
     assert(g_mock.last_cmd18_lba == tail4_lba && g_mock.last_cmd17_lba == tail4_lba + 3U);
 
+    /* 2c. Reads that fail at 50 MHz go on at 19.2 MHz, with CMD18 again. */
+    memset(&g_mock, 0, sizeof(g_mock));
+    g_mock.fail_fast = 1;
+    mh.sectors = card_256gib_sectors;
+    mh.flags = SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED;
+    assert(sdcc2_read(&mh, (uint64_t)high_lba * 512ULL, buf, 4U * 512U) == 0);
+    verify_pattern(buf, high_lba, 4U);
+    assert(mh.flags == SDCC2_HOST_WIDE_BUS && g_mock.cmd_counts[18] == 2U && g_mock.cmd_counts[17] == 1U);
+
     /* 3. Bounds & 2 TiB / 32-bit LBA overflow rejection. */
     mh.sectors = (1ULL << 32) + 1ULL;
     assert(sdcc2_read(&mh, 0, buf, 512U) == EINVAL);
@@ -269,7 +288,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "init=%d sectors=%" PRIu64 " ACMD41=%u status=%x present=%x response=%x\n",
                 init, host.sectors, commands[41], load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
         assert(!init && host.sectors == sectors);
-        assert(commands[6] == 1U && (host.flags & SDCC2_HOST_WIDE_BUS));
+        /* Without a running GPLL0 (the cold clock profile) the bus stays at 19.2 MHz. */
+        unsigned fast = load(0x00152018, 4) & load(0x00100000, 4) >> 31 & 1U;
+        assert(commands[6] == 1U + fast && (host.flags & SDCC2_HOST_WIDE_BUS));
+        assert(!!(host.flags & SDCC2_HOST_HIGH_SPEED) == fast);
+        fprintf(stderr, "high speed=%u\n", fast);
     }
     uint8_t scratch[1024];
     struct route_a_ufs_slice_selector want = {.has_part_guid = 1};

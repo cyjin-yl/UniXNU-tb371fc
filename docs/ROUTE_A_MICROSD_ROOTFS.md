@@ -114,7 +114,7 @@ uses kexec for this entry. A separate UEFI route would require an authorized
 AA64 EFI loader on the ESP. The Linux Image above is not an EFI application.
 The SM8250 UEFI patch 0004 clears clock and power on ExitBootServices. The
 kernel reinitializes GCC, the MSM host and GPIO75/BH201 with a 100 ms delay,
-then uses 3 V, single-bit SDHC/SDXC PIO and CMD17 at up to 19.2 MHz. The board
+then uses 3 V, SDHC/SDXC PIO on four data lines, at 50 MHz when the card takes high speed mode and at 19.2 MHz otherwise. The board
 must supply the regulator rails and SD pin configuration (DTS patch 0085).
 Power handoff, card detect and timing still need physical validation. To
 return to Fedora, power off fully and reinsert the untouched 1 TB card.
@@ -151,3 +151,15 @@ The likely reason is speed: the reader used one data line at 19.2 MHz, 2.4 MB/s 
 - four data lines (ACMD6), 9.6 MB/s at best; a card that refuses stays on one;
 - one line in the log per 8 MiB read, with the time spent, so the next run shows the rate;
 - `first-light-run=SECONDS` keeps the watchdog fed for that long, see [first light](ROUTE_A_TB371FC_FIRST_LIGHT.md).
+
+**Second run on the tablet, 2026-12-30, with those changes** (serial log):
+
+- four data lines accepted; 57,389 KiB read in 9,960 ms, 5.9 MB/s, no read error;
+- the four memory volumes made and mounted; `launchd` went through all its boot tasks in 20 s and the root's test script printed `Darwin 25.5.0`, `arm64`, 2,147,467,264 bytes of memory and `uid=0(root)`;
+- then a panic at 49.4 s: `preemption disable timeout exceeded: gross 7.582 ms ... >= 6.250 ms`.
+
+The limit is XNU's default for the iPhoneOS platform (120,000 ticks), and this kernel is compiled for that platform. For macOS the same file has the check off, so the images now start with `sched_preemption_disable_debug_mode=0`. What held the processor for 7.6 ms was not measured; scrolling the text console, a copy of the whole panel in uncached memory, is the likely one.
+
+The same image, without that panic, ran to the end of its 180 s in QEMU. QEMU did not show the panic because its clock does not count the time of a slow copy.
+
+Next step in the reader: high speed mode (CMD6, function 1) with SDCC2's clock at 50 MHz from GPLL0, 25 MB/s at best. It is used only when GPLL0 runs and the card answers with function 1. A read that fails at 50 MHz is repeated at 19.2 MHz, and the reader stays there. Checked in QEMU's board model with and without GPLL0; not yet run on the tablet. If the rate then stays far below 25 MB/s, the processor's copying is the limit and the reader needs ADMA.

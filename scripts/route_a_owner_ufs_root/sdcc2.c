@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT
- * TB371FC SM8250 SDCC2. SDHC/SDXC only, 3 V, 4-bit PIO at XO speed.
+ * TB371FC SM8250 SDCC2. SDHC/SDXC only, 3 V, 4-bit PIO, high speed (50 MHz).
  * Strictly read-only command whitelist: CMD0/2/3/7/8/9/12/13/17/18/41/55 and ACMD6.
- * ACMD6 sets the bus width of this session; it stores nothing on the card.
- * No DMA, no card writes (CMD24/25), no erase (CMD38), no switch functions (CMD6).
+ * ACMD6 sets the bus width and CMD6 the bus speed of this session; both store
+ * nothing on the card.
+ * No DMA, no card writes (CMD24/25), no erase (CMD38).
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -29,11 +30,11 @@
 static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
                      uint32_t mask, uint32_t want)
 {
-    for (unsigned i = 0; i < 10000; ++i) {
+    for (unsigned i = 0; i < 50000; ++i) {
         uint32_t v = h->load(addr, width);
         if (addr == STATUS && (v & 0xffff8000U)) return EIO; /* SDHCI error bits [31:15]; ignore bit 7 removal glitch during rail ramp */
         if ((v & mask) == want) return 0;
-        h->delay_us(10);
+        h->delay_us(2); /* a block takes 21 us at 50 MHz on four lines */
     }
     return ETIMEDOUT;
 }
@@ -147,6 +148,59 @@ static int wide_bus(struct sdcc2_host *h, uint32_t rca)
     return 0;
 }
 
+/* The root clock of SDCC2: bi_tcxo / 1 (19.2 MHz) or gpll0_out_even / 6 (50 MHz),
+ * as in Linux' ftbl_gcc_sdcc2_apps_clk_src. The card clock must be stopped. */
+#define SOURCE_XO 0x001U
+#define SOURCE_50MHZ 0x60bU
+
+static int root_clock(struct sdcc2_host *h, uint32_t config)
+{
+    h->store(GCC + 16, 4, config);
+    h->store(GCC + 12, 4, h->load(GCC + 12, 4) | 1);
+    return wait_bits(h, GCC + 12, 4, 1, 0);
+}
+
+static int slow_down(struct sdcc2_host *h)
+{
+    h->flags &= ~SDCC2_HOST_HIGH_SPEED;
+    h->store(CLOCK, 2, 0);
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~4U);
+    if (root_clock(h, SOURCE_XO) || set_clock(h, 0)) return ETIMEDOUT;
+    reset_cmd_dat(h);
+    return 0;
+}
+
+/* CMD6, group 1 function 1. Needs GPLL0, which the boot chain leaves on
+ * (vote bit 0) and which is locked (bit 31 of its mode). A card that stays in
+ * default speed answers another function; then nothing changes. */
+static int high_speed(struct sdcc2_host *h)
+{
+    uint8_t function = 0;
+    if (!(h->load(0x00152018U, 4) & 1U) || !(h->load(0x00100000U, 4) & 0x80000000U)) return ENOTSUP;
+    h->store(HC + 4, 4, 64U | (1U << 16));
+    int err = command(h, 6, 0x80fffff1U, R1 | DATA);
+    if (!err) err = wait_bits(h, STATUS, 4, 0x20, 0x20);
+    if (err) return err;
+    h->store(STATUS, 2, 0x20);
+    for (unsigned i = 0; i < 16; ++i) {
+        uint32_t word = h->load(HC + 0x20, 4);
+        if (i == 4) function = word & 15U; /* bits 379:376, byte 16 */
+    }
+    if ((err = wait_bits(h, STATUS, 4, 2, 2))) return err;
+    h->store(STATUS, 2, 2);
+    if (function != 1) return ENOTSUP;
+    h->delay_us(100); /* the card needs eight clocks */
+    h->store(CLOCK, 2, 0);
+    if (root_clock(h, SOURCE_50MHZ)) return ETIMEDOUT;
+    /* Up to 100 MHz the sampling DLL is off and the feedback clock is used. */
+    h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 30));
+    h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 29));
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 4U);
+    if ((err = set_clock(h, 0))) return err;
+    h->flags |= SDCC2_HOST_HIGH_SPEED;
+    return 0;
+}
+
 static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
 {
     h->store(HC + 4, 4, 512U | (1U << 16));
@@ -190,12 +244,10 @@ int sdcc2_init(struct sdcc2_host *h)
 {
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = 0;
-    h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS);
+    h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED);
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
-    h->store(GCC + 16, 4, 1); /* bi_tcxo / 1 */
-    h->store(GCC + 12, 4, h->load(GCC + 12, 4) | 1);
-    if (wait_bits(h, GCC + 12, 4, 1, 0)) return ETIMEDOUT;
+    if (root_clock(h, SOURCE_XO)) return ETIMEDOUT;
     for (unsigned off = 8; off; off -= 4) {
         h->store(GCC + off, 4, h->load(GCC + off, 4) | 1);
         if (wait_bits(h, GCC + off, 4, 0x80000001U, 1)) return ETIMEDOUT;
@@ -240,6 +292,9 @@ int sdcc2_init(struct sdcc2_host *h)
     } else {
         h->flags |= SDCC2_HOST_WIDE_BUS;
     }
+    if (high_speed(h) || command(h, 13, rca, R1)) {
+        if (slow_down(h) || command(h, 13, rca, R1)) return EIO;
+    }
     h->sectors = (size + 1) * 1024;
     return 0;
 }
@@ -271,6 +326,11 @@ int sdcc2_read(struct sdcc2_host *h, uint64_t offset, void *dst, size_t bytes)
         }
         if (read_single(h, (uint32_t)lba, out) != 0) {
             reset_cmd_dat(h);
+            /* A bus that fails at 50 MHz gets one more start at 19.2 MHz. */
+            if ((h->flags & SDCC2_HOST_HIGH_SPEED) && !slow_down(h)) {
+                h->flags &= ~SDCC2_HOST_SINGLE_BLOCK_ONLY;
+                continue;
+            }
             h->sectors = 0;
             return EIO;
         }

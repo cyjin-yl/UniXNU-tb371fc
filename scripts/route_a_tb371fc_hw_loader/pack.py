@@ -41,8 +41,10 @@ MH_FILESET = 12
 DEFAULT_RAM_SIZE = 0x80000000
 # The QEMU runs' line without serial=3: the hardware tree has no UART. 0x100
 # in debug= writes a panic to the screen. The builders add armcpu-skip-gic=1
-# and vc-text=1.
-DEFAULT_COMMAND_LINE = "-v debug=0x14e -noprogress"
+# and vc-text=1. The kernel is compiled for the iPhoneOS platform, whose default
+# is a panic after 120000 ticks (6.25 ms here) without preemption; 0 is what
+# osfmk/arm/preemption_disable.c gives macOS.
+DEFAULT_COMMAND_LINE = "-v debug=0x14e -noprogress sched_preemption_disable_debug_mode=0"
 CFLAGS = ("-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fpie",
           "-mgeneral-regs-only", "-fno-jump-tables", "-mstrict-align")
 

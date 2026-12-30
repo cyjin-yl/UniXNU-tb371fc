@@ -43,7 +43,8 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
                          (0x9C000001, 1, 11776, 2944, 1840, 32))
         self.assertEqual(boot[0x6C:boot.index(b"\0", 0x6C)].decode().split(),
-                         ["-v", "debug=0x14e", "-noprogress", "armcpu-skip-gic=1", "vc-text=1"])
+                         ["-v", "debug=0x14e", "-noprogress", "sched_preemption_disable_debug_mode=0",
+                          "armcpu-skip-gic=1", "vc-text=1"])
         # The image is the kernel's own segments at their link-time offsets.
         self.assertEqual(self.payload[0x2000:0x3000], self.kernel[0x1000:0x2000])
 

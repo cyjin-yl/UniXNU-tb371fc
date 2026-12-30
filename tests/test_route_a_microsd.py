@@ -190,7 +190,7 @@ class MicroSD(unittest.TestCase):
     def test_board_multiblock_qtest(self):
         self._build_synthetic_gpt_image(256 << 30, 8 << 30)
         command = [os.environ["TB371FC_SD_QEMU"], "-M",
-                   "tb371fc,ufs-enabled=off,gcc-boot-configured=off,sdcc2-reference=on",
+                   "tb371fc,ufs-enabled=off,gcc-boot-configured=on,sdcc2-reference=on",
                    "-accel", "qtest", "-display", "none", "-serial", "null", "-monitor", "none",
                    "-m", "128M", "-S", "-qtest", "stdio", "-qtest-log", "/dev/null",
                    "-drive", f"if=none,id=card,file={self.image},format=raw,snapshot=on",
