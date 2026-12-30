@@ -1019,7 +1019,7 @@ int
 apps_smmu_bypass_stream(unsigned stream)
 {
 	uint32_t slot, bank, old;
-	return progress.on && apps_smmu_bypass(stream, &slot, &bank, &old);
+	return progress.on && apps_smmu_bypass(stream, 0, &slot, &bank, &old);
 }
 
 /* Sends size bytes over the USB console, for a screenshot. The caller keeps them until a call with size 0 says true. */
@@ -1038,6 +1038,14 @@ boot_progress_picture(const void *data, uint32_t size)
 		__atomic_store_n(&dwc3_con.picture, (const uint8_t *)data, __ATOMIC_RELEASE);
 	}
 	return 1;
+}
+
+/* The same for a device whose accesses must be coherent although it does not say so itself. */
+bool
+boot_progress_smmu_bypass(uint32_t stream, uint32_t attributes)
+{
+	uint32_t slot, bank, old;
+	return progress.on && !(attributes & 1) && apps_smmu_bypass(stream, attributes, &slot, &bank, &old) && bank != 0xffu;
 }
 
 /* The network card beside the USB console: -1 none, 0 not connected, 1 connected. Then whole Ethernet frames, one caller for each way. */

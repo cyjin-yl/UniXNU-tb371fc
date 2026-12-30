@@ -18,6 +18,7 @@ import build_route_a_macos_corecrypto as macos
 import route_a_native_adreno as adreno
 import route_a_native_display as display
 import route_a_native_provider_imports as imports
+import route_a_native_wifi as wifi
 from route_a_fileset_image import function_starts, header, kernel_fixups, member
 
 require = crypto.require
@@ -173,7 +174,37 @@ def firmware_source(firmware):
             + f"    .p2align 2\n_native_touch_firmware_size:\n    .long {Path(firmware).stat().st_size if firmware else 0}\n")
 
 
-def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows, shown, *, firmware=None):
+def compile_wifi(journal, out, record, directory, compiler_sha256, environment):
+    """OpenBSD's driver against its own headers, and the two files of ours that see xnu's."""
+    sources, units = wifi.checked(directory.resolve()), {}
+    generated = wifi.headers(out / "wifi")
+    (generated / "machine").mkdir()
+    for path in (sources / "arch/arm64/include").glob("*.h"):
+        (generated / "machine" / path.name).write_bytes(path.read_bytes())
+    for path in (*(crypto.ROOT / name for name in wifi.HEADERS), *generated.rglob("*.h"), *sources.rglob("*.[ch]")):
+        journal.protect(path)
+    for name in (wifi.PACKAGE + "/Shim.c", *wifi.SOURCES):
+        source = crypto.ROOT / name if name.startswith("package/") else sources / name
+        output = out / ("wifi-" + source.stem + ".input.o")
+        argv = wifi.command(record["arguments"][0], source, output, sources, generated)
+        require(journal.protect(argv[0], tool=True)["sha256"] == compiler_sha256, "Wi-Fi compiler identity differs")
+        journal.protect(source)
+        macos.compile_command(journal, argv, "native-input-wifi-" + source.stem, cwd=out, env=environment, timeout=600)
+        units["openbsd/" + name if source.is_relative_to(sources) else name] = journal.protect(output)
+        bare = [n for n in display.external_names(output.read_bytes(), True) if not n.startswith(("_obsd_", "_tbw_"))]
+        require(not bare, f"package/QcaWifi/symbols.txt lacks {bare} of {name}")
+    for name, includes in wifi.KERNEL_UNITS.items():
+        source = crypto.ROOT / name
+        output = out / ("wifi-" + source.stem + ".input.o")
+        argv = [*adreno.unit_command(record, source, output, [source.parent, *(crypto.ROOT / path for path in includes)]),
+                "-DXNU_ROUTE_A_TB371FC_PCIE0_WIFI=1"]
+        journal.protect(source)
+        macos.compile_command(journal, argv, "native-input-wifi-" + source.stem, cwd=Path(record["directory"]), env=environment, timeout=300)
+        units[name] = journal.protect(output)
+    return units
+
+
+def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows, shown, *, firmware=None, wifi_sources=None, wifi_firmware=None):
     """shown: the display increment's receipt. Its import cells and contract are replaced by the ones of both drivers."""
     out = journal.out / "native-input"
     out.mkdir()
@@ -203,6 +234,13 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         units[name] = journal.protect(output)
         if name == SOURCE:
             replaced = family.check_vtable(data)
+    if wifi_sources:
+        added = compile_wifi(journal, out, records[".c"], wifi_sources, compiler_sha256, environment)
+        units.update(added)
+        for unit in added.values():
+            data = Path(unit["path"]).read_bytes()
+            defined |= display.external_names(data, True)
+            undefined |= display.external_names(data, False)
     assembler = [argv[0], "--no-default-config", "--target=arm64-apple-ios27.0", "-c"]
     blob = out / "touch-firmware.S"
     blob.write_text(firmware_source(journal.protect(firmware.resolve())["path"] if firmware else None))
@@ -211,6 +249,15 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     journal.execute([*assembler, str(blob), "-o", str(embedded)], "native-input-firmware", env=environment)
     units["touch-firmware"] = journal.protect(embedded)
     defined |= display.external_names(embedded.read_bytes(), True)
+    if wifi_sources:
+        for name in wifi.FIRMWARE if wifi_firmware else ():
+            journal.protect((wifi_firmware / name).resolve())
+        blob, embedded = out / "wifi-firmware.S", out / "wifi-firmware.input.o"
+        blob.write_text(wifi.firmware_source(wifi_firmware.resolve() if wifi_firmware else None))
+        journal.protect(blob)
+        journal.execute([*assembler, str(blob), "-o", str(embedded)], "native-input-wifi-firmware", env=environment)
+        units["wifi-firmware"] = journal.protect(embedded)
+        defined |= display.external_names(embedded.read_bytes(), True)
     contract = family.contract(undefined, defined | display.external_names(kernel, True))
     own = len(json.loads(contract)["bindings"])
     contract = imports.merged(contract, Path(shown["contract"]["path"]).read_bytes())

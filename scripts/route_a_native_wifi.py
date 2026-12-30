@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""The tablet's QCA6390 Wi-Fi card for macOS: OpenBSD's driver qwx(4) and its 802.11 stack, unchanged, over package/QcaWifi.
+
+  route_a_native_wifi.py fetch DIRECTORY      gets the pinned commit's files that the build needs (sparse, about 25 MB)
+
+route_a_native_input.py compiles them with the other new units when it gets that directory. OpenBSD's sources are compiled against
+OpenBSD's own headers; only Host.c sees xnu's. All external names of the former get the prefix obsd_, because xnu has many of them too.
+The firmware is the user's: a directory with amss.bin, m3.bin and board-2.bin as Linux keeps them in ath11k/QCA6390/hw2.0.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+REPOSITORY, COMMIT = "https://github.com/openbsd/src.git", "fd49ec4106ad63f333ba236eaa0a5ed03fa92025"
+PATTERNS = ["/sys/" + p for p in (
+    "sys/*.h", "net/*.h", "netinet/*.h", "netinet6/*.h", "arch/arm64/include/*.h", "uvm/*.h", "ddb/*.h", "dev/*.h", "dev/ofw/*.h",
+    "lib/libkern/*.h", "net80211/", "crypto/*.[ch]", "dev/ic/qwx*", "dev/pci/if_qwx_pci.c", "dev/pci/pci*.h", "kern/uipc_mbuf*.c",
+    "kern/subr_tree.c", "net/if_media.c")]
+PACKAGE = "package/QcaWifi"
+PCIE = "scripts/route_a_tb371fc_pcie0_wifi/source"
+KERNEL_UNITS = {PACKAGE + "/Host.c": (PCIE,), PCIE + "/tb371fc_pcie0_wifi.c": ()}
+HEADERS = (PACKAGE + "/Host.h", PACKAGE + "/include/tb_prefix.h", PACKAGE + "/symbols.txt", PCIE + "/tb371fc_pcie0_wifi.h")
+SOURCES = ["dev/ic/qwx.c", "dev/pci/if_qwx_pci.c", "kern/uipc_mbuf.c", "kern/uipc_mbuf2.c", "kern/subr_tree.c", "net/if_media.c",
+           *(f"net80211/ieee80211{name}.c" for name in (
+               "", "_amrr", "_crypto", "_crypto_bip", "_crypto_ccmp", "_crypto_tkip", "_crypto_wep", "_input", "_ioctl", "_node", "_output",
+               "_pae_input", "_pae_output", "_proto", "_ra", "_ra_vht", "_regdomain", "_rssadapt", "_sae")),
+           *(f"crypto/{name}.c" for name in (
+               "aes", "arc4", "cmac", "hmac", "key_wrap", "md5", "michael", "sha1", "sha2", "ec_p256_m31", "i31_add", "i31_bit_length",
+               "i31_decode", "i31_decode_cmp", "i31_encode", "i31_iszero", "i31_muladd_small", "i31_reduce", "i31_sub", "i31_zero"))]
+# config(8) would write these.
+CONFIGURED = {"bpfilter.h": "NBPFILTER", "vlan.h": "NVLAN", "bridge.h": "NBRIDGE", "pf.h": "NPF"}
+FIRMWARE = {"amss.bin": "qwx-qca6390-hw2.0-amss", "m3.bin": "qwx-qca6390-hw2.0-m3", "board-2.bin": "qwx-qca6390-hw2.0-board-2"}
+# Of the recorded kernel command, what makes the code and not what finds headers.
+FLAGS = ["-nostdlibinc", "-fno-builtin", "-fno-common", "-ftrivial-auto-var-init=zero", "-momit-leaf-frame-pointer", "-fno-strict-aliasing",
+         "-mkernel", "-O2", "-g", "-w"]
+
+
+def git(directory, *command):
+    return subprocess.run(["git", "-C", str(directory), *command], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def fetch(directory):
+    directory.mkdir(parents=True)
+    git(directory, "init", "-q")
+    git(directory, "remote", "add", "origin", REPOSITORY)
+    git(directory, "sparse-checkout", "set", "--no-cone", *PATTERNS)
+    git(directory, "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", COMMIT)
+    git(directory, "checkout", "-q", COMMIT)
+
+
+def checked(directory):
+    """The files of the pinned commit, as they are in it."""
+    if git(directory, "rev-parse", "HEAD") != COMMIT or git(directory, "status", "--porcelain", "--untracked-files=all"):
+        raise ValueError(f"{directory} is not a clean checkout of OpenBSD {COMMIT}")
+    return directory / "sys"
+
+
+def names():
+    return (ROOT / PACKAGE / "symbols.txt").read_text().split()
+
+
+def headers(out):
+    """config(8)'s headers, <machine/...> and the prefix."""
+    out.mkdir()
+    for name, macro in CONFIGURED.items():
+        (out / name).write_text(f"#define {macro} 0\n")
+    (out / "Symbols.generated.h").write_text("".join(f"#define {name} obsd_{name}\n" for name in names()))
+    return out
+
+
+def command(compiler, source, output, sys_directory, generated):
+    return [str(compiler), "--no-default-config", "--target=arm64-apple-ios27.0", "-mcpu=generic", "-ffreestanding", *FLAGS,
+            "-D_KERNEL", "-D__OpenBSD__", *("-I" + str(path) for path in (
+                generated, ROOT / PACKAGE, ROOT / PACKAGE / "include", sys_directory, sys_directory / "lib/libkern")),
+            "-include", "tb_prefix.h", "-c", str(source), "-o", str(output)]
+
+
+def firmware_source(directory):
+    """Host.c's struct image for each file and an empty one at the end."""
+    lines = ["    .section __DATA,__touch_fw", "    .p2align 4", "    .globl _native_wifi_firmware", "_native_wifi_firmware:"]
+    for number, (name, known_as) in enumerate(FIRMWARE.items() if directory else ()):
+        size = (directory / name).stat().st_size
+        padded = (size + 15) // 16 * 16
+        lines += [f'    .asciz "{known_as}"', f"    .space {55 - len(known_as)}", f"    .long {size}, {64 + padded}",
+                  f'    .incbin "{directory / name}"', f"    .space {padded - size}"]
+    return "\n".join([*lines, "    .space 64", ""])
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] != "fetch":
+        sys.exit(__doc__)
+    fetch(Path(sys.argv[2]).resolve())
