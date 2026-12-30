@@ -23,12 +23,18 @@ require = crypto.require
 RECIPES = {".cpp": "route_a_tb371fc_board_hw.cpp.json", ".c": "GeniSpi.c.json"}
 RECIPE_DIRECTORY = "build/route-a-tb371fc-board-hw"
 INCLUDES = ("drivers/Adreno650", "drivers/ArmSmmu4K", "drivers/AdrenoFirmware", "drivers/AdrenoPM4",
-            "drivers/A650Gmu", "drivers/a650-pm4/ffi", "package/Tb371fcGpu")
+            "drivers/A650Gmu", "drivers/a650-pm4/ffi", "package/Tb371fcGpu", "scripts/route_a_first_light")
 SOURCES = ("drivers/Adreno650/*.cpp", "drivers/ArmSmmu4K/*.c", "drivers/AdrenoFirmware/*.c",
            "drivers/AdrenoPM4/AdrenoPM4.c", "drivers/A650Gmu/A650Gmu.c", "package/Tb371fcGpu/*.cpp",
            "package/Tb371fcGpu/RouteAGlue.c")
 # linux-firmware qcom/a650_sqe.fw, the version the QEMU model was run with
 SQE_SHA256 = "c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b"
+# What only the tablet needs: the GMU image (linux-firmware's and the tablet's are the same file) and the tablet's own zap
+# shader, signed for it. The model starts without either.
+BOARD_FIRMWARE = {
+    "gmu": ("a650_gmu.bin", "df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c"),
+    "zap": ("a650_zap.elf", "9fa3242134d6070c4facba48bb5c5ef2206d92995035aec7daff01198e853299"),
+}
 SYMBOLS = ("_native_gpu_probe", "_native_gpu_n2_test", "_a650_n2_encode", "_native_gpu_sqe_firmware")
 MEMBER = "a650_pm4_ffi-"
 
@@ -56,7 +62,18 @@ def sqe_source(firmware):
             f"_native_gpu_sqe_firmware_size:\n    .long {Path(firmware).stat().st_size}\n")
 
 
-def compile_units(journal, root, environment, compiler_sha256, sqe, encoder, archiver, rows):
+def board_source(directory):
+    """The two images under the names the driver looks for."""
+    lines = ["    .section __DATA,__const"]
+    for kind, (name, _) in BOARD_FIRMWARE.items():
+        symbol = f"_native_gpu_{kind}_firmware"
+        lines += ["    .p2align 4", f"    .globl {symbol}, {symbol}_size", f"{symbol}:",
+                  f'    .incbin "{directory / name}"', "    .p2align 2", f"{symbol}_size:",
+                  f"    .long {(directory / name).stat().st_size}"]
+    return "\n".join(lines) + "\n"
+
+
+def compile_units(journal, root, environment, compiler_sha256, sqe, encoder, archiver, rows, board=None):
     out = journal.out / "native-adreno"
     out.mkdir()
     includes = [crypto.ROOT / directory for directory in INCLUDES]
@@ -73,6 +90,8 @@ def compile_units(journal, root, environment, compiler_sha256, sqe, encoder, arc
     for source in sources():
         record, output = recipes[source.suffix], out / (source.stem + ".adreno.o")
         argv = unit_command(record, source, output, includes)
+        if board is not None:
+            argv.append("-DTB371FC_BOARD_GPU_FIRMWARE=1")
         require(journal.protect(argv[0], tool=True)["sha256"] == compiler_sha256, "driver compiler identity differs")
         identity = journal.protect(source)
         macos.compile_command(journal, argv, "adreno-" + source.stem, cwd=Path(record["directory"]),
@@ -80,6 +99,21 @@ def compile_units(journal, root, environment, compiler_sha256, sqe, encoder, arc
         units[source.name] = dict(source=identity, object=journal.protect(output))
         rows = [*rows, str(output)]
 
+    images = None
+    if board is not None:
+        board = board.resolve(strict=True)
+        require(not board.is_relative_to(crypto.ROOT), "board firmware must stay outside the repository")
+        files = {}
+        for name, digest in BOARD_FIRMWARE.values():
+            files[name] = journal.protect(board / name)
+            require(files[name]["sha256"] == digest, "unexpected board firmware: " + name)
+        assembly, output = out / "board.S", out / "board.adreno.o"
+        assembly.write_text(board_source(board))
+        journal.protect(assembly)
+        journal.execute([recipes[".c"]["arguments"][0], "--no-default-config", "--target=arm64-apple-ios27.0", "-c",
+                         str(assembly), "-o", str(output)], "adreno-board", env=environment)
+        images = dict(firmware=files, object=journal.protect(output))
+        rows = [*rows, str(output)]
     firmware = journal.protect(sqe.resolve())
     require(firmware["sha256"] == SQE_SHA256, "this is not the reviewed public a650_sqe.fw")
     assembly, output = out / "sqe.S", out / "sqe.adreno.o"
@@ -96,6 +130,7 @@ def compile_units(journal, root, environment, compiler_sha256, sqe, encoder, arc
     rust.write_bytes(data)
     rows = [*rows, str(output), str(rust)]
     return dict(units=units, sqe=dict(firmware=firmware, object=journal.protect(output)),
+                **(dict(board=images) if images else {}),
                 encoder=dict(library=library, object=journal.protect(rust)),
                 runs_only_with="tb371fc-gpu boot-arg", guest_execution_verified=False), rows
 
@@ -109,6 +144,8 @@ def verify(source, checked):
     """Admit the driver objects during relinking."""
     native = source["native_adreno"]
     records = [unit["object"] for unit in native["units"].values()] + [native["sqe"]["object"], native["encoder"]["object"]]
+    if "board" in native:
+        records.append(native["board"]["object"])
     rows = Path(source["link"]["filelist"]["path"]).read_text().splitlines()
     for record in records:
         checked(record)

@@ -37,6 +37,12 @@ class NativeAdreno(unittest.TestCase):
             with unittest.mock.patch.object(N, "kernel_contract", return_value={}):
                 rows.write_text("\n".join(paths) + "\n")
                 N.verify(source, lambda record: None)
+                # A kernel for the tablet has one object more, and losing it is caught too.
+                board = dict(source, native_adreno=dict(source["native_adreno"], board=dict(object=dict(path="/x/board.adreno.o"))))
+                with self.assertRaises(N.crypto.BuildError):
+                    N.verify(board, lambda record: None)
+                rows.write_text("\n".join([*paths, "/x/board.adreno.o"]) + "\n")
+                N.verify(board, lambda record: None)
                 for changed in (paths[:-1], [*paths, "/x/foreign.adreno.o"]):
                     rows.write_text("\n".join(changed) + "\n")
                     with self.assertRaises(N.crypto.BuildError):

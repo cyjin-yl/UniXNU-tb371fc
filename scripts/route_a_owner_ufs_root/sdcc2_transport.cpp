@@ -14,7 +14,8 @@ struct Region {
     uint32_t physical;
     OSSharedPtr<IOMemoryMap> mapping;
 };
-static Region regions[] = {{0x00114000, {}}, {0x08804000, {}}, {0x0f54b000, {}}, {0x0f90e000, {}}};
+// The pages sdcc2.c reaches; the first two only to see that GPLL0 runs. test_route_a_microsd.py holds the driver to this list.
+static Region regions[] = {{0x00100000, {}}, {0x00152000, {}}, {0x00114000, {}}, {0x08804000, {}}, {0x0f54b000, {}}, {0x0f90e000, {}}};
 static IOLock *lock;
 
 static uintptr_t address(uint32_t reg)

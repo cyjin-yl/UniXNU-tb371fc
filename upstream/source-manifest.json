@@ -2541,8 +2541,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "a8ff4b382c237d2ccb9a6998b8e1930b6d5856e63b4175eb55bbad252acbb571",
-      "bytes": 107925,
+      "sha256": "cd9dc983b27ac045aa2f041ea9af5a2755a630609956a987031de91248bef7e8",
+      "bytes": 108034,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -2627,8 +2627,8 @@
     },
     {
       "path": "package/Tb371fcGpu/RouteAGlue.c",
-      "sha256": "44c393c812b612eaac031d3e11b473b4d98ae77546e0d64092e585a484ef9711",
-      "bytes": 2281,
+      "sha256": "b7c5af9363d75fa58834ef7f89f6a9c75aa44c17baf93066e8ab1c095e3bb766",
+      "bytes": 2393,
       "component": "gpu-n2-test",
       "source": "Repository-authored stand-ins for parts of the port that the Route A kernel does not have."
     },
@@ -3005,8 +3005,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 70011,
-      "sha256": "ff915768491cd47026e7fa6043396bfead88507be4098f8f95f84f28d37fecd1",
+      "bytes": 70531,
+      "sha256": "4c67a65c2cb60f192358dd22f7278f0b983bf3f687b4a3668e8ab2dc8172a30b",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
@@ -4303,8 +4303,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17418,
-      "sha256": "7eda713b3297fcffd47884b534f94f6bb0551388a1f1838897ba144abb7bc2db"
+      "bytes": 17995,
+      "sha256": "6f9cc1250251562da4047c5805172147057c1887dfc65c27d3d10094304686f1"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -4425,8 +4425,8 @@
     {
       "path": "scripts/route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 29812,
-      "sha256": "d79d34f90411de2d0f857b76e9906ead679aff441646f0d570a3bdd16987ee2e"
+      "bytes": 30762,
+      "sha256": "ec9dd3c0f675345a4ec3dbb806370141a2464bb6bfe0edf9006a33f5e0514366"
     },
     {
       "path": "scripts/route_a_ordinary_error.py",
@@ -4516,8 +4516,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 8815,
-      "sha256": "bdbefa61d700fee3ca0c793ca184596b9829df1fde8f9d8a9dbdb90371126846",
+      "bytes": 8979,
+      "sha256": "51dcde9714f1b52ed4fe9330c15fc81d02dd783e5446e3b253c3613fa699c901",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -6351,8 +6351,8 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 14543,
-      "sha256": "273032e61134b89868a85b395481519c428e3bde5330e3ba493f5ca8c11010d3",
+      "bytes": 14913,
+      "sha256": "d1cd600cd7720a54fb06a3984349374e4d8264fb525444cbb0504e125978ad6a",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -6783,8 +6783,8 @@
     {
       "path": "tests/test_route_a_native_provider_imports.py",
       "component": "route-a-tb371fc-console-storage-20261129",
-      "bytes": 15471,
-      "sha256": "2ccb90149383b4790ad9b26089ff92dbb94a340726851dd7b91b72107390317a"
+      "bytes": 16467,
+      "sha256": "4a8d0f511bf3616d0c1c102df71d8e04baf6ada23871281bacf6218497c8621b"
     },
     {
       "path": "tests/test_route_a_objc_selector_pools.py",

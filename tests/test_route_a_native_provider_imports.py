@@ -2,6 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 import copy
+import json
 import struct
 import sys
 import unittest
@@ -209,6 +210,20 @@ class NativeProviderImports(unittest.TestCase):
             },
         )
 
+
+    def test_two_named_contracts_become_one(self):
+        def contract(provider, name, source="1" * 64, size=8):
+            return json.dumps(dict(schema=imports.NAMED_SCHEMA, source_sha256=source, provider=provider, bindings={
+                name: dict(kind="function", provider=provider, target="0x1000", function_bytes=size,
+                           function_sha256="2" * 64, evidence=dict(symbol=name))})).encode()
+
+        whole = imports.merged(contract("storage", "_b"), contract("display", "_a"))
+        loaded, _ = imports.read_contract(whole)
+        self.assertEqual({n: r["provider"] for n, r in loaded["bindings"].items()}, {"_a": "display", "_b": "storage"})
+        self.assertEqual(imports.assembly(whole).count("__DATA_CONST,__ra_impmeta"), 1)
+        for other in (contract("display", "_a", source="3" * 64), contract("storage", "_b", size=12)):
+            with self.assertRaises(ValueError):
+                imports.merged(contract("storage", "_b"), other)
 
     def test_two_register_moves_between_page_and_add_and_source_reg_rejection(self):
         # Two intervening register MOVs that neither clobber nor read the page register (X8) succeed.

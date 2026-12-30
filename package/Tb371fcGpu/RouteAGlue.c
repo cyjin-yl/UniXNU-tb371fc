@@ -36,6 +36,8 @@ void *native_adreno_accelerator_allocate(void) {return NULL;}
 unsigned native_adreno_accelerator_instance_size(void);
 unsigned native_adreno_accelerator_instance_size(void) {return 0;}
 
-// Empty: modes 7 and 10 then say that no image is linked.
+// Empty: modes 7 and 10 then say that no image is linked. route_a_native_adreno.py --adreno-board-firmware links the real ones.
+#ifndef TB371FC_BOARD_GPU_FIRMWARE
 const uint8_t native_gpu_gmu_firmware[4] = {0}, native_gpu_zap_firmware[4] = {0};
 const uint32_t native_gpu_gmu_firmware_size = 0, native_gpu_zap_firmware_size = 0;
+#endif
