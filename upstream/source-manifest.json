@@ -3019,8 +3019,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 70695,
-      "sha256": "01d9a393bd0b10d96d50fb829b5b955497297749fad672ec2418f0e2bb3ba9db",
+      "bytes": 71879,
+      "sha256": "93a4cf4a42a806a63ec77b76bfca9f24150ab16ef07f1c8cb7b1b22d3a46ae1a",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
@@ -3261,8 +3261,8 @@
           }
         }
       },
-      "bytes": 22355,
-      "sha256": "12437875b18bec9936cbb05751bf34053dfaea5648faf2335bb9549e1e7ca716"
+      "bytes": 22518,
+      "sha256": "90fe5e3626dfe8236d5cf6ad7c032e616a6080c5dbee30fe6b85fc1ae6cbb16a"
     },
     {
       "path": "scripts/route_a_air_direct_probe/nativemetal-a650.patch",
@@ -7165,7 +7165,31 @@
       "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim.",
       "bytes": 4103,
       "sha256": "8e550bccb9a571f965709b64566a70957ac89ce5f1f28696281243f7ae9d46db"
+    },
+    {
+      "path": "package/Tb371fcInput/InputTestSysctl.c",
+      "sha256": "fdb1db3bdcad536873a55a5736bc1e6fea08697a9a35ba32f1f4672f5da4c6fd",
+      "bytes": 1263,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/MacHidInput.cpp",
+      "sha256": "a39d46476b8177a1c9a60cd392ee5c1dba4b6e013a2d71d4f968845061b27022",
+      "bytes": 19500,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Tb371fcPointer.h",
+      "sha256": "6a5afb5992502fa73bcb4fa995a0a9908b88afca8f799d7a70a22e76e4a2ce96",
+      "bytes": 5749,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_native_input.py",
+      "sha256": "6567d434e9071621371481d0dfe63c5b07d253218008a3062c1ac07563f7044b",
+      "bytes": 14696,
+      "component": "route-a-macos"
     }
   ],
-  "file_count": 872
+  "file_count": 876
 }

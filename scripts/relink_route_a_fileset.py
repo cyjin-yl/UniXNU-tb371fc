@@ -251,6 +251,9 @@ def verify_macos_link_contract(source, journal):
     if source.get("native_display") is not None:
         from route_a_native_display import verify as verify_native_display
         verify_native_display(source, checked)
+    if source.get("native_input") is not None:
+        from route_a_native_input import verify as verify_native_input
+        verify_native_input(source, checked)
     return command, actual_owner
 
 

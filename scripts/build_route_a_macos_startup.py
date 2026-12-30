@@ -23,6 +23,7 @@ import route_a_owner_ram_root as owner_ram_root
 import route_a_owner_ufs_root as owner_ufs_root
 import route_a_native_adreno as native_adreno
 import route_a_native_display as native_display
+import route_a_native_input as native_input
 import verify_route_a_macos_vm_hint as vm_hint
 from route_a_arm_init_pan import verify_arm_init_pan as arm_init_pan
 from route_a_copyio_pan import verify_copyio_pan as copyio_pan
@@ -605,6 +606,9 @@ def native_pan_shape(source):
     if source.get("native_display") is not None:
         require(launchd is not None, "the display increment does not extend the launchd increment")
         count += 1
+    if source.get("native_input") is not None:
+        require(source.get("native_display") is not None, "the input increment does not extend the display increment")
+        count += len(source["native_input"]["units"])
     return (set(source.get("native_pan") or ()) == set(PAN_UNITS) and source.get("vm_hint") is not None
             and (launchd is None or set(launchd["units"]) == set(LAUNCHD_UNITS))
             and source.get("build_kind") == kind and source.get("compiled_translation_units") == count)
@@ -1004,6 +1008,11 @@ def build(args):
             moved = before - len(storage["units"]) if storage else 0
             report.update(native_display=display,
                           compiled_translation_units=report["compiled_translation_units"] + 1 - moved)
+            if getattr(args, "with_native_input", False):
+                units, rows = native_input.compile_units(journal, root, environment, compiler_sha256, args.display_kernelcache,
+                                                         baseline.read_bytes(), rows, display, firmware=args.touch_firmware)
+                report.update(native_input=units,
+                              compiled_translation_units=report["compiled_translation_units"] + len(units["units"]))
         listing = out / "inputs/link.filelist"
         listing.write_text("\n".join(rows) + "\n")
         linked = out / Path(plan["candidate"]["path"]).name
@@ -1100,6 +1109,10 @@ def main():
     parser.add_argument("--display-kernelcache", type=Path,
                         help="also link the macOS display service (route_a_native_display.py) against the display family of this "
                              "decompressed kernelcache; it runs only with the tb371fc-display boot-arg")
+    parser.add_argument("--with-native-input", action="store_true",
+                        help="with --display-kernelcache: also link the touch panel and the keyboard cover (route_a_native_input.py); "
+                             "they run only with the tb371fc-touch and tb371fc-keyboard boot-args")
+    parser.add_argument("--touch-firmware", type=Path, help="the user's copy of the touch controller's firmware for --with-native-input")
     args = parser.parse_args()
     report = build(args)
     print(json.dumps({key: report[key] for key in ("status", "kernel", "error") if key in report}, indent=2))
