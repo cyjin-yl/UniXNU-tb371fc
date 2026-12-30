@@ -159,8 +159,11 @@ def check_mmu_probe(data):
 # Private board payloads are distinct from the public SQE accepted by
 # route_a_native_adreno. Never add a fallback to the model firmware.
 BOARD_FW = {
-    "gmu": ("a650_gmu.bin", "df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c"),
-    "sqe": ("a650_sqe.fw", "b4c27420fd6a5c6b511b254cc0fad8cdd40eea38ceb3418f895a1084f4460487"),
+    # linux-firmware's qcom/a650_gmu.bin and the tablet's own are the same file
+    "gmu": ("a650_gmu.bin", ("df79fa8482fcc7587bb239b9c9e2b24bce4729893b990fe3f82b30da8175b01c",)),
+    # the tablet's own, then linux-firmware's qcom/a650_sqe.fw, which Fedora runs on this board
+    "sqe": ("a650_sqe.fw", ("b4c27420fd6a5c6b511b254cc0fad8cdd40eea38ceb3418f895a1084f4460487",
+                            "c863ceac3a823af215205d7803776bfdc68098c2c2a5d2fd05b4aa77cd336b4b")),
 }
 
 
@@ -171,10 +174,10 @@ def compile_board_gpu(journal, root, directory, environment, units, rows):
     directory = directory.resolve(strict=True)
     require(not directory.is_relative_to(crypto.ROOT), "private firmware must be outside the repository")
     assembly = [".section __DATA,__const"]
-    for kind, (name, digest) in BOARD_FW.items():
+    for kind, (name, digests) in BOARD_FW.items():
         path = directory / name
         require(not path.is_symlink() and path.stat().st_mode & 0o077 == 0, "expected a private firmware file")
-        require(journal.protect(path)["sha256"] == digest, "unexpected board firmware: " + name)
+        require(journal.protect(path)["sha256"] in digests, "unexpected board firmware: " + name)
         symbol = "_native_gpu_" + kind + "_firmware"
         assembly.extend([".p2align 4", f".globl {symbol}, {symbol}_size", f"{symbol}:",
                          f'.incbin "{name}"', f"{symbol}_size:", f".long {symbol}_size - {symbol}"])
