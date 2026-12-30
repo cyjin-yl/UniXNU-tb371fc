@@ -1033,6 +1033,23 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
     // Do not access GX registers until both the GMU and GPUCC report power.
     gpb_run(&io, gMode, ((1u << GPB_WINDOWS) - 1) & ~(1u << GPB_WIN_GPU), &r);
     rowsBasic(r);
+    if (!r.io_error && r.smmu == GPB_DONE && gpb_clock_on(r.cc_ahb) &&
+        !p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) {
+        // What the boot chain left. Take it only while the GMU is held in reset and GX is off, so that no master can be active.
+        uint32_t reset = 0, power = 0;
+        if (!mapSmmu() || rd(nullptr, GPB_WIN_GMU, 0x5000 * 4, &reset) || rd(nullptr, GPB_WIN_GMU, 0x50d0 * 4, &power) ||
+            reset != 1 || power == UINT32_MAX || (power & 0xc0u) != 0xc0u || gpb_gdsc_on(r.gx_gdscr)) {
+            row("KGSL SMMU: GPU not at rest, left alone"); return 0;
+        }
+        volatile uint32_t *smmu = reinterpret_cast<volatile uint32_t *>(gSmmuMap->getVirtualAddress());
+        const int why = p2i_smmu_take_over(smmu, uint32_t(kSmmuWindow), delayUs);
+        char line[100];
+        snprintf(line, sizeof line, "KGSL SMMU takeover %d: cr0 %08x>%08x, %u streams cleared, gfsr %08x", why, r.scr0, smmu[0],
+                 r.smr_valid, smmu[0x48 / 4]);
+        row(line);
+        if (why) return 0;
+        r.scr0 = smmu[0]; r.gfsr = smmu[0x48 / 4]; r.smr_valid = 0;
+    }
     if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb) ||
         !p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) {
         row("KGSL SMMU not idle or unsupported"); return 0;

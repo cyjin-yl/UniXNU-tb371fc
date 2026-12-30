@@ -34,8 +34,11 @@ static void store(uint32_t address, unsigned width, uint32_t value)
 {
     if (address == 0x0880400c) {
         unsigned index = value >> 24;
-        /* Strictly closed read-only whitelist: NO CMD24/CMD25/CMD38/CMD6! */
-        assert(index < 64 && (index == 0 || index == 2 || index == 3 || index == 7 ||
+        /* Strictly closed read-only whitelist: NO CMD24/CMD25/CMD38! Index 6 only as ACMD6, right after CMD55. */
+        static unsigned previous;
+        assert(index != 6 || previous == 55);
+        previous = index;
+        assert(index < 64 && (index == 0 || index == 6 || index == 2 || index == 3 || index == 7 ||
                index == 8 || index == 9 || index == 12 || index == 13 || index == 17 ||
                index == 18 || index == 41 || index == 55));
         commands[index]++;
@@ -266,6 +269,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "init=%d sectors=%" PRIu64 " ACMD41=%u status=%x present=%x response=%x\n",
                 init, host.sectors, commands[41], load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
         assert(!init && host.sectors == sectors);
+        assert(commands[6] == 1U && (host.flags & SDCC2_HOST_WIDE_BUS));
     }
     uint8_t scratch[1024];
     struct route_a_ufs_slice_selector want = {.has_part_guid = 1};

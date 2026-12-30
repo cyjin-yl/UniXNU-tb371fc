@@ -67,6 +67,7 @@ static const struct { char stage[24]; uint32_t colour; unsigned seconds; } level
 	{ "bsd_init enter", 0xffff80c0, 24 },
 };
 #define PANIC_SECONDS   32
+#define RUN_SECONDS_MAX 3600u
 
 static struct {
 	uintptr_t fb, log, wdt;
@@ -74,6 +75,8 @@ static struct {
 	bool on, panicked, completed, usb_console;
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
+	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it */
+	uint64_t run_end, next_feed;    /* CNTVCT values */
 } progress = { .hang = -1 };
 
 extern uint8_t bootstrap_pagetables[];
@@ -410,6 +413,9 @@ reach(int level)
 	}
 	progress.reached |= 1u << level;
 	watchdog(levels[level].seconds);
+	if (level == LEVELS - 1 && progress.run && progress.wdt != WDT_PHYS) {
+		progress.run_end = __builtin_arm_rsr64("CNTVCT_EL0") + progress.run * __builtin_arm_rsr64("CNTFRQ_EL0");
+	}
 	draw_levels();
 	stamp();
 	emit("LEVEL ");
@@ -488,6 +494,49 @@ has_boot_arg(const char *line, const char *needle)
 
 #include "hw_probes.h"
 
+static unsigned
+run_seconds(const char *line)
+{
+	static const char name[] = "first-light-run=";
+
+	for (const char *p = line; *p; p++) {
+		unsigned i = 0, value = 0;
+		if (p != line && p[-1] != ' ') {
+			continue;
+		}
+		while (name[i] && p[i] == name[i]) {
+			i++;
+		}
+		if (name[i]) {
+			continue;
+		}
+		for (p += i; *p >= '0' && *p <= '9' && value <= RUN_SECONDS_MAX; p++) {
+			value = value * 10 + (unsigned)(*p - '0');
+		}
+		return value > RUN_SECONDS_MAX ? RUN_SECONDS_MAX : value;
+	}
+	return 0;
+}
+
+/*
+ * User space needs longer than one watchdog period. The timer interrupt renews
+ * it once a second, only until the run's end: a stopped kernel, a panic and a
+ * run without the argument still end in a reset.
+ */
+static void
+feed(void)
+{
+	uint64_t now = __builtin_arm_rsr64("CNTVCT_EL0");
+
+	if (!progress.run_end || progress.panicked || progress.completed || now < progress.next_feed ||
+	    now >= progress.run_end) {
+		return;
+	}
+	progress.next_feed = now + __builtin_arm_rsr64("CNTFRQ_EL0");
+	/* No AT here: it would change PAR_EL1 under the interrupted code. */
+	write32(progress.wdt + WDT_RST, 1);
+}
+
 static int
 hang_level(const char *line)
 {
@@ -537,6 +586,7 @@ boot_progress_early(const void *boot_arguments)
 	progress.wdt = WDT_PHYS;
 	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
+	progress.run = run_seconds(args->CommandLine);
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF.
@@ -698,6 +748,7 @@ boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
 	(void)pc; (void)cpsr; (void)sp;
 	if (progress.on) {
 		reach(LEVEL_TIMER);
+		feed();
 		if (dwc3_con.ready) {
 			dwc3_console_poll(progress.log);
 		}
