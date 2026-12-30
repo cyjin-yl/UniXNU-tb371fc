@@ -5406,8 +5406,8 @@
       "path": "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.cpp",
       "component": "route-a-tb371fc-i2c",
       "source": "Route A TB371FC SM8250 GENI I2C FIFO master and MM8013/KTZ8866/Keyboard-HID freestanding implementation.",
-      "bytes": 22270,
-      "sha256": "2a7618a986e8504b999d7fb01ccacd4d37bf7a782d1f100bceb87888dc1044be",
+      "bytes": 22350,
+      "sha256": "9b734e94533ce71664c992d675ec1e476bdf20db00fc68ee2dcf5b4497cc2deb",
       "local_revision": {
         "derived_from_commit": "32ae6dcd61b6abbab960dca0ed20a0f80f4f095d",
         "previous_bytes": 21603,
@@ -5442,7 +5442,7 @@
       "component": "route-a-tb371fc-i2c",
       "source": "Host C++17 unit tests with 16-word SM8250 GENI I2C FIFO double exercising MM8013, dual KTZ8866, and 65B HID-over-I2C.",
       "bytes": 24584,
-      "sha256": "082d7d2a94e78d8cc73dad2a8ac9e319bac99ca6c5d1737f6f521d3d6856af4d",
+      "sha256": "8bac13b1817fbdf8665e3c7bdfe8859355bdc03469d3899a2ab7b101ce644da5",
       "local_revision": {
         "derived_from_commit": "2ba3e8ffeda2a85688de29ade4b88f3295ef7ce4",
         "previous_bytes": 21584,
@@ -7192,8 +7192,14 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "8fd819df4ecdfad4edc2aea3bc346c84ffce1a3dba53d2d115de6dba4b1b01d6",
-      "bytes": 14898,
+      "sha256": "c7f7a91d76c02329c3e7a3dab159eaea22473a8c265773bad52cf77d7a524b8a",
+      "bytes": 14944,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Backlight.cpp",
+      "sha256": "427179a6e2f62dc0f48976898d6870fc4feab6e9940c957443e1c7c673c86d4b",
+      "bytes": 6544,
       "component": "route-a-macos"
     },
     {
@@ -7209,5 +7215,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 879
+  "file_count": 880
 }
