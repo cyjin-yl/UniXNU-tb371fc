@@ -290,6 +290,10 @@ log_byte(char c)
 	*(volatile char *)(progress.log + LOG_DATA + start) = c;
 	write32(progress.log + 4, start + 1);
 	write32(progress.log + 8, size < LOG_CAPACITY ? size + 1 : size);
+	if (!dwc3_con.log_written) {
+		dwc3_con.log_origin = start;
+	}
+	__atomic_store_n(&dwc3_con.log_written, dwc3_con.log_written + 1, __ATOMIC_RELEASE);
 }
 
 static void

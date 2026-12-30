@@ -3688,13 +3688,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 23341,
-      "sha256": "e8b93c75d95ef2f93cecf605fe0dfaa7ef84c531626938e8a90e3834baf4f081"
+      "bytes": 23491,
+      "sha256": "1852797369efe3182688f2d496a2979f75e609681c6b3768ba9083d1481e3f12"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 29777,
-      "sha256": "16425932059d26575b1f623968f7b25a6bff5e65845ac724f472ae985234e46c"
+      "bytes": 30225,
+      "sha256": "eee5b30d8474e64e8beeb4ff8b539b21aac57bf3d90fcb0c8aa22c42876f570d"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -6476,8 +6476,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 94710,
-      "sha256": "27253be1f68d1493297e1e47ac89ae0b7f467b07772ea690e04bdd784970852d",
+      "bytes": 94778,
+      "sha256": "be264d9f0ea1e03f87a36a6d6581fc696769422e1857ce9bdc9c673573722ceb",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,

@@ -26,6 +26,7 @@
 
 /* Upper 32 KiB of LOG_PHYS (0x1f9000000 + 0x38000) for coherent uncached DMA. */
 #define DWC3_DMA_OFF        0x38000UL
+#define DWC3_LOG_CAPACITY   (0x30000u - 12u)    /* LOG_CAPACITY of boot_progress.c */
 #define DWC3_EV_OFF         0x0000u   /* 4 KiB event ring (1024 x 4 B) */
 #define DWC3_EV_SIZE        4096u
 #define DWC3_SETUP_OFF      0x1000u   /* 8 B setup packet */
@@ -110,7 +111,8 @@ static struct {
 	uint8_t ep1in_rsc;
 	uint8_t ep1out_rsc;
 	uint32_t tx_pending_len;
-	uint32_t log_sent;
+	uint32_t log_written, log_sent; /* bytes since the start; the log itself keeps the last ones, as a ring */
+	uint32_t log_origin;            /* where in the ring byte 0 went */
 	const uint8_t *picture;         /* binary data that goes out after the log, see boot_progress_picture() */
 	uint32_t picture_size, picture_sent;
 	bool picture_pending;           /* the packet on its way is part of the picture */
@@ -616,22 +618,29 @@ dwc3_pump_tx(uintptr_t log_va)
 		return;
 	}
 	uint32_t sig = *(volatile uint32_t *)log_va;
-	uint32_t size = *(volatile uint32_t *)(log_va + 8);
-	if (sig != 0x43474244u || size > (DWC3_DMA_OFF - 12u)) {
+	const uint32_t written = __atomic_load_n(&dwc3_con.log_written, __ATOMIC_ACQUIRE), capacity = DWC3_LOG_CAPACITY;
+	if (sig != 0x43474244u) {
 		return;
+	}
+	if (written - dwc3_con.log_sent > capacity) {
+		dwc3_con.log_sent = written - capacity; /* overwritten before the host took it */
 	}
 	/* A picture starts when the log is out, and nothing comes between its bytes. */
 	const uint8_t *picture = __atomic_load_n(&dwc3_con.picture, __ATOMIC_ACQUIRE);
-	bool from_picture = picture && (dwc3_con.picture_sent || dwc3_con.log_sent >= size);
-	if (!from_picture && dwc3_con.log_sent >= size) {
+	bool from_picture = picture && (dwc3_con.picture_sent || dwc3_con.log_sent == written);
+	if (!from_picture && dwc3_con.log_sent == written) {
 		return;
 	}
-	uint32_t chunk = from_picture ? dwc3_con.picture_size - dwc3_con.picture_sent : size - dwc3_con.log_sent;
+	uint32_t chunk = from_picture ? dwc3_con.picture_size - dwc3_con.picture_sent : written - dwc3_con.log_sent;
+	uint32_t at = (dwc3_con.log_origin + dwc3_con.log_sent) % capacity;
+	if (!from_picture && chunk > capacity - at) {
+		chunk = capacity - at;
+	}
 	if (chunk > 512u) {
 		chunk = 512u;
 	}
 	volatile const uint8_t *src = from_picture ? picture + dwc3_con.picture_sent :
-	    (volatile const uint8_t *)(log_va + 12u + dwc3_con.log_sent);
+	    (volatile const uint8_t *)(log_va + 12u + at);
 	volatile uint8_t *dst = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_TXBUF_OFF);
 	for (uint32_t i = 0; i < chunk; i++) {
 		dst[i] = src[i];
@@ -767,9 +776,7 @@ dwc3_console_poll(uintptr_t log_va)
 		for (unsigned burst = 0; burst < 128u && __builtin_arm_rsr64("CNTVCT_EL0") < t_end; burst++) {
 			if (!dwc3_con.configured || !dwc3_con.dtr) break;
 			if (*(volatile uint32_t *)log_va != 0x43474244u) break;
-			uint32_t total = *(volatile uint32_t *)(log_va + 8u);
-			if (total > 0x30000u - 12u) total = 0x30000u - 12u;
-			if (dwc3_con.log_sent >= total && !dwc3_con.tx_busy && !dwc3_con.picture) break;
+			if (dwc3_con.log_sent == dwc3_con.log_written && !dwc3_con.tx_busy && !dwc3_con.picture) break;
 			uint32_t prev_tx = dwc3_con.tx_packets;
 			uint32_t c2 = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
 			if (c2 > DWC3_EV_SIZE) c2 = DWC3_EV_SIZE;
