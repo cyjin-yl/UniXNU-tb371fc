@@ -292,7 +292,8 @@ int sdcc2_init(struct sdcc2_host *h)
     } else {
         h->flags |= SDCC2_HOST_WIDE_BUS;
     }
-    if (high_speed(h) || command(h, 13, rca, R1)) {
+    int fast = high_speed(h); /* ENOTSUP: nothing was changed */
+    if ((fast && fast != ENOTSUP) || command(h, 13, rca, R1)) {
         if (slow_down(h) || command(h, 13, rca, R1)) return EIO;
     }
     h->sectors = (size + 1) * 1024;

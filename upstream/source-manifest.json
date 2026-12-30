@@ -4492,8 +4492,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 12509,
-      "sha256": "b5b254b3e1b842a6518f7b925b9e2ce0ba58b8445beae512be99cac712b61722",
+      "bytes": 12586,
+      "sha256": "4ce2266fb9c81957471337bed70c2c45cd6ff3192011e0e1a41697f447ea466d",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
