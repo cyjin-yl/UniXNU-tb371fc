@@ -2541,8 +2541,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "f669d4453cccf8f89102c88dc2f64d949e8603a8ce9edd2774a832f79791e74e",
-      "bytes": 111648,
+      "sha256": "0e718f2a8abaddb665952189f880423e0ec17dc916a19a4dcfbe1185059d301b",
+      "bytes": 111589,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -4492,8 +4492,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 15492,
-      "sha256": "cef5457ec82482fee1944ae051e0f9405f47863d092864e712fceec296244520",
+      "bytes": 15964,
+      "sha256": "fdc70653f17b5c09d43ac2f0e1b50ee3ee7b07a7947591edf110c16b371b55bf",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
