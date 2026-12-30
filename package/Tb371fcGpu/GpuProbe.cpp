@@ -320,7 +320,7 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     const uintptr_t base = gSmmuMap->getVirtualAddress() + (0x1000u << (((r.id1 >> 28) & 7) + 1));
     for (unsigned bank = 0; bank < 2; ++bank) {
         const volatile uint32_t *cb = reinterpret_cast<const volatile uint32_t *>(base + bank * 0x1000);
-        if ((cb[0] & 1) || cb[0x58 / 4]) {
+        if ((cb[0] & 1) || (cb[0x58 / 4] & P2I_CB_FSR_FAULT)) {
             snprintf(ctx, cap, "GMUCTX bank %u active or faulted", bank); changed(); return;
         }
     }
@@ -1070,7 +1070,9 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
     gxOn();
     if (!native_gpu_gx.gx_on || !gpuContext() || !cpStart()) return 0;
     const uint32_t bank = smmuBank0();
-    return !smmuRead(0x48) && !smmuRead(bank + 0x58) && !smmuRead(bank + 0x1058) && !gpuRead(0x821);
+    // The faults, not the whole CB_FSR: FORMAT is not zero in a healthy context.
+    return !smmuRead(0x48) && !(smmuRead(bank + 0x58) & P2I_CB_FSR_FAULT) && !(smmuRead(bank + 0x1058) & P2I_CB_FSR_FAULT) &&
+           !gpuRead(0x821);
 }
 #else
 // Mode 10. SIP SMC as UniXNU-tb128fu's scmCall (qcom_scm-smc.c): x0 function, x1 arginfo, x2.. arguments; INTERRUPTED (1)

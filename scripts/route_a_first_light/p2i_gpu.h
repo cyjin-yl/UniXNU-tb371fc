@@ -34,6 +34,10 @@ static inline int p2i_smmu_ready(uint32_t id0, uint32_t id1, uint32_t cr0,
     return p2i_smmu_supported(id0, id1) && (cr0 & 0x40fu) == 0x406u && !faults && !valid;
 }
 
+/* CB_FSR: every fault bit. FORMAT (bits 10:9) names the table format and reads
+ * 0x400 on the tablet for a healthy AArch64 context. */
+#define P2I_CB_FSR_FAULT 0xc00001feu
+
 /* The boot chain hands the GPU's SMMU over with stream entries of its own (on
  * the tablet two, SMR 0 = 0x84010000 with a faulting S2CR) and without global
  * fault reporting. This is the reset of Linux's arm_smmu_device_reset(), but
@@ -60,7 +64,7 @@ static inline int p2i_smmu_take_over(volatile uint32_t *smmu, uint32_t bytes,
         smmu[0x800 / 4 + i] = 0;                        /* SMR: invalid */
     }
     for (unsigned b = 0; b < banks; ++b)
-        smmu[(first + b * 0x1000u + 0x58) / 4] = 0xc00001feu; /* CB FSR */
+        smmu[(first + b * 0x1000u + 0x58) / 4] = P2I_CB_FSR_FAULT; /* CB FSR */
     smmu[0x6c / 4] = 0;                                 /* TLBIALLH */
     smmu[0x68 / 4] = 0;                                 /* TLBIALLNSNH */
     smmu[0x70 / 4] = 0;                                 /* sTLBGSYNC */

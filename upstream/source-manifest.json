@@ -952,8 +952,8 @@
     },
     {
       "path": "docs/route-a-tb371fc-phase2f-pcie-gpu-sd0-readiness.md",
-      "bytes": 11311,
-      "sha256": "21656f90f44b7f60f7983a436d44531d67c686c1580733c153159fce11106e87",
+      "bytes": 12511,
+      "sha256": "218a8e06401b3b664939af45b97e1b60b093a133520c538e4d30eded1991b60f",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 8973,
@@ -2541,8 +2541,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "713b895332eb5f3a34b016e3c67ca36af11874895c0cca1f4f2b652e1045cb3c",
-      "bytes": 107769,
+      "sha256": "a8ff4b382c237d2ccb9a6998b8e1930b6d5856e63b4175eb55bbad252acbb571",
+      "bytes": 107925,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -7149,8 +7149,8 @@
       "component": "route-a-macos",
       "source": "Project-owned First Light A650 probe preconditions.",
       "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim.",
-      "bytes": 3923,
-      "sha256": "b6c4f41ab34fa72dc176d8b48a198303ecd5f411e0f872767d7fe1831188d110"
+      "bytes": 4103,
+      "sha256": "8e550bccb9a571f965709b64566a70957ac89ce5f1f28696281243f7ae9d46db"
     }
   ],
   "file_count": 870
