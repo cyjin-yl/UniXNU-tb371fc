@@ -84,7 +84,8 @@ static bool sdRequested()
     char name[32] = {};
     return (PE_parse_boot_arg_str("rootdev", name, sizeof(name)) && !strcmp(name, "sd0")) ||
         PE_parse_boot_arg_str("root-transport", name, sizeof(name)) ||
-        PE_parse_boot_arg_str("sd-root-part-guid", name, sizeof(name));
+        PE_parse_boot_arg_str("sd-root-part-guid", name, sizeof(name)) ||
+        PE_parse_boot_arg_str("sd-root-lba", name, sizeof(name));
 }
 
 class RouteATb371fcUfsNormalBlock;
@@ -270,6 +271,13 @@ static int loadSliceSelector(struct route_a_ufs_slice_selector *selector)
             PE_parse_boot_arg_str("ufs-root-lba", value, sizeof(value)) ||
             readChosenString("ufs-root-part-guid", value, sizeof(value)) != 0 ||
             readChosenString("ufs-root-lba", value, sizeof(value)) != 0) { return EINVAL; }
+        /* Optional: a contiguous file inside the partition, in 512-byte LBAs. */
+        if (PE_parse_boot_arg_str("sd-root-lba", value, sizeof(value))) {
+            err = route_a_ufs_parse_lba_range(value, &selector->expected_start_lba,
+                                              &selector->expected_block_count);
+            if (err) { return err; }
+            selector->has_lba_range = 1;
+        }
         return 0;
     }
     char lbaText[64] = {0};
@@ -846,7 +854,7 @@ extern "C" int RouteATb371fcUfsNormalBlockPublish(void **blockService)
         } else {
             error = gSdRoot
                 ? sdcc2_slice_open(RouteASdcc2Read, nullptr, rawMedia.block_count,
-                                   selector.part_guid_raw, scratch, &gActiveSlice)
+                                   &selector, scratch, &gActiveSlice)
                 : route_a_ufs_slice_open(rawUfsRead, nullptr, rawMedia.block_size,
                                          rawMedia.block_count, &selector, scratch, &gActiveSlice);
             IOFree(scratch, ROUTE_A_UFS_GPT_SECTOR_BYTES);

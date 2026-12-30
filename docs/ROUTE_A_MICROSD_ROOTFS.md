@@ -119,3 +119,27 @@ must supply the regulator rails and SD pin configuration (DTS patch 0085).
 Power handoff, card detect and timing still need physical validation. To
 return to Fedora, power off fully and reinsert the untouched 1 TB card.
 Never hot-swap a mounted root. No card switch can guarantee a successful boot.
+
+## Use the running Fedora card: the root as a file
+
+A second card is not required. The root can be one contiguous file on the exFAT partition of the card that already
+boots Fedora. No partition is changed, and XNU only reads.
+
+- `--sd-part-guid` names the exFAT partition, and `--sd-lba-range START:COUNT` (boot argument `sd-root-lba=`) the file,
+  in 512-byte sectors of the whole card.
+- The kernel checks both GPT copies, that the partition is a basic-data one, and that the whole range is inside it.
+  It does not read exFAT. The owner manifest signs every 4 KiB block, so a file that was moved, changed or
+  defragmented fails authentication instead of being used.
+- Nothing may write to the file after its place was read. Copying it again gives a new place: pack again.
+
+Find the place on Fedora. The file must be **one** extent:
+
+```sh
+f=/mnt/sd/tb371fc-linux/unixnu/root.raw
+sync; sudo filefrag -b512 -v "$f"                      # one line; the first physical_offset is relative to the partition
+cat /sys/class/block/mmcblk0p1/start                   # add this
+lsblk -no PARTUUID /dev/mmcblk0p1                      # --sd-part-guid
+sudo dd if=/dev/mmcblk0 bs=512 skip=START count=COUNT status=none | sha256sum   # must equal: sha256sum "$f"
+```
+
+Tested so far: the reader on synthetic cards with this layout. It has not booted in QEMU or on the tablet yet.

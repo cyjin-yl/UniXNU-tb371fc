@@ -255,7 +255,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "mock")) {
         return run_mock_suite();
     }
-    assert(argc == 4);
+    assert(argc == 4 || argc == 5);
     setbuf(stdout, NULL);
     qtest = !strcmp(argv[1], "qtest");
     fd = open(argv[2], O_RDONLY);
@@ -267,11 +267,16 @@ int main(int argc, char **argv)
                 init, host.sectors, commands[41], load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
         assert(!init && host.sectors == sectors);
     }
-    uint8_t scratch[1024], guid[16];
+    uint8_t scratch[1024];
+    struct route_a_ufs_slice_selector want = {.has_part_guid = 1};
     struct route_a_ufs_slice s;
     memset(&s, 0xff, sizeof(s));
-    assert(!route_a_ufs_parse_uuid_to_gpt_guid(argv[3], guid));
-    int err = sdcc2_slice_open(raw, NULL, sectors, guid, scratch, &s);
+    assert(!route_a_ufs_parse_uuid_to_gpt_guid(argv[3], want.part_guid_raw));
+    if (argc == 5) {
+        want.has_lba_range = 1;
+        assert(!route_a_ufs_parse_lba_range(argv[4], &want.expected_start_lba, &want.expected_block_count));
+    }
+    int err = sdcc2_slice_open(raw, NULL, sectors, &want, scratch, &s);
     if (!strcmp(argv[1], "reject")) {
         assert(err && !s.valid);
         unsigned before = calls;

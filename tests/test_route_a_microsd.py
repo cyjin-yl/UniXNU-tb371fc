@@ -39,8 +39,8 @@ class MicroSD(unittest.TestCase):
         self.cli = [sys.executable, sd.__file__, "--image", self.image, "--size-bytes", str(SIZE),
                     "--part-guid", str(GUID), "--fixture"]
 
-    def read(self, mode, guid=GUID):
-        subprocess.run([self.reader, mode, self.image, str(guid)], check=True, timeout=10)
+    def read(self, mode, guid=GUID, *lba):
+        subprocess.run([self.reader, mode, self.image, str(guid), *lba], check=True, timeout=10)
 
     def _build_synthetic_gpt_image(self, size, root_size):
         parts = sd.layout(size, root_size, GUID)
@@ -155,6 +155,28 @@ class MicroSD(unittest.TestCase):
                 self.read("reject")
             install([dict(self.parts[0], guid=str(GUID)), *self.parts[1:]])
             self.read("reject")
+
+    def test_file_inside_the_data_partition(self):
+        # The Fedora card: exFAT, then a Linux partition that must stay out of reach.
+        linux = "0fc63daf-8483-4772-8e79-3d69d8477de4"
+        card, fedora = str(GUID), str(uuid.uuid4())
+        parts = [dict(self.parts[0], start=2048, sectors=1 << 21, guid=card),
+                 dict(self.parts[1], type=linux, start=2048 + (1 << 21), sectors=1 << 20, guid=fedora)]
+        first, count = 300008, 8192
+        with self.image.open("w+b", buffering=0) as disk:
+            disk.truncate(SIZE)
+            os.pwrite(disk.fileno(), b"SDCC2-BEGIN", first * 512)
+            os.pwrite(disk.fileno(), b"SDCC2-END", (first + count - 1) * 512)
+            for offset, data in sd.gpt(SIZE, parts):
+                sd.write_at(disk.fileno(), offset, data)
+        end = parts[1]["start"]
+        self.read("valid", card, f"{first}:{count}")
+        self.read("reject", card)
+        for guid, lba in ((fedora, f"{end}:8192"), (card, f"{end}:8192"), (card, f"{end - 8}:16"),
+                          (card, "2040:16"), (card, f"{first + 1}:8192"), (card, f"{first}:8191"),
+                          (card, f"{first}:{SIZE}"), (str(uuid.uuid4()), f"{first}:{count}")):
+            with self.subTest(guid=guid, lba=lba):
+                self.read("reject", guid, lba)
 
     @unittest.skipUnless(shutil.which("mkfs.exfat") and shutil.which("mkfs.fat"), "needs exfatprogs and dosfstools")
     def test_formatted_card(self):

@@ -24,7 +24,8 @@ struct sdcc2_host {
 int sdcc2_init(struct sdcc2_host *host);
 int sdcc2_read(struct sdcc2_host *host, uint64_t offset, void *dst, size_t bytes);
 int sdcc2_slice_open(route_a_ufs_raw_read_fn read, void *ctx, uint64_t sectors,
-                     const uint8_t guid[16], uint8_t scratch[1024], struct route_a_ufs_slice *out);
+                     const struct route_a_ufs_slice_selector *selector, uint8_t scratch[1024],
+                     struct route_a_ufs_slice *out);
 int sdcc2_slice_read(const struct route_a_ufs_slice *slice, route_a_ufs_raw_read_fn read,
                      void *ctx, uint64_t offset, void *dst, size_t bytes);
 int RouteASdcc2Open(uint64_t *sectors);

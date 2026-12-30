@@ -4500,16 +4500,16 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 1351,
-      "sha256": "46e170e38c21585736e702f4df5fef2c3010f378e995540f2d6e33ae284be61e",
+      "bytes": 1399,
+      "sha256": "2eb6332e65ea31ccc215074d9fd34fc6433beb70f65e5094f84bca6a72b437d2",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_gpt.c",
-      "bytes": 4854,
-      "sha256": "ec0161338f329e10a3e47cc75a088c5224ceae8453d1f2715ac2a047040b60f6",
+      "bytes": 6676,
+      "sha256": "b84fa97e37f1a4af3747a7619abfb20c86d301112828e4301094203df8e9d6a8",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -4527,8 +4527,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
       "validation": "Host tests for storage request handling and GPT slices. Not built as a complete XNU kernel or run on the physical tablet for this change.",
-      "bytes": 38889,
-      "sha256": "9c14616b475f9eefae1506960054b8636bfead2223c503d9f76f0a25223661ea",
+      "bytes": 39352,
+      "sha256": "cd133d48c15d71a67df4ebb9c857bdbc570be9c972abbcf40333a631721151a9",
       "local_revision": {
         "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
         "previous_bytes": 38479,
@@ -5334,8 +5334,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 25149,
-      "sha256": "f82bd99654d852940902e48c9e1be900e0738460e614ea3f9800828c43ed3875"
+      "bytes": 26495,
+      "sha256": "d8b0661cf29ee290e5f9d05266242f95e4acc95e90511005d3e3bcedbcff835e"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6351,8 +6351,8 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 12835,
-      "sha256": "6873a856f65faa38be12d85a4ba3eb23cf58a3c725d86d77c64f62a18b032499",
+      "bytes": 13088,
+      "sha256": "b7dc2c5800566e0825c56dd1d633e7dc3fafd9fda083e7cee0395926c2c22ca4",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
