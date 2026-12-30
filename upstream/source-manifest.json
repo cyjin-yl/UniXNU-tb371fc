@@ -7192,8 +7192,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "c7f7a91d76c02329c3e7a3dab159eaea22473a8c265773bad52cf77d7a524b8a",
-      "bytes": 14944,
+      "sha256": "4cb292c6bf867bec20439d5d3c59c7c9319252b39c1e5edc0196bfb6e762adf0",
+      "bytes": 15049,
       "component": "route-a-macos"
     },
     {
