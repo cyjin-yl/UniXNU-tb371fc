@@ -35,11 +35,11 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(layout["physical_base"], 0xC0004000)
         self.assertEqual(layout["entry_pa"], 0xC0006000)
         boot = self.payload[layout["boot_args_pa"] - layout["physical_base"]:]
-        self.assertEqual(len(boot), pack.entry.BOOT_SIZE)
+        self.assertEqual(len(boot), pack.platforms.HW_BOOT_BYTES)
         virtual, physical, memory, top = struct.unpack_from("<QQQQ", boot, 8)
         self.assertEqual((virtual, physical), (FIXTURE.BASE, 0xC0004000))
         self.assertEqual(physical + memory, 0xC0000000 + pack.DEFAULT_RAM_SIZE)
-        self.assertEqual(top, layout["boot_args_pa"] + pack.entry.BOOT_SIZE)
+        self.assertEqual(top, layout["boot_args_pa"] + pack.platforms.HW_BOOT_BYTES)
         self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
                          (0x9C000001, 1, 11776, 2944, 1840, 32))
         self.assertEqual(boot[0x6C:boot.index(b"\0", 0x6C)].decode().split(),
@@ -87,7 +87,7 @@ class HardwarePayload(unittest.TestCase):
         at = layout["boot_args_pa"] - layout["physical_base"]
         root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
         described = root["children"]["chosen"]["children"]["memory-map"]["properties"]
-        end = layout["boot_args_pa"] + pack.entry.BOOT_SIZE
+        end = layout["boot_args_pa"] + pack.platforms.HW_BOOT_BYTES
         for name, data in (("TrustCache", cache), ("RAMDisk", disk)):
             address, size = struct.unpack("<QQ", described[name])
             self.assertEqual((address, size), (end, len(data)))

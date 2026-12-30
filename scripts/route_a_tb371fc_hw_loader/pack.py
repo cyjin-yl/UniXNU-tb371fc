@@ -288,7 +288,7 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
         command_line += " serial=3"
     command_line = platforms.boot_command_line(profile, command_line)
     contents = {"TrustCache": trust_cache, "OwnerRootManifest": owner_manifest, "RAMDisk": ramdisk}
-    placed = place(args_pa + entry.BOOT_SIZE, contents)
+    placed = place(args_pa + platforms.HW_BOOT_BYTES, contents)
     memory_map = [(item["name"], struct.pack("<QQ", item["physical_address"], item["size"]))
                   for item in placed]
     adt = board.make_adt(seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=ram_base,
@@ -300,7 +300,8 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
     boot, layout = entry.make_boot_args(
         contract, physical, args_pa, adt, command_line, ram_base=ram_base, ram_size=ram_size,
         stub_limit=physical, boot_video=platforms.HW_BOOT_VIDEO, payloads=placed,
-        signed_ramdisk=(owner_manifest is not None and ramdisk is not None))
+        signed_ramdisk=(owner_manifest is not None and ramdisk is not None),
+        boot_bytes=platforms.HW_BOOT_BYTES)
     payload = bytearray(image + bytes(args_pa - physical - len(image)) + boot)
     for item in placed:
         payload.extend(bytes(item["physical_address"] - physical - len(payload)))

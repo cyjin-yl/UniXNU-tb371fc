@@ -111,6 +111,8 @@ int disableConsoleOutput = 0;
 void *current_proc(void) { return 0; }
 int proc_pid(void *proc) { (void)proc; return 0; }
 char *proc_best_name(void *proc) { (void)proc; return ""; }
+struct tty *km_tty[1];
+void cons_cinput(char c) { (void)c; }
 
 static uint64_t mock_cntvct = 1000000ULL;
 static int mock_usb_cdc_init_calls = 0;
@@ -692,8 +694,21 @@ static void test_dwc3_startxfer_failure_and_set_line_coding(void) {
     assert(dwc3_con.tx_busy == false);
     assert(dwc3_con.tx_pending_len == 0u);
 
-    dwc3_queue_rx_sink();
+    dwc3_queue_rx();
     assert(dwc3_con.rx_busy == false);
+
+    /* What the host types comes out in order; the TRB's size counts down from 512. */
+    assert(dwc3_console_getc() == -1);
+    volatile struct dwc3_trb *rx = (volatile struct dwc3_trb *)(dwc3_con.dma_va + DWC3_TRB_EP1OUT_OFF);
+    memcpy((void *)(dwc3_con.dma_va + DWC3_RXBUF_OFF), "ps\n", 3u);
+    rx->size = 512u - 3u;
+    dwc3_handle_event((2u << 1) | (1u << 6));
+    assert(dwc3_console_getc() == 'p' && dwc3_console_getc() == 's' && dwc3_console_getc() == '\n');
+    assert(dwc3_console_getc() == -1);
+    rx->size = 0u;
+    for (int i = 0; i < 3; i++) dwc3_take_rx();
+    assert(dwc3_con.rx_in - dwc3_con.rx_out == sizeof(dwc3_con.rx));
+    dwc3_con.rx_out = dwc3_con.rx_in;
 
     /* SET_LINE_CODING with wLen=3 must STALL EP0 and NOT touch line_coding */
     uint8_t orig_lc[7];
@@ -1736,6 +1751,15 @@ class FirstLight(unittest.TestCase):
                 "void boot_progress_process_stage(int, const char *, const char *);\n"
                 "void boot_progress_exit(int, const char *, int, unsigned, uint64_t);\n"
             )
+            (inc / "kern/clock.h").write_text(
+                "#define NSEC_PER_MSEC 1000000\n#define clock_interval_to_deadline(n, unit, out) (*(out) = 0)\n")
+            (inc / "kern/sched_prim.h").write_text(
+                "#define THREAD_UNINT 0\ntypedef void *event_t;\ntypedef int wait_result_t;\n"
+                "#define assert_wait_deadline(event, how, when) ((void)(event), (void)(when))\n"
+                "#define thread_block_parameter(next, value) ((void)(value))\n")
+            (inc / "kern/thread.h").write_text(
+                "typedef void *thread_t;\n#define KERN_SUCCESS 0\n#define thread_deallocate(thread) ((void)(thread))\n"
+                "#define kernel_thread_start(run, value, out) ((void)(run), *(out) = 0, 1)\n")
             (inc / "machine/atomic.h").write_text("#include <stdint.h>\n")
             (inc / "arm64/proc_reg.h").write_text(
                 "#include <stdint.h>\n"
@@ -1798,7 +1822,7 @@ class FirstLight(unittest.TestCase):
             ]
             for old, new in replacements:
                 self.assertIn(old, bp_src)
-                bp_src = bp_src.replace(old, new, 1)
+                bp_src = bp_src.replace(old, new)
 
             (tmp / "boot_progress_host.c").write_text(bp_src)
             harness = tmp / "harness.c"

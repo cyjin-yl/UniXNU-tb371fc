@@ -189,10 +189,10 @@ class LayoutTests(unittest.TestCase):
 
     def test_boot_args_fields_and_virtual_tree_pointer(self):
         boot, layout = M.make_boot_args(self.contract, 0x50004000, 0x52000000, b"test-adt", "-v")
-        self.assertEqual(len(boot), M.BOOT_SIZE)
+        self.assertEqual(len(boot), 0x4000)
         self.assertEqual(struct.unpack_from("<HH", boot), (2, 2))
         self.assertEqual(struct.unpack_from("<Q", boot, 8)[0], self.contract["virtual_base"])
-        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x52000000 + M.BOOT_SIZE)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x52004000)
         self.assertEqual(struct.unpack_from("<QI", boot, 0x60), (layout["device_tree_va"], 8))
         self.assertEqual(boot[0x1000:0x1008], b"test-adt")
         self.assertEqual(boot[0x6C:0x6F], b"-v\0")
@@ -221,7 +221,7 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(M.EntryError, "command line"):
             M.make_boot_args(self.contract, 0x50004000, 0x52000000, b"", "a\0b")
         with self.assertRaisesRegex(M.EntryError, "ADT"):
-            M.make_boot_args(self.contract, 0x50004000, 0x52000000, bytes(M.BOOT_SIZE - 0xfff), "")
+            M.make_boot_args(self.contract, 0x50004000, 0x52000000, bytes(0x3001), "")
 
     def test_no_adt_leaves_both_fields_zero(self):
         boot, layout = M.make_boot_args(self.contract, 0x50004000, 0x52000000, b"", "")
@@ -229,8 +229,8 @@ class LayoutTests(unittest.TestCase):
         self.assertIsNone(layout["device_tree_pa"])
 
     def test_firmware_payload_reservations_cover_exact_adt_descriptors(self):
-        payloads = [dict(name="TrustCache", physical_address=0x52008000, size=85214),
-                    dict(name="RAMDisk", physical_address=0x52020000, size=0x4000000)]
+        payloads = [dict(name="TrustCache", physical_address=0x52004000, size=85214),
+                    dict(name="RAMDisk", physical_address=0x5201c000, size=0x4000000)]
         memory_map = [(p["name"], struct.pack("<QQ", p["physical_address"], p["size"])) for p in payloads]
         adt = M.make_adt("cortex-a76", bytes(range(256)), memory_map=memory_map)
         tree, consumed = parse_adt(adt)
@@ -241,8 +241,8 @@ class LayoutTests(unittest.TestCase):
         boot, layout = M.make_boot_args(self.contract, 0x50004000, 0x52000000, adt,
                                        "rd=md0", payloads=payloads)
         self.assertEqual(consumed, len(adt))
-        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x56020000)
-        self.assertEqual(layout["top_of_kernel_data"], 0x56020000)
+        self.assertEqual(struct.unpack_from("<Q", boot, 0x20)[0], 0x5601c000)
+        self.assertEqual(layout["top_of_kernel_data"], 0x5601c000)
         self.assertEqual(layout["firmware_payloads"], payloads)
 
     def test_invalid_firmware_reservations_are_rejected(self):
@@ -1310,7 +1310,7 @@ class SeedAndReportTests(unittest.TestCase):
                     self.assertEqual(consumed, tree_size)
                     chosen = next(n for n in tree["children"] if n["properties"]["name"] == b"chosen\0")
                     memory_map = next(n for n in chosen["children"] if n["properties"]["name"] == b"memory-map\0")
-                    first = M.BOOT_SIZE + (0x92000000 if machine == "tb371fc" else 0x52000000)
+                    first = 0x92004000 if machine == "tb371fc" else 0x52004000
                     self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["TrustCache"]),
                                      (first, len(b"opaque kernel-validated input")))
                     self.assertEqual(struct.unpack("<QQ", memory_map["properties"]["RAMDisk"]),
@@ -1495,8 +1495,8 @@ class SeedAndReportTests(unittest.TestCase):
                 self.assertTrue(loaders[0].endswith(",addr=0x90004000,force-raw=on"))
                 self.assertTrue(loaders[1].endswith(",addr=0x92000000,force-raw=on"))
                 if payloads:
-                    self.assertTrue(loaders[2].endswith(",addr=0x92008000,force-raw=on"))
-                    self.assertTrue(loaders[3].endswith(",addr=0x9200c000,force-raw=on"))
+                    self.assertTrue(loaders[2].endswith(",addr=0x92004000,force-raw=on"))
+                    self.assertTrue(loaders[3].endswith(",addr=0x92008000,force-raw=on"))
                 self.assertEqual((report["qemu"]["modeled_cpus"], report["qemu"]["boot_cpus"]), (8, 1))
                 self.assertEqual(report["qemu"]["cpu"], "cortex-a55")
 

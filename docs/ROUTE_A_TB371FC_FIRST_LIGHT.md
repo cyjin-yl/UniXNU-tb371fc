@@ -354,7 +354,15 @@ What XNU's build for this board needed:
 - **CPU number.** On SM8250 the number is in MPIDR affinity level 1 and level 0 is always 0. `start.s` looked at level 0 only, so every processor would have taken cpu0's data. It now uses both.
 - **Signals.** The GICv3 path had no inter-processor interrupts. SGI 0 is enabled on each redistributor, sent through `ICC_SGI1R_EL1`, and `sleh_irq` hands it to `cpu_signal_handler()`.
 - **Start.** cpu0, and only cpu0, starts a thread from `PE_cpu_machine_init` that registers each `/cpus` node and calls PSCI `CPU_ON`. `PE_cpu_machine_init` runs on every processor: without the check each new processor starts the thread again, with interrupts off, and `zalloc` panics.
-- **Boot arguments.** The eight nodes do not fit in the old 12 KiB for the device tree; the buffer is 32 KiB now.
+- **Boot arguments.** The eight nodes do not fit in the old 12 KiB for the device tree; the hardware tree gets 32 KiB now. The QEMU boards keep their recorded layout.
 - **ArmCpu** is used for cpu0 only. Do not pass `smp=1`: it would probe the secondaries too.
 
 In QEMU pass `interrupt-masked-debug-mode=0` when the host has fewer than eight free processors. XNU panics when an interrupt handler takes over 625 us, and a virtual processor that the host put aside exceeds that. Do not pass it on the tablet, where the check is meaningful.
+
+## Typing on the console
+
+The USB console takes input. What the host sends to `/dev/ttyACM0` goes to the console's tty, on the path of a serial keyboard (`cons_cinput`). The roots of `make_launchd_root.py` run a bash on the console, so this is a root shell on the tablet:
+
+    printf 'ps -axo pid,stat,time,comm\n' > /dev/ttyACM0
+
+Another program can keep the port open to record the answers. `log show --last 5m --predicate 'process == "loginwindow"'` tells what a program waits for.

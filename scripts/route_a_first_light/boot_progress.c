@@ -11,6 +11,9 @@
  * Nothing here runs unless boot_args describes exactly the TB371FC panel.
  */
 #include <kern/boot_progress.h>
+#include <kern/clock.h>
+#include <kern/sched_prim.h>
+#include <kern/thread.h>
 #if defined(XNU_BOOT_PROGRESS) && XNU_BOOT_PROGRESS
 #include <stdbool.h>
 #include <machine/atomic.h>
@@ -89,6 +92,8 @@ extern int disableConsoleOutput;                /* serial_console.c */
 extern void *current_proc(void);
 extern int proc_pid(void *proc);
 extern char *proc_best_name(void *proc);
+extern void cons_cinput(char c);                /* bsd/dev/arm/km.c */
+extern struct tty *km_tty[1];
 
 /*
  * The addresses change when arm_vm_init replaces the bootstrap tables, and a
@@ -359,14 +364,43 @@ panel_char(char c)
 	progress.x++;
 }
 
+/*
+ * One processor at a time: two of them would lose log bytes and move the cursor off the panel. The
+ * other processors start after bsd_init; before that, exclusives may not work yet and are not needed.
+ * The wait is bounded, because a processor that a panic stopped may hold the lock.
+ */
+static void
+put_char(char c)
+{
+	static bool busy;
+	const bool lock = progress.reached >> (LEVELS - 1);
+	uint64_t daif = 0;
+	bool held = false;
+	if (lock) {
+		daif = __builtin_arm_rsr64("DAIF");
+		__builtin_arm_wsr64("DAIFSet", 0x7);
+		uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + __builtin_arm_rsr64("CNTFRQ_EL0") / 1000;
+		while (!(held = !__atomic_test_and_set(&busy, __ATOMIC_ACQUIRE)) && __builtin_arm_rsr64("CNTVCT_EL0") < end) {
+			__asm__ volatile ("yield");
+		}
+	}
+	log_byte(c);
+	if (!progress.graphics) {
+		panel_char(c);
+	}
+	if (held) {
+		__atomic_clear(&busy, __ATOMIC_RELEASE);
+	}
+	if (lock) {
+		__builtin_arm_wsr64("DAIF", daif);
+	}
+}
+
 static void
 emit(const char *text)
 {
 	for (; *text; text++) {
-		log_byte(*text);
-		if (!progress.graphics) {
-			panel_char(*text);
-		}
+		put_char(*text);
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 		if (progress.usb_console) {
 			tb371fc_usb_console_pe_kputc(*text);
@@ -673,10 +707,7 @@ boot_progress_putc(char c)
 	if (c == '\r') {
 		return;
 	}
-	log_byte(c);
-	if (!progress.graphics) {
-		panel_char(c);
-	}
+	put_char(c);
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	if (progress.usb_console) {
 		tb371fc_usb_console_pe_kputc(c);
@@ -685,6 +716,20 @@ boot_progress_putc(char c)
 	if (c == '\n' && dwc3_con.ready) {
 		dwc3_console_poll(progress.log);
 	}
+}
+
+/* What the host types goes to the console's tty, as serial_keyboard_poll() does for a serial port. */
+static void
+console_input(void *unused, wait_result_t result)
+{
+	uint64_t next;
+	(void)result;
+	for (int c; km_tty[0] && (c = dwc3_console_getc()) >= 0;) {
+		cons_cinput((char)c);
+	}
+	clock_interval_to_deadline(16, NSEC_PER_MSEC, &next);
+	assert_wait_deadline((event_t)&dwc3_con.rx, THREAD_UNINT, next);
+	thread_block_parameter(console_input, unused);
 }
 
 void
@@ -731,6 +776,11 @@ boot_progress_stage(const char *stage)
 	for (int i = 0; i < LEVELS; i++) {
 		if (same(stage, levels[i].stage)) {
 			reach(i);
+			thread_t thread;
+			if (i == LEVELS - 1 && dwc3_con.ready &&
+			    kernel_thread_start(console_input, NULL, &thread) == KERN_SUCCESS) {
+				thread_deallocate(thread);
+			}
 			return;
 		}
 	}

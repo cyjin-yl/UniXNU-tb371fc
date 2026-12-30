@@ -162,9 +162,9 @@ class TB371FCBootArgs(unittest.TestCase):
 
     def test_abi_fields_and_adt_pointer_use_tb371fc_ram(self):
         boot, layout = self.boot()
-        self.assertEqual(len(boot), entry.BOOT_SIZE)
+        self.assertEqual(len(boot), 0x4000)
         self.assertEqual(struct.unpack_from("<HH4xQQQQ", boot),
-                         (2, 2, 0xFFFFFFF007004000, 0x90004000, 0x0FFFC000, 0x92000000 + entry.BOOT_SIZE))
+                         (2, 2, 0xFFFFFFF007004000, 0x90004000, 0x0FFFC000, 0x92004000))
         self.assertEqual(struct.unpack_from("<Q", boot, 0x478), (0x0FFFC000,))
         tree_va, tree_size = struct.unpack_from("<QI", boot, 0x60)
         self.assertEqual(tree_va, 0xFFFFFFF009001000)
@@ -181,7 +181,7 @@ class TB371FCBootArgs(unittest.TestCase):
     def test_virt_defaults_keep_the_previous_address_translation(self):
         boot, layout = entry.make_boot_args(self.CONTRACT, 0x50004000, 0x52000000, b"adt", "-v")
         self.assertEqual(struct.unpack_from("<HH4xQQQQ", boot),
-                         (2, 2, 0xFFFFFFF007004000, 0x50004000, 0x0FFFC000, 0x52000000 + entry.BOOT_SIZE))
+                         (2, 2, 0xFFFFFFF007004000, 0x50004000, 0x0FFFC000, 0x52004000))
         self.assertEqual((layout["ram_base"], layout["ram_size"]), (0x40000000, 0x20000000))
         self.assertEqual(struct.unpack_from("<QI", boot, 0x60), (0xFFFFFFF009001000, 3))
 

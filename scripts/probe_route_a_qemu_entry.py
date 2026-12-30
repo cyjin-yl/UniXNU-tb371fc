@@ -34,7 +34,7 @@ import route_a_qemu_platform as platforms
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = platforms.VIRT_SOURCES
 RAM_BASE, RAM_SIZE, BLOCK = platforms.VIRT_RAM_BASE, platforms.VIRT_RAM_SIZE, 0x200000
-STUB_BASE, STUB_LIMIT, BOOT_SIZE = platforms.VIRT_STUB_BASE, platforms.VIRT_STUB_LIMIT, 0x8000
+STUB_BASE, STUB_LIMIT, BOOT_SIZE = platforms.VIRT_STUB_BASE, platforms.VIRT_STUB_LIMIT, 0x4000
 MAX_LOG = 16 * 1024 * 1024
 UINT64_END = 1 << 64
 DEBUGGER_SYMBOL = "_DebuggerTrapWithState"
@@ -236,7 +236,8 @@ def make_adt(cpu, seed, *, memory_map=()):
 
 def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
                    ram_base=RAM_BASE, ram_size=RAM_SIZE, stub_limit=STUB_LIMIT, payloads=(),
-                   boot_video=None, signed_ramdisk=False):
+                   boot_video=None, signed_ramdisk=False, boot_bytes=BOOT_SIZE):
+    """boot_bytes is the page of boot_args and the device tree behind it."""
     base, span = contract["virtual_base"], contract["memory_span"]
     require(isinstance(ram_base, int) and isinstance(ram_size, int)
             and ram_base >= 0 and ram_size > 0 and ram_base + ram_size <= UINT64_END,
@@ -250,15 +251,15 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
     require(physical_base >= stub_limit, "kernel overlaps the entry trampoline")
     require(args_pa % 0x4000 == 0 and physical_base + span <= args_pa,
             "boot_args must be 16 KiB aligned and follow the complete kernel image")
-    require(args_pa + BOOT_SIZE <= ram_end, "boot_args exceeds fixture RAM")
+    require(args_pa + boot_bytes <= ram_end, "boot_args exceeds fixture RAM")
     memory_size = ram_end - physical_base
     # Even with a downward-rounded number of 2 MiB bootstrap blocks, all inputs
     # fit. QEMU owns the 16 KiB prefix too; this does not prove UEFI ownership.
     mapped_start = physical_base & -BLOCK
     conservative_end = mapped_start + (memory_size & -BLOCK)
-    require(ram_base <= mapped_start and args_pa + BOOT_SIZE <= conservative_end,
+    require(ram_base <= mapped_start and args_pa + boot_bytes <= conservative_end,
             "payload does not fit the conservative initial block mapping")
-    top = args_pa + BOOT_SIZE
+    top = args_pa + boot_bytes
     names = set()
     for payload in payloads:
         name, address, size = payload["name"], payload["physical_address"], payload["size"]
@@ -279,10 +280,10 @@ def make_boot_args(contract, physical_base, args_pa, adt, command_line, *,
                 "OwnerRootManifest exceeds its boot memory or physical address bounds")
         top = (address + size + 0x3fff) & -0x4000
         require(top <= conservative_end, "firmware payload exceeds mapped fixture RAM")
-    require(len(adt) <= BOOT_SIZE - 0x1000, "synthetic ADT exceeds its reserved buffer")
+    require(len(adt) <= boot_bytes - 0x1000, "synthetic ADT exceeds its reserved buffer")
     encoded = command_line.encode("ascii")
     require(len(encoded) < 1024 and b"\0" not in encoded, "invalid boot command line")
-    boot = bytearray(BOOT_SIZE)
+    boot = bytearray(boot_bytes)
     struct.pack_into("<HH4xQQQQ", boot, 0, 2, 2, base, physical_base,
                      memory_size, top)
     if boot_video is not None:

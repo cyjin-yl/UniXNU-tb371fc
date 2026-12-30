@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 /*
- * Minimal polling TX-only Synopsys DWC3 High-Speed USB CDC-ACM console
+ * Minimal polling Synopsys DWC3 High-Speed USB CDC-ACM console
  * for unattended real-hardware bring-up on Lenovo TB371FC (SM8250).
  *
  * Design invariants:
@@ -35,7 +35,7 @@
 #define DWC3_TRB_EP1IN_OFF  0x1440u   /* 16 B EP1-IN TRB */
 #define DWC3_TRB_EP1OUT_OFF 0x1480u   /* 16 B EP1-OUT TRB */
 #define DWC3_TXBUF_OFF      0x2000u   /* 512 B Bulk-IN staging buffer */
-#define DWC3_RXBUF_OFF      0x2400u   /* 512 B Bulk-OUT sink buffer */
+#define DWC3_RXBUF_OFF      0x2400u   /* 512 B Bulk-OUT buffer */
 
 /* Synopsys DWC3 register offsets */
 #define DWC3_GCTL           0xc110u
@@ -127,6 +127,8 @@ static struct {
 	uint32_t smmu_cb;
 	uint32_t smmu_old_sctlr;
 	uint32_t tx_packets;
+	uint8_t rx[1024];               /* what the host typed: the poll fills it, one thread empties it */
+	uint32_t rx_in, rx_out;
 	uint32_t ep0_events;
 } dwc3_con = {
 	.line_coding = { 0x00, 0xc2, 0x01, 0x00, 0x00, 0x00, 0x08 }, /* 115200 8N1 */
@@ -434,8 +436,36 @@ dwc3_configure_ep0(uint32_t mps, bool modify)
 	}
 }
 
+/* The TRB's size field counts down from 512. What does not fit is lost, as on a serial port. */
 static void
-dwc3_queue_rx_sink(void)
+dwc3_take_rx(void)
+{
+	volatile struct dwc3_trb *trb = (volatile struct dwc3_trb *)(dwc3_con.dma_va + DWC3_TRB_EP1OUT_OFF);
+	volatile uint8_t *data = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_RXBUF_OFF);
+	uint32_t left = trb->size & 0xffffffu;
+	uint32_t in = dwc3_con.rx_in;
+	for (uint32_t i = 0; left <= 512u && i < 512u - left &&
+	    in - __atomic_load_n(&dwc3_con.rx_out, __ATOMIC_ACQUIRE) < sizeof(dwc3_con.rx); i++) {
+		dwc3_con.rx[in++ % sizeof(dwc3_con.rx)] = data[i];
+	}
+	__atomic_store_n(&dwc3_con.rx_in, in, __ATOMIC_RELEASE);
+}
+
+/* The next character from the host, or -1. For one caller only. */
+static int
+dwc3_console_getc(void)
+{
+	uint32_t out = dwc3_con.rx_out;
+	if (out == __atomic_load_n(&dwc3_con.rx_in, __ATOMIC_ACQUIRE)) {
+		return -1;
+	}
+	int c = dwc3_con.rx[out % sizeof(dwc3_con.rx)];
+	__atomic_store_n(&dwc3_con.rx_out, out + 1u, __ATOMIC_RELEASE);
+	return c;
+}
+
+static void
+dwc3_queue_rx(void)
 {
 	if (!dwc3_con.configured || dwc3_con.rx_busy) {
 		return;
@@ -475,7 +505,7 @@ dwc3_configure_data_eps(void)
 	dwc3_con.configured = true;
 	dwc3_con.tx_busy = false;
 	dwc3_con.rx_busy = false;
-	dwc3_queue_rx_sink();
+	dwc3_queue_rx();
 }
 
 static uint8_t
@@ -741,7 +771,8 @@ dwc3_handle_event(uint32_t ev)
 			dwc3_con.tx_packets++;
 		} else if (ep == 2u && etype == 1u) { /* Bulk-OUT XferComplete */
 			dwc3_con.rx_busy = false;
-			dwc3_queue_rx_sink();
+			dwc3_take_rx();
+			dwc3_queue_rx();
 		}
 	}
 }
