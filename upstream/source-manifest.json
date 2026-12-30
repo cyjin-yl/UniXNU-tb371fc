@@ -7198,8 +7198,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "4cb292c6bf867bec20439d5d3c59c7c9319252b39c1e5edc0196bfb6e762adf0",
-      "bytes": 15049,
+      "sha256": "ee59d12f7c50b9b8896c1c4fc7296beea8d232c60d580140bad5dc277ab3f78c",
+      "bytes": 15129,
       "component": "route-a-macos"
     },
     {
@@ -7210,8 +7210,20 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "f33f33f513696442048f5a3334f63b16f800432eb47921d33b5dee00f9d7dcc4",
-      "bytes": 5671,
+      "sha256": "9467ad0ddaa4b1e6df78f576c5658357b79cbc32a5825a3d97199858038a93a9",
+      "bytes": 7217,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Clock.cpp",
+      "sha256": "2a028f17db201f0583c0cee35130b2c8fd0dd1860160eb5a7f0e098b74b24b2e",
+      "bytes": 2879,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Tb371fcPmic.h",
+      "sha256": "46b646910a771996ef54693c792fe73c75522991a3525b01fafb6418b258b07c",
+      "bytes": 1751,
       "component": "route-a-macos"
     },
     {
@@ -7221,5 +7233,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 881
+  "file_count": 883
 }

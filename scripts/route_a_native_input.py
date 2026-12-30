@@ -29,13 +29,14 @@ SOURCE = "package/Tb371fcInput/MacHidInput.cpp"
 UNITS = {
     "package/Tb371fcInput/InputTestSysctl.c": (),
     "package/Tb371fcInput/Battery.cpp": (),
+    "package/Tb371fcInput/Clock.cpp": (),
     "package/Tb371fcInput/Backlight.cpp": (),
     "package/Tb371fcButtons/Tb371fcButtonsRuntime.cpp": (),
     "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp": ("package/QcomGeniSpi", "package/NovatekProtocol"),
     "package/Tb371fcTouch/Tb371fcTouchPublish.c": (),
     "package/Tb371fcTouch/Tb371fcTouchReport.c": (),
 }
-HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
+HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h")
