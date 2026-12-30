@@ -332,9 +332,10 @@ apps_smmu_geometry_valid(uint32_t idr0, uint32_t idr1,
 /*
  * Give one stream of the applications SMMU a context bank of its own that does not translate. The bank's
  * number (0xff: the stream already bypassed) and old SCTLR and the stream's slot go to the pointers.
+ * attributes: SCTLR's fields for the memory type of the accesses (MTCFG, MemAttr, SHCFG, RACFG, WACFG); 0 keeps the device's own.
  */
 static bool
-apps_smmu_bypass(uint32_t sid, uint32_t *slot, uint32_t *bank, uint32_t *old_sctlr)
+apps_smmu_bypass(uint32_t sid, uint32_t attributes, uint32_t *slot, uint32_t *bank, uint32_t *old_sctlr)
 {
 	uintptr_t smmu = ml_io_map(APPS_SMMU_PHYS, APPS_SMMU_SIZE);
 	if (!smmu) {
@@ -435,7 +436,7 @@ apps_smmu_bypass(uint32_t sid, uint32_t *slot, uint32_t *bank, uint32_t *old_sct
 	/* Configure ONLY this stream's exclusive context bank as VA64 stage-1 bypass (SCTLR.M=0). */
 	r[(0x1800 + 4 * cb) / 4] = 1u;          /* CBA2R: VA64=1 */
 	r[(0x1000 + 4 * cb) / 4] = (1u << 16);  /* CBAR: TYPE=1 (S1_TRANS_S2_BYPASS) */
-	r[cb_off / 4] = 0u;                     /* SCTLR: M=0 (bypass) */
+	r[cb_off / 4] = attributes;             /* SCTLR: M=0 (bypass) */
 	__builtin_arm_dsb(DSB_SY);
 	r[(cb_off + 0x618) / 4] = 0u;           /* CB_TLBIALL */
 	__builtin_arm_dsb(DSB_SY);
@@ -462,7 +463,7 @@ apps_smmu_bypass(uint32_t sid, uint32_t *slot, uint32_t *bank, uint32_t *old_sct
 static bool
 dwc3_smmu_bypass_usb1(void)
 {
-	return apps_smmu_bypass(USB1_SMMU_SID, &dwc3_con.smmu_slot, &dwc3_con.smmu_cb, &dwc3_con.smmu_old_sctlr);
+	return apps_smmu_bypass(USB1_SMMU_SID, 0, &dwc3_con.smmu_slot, &dwc3_con.smmu_cb, &dwc3_con.smmu_old_sctlr);
 }
 
 static void

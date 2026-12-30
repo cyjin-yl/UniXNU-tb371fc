@@ -2673,32 +2673,32 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchPublish.c",
-      "sha256": "acce878cec655f6148780cafc523ae3afedc0dc346355ff13045c53ae11b0893",
-      "bytes": 1655,
+      "sha256": "23c36ef94adee1b372625fa68e16d0ff04d2e95758f7e47f26fc7d53a67c3d7b",
+      "bytes": 2278,
       "component": "touch-v121"
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchPublish.h",
-      "sha256": "4c3a9e298e11f297be88b190dd7150f5f300300bc170523ee045f63cd49d86a7",
-      "bytes": 351,
+      "sha256": "2aa5dd6b77a8e9b9ac50102a4fa1ad2e1bf13d41034adc230df98ba3b4b9e44f",
+      "bytes": 581,
       "component": "touch-v121"
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
-      "sha256": "b9716b385dd6f75a304074136fcb3b4ac3ed0bba3655a9670a142d59865a63f5",
-      "bytes": 6658,
+      "sha256": "a6f29b630218967e8c545c66ff271ccfa30023eb6e9944e4b1a7b258b2569c10",
+      "bytes": 6588,
       "component": "touch-v121"
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.h",
-      "sha256": "4bf17a38ad6fe613beb89ab5d8a6fd43b4d2317ee29bf8d41e78a13f8fd9206b",
-      "bytes": 3295,
+      "sha256": "74d8fa95afbeb977b831338cabb065918989c373e50ae60bc4d1ac0fc314e978",
+      "bytes": 3443,
       "component": "touch-v121"
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp",
-      "sha256": "1ada43bc1427bcc4b2cea49fc6cc41371577410ab813f905c567731c256b25f1",
-      "bytes": 12127,
+      "sha256": "e86fcf9b76119780c6df26b6467a33786cba18249b7afbd2b3a28c9e038d5923",
+      "bytes": 12624,
       "component": "touch-v121"
     },
     {
@@ -3025,8 +3025,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 71879,
-      "sha256": "93a4cf4a42a806a63ec77b76bfca9f24150ab16ef07f1c8cb7b1b22d3a46ae1a",
+      "bytes": 72109,
+      "sha256": "a20e09c2cb33b3610a4b75e1b28bfb0ae9be494034d3ff45e0d19f771dde416e",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
@@ -3708,13 +3708,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 30536,
-      "sha256": "705c0816b12dba97114a2902738f6ce9f180fcf6cf139fa98412cb4168786740"
+      "bytes": 30855,
+      "sha256": "beb7523e62c84510d36f48e02bf4ef3bd2340fd6fc0dd522aaeb471b21cbb64a"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 38842,
-      "sha256": "dca9cede38a5db2d9619d1fb76221c85958c613867daffdd3db9c0b76bd8540a"
+      "bytes": 38997,
+      "sha256": "8f90b6745c742636f7acaa1db823bd6500c604074bfbd033f5dc38e350c990f5"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -4035,8 +4035,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 7366,
-      "sha256": "4309b263a98381f54df2bb11b9cdedd5badf9b15482920433985b1a41957e80e"
+      "bytes": 7623,
+      "sha256": "a36f22fcf31a9ca4d827aa200cc55c4473d5e526f1d50147637e3a44ce7efd0c"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -5690,8 +5690,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
-      "bytes": 24255,
-      "sha256": "7bd0e484cfe38544f388a46b448e5ac05bf4aacdfbf7e63bd0f4183060e8fba3",
+      "bytes": 24267,
+      "sha256": "5e6137639af56a4104cf68e4f730e30a954d0e4b7c6d9f8fe90b369e67c8a1f6",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -6399,8 +6399,8 @@
     },
     {
       "path": "tests/tb371fc_touch_report_test.c",
-      "sha256": "7e34a57620c0c574830386a1dbc0129b928496f2bc324a788edaa4ff86586c77",
-      "bytes": 4069,
+      "sha256": "66352ed23f1ae934ba8b197a8fe4466c301c38fbc13712c6088eb061c7556506",
+      "bytes": 5296,
       "component": "portable-input-test"
     },
     {
@@ -7200,8 +7200,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "0ec4e0274ef7c51d144092ca54e56424eb334448d9def35cd92dfac7c9538e11",
-      "bytes": 20292,
+      "sha256": "b085f5f24aa92c5af3e728898baa5631f6c76affe616ca4506310ad73b337297",
+      "bytes": 23022,
       "component": "route-a-macos"
     },
     {
@@ -7212,14 +7212,20 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "e62121f50a3bceee43b169ad2827cc77ffcb026154b812f3a213b26a6e87430b",
-      "bytes": 15174,
+      "sha256": "e58594e7a51cab462253980be6bff03e84c3c256b61d86efdc524c340cee208b",
+      "bytes": 17613,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_native_wifi.py",
+      "sha256": "e12689111034d8a8b62d2d7d246af6cd8980e1e757aab8e9a8baf76abb7f5562",
+      "bytes": 4525,
       "component": "route-a-macos"
     },
     {
       "path": "package/Tb371fcInput/Backlight.cpp",
-      "sha256": "427179a6e2f62dc0f48976898d6870fc4feab6e9940c957443e1c7c673c86d4b",
-      "bytes": 6544,
+      "sha256": "4414a05cc667233c4706329f3a62f81918ae017959d578542540fd332adb78be",
+      "bytes": 7710,
       "component": "route-a-macos"
     },
     {
@@ -7251,7 +7257,43 @@
       "sha256": "e2bc65e5fbe73a66fc3a5b5f1e45a283fc46f41ed6cd35e38f33b8d2bfd658cf",
       "bytes": 2378,
       "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/Host.c",
+      "sha256": "c7adffd87ce05763e7555cc92b46420dccb010387b04f6033981e1283e996e59",
+      "bytes": 20674,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/Host.h",
+      "sha256": "e901ea7010a2d83fed7420c33fd78f0ff9fd704d7a795e46c52d48c934d5b21b",
+      "bytes": 2735,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/README.md",
+      "sha256": "cba4863c5480c7c8e17ed73a8823cea2617649cc7bed582058c21f0b3c3a9c04",
+      "bytes": 2339,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/Shim.c",
+      "sha256": "55d8c94b9360f978ec40e2813244c899762bb7182f4e882897be8f63c25501d1",
+      "bytes": 33328,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/include/tb_prefix.h",
+      "sha256": "bc682e92fb5ba98bed4d40071ea00e63c9c3b27c7563d8ee6732904ea5f7d8f4",
+      "bytes": 543,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/symbols.txt",
+      "sha256": "da9daa49edd1afea2af88ecbc5c40faf9ec5e355a4c5043f69bb0fc6fa1af60d",
+      "bytes": 33809,
+      "component": "route-a-macos"
     }
   ],
-  "file_count": 886
+  "file_count": 893
 }

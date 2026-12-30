@@ -371,8 +371,8 @@ int main(void) {
     hw.report_payload[67] = (uint8_t)(18400u & 0xffu);
     hw.report_payload[68] = (uint8_t)(29440u >> 8);
     hw.report_payload[69] = (uint8_t)(29440u & 0xffu);
-    hw.report_payload[70] = 0x00u;
-    hw.report_payload[71] = 0x04u; /* pressure 1024 */
+    hw.report_payload[70] = 0x04u; /* pressure 1024, big endian */
+    hw.report_payload[71] = 0x00u;
     hw.report_payload[72] = (uint8_t)(-15);
     hw.report_payload[73] = 20u;
     hw.report_payload[76] = 0x03u; /* btn1 + btn2 */

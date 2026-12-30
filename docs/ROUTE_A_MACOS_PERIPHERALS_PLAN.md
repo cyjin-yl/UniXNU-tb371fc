@@ -1,0 +1,29 @@
+# Peripherals of the TB371FC in macOS: what is there and what is missing
+
+The reference is the Linux series of `cyjin-yl/tb371fc-mainline`: everything that works there should work in macOS on UniXNU too. One row per part. "Tablet" and "QEMU" say where it was really seen; a driver that only compiles says so. Boot-args are described in [ROUTE_A_MACOS_METAL_BUNDLE.md](ROUTE_A_MACOS_METAL_BUNDLE.md).
+
+State: 2026-12-30.
+
+| Part | Linux reference | macOS state | Next step |
+|---|---|---|---|
+| Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet | GPU copy of the frame, page flip |
+| Touch | `0023` NT36523 | Tablet | – |
+| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. Host test only | Try on the tablet |
+| Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet (keyboard) | Touchpad gestures |
+| Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume |
+| USB network | – (gadget) | QEMU: enumerates, `en0` is there; no address yet | DHCP |
+| Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx | Run in QEMU, then tablet; later macOS's own Wi-Fi interface |
+| Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark; not tried yet. No sleep: nothing could wake the machine | PSCI suspend with the key as wake source |
+| Charging | `0007` PM8150B charger | Read only (source, charging or not); the boot loader's limits stay | Current limit, thermal limit, watchdog |
+| Bluetooth | `hci_uart` QCA6390, UART6 | Missing; a UART module with host tests exists | High-speed UART, rampatch and NVM, HCI transport for macOS's `bluetoothd` |
+| Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
+| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Missing | Start the ADSP (PAS, SMEM, GLINK, APR), then TFA9894 and an audio device for macOS |
+| Motion, light, compass | `hexagonrpcd`, `libssc` | Missing | SLPI (PAS), QRTR over GLINK, the DSP's file server, SSC |
+| Vibration | `0074` PM8150B haptics | Missing | SPMI writes to the haptics block |
+| Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |
+| Cameras, autofocus | `camss`, `0010`–`0012` | Missing | CCI, CSIPHY, CSID, VFE, and an image pipeline; CMIO needs a plug-in |
+| Fingerprint | `0063` and libfprint driver | Missing | Matching runs in the vendor's secure program and in our own library; macOS's own Touch ID needs Apple's Secure Enclave, so this can only become an authorization plug-in |
+| USB host, DisplayPort | `dwc3`, `0005` PS5169 | Missing | xHCI on the second port role; no display or hub to test with here |
+| NPU | `npu/` | Missing | After the desktop; Core ML has no public backend interface |
+
+Parts that share a base: ADSP, SLPI and CDSP all need the same three things (loading a signed image through PAS, shared memory with GLINK, and QRTR or APR on top). That base comes first, then audio and sensors.

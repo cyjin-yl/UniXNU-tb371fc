@@ -37,6 +37,36 @@ static void set_checksum(uint8_t *report)
   report[65] = (uint8_t)(0u - sum);
 }
 
+static Tb371fcStylusState pens[2];
+static unsigned pen_count;
+static void pen_notified(void *context, const Tb371fcStylusState *pen)
+{
+  assert(context == pens && pen_count < 2);
+  pens[pen_count++] = *pen;
+}
+
+/* Linux (0001-23, nvt_ts_work_func): every number of the pen is big endian. */
+static void test_pen(void)
+{
+  uint8_t report[TB371FC_TOUCH_REPORT_BYTES] = {0};
+  Tb371fcStylusState pen;
+  const uint8_t block[] = {1, 0x47, 0xe0, 0x73, 0x00, 0x0a, 0xbc, 0xf6, 20, 0x01, 0x02, 1, 50};
+  memcpy(report + 66, block, sizeof(block));
+  set_checksum(report);
+  assert(tb371fc_touch_decode_stylus(report, sizeof(report), &pen) == 0);
+  assert(pen.present && pen.native_x == 18400 && pen.native_y == 29440);
+  assert(pen.pressure == 0xabc && pen.distance == 0x102 && pen.tilt_x == -10 && pen.tilt_y == 20);
+  assert(pen.btn1 && !pen.btn2 && pen.battery == 50);
+  native_pen_set_sink(pen_notified, pens);
+  tb371fc_pen_publish(&pen);
+  report[66] = 0xff;
+  assert(tb371fc_touch_decode_stylus(report, sizeof(report), &pen) == 0);
+  tb371fc_pen_publish(&pen);
+  native_pen_set_sink(0, 0);
+  tb371fc_pen_publish(&pen);
+  assert(pen_count == 2 && pens[0].present && pens[0].pressure == 0xabc && !pens[1].present);
+}
+
 int main(void)
 {
   uint8_t report[TB371FC_TOUCH_REPORT_BYTES] = {0};
@@ -107,5 +137,6 @@ int main(void)
   tb371fc_touch_publish(&frame);
   assert(native_touch_seq == 4 && native_touch_count == 0 && notifications == 2);
   native_touch_set_sink(0, 0);
+  test_pen();
   return 0;
 }

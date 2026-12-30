@@ -27,6 +27,24 @@ native_touch_set_sink(void (*sink)(void *), void *context)
   atomic_store_explicit(&touch_sink, sink, memory_order_release);
 }
 
+static _Atomic(void (*)(void *, const Tb371fcStylusState *)) pen_sink;
+static _Atomic(void *) pen_sink_context;
+
+void
+native_pen_set_sink(void (*sink)(void *, const Tb371fcStylusState *), void *context)
+{
+  atomic_store_explicit(&pen_sink_context, context, memory_order_relaxed);
+  atomic_store_explicit(&pen_sink, sink, memory_order_release);
+}
+
+void
+tb371fc_pen_publish(const Tb371fcStylusState *pen)
+{
+  void (*sink)(void *, const Tb371fcStylusState *) = atomic_load_explicit(&pen_sink, memory_order_acquire);
+  if (pen != 0 && sink != 0)
+    sink(atomic_load_explicit(&pen_sink_context, memory_order_relaxed), pen);
+}
+
 void
 tb371fc_touch_publish(const Tb371fcTouchFrame *frame)
 {

@@ -14,6 +14,7 @@
 
 namespace {
 constexpr uint32_t kMost = 2047, kLeast = 20, kNits = 400;       // never dark: nothing here could bring the picture back
+volatile bool dark;                                             // the power key switched the light off
 constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05;
 
 struct Light {
@@ -50,7 +51,13 @@ class Tb371fcBacklight final : public IOService {
     OSDeclareFinalStructors(Tb371fcBacklight)
 
     IOLock *lock;
+    uint32_t chosen;            // what macOS asked for last, also while the light is off
 
+    int write(uint32_t level) {
+        int status = 0;
+        for (Light &light : lights) if (light.there && !status) status = set(light, level);
+        return status;
+    }
     static void range(OSDictionary *all, const char *name, uint64_t least, uint64_t most, uint64_t now) {
         OSDictionary *one = OSDictionary::withCapacity(3);
         if (!one) return;
@@ -75,6 +82,7 @@ class Tb371fcBacklight final : public IOService {
 public:
     bool startWith(IOService *platform, uint32_t level) {
         lock = IOLockAlloc();
+        chosen = level;
         if (!lock || !attach(platform)) return false;
         setProperty("backlight-control", kOSBooleanTrue);
         publish(level);
@@ -84,11 +92,21 @@ public:
     IOReturn change(uint32_t level) {
         level = level < kLeast ? kLeast : level > kMost ? kMost : level;
         IOLockLock(lock);
-        int status = 0;
-        for (Light &light : lights) if (light.there && !status) status = set(light, level);
-        if (!status) publish(level);
+        const int status = dark ? 0 : write(level);
+        if (!status) {
+            chosen = level;
+            publish(level);
+        }
         IOLockUnlock(lock);
         return status ? kIOReturnIOError : kIOReturnSuccess;
+    }
+    void toggle() {
+        IOLockLock(lock);
+        const bool off = !dark;
+        const int status = write(off ? 0 : chosen < kLeast ? kLeast : chosen);
+        if (!status || !off) dark = off;           // after an error the light counts as on, so that the next press tries again
+        IOLockUnlock(lock);
+        IOLog("TB BACKLIGHT: %s, status %d\n", off ? "off" : "on", status);
     }
     IOReturn setProperties(OSObject *properties) override {
         const IOReturn allowed = IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator);
@@ -103,6 +121,7 @@ public:
 OSDefineMetaClassAndFinalStructors(Tb371fcBacklight, IOService)
 
 namespace {
+Tb371fcBacklight *shown;
 void backlight(void *, wait_result_t) {
     IOService *platform;
     while (!(platform = IOService::getPlatform())) IOSleep(100);
@@ -124,6 +143,7 @@ void backlight(void *, wait_result_t) {
     if (!lights[0].there && !lights[1].there) return;
     Tb371fcBacklight *service = OSTypeAlloc(Tb371fcBacklight);
     if (!service || !service->init() || !service->startWith(platform, level)) {OSSafeReleaseNULL(service); return;}
+    __atomic_store_n(&shown, service, __ATOMIC_RELEASE);
     if (percent > 1) IOLog("TB BACKLIGHT: set to %u %%, status %x\n", percent, service->change((percent > 100 ? 100 : percent) * kMost / 100));
 }
 void backlight_start(void) {
@@ -134,3 +154,9 @@ void backlight_start(void) {
 }
 } // namespace
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, backlight_start);
+
+// The power key (MacHidInput.cpp): the light off and on again. The machine goes on running.
+extern "C" void tb371fc_backlight_toggle(void) {
+    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->toggle();
+}
+extern "C" bool tb371fc_backlight_is_dark(void) {return dark;}

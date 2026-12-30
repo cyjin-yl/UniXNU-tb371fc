@@ -2,8 +2,6 @@
 #include "Tb371fcTouchReport.h"
 #include "Tb371fcTouchBoard.h"
 
-#define TB371FC_TOUCH_X_MAX 18400u
-#define TB371FC_TOUCH_Y_MAX 29440u
 #define TB371FC_STYLUS_X_MAX (TB371FC_TOUCH_X_MAX * 2u)
 #define TB371FC_STYLUS_Y_MAX (TB371FC_TOUCH_Y_MAX * 2u)
 
@@ -140,10 +138,10 @@ tb371fc_touch_decode_stylus(const uint8_t *report, size_t length,
   /* stylus-resol-double: 20 units/pixel -> divide by 2 for portrait super-res. */
   tb371fc_touch_to_panel_px((uint16_t)(raw_x / 2u), (uint16_t)(raw_y / 2u),
                             &stylus->landscape_px_x, &stylus->landscape_px_y);
-  stylus->pressure = (uint16_t)(((uint16_t)report[72] << 8) | report[71]);
+  stylus->pressure = (uint16_t)(((uint16_t)report[71] << 8) | report[72]);
   stylus->tilt_x = (int8_t)report[73];
   stylus->tilt_y = (int8_t)report[74];
-  stylus->distance = (uint16_t)(((uint16_t)report[76] << 8) | report[75]);
+  stylus->distance = (uint16_t)(((uint16_t)report[75] << 8) | report[76]);
   stylus->btn1 = (report[77] & 0x01u) != 0u ? 1u : 0u;
   stylus->btn2 = (report[77] & 0x02u) != 0u ? 1u : 0u;
   /* Patch 0045: battery byte 0 means not reported (not empty). */
