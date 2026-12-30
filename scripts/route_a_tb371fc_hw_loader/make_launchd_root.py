@@ -394,17 +394,21 @@ def closure(image, sosetta, kernel, programs, cached=()):
 
 
 def apple_job(image, label):
-    """An unchanged launchd plist of the image, daemon or agent, and the program it starts."""
-    name = next((f"/System/Library/{kind}/{label}.plist" for kind in ("LaunchDaemons", "LaunchAgents")
-                 if image.links(f"/System/Library/{kind}/{label}.plist") is not None),
-                f"/System/Library/LaunchDaemons/{label}.plist")
-    data = image.read(name)
-    value = plistlib.loads(data)
-    # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.
-    if not str(value.get("Label")).startswith(label):
-        raise SystemExit(f"{name} carries another label")
-    program = value.get("Program") or value["ProgramArguments"][0]
-    return name, data, program
+    """The unchanged launchd plists of the image for a label, daemon and agent, and the programs they start.
+
+    Some labels have both, such as lsd and secinitd: the agent serves the user's session, and the daemon turns that session's requests down.
+    """
+    names = [name for name in (f"/System/Library/{kind}/{label}.plist" for kind in ("LaunchDaemons", "LaunchAgents"))
+             if image.links(name) is not None]
+    jobs = []
+    for name in names or [f"/System/Library/LaunchDaemons/{label}.plist"]:
+        data = image.read(name)
+        value = plistlib.loads(data)
+        # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.
+        if not str(value.get("Label")).startswith(label):
+            raise SystemExit(f"{name} carries another label")
+        jobs.append((name, data, value.get("Program") or value["ProgramArguments"][0]))
+    return jobs
 
 
 def service_cache(image, paths):
@@ -603,7 +607,7 @@ def main():
                 code = image.read(file)[:4] in (b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe")
                 (args.program if code else args.copy).append(file)
         programs = PROGRAMS[:3] if args.no_jobs else PROGRAMS
-        apple = [apple_job(image, label) for label in args.apple_job]
+        apple = [found for label in args.apple_job for found in apple_job(image, label)]
         programs = [*programs, *args.program, *(program for _, _, program in apple)]
         if args.script or args.shell:
             programs.append("/bin/bash")
@@ -679,7 +683,7 @@ def main():
               "programs": records, "absent_weak_libraries": absent,
               "jobs": {name: value for name, value in jobs.items()}, "shell": args.shell,
               "own_scripts": {name: sha(data) for name, data in scripts.items()},
-              "apple_jobs": {label: sha(data) for label, (_, data, _) in zip(args.apple_job, apple)},
+              "apple_jobs": {name: sha(data) for name, data, _ in apple},
               "shared_cache": shared["files"], "shared_cache_images": len(shared["images"]),
               "restricted_paths": len(restricted),
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,

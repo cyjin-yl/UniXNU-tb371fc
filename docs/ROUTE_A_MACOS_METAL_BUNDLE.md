@@ -276,7 +276,8 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 | `tb371fc-touch=1` | The Novatek controller as an absolute pointer. macOS has no touch interface, so `Tb371fcPointer.h` turns fingers into a mouse: a tap clicks, a stroke drags, two fingers scroll, a tap with two fingers is the right button. The controller has no firmware of its own; pass the user's copy with `--touch-firmware`. |
 | `tb371fc-keyboard=1` | The keyboard cover, HID over I2C on SE13 (interrupt line GPIO 110, wake 108, reset 114, as in the Linux device tree). macOS gets the cover's own report descriptor and reports. Reports are never logged. |
 | `tb371fc-buttons=1` | The volume keys. `Tb371fcButtons` reads them from the PMIC every 10 ms and never writes to it; macOS gets a consumer control. The power key is left out: macOS would put the machine to sleep, and nothing can wake it yet. |
-| `tb371fc-battery=1` | The battery. `package/Tb371fcInput/Battery.cpp` reads the MM8013 gauge on SE3 every 10 s, writes nothing, and shows an `IOPMPowerSource`, which powerd turns into the menu bar's battery (the root needs the `powerd` job). The charger itself is not asked yet, so a charger too weak to stop the discharge is shown as none. |
+| `tb371fc-battery=1` | The battery. `package/Tb371fcInput/Battery.cpp` reads the MM8013 gauge on SE3 every 10 s, writes nothing, and shows an `IOPMPowerSource`, which powerd turns into the menu bar's battery (the root needs the `powerd` job). The PM8150B's charger says whether a source is connected and whether it charges (`Tb371fcPmic.h`, read only); if it cannot be read, the direction of the current decides. |
+| `tb371fc-clock=1` | The time of day. `Clock.cpp` reads the seconds counter of the PM8150 and adds `tb371fc-clock-offset`: the counter does not start at 1970, and Android and Linux keep the difference in a file. If the sum is below `tb371fc-clock-min` (pass the time of the build), that time is used. Without this the calendar starts at 1970. Nothing is written. |
 | `tb371fc-backlight=N` | The backlight. `package/Tb371fcInput/Backlight.cpp` drives both KTZ8866 (SE5, SE11) and offers macOS a service with `backlight-control`, `IODisplayParameters` and `brightness-nits`. 1 keeps the level found, 2 to 100 starts with that percentage. The nits are nominal, the panel is not calibrated. Do not use the I2C library's `tb371fc_ktz8866_set_brightness_*`: it writes 0x3f to `BL_EN`, without the enable bit 6, and the panel goes dark. Nothing calls it; the constant belongs to the pinned kernel sources and has to be 0x7f at their next update. |
 | `tb371fc-input-test=1` | A pointer and a plain keyboard that root moves: `sysctl -w kern.tb_input="t 1 1472 920"` puts one finger on that panel pixel, `"t 0"` lifts it, `"k 0 4"` holds the key A, `"k 0 0"` lets go. For tests over the USB console with nobody at the tablet. |
 
@@ -293,7 +294,18 @@ Checked in QEMU, 2026-12-30: the class registers and the pointer device is publi
 | Touch | The chip is identified, then the firmware download stops with an SPI error at 64513 bytes, transmit FIFO at 15 of 16 words. |
 | Keyboard cover | The HID descriptor is read, then -7. The library reads the answer to RESET at once; the HID over I2C specification says to wait for the interrupt line, up to 5 s. The driver now does. |
 
-The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark before it fills. The engine sets the bit again at once, so the next round writes into a full FIFO (Linux clears last for this reason). `GeniSpi.c` belongs to the pinned kernel sources, so `Tb371fcTouchRuntime.cpp` instead sends parts that fit the first fill and keeps the chip selected in between. The three changes are compiled; **they have not run on the tablet yet**. The library should be corrected at the next update of the kernel sources.
+The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark before it fills. The engine sets the bit again at once, so the next round writes into a full FIFO (Linux clears last for this reason). `GeniSpi.c` belongs to the pinned kernel sources, so `Tb371fcTouchRuntime.cpp` instead sends parts that fit the first fill and keeps the chip selected in between. The library should be corrected at the next update of the kernel sources.
+
+**Second run with these three changes, 2026-12-31, 18 minutes:**
+
+| Part | Result |
+|---|---|
+| Battery | 41 %, the level that Fedora showed shortly before. |
+| Touch | The firmware loads and starts. The controller reports its size (18400x29440) and sent 919 packets, all of them valid. Nobody touched the panel, so gestures and coordinates are still untested. |
+| Keyboard cover | RESET is answered, the 604 byte descriptor is read, and macOS gets the device. No key was pressed. |
+| Desktop | Finder and Dock stay alive. The Dock shows question marks for its programs; no menu bar and no wallpaper. |
+
+The missing parts had two causes: `containermanagerd` had no settings of its own and refused every sandboxed program (INVALID_CONFIG_FILE), and without `/System/Library/FeatureFlags` launchd leaves MenuBarAgent out. The root now has both. **In QEMU** ControlCenter then stays alive and MenuBarAgent starts; MenuBarAgent, NotificationCenter and WallpaperAgent still stop in libsecinit because they get no container. Their reason stood in secinitd's answer: `Incoming message euid:501 does not match secinitd uid:0`. secinitd, lsd, iconservicesagent and sharedfilelistd each have a daemon and an agent with the same label, and `make_launchd_root.py` took only the daemon. It takes both now; the root with this change is not tested yet. This root has not started on the tablet yet. The charger's state and the clock ran in QEMU on 2026-12-30: the charger is read (its model has no source connected), and the clock takes the least time, because the model's counter starts at 0. On the tablet neither has run.
 
 ## A dyld cache for more programs
 

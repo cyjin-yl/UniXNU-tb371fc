@@ -51,6 +51,10 @@ then every sandboxed program stops in `_libsecinit_appsandbox`; without `/System
 feature as off and leaves MenuBarAgent out; `biomed` needs its home directory. `res.txt` lists the settings and texts of
 all frameworks in the cut cache, except models and texts over 1.5 MB.
 
+Without a shell in the guest, `guest_memory.py REGEX` searches its RAM while it runs. Answers between processes and log lines stay
+there for a while. It found why sandboxed programs stopped although `containermanagerd` was well: `secinitd` answered
+`Incoming message euid:501 does not match secinitd uid:0`, because the root had only the daemon of the two secinitd jobs.
+
 ## Optional Finder and Dock inputs
 
 Leave `ROUTE_A_DESKTOP` unset for the existing login-screen configuration. To add both application bundles,
