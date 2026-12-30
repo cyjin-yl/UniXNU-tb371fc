@@ -258,6 +258,17 @@ bool powerKeyboard(Keyboard &k) {
     IOSleep(120);
     return true;
 }
+// HID over I2C 7.2.1: after RESET the device pulls the line within 5 s and only then has the two zero bytes. A cover that stays quiet is used as it is.
+int resetKeyboard(Keyboard &k) {
+    const uint8_t command[4] = {uint8_t(k.descriptor.command_reg), uint8_t(k.descriptor.command_reg >> 8), 0, 1};
+    int status = tb371fc_geni_i2c_write(&k.bus, TB371FC_KBD_HID_I2C_ADDR, command, sizeof(command), 0);
+    unsigned waited = 0;
+    while (!status && waited < 5000 && (k.line.read(4) & 1)) {IOSleep(5); waited += 5;}
+    uint8_t answer[2] = {};
+    if (!status && waited < 5000) status = tb371fc_geni_i2c_read(&k.bus, TB371FC_KBD_HID_I2C_ADDR, answer, sizeof(answer));
+    IOLog("TB INPUT: keyboard reset %d after %u ms, length %u\n", status, waited, answer[0] | answer[1] << 8);
+    return status;
+}
 void keyboard(void *, wait_result_t) {
     auto *k = static_cast<Keyboard *>(IOMallocZero(sizeof(Keyboard)));
     if (!k || !(k->lock = IOLockAlloc()) || !powerKeyboard(*k)) return;
@@ -270,7 +281,7 @@ void keyboard(void *, wait_result_t) {
         if (attempt < 4) {IOSleep(20); status = 0;}
     }
     if (!status) status = tb371fc_kbd_hid_set_power(&k->bus, &k->descriptor, 0);
-    if (!status) status = tb371fc_kbd_hid_reset(&k->bus, &k->descriptor);
+    if (!status) {IOSleep(60); status = resetKeyboard(*k);}
     if (!status) status = tb371fc_kbd_hid_read_report_descriptor(&k->bus, &k->descriptor, k->reportDescriptor, sizeof(k->reportDescriptor),
                                                                  &k->reportLength);
     if (!status && k->descriptor.max_input_len > sizeof(k->wire)) status = TB371FC_I2C_ERR_RANGE;

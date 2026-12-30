@@ -2697,8 +2697,8 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp",
-      "sha256": "2924ebc70a9a870edea0fc3766cfcfe2b508c33b667ca53eb42fd56cb9c24167",
-      "bytes": 11527,
+      "sha256": "1ada43bc1427bcc4b2cea49fc6cc41371577410ab813f905c567731c256b25f1",
+      "bytes": 12127,
       "component": "touch-v121"
     },
     {
@@ -7180,8 +7180,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "0e053c0bee0ccb6228506a80bb1890bf0735b03e65a5cefc4efc8280ea304e79",
-      "bytes": 19505,
+      "sha256": "0ec4e0274ef7c51d144092ca54e56424eb334448d9def35cd92dfac7c9538e11",
+      "bytes": 20292,
       "component": "route-a-macos"
     },
     {
@@ -7204,8 +7204,8 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "efdf59e05e633443b1f670a482e1101dc8b07ab104b7cc1205489115273efc05",
-      "bytes": 4772,
+      "sha256": "f33f33f513696442048f5a3334f63b16f800432eb47921d33b5dee00f9d7dcc4",
+      "bytes": 5671,
       "component": "route-a-macos"
     },
     {
