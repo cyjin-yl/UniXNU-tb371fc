@@ -14,6 +14,8 @@ cd /private/var || exit 1
 /bin/mkdir -p run tmp boot log/asl db/diagnostics db/uuidtext db/launchd.db db/mds/system db/mds/messages folders \
     root/Library/Preferences ma vm install spool || exit 1
 /bin/chmod 1777 tmp
+# biomed runs as _biome and stops when its home directory is not there.
+/bin/mkdir -p db/biome && /usr/sbin/chown 289:289 db/biome && /bin/chmod 700 db/biome || exit 1
 # A home that came with Templates/Data belongs to the first account.
 for home in Users/*/; do
     [ -d "$home" ] || continue

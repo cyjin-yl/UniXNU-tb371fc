@@ -45,6 +45,12 @@ otherwise the translation stops with "unsupported __unwind_info version". The tr
 4 GB, beside the lab. "… is not in the image" from the root build means either that a library was cut, or that it is a file
 of its own in the second disk image (`--dmg sys`), as PlugInKitDaemon is.
 
+A framework's code comes with the cache, its other files do not, and a program rarely says so. `log show` on the running
+system found these: `containermanagerd` answers `INVALID_CONFIG_FILE` without the settings of ContainerManagerCommon, and
+then every sandboxed program stops in `_libsecinit_appsandbox`; without `/System/Library/FeatureFlags` launchd takes every
+feature as off and leaves MenuBarAgent out; `biomed` needs its home directory. `res.txt` lists the settings and texts of
+all frameworks in the cut cache, except models and texts over 1.5 MB.
+
 ## Optional Finder and Dock inputs
 
 Leave `ROUTE_A_DESKTOP` unset for the existing login-screen configuration. To add both application bundles,

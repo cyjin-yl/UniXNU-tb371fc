@@ -47,7 +47,7 @@ JOBS = {
     "sysctl": ["/usr/sbin/sysctl", "kern.ostype", "kern.osrelease", "hw.machine", "hw.pagesize", "hw.memsize"],
     "ls": ["/bin/ls", "-la", "/bin"],
 }
-DIRECTORIES = {"Library": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
+DIRECTORIES = {"Applications": 0o775, "Library": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
                "private/var/log": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
 LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var",
          "Users": "private/var/Users"}   # the root is read-only, /private/var is a memory volume
