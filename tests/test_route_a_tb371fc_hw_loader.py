@@ -336,7 +336,11 @@ class UfsRootHardwareLoader(unittest.TestCase):
         fl_at = fl_layout["boot_args_pa"] - fl_layout["physical_base"] + 0x1000
         fl_tree, _ = decode_adt(fl_payload[fl_at:fl_at + fl_layout["adt_bytes"]])
         self.assertEqual(fl_tree["properties"]["compatible"], b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
-        for extra in (dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
+        _, layout = pack.build_payload(self.kernel, SEED, sd_part_guid=guid, sd_lba_range="300008:8192", **options)
+        self.assertIn("sd-root-lba=300008:8192", layout["command_line"].split())
+        for extra in (dict(sd_lba_range="300008:8191"), dict(sd_lba_range="300001:8192"), dict(sd_lba_range="x"),
+                      dict(command_line="sd-root-lba=300008:8192"),
+                      dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
                       dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),
                       dict(ufs_root=True), dict(ramdisk=b"x"), dict(owner_manifest=None),
                       dict(owner_manifest=self.make_vroot(16)), dict(command_line="rd=md0"),

@@ -142,8 +142,10 @@ def validate_owner_manifest(manifest):
             "manifest_bytes": len(manifest)}
 
 
-def sd_arguments(command_line, part_guid, boot_uuid):
-    """Merge a mandatory SD GPT selector and reject ambiguous boot media."""
+def sd_arguments(command_line, part_guid, boot_uuid, lba_range=None, image_bytes=None):
+    """Merge a mandatory SD GPT selector and reject ambiguous boot media.
+
+    lba_range selects a contiguous file inside that partition, in 512-byte LBAs."""
     selected = {}
     for token in command_line.split():
         key, sep, value = token.partition("=")
@@ -168,13 +170,23 @@ def sd_arguments(command_line, part_guid, boot_uuid):
     entry.require(part_guid is None or resolve(part_guid) == guid, "conflicting SD partition GUIDs")
     if "sd-root-part-guid" not in selected:
         command_line += " sd-root-part-guid=" + ("boot-uuid" if raw == "boot-uuid" else guid)
+    entry.require(not any(t.partition("=")[0] == "sd-root-lba" for t in command_line.split()),
+                  "select a file with --sd-lba-range, not in --command-line")
+    if lba_range is not None:
+        match = re.fullmatch(r"([0-9]{1,10}):([0-9]{1,10})", lba_range)
+        entry.require(match is not None, "--sd-lba-range must be <start_lba>:<sector_count>")
+        start, count = map(int, match.groups())
+        entry.require(start >= 34 and start % 8 == 0 and start + count < 1 << 32,
+                      "--sd-lba-range must start on a 4 KiB boundary inside the card")
+        entry.require(count * 512 == image_bytes, "--sd-lba-range length differs from the signed root")
+        command_line += f" sd-root-lba={start}:{count}"
     return command_line, guid
 
 
 def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAULT_COMMAND_LINE,
                   trust_cache=None, ramdisk=None, owner_manifest=None, ufs_root=False,
                   ufs_normal_boot=False, ufs_part_guid=None, ufs_lba_range=None,
-                  sd_root=False, sd_part_guid=None,
+                  sd_root=False, sd_part_guid=None, sd_lba_range=None,
                   qemu_serial=False, manifest_hash=None, boot_uuid=None, first_light=False):
     """Return (payload bytes, layout) for the tablet's 0xc0000000 RAM block."""
     contract, image = flat_image(kernel)
@@ -200,10 +212,11 @@ def build_payload(kernel, seed, *, ram_size=DEFAULT_RAM_SIZE, command_line=DEFAU
             entry.require(canonicalize_ufs_part_guid(boot_uuid, "--boot-uuid") == str(volume).upper(),
                           "--boot-uuid differs from the signed SD volume")
         entry.require(sd_info["image_bytes"] % (4 << 20) == 0, "SD root must be a multiple of 4 MiB")
-        command_line, sd_part_guid = sd_arguments(command_line, sd_part_guid, boot_uuid)
+        command_line, sd_part_guid = sd_arguments(command_line, sd_part_guid, boot_uuid, sd_lba_range,
+                                                   sd_info["image_bytes"])
     else:
-        entry.require(sd_part_guid is None and not any(
-            t == "rootdev=sd0" or t.partition("=")[0] in ("sd-root-part-guid", "root-transport")
+        entry.require(sd_part_guid is None and sd_lba_range is None and not any(
+            t == "rootdev=sd0" or t.partition("=")[0] in ("sd-root-part-guid", "sd-root-lba", "root-transport")
             for t in command_line.split()), "SD selectors require --sd-root")
     entry.require(owner_manifest is None or ramdisk is not None or ufs_root or sd_root,
                   "an owner manifest signs a RAM disk or a --ufs-root or --sd-root image")
@@ -373,7 +386,10 @@ def main():
     parser.add_argument("--owner-manifest", type=Path,
                         help="signed VROOT01 manifest of a RAM, UFS or SDCC2 root")
     parser.add_argument("--sd-root", action="store_true", help="read-only SDCC2 normal boot with rootdev=sd0")
-    parser.add_argument("--sd-part-guid", help="APFS GPT unique GUID or boot-uuid with --boot-uuid")
+    parser.add_argument("--sd-part-guid", help="APFS GPT unique GUID or boot-uuid with --boot-uuid; "
+                        "with --sd-lba-range, the GUID of the exFAT partition that holds the file")
+    parser.add_argument("--sd-lba-range", metavar="START:COUNT",
+                        help="the root is a contiguous file at these 512-byte LBAs of the card")
     parser.add_argument("--ufs-root", action="store_true",
                         help="boot from read-only SM8250 UFS LUN0 (no RAMDisk in kexec payload; packs OwnerRootManifest "
                              "and TrustCache into /chosen/memory-map and ensures rd=ufs0 / rootdev=ufs0)")
@@ -405,6 +421,7 @@ def main():
                                          owner_manifest=args.owner_manifest.read_bytes() if args.owner_manifest else None,
                                          ufs_root=args.ufs_root,
                                          sd_root=args.sd_root, sd_part_guid=args.sd_part_guid,
+                                         sd_lba_range=args.sd_lba_range,
                                          ufs_normal_boot=args.ufs_normal_boot,
                                          ufs_part_guid=args.ufs_part_guid,
                                          ufs_lba_range=args.ufs_lba_range,
