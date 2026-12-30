@@ -192,3 +192,7 @@ The response register held the right answer when the line was printed, and there
 The driver now clears the status until it reads as clear before it sends a command, and waits for the command line to be free before it reads the response.
 
 The first run with this change still failed once, at `CMD3: 5` with the valid response `aaaa0520` and no error bit, and then started on the second try. The driver now also waits 50 us (20 cycles of the 400 kHz clock) before it reads a response during identification. Whether that ends the first failure is not known yet.
+
+It does not end it, and one desktop start failed four times in a row. The times say what happens: every failed try is about 0.8 s longer than a good one, which is one full timeout of the wait for the completion bit. So the answer comes, no error bit is set, and at 400 kHz the completion bit sometimes never does. (The explanation above, a stale bit from the command before, is therefore not the whole cause; the check stays, because it costs nothing.)
+
+The driver now also takes a command as ended when the command line has been free for 2 ms without an error bit. The start line counts these: `N commands without a completion bit`. Why the controller drops the bit is not known. The vendor register `0x20c` is written as `0xa1c` here and as `0xa9c` by Linux; what bit 7 does is not in the public driver.

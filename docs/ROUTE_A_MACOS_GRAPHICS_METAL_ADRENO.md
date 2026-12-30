@@ -443,6 +443,14 @@ The interrupt arrives, the user client passes its 36 calls in two rounds, and ma
 
 **Screenshots from the tablet.** `tb371fc-display-shot=SECONDS` sends the panel's content over the USB console at half size every so often. `scripts/route_a_first_light/console_shot.py LOG PREFIX` takes the pictures out of the recorded log and writes PNG files. The record must come from a raw terminal, byte for byte.
 
+**The login screen on the tablet (2026-12-30).** With the GPU service on, the desktop root (`macos-desktop.img`) starts from the microSD card. `launchd`, `securityd`, `cfprefsd`, `runningboardd`, `hidd` and the others are up within a minute, and the machine ran for its full 900 s without a panic. WindowServer takes the panel over 62 s after the start. The picture then stays black, until macOS's login screen appears in the 13th picture (one a minute): the account's image, the password field, the clock and the menu bar. The background and the account's image are right, but text and the password field have wrong colours in blocks of 16x4 pixels. Without `tb371fc-gpu` the same root shows only the console text for all of its 900 s.
+
+![macOS login screen on the TB371FC](images/tb371fc-macos-login-2026-12-30.png)
+
+**Cause of the wrong blocks.** 16x4 pixels is one UBWC block of a 32-bit colour. NativeMetal compresses the GPU's private textures, which are the off-screen layers that hold text and rounded fields. On A6xx, `RB_RENDER_CNTL` has to name the targets with a flag buffer (`FLAG_MRTS`, `FLAG_DEPTH`; Mesa's `tu6_emit_render_cntl<A6XX>`). A7xx has no such bits, and our A650 emitter, which comes from NativeMetal's A740 emitter, left them at 0. The render unit then writes pixels but not their flags, and the texture unit reads the pixels by the old flags. The emitter now sets both. The QEMU model accepted the missing bits, so the fault did not show there. It now refuses a target that has a flag buffer without `FLAG_MRTS`. The tablet has not run the new driver yet.
+
+**The log after WindowServer starts.** XNU's video console stops all kernel output when graphics take the panel (`disableConsoleOutput`), also for the USB console. The first-light code now stops only the text on the panel.
+
 ## The login screen from the microSD root, 2026-12-30
 
 In QEMU's board model, a kernel with the microSD root, the display service and the desktop root (a 2.8 GB file on the card's first partition, given by its LBA) shows macOS's login window with a user and the password field. It took about 45 minutes of QEMU time; the first blue frame came after 40. The test used `tb371fc-display=0x04000300`, the top left 1024x768 of the panel, because the model draws every pixel in software. `tb371fc-display=1` uses the whole panel.

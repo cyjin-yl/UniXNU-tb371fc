@@ -107,6 +107,7 @@ static int mock_pcie_auto_link = 0;
 uint8_t bootstrap_pagetables[0x4000u];
 unsigned char iso_font[256 * 16];
 unsigned int kernel_debugger_entry_count = 0;
+int disableConsoleOutput = 0;
 
 static uint64_t mock_cntvct = 1000000ULL;
 static int mock_usb_cdc_init_calls = 0;
@@ -1138,6 +1139,8 @@ static void setup_dwc3_burst_ready(uint32_t log_bytes) {
     wr32(mock_log, 4u, log_bytes);
     wr32(mock_log, 8u, log_bytes);
     memset(mock_log + 12u, 'A', log_bytes);
+    dwc3_con.log_written = log_bytes;
+    dwc3_con.log_origin = 0u;
 }
 
 static void test_dwc3_burst_drain_events_reentrancy_clamp_and_idle_exit(void) {

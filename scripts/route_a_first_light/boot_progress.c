@@ -73,6 +73,7 @@ static struct {
 	uintptr_t fb, log, wdt;
 	uint64_t identity;              /* TTBR0_EL1 while the three addresses are physical */
 	bool on, panicked, completed, usb_console;
+	bool graphics;                  /* the window server has the panel: no text on it */
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
 	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it */
@@ -83,6 +84,7 @@ static struct {
 extern uint8_t bootstrap_pagetables[];
 extern unsigned char iso_font[];                /* video_console.c: 16 rows of 8 bits, bit 0 leftmost */
 extern unsigned int kernel_debugger_entry_count;
+extern int disableConsoleOutput;                /* serial_console.c */
 
 /*
  * The addresses change when arm_vm_init replaces the bootstrap tables, and a
@@ -290,6 +292,10 @@ log_byte(char c)
 	*(volatile char *)(progress.log + LOG_DATA + start) = c;
 	write32(progress.log + 4, start + 1);
 	write32(progress.log + 8, size < LOG_CAPACITY ? size + 1 : size);
+	if (!dwc3_con.log_written) {
+		dwc3_con.log_origin = start;
+	}
+	__atomic_store_n(&dwc3_con.log_written, dwc3_con.log_written + 1, __ATOMIC_RELEASE);
 }
 
 static void
@@ -613,6 +619,7 @@ static void
 panicked(void)
 {
 	progress.panicked = true;
+	progress.graphics = false;
 	restore_identity();
 	watchdog(PANIC_SECONDS);
 	draw_levels();
@@ -660,7 +667,9 @@ boot_progress_putc(char c)
 		return;
 	}
 	log_byte(c);
-	panel_char(c);
+	if (!progress.graphics) {
+		panel_char(c);
+	}
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	if (progress.usb_console) {
 		tb371fc_usb_console_pe_kputc(c);
@@ -761,6 +770,11 @@ boot_progress_irq(uint64_t pc, uint64_t cpsr, uint64_t sp)
 		reach(LEVEL_TIMER);
 		feed();
 		if (dwc3_con.ready) {
+			/* The video console stops all output when graphics start, but the USB console can go on. */
+			if (disableConsoleOutput) {
+				progress.graphics = true;
+				disableConsoleOutput = 0;
+			}
 			dwc3_console_poll(progress.log);
 		}
 	}

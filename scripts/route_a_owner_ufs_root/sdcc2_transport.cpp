@@ -52,7 +52,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 static void delay(unsigned us) { IODelay(us); }
 // Written out before the step: a bus access that never answers leaves nothing behind.
 extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, 0, 0};
 static uint64_t readBytes, readNs; /* under lock */
 
 // ADMA2. The controller is not coherent, so the area's lines are cleaned and dropped on both sides of a transfer.
@@ -262,8 +262,8 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     int error = sdcc2_init(&sdcc2Host);
     // The loader's kernel used the card at 1.8 V, a state that only a loss of power ends.
     for (unsigned again = 0; error && again < 3; ++again) {
-        IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x; power cycle\n", sdcc2Host.last_command,
-              error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4));
+        IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x silent %u; power cycle\n", sdcc2Host.last_command,
+              error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4), sdcc2Host.silent_commands);
         store(0x0880402c, 2, 0);   // card clock off
         store(0x08804029, 1, 0);   // bus power off
         set_sdcc2_rpmh_rails(false);
@@ -271,8 +271,8 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
         error = sdcc2_init(&sdcc2Host);
     }
     if (!error) useDma();
-    IOLog("RouteA SDCC2: %s, %s\n", error ? "no card" : sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED ? "50 MHz" : "19.2 MHz",
-          sdcc2Host.dma_area ? "ADMA2" : "data port");
+    IOLog("RouteA SDCC2: %s, %s, %u commands without a completion bit\n", error ? "no card" : sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED ? "50 MHz" : "19.2 MHz",
+          sdcc2Host.dma_area ? "ADMA2" : "data port", sdcc2Host.silent_commands);
     if (!error) *sectors = sdcc2Host.sectors;
     return error;
 }

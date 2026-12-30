@@ -36,6 +36,7 @@ struct sdcc2_host {
     void (*dma_sync)(struct sdcc2_host *host, size_t offset, size_t bytes, int to_device);
     void (*sleep_us)(unsigned usec); /* optional: gives the processor away while a transfer runs */
     uint8_t last_command;            /* for the report of a failed start */
+    uint32_t silent_commands;        /* commands that ended without their completion bit */
 };
 
 int sdcc2_init(struct sdcc2_host *host);
