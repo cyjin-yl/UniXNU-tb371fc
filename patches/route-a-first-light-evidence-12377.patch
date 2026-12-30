@@ -48,10 +48,10 @@
  #endif
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
-@@ -282,6 +282,47 @@
- #if CONFIG_ROUTE_A_SOSETTA_RUST_FFI
- #include <arm64/sosetta_rt_ffi.h>
- #include <kern/locks.h>
+@@ -76,6 +76,47 @@
+ #if CONFIG_TELEMETRY
+ #include <kern/telemetry.h>
+ #include <kern/trap_telemetry.h>
 +#include <vm/vm_shared_region_xnu.h>
 +
 +/*
@@ -93,9 +93,9 @@
 +}
 +#define exception_triage(exception, codes, count) \
 +	(report_user_exception(exception, codes), exception_triage(exception, codes, count))
+ #endif
  
- /*
-  * Sosetta Tier 1 pure-Rust FFI EL0 exception & alignment-fault glue for
+ #include <prng/entropy.h>
 @@ -3346,6 +3387,47 @@
  	__builtin_unreachable();
  }

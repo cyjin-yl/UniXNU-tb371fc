@@ -190,8 +190,11 @@ def apply_stack_patch(original, patch):
     return result
 
 
-def replay_patch(original, patch, name, *, line_delta=0):
-    """Apply one file's hunks of a unified diff at the pinned line numbers without fuzzy matching."""
+def replay_patch(original, patch, name, *, line_delta=0, delta_from=0):
+    """Apply one file's hunks of a unified diff at the pinned line numbers without fuzzy matching.
+
+    This source has line_delta more lines than the patch's, all of them before its line delta_from.
+    """
     lines = patch.decode().splitlines(keepends=True)
     starts = [i for i, line in enumerate(lines) if line == f"--- a/{name}\n"]
     require(len(starts) == 1 and lines[starts[0] + 1] == f"+++ b/{name}\n", "patch does not name " + name + " once")
@@ -200,8 +203,9 @@ def replay_patch(original, patch, name, *, line_delta=0):
         match = re.fullmatch(r"@@ -(\d+),(\d+) \+(\d+),(\d+) @@.*\n", lines[index])
         require(match is not None, "unsupported hunk header in the patch for " + name)
         old_start, old_count, new_start, new_count = map(int, match.groups())
-        old_start += line_delta
-        new_start += line_delta
+        if old_start >= delta_from:
+            old_start += line_delta
+            new_start += line_delta
         index += 1
         old, new = [], []
         while (len(old), len(new)) != (old_count, new_count):

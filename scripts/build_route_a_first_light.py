@@ -317,9 +317,10 @@ def build(args):
             content = original
             modified = False
             if patched:
-                # All three IRQ hunks follow the enlarged Sosetta block in the pinned sleh.c.
+                # The IRQ hunks follow the enlarged Sosetta block in the pinned sleh.c; the include hunk precedes it.
                 delta = macos.runtime.SLEH_LINE_DELTAS.get(inventory, 0) if relative == "osfmk/arm64/sleh.c" else 0
-                content = startup.replay_patch(content, patch, relative, line_delta=delta)
+                content = startup.replay_patch(content, patch, relative, line_delta=delta,
+                                               delta_from=macos.runtime.SLEH_DELTA_FROM)
                 modified = True
             if phase2a and relative in PHASE2A_PATCHED_BASE:
                 content = startup.replay_patch(content, p2a_patch, relative)
