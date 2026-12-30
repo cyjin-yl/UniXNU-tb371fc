@@ -35,11 +35,11 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(layout["physical_base"], 0xC0004000)
         self.assertEqual(layout["entry_pa"], 0xC0006000)
         boot = self.payload[layout["boot_args_pa"] - layout["physical_base"]:]
-        self.assertEqual(len(boot), 0x4000)
+        self.assertEqual(len(boot), pack.platforms.HW_BOOT_BYTES)
         virtual, physical, memory, top = struct.unpack_from("<QQQQ", boot, 8)
         self.assertEqual((virtual, physical), (FIXTURE.BASE, 0xC0004000))
         self.assertEqual(physical + memory, 0xC0000000 + pack.DEFAULT_RAM_SIZE)
-        self.assertEqual(top, layout["boot_args_pa"] + 0x4000)
+        self.assertEqual(top, layout["boot_args_pa"] + pack.platforms.HW_BOOT_BYTES)
         self.assertEqual(struct.unpack_from("<6Q", boot, 0x28),
                          (0x9C000001, 1, 11776, 2944, 1840, 32))
         self.assertEqual(boot[0x6C:boot.index(b"\0", 0x6C)].decode().split(),
@@ -87,7 +87,7 @@ class HardwarePayload(unittest.TestCase):
         at = layout["boot_args_pa"] - layout["physical_base"]
         root, _ = decode_adt(payload[at + 0x1000:at + 0x1000 + layout["adt_bytes"]])
         described = root["children"]["chosen"]["children"]["memory-map"]["properties"]
-        end = layout["boot_args_pa"] + 0x4000
+        end = layout["boot_args_pa"] + pack.platforms.HW_BOOT_BYTES
         for name, data in (("TrustCache", cache), ("RAMDisk", disk)):
             address, size = struct.unpack("<QQ", described[name])
             self.assertEqual((address, size), (end, len(data)))
@@ -110,6 +110,13 @@ class HardwarePayload(unittest.TestCase):
             pack.load_window(total, 0x138000000)  # would reach the reserved top
         # Phase 2A >140 MiB collection with 640 MiB XNU RAM skips the 32 MiB [0xe8000000, 0xea000000) gap.
         self.assertEqual(pack.load_window(145 * 10 ** 6, 0x28000000), (0x100000000, 0x1F8C00000))
+
+    def test_device_tree_names_every_processor_by_its_affinity(self):
+        at = self.layout["boot_args_pa"] - self.layout["physical_base"] + 0x1000
+        cpus = decode_adt(self.payload[at:at + self.layout["adt_bytes"]])[0]["children"]["cpus"]["children"]
+        self.assertEqual({name: struct.unpack("<I", cpu["properties"]["reg"])[0] for name, cpu in cpus.items()},
+                         {"cpu%d" % index: index << 8 for index in range(8)})
+        self.assertEqual([name for name, cpu in cpus.items() if cpu["properties"]["state"] == b"running\0"], ["cpu0"])
 
     def test_boot_policy_is_declared_only_on_request(self):
         for digest in (None, pack.PLACEHOLDER_MANIFEST_HASH):

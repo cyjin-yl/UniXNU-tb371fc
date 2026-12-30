@@ -453,7 +453,12 @@ The interrupt arrives, the user client passes its 36 calls in two rounds, and ma
 
 The question marks in place of the clock are a font that this root does not have.
 
-**Why it takes 13 minutes.** From the first frame on, almost nothing is drawn. Reads from the card, 16 MB/s until then, take 30 s and more per 8 MiB, and `storagekitd`, which loginwindow waits for, is killed about once a minute, nine times. After that the screen appears within a minute. The cause of the slow reads is not known. `first-light-profile=SECONDS` now prints what every processor was doing, and the SDCC2 line has the number of reads and how long its sleeps took.
+**Why it takes 13 minutes.** Not settled. Two things are known.
+
+- *The copy to the panel.* `first-light-profile=SECONDS` prints what every processor was doing. One processor ran XNU, and from the first frame on it spent nearly all its time in the display service's copy: WindowServer shows a frame at every refresh, and each one is 43 MB read from uncached memory. The service now skips a frame whose surfaces, lock seeds and GPU work count did not change, and converts eight pixels at a time. On the tablet the profile then shows the processor idle after two minutes.
+- *A wait.* That did not bring the login screen forward. With the copy gone the picture was still black after nine minutes, with an idle processor and no card reads. In the run before it, loginwindow became active at 740 s, about ten minutes after `storagekitd` first ended. So the ten minutes look like a time limit in a program that waits for `storagekitd`; which one, and why the daemon ends, is open.
+
+An earlier version of this page blamed slow card reads. They were a result of the busy processor.
 
 **The log after WindowServer starts.** XNU's video console stops all kernel output when graphics take the panel (`disableConsoleOutput`), also for the USB console. The first-light code now stops only the text on the panel.
 

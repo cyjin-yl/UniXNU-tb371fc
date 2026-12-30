@@ -85,6 +85,8 @@ FUNCTIONS = {
     "__ZNK9IOSurface9getHeightEv": "uint32_t surface_height(const IOSurface *)",
     "__ZNK9IOSurface14getBytesPerRowEv": "uint32_t surface_stride(const IOSurface *)",
     "__ZNK9IOSurface14getPixelFormatEv": "uint32_t surface_format(const IOSurface *)",
+    "__ZNK9IOSurface11getLockSeedEv": "uint32_t surface_lock_seed(const IOSurface *)",
+    "__ZNK9IOSurface13getUnlockSeedEv": "uint32_t surface_unlock_seed(const IOSurface *)",
     "__ZNK9IOSurface12getAllocSizeEv": "uint64_t surface_size(const IOSurface *)",
     "__ZNK9IOSurface14getAllocOffsetEv": "uint64_t surface_offset(const IOSurface *)",
     "__ZNK9IOSurface19getMemoryDescriptorEv": "IOMemoryDescriptor *surface_memory(const IOSurface *)",

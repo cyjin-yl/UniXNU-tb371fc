@@ -3,6 +3,9 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#if defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 typedef struct {uint32_t x, y, width, height;} Tb371fcRect;
 
@@ -33,6 +36,36 @@ static inline uint32_t tb371fc_half_pixel(uint64_t rgba) {
         tb371fc_half(rgba >> 32 & 65535);
 }
 
+// The GPU's surfaces are mapped without a cache, where one load costs much the same for 8 and for 64 bytes. The tablet spent
+// seconds per frame on loads of single pixels. Returns how many pixels it did, a multiple of 8.
+#if defined(__aarch64__) && defined(__ARM_NEON)
+static inline uint8x8_t tb371fc_half8(uint16x8_t half) {
+    const float32x4_t one = vdupq_n_f32(1.0f);
+    const float16x8_t value = vreinterpretq_f16_u16(half);
+    const uint32x4_t low = vcvtaq_u32_f32(vmulq_n_f32(vminnmq_f32(vcvt_f32_f16(vget_low_f16(value)), one), 255.0f));
+    const uint32x4_t high = vcvtaq_u32_f32(vmulq_n_f32(vminnmq_f32(vcvt_high_f32_f16(value), one), 255.0f));
+    return vmovn_u16(vcombine_u16(vmovn_u32(low), vmovn_u32(high)));
+}
+#endif
+static inline uint32_t tb371fc_copy_row(volatile uint32_t *out, const uint8_t *line, uint32_t width, uint32_t bytes) {
+    uint32_t x = 0;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+    for (; width - x >= 8; x += 8) {
+        if (bytes == 4) {
+            vst1q_u8_x2((uint8_t *)(uintptr_t)(out + x), vld1q_u8_x2(line + 4ull * x));
+        } else {
+            const uint16x8x4_t in = vld4q_u16((const uint16_t *)(const void *)(line + 8ull * x));
+            const uint8x8x4_t pixel = {{tb371fc_half8(in.val[2]), tb371fc_half8(in.val[1]), tb371fc_half8(in.val[0]),
+                tb371fc_half8(in.val[3])}};
+            vst4_u8((uint8_t *)(uintptr_t)(out + x), pixel);
+        }
+    }
+#else
+    (void)out; (void)line; (void)width; (void)bytes;
+#endif
+    return x;
+}
+
 // Refuses what it cannot show as asked: another format, scaling, or rectangles outside the surface or the screen.
 static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen_stride, uint32_t screen_width, uint32_t screen_height,
     const uint8_t *pixels, uint64_t size, uint32_t stride, uint32_t surface_width, uint32_t surface_height, uint32_t format,
@@ -47,7 +80,7 @@ static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen
     for (uint32_t row = 0; row < height; ++row) {
         const uint8_t *line = pixels + (uint64_t)stride * (source->y + row) + (uint64_t)bytes * source->x;
         volatile uint32_t *out = screen + (uint64_t)(screen_stride / 4) * (target->y + row) + target->x;
-        for (uint32_t x = 0; x < width; ++x) {
+        for (uint32_t x = blend ? 0 : tb371fc_copy_row(out, line, width, bytes); x < width; ++x) {
             const uint32_t pixel = bytes == 4 ? ((const uint32_t *)(const void *)line)[x] :
                 tb371fc_half_pixel(((const uint64_t *)(const void *)line)[x]);
             // An opaque overlay completely replaces RGB and clears X. Avoid a volatile

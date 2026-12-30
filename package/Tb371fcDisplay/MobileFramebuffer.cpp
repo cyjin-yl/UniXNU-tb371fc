@@ -21,6 +21,7 @@
 #include "MobileFramebufferDpuFlip.h"
 
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
+extern "C" __attribute__((weak)) uint64_t native_gpu_work_count() {return 0;}   // GpuProbe.cpp has the real one
 
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
@@ -61,7 +62,16 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     Tb371fcDpuState dpu;
     uint64_t interval, next;
     uint32_t width, height, panelStride, reported;
+    uint32_t presents, unchanged;
+    uint64_t copyTime, statsAt;
     bool armed;
+    // What a copied frame was made of. WindowServer shows the same surfaces again and again; the seeds change with every write of
+    // a processor, the count with every submission to the GPU.
+    struct Frame {
+        uint64_t work;
+        struct {IOSurface *surface; uint32_t seed, locks; Tb371fcRect source, target;} layer[kLayers];
+    } last;
+    unsigned lastShown;
 
     static bool dpuRead32(void *opaque, uint32_t offset, uint32_t *out) {
         auto *self = static_cast<Tb371fcMobileFramebuffer *>(opaque);
@@ -182,6 +192,24 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             }
         }
 
+        Frame frame;
+        bzero(&frame, sizeof frame);
+        frame.work = native_gpu_work_count();
+        for (unsigned layer = 0; layer < kLayers; ++layer) {
+            auto &part = frame.layer[layer];
+            part.surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
+            if (!part.surface) continue;
+            part.seed = surface_unlock_seed(part.surface);
+            part.locks = surface_lock_seed(part.surface);
+            part.source = load<Tb371fcRect>(this, kDisplayedSourceRects + 16 * layer);
+            part.target = load<Tb371fcRect>(this, kDisplayedTargetRects + 16 * layer);
+        }
+        ++presents;
+        if (frame.work && lastShown && !memcmp(&frame, &last, sizeof frame)) {
+            ++unchanged;
+            return lastShown;
+        }
+        const uint64_t begin = mach_absolute_time();
         unsigned shown = 0;
         for (unsigned layer = 0; layer < kLayers; ++layer) {
             auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
@@ -203,6 +231,17 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             OSSafeReleaseNULL(map);
         }
         __asm__ volatile("dsb sy" ::: "memory");
+        last = frame;
+        lastShown = shown;
+        const uint64_t end = mach_absolute_time();
+        copyTime += end - begin;
+        uint64_t since = 0, copied = 0;
+        absolutetime_to_nanoseconds(end - statsAt, &since);
+        if (since > 10000000000ull) {
+            absolutetime_to_nanoseconds(copyTime, &copied);
+            IOLog("TB FB: %u swaps, %u unchanged, %llu ms copying\n", presents, unchanged, copied / 1000000);
+            statsAt = end;
+        }
         return shown;
     }
 

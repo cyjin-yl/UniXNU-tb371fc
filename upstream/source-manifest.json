@@ -2347,6 +2347,14 @@
       "component": "buttons-v122"
     },
     {
+      "path": "package/Tb371fcCpu/SecondaryCpu.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Eight processors run launchd and its services in QEMU. Not run on the physical tablet.",
+      "bytes": 4891,
+      "sha256": "5dc1cc9b30cc384e6c45169ac6013d4989822ff5aefc9a0529043f4eda651983"
+    },
+    {
       "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
       "sha256": "22037aeaf9c9a853306cb5966f212ec9bad9287d8d4c6d39ecc222cd090b9f93",
       "bytes": 5446,
@@ -2383,16 +2391,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 23859,
-      "sha256": "e1973080852c4a7f22d6e4499a0eaf5b25789f83fb59670d4c682e349e2d40f1"
+      "bytes": 25745,
+      "sha256": "4416efc89ae8f01478ebbfd7249c4f93675c9ea38ac0508cb1085650c8b5b2a4"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Host C11 differential test of BGRA/RGhA overlay blending. The earlier QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this optimization. Not run on the physical tablet.",
-      "bytes": 3719,
-      "sha256": "56de33d234ee1bf0c86a25755bc59cf85ebb57dbde73dc4001f3b8c117cdb446",
+      "validation": "Host C11 differential test of BGRA/RGhA overlay blending. Copies the frames of the macOS login screen on the tablet (2026-12-30); the SIMD row copy ran there without a login screen yet.",
+      "bytes": 5361,
+      "sha256": "955e5a45c0765ccafc08324f3b1aca80d7221bc791d2c45ffe70216645dace82",
       "local_revision": {
         "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
         "previous_bytes": 2993,
@@ -2541,8 +2549,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "0e718f2a8abaddb665952189f880423e0ec17dc916a19a4dcfbe1185059d301b",
-      "bytes": 111589,
+      "sha256": "87d029fdaf48f934df42bc1568d04ca95cac56b872dbc44d0dd56a9034e425e3",
+      "bytes": 111913,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -2712,8 +2720,8 @@
       "component": "route-a-macos",
       "source": "Project-owned patch to XNU 12377: early panel mapping call, Group 1 virtual timer on a GIC with two Security states, no EL1 physical timer write on GICv3 targets.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 8912,
-      "sha256": "d5d9cf6fba54e578e643a6a23c90abe89f94e96eaada0289437a7842ace1c8a1"
+      "bytes": 11932,
+      "sha256": "068e8051b6619565271cdeeab3dd73f874fa5937c65f24e3ec92cb76bc60f519"
     },
     {
       "path": "patches/route-a-first-light-phase2a-12377.patch",
@@ -2870,8 +2878,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 27003,
-      "sha256": "1b633212cdc1577ff462dc0b7351aca978dd584c8f4c564344e111a42309dc3a",
+      "bytes": 27832,
+      "sha256": "20c1815aec5d90439cfc4b26793721958858ab356dbc75b5559541dae7fd9970",
       "local_revision": {
         "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 26728,
@@ -3134,8 +3142,8 @@
     {
       "path": "scripts/probe_route_a_qemu_entry.py",
       "component": "route-a-qemu-platform-20261129",
-      "bytes": 82655,
-      "sha256": "00927aec7ecf08de0ad7a2bf9da2356379f16c30b238a54f8207ebae43b54be4",
+      "bytes": 82759,
+      "sha256": "ba13c5c172158034ed347eaafcbe98421550696ecea4ee14529746aad46247ae",
       "local_revision": {
         "derived_from_commit": "e26b14b4b1ff5995df8526850cdc3cf3621746a3",
         "previous_bytes": 81763,
@@ -3688,13 +3696,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 28342,
-      "sha256": "8faf5c5fac1b6c0cde5ce9b9ccbc63f8ba15bda3144afacb96ddcbf15b405b42"
+      "bytes": 30003,
+      "sha256": "05c55c0532e3f2680afd91845a31bb4d6c331197fe1f08ade4e08ff79d5d1fd3"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 30225,
-      "sha256": "eee5b30d8474e64e8beeb4ff8b539b21aac57bf3d90fcb0c8aa22c42876f570d"
+      "bytes": 31341,
+      "sha256": "6c7282ea0d71e338cf72d19e2340812f18cfcddccc2b5c4695589e4381f769bc"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -3752,8 +3760,8 @@
       "component": "route-a-macos",
       "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 4972,
-      "sha256": "2b17f6242c2a546450f1431189e2213ed2a20d4dcf143feab5ff42eea0228035"
+      "bytes": 6552,
+      "sha256": "79aa7acb1c302ea9c345d4775a788a9475493e2a191f92e1d40bac55a0908ef9"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.ld",
@@ -4303,8 +4311,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 17995,
-      "sha256": "6f9cc1250251562da4047c5805172147057c1887dfc65c27d3d10094304686f1"
+      "bytes": 18173,
+      "sha256": "85073f53742aebb3c5e549819da40debdc38a24e965ef806ecf9cbacdd7d0655"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -4619,8 +4627,8 @@
           }
         }
       },
-      "bytes": 10881,
-      "sha256": "b0230a5c7aa0cf96571fe024a9fffccfe75d986b4c687aecf21f5be18d595dcd"
+      "bytes": 10957,
+      "sha256": "28533664ae059e37ae62f87f824b3007f5227037811db7bceb43fc28317ff033"
     },
     {
       "path": "scripts/route_a_qemu_rtc/README.md",
@@ -5246,8 +5254,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 11421,
-      "sha256": "ead7b54469d74e121bf5abb5258a9263e89c995cc15663c57506849ae5040826"
+      "bytes": 11677,
+      "sha256": "ccb08a58661764cb7d2ef2eefac37a58a3cf2ead6b45cd721dd61e3654488186"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -5334,8 +5342,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 26720,
-      "sha256": "9fcd5b743caee929d8629e106b1839346b8eaf361c2851598c3550fba6b3b606"
+      "bytes": 26772,
+      "sha256": "a8afdf4dbc1458589484b91c1dfb76851860e59489badcaaf20f9bf3b67cd823"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -6476,8 +6484,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 94958,
-      "sha256": "136cc72965af2c1ebaaac085fc250438a8039ec00ca324937a9167ffaefa4e30",
+      "bytes": 96445,
+      "sha256": "a86f071e186cb6de1661f829056958de525a88103526f95bb75712defd1d389c",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,
@@ -7153,5 +7161,5 @@
       "sha256": "8e550bccb9a571f965709b64566a70957ac89ce5f1f28696281243f7ae9d46db"
     }
   ],
-  "file_count": 870
+  "file_count": 871
 }

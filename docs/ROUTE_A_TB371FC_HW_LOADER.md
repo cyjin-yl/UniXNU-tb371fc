@@ -45,7 +45,7 @@ The kernel is physically relocatable: the same candidate already runs at `0x5000
 
 ### Device tree and early MMIO
 
-The tree is still the QEMU-reviewed synthetic tree with one CPU, not a real description of the
+The tree is still the QEMU-reviewed synthetic tree with the eight CPUs added, not a real description of the
 tablet. Hardware differences, all deliberate:
 
 - **No UART node and no `serial-device`.** A GENI access to an unclocked QUP block can hang; the QUP
@@ -137,14 +137,14 @@ draws nothing. After that point `vc-text=1` replaces the bands with kernel text,
   registers it permits is known only for what Linux uses.
 - **Watchdog.** If Linux armed the APSS watchdog before kexec, the tablet resets by itself after
   the timeout. Check `/sys/class/watchdog/` first.
-- **One CPU, `vmm-present=1`.** Kept from the QEMU tree; not true of the tablet.
+- **`vmm-present=1`.** Kept from the QEMU tree; not true of the tablet.
 
 ## Remaining blockers to a real boot
 
 1. A kernel binary, then the QEMU run of the packed file (first honest "stops at X").
 2. A real device tree: memory map of all RAM blocks, all 8 CPUs, PSCI, real interrupt routing.
 3. Interrupt/timer delivery under the tablet's secure firmware and hypervisor.
-4. SMP start through PSCI.
+4. SMP start through PSCI on the tablet (works in QEMU).
 5. Storage and root (UFS with real clocks/PHY), crypto provider, kext set, userland.
 6. Reviewed hardware access for the board layer before the tree may say `lenovo,tb371fc`.
 

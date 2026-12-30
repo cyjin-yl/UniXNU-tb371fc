@@ -3,13 +3,15 @@
 """Add the TB371FC first-light evidence to an already verified Route A kernel.
 
 The input is a finished build_route_a_macos_startup.py report. Its kernel is
-relinked byte for byte first. Then nine units are compiled with their own
-recorded commands, plus one new unit, and the kernel is linked again:
+relinked byte for byte first. Then eleven units are compiled with their own
+recorded commands, plus new units, and the kernel is linked again:
 
 - boot_progress.c (new): console text and level blocks on the bootloader's
   panel, the same text in RAM, and a finite APSS watchdog time per level;
 - pe_fiq.c, sleh.c: the virtual timer as a Group 1 interrupt when the GIC has
   two Security states, where Group 0 belongs to EL3;
+- start.s, IOCPU.cpp, SecondaryCpu.cpp (new): the other seven processors, started
+  through PSCI, with SGI 0 as the interrupt between processors;
 - debug.c: a panic before the console exists goes to the panel, not only to memory;
 - machine_routines.c: no write to the EL1 physical timer on GICv3 targets;
 - arm_init.c, startup.c, bsd_init.c, video_console.c, serial_console.c: the
@@ -34,6 +36,7 @@ PATCH = HERE.parent / "patches/route-a-first-light-evidence-12377.patch"
 PHASE2A_PATCH = HERE.parent / "patches/route-a-first-light-phase2a-12377.patch"
 NEW_SOURCE = HERE / "route_a_first_light/boot_progress.c"
 USB_CONSOLE_SOURCE = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.c"
+SECONDARY_CPU_SOURCE = HERE.parent / "package/Tb371fcCpu/SecondaryCpu.cpp"
 USB_CONSOLE_HEADER = HERE / "route_a_tb371fc_usb_console/source/tb371fc_usb_dwc3_cdc.h"
 HEADER = "osfmk/kern/boot_progress.h"
 PHASE2A_EXTRA_UNITS = {
@@ -58,6 +61,10 @@ UNITS = {
         "b6758f8d2783651f8881dc3997878c4027309ec0303d3700077c742a69f3ac28", True),
     "pexpert/DEVELOPMENT/pe_fiq.o": ("pexpert/arm/pe_fiq.c",
         "c67135846514ce529291ae9566adc091cc3a8dd64ad6f643d4deb862f13bc194", True),
+    "osfmk/DEVELOPMENT/start.o": ("osfmk/arm64/start.s",
+        "115d15ee67b62c480b2122ced06bfd64e0151c514cf63a2cd578a1feff19548d", True),
+    "iokit/DEVELOPMENT/IOCPU.cpo": ("iokit/Kernel/IOCPU.cpp",
+        "832013e8681fab08cc9552a060a631786b372716a3b78ef3ed1b1edf544a9d13", True),
     "osfmk/DEVELOPMENT/startup.o": ("osfmk/kern/startup.c",
         "c4f226c70e0ae819609e56837298f071c979a22fe8d71986c4c06f8de11bdcc2", False),
     "osfmk/DEVELOPMENT/video_console.o": ("osfmk/console/video_console.c",
@@ -97,8 +104,9 @@ def first_light_command(argv, tree, relative, compiled, output, overlays, disabl
     argv = list(argv)
     argv[inputs[0]] = str(compiled)
     argv[argv.index("-o") + 1] = str(output)
-    require(argv.count("XNU_BOOT_PROGRESS=0") == 1, "command does not select boot progress: " + relative)
-    argv[argv.index("XNU_BOOT_PROGRESS=0")] = "XNU_BOOT_PROGRESS=1"
+    if not relative.endswith(".s"):  # XNU gives its assembler no such definition
+        require(argv.count("XNU_BOOT_PROGRESS=0") == 1, "command does not select boot progress: " + relative)
+        argv[argv.index("XNU_BOOT_PROGRESS=0")] = "XNU_BOOT_PROGRESS=1"
     argv[1:1] = ["-DXNU_ROUTE_A_TB371FC_USB_CONSOLE=1"]
     if disable_board_hw:
         for i, arg in enumerate(argv):
@@ -240,7 +248,7 @@ def build(args):
         for relative, digest in INCLUDED.items():
             crypto.pin(root / ".cache/xnu-work" / relative, digest)
             journal.protect(root / ".cache/xnu-work" / relative)
-        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", NEW_SOURCE.parent / "p2f_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER):
+        for path in (Path(__file__), PATCH, NEW_SOURCE, NEW_SOURCE.parent / "dwc3_console.h", NEW_SOURCE.parent / "hw_probes.h", NEW_SOURCE.parent / "rpmh_probes.h", NEW_SOURCE.parent / "p2d_probes.h", NEW_SOURCE.parent / "p2f_probes.h", USB_CONSOLE_SOURCE, USB_CONSOLE_HEADER, SECONDARY_CPU_SOURCE):
             journal.protect(path)
         environment = dict(source["environment"])
         (out / "tmp").mkdir()
@@ -325,6 +333,9 @@ def build(args):
             output = out / Path(name).name
             compile_unit(name, relative, compiled, linked[0], output)
             rows = macos.replace_object(rows, output.name, str(output), expected=linked[0])
+            if relative == "iokit/Kernel/IOCPU.cpp":
+                compile_unit(name, relative, SECONDARY_CPU_SOURCE, linked[0], out / "SecondaryCpu.o")
+                rows.append(str(out / "SecondaryCpu.o"))
             if relative == "osfmk/console/video_console.c":
                 # The new unit has no recipe of its own; the console is its closest neighbour.
                 compile_unit(name, relative, NEW_SOURCE, linked[0], out / "boot_progress.o")
