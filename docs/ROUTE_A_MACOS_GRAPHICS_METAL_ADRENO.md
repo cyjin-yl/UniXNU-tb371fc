@@ -406,3 +406,18 @@ SMMU cr0 00200400 id 4c017e06 20000005 00005511 gfsr 00000000 smr 2 first 0 8401
 **First run: the machine stopped there** and the watchdog reset it. `gmu 80004ff0` says that the CX GMU clock is off. The takeover of the SMMU then read two GMU registers, to be sure that the GPU is at rest, before anything had switched that clock on. Such a read never gets an answer, and the core waits for it for ever. QEMU answers it, so no test showed the mistake.
 
 The takeover now runs after the GMU clocks are on, and refuses to read a GMU register otherwise (`gpb_gmu_regs_readable()`). Rule for every new access: check the clock and the power domain of the register's block in the same function that reads it.
+
+**Second run, with that order:** the service took the SMMU over, started the GMU and switched GX on, and the command processor answered:
+
+```
+KGSL SMMU takeover 0: cr0 00200400>00201c06, 2 streams cleared, gfsr 00000000
+LOAD status 0 phase 8 blocks 16 version 20010008 init 00000100 hfi 00000001 ready 11
+GX on perf 1 vote 0 oob 2 gx 000000c0>00000000 gdscr f8222800 rbbm 00000001 gbif halt 0/3 rbbm halt 0/0
+CP ok step 7 sqe 31960/0 ring 0 init 0 fence 0/1 write 0 marker a6500c0d | hwcg 0>8aa8aa82 sptp 0>0
+```
+
+Then XNU panicked: `Interrupts held disabled timed out: ... >= 625 us`. The next step asks the secure world to verify the zap shader, with interrupts masked, and that takes longer than the limit XNU has for the iPhoneOS platform this kernel is compiled for. `scmCall()` now calls `ml_irq_debug_abandon()`, XNU's own way to say that a masked section is long on purpose. The images also set the limit that the same file has for macOS, `ml-timeout-interrupt-masked=0xd0000` (35.5 ms).
+
+## The login screen from the microSD root, 2026-12-30
+
+In QEMU's board model, a kernel with the microSD root, the display service and the desktop root (a 2.8 GB file on the card's first partition, given by its LBA) shows macOS's login window with a user and the password field. It took about 45 minutes of QEMU time; the first blue frame came after 40. The test used `tb371fc-display=0x04000300`, the top left 1024x768 of the panel, because the model draws every pixel in software. `tb371fc-display=1` uses the whole panel.

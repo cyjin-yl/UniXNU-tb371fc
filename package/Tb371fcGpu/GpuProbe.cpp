@@ -66,6 +66,7 @@ extern const uint32_t native_gpu_zap_firmware_size __attribute__((weak_import));
 // The physical range XNU manages (osfmk/arm/pmap/pmap.c), the interrupt state, and ArmCpu's SPI attach.
 extern uint64_t vm_first_phys, vm_last_phys;
 boolean_t ml_set_interrupts_enabled(boolean_t);
+void ml_irq_debug_abandon(void);   // osfmk/arm/machine_routines.h: this masked section is long on purpose
 boolean_t ml_get_interrupts_enabled(void);
 boolean_t ml_at_interrupt_context(void);
 int get_preemption_level(void);
@@ -1093,6 +1094,8 @@ ScmRes scmCall(uint64_t fn, uint64_t arginfo, uint64_t p0, uint64_t p1, uint64_t
         out = ScmRes{int64_t(x0), x1};
         break;
     }
+    // init_image lets TrustZone hash and verify the image, well over the 500 us (iPhoneOS default) after which XNU panics.
+    ml_irq_debug_abandon();
     ml_set_interrupts_enabled(was);
     return out;
 }
