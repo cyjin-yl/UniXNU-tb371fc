@@ -42,7 +42,8 @@ def check():
         if path.suffix.lower() in PRIVATE_SUFFIXES or path.name.startswith('.env'):
             errors.append('Private/generated file: '+str(rel))
         raw = path.read_bytes()
-        if len(raw) > 2*1024*1024 or b'\0' in raw:
+        picture = rel.parts[:2] == ('docs', 'images') and raw.startswith(b'\x89PNG\r\n\x1a\n')
+        if len(raw) > 2*1024*1024 or (b'\0' in raw and not picture):
             errors.append('Unexpected binary or large payload: '+str(rel))
         if path.suffix in ('.c','.cpp','.h','.mm','.rs','.patch','.inf','.dec','.dsc') and str(rel) not in paths and path.parts[-2] != 'patches':
             errors.append('Source missing from manifest: '+str(rel))

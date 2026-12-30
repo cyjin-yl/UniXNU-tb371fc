@@ -46,6 +46,25 @@ static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
     return ETIMEDOUT;
 }
 
+/* On the tablet, at the 400 kHz of the identification, the completion bit sometimes never comes although the response is
+ * there and no error bit is set. The command line is free again then, which only the end of the command does. */
+static int wait_command(struct sdcc2_host *h)
+{
+    for (unsigned i = 0; i < 50000; ++i) {
+        uint32_t v = h->load(STATUS, 4);
+        if (v & 0xffff8000U) return EIO;
+        if (v & 1) return 0;
+        if (i >= 1000 && !(h->load(PRESENT, 4) & 1)) { /* 2 ms at least; a command takes 0.4 ms */
+            v = h->load(STATUS, 4);
+            if (v & 0xffff8000U) return EIO;
+            if (!(v & 1)) h->silent_commands++;
+            return 0;
+        }
+        h->delay_us(2);
+    }
+    return ETIMEDOUT;
+}
+
 static void reset_cmd_dat(struct sdcc2_host *h)
 {
     h->store(HC + 0x2f, 1, 0x06U); /* SW_RST_CMD | SW_RST_DAT */
@@ -93,7 +112,7 @@ static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
     if (tries == 1000) return ETIMEDOUT;
     h->store(HC + 8, 4, arg);
     h->store(HC + 12, 4, (index << 24) | (flags << 16) | (uint32_t)trnmod);
-    int err = wait_bits(h, STATUS, 4, 1, 1);
+    int err = wait_command(h);
     if (!err) err = wait_bits(h, PRESENT, 4, 1, 0); /* the response is in */
     if (err) return err;
     if (!h->sectors) h->delay_us(50); /* 20 cycles of the 400 kHz clock, for the response register */
