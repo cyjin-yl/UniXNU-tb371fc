@@ -429,6 +429,20 @@ IRQ attach e00002d8 readback 0 router ffffffffffffffff count 0>0 nop fence 1 see
 
 On the QEMU board (EL3 owns Group 0, `sdrun.py --pcie-gpu`) this gives `IRQ attach 0 readback 1000 router 0 count 1>2`, and the service publishes (`PUBLISH ok`). That run used `tb371fc-gpu-model=1`, so it proves the interrupt path and not the GPU's power-up.
 
+**Fourth run, on the tablet: the service is up.** No model mode, the GPU's own power-up from the first step to the last:
+
+```
+ZAP ok step 7 init 0/0 mem 0/0 auth 0/0 resumes 0 ms 11/0/0
+IRQ attach 0 readback 1000 router 0 count 1>2 nop fence 1 seen 00100000 status now 00000000 masked 0
+PUBLISH ok submit 0 timer 0 publish 0 | uc 36/36 first 0 at 0 cpumap 0 | rounds 4 4
+METAL macOS accelerator: 0
+SUBT n2 us check 0 sweep 1 wc 1 pub 8 tlb 0 ring 11 | mt 60 112MB 5ms
+```
+
+The interrupt arrives, the user client passes its 36 calls in two rounds, and macOS's accelerator class is published (0 is success). The GPU ran at 305 MHz (`tb371fc-gpu-perf=1`) and there was no fault or timeout. This is the service and its self-test. No Metal program has run on the tablet yet, and there is no performance figure.
+
+**Screenshots from the tablet.** `tb371fc-display-shot=SECONDS` sends the panel's content over the USB console at half size every so often. `scripts/route_a_first_light/console_shot.py LOG PREFIX` takes the pictures out of the recorded log and writes PNG files. The record must come from a raw terminal, byte for byte.
+
 ## The login screen from the microSD root, 2026-12-30
 
 In QEMU's board model, a kernel with the microSD root, the display service and the desktop root (a 2.8 GB file on the card's first partition, given by its LBA) shows macOS's login window with a user and the password field. It took about 45 minutes of QEMU time; the first blue frame came after 40. The test used `tb371fc-display=0x04000300`, the top left 1024x768 of the panel, because the model draws every pixel in software. `tb371fc-display=1` uses the whole panel.

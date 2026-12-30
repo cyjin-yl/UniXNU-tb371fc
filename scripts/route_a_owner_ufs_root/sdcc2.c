@@ -78,10 +78,10 @@ static void power_ack(struct sdcc2_host *h)
 static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
                         unsigned flags, uint16_t trnmod, uint32_t present_mask)
 {
+    h->last_command = (uint8_t)index; /* a refusal before the command is sent is this command's too */
     if (wait_bits(h, PRESENT, 4, present_mask, 0)) return ETIMEDOUT;
     /* GPIO14 is the board's external detect when the host pin isn't routed. */
     if (!(h->load(PRESENT, 4) & 0x10000) && !(h->load(0x0f90e004, 4) & 1)) return ENODEV;
-    h->last_command = (uint8_t)index;
     /* The controller takes the clear in its own clock domain. Without this check a command can take the
      * completion of the one before for its own, and its response register is then read too early. */
     unsigned tries = 0;
@@ -96,6 +96,7 @@ static int command_xfer(struct sdcc2_host *h, unsigned index, uint32_t arg,
     int err = wait_bits(h, STATUS, 4, 1, 1);
     if (!err) err = wait_bits(h, PRESENT, 4, 1, 0); /* the response is in */
     if (err) return err;
+    if (!h->sectors) h->delay_us(50); /* 20 cycles of the 400 kHz clock, for the response register */
     h->store(STATUS, 2, 1);
     if ((flags & R1) == R1 && index != 3 && index != 8 &&
         (h->load(HC + 16, 4) & R1_ERRORS)) return EIO;

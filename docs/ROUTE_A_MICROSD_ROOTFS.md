@@ -190,3 +190,5 @@ RouteA SDCC2: start failed at CMD8: 19, status 0 present 3f800f0 response 1aa; p
 The response register held the right answer when the line was printed, and there was no error bit: the driver had read it too early. The controller clears its status bits in its own clock domain. CMD8 still saw the completion bit of CMD0 and took it for its own. `CMD3: 5` with the valid response `aaaa0520` in an earlier run is the same fault. So the slow identification clock was not the cure for the failed starts, only a change of timing.
 
 The driver now clears the status until it reads as clear before it sends a command, and waits for the command line to be free before it reads the response.
+
+The first run with this change still failed once, at `CMD3: 5` with the valid response `aaaa0520` and no error bit, and then started on the second try. The driver now also waits 50 us (20 cycles of the 400 kHz clock) before it reads a response during identification. Whether that ends the first failure is not known yet.

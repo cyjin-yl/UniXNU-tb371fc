@@ -814,6 +814,24 @@ apps_smmu_bypass_stream(unsigned stream)
 	return progress.on && apps_smmu_bypass(stream, &slot, &bank, &old);
 }
 
+/* Sends size bytes over the USB console, for a screenshot. The caller keeps them until a call with size 0 says true. */
+int
+boot_progress_picture(const void *data, uint32_t size)
+{
+	if (!progress.on || !dwc3_con.ready) {
+		return 0;
+	}
+	if (__atomic_load_n(&dwc3_con.picture, __ATOMIC_ACQUIRE)) {
+		return 0;
+	}
+	if (size) {
+		dwc3_con.picture_sent = 0;
+		dwc3_con.picture_size = size;
+		__atomic_store_n(&dwc3_con.picture, (const uint8_t *)data, __ATOMIC_RELEASE);
+	}
+	return 1;
+}
+
 void boot_progress_poll(void) {
 	if (dwc3_con.ready) {
 		dwc3_console_poll(progress.log);

@@ -2383,8 +2383,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 21579,
-      "sha256": "28a370b441b28029bea529fc75efb411e124f576f52af007668973bee1ac5ba3"
+      "bytes": 23873,
+      "sha256": "6d5583d600aacf81f7b3ab57e677a15075131c5eb35b331b3ea3c16056092b1c"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -3688,13 +3688,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 22857,
-      "sha256": "b748f68a1e1ccddb743bc8c6064e53bf8a31e9c62a536f1cb0914ccd89704c5c"
+      "bytes": 23341,
+      "sha256": "e8b93c75d95ef2f93cecf605fe0dfaa7ef84c531626938e8a90e3834baf4f081"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 28846,
-      "sha256": "9696d4144d79bd6c8668930ef6d57369c59d187923808723921462e988559ff1"
+      "bytes": 29777,
+      "sha256": "16425932059d26575b1f623968f7b25a6bff5e65845ac724f472ae985234e46c"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -4492,8 +4492,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 15964,
-      "sha256": "fdc70653f17b5c09d43ac2f0e1b50ee3ee7b07a7947591edf110c16b371b55bf",
+      "bytes": 16131,
+      "sha256": "a19ac5c1a12547d8d82f538d1353c91f0c39172bd281945a1112b16400a95f93",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
