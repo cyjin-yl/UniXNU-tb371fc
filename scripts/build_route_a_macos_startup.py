@@ -987,7 +987,8 @@ def build(args):
             require(overlay is not None and args.adreno_sqe and args.adreno_encoder,
                     "--with-native-adreno extends --with-launchd and needs --adreno-sqe and --adreno-encoder")
             native, rows = native_adreno.compile_units(journal, root, environment, compiler_sha256, args.adreno_sqe,
-                                                       args.adreno_encoder, args.nm.with_name(args.nm.name.replace("nm", "ar")), rows)
+                                                       args.adreno_encoder, args.nm.with_name(args.nm.name.replace("nm", "ar")), rows,
+                                                       board=args.adreno_board_firmware)
             report.update(native_adreno=native,
                           compiled_translation_units=report["compiled_translation_units"] + len(native["units"]))
         if getattr(args, "display_kernelcache", None) is not None:
@@ -1085,6 +1086,8 @@ def main():
     parser.add_argument("--with-native-adreno", action="store_true",
                         help="also link the A650 driver (route_a_native_adreno.py); it runs only with the tb371fc-gpu boot-arg")
     parser.add_argument("--adreno-sqe", type=Path, help="local copy of the public linux-firmware a650_sqe.fw")
+    parser.add_argument("--adreno-board-firmware", type=Path,
+                        help="private directory with the tablet's a650_gmu.bin and a650_zap.elf, for a kernel that starts the real GPU")
     parser.add_argument("--adreno-encoder", type=Path, help="static library of drivers/a650-pm4/ffi")
     parser.add_argument("--display-kernelcache", type=Path,
                         help="also link the macOS display service (route_a_native_display.py) against the display family of this "

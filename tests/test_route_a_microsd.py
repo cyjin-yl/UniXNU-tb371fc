@@ -2,6 +2,7 @@
 """Test the native SDCC2 card profile on synthetic data only."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,7 +29,9 @@ class MicroSD(unittest.TestCase):
         cls.path = Path(cls.tmp.name)
         cls.reader = cls.path / "reader"
         src = ROOT / "scripts/route_a_owner_ufs_root"
+        regions = re.search(r"static Region regions\[\] = \{(.*?)\};", (src / "sdcc2_transport.cpp").read_text())[1]
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fsanitize=undefined",
+                        "-DSDCC2_PAGES=" + ",".join(re.findall(r"0x[0-9a-f]+", regions)),
                         "-fno-sanitize-recover=all", "-I", src, src / "sdcc2.c", src / "sdcc2_gpt.c",
                         src / "route_a_tb371fc_ufs_gpt_slice.c", ROOT / "tests/tb371fc_sdcc2_test.c",
                         "-o", cls.reader], check=True)

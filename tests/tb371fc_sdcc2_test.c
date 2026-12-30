@@ -23,8 +23,18 @@ static void receive(void)
     assert(fgets(reply, sizeof(reply), stdin) && !strncmp(reply, "OK", 2));
 }
 
+/* The pages the kernel's transport maps; it panics on any other. */
+static void mapped(uint32_t address)
+{
+    static const uint32_t pages[] = {SDCC2_PAGES};
+    for (unsigned i = 0; i < sizeof(pages) / sizeof(pages[0]); ++i)
+        if (address - pages[i] < 4096U) return;
+    assert(!"register outside the mapped pages");
+}
+
 static uint32_t load(uint32_t address, unsigned width)
 {
+    mapped(address);
     printf("read%c 0x%x\n", " bw l"[width], address);
     receive();
     return (uint32_t)strtoul(reply + 3, NULL, 0);
@@ -32,6 +42,7 @@ static uint32_t load(uint32_t address, unsigned width)
 
 static void store(uint32_t address, unsigned width, uint32_t value)
 {
+    mapped(address);
     static uint32_t argument;
     if (address == 0x08804008) argument = value;
     if (address == 0x0880400c) {

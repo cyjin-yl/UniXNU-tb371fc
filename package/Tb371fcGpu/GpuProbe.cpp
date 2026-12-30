@@ -121,8 +121,8 @@ struct gpb_gmu_state native_gpu_gmu_state;
 
 extern "C" IOReturn native_adreno_macos_accelerator_publish(void) __attribute__((weak));
 namespace {
-#ifdef TB371FC_FIRST_LIGHT_GPU
 #include "p2i_gpu.h"
+#ifdef TB371FC_FIRST_LIGHT_GPU
 void (*probeRow)(const char *);
 // Normally owned by the user client, which is not linked in First Light.
 extern "C" {volatile uint32_t native_adreno_wc_enabled;}
@@ -298,6 +298,26 @@ bool mapSmmu() {
     }
     return bool(gSmmuMap);
 }
+// What the boot chain left in the GPU's SMMU (p2i_gpu.h). Taken only while the GMU is held in reset and GX is off, so that no
+// master can be active. True once the SMMU is as after Linux's arm_smmu_device_reset().
+bool takeOverSmmu(gpb_result &r, void (*row)(const char *)) {
+    if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb)) {row("KGSL SMMU not readable"); return false;}
+    if (p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) return true;
+    uint32_t reset = 0, power = 0;
+    if (!mapSmmu() || rd(nullptr, GPB_WIN_GMU, 0x5000 * 4, &reset) || rd(nullptr, GPB_WIN_GMU, 0x50d0 * 4, &power) ||
+        reset != 1 || power == UINT32_MAX || (power & 0xc0u) != 0xc0u || gpb_gdsc_on(r.gx_gdscr)) {
+        row("KGSL SMMU: GPU not at rest, left alone"); return false;
+    }
+    volatile uint32_t *smmu = reinterpret_cast<volatile uint32_t *>(gSmmuMap->getVirtualAddress());
+    const int why = p2i_smmu_take_over(smmu, uint32_t(kSmmuWindow), delayUs);
+    char line[100];
+    snprintf(line, sizeof line, "KGSL SMMU takeover %d: cr0 %08x>%08x, %u streams cleared, gfsr %08x", why, r.scr0, smmu[0],
+             r.smr_valid, smmu[0x48 / 4]);
+    row(line);
+    if (why) return false;
+    r.scr0 = smmu[0]; r.gfsr = smmu[0x48 / 4]; r.smr_valid = 0;
+    return p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid);
+}
 void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     char *ctx = native_gpu_rows[kRowContext], *load = native_gpu_rows[kRowLoad];
     const size_t cap = sizeof native_gpu_rows[0];
@@ -315,7 +335,6 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
     }
     if (!mapSmmu()) {snprintf(ctx, cap, "GMUCTX nomap"); changed(); return;}
     NativeAdrenoGmuContextReport &g = native_gpu_gmu_context;
-#ifdef TB371FC_FIRST_LIGHT_GPU
     // Inactive streams alone do not imply an unused context bank.
     const uintptr_t base = gSmmuMap->getVirtualAddress() + (0x1000u << (((r.id1 >> 28) & 7) + 1));
     for (unsigned bank = 0; bank < 2; ++bank) {
@@ -324,7 +343,6 @@ void gmuColdStart(const gpb_result &r, const gpb_gmu_clock_on &o) {
             snprintf(ctx, cap, "GMUCTX bank %u active or faulted", bank); changed(); return;
         }
     }
-#endif
     const IOReturn status = NativeAdrenoGmuContextBringupRoutes(reinterpret_cast<volatile uint8_t *>(gSmmuMap->getVirtualAddress()),
         kSmmuWindow, kGmuBank, kGmuAsid, kGmuSlots, kGmuSids, 2, contextProgress, &g);
     snprintf(ctx, cap, "GMUCTX step %u status %x kit %u/%u routes %u id2 %x program %u/%u/%u ttbr0 %llx smr %08x s2cr %08x",
@@ -502,14 +520,12 @@ void gxOn() {
     const A650GmuStatus status = A650GmuPowerGx(&gDevice, perf, &g);
     uint32_t gdscr = 0;
     rd(nullptr, GPB_WIN_GPUCC, GPB_CC_GX_GDSCR, &gdscr);
-#ifdef TB371FC_FIRST_LIGHT_GPU
     uint32_t domain = UINT32_MAX;
     rd(nullptr, GPB_WIN_GPUCC, 0x1508, &domain);
     if (!p2i_gx_accessible(g.gx_on, gdscr, domain)) {
         g.gx_on = 0;
         snprintf(native_gpu_rows[kRowAfter], sizeof native_gpu_rows[0], "GX blocked domain %08x", domain);
     }
-#endif
     char *row = native_gpu_rows[kRowGx];
     const size_t cap = sizeof native_gpu_rows[0];
     if (!g.gx_on) {
@@ -1033,27 +1049,7 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
     // Do not access GX registers until both the GMU and GPUCC report power.
     gpb_run(&io, gMode, ((1u << GPB_WINDOWS) - 1) & ~(1u << GPB_WIN_GPU), &r);
     rowsBasic(r);
-    if (!r.io_error && r.smmu == GPB_DONE && gpb_clock_on(r.cc_ahb) &&
-        !p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) {
-        // What the boot chain left. Take it only while the GMU is held in reset and GX is off, so that no master can be active.
-        uint32_t reset = 0, power = 0;
-        if (!mapSmmu() || rd(nullptr, GPB_WIN_GMU, 0x5000 * 4, &reset) || rd(nullptr, GPB_WIN_GMU, 0x50d0 * 4, &power) ||
-            reset != 1 || power == UINT32_MAX || (power & 0xc0u) != 0xc0u || gpb_gdsc_on(r.gx_gdscr)) {
-            row("KGSL SMMU: GPU not at rest, left alone"); return 0;
-        }
-        volatile uint32_t *smmu = reinterpret_cast<volatile uint32_t *>(gSmmuMap->getVirtualAddress());
-        const int why = p2i_smmu_take_over(smmu, uint32_t(kSmmuWindow), delayUs);
-        char line[100];
-        snprintf(line, sizeof line, "KGSL SMMU takeover %d: cr0 %08x>%08x, %u streams cleared, gfsr %08x", why, r.scr0, smmu[0],
-                 r.smr_valid, smmu[0x48 / 4]);
-        row(line);
-        if (why) return 0;
-        r.scr0 = smmu[0]; r.gfsr = smmu[0x48 / 4]; r.smr_valid = 0;
-    }
-    if (r.io_error || r.smmu != GPB_DONE || !gpb_clock_on(r.cc_ahb) ||
-        !p2i_smmu_ready(r.id0, r.id1, r.scr0, r.gfsr, r.smr_valid)) {
-        row("KGSL SMMU not idle or unsupported"); return 0;
-    }
+    if (!takeOverSmmu(r, row)) return 0;
     commandDb();
     gpb_gmu_clock_on &o = native_gpu_clocks;
     gpb_gmu_clocks_on(&io, &r, &o);
@@ -1674,6 +1670,7 @@ void gpuThread(void *, wait_result_t) {
     gpb_run(&io, gMode, have, &r);
     rowsBasic(r);
     if (gMode < 5) {native_gpu_step = 99; return;}
+    if (gMode >= 7 && !takeOverSmmu(r, [](const char *line) {IOLog("TB GPU: %s\n", line);})) {native_gpu_step = 99; return;}
     commandDb();
     uint32_t cx_gmu = r.cc_gmu, ahb = r.cc_ahb;
     if (gMode >= 6) {
