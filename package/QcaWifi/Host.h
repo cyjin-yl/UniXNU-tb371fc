@@ -25,7 +25,7 @@ void tbw_unlock(void);
 int tbw_sleep(const volatile void *channel, uint64_t nanoseconds);  /* 0 for ever; nonzero: nobody called tbw_wakeup() in time */
 void tbw_wakeup(const volatile void *channel);
 int tbw_thread(void (*function)(void *), void *argument);
-int tbw_firmware(const char *name, const uint8_t **data, size_t *size);
+int tbw_firmware(const char *name, void **data, size_t *size);         /* free it with tbw_free() */
 
 uint32_t tbw_pci_config_read(uint32_t offset);
 void tbw_pci_config_write(uint32_t offset, uint32_t value);

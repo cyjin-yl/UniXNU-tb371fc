@@ -1011,7 +1011,7 @@ def build(args):
             if getattr(args, "with_native_input", False):
                 units, rows = native_input.compile_units(journal, root, environment, compiler_sha256, args.display_kernelcache,
                                                          baseline.read_bytes(), rows, display, firmware=args.touch_firmware,
-                                                         wifi_sources=args.wifi_sources, wifi_firmware=args.wifi_firmware)
+                                                         wifi_sources=args.wifi_sources)
                 report.update(native_input=units,
                               compiled_translation_units=report["compiled_translation_units"] + len(units["units"]))
         listing = out / "inputs/link.filelist"
@@ -1114,7 +1114,6 @@ def main():
                         help="with --display-kernelcache: also link the touch panel and the keyboard cover (route_a_native_input.py); "
                              "they run only with the tb371fc-touch and tb371fc-keyboard boot-args")
     parser.add_argument("--wifi-sources", type=Path, help="with --with-native-input: OpenBSD's sources that route_a_native_wifi.py fetched")
-    parser.add_argument("--wifi-firmware", type=Path, help="with --wifi-sources: the user's directory with amss.bin, m3.bin and board-2.bin")
     parser.add_argument("--touch-firmware", type=Path, help="the user's copy of the touch controller's firmware for --with-native-input")
     args = parser.parse_args()
     report = build(args)

@@ -517,12 +517,12 @@ int OF_getprop(int node, char *name, void *buffer, int size) {return -1;}
 
 int loadfirmware(const char *name, u_char **data, size_t *size)
 {
-	const uint8_t *image;
+	void *image;
 	if (tbw_firmware(name, &image, size)) return ENOENT;
 	*data = malloc(*size, M_DEVBUF, M_NOWAIT);
-	if (!*data) return ENOMEM;
-	memcpy(*data, image, *size);
-	return 0;
+	if (*data) memcpy(*data, image, *size);
+	tbw_free(image, *size);
+	return *data ? 0 : ENOMEM;
 }
 
 /* ---- one lock, two threads ---- */
@@ -753,6 +753,11 @@ u_int32_t ether_crc32_le_update(u_int32_t crc, const u_int8_t *data, size_t size
 		for (int i = 0; i < 8; i++) crc = crc >> 1 ^ (crc & 1 ? 0xedb88320 : 0);
 	}
 	return crc;
+}
+void explicit_bzero(void *memory, size_t size)
+{
+	memset(memory, 0, size);
+	__asm__ volatile("" : : "r"(memory) : "memory");
 }
 const void *bsearch(const void *key, const void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
 {

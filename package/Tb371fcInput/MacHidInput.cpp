@@ -24,6 +24,8 @@ extern "C" {
 void tb371fc_touch_start(void);
 void native_buttons_set_sink(void (*callback)(void *, uint32_t), void *context);
 void tb371fc_buttons_start(void);
+void tb371fc_backlight_toggle(void);
+bool tb371fc_backlight_is_dark(void);
 extern volatile uint32_t native_touch_seq, native_touch_count;
 extern volatile int native_touch_xs[], native_touch_ys[];
 int tb371fc_input_test(const char *line);
@@ -192,7 +194,7 @@ void pointer(void *, wait_result_t) {
         seen = __atomic_load_n(&touchFrames, __ATOMIC_ACQUIRE);
         int32_t xs[2] = {}, ys[2] = {};
         Tb371fcPointerReport report;
-        const int result = tb371fc_pointer_step(&state, fingers(xs, ys), xs, ys, milliseconds(), &report);
+        const int result = tb371fc_pointer_step(&state, tb371fc_backlight_is_dark() ? 0 : fingers(xs, ys), xs, ys, milliseconds(), &report);
         busy = result & 2;
         if (!(result & 1)) continue;
         const uint8_t wire[] = {report.buttons, uint8_t(report.x), uint8_t(report.x >> 8), uint8_t(report.y), uint8_t(report.y >> 8),
@@ -204,8 +206,13 @@ void pointer(void *, wait_result_t) {
 }
 
 // ---- The keys on the edge ----------------------------------------------------------------------------------------------------------
-// The power key is not passed on: macOS would put the machine to sleep, and nothing here can wake it yet.
+// The power key switches the backlight off and on. macOS does not see it: it would put the machine to sleep, and nothing here can wake it yet.
 void pressed(void *, uint32_t mask) {
+    static bool power;
+    if (bool(mask & TB_BUTTON_POWER) != power) {
+        power = !power;
+        if (power) tb371fc_backlight_toggle();
+    }
     const uint8_t report = uint8_t((mask & TB_BUTTON_VOLUME_UP ? 1 : 0) | (mask & TB_BUTTON_VOLUME_DOWN ? 2 : 0));
     static uint8_t last;            // only the producer's thread comes here
     if (report == last) return;

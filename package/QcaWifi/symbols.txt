@@ -1470,3 +1470,4 @@ wcn6750_ops
 wcn6750_regs
 wcn6855_ops
 wcn6855_regs
+explicit_bzero

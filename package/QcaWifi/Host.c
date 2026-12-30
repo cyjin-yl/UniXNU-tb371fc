@@ -21,6 +21,7 @@
 #include <net/if_types.h>
 #include <net/kpi_interface.h>
 #include <pexpert/pexpert.h>
+#include <sys/fcntl.h>
 #include <sys/kauth.h>
 #include <sys/kern_event.h>
 #include <sys/kpi_mbuf.h>
@@ -29,6 +30,7 @@
 #include <sys/sockio.h>
 #include <sys/sysctl.h>
 #include <sys/systm.h>
+#include <sys/vnode.h>
 #include <sys/vnode_internal.h>
 #include <vm/vm_kern_xnu.h>
 #include "Host.h"
@@ -36,14 +38,13 @@
 
 /* boot_progress.c has the real one: a stream of the applications SMMU that is not translated. */
 __attribute__((weak)) bool boot_progress_smmu_bypass(__unused uint32_t stream, __unused uint32_t attributes) {return false;}
-extern const uint8_t native_wifi_firmware[];            /* entries of struct image, the last one has no name */
-struct image {char name[56]; uint32_t size, next;};
 
 #define STREAMS 0x1c00u                                 /* the root complex; the card on bus 1 has the next one */
 /* What the card's accesses are, as nothing translates them: write-back, inner shareable, allocating. The device tree says dma-coherent. */
 #define COHERENT (1u << 20 | 0xfu << 16 | 2u << 22 | 2u << 24 | 2u << 26)
-#define BAR 0x61000000ull
+#define BAR 0x60400000ull                               /* the same address on both sides, in the root complex's 0x60300000-0x63ffffff */
 #define ARENA (48u << 20)
+#define FIRMWARE "/usr/local/share/firmware/"
 #define MSI_ADDRESS 0x820u                              /* of the DBI: Synopsys' own MSI receiver, one word of 32 vectors */
 #define MSI_ENABLE 0x828u
 #define MSI_MASK 0x82cu
@@ -139,18 +140,49 @@ void *tbw_dma_arena(size_t *size, uint64_t *physical)
     return (void *)card.memory;
 }
 
-int tbw_firmware(const char *name, const uint8_t **data, size_t *size)
+/* The firmware is the user's and stays out of the kernel: the root volume has it under the names that Linux uses. The caller frees it. */
+int tbw_firmware(const char *name, void **data, size_t *size)
 {
-    for (const struct image *image = (const struct image *)(const void *)native_wifi_firmware; image->name[0];
-        image = (const struct image *)(const void *)((const uint8_t *)image + image->next)) {
-        if (!strncmp(image->name, name, sizeof(image->name))) {
-            *data = (const uint8_t *)(image + 1);
-            *size = image->size;
-            return 0;
+    static const char *const files[][2] = {
+        {"qwx-qca6390-hw2.0-amss", FIRMWARE "ath11k/QCA6390/hw2.0/amss.bin"},
+        {"qwx-qca6390-hw2.0-m3", FIRMWARE "ath11k/QCA6390/hw2.0/m3.bin"},
+        {"qwx-qca6390-hw2.0-board-2", FIRMWARE "ath11k/QCA6390/hw2.0/board-2.bin"},
+    };
+    vfs_context_t context = vfs_context_kernel();
+    vnode_t file = NULLVP;
+    off_t bytes = 0;
+    int error = ENOENT, left = 0;
+    for (size_t at = 0; at < sizeof(files) / sizeof(files[0]); at++) {
+        if (strcmp(files[at][0], name)) {
+            continue;
         }
+        name = files[at][1];
+        error = vnode_open(name, FREAD, 0, 0, &file, context);
+        break;
     }
-    printf("WiFi: the kernel has no firmware %s\n", name);
-    return ENOENT;
+    *data = NULL;
+    if (!error) {
+        error = vnode_vtype(file) == VREG ? vnode_size(file, &bytes, context) : EISDIR;
+        if (!error && (bytes <= 0 || bytes > (16 << 20))) {
+            error = EFBIG;
+        }
+        if (!error && !(*data = tbw_alloc((size_t)bytes))) {
+            error = ENOMEM;
+        }
+        if (!error) {
+            error = vn_rdwr(UIO_READ, file, (caddr_t)*data, (int)bytes, 0, UIO_SYSSPACE, IO_NOAUTH, vfs_context_ucred(context), &left,
+                vfs_context_proc(context));
+            error = !error && left ? EIO : error;
+        }
+        vnode_close(file, FREAD, context);
+    }
+    if (error && *data) {
+        tbw_free(*data, (size_t)bytes);
+        *data = NULL;
+    }
+    *size = (size_t)bytes;
+    printf("WiFi: firmware %s: %lld bytes, error %d\n", name, bytes, error);
+    return error;
 }
 
 /* ---- PCIe ---- */
@@ -205,7 +237,7 @@ static void window(unsigned number, uint32_t type, uint64_t from, uint64_t size,
 static int power_up(void)
 {
     card.gcc = ml_io_map(0x00100000, 0x1f0000);
-    card.tlmm = ml_io_map(0x0f100000, 0xb00000);
+    card.tlmm = ml_io_map(0x0f000000, 0xc00000);
     card.parf = ml_io_map(0x01c00000, 0x3000);
     card.phy = ml_io_map(0x01c06000, 0x2000);
     card.dbi = ml_io_map(0x60000000, 0x1000);

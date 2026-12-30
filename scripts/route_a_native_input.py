@@ -204,7 +204,7 @@ def compile_wifi(journal, out, record, directory, compiler_sha256, environment):
     return units
 
 
-def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows, shown, *, firmware=None, wifi_sources=None, wifi_firmware=None):
+def compile_units(journal, root, environment, compiler_sha256, kernelcache, kernel, rows, shown, *, firmware=None, wifi_sources=None):
     """shown: the display increment's receipt. Its import cells and contract are replaced by the ones of both drivers."""
     out = journal.out / "native-input"
     out.mkdir()
@@ -249,15 +249,6 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     journal.execute([*assembler, str(blob), "-o", str(embedded)], "native-input-firmware", env=environment)
     units["touch-firmware"] = journal.protect(embedded)
     defined |= display.external_names(embedded.read_bytes(), True)
-    if wifi_sources:
-        for name in wifi.FIRMWARE if wifi_firmware else ():
-            journal.protect((wifi_firmware / name).resolve())
-        blob, embedded = out / "wifi-firmware.S", out / "wifi-firmware.input.o"
-        blob.write_text(wifi.firmware_source(wifi_firmware.resolve() if wifi_firmware else None))
-        journal.protect(blob)
-        journal.execute([*assembler, str(blob), "-o", str(embedded)], "native-input-wifi-firmware", env=environment)
-        units["wifi-firmware"] = journal.protect(embedded)
-        defined |= display.external_names(embedded.read_bytes(), True)
     contract = family.contract(undefined, defined | display.external_names(kernel, True))
     own = len(json.loads(contract)["bindings"])
     contract = imports.merged(contract, Path(shown["contract"]["path"]).read_bytes())

@@ -6,7 +6,7 @@
 
 route_a_native_input.py compiles them with the other new units when it gets that directory. OpenBSD's sources are compiled against
 OpenBSD's own headers; only Host.c sees xnu's. All external names of the former get the prefix obsd_, because xnu has many of them too.
-The firmware is the user's: a directory with amss.bin, m3.bin and board-2.bin as Linux keeps them in ath11k/QCA6390/hw2.0.
+The firmware is the user's and lies on the root volume, see package/QcaWifi/README.md.
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ SOURCES = ["dev/ic/qwx.c", "dev/pci/if_qwx_pci.c", "kern/uipc_mbuf.c", "kern/uip
                "i31_decode", "i31_decode_cmp", "i31_encode", "i31_iszero", "i31_muladd_small", "i31_reduce", "i31_sub", "i31_zero"))]
 # config(8) would write these.
 CONFIGURED = {"bpfilter.h": "NBPFILTER", "vlan.h": "NVLAN", "bridge.h": "NBRIDGE", "pf.h": "NPF"}
-FIRMWARE = {"amss.bin": "qwx-qca6390-hw2.0-amss", "m3.bin": "qwx-qca6390-hw2.0-m3", "board-2.bin": "qwx-qca6390-hw2.0-board-2"}
 # Of the recorded kernel command, what makes the code and not what finds headers.
 FLAGS = ["-nostdlibinc", "-fno-builtin", "-fno-common", "-ftrivial-auto-var-init=zero", "-momit-leaf-frame-pointer", "-fno-strict-aliasing",
          "-mkernel", "-O2", "-g", "-w"]
@@ -77,17 +76,6 @@ def command(compiler, source, output, sys_directory, generated):
             "-D_KERNEL", "-D__OpenBSD__", *("-I" + str(path) for path in (
                 generated, ROOT / PACKAGE, ROOT / PACKAGE / "include", sys_directory, sys_directory / "lib/libkern")),
             "-include", "tb_prefix.h", "-c", str(source), "-o", str(output)]
-
-
-def firmware_source(directory):
-    """Host.c's struct image for each file and an empty one at the end."""
-    lines = ["    .section __DATA,__touch_fw", "    .p2align 4", "    .globl _native_wifi_firmware", "_native_wifi_firmware:"]
-    for number, (name, known_as) in enumerate(FIRMWARE.items() if directory else ()):
-        size = (directory / name).stat().st_size
-        padded = (size + 15) // 16 * 16
-        lines += [f'    .asciz "{known_as}"', f"    .space {55 - len(known_as)}", f"    .long {size}, {64 + padded}",
-                  f'    .incbin "{directory / name}"', f"    .space {padded - size}"]
-    return "\n".join([*lines, "    .space 64", ""])
 
 
 if __name__ == "__main__":
