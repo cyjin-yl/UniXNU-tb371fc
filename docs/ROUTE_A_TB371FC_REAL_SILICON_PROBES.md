@@ -97,3 +97,4 @@ To repeat it, with the image in `tb371fc-linux/images/` on the card and the USB 
    ports disappear at the kexec, and XNU's single port comes about 7 s later, as `ttyACM0` in this run.
 2. In Fedora: `sudo tb-boot-next xnu-p2e-launchd-md0-v3.recovery.img` (from tb371fc-mainline). It restarts at once.
 3. Press nothing. From the kexec to the end took 46 s here; the tablet then resets by itself.
+   Here it came back to the boot menu first, which started Android after its countdown. `misc` was empty afterwards.

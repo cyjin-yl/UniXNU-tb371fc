@@ -21,7 +21,9 @@
     "boot_menu_usb_seen": "16:47:34",
     "kexec_port_gone": "16:47:42",
     "xnu_console_port_open": "16:47:49",
-    "xnu_port_gone": "16:48:28"
+    "xnu_port_gone": "16:48:28",
+    "boot_menu_usb_again": "16:48:45",
+    "menu_starts_android": "16:49:18"
   },
   "kernel_seconds": {
     "dwc3_console_ready": 24.979,
@@ -43,7 +45,7 @@
     "no line with a panic"
   ],
   "not_established": [
-    "The cause of the reset after the last line. The image arms the APSS watchdog and does not feed it; the boot reason was not read.",
+    "The cause of the reset after the last line. The image arms the APSS watchdog and does not feed it; the boot reason of the start after it was not read, only that of Android, which the menu started (`recovery`).",
     "What the panel showed.",
     "Anything about storage, graphics, more than one CPU or a desktop. The root is a RAM disk."
   ]
