@@ -140,7 +140,7 @@ def main():
         kernel = Path(work) / "Image"
         kernel.write_bytes(image)
         firmware = hashlib.sha256((out / "firmware.elf").read_bytes()).hexdigest()
-        machine = ("tb371fc,secure-el3=on,firmware-framebuffer=on,firmware-framebuffer-base=0x9c000000,"
+        machine = ("tb371fc,secure-el3=on,secure-release-all=on,firmware-framebuffer=on,firmware-framebuffer-base=0x9c000000,"
                    f"secure-ram-regions={SECURE_RAM:#x}/0x10000,secure-firmware-sha256={firmware},"
                    "secure-reset-x0=0x0,secure-reset-x1=0x0")
         extra = []

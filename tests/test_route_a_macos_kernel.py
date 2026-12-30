@@ -729,7 +729,8 @@ int main(void) {
             sleh = "osfmk/arm64/sleh.c"
             original = (tree / sleh).read_bytes()
             self.assertEqual(build.digest(original), runtime.SOURCE_HASHES[sleh])
-            first_light = replay_patch(original, PATCH.read_bytes(), sleh, line_delta=runtime.SLEH_LINE_DELTAS[build.MACOS_SOURCE_INVENTORY_SHA256])
+            first_light = replay_patch(original, PATCH.read_bytes(), sleh, line_delta=runtime.SLEH_LINE_DELTAS[build.MACOS_SOURCE_INVENTORY_SHA256],
+                                       delta_from=runtime.SLEH_DELTA_FROM)
             self.assertIn(b"ml_get_timer_pending() ? DBG_INTR_TYPE_TIMER", first_light)
             self.check_optional_owner_hooks(original_init, tree, output)
             self.check_geni_uart(tree, output)

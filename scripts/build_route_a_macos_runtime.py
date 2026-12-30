@@ -74,6 +74,8 @@ GENI_FIXES = "4cb5cfda1e893bf39f4d0a7f3bd6be339230a075552d12324d0521aacea77d70"
 # IRQ hunks start after the Sosetta handler. Keep the old replay offset
 # bound to its exact source inventory and its own two build manifests.
 SLEH_LINE_DELTAS = {PRE_FCMA_INVENTORY: 115, DISPLAY_INVENTORY: 132}
+# The include lines before it are the same in every inventory.
+SLEH_DELTA_FROM = 160
 DISPLAY_PLANS = {
     LEGACY_DISPLAY_INVENTORY: ("dac43279516ad323c8dd3102831ae6323327d038d1022568f23dea5bd0d041c2",
                                "74714e8c4ee5a448afd7aeeb3242041bd9321a93eb857254d5e2d824967608ac"),
