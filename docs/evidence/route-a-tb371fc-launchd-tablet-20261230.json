@@ -1,0 +1,52 @@
+{
+  "schema": "route-a-tb371fc-launchd-tablet-v1",
+  "date": "2026-12-30",
+  "scope": "One run on the tablet of the image that the Phase 2E report of 2026-12-27 describes, captured by another session than the one that made the image. The full USB console was read; the panel was not filmed.",
+  "hardware_run": true,
+  "independently_captured": true,
+  "image": {
+    "name": "xnu-p2e-launchd-md0-v3.recovery.img",
+    "bytes": 45096960,
+    "sha256_prefix": "4d03f0af94e127bd",
+    "private": true
+  },
+  "path": "Fedora, tb-boot-next, bootmenu.once, boot menu in recovery_a, kexec; nothing flashed",
+  "console": {
+    "transport": "USB1 HS DWC3 CDC-ACM, one port",
+    "bytes_with_recorder_marks": 59657,
+    "sha256": "6772722bb48358a2a4ed4716741e6cf78f77f7f92344673ca82095ce53baac0e",
+    "private": true
+  },
+  "times_cst": {
+    "boot_menu_usb_seen": "16:47:34",
+    "kexec_port_gone": "16:47:42",
+    "xnu_console_port_open": "16:47:49",
+    "xnu_port_gone": "16:48:28",
+    "boot_menu_usb_again": "16:48:45",
+    "menu_starts_android": "16:49:18"
+  },
+  "kernel_seconds": {
+    "dwc3_console_ready": 24.979,
+    "bsd_init_enter": 25.267,
+    "apfs_root_mounted": 26.3,
+    "bsd_init_done": 26.313,
+    "launchd_banner": 26.675,
+    "script_done": 41.758
+  },
+  "seen": [
+    "Darwin Kernel Version 25.5.0 (arm64)",
+    "BSD root: md0, APFS volume RouteALaunchd mounted",
+    "launchd: Darwin Bootstrapper Version 7.0.0",
+    "/usr/bin/uname exited with 0",
+    "uid=0 gid=0 groups=0",
+    "listing of /bin and /sbin",
+    "ten heartbeats, one /bin/sleep each",
+    "the bash script (PID 7) exited with 0 after 15019 ms",
+    "no line with a panic"
+  ],
+  "not_established": [
+    "The cause of the reset after the last line. The image arms the APSS watchdog and does not feed it; the boot reason of the start after it was not read, only that of Android, which the menu started (`recovery`).",
+    "What the panel showed.",
+    "Anything about storage, graphics, more than one CPU or a desktop. The root is a RAM disk."
+  ]
+}
