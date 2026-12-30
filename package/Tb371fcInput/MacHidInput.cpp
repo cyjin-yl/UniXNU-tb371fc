@@ -43,6 +43,15 @@ constexpr uint8_t kPointerDescriptor[] = {
     0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0x05, 0x0c, 0x0a, 0x38, 0x02, 0x81, 0x06, 0xc0, 0xc0,
 };
 
+// A pen on the screen: tip, two barrel buttons, in range; X, Y; pressure; tilt in degrees.
+constexpr uint8_t kPenDescriptor[] = {
+    0x05, 0x0d, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x20, 0xa1, 0x00,
+    0x09, 0x42, 0x09, 0x44, 0x09, 0x5a, 0x09, 0x32, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x04, 0x81, 0x02, 0x95, 0x04, 0x81, 0x03,
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x26, 0xff, 0x7f, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
+    0x05, 0x0d, 0x09, 0x30, 0x26, 0xff, 0x0f, 0x95, 0x01, 0x81, 0x02,
+    0x09, 0x3d, 0x09, 0x3e, 0x15, 0xc4, 0x25, 0x3c, 0x35, 0xc4, 0x45, 0x3c, 0x65, 0x14, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0xc0, 0xc0,
+};
+
 // A boot protocol keyboard, for the test only.
 constexpr uint8_t kTestKeyboardDescriptor[] = {
     0x05, 0x01, 0x09, 0x06, 0xa1, 0x01, 0x05, 0x07, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
@@ -158,8 +167,34 @@ constexpr Identity kPointer = {kPointerDescriptor, sizeof(kPointerDescriptor), "
 constexpr Identity kTestKeyboard = {kTestKeyboardDescriptor, sizeof(kTestKeyboardDescriptor), "SPI", "TB371FC test keyboard", 0x17ef, 1, 1,
                                     nullptr};
 constexpr Identity kButtons = {kButtonsDescriptor, sizeof(kButtonsDescriptor), "SPMI", "TB371FC volume keys", 0x17ef, 2, 1, nullptr};
-Tb371fcHidDevice *pointerDevice, *testKeyboard, *buttonsDevice;
+constexpr Identity kPen = {kPenDescriptor, sizeof(kPenDescriptor), "SPI", "TB371FC pen", 0x17ef, 3, 1, nullptr};
+Tb371fcHidDevice *pointerDevice, *penDevice, *testKeyboard, *buttonsDevice;
 volatile uint32_t touchFrames;
+volatile bool penNear;              // the hand that writes also touches the glass: no fingers while the pen is there
+
+int8_t degrees(int value) {return int8_t(value < -60 ? -60 : value > 60 ? 60 : value);}
+void written(void *, const Tb371fcStylusState *pen) {
+    static uint8_t last[9];         // only the touch thread comes here
+    const bool there = pen->present && (pen->distance || pen->pressure) && !tb371fc_backlight_is_dark();
+    uint8_t wire[sizeof(last)];
+    memcpy(wire, last, sizeof(wire));       // the pen leaves where it was
+    wire[0] = 0;
+    wire[5] = wire[6] = 0;
+    if (there) {
+        uint16_t x, y;              // the panel stands on its side: tb371fc_touch_to_landscape_raw(), and the tilt turns with it
+        tb371fc_touch_to_landscape_raw(pen->native_x / 2, pen->native_y / 2, &x, &y);
+        x = uint16_t(uint32_t(x) * 0x7fff / TB371FC_TOUCH_Y_MAX);
+        y = uint16_t(uint32_t(y) * 0x7fff / TB371FC_TOUCH_X_MAX);
+        const uint16_t pressure = pen->pressure > 4095 ? 4095 : pen->pressure;
+        const uint8_t now[] = {uint8_t((pressure ? 1 : 0) | (pen->btn1 ? 2 : 0) | (pen->btn2 ? 4 : 0) | 8), uint8_t(x), uint8_t(x >> 8), uint8_t(y),
+                               uint8_t(y >> 8), uint8_t(pressure), uint8_t(pressure >> 8), uint8_t(degrees(pen->tilt_y)), uint8_t(degrees(-pen->tilt_x))};
+        memcpy(wire, now, sizeof(wire));
+    }
+    penNear = there;
+    if (!memcmp(wire, last, sizeof(wire))) return;
+    memcpy(last, wire, sizeof(last));
+    penDevice->send(wire, sizeof(wire));
+}
 
 void touched(void *) {
     __atomic_add_fetch(&touchFrames, 1, __ATOMIC_RELEASE);
@@ -194,7 +229,7 @@ void pointer(void *, wait_result_t) {
         seen = __atomic_load_n(&touchFrames, __ATOMIC_ACQUIRE);
         int32_t xs[2] = {}, ys[2] = {};
         Tb371fcPointerReport report;
-        const int result = tb371fc_pointer_step(&state, tb371fc_backlight_is_dark() ? 0 : fingers(xs, ys), xs, ys, milliseconds(), &report);
+        const int result = tb371fc_pointer_step(&state, penNear || tb371fc_backlight_is_dark() ? 0 : fingers(xs, ys), xs, ys, milliseconds(), &report);
         busy = result & 2;
         if (!(result & 1)) continue;
         const uint8_t wire[] = {report.buttons, uint8_t(report.x), uint8_t(report.x >> 8), uint8_t(report.y), uint8_t(report.y >> 8),
@@ -349,6 +384,7 @@ void publish(void *, wait_result_t) {
         pointerDevice = Tb371fcHidDevice::publish(&kPointer);
         IOLog("TB INPUT: pointer %s\n", pointerDevice ? "published" : "not published");
         if (!pointerDevice) return;
+        if (enabled("tb371fc-touch") && (penDevice = Tb371fcHidDevice::publish(&kPen))) native_pen_set_sink(written, nullptr);
         native_touch_set_sink(touched, nullptr);
         start(pointer);
         if (enabled("tb371fc-input-test")) start(testLines);

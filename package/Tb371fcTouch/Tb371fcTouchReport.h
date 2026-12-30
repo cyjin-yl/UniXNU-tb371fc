@@ -8,6 +8,9 @@
 #define TB371FC_TOUCH_PAYLOAD_BYTES 108u
 #define TB371FC_TOUCH_REPORT_BYTES (TB371FC_TOUCH_PAYLOAD_BYTES + 1u)
 #define TB371FC_TOUCH_CONTACTS 10u
+/* The panel stands on its side: X is its short edge. Ten units per pixel. */
+#define TB371FC_TOUCH_X_MAX 18400u
+#define TB371FC_TOUCH_Y_MAX 29440u
 #define TB371FC_HID_INPUT_X_MAX 30480u
 #define TB371FC_HID_INPUT_Y_MAX 20320u
 

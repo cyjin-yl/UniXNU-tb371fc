@@ -234,6 +234,30 @@ static void window(unsigned number, uint32_t type, uint64_t from, uint64_t size,
     }
 }
 
+/* Which stream of the SMMU a bus number is (pcie-qcom.c, qcom_pcie_config_sid_1_9_0): the table's index is the CRC-8 of the number. */
+static void streams(void)
+{
+    ml_io_write32(card.parf + 0x2c00, ml_io_read32(card.parf + 0x2c00) & ~1u);      /* use the table */
+    for (unsigned i = 0; i < 256; i++) {
+        ml_io_write32(card.parf + 0x2000 + 4 * i, 0);                               /* entry 0: the root complex is stream 0 */
+    }
+    ml_io_write32(card.parf + 0x2000 + 4 * 0x15, 0x100u << 16 | 1u << 8);           /* bus 1 is stream 1 */
+}
+
+/* One root clock of GCC (clk-rcg2.c): source in bits 10:8, twice the divider less one below. */
+static bool root_clock(uint32_t command, uint32_t configuration)
+{
+    ml_io_write32(card.gcc + command + 4, configuration);
+    ml_io_write32(card.gcc + command, ml_io_read32(card.gcc + command) | 1u);
+    for (unsigned i = 0; i < 500; i++) {
+        if (!(ml_io_read32(card.gcc + command) & 1u)) {
+            return true;
+        }
+        delay(1);
+    }
+    return false;
+}
+
 static int power_up(void)
 {
     card.gcc = ml_io_map(0x00100000, 0x1f0000);
@@ -243,6 +267,10 @@ static int power_up(void)
     card.dbi = ml_io_map(0x60000000, 0x1000);
     card.iatu = ml_io_map(0x60001000, 0x1000);
     card.config = ml_io_map(0x60100000, 0x1000);
+    if (!root_clock(0x6b038, 1u) || !root_clock(0x6f014, 1u << 8 | 11u)) {          /* 19.2 MHz from the crystal; GPLL0 / 6 = 100 MHz */
+        printf("WiFi: the PHY's reference clocks do not take their rates\n");
+        return ENXIO;
+    }
     const tb371fc_pcie0_config_t setup = {.gcc = OPS(card.gcc), .tlmm = OPS(card.tlmm), .parf = OPS(card.parf), .phy = OPS(card.phy),
         .dbi = OPS(card.dbi), .iatu = OPS(card.iatu), .cfg0 = OPS(card.config), .poll_budget = 20000, .allow_power_toggle = 1};
     const int status = tb371fc_pcie0_rc_train_link(&root_complex, &setup);
@@ -251,6 +279,7 @@ static int power_up(void)
             root_complex.ltssm_state);
         return ENXIO;
     }
+    streams();
     window(0, TB371FC_IATU_TYPE_CFG0, 0x60100000, 0x1000, 1ull << 24);
     uint32_t id = ~0u;
     for (unsigned i = 0; i < 100 && (id == ~0u || (id & 0xffff) == 1); i++) {       /* the card may answer late */

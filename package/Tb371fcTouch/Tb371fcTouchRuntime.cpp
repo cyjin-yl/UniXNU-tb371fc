@@ -189,7 +189,7 @@ void run(void *, wait_result_t) {
     rc = nvt_fw_parse(&s->firmware, native_touch_firmware, native_touch_firmware_size);
     if (rc) {stage(6, rc); return;}
     if (!download(*s)) return;
-    unsigned idle = 0, watchdog = 0, errors = 0, published = 0, ticks = 0;
+    unsigned idle = 0, watchdog = 0, errors = 0, published = 0, ticks = 0; bool writing = false;
     uint8_t report[TB371FC_TOUCH_REPORT_BYTES] = {};
     for (;;) {
         IOSleep(2);
@@ -200,6 +200,11 @@ void run(void *, wait_result_t) {
         idle = 0;
         rc = nvt_read_points(&s->chip, report + 1); // nvt_read strips the wire address/dummy.
         (tb371fc_touch_reads = tb371fc_touch_reads + 1);
+        if (writing && (rc || tb371fc_touch_recovery(report, sizeof report))) {      // the controller is lost: so is the pen
+            const Tb371fcStylusState gone = {};
+            tb371fc_pen_publish(&gone);
+            writing = false;
+        }
         if (rc) {
             Tb371fcTouchFrame empty = {}; if (published) {tb371fc_touch_publish(&empty); published = 0;}
             if (++errors >= 3) {stage(9, rc); return;} // Do not spin forever on a dead bus.
@@ -214,6 +219,11 @@ void run(void *, wait_result_t) {
             continue;
         }
         watchdog = 0;
+        Tb371fcStylusState pen = {};
+        if (!tb371fc_touch_decode_stylus(report, sizeof report, &pen)) {
+            if (pen.present || writing) tb371fc_pen_publish(&pen);
+            writing = pen.present;
+        }
         Tb371fcTouchFrame frame = {};
         if (tb371fc_touch_decode(report, sizeof report, &frame)) {(tb371fc_touch_bad = tb371fc_touch_bad + 1); continue;}
         (tb371fc_touch_valid = tb371fc_touch_valid + 1);

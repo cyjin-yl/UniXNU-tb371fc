@@ -8,12 +8,12 @@ State: 2026-12-30.
 |---|---|---|---|
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet | GPU copy of the frame, page flip |
 | Touch | `0023` NT36523 | Tablet | – |
-| Pen | `0023`, `0069` | Missing: the touch driver ignores pen reports | Tablet digitizer reports with pressure; the reports already arrive over the same SPI bus |
+| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. Host test only | Try on the tablet |
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet (keyboard) | Touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume |
 | USB network | – (gadget) | QEMU: enumerates, `en0` is there; no address yet | DHCP |
 | Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx | Run in QEMU, then tablet; later macOS's own Wi-Fi interface |
-| Power key, sleep | `pm8941-pwrkey`, `s2idle` | Missing on purpose: nothing could wake the machine | Display off and on first, then PSCI suspend with the key as wake source |
+| Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark; not tried yet. No sleep: nothing could wake the machine | PSCI suspend with the key as wake source |
 | Charging | `0007` PM8150B charger | Read only (source, charging or not); the boot loader's limits stay | Current limit, thermal limit, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Missing; a UART module with host tests exists | High-speed UART, rampatch and NVM, HCI transport for macOS's `bluetoothd` |
 | Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
