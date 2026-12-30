@@ -1,0 +1,53 @@
+{
+  "schema": "route-a-tb371fc-first-light-tablet-v1",
+  "date": "2026-12-26",
+  "recorded": "2026-12-30",
+  "scope": "One tablet run as reported by the coordinating agent's memory entry of 2026-12-26. No film, card log or bootreason was kept, and the run was not re-verified.",
+  "reported_hardware_run": true,
+  "independently_verified": false,
+  "source": {
+    "kind": "memory entry of the coordinating agent, relayed by it on 2026-12-30",
+    "entry_date": "2026-12-26",
+    "entry_as_relayed": "zero-flash kexec first-light lighting at 23:45 CST via bootmenu.once + kexec, vnguard all successfully, APSS watchdog auto-reset back to Android 14 with misc cleared",
+    "in_repository_before_this_note": false,
+    "recording": false,
+    "card_logs_collected": false
+  },
+  "run": {
+    "path": "boot menu, bootmenu.once, kexec; nothing flashed",
+    "menu_version": "not recorded",
+    "image": "not recorded",
+    "local_time": "23:45 CST",
+    "panel": "reported as lit; bands, blocks and text are not recorded",
+    "reset": "APSS watchdog, reported; the time from the last panel change to the reset is not recorded",
+    "after_reset": "Android 14, misc cleared"
+  },
+  "not_established": [
+    "That the panel showed the red row and `image4 interface not available`, which this runbook calls the success case.",
+    "Which loader bands and kernel levels were reached, and how long the reset took.",
+    "That the card's `tb371fc-linux/logs/last-kexec.txt` and `bootmenu.log` were written, and what they contain.",
+    "That `recovery_a` still holds the stock menu. The entry says nothing was flashed; the partition was not read.",
+    "What `vnguard all successfully` means. `vnguard` is XNU's Guarded vnode policy, and `docs/ROUTE_A_TB371FC_HW_LOADER.md` records its line, `Security policy loaded: Guarded vnode policy (vnguard)`, on the panel console of a QEMU boot of the hardware-loader kernel, just before `image4 interface not available`. The 2026-12-22 first-light records do not mention the line, so whether the first-light image prints it, and whether the tablet's panel showed it, is not established.",
+    "Anything about caches, the hypervisor or the speed of the stub's copy."
+  ],
+  "reverification_20261230": {
+    "attempted": true,
+    "channel": "relay-cyjin MCP, read-only",
+    "result": "not run: the doesandroid-eeb9 relay device was offline, last seen about 21 hours earlier, and the tablet was not adb-attached to an online host",
+    "checks_not_run": [
+      "getprop: bootreason, ro.boot.mode, ro.boot.slot_suffix, ro.build.fingerprint",
+      "SD card `tb371fc-linux`: listing with times, `logs/last-kexec.txt`, `bootmenu.log`, whether `bootmenu.once` is still there",
+      "size and SHA-256 of `images/xnu-first-light.recovery.img` (the runbook's second image is 7,610,368 bytes, b37c125638a4c4dbb610fac85255a31ce88d9679d77c17970f776209e2aa0456) and of a `recovery_a` backup, if one is on the card",
+      "`recovery_a`: size (104857600) and SHA-256, and the 16-byte name at offset 48 of its boot image header",
+      "`misc`: the first 2048 bytes, for a recovery request left behind"
+    ],
+    "observed_by_another_worker": {
+      "what": "/sys/firmware/fdt read through the same relay on 2026-12-30",
+      "bytes": 973052,
+      "sha256_prefix_as_relayed": "5114262a0dea",
+      "meaning": "The relayed digest prefix is the start of the stock Android device tree digest recorded in qemu-tb371fc (`tb371fc/docs/devfreq-qcom-fw-reference.md`, `tb371fc/docs/pcie-empty-reference.md` and others): 5114262a0dea5ef82b53db69b3d489ddbe57040e1a50b57365e87a28d2946207. The running kernel was the stock Android one when it was read.",
+      "raw_output_seen_by_the_author_of_this_note": false
+    }
+  },
+  "how_to_upgrade_this_note": "Read the checks listed under checks_not_run and record their actual output, with the card log digests, next to this file. Do not change the 2026-12-22 QEMU records."
+}

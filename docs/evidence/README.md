@@ -2,6 +2,10 @@
 
 本目录保存可公开、可追溯的结果摘要。系统二进制和原始私有日志不在仓库分发。文件名日期是该次记录日期，不代表之后所有改动都已重新执行相同测试。
 
+## 平板首次点亮：2026-12-26 报告的一次真机运行，未复核：2026-12-30 记录
+
+[本条记录](route-a-tb371fc-first-light-tablet-20261226.json)只转述协调方 2026-12-26 记忆条目里的一次零刷写启动：23:45 CST，经 `bootmenu.once` 与 kexec 从启动菜单启动，面板点亮，APSS 看门狗复位后回到 Android 14，`misc` 已清。条目没有说明用的是哪个镜像、看到了哪些色带和色块、面板是否出现 `image4 interface not available`，也没有录屏、卡上日志或 bootreason。2026-12-30 平板不可达，只读复核没有执行；同日另一 worker 经同一 relay 读到的 `/sys/firmware/fdt` 与 qemu-tb371fc 记录的原生 Android 设备树大小和摘要一致。[手册](../ROUTE_A_TB371FC_FIRST_LIGHT.md)里各表仍是 QEMU 结果。
+
 ## 客户机提交 A650 compute 作业（仅 QEMU 模型）：2026-12-23
 
 [本轮记录](route-a-n2-guest-compute-20261223.json)把 NativeAdreno 链接进由公开 XNU 源码构建的内核（Darwin 25.5.0，配 26C5035r 的 Apple kext）。内核客户端和自有的 PID 1 用户进程各自分配、映射、编码、提交、等待并回读，128 个字全部正确，其余 896 个字未变。只读输出、未映射描述符和关闭任一模型策略时，作业都不完成。这是跳过时钟、GMU、GX、zap 和中断的模型专用路径，fence 靠轮询。没有 blit、没有 Metal，也没有在平板上运行，N2 仍未完成。步骤见[计划](../ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md#客户机提交2026-12-23本地-qemu-运行不是-ci)。
