@@ -1,0 +1,88 @@
+name: A650 macOS bundle
+on:
+  push:
+    branches: [build/deskfix53-a650-0d12e432]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check SDK and apply the pinned A650 patch
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          sdk=$(xcrun --show-sdk-path)
+          echo "SDKROOT=$sdk" >> "$GITHUB_ENV"
+          test -f "$sdk/System/Library/Frameworks/Metal.framework/Headers/Metal.h"
+          find "$sdk/System/Library" -name 'IOGPU.tbd' -o -name 'SkyLight.tbd'
+          git clone --quiet https://github.com/cyjin-yl/NativeMetal.git "$RUNNER_TEMP/nm"
+          git -C "$RUNNER_TEMP/nm" checkout --detach 232a723ca2d573414436b9fa3dc5526e5d5bd999
+          git -C "$RUNNER_TEMP/nm" apply --check "$PWD/scripts/route_a_native_metal/nativemetal-a650-macos.patch"
+          git -C "$RUNNER_TEMP/nm" apply "$PWD/scripts/route_a_native_metal/nativemetal-a650-macos.patch"
+          grep 'flag_mrts = ubwc_mrts' "$RUNNER_TEMP/nm/cpp/pm4-a740/src/sysmem_3d.cpp"
+      - name: Build the NativeMetal AIR compiler dependencies for arm64
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install meson==1.12.1 ninja==1.13.2 mako==1.4.3 packaging==26.4 PyYAML==6.0.4 ply==3.11
+          brew install bison flex
+          export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          git init src
+          git -C src fetch --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git 85fda3b36405bcaea8bffc64aa4f2651dc90770d
+          git -C src checkout --detach FETCH_HEAD
+          test "$(git -C src rev-parse HEAD^{tree})" = b72ff1eb2138026ed6aba524770899faabf7d7c8
+          meson setup build src --wrap-mode=nofallback --buildtype=release \
+            -Dgallium-drivers=softpipe -Dvulkan-drivers=[] -Dtools=freedreno \
+            -Dplatforms=[] -Dglx=disabled -Degl=disabled -Dgbm=disabled \
+            -Dgles1=disabled -Dgles2=disabled -Dopengl=true -Dllvm=disabled \
+            -Dzstd=disabled -Dshader-cache=disabled -Dxmlconfig=disabled \
+            -Dexpat=disabled -Dbuild-tests=false
+          ninja -C build -j3 src/freedreno/ir3/libfreedreno_ir3.a \
+            src/freedreno/isa/libir3encode.a src/freedreno/isa/libir3decode.a \
+            src/freedreno/common/libfreedreno_common.a src/compiler/nir/libnir.a \
+            src/compiler/isaspec/libisaspec.a src/compiler/libcompiler.a \
+            src/util/libmesa_util.a src/c11/impl/libmesa_util_c11.a \
+            src/util/libmesa_util_simd.a src/util/blake3/libblake3.a
+      - name: Compile, link and inspect the driver
+        run: |
+          set -euo pipefail
+          export MESA="$RUNNER_TEMP/src" LD="$(xcrun -f ld)"
+          out="$RUNNER_TEMP/out"
+          script=scripts/route_a_native_metal/build_metal_bundle.sh
+          # Build just the bundle. The subsequent commands build separate guest diagnostics.
+          sed '/^# the step by step check/,$d' "$script" > "${script%/*}/driver.sh"
+          sh "${script%/*}/driver.sh" "$RUNNER_TEMP/nm" "$SDKROOT" "$(xcrun -f clang)" "$out"
+          test -z "$(cat "$out/front.flags")"
+          test -s "$out/air_ir3_pipeline.o"
+          cd "$out/tree/System/Library/Extensions"
+          bin=NativeAdrenoMetal.bundle/Contents/MacOS/NativeAdrenoMetal
+          test "$(lipo -archs "$bin")" = arm64
+          otool -hv "$bin"
+          otool -L "$bin"
+          nm "$bin" > "$RUNNER_TEMP/symbols"
+          grep -m1 ir3_compile "$RUNNER_TEMP/symbols"
+          plutil -lint NativeAdrenoMetal.bundle/Contents/Info.plist
+          shasum -a 256 "$bin"
+          tar czf "$RUNNER_TEMP/bundle.tgz" NativeAdrenoMetal.bundle
+      - name: Encrypt the build output for the guest lab
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVDVENDQW5HZ0F3SUJBZ0lVYmR2TEdtOTdzazJnMHdZZTdoTUNJZC83V0w0d0RRWUpLb1pJaHZjTkFRRUwKQlFBd0ZERVNNQkFHQTFVRUF3d0paR1Z6YTJacGVEVXpNQjRYRFRJMk1USXpNREU0TURJeU1Gb1hEVEkzTURFdwpNakU0TURJeU1Gb3dGREVTTUJBR0ExVUVBd3dKWkdWemEyWnBlRFV6TUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGCkFBT0NBWThBTUlJQmlnS0NBWUVBdURhYXJ1cnlZRW9rWk5EdGREcU9wMDhxYmtKbEcyQ0Q1Qm1pd3pZbXJudEsKSWw5Qm5FMVN0dUtwTnBXd0tKRlEwYjZ0NXJIOXplNmVmS3N4ck5uMmNNVlluSjVHbERPMUFZNysvMnZOTWE2agpBZDFiTVFKQTFiYjJ0SllWMGZZZDFSYUhwMGtIeFN0bktzT3Q4NS9aWGYrcGU0R3JVaUZIT1pYNUR1SXN6K3c4Cjh5akxtcmVET2MwUzBDaS90aHJiMnRhSXZUM21Zb09oRmlpeVhtOWdnSjZDU0ZQcmI0Q2kzWTVLemdqSnlVL3UKTmd2UzFqd3NDcVFyVWI2eCsvOFRMZEREOHMvbytlOGRvQU5rcnBpVnU4Rk9tVUU2YWJlSUEvMzVTV01IcG1GYQpIMXNOeGJ1azUrYzZvdVZXSUxCcUF1ZTVUb0hqQnJuaVl0WVZKOENIUm1OM09VbWtZRUsvUExEdlBwWEVhQk4zCjAyQ2I0ZTJZNlY2a3IxQ0N3SWYxYnAybS96RFRzVGRqMlZsQVBIWUo2MytSUTFJaVRvZDQ2SnpkZVg5cDRNRm0KR2pZMFN3UkQ4ZTY3NFNadHBCRXhNaTBQSEJONWFBNllJNkZveml6SndIQ1FOam9zNUFOTGJoTTJ2bWl6dHVYNgpma0dVZ25PSmxLTGdaQ0Nha3I1OUFnTUJBQUdqVXpCUk1CMEdBMVVkRGdRV0JCUVhZeDlyL0N2dUxCNGM2TE4wClBQcDNjRXc5cVRBZkJnTlZIU01FR0RBV2dCUVhZeDlyL0N2dUxCNGM2TE4wUFBwM2NFdzlxVEFQQmdOVkhSTUIKQWY4RUJUQURBUUgvTUEwR0NTcUdTSWIzRFFFQkN3VUFBNElCZ1FBVTNMVGtBR3ZoNVVjM25ubUhtd3JaL1BWdApYcjZOZStidysrWGxWd3NGeWZVN1Z1VGt0YXZkN2dPbC9uTzBYclpwZ0VxZjNLZncwOEMxL3JQWjh0dzc5ZFRWClo0V3MrcTJrWEdtOE5ZNXM2SGVacGVoMm4xaTBFRW5oZ29Sc0hGdmhBYTlkR1JKWU9RcGUycERpZXBqWWNZQXcKQ3dSaXRSOHZGYzdxRU1HNkxJUWtzN3c0R2l1TWZwVUdWWE5nNG5YZ0pMT3VBMnFORFd6d3EvUG55NHM3Z1FUbgpFeXlhZjFNbHFWUTh0N0RvOWtjWTFJOVdRMWk0VjZIV1Zla2phR1NQVTZBT09yT1J6K3doRlY4RHlIYVNiQTY1ClN2NkFqOU44Ri9mcWxXZzd1SDlXMUJzbnVUKzhiM2NtakRkZCtLVGpWZmVCQWtKZXJsUlZzbjlQTExDSlh6SzAKdmRQLzVEMkhLYWJMU2xWVTkvdHRkMXgrNmxxd1B6ZHFwczVkWjZvd29JMGRGM1JqaHNWQjB2aFpKWUJwaG5scwprc1JLa3VhN3A5YytBWERWcWpMRS9LMFpjaUkzRlJJWjR3dWR6QnY3RlNNNXdSV3MvaVc3cDd5TS93RUVuS1lCCmFmZlZZd1RHWWFlQzBHREVvZCtaTTVtdmtYZlc4b3BHeVFld0hhcz0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=' | base64 -D > receiver.pem
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes256 -binary -in bundle.tgz -outform DER -out bundle.cms receiver.pem
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-adreno-arm64
+          path: ${{ runner.temp }}/bundle.cms
+          retention-days: 1
+          if-no-files-found: error
