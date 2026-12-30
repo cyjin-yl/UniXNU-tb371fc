@@ -254,7 +254,7 @@ struct FakeMm8013 : FakeSlave {
 };
 
 struct FakeKtz8866 : FakeSlave {
-    uint8_t lsb = 0x07u, msb = 0xffu, en = 0x7fu;
+    uint8_t lsb = 0x07u, msb = 0xffu, en = 0x3fu;
     bool corrupt_readback = false;
 
     bool on_transfer(uint32_t op, const std::vector<uint8_t> &tx,
@@ -464,9 +464,9 @@ void test_dual_ktz8866_backlight() {
           "dual brightness 1365 set + verified");
     uint16_t ba = 0u, bb = 0u;
     uint8_t ea = 0u, eb = 0u;
-    CHECK(tb371fc_ktz8866_read_brightness_single(&bus_a, &ba, &ea) == TB371FC_I2C_OK && ba == 1365u && ea == 0x7fu,
+    CHECK(tb371fc_ktz8866_read_brightness_single(&bus_a, &ba, &ea) == TB371FC_I2C_OK && ba == 1365u && ea == 0x3fu,
           "KTZ A readback exact");
-    CHECK(tb371fc_ktz8866_read_brightness_single(&bus_b, &bb, &eb) == TB371FC_I2C_OK && bb == 1365u && eb == 0x7fu,
+    CHECK(tb371fc_ktz8866_read_brightness_single(&bus_b, &bb, &eb) == TB371FC_I2C_OK && bb == 1365u && eb == 0x3fu,
           "KTZ B readback exact");
 
     /* Readback mismatch fails closed. */

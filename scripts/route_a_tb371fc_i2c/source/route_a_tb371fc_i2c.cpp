@@ -28,7 +28,7 @@ constexpr uint32_t kMm8013RegCurrent = 0x72u;
 constexpr uint8_t kKtzRegBrtLsb = 0x04u;
 constexpr uint8_t kKtzRegBrtMsb = 0x05u;
 constexpr uint8_t kKtzRegBlEn = 0x08u;
-constexpr uint8_t kKtzBlEnOn = 0x7fu;   // six sinks and BL_EN, bit 6: without it the panel is dark (Linux ktz8866.c)
+constexpr uint8_t kKtzBlEnOn = 0x3fu;
 constexpr uint8_t kKtzBlEnOff = 0x00u;
 
 constexpr uint16_t kHidOpReset = 0x0100u;
