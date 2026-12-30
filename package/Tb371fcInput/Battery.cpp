@@ -47,6 +47,19 @@ struct Gauge {
     tb371fc_geni_i2c_t bus = {};
 };
 
+// Not tb371fc_mm8013_read_snapshot(): it drops everything if register 0x3c, whose meaning on this gauge is not confirmed, is above 100.
+int snapshot(tb371fc_geni_i2c_t &bus, tb371fc_mm8013_snapshot_t &now) {
+    uint16_t current = 0;
+    now = {};
+    now.design_capacity_mah = TB371FC_BATTERY_DESIGN_MAH;
+    const struct {uint8_t at; uint16_t *to;} words[] = {{0x06, &now.raw_temp_dk}, {0x08, &now.voltage_mv}, {0x0a, &now.flags},
+        {0x0c, &now.full_charge_mah}, {0x0e, &now.remaining_mah}, {0x14, &current}, {0x2a, &now.cycle_count}, {0x2c, &now.soc_percent}};
+    for (const auto &word : words) if (const int status = tb371fc_mm8013_read_word(&bus, word.at, word.to)) return status;
+    now.temp_milli_c = int32_t(now.raw_temp_dk) * 100 - 273150;
+    now.avg_current_ma = int16_t(current);
+    return now.soc_percent > 100 || now.voltage_mv < 2500 || now.voltage_mv > 5000 ? int(TB371FC_I2C_ERR_RANGE) : 0;
+}
+
 void battery(void *, wait_result_t) {
     static Gauge g;
     // Wrapper 0: core 2x, core, both AHB clocks and engine 3 (gcc-sm8250.c). Pins 119 and 120 in the north tile, function qup3.
@@ -65,7 +78,7 @@ void battery(void *, wait_result_t) {
     unsigned failed = 0;
     for (;; IOSleep(10000)) {
         tb371fc_mm8013_snapshot_t now;
-        if (!status) status = tb371fc_mm8013_read_snapshot(&g.bus, &now);
+        if (!status) status = snapshot(g.bus, now);
         if (status) {
             if (++failed <= 3) IOLog("TB BATTERY: gauge read %d\n", status);
             if (!source && failed == 10) return;

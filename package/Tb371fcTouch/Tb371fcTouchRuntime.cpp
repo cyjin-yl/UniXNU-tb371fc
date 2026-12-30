@@ -63,7 +63,14 @@ bool stage(unsigned n, int error = 0) {
 }
 int transfer(void *context, const uint8_t *tx, uint8_t *rx, size_t length) {
     Session *s = static_cast<Session *>(context);
-    int rc = geni_spi_transfer(&s->spi, tx, rx, length, 0);
+    // geni_spi_transfer() clears the TX watermark before it fills the FIFO, so the engine sets it again at once and the next round writes into a
+    // full FIFO. A part that fits the first fill never gets there; the engine keeps the chip selected from one part to the next.
+    const size_t part = s->spi.info.tx_fifo_depth > s->spi.tx_wm ? (s->spi.info.tx_fifo_depth - s->spi.tx_wm) * 4 : length;
+    int rc = 0;
+    for (size_t at = 0; !rc && at < length; at += part) {
+        const size_t left = length - at, now = left < part ? left : part;
+        rc = geni_spi_transfer(&s->spi, tx ? tx + at : nullptr, rx ? rx + at : nullptr, now, now < left);
+    }
     if (rc && !tb371fc_touch_error) {
         tb371fc_touch_error = rc;
         printf("TB TOUCH: SPI error=%d len=%lu irq=%x status=%x tx=%x rx=%x\n", rc,

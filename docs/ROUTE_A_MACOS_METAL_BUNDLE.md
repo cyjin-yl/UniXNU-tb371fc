@@ -280,4 +280,21 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 | `tb371fc-backlight=N` | The backlight. `package/Tb371fcInput/Backlight.cpp` drives both KTZ8866 (SE5, SE11) and offers macOS a service with `backlight-control`, `IODisplayParameters` and `brightness-nits`. 1 keeps the level found, 2 to 100 starts with that percentage. The nits are nominal, the panel is not calibrated. Do not use the I2C library's `tb371fc_ktz8866_set_brightness_*`: it writes 0x3f to `BL_EN`, without the enable bit 6, and the panel goes dark. Nothing calls it; the constant belongs to the pinned kernel sources and has to be 0x7f at their next update. |
 | `tb371fc-input-test=1` | A pointer and a plain keyboard that root moves: `sysctl -w kern.tb_input="t 1 1472 920"` puts one finger on that panel pixel, `"t 0"` lifts it, `"k 0 4"` holds the key A, `"k 0 0"` lets go. For tests over the USB console with nobody at the tablet. |
 
-Checked in QEMU, 2026-12-30: the class registers and the pointer device is published. The gestures have a host test. Not yet checked: events reaching WindowServer, the keyboard cover, and either device on the tablet.
+Checked in QEMU, 2026-12-30: the class registers and the pointer device is published. The gestures have a host test.
+
+**On the tablet, 2026-12-31**, one run of 25 minutes with all of these boot-args (read from the serial log and panel captures):
+
+| Part | Result |
+|---|---|
+| Clocks | Reported for all eight processors and the L3; already at the top level. |
+| Backlight | Both chips answer, level kept, service published. Changing the level was not tried. |
+| Volume keys, pointer | Devices published. No event was sent. |
+| Battery | No values: `tb371fc_mm8013_read_snapshot()` returns -8. It refuses everything if register 0x2c or 0x3c is above 100. `Battery.cpp` now reads the words itself and leaves 0x3c out, whose meaning on this gauge is not confirmed. |
+| Touch | The chip is identified, then the firmware download stops with an SPI error at 64513 bytes, transmit FIFO at 15 of 16 words. |
+| Keyboard cover | The HID descriptor is read, then -7. The library reads the answer to RESET at once; the HID over I2C specification says to wait for the interrupt line, up to 5 s. The driver now does. |
+
+The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark before it fills. The engine sets the bit again at once, so the next round writes into a full FIFO (Linux clears last for this reason). `GeniSpi.c` belongs to the pinned kernel sources, so `Tb371fcTouchRuntime.cpp` instead sends parts that fit the first fill and keeps the chip selected in between. The three changes are compiled; **they have not run on the tablet yet**. The library should be corrected at the next update of the kernel sources.
+
+## A dyld cache for more programs
+
+The guest's cache holds only the libraries its programs need. A new program can stop the root build with "is not in the image" although its library is in Apple's cache: the library was cut. Extend `progs2.txt` and `images.txt` in `scripts/route_a_guest_lab/dsc` and cut again. **The cut writes zeros into the extracted cache.** Try a plan once per extraction; a second cut with other programs works on a damaged cache, and the translation ends with "unsupported __unwind_info version".
