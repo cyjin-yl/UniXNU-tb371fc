@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- /Library/Preferences/SystemConfiguration/preferences.plist of the root: one service, en0 with DHCP. macOS writes such a file itself
+     only for an interface with an IOEthernetInterface in the I/O registry, which UsbNetwork.c's en0 does not have. -->
+<plist version="1.0">
+<dict>
+	<key>CurrentSet</key><string>/Sets/00000000-0000-4000-8000-000000000001</string>
+	<key>NetworkServices</key>
+	<dict>
+		<key>00000000-0000-4000-8000-000000000002</key>
+		<dict>
+			<key>UserDefinedName</key><string>USB</string>
+			<key>Interface</key>
+			<dict>
+				<key>DeviceName</key><string>en0</string>
+				<key>Hardware</key><string>Ethernet</string>
+				<key>Type</key><string>Ethernet</string>
+				<key>UserDefinedName</key><string>USB</string>
+			</dict>
+			<key>IPv4</key><dict><key>ConfigMethod</key><string>DHCP</string></dict>
+			<key>IPv6</key><dict><key>ConfigMethod</key><string>Automatic</string></dict>
+			<key>DNS</key><dict/>
+			<key>Proxies</key><dict/>
+		</dict>
+	</dict>
+	<key>Sets</key>
+	<dict>
+		<key>00000000-0000-4000-8000-000000000001</key>
+		<dict>
+			<key>UserDefinedName</key><string>Automatic</string>
+			<key>Network</key>
+			<dict>
+				<key>Global</key><dict><key>IPv4</key><dict><key>ServiceOrder</key><array><string>00000000-0000-4000-8000-000000000002</string></array></dict></dict>
+				<key>Interface</key><dict/>
+				<key>Service</key>
+				<dict>
+					<key>00000000-0000-4000-8000-000000000002</key>
+					<dict><key>__LINK__</key><string>/NetworkServices/00000000-0000-4000-8000-000000000002</string></dict>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>System</key>
+	<dict><key>Network</key><dict><key>HostNames</key><dict><key>LocalHostName</key><string>tb371fc</string></dict></dict></dict>
+</dict>
+</plist>

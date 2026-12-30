@@ -9,6 +9,8 @@
  * - Never modifies global SMMU sCR0 or any stream other than USB1 SID 0x0000.
  * - Only activates when boot-arg "dwc3-console=1" is present and GSNPSID matches
  *   DWC3/DWC31 (0x5533xxxx / 0x3331xxxx).
+ * - Boot-arg "usb-ethernet=1" adds a second function, a CDC-ECM network card; without it the descriptors are
+ *   those of the console alone.
  * - DMA rings/buffers live in the upper 32 KiB of the reserved non-cacheable
  *   RAM log aperture (0x1f9038000..0x1f9040000), zero cache aliasing.
  */
@@ -34,6 +36,10 @@
 #define DWC3_TRB_EP0_OFF    0x1400u   /* 16 B EP0 TRB */
 #define DWC3_TRB_EP1IN_OFF  0x1440u   /* 16 B EP1-IN TRB */
 #define DWC3_TRB_EP1OUT_OFF 0x1480u   /* 16 B EP1-OUT TRB */
+#define DWC3_TRB_EP3OUT_OFF 0x14c0u   /* 16 B network frame from the host */
+#define DWC3_TRB_EP3IN_OFF  0x1500u   /* 16 B network frame to the host */
+#define DWC3_NETTX_OFF      0x3000u   /* 2 KiB, one frame each */
+#define DWC3_NETRX_OFF      0x3800u
 #define DWC3_TXBUF_OFF      0x2000u   /* 512 B Bulk-IN staging buffer */
 #define DWC3_RXBUF_OFF      0x2400u   /* 512 B Bulk-OUT buffer */
 
@@ -93,6 +99,23 @@ enum ep0_phase {
 	EP0_STATUS_IN,
 	EP0_STATUS_OUT,
 };
+
+/* Ethernet frames between the poll and the network interface. One thread writes `in`, another one `out`. */
+#define DWC3_NET_SLOTS 64u
+#define DWC3_NET_FRAME 1536u
+struct dwc3_net_ring {
+	uint32_t in, out;
+	uint16_t size[DWC3_NET_SLOTS];
+	uint8_t frame[DWC3_NET_SLOTS][DWC3_NET_FRAME];
+};
+static struct {
+	bool wanted;                    /* boot-arg usb-ethernet=1 */
+	bool up;                        /* the host chose the setting with the two endpoints */
+	bool tx_busy, rx_busy;
+	uint8_t tx_rsc, rx_rsc;
+	uint32_t sent, received, dropped;
+	struct dwc3_net_ring to_host, from_host;
+} dwc3_net;
 
 static struct {
 	bool enabled;
@@ -178,10 +201,40 @@ static const uint8_t dwc3_cfg_desc[67] = {
 	7, 5, 0x81, 0x02, 0x00, 0x02, 0,
 };
 
+/* The same console next to a network card: a device of several functions, each with its association. */
+static const uint8_t dwc3_net_dev_desc[18] = {
+	18, 1, 0x00, 0x02, 0xef, 0x02, 0x01, 64, 0x09, 0x12, 0x1f, 0x37, 0x01, 0x01, 1, 2, 3, 1
+};
+static const uint8_t dwc3_net_qual_desc[10] = { 10, 6, 0x00, 0x02, 0xef, 0x02, 0x01, 64, 1, 0 };
+static const uint8_t dwc3_net_cfg_desc[147] = {
+	9, 2, 147, 0, 4, 1, 0, 0xc0, 50,
+	8, 11, 0, 2, 0x02, 0x02, 0x01, 0,       /* interfaces 0 and 1: the console, as in dwc3_cfg_desc */
+	9, 4, 0, 0, 1, 0x02, 0x02, 0x01, 0,
+	5, 0x24, 0x00, 0x10, 0x01,
+	5, 0x24, 0x01, 0x00, 0x01,
+	4, 0x24, 0x02, 0x02,
+	5, 0x24, 0x06, 0x00, 0x01,
+	7, 5, 0x82, 0x03, 16, 0, 9,
+	9, 4, 1, 0, 2, 0x0a, 0x00, 0x00, 0,
+	7, 5, 0x01, 0x02, 0x00, 0x02, 0,
+	7, 5, 0x81, 0x02, 0x00, 0x02, 0,
+	8, 11, 2, 2, 0x02, 0x06, 0x00, 0,       /* interfaces 2 and 3: Ethernet */
+	9, 4, 2, 0, 0, 0x02, 0x06, 0x00, 0,
+	5, 0x24, 0x00, 0x20, 0x01,
+	5, 0x24, 0x06, 0x02, 0x03,
+	13, 0x24, 0x0f, 4, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0,     /* string 4 is the host's address, 1514 bytes a frame */
+	9, 4, 3, 0, 0, 0x0a, 0x00, 0x00, 0,     /* setting 0 has no endpoints: no traffic */
+	9, 4, 3, 1, 2, 0x0a, 0x00, 0x00, 0,
+	7, 5, 0x03, 0x02, 0x00, 0x02, 0,
+	7, 5, 0x83, 0x02, 0x00, 0x02, 0,
+};
+
 static const uint8_t dwc3_str0[4] = { 4, 3, 0x09, 0x04 };
 static const char dwc3_str1[] = "TB371FC";
 static const char dwc3_str2[] = "TB371FC XNU Console";
 static const char dwc3_str3[] = "XNU-P2A";
+/* Two made-up, locally administered addresses: ...:01 for the host, ...:02 for macOS. */
+static const char dwc3_str4[] = "025442373101";
 
 static inline uint32_t
 dwc3_r32(uint32_t off)
@@ -477,6 +530,107 @@ dwc3_queue_rx(void)
 	}
 }
 
+/* The host's frames. A frame ends with a short packet, so one transfer holds one frame. */
+static void
+dwc3_net_queue_rx(void)
+{
+	if (!dwc3_net.up || dwc3_net.rx_busy) {
+		return;
+	}
+	dwc3_net.rx_busy = dwc3_submit_trb(6, DWC3_TRB_EP3OUT_OFF, dwc3_con.dma_pa + DWC3_NETRX_OFF,
+	                                   2048u, DWC3_TRBCTL_NORMAL, &dwc3_net.rx_rsc);
+}
+
+static void
+dwc3_net_take_rx(void)
+{
+	volatile struct dwc3_trb *trb = (volatile struct dwc3_trb *)(dwc3_con.dma_va + DWC3_TRB_EP3OUT_OFF);
+	const uint32_t left = trb->size & 0xffffffu, size = left <= 2048u ? 2048u - left : 0u;
+	struct dwc3_net_ring *ring = &dwc3_net.from_host;
+	const uint32_t in = ring->in;
+
+	if (size < 14u || size > DWC3_NET_FRAME ||
+	    in - __atomic_load_n(&ring->out, __ATOMIC_ACQUIRE) >= DWC3_NET_SLOTS) {
+		dwc3_net.dropped++;
+		return;
+	}
+	volatile const uint64_t *src = (volatile const uint64_t *)(dwc3_con.dma_va + DWC3_NETRX_OFF);
+	uint64_t *dst = (uint64_t *)(void *)ring->frame[in % DWC3_NET_SLOTS];
+	for (uint32_t i = 0; i < (size + 7u) / 8u; i++) {
+		dst[i] = src[i];
+	}
+	ring->size[in % DWC3_NET_SLOTS] = (uint16_t)size;
+	dwc3_net.received++;
+	__atomic_store_n(&ring->in, in + 1u, __ATOMIC_RELEASE);
+}
+
+static void
+dwc3_net_pump_tx(void)
+{
+	struct dwc3_net_ring *ring = &dwc3_net.to_host;
+	const uint32_t out = ring->out;
+
+	if (!dwc3_net.up || dwc3_net.tx_busy || out == __atomic_load_n(&ring->in, __ATOMIC_ACQUIRE)) {
+		return;
+	}
+	uint32_t size = ring->size[out % DWC3_NET_SLOTS];
+	const uint64_t *src = (const uint64_t *)(const void *)ring->frame[out % DWC3_NET_SLOTS];
+	volatile uint64_t *dst = (volatile uint64_t *)(dwc3_con.dma_va + DWC3_NETTX_OFF);
+	for (uint32_t i = 0; i < (size + 7u) / 8u; i++) {
+		dst[i] = src[i];
+	}
+	if (size % 512u == 0u) {
+		size++;         /* no full last packet: the host would wait for more. IP ignores the extra byte. */
+	}
+	__builtin_arm_dsb(DSB_SY);
+	dwc3_net.tx_busy = dwc3_submit_trb(7, DWC3_TRB_EP3IN_OFF, dwc3_con.dma_pa + DWC3_NETTX_OFF,
+	                                   size, DWC3_TRBCTL_NORMAL, &dwc3_net.tx_rsc);
+}
+
+static void
+dwc3_net_stop(void)
+{
+	if (dwc3_net.tx_busy) {
+		dwc3_cmd(7, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_net.tx_rsc), 0, 0, 0, NULL);
+	}
+	if (dwc3_net.rx_busy) {
+		dwc3_cmd(6, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_net.rx_rsc), 0, 0, 0, NULL);
+	}
+	dwc3_net.up = dwc3_net.tx_busy = dwc3_net.rx_busy = false;
+}
+
+/* For the network interface, one caller each. */
+static bool
+dwc3_net_send(const void *frame, uint32_t size)
+{
+	struct dwc3_net_ring *ring = &dwc3_net.to_host;
+	const uint32_t in = ring->in;
+
+	if (!dwc3_net.up || size > DWC3_NET_FRAME - 1u ||
+	    in - __atomic_load_n(&ring->out, __ATOMIC_ACQUIRE) >= DWC3_NET_SLOTS) {
+		return false;
+	}
+	memcpy(ring->frame[in % DWC3_NET_SLOTS], frame, size);
+	ring->size[in % DWC3_NET_SLOTS] = (uint16_t)size;
+	__atomic_store_n(&ring->in, in + 1u, __ATOMIC_RELEASE);
+	return true;
+}
+
+static uint32_t
+dwc3_net_receive(void *frame)
+{
+	struct dwc3_net_ring *ring = &dwc3_net.from_host;
+	const uint32_t out = ring->out;
+
+	if (out == __atomic_load_n(&ring->in, __ATOMIC_ACQUIRE)) {
+		return 0;
+	}
+	const uint32_t size = ring->size[out % DWC3_NET_SLOTS];
+	memcpy(frame, ring->frame[out % DWC3_NET_SLOTS], size);
+	__atomic_store_n(&ring->out, out + 1u, __ATOMIC_RELEASE);
+	return size;
+}
+
 static void
 dwc3_configure_data_eps(void)
 {
@@ -501,7 +655,17 @@ dwc3_configure_data_eps(void)
 	         0, NULL);
 	dwc3_cmd(5, DWC3_DEPCMD_SETTRANSFRSC, 1u, 0, 0, NULL);
 
-	dwc3_w32(DWC3_DALEPENA, (1u << 0) | (1u << 1) | (1u << 2) | (1u << 3) | (1u << 5));
+	uint32_t active = (1u << 0) | (1u << 1) | (1u << 2) | (1u << 3) | (1u << 5);
+	if (dwc3_net.wanted) {
+		dwc3_net_stop();
+		/* phys 6 = EP3 OUT, phys 7 = EP3 IN (Bulk, MPS 512, FIFO 3) */
+		dwc3_cmd(6, DWC3_DEPCMD_SETEPCONFIG, (2u << 1) | (512u << 3), (1u << 8) | (6u << 25), 0, NULL);
+		dwc3_cmd(6, DWC3_DEPCMD_SETTRANSFRSC, 1u, 0, 0, NULL);
+		dwc3_cmd(7, DWC3_DEPCMD_SETEPCONFIG, (2u << 1) | (512u << 3) | (3u << 17), (1u << 8) | (7u << 25), 0, NULL);
+		dwc3_cmd(7, DWC3_DEPCMD_SETTRANSFRSC, 1u, 0, 0, NULL);
+		active |= (1u << 6) | (1u << 7);
+	}
+	dwc3_w32(DWC3_DALEPENA, active);
 	dwc3_con.configured = true;
 	dwc3_con.tx_busy = false;
 	dwc3_con.rx_busy = false;
@@ -530,6 +694,7 @@ dwc3_handle_setup(void)
 	volatile uint8_t *buf = (volatile uint8_t *)(dwc3_con.dma_va + DWC3_EP0BUF_OFF);
 	uint8_t bmReq = s[0], bReq = s[1];
 	uint16_t wVal = (uint16_t)s[2] | ((uint16_t)s[3] << 8);
+	uint16_t wIdx = (uint16_t)s[4] | ((uint16_t)s[5] << 8);
 	uint16_t wLen = (uint16_t)s[6] | ((uint16_t)s[7] << 8);
 
 	dwc3_con.ep0_setup_type = bmReq;
@@ -547,11 +712,15 @@ dwc3_handle_setup(void)
 			if (dtype == 1u) { src = dwc3_dev_desc; dlen = sizeof(dwc3_dev_desc); }
 			else if (dtype == 2u) { src = dwc3_cfg_desc; dlen = sizeof(dwc3_cfg_desc); }
 			else if (dtype == 6u) { src = dwc3_qual_desc; dlen = sizeof(dwc3_qual_desc); }
-			else if (dtype == 3u) {
+			if (dwc3_net.wanted && dtype == 1u) { src = dwc3_net_dev_desc; }
+			if (dwc3_net.wanted && dtype == 2u) { src = dwc3_net_cfg_desc; dlen = sizeof(dwc3_net_cfg_desc); }
+			if (dwc3_net.wanted && dtype == 6u) { src = dwc3_net_qual_desc; }
+			if (dtype == 3u) {
 				if (dindex == 0u) { src = dwc3_str0; dlen = sizeof(dwc3_str0); }
 				else if (dindex == 1u) { dlen = dwc3_build_str_desc(buf, dwc3_str1); }
 				else if (dindex == 2u) { dlen = dwc3_build_str_desc(buf, dwc3_str2); }
 				else if (dindex == 3u) { dlen = dwc3_build_str_desc(buf, dwc3_str3); }
+				else if (dindex == 4u && dwc3_net.wanted) { dlen = dwc3_build_str_desc(buf, dwc3_str4); }
 			}
 			if (dlen > 0) {
 				if (src) {
@@ -600,6 +769,13 @@ dwc3_handle_setup(void)
 			                1u, DWC3_TRBCTL_DATA, &dwc3_con.ep0_rsc);
 			return;
 		}
+		if (dwc3_net.wanted && bmReq == 0x01u && bReq == 11u && wIdx == 3u && wLen == 0) { /* SET_INTERFACE */
+			dwc3_net_stop();
+			dwc3_net.up = dwc3_con.configured && wVal == 1u;
+			dwc3_net_queue_rx();
+			dwc3_con.ep0_phase = EP0_WAIT_STATUS2_IN;
+			return;
+		}
 		if (wLen == 0) { /* CLEAR_FEATURE / SET_INTERFACE / etc. */
 			dwc3_con.ep0_phase = EP0_WAIT_STATUS2_IN;
 			return;
@@ -623,6 +799,10 @@ dwc3_handle_setup(void)
 		}
 		if (bReq == 0x22u && wLen == 0) { /* SET_CONTROL_LINE_STATE */
 			dwc3_con.dtr = (wVal & 1u) != 0;
+			dwc3_con.ep0_phase = EP0_WAIT_STATUS2_IN;
+			return;
+		}
+		if (dwc3_net.wanted && bReq == 0x43u && wLen == 0) { /* SET_ETHERNET_PACKET_FILTER: everything goes to the host */
 			dwc3_con.ep0_phase = EP0_WAIT_STATUS2_IN;
 			return;
 		}
@@ -699,6 +879,7 @@ dwc3_handle_event(uint32_t ev)
 			if (dwc3_con.rx_busy) {
 				dwc3_cmd(2, DWC3_DEPCMD_ENDXFER | DWC3_DEPCMD_PARAM(dwc3_con.ep1out_rsc), 0, 0, 0, NULL);
 			}
+			dwc3_net_stop();
 			dwc3_w32(DWC3_DCFG, dwc3_r32(DWC3_DCFG) & ~(0x7fu << 3));
 			dwc3_w32(DWC3_DALEPENA, 0x3u);
 			dwc3_con.configured = false;
@@ -715,6 +896,7 @@ dwc3_handle_event(uint32_t ev)
 			uint32_t mps = (spd == 4u) ? 512u : 64u;
 			dwc3_configure_ep0(mps, true);
 		} else if (type == 0u) { /* DISCONNEVT */
+			dwc3_net.up = dwc3_net.tx_busy = dwc3_net.rx_busy = false;
 			dwc3_con.configured = false;
 			dwc3_con.dtr = false;
 			dwc3_con.tx_busy = false;
@@ -773,6 +955,14 @@ dwc3_handle_event(uint32_t ev)
 			dwc3_con.rx_busy = false;
 			dwc3_take_rx();
 			dwc3_queue_rx();
+		} else if (ep == 6u && etype == 1u && dwc3_net.rx_busy) {
+			dwc3_net.rx_busy = false;
+			dwc3_net_take_rx();
+			dwc3_net_queue_rx();
+		} else if (ep == 7u && etype == 1u && dwc3_net.tx_busy) {
+			dwc3_net.tx_busy = false;
+			dwc3_net.sent++;
+			__atomic_store_n(&dwc3_net.to_host.out, dwc3_net.to_host.out + 1u, __ATOMIC_RELEASE);
 		}
 	}
 }
@@ -796,6 +986,7 @@ dwc3_console_poll(uintptr_t log_va)
 		count -= 4u;
 		dwc3_handle_event(ev);
 	}
+	dwc3_net_pump_tx();
 	dwc3_pump_tx(log_va);
 	if (dwc3_con.configured && dwc3_con.dtr && log_va &&
 	    *(volatile uint32_t *)log_va == 0x43474244u) {
@@ -821,6 +1012,7 @@ dwc3_console_poll(uintptr_t log_va)
 				if (!dwc3_con.configured || !dwc3_con.dtr) break;
 			}
 			if (!dwc3_con.configured || !dwc3_con.dtr) break;
+			dwc3_net_pump_tx();
 			dwc3_pump_tx(log_va);
 			if (dwc3_con.tx_packets != prev_tx) {
 				idle_waits = 0u;

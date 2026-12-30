@@ -636,6 +636,7 @@ boot_progress_early(const void *boot_arguments)
 	progress.wait = argument_seconds(args->CommandLine, "dwc3-wait=");
 	progress.profile = argument_seconds(args->CommandLine, "first-light-profile=");
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");
+	dwc3_net.wanted = dwc3_con.enabled && has_boot_arg(args->CommandLine, "usb-ethernet=1");
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF.
 	 * Strictly mutually exclusive with dwc3-console=1 (both drive USB1 DWC3 at 0x0a600000). */
@@ -1037,6 +1038,25 @@ boot_progress_picture(const void *data, uint32_t size)
 		__atomic_store_n(&dwc3_con.picture, (const uint8_t *)data, __ATOMIC_RELEASE);
 	}
 	return 1;
+}
+
+/* The network card beside the USB console: -1 none, 0 not connected, 1 connected. Then whole Ethernet frames, one caller for each way. */
+int
+boot_progress_net_state(void)
+{
+	return progress.on && dwc3_con.ready && dwc3_net.wanted ? dwc3_net.up : -1;
+}
+
+int
+boot_progress_net_send(const void *frame, uint32_t size)
+{
+	return dwc3_net_send(frame, size);
+}
+
+uint32_t
+boot_progress_net_receive(void *frame)
+{
+	return dwc3_net_receive(frame);
 }
 
 void boot_progress_poll(void) {

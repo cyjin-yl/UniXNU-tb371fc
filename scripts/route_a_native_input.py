@@ -30,6 +30,7 @@ UNITS = {
     "package/Tb371fcInput/InputTestSysctl.c": (),
     "package/Tb371fcInput/Battery.cpp": (),
     "package/Tb371fcInput/Clock.cpp": (),
+    "package/Tb371fcInput/UsbNetwork.c": (),
     "package/Tb371fcInput/Backlight.cpp": (),
     "package/Tb371fcButtons/Tb371fcButtonsRuntime.cpp": (),
     "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp": ("package/QcomGeniSpi", "package/NovatekProtocol"),

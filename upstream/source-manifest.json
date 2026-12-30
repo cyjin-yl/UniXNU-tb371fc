@@ -3708,13 +3708,13 @@
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 30003,
-      "sha256": "05c55c0532e3f2680afd91845a31bb4d6c331197fe1f08ade4e08ff79d5d1fd3"
+      "bytes": 30536,
+      "sha256": "705c0816b12dba97114a2902738f6ce9f180fcf6cf139fa98412cb4168786740"
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 31341,
-      "sha256": "6c7282ea0d71e338cf72d19e2340812f18cfcddccc2b5c4695589e4381f769bc"
+      "bytes": 38842,
+      "sha256": "dca9cede38a5db2d9619d1fb76221c85958c613867daffdd3db9c0b76bd8540a"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -4035,8 +4035,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 6548,
-      "sha256": "29fb215ccf604f5f55d66cb84ccfd32d7d2a0ea264c662c5bd30af0ae21d69a2"
+      "bytes": 7366,
+      "sha256": "4309b263a98381f54df2bb11b9cdedd5badf9b15482920433985b1a41957e80e"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/network.plist",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+      "bytes": 1879,
+      "sha256": "14a50f9039b5f9cb9a308dda29028c9cf14ae46ffc88083edd9f949dc0928fde"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -6508,8 +6516,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 96445,
-      "sha256": "a86f071e186cb6de1661f829056958de525a88103526f95bb75712defd1d389c",
+      "bytes": 99988,
+      "sha256": "7e2283f480f4f8e3b055fcbc7d548017840811bff1dc52e052758098b48f22e3",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,
@@ -7204,8 +7212,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "ee59d12f7c50b9b8896c1c4fc7296beea8d232c60d580140bad5dc277ab3f78c",
-      "bytes": 15129,
+      "sha256": "e62121f50a3bceee43b169ad2827cc77ffcb026154b812f3a213b26a6e87430b",
+      "bytes": 15174,
       "component": "route-a-macos"
     },
     {
@@ -7227,6 +7235,12 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/Tb371fcInput/UsbNetwork.c",
+      "sha256": "c62bf0fc6dfec506994a57d65e189bdedc80c42942c7d5a44cad4c3395a7810d",
+      "bytes": 6670,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/Tb371fcInput/Tb371fcPmic.h",
       "sha256": "46b646910a771996ef54693c792fe73c75522991a3525b01fafb6418b258b07c",
       "bytes": 1751,
@@ -7239,5 +7253,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 884
+  "file_count": 886
 }
