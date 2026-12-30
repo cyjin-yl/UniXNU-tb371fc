@@ -6,6 +6,7 @@
 #include <libkern/c++/OSSharedPtr.h>
 #include <libkern/libkern.h>
 #include <pexpert/device_tree.h>
+#include <pexpert/pexpert.h>
 #include <sys/errno.h>
 #include "sdcc2.h"
 
@@ -48,7 +49,9 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 }
 
 static void delay(unsigned us) { IODelay(us); }
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0};
+// Written out before the step: a bus access that never answers leaves nothing behind.
+extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage};
 static uint64_t readBytes, readNs; /* under lock */
 
 /* Bounded SM8250 cmd-db (0x80860000) + Apps RSC DRV2 (0x18220000) VRM active-set
@@ -215,6 +218,9 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
         memory->release();
         if (!region.mapping) return ENOMEM;
     }
+    uint32_t slow = 0;
+    if (PE_parse_boot_argn("sdcc2-default-speed", &slow, sizeof slow) && slow) sdcc2Host.flags |= SDCC2_HOST_DEFAULT_SPEED;
+    boot_progress_stage("sdcc2 rails");
     enable_sdcc2_rpmh_rails();
     int error = sdcc2_init(&sdcc2Host);
     if (!error) *sectors = sdcc2Host.sectors;

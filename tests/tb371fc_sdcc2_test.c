@@ -66,7 +66,7 @@ static void delay(unsigned us)
     receive();
 }
 
-static struct sdcc2_host host = {load, store, delay, 0, 0};
+static struct sdcc2_host host = {load, store, delay, 0, 0, 0};
 
 static int raw(void *ctx, uint64_t offset, void *dst, size_t bytes)
 {
@@ -219,7 +219,7 @@ static int run_mock_suite(void)
     assert(buf != NULL);
 
     memset(&g_mock, 0, sizeof(g_mock));
-    struct sdcc2_host mh = {mock_load, mock_store, mock_delay, card_256gib_sectors, 0};
+    struct sdcc2_host mh = {mock_load, mock_store, mock_delay, card_256gib_sectors, 0, 0};
     assert(sdcc2_read(&mh, (uint64_t)high_lba * 512ULL, buf, (size_t)nblocks * 512U) == 0);
     verify_pattern(buf, high_lba, nblocks);
     assert(g_mock.cmd_counts[18] == 1U && g_mock.cmd_counts[12] == 1U && g_mock.cmd_counts[17] == 1U);

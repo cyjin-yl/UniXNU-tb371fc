@@ -76,6 +76,7 @@ static struct {
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
 	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it */
+	unsigned wait;                  /* dwc3-wait=SECONDS for a host that reads the USB console */
 	uint64_t run_end, next_feed;    /* CNTVCT values */
 } progress = { .hang = -1 };
 
@@ -494,11 +495,10 @@ has_boot_arg(const char *line, const char *needle)
 
 #include "hw_probes.h"
 
+/* The number after "name=" in the boot-args, at most RUN_SECONDS_MAX, or 0. */
 static unsigned
-run_seconds(const char *line)
+argument_seconds(const char *line, const char *name)
 {
-	static const char name[] = "first-light-run=";
-
 	for (const char *p = line; *p; p++) {
 		unsigned i = 0, value = 0;
 		if (p != line && p[-1] != ' ') {
@@ -586,7 +586,8 @@ boot_progress_early(const void *boot_arguments)
 	progress.wdt = WDT_PHYS;
 	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
-	progress.run = run_seconds(args->CommandLine);
+	progress.run = argument_seconds(args->CommandLine, "first-light-run=");
+	progress.wait = argument_seconds(args->CommandLine, "dwc3-wait=");
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 	/* Opt-in only: requires explicit tb371fc-usb-console=1 boot-arg; default OFF.
@@ -694,6 +695,16 @@ boot_progress_stage(const char *stage)
 				emit_number(dwc3_con.smmu_old_sctlr, 1);
 			}
 			emit(")\n");
+			/*
+			 * A machine that stops within seconds of this point has not sent a byte yet: the host needs
+			 * five seconds to open the port. From here on every line goes out before the next step.
+			 */
+			uint64_t frequency = __builtin_arm_rsr64("CNTFRQ_EL0");
+			uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + frequency * (progress.wait > 12u ? 12u : progress.wait);
+			watchdog(PANIC_SECONDS);
+			while (ok && !dwc3_con.dtr && __builtin_arm_rsr64("CNTVCT_EL0") < end) {
+				dwc3_console_poll(progress.log);
+			}
 		}
 #if defined(XNU_ROUTE_A_TB371FC_USB_CONSOLE) && XNU_ROUTE_A_TB371FC_USB_CONSOLE
 		else {

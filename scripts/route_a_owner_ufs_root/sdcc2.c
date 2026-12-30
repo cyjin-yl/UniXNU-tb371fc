@@ -27,6 +27,11 @@
 #define TRNMOD_READ_SINGLE 0x0010U
 #define TRNMOD_READ_MULTI  0x0032U /* MULTI (0x20) | READ (0x10) | BLK_CNT_EN (0x02) */
 
+static void note(struct sdcc2_host *h, const char *step)
+{
+    if (h->note) h->note(step);
+}
+
 static int wait_bits(struct sdcc2_host *h, uint32_t addr, unsigned width,
                      uint32_t mask, uint32_t want)
 {
@@ -176,7 +181,10 @@ static int slow_down(struct sdcc2_host *h)
 static int high_speed(struct sdcc2_host *h)
 {
     uint8_t function = 0;
+    if (h->flags & SDCC2_HOST_DEFAULT_SPEED) return ENOTSUP;
+    note(h, "sdcc2 GPLL0 state");
     if (!(h->load(0x00152018U, 4) & 1U) || !(h->load(0x00100000U, 4) & 0x80000000U)) return ENOTSUP;
+    note(h, "sdcc2 CMD6");
     h->store(HC + 4, 4, 64U | (1U << 16));
     int err = command(h, 6, 0x80fffff1U, R1 | DATA);
     if (!err) err = wait_bits(h, STATUS, 4, 0x20, 0x20);
@@ -191,11 +199,14 @@ static int high_speed(struct sdcc2_host *h)
     if (function != 1) return ENOTSUP;
     h->delay_us(100); /* the card needs eight clocks */
     h->store(CLOCK, 2, 0);
+    note(h, "sdcc2 root clock 50 MHz");
     if (root_clock(h, SOURCE_50MHZ)) return ETIMEDOUT;
+    note(h, "sdcc2 DLL off");
     /* Up to 100 MHz the sampling DLL is off and the feedback clock is used. */
     h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 30));
     h->store(HC + 0x200, 4, h->load(HC + 0x200, 4) | (1U << 29));
     h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) | 4U);
+    note(h, "sdcc2 card clock 50 MHz");
     if ((err = set_clock(h, 0))) return err;
     h->flags |= SDCC2_HOST_HIGH_SPEED;
     return 0;
@@ -245,6 +256,7 @@ int sdcc2_init(struct sdcc2_host *h)
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = 0;
     h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED);
+    note(h, "sdcc2 clocks");
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
     h->delay_us(10);
     if (root_clock(h, SOURCE_XO)) return ETIMEDOUT;
@@ -252,6 +264,7 @@ int sdcc2_init(struct sdcc2_host *h)
         h->store(GCC + off, 4, h->load(GCC + off, 4) | 1);
         if (wait_bits(h, GCC + off, 4, 0x80000001U, 1)) return ETIMEDOUT;
     }
+    note(h, "sdcc2 host reset");
     h->store(HC + 0x2f, 1, 1);
     if (wait_bits(h, HC + 0x2f, 1, 1, 0)) return ETIMEDOUT;
     power_ack(h);
@@ -296,6 +309,7 @@ int sdcc2_init(struct sdcc2_host *h)
     if ((fast && fast != ENOTSUP) || command(h, 13, rca, R1)) {
         if (slow_down(h) || command(h, 13, rca, R1)) return EIO;
     }
+    note(h, "sdcc2 ready");
     h->sectors = (size + 1) * 1024;
     return 0;
 }

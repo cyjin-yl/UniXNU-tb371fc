@@ -13,6 +13,8 @@ extern "C" {
 #define SDCC2_HOST_WIDE_BUS 2U
 /* Set by sdcc2_init() while card and host run in high speed mode at 50 MHz. */
 #define SDCC2_HOST_HIGH_SPEED 4U
+/* Set by the caller before sdcc2_init() to stay at 19.2 MHz. */
+#define SDCC2_HOST_DEFAULT_SPEED 8U
 /* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
 #define SDCC2_MAX_MULTI_BLOCKS 128U
 
@@ -23,6 +25,7 @@ struct sdcc2_host {
     void (*delay_us)(unsigned usec);
     uint64_t sectors;
     uint32_t flags;
+    void (*note)(const char *step); /* optional: called before a step that may stop the machine */
 };
 
 int sdcc2_init(struct sdcc2_host *host);
