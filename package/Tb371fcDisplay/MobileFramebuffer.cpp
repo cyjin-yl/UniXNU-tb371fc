@@ -20,7 +20,7 @@
 #include "MobileFramebufferCopy.h"
 #include "MobileFramebufferDpuFlip.h"
 
-extern "C" int boot_progress_picture(const void *, uint32_t) __attribute__((weak));   // boot_progress.c, the USB console
+extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
 
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
@@ -292,7 +292,7 @@ public:
         IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);
         uint32_t shotEvery = 0;
         thread_t shooter;
-        if (boot_progress_picture && PE_parse_boot_argn("tb371fc-display-shot", &shotEvery, sizeof(shotEvery)) && shotEvery &&
+        if (PE_parse_boot_argn("tb371fc-display-shot", &shotEvery, sizeof(shotEvery)) && shotEvery &&
             kernel_thread_start(&Tb371fcMobileFramebuffer::shots, this, &shooter) == KERN_SUCCESS) thread_deallocate(shooter);
         return true;
     }
