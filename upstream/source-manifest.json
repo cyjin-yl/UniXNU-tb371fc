@@ -3808,8 +3808,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
-      "bytes": 5623,
-      "sha256": "ac0401d4c429aba8b74961f63e600e347dc1d5aaaee725e4bd97003869f2c602",
+      "bytes": 6067,
+      "sha256": "c31e1059b01cdaf14dcb5b3b40a5b7261e7e67f00bde8465f1fd8df1664f0b99",
       "local_revision": {
         "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
         "previous_bytes": 4430,
@@ -3941,16 +3941,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3280,
-      "sha256": "13371897e7fc5a17498f82e6e7698ca8f87cf337be988f394c9aed03a7aded04"
+      "bytes": 10362,
+      "sha256": "77cc3bfdb39e3b20af1cc66818d4e8b9da5bf5a431ec04c15ad5edeb6204d65b"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 9667,
-      "sha256": "a5036f2052b50e5a840efe705919c8e6c593aafa6ad25cab1665dfbf0e21f259"
+      "bytes": 19421,
+      "sha256": "5aac793c7be5ff08962ec15f561ffce20728fc483f323db1de2201f57e224ba5"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/seal.sh",
@@ -4029,8 +4029,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 3907,
-      "sha256": "b5c32cbf576c33f68a7bf68302e093fca9bb0757741b727407f4e09c7cb79f5c"
+      "bytes": 5535,
+      "sha256": "440a4e85d636e0bcc3cfb81dc342378b84500caa6bd9029822d05a3868471e4d"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -4108,8 +4108,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 2377,
-      "sha256": "3942295cab049ed055245d897e5d12c3265ce002a7242124d193ef28c9397791"
+      "bytes": 2505,
+      "sha256": "fcec259c42c426f21c27792eafe8671c3cf0631fbb043c0ccf8504343185879d"
     },
     {
       "path": "scripts/route_a_guest_lab/ramboot.sh",

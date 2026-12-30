@@ -40,6 +40,11 @@ Extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
 then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
 `sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).
 
+**`cache-cut` writes zeros over everything it leaves out**, in the extracted files. Extract again before a second plan;
+otherwise the translation stops with "unsupported __unwind_info version". The translation keeps a copy of its input, about
+4 GB, beside the lab. "… is not in the image" from the root build means either that a library was cut, or that it is a file
+of its own in the second disk image (`--dmg sys`), as PlugInKitDaemon is.
+
 ## Optional Finder and Dock inputs
 
 Leave `ROUTE_A_DESKTOP` unset for the existing login-screen configuration. To add both application bundles,
