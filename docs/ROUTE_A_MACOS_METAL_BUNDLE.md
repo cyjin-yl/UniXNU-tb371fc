@@ -305,7 +305,7 @@ The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark befo
 | Keyboard cover | RESET is answered, the 604 byte descriptor is read, and macOS gets the device. No key was pressed. |
 | Desktop | Finder and Dock stay alive. The Dock shows question marks for its programs; no menu bar and no wallpaper. |
 
-The missing parts had two causes: `containermanagerd` had no settings of its own and refused every sandboxed program (INVALID_CONFIG_FILE), and without `/System/Library/FeatureFlags` launchd leaves MenuBarAgent out. The root now has both. **In QEMU** ControlCenter then stays alive and MenuBarAgent starts; MenuBarAgent, NotificationCenter and WallpaperAgent still stop in libsecinit because they get no container. This root has not started on the tablet yet. The charger's state and the clock are compiled and linked; neither has run.
+The missing parts had two causes: `containermanagerd` had no settings of its own and refused every sandboxed program (INVALID_CONFIG_FILE), and without `/System/Library/FeatureFlags` launchd leaves MenuBarAgent out. The root now has both. **In QEMU** ControlCenter then stays alive and MenuBarAgent starts; MenuBarAgent, NotificationCenter and WallpaperAgent still stop in libsecinit because they get no container. Their reason stood in secinitd's answer: `Incoming message euid:501 does not match secinitd uid:0`. secinitd, lsd, iconservicesagent and sharedfilelistd each have a daemon and an agent with the same label, and `make_launchd_root.py` took only the daemon. It takes both now; the root with this change is not tested yet. This root has not started on the tablet yet. The charger's state and the clock are compiled and linked; neither has run.
 
 ## A dyld cache for more programs
 

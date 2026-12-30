@@ -3808,8 +3808,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
-      "bytes": 6625,
-      "sha256": "ae9f91b00d99792a01f036fddd2c9177c0e094b6824a548f51e379a6e820d464",
+      "bytes": 6997,
+      "sha256": "261a7a50a9f78d5518a8550d0f6fbbf568d747b2ade09b1bb066161db5b4cb40",
       "local_revision": {
         "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
         "previous_bytes": 4430,
@@ -4025,12 +4025,18 @@
       "sha256": "460b7107a1811c4442d233dfa61a1df83d2f26814bd831ee67888ec3b141a83b"
     },
     {
+      "path": "scripts/route_a_guest_lab/guest_memory.py",
+      "sha256": "65a3752f15d012288dc50a67047702b2e7104e0b20ffa58e45741d162411c61f",
+      "bytes": 1737,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_guest_lab/l1.env",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 6162,
-      "sha256": "91f42271602ccc000ff0c5712f1dad37fa2bb13612f66490b600bd6a55c74118"
+      "bytes": 6548,
+      "sha256": "29fb215ccf604f5f55d66cb84ccfd32d7d2a0ea264c662c5bd30af0ae21d69a2"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -7233,5 +7239,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 883
+  "file_count": 884
 }
