@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: BSD-2-Clause-Patent
+// The panel's backlight for macOS, boot-arg tb371fc-backlight=N: two KTZ8866, on SE5 and SE11.
+//   N = 1       leave the level that the starting system set
+//   N = 2..100  start with N percent
+// macOS's BrightnessControl looks for a service with the property backlight-control, takes the range from IODisplayParameters and sets
+// "brightness-nits", a 16.16 fixed point number. The panel is not calibrated: the nits are nominal, linear in the chip's 11 bits.
+// Only the two brightness registers are written. The enable register keeps the string configuration of the starting system.
+#include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOUserClient.h>
+#include <kern/startup.h>
+#include <pexpert/pexpert.h>
+
+#include "Tb371fcEngine.h"
+
+namespace {
+constexpr uint32_t kMost = 2047, kLeast = 20, kNits = 400;       // never dark: nothing here could bring the picture back
+constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05;
+
+struct Light {
+    const char *name;
+    uint64_t engineAt, pinsAt, clocksAt;
+    uint32_t bits, branch;
+    Window votes, clocks, engine, pins;
+    tb371fc_geni_i2c_t bus;
+    bool there;
+};
+// Each wrapper: core 2x, core, both AHB clocks and the engine's own clock (gcc-sm8250.c). Pins 12 and 13, function qup5; 60 and 61, qup11.
+Light lights[2] = {
+    {"SE5", TB371FC_GENI_I2C_SE5_KTZ_A_PA, 0x0f900000 + 12 * kPin, kGccEngines0, 1u << 6 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 15, 0x5fc,
+     {}, {}, {}, {}, {}, false},
+    {"SE11", TB371FC_GENI_I2C_SE11_KTZ_B_PA, 0x0f500000 + 60 * kPin, kGccEngines1, 1u << 18 | 1u << 19 | 1u << 20 | 1u << 21 | 1u << 25, 0x39c,
+     {}, {}, {}, {}, {}, false},
+};
+
+int get(Light &light, uint32_t &level) {
+    uint8_t low = 0, high = 0;
+    int status = tb371fc_geni_i2c_write_read(&light.bus, kChip, &kLow, 1, &low, 1);
+    if (!status) status = tb371fc_geni_i2c_write_read(&light.bus, kChip, &kHigh, 1, &high, 1);
+    level = uint32_t(high) << 3 | (low & 7);
+    return status;
+}
+int set(Light &light, uint32_t level) {
+    const uint8_t low[2] = {kLow, uint8_t(level & 7)}, high[2] = {kHigh, uint8_t(level >> 3)};
+    const int status = tb371fc_geni_i2c_write(&light.bus, kChip, low, 2, 0);
+    return status ? status : tb371fc_geni_i2c_write(&light.bus, kChip, high, 2, 0);
+}
+} // namespace
+
+class Tb371fcBacklight final : public IOService {
+    OSDeclareFinalStructors(Tb371fcBacklight)
+
+    IOLock *lock;
+
+    static void range(OSDictionary *all, const char *name, uint64_t least, uint64_t most, uint64_t now) {
+        OSDictionary *one = OSDictionary::withCapacity(3);
+        if (!one) return;
+        const struct {const char *key; uint64_t value;} entries[] = {{"min", least}, {"max", most}, {"value", now}};
+        for (const auto &entry : entries) {
+            OSNumber *number = OSNumber::withNumber(entry.value, 32);
+            if (number) one->setObject(entry.key, number);
+            OSSafeReleaseNULL(number);
+        }
+        all->setObject(name, one);
+        one->release();
+    }
+    void publish(uint32_t level) {
+        OSDictionary *all = OSDictionary::withCapacity(2);
+        if (!all) return;
+        range(all, "brightness", 0, 65536, uint64_t(level) * 65536 / kMost);
+        range(all, "BrightnessMilliNits", uint64_t(kLeast) * kNits * 1000 / kMost, kNits * 1000, uint64_t(level) * kNits * 1000 / kMost);
+        setProperty("IODisplayParameters", all);
+        all->release();
+    }
+
+public:
+    bool startWith(IOService *platform, uint32_t level) {
+        lock = IOLockAlloc();
+        if (!lock || !attach(platform)) return false;
+        setProperty("backlight-control", kOSBooleanTrue);
+        publish(level);
+        registerService();
+        return true;
+    }
+    IOReturn change(uint32_t level) {
+        level = level < kLeast ? kLeast : level > kMost ? kMost : level;
+        IOLockLock(lock);
+        int status = 0;
+        for (Light &light : lights) if (light.there && !status) status = set(light, level);
+        if (!status) publish(level);
+        IOLockUnlock(lock);
+        return status ? kIOReturnIOError : kIOReturnSuccess;
+    }
+    IOReturn setProperties(OSObject *properties) override {
+        const IOReturn allowed = IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator);
+        if (allowed != kIOReturnSuccess) return allowed;
+        const OSDictionary *wanted = OSDynamicCast(OSDictionary, properties);
+        const OSNumber *nits = wanted ? OSDynamicCast(OSNumber, wanted->getObject("brightness-nits")) : nullptr;
+        if (!nits) return kIOReturnUnsupported;
+        const uint64_t most = uint64_t(kNits) << 16, value = nits->unsigned64BitValue();
+        return change(uint32_t((value > most ? most : value) * kMost / most));
+    }
+};
+OSDefineMetaClassAndFinalStructors(Tb371fcBacklight, IOService)
+
+namespace {
+void backlight(void *, wait_result_t) {
+    IOService *platform;
+    while (!(platform = IOService::getPlatform())) IOSleep(100);
+    uint32_t percent = 0, level = 0;
+    PE_parse_boot_argn("tb371fc-backlight", &percent, sizeof(percent));
+    for (Light &light : lights) {
+        uint32_t now = 0;
+        int status = -1;
+        if (light.votes.map(kGccVotes, 0x1000) && light.clocks.map(light.clocksAt, 0x1000) && light.engine.map(light.engineAt, 0x4000) &&
+            light.pins.map(light.pinsAt, 2 * kPin) && engineClock(light.votes, light.clocks, light.bits, light.branch)) {
+            for (unsigned pin = 0; pin < 2; ++pin) light.pins.write(pin * kPin, 1u << 2);      // the engine's function, 2 mA, no pull
+            status = engineStart(light.bus, light.engine);
+            if (!status) status = get(light, now);
+        }
+        light.there = !status;
+        if (light.there && !level) level = now;
+        IOLog("TB BACKLIGHT: %s status %d level %u\n", light.name, status, now);
+    }
+    if (!lights[0].there && !lights[1].there) return;
+    Tb371fcBacklight *service = OSTypeAlloc(Tb371fcBacklight);
+    if (!service || !service->init() || !service->startWith(platform, level)) {OSSafeReleaseNULL(service); return;}
+    if (percent > 1) IOLog("TB BACKLIGHT: set to %u %%, status %x\n", percent, service->change((percent > 100 ? 100 : percent) * kMost / 100));
+}
+void backlight_start(void) {
+    uint32_t on = 0;
+    thread_t thread;
+    if (PE_parse_boot_argn("tb371fc-backlight", &on, sizeof(on)) && on && kernel_thread_start(backlight, nullptr, &thread) == KERN_SUCCESS)
+        thread_deallocate(thread);
+}
+} // namespace
+STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, backlight_start);
