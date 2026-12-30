@@ -2347,6 +2347,14 @@
       "component": "buttons-v122"
     },
     {
+      "path": "package/Tb371fcCpu/SecondaryCpu.cpp",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Eight processors run launchd and its services in QEMU. Not run on the physical tablet.",
+      "bytes": 4891,
+      "sha256": "5dc1cc9b30cc384e6c45169ac6013d4989822ff5aefc9a0529043f4eda651983"
+    },
+    {
       "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
       "sha256": "22037aeaf9c9a853306cb5966f212ec9bad9287d8d4c6d39ecc222cd090b9f93",
       "bytes": 5446,
@@ -2390,7 +2398,7 @@
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Host C11 differential test of BGRA/RGhA overlay blending. The earlier QEMU run in docs/ROUTE_A_MACOS_METAL_BUNDLE.md predates this optimization. Not run on the physical tablet.",
+      "validation": "Host C11 differential test of BGRA/RGhA overlay blending. Copies the frames of the macOS login screen on the tablet (2026-12-30); the SIMD row copy ran there without a login screen yet.",
       "bytes": 5361,
       "sha256": "955e5a45c0765ccafc08324f3b1aca80d7221bc791d2c45ffe70216645dace82",
       "local_revision": {
