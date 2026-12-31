@@ -79,7 +79,7 @@ int openMicrophone(dev_t, int, int, struct proc *) {
         if (!nowhere) {
             step = "clocks";
             error = record_clocks(true);
-            if (!error) {step = "DSP"; error = record_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kSoundStream) << 32);}
+            if (!error) {step = "DSP"; error = record_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kSoundStream & 0xf) << 32);}
             if (!error) {step = "codec"; error = microphone_start(&io);}
             if (!error) {step = "start"; error = record_run();}
             if (error) leave();

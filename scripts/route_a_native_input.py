@@ -29,6 +29,7 @@ CONST = PREFIX.replace("__ZN", "__ZNK")
 SOURCE = "package/Tb371fcInput/MacHidInput.cpp"
 UNITS = {
     "package/Tb371fcInput/InputTestSysctl.c": (),
+    "package/Tb371fcInput/CoverSysctl.c": (),
     "package/Tb371fcInput/Battery.cpp": (),
     "package/Tb371fcInput/Haptics.cpp": (),
     "package/Tb371fcInput/Clock.cpp": (),
@@ -46,6 +47,8 @@ UNITS = {
     "package/QcomDsp/SoundHost.cpp": (),
     "package/QcomDsp/Microphone.c": (),
     "package/QcomDsp/MicrophoneHost.cpp": (),
+    "package/QcomDsp/Fastrpc.c": (),
+    "package/QcomDsp/SensorsHost.cpp": (),
     "package/QcomDsp/Amplifier.c": (),
     "package/QcomDsp/AmplifierHost.cpp": (),
     "package/QcaBluetooth/Controller.c": (),
@@ -55,7 +58,7 @@ HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371f
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",
-           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Microphone.h", "package/QcomDsp/Amplifier.h",
+           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Microphone.h", "package/QcomDsp/Fastrpc.h", "package/QcomDsp/SensorsHost.h", "package/QcomDsp/Amplifier.h",
            "package/QcaBluetooth/Controller.h")
 OWN = 272
 # The I2C and SPI engines and the Novatek protocol are in the kernel's board archive already.

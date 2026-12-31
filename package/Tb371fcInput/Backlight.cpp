@@ -9,12 +9,13 @@
 #include <IOKit/IOUserClient.h>
 #include <kern/startup.h>
 #include <pexpert/pexpert.h>
+#include <sys/errno.h>
 
 #include "Tb371fcEngine.h"
 
 namespace {
 constexpr uint32_t kMost = 2047, kLeast = 20, kNits = 400;       // never dark: nothing here could bring the picture back
-volatile bool dark;                                             // the power key switched the light off
+volatile bool dark;                                             // the power key or the cover switched the light off
 constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05;
 
 struct Light {
@@ -100,9 +101,10 @@ public:
         IOLockUnlock(lock);
         return status ? kIOReturnIOError : kIOReturnSuccess;
     }
-    void toggle() {
+    void turn(bool toggle, bool off) {
         IOLockLock(lock);
-        const bool off = !dark;
+        if (toggle) off = !dark;
+        else if (off == dark) {IOLockUnlock(lock); return;}
         const int status = write(off ? 0 : chosen < kLeast ? kLeast : chosen);
         if (!status || !off) dark = off;           // after an error the light counts as on, so that the next press tries again
         IOLockUnlock(lock);
@@ -155,8 +157,13 @@ void backlight_start(void) {
 } // namespace
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, backlight_start);
 
-// The power key (MacHidInput.cpp): the light off and on again. The machine goes on running.
+// The power key (MacHidInput.cpp) and the cover (CoverSysctl.c): the light off and on again. The machine goes on running.
 extern "C" void tb371fc_backlight_toggle(void) {
-    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->toggle();
+    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->turn(true, false);
+}
+extern "C" int tb371fc_backlight_cover(bool closed) {
+    Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE);
+    if (service) service->turn(false, closed);
+    return service ? 0 : ENXIO;
 }
 extern "C" bool tb371fc_backlight_is_dark(void) {return dark;}

@@ -23,7 +23,7 @@ void sound_host_start(void);
 void sound_host_watch(void);
 void sound_host_start_nowhere(void);
 int sound_host_prepare(void);                                           /* the DSP's program is up and sees memory by this stream of the SMMU */
-enum {kSoundStream = 0x1801};                                           /* sm8250.dtsi, q6asmdai */
+enum {kSoundStream = 0x1801};                                           /* sm8250.dtsi, q6asmdai; its last four bits go above a buffer's address (q6asm-dai.c) */
 void microphone_host_start(bool nowhere);
 void microphone_host_watch(void);
 /* The amplifiers: only while the port's bit clock runs. */

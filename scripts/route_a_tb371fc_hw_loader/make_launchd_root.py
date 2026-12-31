@@ -25,6 +25,7 @@ import json
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -404,8 +405,9 @@ def apple_job(image, label):
     for name in names or [f"/System/Library/LaunchDaemons/{label}.plist"]:
         data = image.read(name)
         value = plistlib.loads(data)
-        # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded.
-        if not str(value.get("Label")).startswith(label):
+        # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded, and
+        # com.apple.audio.AudioComponentRegistrar.daemon's the agent's label.
+        if not str(value.get("Label")).startswith(label.removesuffix(".daemon")):
             raise SystemExit(f"{name} carries another label")
         jobs.append((name, data, value.get("Program") or value["ProgramArguments"][0]))
     return jobs
@@ -446,6 +448,18 @@ def service_cache(image, paths, changed):
 def job(name, arguments, **more):
     return plistlib.dumps({"Label": "org.route-a." + name, "ProgramArguments": arguments, "RunAtLoad": True,
                            "StandardOutPath": "/dev/console", "StandardErrorPath": "/dev/console", **more})
+
+
+def own_jobs(wanted):
+    """--own-job NAME=COMMAND: a service of the own tree. launchd starts it again when it ends, not more than every ten seconds."""
+    jobs = {}
+    for entry in wanted:
+        name, _, command = entry.partition("=")
+        if not re.fullmatch("[a-z][a-z0-9-]*", name) or not command.startswith("/") or name in jobs:
+            raise SystemExit(f"--own-job {entry}: not NAME=/PROGRAM ARGUMENTS")
+        jobs[name] = shlex.split(command)
+    return {f"/System/Library/LaunchDaemons/org.route-a.{name}.plist": job(name, arguments, KeepAlive=True)
+            for name, arguments in jobs.items()}
 
 
 def shell_job():
@@ -553,7 +567,8 @@ def root_tar(files, links, plain, scripts=None):
         for name, data in sorted(scripts.items()):
             add(name[1:], tarfile.REGTYPE, 0o755, data)
         for name, data in sorted(plain.items()):
-            add(name[1:], tarfile.REGTYPE, 0o600 if name.startswith(DATA_TEMPLATE + ACCOUNTS) else 0o644, data)
+            add(name[1:], tarfile.REGTYPE, 0o600 if name.startswith(DATA_TEMPLATE + ACCOUNTS)
+                else 0o755 if data[:2] == b"#!" else 0o644, data)
     return stream.getvalue()
 
 
@@ -589,6 +604,8 @@ def main():
                         help="files of the installed system of the same build, by their path; used first")
     parser.add_argument("--own-tree", type=Path, metavar="DIR",
                         help="our own files by their path in the root, for example the Metal bundle of build_metal_bundle.sh")
+    parser.add_argument("--own-job", action="append", default=[], metavar="NAME=COMMAND",
+                        help="run this program of the --own-tree as a service, with its output on the console")
     parser.add_argument("--script", type=Path,
                         help="a bash script to run as one more launchd job, with its output on the console")
     parser.add_argument("--shell", action="store_true",
@@ -658,6 +675,7 @@ def main():
                  for name, arguments in jobs.items()}
         if args.shell:
             plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
+        plain.update(own_jobs(args.own_job))
         plain.update((name, data) for name, data, _ in apple)
         changed = job_environment(apple, args.job_environment)
         plain.update((name, plistlib.dumps(value)) for name, value in changed.items())

@@ -9,12 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class QcomDsp(unittest.TestCase):
-    def run_against(self, test, *sources):
+    def run_against(self, test, *sources, package="QcomDsp"):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "dsp"
             subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-                            "-I", ROOT / "package/QcomDsp", ROOT / "tests" / test,
-                            *(ROOT / "package/QcomDsp" / name for name in sources), "-o", binary], check=True)
+                            "-I", ROOT / "package" / package, ROOT / "tests" / test,
+                            *(ROOT / "package" / package / name for name in sources), "-o", binary], check=True)
             done = subprocess.run([binary], capture_output=True, text=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.splitlines()[-1:]), (0, ["OK"]), done.stdout + done.stderr)
 
@@ -26,6 +26,12 @@ class QcomDsp(unittest.TestCase):
 
     def test_microphones(self):
         self.run_against("qcom_microphone_test.c", "Microphone.c")
+
+    def test_calls_for_the_sensors(self):
+        self.run_against("qcom_fastrpc_test.c", "Fastrpc.c")
+
+    def test_sensors(self):
+        self.run_against("mac_sensors_test.c", "Hub.c", package="MacSensors")
 
     def test_amplifier(self):
         self.run_against("qcom_amplifier_test.c", "Amplifier.c")
