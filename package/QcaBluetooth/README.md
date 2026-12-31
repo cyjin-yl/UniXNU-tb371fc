@@ -22,3 +22,6 @@ Files on the root volume, below `/usr/local/share/firmware`: `qca/htbtfw20.tlv` 
 For QEMU, `scripts/route_a_first_light/bluetooth_model.py` is the chip at the other end of the serial engine: `-global qcom-sm8250-geni-hs.enabled-reference=on` and a second `-serial unix:PATH,server=on,wait=off`.
 
 Not there yet: the engine's interrupt (a thread looks every millisecond while something is said, every 5 ms otherwise, every 100 ms with the device closed; the line's flow control keeps what waits), and the chip's sleep between packets, which needs wake-up bytes that `bluetoothd` does not send. The bring-up switches that sleep off.
+
+`bluetoothd` stops without a message if the root lacks `/usr/libexec/security-checksystem`: the first keychain search of any program waits until
+`systemkeychain` has run that script, for ever if it cannot. `security dump-keychain` stops at the same place, which tells this from a fault here.

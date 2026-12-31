@@ -553,7 +553,8 @@ def root_tar(files, links, plain, scripts=None):
         for name, data in sorted(scripts.items()):
             add(name[1:], tarfile.REGTYPE, 0o755, data)
         for name, data in sorted(plain.items()):
-            add(name[1:], tarfile.REGTYPE, 0o600 if name.startswith(DATA_TEMPLATE + ACCOUNTS) else 0o644, data)
+            add(name[1:], tarfile.REGTYPE, 0o600 if name.startswith(DATA_TEMPLATE + ACCOUNTS)
+                else 0o755 if data[:2] == b"#!" else 0o644, data)
     return stream.getvalue()
 
 

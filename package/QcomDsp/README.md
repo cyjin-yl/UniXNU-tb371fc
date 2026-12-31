@@ -39,4 +39,5 @@ their own beside the speakers, since the sound server runs a device as a whole, 
 Tested only against made-up parts on a computer (`tests/qcom_dsp_test.c`, `qcom_sound_test.c`, `qcom_amplifier_test.c`,
 `qcom_microphone_test.c`). Nothing of this has run
 in QEMU, which has no model of these DSPs and amplifiers, or on the tablet. `../MacSound` is the plug-in for macOS's sound
-server in front of both devices; it is built, but has not run yet. For the sensors (`IPCRTR`) there is nothing yet.
+server in front of both devices; in QEMU (`tb371fc-dsp=8`) coreaudiod loads it
+and takes both as default devices, but no sample has been played yet. For the sensors (`IPCRTR`) there is nothing yet.
