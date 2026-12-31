@@ -305,10 +305,101 @@ static int run_mock_suite(void)
     return 0;
 }
 
+/* A card and a controller that can signal with 1.8 V: only what sdcc2_init() asks for. */
+static struct {
+    uint32_t reg[0x300 / 4], arg, status, word, clock, root;
+    unsigned commands[64], refuse, supply;
+    int card_low, lines_low;
+} uhs;
+
+static uint32_t uhs_load(uint32_t a, unsigned width)
+{
+    (void)width;
+    if (a == 0x00152018U) return 1;
+    if (a == 0x00100000U) return 0x80000000U;
+    if (a == 0x00114004U || a == 0x00114008U) return 1;
+    if (a == 0x0011400cU) return 0;
+    if (a == 0x0f90e004U) return 1;
+    if (a - 0x08804000U >= 0x300U) return 0;
+    switch (a - 0x08804000U) {
+    case 0x20: return uhs.word++ == 4 ? uhs.arg & 15U : 0; /* CMD6: the function asked for */
+    case 0x24: return 0x10000U | (uhs.lines_low ? 0 : 0x00f00000U);
+    case 0x2c: return uhs.clock | 2U;
+    case 0x2f: return 0;
+    case 0x30: return uhs.status;
+    case 0x240: return uhs.reg[0x3c / 4] >> 16 & 8U ? 4 : 0;
+    }
+    return uhs.reg[(a - 0x08804000U) / 4] >> (a & 3U) * 8;
+}
+
+static void uhs_store(uint32_t a, unsigned width, uint32_t v)
+{
+    if (a == 0x00114010U) uhs.root = v;
+    const uint32_t off = a - 0x08804000U;
+    if (off >= 0x300U) return;
+    if (off == 0x30) {
+        uhs.status &= ~v;
+        return;
+    }
+    if (off == 0x2c) {
+        if (!(uhs.clock & 4U) && (v & 4U) && uhs.card_low) {
+            assert(uhs.supply == 1 && (uhs.reg[0x20c / 4] & 0x18000U) == 0x18000U);
+            if (uhs.refuse != 2) uhs.lines_low = 0; /* the card saw the clock at the new voltage */
+        }
+        uhs.clock = v;
+        return;
+    }
+    const uint32_t mask = (width == 4 ? 0xffffffffU : (1U << width * 8) - 1U) << (a & 3U) * 8;
+    uhs.reg[off / 4] = (uhs.reg[off / 4] & ~mask) | (v << (a & 3U) * 8 & mask);
+    if (off == 8) uhs.arg = v;
+    if (off != 0xc) return;
+    const unsigned index = v >> 24;
+    uint32_t *response = &uhs.reg[4];
+    uhs.commands[index]++;
+    uhs.status = index == 6 && uhs.word == 0 && (v & 0x200000U) ? 0x23U : 1U;
+    if (index == 8) *response = 0x1aa;
+    else if (index == 55) *response = 0x20;
+    else if (index == 41) *response = 0xc0ff8000U | (uhs.refuse == 1 ? 0 : uhs.arg & 1U << 24);
+    else if (index == 11) uhs.card_low = uhs.lines_low = 1, *response = 0;
+    else if (index == 3) *response = 0x00010000U;
+    else if (index == 9) uhs.reg[7] = 1U << 22, uhs.reg[5] = 0xffU << 8;
+    else if (index == 13) *response = 0x900;
+    else *response = 0;
+}
+
+static int uhs_supply(struct sdcc2_host *h)
+{
+    (void)h;
+    assert(!(uhs.clock & 4U)); /* the clock rests while the voltage changes */
+    uhs.supply = 1;
+    return 0;
+}
+
+/* refuse 1: a card without 1.8 V. 2: a card that never lets its lines go. */
+static int run_uhs_suite(void)
+{
+    for (unsigned refuse = 0; refuse < 3; ++refuse) {
+        memset(&uhs, 0, sizeof uhs);
+        uhs.refuse = refuse;
+        struct sdcc2_host h = {.load = uhs_load, .store = uhs_store, .delay_us = mock_delay, .io_1v8 = uhs_supply};
+        const int err = sdcc2_init(&h);
+        assert(uhs.commands[11] == (refuse != 1));
+        if (refuse == 2) {
+            assert(err == EIO && !h.sectors);
+            continue;
+        }
+        assert(!err && h.sectors == 256U * 1024U && (h.flags & SDCC2_HOST_HIGH_SPEED));
+        assert(!!(h.flags & SDCC2_HOST_1V8) == !refuse && uhs.supply == !refuse);
+        assert(uhs.root == (refuse ? 0x60bU : 0x10bU) && (uhs.reg[0x3c / 4] >> 16) == (refuse ? 0 : 10U));
+    }
+    fprintf(stderr, "PASS: 1.8 V start, card without it, card that hangs\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "mock")) {
-        return run_mock_suite();
+        return run_mock_suite() | run_uhs_suite();
     }
     assert(argc == 4 || argc == 5);
     setbuf(stdout, NULL);
