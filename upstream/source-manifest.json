@@ -2573,8 +2573,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "420f86cf51ead63bae29d435dfa0186f27d7fc6a1ec2a7c140f97080bf0d55b1",
-      "bytes": 110920,
+      "sha256": "7be7002f83931df3275744e4ab227f0bfeb7ff38a67a902dd24687ad15109552",
+      "bytes": 111507,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -3826,8 +3826,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
-      "bytes": 6997,
-      "sha256": "261a7a50a9f78d5518a8550d0f6fbbf568d747b2ade09b1bb066161db5b4cb40",
+      "bytes": 7038,
+      "sha256": "d1ec5778c914fc92fda8c1a6bed611b302eef8046fbc83c74cee95ea353ad7d3",
       "local_revision": {
         "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
         "previous_bytes": 4430,
@@ -3959,8 +3959,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10362,
-      "sha256": "77cc3bfdb39e3b20af1cc66818d4e8b9da5bf5a431ec04c15ad5edeb6204d65b"
+      "bytes": 10641,
+      "sha256": "ad20f9493bcbc79aebb733d67c1e661138512b81c0553aa9d963946663c5cc46"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/progs2.txt",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 12461,
-      "sha256": "cd56f06f9c891aa94d6ac6ca57844ea7d41c35e47888e834deb75ec4fb58f1a8"
+      "bytes": 12504,
+      "sha256": "11f436c53fcb49501d28c68ff8b57987fa75bde02c4f9cab07b18e576c9d19e2"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4063,6 +4063,12 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 1903,
       "sha256": "52153387b6f1900ba2262989b8a21e75b1f74448925d7be7bea753639735c10d"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/resources.py",
+      "sha256": "b20ae83f80e66f4f22e4730f0a84624a20e13a91a13a90845210c11e5f3fb2ee",
+      "bytes": 2741,
+      "component": "route-a-macos"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -7625,5 +7631,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 948
+  "file_count": 949
 }
