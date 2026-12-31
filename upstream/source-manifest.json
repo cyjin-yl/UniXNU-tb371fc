@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 29374,
-      "sha256": "9452d28580b8bcfb652b66ee6994011f5d5b2be1392309e253424d7de1c258a6"
+      "bytes": 29619,
+      "sha256": "f95a32651bac353fefd52f4f33dce1fe11118b9368ae4714bf5c2a67fc15f35e"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 19795,
-      "sha256": "1cf0f0a1634bc1d40fef44640c8b1c6976b063e6126afbebe906aea7d04e8e59"
+      "bytes": 19972,
+      "sha256": "305565506448403809fa70ef4fc873cb99aed715918d60f5077ac03025b108b3"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4525,16 +4525,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 12985,
-      "sha256": "7756460c48887e2ff0200488cdde2a9b12bbc6bcd1fd63b0ff016787708ebbd4"
+      "bytes": 13100,
+      "sha256": "c7e6a17c16753ebb5d2e6379a4d787c91b5e2ea7549345e76988e53575a4ebdf"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",
       "component": "route-a-macos",
       "source": "Project-owned source. Declarations of the rootdev=md0 RAM root for the patched XNU units.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 1109,
-      "sha256": "997692baaf822cb977b8592e5b364a2b6664fb97da704ebb2c783f33cff53c6a"
+      "bytes": 1117,
+      "sha256": "380f3a638aa28386c55777f778b8b727b45954723c441dd471befe5688ded6e3"
     },
     {
       "path": "scripts/route_a_owner_ufs_root/route_a_owner_ufs_root.h",
@@ -5432,8 +5432,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1983,
-      "sha256": "ea91d0cee1f7779fb7cc20201a0cf9a5112f6bb320136bd1532789b7cc90bb5f",
+      "bytes": 2031,
+      "sha256": "e9d6ffed723a48d2b3c25ba9c9af94be9df3348c4e1be8c0362d258ac1760e85",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
@@ -7236,8 +7236,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "1a10360ec1967bc832ed2eed7e04fe918271aae63dd93d4e91042c5369c3b861",
-      "bytes": 25108,
+      "sha256": "a47dab818a22ac13dc8cfa5a8182405268cbdf2d47db10b98812cbfaafe5894a",
+      "bytes": 25232,
       "component": "route-a-macos"
     },
     {
@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/Backlight.cpp",
-      "sha256": "d2bf0987fcb86deb4339b9b4680673900061e48df5f5422b5c228efd86e6bcec",
-      "bytes": 8075,
+      "sha256": "c3f4f5ee4faf8e074f99b872ac2c038d0f91b9de6782e63d42867c3a41ff5e6c",
+      "bytes": 8784,
       "component": "route-a-macos"
     },
     {

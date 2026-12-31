@@ -48,10 +48,9 @@ JOBS = {
     "sysctl": ["/usr/sbin/sysctl", "kern.ostype", "kern.osrelease", "hw.machine", "hw.pagesize", "hw.memsize"],
     "ls": ["/bin/ls", "-la", "/bin"],
 }
-DIRECTORIES = {"Applications": 0o775, "Library": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
+DIRECTORIES = {"Applications": 0o775, "Library": 0o755, "Users": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
                "private/var/log": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
-LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var",
-         "Users": "private/var/Users"}   # the root is read-only, /private/var is a memory volume
+LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var"}
 VERSION = "/System/Library/CoreServices/SystemVersion.plist"
 # LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB
 LOADS = {0xc: False, 0x80000018: True, 0x8000001f: False, 0x80000023: False}
@@ -580,7 +579,7 @@ def data_list(names):
             lines["private/var/db/caches/"] = lines[ACCOUNT_CACHE + "/"] = 0o755
             continue
         for parent in list(path.parents)[-2::-1]:
-            if str(parent) not in ("private", "private/var", "Library", "Volumes"):  # the mounts are there already
+            if str(parent) not in ("private", "private/var", "Library", "Users", "Volumes"):  # the mounts are there already
                 lines[f"{parent}/"] = 0o755
         lines[str(path)] = 0o644
     return "".join(f"{mode:o} {path}\n" for path, mode in lines.items()).encode()

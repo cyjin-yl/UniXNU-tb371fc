@@ -3,10 +3,10 @@
 # Stands in for Apple's apfs_boot_util on an owner-verified read-only block root.
 # The single read-only APFS volume carries the system tree (including dyld_shared_cache
 # and System/Library/Templates/Data), while writable runtime state lives on kernel-mounted
-# tmpfs volumes at /private/var, /private/tmp, and /Library.
+# tmpfs volumes at /private/var, /private/tmp, /Library and /Users.
 [ "$1" = 1 ] || exit 0
 exec > /dev/console 2>&1
-for volume in /private/var /private/tmp /Library; do
+for volume in /private/var /private/tmp /Library /Users; do
     /sbin/mount | /usr/bin/grep " on $volume (tmpfs" || { echo "Route A: no memory volume on $volume"; exit 1; }
 done
 /bin/mkdir -p /Library/Preferences /Library/Caches /Library/Keychains '/Library/Application Support' || exit 1
@@ -26,9 +26,10 @@ if [ -f $list ]; then
     while read -r user group home; do [ -d "$home" ] && /usr/sbin/chown "$user:$group" "$home"; done < $list
 fi
 # A home that came with Templates/Data belongs to the first account.
-for home in Users/*/; do
+for home in /Users/*/; do
     [ -d "$home" ] || continue
     /bin/mkdir -p "${home}Library/Preferences" "${home}Library/Caches" "${home}Library/Application Support" "${home}Desktop" || exit 1
     /usr/sbin/chown -R 501:20 "$home" && /bin/chmod 700 "$home" || exit 1
 done
+/bin/mkdir -m 1777 /Users/Shared
 exit 0

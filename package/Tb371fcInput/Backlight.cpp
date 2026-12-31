@@ -15,7 +15,8 @@
 
 namespace {
 constexpr uint32_t kMost = 2047, kLeast = 20, kNits = 400;       // never dark: nothing here could bring the picture back
-volatile bool dark;                                             // the power key or the cover switched the light off
+enum Reason : uint32_t {kKey = 1, kCover = 2, kDisplay = 4};    // who wants the light off; it is on when nobody does
+volatile uint32_t dark;
 constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05;
 
 struct Light {
@@ -59,6 +60,12 @@ class Tb371fcBacklight final : public IOService {
         for (Light &light : lights) if (light.there && !status) status = set(light, level);
         return status;
     }
+    void apply(uint32_t reasons) {
+        const bool change = !reasons != !dark;
+        const int status = !change ? 0 : write(reasons ? 0 : chosen < kLeast ? kLeast : chosen);
+        if (!status || !reasons) dark = reasons;   // after an error the light counts as on, so that the next press tries again
+        if (change) IOLog("TB BACKLIGHT: %s (%u), status %d\n", reasons ? "off" : "on", reasons, status);
+    }
     static void range(OSDictionary *all, const char *name, uint64_t least, uint64_t most, uint64_t now) {
         OSDictionary *one = OSDictionary::withCapacity(3);
         if (!one) return;
@@ -101,14 +108,18 @@ public:
         IOLockUnlock(lock);
         return status ? kIOReturnIOError : kIOReturnSuccess;
     }
-    void turn(bool toggle, bool off) {
+    // The key means the opposite of what the user sees. Returns whether the light has to come from macOS, which switched its display off.
+    bool key() {
         IOLockLock(lock);
-        if (toggle) off = !dark;
-        else if (off == dark) {IOLockUnlock(lock); return;}
-        const int status = write(off ? 0 : chosen < kLeast ? kLeast : chosen);
-        if (!status || !off) dark = off;           // after an error the light counts as on, so that the next press tries again
+        const uint32_t before = dark;
+        apply(before ? before & ~kKey : kKey);
         IOLockUnlock(lock);
-        IOLog("TB BACKLIGHT: %s, status %d\n", off ? "off" : "on", status);
+        return before & kDisplay;
+    }
+    void turn(Reason reason, bool off) {
+        IOLockLock(lock);
+        apply(off ? dark | reason : dark & ~reason);
+        IOLockUnlock(lock);
     }
     IOReturn setProperties(OSObject *properties) override {
         const IOReturn allowed = IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator);
@@ -157,13 +168,18 @@ void backlight_start(void) {
 } // namespace
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, backlight_start);
 
-// The power key (MacHidInput.cpp) and the cover (CoverSysctl.c): the light off and on again. The machine goes on running.
-extern "C" void tb371fc_backlight_toggle(void) {
-    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->turn(true, false);
+// The power key (MacHidInput.cpp), the cover (CoverSysctl.c) and macOS's own display sleep (MobileFramebuffer.cpp). The machine goes on
+// running. The key answers true when macOS has to wake its display.
+extern "C" bool tb371fc_backlight_key(void) {
+    Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE);
+    return service && service->key();
+}
+extern "C" void tb371fc_backlight_display(bool on) {
+    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->turn(kDisplay, !on);
 }
 extern "C" int tb371fc_backlight_cover(bool closed) {
     Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE);
-    if (service) service->turn(false, closed);
+    if (service) service->turn(kCover, closed);
     return service ? 0 : ENXIO;
 }
 extern "C" bool tb371fc_backlight_is_dark(void) {return dark;}
