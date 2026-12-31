@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from route_a_macos_resign_4k import build_trustcache_v1, bundle_trustcaches, resign_macho_bytes  # noqa: E402
 
-VOLUME = "RouteALaunchd"
+VOLUME = "Macintosh HD"
 CACHE_UUID = uuid.UUID("0f0b8f7e-6a1d-5c5e-8a34-5d1f2d3a9f10")  # fixed: same files, same cache
 PROGRAMS = ("/usr/lib/dyld", "/sbin/launchd", "/usr/libexec/xpcproxy",
             "/usr/bin/id", "/usr/bin/uname", "/usr/sbin/sysctl", "/bin/ls")

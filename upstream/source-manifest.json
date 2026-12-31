@@ -1201,8 +1201,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "51abf84a2e4d1ceca25c1dd7657b2c47157a34042e534d4ca0c4fa6f5b5ce5fc",
-      "bytes": 56502,
+      "sha256": "8526a14583de363dc533529269bb0870090f5e1ec201d3edd40475291808448a",
+      "bytes": 57639,
       "component": "gpu-backend-v129",
       "local_revision": {
         "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 28943,
-      "sha256": "737e925cec8219b844d721654a4009c47a955429d23b599b2b08f29c999c2ab2"
+      "bytes": 29374,
+      "sha256": "9452d28580b8bcfb652b66ee6994011f5d5b2be1392309e253424d7de1c258a6"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 13250,
-      "sha256": "286099d480b5fe396a810ce410f0dfa43639aabba80d186ad162c6d48b39f06d"
+      "bytes": 14214,
+      "sha256": "a845f2597f73c6d834cc45414a539e71727927801ea6e558b35c21824f218450"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4519,8 +4519,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 12938,
-      "sha256": "3e426b7a3f3c1aaea974f7f199b17cd44d662e4bf5251987a033ad830b958039"
+      "bytes": 12985,
+      "sha256": "7756460c48887e2ff0200488cdde2a9b12bbc6bcd1fd63b0ff016787708ebbd4"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",

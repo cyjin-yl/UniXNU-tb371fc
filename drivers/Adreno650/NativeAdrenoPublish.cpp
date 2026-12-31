@@ -294,8 +294,12 @@ void AGXDeviceUserClient::dropViews(uint32_t token)
         else if(views_)for(size_t i=0;i<MaxViews;++i) {View &v=views_[i];if(v.descriptor) {view=v.descriptor;v.descriptor=nullptr;v.token=0;break;}}
         IOLockUnlock(g.lock);
         if(!view)return;
-        /* The returned reference is the last one outside the descriptor's own list: dropping it frees the map, which unmaps the user range. */
-        while(removeMappingForDescriptor(view))native_adreno_metal_diag.forced_unmaps=native_adreno_metal_diag.forced_unmaps+1;
+        /* The caller owns the returned reference (OSPtr is a plain pointer in this build): it was never dropped, so the user mapping of a killed
+         * client stayed and freeing its BOs panicked pmap_assert_free. The user's task still exists when its connection closes. */
+        while(IOMemoryMap *map=removeMappingForDescriptor(view)) {
+            map->unmap();map->release();
+            native_adreno_metal_diag.forced_unmaps=native_adreno_metal_diag.forced_unmaps+1;
+        }
         view->release();
     }
 }
@@ -795,7 +799,8 @@ namespace {
 enum : uint64_t {ScanoutPanelIova=0x10000000,ScanoutPanelBytes=0x2000000,ScanoutSurfaceIova=0x12000000,ScanoutSurfaceBytes=0x3000000,
                  ScanoutStreamIova=0x1f000000};
 enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=10000000};
-/* A copy waits for all drawing submitted before it, so a slow frame is no failure; the first one past this limit is. */
+/* A copy waits for all drawing submitted before it. One past this limit is late, no failure: it stays queued, and the next copy waits for it
+ * first (one stream). Showing the surface without it would show a frame that is not finished. */
 struct ScanoutSlot {
     NativeAdrenoMemory memory;
     IOMemoryDescriptor *owner=nullptr;
@@ -805,6 +810,7 @@ struct Scanout {
     NativeAdrenoMemory stream;
     ScanoutSlot panel,surfaces[ScanoutSurfaces];
     uint64_t stream_handle=0,turn=0;
+    uint32_t late=0;   /* the fence of a copy that was given up waiting for */
     bool ready=false,failed=false;
 } gScanout;
 /* Under g.lock. */
@@ -828,18 +834,37 @@ IOReturn scanoutMap(ScanoutSlot &slot,IOMemoryDescriptor *owner,uint64_t iova,si
     return status;
 }
 }
+/* Short looks, so that the clients' calls go on while the engine works. */
+static IOReturn scanoutWait(uint32_t fence,uint64_t began)
+{
+    for(;;) {
+        IOLockLock(g.lock);
+        const IOReturn status=g.submit->observeFence(fence,&g.clock,0);
+        if(!status)(void)g.submit->retireCompleted();
+        IOLockUnlock(g.lock);
+        if(status!=kIOReturnTimeout || g.clock.now_us(g.clock.cookie)-began>ScanoutTimeoutUs)return status;
+        delay_for_interval(200,1000);
+    }
+}
 extern "C" {
 /* [0] copies, [1] refused before submission, [2] last status, [3] surfaces mapped, [4] microseconds of the last copy, [5] the slowest */
 volatile uint32_t native_adreno_scanout_stats[6];
 }
+/* kIOReturnTimeout: the picture comes later, by itself. Any other error: it has to be copied in another way. */
 extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDescriptor *surface,uint64_t offset,bool written,
     const NativeAdrenoScanoutBlit *request)
 {
     if(!g.published || gScanout.failed)return kIOReturnNotReady;
     if(!panel || !surface || !request)return kIOReturnBadArgument;
     const uint64_t began=g.clock.now_us(g.clock.cookie);
-    IOLockLock(g.lock);
     IOReturn status=kIOReturnSuccess;
+    if(const uint32_t late=gScanout.late) {
+        status=scanoutWait(late,began);
+        if(status==kIOReturnTimeout)return status;
+        gScanout.late=0;
+        if(status) {gScanout.failed=true;return status;}
+    }
+    IOLockLock(g.lock);
     if(!gScanout.ready) {
         status=gScanout.stream.allocate(4096,g.output_bits,true,4096);
         if(!status)status=g.vm->map(&gScanout.stream,0,ScanoutStreamIova,3,0,2,&gScanout.stream_handle);
@@ -882,17 +907,10 @@ extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDe
         native_adreno_scanout_stats[1]=native_adreno_scanout_stats[1]+1;native_adreno_scanout_stats[2]=uint32_t(status);
         return status;
     }
-    /* Short looks, so that the clients' calls go on while the engine works. */
-    for(;;) {
-        IOLockLock(g.lock);
-        status=g.submit->observeFence(fence,&g.clock,0);
-        if(!status)(void)g.submit->retireCompleted();
-        IOLockUnlock(g.lock);
-        if(status!=kIOReturnTimeout || g.clock.now_us(g.clock.cookie)-began>ScanoutTimeoutUs)break;
-        delay_for_interval(200,1000);
-    }
+    status=scanoutWait(fence,began);
     const uint32_t took=(uint32_t)(g.clock.now_us(g.clock.cookie)-began);
-    if(status)gScanout.failed=true;   /* the stream may still run: no other copy, the display goes back to the processor */
+    if(status==kIOReturnTimeout)gScanout.late=fence;
+    else if(status)gScanout.failed=true;   /* the stream may still run: no other copy, the display goes back to the processor */
     native_adreno_scanout_stats[0]=native_adreno_scanout_stats[0]+1;native_adreno_scanout_stats[2]=uint32_t(status);
     native_adreno_scanout_stats[4]=took;if(took>native_adreno_scanout_stats[5])native_adreno_scanout_stats[5]=took;
     return status;
@@ -907,8 +925,10 @@ extern "C" uint32_t native_adreno_recover(bool (*restart)(void))
     uint32_t lost=UINT32_MAX;
     if(restart()) {
         lost=g.submit->restart();
-        gScanout.failed=false;
-        g.status.noteFault();
+        gScanout.failed=false;gScanout.late=0;
+        /* The address space and every buffer are as before. A fault would tell all clients that they are lost: WindowServer then
+         * refuses its own buffers and never draws again. */
+        g.status.noteSuspend();
     }
     IOLockUnlock(g.lock);
     return lost;

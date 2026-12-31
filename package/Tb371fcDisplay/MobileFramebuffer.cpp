@@ -67,7 +67,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     Tb371fcDpuState dpu;
     uint64_t interval, next;
     uint32_t width, height, panelStride, reported;
-    uint32_t presents, unchanged, engineCopies;
+    uint32_t presents, unchanged, engineCopies, late;
     uint64_t copyTime, statsAt;
     bool armed;
     // What a copied frame was made of. WindowServer shows the same surfaces again and again; the seeds change with every write of
@@ -148,15 +148,15 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
 
     // Layer 0 by the GPU's 2D engine. The processor's read of a GPU surface is not cached: a 43 MB half float frame took it a second.
-    bool engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
+    IOReturn engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
                     uint32_t surfaceHeight, uint32_t format, const Tb371fcRect &source, const Tb371fcRect &target, bool written) {
         const bool half = format == 0x52476841 /* RGhA */;
         if (!memory || !panelMemory || (!half && format != 0x42475241 /* BGRA */) || source.width != target.width ||
             source.height != target.height || target.x > width || target.width > width - target.x || target.y > height ||
-            target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return false;
+            target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return kIOReturnUnsupported;
         const NativeAdrenoScanoutBlit blit = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight, source.x, source.y,
             target.x, target.y, source.width, source.height, half};
-        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit) == kIOReturnSuccess;
+        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit);
     }
 
     // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
@@ -236,8 +236,16 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             const uint32_t format = surface_format(surface), stride = surface_stride(surface);
             const uint64_t size = surface_size(surface), offset = surface_offset(surface);
             IOMemoryDescriptor *memory = surface_memory(surface);
-            if (!layer && engineCopy(memory, size, offset, stride, surface_width(surface), surface_height(surface), format, source, target,
-                                     frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed)) {
+            const IOReturn engine = layer ? kIOReturnUnsupported : engineCopy(memory, size, offset, stride, surface_width(surface),
+                surface_height(surface), format, source, target,
+                frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed);
+            if (engine == kIOReturnTimeout) {
+                // The GPU still draws this frame. The last picture stays until its copy, or a later one, comes.
+                ++late;
+                lastShown = 0;
+                return 1u;
+            }
+            if (engine == kIOReturnSuccess) {
                 shown |= 1u;
                 ++engineCopies;
                 if (reported < 8) IOLog("TB FB: layer 0 surface %ux%u format %08x stride %u copied by the GPU\n",
@@ -264,7 +272,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         absolutetime_to_nanoseconds(end - statsAt, &since);
         if (since > 10000000000ull) {
             absolutetime_to_nanoseconds(copyTime, &copied);
-            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %llu ms copying\n", presents, unchanged, engineCopies,
+            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u late, %llu ms copying\n", presents, unchanged, engineCopies, late,
                 copied / 1000000);
             statsAt = end;
         }
@@ -422,17 +430,19 @@ public:
     // The colours of the whole panel through a matrix, for the accessibility filters: three offsets before it, three rows, three offsets
     // after it. The one that changes nothing is what the panel shows anyway. WindowServer sets it with every frame until it is taken.
     // Others are refused: the panel's own colour correction (DSPP) is not driven yet.
+    // The numbers are signed 32.32 fixed point. No matrix at all takes an earlier one away.
     int swap_set_color_matrix(void *matrix, unsigned function, unsigned) override {
-        if (!matrix) return kIOReturnBadArgument;
-        uint32_t word[15];
-        memcpy(word, matrix, sizeof word);
-        bool same = word[3] != 0;
-        for (unsigned i = 0; i < 15; ++i) same &= word[i] == (i == 3 || i == 7 || i == 11 ? word[3] : 0);
+        if (!matrix) return kIOReturnSuccess;
+        int64_t number[15];
+        memcpy(number, matrix, sizeof number);
+        bool same = true;
+        for (unsigned i = 0; i < 15; ++i) same &= number[i] == (i == 3 || i == 7 || i == 11 ? 1ll << 32 : 0);
         static bool told;
         if (!same && !told) {
             told = true;
-            IOLog("TB FB: colour matrix %u not shown: %x %x %x, %x %x %x, %x %x %x\n", function, word[3], word[4], word[5], word[6], word[7],
-                  word[8], word[9], word[10], word[11]);
+            IOLog("TB FB: colour matrix %u not shown:", function);
+            for (unsigned i = 0; i < 15; ++i) IOLog(" %llx", (unsigned long long)number[i]);
+            IOLog("\n");
         }
         return same ? kIOReturnSuccess : kIOReturnUnsupported;
     }
