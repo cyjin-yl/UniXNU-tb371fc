@@ -4519,8 +4519,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. rootdev=md0: checks a RAM disk against the owner's signed VerifiedRoot manifest and answers XNU's owner-root gate.",
       "validation": "Host: tests/test_route_a_owner_ram_root.py, tests/test_route_a_ufs_gpt_slice.py. QEMU tb371fc board: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not run on the physical tablet.",
-      "bytes": 12938,
-      "sha256": "3e426b7a3f3c1aaea974f7f199b17cd44d662e4bf5251987a033ad830b958039"
+      "bytes": 12985,
+      "sha256": "7756460c48887e2ff0200488cdde2a9b12bbc6bcd1fd63b0ff016787708ebbd4"
     },
     {
       "path": "scripts/route_a_owner_ram_root/ram_root.h",

@@ -359,7 +359,7 @@ route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid)
 		vnode_t top = NULLVP;
 		struct vnode_attr attributes;
 		int error = kernel_mount("tmpfs", NULLVP, NULLVP, volumes[i].path, arguments, sizeof(arguments),
-		    MNT_NOSUID | MNT_NODEV, 0, context);
+		    MNT_NOSUID | MNT_NODEV | MNT_DONTBROWSE /* no icons on the desktop */, 0, context);
 		if (error == 0) {
 			error = vnode_lookup(volumes[i].path, 0, &top, context);
 		}
