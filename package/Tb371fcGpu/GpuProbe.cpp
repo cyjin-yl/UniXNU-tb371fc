@@ -52,6 +52,7 @@
 #include <kern/thread.h>
 #include <kern/clock.h>
 #include <pexpert/pexpert.h>
+#include <sys/sysctl.h>
 #include <string.h>
 extern "C" {
 #include "QcomScm.h"
@@ -100,6 +101,7 @@ IOReturn native_adreno_publish(NativeAdrenoVm *, NativeAdrenoSubmit *, NativeAdr
                                const NativeAdrenoTimer *, const NativeAdrenoAbiDeviceInfo *, uint32_t, uint32_t);
 uint32_t native_adreno_publish_stats(uint32_t *);
 void native_adreno_note_fault();
+uint32_t native_adreno_recover(bool (*restart)(void));
 IOService *native_adreno_published_service();
 extern volatile uint32_t native_adreno_pool_stats[8], native_adreno_scanout_stats[6];
 }
@@ -581,7 +583,8 @@ uint64_t naNow(void *) {uint64_t us = 0; gmuNow(nullptr, &us); return us;}
 // The fence waits' pause: with the GPU interrupt attached (mode 10) a waiter that may block sleeps until the next GPU interrupt or
 // 100 us, whichever is first; before that, or where it may not block, it spins 20 us (UniXNU-tb128fu, sheng int-143).
 volatile bool gIrqAttached;
-volatile uint32_t gIrqCount, gIrqSeen, gIrqLast, gIrqRepeat, gIrqMasked;
+volatile uint32_t gIrqCount, gIrqSeen, gIrqLast, gIrqRepeat, gIrqMasked, gIrqErrors;
+constexpr uint32_t kIrqErrors = 1u << 1 | 1u << 9 | 1u << 27;           // RBBM_INT_0: AHB_ERROR, CP_HW_ERROR, HANG_DETECT
 int naIdle(void *) {
     if (gIrqAttached && ml_get_interrupts_enabled() && !ml_at_interrupt_context() && get_preemption_level() == 0) {
         assert_wait_timeout(event_t(&gIrqCount), THREAD_UNINT, 100, NSEC_PER_USEC);
@@ -1199,15 +1202,18 @@ bool zapLoad() {
     z[0] = 7;   // TrustZone authenticated the zap shader
     return true;
 }
-// The zap shader, then CP_SET_SECURE_MODE(0) through the ring (hw_init after a6xx_zap_shader_init).
-bool leaveSecure() {
-    if (!zapLoad()) return false;
-    native_gpu_step = 135;
+bool secureExit() {
     uint32_t words[2] = {}, fence = 0, seen = 0;
     if (AdrenoPM4Type7(0x66, 1, &words[0]) != AdrenoPM4Success || gRing->submit(words, 2, &fence)) {zapRow("submit"); return false;}
     native_gpu_zap[14] = int32_t(gRing->wait(fence, &gClock, 200000, &seen));
     zapRow(native_gpu_zap[14] ? "secure exit timeout" : "ok");
     return native_gpu_zap[14] == 0;
+}
+// The zap shader, then CP_SET_SECURE_MODE(0) through the ring (hw_init after a6xx_zap_shader_init).
+bool leaveSecure() {
+    if (!zapLoad()) return false;
+    native_gpu_step = 135;
+    return secureExit();
 }
 
 // The GPU interrupt (DT kgsl_3d0_irq: SPI 300, level high = INTID 332). As a6xx_irq: read RBBM_INT_0_STATUS and clear it through
@@ -1219,6 +1225,7 @@ void gpuIrq(void *) {
     gIrqRepeat = (status == gIrqLast && !(status & (1u << 20))) ? gIrqRepeat + 1 : 0;
     gIrqLast = status;
     gIrqSeen = gIrqSeen | status;
+    if (status & kIrqErrors) gIrqErrors = gIrqErrors | (status & kIrqErrors);
     gIrqCount = gIrqCount + 1;
     if (gIrqRepeat > 100000) {gw(0x38, 0); gIrqMasked = 1;}
     thread_wakeup(event_t(&gIrqCount));
@@ -1521,6 +1528,53 @@ void hangRows(unsigned t) {
     changed();
 }
 
+// a6xx_recover as Linux does it for a GPU that keeps its power: halt the microcode, drain the bus, reset the core, then hw_init and the CP's
+// start again. The zap shader stays authenticated; only the CP has to leave the secure mode once more.
+bool restartGpu() {
+    gw(0x808, 3);                                                       // CP_SQE_CNTL: halt
+    if (!gModel) {                                                      // a6xx_bus_clear_pending_transactions
+        const struct {uint32_t reg, ack, bits;} halts[] = {{0x0016, 0x0017, 1}, {0x3C45, 0x3C46, 1}, {0x3C45, 0x3C46, 2}};
+        for (const auto &h : halts) {
+            gw(h.reg, h.bits);
+            for (unsigned i = 0; i < 1000 && (gpuRead(h.ack) & h.bits) != h.bits; ++i) IODelay(1);
+        }
+        gw(0x3C45, 0);
+    }
+    gw(0x0043, 1); (void)gpuRead(0x0043); IODelay(101);                 // RBBM_SW_RESET_CMD
+    gw(0x0043, 0); (void)gpuRead(0x0043); IODelay(1);
+    hwInit();
+    gw64(0x830, gNb[0].iova);                                           // CP_SQE_INSTR_BASE
+    if (gRing->restart()) return false;
+    const uint32_t bank0 = smmuBank0();
+    smmuWrite(bank0 + 0x618, 0); smmuWrite(bank0 + 0x7f0, 0);           // TLBIALL, TLBSYNC
+    for (unsigned i = 0; i < 1000 && (smmuRead(bank0 + 0x7f4) & 1); ++i) IODelay(1);
+    gw(0x808, 1);
+    NativeAdrenoCpInitConfig config{gNb[0].iova, 0, 1};
+    config.generation = 6;
+    NativeAdrenoCpInit init;
+    uint32_t fence = 0, seen = 0;
+    if (init.run(&gRio, gRing, &config, &fence) || gRing->wait(fence, &gClock, 200000, &seen)) return false;
+    return gModel || secureExit();
+}
+// kern.tb_gpu_stop=1 halts the microcode, to see the restart below.
+int gStop;
+// A CP that reported an error and stands still, or that stood still for ten seconds with work in the ring, does not come back by itself.
+void watchCp(bool idle, bool still) {
+    static unsigned beats, tries;
+    if (idle) gIrqErrors = 0;
+    beats = still ? beats + 1 : 0;
+    if (gStop) {
+        gStop = 0; beats = 1; gIrqErrors = 1;
+        gw(0x808, 3);
+        IOLog("TB GPU: stopped by kern.tb_gpu_stop\n");
+    }
+    if (tries >= 20 || (!(beats && gIrqErrors) && (gModel || beats < 5))) return;
+    ++tries; beats = 0;
+    const uint32_t errors = gIrqErrors, lost = native_adreno_recover(restartGpu);
+    gIrqErrors = 0;
+    IOLog("TB GPU: stopped (interrupt %x), restart %u %s, %u jobs lost\n", errors, tries, lost == UINT32_MAX ? "FAILED" : "ok", lost);
+}
+
 // The live row, every 2 s once the device is published: interrupts (count, last status, all seen, masked), submissions (submitted,
 // completed, timeouts, poisoned), user clients opened/closed, the BO pool (MiB in use, peak, size; BOs that did not fit and fell
 // back to scattered pages, scattered BOs in all), and the GPU's busy share of the last beat in per mille. Only changed values reach
@@ -1546,7 +1600,9 @@ void hangRows(unsigned t) {
         lastBusy = busy; lastNs = ns;
         const NativeAdrenoSubmitStats st = gSubmit->stats();
         const uint32_t rptr = gpuRead(0x806), ib1 = gpuRead(0x928), rem1 = gpuRead(0x92a);
-        if (st.submissions != st.completed && rptr == lastRptr && ib1 == lastIb1 && rem1 == lastRem1 && !gModel) hangRows(t);
+        const bool still = st.submissions != st.completed && rptr == lastRptr && ib1 == lastIb1 && rem1 == lastRem1;
+        if (still && !gModel) hangRows(t);
+        watchCp(st.submissions == st.completed, still);
         lastRptr = rptr; lastIb1 = ib1; lastRem1 = rem1;
         if (tb371fcSqeLiveSampleEnabled(gMode) && gSqeTrace && st.submissions == st.completed) {
             char when[40];
@@ -1692,6 +1748,8 @@ extern "C" void native_gpu_probe(void) {
     if (kernel_thread_start(gpuThread, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
 #endif
+
+SYSCTL_INT(_kern, OID_AUTO, tb_gpu_stop, CTLFLAG_RW | CTLFLAG_LOCKED, &gStop, 0, "1: stop the GPU, to test its restart");
 
 // Submitted and completed work, never 0 once the GPU runs: the display shows a frame again without a copy while this stands still.
 // The display's own copies (the first counter of native_adreno_scanout_stats) do not count.

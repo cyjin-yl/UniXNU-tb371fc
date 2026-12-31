@@ -794,7 +794,8 @@ extern "C" IOService *native_adreno_published_service()
 namespace {
 enum : uint64_t {ScanoutPanelIova=0x10000000,ScanoutPanelBytes=0x2000000,ScanoutSurfaceIova=0x12000000,ScanoutSurfaceBytes=0x3000000,
                  ScanoutStreamIova=0x1f000000};
-enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=1000000};
+enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=10000000};
+/* A copy waits for all drawing submitted before it, so a slow frame is no failure; the first one past this limit is. */
 struct ScanoutSlot {
     NativeAdrenoMemory memory;
     IOMemoryDescriptor *owner=nullptr;
@@ -895,4 +896,20 @@ extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDe
     native_adreno_scanout_stats[0]=native_adreno_scanout_stats[0]+1;native_adreno_scanout_stats[2]=uint32_t(status);
     native_adreno_scanout_stats[4]=took;if(took>native_adreno_scanout_stats[5])native_adreno_scanout_stats[5]=took;
     return status;
+}
+
+/* The GPU stopped for good: `restart` resets its core and starts it and the ring again (package/Tb371fcGpu), while no client can submit. The clients' fences
+ * then count as passed, so that a broken job costs its picture and not every later one. Returns the jobs lost, or UINT32_MAX. */
+extern "C" uint32_t native_adreno_recover(bool (*restart)(void))
+{
+    if(!g.published)return UINT32_MAX;
+    IOLockLock(g.lock);
+    uint32_t lost=UINT32_MAX;
+    if(restart()) {
+        lost=g.submit->restart();
+        gScanout.failed=false;
+        g.status.noteFault();
+    }
+    IOLockUnlock(g.lock);
+    return lost;
 }

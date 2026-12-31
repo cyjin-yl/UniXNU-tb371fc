@@ -292,8 +292,24 @@ IOReturn NativeAdrenoRing::attach(const NativeAdrenoRingIo *io,const NativeAdren
     io_=*io;cache_=*cache;ring_=static_cast<volatile uint32_t *>(ring);
     ring_bytes_=ring_bytes;ring_iova_=ring_iova;
     fence_=static_cast<volatile uint32_t *>(fence);fence_bytes_=fence_bytes;fence_iova_=fence_iova;
+    const IOReturn status=program();
+    if(status)return status;
+    seqno_=0;completed_=0;submissions_=0;
+    attached_=true;return kIOReturnSuccess;
+}
+IOReturn NativeAdrenoRing::restart()
+{
+    if(!attached_)return kIOReturnNotReady;
+    poisoned_=false;
+    const IOReturn status=program();
+    if(status)return status;
+    fence_[1]=seqno_;reset_pending_=true;
+    return io_.barrier(io_.cookie)?poison():kIOReturnSuccess;
+}
+IOReturn NativeAdrenoRing::program()
+{
     for(size_t i=0;i<fence_bytes_/4;++i)fence_[i]=0;
-    const uint32_t control=(uint32_t)(ilog2(ring_bytes/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?uint32_t(RingNoUpdate):0u);
+    const uint32_t control=(uint32_t)(ilog2(ring_bytes_/8)&0x3f)|(ilog2(RingBlockBytes/8)<<8)|(generation_==6?uint32_t(RingNoUpdate):0u);
     const uint32_t base_lo=(uint32_t)ring_iova_,base_hi=(uint32_t)(ring_iova_>>32);
     const uint32_t rptr_lo=(uint32_t)fence_iova_,rptr_hi=(uint32_t)(fence_iova_>>32);
     const uint32_t writes[]={RingBase,base_lo,RingBase+1,base_hi,RingControl,control,
@@ -302,8 +318,7 @@ IOReturn NativeAdrenoRing::attach(const NativeAdrenoRingIo *io,const NativeAdren
         if(io_.write32(io_.cookie,writes[i],writes[i+1]))return poison();
     uint32_t rptr=0;IOReturn status=readRptr(&rptr);
     if(status)return status;
-    next_=rptr;seqno_=0;completed_=0;submissions_=0;
-    attached_=true;return kIOReturnSuccess;
+    next_=rptr;return kIOReturnSuccess;
 }
 IOReturn NativeAdrenoRing::detach()
 {

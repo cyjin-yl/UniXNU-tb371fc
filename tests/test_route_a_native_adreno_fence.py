@@ -513,6 +513,30 @@ static void print_n2_ring()
         std::printf("%08x%c", f.words[i], i + 1 == f.wptr ? '\n' : ' ');
 }
 
+static void restart_after_reset(unsigned generation)
+{
+    Fixture f(generation);
+    NativeAdrenoVm vm;
+    NativeAdrenoSubmit submit;
+    assert(submit.attach(&vm, &f.ring) == kIOReturnSuccess);
+    uint32_t first = 0, stuck = 0, next = 0;
+    assert(submit.submit(buffers, 3, 1, &first) == kIOReturnSuccess);
+    assert(submit.submit(buffers, 3, 1, &stuck) == kIOReturnSuccess);
+    /* The ring gave up meanwhile; the core was reset, so it reads 0. */
+    f.fail_wptr = true;
+    assert(submit.submit(buffers, 3, 1, &next) != kIOReturnSuccess && submit.poisoned());
+    f.fail_wptr = false; f.rptr = 0;
+    assert(f.ring.restart() == kIOReturnSuccess && f.wptr == 0);
+    assert(submit.restart() == 3);
+    assert(submit.outstanding() == 0 && vm.held[1] == 0 && vm.held[2] == 0);
+    assert(submit.wait(stuck, nullptr, 0) == kIOReturnSuccess);
+    assert(submit.submit(buffers, 3, 1, &next) == kIOReturnSuccess);
+    assert(next == stuck + 1 && f.wptr == f.ring.next_);
+    assert(submit.wait(next, nullptr, 0) == kIOReturnTimeout);
+    f.fence_words[1] = next;
+    assert(submit.wait(next, nullptr, 0) == kIOReturnSuccess);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -528,7 +552,10 @@ int main(int argc, char **argv)
     } else if (std::strcmp(argv[1], "references") == 0) {
         for (unsigned generation : {6u, 7u}) held_references(generation);
     } else if (std::strcmp(argv[1], "retirement") == 0) {
-        for (unsigned generation : {6u, 7u}) automatic_retirement(generation);
+        for (unsigned generation : {6u, 7u}) {
+            automatic_retirement(generation);
+            restart_after_reset(generation);
+        }
     } else if (std::strcmp(argv[1], "uncertain") == 0) {
         for (unsigned generation : {6u, 7u})
             uncertain_commit_retains_references(generation);

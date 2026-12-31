@@ -36,6 +36,8 @@ public:
         }
         return found;
     }
+    // Whether the peripheral's interrupts come to this processor.
+    bool interrupts(int channel) const {return channel >= 0 && (core.read(0x900 + 4 * uint32_t(channel)) >> 24 & 1);}
     bool read(int channel, uint8_t address, uint8_t &value) const {
         if (channel < 0) return false;
         const uint32_t at = 0x80 * uint32_t(channel);

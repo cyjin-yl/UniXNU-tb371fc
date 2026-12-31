@@ -14,8 +14,16 @@ cd /private/var || exit 1
 /bin/mkdir -p run tmp boot log/asl db/diagnostics db/uuidtext db/launchd.db db/mds/system db/mds/messages folders \
     root/Library/Preferences ma vm install spool || exit 1
 /bin/chmod 1777 tmp
-# biomed runs as _biome and stops when its home directory is not there.
-/bin/mkdir -p db/biome && /usr/sbin/chown 289:289 db/biome && /bin/chmod 700 db/biome || exit 1
+# Services stop when their account's home directory is not there (biomed, audiomxd). The list is made from the account records. System
+# Integrity Protection keeps some of them for one program (appinstalld): those stay away, and the boot goes on.
+list=/usr/libexec/route-a/home.list
+if [ -f $list ]; then
+    homes=()
+    while read -r user group home; do [ -d "$home" ] || homes+=("$home"); done < $list
+    /bin/mkdir -p "${homes[@]}"
+    /bin/chmod 700 "${homes[@]}"
+    while read -r user group home; do [ -d "$home" ] && /usr/sbin/chown "$user:$group" "$home"; done < $list
+fi
 # A home that came with Templates/Data belongs to the first account.
 for home in Users/*/; do
     [ -d "$home" ] || continue

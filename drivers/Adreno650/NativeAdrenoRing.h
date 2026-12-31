@@ -62,6 +62,7 @@ class NativeAdrenoRing final {
     uint32_t context_=0;
     uint32_t prologueWords(bool reset) const;
     IOReturn poison();
+    IOReturn program();
     IOReturn writeWptr(uint32_t value);
     IOReturn readRptr(uint32_t *);
     IOReturn emitPrologue(uint32_t at,bool reset,uint32_t *end);
@@ -91,6 +92,9 @@ public:
     IOReturn attach(const NativeAdrenoRingIo *,const NativeAdrenoRingCache *,
         void *ring,size_t ring_bytes,uint64_t ring_iova,
         void *fence,size_t fence_bytes,uint64_t fence_iova);
+    /* After a reset of the GPU's core, before its CP runs again: programs the registers anew and starts at the ring's beginning. Fence
+     * values go on. Everything submitted so far counts as passed, although the GPU never did what was left of it; the caller reports it. */
+    IOReturn restart();
     /* Programs nothing. Refuses while submissions are unobserved or poisoned,
      * because only the caller can establish real GPU quiescence and unmap. */
     IOReturn detach();

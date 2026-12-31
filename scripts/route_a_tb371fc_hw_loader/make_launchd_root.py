@@ -529,6 +529,18 @@ def account_index(plain):
     return {node + "sqlindex": f"/{ACCOUNT_CACHE}/sqlindex"} if any(name.startswith(node) for name in plain) else {}
 
 
+def home_list(plain):
+    """The home directories of the services' accounts, for ufs_volumes.sh: user, group and path a line. A service may stop without its own."""
+    node, homes = DATA_TEMPLATE + ACCOUNTS + "/nodes/Default/users/", set()
+    for name, data in plain.items():
+        if name.startswith(node):
+            account = plistlib.loads(data)
+            home, user, group = (account.get(key, [""])[0] for key in ("home", "uid", "gid"))
+            if re.fullmatch(r"/var/[\w./-]+", home) and home not in ("/var/empty", "/var/root") and user.isdigit() and group.isdigit():
+                homes.add((home, int(user), int(group)))
+    return "".join(f"{user} {group} {home.removeprefix('/var/')}\n" for home, user, group in sorted(homes)).encode()
+
+
 def data_list(names):
     """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line.
 
@@ -701,7 +713,7 @@ def main():
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}
     if args.normal_boot:
-        plain["/usr/libexec/route-a/data.list"] = data_list(plain)
+        plain["/usr/libexec/route-a/data.list"], plain["/usr/libexec/route-a/home.list"] = data_list(plain), home_list(plain)
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):
