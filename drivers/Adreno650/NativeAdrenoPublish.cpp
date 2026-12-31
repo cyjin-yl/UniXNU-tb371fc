@@ -794,7 +794,8 @@ extern "C" IOService *native_adreno_published_service()
 namespace {
 enum : uint64_t {ScanoutPanelIova=0x10000000,ScanoutPanelBytes=0x2000000,ScanoutSurfaceIova=0x12000000,ScanoutSurfaceBytes=0x3000000,
                  ScanoutStreamIova=0x1f000000};
-enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=1000000};
+enum : unsigned {ScanoutSurfaces=4,ScanoutQueue=0x7fff0000,ScanoutTimeoutUs=10000000};
+/* A copy waits for all drawing submitted before it, so a slow frame is no failure; the first one past this limit is. */
 struct ScanoutSlot {
     NativeAdrenoMemory memory;
     IOMemoryDescriptor *owner=nullptr;

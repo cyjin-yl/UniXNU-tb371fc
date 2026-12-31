@@ -1201,8 +1201,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "2c5e8993bfc88025ebd7de4a37eea937887a144f95720b42c72ba23111c2c5e0",
-      "bytes": 55765,
+      "sha256": "8597ff6db6c1914d8d4af7e3f2d6263214881111c66c53d2174187181e4dd02c",
+      "bytes": 55887,
       "component": "gpu-backend-v129",
       "local_revision": {
         "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 11561,
-      "sha256": "162fd5f4e87d282f35a9a71a16324fd15869fb12960a20f48b8292f52251411d"
+      "bytes": 11991,
+      "sha256": "8d4b82daf118b16179fe9721691bd708a77345f4c7b4d9254441a87d0ab74c22"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -5420,8 +5420,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1446,
-      "sha256": "978827608e4dd8e1e92fc7d8f29ea8eb0c52ec3eec7f3a604ae37291a933e335",
+      "bytes": 1667,
+      "sha256": "7b696a0dd7f26bf7005e908e301c57866bb2e1dd8d54d85b0b4a5943e17ce649",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."

@@ -66,6 +66,12 @@ class TrimAndRootTest(unittest.TestCase):
                          {node + "sqlindex": "/private/var/db/caches/opendirectory/sqlindex"})
         self.assertEqual(make_launchd_root.account_index({"/etc/hosts": b""}), {})
 
+    def test_services_get_the_home_directories_of_their_accounts(self):
+        node = make_launchd_root.DATA_TEMPLATE + "private/var/db/dslocal/nodes/Default/users/"
+        accounts = {node + f"{i}.plist": plistlib.dumps({"home": [home], "uid": [uid], "gid": ["9"]}) for i, (home, uid) in enumerate(
+            [("/var/db/b", "7"), ("/var/ma", "8"), ("/var/empty", "5"), ("/var/root", "0"), ("/Users/x", "501"), ("/var/$(x)", "6")])}
+        self.assertEqual(make_launchd_root.home_list({**accounts, "/etc/hosts": b""}), b"7 9 db/b\n8 9 ma\n")
+
     def test_the_service_cache_keeps_what_the_root_has(self):
         job, there, missing = "/System/Library/LaunchDaemons/a.plist", "/System/Library/A.appex", "/System/Library/B.appex"
         cache = {"LaunchDaemons": {job: {"Label": "a"}, "other": {}}, "AppExtensions": {there: {"x": 1}, missing: {}},
