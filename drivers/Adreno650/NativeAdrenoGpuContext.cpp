@@ -42,13 +42,17 @@ IOReturn NativeAdrenoGpuContext::bringUp(const ArmSmmu4KIo *io,unsigned bank,uns
         /* Not fatal: without it each pooled BO changes its pages' attribute itself, as a scattered one does. */
         if(native_adreno_wc_enabled && NativeAdrenoMemory::poolBytes())native_adreno_pool_wc=(uint32_t)NativeAdrenoMemory::writeCombinePool()|1u<<31;
     }
-    if(!status)status=tables_.allocate(TablePages*0x1000,report->output_bits,true,TablePages*0x1000);
+    /* ID2.UBS: the address bits a stage 1 context may translate (code 0 is 32). Without a contiguous run for the large tables: 2 GiB. */
+    bool large=!status && ((report->id2>>8)&15)!=0;
+    if(large && tables_.allocate(TablePages*0x1000,report->output_bits,true,TablePages*0x1000)!=kIOReturnSuccess)large=false;
+    if(!status && !large)status=tables_.allocate(SmallTablePages*0x1000,report->output_bits,true,SmallTablePages*0x1000);
+    input_bits_=large?34:31;
     for(unsigned i=0;!status && i<GpuBufferCount;++i)
         status=buffers_[i].allocate(kBytes[i],report->output_bits,true,kBytes[i]);
     if(!status) {
         step(Prepare);
-        status=smmu_.prepare(&tables_,0,0,GpuApertureBytes,NativeAdrenoSmmuContext::MaxLeaves,
-            bank,asid,1000,report->output_bits);
+        status=smmu_.prepare(&tables_,0,0,large?GpuApertureBytes:GpuSmallApertureBytes,NativeAdrenoSmmuContext::MaxLeaves,
+            bank,asid,1000,report->output_bits,large?34:32);
         if(!status)smmu_.setAliasScratch(alias_scratch_,sizeof alias_scratch_/sizeof *alias_scratch_);
     }
     if(!status) {
@@ -72,7 +76,7 @@ IOReturn NativeAdrenoGpuContext::bringUp(const ArmSmmu4KIo *io,unsigned bank,uns
         NativeAdrenoVmRegion lower={&tables_,smmu_.arenaHandle(),smmu_.stateHandle()};
         /* 65536 spans: 256 MiB of BOs even when every page is its own span. The Metal runtime pools its memory in 64 MiB blocks,
          * which XNU rarely finds physically contiguous; one scattered block is 16384 spans (int-070 ran out at 16384). */
-        status=vm_.attach(io,smmu_.configHandle(),smmu_.streamsHandle(),&lower,nullptr,131072,262144);
+        status=vm_.attach(io,smmu_.configHandle(),smmu_.streamsHandle(),&lower,nullptr,262144,262144);
     }
     if(!status) {
         step(Map);
@@ -128,4 +132,8 @@ extern "C" IOReturn NativeAdrenoGpuContextBuffers(NativeAdrenoGpuBuffer out[5])
 extern "C" NativeAdrenoVm *NativeAdrenoGpuContextVm()
 {
     return board_gpu_context?board_gpu_context->vm():nullptr;
+}
+extern "C" unsigned NativeAdrenoGpuContextInputBits()
+{
+    return board_gpu_context?board_gpu_context->inputBits():0;
 }

@@ -31,7 +31,7 @@ static void noteImport(IOReturn status,uint32_t stage,uint64_t bytes,uint64_t ad
 }
 #include <IOKit/IOLib.h>
 #include <string.h>
-extern "C" {volatile uint32_t native_adreno_window_overflow[4][3];}   /* {count, last size KiB, last end MiB} per client window */
+extern "C" {volatile uint32_t native_adreno_window_overflow[NativeAdrenoMaxClients][3];}   /* {count, last size KiB, last end MiB} per client window */
 NativeAdrenoUserClient::Entry *NativeAdrenoUserClient::find(uint64_t handle)
 {
     const uint32_t index=entries_?index_.find(handle):UINT32_MAX;
@@ -72,18 +72,18 @@ NativeAdrenoMemory *NativeAdrenoUserClient::memoryOf(uint64_t handle)
     Entry *entry=find(handle);return entry && !entry->unreleasable?&entry->memory:nullptr;
 }
 IOReturn NativeAdrenoUserClient::open(uint32_t abi_version,NativeAdrenoVm *vm,
-    NativeAdrenoSubmit *submit,NativeAdrenoRing *ring,uint32_t input_bits,uint32_t output_bits)
+    NativeAdrenoSubmit *submit,NativeAdrenoRing *ring,uint32_t input_bits,uint32_t output_bits,size_t max_objects)
 {
     if(open_ || vm_ || submit_)return kIOReturnBusy;
     if(abi_version!=NativeAdrenoAbiVersion)return kIOReturnUnsupported;
     if(!vm || !submit || !ring || input_bits<31 || input_bits>48 ||
         output_bits<32 || output_bits>48 || vm->poisoned() || submit->poisoned() ||
-        ring->poisoned())return kIOReturnBadArgument;
-    entries_=IONewData(Entry,NativeAdrenoClientMaxObjects);
+        ring->poisoned() || !max_objects || max_objects>NativeAdrenoClientMaxObjects)return kIOReturnBadArgument;
+    entries_=IONewData(Entry,max_objects);
     if(!entries_)return kIOReturnNoMemory;
-    memset(entries_,0,sizeof(Entry)*NativeAdrenoClientMaxObjects);
-    if(!index_.allocate()) {IODeleteData(entries_,Entry,NativeAdrenoClientMaxObjects);return kIOReturnNoMemory;}
-    entry_count_=NativeAdrenoClientMaxObjects;free_hint_=0;live_=0;
+    memset(entries_,0,sizeof(Entry)*max_objects);
+    if(!index_.allocate(max_objects)) {IODeleteData(entries_,Entry,max_objects);entries_=nullptr;return kIOReturnNoMemory;}
+    entry_count_=max_objects;free_hint_=0;live_=0;
     vm_=vm;submit_=submit;ring_=ring;input_bits_=input_bits;output_bits_=output_bits;
     next_handle_=1;open_=true;
     queues_[0]={0,true};
@@ -157,13 +157,13 @@ IOReturn NativeAdrenoUserClient::query(NativeAdrenoAbiParams *params)
     params->flags=NativeAdrenoParamsHostImport;params->max_bo_bytes=UINT64_C(1)<<NativeAdrenoAbiMaxBoBytesShift;
     return kIOReturnSuccess;
 }
-/* Per client slot (4, the kernel's own client last): [0] live objects now, [1] their peak, [2] refused BoAllocs, [3] last refusal status,
+/* Per client slot (the kernel's own client last): [0] live objects now, [1] their peak, [2] refused BoAllocs, [3] last refusal status,
  * [4] bytes of the last refused request, [5] the window's highest mapped end in MiB above its start. Turnip turns any refusal into
  * VK_ERROR_OUT_OF_DEVICE_MEMORY, which its command streams do not check (int-237: backboardd wrote through a NULL stream pointer). */
-extern "C" {volatile uint32_t native_adreno_client_stats[5][6];}
+extern "C" {volatile uint32_t native_adreno_client_stats[NativeAdrenoMaxClients+1][6];}
 static volatile uint32_t *clientStats(uint32_t queue_base,uint64_t window_bytes) {
-    const uint32_t slot=window_bytes?queue_base/NativeAdrenoAbiMaxQueues:4;
-    return native_adreno_client_stats[slot<4?slot:4];
+    const uint32_t slot=window_bytes?queue_base/NativeAdrenoAbiMaxQueues:NativeAdrenoMaxClients;
+    return native_adreno_client_stats[slot<NativeAdrenoMaxClients?slot:NativeAdrenoMaxClients];
 }
 static void noteLive(uint32_t queue_base,uint64_t window_bytes,size_t live) {
     volatile uint32_t *stats=clientStats(queue_base,window_bytes);
@@ -261,7 +261,7 @@ IOReturn NativeAdrenoUserClient::mapBo(const NativeAdrenoAbiBoMap *request,
     if(window_bytes_ && (request->iova<window_start_ || end<request->iova || end>window_start_+window_bytes_)) {
         /* Per window: how often a mapping fell outside it, and the last one's size and end (MiB), for the boot log's [gpu windows] row. */
         const uint32_t slot=queue_base_/NativeAdrenoAbiMaxQueues;
-        if(slot<4) {
+        if(slot<NativeAdrenoMaxClients) {
             native_adreno_window_overflow[slot][0]=native_adreno_window_overflow[slot][0]+1;
             native_adreno_window_overflow[slot][1]=uint32_t(entry->memory.bytes()>>10);
             native_adreno_window_overflow[slot][2]=uint32_t(end>>20);

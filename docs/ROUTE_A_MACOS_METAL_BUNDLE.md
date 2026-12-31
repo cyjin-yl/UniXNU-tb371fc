@@ -411,6 +411,15 @@ What Terminal needed, and how each part showed itself:
 | `/usr/lib/i18n/libiconv_std.dylib` in the dyld cache | `dlopen(...): only dylibs can be dlopen()ed from dyld cache` in the window |
 | `DesignLibrary.framework`'s resources | no close, minimise and zoom buttons; `No image named 'WindowControls/Close'` in the log |
 
+Why most icons stayed away, found with the log of `iconservicesagent`. **These corrections compile and pass their host tests; the run that shows the icons is noted here when it exists**:
+
+| Cause | Sign | Correction |
+|---|---|---|
+| The GPU driver had four connection slots, and WindowServer, Dock, Finder and Terminal held them | `No Metal renderer available` and then `failed to produce foreground layer` in the log; `/usr/local/bin/metal_check` said `FAIL open e00002d5` (busy) | 52 slots. The A650 addresses 16 GiB (Linux uses `SZ_16G`): the first four slots keep their windows below 4 GiB, the others have 256 MiB each above. A program may hold 16 connections at a time; the limit counted opens for the whole boot before |
+| Eight job slots for all clients: a submission got "busy" back when they were taken | expected with more clients, not seen | the submission waits for the GPU outside the lock, as Linux' ring does |
+| `MTLCompiler.framework` was not in the dyld cache, `GPUCompiler.framework` only in part | `MTLCompiler stitch (req 14) failed ... codegen service unavailable`: CoreImage joins its shader functions with Apple's compiler | both in the cache, `libGPUCompilerImplLazy.dylib` and the runtime libraries in the root |
+| `/Library/Caches` belonged to root alone | `iconservicesd`: `Error creating cache folder at path` | mode 1777, as on macOS |
+
 What System Settings showed next. The parts named here are in `l1.env` now; **a run with them is still to come**:
 
 | Missing | Sign |
@@ -424,6 +433,12 @@ The first root with these parts (2026-12-31) stayed black. Two causes, both foun
 
 - `launchd.log`: `Missing executable detected … backgroundtaskmanagementd`. The program was there, but not executable and not lowered: `resources.py` had listed it among its framework's resources, and the copy replaced the lowered program. `loginwindow` waits for that service without a limit. `resources.py` now leaves programs out, and the root builder keeps the lowered one. The same had hit `uninstalld` before.
 - `coreauthd` asks for `com.apple.biometrickitd` again as soon as it fails, about 70 times a second. It stays out until that service can run.
+
+Three more, seen once the session ran:
+
+- `loginwindow` ends in `-[NSURL initFileURLWithPath:]` when the resources of `AvatarKitContent.framework` (71 MB) are missing, and the session ends with it. They stay in the root.
+- `AirPlayXPCHelper`, `fskitd`, `dasd` and `knowledge-agent` end and come back without end, or take a CPU. They are not in `l1.env` until what they need exists.
+- TextEdit stopped at its first window: AppKit's own `Base.lproj/*.nib` were missing. A framework's `lproj` directories belong to its resources.
 
 `launchctl bootout system/LABEL` of the unusable services let the same run go on to the session.
 

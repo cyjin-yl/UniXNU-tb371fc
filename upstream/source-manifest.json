@@ -1153,20 +1153,20 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoGpuContext.cpp",
-      "sha256": "fae2e5d99f4b0b56f2beeba578455708207109304750353ab1898eb13ad77c47",
-      "bytes": 6913,
+      "sha256": "53813809b91041e38ade5824a9eb025b888c681d84d3a15c8240a94c280e6877",
+      "bytes": 7439,
       "component": "gpu-backend-v129"
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoGpuContext.h",
-      "sha256": "fcceb6b2e90dc71793365627bd4daede85446f3974d105729b0eea842361a33d",
-      "bytes": 3995,
+      "sha256": "cd5d6a24b09288b6f792a3e40b4a9bc09839faaebf030c48da375207d75a9e63",
+      "bytes": 4362,
       "component": "gpu-backend-v129"
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoHandleIndex.h",
-      "sha256": "12a0627f00b8131452806cf81639ddd69c54d1b79367c39cee2bc48158afd202",
-      "bytes": 2402,
+      "sha256": "ef0a57f68012db173176c48bcb2bd593ad70283928c4f761daee4aa9d04e198a",
+      "bytes": 2633,
       "component": "gpu-backend-v129"
     },
     {
@@ -1201,8 +1201,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "8526a14583de363dc533529269bb0870090f5e1ec201d3edd40475291808448a",
-      "bytes": 57639,
+      "sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
+      "bytes": 60011,
       "component": "gpu-backend-v129",
       "local_revision": {
         "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
@@ -1285,14 +1285,14 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSmmuContext.cpp",
-      "sha256": "f10804e39ee96e4af966fac7bf19e089a236d74d4004d3a9e18e7a6c54917cd3",
-      "bytes": 3204,
+      "sha256": "3516d766d65dca3c06daaa8a10d4a8ecd18f6e59c4d47eacf1006650106251a4",
+      "bytes": 3237,
       "component": "gpu-backend-v129"
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoSmmuContext.h",
-      "sha256": "93ddf63bc1ddf449d3998a4fdc88946bf17e2d303cc6310b872b5d2bb04d68f5",
-      "bytes": 3953,
+      "sha256": "4ade0e6a45868058a0f240f466bd37e21a1f994539e0cfcbc96e1a35a387bf39",
+      "bytes": 4043,
       "component": "gpu-backend-v129"
     },
     {
@@ -1352,14 +1352,14 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoUserClient.cpp",
-      "sha256": "b7c5164a84019128cfcb10756850d73dda261c59c50d26d17a6604810de20efd",
-      "bytes": 34142,
+      "sha256": "99345844d7def47609a782a2413667468c2a88411a396cfff517b69379040f06",
+      "bytes": 34306,
       "component": "gpu-backend-v129"
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoUserClient.h",
-      "sha256": "833d07459fa8ceef040148700b9e126739d829396dde4c9e98c444f7cfdce075",
-      "bytes": 8127,
+      "sha256": "0030c87cbcbcee7b8a95707c797d8c56644ceef7e06bc96f90245e64d513218e",
+      "bytes": 8415,
       "component": "gpu-backend-v129"
     },
     {
@@ -1370,8 +1370,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoVm.h",
-      "sha256": "96696be28803c64471a326f590d3d17565f61d4ab679abb6d23e9feb51761c12",
-      "bytes": 10398,
+      "sha256": "c4b2f0f60e46789baa09902a723f8f834b2d747a630633b774aac5547fd1cfc1",
+      "bytes": 10473,
       "component": "gpu-backend-v129"
     },
     {
@@ -2573,8 +2573,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "7be7002f83931df3275744e4ab227f0bfeb7ff38a67a902dd24687ad15109552",
-      "bytes": 111507,
+      "sha256": "4115448b1959ff6125cc66f3b7e9807a2193ff146e4f0c0dfbe6b52fc503b840",
+      "bytes": 111583,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 18760,
-      "sha256": "4a63f6f1cab1ad783f76f26e5b8d545f80c621bc5b5b78ed048792a5e1d0f5d2"
+      "bytes": 19386,
+      "sha256": "c890ca6da1588488ca842379b404b387229eab45c7fb1836a5e907d712efac4e"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -5432,8 +5432,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1860,
-      "sha256": "29ee3a98508931c06ee93377bb41c37ac7f432ac0aa8ab538eb760af69dc404f",
+      "bytes": 1983,
+      "sha256": "ea91d0cee1f7779fb7cc20201a0cf9a5112f6bb320136bd1532789b7cc90bb5f",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
