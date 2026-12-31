@@ -3705,8 +3705,8 @@
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
-      "sha256": "45ffbbd19a76ce8ed1085235da993a9b18d2d26279ec67f62edf6704f4a0bd2d",
-      "bytes": 7419,
+      "sha256": "8acc1eb0a9c9f608f480fd54f9746ce3ab38264af03dd0c2562ad81dcff1d56d",
+      "bytes": 9167,
       "component": "route-a-macos"
     },
     {
@@ -3955,8 +3955,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 18332,
-      "sha256": "5e706fa6d9deca088587d5420d3af1bf0c1ef20cd609d0625a0b0c330149faa4"
+      "bytes": 18888,
+      "sha256": "cc5766de7f54782426b4b540ae0cde1b92e0ba1040de4eed259292ac6104144a"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/seal.sh",
@@ -4041,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10166,
-      "sha256": "15a583f3f614c67bbae7729e969e0cae36b907fb880445490d59cb117e720d16"
+      "bytes": 11161,
+      "sha256": "144d76fbfddfe3a3d1fdf3f13cceac2a266a984c4369fb1c1970d340d1475286"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4538,16 +4538,16 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 16870,
-      "sha256": "76e984d87bb00062ed18bdc3e3a28f852e87e54123ff8b63cb58e6e92cf4734d",
+      "bytes": 18897,
+      "sha256": "609cab16821a748211613241d1d40ee4841a7d6d54ba052d04a7290e5a81558e",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 2653,
-      "sha256": "73d4ad2c749d6101cb0e4c7838e2ef3639808eb71789cd90318cbe6583556b2a",
+      "bytes": 2908,
+      "sha256": "6a762d0af38c5fb6080d886d074451f52f351b3c450732cb75d4e1ca3d21775d",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -4562,8 +4562,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 12738,
-      "sha256": "60124d27b176f075da827c454ad4560538c0e3d14192e365c7c82ed76ba85b02",
+      "bytes": 13438,
+      "sha256": "5ebc1b77724c20f4bb1372d7861849cc464cc6152db7cf301b2d7a9161398add",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -5292,8 +5292,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 11677,
-      "sha256": "ccb08a58661764cb7d2ef2eefac37a58a3cf2ead6b45cd721dd61e3654488186"
+      "bytes": 11796,
+      "sha256": "1cf955216f5673272bf8f0a6a89bc9fb9c7a9fea81d3b5893142c7e2fde56763"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -6397,8 +6397,8 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 16830,
-      "sha256": "4561d28a9c1b235d73cac4bd5722d92994b9741068f764c081b1764b5b067b1b",
+      "bytes": 20371,
+      "sha256": "f1f9c82a8fc03d44c22c44e70ea1d705daf510494bded02ea9a9ecb2c615904e",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -6522,8 +6522,8 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 99988,
-      "sha256": "7e2283f480f4f8e3b055fcbc7d548017840811bff1dc52e052758098b48f22e3",
+      "bytes": 99979,
+      "sha256": "3f72702935a063b93eecf0ca70556e4b8ed3d6d576f89d91ac766e485b4a8ef2",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
         "previous_bytes": 90734,
@@ -7224,8 +7224,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "d46ff1ec2f153dcc51ffa7e8d773db0eafd9a238ef1389694d35305104132233",
-      "bytes": 18652,
+      "sha256": "a943ba37506cd342365454a951c67d7bba67ab5de48acfc8ed4917b5c2ada903",
+      "bytes": 18702,
       "component": "route-a-macos"
     },
     {
@@ -7554,14 +7554,26 @@
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "b3d6bc13f5ed2a5ebfd47b8d456bc8f7b149913bc1b796cc8aa3778aa9310835",
-      "bytes": 19134,
+      "sha256": "32bb612244cba68e149b2ebf2b4b8f69c0765811284650f5e36b0f96b1492d03",
+      "bytes": 19222,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/BluetoothPort.cpp",
+      "sha256": "ba8a1c83f25fd9b85bda4f6f367504f6d87fd543381ee591b4c67e1bb12a5e54",
+      "bytes": 882,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/boot.script",
+      "sha256": "ba3cea01a24a886e15fa7e5b9165e6785adb2357e265572487ebb7e7cb1caaaf",
+      "bytes": 61,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "0dec9ecb0da6555fa444f7bc7d3705070c68643fbd637a1873f437827f44afa0",
-      "bytes": 2904,
+      "sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
+      "bytes": 3958,
       "component": "route-a-macos"
     },
     {
@@ -7601,5 +7613,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 944
+  "file_count": 946
 }

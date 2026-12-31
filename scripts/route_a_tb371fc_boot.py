@@ -155,7 +155,8 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
             ("state", b"waiting\0" if index else b"running\0"), ("reg", u32(index << 8)), ("device_type", b"cpu\0"),
             ("compatible", b"arm,cortex-a77\0" if index >= 4 else b"arm,cortex-a55\0"),
             ("timebase-frequency", u32(COUNTER_FREQUENCY))]) for index in range(MODELED_CPUS if hardware else 1)]),
-        node("defaults", [("vmm-present", u32(1)),
+        # kern.hv_vmm_present: in a virtual machine bluetoothd leaves its chip alone, among others.
+        node("defaults", [("vmm-present", u32(0 if hardware else 1)),
                           *([("serial-device", u32(1))] if serial else [])]),
         node("options"),
         node("product", [("product-name", b"TB371FC first-light probe\0" if hardware

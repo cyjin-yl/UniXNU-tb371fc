@@ -248,6 +248,15 @@ The method is in the daemon's own protocol. libobjc does not use that one: the s
 
 Checked on the tablet, 2026-12-30: with the repaired cache `storagekitd` stays up and the login screen is there 2 minutes and 15 seconds after the start. It took 13 minutes before.
 
+## What kept the machine busy after the start
+
+Found in QEMU on 2026-12-31:
+
+- **The index of the account records.** For minutes after the start `opendirectoryd` kept all CPUs busy, and even `id` waited. Samples of its threads showed that each question about a user opened, mapped and parsed every record. Its index `sqlindex` belongs beside the records, and those are on the read-only root. `make_launchd_root.py` makes a link there to `/private/var/db/caches/opendirectory/sqlindex`; SQLite follows it and creates the file. The place matters: the daemon's sandbox refuses a file in `/private/var/db` and in `/private/var/db/dslocal` with EPERM, and lets it write in its caches. Two other ways did not work. With `Default`, or its `users`, as a link in a real `nodes`, `opendirectoryd` says `Failed loading node configuration for /Local, directory named "Default" wasn't found or didn't contain users/groups` and panics the kernel. With real directories and a link for each record it starts and makes its index, but ends with SIGSEGV when somebody logs in, as the directory is not on APFS (see below).
+- **The extension points.** `lsd` opened every framework to look for extension points when it made its database. Apple's list of them is `/System/Library/xpc/extensions.plist`, which the root lacked, and `launchd.plist` had lost its `AppExtensions`.
+- **`/bin/sh`.** `systemkeychain` starts its script with `system()`. Without `/bin/sh` it ended with status 71, and `bluetoothd` waited for the keychain forever.
+- **`writeconfig.xpc`.** loginwindow asks it for the machine's settings. The root lacked it, loginwindow ended with a bad access in `WriteConfigClient`, and WindowServer started again, twice in one run. It needs `libBSDPClient`, so the shared cache was cut again, now also for secd, symptomsd, audiomxd, airportd, BluetoothUIServer and BTLEServer. The cut keeps 2.75 GB, 26 MB more than before.
+
 ## Automatic login
 
 `/private/etc/kcpassword` and `autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist` (from the data template) make loginwindow log the account in once after each start. On the tablet this works since 2026-12-31: `launchctl print gui/501` shows a login session, and talagentd, WindowManager, pboard and Dock run as the user. It needed three things.

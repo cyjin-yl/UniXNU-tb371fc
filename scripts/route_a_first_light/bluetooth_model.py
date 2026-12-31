@@ -38,6 +38,26 @@ FIXED = {
     0x203a: struct.pack("<H", 251), 0x203b: b"\4", 0x204a: b"\x10", 0x204b: struct.pack("<bb", -20, 20), 0x204c: struct.pack("<hh", 0, 0),
 }
 
+# The bit of each of these commands in the answer to Read Local Supported Commands (Core Specification, Vol 4, Part E, 6.27). bluetoothd ends
+# its start with "HCI initialization failed" if one that it needs is missing there.
+BITS = {
+    0x0401: 0, 0x0402: 1, 0x0403: 2, 0x0405: 4, 0x0419: 19, 0x041b: 21, 0x041d: 23, 0x080e: 43, 0x080f: 44, 0x0c01: 46, 0x0c03: 47,
+    0x0c05: 48, 0x0c12: 55, 0x0c13: 56, 0x0c14: 57, 0x0c15: 58, 0x0c16: 59, 0x0c17: 60, 0x0c18: 61, 0x0c19: 62, 0x0c1a: 63, 0x0c1b: 64,
+    0x0c1c: 65, 0x0c1d: 66, 0x0c1e: 67, 0x0c1f: 68, 0x0c20: 69, 0x0c22: 71, 0x0c23: 72, 0x0c24: 73, 0x0c25: 74, 0x0c26: 75, 0x0c28: 77,
+    0x0c2e: 83, 0x0c2f: 84, 0x0c31: 85, 0x0c33: 86, 0x0c35: 87, 0x0c38: 90, 0x0c39: 91, 0x0c3a: 92, 0x0c3f: 97, 0x0c42: 100, 0x0c43: 101,
+    0x0c44: 102, 0x0c45: 103, 0x0c46: 104, 0x0c47: 105, 0x0c49: 107, 0x0c51: 136, 0x0c52: 137, 0x0c55: 141, 0x0c56: 142, 0x0c57: 143,
+    0x0c58: 144, 0x0c59: 145, 0x0c5a: 146, 0x0c5b: 147, 0x0c63: 178, 0x0c6c: 197, 0x0c6d: 198, 0x0c79: 258, 0x0c7a: 259, 0x0c7b: 260,
+    0x0c7c: 261, 0x0c80: 266, 0x0c84: 367, 0x1001: 115, 0x1002: 116, 0x1003: 117, 0x1004: 118, 0x1005: 119, 0x1009: 121, 0x2001: 200,
+    0x2002: 201, 0x2003: 202, 0x2005: 204, 0x2006: 205, 0x2007: 206, 0x2008: 207, 0x2009: 208, 0x200a: 209, 0x200b: 210, 0x200c: 211,
+    0x200f: 214, 0x2010: 215, 0x2011: 216, 0x2012: 217, 0x2018: 223, 0x201c: 227, 0x2023: 271, 0x2024: 272, 0x2027: 275, 0x2028: 276,
+    0x2029: 277, 0x202a: 278, 0x202d: 281, 0x202e: 282, 0x202f: 283, 0x2031: 285, 0x2035: 289, 0x2036: 290, 0x2037: 291, 0x2038: 292,
+    0x2039: 293, 0x203a: 294, 0x203b: 295, 0x203c: 296, 0x203d: 297, 0x2040: 300, 0x2041: 301, 0x2042: 302, 0x204a: 310, 0x204b: 311,
+    0x204c: 312, 0x204e: 314, 0x2055: 321,
+}
+# The same for the commands about a connection, which a host needs to see although nobody is in range.
+CONNECTION = (*range(3, 23), *range(33, 43), *range(48, 54), 80, 88, 89, *range(120, 128), 138, 140, *range(152, 160), 164, 212, 213, *range(218, 223),
+              *range(224, 227), *range(228, 231), 268, 269, 270, 273, 274, 279, 280, 284, 286, 287, 288)
+
 
 class Controller:
     def __init__(self, stream, verbose):
@@ -116,11 +136,9 @@ class Controller:
             self.complete(code, b"\1")
 
     def supported(self):
-        """The bit map of the commands above, by the numbers of the Core Specification (Vol 4, Part E, 6.27)."""
-        bits = bytearray(b"\xff" * 12 + bytes(52))
-        for octet, value in ((14, 0xe8), (15, 0xfe), (17, 0x3f), (18, 0x3f), (19, 0xe0), (20, 0x1f), (22, 0xe4), (24, 0x40), (25, 0xf7), (26, 0xff),
-                             (27, 0xff), (28, 0x7f), (30, 0x3c), (32, 0x03), (33, 0xe0), (34, 0xff), (35, 0xff), (36, 0xff), (37, 0x03), (39, 0x04)):
-            bits[octet] = value
+        bits = bytearray(64)
+        for bit in (*BITS.values(), *CONNECTION):
+            bits[bit // 8] |= 1 << bit % 8
         return bytes(bits)
 
     def run(self):

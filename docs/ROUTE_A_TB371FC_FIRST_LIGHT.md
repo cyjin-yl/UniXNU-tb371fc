@@ -78,6 +78,9 @@ IONVRAM. It has no Apple kext, no root volume and no user space. **It is meant t
    makes the kernel wait up to ten seconds, once, until the port is open; after that every line is on the
    host before the next step runs. Use it for each new kernel. The card reader names its steps for the same
    reason, and `sdcc2-default-speed=1` keeps it at 19.2 MHz.
+   `sdcc2-uhs=1` asks the card for 1.8 V signals and SDR50 (100 MHz, twice the speed). A card or a line
+   that does not follow costs one power cycle, and the card then runs at 3 V and 50 MHz. Host test only
+   (2026-12-31); neither the tablet nor the QEMU card has tried it.
 
 | Level | Block | Text | Meaning |
 | --- | --- | --- | --- |

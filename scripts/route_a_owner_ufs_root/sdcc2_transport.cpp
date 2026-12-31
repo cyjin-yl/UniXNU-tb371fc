@@ -17,7 +17,7 @@ struct Region {
     OSSharedPtr<IOMemoryMap> mapping;
 };
 // The pages sdcc2.c reaches; the first two only to see that GPLL0 runs. test_route_a_microsd.py holds the driver to this list.
-static Region regions[] = {{0x00100000, {}}, {0x00152000, {}}, {0x00114000, {}}, {0x08804000, {}}, {0x0f54b000, {}}, {0x0f90e000, {}}};
+static Region regions[] = {{0x00100000, {}}, {0x00152000, {}}, {0x00114000, {}}, {0x08804000, {}}, {0x0f54b000, {}}, {0x0f90e000, {}}, {0x0f9b7000, {}}};
 static IOLock *lock;
 
 static uintptr_t address(uint32_t reg)
@@ -52,7 +52,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 static void delay(unsigned us) { IODelay(us); }
 // Written out before the step: a bus access that never answers leaves nothing behind.
 extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, 0, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, nullptr, 0, 0};
 static uint64_t readBytes, readNs; /* under lock */
 
 // ADMA2. The controller is not coherent, so the area's lines are cleaned and dropped on both sides of a transfer.
@@ -206,28 +206,28 @@ static int rpmh_amc_write(uintptr_t rsc, uint32_t addr, uint32_t data)
     return ETIMEDOUT;
 }
 
-static void set_sdcc2_rpmh_rails(bool on)
+static bool sdcc2_rails(uint32_t (&addrs)[2], OSSharedPtr<IOMemoryMap> &rsc_map)
 {
     IODeviceMemory *cdb_mem = IODeviceMemory::withRange(0x80860000ULL, 0x20000ULL);
-    if (!cdb_mem) return;
+    if (!cdb_mem) return false;
     OSSharedPtr<IOMemoryMap> cdb_map(cdb_mem->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
     cdb_mem->release();
-    if (!cdb_map) return;
-
-    uint32_t l9c = 0u, l6c = 0u;
+    if (!cdb_map) return false;
     uintptr_t db = cdb_map->getVirtualAddress();
-    if (!cdb_lookup_addr(db, "ldoc9", &l9c) || !cdb_lookup_addr(db, "ldoc6", &l6c)) {
-        return;
-    }
-
+    if (!cdb_lookup_addr(db, "ldoc9", &addrs[0]) || !cdb_lookup_addr(db, "ldoc6", &addrs[1])) return false;
     IODeviceMemory *rsc_mem = IODeviceMemory::withRange(0x18220000ULL, 0x10000ULL);
-    if (!rsc_mem) return;
-    OSSharedPtr<IOMemoryMap> rsc_map(rsc_mem->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
+    if (!rsc_mem) return false;
+    rsc_map = OSSharedPtr<IOMemoryMap>(rsc_mem->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
     rsc_mem->release();
-    if (!rsc_map) return;
+    return bool(rsc_map);
+}
 
+static void set_sdcc2_rpmh_rails(bool on)
+{
+    uint32_t addrs[2] = {};
+    OSSharedPtr<IOMemoryMap> rsc_map;
+    if (!sdcc2_rails(addrs, rsc_map)) return;
     uintptr_t rsc = rsc_map->getVirtualAddress();
-    const uint32_t addrs[2] = {l9c, l6c};
     for (unsigned i = 0; i < 2u; ++i) {
         if (!on) {
             if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 0u) != 0) break;
@@ -238,6 +238,15 @@ static void set_sdcc2_rpmh_rails(bool on)
         if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 1u) != 0) break;
     }
     IOSleep(on ? 20 : 100);
+}
+
+// The card's lines only: ldoc6 is vqmmc. The card itself stays at 2.96 V.
+static int io_1v8(sdcc2_host *)
+{
+    uint32_t addrs[2] = {};
+    OSSharedPtr<IOMemoryMap> rsc_map;
+    if (!sdcc2_rails(addrs, rsc_map)) return ENODEV;
+    return rpmh_amc_write(rsc_map->getVirtualAddress(), addrs[1], 1800u);
 }
 } // namespace
 
@@ -266,6 +275,8 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     }
     uint32_t slow = 0;
     if (PE_parse_boot_argn("sdcc2-default-speed", &slow, sizeof slow) && slow) sdcc2Host.flags |= SDCC2_HOST_DEFAULT_SPEED;
+    uint32_t uhs = 0;
+    if (PE_parse_boot_argn("sdcc2-uhs", &uhs, sizeof uhs) && uhs == 1) sdcc2Host.io_1v8 = io_1v8;
     boot_progress_stage("sdcc2 rails");
     set_sdcc2_rpmh_rails(true);
     int error = sdcc2_init(&sdcc2Host);
@@ -273,6 +284,7 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     for (unsigned again = 0; error && again < 3; ++again) {
         IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x silent %u; power cycle\n", sdcc2Host.last_command,
               error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4), sdcc2Host.silent_commands);
+        sdcc2Host.io_1v8 = nullptr;   // 3 V from here on
         store(0x0880402c, 2, 0);   // card clock off
         store(0x08804029, 1, 0);   // bus power off
         set_sdcc2_rpmh_rails(false);
@@ -280,7 +292,7 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
         error = sdcc2_init(&sdcc2Host);
     }
     if (!error) useDma();
-    IOLog("RouteA SDCC2: %s, %s, %u commands without a completion bit\n", error ? "no card" : sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED ? "50 MHz" : "19.2 MHz",
+    IOLog("RouteA SDCC2: %s, %s, %u commands without a completion bit\n", error ? "no card" : !(sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED) ? "19.2 MHz" : sdcc2Host.flags & SDCC2_HOST_1V8 ? "100 MHz" : "50 MHz",
           sdcc2Host.dma_area ? "ADMA2" : "data port", sdcc2Host.silent_commands);
     if (!error) *sectors = sdcc2Host.sectors;
     return error;

@@ -15,6 +15,8 @@ extern "C" {
 #define SDCC2_HOST_HIGH_SPEED 4U
 /* Set by the caller before sdcc2_init() to stay at 19.2 MHz. */
 #define SDCC2_HOST_DEFAULT_SPEED 8U
+/* Set by sdcc2_init() when card and host signal with 1.8 V; the high speed is SDR50 at 100 MHz then. */
+#define SDCC2_HOST_1V8 32U
 /* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
 #define SDCC2_MAX_MULTI_BLOCKS 128U
 /* The optional DMA area: 64 KiB of data, then one ADMA2 descriptor. */
@@ -35,6 +37,7 @@ struct sdcc2_host {
     uint64_t dma_physical;
     void (*dma_sync)(struct sdcc2_host *host, size_t offset, size_t bytes, int to_device);
     void (*sleep_us)(unsigned usec); /* optional: gives the processor away while a transfer runs */
+    int (*io_1v8)(struct sdcc2_host *host); /* optional: gives the card's lines 1.8 V. Without it the card stays at 3 V */
     uint8_t last_command;            /* for the report of a failed start */
     uint32_t silent_commands;        /* commands that ended without their completion bit */
 };

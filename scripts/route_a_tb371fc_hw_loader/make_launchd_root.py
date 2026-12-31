@@ -405,10 +405,9 @@ def apple_job(image, label):
     for name in names or [f"/System/Library/LaunchDaemons/{label}.plist"]:
         data = image.read(name)
         value = plistlib.loads(data)
-        # mDNSResponder's file, for one, holds the label com.apple.mDNSResponder.reloaded, and
-        # com.apple.audio.AudioComponentRegistrar.daemon's the agent's label.
-        if not str(value.get("Label")).startswith(label.removesuffix(".daemon")):
-            raise SystemExit(f"{name} carries another label")
+        # The label can differ from the file's name: com.apple.mDNSResponder.reloaded, com.apple.BTServer.le.agent in com.apple.BTServerAgent.le.
+        if not str(value.get("Label")).startswith("com.apple."):
+            raise SystemExit(f"{name} has no label of Apple's")
         jobs.append((name, data, value.get("Program") or value["ProgramArguments"][0]))
     return jobs
 
@@ -430,8 +429,8 @@ def job_environment(apple, wanted):
     return changed
 
 
-def service_cache(image, paths, changed):
-    """Apple's launchd service cache, cut down to the jobs that this root has.
+def service_cache(image, paths, changed, there=()):
+    """Apple's launchd service cache, cut down to the jobs and the extensions that this root has (`there`: its files).
 
     Each kept entry is Apple's, unchanged except for job_environment(). Jobs written here are never
     added. This file does not decide what a system service is: see protect().
@@ -440,7 +439,9 @@ def service_cache(image, paths, changed):
     for path in paths:
         if cache["LaunchDaemons"].get(path) != plistlib.loads(image.read(path)):
             raise SystemExit(f"the service cache and {path} differ")
-    return plistlib.dumps({**cache, "AppExtensions": {}, "SystemLibraryTreeState": {}, "Symlinks": {},
+    directories = {str(parent) for name in there for parent in PurePosixPath(name).parents}
+    extensions = {path: value for path, value in cache.get("AppExtensions", {}).items() if path in directories}
+    return plistlib.dumps({**cache, "AppExtensions": extensions, "SystemLibraryTreeState": {}, "Symlinks": {},
                            "LaunchDaemons": {path: changed.get(path, cache["LaunchDaemons"][path]) for path in paths}},
                           fmt=plistlib.FMT_BINARY)
 
@@ -518,12 +519,20 @@ def own_tree(directory):
 
 
 ACCOUNTS = "private/var/db/dslocal"
+ACCOUNT_CACHE = "private/var/db/caches/opendirectory"
+
+
+def account_index(plain):
+    """opendirectoryd's index of the account records. It makes one beside them, but they are on the read-only root: without this link it
+    reads and parses every record again for each question, which kept all CPUs busy for minutes. Its sandbox lets it write in the caches."""
+    node = DATA_TEMPLATE + ACCOUNTS + "/nodes/Default/"
+    return {node + "sqlindex": f"/{ACCOUNT_CACHE}/sqlindex"} if any(name.startswith(node) for name in plain) else {}
 
 
 def data_list(names):
     """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line.
 
-    The account records stay on the root and the data volume has a link to them: opendirectoryd wants them on APFS.
+    The account records stay on the root and dslocal on the data volume is a link to them: opendirectoryd wants their directory on APFS.
     It makes no SecureToken context on tmpfs, and then ends with SIGSEGV as soon as a password is right.
     """
     lines = {"private/var/empty/": 0o555}  # the home directory of many services, WindowServer for one
@@ -532,6 +541,7 @@ def data_list(names):
         if path.is_relative_to(ACCOUNTS):
             lines["private/var/db/"] = 0o755
             lines[ACCOUNTS] = 0o120755
+            lines["private/var/db/caches/"] = lines[ACCOUNT_CACHE + "/"] = 0o755
             continue
         for parent in list(path.parents)[-2::-1]:
             if str(parent) not in ("private", "private/var", "Library", "Volumes"):  # the mounts are there already
@@ -682,10 +692,11 @@ def main():
         plain.update((name, image.read(name)) for name in args.copy)
         plain.update(own)
         if args.service_cache:
-            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed)
+            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed, [*files, *plain])
         if image.links(VERSION) is not None:
             plain[VERSION] = image.read(VERSION)
         rules = image.read(PROTECTED_PATHS).decode() if args.normal_boot else None
+    links.update(account_index(plain))
     # Drop the source scratch container before allocating either output image.
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}

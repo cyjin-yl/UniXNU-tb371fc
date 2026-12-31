@@ -1935,7 +1935,7 @@ class FirstLight(unittest.TestCase):
         transport_src = (sdcc2_dir / "sdcc2_transport.cpp").read_text()
         # Extract the exact cmd-db + RPMh AMC helpers verbatim from sdcc2_transport.cpp.
         start = transport_src.index("static uint16_t cdb_le16(")
-        end = transport_src.index("static void set_sdcc2_rpmh_rails(")
+        end = transport_src.index("static bool sdcc2_rails(")
         helpers = transport_src[start:end].replace(
             '__asm__ volatile("dmb osh" ::: "memory");',
             'host_dmb_osh();',

@@ -8,6 +8,14 @@ macOS's `bluetoothd` is the Bluetooth stack here, unchanged. It normally looks f
 
 These are the packet format (others that it knows: `H5`, `H4BC`, `H4DS`, `USB`, `PCIE`), the driver (`POSIX` is a device file; without this part `bluetoothd` says "HCI Driver could not be matched"), and the driver's arguments: device and speed. `bluetoothd` opens the device for up to 15 seconds, makes it raw with the usual terminal requests and then reads, writes and selects. It only takes speeds from a fixed list, without the chip's 3.2 Mbaud; the device ignores the number.
 
+Before it opens the device, `bluetoothd` starts the chip. Which way depends on where it takes the chip to be:
+
+- In a virtual machine (`kern.hv_vmm_present`, the device tree's `/defaults/vmm-present`) it does not start any.
+- With an I/O Registry service named `BLTH`, the name that Apple's own serial driver gives the line, the chip is on a UART. `BluetoothPort.cpp` makes that entry.
+- With neither, the chip is a PCIe one: `bluetoothd` asks for Apple's firmware image, fails after ten seconds ("Unable to get firmware image file buffer") and begins again, for ever. The boot-arg `bt-transport-override=3` is another way to say UART.
+
+A chip on a UART is started by Apple's `/usr/sbin/BlueTool` (job `com.apple.BlueTool`), which runs a list of its own commands. A model can bring its own list as `/etc/bluetool/MODEL.boot.script`; ours is `boot.script`, which has nothing to do, as the driver has started the chip before it offers the device.
+
 The kernel side of the stack is Apple's as well: `bluetoothd` does not start before it finds an `IOBluetoothHCIController`, so the kernel collection needs the roots `com.apple.iokit.IOBluetoothFamily` and, for keyboards and mice, `com.apple.driver.IOBluetoothHIDDriver`. `IOUSBHostFamily` comes along.
 
 To see what it does: `log show --last 5m --info --debug --style compact --predicate 'process == "bluetoothd"'`.
@@ -16,6 +24,8 @@ To see what it does: `log show --last 5m --info --debug --style compact --predic
 |---|---|
 | `Controller.c` | The bring-up after Linux's `hci_qca.c` and `btqca.c`: 3.2 Mbaud, version, patch, configuration, log off, reset, address. Runs on the host as well: `tests/test_route_a_qca_bluetooth.py` |
 | `BluetoothHost.c` | Supplies, clock, pins and serial engine 6, and the device `/dev/cu.BLTH` |
+| `BluetoothPort.cpp` | The I/O Registry service `BLTH` |
+| `boot.script` | BlueTool's list for this chip |
 
 Files on the root volume, below `/usr/local/share/firmware`: `qca/htbtfw20.tlv` and `qca/htnv20.bin` from linux-firmware, and `lenovo/tb371fc/bt-address.txt` with the tablet's own address (`12:34:56:78:9a:bc`). The address is the user's: it stays out of the repository and out of the log. Without it the chip has the address of the configuration file, the same as every other chip.
 

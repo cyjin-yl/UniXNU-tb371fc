@@ -53,6 +53,7 @@ UNITS = {
     "package/QcomDsp/AmplifierHost.cpp": (),
     "package/QcaBluetooth/Controller.c": (),
     "package/QcaBluetooth/BluetoothHost.c": (),
+    "package/QcaBluetooth/BluetoothPort.cpp": (),
 }
 HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
