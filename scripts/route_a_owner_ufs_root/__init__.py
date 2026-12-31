@@ -26,7 +26,10 @@ RAM_DIR = ram_owner.HERE
 UFS_DIR = crypto.ROOT / "scripts/route_a_tb371fc_ufs"
 PATCH = crypto.ROOT / "patches/route-a-owner-ufs-root-12377.patch"
 OBJECTS = ram_owner.OBJECTS
-UNITS = ram_owner.UNITS
+# kernel_mount() of a file system on a device: XNU has it for the BaseSystem only, and this kernel is configured without that. The Data
+# volume (ram_root.c) is mounted this way before launchd.
+KERNEL_MOUNT = "bsd/DEVELOPMENT/vfs_syscalls.o"
+UNITS = {**ram_owner.UNITS, KERNEL_MOUNT: ("bsd/vfs/vfs_syscalls.c", "611c791a79152582812da21380c9b885d4a94f33fd4ecf4ab789b2284f14b21b")}
 CXX = ram_owner.CXX
 GATE = ram_owner.GATE
 VERIFIED_ROOT = ram_owner.VERIFIED_ROOT
@@ -147,6 +150,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         HERE / "route_a_tb371fc_ufs_gpt_slice.h",
         HERE / "ufs_transport_bootarg.h",
         HERE / "sdcc2.h",
+        HERE / "data_disk.h",
         UFS_DIR / "source/route_a_tb371fc_ufs_transport.cpp",
         UFS_DIR / "source/sm8250_smmu.h",
         UFS_DIR / "include/route_a_tb371fc_ufs.h",
@@ -217,7 +221,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         linked = [row for row in rows if Path(row).name == output.name]
         require(len(linked) == 1, "original object is ambiguous: " + output.name)
         compile_unit(recipe(name), relative, compiled, output, c_includes,
-                     gate=(name == GATE), extra_flags=UFS_DEFINES)
+                     gate=(name == GATE), extra_flags=("-DCONFIG_BASESYSTEMROOT=1",) if name == KERNEL_MOUNT else UFS_DEFINES)
         rows = macos.replace_object(rows, output.name, str(output), expected=linked[0])
 
     c_record = recipe(GATE)
@@ -237,6 +241,7 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
     for source, extra in (
         (RAM_DIR / "machine_uuid.cpp", UFS_DEFINES),
         (HERE / "ufs_normal_root.cpp", (*UFS_DEFINES, "-DTARGET_OS_OSX=1")),
+        (HERE / "data_disk.cpp", (*UFS_DEFINES, "-DTARGET_OS_OSX=1")),
         (HERE / "sdcc2_transport.cpp", UFS_DEFINES),
         (HERE / "ufs_normal_transport.cpp", (*UFS_DEFINES, "-Wno-unused-function")),
     ):
@@ -258,12 +263,12 @@ def compile_units(journal, root, environment, compiler_sha256, replay_patch,
         journal.protect(Path(imports.__file__))
         cache = journal.protect(storage_kernelcache.resolve())
         require(kernel is not None, "--storage-kernelcache requires source kernel bytes")
-        ufs_obj = (out / "ufs_normal_root.owner.o").read_bytes()
+        storage = [(out / name).read_bytes() for name in ("ufs_normal_root.owner.o", "data_disk.owner.o")]
         defined = set(ndisp.external_names(kernel, True))
         for obj_info in units.values():
             defined |= ndisp.external_names(Path(obj_info["object"]["path"]).read_bytes(), True)
         contract = _storage_family_contract(Path(cache["path"]).read_bytes(),
-                                            ndisp.external_names(ufs_obj, False),
+                                            set().union(*(ndisp.external_names(data, False) for data in storage)),
                                             defined)
         contract_path = out / "contract.json"
         contract_path.write_bytes(contract)

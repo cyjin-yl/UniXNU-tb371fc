@@ -97,6 +97,14 @@ class RestoreReader(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 root.own_jobs([wrong])
 
+    def test_job_argument_is_the_last(self):
+        apple = [("/a.plist", plistlib.dumps({"Label": "a", "ProgramArguments": ["/a", "-x"]}), "/a")]
+        changed = root.job_arguments(apple, root.job_environment(apple, ["a:Y=1"]), ["a:-z"])
+        self.assertEqual(changed, {"/a.plist": {"Label": "a", "ProgramArguments": ["/a", "-x", "-z"], "EnvironmentVariables": {"Y": "1"}}})
+        for wrong in ("b:-z", "a:"):
+            with self.assertRaises(SystemExit):
+                root.job_arguments(apple, {}, [wrong])
+
     def test_job_environment_only_adds(self):
         job = {"Label": "a", "EnvironmentVariables": {"X": "1"}}
         apple = [("/a.plist", plistlib.dumps(job), "/a"), ("/b.plist", plistlib.dumps({"Label": "b"}), "/b")]
