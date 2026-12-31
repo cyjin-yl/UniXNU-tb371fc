@@ -30,6 +30,7 @@ SOURCE = "package/Tb371fcInput/MacHidInput.cpp"
 UNITS = {
     "package/Tb371fcInput/InputTestSysctl.c": (),
     "package/Tb371fcInput/Battery.cpp": (),
+    "package/Tb371fcInput/Haptics.cpp": (),
     "package/Tb371fcInput/Clock.cpp": (),
     "package/Tb371fcInput/UsbNetwork.c": (),
     "package/Tb371fcInput/Backlight.cpp": (),
@@ -43,14 +44,19 @@ UNITS = {
     "package/QcomDsp/Host.cpp": (),
     "package/QcomDsp/Sound.c": (),
     "package/QcomDsp/SoundHost.cpp": (),
+    "package/QcomDsp/Microphone.c": (),
+    "package/QcomDsp/MicrophoneHost.cpp": (),
     "package/QcomDsp/Amplifier.c": (),
     "package/QcomDsp/AmplifierHost.cpp": (),
+    "package/QcaBluetooth/Controller.c": (),
+    "package/QcaBluetooth/BluetoothHost.c": (),
 }
-HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
+HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",
-           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Amplifier.h")
+           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Microphone.h", "package/QcomDsp/Amplifier.h",
+           "package/QcaBluetooth/Controller.h")
 OWN = 272
 # The I2C and SPI engines and the Novatek protocol are in the kernel's board archive already.
 # The family's methods that the driver replaces or calls. The pure one is signed with this hash and has no symbol.

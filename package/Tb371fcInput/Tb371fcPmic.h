@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// Registers of the PMICs through the arbiter's observer channels, which can only read (Linux: spmi-pmic-arb.c, version 5).
+// Registers of the PMICs through the arbiter, version 5 (Linux: spmi-pmic-arb.c). The observer channels can only read. Writes go through a
+// peripheral's own channel, and only if the firmware gave it to this processor.
 #ifndef TB371FC_PMIC_H
 #define TB371FC_PMIC_H
 
@@ -9,6 +10,13 @@ namespace {
 class Pmic {
     Window core, owners, observers;
     uint32_t channels = 0;
+
+    // A channel's status register: 1 done, 2 failed, 4 denied, 8 dropped.
+    static bool finished(const Window &window, uint32_t status) {
+        for (unsigned i = 0; i < 1000; ++i, IODelay(1))
+            if (const uint32_t now = window.read(status); now & 1) return !(now & 0xe);
+        return false;
+    }
 
 public:
     bool open() {
@@ -32,13 +40,18 @@ public:
         if (channel < 0) return false;
         const uint32_t at = 0x80 * uint32_t(channel);
         observers.write(at, 1u << 27 | uint32_t(address) << 4);
-        for (unsigned i = 0; i < 1000; ++i, IODelay(1)) {
-            const uint32_t status = observers.read(at + 8);
-            if (!(status & 1)) continue;
-            value = uint8_t(observers.read(at + 0x18));
-            return !(status & 0xe);
-        }
-        return false;
+        if (!finished(observers, at + 8)) return false;
+        value = uint8_t(observers.read(at + 0x18));
+        return true;
+    }
+    // One caller for each peripheral: the channel has no lock.
+    bool writer(int channel, Window &window) const {
+        return channel >= 0 && !(owners.read(0x700 + 4 * uint32_t(channel)) & 7) && window.map(0x0c600000 + 0x10000 * uint64_t(channel), 0x1000);
+    }
+    static bool write(const Window &writer, uint8_t address, uint8_t value) {
+        writer.write(0x10, value);
+        writer.write(0, uint32_t(address) << 4);
+        return finished(writer, 8);
     }
 };
 } // namespace

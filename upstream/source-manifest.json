@@ -3704,6 +3704,12 @@
       "component": "route-a-original-corecrypto-glue"
     },
     {
+      "path": "scripts/route_a_first_light/bluetooth_model.py",
+      "sha256": "45ffbbd19a76ce8ed1085235da993a9b18d2d26279ec67f62edf6704f4a0bd2d",
+      "bytes": 7419,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_first_light/boot_progress.c",
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
@@ -4035,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 8599,
-      "sha256": "580ed3ef5fae35c00627de88d3406c742e984e039dec7e864b9125dca90efa5d"
+      "bytes": 9584,
+      "sha256": "f8b1613c6481d62327f433732803b340b88b3f2c2c7611f3f437046469dc6c8f"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -5402,8 +5408,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1427,
-      "sha256": "0a6ea05f724e8e5155cdd726592a4330fd87cf33a20ebedf4973b70033b225c0",
+      "bytes": 1446,
+      "sha256": "978827608e4dd8e1e92fc7d8f29ea8eb0c52ec3eec7f3a604ae37291a933e335",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
@@ -7212,8 +7218,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "0099f49aa6b6be1865f7ecd1ab0f0aecbd40b5f41e0a40a21143d4c824beae58",
-      "bytes": 18126,
+      "sha256": "3b8f6c3608274e5a2786809fcbdfb511e4c4760293d7037d72d37251f7810fbb",
+      "bytes": 18464,
       "component": "route-a-macos"
     },
     {
@@ -7230,8 +7236,26 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "9467ad0ddaa4b1e6df78f576c5658357b79cbc32a5825a3d97199858038a93a9",
-      "bytes": 7217,
+      "sha256": "788a8de579c86fd81a81b771698dd3fc98e5169cdb4112c12646f0cc3c47f091",
+      "bytes": 11076,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/tb371fc_charging_test.c",
+      "sha256": "1f2234327e9af3382ed3833b772e286c55e1ea9ca254bed62d3a38a15a6c2ce8",
+      "bytes": 3229,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Charging.h",
+      "sha256": "07be02edd02ac10cf7ed22ee02942a4ed38b4f8691411dab6f4ffa406bf8f11e",
+      "bytes": 4486,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Haptics.cpp",
+      "sha256": "36d040e60e904d53eed5297edd7c6a4f6b228b709dc8e81f52f8838dd84942e0",
+      "bytes": 4348,
       "component": "route-a-macos"
     },
     {
@@ -7248,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/Tb371fcPmic.h",
-      "sha256": "46b646910a771996ef54693c792fe73c75522991a3525b01fafb6418b258b07c",
-      "bytes": 1751,
+      "sha256": "ec9a27316f347142e1aca14333a39e76e451240636fa838b35c7bd14f1ecfc04",
+      "bytes": 2481,
       "component": "route-a-macos"
     },
     {
@@ -7284,8 +7308,8 @@
     },
     {
       "path": "package/QcomDsp/README.md",
-      "sha256": "08a3d0e65125e81ab99759a50c14406b323a7b4f0a169d94db696e57b24f3925",
-      "bytes": 2689,
+      "sha256": "74e6cc3c050d7b82b0cee233b4f3f84a6c2d30b81836f25054144fdad51e7b88",
+      "bytes": 3540,
       "component": "route-a-macos"
     },
     {
@@ -7320,26 +7344,44 @@
     },
     {
       "path": "package/QcomDsp/Sound.c",
-      "sha256": "582be97894eb7cc6dd17c0dd073ea7c0823dfa74348beee50367722e35a91cb2",
-      "bytes": 10288,
+      "sha256": "c537f641dd8912a45a0ff15babdec0a5f98cbfd16f281151a37b8fa0280cf8ca",
+      "bytes": 15987,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcomDsp/Sound.h",
-      "sha256": "bf00f75b68c9118882075092973c2642e72c61f71cb277a166fc77da884a6081",
-      "bytes": 1257,
+      "sha256": "e7977a9b77fa1c039670709c2a111ee9d83df333476aaaff57dc6ee3d5ebfbbb",
+      "bytes": 2215,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcomDsp/SoundHost.cpp",
-      "sha256": "d80f4d561615128d278941c1295a671cc3b9448066f15a687509da9f3bb9f02e",
-      "bytes": 7935,
+      "sha256": "e2ec947edbfeba9a4b99e2d6365bcac26b3b0c0e24b0e51dd264014c06fc065f",
+      "bytes": 8307,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcomDsp/SoundHost.h",
-      "sha256": "af820c6b5a7e53a9fcf3e4356f2569e3487465df6e9facb41c2648c218fd5267",
-      "bytes": 960,
+      "sha256": "99bfba48a5d6eec74c2b07bbccd4b7eb2494b2876b3f332233fd55077b788b82",
+      "bytes": 1344,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Microphone.h",
+      "sha256": "35a7b7b62653fa73108f1cf72b861b22dd658cec4423bc0a3172d6c41c441699",
+      "bytes": 1181,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Microphone.c",
+      "sha256": "824d37062665eca361e648337680bfc3fb10bf5464a861bab88eeec6a7a6be96",
+      "bytes": 12764,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/MicrophoneHost.cpp",
+      "sha256": "0d90a3adcf626092b6c040d3b956fa5c417eade68663d4197d34f9231f183222",
+      "bytes": 7266,
       "component": "route-a-macos"
     },
     {
@@ -7362,8 +7404,14 @@
     },
     {
       "path": "tests/qcom_sound_test.c",
-      "sha256": "d1d17789dadc4bd0380c99c1e1f4789d49e8c8716a4a56f513dae580c36aaebe",
-      "bytes": 4834,
+      "sha256": "ae876c29bcdd839b2b29936148fc7d3bd229ea6a1788cc55d41210c6eb837756",
+      "bytes": 7168,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/qcom_microphone_test.c",
+      "sha256": "b9510579e0de0f12892534a132c76902bf2bc4fdbec18ca8e7bd1bca2f06d720",
+      "bytes": 4469,
       "component": "route-a-macos"
     },
     {
@@ -7392,8 +7440,8 @@
     },
     {
       "path": "package/MacSound/TabletSound.c",
-      "sha256": "dc1b1704f8dea80c7b75b5e54684e39773a4339999be57cd2c6b1cf694ae46ff",
-      "bytes": 16879,
+      "sha256": "fbf0cba59cf47a475e678342c931bd22b842f54fa550b425c6db79c0cb15589d",
+      "bytes": 20370,
       "component": "route-a-macos"
     },
     {
@@ -7403,9 +7451,39 @@
       "component": "route-a-macos"
     },
     {
+      "path": "tests/qca_bluetooth_test.c",
+      "sha256": "99ee3ff0e647fa916ab682f7795fd89c6244ff46fd5cf26b77112b32ef91d8c7",
+      "bytes": 6486,
+      "component": "route-a-macos"
+    },
+    {
       "path": "tests/mac_sound_clock_test.c",
       "sha256": "24b80950ee6e040fd96333a677c8ce394089ca49cccb4544d54029f6a606ba29",
       "bytes": 1804,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/Controller.c",
+      "sha256": "339935867adeac929aac00b6863816e7cdaa8b0e06102cc9c5a5ab27f1eda627",
+      "bytes": 8287,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/Controller.h",
+      "sha256": "239d876729215b5d712c652ea9cdecb633114315172176a93df3030bfef9ad33",
+      "bytes": 1742,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/BluetoothHost.c",
+      "sha256": "b3d6bc13f5ed2a5ebfd47b8d456bc8f7b149913bc1b796cc8aa3778aa9310835",
+      "bytes": 19134,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/README.md",
+      "sha256": "ee2e59295343e9f77170f4b4f49c63cd7b1b3f187b4d1567edcfe24ac66431d5",
+      "bytes": 2611,
       "component": "route-a-macos"
     },
     {
@@ -7445,5 +7523,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 918
+  "file_count": 931
 }

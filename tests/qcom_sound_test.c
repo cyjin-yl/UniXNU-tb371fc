@@ -8,7 +8,7 @@
 #include <string.h>
 
 static dsp_receive_t receiver;
-static uint32_t log_of[64], sizes[64], count, refuse, silent, port_on, clock_on, stream_on;
+static uint32_t log_of[64], sizes[64], count, refuse, silent, port_on, clock_on, stream_on, votes, asking;
 static uint8_t sent[64][256];
 
 static void answer(const uint8_t *to, uint32_t opcode, const uint32_t *body, uint32_t words)
@@ -22,6 +22,9 @@ static void answer(const uint8_t *to, uint32_t opcode, const uint32_t *body, uin
     memcpy(p + 20, body, words * 4);
     receiver(NULL, NULL, p, 20 + words * 4);
 }
+
+void sound_host_ask(bool begin) {assert(asking == !begin); asking = begin;}
+static uint32_t at_last(uint32_t offset) {uint32_t v; memcpy(&v, sent[count - 1] + offset, 4); return v;}
 
 int dsp_send(struct dsp_channel *channel, const void *data, uint32_t size)
 {
@@ -44,6 +47,13 @@ int dsp_send(struct dsp_channel *channel, const void *data, uint32_t size)
         memcpy(&w, p + 20, 4);
         answer(p, 0x10d99, (uint32_t[]){w, 0}, 2); return 0;
     case 0x100f3: memcpy(&w, p + 20 + 44, 4); clock_on = w; break;
+    case 0x100f4: assert(size == 32); ++votes; memcpy(&w, p + 20, 4); answer(p, 0x100f5, (uint32_t[]){0x90 + w}, 1); return 0;
+    case 0x100f6: memcpy(&w, p + 20, 4); assert(at_last(24) == 0x90 + w); --votes; break;
+    case 0x10dac: assert(p[7] == 2 && at_last(28) == 0x77 && at_last(32) == RECORD_PERIOD_BYTES);
+        memcpy(&w, p + 20, 4);
+        if (at_last(36) < 3) answer(p, 0x10d9a, (uint32_t[]){0, w}, 2);
+        return 0;
+    case 0x10db4: stream_on = 1; break;
     case 0x100e5: port_on = 1; break;
     case 0x100e6: port_on = 0; break;
     case 0x10db3: stream_on = 1; break;
@@ -102,6 +112,34 @@ int main(void)
     assert(sound_open(0x1000) == 0);
     receiver(NULL, NULL, "x", 1);                               /* too short, and a wrong length: ignored */
     receiver(NULL, NULL, sent[0], 40);
+
+    /* the recording, also with Linux's sizes: vote, clock; port, memory, stream, device, route, coding, all periods */
+    static const uint32_t start[] = {0x100f4, 0x100f4, 0x100f3, 0x100f3};
+    static const uint32_t steps[] = {0x100ef, 0x100e5, 0x10d92, 0x10db4, 0x10326, 0x10325, 0x10c10};
+    static const uint32_t bytes[] = {20 + 16 + 12 + 16, 24, 40, 40, 48, 36, 20 + 36};
+    count = 0;
+    assert(!record_clocks_run() && record_clocks(true) == 0 && record_clocks_run() && count == 4 && votes == 2);
+    for (i = 0; i < 4; ++i) assert(log_of[i] == start[i]);
+    assert(at(0, 0) == 3 && at(1, 0) == 4 && at(2, 32) == 0x30c && at(3, 32) == 0x30d && at(3, 36) == 19200000);
+    count = 0;
+    assert(record_open(0x180112345000ull) == 0 && count == 7 + SOUND_PERIODS && record_filled() == 3);
+    for (i = 0; i < 7; ++i) assert(log_of[i] == steps[i] && sizes[i] == bytes[i]);
+    assert(at(0, 0) == (0xb037 | 28 << 16) && at(0, 32) == 48000 && at(0, 36) == 16 && at(0, 40) == (2 | 3 << 16));
+    assert(at(4, 0) == 2 << 16 && at(5, 0) == 1 && at(5, 8) == (2 | 1 << 16) && at(6, 4) == 28 && at(6, 12) == 20);
+    assert(record_run() == 0 && record_again(8) == 0 && record_filled() == 4);
+    record_close();
+    assert(record_clocks(false) == 0 && !votes && !clock_on && !stream_on && !record_clocks_run());
+    count = 0;
+    record_close();
+    assert(count == 0);
+    for (i = 0; i < 11; ++i) {
+        refuse = i < 4 ? start[i] : steps[i - 4];
+        count = 0;
+        assert((record_clocks(true) || record_open(0x1000)) && !stream_on);
+        refuse = 0;
+        count = 0;
+        assert(record_clocks(false) == 0 && !votes && !clock_on);
+    }
     puts("OK");
     return 0;
 }

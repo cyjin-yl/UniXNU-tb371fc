@@ -411,18 +411,35 @@ def apple_job(image, label):
     return jobs
 
 
-def service_cache(image, paths):
+def job_environment(apple, wanted):
+    """The plists of `apple` that get an environment variable more, by path. Apple's own variables cannot be replaced."""
+    changed = {}
+    for entry in wanted:
+        label, _, assignment = entry.partition(":")
+        name, equals, value = assignment.partition("=")
+        found = [(path, data) for path, data, _ in apple if plistlib.loads(data)["Label"] == label]
+        if not equals or not name or not found:
+            raise SystemExit(f"--job-environment {entry}: no such job, or not LABEL:NAME=VALUE")
+        for path, data in found:
+            more = changed.setdefault(path, plistlib.loads(data)).setdefault("EnvironmentVariables", {})
+            if name in more:
+                raise SystemExit(f"--job-environment {entry}: {path} sets that already")
+            more[name] = value
+    return changed
+
+
+def service_cache(image, paths, changed):
     """Apple's launchd service cache, cut down to the jobs that this root has.
 
-    Each kept entry is Apple's, unchanged. Jobs written here are never added. This file does
-    not decide what a system service is: see protect().
+    Each kept entry is Apple's, unchanged except for job_environment(). Jobs written here are never
+    added. This file does not decide what a system service is: see protect().
     """
     cache = plistlib.loads(image.read(SERVICE_CACHE))
     for path in paths:
         if cache["LaunchDaemons"].get(path) != plistlib.loads(image.read(path)):
             raise SystemExit(f"the service cache and {path} differ")
     return plistlib.dumps({**cache, "AppExtensions": {}, "SystemLibraryTreeState": {}, "Symlinks": {},
-                           "LaunchDaemons": {path: cache["LaunchDaemons"][path] for path in paths}},
+                           "LaunchDaemons": {path: changed.get(path, cache["LaunchDaemons"][path]) for path in paths}},
                           fmt=plistlib.FMT_BINARY)
 
 
@@ -564,6 +581,8 @@ def main():
                         help="also make this symbolic link of the overlay, for a path that a library opens by itself")
     parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
                         help="also take this LaunchDaemons plist unchanged, with its program")
+    parser.add_argument("--job-environment", action="append", default=[], metavar="LABEL:NAME=VALUE",
+                        help="add this environment variable to the --apple-job LABEL; nothing else of the job changes")
     parser.add_argument("--service-cache", action="store_true",
                         help="also take launchd's service cache, with only the --apple-job entries")
     parser.add_argument("--overlay", type=Path, metavar="DIR",
@@ -640,10 +659,12 @@ def main():
         if args.shell:
             plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
         plain.update((name, data) for name, data, _ in apple)
+        changed = job_environment(apple, args.job_environment)
+        plain.update((name, plistlib.dumps(value)) for name, value in changed.items())
         plain.update((name, image.read(name)) for name in args.copy)
         plain.update(own)
         if args.service_cache:
-            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple])
+            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed)
         if image.links(VERSION) is not None:
             plain[VERSION] = image.read(VERSION)
         rules = image.read(PROTECTED_PATHS).decode() if args.normal_boot else None
