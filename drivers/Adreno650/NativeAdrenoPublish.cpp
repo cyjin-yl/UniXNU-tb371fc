@@ -908,7 +908,9 @@ extern "C" uint32_t native_adreno_recover(bool (*restart)(void))
     if(restart()) {
         lost=g.submit->restart();
         gScanout.failed=false;
-        g.status.noteFault();
+        /* The address space and every buffer are as before. A fault would tell all clients that they are lost: WindowServer then
+         * refuses its own buffers and never draws again. */
+        g.status.noteSuspend();
     }
     IOLockUnlock(g.lock);
     return lost;

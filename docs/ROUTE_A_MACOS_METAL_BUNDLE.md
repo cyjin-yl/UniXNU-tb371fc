@@ -274,6 +274,7 @@ What stopped the desktop after the login, each found in the guest's own log (`lo
 | no wallpaper: WallpaperAerialsExtension ends with "attempt to insert nil object" from CacheDelete | `/System/Volumes/Data` did not exist | the root builder makes it a link to `/`, since there is one volume |
 | the memory volumes `var` and `Volumes` stand on the desktop as disks | they were mounted without `nobrowse` | `MNT_DONTBROWSE` in `ram_root.c` |
 | QEMU: menu bar, icons and Dock come and go while only the pointer moves; the clock stands still | a shader wrote NaN or an infinity, the GPU model took that for a fault, and the lost frame left three buffers of different age | qemu-tb371fc: clamped and 0, as Direct3D has it |
+| after a stop of the GPU that the driver recovered from, the picture stays as it was for ever | the driver counted the restart as a fault. For the Metal driver that means a lost address space: WindowServer refused all its buffers | a restart counts as a suspend; only the jobs that ran are lost |
 | After 15000 GPU submissions each one takes 370 ms, the desktop stands almost still | The driver cleaned all read-only imports from the caches every 50 ms, and they had grown from 10 to 290 MB | The A650 snoops the caches for pages that are mapped so; Linux relies on it. `tb371fc-gpu-coherent=0` brings the cleaning back. Not measured on the tablet |
 | The display's copies stay with the processor | One GPU copy had waited more than 1 s behind a slow frame, and the driver never tried again | The limit is 10 s |
 
