@@ -76,6 +76,9 @@ def root_scripts_for_medium(medium):
     if medium in ("ufs", "sdcc2"):
         return UFS_ROOT_SCRIPTS
     raise ValueError("unsupported root medium: " + str(medium))
+# Apple ships these with the set-user-ID bit. Terminal starts login as the user, and login has to become root for the session.
+SET_USER_ID = {"/bin/ps", "/usr/bin/at", "/usr/bin/crontab", "/usr/bin/login", "/usr/bin/newgrp", "/usr/bin/quota", "/usr/bin/su", "/usr/bin/sudo", "/usr/bin/top",
+               "/usr/libexec/authopen", "/usr/libexec/security_authtrampoline", "/usr/sbin/traceroute", "/usr/sbin/traceroute6"}
 RAM_ROOT_PROGRAMS = ("/bin/bash", "/sbin/fsck", "/sbin/mount", "/bin/mkdir", "/bin/chmod", "/usr/bin/grep",
                      "/usr/libexec/dirs_cleaner", "/usr/libexec/cc_fips_test")
 
@@ -606,7 +609,7 @@ def root_tar(files, links, plain, scripts=None):
         for name, target in sorted({**LINKS, **{k[1:]: v for k, v in links.items()}}.items()):
             add(name, tarfile.SYMTYPE, 0o755, target=target)
         for name, data in sorted(files.items()):
-            add(name[1:], tarfile.REGTYPE, 0o755, data)
+            add(name[1:], tarfile.REGTYPE, 0o4755 if name in SET_USER_ID else 0o755, data)
         for name, data in sorted(scripts.items()):
             add(name[1:], tarfile.REGTYPE, 0o755, data)
         for name, data in sorted(plain.items()):

@@ -88,6 +88,12 @@ class TB371FCDeviceTree(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(entry.EntryError):
                 board.make_adt(bytes(size))
 
+    def test_the_tablet_gets_vnodes_for_its_memory(self):
+        self.assertNotIn("kern.maxvnodes", self.nodes["defaults"]["properties"])
+        for ram_size, vnodes in ((0x120000000, 74752), (0x8000000, 3072)):
+            root, _ = decode_adt(board.make_adt(self.seed, native_gicv3=True, ram_size=ram_size, hardware_ram_base=0xC0000000))
+            self.assertEqual(root["children"]["defaults"]["properties"]["kern.maxvnodes"], struct.pack("<I", vnodes))
+
     def test_native_profile_binds_console_and_gic_without_changing_ram(self):
         encoded = board.make_adt(self.seed, native_gicv3=True, native_devices=True)
         root, consumed = decode_adt(encoded)

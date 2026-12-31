@@ -8,11 +8,13 @@
 // The class declaration is made from the kernelcache by scripts/route_a_native_input.py and stays in the private build output.
 #include "HidDevice.generated.h"
 #include <IOKit/IOBufferMemoryDescriptor.h>
+#include <IOKit/IOCatalogue.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <kern/clock.h>
 #include <kern/startup.h>
 #include <libkern/c++/OSKext.h>
+#include <libkern/c++/OSUnserialize.h>
 #include <pexpert/pexpert.h>
 #include <sys/errno.h>
 
@@ -370,6 +372,28 @@ void testLines(void *, wait_result_t) {
         __atomic_store_n(&tb371fc_input_test_line[0], 0, __ATOMIC_RELEASE);
     }
 }
+// IOHIDEventDriver turns the reports into events. macOS 27's IOHIDFamily still has the class, but the personalities in the kernel name
+// only game controllers. The keyboard's is in IOHIDEventDriver.kext, which has no code and is not in this kernel; mice and digitizers
+// belong to AppleUserHIDDrivers.dext, and nothing here runs driver extensions. So give the catalogue one for our devices.
+constexpr char kEventDriverPersonality[] =
+    "<array><dict>"
+    "<key>CFBundleIdentifier</key><string>com.apple.iokit.IOHIDFamily</string>"
+    "<key>IOClass</key><string>IOHIDEventDriver</string>"
+    "<key>IOProviderClass</key><string>IOHIDInterface</string>"
+    "<key>HIDDefaultBehavior</key><string></string>"
+    "<key>DeviceUsagePairs</key><array>"
+    "<dict><key>DeviceUsagePage</key><integer>1</integer><key>DeviceUsage</key><integer>2</integer></dict>"   // mouse
+    "<dict><key>DeviceUsagePage</key><integer>1</integer><key>DeviceUsage</key><integer>6</integer></dict>"   // keyboard
+    "<dict><key>DeviceUsagePage</key><integer>12</integer><key>DeviceUsage</key><integer>1</integer></dict>"  // consumer control
+    "<dict><key>DeviceUsagePage</key><integer>13</integer><key>DeviceUsage</key><integer>2</integer></dict>"  // pen
+    "</array></dict></array>";
+bool matchEventDriver() {
+    OSObject *parsed = OSUnserializeXML(kEventDriverPersonality);
+    OSArray *personalities = OSDynamicCast(OSArray, parsed);
+    const bool added = personalities && gIOCatalogue && gIOCatalogue->addDrivers(personalities);
+    OSSafeReleaseNULL(parsed);
+    return added;
+}
 void publish(void *, wait_result_t) {
     while (!IOService::getPlatform()) IOSleep(100);
     OSDictionary *matching = IOService::serviceMatching("IOHIDSystem");
@@ -379,6 +403,7 @@ void publish(void *, wait_result_t) {
     IOLog("TB INPUT: HID system %s, class %s\n", system ? "there" : "missing", registered ? "registered" : "not registered");
     OSSafeReleaseNULL(system);
     if (!registered) return;
+    if (!matchEventDriver()) IOLog("TB INPUT: no event driver for the HID devices\n");
     if (enabled("tb371fc-keyboard")) start(keyboard);
     if (enabled("tb371fc-buttons") && (buttonsDevice = Tb371fcHidDevice::publish(&kButtons))) {
         native_buttons_set_sink(pressed, nullptr);

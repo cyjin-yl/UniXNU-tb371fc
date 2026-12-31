@@ -7,9 +7,9 @@ State: 2026-12-31.
 | Part | Linux reference | macOS state | Next step |
 |---|---|---|---|
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet | GPU copy of the frame, page flip |
-| Touch | `0023` NT36523 | Tablet | – |
+| Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
 | Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. Host test only | Try on the tablet |
-| Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet (keyboard) | Touchpad gestures |
+| Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch | A key on the tablet; touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume; the card at 100 MHz (`sdcc2-uhs=1`, host test only) |
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
 | Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx. QEMU: firmware loads and talks QMI, up to the mode request that the model does not know, and macOS runs on without it | Tablet; later macOS's own Wi-Fi interface |
