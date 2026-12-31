@@ -1,0 +1,2 @@
+echo The kernel driver has started the QCA6390 already.
+quit

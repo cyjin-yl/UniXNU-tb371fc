@@ -523,15 +523,15 @@ ACCOUNTS = "private/var/db/dslocal"
 
 def account_index(plain):
     """opendirectoryd's index of the account records. It makes one beside them, but they are on the read-only root: without this link it
-    reads and parses every record again for each question, which kept all CPUs busy for minutes. Its sandbox lets it write in dslocal."""
+    reads and parses every record again for each question, which kept all CPUs busy for minutes. Its sandbox lets it write in dslocal/nodes."""
     node = DATA_TEMPLATE + ACCOUNTS + "/nodes/Default/"
-    return {node + "sqlindex": f"/{ACCOUNTS}/sqlindex"} if any(name.startswith(node) for name in plain) else {}
+    return {node + "sqlindex": f"/{ACCOUNTS}/nodes/sqlindex"} if any(name.startswith(node) for name in plain) else {}
 
 
 def data_list(names):
     """What the kernel copies to the data volume before launchd (ram_root.c): a mode and a path a line.
 
-    The account records stay on the root and dslocal/nodes on the data volume is a link to them: opendirectoryd wants them on APFS.
+    The account records stay on the root and dslocal/nodes/Default on the data volume is a link to them: opendirectoryd wants them on APFS.
     It makes no SecureToken context on tmpfs, and then ends with SIGSEGV as soon as a password is right.
     """
     lines = {"private/var/empty/": 0o555}  # the home directory of many services, WindowServer for one
@@ -540,7 +540,8 @@ def data_list(names):
         if path.is_relative_to(ACCOUNTS):
             lines["private/var/db/"] = 0o755
             lines[ACCOUNTS + "/"] = 0o755
-            lines[ACCOUNTS + "/nodes"] = 0o120755
+            lines[ACCOUNTS + "/nodes/"] = 0o755
+            lines[ACCOUNTS + "/nodes/Default"] = 0o120755
             continue
         for parent in list(path.parents)[-2::-1]:
             if str(parent) not in ("private", "private/var", "Library", "Volumes"):  # the mounts are there already

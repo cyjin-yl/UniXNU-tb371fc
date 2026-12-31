@@ -94,6 +94,8 @@
 
 extern vm_offset_t ml_io_map(vm_offset_t physical, vm_size_t size);
 
+bool bluetooth_port_publish(void);   // BluetoothPort.cpp
+
 static LCK_GRP_DECLARE(group, "tb371fc-bluetooth");
 static LCK_MTX_DECLARE(lock, &group);                                           /* the ring and the state */
 static LCK_MTX_DECLARE(sending, &group);
@@ -516,7 +518,7 @@ static void run(__unused void *argument, __unused wait_result_t result)
         goto end;
     }
     thread_deallocate(thread);
-    if (!devfs_make_node(makedev(major, 0), DEVFS_CHAR, 0, 0, 0666, "cu.BLTH")) {
+    if (!devfs_make_node(makedev(major, 0), DEVFS_CHAR, 0, 0, 0666, "cu.BLTH") || !bluetooth_port_publish()) {
         printf("BLUETOOTH: no device\n");
     }
 end:

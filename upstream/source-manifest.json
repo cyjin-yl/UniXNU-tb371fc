@@ -4041,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10969,
-      "sha256": "26ae2b4aa0aebf09717a242dea03d1bbfb94b45b4513f58586b3e192db10e1cf"
+      "bytes": 11161,
+      "sha256": "144d76fbfddfe3a3d1fdf3f13cceac2a266a984c4369fb1c1970d340d1475286"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7224,8 +7224,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "d46ff1ec2f153dcc51ffa7e8d773db0eafd9a238ef1389694d35305104132233",
-      "bytes": 18652,
+      "sha256": "a943ba37506cd342365454a951c67d7bba67ab5de48acfc8ed4917b5c2ada903",
+      "bytes": 18702,
       "component": "route-a-macos"
     },
     {
@@ -7554,14 +7554,26 @@
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "b3d6bc13f5ed2a5ebfd47b8d456bc8f7b149913bc1b796cc8aa3778aa9310835",
-      "bytes": 19134,
+      "sha256": "32bb612244cba68e149b2ebf2b4b8f69c0765811284650f5e36b0f96b1492d03",
+      "bytes": 19222,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/BluetoothPort.cpp",
+      "sha256": "ba8a1c83f25fd9b85bda4f6f367504f6d87fd543381ee591b4c67e1bb12a5e54",
+      "bytes": 882,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/boot.script",
+      "sha256": "ba3cea01a24a886e15fa7e5b9165e6785adb2357e265572487ebb7e7cb1caaaf",
+      "bytes": 61,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "0dec9ecb0da6555fa444f7bc7d3705070c68643fbd637a1873f437827f44afa0",
-      "bytes": 2904,
+      "sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
+      "bytes": 3958,
       "component": "route-a-macos"
     },
     {
@@ -7601,5 +7613,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 944
+  "file_count": 946
 }
