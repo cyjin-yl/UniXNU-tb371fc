@@ -375,7 +375,22 @@ A cursor on the screen says only that a pointing device exists, not that its eve
 
 **With both, in QEMU, 2026-12-31:** WindowServer loads 9 general, 7 session and 12 service plug-ins. A tap sent with `kern.tb_input="t 1 X Y"` moves the cursor to the place that was tapped; on the wallpaper it starts "show desktop", on a Dock icon the icon's name appears. `kern.tb_input` starts at our HID device, so the touch controller itself was not part of this; that part was seen on the tablet.
 
-`audiomxd` at 63 % of a CPU, with launchd and configd busy too, on an idle desktop: it connects to `com.apple.BluetoothServices` sixty times a second, because `audioaccessoryd` (in `com.apple.cloudpaird.plist`) was not there. `l1.env` now takes it when the overlay has it. To find such a loop: `log show --last 20s --info --debug`, count the lines for each process, then the messages of the first with the numbers taken out.
+`audiomxd` at 63 % of a CPU, with launchd and configd busy too, on an idle desktop: it connects to `com.apple.BluetoothServices` sixty times a second, because `audioaccessoryd` (in `com.apple.cloudpaird.plist`) was not there. `l1.env` now takes it when the overlay has it. `PerfPowerServices` stays out: it only collects power statistics and took half a CPU all the time in QEMU. To find such a loop: `log show --last 20s --info --debug`, count the lines for each process, then the messages of the first with the numbers taken out.
+
+## 1024 vnodes for the whole system
+
+The first program started with a tap (Terminal, 2026-12-31) bounced in the Dock for minutes. launchd's log said why: `linkd`, `symptomsd`, `BiomeAgent`, `containermanagerd` and more had all ended in the same second with `OS_REASON_JETSAM`, code 3. That is not memory (70 % were free) but `JETSAM_REASON_VNODE`.
+
+| `sysctl` | Value |
+|---|---|
+| `kern.maxvnodes`, `kern.num_vnodes` | 1024, 1024 |
+| `kern.num_recycledvnodes` | 57198 |
+
+A vnode is needed for every open or cached file. The kernel is built with the settings for small devices (`CONFIG_VNODES=1024`). A real device gets its number from the property `kern.maxvnodes` in the device tree's `/defaults`, and our tree had none. So files were thrown out and looked up again all the time, and when none could be thrown out, processes were killed. `route_a_tb371fc_boot.py` now writes the kernel's own formula for a Mac: memory / 64 KiB + 1024, at most 263168.
+
+With `sysctl -w kern.maxvnodes=74752` in the running guest, Terminal's menu bar appeared within a minute.
+
+**To remember:** look at `kern.num_recycledvnodes` when everything is slow, and at launchd's log (`/var/log/com.apple.xpc.launchd/launchd.log`, `exited with exit reason`) when services come and go. The other kernel limits of small devices are in `config/MASTER` under `<xsmall>`.
 
 ## A dyld cache for more programs
 

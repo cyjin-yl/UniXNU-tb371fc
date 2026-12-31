@@ -157,7 +157,10 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
             ("timebase-frequency", u32(COUNTER_FREQUENCY))]) for index in range(MODELED_CPUS if hardware else 1)]),
         # kern.hv_vmm_present: in a virtual machine bluetoothd leaves its chip alone, among others.
         node("defaults", [("vmm-present", u32(0 if hardware else 1)),
-                          *([("serial-device", u32(1))] if serial else [])]),
+                          *([("serial-device", u32(1))] if serial else []),
+                          # Without it the kernel, built for small devices, has 1024 for the whole system: it reads files again and
+                          # again and kills processes to get vnodes. This is the kernel's own formula for a Mac.
+                          *([("kern.maxvnodes", u32(min(ram_size // 65536 + 1024, 263168)))] if hardware else [])]),
         node("options"),
         node("product", [("product-name", b"TB371FC first-light probe\0" if hardware
                           else b"QEMU TB371FC primary CPU probe\0"),
