@@ -1201,8 +1201,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "af8fcb417a97b4abd52e5c2c488e939da1b06ad9154e774d0d1ba1f4bb1cf926",
-      "bytes": 56912,
+      "sha256": "8526a14583de363dc533529269bb0870090f5e1ec201d3edd40475291808448a",
+      "bytes": 57639,
       "component": "gpu-backend-v129",
       "local_revision": {
         "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 29019,
-      "sha256": "cc7ac61fa489e65514204d90d1480cc3a4d16a0babf5ccba5cb14f55a7117384"
+      "bytes": 29374,
+      "sha256": "9452d28580b8bcfb652b66ee6994011f5d5b2be1392309e253424d7de1c258a6"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",

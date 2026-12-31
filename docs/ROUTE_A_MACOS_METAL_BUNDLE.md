@@ -309,7 +309,7 @@ The root shell on the USB console is enough for most questions:
 
 ## The frame copy
 
-WindowServer hands the display service a half float frame of 2944x1840 (43 MB, uncached). The processor needs about 660 ms to convert it for the panel. `NativeAdrenoPublish.cpp` can let the GPU's 2D engine do it: `native_gpu_scanout_copy()` maps the panel and up to four surfaces once, and submits the stream of `NativeAdrenoScanout.h`. If the engine refuses or does not finish within a second, the display service goes back to the processor for good. The display log counts frames `copied by the GPU` and the time. **Not yet run on the tablet; no figure.**
+WindowServer hands the display service a half float frame of 2944x1840 (43 MB, uncached). The processor needs about 660 ms to convert it for the panel. `NativeAdrenoPublish.cpp` can let the GPU's 2D engine do it: `native_gpu_scanout_copy()` maps the panel and up to four surfaces once, and submits the stream of `NativeAdrenoScanout.h`. If the engine refuses, the display service goes back to the processor for good. A copy that takes more than 10 s is only late: the last picture stays on the panel until it comes. (Before, that also meant the processor for good. It then copied surfaces the GPU still drew into, and in QEMU, where a frame can take that long, the Dock and the menu bar came and went.) The display log counts frames `copied by the GPU`, `late` ones and the time. **Not yet run on the tablet; no figure.**
 
 ## Touch and the keyboard cover
 

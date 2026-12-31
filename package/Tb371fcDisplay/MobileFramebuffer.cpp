@@ -67,7 +67,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     Tb371fcDpuState dpu;
     uint64_t interval, next;
     uint32_t width, height, panelStride, reported;
-    uint32_t presents, unchanged, engineCopies;
+    uint32_t presents, unchanged, engineCopies, late;
     uint64_t copyTime, statsAt;
     bool armed;
     // What a copied frame was made of. WindowServer shows the same surfaces again and again; the seeds change with every write of
@@ -148,15 +148,15 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
 
     // Layer 0 by the GPU's 2D engine. The processor's read of a GPU surface is not cached: a 43 MB half float frame took it a second.
-    bool engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
+    IOReturn engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
                     uint32_t surfaceHeight, uint32_t format, const Tb371fcRect &source, const Tb371fcRect &target, bool written) {
         const bool half = format == 0x52476841 /* RGhA */;
         if (!memory || !panelMemory || (!half && format != 0x42475241 /* BGRA */) || source.width != target.width ||
             source.height != target.height || target.x > width || target.width > width - target.x || target.y > height ||
-            target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return false;
+            target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return kIOReturnUnsupported;
         const NativeAdrenoScanoutBlit blit = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight, source.x, source.y,
             target.x, target.y, source.width, source.height, half};
-        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit) == kIOReturnSuccess;
+        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit);
     }
 
     // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
@@ -236,8 +236,16 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             const uint32_t format = surface_format(surface), stride = surface_stride(surface);
             const uint64_t size = surface_size(surface), offset = surface_offset(surface);
             IOMemoryDescriptor *memory = surface_memory(surface);
-            if (!layer && engineCopy(memory, size, offset, stride, surface_width(surface), surface_height(surface), format, source, target,
-                                     frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed)) {
+            const IOReturn engine = layer ? kIOReturnUnsupported : engineCopy(memory, size, offset, stride, surface_width(surface),
+                surface_height(surface), format, source, target,
+                frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed);
+            if (engine == kIOReturnTimeout) {
+                // The GPU still draws this frame. The last picture stays until its copy, or a later one, comes.
+                ++late;
+                lastShown = 0;
+                return 1u;
+            }
+            if (engine == kIOReturnSuccess) {
                 shown |= 1u;
                 ++engineCopies;
                 if (reported < 8) IOLog("TB FB: layer 0 surface %ux%u format %08x stride %u copied by the GPU\n",
@@ -264,7 +272,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         absolutetime_to_nanoseconds(end - statsAt, &since);
         if (since > 10000000000ull) {
             absolutetime_to_nanoseconds(copyTime, &copied);
-            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %llu ms copying\n", presents, unchanged, engineCopies,
+            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u late, %llu ms copying\n", presents, unchanged, engineCopies, late,
                 copied / 1000000);
             statsAt = end;
         }
