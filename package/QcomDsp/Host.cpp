@@ -13,6 +13,7 @@
 #include <sys/errno.h>
 
 #include "../RootFile/RootFile.h"
+#include "../Tb371fcCpu/SharedInterrupts.h"
 #include "Dsp.h"
 #include "QcomScm.h"
 #include "Rpmh.h"
@@ -66,6 +67,28 @@ OSSharedPtr<IOMemoryMap> shared(uint64_t at, uint64_t size) {
         m->release();
     }
     return map;
+}
+
+// What a DSP rings with (qcom-ipcc.c): the handler takes every signal, the thread below looks at the queues.
+constexpr unsigned kIpccSpi = 229;                                      // sm8250.dtsi mailbox@408000, level
+constexpr unsigned kRingId = 0x10 / 4, kRingEnable = 0x14 / 4, kRingClear = 0x1c / 4;
+volatile uint32_t rung;
+void ring(void *) {
+    for (unsigned i = 0; i < 64; ++i) {
+        const uint32_t id = ipcc[kRingId];
+        if (id == 0xffffffff) break;
+        ipcc[kRingClear] = id;
+    }
+    rung = rung + 1;
+    thread_wakeup(const_cast<uint32_t *>(&rung));
+}
+// Until a DSP rings, or that long. An interrupt that never came is not relied on.
+void waitForRing(uint32_t &seen, unsigned milliseconds) {
+    if (!rung && milliseconds > 5) milliseconds = 5;
+    assert_wait_timeout(const_cast<uint32_t *>(&rung), THREAD_UNINT, milliseconds, NSEC_PER_MSEC);
+    if (rung != seen) clear_wait(current_thread(), THREAD_AWAKENED);
+    thread_block(THREAD_CONTINUE_NULL);
+    seen = rung;
 }
 
 // The always-on processor's mailbox (qcom_aoss.c, OpenBSD's qcaoss.c): it wants to know when a DSP starts.
@@ -206,12 +229,19 @@ void run(void *, wait_result_t) {
     if (!sending || !ipcc || !hwlock || !aoss || !map) {IOLog("DSP: no registers or memory\n"); return;}
     const int error = dsp_memory_open(&memory, reinterpret_cast<void *>(map->getVirtualAddress()), kSmemSize, nullptr);
     if (error) {IOLog("DSP: the shared memory is not that of the boot loader, error %d\n", error); return;}
+    const bool rings = tb371fc_interrupt_attach(kIpccSpi, false, ring, nullptr);
+    if (!rings) IOLog("DSP: no interrupt, polling\n");
     for (unsigned i = 0; i < 2; ++i) {
         if (!(wanted >> i & 1)) continue;
+        if (rings) {
+            ipcc[kRingEnable] = dsps[i].ipcc << 16 | DSP_SIGNAL_GLINK;
+            ipcc[kRingEnable] = dsps[i].ipcc << 16 | DSP_SIGNAL_SMP2P;
+        }
         const int failed = start(dsps[i]);
         if (failed) {IOLog("DSP %s: not started, error %d\n", dsps[i].name, failed); dsps[i].talk = nullptr;}
     }
     bool votes = true;
+    uint32_t seen = 0;
     for (unsigned quiet = 0;; quiet = quiet > 1000 ? quiet : quiet + 1) {
         bool all = true;
         for (Dsp &dsp : dsps) {
@@ -226,7 +256,9 @@ void run(void *, wait_result_t) {
             (void)rpmh_level("lcx.lvl", 0);
             (void)rpmh_level("lmx.lvl", 0);
         }
-        IOSleep(quiet < 200 ? 1 : 5);
+        // While sound runs, sound_host_watch() has the time of each period.
+        if (rings) waitForRing(seen, quiet < 200 ? 1 : sound_offered() ? 5 : 100);
+        else IOSleep(quiet < 200 ? 1 : 5);
     }
 }
 void dsp_start(void) {

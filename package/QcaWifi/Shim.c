@@ -634,6 +634,7 @@ int timeout_del(struct timeout *t)
 	t->to_flags &= ~TIMEOUT_ONQUEUE;
 	return 1;
 }
+static uint64_t timers_until;                   /* how long the thread below sleeps */
 static int timer_add(struct timeout *t, uint64_t nanoseconds)
 {
 	const int was = timeout_del(t);
@@ -642,6 +643,7 @@ static int timer_add(struct timeout *t, uint64_t nanoseconds)
 	t->to_list = (struct circq){.next = &timers, .prev = timers.prev};
 	timers.prev->next = &t->to_list;
 	timers.prev = &t->to_list;
+	if (when < timers_until) tbw_wakeup(&timers);
 	t->to_flags = (t->to_flags & ~TIMEOUT_TRIGGERED) | TIMEOUT_ONQUEUE;
 	return !was;
 }
@@ -681,7 +683,15 @@ static void interrupt_thread(void *unused)
 			second += 1000000000;
 			if (card && card->if_timer && !--card->if_timer && card->if_watchdog) card->if_watchdog(card);
 		}
-		tbw_sleep(&timers, pending ? 50000 : 1000000);
+		const uint64_t now = tbw_uptime();
+		timers_until = now + (pending ? 50000 : 100000000);
+		for (struct circq *c = timers.next; c != &timers; c = c->next) {
+			const uint64_t when = timer_of(c)->to_abstime.tv_sec * 1000000000ull + timer_of(c)->to_abstime.tv_nsec;
+			if (when < timers_until) timers_until = when;
+		}
+		if (timers_until > now) tbw_wait(&timers, timers_until - now);
+		else tbw_wait(&timers, 1000);
+		timers_until = 0;
 	}
 }
 
@@ -694,6 +704,7 @@ static void task_thread(void *unused)
 			tbw_sleep(&tasks, 0);
 			continue;
 		}
+		ticks = tbw_uptime() / (1000000000 / hz);
 		const struct task copy = *t;            /* the function may free it */
 		task_del(systq, t);
 		copy.t_func(copy.t_arg);

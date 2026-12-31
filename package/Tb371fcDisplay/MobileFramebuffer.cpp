@@ -419,6 +419,23 @@ public:
         *pixelsPerInch = 273;
         return kIOReturnSuccess;
     }
+    // The colours of the whole panel through a matrix of fixed-point numbers, for the accessibility filters. The one that changes nothing
+    // is what the panel shows anyway. WindowServer sets it with every frame until it is taken. Others are refused: the panel's own
+    // colour correction (DSPP) is not driven yet.
+    int set_matrix(unsigned location, const unsigned long long (*matrix)[3][3]) override {
+        if (!matrix) return kIOReturnBadArgument;
+        const unsigned long long one = (*matrix)[0][0];
+        bool same = one != 0;
+        for (unsigned row = 0; row < 3; ++row)
+            for (unsigned column = 0; column < 3; ++column) same &= (*matrix)[row][column] == (row == column ? one : 0);
+        static bool told;
+        if (!told) {
+            told = true;
+            IOLog("TB FB: colour matrix at %u: %llx %llx %llx, %llx %llx %llx, %llx %llx %llx\n", location, (*matrix)[0][0], (*matrix)[0][1],
+                  (*matrix)[0][2], (*matrix)[1][0], (*matrix)[1][1], (*matrix)[1][2], (*matrix)[2][0], (*matrix)[2][1], (*matrix)[2][2]);
+        }
+        return same ? kIOReturnSuccess : kIOReturnUnsupported;
+    }
     bool verify_swap(void *) override {return true;}
     void swap_begin_gated() override {arm();}
     int do_power_state_change_gated() override {

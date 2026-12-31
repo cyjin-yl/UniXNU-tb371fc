@@ -28,6 +28,7 @@
 #include <sys/vnode_internal.h>
 #include "../QcomDsp/Rpmh.h"
 #include "../RootFile/RootFile.h"
+#include "../Tb371fcCpu/SharedInterrupts.h"
 #include "Controller.h"
 
 #define PATCH ROOT_FILE_FIRMWARE "qca/htbtfw20.tlv"
@@ -331,10 +332,23 @@ static void power(void)
 
 /* ---- the device ---- */
 
+/* The receiver has some words, or a few bytes and then silence (qcom_geni_serial.c). The thread takes them and allows the next one. */
+#define ENGINE_SPI 607u                                                         /* sm8250.dtsi serial@998000, level */
+#define S_RECEIVED (1u << 26 | 1u << 27)                                        /* S_RX_FIFO_WATERMARK, S_RX_FIFO_LAST */
+static volatile uint32_t rung;
+static void ring(__unused void *context)
+{
+    set(GENI_S_IRQ_ENABLE, 0);
+    rung = rung + 1;
+    thread_wakeup((event_t)(uintptr_t)&rung);
+}
+
 static void watch(__unused void *argument, __unused wait_result_t result)
 {
-    for (;;) {
+    const bool rings = tb371fc_interrupt_attach(ENGINE_SPI, false, ring, NULL);
+    for (uint32_t seen = 0;;) {
         lck_mtx_lock(&lock);
+        set(GENI_S_IRQ_CLEAR, S_RECEIVED);                                      /* before the look: what comes later rings again */
         const bool came = collect();
         const uint64_t now = milliseconds();
         if (came) {
@@ -343,13 +357,27 @@ static void watch(__unused void *argument, __unused wait_result_t result)
                 port.out = port.in;                                             /* nobody will read it */
             }
         }
-        const uint32_t pause = now - port.used < 1000 ? 1000 : port.open ? 5000 : 100000;
+        uint32_t pause = now - port.used < 1000 ? 1000 : port.open ? 5000 : 100000;
+        const bool full = RING - (port.in - port.out) < 4;
         if (came && port.open) {
             wakeup(&port);
             selwakeup(&port.waiting);
         }
         lck_mtx_unlock(&lock);
-        nap(pause);
+        if (!rings || full) {
+            nap(full ? 5000 : pause);
+            continue;
+        }
+        if (rung) {                                                             /* it works: the look now and then is only for safety */
+            pause = 100000;
+        }
+        assert_wait_timeout((event_t)(uintptr_t)&rung, THREAD_UNINT, pause, NSEC_PER_USEC);
+        set(GENI_S_IRQ_ENABLE, S_RECEIVED);
+        if (rung != seen) {
+            clear_wait(current_thread(), THREAD_AWAKENED);
+        }
+        thread_block(THREAD_CONTINUE_NULL);
+        seen = rung;
     }
 }
 

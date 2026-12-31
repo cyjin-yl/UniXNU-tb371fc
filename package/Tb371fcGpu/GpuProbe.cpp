@@ -71,7 +71,7 @@ void ml_irq_debug_abandon(void);   // osfmk/arm/machine_routines.h: this masked 
 boolean_t ml_get_interrupts_enabled(void);
 boolean_t ml_at_interrupt_context(void);
 int get_preemption_level(void);
-extern void (*volatile gic_v3_fiq_spi_handler)(uint32_t) __attribute__((weak_import));   // osfmk/arm64/sleh.c
+bool tb371fc_interrupt_attach(unsigned, bool, void (*)(void *), void *) __attribute__((weak_import));   // Tb371fcCpu/SharedInterrupts.h
 IOReturn armcpu_spi_attach(uint32_t intid, bool edge, void (*handler)(void *), void *context, uint32_t *readback, uint64_t *router);
 // The staged AGXAccelerator (drivers/Adreno650/NativeAdrenoAccelerator.cpp, build-adreno740-accelerator.py --component Adreno650): its static
 // initializer runs only after the original IOGPUFamily kext has loaded, because the parent metaclass does not exist before that.
@@ -1225,52 +1225,16 @@ void gpuIrq(void *) {
 }
 // The secure-mode fence left CP_CACHE_FLUSH_TS set, so a working line fires as soon as it is enabled; a CP_NOP fence must fire it
 // again.
-// Without ArmCpu's GIC (armcpu-skip-gic=1) XNU's own GICv3 code owns the interrupts and hands an SPI to one hook
-// (osfmk/arm64/sleh.c). On the tablet Group 0 belongs to EL3, so the SPI is a Group 1 IRQ; else Group 0, an FIQ.
-constexpr uint64_t kGicdPhys = 0x17a00000, kGicdBytes = 0x10000;   // sm8250.dtsi, interrupt-controller@17a00000
-constexpr uint32_t kGpuIntid = 32 + 300;
-OSSharedPtr<IOMemoryMap> gGicdMap;
-void gpuSpi(uint32_t intid) {
-    if (intid == kGpuIntid) {gpuIrq(nullptr); return;}
-    *reinterpret_cast<volatile uint32_t *>(gGicdMap->getVirtualAddress() + 0x180 + 4 * (intid / 32)) = 1u << (intid % 32);
-}
-IOReturn nativeSpiAttach(uint32_t *readback, uint64_t *router) {
-    if (!&gic_v3_fiq_spi_handler) return kIOReturnUnsupported;
-    IODeviceMemory *memory = IODeviceMemory::withRange(kGicdPhys, kGicdBytes);
-    if (memory) {
-        gGicdMap = OSSharedPtr<IOMemoryMap>(memory->map(kIOMapAnywhere | kIOMapInhibitCache), OSNoRetain);
-        memory->release();
-    }
-    if (!gGicdMap) return kIOReturnNoResources;
-    void (*expected)(uint32_t) = nullptr;
-    if (!__atomic_compare_exchange_n(&gic_v3_fiq_spi_handler, &expected, &gpuSpi, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-        return kIOReturnExclusiveAccess;
-    const uintptr_t gicd = gGicdMap->getVirtualAddress();
-    const auto reg = [gicd](uint32_t at) -> volatile uint32_t & {return *reinterpret_cast<volatile uint32_t *>(gicd + at);};
-    const uint32_t word = 4 * (kGpuIntid / 32), bit = 1u << (kGpuIntid % 32), config = 0xc00 + 4 * (kGpuIntid / 16);
-    const bool group1 = !(reg(0) & (1u << 6));   // GICD_CTLR.DS, the test pe_init_fiq makes
-    uint64_t mpidr;
-    __asm__ volatile("mrs %0, mpidr_el1" : "=r"(mpidr));
-    reg(0x180 + word) = bit;                                                        // ICENABLER
-    reg(0x80 + word) = group1 ? reg(0x80 + word) | bit : reg(0x80 + word) & ~bit;   // IGROUPR
-    if (!group1) reg(0xd00 + word) = reg(0xd00 + word) & ~bit;             // IGRPMODR
-    *reinterpret_cast<volatile uint8_t *>(gicd + 0x400 + kGpuIntid) = 0xa0;          // IPRIORITYR
-    reg(config) = reg(config) & ~(2u << (2 * (kGpuIntid % 16)));                     // ICFGR: level
-    *reinterpret_cast<volatile uint64_t *>(gicd + 0x6000 + 8 * kGpuIntid) = mpidr & 0xffffffull;   // IROUTER: this CPU
-    reg(0x280 + word) = bit;                                                        // ICPENDR
-    __asm__ volatile("dsb sy" ::: "memory");
-    reg(0x100 + word) = bit;                                                        // ISENABLER
-    __asm__ volatile("dsb sy" ::: "memory");
-    *readback = reg(0x100 + word);
-    *router = *reinterpret_cast<volatile uint64_t *>(gicd + 0x6000 + 8 * kGpuIntid);
-    return *readback & bit ? kIOReturnSuccess : kIOReturnNotPermitted;
-}
+// Without ArmCpu's GIC (armcpu-skip-gic=1) XNU's own GICv3 code owns the interrupts, and SharedInterrupts.cpp hands them out.
+constexpr unsigned kGpuSpi = 300;
+constexpr uint32_t kGpuIntid = 32 + kGpuSpi;
 bool gpuInterrupt() {
     native_gpu_step = 140;
     uint32_t readback = 0;
     uint64_t router = ~0ull;
     IOReturn attached = armcpu_spi_attach(kGpuIntid, false, gpuIrq, nullptr, &readback, &router);
-    if (attached == kIOReturnNotReady) attached = nativeSpiAttach(&readback, &router);
+    if (attached == kIOReturnNotReady && tb371fc_interrupt_attach)
+        attached = tb371fc_interrupt_attach(kGpuSpi, false, gpuIrq, nullptr) ? kIOReturnSuccess : kIOReturnExclusiveAccess;
     gIrqAttached = attached == kIOReturnSuccess;
     IOSleep(20);
     const uint32_t first = gIrqCount;

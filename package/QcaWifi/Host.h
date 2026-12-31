@@ -24,6 +24,7 @@ void tbw_lock(void);
 void tbw_unlock(void);
 int tbw_sleep(const volatile void *channel, uint64_t nanoseconds);  /* 0 for ever; nonzero: nobody called tbw_wakeup() in time */
 void tbw_wakeup(const volatile void *channel);
+void tbw_wait(const volatile void *channel, uint64_t nanoseconds);  /* one thread: until tbw_wakeup(), a vector or that time; early at will */
 int tbw_thread(void (*function)(void *), void *argument);
 int tbw_firmware(const char *name, void **data, size_t *size);         /* free it with tbw_free() */
 

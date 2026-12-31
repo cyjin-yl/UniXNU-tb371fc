@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// The kernel owns the GIC (pe_fiq.c, sleh.c) and hands every SPI to one hook, which nothing used on this board: all drivers
-// polled. This file sets the hook and gives single SPIs to drivers. Firmware at EL3 has put them all in Group 1.
+// The kernel owns the GIC (pe_fiq.c, sleh.c) and hands every SPI to one hook. Only the GPU's driver used it, all others
+// polled. This file owns the hook and gives single SPIs to drivers. Firmware at EL3 has put them all in Group 1.
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLib.h>
 #include <libkern/c++/OSSharedPtr.h>

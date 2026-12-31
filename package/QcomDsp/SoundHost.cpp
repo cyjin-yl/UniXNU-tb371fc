@@ -43,7 +43,7 @@ uint32_t played() {
     return periods < written ? uint32_t(periods) : written;
 }
 void keepTime(void *, wait_result_t) {
-    for (;; IOSleep(1)) sound_host_watch();
+    for (;; IOSleep(since ? 1 : 20)) sound_host_watch();
 }
 
 // The four lines of the primary TDM port, and no pull: pinctrl-sm8250.c, tile "west".
