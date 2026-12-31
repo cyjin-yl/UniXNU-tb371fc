@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 29028,
-      "sha256": "a3590fd9b0131904b5bbb42a8567130c56d33a0a4f8d4806f2cae0b72ed921fd"
+      "bytes": 28943,
+      "sha256": "737e925cec8219b844d721654a4009c47a955429d23b599b2b08f29c999c2ab2"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -4361,8 +4361,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 18277,
-      "sha256": "8252e5de34936aba89ca46ad748a9449d4b27aa3d059c5217cfc5e198d8e057f"
+      "bytes": 18330,
+      "sha256": "a3ef366f4ff7dbe4608085417f86553df28e26cdcacc486cc96586924d883071"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -7566,8 +7566,8 @@
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "0df860050f170da45df742c94b2dc3834c48a845a9909d53677ef83f2eca6302",
-      "bytes": 20653,
+      "sha256": "5c60699a03a74762f74f79fd1e7a2a1a26e875a84d5e0088349bf3602dcd09c9",
+      "bytes": 20819,
       "component": "route-a-macos"
     },
     {

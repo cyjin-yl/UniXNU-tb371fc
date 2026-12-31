@@ -419,20 +419,20 @@ public:
         *pixelsPerInch = 273;
         return kIOReturnSuccess;
     }
-    // The colours of the whole panel through a matrix of fixed-point numbers, for the accessibility filters. The one that changes nothing
-    // is what the panel shows anyway. WindowServer sets it with every frame until it is taken. Others are refused: the panel's own
-    // colour correction (DSPP) is not driven yet.
-    int set_matrix(unsigned location, const unsigned long long (*matrix)[3][3]) override {
+    // The colours of the whole panel through a matrix, for the accessibility filters: three offsets before it, three rows, three offsets
+    // after it. The one that changes nothing is what the panel shows anyway. WindowServer sets it with every frame until it is taken.
+    // Others are refused: the panel's own colour correction (DSPP) is not driven yet.
+    int swap_set_color_matrix(void *matrix, unsigned function, unsigned) override {
         if (!matrix) return kIOReturnBadArgument;
-        const unsigned long long one = (*matrix)[0][0];
-        bool same = one != 0;
-        for (unsigned row = 0; row < 3; ++row)
-            for (unsigned column = 0; column < 3; ++column) same &= (*matrix)[row][column] == (row == column ? one : 0);
+        uint32_t word[15];
+        memcpy(word, matrix, sizeof word);
+        bool same = word[3] != 0;
+        for (unsigned i = 0; i < 15; ++i) same &= word[i] == (i == 3 || i == 7 || i == 11 ? word[3] : 0);
         static bool told;
-        if (!told) {
+        if (!same && !told) {
             told = true;
-            IOLog("TB FB: colour matrix at %u: %llx %llx %llx, %llx %llx %llx, %llx %llx %llx\n", location, (*matrix)[0][0], (*matrix)[0][1],
-                  (*matrix)[0][2], (*matrix)[1][0], (*matrix)[1][1], (*matrix)[1][2], (*matrix)[2][0], (*matrix)[2][1], (*matrix)[2][2]);
+            IOLog("TB FB: colour matrix %u not shown: %x %x %x, %x %x %x, %x %x %x\n", function, word[3], word[4], word[5], word[6], word[7],
+                  word[8], word[9], word[10], word[11]);
         }
         return same ? kIOReturnSuccess : kIOReturnUnsupported;
     }

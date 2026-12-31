@@ -83,6 +83,7 @@
 #define GENI_RX_WATERMARK 0x810u
 #define GENI_RX_READY_WATERMARK 0x814u
 #define GENI_EVENTS 0xe18u
+#define GENI_IRQ_ENABLE 0xe1cu
 #define GENI_PARAMETERS_0 0xe24u
 #define GENI_PARAMETERS_1 0xe28u
 #define GENI_DMA_CLOCK_GATES 0xe30u
@@ -292,6 +293,7 @@ static const char *start_engine(void)
     set(GENI_M_IRQ_ENABLE, 0);
     set(GENI_S_IRQ_ENABLE, 0);
     set(GENI_EVENTS, 0);
+    set(GENI_IRQ_ENABLE, get(GENI_IRQ_ENABLE) | 3u << 2);                       /* of both sequencers: GENI_M_IRQ_EN, GENI_S_IRQ_EN */
     set(GENI_CLOCK_GATES, get(GENI_CLOCK_GATES) | 0x7f);
     set(GENI_DMA_CLOCK_GATES, get(GENI_DMA_CLOCK_GATES) | 0xf);
     set(GENI_OUTPUT, 0x7f);
