@@ -57,12 +57,13 @@ class TrimAndRootTest(unittest.TestCase):
                                             base + "other": b""})
         # The account records are a link to the root: opendirectoryd wants them on APFS.
         self.assertEqual(text.decode().splitlines(), [
-            "555 private/var/empty/", "755 private/var/db/", "120755 private/var/db/dslocal", "644 private/var/db/other"])
+            "555 private/var/empty/", "755 private/var/db/", "755 private/var/db/dslocal/",
+            "120755 private/var/db/dslocal/nodes", "644 private/var/db/other"])
 
     def test_the_index_of_the_account_records_is_on_the_data_volume(self):
         node = make_launchd_root.DATA_TEMPLATE + "private/var/db/dslocal/nodes/Default/"
         self.assertEqual(make_launchd_root.account_index({node + "users/root.plist": b""}),
-                         {node + "sqlindex": "/private/var/db/dslocal.sqlindex"})
+                         {node + "sqlindex": "/private/var/db/dslocal/sqlindex"})
         self.assertEqual(make_launchd_root.account_index({"/etc/hosts": b""}), {})
 
     def test_the_service_cache_keeps_what_the_root_has(self):

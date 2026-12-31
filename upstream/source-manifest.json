@@ -3955,8 +3955,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 18332,
-      "sha256": "5e706fa6d9deca088587d5420d3af1bf0c1ef20cd609d0625a0b0c330149faa4"
+      "bytes": 18888,
+      "sha256": "cc5766de7f54782426b4b540ae0cde1b92e0ba1040de4eed259292ac6104144a"
     },
     {
       "path": "scripts/route_a_guest_lab/dsc/seal.sh",
@@ -4041,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 10432,
-      "sha256": "79f264ac2f0608d1bdbf4fadadd95f3d5d1c892fe9dd06b75c8ec5c6658e0700"
+      "bytes": 10969,
+      "sha256": "26ae2b4aa0aebf09717a242dea03d1bbfb94b45b4513f58586b3e192db10e1cf"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -5292,8 +5292,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 11677,
-      "sha256": "ccb08a58661764cb7d2ef2eefac37a58a3cf2ead6b45cd721dd61e3654488186"
+      "bytes": 11796,
+      "sha256": "1cf955216f5673272bf8f0a6a89bc9fb9c7a9fea81d3b5893142c7e2fde56763"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",

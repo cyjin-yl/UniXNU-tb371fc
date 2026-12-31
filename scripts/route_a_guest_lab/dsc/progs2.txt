@@ -207,3 +207,13 @@ $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/System Settings.app/Contents
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Utilities/Activity Monitor.app/Contents/XPCServices/com.apple.activitymonitor.helper.xpc/Contents/MacOS/com.apple.activitymonitor.helper
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Utilities/Activity Monitor.app/Contents/MacOS/Activity Monitor
 $LAB/ext/ex25/26C5035r__Mac17,7/System/Applications/Preview.app/Contents/MacOS/Preview
+$LAB/ext/overlay/usr/libexec/secd
+$LAB/ext/overlay/usr/libexec/symptomsd
+$LAB/ext/overlay/usr/libexec/PerfPowerServices
+$LAB/ext/overlay/usr/libexec/audiomxd
+$LAB/ext/overlay/usr/libexec/audioanalyticsd
+$LAB/ext/overlay/usr/libexec/airportd
+$LAB/ext/overlay/usr/sbin/BTLEServer
+$LAB/ext/overlay/usr/sbin/BTLEServerAgent
+$LAB/ext/overlay/System/Library/CoreServices/BluetoothUIServer.app/Contents/MacOS/BluetoothUIServer
+$LAB/ext/overlay/System/Library/PrivateFrameworks/SystemAdministration.framework/XPCServices/writeconfig.xpc/Contents/MacOS/writeconfig

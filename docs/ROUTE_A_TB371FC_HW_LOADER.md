@@ -137,7 +137,8 @@ draws nothing. After that point `vc-text=1` replaces the bands with kernel text,
   registers it permits is known only for what Linux uses.
 - **Watchdog.** If Linux armed the APSS watchdog before kexec, the tablet resets by itself after
   the timeout. Check `/sys/class/watchdog/` first.
-- **`vmm-present=1`.** Kept from the QEMU tree; not true of the tablet.
+- **`vmm-present`.** 0 for the tablet and its full QEMU model since 2026-12-31. It was 1, kept from the early QEMU tree, and
+  `bluetoothd` then logged `Bluetooth is running inside a Virtual Machine, so skipping chip initialization`.
 
 ## Remaining blockers to a real boot
 
