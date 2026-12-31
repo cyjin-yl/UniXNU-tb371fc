@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 15468,
-      "sha256": "55c792c7e9d5ef64203df8f87acdfdc56cd4b9b52dcc38a9496fbad8493d9909"
+      "bytes": 15582,
+      "sha256": "5ec3972167aaa0d46a203ba939c99372697e93e6c9ff125f7640b517b59d981d"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
