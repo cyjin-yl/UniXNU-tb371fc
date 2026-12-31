@@ -1,4 +1,4 @@
-"""The list of services that programs did not find, from authored log lines and plists."""
+"""The lists that the guest lab makes for the root builder: services not found, and resources, from authored inputs."""
 from collections import Counter
 import importlib.util
 from pathlib import Path
@@ -6,10 +6,17 @@ import plistlib
 import tempfile
 import unittest
 
-TOOL = Path(__file__).resolve().parents[1] / "scripts/route_a_guest_lab/lost_services.py"
-SPEC = importlib.util.spec_from_file_location("guest_lab_lost_services", TOOL)
-tool = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(tool)
+
+
+def load(name):
+    path = Path(__file__).resolve().parents[1] / f"scripts/route_a_guest_lab/{name}.py"
+    spec = importlib.util.spec_from_file_location(f"guest_lab_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tool, lister = load("lost_services"), load("resources")
 
 LOG = """\
 2026-01-01 00:00:00.000 Df Dock[20:1a] [com.apple.xpc:connection] [0x10] activating connection: mach=true listener=false peer=false name=org.example.a
@@ -31,6 +38,15 @@ class LostServices(unittest.TestCase):
             (jobs / "a.plist").write_bytes(plistlib.dumps({"ProgramArguments": ["/usr/libexec/a", "-x"], "MachServices": {"org.example.a": True}}))
             (jobs / "broken.plist").write_text("<?xml broken")
             self.assertEqual(tool.offers(Path(directory)), {"org.example.a": ("LaunchDaemons/a.plist", "/usr/libexec/a")})
+
+    def test_programs_among_the_resources_are_left_to_the_root_builder(self):
+        with tempfile.TemporaryDirectory() as overlay:
+            base = "/System/Library/PrivateFrameworks/A.framework/Versions/A"
+            resources = Path(overlay + base) / "Resources"
+            resources.mkdir(parents=True)
+            for name, data in {"Info.plist": b"<plist/>", "helperd": b"\xca\xfe\xba\xbe\0\0\0\2", "thin": b"\xcf\xfa\xed\xfe"}.items():
+                (resources / name).write_bytes(data)
+            self.assertEqual(lister.resources(overlay, [base + "/A"], 1), ([base + "/Resources/Info.plist"], []))
 
 
 if __name__ == "__main__":

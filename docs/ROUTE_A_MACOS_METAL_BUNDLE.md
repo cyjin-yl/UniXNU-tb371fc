@@ -420,6 +420,13 @@ What System Settings showed next. The parts named here are in `l1.env` now; **a 
 | `ViewBridgeAuxiliary`, `CursorUIViewService`, `SetStoreUpdateService`, `QuickLookUIService` | XPC services inside frameworks; no launchd plist names them |
 | unknown | `GeneralSettings` ended itself: `assertion failed … -[NSViewServiceMarshal hostWindowModalSessionStatus:]`. Whether a service is missing or QEMU's slowness is the reason is open |
 
+The first root with these parts (2026-12-31) stayed black. Two causes, both found with `launchd.log` and the busiest processes in the `PROFILE` lines:
+
+- `launchd.log`: `Missing executable detected … backgroundtaskmanagementd`. The program was there, but not executable and not lowered: `resources.py` had listed it among its framework's resources, and the copy replaced the lowered program. `loginwindow` waits for that service without a limit. `resources.py` now leaves programs out, and the root builder keeps the lowered one. The same had hit `uninstalld` before.
+- `coreauthd` asks for `com.apple.biometrickitd` again as soon as it fails, about 70 times a second. It stays out until that service can run.
+
+`launchctl bootout system/LABEL` of the unusable services let the same run go on to the session.
+
 `scripts/route_a_guest_lab/lost_services.py` lists all services that programs asked launchd for in vain, with the plist and program that offers each.
 
 A tap on a Dock icon opened its menu once instead of the program: QEMU was so slow that the lift arrived late and counted as a long press. `launchctl asuser 501 open -a NAME` starts a program from the root shell. `sample NAME 1 -file /tmp/s.txt` shows where a program waits (without symbols of the cache; `ns.py` names the addresses).

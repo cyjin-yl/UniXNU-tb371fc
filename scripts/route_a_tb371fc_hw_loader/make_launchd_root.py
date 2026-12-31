@@ -727,9 +727,10 @@ def main():
         plain.update((name, data) for name, data, _ in apple)
         changed = job_environment(apple, args.job_environment)
         plain.update((name, plistlib.dumps(value)) for name, value in changed.items())
-        plain.update((name, image.read(name)) for name in args.copy)
+        # a program that is also in a list of copies stays the lowered one
+        plain.update((name, image.read(name)) for name in args.copy if name not in files)
         if args.language:
-            keep_languages(plain, dict.fromkeys(args.copy), args.language)
+            keep_languages(plain, [name for name in dict.fromkeys(args.copy) if name in plain], args.language)
         plain.update(own)
         if args.service_cache:
             plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed, [*files, *plain])
