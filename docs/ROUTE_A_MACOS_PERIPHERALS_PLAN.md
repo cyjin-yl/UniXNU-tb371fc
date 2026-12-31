@@ -27,3 +27,14 @@ State: 2026-12-31.
 | NPU | `npu/` | Missing | After the desktop; Core ML has no public backend interface |
 
 Parts that share a base: ADSP, SLPI and CDSP all need the same three things (loading a signed image through PAS, shared memory with GLINK, and QRTR or APR on top). The first two are in `package/QcomDsp`.
+
+## Interrupts
+
+Until 2026-12-31 every driver polled: the kernel handed shared interrupts to a hook that nothing set. `package/Tb371fcCpu/SharedInterrupts.cpp` sets it and gives single GIC lines to drivers (`tb371fc_interrupt_attach`), and pins of the TLMM to a waiting thread (`tb371fc_pin_wait`). A driver whose line cannot be attached polls as before.
+
+| Driver | Before | Now | Seen in |
+|---|---|---|---|
+| microSD (`GIC_SPI 204`) | sleeps of 1 ms, then asking | end of transfer; `sdcc2-poll=1` goes back | QEMU: 2 ms instead of 6.5 ms of waiting per read in a busy machine |
+| Keyboard cover (pin 110, low) | every 4 ms | interrupt | QEMU: attached; no key pressed yet |
+| Touch, pen (`Tb371fcTouchBoard.h`'s pin, rising) | every 2 ms | interrupt | Compiled: the QEMU model has no touch firmware |
+| Buttons (10 ms), sound and microphone (1 ms), DSP messages, Wi-Fi, Bluetooth | | not converted yet | |

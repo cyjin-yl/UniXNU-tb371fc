@@ -52,7 +52,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 static void delay(unsigned us) { IODelay(us); }
 // Written out before the step: a bus access that never answers leaves nothing behind.
 extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, nullptr, 0, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0};
 static uint64_t readBytes, readNs; /* under lock */
 
 // ADMA2. The controller is not coherent, so the area's lines are cleaned and dropped on both sides of a transfer.
@@ -80,6 +80,41 @@ static void rest(unsigned us)
     restCount++;
 }
 
+// The controller's line, sm8250.dtsi mmc@8804000: GIC_SPI 204, level. It carries only what the signal enable register lets through.
+extern "C" __attribute__((weak)) bool tb371fc_interrupt_attach(unsigned, bool, void (*)(void *), void *) {return false;}   // SharedInterrupts.cpp has the real one
+static constexpr unsigned kSdcc2Spi = 204;
+static constexpr uint32_t kSignals = 0x08804038, kStatus = 0x08804030, kEnds = 0xffff8002u;   // transfer complete, any error
+static volatile bool ended;
+static unsigned lostEnds;
+
+static void transferEnded(void *)
+{
+    store(kSignals, 4, 0);   // the status bit stays for the reader
+    ended = true;
+    thread_wakeup(const_cast<bool *>(&ended));
+}
+
+static void expectEnd(sdcc2_host *)
+{
+    ended = false;
+    store(kSignals, 4, kEnds);
+}
+
+static void waitEnd(sdcc2_host *host)
+{
+    const uint64_t start = mach_absolute_time();
+    assert_wait_timeout(const_cast<bool *>(&ended), THREAD_UNINT, 100, NSEC_PER_MSEC);
+    if (ended) clear_wait(current_thread(), THREAD_AWAKENED);
+    thread_block(THREAD_CONTINUE_NULL);
+    restTicks += mach_absolute_time() - start;
+    restCount++;
+    if (ended) return;
+    store(kSignals, 4, 0);
+    if (!(load(kStatus, 4) & kEnds) || ++lostEnds < 3) return;
+    host->wait_end = nullptr;   // the transfer had ended and nobody said so: back to sleeping and asking
+    IOLog("RouteA SDCC2: no interrupts, polling\n");
+}
+
 static void useDma()
 {
     uint32_t off = 0;
@@ -93,6 +128,12 @@ static void useDma()
     sdcc2Host.dma_physical = physical;
     sdcc2Host.dma_sync = sync;
     sdcc2Host.sleep_us = rest;
+    uint32_t poll = 0;
+    store(kSignals, 4, 0);
+    if (!(PE_parse_boot_argn("sdcc2-poll", &poll, sizeof poll) && poll) && tb371fc_interrupt_attach(kSdcc2Spi, false, transferEnded, nullptr)) {
+        sdcc2Host.expect_end = expectEnd;
+        sdcc2Host.wait_end = waitEnd;
+    }
     sdcc2Host.dma_area = static_cast<uint8_t *>(dmaMemory->getBytesNoCopy());
 }
 
@@ -292,8 +333,8 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
         error = sdcc2_init(&sdcc2Host);
     }
     if (!error) useDma();
-    IOLog("RouteA SDCC2: %s, %s, %u commands without a completion bit\n", error ? "no card" : !(sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED) ? "19.2 MHz" : sdcc2Host.flags & SDCC2_HOST_1V8 ? "100 MHz" : "50 MHz",
-          sdcc2Host.dma_area ? "ADMA2" : "data port", sdcc2Host.silent_commands);
+    IOLog("RouteA SDCC2: %s, %s%s, %u commands without a completion bit\n", error ? "no card" : !(sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED) ? "19.2 MHz" : sdcc2Host.flags & SDCC2_HOST_1V8 ? "100 MHz" : "50 MHz",
+          sdcc2Host.dma_area ? "ADMA2" : "data port", sdcc2Host.wait_end ? " with interrupt" : "", sdcc2Host.silent_commands);
     if (!error) *sectors = sdcc2Host.sectors;
     return error;
 }

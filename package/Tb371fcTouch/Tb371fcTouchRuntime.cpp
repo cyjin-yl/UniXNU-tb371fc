@@ -9,6 +9,7 @@
 #include "Tb371fcTouchBoard.h"
 #include "Tb371fcTouchPublish.h"
 extern "C" {
+#include "../Tb371fcCpu/SharedInterrupts.h"
 #include "GeniSpi.h"
 #include "NvtProtocol.h"
 extern const uint8_t native_touch_firmware[];
@@ -47,6 +48,7 @@ struct Session {
     nvt_fw_info info = {};
     uint64_t clocks[8] = {};
     unsigned selectedLevel = 0, selectedHz = 0;
+    tb371fc_pin attention = {};
 };
 uint64_t clockRate(uint32_t cfg, uint32_t m, uint32_t n) {
     unsigned source = (cfg >> 8) & 7, hid = cfg & 31, mode = (cfg >> 12) & 3;
@@ -153,6 +155,9 @@ bool startBus(Session &s) {
     return stage(4, rc);
 }
 void armAttention(Session &s) {
+    if (s.attention.attached) return;   // again after a second firmware download
+    if (tb371fc_pin_attach(&s.attention, reinterpret_cast<volatile uint32_t *>(s.irqPin.va), TB371FC_PIN_RISING)) return;
+    printf("TB TOUCH: no interrupt, polling\n");
     wr(s.irqPin.va, 8, (1u << 4) | (1u << 2) | (1u << 1));
     wr(s.irqPin.va, 12, 0);
 }
@@ -192,11 +197,19 @@ void run(void *, wait_result_t) {
     unsigned idle = 0, watchdog = 0, errors = 0, published = 0, ticks = 0; bool writing = false;
     uint8_t report[TB371FC_TOUCH_REPORT_BYTES] = {};
     for (;;) {
-        IOSleep(2);
-        if (++ticks % 5000 == 0) stage(8); // Ten-second compact status in normal kernel log.
-        bool edge = (rd(s->irqPin.va, 12) & 1) != 0;
-        if (edge) {wr(s->irqPin.va, 12, 0); (tb371fc_touch_edges = tb371fc_touch_edges + 1);}
-        if (!edge && ++idle < 250) continue;
+        bool edge;
+        if (s->attention.attached) {
+            edge = tb371fc_pin_wait(&s->attention, 500);
+            if (edge) tb371fc_touch_edges = tb371fc_touch_edges + 1;
+            ticks += 250;
+        } else {
+            IOSleep(2);
+            edge = (rd(s->irqPin.va, 12) & 1) != 0;
+            if (edge) {wr(s->irqPin.va, 12, 0); (tb371fc_touch_edges = tb371fc_touch_edges + 1);}
+            ++ticks;
+            if (!edge && ++idle < 250) continue;
+        }
+        if (ticks >= 5000) {ticks = 0; if (!edge) stage(8);} // Compact status in the kernel log, ten seconds of rest apart.
         idle = 0;
         rc = nvt_read_points(&s->chip, report + 1); // nvt_read strips the wire address/dummy.
         (tb371fc_touch_reads = tb371fc_touch_reads + 1);

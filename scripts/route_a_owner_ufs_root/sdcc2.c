@@ -306,10 +306,12 @@ static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, u
     h->store(HC + 0x58, 4, (uint32_t)(h->dma_physical + table));
     h->store(HC + 0x5c, 4, (uint32_t)((h->dma_physical + table) >> 32));
     h->store(HC + 4, 4, 512U | (blocks << 16));
+    if (h->wait_end) h->expect_end(h);
     int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI | TRNMOD_DMA, 3U);
     if (!err) {
-        /* 25 MB/s at 50 MHz: sleep for most of the transfer, then poll. */
-        if (h->sleep_us && blocks >= 64U) h->sleep_us(blocks * (h->flags & SDCC2_HOST_1V8 ? 8U : 16U));
+        /* Or, at 25 MB/s with 50 MHz: sleep for most of the transfer, then poll. */
+        if (h->wait_end) h->wait_end(h);
+        else if (h->sleep_us && blocks >= 64U) h->sleep_us(blocks * (h->flags & SDCC2_HOST_1V8 ? 8U : 16U));
         err = wait_bits(h, STATUS, 4, 2, 2);
     }
     if (!err) {
