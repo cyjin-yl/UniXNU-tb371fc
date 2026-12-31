@@ -37,6 +37,10 @@ struct sdcc2_host {
     uint64_t dma_physical;
     void (*dma_sync)(struct sdcc2_host *host, size_t offset, size_t bytes, int to_device);
     void (*sleep_us)(unsigned usec); /* optional: gives the processor away while a transfer runs */
+    /* Optional: the end of a transfer as an interrupt. expect_end() is called before the transfer's command,
+     * wait_end() after it; that returns at the end or an error of the transfer, or after about 100 ms. */
+    void (*expect_end)(struct sdcc2_host *host);
+    void (*wait_end)(struct sdcc2_host *host);
     int (*io_1v8)(struct sdcc2_host *host); /* optional: gives the card's lines 1.8 V. Without it the card stays at 3 V */
     uint8_t last_command;            /* for the report of a failed start */
     uint32_t silent_commands;        /* commands that ended without their completion bit */

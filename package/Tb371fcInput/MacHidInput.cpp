@@ -20,6 +20,7 @@
 #include "../Tb371fcButtons/Tb371fcButtonsCore.h"
 #include "Tb371fcEngine.h"
 extern "C" {
+#include "../Tb371fcCpu/SharedInterrupts.h"
 #include "../Tb371fcTouch/Tb371fcTouchPublish.h"
 void tb371fc_touch_start(void);
 void native_buttons_set_sink(void (*callback)(void *, uint32_t), void *context);
@@ -335,8 +336,12 @@ void keyboard(void *, wait_result_t) {
     IOLog("TB INPUT: keyboard %s\n", device ? "published" : "not published");
     if (!device) return;
     unsigned errors = 0;
+    static tb371fc_pin attention;
+    const bool interrupt = tb371fc_pin_attach(&attention, reinterpret_cast<volatile uint32_t *>(k->line.base), TB371FC_PIN_LEVEL_LOW);
+    if (!interrupt) IOLog("TB INPUT: keyboard without interrupt, polling\n");
     for (;;) {
-        IOSleep(4);
+        if (interrupt) tb371fc_pin_wait(&attention, 1000);
+        else IOSleep(4);
         // The line is low as long as the cover has a report. Never log a report: it is what the user types.
         for (unsigned burst = 0; burst < 16 && !(k->line.read(4) & 1); ++burst) {
             size_t length = 0;
@@ -359,7 +364,7 @@ void start(thread_continue_t body) {
     if (kernel_thread_start(body, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
 void testLines(void *, wait_result_t) {
-    for (;; IOSleep(20)) {
+    for (;; IOSleep(200)) {
         if (!__atomic_load_n(&tb371fc_input_test_line[0], __ATOMIC_ACQUIRE)) continue;
         tb371fc_input_test(tb371fc_input_test_line);
         __atomic_store_n(&tb371fc_input_test_line[0], 0, __ATOMIC_RELEASE);

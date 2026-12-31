@@ -2367,6 +2367,18 @@
       "sha256": "518ce0b4ec85c14534ca3114b841ffba73d67d28a6e1985291c5b7d963951c9e"
     },
     {
+      "path": "package/Tb371fcCpu/SharedInterrupts.cpp",
+      "sha256": "b6154e6640989a8d2f34ed99c9f8674c97849994bc42794c71b10f749ef0739e",
+      "bytes": 6587,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcCpu/SharedInterrupts.h",
+      "sha256": "7a8b62b7f0690f60d326522e9dd4a0dd555cb8530b5edb7d75faa09db9bdd4d4",
+      "bytes": 1760,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/Tb371fcDisplay/DisplayLifecycle.cpp",
       "sha256": "22037aeaf9c9a853306cb5966f212ec9bad9287d8d4c6d39ecc222cd090b9f93",
       "bytes": 5446,
@@ -2697,8 +2709,8 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchRuntime.cpp",
-      "sha256": "e86fcf9b76119780c6df26b6467a33786cba18249b7afbd2b3a28c9e038d5923",
-      "bytes": 12624,
+      "sha256": "fa6209080764202727361cd95d03210ed735eb4c4ee547681efdf05112f96744",
+      "bytes": 13251,
       "component": "touch-v121"
     },
     {
@@ -4538,16 +4550,16 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 18897,
-      "sha256": "609cab16821a748211613241d1d40ee4841a7d6d54ba052d04a7290e5a81558e",
+      "bytes": 18991,
+      "sha256": "c58133246b5367d94ff3377bf82f701b948bb7427301ff37e94912cdd03e77a4",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 2908,
-      "sha256": "6a762d0af38c5fb6080d886d074451f52f351b3c450732cb75d4e1ca3d21775d",
+      "bytes": 3221,
+      "sha256": "2c278957416eeef2e203916216c05e63c7114ff1b46c8c61217adc3cd82953f1",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -4562,8 +4574,8 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 13438,
-      "sha256": "5ebc1b77724c20f4bb1372d7861849cc464cc6152db7cf301b2d7a9161398add",
+      "bytes": 15185,
+      "sha256": "88f94dc801022d0a9936a83c9b25e5d90478c79046f53ab246bb5e8596179d29",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
@@ -7212,8 +7224,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "b085f5f24aa92c5af3e728898baa5631f6c76affe616ca4506310ad73b337297",
-      "bytes": 23022,
+      "sha256": "12fa2d767a3627e8ad5d76f0aa25e2f0c015ead20142d207657012a3b433ab6d",
+      "bytes": 23378,
       "component": "route-a-macos"
     },
     {
@@ -7224,8 +7236,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "a943ba37506cd342365454a951c67d7bba67ab5de48acfc8ed4917b5c2ada903",
-      "bytes": 18702,
+      "sha256": "2c3bd05b23ba2205edcf80fbb684d92a745d6fb40806476d9e3cb535b7603cdf",
+      "bytes": 18794,
       "component": "route-a-macos"
     },
     {
@@ -7613,5 +7625,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 946
+  "file_count": 948
 }
