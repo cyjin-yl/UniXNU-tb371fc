@@ -294,8 +294,12 @@ void AGXDeviceUserClient::dropViews(uint32_t token)
         else if(views_)for(size_t i=0;i<MaxViews;++i) {View &v=views_[i];if(v.descriptor) {view=v.descriptor;v.descriptor=nullptr;v.token=0;break;}}
         IOLockUnlock(g.lock);
         if(!view)return;
-        /* The returned reference is the last one outside the descriptor's own list: dropping it frees the map, which unmaps the user range. */
-        while(removeMappingForDescriptor(view))native_adreno_metal_diag.forced_unmaps=native_adreno_metal_diag.forced_unmaps+1;
+        /* The caller owns the returned reference (OSPtr is a plain pointer in this build): it was never dropped, so the user mapping of a killed
+         * client stayed and freeing its BOs panicked pmap_assert_free. The user's task still exists when its connection closes. */
+        while(IOMemoryMap *map=removeMappingForDescriptor(view)) {
+            map->unmap();map->release();
+            native_adreno_metal_diag.forced_unmaps=native_adreno_metal_diag.forced_unmaps+1;
+        }
         view->release();
     }
 }

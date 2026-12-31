@@ -1201,8 +1201,8 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "dcba6406819745ae7462f370578bfc4ceefc7068bec4616e2d1e054c42f32db7",
-      "bytes": 56695,
+      "sha256": "af8fcb417a97b4abd52e5c2c488e939da1b06ad9154e774d0d1ba1f4bb1cf926",
+      "bytes": 56912,
       "component": "gpu-backend-v129",
       "local_revision": {
         "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 13600,
-      "sha256": "4b62df54c0c35630641844627832065316729db75a8b8869e29b54317cf89440"
+      "bytes": 14214,
+      "sha256": "a845f2597f73c6d834cc45414a539e71727927801ea6e558b35c21824f218450"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
