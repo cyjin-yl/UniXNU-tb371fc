@@ -9,6 +9,7 @@
 #include <kern/kalloc.h>
 #include <kern/locks.h>
 #include <kern/startup.h>
+#include <kern/sched_prim.h>
 #include <kern/thread.h>
 #include <libkern/crypto/rand.h>
 #include <libkern/libkern.h>
@@ -36,6 +37,7 @@
 #include "Host.h"
 #include "../QcomDsp/Rpmh.h"
 #include "../RootFile/RootFile.h"
+#include "../Tb371fcCpu/SharedInterrupts.h"
 #include "tb371fc_pcie0_wifi.h"
 
 /* boot_progress.c has the real one: a stream of the applications SMMU that is not translated. */
@@ -190,6 +192,45 @@ uint32_t tbw_msi_pending(void)
     return pending;
 }
 
+/* The receiver's vectors 0 to 31 are one interrupt. Its handler masks them; tbw_wait() allows them again. */
+#define MSI_SPI 141u                                    /* sm8250.dtsi pcie@1c00000 "msi0", level */
+static volatile uint32_t rung;
+static uint32_t seen;                                   /* by the driver's thread */
+static bool rings;
+static const volatile void *waiting;
+static void ring(__unused void *context)
+{
+    ml_io_write32(card.dbi + MSI_MASK, ~0u);
+    rung = rung + 1;
+    thread_wakeup((event_t)(uintptr_t)waiting);
+}
+void tbw_wait(const volatile void *channel, uint64_t nanoseconds)
+{
+    uint64_t deadline;
+    if (!rings) {
+        rings = tb371fc_interrupt_attach(MSI_SPI, false, ring, NULL);
+    }
+    if (!rings || !rung) {                              /* until the first one came, it may be that none ever does */
+        nanoseconds = MIN(nanoseconds, NSEC_PER_MSEC);
+    }
+    if (!rings) {
+        (void)tbw_sleep(channel, nanoseconds);
+        return;
+    }
+    waiting = channel;
+    nanoseconds_to_absolutetime(nanoseconds, &deadline);
+    clock_absolutetime_interval_to_deadline(deadline, &deadline);
+    assert_wait_deadline((event_t)(uintptr_t)channel, THREAD_UNINT, deadline);
+    ml_io_write32(card.dbi + MSI_MASK, 0);
+    if (rung != seen) {
+        clear_wait(current_thread(), THREAD_AWAKENED);
+    }
+    lck_mtx_unlock(&lock);
+    thread_block(THREAD_CONTINUE_NULL);
+    lck_mtx_lock(&lock);
+    seen = rung;
+}
+
 static void window(unsigned number, uint32_t type, uint64_t from, uint64_t size, uint64_t to)
 {
     const uintptr_t at = card.iatu + TB371FC_IATU_OUTBOUND_OFF(number);
@@ -291,7 +332,7 @@ static void receive_msi(void)
     ml_io_write32(card.dbi + MSI_ADDRESS, (uint32_t)card.arena);
     ml_io_write32(card.dbi + MSI_ADDRESS + 4, (uint32_t)(card.arena >> 32));
     ml_io_write32(card.dbi + MSI_STATUS, ~0u);
-    ml_io_write32(card.dbi + MSI_MASK, ~0u);            /* no interrupt: the driver's thread reads the status */
+    ml_io_write32(card.dbi + MSI_MASK, ~0u);            /* until tbw_wait() */
     ml_io_write32(card.dbi + MSI_ENABLE, ~0u);
 }
 

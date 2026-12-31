@@ -30,11 +30,17 @@ Parts that share a base: ADSP, SLPI and CDSP all need the same three things (loa
 
 ## Interrupts
 
-Until 2026-12-31 every driver polled: the kernel handed shared interrupts to a hook that nothing set. `package/Tb371fcCpu/SharedInterrupts.cpp` sets it and gives single GIC lines to drivers (`tb371fc_interrupt_attach`), and pins of the TLMM to a waiting thread (`tb371fc_pin_wait`). A driver whose line cannot be attached polls as before.
+Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared interrupts to one hook, and the GPU's driver had taken it. `package/Tb371fcCpu/SharedInterrupts.cpp` sets it and gives single GIC lines to drivers (`tb371fc_interrupt_attach`), and pins of the TLMM to a waiting thread (`tb371fc_pin_wait`). A driver whose line cannot be attached polls as before.
 
 | Driver | Before | Now | Seen in |
 |---|---|---|---|
 | microSD (`GIC_SPI 204`) | sleeps of 1 ms, then asking | end of transfer; `sdcc2-poll=1` goes back | QEMU: 2 ms instead of 6.5 ms of waiting per read in a busy machine |
 | Keyboard cover (pin 110, low) | every 4 ms | interrupt | QEMU: attached; no key pressed yet |
 | Touch, pen (`Tb371fcTouchBoard.h`'s pin, rising) | every 2 ms | interrupt | Compiled: the QEMU model has no touch firmware |
-| Buttons (10 ms), sound and microphone (1 ms), DSP messages, Wi-Fi, Bluetooth | | not converted yet | |
+| DSP messages (`GIC_SPI 229`, IPCC) | every 1 to 5 ms | interrupt, and a look every 100 ms | Compiled; QEMU has no DSP |
+| Bluetooth (`GIC_SPI 607`, receiver of the serial engine) | every 1 to 5 ms | interrupt, and a look every 100 ms | QEMU: attached, but none came: the engine's `GENI_IRQ_EN` was off. Corrected, not run yet |
+| Wi-Fi (`GIC_SPI 141`, the root complex's MSI receiver) | every 1 ms | interrupt, else until the next timer | QEMU: 42 up to the firmware's start, where the model ends |
+| GPU (`GIC_SPI 300`) | interrupt through a hook of its own | the same through this layer | QEMU: "IRQ attach 0", 75 up to the desktop |
+| Buttons (10 ms), sound and microphone periods (1 ms while they run) | | not converted | |
+
+The run of 2026-12-31 in QEMU with these drivers reached Finder's menu bar after about 700 s and the Dock after about 800 s of guest time, on 1024x768 of the panel. No watchdog bite. The desktop's picture was still missing (plain yellow), and the Dock shows question marks for the apps that the root does not contain. The counts can be read from `slots` in `SharedInterrupts.cpp` with a debugger. The tablet has not run it yet.
