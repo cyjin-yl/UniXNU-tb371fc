@@ -420,7 +420,7 @@ Why most icons stayed away, found with the log of `iconservicesagent`. The run w
 | `MTLCompiler.framework` was not in the dyld cache, `GPUCompiler.framework` only in part | `MTLCompiler stitch (req 14) failed ... codegen service unavailable`: CoreImage joins its shader functions with Apple's compiler | both in the cache, `libGPUCompilerImplLazy.dylib` and the runtime libraries in the root |
 | `/Library/Caches` belonged to root alone | `iconservicesd`: `Error creating cache folder at path` | mode 1777, as on macOS |
 
-The same run, read with `log show --last 6m --predicate 'messageType == error or messageType == fault'`. **The corrections are in the tree; a run with them is still to come**:
+The same run, read with `log show --last 6m --predicate 'messageType == error or messageType == fault'`.
 
 | Sign | Cause |
 |---|---|
@@ -434,7 +434,7 @@ The same run, read with `log show --last 6m --predicate 'messageType == error or
 
 **macOS switches the display off by itself after about five minutes and locks the session.** The framebuffer gets `request_power_change ... powerstate 0`; a tap brought the lock screen. Until now the driver only noted the new state, so a real panel would have gone on showing the last picture. It switches the backlight off now. For tests: `caffeinate -d -i -t 7200 &` in the root shell keeps it on.
 
-What System Settings showed next. The parts named here are in `l1.env` now; **a run with them is still to come**:
+What System Settings showed next. The parts named here are in `l1.env` now:
 
 | Missing | Sign |
 |---|---|
@@ -442,6 +442,23 @@ What System Settings showed next. The parts named here are in `l1.env` now; **a 
 | `AppIntentSchemas.sqlite` in its framework | `linkd` ends with a trap about every six minutes, and every program connects anew |
 | `ViewBridgeAuxiliary`, `CursorUIViewService`, `SetStoreUpdateService`, `QuickLookUIService` | XPC services inside frameworks; no launchd plist names them |
 | unknown | `GeneralSettings` ended itself: `assertion failed … -[NSViewServiceMarshal hostWindowModalSessionStatus:]`. Whether a service is missing or QEMU's slowness is the reason is open |
+
+**The run with both sets of corrections (QEMU, 2026-12-31, evening):**
+
+- The Dock has coloured icons after 268 s, and the whole desktop is there after 348 s.
+- The page "General" of System Settings has its title, texts and list, and the sidebar's icons come one after another in colour. Its shaders are compiled in the guest, one at a time. Calculator, TextEdit and System Settings were open together, later Terminal and Activity Monitor too.
+- Calculator, tapped through `kern.tb_input`: 7 × 8 = 56.
+- No program crashed except `WallpaperAerials` (once). The lock screen's texts and clock have not been looked at again.
+
+What was still wrong in that run:
+
+| Sign | Cause |
+|---|---|
+| Parts of the Dock or the menu bar missing for a while, black boxes | QEMU's GPU model stopped on draws without a colour output (`RB_PS_OUTPUT_MASK` 0) and on two texture samples. The driver restarted the GPU each time, but the two jobs in flight were lost. The tablet's GPU knows such draws; the model is corrected in qemu-tb371fc |
+| `ControlCenter`: 133 command buffers failed with `InflightLimitExceeded` | NativeMetal refuses the 257th buffer in flight. Metal makes the caller wait in `commandBuffer` once `maxCommandBufferCount` are out. Seen only at QEMU's speed |
+| Grey, slow icons in each new session | `iconservicesagent` compiled about 160 shaders. The caches of all programs were taken out of the guest and are in the shader pack of the next root |
+| `colorsyncd`: `verify_device_registery_path failed` 220 times | `/Library/Caches/ColorSync` did not exist. `ufs_volumes.sh` makes it now |
+| "Macintosh HD" has the icon of a document | probably `IOStorageFamily.kext/Contents/Resources/Internal.icns`, which `IOMedia` names, was not in the root. It is now, not yet run |
 
 The first root with these parts (2026-12-31) stayed black. Two causes, both found with `launchd.log` and the busiest processes in the `PROFILE` lines:
 

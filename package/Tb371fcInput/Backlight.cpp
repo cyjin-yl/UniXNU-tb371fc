@@ -17,7 +17,8 @@ namespace {
 constexpr uint32_t kMost = 2047, kLeast = 20, kNits = 400;       // never dark: nothing here could bring the picture back
 enum Reason : uint32_t {kKey = 1, kCover = 2, kDisplay = 4};    // who wants the light off; it is on when nobody does
 volatile uint32_t dark;
-constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05;
+constexpr uint8_t kChip = 0x11, kLow = 0x04, kHigh = 0x05, kEnable = 0x08;
+constexpr uint64_t kPowerPin = 0x0f500000 + 54 * kPin;            // HWEN of both chips, sm8250-lenovo-tb371fc.dts
 
 struct Light {
     const char *name;
@@ -140,6 +141,14 @@ void backlight(void *, wait_result_t) {
     while (!(platform = IOService::getPlatform())) IOSleep(100);
     uint32_t percent = 0, level = 0;
     PE_parse_boot_argn("tb371fc-backlight", &percent, sizeof(percent));
+    // The boot loader leaves the pin high. If it is low, both chips are off: take the pin as Linux's regulator does, 150 us to start.
+    static Window power;
+    const bool mapped = power.map(kPowerPin, kPin), wasOff = mapped && !(power.read(4) & 1);
+    if (wasOff) {
+        power.write(4, 2);
+        power.write(0, 1u << 9);                // GPIO, output, 2 mA, no pull
+        IODelay(300);
+    }
     for (Light &light : lights) {
         uint32_t now = 0;
         int status = -1;
@@ -148,10 +157,12 @@ void backlight(void *, wait_result_t) {
             for (unsigned pin = 0; pin < 2; ++pin) light.pins.write(pin * kPin, 1u << 2);      // the engine's function, 2 mA, no pull
             status = engineStart(light.bus, light.engine);
             if (!status) status = get(light, now);
+            const uint8_t enable[2] = {kEnable, 0x7f};          // the chip itself and its six strings; after a reset it is off
+            if (!status && wasOff) status = tb371fc_geni_i2c_write(&light.bus, kChip, enable, 2, 0);
         }
         light.there = !status;
         if (light.there && !level) level = now;
-        IOLog("TB BACKLIGHT: %s status %d level %u\n", light.name, status, now);
+        IOLog("TB BACKLIGHT: %s status %d level %u%s\n", light.name, status, now, wasOff ? ", was off" : "");
     }
     if (!lights[0].there && !lights[1].there) return;
     Tb371fcBacklight *service = OSTypeAlloc(Tb371fcBacklight);
