@@ -430,8 +430,8 @@ def job_environment(apple, wanted):
     return changed
 
 
-def service_cache(image, paths, changed):
-    """Apple's launchd service cache, cut down to the jobs that this root has.
+def service_cache(image, paths, changed, there=()):
+    """Apple's launchd service cache, cut down to the jobs and the extensions that this root has (`there`: its files).
 
     Each kept entry is Apple's, unchanged except for job_environment(). Jobs written here are never
     added. This file does not decide what a system service is: see protect().
@@ -440,7 +440,9 @@ def service_cache(image, paths, changed):
     for path in paths:
         if cache["LaunchDaemons"].get(path) != plistlib.loads(image.read(path)):
             raise SystemExit(f"the service cache and {path} differ")
-    return plistlib.dumps({**cache, "AppExtensions": {}, "SystemLibraryTreeState": {}, "Symlinks": {},
+    directories = {str(parent) for name in there for parent in PurePosixPath(name).parents}
+    extensions = {path: value for path, value in cache.get("AppExtensions", {}).items() if path in directories}
+    return plistlib.dumps({**cache, "AppExtensions": extensions, "SystemLibraryTreeState": {}, "Symlinks": {},
                            "LaunchDaemons": {path: changed.get(path, cache["LaunchDaemons"][path]) for path in paths}},
                           fmt=plistlib.FMT_BINARY)
 
@@ -518,6 +520,13 @@ def own_tree(directory):
 
 
 ACCOUNTS = "private/var/db/dslocal"
+
+
+def account_index(plain):
+    """opendirectoryd's index of the account records. It makes one beside them, but they are on the read-only root: without this link it
+    reads and parses every record again for each question, which kept all CPUs busy for minutes."""
+    node = DATA_TEMPLATE + ACCOUNTS + "/nodes/Default/"
+    return {node + "sqlindex": "/private/var/db/dslocal.sqlindex"} if any(name.startswith(node) for name in plain) else {}
 
 
 def data_list(names):
@@ -682,10 +691,11 @@ def main():
         plain.update((name, image.read(name)) for name in args.copy)
         plain.update(own)
         if args.service_cache:
-            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed)
+            plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed, [*files, *plain])
         if image.links(VERSION) is not None:
             plain[VERSION] = image.read(VERSION)
         rules = image.read(PROTECTED_PATHS).decode() if args.normal_boot else None
+    links.update(account_index(plain))
     # Drop the source scratch container before allocating either output image.
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}

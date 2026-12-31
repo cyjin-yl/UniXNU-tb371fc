@@ -8,6 +8,7 @@ integration tests in ``cyjin-yl/sosetta``).
 from __future__ import annotations
 
 from pathlib import Path
+import plistlib
 import subprocess
 import sys
 import unittest
@@ -57,6 +58,22 @@ class TrimAndRootTest(unittest.TestCase):
         # The account records are a link to the root: opendirectoryd wants them on APFS.
         self.assertEqual(text.decode().splitlines(), [
             "555 private/var/empty/", "755 private/var/db/", "120755 private/var/db/dslocal", "644 private/var/db/other"])
+
+    def test_the_index_of_the_account_records_is_on_the_data_volume(self):
+        node = make_launchd_root.DATA_TEMPLATE + "private/var/db/dslocal/nodes/Default/"
+        self.assertEqual(make_launchd_root.account_index({node + "users/root.plist": b""}),
+                         {node + "sqlindex": "/private/var/db/dslocal.sqlindex"})
+        self.assertEqual(make_launchd_root.account_index({"/etc/hosts": b""}), {})
+
+    def test_the_service_cache_keeps_what_the_root_has(self):
+        job, there, missing = "/System/Library/LaunchDaemons/a.plist", "/System/Library/A.appex", "/System/Library/B.appex"
+        cache = {"LaunchDaemons": {job: {"Label": "a"}, "other": {}}, "AppExtensions": {there: {"x": 1}, missing: {}},
+                 "Symlinks": {"a": "b"}, "SystemLibraryTreeState": {"a": {}}, "VersionNumber": 7}
+        image = type("Image", (), {"read": staticmethod(lambda name: plistlib.dumps(
+            cache if name == make_launchd_root.SERVICE_CACHE else {"Label": "a"}))})
+        made = plistlib.loads(make_launchd_root.service_cache(image, [job], {}, [there + "/Contents/Info.plist"]))
+        self.assertEqual(made, {"LaunchDaemons": {job: {"Label": "a"}}, "AppExtensions": {there: {"x": 1}}, "Symlinks": {},
+                                "SystemLibraryTreeState": {}, "VersionNumber": 7})
 
     def test_a_framework_whose_library_is_in_the_cache_keeps_its_links(self):
         base = "/System/Library/Frameworks/Security.framework"
