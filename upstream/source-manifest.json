@@ -3705,8 +3705,8 @@
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
-      "sha256": "45ffbbd19a76ce8ed1085235da993a9b18d2d26279ec67f62edf6704f4a0bd2d",
-      "bytes": 7419,
+      "sha256": "8acc1eb0a9c9f608f480fd54f9746ce3ab38264af03dd0c2562ad81dcff1d56d",
+      "bytes": 9167,
       "component": "route-a-macos"
     },
     {
