@@ -27,6 +27,13 @@ class QcomDsp(unittest.TestCase):
     def test_amplifier(self):
         self.run_against("qcom_amplifier_test.c", "Amplifier.c")
 
+    def test_clock_for_macos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "clock"
+            subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", ROOT / "package/MacSound",
+                            ROOT / "tests/mac_sound_clock_test.c", "-lm", "-o", binary], check=True)
+            self.assertEqual(subprocess.run([binary], capture_output=True, text=True, timeout=60).stdout, "OK\n")
+
 
 if __name__ == "__main__":
     unittest.main()

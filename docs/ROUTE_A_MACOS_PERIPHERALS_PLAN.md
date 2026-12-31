@@ -17,7 +17,7 @@ State: 2026-12-30.
 | Charging | `0007` PM8150B charger | Read only (source, charging or not); the boot loader's limits stay | Current limit, thermal limit, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Missing; a UART module with host tests exists | High-speed UART, rampatch and NVM, HCI transport for macOS's `bluetoothd` |
 | Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
-| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Playback written down to the amplifiers: `package/QcomDsp`, host tests only | An audio device for macOS, then the tablet; microphones after that |
+| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Playback written down to the amplifiers: `package/QcomDsp`, host tests only | Run `package/MacSound` (written) under coreaudiod in QEMU, then the tablet; microphones after that |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
 | Vibration | `0074` PM8150B haptics | Missing | SPMI writes to the haptics block |
 | Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |

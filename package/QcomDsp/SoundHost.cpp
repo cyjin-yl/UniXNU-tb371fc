@@ -32,6 +32,21 @@ int16_t input[SOUND_FRAMES * 2];
 volatile uint32_t sequence, seenPeriods;
 volatile uint64_t seenAt;
 
+// Boot-arg tb371fc-dsp=8, for tests of macOS's sound on a machine without the DSP, such as QEMU: the device is there and keeps time by the
+// machine's clock, and what is written is only counted.
+bool nowhere;
+uint64_t since;
+uint32_t played() {
+    if (!nowhere) return sound_played();
+    uint64_t passed = 0;
+    if (since) absolutetime_to_nanoseconds(mach_absolute_time() - since, &passed);
+    const uint64_t periods = passed * 3 / 62500 / SOUND_FRAMES;           // 48000 frames in 10^9 ns
+    return periods < written ? uint32_t(periods) : written;
+}
+void keepTime(void *, wait_result_t) {
+    for (;; IOSleep(1)) sound_host_watch();
+}
+
 // The four lines of the primary TDM port, and no pull: pinctrl-sm8250.c, tile "west".
 void pins() {
     const uintptr_t west = ml_io_map(0x0f100000 + 138 * 0x1000, 4 * 0x1000);
@@ -39,7 +54,7 @@ void pins() {
 }
 
 int prepare() {
-    if (ready) return 0;
+    if (ready || nowhere) return 0;
     if (!sound_offered()) return ENXIO;
     int error = sound_wait_ready();
     if (error) return error;
@@ -57,13 +72,14 @@ int prepare() {
 
 // Two channels become four: left and right for each pair of amplifiers.
 int play() {
-    while (written - sound_played() >= kAhead) {
+    while (written - played() >= kAhead) {
         static uint32_t last, waited;
-        const uint32_t now = sound_played();
+        const uint32_t now = played();
         if (now != last) {last = now; waited = 0;}
         if (++waited > 1000) {waited = 0; return EIO;}
         IOSleep(1);
     }
+    if (nowhere) {++written; filled = 0; return 0;}
     int16_t *const to = static_cast<int16_t *>(memory->getBytesNoCopy()) + written % SOUND_PERIODS * (SOUND_PERIOD_BYTES / 2);
     for (unsigned i = 0; i < SOUND_FRAMES; ++i) {
         to[i * 4] = to[i * 4 + 2] = input[i * 2];
@@ -79,13 +95,23 @@ int play() {
 int openSound(dev_t, int, int, struct proc *) {
     IOLockLock(lock);
     int error = busy ? EBUSY : prepare();
+    if (!error && nowhere) {
+        written = filled = seenPeriods = 0;
+        seenAt = since = 0;
+        for (unsigned i = 0; i < TB371FC_SOUND_LEAD / SOUND_FRAMES; ++i) (void)play();
+        since = mach_absolute_time();
+        busy = true;
+        failed = false;
+        IOLockUnlock(lock);
+        return 0;
+    }
     if (!error) error = sound_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kStream) << 32);
     if (!error) {
         written = filled = 0;
         seenPeriods = 0;
         seenAt = 0;
         bzero(input, sizeof(input));
-        for (unsigned i = 0; !error && i < 2; ++i) error = play();
+        for (unsigned i = 0; !error && i < TB371FC_SOUND_LEAD / SOUND_FRAMES; ++i) error = play();
         if (!error) error = sound_run();
         if (!error && amplifier_start()) error = EIO;
         if (error) {amplifier_stop(); sound_close();}
@@ -103,9 +129,12 @@ int closeSound(dev_t, int, int, struct proc *) {
         bzero(reinterpret_cast<uint8_t *>(input) + filled, kInput - filled);
         (void)play();
     }
-    for (unsigned i = 0; !failed && i < 200 && sound_played() != written; ++i) IOSleep(1);
-    amplifier_stop();
-    sound_close();
+    for (unsigned i = 0; !failed && i < 200 && played() != written; ++i) IOSleep(1);
+    if (!nowhere) {
+        amplifier_stop();
+        sound_close();
+    }
+    since = 0;
     busy = false;
     IOLockUnlock(lock);
     return 0;
@@ -155,10 +184,18 @@ void sound_host_start(void) {
 
 // From the thread that polls the DSP, each time.
 void sound_host_watch(void) {
-    const uint32_t now = sound_played();
+    const uint32_t now = played();
     if (now == seenPeriods) return;
     __atomic_add_fetch(&sequence, 1, __ATOMIC_ACQ_REL);
     seenPeriods = now;
     seenAt = mach_absolute_time();
     __atomic_add_fetch(&sequence, 1, __ATOMIC_RELEASE);
+}
+
+void sound_host_start_nowhere(void) {
+    thread_t thread;
+    nowhere = true;
+    sound_host_start();
+    if (kernel_thread_start(keepTime, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
+    IOLog("SOUND: a device without speakers, for tests\n");
 }

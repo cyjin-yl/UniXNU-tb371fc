@@ -1,7 +1,8 @@
 # The tablet's DSPs under XNU
 
 The SM8250 has a DSP for sound (ADSP) and one for the sensors (SLPI). Both need the same base, which is this directory. Boot-arg
-`tb371fc-dsp`: 1 the ADSP, 2 the SLPI, 3 both; without it nothing here runs.
+`tb371fc-dsp`: 1 the ADSP, 2 the SLPI, 3 both; without it nothing here runs. 8 starts
+neither, and gives a sound device that plays nowhere, for tests of macOS in QEMU.
 
 | File | Task |
 |---|---|
@@ -29,5 +30,5 @@ start one that lacks the factory's calibration.
 ## State
 
 Tested only against made-up parts on a computer (`tests/qcom_dsp_test.c`, `qcom_sound_test.c`, `qcom_amplifier_test.c`). Nothing of this has run
-in QEMU, which has no model of these DSPs and amplifiers, or on the tablet. macOS does not know the device yet: its sound server needs a
-plug-in that writes to `/dev/tb371fc-sound`. For the sensors (`IPCRTR`) there is nothing yet, nor for the microphones.
+in QEMU, which has no model of these DSPs and amplifiers, or on the tablet. `../MacSound` is the plug-in for macOS's sound
+server that writes to `/dev/tb371fc-sound`; it is built, but has not run yet. For the sensors (`IPCRTR`) there is nothing yet, nor for the microphones.

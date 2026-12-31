@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/QcomDsp/Host.cpp",
-      "sha256": "3666ad17c13781ddd3f76543edfefe0a9b8041bd5f34355dfba4e7297dcb3610",
-      "bytes": 12058,
+      "sha256": "2f0104cf4e06273f96f9170369af80fd881fa4ae7e7098e7576ff8cada23fe92",
+      "bytes": 12136,
       "component": "route-a-macos"
     },
     {
@@ -7284,8 +7284,8 @@
     },
     {
       "path": "package/QcomDsp/README.md",
-      "sha256": "d7bb422bd5e5f7d6b31b50b946e10092a409fabe1a7022dbf32dd6fa0f005b93",
-      "bytes": 2579,
+      "sha256": "08a3d0e65125e81ab99759a50c14406b323a7b4f0a169d94db696e57b24f3925",
+      "bytes": 2689,
       "component": "route-a-macos"
     },
     {
@@ -7332,14 +7332,14 @@
     },
     {
       "path": "package/QcomDsp/SoundHost.cpp",
-      "sha256": "75dd6b240dca195854bb1bbc7c03f1f6b8ec9193117142e2918e52c862287736",
-      "bytes": 6581,
+      "sha256": "d80f4d561615128d278941c1295a671cc3b9448066f15a687509da9f3bb9f02e",
+      "bytes": 7935,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcomDsp/SoundHost.h",
-      "sha256": "ad30bee91e2197b46c482d082fb471fa54373b54f663e3c2c588a8a7dd34691a",
-      "bytes": 785,
+      "sha256": "af820c6b5a7e53a9fcf3e4356f2569e3487465df6e9facb41c2648c218fd5267",
+      "bytes": 960,
       "component": "route-a-macos"
     },
     {
@@ -7370,6 +7370,42 @@
       "path": "tests/qcom_amplifier_test.c",
       "sha256": "53fe08eee760b5f4c17b86a45f2583347868006a166860b3a1430d4e8c6546f9",
       "bytes": 10184,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacSound/Clock.h",
+      "sha256": "379f3a72da09fbf95bf9614965f85871befa3c6f957e72c850a66095e780de19",
+      "bytes": 1824,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacSound/HalAbi.h",
+      "sha256": "f46b75fad6e45bd7c65eb3a34f544a5e8c1aae8796c36c55d0186b04eaf6b157",
+      "bytes": 3707,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacSound/Info.plist",
+      "sha256": "d449dbc0e1443290dd9304bd1a45e6982c738e9f2982029208312a4d009909f7",
+      "bytes": 939,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacSound/TabletSound.c",
+      "sha256": "dc1b1704f8dea80c7b75b5e54684e39773a4339999be57cd2c6b1cf694ae46ff",
+      "bytes": 16879,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacSound/build.sh",
+      "sha256": "cec4d7383eef74d0721272c311da27c2ac0d969b9162ee935099df17c8212988",
+      "bytes": 1004,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/mac_sound_clock_test.c",
+      "sha256": "24b80950ee6e040fd96333a677c8ce394089ca49cccb4544d54029f6a606ba29",
+      "bytes": 1804,
       "component": "route-a-macos"
     },
     {
@@ -7409,5 +7445,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 912
+  "file_count": 918
 }

@@ -194,6 +194,7 @@ void run(void *, wait_result_t) {
     uint32_t wanted = 0;
     PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted));
     while (!rootvnode) IOSleep(200);
+    if (wanted == 8) {sound_host_start_nowhere(); return;}
     sending = IOLockAlloc();
     ipcc = registers(kIpcc, 0x1000);
     hwlock = registers(kSmemLock, 0x1000);
@@ -229,7 +230,7 @@ void run(void *, wait_result_t) {
 void dsp_start(void) {
     uint32_t wanted = 0;
     thread_t thread;
-    if (PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted)) && wanted && wanted < 4
+    if (PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted)) && ((wanted && wanted < 4) || wanted == 8)
         && kernel_thread_start(run, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, dsp_start);
