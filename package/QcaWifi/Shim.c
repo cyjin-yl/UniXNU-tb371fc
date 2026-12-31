@@ -407,7 +407,22 @@ static struct bus_dma_tag dma = {
 };
 
 static uint32_t space_read_4(bus_space_tag_t t, bus_space_handle_t h, bus_size_t at) {return tbw_pci_read(at);}
-static void space_write_4(bus_space_tag_t t, bus_space_handle_t h, bus_size_t at, uint32_t value) {tbw_pci_write(at, value);}
+/* The driver remembers which registers the card's window (0x310c) shows, and a reset of the card (bit 0 of 0x3008) moves the window behind
+ * its back. When a start fails it stops the card twice, and the second time would read a place that is not there. */
+static void space_write_4(bus_space_tag_t t, bus_space_handle_t h, bus_size_t at, uint32_t value)
+{
+	static uint32_t window, reset;
+	tbw_pci_write(at, value);
+	if (at == 0x310c) window = value;
+	if (at == 0x3008) {
+		if ((reset & 1) && !(value & 1) && window) {
+			tbw_delay(10000);
+			tbw_pci_write(0x310c, window);
+			(void)tbw_pci_read(0x310c);
+		}
+		reset = value;
+	}
+}
 static struct bus_space space = {._space_read_4 = space_read_4, ._space_write_4 = space_write_4};
 
 /* ---- the card on PCI ---- */

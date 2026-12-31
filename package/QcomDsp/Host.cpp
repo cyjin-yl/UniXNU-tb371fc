@@ -16,6 +16,8 @@
 #include "Dsp.h"
 #include "QcomScm.h"
 #include "Rpmh.h"
+#include "Sound.h"
+#include "SoundHost.h"
 
 extern uint64_t vm_first_phys, vm_last_phys;
 extern "C" struct vnode *rootvnode;
@@ -36,7 +38,11 @@ struct Dsp {
     dsp *talk;
     bool ready, handed, lost;
 };
-dsp_receive_t offered(void *, dsp_channel *, const char *, void **) {return nullptr;}     // sound and sensors come here
+dsp_receive_t offered(void *, dsp_channel *channel, const char *name, void **receiver) {   // the sensors come here as well
+    if (strcmp(name, SOUND_CHANNEL)) return nullptr;
+    sound_host_start();
+    return sound_offer(channel, receiver);
+}
 
 Dsp dsps[] = {
     {"adsp", ROOT_FILE_FIRMWARE "qcom/sm8250/lenovo/tb371fc/adsp.mbn", "adsp", 1, 3, 0x8a100000, 0x1d00000,
@@ -188,6 +194,7 @@ void run(void *, wait_result_t) {
     uint32_t wanted = 0;
     PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted));
     while (!rootvnode) IOSleep(200);
+    if (wanted == 8) {sound_host_start_nowhere(); return;}
     sending = IOLockAlloc();
     ipcc = registers(kIpcc, 0x1000);
     hwlock = registers(kSmemLock, 0x1000);
@@ -209,6 +216,7 @@ void run(void *, wait_result_t) {
             if (!dsp.talk) continue;
             if (dsp_poll(dsp.talk)) quiet = 0;
             watch(dsp);
+            if (sound_offered()) sound_host_watch();
             all &= dsp.handed;
         }
         if (votes && all && (dsps[0].talk || dsps[1].talk)) {           // from here on the DSPs vote for themselves
@@ -222,7 +230,7 @@ void run(void *, wait_result_t) {
 void dsp_start(void) {
     uint32_t wanted = 0;
     thread_t thread;
-    if (PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted)) && wanted && wanted < 4
+    if (PE_parse_boot_argn("tb371fc-dsp", &wanted, sizeof(wanted)) && ((wanted && wanted < 4) || wanted == 8)
         && kernel_thread_start(run, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, dsp_start);

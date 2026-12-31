@@ -9,13 +9,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class QcomDsp(unittest.TestCase):
-    def test_against_a_made_up_dsp(self):
+    def run_against(self, test, *sources):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "dsp"
             subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-                            "-I", ROOT / "package/QcomDsp", ROOT / "tests/qcom_dsp_test.c", ROOT / "package/QcomDsp/Dsp.c", "-o", binary], check=True)
+                            "-I", ROOT / "package/QcomDsp", ROOT / "tests" / test,
+                            *(ROOT / "package/QcomDsp" / name for name in sources), "-o", binary], check=True)
             done = subprocess.run([binary], capture_output=True, text=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.splitlines()[-1:]), (0, ["OK"]), done.stdout + done.stderr)
+
+    def test_channels(self):
+        self.run_against("qcom_dsp_test.c", "Dsp.c")
+
+    def test_playback(self):
+        self.run_against("qcom_sound_test.c", "Sound.c")
+
+    def test_amplifier(self):
+        self.run_against("qcom_amplifier_test.c", "Amplifier.c")
+
+    def test_clock_for_macos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "clock"
+            subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror", "-I", ROOT / "package/MacSound",
+                            ROOT / "tests/mac_sound_clock_test.c", "-lm", "-o", binary], check=True)
+            self.assertEqual(subprocess.run([binary], capture_output=True, text=True, timeout=60).stdout, "OK\n")
 
 
 if __name__ == "__main__":
