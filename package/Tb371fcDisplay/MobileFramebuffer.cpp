@@ -422,17 +422,19 @@ public:
     // The colours of the whole panel through a matrix, for the accessibility filters: three offsets before it, three rows, three offsets
     // after it. The one that changes nothing is what the panel shows anyway. WindowServer sets it with every frame until it is taken.
     // Others are refused: the panel's own colour correction (DSPP) is not driven yet.
+    // The numbers are signed 32.32 fixed point. No matrix at all takes an earlier one away.
     int swap_set_color_matrix(void *matrix, unsigned function, unsigned) override {
-        if (!matrix) return kIOReturnBadArgument;
-        uint32_t word[15];
-        memcpy(word, matrix, sizeof word);
-        bool same = word[3] != 0;
-        for (unsigned i = 0; i < 15; ++i) same &= word[i] == (i == 3 || i == 7 || i == 11 ? word[3] : 0);
+        if (!matrix) return kIOReturnSuccess;
+        int64_t number[15];
+        memcpy(number, matrix, sizeof number);
+        bool same = true;
+        for (unsigned i = 0; i < 15; ++i) same &= number[i] == (i == 3 || i == 7 || i == 11 ? 1ll << 32 : 0);
         static bool told;
         if (!same && !told) {
             told = true;
-            IOLog("TB FB: colour matrix %u not shown: %x %x %x, %x %x %x, %x %x %x\n", function, word[3], word[4], word[5], word[6], word[7],
-                  word[8], word[9], word[10], word[11]);
+            IOLog("TB FB: colour matrix %u not shown:", function);
+            for (unsigned i = 0; i < 15; ++i) IOLog(" %llx", (unsigned long long)number[i]);
+            IOLog("\n");
         }
         return same ? kIOReturnSuccess : kIOReturnUnsupported;
     }

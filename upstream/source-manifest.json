@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 28943,
-      "sha256": "737e925cec8219b844d721654a4009c47a955429d23b599b2b08f29c999c2ab2"
+      "bytes": 29019,
+      "sha256": "cc7ac61fa489e65514204d90d1480cc3a4d16a0babf5ccba5cb14f55a7117384"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
