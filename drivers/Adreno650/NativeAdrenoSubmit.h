@@ -82,6 +82,8 @@ public:
     /* Wait for an earlier fence without touching job references; a timeout
      * leaves every job and reference exactly as they were. */
     IOReturn observeFence(uint32_t fence,const NativeAdrenoRingClock *,uint32_t timeout_us);
+    /* After NativeAdrenoRing::restart(): the jobs that were outstanding give their buffers back; returns their number. */
+    uint32_t restart();
     bool poisoned() const {return poisoned_;}
     size_t outstanding() const;
     NativeAdrenoSubmitStats stats() const {return stats_;}

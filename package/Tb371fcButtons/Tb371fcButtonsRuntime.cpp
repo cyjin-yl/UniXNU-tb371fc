@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// Target-specific port of UniXNU-pipa Buttons.c and Linux v6.12 PMIC arbiter.
-// Observer read commands only: no PMIC configuration/reset writes.
-#include <IOKit/IODeviceMemory.h>
-#include <IOKit/IOLib.h>
-#include <IOKit/IOMemoryDescriptor.h>
+// Power and volume keys. The PMIC reports a change with an interrupt (Linux: pm8941-pwrkey.c, pinctrl-spmi-gpio.c, spmi-pmic-arb.c);
+// samples follow only until the keys are at rest. Without an interrupt they are sampled all the time.
 #include <kern/thread.h>
 #include <pexpert/pexpert.h>
+#include "../Tb371fcCpu/SharedInterrupts.h"
+#include "../Tb371fcInput/Tb371fcPmic.h"
 #include "Tb371fcButtonsCore.h"
 extern "C" {
 volatile uint32_t tb371fc_buttons_stage, tb371fc_buttons_mask, tb371fc_buttons_changes;
@@ -13,51 +12,59 @@ volatile uint32_t tb371fc_buttons_errors, tb371fc_buttons_samples;
 volatile int tb371fc_buttons_error;
 }
 namespace {
-constexpr uint64_t coreBase = 0x0c440000, configBase = 0x0c40a000, observerBase = 0x0e600000;
-constexpr unsigned ee = 0, maxApids = 512;
 void (*sink)(void *, uint32_t);
 void *sinkContext;
-struct Region {
-    IOMemoryMap *mapping = nullptr;
-    uintptr_t va = 0;
-    bool map(uint64_t physical, uint64_t size) {
-        IODeviceMemory *memory = IODeviceMemory::withRange(physical, size);
-        if (!memory) return false;
-        mapping = memory->map(kIOMapAnywhere | kIOMapInhibitCache);
-        memory->release();
-        va = mapping ? mapping->getVirtualAddress() : 0;
-        return va != 0;
+
+// The arbiter's line goes through pin 1 of the power domain controller, which can also end a sleep.
+constexpr unsigned kArbiterSpi = 481, kPdcPin = 1;
+struct Source {uint8_t bits; Window writer;} sources[2] = {{3, {}}, {1, {}}};   // power and volume down, volume up
+volatile uint32_t events;
+
+// Leaves the source masked at the arbiter; the thread clears the PMIC's latch and opens it again.
+void pmicInterrupt(void *) {
+    for (Source &source : sources) {
+        const uint32_t status = source.writer.read(0x104);
+        if (!status) continue;
+        source.writer.write(0x100, 0);
+        source.writer.write(0x108, status);
     }
-};
-uint32_t rd(uintptr_t base, unsigned offset) {return *reinterpret_cast<volatile uint32_t *>(base + offset);}
-void command(uintptr_t base, uint32_t value) {
-    *reinterpret_cast<volatile uint32_t *>(base) = value;
-    __asm__ volatile("dsb sy" ::: "memory");
+    events = events + 1;
+    thread_wakeup(const_cast<uint32_t *>(&events));
 }
-int read8(uintptr_t observer, uint8_t address, uint8_t &value) {
-    // Linux PMIC_ARB_OP_EXT_READL, byte count0 (one byte), v5 address encoding.
-    command(observer, (1u << 27) | (static_cast<uint32_t>(address) << 4));
-    for (unsigned poll = 0; poll < 1000; ++poll) {
-        uint32_t status = rd(observer, 8);
-        if (status & 1) {
-            if (status & 0xe) return -5;
-            value = static_cast<uint8_t>(rd(observer, 0x18));
-            return 0;
+void rearm() {
+    for (Source &source : sources) {
+        if (source.writer.read(0x100) & 1) continue;
+        (void)Pmic::write(source.writer, 0x14, source.bits);
+        source.writer.write(0x100, 1);
+    }
+}
+bool listen(const Pmic &pmic, int pon, int gpio) {
+    static Window pdc;
+    const int channels[2] = {pon, gpio};
+    if (!pdc.map(0x0b220000, 0x1000)) return false;
+    for (unsigned i = 0; i < 2; ++i) if (!pmic.interrupts(channels[i]) || !pmic.writer(channels[i], sources[i].writer)) return false;
+    for (Source &source : sources) {
+        const int channel = channels[&source - sources];
+        source.writer.write(0x100, 0);
+        // Both edges: type, polarity high, polarity low. The other bits of the peripheral stay as they are.
+        for (uint8_t at = 0x11; at <= 0x13; ++at) {
+            uint8_t old = 0;
+            if (!pmic.read(channel, at, old) || !Pmic::write(source.writer, at, uint8_t(old | source.bits))) return false;
         }
-        IODelay(1);
+        if (!Pmic::write(source.writer, 0x14, source.bits) || !Pmic::write(source.writer, 0x15, source.bits)) return false;
+        source.writer.write(0x108, source.bits);
     }
-    return -110;
+    if (!tb371fc_interrupt_attach(kArbiterSpi, false, pmicInterrupt, nullptr)) return false;
+    pdc.write(0x110 + 4 * kPdcPin, 4);   // level, active high
+    pdc.write(0x10, pdc.read(0x10) | 1u << kPdcPin);
+    rearm();
+    return true;
 }
-int findApid(uintptr_t core, uintptr_t config, unsigned count, unsigned ppid) {
-    int result = -1;
-    // Linux v5: retain first PPID, prefer each subsequent APID owned by this EE.
-    // Observer channels remain read-only even if no write-owned APID exists.
-    for (unsigned i = 0; i < count; ++i) {
-        uint32_t entry = rd(core, 0x900 + 4 * i);
-        if (!entry || ((entry >> 8) & 0xfff) != ppid) continue;
-        if (result < 0 || (rd(config, 0x700 + 4 * i) & 7) == ee) result = static_cast<int>(i);
-    }
-    return result;
+void waitForKeys(uint32_t &seen, unsigned milliseconds) {
+    assert_wait_timeout(const_cast<uint32_t *>(&events), THREAD_UNINT, milliseconds, NSEC_PER_MSEC);
+    if (events != seen) clear_wait(current_thread(), THREAD_AWAKENED);
+    thread_block(THREAD_CONTINUE_NULL);
+    seen = events;
 }
 void publish(uint32_t mask) {
     tb371fc_buttons_mask = mask;
@@ -72,44 +79,38 @@ void fail(unsigned stage, int error) {
 }
 void run(void *, wait_result_t) {
     // Mappings live for the boot; no reset/restart loop on ambiguous IO failure.
-    Region *core = new Region, *config = new Region, *observers = new Region;
-    if (!core || !config || !observers || !core->map(coreBase,0x1100) ||
-        !config->map(configBase,0x1000) || !observers->map(observerBase,0x10000)) {fail(1,-12); return;}
-    uint32_t version = rd(core->va,0), count = rd(core->va,4) & 0x7ff;
-    if (version < 0x50000000 || version >= 0x70000000 || !count || count > maxApids) {fail(1,-19); return;}
-    int ponApid = findApid(core->va,config->va,count,TB_BUTTON_PON_PPID);
-    int gpioApid = findApid(core->va,config->va,count,TB_BUTTON_GPIO_PPID);
-    printf("TB BUTTONS: arbiter=%08x EE=%u APIDs=%u PON=%d GPIO6=%d\n",version,ee,count,ponApid,gpioApid);
-    if (ponApid < 0 || gpioApid < 0) {fail(2,-19); return;}
-    uintptr_t pon = observers->va + 0x10000 * ee + 0x80 * static_cast<unsigned>(ponApid);
-    uintptr_t gpio = observers->va + 0x10000 * ee + 0x80 * static_cast<unsigned>(gpioApid);
+    static Pmic pmic;
+    if (!pmic.open()) {fail(1,-19); return;}
+    const int pon = pmic.channel(TB_BUTTON_PON_PPID), gpio = pmic.channel(TB_BUTTON_GPIO_PPID);
+    if (pon < 0 || gpio < 0) {fail(2,-19); return;}
     uint8_t type=0, subtype=0, mode=0, pull=0, enable=0;
-    int rc = read8(gpio,4,type);
-    if (!rc) rc = read8(gpio,5,subtype);
-    if (!rc) rc = read8(gpio,0x40,mode);
-    if (!rc) rc = read8(gpio,0x42,pull);
-    if (!rc) rc = read8(gpio,0x46,enable);
-    printf("TB BUTTONS: GPIO6 type=%02x subtype=%02x mode=%02x pull=%02x enable=%02x read=%d\n",
-           type,subtype,mode,pull,enable,rc);
+    const bool got = pmic.read(gpio,4,type) && pmic.read(gpio,5,subtype) && pmic.read(gpio,0x40,mode) && pmic.read(gpio,0x42,pull)
+        && pmic.read(gpio,0x46,enable);
+    printf("TB BUTTONS: GPIO6 type=%02x subtype=%02x mode=%02x pull=%02x enable=%02x read=%u\n",
+           type,subtype,mode,pull,enable,got);
     const bool lowVoltage = subtype >= 0x10 && subtype <= 0x13;
     unsigned direction = lowVoltage ? (mode & 3) : ((mode >> 4) & 7);
-    if (rc || type != 0x10 || !(enable & 0x80) || direction != 0) {fail(3,rc ? rc : -22); return;}
+    if (!got || type != 0x10 || !(enable & 0x80) || direction != 0) {fail(3,got ? -22 : -5); return;}
     tb371fc_buttons_stage = 4;
-    printf("TB BUTTONS: power/volume producer started; read-only PMIC, debounce=20ms\n");
+    const bool interrupts = listen(pmic,pon,gpio);
+    printf("TB BUTTONS: power/volume producer started; %s, debounce=20ms\n",interrupts ? "interrupt" : "sampled");
     TbButtonsDebounce debounce = {};
-    unsigned errors = 0;
+    unsigned errors = 0, quiet = 0;
+    uint32_t seen = 0;
     for (;;) {
-        IOSleep(10);
+        // At rest a sample each second is enough: it only guards against a lost interrupt.
+        if (interrupts && quiet >= 5) {waitForKeys(seen,1000); quiet = 0; rearm();}
+        else IOSleep(10);
+        ++quiet;
         uint8_t ponStatus = 0, gpioStatus = 0;
-        rc = read8(pon,TB_BUTTON_RT_STS,ponStatus);
-        if (!rc) rc = read8(gpio,TB_BUTTON_RT_STS,gpioStatus);
+        const bool read = pmic.read(pon,TB_BUTTON_RT_STS,ponStatus) && pmic.read(gpio,TB_BUTTON_RT_STS,gpioStatus);
         tb371fc_buttons_samples = tb371fc_buttons_samples + 1;
-        if (rc) {
+        if (!read) {
             tb371fc_buttons_errors = tb371fc_buttons_errors + 1;
             debounce.seen = 0; // Failed reads cannot count toward consecutive samples.
             if (++errors < 3) continue;
             if (tb371fc_buttons_mask) publish(0); // Never leave a held HID key on IO loss.
-            fail(5,rc); return;
+            fail(5,-5); return;
         }
         errors = 0;
         if (!tb_buttons_step(&debounce,tb_buttons_decode(ponStatus,gpioStatus))) continue;

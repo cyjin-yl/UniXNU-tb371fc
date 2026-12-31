@@ -98,6 +98,13 @@ IOReturn NativeAdrenoSubmit::release(Job &job)
     if(vm_->acquireImported())return poison();
     job={};return kIOReturnSuccess;
 }
+uint32_t NativeAdrenoSubmit::restart()
+{
+    uint32_t lost=0;
+    poisoned_=false;stall_fence=stall_timeouts=stall_stage=0;
+    for(auto &job:jobs_)if(job.active) {++lost;++stats_.completed;if(release(job))break;}
+    return lost;
+}
 IOReturn NativeAdrenoSubmit::detach()
 {
     if(poisoned_ || outstanding())return kIOReturnBusy;
