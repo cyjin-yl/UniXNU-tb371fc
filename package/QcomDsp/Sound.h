@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* Playback through the ADSP: one stream of 48 kHz, 16 bit, four channels to the primary TDM port, where the tablet's four amplifiers are. */
+/* Playback through the ADSP: one stream of 48 kHz, 16 bit, four channels to the primary TDM port, where the tablet's four amplifiers are.
+ * Recording: one of two channels from the DSP's TX macro, to which Microphone.c brings the microphones. Both may run at a time. */
 #ifndef QCOM_DSP_SOUND_H
 #define QCOM_DSP_SOUND_H
 
@@ -22,6 +23,18 @@ int sound_write(uint32_t period);                       /* hands a filled period
 int sound_run(void);
 uint32_t sound_played(void);                            /* periods that came back, ever */
 void sound_close(void);
+
+enum {RECORD_CHANNELS = 2, RECORD_PERIOD_BYTES = SOUND_FRAMES * RECORD_CHANNELS * 2};
+/* As above, from one thread, which may be another one than that of the playback. */
+bool record_clocks_run(void);
+int record_clocks(bool on);                             /* the registers of the macros and of their bus are there only between these */
+int record_open(uint64_t address);                      /* SOUND_PERIODS * RECORD_PERIOD_BYTES; the DSP may fill all periods */
+int record_run(void);
+uint32_t record_filled(void);                           /* periods since record_open() */
+int record_again(uint32_t period);                      /* has been read, the DSP may fill it again */
+void record_close(void);
+/* Commands wait for their answers one at a time, whoever sends them: the host's lock. */
+void sound_host_ask(bool begin);
 
 #ifdef __cplusplus
 }

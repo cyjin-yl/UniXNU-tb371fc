@@ -24,6 +24,9 @@ class QcomDsp(unittest.TestCase):
     def test_playback(self):
         self.run_against("qcom_sound_test.c", "Sound.c")
 
+    def test_microphones(self):
+        self.run_against("qcom_microphone_test.c", "Microphone.c")
+
     def test_amplifier(self):
         self.run_against("qcom_amplifier_test.c", "Amplifier.c")
 

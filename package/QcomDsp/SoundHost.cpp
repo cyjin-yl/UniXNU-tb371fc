@@ -19,13 +19,12 @@ extern "C" bool boot_progress_smmu_bypass(uint32_t stream, uint32_t attributes);
 __attribute__((weak)) bool boot_progress_smmu_bypass(uint32_t, uint32_t) {return false;}
 
 namespace {
-constexpr uint32_t kStream = 0x1801;                                    // sm8250.dtsi, q6asmdai
 constexpr uint32_t kAhead = 4;                                          // periods that wait in the DSP: 43 ms
 constexpr uint32_t kInput = SOUND_FRAMES * 4;                           // a period as it is written: two channels
 
-IOLock *lock;
+IOLock *lock, *asking, *preparing;
 OSSharedPtr<IOBufferMemoryDescriptor> memory;
-bool ready, busy, failed;
+bool ready, common, busy, failed;
 uint32_t written, filled;
 int16_t input[SOUND_FRAMES * 2];
 // The last period that came back, and when. Written by the thread that polls the DSP.
@@ -55,16 +54,13 @@ void pins() {
 
 int prepare() {
     if (ready || nowhere) return 0;
-    if (!sound_offered()) return ENXIO;
-    int error = sound_wait_ready();
-    if (error) return error;
+    if (const int error = sound_host_prepare()) return error;
     if (!memory) {
         memory = OSSharedPtr<IOBufferMemoryDescriptor>(IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
             IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapInhibitCache),
             SOUND_PERIODS * SOUND_PERIOD_BYTES, 0xffffff000ull), OSNoRetain);
         if (!memory || memory->prepare() != kIOReturnSuccess) {memory.reset(); return ENOMEM;}
     }
-    if (!boot_progress_smmu_bypass(kStream, 0)) {IOLog("SOUND: no context bank of the SMMU\n"); return ENOSPC;}
     pins();
     ready = true;
     return 0;
@@ -105,7 +101,7 @@ int openSound(dev_t, int, int, struct proc *) {
         IOLockUnlock(lock);
         return 0;
     }
-    if (!error) error = sound_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kStream) << 32);
+    if (!error) error = sound_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kSoundStream) << 32);
     if (!error) {
         written = filled = 0;
         seenPeriods = 0;
@@ -174,16 +170,32 @@ const struct cdevsw device = {
 };
 } // namespace
 
+int sound_host_prepare(void) {
+    IOLockLock(preparing);
+    int error = common ? 0 : sound_offered() ? sound_wait_ready() : ENXIO;
+    if (!error && !common) {
+        common = boot_progress_smmu_bypass(kSoundStream, 0);
+        if (!common) {IOLog("SOUND: no context bank of the SMMU\n"); error = ENOSPC;}
+    }
+    IOLockUnlock(preparing);
+    return error;
+}
+void sound_host_ask(bool begin) {begin ? IOLockLock(asking) : IOLockUnlock(asking);}
+
 // When the ADSP offers its sound channel.
 void sound_host_start(void) {
     if (lock) return;
+    asking = IOLockAlloc();
+    preparing = IOLockAlloc();
     lock = IOLockAlloc();
     const int major = lock ? cdevsw_add(-1, &device) : -1;
     if (major < 0 || !devfs_make_node(makedev(major, 0), DEVFS_CHAR, 0, 0, 0666, "tb371fc-sound")) IOLog("SOUND: no device\n");
+    microphone_host_start(nowhere);
 }
 
 // From the thread that polls the DSP, each time.
 void sound_host_watch(void) {
+    microphone_host_watch();
     const uint32_t now = played();
     if (now == seenPeriods) return;
     __atomic_add_fetch(&sequence, 1, __ATOMIC_ACQ_REL);
@@ -197,5 +209,5 @@ void sound_host_start_nowhere(void) {
     nowhere = true;
     sound_host_start();
     if (kernel_thread_start(keepTime, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
-    IOLog("SOUND: a device without speakers, for tests\n");
+    IOLog("SOUND: a device without speakers and microphones, for tests\n");
 }

@@ -17,7 +17,7 @@ State: 2026-12-31.
 | Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Written: `package/QcaBluetooth` loads the chip's firmware and gives macOS's own `bluetoothd` the serial line as `/dev/cu.BLTH`. Host tests only | `bluetoothd` against `bluetooth_model.py` in QEMU, then the tablet; the chip's sleep |
 | Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
-| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Playback written down to the amplifiers: `package/QcomDsp`, host tests only | Run `package/MacSound` (written) under coreaudiod in QEMU, then the tablet; microphones after that |
+| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Written, both ways: playback down to the amplifiers and the two microphones from the codec on (`package/QcomDsp`), and two devices for macOS's sound server (`package/MacSound`). Host tests only | coreaudiod with the devices in QEMU, then the tablet |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
 | Vibration | `0074` PM8150B haptics | Written: `Haptics.cpp`, run by `sysctl kern.tb_vibrate`. Compiled only; the QEMU model has no haptics block | Tablet; macOS itself has no service that would use it |
 | Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |
