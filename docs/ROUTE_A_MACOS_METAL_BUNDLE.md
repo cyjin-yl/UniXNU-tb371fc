@@ -373,6 +373,8 @@ The devices were published and their reports sent, but the cursor never moved, o
 
 A cursor on the screen says only that a pointing device exists, not that its events arrive.
 
+**With both, in QEMU, 2026-12-31:** WindowServer loads 9 general, 7 session and 12 service plug-ins. A tap sent with `kern.tb_input="t 1 X Y"` moves the cursor to the place that was tapped; on the wallpaper it starts "show desktop", on a Dock icon the icon's name appears. `kern.tb_input` starts at our HID device, so the touch controller itself was not part of this; that part was seen on the tablet.
+
 `audiomxd` at 63 % of a CPU, with launchd and configd busy too, on an idle desktop: it connects to `com.apple.BluetoothServices` sixty times a second, because `audioaccessoryd` (in `com.apple.cloudpaird.plist`) was not there. `l1.env` now takes it when the overlay has it. To find such a loop: `log show --last 20s --info --debug`, count the lines for each process, then the messages of the first with the numbers taken out.
 
 ## A dyld cache for more programs
