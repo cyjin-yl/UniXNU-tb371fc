@@ -598,9 +598,19 @@ def data_list(names):
     return "".join(f"{mode:o} {path}\n" for path, mode in lines.items()).encode()
 
 
-def root_tar(files, links, plain, scripts=None):
+def language_directories(names, taken, languages):
+    """Those of the *.lproj directories `names` that belong beside the files `taken`, without the other languages.
+
+    Most are empty in macOS: the texts are in *.loctable, and CoreFoundation learns from the directory that there is a
+    language at all. Without en.lproj a bundle whose development region is "English" finds none of its texts."""
+    present = {str(parent) for name in taken for parent in PurePosixPath(name).parents}
+    return sorted(name for name in names if name.endswith(".lproj") and str(PurePosixPath(name).parent) in present and
+                  not (languages and other_language(PurePosixPath(name).stem, languages)))
+
+
+def root_tar(files, links, plain, scripts=None, empty=()):
     """A tar whose directories and files are all owned by root; no Apple metadata is copied."""
-    directories = {"private": 0o755, **DIRECTORIES}
+    directories = {"private": 0o755, **DIRECTORIES, **{name[1:]: 0o755 for name in empty}}
     scripts = scripts or {}
     for name in (*files, *links, *plain, *scripts):
         for parent in PurePosixPath(name[1:]).parents:
@@ -652,6 +662,8 @@ def main():
                              "the rest like --copy")
     parser.add_argument("--language", action="append", default=[],
                         help="keep only the texts of these languages (en, zh_CN) in the copied files; default: all")
+    parser.add_argument("--language-directories", type=Path, metavar="FILE",
+                        help="the paths of all *.lproj directories of the image, one per line: also make those of the copied bundles")
     parser.add_argument("--link", action="append", default=[], metavar="PATH",
                         help="also make this symbolic link of the overlay, for a path that a library opens by itself")
     parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
@@ -763,7 +775,9 @@ def main():
             seed = data_seed.build(tool, out / "data.raw", args.data_mib, data_seed.data_tar(files, links, plain, DATA_TEMPLATE, ACCOUNTS, accounts))
             plain["/usr/libexec/route-a/data.seed"], plain["/usr/libexec/route-a/firmlinks"] = seed, data_seed.firmlinks()
         plain["/usr/libexec/route-a/data.list"], plain["/usr/libexec/route-a/home.list"] = data_list(plain), homes
-    (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
+    empty = language_directories(args.language_directories.read_text().splitlines(), [*files, *plain],
+                                 args.language) if args.language_directories else []
+    (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts, empty))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):
         done = volume.run(*command)

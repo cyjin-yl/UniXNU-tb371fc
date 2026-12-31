@@ -490,9 +490,13 @@ Seen in the guest: `/dev/disk3s1 on /System/Volumes/Data (apfs, local, journaled
 - idle: `TB BACKLIGHT: off (4)`; power key or touch: `on (0)`;
 - macOS then shows its lock screen, with time, battery and network. The test account's password, typed on the simulated keyboard, unlocks it.
 - On the lock screen the display goes off again after about 30 s. That is macOS's own rule, but short for the slow QEMU: `caffeinate -d -u -t 7200` keeps it on.
-- The date on the lock screen lacks its words: ", 31" in place of "Thursday, December 31". Not explained yet.
+- The date on the lock screen lacked its words: ", 31" in place of "Thu Dec 31". Cause below.
 
-Still wrong: a document's icon has only its corner and the "?", not the sheet; `trustd` had no directory of its own in `/private/var/protected` (added, not run yet).
+Later the same day, with the kernel built from this source: one minute idle → `off (4)`, power key → `on (0)`. `kernelmanagerd` and `trustd` run, and "Macintosh HD" has its icon.
+
+**A document's icon without its sheet:** the sheet has a shadow, a Gaussian blur of radius 8 that CoreImage computes on the GPU, and QEMU's GPU model stopped there: it refused floating point on the scalar ALU, and a store into a compressed image whose block flags nobody had initialized. The job was lost and the picture stayed empty. Corrected in qemu-tb371fc (pull request 344); blurs of radius 1 to 16 and the icon are right now. The tablet's GPU was never asked. `CIMorphologyMaximum` with radius 1, 2 and 4 still gives an empty picture, without a fault in the model.
+
+**Texts that macOS did not find:** the date's format comes from a template and a list of characters to leave out, `DATE_FORMAT_CHARACTERS_TO_OMIT`, a text of LoginUIKit. The text was not found, so its *name* was the list, and that has E and M. LoginUIKit names "English" as its development region, and CoreFoundation learns the other languages from the names of the `*.lproj` directories. In macOS these are there but empty, since the texts moved to `*.loctable`; our extraction made only the parents of files. `make_launchd_root.py --language-directories` makes them now ([extraction](ROUTE_A_EXTRACTION.md#directories)). A copy of the bundle with an empty `en.lproj` found the text in the guest. 340 bundles of the overlay were in the same position; many showed no sign, because their texts' names are the English texts.
 
 A program of one's own runs in the guest without a new root: build it with the SDK and `ld64.lld -adhoc_codesign`, and fetch it with `cat < /dev/tcp/10.0.2.2/PORT > /tmp/x`. Asking IconServices from such a program found the fixed path in a few minutes.
 
