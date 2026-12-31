@@ -9,24 +9,27 @@
  * backward shift (no tombstones), so a lookup is a few probes instead of a walk over every slot. i567: the submit path looked each IB's
  * handle up three times by walking a 4096-entry table, and the table had to grow to 16384 entries. */
 template<size_t Slots> class NativeAdrenoHandleIndex {
-    enum : size_t {Size=Slots*2,Mask=Size-1};
-    static_assert(Slots && !(Size&Mask),"power of two");
+    static_assert(Slots && !(Slots&(Slots-1)),"power of two");
     struct Cell {uint64_t key;uint32_t value;};
     Cell *cells_=nullptr;
-    static size_t home(uint64_t key) {return (size_t)((key*UINT64_C(0x9e3779b97f4a7c15))>>40)&Mask;}
+    size_t size_=0;
+    size_t home(uint64_t key) const {return (size_t)((key*UINT64_C(0x9e3779b97f4a7c15))>>40)&(size_-1);}
 public:
-    bool allocate()
+    /* For a table of slots entries (a power of two, at most Slots). */
+    bool allocate(size_t slots=Slots)
     {
-        if(!cells_)cells_=IONewData(Cell,Size);
-        if(cells_)memset(cells_,0,sizeof(Cell)*Size);
+        if(!slots || slots>Slots || (slots&(slots-1)))return false;
+        if(cells_ && size_!=slots*2)release();
+        if(!cells_) {size_=slots*2;cells_=IONewData(Cell,size_);}
+        if(cells_)memset(cells_,0,sizeof(Cell)*size_);
         return cells_!=nullptr;
     }
-    void release() {if(cells_)IODeleteData(cells_,Cell,Size);cells_=nullptr;}
+    void release() {if(cells_)IODeleteData(cells_,Cell,size_);cells_=nullptr;}
     /* UINT32_MAX: not present. */
     uint32_t find(uint64_t key) const
     {
         if(!cells_ || !key)return UINT32_MAX;
-        for(size_t i=home(key),n=0;n<Size;i=(i+1)&Mask,++n) {
+        for(size_t i=home(key),n=0;n<size_;i=(i+1)&(size_-1),++n) {
             if(!cells_[i].key)return UINT32_MAX;
             if(cells_[i].key==key)return cells_[i].value;
         }
@@ -37,20 +40,20 @@ public:
     {
         if(!cells_ || !key)return;
         size_t i=home(key);
-        while(cells_[i].key && cells_[i].key!=key)i=(i+1)&Mask;
+        while(cells_[i].key && cells_[i].key!=key)i=(i+1)&(size_-1);
         cells_[i]={key,value};
     }
     void erase(uint64_t key)
     {
         if(!cells_ || !key)return;
         size_t i=home(key);
-        for(size_t n=0;;i=(i+1)&Mask,++n) {
-            if(n==Size || !cells_[i].key)return;
+        for(size_t n=0;;i=(i+1)&(size_-1),++n) {
+            if(n==size_ || !cells_[i].key)return;
             if(cells_[i].key==key)break;
         }
         /* Pull back each later cell of the run whose home is not cyclically inside (i, j]. */
         for(size_t j=i;;) {
-            j=(j+1)&Mask;
+            j=(j+1)&(size_-1);
             if(!cells_[j].key)break;
             const size_t k=home(cells_[j].key);
             if(i<=j?(i<k && k<=j):(i<k || k<=j))continue;

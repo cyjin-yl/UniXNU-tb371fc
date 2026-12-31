@@ -343,6 +343,7 @@ route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid)
 		{ "/private/var", 256ULL << 20, 0755 },
 		{ "/private/tmp", 32ULL << 20, 01777 },
 		{ "/Library", 32ULL << 20, 0755 },
+		{ "/Users", 128ULL << 20, 0755 },  /* a link to /private/var/Users would end every open without links (ELOOP) */
 		{ "/Volumes", 4ULL << 20, 0755 },  /* diskarbitrationd makes its mount points here */
 	};
 	vfs_context_t context = vfs_context_kernel();

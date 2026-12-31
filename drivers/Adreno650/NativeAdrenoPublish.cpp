@@ -91,10 +91,10 @@ extern "C" {
 struct NativeAdrenoOpenRecord {char name[20]; uint32_t type, macf, res, attach, foreign;};
 struct NativeAdrenoOpenRecord native_adreno_open_log[8];
 volatile uint32_t native_adreno_open_log_count;
-/* One row per process name that opened the plugin type (first eight names): opens granted, refused (sandbox, cap or no free slot),
+/* One row per process name that opened the plugin type (first NativeAdrenoMaxClients names): opens granted, refused (sandbox, cap or no free slot),
  * closes, the slot of its live connection (0xff none), the highest GPU address its mappings reached (MiB) and its last refusal. */
 struct NativeAdrenoClientRecord {char name[20]; uint32_t opens, refused, closes, slot, peak_mib, last_refusal;};
-struct NativeAdrenoClientRecord native_adreno_client_log[8];
+struct NativeAdrenoClientRecord native_adreno_client_log[NativeAdrenoMaxClients];
 /* The last text line (the plugin's failure reason) each process other than the render server streamed: process name and a 64-byte line. */
 struct NativeAdrenoClientText {char name[20]; char text[64];};
 struct NativeAdrenoClientText native_adreno_client_text[4];
@@ -111,9 +111,19 @@ struct NativeAdrenoAskerRecord native_adreno_metal_askers[12];
  * wallpaper, iconservicesagent for the icons, WidgetRenderer_Default for the widgets: int-196's screen pictures showed a black wallpaper and white widget
  * boxes, none of which had a native device), 170 MiB each (page aligned). int-198: iconservicesagent reached 128 MiB into its window and then lost its
  * Metal device; whether the window is the cause is what the [gpu windows] log row decides before these sizes change. */
-enum : unsigned {NativeAdrenoMaxClients=4};
-static const struct {uint64_t start,bytes;} kClientWindows[NativeAdrenoMaxClients]={
+/* A desktop has far more Metal processes than four: with only these windows the fifth got no device (2026-12-31: CoreImage in iconservicesagent
+ * reported "No Metal renderer available" and System Settings showed no icon). The address space has 34 bits where the SMMU allows it (Linux gives
+ * the A650 16 GiB per process), and the slots from NativeAdrenoLowClients on have 256 MiB each above 4 GiB. */
+enum : unsigned {NativeAdrenoLowClients=4};
+struct NativeAdrenoWindow {uint64_t start,bytes;};
+static const NativeAdrenoWindow kLowWindows[NativeAdrenoLowClients]={
     {0x20000000ull,0x40000000ull},{0x60000000ull,0x0AAA9000ull},{0x6AAA9000ull,0x0AAA9000ull},{0x75552000ull,0x0AAA9000ull}};
+static NativeAdrenoWindow clientWindow(unsigned slot)
+{
+    if(slot<NativeAdrenoLowClients)return kLowWindows[slot];
+    return {0x100000000ull+(slot-NativeAdrenoLowClients)*0x10000000ull,0x10000000ull};
+}
+static_assert(0x100000000ull+(NativeAdrenoMaxClients-NativeAdrenoLowClients)*0x10000000ull==1ull<<34,"the windows end with the address space");
 
 namespace {
 void shiftName(char names[3][17]) {
@@ -216,7 +226,7 @@ void nativeAdrenoMailboxPoller(void *,wait_result_t)
     }
 }
 
-/* The client log row of name (created for the first eight names); null when the table is full. Under g.lock. */
+/* The client log row of name (created for the first NativeAdrenoMaxClients names); null when the table is full. Under g.lock. */
 /* The process that composes the screen: WindowServer on macOS, backboardd on iPadOS. */
 static const char *renderServer(const char *name)
 {
@@ -242,16 +252,20 @@ bool AGXDeviceUserClient::mount(bool kernel)
     if(kernel)slot=g.kernel_client?NativeAdrenoMaxClients:0;
     else {
         if(!strncmp(name_,renderServer(name_),sizeof name_) && !g.slots[0])slot=0;
-        for(unsigned i=1;slot==NativeAdrenoMaxClients && i<NativeAdrenoMaxClients;++i)if(!g.slots[i])slot=i;
+        const unsigned slots=g.input_bits>=34?unsigned(NativeAdrenoMaxClients):unsigned(NativeAdrenoLowClients);
+        for(unsigned i=NativeAdrenoLowClients;slot==NativeAdrenoMaxClients && i<slots;++i)if(!g.slots[i])slot=i;   /* the larger windows first */
+        for(unsigned i=1;slot==NativeAdrenoMaxClients && i<NativeAdrenoLowClients;++i)if(!g.slots[i])slot=i;
     }
-    const IOReturn opened=slot<NativeAdrenoMaxClients?core->open(NativeAdrenoAbiVersion,g.vm,g.submit,g.ring,g.input_bits,g.output_bits):kIOReturnNoSpace;
+    const IOReturn opened=slot<NativeAdrenoMaxClients?core->open(NativeAdrenoAbiVersion,g.vm,g.submit,g.ring,g.input_bits,g.output_bits,
+        kernel || !slot?size_t(NativeAdrenoClientMaxObjects):size_t(NativeAdrenoClientSmallObjects)):kIOReturnNoSpace;
     if(opened!=kIOReturnSuccess) {native_adreno_mount_fail[0]=slot<NativeAdrenoMaxClients?2:1;native_adreno_mount_fail[1]=uint32_t(opened);native_adreno_mount_fail[2]=slot;native_adreno_mount_fail[3]=native_adreno_mount_fail[3]+1;}
     if(opened==kIOReturnSuccess) {
         if(g.timer)core->attachTimer(g.timer);
         if(g.info)core->attachDeviceInfo(g.info);
         core->attachStatus(&g.status);
         /* Queue ranges: the kernel client keeps range 0 alone (no user slot is live while the board's self-test runs); users get their slot's. */
-        const IOReturn scoped=kernel?core->setScope(0,0,0):core->setScope(slot*NativeAdrenoAbiMaxQueues,kClientWindows[slot].start,kClientWindows[slot].bytes);
+        const NativeAdrenoWindow window=clientWindow(slot);
+        const IOReturn scoped=kernel?core->setScope(0,0,0):core->setScope(slot*NativeAdrenoAbiMaxQueues,window.start,window.bytes);
         if(scoped==kIOReturnSuccess) {
             core_=core;core=nullptr;slot_=slot;kernel_=kernel;live_=true;ok=true;
             if(kernel)g.kernel_client=true;else g.slots[slot]=true;
@@ -424,6 +438,7 @@ IOReturn AGXDeviceUserClient::clientMemoryForType(UInt32 type,IOOptionBits *opti
 /* Fence waits as the callers see them (int-147; method 6's own statistics count every poll): [0] waits, [1] us waited in total, [2] pauses
  * taken outside the connection lock, [3] the longest wait in us. */
 extern "C" {volatile uint64_t native_adreno_wait_outer[4];}
+extern "C" {volatile uint32_t native_adreno_submit_waits;}   /* pauses of submissions while all job slots were taken */
 static IOReturn runCore(AGXDeviceUserClient *connection,uint32_t method,const void *input,size_t input_size,void *output,size_t output_size)
 {
     if(method==NativeAdrenoMethodSetMetadata && input && input_size==sizeof(NativeAdrenoAbiMetadata)) {
@@ -469,6 +484,18 @@ static IOReturn runCore(AGXDeviceUserClient *connection,uint32_t method,const vo
         if(method==NativeAdrenoMethodGetStatus)
             for(const uint32_t jobs=g.submit->stats().poisoned_jobs;g.status_jobs!=jobs;++g.status_jobs)g.status.noteFault();
         status=connection->live_?connection->core_->dispatch(method,input,input_size,output,output_size,&g.clock):kIOReturnNotReady;
+        /* Every client shares the ring and its eight job slots. With all of them taken a submission waits for the GPU, as Linux' ring does,
+         * outside the lock: a client that got "busy" back had lost its frame. A GPU that retires nothing for 30 s still ends the wait. */
+        if(method==NativeAdrenoMethodSubmit && g.clock.now_us && g.clock.idle)
+            for(const uint64_t began=g.clock.now_us(g.clock.cookie);status==kIOReturnBusy && connection->live_ &&
+                g.clock.now_us(g.clock.cookie)-began<30000000;) {
+                IOLockUnlock(g.lock);
+                const bool stop=g.clock.idle(g.clock.cookie);
+                IOLockLock(g.lock);
+                native_adreno_submit_waits=native_adreno_submit_waits+1;
+                if(stop)break;
+                status=connection->live_?connection->core_->dispatch(method,input,input_size,output,output_size,&g.clock):kIOReturnNotReady;
+            }
         if(method==NativeAdrenoMethodBoMap && !status && connection->live_ && !connection->kernel_)
             if(NativeAdrenoClientRecord *record=clientRecord(connection->name_))
                 if(connection->core_->windowPeak()>>20>record->peak_mib)record->peak_mib=uint32_t(connection->core_->windowPeak()>>20);
@@ -708,12 +735,13 @@ extern "C" IOReturn native_adreno_new_user_client(IOService *provider,task_t own
         connection->setProperty("NativeSandboxGrant",kOSBooleanTrue);
         native_adreno_metal_diag.grants=native_adreno_metal_diag.grants+1;
     }
-    /* limit caps the connections granted to each process name, so one process that crashes on every launch cannot loop forever, and cannot use
-     * up the others' opens; a process other than the render server gets at most eight per boot. */
-    const unsigned cap=strncmp(opener,renderServer(opener),sizeof opener)?(limit && limit<8?limit:8):limit;
+    /* limit caps the connections granted to each process name in a boot, for a board test. Without one a name is limited in what it holds at
+     * the same time: agents end when idle and come back (iconservicesagent), so a number per boot shut them out after a while. */
+    enum : unsigned {ConnectionsPerName=16};
     IOLockLock(g.lock);
     NativeAdrenoClientRecord *record=kernel?nullptr:clientRecord(opener);
-    const bool capped=cap && record && record->opens>=cap;
+    const bool capped=record && (limit?record->opens>=limit:
+        strncmp(opener,renderServer(opener),sizeof opener) && record->opens-record->closes>=ConnectionsPerName);
     IOLockUnlock(g.lock);
     IOReturn refusal=kIOReturnSuccess;
     if(capped)refusal=kIOReturnBusy;

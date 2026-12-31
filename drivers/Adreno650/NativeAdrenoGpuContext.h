@@ -4,7 +4,7 @@
 #include "NativeAdrenoGmuContext.h"
 
 /* The GPU's own SMMU context, built like the GMU's (NativeAdrenoGmuContext): a native4K lower-region (TTBR0) table
- * pool for a 0..2 GiB GPU space, one context bank, the GPU's two streams routed to it, then the kernel buffers the
+ * pool for a 0..16 GiB GPU space (2 GiB when the SMMU takes no more than 32 address bits), one context bank, the GPU's two streams routed to it, then the kernel buffers the
  * command processor needs at fixed GPU addresses below the A740 GMEM window (UCHE_GMEM_RANGE_MIN 16 MiB):
  *   sqe      the SQE microcode (a740_sqe.fw without its first dword, as adreno_fw_create_bo copies it), R+X
  *   ring     ring buffer 0, 32 KiB, aligned to its size, R+W
@@ -18,7 +18,7 @@
  * SQE buffer at 1 MiB would lie inside that window. */
 enum : uint64_t {
     GpuSqeIova=0x2000000, GpuRingIova=0x2100000, GpuMemptrsIova=0x2200000, GpuPwrupIova=0x2201000,
-    GpuScratchIova=0x2202000, GpuApertureBytes=0x80000000
+    GpuScratchIova=0x2202000, GpuSmallApertureBytes=0x80000000, GpuApertureBytes=0x400000000
 };
 enum : size_t {GpuSqeBytes=0x13000, GpuRingBytes=0x8000, GpuPageBytes=0x1000, GpuBufferCount=5};
 struct NativeAdrenoGpuBuffer {uint64_t physical,bytes,iova;};
@@ -27,12 +27,13 @@ class NativeAdrenoGpuContext final {
     uint64_t handles_[GpuBufferCount]{};
     NativeAdrenoSmmuContext smmu_;
     NativeAdrenoVm vm_;
-    /* The alias checks' sort scratch: one entry per range of the smaller compared side, at most half the aperture's leaves. */
-    uint32_t alias_scratch_[NativeAdrenoSmmuContext::MaxLeaves/2];
+    /* The alias checks' sort scratch: one entry per range of the smaller compared side, at most as many as the VM holds. */
+    uint32_t alias_scratch_[262144];
+    unsigned input_bits_=0;
     bool ready_=false,used_=false;
 public:
     enum Step : uint32_t {Allocate=1,Prepare,Program,Attach,VmAttach,Map,Ready};
-    enum : size_t {TablePages=1027};
+    enum : size_t {SmallTablePages=1027,TablePages=1+16+8192};   /* the root, one level 2 table per GiB, one level 3 table per 2 MiB */
     NativeAdrenoGpuContext()=default;
     NativeAdrenoGpuContext(const NativeAdrenoGpuContext &)=delete;
     NativeAdrenoGpuContext &operator=(const NativeAdrenoGpuContext &)=delete;
@@ -43,6 +44,8 @@ public:
     bool ready() const {return ready_;}
     const NativeAdrenoMemory &buffer(unsigned index) const {return buffers_[index];}
     NativeAdrenoVm *vm() {return ready_?&vm_:nullptr;}
+    /* Every mappable GPU address is below 2^inputBits(): 34, or 31. */
+    unsigned inputBits() const {return input_bits_;}
 };
 extern "C" IOReturn NativeAdrenoGpuContextBringup(volatile uint8_t *smmu,size_t bytes,unsigned bank,unsigned asid,
     unsigned slot0,unsigned sid0,unsigned slot1,unsigned sid1,void (*progress)(uint32_t),
@@ -54,4 +57,5 @@ extern "C" IOReturn NativeAdrenoGpuContextBringupRoutes(volatile uint8_t *smmu,s
 extern "C" IOReturn NativeAdrenoGpuContextBuffers(NativeAdrenoGpuBuffer out[5]);
 /* The live VM of the ready GPU context (null before Ready), for the user-client core. */
 extern "C" NativeAdrenoVm *NativeAdrenoGpuContextVm();
+extern "C" unsigned NativeAdrenoGpuContextInputBits();
 #endif

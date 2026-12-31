@@ -21,6 +21,7 @@
 #include "MobileFramebufferDpuFlip.h"
 #include "../../drivers/Adreno650/NativeAdrenoScanout.h"
 
+extern "C" __attribute__((weak)) void tb371fc_backlight_display(bool) {}   // Backlight.cpp has the real one
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
 extern "C" __attribute__((weak)) uint64_t native_gpu_work_count() {return 0;}   // GpuProbe.cpp has the real one
 // NativeAdrenoPublish.cpp has the real one
@@ -450,6 +451,7 @@ public:
     void swap_begin_gated() override {arm();}
     int do_power_state_change_gated() override {
         store(this, kPowerState, load<uint32_t>(this, kPowerTarget));
+        tb371fc_backlight_display(load<uint32_t>(this, kPowerTarget) != 0);    // the pipe and the panel go on; the user sees them dark
         arm();
         return kIOReturnSuccess;
     }

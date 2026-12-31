@@ -14,8 +14,11 @@
  * pointer values. A mapping is retirable only through freeBo, which unmaps
  * first and then releases the backing object; both steps must succeed.
  * Up to NativeAdrenoClientMaxObjects live objects and the execbuf's own eight-job limit apply. */
-/* As many objects as the shared VM table can hold (NativeAdrenoVmMaxObjects; i567: backboardd crashed twice at 4096). */
-enum : size_t {NativeAdrenoClientMaxObjects=16384,NativeAdrenoClientContiguousFirstBytes=65536};
+/* The render server needs many objects (i567: backboardd crashed twice at 4096); the table is about 5 MiB then, so every other process gets
+ * a smaller one. */
+/* Client slots: 0 the render server, 1..3 beside it below 2 GiB, the others above 4 GiB (NativeAdrenoPublish.cpp). */
+enum : unsigned {NativeAdrenoMaxClients=52};
+enum : size_t {NativeAdrenoClientMaxObjects=16384,NativeAdrenoClientSmallObjects=4096,NativeAdrenoClientContiguousFirstBytes=65536};
 class NativeAdrenoUserClient final {
     struct Queue {uint32_t id=0;bool active=false;};
     struct Entry {
@@ -70,7 +73,7 @@ public:
     /* Mounts one already-qualified context. input/output bits describe the
      * active native4K arena and are reported, never guessed. */
     IOReturn open(uint32_t abi_version,NativeAdrenoVm *,NativeAdrenoSubmit *,
-        NativeAdrenoRing *,uint32_t input_bits,uint32_t output_bits);
+        NativeAdrenoRing *,uint32_t input_bits,uint32_t output_bits,size_t max_objects=NativeAdrenoClientMaxObjects);
     /* One client of several on the same VM, submit object and ring: its queue range (queue_base a multiple of NativeAdrenoAbiMaxQueues) and
      * GPU address window (4 KiB aligned, inside the input range; bytes 0 = unrestricted). Only while open with no live object or job. */
     IOReturn setScope(uint32_t queue_base,uint64_t window_start,uint64_t window_bytes);

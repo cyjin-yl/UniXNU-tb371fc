@@ -323,7 +323,7 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 |---|---|
 | `tb371fc-touch=1` | The Novatek controller as an absolute pointer. macOS has no touch interface, so `Tb371fcPointer.h` turns fingers into a mouse: a tap clicks, a stroke drags, two fingers scroll, a tap with two fingers is the right button. A pen is a second device with pressure, tilt and its two buttons. The controller has no firmware of its own; pass the user's copy with `--touch-firmware`. |
 | `tb371fc-keyboard=1` | The keyboard cover, HID over I2C on SE13 (interrupt line GPIO 110, wake 108, reset 114, as in the Linux device tree). macOS gets the cover's own report descriptor and reports. Reports are never logged. |
-| `tb371fc-buttons=1` | The volume keys. `Tb371fcButtons` reads them from the PMIC every 10 ms and never writes to it; macOS gets a consumer control. The power key switches the backlight off and on (needs `tb371fc-backlight`); while it is off, touches are ignored. macOS does not see that key: it would put the machine to sleep, and nothing can wake it yet. |
+| `tb371fc-buttons=1` | The volume keys. `Tb371fcButtons` reads them from the PMIC every 10 ms and never writes to it; macOS gets a consumer control. The power key switches the backlight off and on (needs `tb371fc-backlight`); while it is off, touches are ignored. macOS's own display sleep switches the light off too, and then the key (and only it) wakes the display: macOS gets a consumer "Power" for that press. At other times macOS does not see the key: it would put the machine to sleep, and nothing can wake it yet. |
 | `tb371fc-battery=1` | The battery. `package/Tb371fcInput/Battery.cpp` reads the MM8013 gauge on SE3 every 10 s, writes nothing, and shows an `IOPMPowerSource`, which powerd turns into the menu bar's battery (the root needs the `powerd` job). The PM8150B's charger says whether a source is connected and whether it charges (`Tb371fcPmic.h`, read only); if it cannot be read, the direction of the current decides. |
 | `tb371fc-charging=1` | With `tb371fc-battery=1`: supervises the PM8150B's charger every 10 s by the rules in `Charging.h`, which are those of the Linux driver. Without it the charger stays as the boot loader left it. |
 | `tb371fc-haptics=1` | The vibration motor: `sysctl kern.tb_vibrate="200 60"` runs it for 200 ms at 60 % (at most 1000 ms). |
@@ -390,7 +390,75 @@ A vnode is needed for every open or cached file. The kernel is built with the se
 
 With `sysctl -w kern.maxvnodes=74752` in the running guest, Terminal's menu bar appeared within a minute.
 
+**With the property in the tree, in QEMU, 2026-12-31:** 13571 vnodes in use on the finished desktop, 349 recycled, no process killed for vnodes in the first ten minutes. The menu bar came after 249 s (before: 298 to 338 s).
+
 **To remember:** look at `kern.num_recycledvnodes` when everything is slow, and at launchd's log (`/var/log/com.apple.xpc.launchd/launchd.log`, `exited with exit reason`) when services come and go. The other kernel limits of small devices are in `config/MASTER` under `<xsmall>`.
+
+## Programs on the desktop (QEMU, 2026-12-31)
+
+| Program | Seen |
+|---|---|
+| Terminal | A window with zsh as the user `test`. `uname -a; sw_vers`, typed through `kern.tb_input="k MODIFIER USAGE"`, ran and printed "macOS 27.3" |
+| System Settings | The window with its sidebar and the page "General"; most icons were still missing after three minutes. A tap on "Displays" opened that page; meanwhile the page "General" ended and the window said "Extension process exited" |
+| Calculator | Draws and shrinks to its small form (with the earlier root) |
+
+What Terminal needed, and how each part showed itself:
+
+| Missing | Sign |
+|---|---|
+| `login` without the set-user-ID bit, `/etc/pam.d`, `/usr/lib/pam` | not tried without them; `ps` now shows `login -pf test` and `-zsh` |
+| `/usr/share/zsh` | `add-zsh-hook: function definition file not found` in the window |
+| `/usr/lib/i18n/libiconv_std.dylib` in the dyld cache | `dlopen(...): only dylibs can be dlopen()ed from dyld cache` in the window |
+| `DesignLibrary.framework`'s resources | no close, minimise and zoom buttons; `No image named 'WindowControls/Close'` in the log |
+
+Why most icons stayed away, found with the log of `iconservicesagent`. The run with them (QEMU, 2026-12-31): the whole desktop after 318 s instead of 738 s, `metal_check` passes with the desktop open, `iconservicesagent` draws and stores its icons, and System Settings shows them, still grey (below). On the tablet not tried:
+
+| Cause | Sign | Correction |
+|---|---|---|
+| The GPU driver had four connection slots, and WindowServer, Dock, Finder and Terminal held them | `No Metal renderer available` and then `failed to produce foreground layer` in the log; `/usr/local/bin/metal_check` said `FAIL open e00002d5` (busy) | 52 slots. The A650 addresses 16 GiB (Linux uses `SZ_16G`): the first four slots keep their windows below 4 GiB, the others have 256 MiB each above. A program may hold 16 connections at a time; the limit counted opens for the whole boot before |
+| Eight job slots for all clients: a submission got "busy" back when they were taken | expected with more clients, not seen | the submission waits for the GPU outside the lock, as Linux' ring does |
+| `MTLCompiler.framework` was not in the dyld cache, `GPUCompiler.framework` only in part | `MTLCompiler stitch (req 14) failed ... codegen service unavailable`: CoreImage joins its shader functions with Apple's compiler | both in the cache, `libGPUCompilerImplLazy.dylib` and the runtime libraries in the root |
+| `/Library/Caches` belonged to root alone | `iconservicesd`: `Error creating cache folder at path` | mode 1777, as on macOS |
+
+The same run, read with `log show --last 6m --predicate 'messageType == error or messageType == fault'`. **The corrections are in the tree; a run with them is still to come**:
+
+| Sign | Cause |
+|---|---|
+| Icons without colour; `IFColor`: `Failed to get color. Error: (null)` | `DesignLibrary-macOS.bundle` inside CoreUI had only its property lists. The system colours are its `Resources/macOSRepositories/*.car`. A bundle inside a framework's resources is easily extracted in part |
+| `iconservicesagent`: `nm_v2_wait_fence failed`, and later icons take minutes | only WindowServer waited 120 s for QEMU's GPU; the other programs that draw have NativeMetal's 30 s. They get the same value now |
+| `BiomeAgent`: `bm_opendirat() failed: [62: Too many levels of symbolic links]`; the sandbox refuses `/private/var/Users/...` | `/Users` was a link. It is a memory volume of its own now, like `/Library` |
+| The lock screen shows `ENTER_PASSWORD`, and the date without its names | no `AppleLanguages` and `AppleLocale`: an installed Mac has them in `.GlobalPreferences.plist`, for the machine and for the user |
+| The lock screen's clock shows four question marks | its font `.SFAdaptiveSoftNumeric` is `ADTNumeric.ttc` |
+| `Failed to load plugin: .../ModuleACM.bundle` | the plug-ins of `LocalAuthentication.framework/Support` |
+| `Unable to obtain persona info for pid N: [78: Function not implemented]` | macOS 27 asks by audit token (`persona()` operation 10); the kernel's source knows operations 1 to 9. Open: it belongs into the next base kernel |
+
+**macOS switches the display off by itself after about five minutes and locks the session.** The framebuffer gets `request_power_change ... powerstate 0`; a tap brought the lock screen. Until now the driver only noted the new state, so a real panel would have gone on showing the last picture. It switches the backlight off now. For tests: `caffeinate -d -i -t 7200 &` in the root shell keeps it on.
+
+What System Settings showed next. The parts named here are in `l1.env` now; **a run with them is still to come**:
+
+| Missing | Sign |
+|---|---|
+| `colorsyncd`, `colorsync.useragent` | the page "Displays" finds no colour profile: `ColorSyncXPC: invalid connection` |
+| `AppIntentSchemas.sqlite` in its framework | `linkd` ends with a trap about every six minutes, and every program connects anew |
+| `ViewBridgeAuxiliary`, `CursorUIViewService`, `SetStoreUpdateService`, `QuickLookUIService` | XPC services inside frameworks; no launchd plist names them |
+| unknown | `GeneralSettings` ended itself: `assertion failed … -[NSViewServiceMarshal hostWindowModalSessionStatus:]`. Whether a service is missing or QEMU's slowness is the reason is open |
+
+The first root with these parts (2026-12-31) stayed black. Two causes, both found with `launchd.log` and the busiest processes in the `PROFILE` lines:
+
+- `launchd.log`: `Missing executable detected … backgroundtaskmanagementd`. The program was there, but not executable and not lowered: `resources.py` had listed it among its framework's resources, and the copy replaced the lowered program. `loginwindow` waits for that service without a limit. `resources.py` now leaves programs out, and the root builder keeps the lowered one. The same had hit `uninstalld` before.
+- `coreauthd` asks for `com.apple.biometrickitd` again as soon as it fails, about 70 times a second. It stays out until that service can run.
+
+Three more, seen once the session ran:
+
+- `loginwindow` ends in `-[NSURL initFileURLWithPath:]` when the resources of `AvatarKitContent.framework` (71 MB) are missing, and the session ends with it. They stay in the root.
+- `AirPlayXPCHelper`, `fskitd`, `dasd` and `knowledge-agent` end and come back without end, or take a CPU. They are not in `l1.env` until what they need exists.
+- TextEdit stopped at its first window: AppKit's own `Base.lproj/*.nib` were missing. A framework's `lproj` directories belong to its resources.
+
+`launchctl bootout system/LABEL` of the unusable services let the same run go on to the session.
+
+`scripts/route_a_guest_lab/lost_services.py` lists all services that programs asked launchd for in vain, with the plist and program that offers each.
+
+A tap on a Dock icon opened its menu once instead of the program: QEMU was so slow that the lift arrived late and counted as a long press. `launchctl asuser 501 open -a NAME` starts a program from the root shell. `sample NAME 1 -file /tmp/s.txt` shows where a program waits (without symbols of the cache; `ns.py` names the addresses).
 
 ## A dyld cache for more programs
 

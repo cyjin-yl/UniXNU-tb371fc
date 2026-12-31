@@ -12,7 +12,7 @@ int route_a_ram_root_requested(void);
 int route_a_ram_root_verify(int unit);
 /* Authorize a mounted read-only APFS root on the verified memory device. */
 int route_a_ram_root_authorized(dev_t device);
-/* Mount writable tmpfs overlays (/private/var, /private/tmp, /Library, /Volumes),
+/* Mount writable tmpfs overlays (/private/var, /private/tmp, /Library, /Users, /Volumes),
  * copy /System/Library/Templates/Data entries, and publish IOPlatformUUID. */
 void route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid);
 void route_a_ram_root_volumes(void);

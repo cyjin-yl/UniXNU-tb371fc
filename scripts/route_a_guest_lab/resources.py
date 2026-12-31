@@ -3,7 +3,7 @@
 """Lists the resources of the frameworks that are in the cut dyld cache, for the root builder's --copy (one path a line).
 
 A framework without its Resources has no bundle: its texts are nil and the program that inserts one into a menu aborts
-(TextInputMenuAgent did). Frameworks above --limit MiB are left out, unless --also names them; shader libraries always are,
+(TextInputMenuAgent did). Programs are left out: the root builder takes them as jobs or with --program, and lowers them. Frameworks above --limit MiB are left out, unless --also names them; shader libraries always are,
 l1.env takes those it needs. The paths are Apple's; the list itself stays out of the repository like everything taken from a volume."""
 import argparse
 import json
@@ -14,6 +14,12 @@ from pathlib import Path
 
 def images(plan):
     return [i if isinstance(i, str) else i.get("name", i.get("path")) for i in json.loads(Path(plan).read_text())["images"]]
+
+
+def is_program(path):
+    """Mach-O, thin or universal. A Java class has the magic of a universal file, but there is none in these frameworks."""
+    with open(path, "rb") as file:
+        return file.read(4) in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
 
 
 def resources(overlay, names, limit, also=()):
@@ -28,7 +34,7 @@ def resources(overlay, names, limit, also=()):
         for base, _, entries in os.walk(f"{overlay}{match[1]}/Resources"):
             for entry in entries:
                 path = f"{base}/{entry}"
-                if entry.endswith(".metallib") or os.path.islink(path):
+                if entry.endswith(".metallib") or os.path.islink(path) or is_program(path):
                     continue
                 size += os.path.getsize(path)
                 files.append(path[len(str(overlay)):])
