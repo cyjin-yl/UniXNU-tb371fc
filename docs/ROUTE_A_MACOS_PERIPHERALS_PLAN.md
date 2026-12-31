@@ -12,12 +12,12 @@ State: 2026-12-30.
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet (keyboard) | Touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume |
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
-| Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx. QEMU: link up, card found | Firmware start in QEMU, then tablet; later macOS's own Wi-Fi interface |
+| Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx. QEMU: firmware loads and talks QMI, up to the mode request that the model does not know | Tablet; later macOS's own Wi-Fi interface |
 | Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark; not tried yet. No sleep: nothing could wake the machine | PSCI suspend with the key as wake source |
 | Charging | `0007` PM8150B charger | Read only (source, charging or not); the boot loader's limits stay | Current limit, thermal limit, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Missing; a UART module with host tests exists | High-speed UART, rampatch and NVM, HCI transport for macOS's `bluetoothd` |
 | Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
-| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Base written: `package/QcomDsp`, host test only | APR, then TFA9894 and an audio device for macOS |
+| Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Playback written down to the amplifiers: `package/QcomDsp`, host tests only | An audio device for macOS, then the tablet; microphones after that |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
 | Vibration | `0074` PM8150B haptics | Missing | SPMI writes to the haptics block |
 | Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |

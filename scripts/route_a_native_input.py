@@ -41,12 +41,16 @@ UNITS = {
     "package/QcomDsp/Rpmh.c": (),
     "package/QcomDsp/Dsp.c": (),
     "package/QcomDsp/Host.cpp": (),
+    "package/QcomDsp/Sound.c": (),
+    "package/QcomDsp/SoundHost.cpp": (),
+    "package/QcomDsp/Amplifier.c": (),
+    "package/QcomDsp/AmplifierHost.cpp": (),
 }
 HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",
-           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h")
+           "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Amplifier.h")
 OWN = 272
 # The I2C and SPI engines and the Novatek protocol are in the kernel's board archive already.
 # The family's methods that the driver replaces or calls. The pure one is signed with this hash and has no symbol.

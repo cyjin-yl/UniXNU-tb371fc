@@ -7212,8 +7212,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "37ca862b63fc7e0bc2c6b7245dc4237a383c636e4c250065a8ed97947ed7bfc1",
-      "bytes": 17877,
+      "sha256": "0099f49aa6b6be1865f7ecd1ab0f0aecbd40b5f41e0a40a21143d4c824beae58",
+      "bytes": 18126,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/QcomDsp/Host.cpp",
-      "sha256": "fcbf0c5435e0a50458f92d29e894f445663838daffa79455d2bba8c1f6c0f865",
-      "bytes": 11838,
+      "sha256": "3666ad17c13781ddd3f76543edfefe0a9b8041bd5f34355dfba4e7297dcb3610",
+      "bytes": 12058,
       "component": "route-a-macos"
     },
     {
@@ -7284,8 +7284,8 @@
     },
     {
       "path": "package/QcomDsp/README.md",
-      "sha256": "f7ef9d5ad5e8f02cbe421c424de4c071a93a7f7b303495bbe9f96aac3c173cc0",
-      "bytes": 1585,
+      "sha256": "d7bb422bd5e5f7d6b31b50b946e10092a409fabe1a7022dbf32dd6fa0f005b93",
+      "bytes": 2579,
       "component": "route-a-macos"
     },
     {
@@ -7319,6 +7319,60 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/QcomDsp/Sound.c",
+      "sha256": "582be97894eb7cc6dd17c0dd073ea7c0823dfa74348beee50367722e35a91cb2",
+      "bytes": 10288,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Sound.h",
+      "sha256": "bf00f75b68c9118882075092973c2642e72c61f71cb277a166fc77da884a6081",
+      "bytes": 1257,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/SoundHost.cpp",
+      "sha256": "75dd6b240dca195854bb1bbc7c03f1f6b8ec9193117142e2918e52c862287736",
+      "bytes": 6581,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/SoundHost.h",
+      "sha256": "ad30bee91e2197b46c482d082fb471fa54373b54f663e3c2c588a8a7dd34691a",
+      "bytes": 785,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Amplifier.c",
+      "sha256": "75cd1a8b23794bdc6421b7491e429b529711d67648744ab9c68ae3d908f31f97",
+      "bytes": 16287,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Amplifier.h",
+      "sha256": "e6d149491ea8b2709a391561b2cd373812426f7e8bfa7df0f697f59d0243018d",
+      "bytes": 1653,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/AmplifierHost.cpp",
+      "sha256": "2e7f009803f8cb4eb5fd635fe085f296a0d49e0e1fec8a3639f0016fc5892b30",
+      "bytes": 4498,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/qcom_sound_test.c",
+      "sha256": "d1d17789dadc4bd0380c99c1e1f4789d49e8c8716a4a56f513dae580c36aaebe",
+      "bytes": 4834,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/qcom_amplifier_test.c",
+      "sha256": "53fe08eee760b5f4c17b86a45f2583347868006a166860b3a1430d4e8c6546f9",
+      "bytes": 10184,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/QcaWifi/Host.c",
       "sha256": "845f90be0e4cdbdd312fc9a1443f9504d7a223bc34338743196c05d8f4b28822",
       "bytes": 19917,
@@ -7338,8 +7392,8 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "4a1745c64946a634986ca96e5af4ebada391983a35bb5921a5ccc1ce15cb3629",
-      "bytes": 33471,
+      "sha256": "c9348880b62460a61efd840492c2c9156f42e4b78ce6ec1159c4c6867d8855fc",
+      "bytes": 33977,
       "component": "route-a-macos"
     },
     {
@@ -7355,5 +7409,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 903
+  "file_count": 912
 }

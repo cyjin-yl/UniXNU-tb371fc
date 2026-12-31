@@ -8,6 +8,10 @@ The SM8250 has a DSP for sound (ADSP) and one for the sensors (SLPI). Both need 
 | `Dsp.c` | shared memory (SMEM), 32 signal bits each way (SMP2P), named channels (GLINK). Knows no operating system. After OpenBSD's `qcsmem.c`, `qcsmptp.c` and `qcpas.c`; buffers on request, messages in pieces and waiting for room as in Linux's `qcom_glink_native.c` |
 | `Host.cpp` | xnu's side: registers, the signed image through the secure world, one thread that looks at both directions |
 | `QcomScm.h` | calls to the secure world, also used for the GPU's zap shader |
+| `Sound.c` | playback through the ADSP: APR with its services CORE, AFE (the port and its clock), ADM and ASM. As Linux's `q6afe.c`, `q6adm.c`, `q6asm.c` |
+| `SoundHost.cpp` | `/dev/tb371fc-sound`: 48 kHz, 16 bit, stereo; an ioctl tells how far the DSP is (`SoundHost.h`) |
+| `Amplifier.c` | one TFA9894 speaker amplifier: registers, its DSP, the maker's settings file. Order and layout as in the GPL driver, written anew |
+| `AmplifierHost.cpp` | the four amplifiers: I2C bus 15, reset lines, start and stop together |
 | `Rpmh.c` | votes for rails and regulators, also used by the Wi-Fi card |
 | `../RootFile` | reads firmware from the root volume |
 
@@ -18,7 +22,12 @@ The firmware is Lenovo's and not in this repository. The driver reads
 `/usr/local/share/firmware/qcom/sm8250/lenovo/tb371fc/{adsp,slpi}.mbn`, as tb371fc-mainline names them (its `boot/firmware.txt` says where
 Android keeps them).
 
+The amplifiers' settings are `/usr/local/share/firmware/lenovo/tb371fc/tfa98xx.cnt`, also Lenovo's. They hold the protection of the speakers, so
+without them, or if one amplifier does not start, there is no sound. The driver never writes the amplifiers' permanent memory, and does not
+start one that lacks the factory's calibration.
+
 ## State
 
-`Dsp.c` passes its test against a made-up DSP (`tests/qcom_dsp_test.c`). Nothing has run in QEMU, which has no model of these DSPs, or on
-the tablet. No channel is used yet: the next steps are APR for sound (`apr_audio_svc`) and QRTR for the sensors (`IPCRTR`).
+Tested only against made-up parts on a computer (`tests/qcom_dsp_test.c`, `qcom_sound_test.c`, `qcom_amplifier_test.c`). Nothing of this has run
+in QEMU, which has no model of these DSPs and amplifiers, or on the tablet. macOS does not know the device yet: its sound server needs a
+plug-in that writes to `/dev/tb371fc-sound`. For the sensors (`IPCRTR`) there is nothing yet, nor for the microphones.
