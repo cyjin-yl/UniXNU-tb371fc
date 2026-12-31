@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 29619,
-      "sha256": "f95a32651bac353fefd52f4f33dce1fe11118b9368ae4714bf5c2a67fc15f35e"
+      "bytes": 29815,
+      "sha256": "2e27987998b41af871e94e1b48ab9ea39dd97fb0b893e8b6ca2a74ff2853a00e"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 20333,
-      "sha256": "329c6157973e73dc3aaa5a29e27d628f7edcd96dc85669b3577e7b7807a55233"
+      "bytes": 20422,
+      "sha256": "d6521c1c43bff61fd9bcd23e4828f0dbf70c40d4ae8a144d687c6ebc62b7c680"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",

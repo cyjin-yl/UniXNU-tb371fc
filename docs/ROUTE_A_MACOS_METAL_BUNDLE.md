@@ -485,6 +485,13 @@ Seen in the guest: `/dev/disk3s1 on /System/Volumes/Data (apfs, local, journaled
 | the mount ends with error 14 | `kernel_mount()` takes a device from kernel code only with `CONFIG_BASESYSTEMROOT`, which this kernel does not have. `vfs_syscalls.c` is compiled again with it |
 | `check_rootmount_qualification() returned false`, error 16 | APFS takes a mount without arguments for the mount of the root. The arguments follow the device's name now, with mount mode 1 |
 
+**Display off, on, lock screen (QEMU, 2026-12-31):** with one WindowServer, `powerd` lets the display sleep. The request came as far as the kernel (`request_power_change … powerstate 0`) and the light stayed on: byte 0x8c of `IOMobileFramebufferLegacy` was 0. The family's `start` clears it and the platform's driver has to set it; without it `IOMobileFramebufferUserClient::request_power_change` answers "unsupported". The driver sets it now. It was tried first by setting the byte in the memory of the running guest:
+
+- idle: `TB BACKLIGHT: off (4)`; power key or touch: `on (0)`;
+- macOS then shows its lock screen, with time, battery and network. The test account's password, typed on the simulated keyboard, unlocks it.
+- On the lock screen the display goes off again after about 30 s. That is macOS's own rule, but short for the slow QEMU: `caffeinate -d -u -t 7200` keeps it on.
+- The date on the lock screen lacks its words: ", 31" in place of "Thursday, December 31". Not explained yet.
+
 Still wrong: a document's icon has only its corner and the "?", not the sheet; `trustd` had no directory of its own in `/private/var/protected` (added, not run yet).
 
 A program of one's own runs in the guest without a new root: build it with the SDK and `ld64.lld -adhoc_codesign`, and fetch it with `cat < /dev/tcp/10.0.2.2/PORT > /tmp/x`. Asking IconServices from such a program found the fixed path in a few minutes.
