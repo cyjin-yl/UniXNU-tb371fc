@@ -101,7 +101,7 @@ int openSound(dev_t, int, int, struct proc *) {
         IOLockUnlock(lock);
         return 0;
     }
-    if (!error) error = sound_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kSoundStream) << 32);
+    if (!error) error = sound_open(memory->getPhysicalSegment(0, nullptr) | uint64_t(kSoundStream & 0xf) << 32);
     if (!error) {
         written = filled = 0;
         seenPeriods = 0;

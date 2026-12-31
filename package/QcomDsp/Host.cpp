@@ -16,6 +16,7 @@
 #include "Dsp.h"
 #include "QcomScm.h"
 #include "Rpmh.h"
+#include "SensorsHost.h"
 #include "Sound.h"
 #include "SoundHost.h"
 
@@ -38,7 +39,7 @@ struct Dsp {
     dsp *talk;
     bool ready, handed, lost;
 };
-dsp_receive_t offered(void *, dsp_channel *channel, const char *name, void **receiver) {   // the sensors come here as well
+dsp_receive_t offered(void *, dsp_channel *channel, const char *name, void **receiver) {
     if (strcmp(name, SOUND_CHANNEL)) return nullptr;
     sound_host_start();
     return sound_offer(channel, receiver);
@@ -48,7 +49,7 @@ Dsp dsps[] = {
     {"adsp", ROOT_FILE_FIRMWARE "qcom/sm8250/lenovo/tb371fc/adsp.mbn", "adsp", 1, 3, 0x8a100000, 0x1d00000,
      {"adsp", 2, 443, 429, offered, &dsps[0]}, nullptr, false, false, false},
     {"slpi", ROOT_FILE_FIRMWARE "qcom/sm8250/lenovo/tb371fc/slpi.mbn", "slpi", 12, 4, 0x88c00000, 0x1500000,
-     {"slpi", 3, 481, 430, offered, &dsps[1]}, nullptr, false, false, false},
+     {"slpi", 3, 481, 430, sensors_offer, &dsps[1]}, nullptr, false, false, false},
 };
 volatile uint32_t *ipcc, *hwlock, *aoss;
 dsp_memory memory;
@@ -186,6 +187,7 @@ void watch(Dsp &dsp) {
         uint32_t length = 0;
         const char *why = static_cast<const char *>(dsp_memory_get(&memory, dsp.config.processor, dsp.config.processor == 2 ? 423 : 424, &length));
         IOLog("DSP %s: stopped by itself: %.*s\n", dsp.name, why ? int(length < 200 ? length : 200) : 0, why ? why : "");
+        if (dsp.config.processor == 3) sensors_lost();
     }
     if (!dsp.handed && signals & DSP_HANDOVER) dsp.handed = true;
 }

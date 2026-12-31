@@ -87,6 +87,16 @@ class RestoreReader(unittest.TestCase):
                     root.main()
                 read.assert_called_once_with(root.PROTECTED_PATHS)
 
+    def test_own_jobs(self):
+        (path, data), = root.own_jobs(["sensors=/usr/local/bin/tablet-sensors -x 'a b'"]).items()
+        value = plistlib.loads(data)
+        self.assertEqual((path, value["Label"], value["ProgramArguments"], value["KeepAlive"]),
+                         ("/System/Library/LaunchDaemons/org.route-a.sensors.plist", "org.route-a.sensors",
+                          ["/usr/local/bin/tablet-sensors", "-x", "a b"], True))
+        for wrong in ("sensors", "../x=/a", "sensors=a"):
+            with self.assertRaises(SystemExit):
+                root.own_jobs([wrong])
+
     def test_job_environment_only_adds(self):
         job = {"Label": "a", "EnvironmentVariables": {"X": "1"}}
         apple = [("/a.plist", plistlib.dumps(job), "/a"), ("/b.plist", plistlib.dumps({"Label": "b"}), "/b")]

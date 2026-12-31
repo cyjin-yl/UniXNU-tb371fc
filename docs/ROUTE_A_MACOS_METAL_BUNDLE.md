@@ -130,6 +130,11 @@ no scaling. What it took:
   function is called 12 times and ir3 has no calls. That takes 7 s and 230 MB on a PC and did not finish in the guest. The bundle can hold a pack of compiled shaders
   (`Contents/Resources/air-cache.nmpack`), made on the host with NativeMetal's `nm_air_precompile` and
   `pack_air_cache.py` from the user's own `default.metallib`. It is derived from Apple's shaders: never publish it.
+  A new build of the bundle can change the keys, and then no entry of an old pack fits: the driver's log line
+  `nmv2-air-cache` shows `pack=0 cold=1`, and WindowServer spends about 15 minutes in the guest before its first frame.
+  The guest's own work can be kept: send each `*.nmir3` file under `/private/var` to the host
+  (`cat FILE > /dev/tcp/10.0.2.2/PORT`), put them in one directory and run `pack_air_cache.py` on it. The login screen
+  makes 14 of them, 460 KB.
 - The same shader used all 512 constants that both stages share, and QuartzCore aborts when a pipeline cannot be linked
   (the reason is in the abort payload). A shader over 384 vectors is compiled again with fewer, as Turnip does.
 

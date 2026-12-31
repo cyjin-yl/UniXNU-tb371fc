@@ -15,6 +15,8 @@ neither, and gives a sound device that plays nowhere and microphones that hear n
 | `AmplifierHost.cpp` | the four amplifiers: I2C bus 15, reset lines, start and stop together |
 | `Microphone.c` | the two microphones: WCD9380 codec, its SoundWire bus, the TX macro's filters. As Linux's `wcd938x.c`, `soundwire/qcom.c`, `lpass-tx-macro.c` |
 | `MicrophoneHost.cpp` | `/dev/tb371fc-microphone`: 48 kHz, 16 bit, two channels; the same ioctl |
+| `Fastrpc.c` | the memory of a call of a function on the DSP, as in Linux's `fastrpc.c` |
+| `SensorsHost.cpp` | `/dev/fastrpc-sdsp`, with the ioctls of Linux that `hexagonrpcd` uses, and `/dev/tb371fc-router`, the messages of the channel `IPCRTR`. For root, one program each. `../MacSensors` has both programs |
 | `Rpmh.c` | votes for rails and regulators, also used by the Wi-Fi card |
 | `../RootFile` | reads firmware from the root volume |
 
@@ -37,7 +39,7 @@ their own beside the speakers, since the sound server runs a device as a whole, 
 ## State
 
 Tested only against made-up parts on a computer (`tests/qcom_dsp_test.c`, `qcom_sound_test.c`, `qcom_amplifier_test.c`,
-`qcom_microphone_test.c`). Nothing of this has run
+`qcom_microphone_test.c`, `qcom_fastrpc_test.c`). Nothing of this has run
 in QEMU, which has no model of these DSPs and amplifiers, or on the tablet. `../MacSound` is the plug-in for macOS's sound
 server in front of both devices; in QEMU (`tb371fc-dsp=8`) coreaudiod loads it
-and takes both as default devices, but no sample has been played yet. For the sensors (`IPCRTR`) there is nothing yet.
+and takes both as default devices, but no sample has been played yet.
