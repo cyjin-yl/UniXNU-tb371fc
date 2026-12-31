@@ -3826,8 +3826,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host-only desktop selection and argv tests with authored plists. No private root build, guest session or tablet run.",
-      "bytes": 7038,
-      "sha256": "d1ec5778c914fc92fda8c1a6bed611b302eef8046fbc83c74cee95ea353ad7d3",
+      "bytes": 7262,
+      "sha256": "76beb42732be78dc7edf9df2c6b49bc130f0a48fde7fbdebbee2ce7a597cc56f",
       "local_revision": {
         "derived_from_commit": "d1679843f98a163c148e8426ad7ed0f054cf8c2f",
         "previous_bytes": 4430,
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 16752,
-      "sha256": "9b4e7e54d52f5c27682e02479e32cdb195d84aa46a61c67c574cd91aa365edde"
+      "bytes": 18733,
+      "sha256": "f158e1ea3071b94f85e9aedea9516c41946d1d80d7ba8f1292bf3e06a54ad5b4"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4085,6 +4085,12 @@
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
       "bytes": 1266,
       "sha256": "a1d4af7cd896d264d0c0c13a63565825d92ca5437b0369dd32cdd95e327c7696"
+    },
+    {
+      "path": "scripts/route_a_guest_lab/lost_services.py",
+      "sha256": "76a54cfc039f711cbd31d4380238a54a0089c0eb8258257fec988d93617566b8",
+      "bytes": 2779,
+      "component": "route-a-macos"
     },
     {
       "path": "scripts/route_a_guest_lab/mc.sh",
@@ -7631,5 +7637,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 949
+  "file_count": 950
 }

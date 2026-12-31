@@ -390,7 +390,39 @@ A vnode is needed for every open or cached file. The kernel is built with the se
 
 With `sysctl -w kern.maxvnodes=74752` in the running guest, Terminal's menu bar appeared within a minute.
 
+**With the property in the tree, in QEMU, 2026-12-31:** 13571 vnodes in use on the finished desktop, 349 recycled, no process killed for vnodes in the first ten minutes. The menu bar came after 249 s (before: 298 to 338 s).
+
 **To remember:** look at `kern.num_recycledvnodes` when everything is slow, and at launchd's log (`/var/log/com.apple.xpc.launchd/launchd.log`, `exited with exit reason`) when services come and go. The other kernel limits of small devices are in `config/MASTER` under `<xsmall>`.
+
+## Programs on the desktop (QEMU, 2026-12-31)
+
+| Program | Seen |
+|---|---|
+| Terminal | A window with zsh as the user `test`. `uname -a; sw_vers`, typed through `kern.tb_input="k MODIFIER USAGE"`, ran and printed "macOS 27.3" |
+| System Settings | The window with its sidebar and the page "General"; most icons were still missing after three minutes. A tap on "Displays" opened that page; meanwhile the page "General" ended and the window said "Extension process exited" |
+| Calculator | Draws and shrinks to its small form (with the earlier root) |
+
+What Terminal needed, and how each part showed itself:
+
+| Missing | Sign |
+|---|---|
+| `login` without the set-user-ID bit, `/etc/pam.d`, `/usr/lib/pam` | not tried without them; `ps` now shows `login -pf test` and `-zsh` |
+| `/usr/share/zsh` | `add-zsh-hook: function definition file not found` in the window |
+| `/usr/lib/i18n/libiconv_std.dylib` in the dyld cache | `dlopen(...): only dylibs can be dlopen()ed from dyld cache` in the window |
+| `DesignLibrary.framework`'s resources | no close, minimise and zoom buttons; `No image named 'WindowControls/Close'` in the log |
+
+What System Settings showed next. The parts named here are in `l1.env` now; **a run with them is still to come**:
+
+| Missing | Sign |
+|---|---|
+| `colorsyncd`, `colorsync.useragent` | the page "Displays" finds no colour profile: `ColorSyncXPC: invalid connection` |
+| `AppIntentSchemas.sqlite` in its framework | `linkd` ends with a trap about every six minutes, and every program connects anew |
+| `ViewBridgeAuxiliary`, `CursorUIViewService`, `SetStoreUpdateService`, `QuickLookUIService` | XPC services inside frameworks; no launchd plist names them |
+| unknown | `GeneralSettings` ended itself: `assertion failed … -[NSViewServiceMarshal hostWindowModalSessionStatus:]`. Whether a service is missing or QEMU's slowness is the reason is open |
+
+`scripts/route_a_guest_lab/lost_services.py` lists all services that programs asked launchd for in vain, with the plist and program that offers each.
+
+A tap on a Dock icon opened its menu once instead of the program: QEMU was so slow that the lift arrived late and counted as a long press. `launchctl asuser 501 open -a NAME` starts a program from the root shell. `sample NAME 1 -file /tmp/s.txt` shows where a program waits (without symbols of the cache; `ns.py` names the addresses).
 
 ## A dyld cache for more programs
 

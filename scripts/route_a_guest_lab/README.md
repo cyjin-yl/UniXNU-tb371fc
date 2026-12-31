@@ -51,6 +51,9 @@ then every sandboxed program stops in `_libsecinit_appsandbox`; without `/System
 feature as off and leaves MenuBarAgent out; `biomed` needs its home directory. `res.txt` lists the settings and texts of
 all frameworks in the cut cache; `resources.py` makes it and says which frameworks it left out for their size.
 
+`lost_services.py LOG --library EXTRACTED/System/Library` lists the services that programs asked launchd for in vain, most wanted
+first, with the plist and the program that offers each; its help has the `log show` command.
+
 Without a shell in the guest, `guest_memory.py REGEX` searches its RAM while it runs. Answers between processes and log lines stay
 there for a while. It found why sandboxed programs stopped although `containermanagerd` was well: `secinitd` answered
 `Incoming message euid:501 does not match secinitd uid:0`, because the root had only the daemon of the two secinitd jobs.
