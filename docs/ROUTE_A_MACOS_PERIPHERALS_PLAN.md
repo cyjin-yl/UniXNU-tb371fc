@@ -14,12 +14,12 @@ State: 2026-12-31.
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
 | Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx. QEMU: firmware loads and talks QMI, up to the mode request that the model does not know, and macOS runs on without it | Tablet; later macOS's own Wi-Fi interface |
 | Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark; not tried yet. No sleep: nothing could wake the machine | PSCI suspend with the key as wake source |
-| Charging | `0007` PM8150B charger | Read only (source, charging or not); the boot loader's limits stay | Current limit, thermal limit, watchdog |
+| Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Written: `package/QcaBluetooth` loads the chip's firmware and gives macOS's own `bluetoothd` the serial line as `/dev/cu.BLTH`. Host tests only | `bluetoothd` against `bluetooth_model.py` in QEMU, then the tablet; the chip's sleep |
 | Cover switch | `0081`, `0082` | Missing | Needs the sensor DSP |
 | Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | Playback written down to the amplifiers: `package/QcomDsp`, host tests only | Run `package/MacSound` (written) under coreaudiod in QEMU, then the tablet; microphones after that |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
-| Vibration | `0074` PM8150B haptics | Missing | SPMI writes to the haptics block |
+| Vibration | `0074` PM8150B haptics | Written: `Haptics.cpp`, run by `sysctl kern.tb_vibrate`. Compiled only; the QEMU model has no haptics block | Tablet; macOS itself has no service that would use it |
 | Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |
 | Cameras, autofocus | `camss`, `0010`–`0012` | Missing | CCI, CSIPHY, CSID, VFE, and an image pipeline; CMIO needs a plug-in |
 | Fingerprint | `0063` and libfprint driver | Missing | Matching runs in the vendor's secure program and in our own library; macOS's own Touch ID needs Apple's Secure Enclave, so this can only become an authorization plug-in |

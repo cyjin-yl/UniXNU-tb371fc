@@ -11,7 +11,7 @@ The part before the colon is the packet format (others that it knows: `H5`, `H4B
 | File | |
 |---|---|
 | `Controller.c` | The bring-up after Linux's `hci_qca.c` and `btqca.c`: 3.2 Mbaud, version, patch, configuration, log off, reset, address. Runs on the host as well: `tests/test_route_a_qca_bluetooth.py` |
-| `Host.c` | Supplies, clock, pins and serial engine 6, and the device `/dev/cu.BLTH` |
+| `BluetoothHost.c` | Supplies, clock, pins and serial engine 6, and the device `/dev/cu.BLTH` |
 
 Files on the root volume, below `/usr/local/share/firmware`: `qca/htbtfw20.tlv` and `qca/htnv20.bin` from linux-firmware, and `lenovo/tb371fc/bt-address.txt` with the tablet's own address (`12:34:56:78:9a:bc`). The address is the user's: it stays out of the repository and out of the log. Without it the chip has the address of the configuration file, the same as every other chip.
 

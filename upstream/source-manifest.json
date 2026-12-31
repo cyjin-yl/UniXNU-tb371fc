@@ -4041,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 9266,
-      "sha256": "c4554d23d32c99931cadde142f94d797552e1bf7d3f9260e6aef14abb9606e01"
+      "bytes": 9282,
+      "sha256": "81387c7b661e77ea1c1fc1f39adc7a777f62b6ff8e37249d9e7864da8659552c"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7218,8 +7218,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "9c9f1256ca111d868de9225ede75e1d9fac187d9582ea493da07c803123b01bf",
-      "bytes": 18258,
+      "sha256": "92741f68d0e3a0c718ed9e29fc96bbbd6099b1f73e071685b9d354a360795e35",
+      "bytes": 18346,
       "component": "route-a-macos"
     },
     {
@@ -7236,8 +7236,26 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "9467ad0ddaa4b1e6df78f576c5658357b79cbc32a5825a3d97199858038a93a9",
-      "bytes": 7217,
+      "sha256": "788a8de579c86fd81a81b771698dd3fc98e5169cdb4112c12646f0cc3c47f091",
+      "bytes": 11076,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/tb371fc_charging_test.c",
+      "sha256": "e3cb5c46a48ce44c14e1fb9e37010522f41a95aa81aef0de67b9928608c6e28c",
+      "bytes": 2905,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Charging.h",
+      "sha256": "ba1d4dae6b5c8d47ba0f33219762bcdc0876b2e6f548dfc08973164cf7f18d14",
+      "bytes": 4202,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Haptics.cpp",
+      "sha256": "36d040e60e904d53eed5297edd7c6a4f6b228b709dc8e81f52f8838dd84942e0",
+      "bytes": 4348,
       "component": "route-a-macos"
     },
     {
@@ -7254,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/Tb371fcPmic.h",
-      "sha256": "46b646910a771996ef54693c792fe73c75522991a3525b01fafb6418b258b07c",
-      "bytes": 1751,
+      "sha256": "ec9a27316f347142e1aca14333a39e76e451240636fa838b35c7bd14f1ecfc04",
+      "bytes": 2481,
       "component": "route-a-macos"
     },
     {
@@ -7433,15 +7451,15 @@
       "component": "route-a-macos"
     },
     {
-      "path": "package/QcaBluetooth/Host.c",
+      "path": "package/QcaBluetooth/BluetoothHost.c",
       "sha256": "b3d6bc13f5ed2a5ebfd47b8d456bc8f7b149913bc1b796cc8aa3778aa9310835",
       "bytes": 19134,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "321de9fa9ab2184aea3c28fbde3f15b8db77d7630b4974dd053ba26ffefd9142",
-      "bytes": 2074,
+      "sha256": "f8ec6cdb3fe043555135f2001cc1e243e9d3812cf38788886bb1e0a7282752f9",
+      "bytes": 2083,
       "component": "route-a-macos"
     },
     {
@@ -7481,5 +7499,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 924
+  "file_count": 927
 }

@@ -1,6 +1,7 @@
 """Private scratch input for the launchd root builder, with authored bytes."""
 import hashlib
 from pathlib import Path
+import plistlib
 import sys
 import tempfile
 import unittest
@@ -85,3 +86,12 @@ class RestoreReader(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "before tar"):
                     root.main()
                 read.assert_called_once_with(root.PROTECTED_PATHS)
+
+    def test_job_environment_only_adds(self):
+        job = {"Label": "a", "EnvironmentVariables": {"X": "1"}}
+        apple = [("/a.plist", plistlib.dumps(job), "/a"), ("/b.plist", plistlib.dumps({"Label": "b"}), "/b")]
+        self.assertEqual(root.job_environment(apple, ["a:Y=H4:/dev/x,3=1"]),
+                         {"/a.plist": {"Label": "a", "EnvironmentVariables": {"X": "1", "Y": "H4:/dev/x,3=1"}}})
+        for wrong in ("a:X=2", "c:Y=1", "a:Y", "a"):
+            with self.subTest(wrong=wrong), self.assertRaises(SystemExit):
+                root.job_environment(apple, [wrong])
