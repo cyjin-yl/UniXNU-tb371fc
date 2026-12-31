@@ -11,7 +11,8 @@ enum {
     CHARGING_CURRENT_MAX = 3000 / 50,           // register 0x1061, 50 mA: the 3 A of the stock device tree
     CHARGING_VOLTAGE_MAX = (4400 - 3600) / 10,  // register 0x1070, 10 mV from 3.6 V: what the boot loader programs
     CHARGING_HOLDOFF = 60,                      // seconds
-    CHARGING_FAULT_READ = 1, CHARGING_FAULT_VOLTAGE = 2, CHARGING_FAULT_HOT = 4, CHARGING_FAULT_COLD = 8
+    CHARGING_FAULT_READ = 1, CHARGING_FAULT_VOLTAGE = 2, CHARGING_FAULT_HOT = 4, CHARGING_FAULT_COLD = 8,
+    CHARGING_FAULT_LIMITS = 16, CHARGING_VOLTAGE_MIN = (4000 - 3600) / 10
 };
 
 typedef struct {
@@ -42,6 +43,7 @@ static inline charging_orders_t charging_step(charging_state_t *state, const cha
     const unsigned before = state->faults;
     unsigned faults = now->gauge_read && now->charger_read ? 0 : CHARGING_FAULT_READ;
     const int float_mv = 3600 + 10 * now->voltage;
+    if (now->charger_read && (!now->current || now->voltage < CHARGING_VOLTAGE_MIN)) faults |= CHARGING_FAULT_LIMITS;   // nobody programmed them
     if (now->charger_read) {
         if (now->error & 0x02) faults |= CHARGING_FAULT_VOLTAGE;
         if (now->temperature_status & 0x0a) faults |= CHARGING_FAULT_HOT;
@@ -50,13 +52,13 @@ static inline charging_orders_t charging_step(charging_state_t *state, const cha
     if (now->gauge_read) {              // two degrees of hysteresis at both ends
         if (now->temperature < (before & CHARGING_FAULT_COLD ? 20 : 0)) faults |= CHARGING_FAULT_COLD;
         if (now->temperature > (before & CHARGING_FAULT_HOT ? 430 : 450)) faults |= CHARGING_FAULT_HOT;
-        if (now->charger_read && now->battery_mv > float_mv + 50) faults |= CHARGING_FAULT_VOLTAGE;
+        if (now->charger_read && !(faults & CHARGING_FAULT_LIMITS) && now->battery_mv > float_mv + 50) faults |= CHARGING_FAULT_VOLTAGE;
     }
     state->faults = faults;
     if (faults) state->holdoff_end = seconds + CHARGING_HOLDOFF;
 
     // A PM8150B can let a little current into a battery that is full. Switching charging off does not stop it, taking the input away does.
-    if (faults & CHARGING_FAULT_READ) state->input_off = false;
+    if (faults & (CHARGING_FAULT_READ | CHARGING_FAULT_LIMITS)) state->input_off = false;
     else if (state->input_off) state->input_off = now->battery_mv >= float_mv;
     else state->input_off = (faults & CHARGING_FAULT_VOLTAGE) || ((now->status & 7) == 5 && now->battery_mv > float_mv + 10);
 

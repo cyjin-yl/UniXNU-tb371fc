@@ -4,9 +4,13 @@ Boot-arg `tb371fc-bluetooth=1`. State: host tests and a compiled kernel unit; se
 
 macOS's `bluetoothd` is the Bluetooth stack here, unchanged. It normally looks for Apple's own chips, but it can also use a controller on a serial line. The environment variable `BT_HCI_TRANSPORT` of its launchd job says so:
 
-    H4:/dev/cu.BLTH,3000000
+    H4:POSIX:/dev/cu.BLTH,3000000
 
-The part before the colon is the packet format (others that it knows: `H5`, `H4BC`, `H4DS`, `USB`, `PCIE`), then the device and the speed. `bluetoothd` opens the device for up to 15 seconds, makes it raw with the usual terminal requests and then reads, writes and selects. It only takes speeds from a fixed list, without the chip's 3.2 Mbaud; the device ignores the number.
+These are the packet format (others that it knows: `H5`, `H4BC`, `H4DS`, `USB`, `PCIE`), the driver (`POSIX` is a device file; without this part `bluetoothd` says "HCI Driver could not be matched"), and the driver's arguments: device and speed. `bluetoothd` opens the device for up to 15 seconds, makes it raw with the usual terminal requests and then reads, writes and selects. It only takes speeds from a fixed list, without the chip's 3.2 Mbaud; the device ignores the number.
+
+The kernel side of the stack is Apple's as well: `bluetoothd` does not start before it finds an `IOBluetoothHCIController`, so the kernel collection needs the roots `com.apple.iokit.IOBluetoothFamily` and, for keyboards and mice, `com.apple.driver.IOBluetoothHIDDriver`. `IOUSBHostFamily` comes along.
+
+To see what it does: `log show --last 5m --info --debug --style compact --predicate 'process == "bluetoothd"'`.
 
 | File | |
 |---|---|

@@ -23,6 +23,12 @@ int main(void) {
     orders = charging_step(&state, &now, 100);
     assert(orders.current == 10 && orders.voltage == 70);
 
+    // Registers that no boot loader wrote say nothing about the battery: no charging, but the input stays.
+    now = good; now.current = now.voltage = 0;
+    charging_state_t fresh = {0};
+    orders = charging_step(&fresh, &now, 100);
+    assert(!orders.charge && !orders.input_off && !orders.current && !orders.voltage);
+
     // Heat stops it, two degrees less ends the fault, and it starts a minute later.
     now = good; now.temperature = 451; assert(!charging_step(&state, &now, 100).charge);
     now.temperature = 440; assert(!charging_step(&state, &now, 110).charge && state.faults == CHARGING_FAULT_HOT);

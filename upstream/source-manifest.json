@@ -4041,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 9282,
-      "sha256": "81387c7b661e77ea1c1fc1f39adc7a777f62b6ff8e37249d9e7864da8659552c"
+      "bytes": 9288,
+      "sha256": "67232cb518dfd7ecc5e4addb8e67b39d8bf1b0a962fd21d2654d4401b9ace450"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7242,14 +7242,14 @@
     },
     {
       "path": "tests/tb371fc_charging_test.c",
-      "sha256": "e3cb5c46a48ce44c14e1fb9e37010522f41a95aa81aef0de67b9928608c6e28c",
-      "bytes": 2905,
+      "sha256": "1f2234327e9af3382ed3833b772e286c55e1ea9ca254bed62d3a38a15a6c2ce8",
+      "bytes": 3229,
       "component": "route-a-macos"
     },
     {
       "path": "package/Tb371fcInput/Charging.h",
-      "sha256": "ba1d4dae6b5c8d47ba0f33219762bcdc0876b2e6f548dfc08973164cf7f18d14",
-      "bytes": 4202,
+      "sha256": "07be02edd02ac10cf7ed22ee02942a4ed38b4f8691411dab6f4ffa406bf8f11e",
+      "bytes": 4486,
       "component": "route-a-macos"
     },
     {
@@ -7458,8 +7458,8 @@
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "f8ec6cdb3fe043555135f2001cc1e243e9d3812cf38788886bb1e0a7282752f9",
-      "bytes": 2083,
+      "sha256": "ee2e59295343e9f77170f4b4f49c63cd7b1b3f187b4d1567edcfe24ac66431d5",
+      "bytes": 2611,
       "component": "route-a-macos"
     },
     {
