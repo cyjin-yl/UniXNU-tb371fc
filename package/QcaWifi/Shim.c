@@ -873,7 +873,8 @@ int tbw_start(void)
 	mbinit();
 	pa.pa_id = tbw_pci_config_read(PCI_ID_REG);
 	pa.pa_class = tbw_pci_config_read(PCI_CLASS_REG);
-	if (!qwx_pci_ca.ca_match(NULL, NULL, &pa)) {
+	/* The driver's attach knows the QCA6390; its list of cards has it under "#if notyet": OpenBSD has not tried it. */
+	if (pa.pa_id != 0x110117cb && !qwx_pci_ca.ca_match(NULL, NULL, &pa)) {
 		printf("Wi-Fi: unknown card %08x\n", pa.pa_id);
 		tbw_unlock();
 		return ENODEV;
