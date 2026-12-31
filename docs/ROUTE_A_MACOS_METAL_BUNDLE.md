@@ -257,6 +257,20 @@ Found in QEMU on 2026-12-31:
 - **`/bin/sh`.** `systemkeychain` starts its script with `system()`. Without `/bin/sh` it ended with status 71, and `bluetoothd` waited for the keychain forever.
 - **`writeconfig.xpc`.** loginwindow asks it for the machine's settings. The root lacked it, loginwindow ended with a bad access in `WriteConfigClient`, and WindowServer started again, twice in one run. It needs `libBSDPClient`, so the shared cache was cut again, now also for secd, symptomsd, audiomxd, airportd, BluetoothUIServer and BTLEServer. The cut keeps 2.75 GB, 26 MB more than before.
 
+## From the login to the desktop (2026-12-31)
+
+What stopped the desktop after the login, each found in the guest's own log (`log show`) or in a crash's program counter:
+
+| Sign | Cause | Correction |
+| --- | --- | --- |
+| WindowServer ends with SIGABRT at the first blur | No metallibs of MetalPerformanceShaders in the root | `l1.env` copies every metallib of the frameworks but the archives, which hold programs for Apple's GPUs |
+| iconservicesagent ends with EXC_BAD_ACCESS in CoreImage (`create_program_and_arguments` returned nothing) | The same, for `ci_*.metallib` | The same. Not yet confirmed by a run |
+| Plain yellow desktop; "extension point not found for query ... com.apple.wallpaper" | No `/System/Library/ExtensionKit/ExtensionPoints` in the root: no wallpaper, widget or settings page can be found without them | `l1.env` copies the directory, the aerials extension and `DefaultDesktop.heic` |
+| "Could not find plist for domain attribute" from runningboardd's clients | No `/System/Library/LifecyclePolicy` | `l1.env` copies it |
+| audiomxd ends every 5 s: "failed to resolve user's home directory" | `/var` is a memory volume and has no home directories of the services' accounts | `make_launchd_root.py` lists them from the account records, `ufs_volumes.sh` makes them. SIP keeps four of them (appinstalld and others) for their own program |
+| Black screen, "failed to allocate graphics bindless pool" | A blit that the QEMU model refused had stopped the command processor; the pool never got a finished frame back | In the model (RGBA32F to RGBA16F in the 2D engine). The driver itself does not restart a stopped GPU yet |
+| The display's copies stay with the processor | One GPU copy had waited more than 1 s behind a slow frame, and the driver never tried again | The limit is 10 s |
+
 ## Automatic login
 
 `/private/etc/kcpassword` and `autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist` (from the data template) make loginwindow log the account in once after each start. On the tablet this works since 2026-12-31: `launchctl print gui/501` shows a login session, and talagentd, WindowManager, pboard and Dock run as the user. It needed three things.

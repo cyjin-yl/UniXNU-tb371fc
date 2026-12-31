@@ -5420,8 +5420,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/ufs_volumes.sh",
-      "bytes": 1667,
-      "sha256": "7b696a0dd7f26bf7005e908e301c57866bb2e1dd8d54d85b0b4a5943e17ce649",
+      "bytes": 1860,
+      "sha256": "29ee3a98508931c06ee93377bb41c37ac7f432ac0aa8ab538eb760af69dc404f",
       "component": "route-a-macos",
       "source": "Project-owned source. Read-only APFS UFS or SDCC2 apfs_boot_util stand-in verifying kernel tmpfs overlays (/private/var, /private/tmp, /Library).",
       "validation": "Host syntax and selection checks: tests/test_route_a_tb371fc_hw_loader.py. Not run on the physical tablet."
