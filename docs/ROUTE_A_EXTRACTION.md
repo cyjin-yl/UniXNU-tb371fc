@@ -37,6 +37,20 @@ out-of-file resource declaration, wrong block count, block inside the table,
 overlapping blocks, out-of-file block, oversized compressed block, invalid zlib
 checksum, and short stored chunk. All passed before the successful real-input extraction recorded in the provenance JSON.
 
+### Directories
+
+`patches/route-a-ipsw-directories.patch` (SHA-256 `d3d4d1abd694ba54347bdb994284a78f557e43c47175050f8761f32c2b0b9a23`) goes into the `ipsw` source tree. With it a pattern that
+ends in `/` takes directories, also empty ones; the unpatched extractor only makes the parents of files. macOS needs
+some of the empty ones: most of the `en.lproj`, `zh_CN.lproj` … are empty since the texts moved to `*.loctable`, and
+CoreFoundation reads from their names which languages a bundle has. The list for `--language-directories` of
+`make_launchd_root.py` (more than 60 000 paths, only names, no contents):
+
+```sh
+./ipsw-route-a-extract --url "$ROUTE_A_IPSW_URL" --device j714cap --dmg fs --output lproj \
+  --pattern '^/?System/Library/(PrivateFrameworks|Frameworks|CoreServices)/.*[.]lproj/$' > lproj.json
+(cd lproj/*/ && find . -type d -name '*.lproj' | sed 's/^[.]//' | sort) > lproj.txt
+```
+
 ## Rebuilding
 
 Use the exact source commits above and apply `patches/route-a-go-apfs-type4.patch` in the
@@ -46,7 +60,7 @@ Use the exact source commits above and apply `patches/route-a-go-apfs-type4.patc
 go test -p 4 -run '^TestRouteAZlibResource' -v .
 ```
 
-In the pinned `ipsw` source tree, use `go mod edit` to replace
+In the pinned `ipsw` source tree, apply `patches/route-a-ipsw-directories.patch` and use `go mod edit` to replace
 `github.com/blacktop/go-apfs` with the patched source directory. Copy
 `scripts/route_a_extraction/main.go` to `route_a_extract/main.go`, then build with Go 1.27
 and a working C compiler:

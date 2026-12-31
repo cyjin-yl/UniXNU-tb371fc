@@ -1,0 +1,18 @@
+diff --git a/internal/commands/extract/remote_files.go b/internal/commands/extract/remote_files.go
+index 68a7f0e..4ccce08 100644
+--- a/internal/commands/extract/remote_files.go
++++ b/internal/commands/extract/remote_files.go
+@@ -134,6 +134,13 @@ func extractRemoteDMGRanged(c *Config, zr *zip.Reader, name, destination, pemDB
+ 				if !matcher.directory(relative) {
+ 					continue
+ 				}
++				// A pattern that ends in "/" takes the directory itself: an empty one is no file's parent.
++				if pattern.MatchString(relative + "/") {
++					if err := root.MkdirAll(filepath.FromSlash(relative), 0755); err != nil {
++						return err
++					}
++					artifacts = append(artifacts, filepath.Join(destination, filepath.FromSlash(relative))+"/")
++				}
+ 				if err := walk(entry.ID, relative, depth+1); err != nil {
+ 					return err
+ 				}

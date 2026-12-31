@@ -8,7 +8,9 @@ integration tests in ``cyjin-yl/sosetta``).
 from __future__ import annotations
 
 from pathlib import Path
+import io
 import plistlib
+import tarfile
 import subprocess
 import sys
 import unittest
@@ -80,6 +82,15 @@ class TrimAndRootTest(unittest.TestCase):
         self.assertEqual(sorted(plain), ["/A.app/Contents/Resources/Base.lproj/M.nib", "/A.app/Contents/Resources/X.loctable",
                                          "/A.app/Contents/Resources/en.lproj/M.nib", "/own/de.lproj/x"])
         self.assertEqual(sorted(plistlib.loads(plain["/A.app/Contents/Resources/X.loctable"])), ["LocProvenance", "en_GB", "zh_CN"])
+
+    def test_a_copied_bundle_has_its_empty_language_directories(self):
+        names = [f"/{bundle}/Resources/{name}.lproj" for bundle in ("A", "B") for name in ("Base", "English", "de", "en", "en_GB", "zh_CN")]
+        taken, languages = ["/A/Resources/X.loctable"], ["en"]
+        kept = make_launchd_root.language_directories(names, taken, languages)
+        self.assertEqual(kept, [f"/A/Resources/{name}.lproj" for name in ("Base", "English", "en", "en_GB")])
+        self.assertEqual(len(make_launchd_root.language_directories(names, taken, [])), 6)
+        with tarfile.open(fileobj=io.BytesIO(make_launchd_root.root_tar({}, {}, {taken[0]: b"x"}, empty=kept))) as tar:
+            self.assertTrue(tar.getmember("A/Resources/en.lproj").isdir())
 
     def test_the_service_cache_keeps_what_the_root_has(self):
         job, there, missing = "/System/Library/LaunchDaemons/a.plist", "/System/Library/A.appex", "/System/Library/B.appex"
