@@ -3704,6 +3704,12 @@
       "component": "route-a-original-corecrypto-glue"
     },
     {
+      "path": "scripts/route_a_first_light/bluetooth_model.py",
+      "sha256": "45ffbbd19a76ce8ed1085235da993a9b18d2d26279ec67f62edf6704f4a0bd2d",
+      "bytes": 7419,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_first_light/boot_progress.c",
       "component": "route-a-macos",
       "source": "Project-owned implementation of the boot_progress.h interface: panel text and level blocks, RAM log, finite watchdog time per level.",
@@ -4035,8 +4041,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 8599,
-      "sha256": "580ed3ef5fae35c00627de88d3406c742e984e039dec7e864b9125dca90efa5d"
+      "bytes": 9266,
+      "sha256": "c4554d23d32c99931cadde142f94d797552e1bf7d3f9260e6aef14abb9606e01"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7212,8 +7218,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "0099f49aa6b6be1865f7ecd1ab0f0aecbd40b5f41e0a40a21143d4c824beae58",
-      "bytes": 18126,
+      "sha256": "9c9f1256ca111d868de9225ede75e1d9fac187d9582ea493da07c803123b01bf",
+      "bytes": 18258,
       "component": "route-a-macos"
     },
     {
@@ -7403,9 +7409,39 @@
       "component": "route-a-macos"
     },
     {
+      "path": "tests/qca_bluetooth_test.c",
+      "sha256": "99ee3ff0e647fa916ab682f7795fd89c6244ff46fd5cf26b77112b32ef91d8c7",
+      "bytes": 6486,
+      "component": "route-a-macos"
+    },
+    {
       "path": "tests/mac_sound_clock_test.c",
       "sha256": "24b80950ee6e040fd96333a677c8ce394089ca49cccb4544d54029f6a606ba29",
       "bytes": 1804,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/Controller.c",
+      "sha256": "339935867adeac929aac00b6863816e7cdaa8b0e06102cc9c5a5ab27f1eda627",
+      "bytes": 8287,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/Controller.h",
+      "sha256": "239d876729215b5d712c652ea9cdecb633114315172176a93df3030bfef9ad33",
+      "bytes": 1742,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/Host.c",
+      "sha256": "b3d6bc13f5ed2a5ebfd47b8d456bc8f7b149913bc1b796cc8aa3778aa9310835",
+      "bytes": 19134,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaBluetooth/README.md",
+      "sha256": "321de9fa9ab2184aea3c28fbde3f15b8db77d7630b4974dd053ba26ffefd9142",
+      "bytes": 2074,
       "component": "route-a-macos"
     },
     {
@@ -7445,5 +7481,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 918
+  "file_count": 924
 }
