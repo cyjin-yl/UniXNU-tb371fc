@@ -553,6 +553,7 @@ void gxOn() {
 // Mode 9. GPU register access for NativeAdreno (dword indices) through the GPU window.
 extern "C" {
 extern volatile uint32_t native_adreno_readonly_imports_owned;
+extern volatile uint32_t native_adreno_io_coherent;
 extern volatile uint32_t native_adreno_smmu_coherent_walk, native_adreno_wc_enabled, native_adreno_written_imports_owned,
     native_adreno_pool_mib;
 NativeAdrenoGmuContextReport native_gpu_context;
@@ -644,6 +645,12 @@ bool gpuContext() {
     unsigned readOnlyOwned = 1;
     PE_parse_boot_argn("tb371fc-gpu-ro-own", &readOnlyOwned, sizeof readOnlyOwned);
     native_adreno_readonly_imports_owned = readOnlyOwned ? 1 : 0;
+    // The GPU snoops the CPUs' caches for pages that are mapped write-back and shareable: Linux gives the A650 cached coherent buffers
+    // (ADRENO_QUIRK_HAS_CACHED_COHERENT, dma-coherent on its SMMU). The read-only imports are mapped so and need no cleaning at all; a
+    // desktop had 290 MB of them, 370 ms a submission in QEMU. tb371fc-gpu-coherent=0 goes back to cleaning.
+    unsigned coherent = 1;
+    PE_parse_boot_argn("tb371fc-gpu-coherent", &coherent, sizeof coherent);
+    native_adreno_io_coherent = coherent ? 1 : 0;
     // MiB, the BO pool taken before memory fragments; tb371fc-gpu-pool=0 for scattered BOs only. 768 since Turnip keeps freed BOs for reuse
     // (tu_knl_darwin.cc BO cache, up to 48 MiB): at 384 the pool ran at 340 of 384 MiB without it (2026-10-25), and a BO past the pool is
     // scattered pages whose write-combine change and its undoing cost milliseconds each.

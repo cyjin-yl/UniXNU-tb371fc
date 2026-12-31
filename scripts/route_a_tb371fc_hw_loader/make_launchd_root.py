@@ -358,6 +358,27 @@ def cached_links(images, names=()):
     return links
 
 
+LANGUAGE = re.compile(r"[a-z]{2,3}([_-][A-Za-z0-9]+)*")
+
+
+def other_language(name, languages):
+    """Whether this is a language (en, zh_CN, pt-BR) of which `languages` has neither the whole nor the first part."""
+    return bool(LANGUAGE.fullmatch(name)) and name not in languages and re.split("[_-]", name)[0] not in languages
+
+
+def keep_languages(plain, names, languages):
+    """Take the texts of all other languages out of the copied files `names`: *.lproj directories and the tables in *.loctable."""
+    for name in names:
+        parts = PurePosixPath(name).parts
+        if any(part.endswith(".lproj") and other_language(part[:-6], languages) for part in parts):
+            del plain[name]
+        elif name.endswith(".loctable"):
+            table = plistlib.loads(plain[name])
+            kept = {key: value for key, value in table.items() if not other_language(key, languages)}
+            if len(kept) != len(table):
+                plain[name] = plistlib.dumps(kept, fmt=plistlib.FMT_BINARY)
+
+
 def closure(image, sosetta, kernel, programs, cached=()):
     """Lower the programs and everything they load. Returns files, links, records, absent weak names.
 
@@ -614,6 +635,8 @@ def main():
     parser.add_argument("--tree", action="append", default=[], metavar="PATH",
                         help="also take this directory of the overlay: programs and bundles like --program, "
                              "the rest like --copy")
+    parser.add_argument("--language", action="append", default=[],
+                        help="keep only the texts of these languages (en, zh_CN) in the copied files; default: all")
     parser.add_argument("--link", action="append", default=[], metavar="PATH",
                         help="also make this symbolic link of the overlay, for a path that a library opens by itself")
     parser.add_argument("--apple-job", action="append", default=[], metavar="LABEL",
@@ -702,6 +725,8 @@ def main():
         changed = job_environment(apple, args.job_environment)
         plain.update((name, plistlib.dumps(value)) for name, value in changed.items())
         plain.update((name, image.read(name)) for name in args.copy)
+        if args.language:
+            keep_languages(plain, dict.fromkeys(args.copy), args.language)
         plain.update(own)
         if args.service_cache:
             plain[SERVICE_CACHE] = service_cache(image, [name for name, _, _ in apple], changed, [*files, *plain])
@@ -751,7 +776,8 @@ def main():
               "service_cache": sha(plain[SERVICE_CACHE]) if args.service_cache else None,
               "root_medium": args.root_medium,
               "owner_manifest_bytes": 544 + (root_bytes // 4096) * 32,
-              "copied": {name: sha(plain[name]) for name in args.copy},
+              "languages": args.language or "all",
+              "copied": {name: sha(plain[name]) for name in args.copy if name in plain},
               "root": {"filesystem": "APFS, unsealed, one volume", "bytes": root_bytes, "sha256": root_hash,
                        "writer_sha256": sha(tool.read_bytes())},
               "trust_cache": {"sha256": sha(cache), "bytes": len(cache), "modules": 1,

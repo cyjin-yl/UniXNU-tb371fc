@@ -49,7 +49,7 @@ A framework's code comes with the cache, its other files do not, and a program r
 system found these: `containermanagerd` answers `INVALID_CONFIG_FILE` without the settings of ContainerManagerCommon, and
 then every sandboxed program stops in `_libsecinit_appsandbox`; without `/System/Library/FeatureFlags` launchd takes every
 feature as off and leaves MenuBarAgent out; `biomed` needs its home directory. `res.txt` lists the settings and texts of
-all frameworks in the cut cache, except models and texts over 1.5 MB.
+all frameworks in the cut cache; `resources.py` makes it and says which frameworks it left out for their size.
 
 Without a shell in the guest, `guest_memory.py REGEX` searches its RAM while it runs. Answers between processes and log lines stay
 there for a while. It found why sandboxed programs stopped although `containermanagerd` was well: `secinitd` answered

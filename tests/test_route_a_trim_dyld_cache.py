@@ -72,6 +72,15 @@ class TrimAndRootTest(unittest.TestCase):
             [("/var/db/b", "7"), ("/var/ma", "8"), ("/var/empty", "5"), ("/var/root", "0"), ("/Users/x", "501"), ("/var/$(x)", "6")])}
         self.assertEqual(make_launchd_root.home_list({**accounts, "/etc/hosts": b""}), b"7 9 db/b\n8 9 ma\n")
 
+    def test_only_the_wanted_languages_stay(self):
+        table = {"en_GB": {"a": "b"}, "zh_CN": {"a": "c"}, "zh_TW": {"a": "d"}, "de": {"a": "e"}, "LocProvenance": {"en": 1}}
+        plain = {"/A.app/Contents/Resources/X.loctable": plistlib.dumps(table), "/A.app/Contents/Resources/de.lproj/M.nib": b"1",
+                 "/A.app/Contents/Resources/Base.lproj/M.nib": b"2", "/A.app/Contents/Resources/en.lproj/M.nib": b"3", "/own/de.lproj/x": b"4"}
+        make_launchd_root.keep_languages(plain, list(plain)[:4], ["en", "zh_CN"])
+        self.assertEqual(sorted(plain), ["/A.app/Contents/Resources/Base.lproj/M.nib", "/A.app/Contents/Resources/X.loctable",
+                                         "/A.app/Contents/Resources/en.lproj/M.nib", "/own/de.lproj/x"])
+        self.assertEqual(sorted(plistlib.loads(plain["/A.app/Contents/Resources/X.loctable"])), ["LocProvenance", "en_GB", "zh_CN"])
+
     def test_the_service_cache_keeps_what_the_root_has(self):
         job, there, missing = "/System/Library/LaunchDaemons/a.plist", "/System/Library/A.appex", "/System/Library/B.appex"
         cache = {"LaunchDaemons": {job: {"Label": "a"}, "other": {}}, "AppExtensions": {there: {"x": 1}, missing: {}},
